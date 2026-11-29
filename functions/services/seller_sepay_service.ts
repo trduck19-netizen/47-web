@@ -96,6 +96,20 @@ export async function hashSecretSha256(raw: string): Promise<string> {
     .join('');
 }
 
+export function buildSepayQrUrl(params: {
+  bankName: string;
+  accountNumber: string;
+  accountHolder?: string;
+  amount: number;
+  description: string;
+}): string {
+  const cleanBank = String(params.bankName || '').trim();
+  const cleanAcc = String(params.accountNumber || '').trim();
+  const amt = Math.max(0, Math.round(Number(params.amount || 0)));
+  const des = String(params.description || '').trim();
+  return `https://qr.sepay.vn/img?acc=${encodeURIComponent(cleanAcc)}&bank=${encodeURIComponent(cleanBank)}&amount=${amt}&des=${encodeURIComponent(des)}&template=qr_only`;
+}
+
 export function maskSecretPrefix(raw: string): string {
   const clean = (raw || '').trim();
   if (!clean) return '';
@@ -507,6 +521,24 @@ export async function settleDirectSepayTransfer(
       .run()
       .catch(() => {});
 
+    try {
+      const { dispatchBillingAlert } = await import('./billing_service');
+      await dispatchBillingAlert(db, env, {
+        sellerId,
+        eventType: 'payment_mismatch',
+        webhookEventName: 'billing.payment_mismatch',
+        title: 'Sai số tài khoản nhận Direct SePay',
+        message: `Giao dịch ${sepayTxId} (+${amount.toLocaleString('vi-VN')}đ) đổ về STK ${accountNumber} không khớp STK cấu hình (${config.account_number}).`,
+        payloadData: {
+          exception_code: 'ACCOUNT_MISMATCH',
+          received_account: accountNumber,
+          expected_account: config.account_number,
+          amount_in_vnd: amount,
+        },
+        fetchImpl: env.fetchImpl,
+      });
+    } catch {}
+
     return {
       success: true,
       status: 'ACCOUNT_MISMATCH',
@@ -515,8 +547,21 @@ export async function settleDirectSepayTransfer(
     };
   }
 
-  // 3. Parse Shop Group Code (SHP-QR-...) or individual Child Order Code (ORD-QR-S-...)
+  // 3. Parse Daily/Cycle Subscription Code (SUB-QR-...) first
   const cleanContent = content.replace(/\u00a0/g, ' ').trim();
+  const subMatch = cleanContent.match(/\b(SUB-QR-[A-Za-z0-9_-]+)\b/i);
+  const compactSubContent = cleanContent.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const compactSubMatch = compactSubContent.match(/(SUBQR[A-Z0-9]{6,18})/);
+  if (subMatch || compactSubMatch) {
+    const matchedSubMemo = subMatch ? subMatch[1].trim().toUpperCase() : compactSubMatch![1];
+    const { settleSubscriptionCycleFromSepay } = await import('./billing_service');
+    const subOutcome = await settleSubscriptionCycleFromSepay(db, env, config, input, matchedSubMemo);
+    if (subOutcome.handled) {
+      return subOutcome.result;
+    }
+  }
+
+  // 3b. Parse Shop Group Code (SHP-QR-...) or individual Child Order Code (ORD-QR-S-...)
   const groupMatch = cleanContent.match(/\b(SHP-QR-[A-Za-z0-9_-]+)\b/i);
   const childMatch = cleanContent.match(/\b(ORD-QR-S-[A-Za-z0-9_-]+)\b/i);
 
@@ -837,6 +882,12 @@ export async function settleDirectSepayTransfer(
         });
       }
     }
+
+    // Auto-enroll daily/cycle subscription if product uses PREPAID_CYCLE / POSTPAID_DAILY
+    try {
+      const { enrollPaidOrderIntoDailyBillingIfApplicable } = await import('./billing_service');
+      await enrollPaidOrderIntoDailyBillingIfApplicable(db, co, sepayTxId);
+    } catch {}
 
     // 8. Affiliate wholesale payout to Supplier Shop B (backed 100% by Shop A owner's real pre-reserved Core!)
     const isAff = Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id);

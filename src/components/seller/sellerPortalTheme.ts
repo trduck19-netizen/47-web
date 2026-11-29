@@ -16,6 +16,7 @@ export type SellerPortalTabId =
   | 'messages'
   | 'finance'
   | 'sepay'
+  | 'billing'
   | 'affiliate'
   | 'api_keys'
   | 'settings';
@@ -122,6 +123,7 @@ export const ALL_SELLER_TABS: SellerPortalTabId[] = [
   'messages',
   'finance',
   'sepay',
+  'billing',
   'affiliate',
   'api_keys',
   'settings',
@@ -159,6 +161,7 @@ const HASH_TO_TAB: Record<string, SellerPortalTabId> = {
   messages: 'messages',
   finance: 'finance',
   sepay: 'sepay',
+  billing: 'billing',
   affiliate: 'affiliate',
   'api-keys': 'api_keys',
   api_keys: 'api_keys',
@@ -175,6 +178,7 @@ const TAB_TO_HASH: Record<SellerPortalTabId, string> = {
   messages: '#/messages',
   finance: '#/finance',
   sepay: '#/sepay',
+  billing: '#/billing',
   affiliate: '#/affiliate',
   api_keys: '#/api-keys',
   settings: '#/settings',

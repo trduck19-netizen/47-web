@@ -850,6 +850,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       let hasBannerPreset: any = null;
       let hasImagesJson: any = null;
       let hasMediaTbl: any = null;
+      let hasBillingModeCol: any = null;
 
       if (typeof (db as any).batch === 'function') {
         try {
@@ -858,21 +859,24 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
             db.prepare("SELECT 1 FROM pragma_table_info('sellers') WHERE name = 'banner_preset' LIMIT 1"),
             db.prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'images_json' LIMIT 1"),
             db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_media_assets' LIMIT 1"),
+            db.prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'billing_mode' LIMIT 1"),
           ]);
           quickCheck = batchRes?.[0]?.results?.[0] || null;
           hasBannerPreset = batchRes?.[1]?.results?.[0] || null;
           hasImagesJson = batchRes?.[2]?.results?.[0] || null;
           hasMediaTbl = batchRes?.[3]?.results?.[0] || null;
+          hasBillingModeCol = batchRes?.[4]?.results?.[0] || null;
         } catch {
           quickCheck = await db
             .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_disputes' LIMIT 1")
             .first<any>()
             .catch(() => null);
           if (quickCheck) {
-            [hasBannerPreset, hasImagesJson, hasMediaTbl] = await Promise.all([
+            [hasBannerPreset, hasImagesJson, hasMediaTbl, hasBillingModeCol] = await Promise.all([
               db.prepare("SELECT 1 FROM pragma_table_info('sellers') WHERE name = 'banner_preset' LIMIT 1").first<any>().catch(() => null),
               db.prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'images_json' LIMIT 1").first<any>().catch(() => null),
               db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_media_assets' LIMIT 1").first<any>().catch(() => null),
+              db.prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'billing_mode' LIMIT 1").first<any>().catch(() => null),
             ]);
           }
         }
@@ -881,10 +885,11 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
           .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_disputes' LIMIT 1")
           .first<any>();
         if (quickCheck) {
-          [hasBannerPreset, hasImagesJson, hasMediaTbl] = await Promise.all([
+          [hasBannerPreset, hasImagesJson, hasMediaTbl, hasBillingModeCol] = await Promise.all([
             db.prepare("SELECT 1 FROM pragma_table_info('sellers') WHERE name = 'banner_preset' LIMIT 1").first<any>().catch(() => null),
             db.prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'images_json' LIMIT 1").first<any>().catch(() => null),
             db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_media_assets' LIMIT 1").first<any>().catch(() => null),
+            db.prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'billing_mode' LIMIT 1").first<any>().catch(() => null),
           ]);
         }
       }
@@ -893,6 +898,13 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
         if (!hasBannerPreset) {
         await db.prepare("ALTER TABLE sellers ADD COLUMN banner_preset TEXT DEFAULT 'aurora_indigo';").run().catch(() => {});
         await db.prepare("ALTER TABLE sellers ADD COLUMN pinned_notice TEXT DEFAULT NULL;").run().catch(() => {});
+      }
+      if (!hasBillingModeCol) {
+        await db.prepare("ALTER TABLE seller_products ADD COLUMN billing_mode TEXT NOT NULL DEFAULT 'ONE_TIME';").run().catch(() => {});
+        await db.prepare('ALTER TABLE seller_products ADD COLUMN billing_interval_hours INTEGER NOT NULL DEFAULT 24;').run().catch(() => {});
+        await db.prepare('ALTER TABLE seller_products ADD COLUMN billing_unit_price_core INTEGER;').run().catch(() => {});
+        await db.prepare('ALTER TABLE seller_products ADD COLUMN billing_deposit_core INTEGER NOT NULL DEFAULT 0;').run().catch(() => {});
+        await db.prepare('ALTER TABLE seller_products ADD COLUMN billing_grace_minutes INTEGER NOT NULL DEFAULT 60;').run().catch(() => {});
       }
       if (!hasImagesJson || !hasMediaTbl) {
         await db.prepare(`
@@ -4412,6 +4424,116 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     }
   } catch (err: any) {
     console.warn('[Migration 0059_platform_messaging_v1 error]', err?.message);
+  }
+
+  // Migration 0060: Seller Direct SePay Daily / Cycle Billing & Multi-Channel Cut Alerts
+  try {
+    const mig60Check = appliedMigSet.has('0060_seller_daily_billing_v1');
+    if (!mig60Check) {
+      const spBillingAlters = [
+        "ALTER TABLE seller_products ADD COLUMN billing_mode TEXT NOT NULL DEFAULT 'ONE_TIME';",
+        'ALTER TABLE seller_products ADD COLUMN billing_interval_hours INTEGER NOT NULL DEFAULT 24;',
+        'ALTER TABLE seller_products ADD COLUMN billing_unit_price_core INTEGER;',
+        'ALTER TABLE seller_products ADD COLUMN billing_deposit_core INTEGER NOT NULL DEFAULT 0;',
+        'ALTER TABLE seller_products ADD COLUMN billing_grace_minutes INTEGER NOT NULL DEFAULT 60;',
+      ];
+      for (const sql of spBillingAlters) {
+        await db.prepare(sql).run().catch(() => {});
+      }
+
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS seller_billing_subscriptions (
+          id TEXT PRIMARY KEY,
+          seller_id TEXT NOT NULL,
+          buyer_member_id TEXT NOT NULL,
+          product_id TEXT NOT NULL,
+          origin_order_id TEXT,
+          origin_order_code TEXT,
+          billing_mode TEXT NOT NULL DEFAULT 'PREPAID_CYCLE',
+          interval_hours INTEGER NOT NULL DEFAULT 24,
+          unit_price_core INTEGER NOT NULL,
+          deposit_core INTEGER NOT NULL DEFAULT 0,
+          grace_minutes INTEGER NOT NULL DEFAULT 60,
+          remind_before_minutes INTEGER NOT NULL DEFAULT 120,
+          external_service_ref TEXT,
+          status TEXT NOT NULL DEFAULT 'ACTIVE',
+          current_period_start TEXT NOT NULL,
+          current_period_end TEXT NOT NULL,
+          next_due_at TEXT NOT NULL,
+          last_paid_at TEXT,
+          overdue_since TEXT,
+          shop_cut_acknowledged_at TEXT,
+          shop_note TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+      `).run();
+
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS seller_billing_cycles (
+          id TEXT PRIMARY KEY,
+          subscription_id TEXT NOT NULL,
+          seller_id TEXT NOT NULL,
+          buyer_member_id TEXT NOT NULL,
+          cycle_no INTEGER NOT NULL,
+          amount_vnd INTEGER NOT NULL,
+          invoice_memo_code TEXT NOT NULL UNIQUE,
+          period_start TEXT NOT NULL,
+          period_end TEXT NOT NULL,
+          due_at TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING',
+          matched_sepay_tx_id TEXT,
+          paid_at TEXT,
+          reminded_at TEXT,
+          cut_alert_sent_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+      `).run();
+
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS seller_billing_alert_settings (
+          seller_id TEXT PRIMARY KEY,
+          channels_json TEXT NOT NULL DEFAULT '{"inApp":true,"chat":true,"telegram":false,"webhook":true}',
+          events_json TEXT NOT NULL DEFAULT '{"payment_verified":true,"payment_mismatch":true,"cycle_expiring_soon":true,"overdue_cut_required":true,"sepay_gateway_issue":true}',
+          telegram_chat_id TEXT,
+          telegram_bot_token_encrypted TEXT,
+          webhook_ids_json TEXT NOT NULL DEFAULT '[]',
+          default_grace_minutes INTEGER NOT NULL DEFAULT 60,
+          default_remind_before_minutes INTEGER NOT NULL DEFAULT 120,
+          postpaid_max_unpaid_cycles INTEGER NOT NULL DEFAULT 1,
+          cooldown_minutes INTEGER NOT NULL DEFAULT 30,
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+      `).run();
+
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS seller_billing_alert_logs (
+          id TEXT PRIMARY KEY,
+          seller_id TEXT NOT NULL,
+          subscription_id TEXT,
+          cycle_id TEXT,
+          event_type TEXT NOT NULL,
+          channel TEXT NOT NULL,
+          delivery_status TEXT NOT NULL,
+          title TEXT NOT NULL,
+          message TEXT NOT NULL,
+          payload_json TEXT,
+          error_message TEXT,
+          is_read INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+      `).run();
+
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_sbs_seller_status_due ON seller_billing_subscriptions(seller_id, status, next_due_at ASC);').run().catch(() => {});
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_sbs_buyer_status ON seller_billing_subscriptions(buyer_member_id, status, updated_at DESC);').run().catch(() => {});
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_sbc_sub_cycle ON seller_billing_cycles(subscription_id, cycle_no DESC);').run().catch(() => {});
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_sbal_seller_read ON seller_billing_alert_logs(seller_id, is_read, created_at DESC);').run().catch(() => {});
+
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0060_seller_daily_billing_v1');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0060_seller_daily_billing_v1 error]', err?.message);
   }
 
   if (

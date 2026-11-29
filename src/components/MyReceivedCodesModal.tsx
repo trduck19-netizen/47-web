@@ -22,6 +22,8 @@ import {
   AlertCircle,
   Star,
   MessageSquare,
+  CalendarClock,
+  RefreshCw,
 } from 'lucide-react';
 import { dispatchOpenChatIntent } from '../hooks/useAdaptiveMessaging';
 import { dataService } from '../services/dataService';
@@ -34,7 +36,7 @@ import { useLanguage } from '../context/LanguageContext';
 
 interface MyReceivedCodesModalProps {
   isOpen: boolean;
-  initialTab?: 'giveaways' | 'orders' | 'privates' | 'missions' | 'marketplace';
+  initialTab?: 'giveaways' | 'orders' | 'privates' | 'missions' | 'marketplace' | 'billing';
   onClose: () => void;
   onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
   onNavigateToMissions?: () => void;
@@ -49,8 +51,8 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
   onNavigateToMissions,
   onOpenAuth,
 }) => {
-  const { t } = useLanguage();
-  const [tab, setTab] = useState<'giveaways' | 'orders' | 'privates' | 'missions' | 'marketplace'>(initialTab);
+  const { t, language } = useLanguage();
+  const [tab, setTab] = useState<'giveaways' | 'orders' | 'privates' | 'missions' | 'marketplace' | 'billing'>(initialTab);
   const [copied, setCopied] = useState<string | null>(null);
   
   // Real-time state
@@ -64,6 +66,11 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
   // Marketplace Orders State (§6.3)
   const [marketplaceOrders, setMarketplaceOrders] = useState<any[]>([]);
   const [isLoadingMarketplace, setIsLoadingMarketplace] = useState<boolean>(false);
+
+  // Daily / Cycle Direct SePay Billing State
+  const [billingSubs, setBillingSubs] = useState<any[]>([]);
+  const [loadingBillingSubs, setLoadingBillingSubs] = useState<boolean>(false);
+  const [verifyingCycleId, setVerifyingCycleId] = useState<string | null>(null);
   const [reportingOrder, setReportingOrder] = useState<any>(null);
   const [reportReason, setReportReason] = useState<'not_working' | 'expired'>('not_working');
   const [reportNote, setReportNote] = useState<string>('');
@@ -162,6 +169,44 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
       }
     } catch {}
     setIsLoadingMarketplace(false);
+  };
+
+  const loadBillingSubscriptions = async () => {
+    const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
+    if (!token) return;
+    setLoadingBillingSubs(true);
+    try {
+      const res = await fetch('/api/billing/my-subscriptions', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok && data?.success && Array.isArray(data.subscriptions)) {
+        setBillingSubs(data.subscriptions);
+      }
+    } catch {}
+    setLoadingBillingSubs(false);
+  };
+
+  const handleVerifyBillingCycle = async (cycleId: string) => {
+    const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
+    if (!token || !cycleId) return;
+    setVerifyingCycleId(cycleId);
+    try {
+      const res = await fetch(`/api/billing/cycles/${encodeURIComponent(cycleId)}/verify-sepay`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok && data?.matched) {
+        onShowToast(t('buyerBilling.tabTitle'), t('buyerBilling.verifyMatched'), 'success');
+        loadBillingSubscriptions();
+      } else {
+        onShowToast(t('buyerBilling.tabTitle'), data?.message || t('buyerBilling.verifyPending'), 'info');
+      }
+    } finally {
+      setVerifyingCycleId(null);
+    }
   };
 
   const handleReportMarketplaceOrder = async (e: React.FormEvent) => {
@@ -396,6 +441,21 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
           >
             <Store className="w-3.5 h-3.5 text-purple-200" />
             <span>Sàn TMĐT ({marketplaceOrders.length})</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setTab('billing');
+              loadBillingSubscriptions();
+            }}
+            className={`shrink-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              tab === 'billing'
+                ? 'bg-[#ee4d2d] text-white shadow-md'
+                : 'bg-muted/60 text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <CalendarClock className="w-3.5 h-3.5" />
+            <span>{t('buyerBilling.tabTitle')} ({billingSubs.length})</span>
           </button>
 
           <button
@@ -971,6 +1031,109 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                           )}
                         </button>
                       </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {tab === 'billing' && (
+            <div className="space-y-3">
+              {loadingBillingSubs && billingSubs.length === 0 ? (
+                <div className="py-10 text-center text-xs text-muted-foreground">{t('common.loading')}</div>
+              ) : billingSubs.length === 0 ? (
+                <div className="py-10 text-center text-xs text-muted-foreground border border-dashed border-border rounded-2xl">
+                  {t('buyerBilling.emptyList')}
+                </div>
+              ) : (
+                billingSubs.map((sub) => {
+                  const cyc = sub.current_cycle;
+                  const isPaid = cyc?.status === 'PAID';
+                  const isOverdue = sub.status === 'OVERDUE_CUT_REQUIRED' || sub.status === 'SHOP_CONFIRMED_CUT' || cyc?.status === 'OVERDUE';
+                  return (
+                    <div key={sub.id} className="p-4 rounded-2xl bg-background/70 border border-border space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-foreground truncate">{sub.product_name || sub.product_id}</div>
+                          <div className="text-[11px] text-muted-foreground truncate">
+                            {sub.seller_name || 'Shop'} ·{' '}
+                            {formatCore(Number(sub.unit_price_core || 0), language)}
+                          </div>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${
+                            isOverdue
+                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                              : isPaid
+                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                              : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+                          }`}
+                        >
+                          {isOverdue
+                            ? t('buyerBilling.statusOverdue')
+                            : isPaid
+                            ? t('buyerBilling.statusPaid')
+                            : t('buyerBilling.statusPending')}
+                        </span>
+                      </div>
+
+                      {cyc && (
+                        <div className="p-3 rounded-xl bg-muted/40 border border-border/70 flex flex-col sm:flex-row gap-3 items-center justify-between">
+                          {cyc.qr_url && !isPaid && (
+                            <img
+                              src={cyc.qr_url}
+                              alt={cyc.invoice_memo_code}
+                              className="w-28 h-28 rounded-xl bg-white p-1 border border-border shrink-0"
+                            />
+                          )}
+                          <div className="flex-1 min-w-0 space-y-1.5 text-xs w-full">
+                            <div className="font-bold text-foreground">
+                              {t('buyerBilling.cycleAmount', {
+                                no: cyc.cycle_no,
+                                amount: formatCore(Number(cyc.amount_vnd || 0), language),
+                              })}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {t('buyerBilling.dueAtLabel')}{' '}
+                              <strong>
+                                {cyc.due_at
+                                  ? new Date(cyc.due_at).toLocaleString(language === 'en' ? 'en-US' : 'vi-VN')
+                                  : '—'}
+                              </strong>
+                            </div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[11px] text-muted-foreground">{t('buyerBilling.memoCodeLabel')}</span>
+                              <code className="px-2 py-0.5 rounded bg-background border border-border font-mono font-bold text-[#ee4d2d] text-[11px]">
+                                {cyc.invoice_memo_code}
+                              </code>
+                              <button
+                                type="button"
+                                onClick={() => handleCopy(cyc.invoice_memo_code)}
+                                className="p-1 rounded border border-border hover:bg-muted cursor-pointer"
+                                title={t('messaging.copyMessage')}
+                              >
+                                <Copy className="w-3 h-3" />
+                              </button>
+                            </div>
+                            {!isPaid && (
+                              <button
+                                type="button"
+                                disabled={verifyingCycleId === cyc.id}
+                                onClick={() => handleVerifyBillingCycle(cyc.id)}
+                                className="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                              >
+                                <RefreshCw className={`w-3 h-3 ${verifyingCycleId === cyc.id ? 'animate-spin' : ''}`} />
+                                <span>
+                                  {verifyingCycleId === cyc.id
+                                    ? t('buyerBilling.verifyingBtn')
+                                    : t('buyerBilling.verifyNowBtn')}
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })

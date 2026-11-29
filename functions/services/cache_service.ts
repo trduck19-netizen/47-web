@@ -143,7 +143,12 @@ export function shouldBumpCatalogEpoch(pathname: string, method: string): boolea
     p === '/api/seller/messages' ||
     p.startsWith('/api/seller/messages/') ||
     p === '/api/admin/messages' ||
-    p.startsWith('/api/admin/messages/')
+    p.startsWith('/api/admin/messages/') ||
+    p === '/api/billing' ||
+    p.startsWith('/api/billing/') ||
+    p === '/api/seller/billing' ||
+    p.startsWith('/api/seller/billing/') ||
+    p.startsWith('/api/cron/')
   ) {
     return false;
   }

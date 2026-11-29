@@ -145,14 +145,15 @@ async function main() {
   check('pathname_matches_seller_vi_en', isSellerPortalPathname('/seller') && isSellerPortalPathname('/en/seller') && !isSellerPortalPathname('/admin') && !isSellerPortalPathname('/store'), true);
   check('hash_parse_all_tabs', parseSellerPortalHash('#/sepay') === 'sepay' && parseSellerPortalHash('#/vouchers') === 'vouchers' && parseSellerPortalHash('#/api-keys') === 'api_keys' && parseSellerPortalHash('#/api_keys') === 'api_keys' && parseSellerPortalHash('#/orders') === 'orders' && parseSellerPortalHash('') === 'dashboard', true);
   check(
-    'hash_format_roundtrip_all_12_tabs',
-    ALL_SELLER_TABS.length === 12 &&
+    'hash_format_roundtrip_all_13_tabs',
+    ALL_SELLER_TABS.length === 13 &&
       ALL_SELLER_TABS.every((tab) => {
         const hash = formatSellerPortalHash(tab);
         const nonDashboardHasOwnHash = tab === 'dashboard' ? hash === '#/dashboard' : hash !== '#/dashboard';
         return nonDashboardHasOwnHash && parseSellerPortalHash(hash) === tab;
       }) &&
       formatSellerPortalHash('vouchers') === '#/vouchers' &&
+      formatSellerPortalHash('billing') === '#/billing' &&
       formatSellerPortalHash('messages') === '#/messages' &&
       formatSellerPortalHash('api_keys') === '#/api-keys',
     true
@@ -172,7 +173,7 @@ async function main() {
   // =========================================================================
   // PART 3: RBAC Sidebar Filtering (OWNER vs MANAGE_STOCK vs VIEW_ORDERS)
   // =========================================================================
-  check('rbac_owner_gets_all_12_tabs', getAllowedSellerPortalTabs('OWNER').length, 12);
+  check('rbac_owner_gets_all_13_tabs', getAllowedSellerPortalTabs('OWNER').length, 13);
   check(
     'rbac_manage_stock_hides_sensitive_tabs',
     isSellerTabAllowedForRole('products', 'MANAGE_STOCK') &&
@@ -180,6 +181,7 @@ async function main() {
       isSellerTabAllowedForRole('codes', 'MANAGE_STOCK') &&
       !isSellerTabAllowedForRole('messages', 'MANAGE_STOCK') &&
       !isSellerTabAllowedForRole('sepay', 'MANAGE_STOCK') &&
+      !isSellerTabAllowedForRole('billing', 'MANAGE_STOCK') &&
       !isSellerTabAllowedForRole('finance', 'MANAGE_STOCK') &&
       !isSellerTabAllowedForRole('api_keys', 'MANAGE_STOCK') &&
       !isSellerTabAllowedForRole('settings', 'MANAGE_STOCK'),
@@ -194,6 +196,7 @@ async function main() {
       !isSellerTabAllowedForRole('vouchers', 'VIEW_ORDERS') &&
       !isSellerTabAllowedForRole('codes', 'VIEW_ORDERS') &&
       !isSellerTabAllowedForRole('sepay', 'VIEW_ORDERS') &&
+      !isSellerTabAllowedForRole('billing', 'VIEW_ORDERS') &&
       !isSellerTabAllowedForRole('finance', 'VIEW_ORDERS'),
     true
   );

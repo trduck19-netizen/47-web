@@ -3,6 +3,7 @@ import { getMarketplaceConfig } from '../../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { syncAffiliatePriceAndStock } from '../../../services/seller_affiliate_service';
 import { bumpCatalogEpoch } from '../../../services/cache_service';
+import { validateProductBillingConfig } from '../../../services/billing_service';
 import {
   getSellerIndustryById,
   parseSafeJsonArray,
@@ -244,6 +245,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           })()
         : product.variants_json;
 
+    const billingCfg = await validateProductBillingConfig(env.DB, sellerId, body, newPrice, product);
+    if (!billingCfg.ok || !billingCfg.values) {
+      return new Response(
+        JSON.stringify({ success: false, error: billingCfg.error, code: billingCfg.code }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
     await env.DB
       .prepare(`
         UPDATE seller_products
@@ -272,6 +281,11 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             stock_quantity = COALESCE(?, stock_quantity),
             weight_grams = COALESCE(?, weight_grams),
             warehouse_address = COALESCE(?, warehouse_address),
+            billing_mode = ?,
+            billing_interval_hours = ?,
+            billing_unit_price_core = ?,
+            billing_deposit_core = ?,
+            billing_grace_minutes = ?,
             status = ?,
             updated_at = ?
         WHERE id = ?
@@ -306,6 +320,11 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         parsedStockQty !== undefined ? parsedStockQty : null,
         parsedWeight !== undefined ? parsedWeight : null,
         cleanWarehouse !== undefined ? cleanWarehouse : null,
+        billingCfg.values.billing_mode,
+        billingCfg.values.billing_interval_hours,
+        billingCfg.values.billing_unit_price_core,
+        billingCfg.values.billing_deposit_core,
+        billingCfg.values.billing_grace_minutes,
         newStatus,
         nowIso,
         productId

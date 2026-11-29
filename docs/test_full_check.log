@@ -1,6 +1,6 @@
 
 > universal-commerce-platform@1.0.0 test
-> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:e2e-wrangler-messages
+> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:e2e-wrangler-messages
 
 
 > universal-commerce-platform@1.0.0 test:icons
@@ -190,6 +190,7 @@ ALL 10/10 PRIMARY /api/products FIELDS VERIFIED VIA REAL HANDLER
 > universal-commerce-platform@1.0.0 test:seller-sepay
 > tsx scripts/tests/test_seller_direct_sepay.ts
 
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 {
   "suite": "test_seller_direct_sepay",
   "total": 30,
@@ -267,10 +268,27 @@ PASS | product_card_metadata_seller_slug_and_api_fallback_resolver | actual=true
 
 Summary: 20/20 PASS
 
+> universal-commerce-platform@1.0.0 test:daily-billing
+> tsx scripts/tests/test_daily_billing_sepay.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+PASS | catalog_epoch_excludes_billing_and_cron | actual=true | expected=true
+PASS | direct_sepay_required_before_enabling_daily_billing | actual=true | expected=true
+PASS | direct_sepay_enabled_allows_daily_billing | actual=true | expected=true
+PASS | order_enrolled_creates_active_subscription_and_cycle_1_paid | actual=true | expected=true
+PASS | reminder_window_mints_cycle_2_and_dispatches_due_soon_alert | actual=true | expected=true
+PASS | underpaid_transfer_rejected_and_alerts_mismatch | actual=true | expected=true
+PASS | direct_sepay_compact_memo_verifies_shop_receipt_and_notifies | actual=true | expected=true
+PASS | overdue_fires_cut_webhook_while_preserving_original_order | actual=true | expected=true
+PASS | ack_cut_and_late_payment_resumes_service | actual=true | expected=true
+PASS | seller_buyer_cron_endpoints_and_secret_masking | actual=true | expected=true
+
+Summary: 10/10 PASS
+
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T08:48:43.060Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T11:23:34.028Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200

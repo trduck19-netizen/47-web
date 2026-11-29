@@ -172,6 +172,9 @@ import * as sellerSepayPayDebtApi from './api/seller/sepay/pay-debt';
 import * as sellerSepayWebhookApi from './api/webhooks/sepay/seller/[sellerId]';
 import * as adminSellerSepayApi from './api/admin/seller-sepay/index';
 import * as messagesRouter from './api/messages/_router';
+import * as sellerBillingApi from './api/seller/billing/index';
+import * as buyerBillingApi from './api/billing/index';
+import * as cronBillingSweepApi from './api/cron/billing-sweep';
 import * as sellerFinanceIndexApi from './api/seller/finance/index';
 import * as sellerFinanceWithdrawApi from './api/seller/finance/withdraw';
 import * as sellerFinanceWithdrawalsApi from './api/seller/finance/withdrawals';
@@ -2823,6 +2826,21 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       if (pathname === '/api/admin/messages' || pathname.startsWith('/api/admin/messages/')) {
         const segs = pathname.replace(/^\/api\/admin\/messages\/?/, '').split('/').filter(Boolean);
         return await messagesRouter.handlePortalMessagingRequest('ADMIN', context as any, segs);
+      }
+
+      // Daily/Cycle Billing & Direct SePay Cut-Alert Engine (/api/seller/billing/*, /api/billing/*, /api/cron/billing-sweep)
+      if (pathname === '/api/seller/billing' || pathname.startsWith('/api/seller/billing/')) {
+        const segs = pathname.replace(/^\/api\/seller\/billing\/?/, '').split('/').filter(Boolean);
+        return await sellerBillingApi.handleSellerBillingRequest(context as any, segs);
+      }
+      if (pathname === '/api/billing' || pathname.startsWith('/api/billing/')) {
+        const segs = pathname.replace(/^\/api\/billing\/?/, '').split('/').filter(Boolean);
+        return await buyerBillingApi.handleBuyerBillingRequest(context as any, segs);
+      }
+      if (pathname === '/api/cron/billing-sweep') {
+        if (method === 'OPTIONS') return await cronBillingSweepApi.onRequestOptions(context as any);
+        if (method === 'POST') return await cronBillingSweepApi.onRequestPost(context as any);
+        return new Response('Method Not Allowed', { status: 405 });
       }
 
       // =========================================================================

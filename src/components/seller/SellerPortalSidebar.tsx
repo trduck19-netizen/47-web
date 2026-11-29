@@ -7,6 +7,7 @@ import {
   ShieldAlert,
   Wallet,
   QrCode,
+  CalendarClock,
   Link2,
   Key,
   Settings,
@@ -152,6 +153,11 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
           badgeCount: badges.sepayOpenExceptions > 0 ? badges.sepayOpenExceptions : undefined,
           badgeTone: 'danger',
           statusDot: badges.sepayLocked ? 'locked' : badges.sepayOnline ? 'online' : null,
+        },
+        {
+          id: 'billing',
+          labelKey: 'sellerPortal.sidebar.billing',
+          icon: CalendarClock,
         },
         {
           id: 'finance',

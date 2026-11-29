@@ -314,6 +314,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         actor: buyer.username || buyer.email || 'buyer_core_wallet',
         reason: holdNote,
       });
+
+      try {
+        const { enrollPaidOrderIntoDailyBillingIfApplicable } = await import('../../../../services/billing_service');
+        await enrollPaidOrderIntoDailyBillingIfApplicable(env.DB, co, null);
+      } catch {}
     }
 
     // Ghi audit log

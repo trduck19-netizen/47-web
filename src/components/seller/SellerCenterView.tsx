@@ -59,6 +59,7 @@ import type { SellerPortalConfigData, SellerPortalTabId, SellerSubRole } from '.
 import type { SellerSepayTopbarSummary } from './SellerPortalTopbar';
 
 const SellerMessagesTab = lazyWithRetry(() => import('./SellerMessagesTab'));
+const SellerDailyBillingManager = lazyWithRetry(() => import('./SellerDailyBillingManager'));
 
 export interface SellerPortalContextSnapshot {
   loading: boolean;
@@ -3005,6 +3006,21 @@ const data = await res.json();`}
           getHeaders={getHeaders}
           onRefreshSeller={fetchSellerInfo}
         />
+      )}
+
+      {activeTab === 'billing' && (
+        <Suspense
+          fallback={
+            <div className="p-8 rounded-2xl bg-card border border-border text-center text-xs text-muted-foreground">
+              {t('common.loading')}
+            </div>
+          }
+        >
+          <SellerDailyBillingManager
+            getHeaders={getHeaders}
+            onNavigateTab={(nextTab: 'sepay' | 'affiliate') => setActiveTab(nextTab)}
+          />
+        </Suspense>
       )}
 
       {activeTab === 'affiliate' && (

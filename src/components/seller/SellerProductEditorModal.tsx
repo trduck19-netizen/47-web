@@ -21,6 +21,7 @@ import {
   type ProductSpecItem,
   type ProductVariantItem,
 } from '../../config/sellerIndustries';
+import { useBrand } from '../../context/BrandContext';
 import { SellerProductGalleryUploader } from './SellerProductGalleryUploader';
 
 interface SellerProductEditorModalProps {
@@ -45,6 +46,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   onSaved,
 }) => {
   const { t, language } = useLanguage();
+  const { brand } = useBrand();
   const isEn = language === 'en';
   const dialogRef = useRef<HTMLDialogElement>(null);
   const isEditMode = Boolean(editingProduct?.id);
@@ -72,6 +74,11 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   const [lowStockThreshold, setLowStockThreshold] = useState<number>(2);
   const [webhookUrl, setWebhookUrl] = useState<string>('');
   const [buyerNotePrompt, setBuyerNotePrompt] = useState<string>('');
+  const [billingMode, setBillingMode] = useState<'ONE_TIME' | 'PREPAID_CYCLE' | 'POSTPAID_DAILY'>('ONE_TIME');
+  const [billingIntervalHours, setBillingIntervalHours] = useState<string>('24');
+  const [billingUnitPriceCore, setBillingUnitPriceCore] = useState<string>('');
+  const [billingGraceMinutes, setBillingGraceMinutes] = useState<string>('60');
+  const [billingDepositCore, setBillingDepositCore] = useState<string>('0');
 
   const [variants, setVariants] = useState<ProductVariantItem[]>([]);
   const [specs, setSpecs] = useState<ProductSpecItem[]>([]);
@@ -137,6 +144,13 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setLowStockThreshold(Number(p.low_stock_threshold || 2));
       setWebhookUrl(p.webhook_url || '');
       setBuyerNotePrompt(p.buyer_note_prompt || '');
+      setBillingMode(
+        p.billing_mode === 'PREPAID_CYCLE' || p.billing_mode === 'POSTPAID_DAILY' ? p.billing_mode : 'ONE_TIME'
+      );
+      setBillingIntervalHours(String(p.billing_interval_hours || 24));
+      setBillingUnitPriceCore(p.billing_unit_price_core ? String(p.billing_unit_price_core) : '');
+      setBillingGraceMinutes(String(p.billing_grace_minutes || 60));
+      setBillingDepositCore(String(p.billing_deposit_core || 0));
 
       const parsedVars = Array.isArray(p.variants)
         ? p.variants
@@ -171,6 +185,11 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setLowStockThreshold(2);
       setWebhookUrl('');
       setBuyerNotePrompt('');
+      setBillingMode('ONE_TIME');
+      setBillingIntervalHours('24');
+      setBillingUnitPriceCore('');
+      setBillingGraceMinutes('60');
+      setBillingDepositCore('0');
       setVariants([]);
       setSpecs([]);
     }
@@ -260,6 +279,11 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
         specs: cleanSpecs,
         variants: cleanVars,
         buyer_note_prompt: buyerNotePrompt.trim() || null,
+        billing_mode: billingMode,
+        billing_interval_hours: Math.max(1, parseInt(billingIntervalHours, 10) || 24),
+        billing_unit_price_core: billingUnitPriceCore ? parseInt(billingUnitPriceCore, 10) : null,
+        billing_grace_minutes: Math.max(5, parseInt(billingGraceMinutes, 10) || 60),
+        billing_deposit_core: Math.max(0, parseInt(billingDepositCore, 10) || 0),
       };
 
       if (fulfillmentMode === 'SHIPPING') {
@@ -840,6 +864,86 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                     </div>
                   )}
                 </div>
+              )}
+            </div>
+
+            {/* 5. Daily / Cycle Billing (Direct SePay Required) */}
+            <div className="p-4 rounded-2xl bg-muted/30 border border-border/80 space-y-3 text-xs">
+              <div className="font-bold text-foreground uppercase tracking-wide flex items-center justify-between gap-2">
+                <span>{t('sellerBilling.editorBillingTitle')}</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">{t('sellerBilling.editorBillingModeLabel')}</label>
+                  <select
+                    value={billingMode}
+                    onChange={(e) => setBillingMode(e.target.value as 'ONE_TIME' | 'PREPAID_CYCLE' | 'POSTPAID_DAILY')}
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                  >
+                    <option value="ONE_TIME">{t('sellerBilling.editorBillingOneTime')}</option>
+                    <option value="PREPAID_CYCLE">{t('sellerBilling.editorBillingPrepaid')}</option>
+                    <option value="POSTPAID_DAILY">{t('sellerBilling.editorBillingPostpaid')}</option>
+                  </select>
+                </div>
+                {billingMode !== 'ONE_TIME' && (
+                  <div>
+                    <label className="block font-semibold mb-1">{t('sellerBilling.editorBillingIntervalLabel')}</label>
+                    <select
+                      value={billingIntervalHours}
+                      onChange={(e) => setBillingIntervalHours(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                    >
+                      <option value="24">24h (1 {t('sellerProductEditor.daysUnit')})</option>
+                      <option value="72">72h (3 {t('sellerProductEditor.daysUnit')})</option>
+                      <option value="168">168h (7 {t('sellerProductEditor.daysUnit')})</option>
+                      <option value="720">720h (30 {t('sellerProductEditor.daysUnit')})</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {billingMode !== 'ONE_TIME' && (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">
+                        {t('sellerBilling.editorBillingUnitPriceLabel', { coreUnit: brand.coreUnitName })}
+                      </label>
+                      <input
+                        type="number"
+                        min={1000}
+                        value={billingUnitPriceCore}
+                        onChange={(e) => setBillingUnitPriceCore(e.target.value)}
+                        placeholder={priceCore || '50000'}
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">{t('sellerBilling.editorBillingGraceLabel')}</label>
+                      <input
+                        type="number"
+                        min={5}
+                        max={4320}
+                        value={billingGraceMinutes}
+                        onChange={(e) => setBillingGraceMinutes(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">{t('sellerBilling.editorBillingDepositLabel')}</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={billingDepositCore}
+                        onChange={(e) => setBillingDepositCore(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+                    {t('sellerBilling.editorBillingSepayNote')}
+                  </p>
+                </>
               )}
             </div>
           </div>

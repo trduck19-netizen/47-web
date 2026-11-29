@@ -55,6 +55,7 @@ const IN_SCOPE_UI_FILES = [
   'src/components/chat/MessagesCenterView.tsx',
   'src/components/chat/QuickChatWidget.tsx',
   'src/components/seller/SellerMessagesTab.tsx',
+  'src/components/seller/SellerDailyBillingManager.tsx',
   'src/admin/modules/MessagesModule.tsx',
 ];
 

@@ -617,6 +617,22 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       <span>{t('productDetailModal.resoldBy', { seller: (product as any).store_name || (product as any).seller_name || 'Shop', supplier: (product as any).supplier_name })}</span>
                     </span>
                   )}
+                  {((product as any).billing_mode === 'PREPAID_CYCLE' || (product as any).billing_mode === 'POSTPAID_DAILY') && (
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-50 dark:bg-orange-500/15 text-[#d73211] dark:text-orange-300 text-[10px] font-bold border border-orange-200 dark:border-orange-500/30"
+                      title={t('buyerBilling.productHint', {
+                        hours: Number((product as any).billing_interval_hours || 24),
+                        grace: Number((product as any).billing_grace_minutes || 60),
+                      })}
+                    >
+                      <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        {(product as any).billing_mode === 'POSTPAID_DAILY'
+                          ? t('buyerBilling.productBadgePostpaid')
+                          : t('buyerBilling.productBadgePrepaid')}
+                      </span>
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

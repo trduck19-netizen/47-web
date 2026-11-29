@@ -7,6 +7,26 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-11-29]
 
+### 508. Hệ Thống Thu Tiền Theo Ngày / Chu Kỳ Vào Thẳng STK Shop (`Direct SePay` `SUB-QR-...`, Linh Hoạt `PREPAID_CYCLE` / `POSTPAID_DAILY`, Cảnh Báo Đa Kênh + HMAC Webhook Chủ Động Cắt Dịch Vụ) (29/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Triển khai theo Implementation Plan đã duyệt (`ke_hoach_trien_khai_thu_tien_theo_ngay_sepay_29_11.md`): cho phép gian hàng bán dịch vụ bảo hành/thuê theo ngày ("dùng ngày nào thanh toán ngày đó") thu tiền thẳng vào STK Shop, Sàn tự động xác minh tiền về qua `Direct SePay` và phát cảnh báo + Webhook HMAC để Shop chủ động cắt dịch vụ ngay khi quá hạn (giữ nguyên vẹn đơn gốc `seller_orders` & Tủ mã).
+- **Giải pháp áp dụng (Solution)**:
+  1. *CSDL D1 Migration `0060_seller_daily_billing_v1` (`functions/services/d1_service.ts`)*:
+     - Mở rộng `seller_products` thêm `billing_mode` (`ONE_TIME` | `PREPAID_CYCLE` | `POSTPAID_DAILY`), `billing_interval_hours`, `billing_unit_price_core`, `billing_deposit_core`, `billing_grace_minutes` (kèm cold guard trong `ensureMarketplaceSchema`).
+     - Tạo 4 bảng mới: `seller_billing_subscriptions`, `seller_billing_cycles` (mã duy nhất `SUB-QR-...`), `seller_billing_alert_settings`, `seller_billing_alert_logs` và 4 index.
+  2. *Lõi Đối Soát SePay & Cảnh Báo Đa Kênh (`functions/services/billing_service.ts`, `seller_sepay_service.ts`, `webhooks/sepay/seller/[sellerId].ts`)*:
+     - `settleDirectSepayTransfer` bắt mã `SUB-QR-...` / `SUBQR...`, gọi `settleSubscriptionCycleFromSepay` khớp STK & số tiền (xử lý `UNDERPAID`, `ACCOUNT_MISMATCH`, `DUPLICATE_PAYMENT`, tự động gia hạn + `billing.service_resumed` khi khách trả bù).
+     - `evaluateAndSweepBillingState` sinh kỳ tự động, chạy **chống cắt oan** qua `fetchSepayRecentTransactions` (API Token chỉ-xem của Shop) trước khi chốt `OVERDUE_CUT_REQUIRED`, rồi điều phối 4 kênh (`inApp`, `chat` `SELLER_ADMIN`, `telegram` `sendTelegramApiMessage`, `webhook` HMAC-SHA256 `dispatchSupplierFulfillmentWebhook` với `action: "CUT_SERVICE"`).
+  3. *API Routes, Cron Fail-Closed & Nối Đơn (`functions/api/seller/billing/index.ts`, `functions/api/billing/index.ts`, `functions/api/cron/billing-sweep.ts`, `_worker.ts`, `cache_service.ts`, `multi.ts`, `pay-core.ts`, `seller/products/*`)*:
+     - Thêm `POST /api/cron/billing-sweep` bảo vệ bằng `CRON_SECRET` (`503` Fail-Closed nếu thiếu/ngắn, `401` sai secret), `validateProductBillingConfig` bắt buộc `Direct SePay` đang bật trước khi mở bán thu tiền ngày, và `enrollPaidOrderIntoDailyBillingIfApplicable` nối đơn hoàn tất.
+  4. *Giao Diện Seller & Khách Hàng Song Ngữ VI/EN (`SellerDailyBillingManager.tsx`, `SellerPortalSidebar.tsx`, `sellerPortalTheme.ts`, `SellerCenterView.tsx`, `SellerProductEditorModal.tsx`, `ProductDetailModal.tsx`, `MyReceivedCodesModal.tsx`, `vi.json`, `en.json`, `test_daily_billing_sepay.ts`, `test_seller_portal_standalone.ts`, `test_intershop_affiliate.ts`)*:
+     - Thêm tab `#/billing` lazy-loaded (`ALL_SELLER_TABS` 12 → 13) chuẩn Rule 9 `table-fixed w-full`, form tùy chỉnh 4 kênh & 5 nhóm sự kiện + test alert 1 chạm; tab **Dịch vụ định kỳ** cho Khách xem VietQR & nút **Tôi đã chuyển khoản — Kiểm tra ngay**.
+- **Kiểm thử & Đo lường thực tế**:
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.492` B): **`44/44 PASSED`**, `0` chuỗi cứng.
+  - `tsc` (`docs/tsc_full_check.log`, `241.211` B): `hp=0`, `TSC_TOTAL_ERRS=1652` (**`0` lỗi mới** trên toàn repo & `0` lỗi trong toàn bộ tệp mới/sửa).
+  - `npm run build` (`docs/build_success.log`, `21.520` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `_worker.js 7.25 MB`, `dist/ 69.74 MB`).
+  - `npm test` (`docs/test_full_check.log`, `13.438` B): **`exit 0` (12/12 suite PASS: `icons 12/12`, `products 10/10`, `suppliers 118/118`, `sync-epoch 93/93`, `intershop 21/21`, `seller-sepay 30/30`, `seller-portal 40/40`, `brand 12/12`, `seller-10img 18/18`, `messaging 20/20`, `daily-billing 10/10`, `e2e-wrangler-messages 14/14`)**; `docs/rule10_scan.log` (`126` B): `TOTAL_VIOLATIONS=0`.
+
 ### 507. Clickable Thẻ Sản Phẩm Trong Tin Nhắn (Mở Ngay Mua Hàng + Fallback `seller_products`) & Làm Nổi Bật Danh Sách Hội Thoại Ở Kênh `Tất Cả` Trên 3 Cổng (29/11/2026)
 - **Nguyên nhân gốc rễ (Root Cause)**:
   - Thẻ `meta.product` trong [`ChatThreadPane.tsx`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/src/components/chat/ChatThreadPane.tsx) và danh sách *"Sản phẩm của Shop"* trong [`ConversationContextPanel.tsx`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/src/components/chat/ConversationContextPanel.tsx) chỉ render `<div>` tĩnh, đồng thời `GET /api/products/:id` mới truy vấn bảng `products` mà chưa fallback sang `seller_products`.
@@ -358,23 +378,5 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
      - Đính chính dòng 16 mục `488` (`pageSize=24` giữ nguyên từ `a1c39a3`), thêm `.gitattributes` (`docs/*.log text eol=lf`), bổ sung `ISSUE-341` (bẫy Proxy `LanguageContext`, đính chính dương tính giả `sellerApiKeys.noKeys`, giới hạn guard/`data.error`), và gộp toàn bộ 5 file log chuẩn LF ngay trong cùng commit code.
 - **Kiểm thử tự động**:
   - `npm test`: `225/225 PASS` (`docs/test_full_check.log`); `npm run check:i18n`: `23/23 PASSED` (`docs/i18n_full_check.log`); `tsc`: `homepage_exit=0` (`HOMEPAGE_TSC_OK`), tổng `1717` lỗi (`0` lỗi mới vs `a779653`, `0` `TS6133` mới vs `75fa59b` — `docs/tsc_full_check.log`); Rule 10: `ZERO_RULE10_VIOLATIONS` (`docs/rule10_scan.log`).
-
-### 488. Đồng Bộ Giao Diện `UniversalMallView` & Cụm Thương Mại Chuẩn Shopee (Header Mobile 390px, Flash Sale, Cards, Store, Detail, Cart, Checkout & Song Ngữ VI/EN) (27/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Khắc phục triệt để các lỗi phát hiện qua kiểm toán trực quan Shopee trên live (`https://universal-mall-shop.pages.dev/`, cả VI `/` & EN `/en/`, desktop `1280×800` & mobile `390×844`, nền sáng): 3 khóa i18n thô trên topbar (`notifications`, `support`, `login`), header mobile 390px bị cắt giỏ hàng và bóp thanh tìm kiếm xuống 24px, thanh thông báo tràn ngang và ngắt chữ giữa từ, thanh cuộn xám hiện trên subnav mobile, va chạm z-index modal, 6 ảnh `/game_icons/test-game.webp` trả HTTP 404, lỗi tương phản nền sáng ở `StoreView` / `ProductDetailModal` / `ProductCheckoutModal`, và chuẩn hóa toàn bộ hành trình mua sắm theo ngôn ngữ thiết kế Shopee `#ee4d2d`.
-- **Giải pháp áp dụng (Solution — 12 tệp code, `+2130/-1584`)**:
-  1. *Shell, Header, Flash Sale, Footer, CSS & I18N (`UniversalMallView.tsx`, `MallGuaranteeModal.tsx`, `MallSupportModal.tsx`, `src/locales/vi.json`, `src/locales/en.json`, `src/index.css`, `index.html`)*:
-     - Bổ sung đối xứng các khóa còn thiếu (`nav.notifications`, `nav.support`, `nav.login`, `mall.services.freeshipXtra`, `mall.flashSale.*`, `mall.products.*`, `mall.footer.*`, `mall.guaranteeModal.*`, `mall.supportModal.*`, `mall.toasts.*`), cập nhật `header.portalSubtitle` bỏ nhãn kho giftcode cũ; xác minh đối xứng từ điển `2.093 / 2.093` khóa (`0` lệch).
-     - Thiết kế lại header mobile 2 tầng gọn trong `390px` (Logo + Yêu thích + Giỏ hàng vừa khung nhìn; thanh tìm kiếm Shopee rộng 100%), thanh thông báo không dính & chống tràn (`min-w-0 flex-1`, badge `whitespace-nowrap`), phân tầng z-index chuẩn (sticky header & nút đổi theme `z-30` dưới modal `z-[110]` kèm `role="dialog" aria-modal="true"`, bấm nền ngoài & `Escape` để đóng, `overscroll-contain`), sửa hero scrim + side banner `md:grid-rows-2 h-full`, thêm shortcut thứ 8 `Freeship Xtra`, chuẩn hóa Flash Sale (hộp đếm ngược đen, cờ `-XX%` vàng, thanh tiến độ cam đỏ, chặn 404 `/game_icons/test-game.webp` → `/package-placeholder.svg`), phân trang `pageSize=24` (giữ nguyên từ `a1c39a3`, chỉ cập nhật biểu thức hiển thị số mục theo biến `pageSize`), và đồng bộ Footer 5 cột Shopee (VietQR/SePay/Core Wallet/COD & GHTK/GHN/Viettel Post).
-     - Sửa `src/index.css` loại trừ `.scrollbar-none` khỏi luật `.overflow-x-auto` mobile, thêm `scroll-padding-top: 120px`, hiệu ứng đổ bóng sticky header và modal scroll containment; chuyển preloader `index.html` sang phong cách sáng `PINE MALL` và gỡ script migrate storage lặp 4 lần.
-  2. *Cụm Thương Mại & Tương Phản Nền Sáng (`ProductCard.tsx`, `StoreView.tsx`, `ProductDetailModal.tsx`, `CartDrawerModal.tsx`, `ProductCheckoutModal.tsx`)*:
-     - Chuẩn hóa `ProductCard` (`<article>`, ruy-băng Mall `#d0011b`, cờ giảm giá `#ffe97a`/`#ee4d2d`, dải `FREESHIP XTRA`/`Instant 0s`, thanh hover `Tìm sản phẩm tương tự` / `Find Similar`, chặn 404 `/game_icons/test-game.webp`).
-     - Khắc phục toàn bộ lỗi tương phản nền sáng (`text-slate-300`, `text-amber-300`, `text-indigo-300`, `text-rose-300`, `text-emerald-400`, `text-primary-light`, `bg-slate-900/80`) tại `StoreView`, `ProductDetailModal`, và `ProductCheckoutModal` (gồm cả khung đếm ngược VietQR & nội dung chuyển khoản); sửa thiếu import `AlertCircle`, xóa import trùng `ExternalLink`, và sửa biến `effectivePrice` chưa định nghĩa ở nhánh `!user`.
-     - Nâng cấp `CartDrawerModal` dạng ngăn kéo trượt cạnh phải trên desktop / bottom sheet trên mobile với màu nhấn `#ee4d2d`, hỗ trợ đóng bằng nền ngoài / `Escape` / `overscroll-contain`, và Việt/Anh hóa toàn bộ chuỗi từng ghi cứng.
-- **Kiểm thử tự động trước commit code**:
-  - `npm test`: `225/225 PASS` (`12` icons + `10` products + `112` suppliers + `71` sync-epoch + `20` intershop — `docs/test_full_check.log`).
-  - `npm run check:i18n`: `22/22 PASSED`, `0` chuỗi tiếng Việt ghi cứng (`docs/i18n_full_check.log`); đối xứng từ điển `vi.json` / `en.json` đạt `2.093 / 2.093` khóa (`0` thiếu).
-  - `tsc`: `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `tsconfig.json` tổng `1.717` lỗi (`full_tsc_exit=2`, giảm `9` lỗi so với baseline `1.726` tại `1515b7e`, `0` lỗi mới vs `1515b7e`), `TS6133` giảm `485 → 483` (`0` `TS6133` mới so với baseline `529` tại `75fa59b` — `docs/tsc_full_check.log`).
-  - Rule 10 security scan: `0` vi phạm (`ZERO_RULE10_VIOLATIONS` — `docs/rule10_scan.log`).
 
 ## [2026-11-26]

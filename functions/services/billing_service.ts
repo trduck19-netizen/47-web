@@ -1,0 +1,1507 @@
+/**
+ * Seller Daily / Cycle Billing & Multi-Channel Cut Alert Service
+ * - Verifies incoming buyer payments straight into Seller bank accounts via Direct SePay (SUB-QR-...)
+ * - Supports both PREPAID_CYCLE and POSTPAID_DAILY per product
+ * - NEVER modifies original seller_orders or hides vault records; dispatches alerts + HMAC Webhooks
+ *   so the Seller/Shop server cuts service immediately when overdue.
+ */
+import { ensureSchemaUpgrades } from './d1_service';
+import { sendTelegramApiMessage } from './telegram_service';
+import { dispatchSupplierFulfillmentWebhook } from './supplier_connector_service';
+import {
+  type DirectSepaySettleResult,
+  SellerSepayConfigError,
+  SellerSepayConfigRow,
+  buildSepayQrUrl,
+  decryptSellerSepayToken,
+  encryptSellerSepayToken,
+  ensureSellerSepaySchema,
+  fetchSepayRecentTransactions,
+  maskSecretPrefix,
+} from './seller_sepay_service';
+
+export type ProductBillingMode = 'ONE_TIME' | 'PREPAID_CYCLE' | 'POSTPAID_DAILY';
+
+export type BillingEventType =
+  | 'payment_verified'
+  | 'payment_mismatch'
+  | 'cycle_expiring_soon'
+  | 'overdue_cut_required'
+  | 'sepay_gateway_issue'
+  | 'service_resumed';
+
+export interface BillingAlertChannels {
+  inApp: boolean;
+  chat: boolean;
+  telegram: boolean;
+  webhook: boolean;
+}
+
+export interface BillingAlertEvents {
+  payment_verified: boolean;
+  payment_mismatch: boolean;
+  cycle_expiring_soon: boolean;
+  overdue_cut_required: boolean;
+  sepay_gateway_issue: boolean;
+}
+
+export interface SellerBillingAlertSettingsView {
+  seller_id: string;
+  channels: BillingAlertChannels;
+  events: BillingAlertEvents;
+  telegram_chat_id: string;
+  has_telegram_bot_token: boolean;
+  telegram_bot_token_prefix: string;
+  webhook_ids: string[];
+  default_grace_minutes: number;
+  default_remind_before_minutes: number;
+  postpaid_max_unpaid_cycles: number;
+  cooldown_minutes: number;
+  updated_at?: string;
+}
+
+let billingSchemaEnsured = false;
+let billingSchemaInflight: Promise<void> | null = null;
+
+export function resetBillingSchemaReadyForTests(): void {
+  billingSchemaEnsured = false;
+  billingSchemaInflight = null;
+}
+
+export async function ensureBillingSchemaReady(db: D1Database): Promise<void> {
+  if (billingSchemaEnsured) return;
+  if (billingSchemaInflight) return billingSchemaInflight;
+
+  billingSchemaInflight = (async () => {
+    try {
+      const fastCheck = await db
+        .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_billing_subscriptions' LIMIT 1")
+        .first<any>()
+        .catch(() => null);
+      if (fastCheck) {
+        const colCheck = await db
+          .prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'billing_mode' LIMIT 1")
+          .first<any>()
+          .catch(() => null);
+        if (colCheck) {
+          billingSchemaEnsured = true;
+          return;
+        }
+      }
+      await ensureSchemaUpgrades(db);
+      const afterCheck = await db
+        .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_billing_subscriptions' LIMIT 1")
+        .first<any>()
+        .catch(() => null);
+      if (afterCheck) {
+        billingSchemaEnsured = true;
+      }
+    } finally {
+      billingSchemaInflight = null;
+    }
+  })();
+
+  return billingSchemaInflight;
+}
+
+export function normalizeProductBillingMode(raw?: string | null): ProductBillingMode {
+  const upper = String(raw || 'ONE_TIME').trim().toUpperCase();
+  if (upper === 'PREPAID_CYCLE') return 'PREPAID_CYCLE';
+  if (upper === 'POSTPAID_DAILY') return 'POSTPAID_DAILY';
+  return 'ONE_TIME';
+}
+
+function generateId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function generateCycleMemoCode(): string {
+  const bytes = new Uint8Array(5);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 5; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  const hex = Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  return `SUB-QR-${hex}`;
+}
+
+export function addHoursIso(baseIso: string, hours: number): string {
+  const ms = Date.parse(baseIso);
+  const start = Number.isFinite(ms) ? ms : Date.now();
+  return new Date(start + Math.max(1, hours) * 3600 * 1000).toISOString();
+}
+
+export function addMinutesIso(baseIso: string, minutes: number): string {
+  const ms = Date.parse(baseIso);
+  const start = Number.isFinite(ms) ? ms : Date.now();
+  return new Date(start + Math.max(0, minutes) * 60 * 1000).toISOString();
+}
+
+const DEFAULT_CHANNELS: BillingAlertChannels = {
+  inApp: true,
+  chat: true,
+  telegram: false,
+  webhook: true,
+};
+
+const DEFAULT_EVENTS: BillingAlertEvents = {
+  payment_verified: true,
+  payment_mismatch: true,
+  cycle_expiring_soon: true,
+  overdue_cut_required: true,
+  sepay_gateway_issue: true,
+};
+
+function parseJsonSafe<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return { ...fallback, ...parsed };
+    }
+  } catch {}
+  return fallback;
+}
+
+export async function getSellerBillingAlertSettings(
+  db: D1Database,
+  sellerId: string
+): Promise<SellerBillingAlertSettingsView> {
+  await ensureBillingSchemaReady(db);
+  const row = await db
+    .prepare('SELECT * FROM seller_billing_alert_settings WHERE seller_id = ? LIMIT 1')
+    .bind(sellerId)
+    .first<any>();
+
+  let webhookIds: string[] = [];
+  if (row?.webhook_ids_json) {
+    try {
+      const parsed = JSON.parse(row.webhook_ids_json);
+      if (Array.isArray(parsed)) webhookIds = parsed.map(String).filter(Boolean);
+    } catch {}
+  }
+
+  return {
+    seller_id: sellerId,
+    channels: parseJsonSafe<BillingAlertChannels>(row?.channels_json, DEFAULT_CHANNELS),
+    events: parseJsonSafe<BillingAlertEvents>(row?.events_json, DEFAULT_EVENTS),
+    telegram_chat_id: String(row?.telegram_chat_id || ''),
+    has_telegram_bot_token: Boolean(row?.telegram_bot_token_encrypted),
+    telegram_bot_token_prefix: row?.telegram_bot_token_encrypted ? 'tg_bot_••••••••••••' : '',
+    webhook_ids: webhookIds,
+    default_grace_minutes: Math.max(5, Math.min(4320, Number(row?.default_grace_minutes ?? 60))),
+    default_remind_before_minutes: Math.max(5, Math.min(2880, Number(row?.default_remind_before_minutes ?? 120))),
+    postpaid_max_unpaid_cycles: Math.max(1, Math.min(30, Number(row?.postpaid_max_unpaid_cycles ?? 1))),
+    cooldown_minutes: Math.max(1, Math.min(1440, Number(row?.cooldown_minutes ?? 30))),
+    updated_at: row?.updated_at,
+  };
+}
+
+export async function updateSellerBillingAlertSettings(
+  db: D1Database,
+  env: { MARKETPLACE_CODE_KEY?: string },
+  sellerId: string,
+  input: {
+    channels?: Partial<BillingAlertChannels>;
+    events?: Partial<BillingAlertEvents>;
+    telegram_chat_id?: string;
+    telegram_bot_token?: string;
+    clear_telegram_bot_token?: boolean;
+    webhook_ids?: string[];
+    default_grace_minutes?: number;
+    default_remind_before_minutes?: number;
+    postpaid_max_unpaid_cycles?: number;
+    cooldown_minutes?: number;
+  }
+): Promise<SellerBillingAlertSettingsView> {
+  await ensureBillingSchemaReady(db);
+  const existingRow = await db
+    .prepare('SELECT * FROM seller_billing_alert_settings WHERE seller_id = ? LIMIT 1')
+    .bind(sellerId)
+    .first<any>();
+
+  const cur = await getSellerBillingAlertSettings(db, sellerId);
+  const channels: BillingAlertChannels = {
+    inApp: input.channels?.inApp ?? cur.channels.inApp,
+    chat: input.channels?.chat ?? cur.channels.chat,
+    telegram: input.channels?.telegram ?? cur.channels.telegram,
+    webhook: input.channels?.webhook ?? cur.channels.webhook,
+  };
+  const events: BillingAlertEvents = {
+    payment_verified: input.events?.payment_verified ?? cur.events.payment_verified,
+    payment_mismatch: input.events?.payment_mismatch ?? cur.events.payment_mismatch,
+    cycle_expiring_soon: input.events?.cycle_expiring_soon ?? cur.events.cycle_expiring_soon,
+    overdue_cut_required: input.events?.overdue_cut_required ?? cur.events.overdue_cut_required,
+    sepay_gateway_issue: input.events?.sepay_gateway_issue ?? cur.events.sepay_gateway_issue,
+  };
+
+  let botTokenEnc = existingRow?.telegram_bot_token_encrypted || null;
+  if (input.clear_telegram_bot_token) {
+    botTokenEnc = null;
+  } else if (typeof input.telegram_bot_token === 'string' && input.telegram_bot_token.trim()) {
+    // Reuses AES-256-GCM Fail-Closed encryption from seller_sepay_service
+    botTokenEnc = await encryptSellerSepayToken(input.telegram_bot_token.trim(), env.MARKETPLACE_CODE_KEY);
+  }
+
+  const tgChatId = input.telegram_chat_id !== undefined ? String(input.telegram_chat_id).trim() : cur.telegram_chat_id;
+  const webhookIds = Array.isArray(input.webhook_ids) ? input.webhook_ids.map(String).filter(Boolean) : cur.webhook_ids;
+  const graceMinutes = Math.max(5, Math.min(4320, Math.round(Number(input.default_grace_minutes ?? cur.default_grace_minutes))));
+  const remindMinutes = Math.max(5, Math.min(2880, Math.round(Number(input.default_remind_before_minutes ?? cur.default_remind_before_minutes))));
+  const postpaidMax = Math.max(1, Math.min(30, Math.round(Number(input.postpaid_max_unpaid_cycles ?? cur.postpaid_max_unpaid_cycles))));
+  const cooldown = Math.max(1, Math.min(1440, Math.round(Number(input.cooldown_minutes ?? cur.cooldown_minutes))));
+  const nowIso = new Date().toISOString();
+
+  await db
+    .prepare(`
+      INSERT INTO seller_billing_alert_settings (
+        seller_id, channels_json, events_json, telegram_chat_id, telegram_bot_token_encrypted,
+        webhook_ids_json, default_grace_minutes, default_remind_before_minutes,
+        postpaid_max_unpaid_cycles, cooldown_minutes, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(seller_id) DO UPDATE SET
+        channels_json = excluded.channels_json,
+        events_json = excluded.events_json,
+        telegram_chat_id = excluded.telegram_chat_id,
+        telegram_bot_token_encrypted = excluded.telegram_bot_token_encrypted,
+        webhook_ids_json = excluded.webhook_ids_json,
+        default_grace_minutes = excluded.default_grace_minutes,
+        default_remind_before_minutes = excluded.default_remind_before_minutes,
+        postpaid_max_unpaid_cycles = excluded.postpaid_max_unpaid_cycles,
+        cooldown_minutes = excluded.cooldown_minutes,
+        updated_at = excluded.updated_at
+    `)
+    .bind(
+      sellerId,
+      JSON.stringify(channels),
+      JSON.stringify(events),
+      tgChatId || null,
+      botTokenEnc,
+      JSON.stringify(webhookIds),
+      graceMinutes,
+      remindMinutes,
+      postpaidMax,
+      cooldown,
+      nowIso
+    )
+    .run();
+
+  return await getSellerBillingAlertSettings(db, sellerId);
+}
+
+/**
+ * Post a concise system alert message into Shop <-> Admin thread if Seller already has one or open one cleanly.
+ */
+async function postBillingChatNotice(db: D1Database, sellerId: string, bodyText: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const convKey = `SELLER_ADMIN:${sellerId}`;
+    let conv = await db
+      .prepare('SELECT id, seller_unread_count FROM chat_conversations WHERE participant_key = ? LIMIT 1')
+      .bind(convKey)
+      .first<{ id: string; seller_unread_count: number }>();
+    const nowIso = new Date().toISOString();
+    if (!conv) {
+      const seller = await db.prepare('SELECT name FROM sellers WHERE id = ? LIMIT 1').bind(sellerId).first<{ name?: string }>();
+      const newConvId = generateId('conv');
+      await db
+        .prepare(`
+          INSERT INTO chat_conversations (
+            id, channel_type, buyer_member_id, seller_id, participant_key, subject,
+            last_message_id, last_message_preview, last_sender_role, last_message_at,
+            buyer_unread_count, seller_unread_count, admin_unread_count, status, created_at, updated_at
+          ) VALUES (?, 'SELLER_ADMIN', NULL, ?, ?, ?, 0, '', 'ADMIN', ?, 0, 0, 0, 'OPEN', ?, ?)
+        `)
+        .bind(newConvId, sellerId, convKey, `${seller?.name || 'Shop'} ↔ Admin`, nowIso, nowIso, nowIso)
+        .run();
+      conv = { id: newConvId, seller_unread_count: 0 };
+    }
+
+    const preview = bodyText.slice(0, 118);
+    const ins: any = await db
+      .prepare(`
+        INSERT INTO chat_messages (
+          conversation_id, sender_member_id, sender_role, sender_display_name,
+          message_type, body, metadata_json, is_read_by_recipient, created_at
+        ) VALUES (?, 'system_billing_bot', 'ADMIN', 'Hệ thống Đối soát SePay', 'SYSTEM', ?, '{}', 0, ?)
+      `)
+      .bind(conv.id, bodyText, nowIso)
+      .run();
+    const lastId = Number(ins?.meta?.last_row_id || 0);
+    await db
+      .prepare(`
+        UPDATE chat_conversations
+        SET last_message_id = CASE WHEN ? > last_message_id THEN ? ELSE last_message_id END,
+            last_message_preview = ?,
+            last_sender_role = 'ADMIN',
+            last_message_at = ?,
+            seller_unread_count = seller_unread_count + 1,
+            updated_at = ?
+        WHERE id = ?
+      `)
+      .bind(lastId, lastId, preview, nowIso, nowIso, conv.id)
+      .run();
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.message || 'Chat notice failed' };
+  }
+}
+
+export async function dispatchBillingAlert(
+  db: D1Database,
+  env: { MARKETPLACE_CODE_KEY?: string; TELEGRAM_BOT_TOKEN?: string; [k: string]: any },
+  params: {
+    sellerId: string;
+    subscriptionId?: string | null;
+    cycleId?: string | null;
+    eventType: BillingEventType;
+    webhookEventName: string;
+    title: string;
+    message: string;
+    payloadData?: Record<string, any>;
+    bypassEventToggle?: boolean;
+    bypassCooldown?: boolean;
+    fetchImpl?: typeof fetch;
+  }
+): Promise<{ sentChannels: string[]; failedChannels: string[]; skipped: boolean }> {
+  await ensureBillingSchemaReady(db);
+  const settings = await getSellerBillingAlertSettings(db, params.sellerId);
+  const settingsRow = await db
+    .prepare('SELECT telegram_bot_token_encrypted FROM seller_billing_alert_settings WHERE seller_id = ? LIMIT 1')
+    .bind(params.sellerId)
+    .first<{ telegram_bot_token_encrypted?: string | null }>();
+
+  const eventKeyMap: Record<BillingEventType, keyof BillingAlertEvents | null> = {
+    payment_verified: 'payment_verified',
+    service_resumed: 'payment_verified',
+    payment_mismatch: 'payment_mismatch',
+    cycle_expiring_soon: 'cycle_expiring_soon',
+    overdue_cut_required: 'overdue_cut_required',
+    sepay_gateway_issue: 'sepay_gateway_issue',
+  };
+  const toggleKey = eventKeyMap[params.eventType];
+  if (!params.bypassEventToggle && toggleKey && !settings.events[toggleKey]) {
+    return { sentChannels: [], failedChannels: [], skipped: true };
+  }
+
+  // Cooldown guard for noisy alerts (never suppresses payment_verified / overdue_cut_required with distinct cycle)
+  if (!params.bypassCooldown && params.eventType === 'sepay_gateway_issue') {
+    const cutoffIso = new Date(Date.now() - settings.cooldown_minutes * 60 * 1000).toISOString();
+    const recent = await db
+      .prepare(
+        `SELECT id FROM seller_billing_alert_logs
+         WHERE seller_id = ? AND event_type = ? AND created_at > ?
+         LIMIT 1`
+      )
+      .bind(params.sellerId, params.eventType, cutoffIso)
+      .first<any>();
+    if (recent) {
+      return { sentChannels: [], failedChannels: [], skipped: true };
+    }
+  }
+
+  const nowIso = new Date().toISOString();
+  const payloadJson = JSON.stringify({
+    event: params.webhookEventName,
+    seller_id: params.sellerId,
+    subscription_id: params.subscriptionId || null,
+    cycle_id: params.cycleId || null,
+    ...(params.payloadData || {}),
+    timestamp: nowIso,
+  });
+
+  const sentChannels: string[] = [];
+  const failedChannels: string[] = [];
+
+  const logChannel = async (channel: string, deliveryStatus: string, errorMsg?: string) => {
+    await db
+      .prepare(`
+        INSERT INTO seller_billing_alert_logs (
+          id, seller_id, subscription_id, cycle_id, event_type, channel,
+          delivery_status, title, message, payload_json, error_message, is_read, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+      `)
+      .bind(
+        generateId('bal'),
+        params.sellerId,
+        params.subscriptionId || null,
+        params.cycleId || null,
+        params.eventType,
+        channel,
+        deliveryStatus,
+        params.title,
+        params.message,
+        payloadJson,
+        errorMsg || null,
+        nowIso
+      )
+      .run()
+      .catch(() => {});
+  };
+
+  if (settings.channels.inApp) {
+    await logChannel('in_app', 'SENT');
+    sentChannels.push('in_app');
+  }
+
+  if (settings.channels.chat) {
+    const chatRes = await postBillingChatNotice(db, params.sellerId, `[${params.title}] ${params.message}`);
+    await logChannel('chat', chatRes.ok ? 'SENT' : 'FAILED', chatRes.error);
+    if (chatRes.ok) sentChannels.push('chat');
+    else failedChannels.push('chat');
+  }
+
+  if (settings.channels.telegram) {
+    let botToken = String(env.TELEGRAM_BOT_TOKEN || '').trim();
+    if (settingsRow?.telegram_bot_token_encrypted) {
+      try {
+        botToken = await decryptSellerSepayToken(settingsRow.telegram_bot_token_encrypted, env.MARKETPLACE_CODE_KEY);
+      } catch (e: any) {
+        await logChannel('telegram', 'FAILED', e?.message || 'Decrypt bot token failed');
+        failedChannels.push('telegram');
+        botToken = '';
+      }
+    }
+    if (botToken && settings.telegram_chat_id) {
+      const tgText = `<b>${params.title}</b>\n${params.message}`;
+      const tgRes = await sendTelegramApiMessage(botToken, settings.telegram_chat_id, tgText, {
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+      });
+      await logChannel('telegram', tgRes.ok ? 'SENT' : 'FAILED', tgRes.error);
+      if (tgRes.ok) sentChannels.push('telegram');
+      else failedChannels.push('telegram');
+    } else if (!failedChannels.includes('telegram')) {
+      await logChannel('telegram', 'FAILED', 'Chưa cấu hình Telegram Chat ID hoặc Bot Token.');
+      failedChannels.push('telegram');
+    }
+  }
+
+  if (settings.channels.webhook) {
+    try {
+      const hookIds = settings.webhook_ids.length > 0 ? settings.webhook_ids : [undefined];
+      let matchedTotal = 0;
+      let deliveredTotal = 0;
+      for (const hookId of hookIds) {
+        const res = await dispatchSupplierFulfillmentWebhook(db, env as any, {
+          sellerIds: [params.sellerId],
+          orderId: params.subscriptionId || params.cycleId || params.sellerId,
+          orderCode: String(params.payloadData?.invoice_memo_code || params.payloadData?.origin_order_code || params.subscriptionId || 'BILLING'),
+          eventType: params.webhookEventName,
+          webhookId: hookId,
+          payloadData: {
+            subscription_id: params.subscriptionId || null,
+            cycle_id: params.cycleId || null,
+            alert_title: params.title,
+            alert_message: params.message,
+            ...(params.payloadData || {}),
+          },
+          fetchImpl: params.fetchImpl,
+        });
+        matchedTotal += res.totalMatched;
+        deliveredTotal += res.delivered;
+      }
+      if (matchedTotal > 0) {
+        const ok = deliveredTotal > 0;
+        await logChannel('webhook', ok ? 'SENT' : 'FAILED', ok ? undefined : 'Webhook endpoint trả lỗi hoặc timeout.');
+        if (ok) sentChannels.push('webhook');
+        else failedChannels.push('webhook');
+      } else {
+        await logChannel('webhook', 'SKIPPED_COOLDOWN', 'Không có Webhook đang bật đăng ký sự kiện này.');
+      }
+    } catch (e: any) {
+      await logChannel('webhook', 'FAILED', e?.message || 'Dispatch webhook failed');
+      failedChannels.push('webhook');
+    }
+  }
+
+  return { sentChannels, failedChannels, skipped: false };
+}
+
+/**
+ * Checks whether a shop has active Direct SePay configured and enabled before enabling daily/cycle billing.
+ */
+export async function requireSellerDirectSepayActive(db: D1Database, sellerId: string): Promise<{ ok: boolean; error?: string }> {
+  await ensureSellerSepaySchema(db);
+  const cfg = await db
+    .prepare('SELECT seller_id, is_enabled, admin_locked, account_number, webhook_key_hash FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
+    .bind(sellerId)
+    .first<SellerSepayConfigRow>();
+
+  if (!cfg || !cfg.webhook_key_hash || !cfg.account_number) {
+    return { ok: false, error: 'Cần cấu hình tài khoản ngân hàng & khóa Webhook Direct SePay trước khi bật thu tiền theo ngày.' };
+  }
+  if (Number(cfg.admin_locked) === 1) {
+    return { ok: false, error: 'Cổng Direct SePay của gian hàng đang bị Quản trị viên tạm khóa.' };
+  }
+  if (Number(cfg.is_enabled) !== 1) {
+    return { ok: false, error: 'Vui lòng gạt BẬT cổng Direct SePay của gian hàng trước khi kích hoạt thu tiền theo ngày.' };
+  }
+  return { ok: true };
+}
+
+/**
+ * Creates (idempotently) a daily/cycle billing subscription when a buyer initiates/pays an order
+ * for a product whose billing_mode is PREPAID_CYCLE or POSTPAID_DAILY.
+ * Never mutates the originating seller_orders row.
+ */
+export async function createOrActivateBillingSubscriptionFromOrder(
+  db: D1Database,
+  params: {
+    sellerId: string;
+    buyerMemberId: string;
+    productId: string;
+    originOrderId?: string | null;
+    originOrderCode?: string | null;
+    billingMode: ProductBillingMode;
+    intervalHours: number;
+    unitPriceCore: number;
+    depositCore?: number;
+    graceMinutes?: number;
+    remindBeforeMinutes?: number;
+    externalServiceRef?: string | null;
+    initialPeriodPaid: boolean;
+    sepayTxId?: string | null;
+  }
+): Promise<{ subscriptionId: string; cycleId: string; memoCode: string }> {
+  await ensureBillingSchemaReady(db);
+  if (params.originOrderId) {
+    const existing = await db
+      .prepare('SELECT id FROM seller_billing_subscriptions WHERE origin_order_id = ? LIMIT 1')
+      .bind(params.originOrderId)
+      .first<{ id: string }>();
+    if (existing) {
+      const cyc = await db
+        .prepare('SELECT id, invoice_memo_code FROM seller_billing_cycles WHERE subscription_id = ? ORDER BY cycle_no DESC LIMIT 1')
+        .bind(existing.id)
+        .first<{ id: string; invoice_memo_code: string }>();
+      return {
+        subscriptionId: existing.id,
+        cycleId: cyc?.id || '',
+        memoCode: cyc?.invoice_memo_code || '',
+      };
+    }
+  }
+
+  const nowIso = new Date().toISOString();
+  const intervalH = Math.max(1, Math.round(Number(params.intervalHours || 24)));
+  const unitPrice = Math.max(1000, Math.round(Number(params.unitPriceCore || 0)));
+  const graceMin = Math.max(5, Math.round(Number(params.graceMinutes || 60)));
+  const remindMin = Math.max(5, Math.round(Number(params.remindBeforeMinutes || 120)));
+
+  const periodEndIso = addHoursIso(nowIso, intervalH);
+  const nextDueAtIso =
+    params.billingMode === 'POSTPAID_DAILY'
+      ? addMinutesIso(periodEndIso, graceMin)
+      : periodEndIso;
+
+  const subId = generateId('sub');
+  const cycId = generateId('cyc');
+  const memoCode = generateCycleMemoCode();
+  const isPaidCycle1 = params.billingMode === 'PREPAID_CYCLE' && params.initialPeriodPaid;
+
+  await db
+    .prepare(`
+      INSERT INTO seller_billing_subscriptions (
+        id, seller_id, buyer_member_id, product_id, origin_order_id, origin_order_code,
+        billing_mode, interval_hours, unit_price_core, deposit_core, grace_minutes, remind_before_minutes,
+        external_service_ref, status, current_period_start, current_period_end, next_due_at,
+        last_paid_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?, ?, ?)
+    `)
+    .bind(
+      subId,
+      params.sellerId,
+      params.buyerMemberId,
+      params.productId,
+      params.originOrderId || null,
+      params.originOrderCode || null,
+      params.billingMode,
+      intervalH,
+      unitPrice,
+      Math.max(0, Math.round(Number(params.depositCore || 0))),
+      graceMin,
+      remindMin,
+      params.externalServiceRef || params.originOrderCode || null,
+      nowIso,
+      periodEndIso,
+      nextDueAtIso,
+      isPaidCycle1 ? nowIso : null,
+      nowIso,
+      nowIso
+    )
+    .run();
+
+  await db
+    .prepare(`
+      INSERT INTO seller_billing_cycles (
+        id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd,
+        invoice_memo_code, period_start, period_end, due_at, status,
+        matched_sepay_tx_id, paid_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    .bind(
+      cycId,
+      subId,
+      params.sellerId,
+      params.buyerMemberId,
+      unitPrice,
+      memoCode,
+      nowIso,
+      periodEndIso,
+      params.billingMode === 'POSTPAID_DAILY' ? periodEndIso : nowIso,
+      isPaidCycle1 ? 'PAID' : 'PENDING',
+      isPaidCycle1 ? params.sepayTxId || null : null,
+      isPaidCycle1 ? nowIso : null,
+      nowIso,
+      nowIso
+    )
+    .run();
+
+  return { subscriptionId: subId, cycleId: cycId, memoCode };
+}
+
+/**
+ * Verifies & settles an incoming Direct SePay transfer against seller_billing_cycles (SUB-QR-...).
+ * Called from settleDirectSepayTransfer so all Webhook & API Token verification paths share one SSOT.
+ */
+export async function settleSubscriptionCycleFromSepay(
+  db: D1Database,
+  env: { MARKETPLACE_CODE_KEY?: string; TELEGRAM_BOT_TOKEN?: string; [k: string]: any },
+  config: SellerSepayConfigRow,
+  input: { sellerId: string; sepayTxId: string; gateway: string; accountNumber: string; amount: number; content: string },
+  matchedMemoNormalized: string
+): Promise<{
+  handled: boolean;
+  result: DirectSepaySettleResult;
+}> {
+  await ensureBillingSchemaReady(db);
+  const nowIso = new Date().toISOString();
+
+  // Match exact or compact (dash-stripped by bank) invoice_memo_code
+  const compactTarget = matchedMemoNormalized.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const cycle = await db
+    .prepare(`
+      SELECT c.*, s.billing_mode, s.interval_hours, s.grace_minutes, s.status AS sub_status,
+             s.current_period_end, s.origin_order_code, s.external_service_ref, p.name AS product_name
+      FROM seller_billing_cycles c
+      INNER JOIN seller_billing_subscriptions s ON s.id = c.subscription_id
+      LEFT JOIN seller_products p ON p.id = s.product_id
+      WHERE c.seller_id = ?
+        AND REPLACE(REPLACE(UPPER(c.invoice_memo_code), '-', ''), ' ', '') = ?
+      LIMIT 1
+    `)
+    .bind(input.sellerId, compactTarget)
+    .first<any>();
+
+  const insertTx = async (status: string, exceptionCode: string | null, note: string, buyerId?: string | null) => {
+    const txId = `ssptx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    await db
+      .prepare(`
+        INSERT OR REPLACE INTO seller_sepay_transactions (
+          id, seller_id, sepay_tx_id, gateway, account_number, amount_in, transaction_content,
+          matched_order_id, buyer_member_id, status, exception_code, fee_charged_core, seller_resolution_note, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+      `)
+      .bind(
+        txId,
+        input.sellerId,
+        input.sepayTxId,
+        input.gateway,
+        input.accountNumber || config.account_number,
+        input.amount,
+        input.content,
+        cycle?.id || null,
+        buyerId || cycle?.buyer_member_id || null,
+        status,
+        exceptionCode,
+        note,
+        nowIso
+      )
+      .run()
+      .catch(() => {});
+  };
+
+  if (!cycle) {
+    return { handled: false, result: { success: true, status: 'UNMATCHED', message: 'Not found', sepayTxId: input.sepayTxId } };
+  }
+
+  if (cycle.status === 'PAID' || cycle.status === 'WAIVED') {
+    const dupNote = `Khách chuyển khoản trùng (+${input.amount.toLocaleString('vi-VN')}đ) cho kỳ #${cycle.cycle_no} (${cycle.invoice_memo_code}) đã thanh toán trước đó.`;
+    await insertTx('DUPLICATE_PAYMENT', 'DUPLICATE_PAYMENT', dupNote);
+    await dispatchBillingAlert(db, env, {
+      sellerId: input.sellerId,
+      subscriptionId: cycle.subscription_id,
+      cycleId: cycle.id,
+      eventType: 'payment_mismatch',
+      webhookEventName: 'billing.payment_mismatch',
+      title: `Chuyển trùng kỳ #${cycle.cycle_no} (${cycle.invoice_memo_code})`,
+      message: dupNote,
+      payloadData: {
+        exception_code: 'DUPLICATE_PAYMENT',
+        amount_in_vnd: input.amount,
+        expected_vnd: Number(cycle.amount_vnd),
+        invoice_memo_code: cycle.invoice_memo_code,
+      },
+      fetchImpl: env.fetchImpl,
+    }).catch(() => {});
+    return {
+      handled: true,
+      result: { success: true, status: 'DUPLICATE_PAYMENT', message: dupNote, sepayTxId: input.sepayTxId },
+    };
+  }
+
+  const expected = Math.max(0, Number(cycle.amount_vnd || 0));
+  if (input.amount < expected) {
+    const underNote = `Chuyển thiếu cho kỳ #${cycle.cycle_no} (${cycle.invoice_memo_code}): nhận ${input.amount.toLocaleString('vi-VN')}đ / cần ${expected.toLocaleString('vi-VN')}đ.`;
+    await insertTx('UNDERPAID', 'UNDERPAID', underNote);
+    await dispatchBillingAlert(db, env, {
+      sellerId: input.sellerId,
+      subscriptionId: cycle.subscription_id,
+      cycleId: cycle.id,
+      eventType: 'payment_mismatch',
+      webhookEventName: 'billing.payment_mismatch',
+      title: `Khách chuyển thiếu tiền kỳ #${cycle.cycle_no}`,
+      message: underNote,
+      payloadData: {
+        exception_code: 'UNDERPAID',
+        amount_in_vnd: input.amount,
+        expected_vnd: expected,
+        invoice_memo_code: cycle.invoice_memo_code,
+        external_service_ref: cycle.external_service_ref || null,
+      },
+      fetchImpl: env.fetchImpl,
+    }).catch(() => {});
+    return {
+      handled: true,
+      result: { success: true, status: 'UNDERPAID', message: underNote, sepayTxId: input.sepayTxId },
+    };
+  }
+
+  // Exact or overpaid -> settle cycle atomically & advance subscription schedule
+  const updRes: any = await db
+    .prepare(`
+      UPDATE seller_billing_cycles
+      SET status = 'PAID', matched_sepay_tx_id = ?, paid_at = ?, updated_at = ?
+      WHERE id = ? AND status IN ('PENDING', 'OVERDUE')
+    `)
+    .bind(input.sepayTxId, nowIso, nowIso, cycle.id)
+    .run();
+
+  if (Number(updRes?.meta?.changes ?? updRes?.changes ?? 0) === 0) {
+    return {
+      handled: true,
+      result: { success: true, status: 'DUPLICATE_IDEMPOTENT', message: 'Kỳ thanh toán đã được xử lý.', sepayTxId: input.sepayTxId },
+    };
+  }
+
+  const wasCut = cycle.sub_status === 'OVERDUE_CUT_REQUIRED' || cycle.sub_status === 'SHOP_CONFIRMED_CUT';
+  const intervalH = Math.max(1, Number(cycle.interval_hours || 24));
+  const graceMin = Math.max(5, Number(cycle.grace_minutes || 60));
+
+  // If paid late after cut, extend from now; otherwise extend seamlessly from period_end
+  const anchorStart = wasCut || Date.parse(cycle.period_end) < Date.now() ? nowIso : cycle.period_end;
+  const nextPeriodEnd = cycle.billing_mode === 'POSTPAID_DAILY' && !wasCut ? cycle.current_period_end : addHoursIso(anchorStart, intervalH);
+  const nextDueAt = cycle.billing_mode === 'POSTPAID_DAILY' ? addMinutesIso(nextPeriodEnd, graceMin) : nextPeriodEnd;
+
+  await db
+    .prepare(`
+      UPDATE seller_billing_subscriptions
+      SET status = 'ACTIVE',
+          current_period_start = CASE WHEN ? = 1 THEN ? ELSE current_period_start END,
+          current_period_end = ?,
+          next_due_at = ?,
+          last_paid_at = ?,
+          overdue_since = NULL,
+          shop_cut_acknowledged_at = NULL,
+          updated_at = ?
+      WHERE id = ?
+    `)
+    .bind(wasCut ? 1 : 0, nowIso, nextPeriodEnd, nextDueAt, nowIso, nowIso, cycle.subscription_id)
+    .run();
+
+  await db
+    .prepare(`
+      UPDATE seller_sepay_configs
+      SET total_direct_orders = total_direct_orders + 1,
+          total_direct_volume_vnd = total_direct_volume_vnd + ?,
+          last_webhook_at = ?,
+          updated_at = ?
+      WHERE seller_id = ?
+    `)
+    .bind(expected, nowIso, nowIso, input.sellerId)
+    .run()
+    .catch(() => {});
+
+  const okNote = `Đã xác minh nhận đủ ${input.amount.toLocaleString('vi-VN')}đ vào STK Shop (${config.account_number}) cho kỳ #${cycle.cycle_no} (${cycle.invoice_memo_code}).`;
+  await insertTx('SUCCESS', input.amount > expected ? 'OVERPAID' : null, okNote);
+
+  await dispatchBillingAlert(db, env, {
+    sellerId: input.sellerId,
+    subscriptionId: cycle.subscription_id,
+    cycleId: cycle.id,
+    eventType: 'payment_verified',
+    webhookEventName: 'billing.payment_verified',
+    title: `Đã nhận ${input.amount.toLocaleString('vi-VN')}đ — Kỳ #${cycle.cycle_no}`,
+    message: okNote,
+    payloadData: {
+      invoice_memo_code: cycle.invoice_memo_code,
+      amount_in_vnd: input.amount,
+      expected_vnd: expected,
+      cycle_no: cycle.cycle_no,
+      product_id: cycle.product_id,
+      product_name: cycle.product_name || '',
+      buyer_member_id: cycle.buyer_member_id,
+      external_service_ref: cycle.external_service_ref || null,
+      origin_order_code: cycle.origin_order_code || null,
+      sepay_tx_id: input.sepayTxId,
+      next_due_at: nextDueAt,
+    },
+    bypassCooldown: true,
+    fetchImpl: env.fetchImpl,
+  }).catch(() => {});
+
+  if (wasCut) {
+    await dispatchBillingAlert(db, env, {
+      sellerId: input.sellerId,
+      subscriptionId: cycle.subscription_id,
+      cycleId: cycle.id,
+      eventType: 'service_resumed',
+      webhookEventName: 'billing.service_resumed',
+      title: `Mở lại dịch vụ — Khách đã trả bù kỳ #${cycle.cycle_no}`,
+      message: `Khách vừa hoàn tất chuyển ${input.amount.toLocaleString('vi-VN')}đ (${cycle.invoice_memo_code}). Hệ thống Shop có thể kích hoạt lại dịch vụ.`,
+      payloadData: {
+        invoice_memo_code: cycle.invoice_memo_code,
+        external_service_ref: cycle.external_service_ref || null,
+        action: 'RESUME_SERVICE',
+      },
+      bypassCooldown: true,
+      fetchImpl: env.fetchImpl,
+    }).catch(() => {});
+  }
+
+  return {
+    handled: true,
+    result: {
+      success: true,
+      status: 'COMPLETED',
+      message: okNote,
+      sepayTxId: input.sepayTxId,
+      matchedOrderIds: [cycle.id],
+    },
+  };
+}
+
+/**
+ * Polls Shop's configured SePay Read-Only API Token (anti-false-cut safety net) to see if a transfer arrived.
+ */
+async function tryVerifyCycleViaSellerApiToken(
+  db: D1Database,
+  env: { MARKETPLACE_CODE_KEY?: string; TELEGRAM_BOT_TOKEN?: string; [k: string]: any },
+  sellerId: string,
+  cycleId: string
+): Promise<{ matched: boolean; checked: boolean; message: string }> {
+  const cfg = await db
+    .prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
+    .bind(sellerId)
+    .first<SellerSepayConfigRow>();
+
+  if (!cfg || !cfg.api_token_encrypted || Number(cfg.admin_locked) === 1) {
+    return { matched: false, checked: false, message: 'Shop chưa cấu hình SePay API Token dự phòng.' };
+  }
+
+  let plainToken = '';
+  try {
+    plainToken = await decryptSellerSepayToken(cfg.api_token_encrypted, env.MARKETPLACE_CODE_KEY);
+  } catch (e: any) {
+    if (e instanceof SellerSepayConfigError) {
+      return { matched: false, checked: false, message: e.message };
+    }
+    return { matched: false, checked: false, message: 'Không thể giải mã API Token.' };
+  }
+
+  const cycle = await db
+    .prepare('SELECT id, invoice_memo_code FROM seller_billing_cycles WHERE id = ? LIMIT 1')
+    .bind(cycleId)
+    .first<{ id: string; invoice_memo_code: string }>();
+  if (!cycle) return { matched: false, checked: true, message: 'Không tìm thấy kỳ hóa đơn.' };
+
+  const txRes = await fetchSepayRecentTransactions(plainToken, cfg.account_number, 30, env.fetchImpl);
+  if (!txRes.success) {
+    return { matched: false, checked: true, message: txRes.error || 'Lỗi truy vấn SePay API.' };
+  }
+
+  const compactTarget = cycle.invoice_memo_code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  for (const tx of txRes.transactions) {
+    const rawContent = String(tx.content || '').toUpperCase();
+    const compactContent = rawContent.replace(/[^A-Z0-9]/g, '');
+    const amountIn = Math.round(Number(tx.transferAmount || 0));
+    if (amountIn <= 0 || !compactContent.includes(compactTarget)) continue;
+
+    const settled = await settleSubscriptionCycleFromSepay(
+      db,
+      env,
+      cfg,
+      {
+        sellerId,
+        sepayTxId: String(tx.id || `api_${Date.now()}`),
+        gateway: String(tx.gateway || cfg.bank_name || 'SEPAY_API'),
+        accountNumber: String(tx.accountNumber || cfg.account_number || ''),
+        amount: amountIn,
+        content: rawContent,
+      },
+      cycle.invoice_memo_code
+    );
+    if (settled.handled && settled.result.status === 'COMPLETED') {
+      return { matched: true, checked: true, message: settled.result.message };
+    }
+  }
+
+  return { matched: false, checked: true, message: 'Chưa thấy giao dịch khớp trên sao kê SePay.' };
+}
+
+/**
+ * Evaluates due dates, mints upcoming daily/cycle bills, enforces anti-false-cut verification,
+ * and dispatches multi-channel cut alerts + HMAC Webhooks when overdue past grace_minutes.
+ */
+export async function evaluateAndSweepBillingState(
+  db: D1Database,
+  env: { MARKETPLACE_CODE_KEY?: string; TELEGRAM_BOT_TOKEN?: string; [k: string]: any },
+  scope?: { sellerId?: string; buyerMemberId?: string; nowMs?: number }
+): Promise<{
+  sweptSubscriptions: number;
+  createdCycles: number;
+  remindedCycles: number;
+  overdueCutAlertsSent: number;
+  autoVerifiedByApi: number;
+}> {
+  await ensureBillingSchemaReady(db);
+  const nowMs = scope?.nowMs ?? Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+
+  const whereParts = [`status IN ('ACTIVE', 'EXPIRING_SOON')`];
+  const binds: any[] = [];
+  if (scope?.sellerId) {
+    whereParts.push('seller_id = ?');
+    binds.push(scope.sellerId);
+  }
+  if (scope?.buyerMemberId) {
+    whereParts.push('buyer_member_id = ?');
+    binds.push(scope.buyerMemberId);
+  }
+
+  const subsRes = await db
+    .prepare(
+      `SELECT * FROM seller_billing_subscriptions WHERE ${whereParts.join(' AND ')} ORDER BY next_due_at ASC LIMIT 100`
+    )
+    .bind(...binds)
+    .all<any>();
+
+  const subs = subsRes?.results || [];
+  let createdCycles = 0;
+  let remindedCycles = 0;
+  let overdueCutAlertsSent = 0;
+  let autoVerifiedByApi = 0;
+  const checkedGatewaySellers = new Set<string>();
+
+  for (const sub of subs) {
+    // 1. Check Direct SePay health for Shop (with cooldown)
+    if (!checkedGatewaySellers.has(sub.seller_id)) {
+      checkedGatewaySellers.add(sub.seller_id);
+      const gwCheck = await requireSellerDirectSepayActive(db, sub.seller_id);
+      if (!gwCheck.ok) {
+        await dispatchBillingAlert(db, env, {
+          sellerId: sub.seller_id,
+          subscriptionId: sub.id,
+          eventType: 'sepay_gateway_issue',
+          webhookEventName: 'billing.sepay_gateway_issue',
+          title: 'Cảnh báo cổng Direct SePay gặp sự cố',
+          message: gwCheck.error || 'Cổng Direct SePay chưa sẵn sàng để đối soát tự động.',
+          payloadData: { reason: gwCheck.error || 'GATEWAY_INACTIVE' },
+          fetchImpl: env.fetchImpl,
+        }).catch(() => {});
+      }
+    }
+
+    const latestCycle = await db
+      .prepare('SELECT * FROM seller_billing_cycles WHERE subscription_id = ? ORDER BY cycle_no DESC LIMIT 1')
+      .bind(sub.id)
+      .first<any>();
+
+    const nextDueMs = Date.parse(sub.next_due_at);
+    const remindLeadMs = Math.max(5, Number(sub.remind_before_minutes || 120)) * 60 * 1000;
+    const graceMs = Math.max(5, Number(sub.grace_minutes || 60)) * 60 * 1000;
+
+    // 2. Ensure upcoming/current due cycle invoice exists when inside reminder window or past period_end
+    let activePendingCycle = latestCycle && latestCycle.status === 'PENDING' ? latestCycle : null;
+
+    if (!activePendingCycle && Number.isFinite(nextDueMs) && nowMs >= nextDueMs - remindLeadMs) {
+      const nextNo = Number(latestCycle?.cycle_no || 0) + 1;
+      const intervalH = Math.max(1, Number(sub.interval_hours || 24));
+      const pStart = sub.current_period_end || nowIso;
+      const pEnd = addHoursIso(pStart, intervalH);
+      const newDueAt = sub.billing_mode === 'POSTPAID_DAILY' ? addMinutesIso(sub.current_period_end || nowIso, Number(sub.grace_minutes || 60)) : sub.next_due_at;
+      const newCycId = generateId('cyc');
+      const newMemo = generateCycleMemoCode();
+
+      await db
+        .prepare(`
+          INSERT INTO seller_billing_cycles (
+            id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd,
+            invoice_memo_code, period_start, period_end, due_at, status, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
+        `)
+        .bind(
+          newCycId,
+          sub.id,
+          sub.seller_id,
+          sub.buyer_member_id,
+          nextNo,
+          Number(sub.unit_price_core || 0),
+          newMemo,
+          pStart,
+          pEnd,
+          newDueAt,
+          nowIso,
+          nowIso
+        )
+        .run();
+
+      createdCycles++;
+      activePendingCycle = await db
+        .prepare('SELECT * FROM seller_billing_cycles WHERE id = ? LIMIT 1')
+        .bind(newCycId)
+        .first<any>();
+    }
+
+    if (!activePendingCycle) continue;
+
+    // 3. Reminder check before overdue cut
+    const cycleDueMs = Date.parse(activePendingCycle.due_at || sub.next_due_at);
+    if (!activePendingCycle.reminded_at && Number.isFinite(cycleDueMs) && nowMs >= cycleDueMs - remindLeadMs && nowMs < cycleDueMs + graceMs) {
+      await db
+        .prepare("UPDATE seller_billing_cycles SET reminded_at = ?, updated_at = ? WHERE id = ?")
+        .bind(nowIso, nowIso, activePendingCycle.id)
+        .run();
+      await db
+        .prepare("UPDATE seller_billing_subscriptions SET status = 'EXPIRING_SOON', updated_at = ? WHERE id = ? AND status = 'ACTIVE'")
+        .bind(nowIso, sub.id)
+        .run();
+
+      remindedCycles++;
+      await dispatchBillingAlert(db, env, {
+        sellerId: sub.seller_id,
+        subscriptionId: sub.id,
+        cycleId: activePendingCycle.id,
+        eventType: 'cycle_expiring_soon',
+        webhookEventName: 'billing.cycle_due_soon',
+        title: `Sắp đến hạn thu kỳ #${activePendingCycle.cycle_no} (${activePendingCycle.invoice_memo_code})`,
+        message: `Khách cần chuyển ${Number(activePendingCycle.amount_vnd || 0).toLocaleString('vi-VN')}đ cho chu kỳ #${activePendingCycle.cycle_no}. Mã QR: ${activePendingCycle.invoice_memo_code}.`,
+        payloadData: {
+          invoice_memo_code: activePendingCycle.invoice_memo_code,
+          amount_due_vnd: Number(activePendingCycle.amount_vnd || 0),
+          cycle_no: activePendingCycle.cycle_no,
+          due_at: activePendingCycle.due_at,
+          external_service_ref: sub.external_service_ref || null,
+        },
+        fetchImpl: env.fetchImpl,
+      }).catch(() => {});
+      continue;
+    }
+
+    // 4. Overdue past grace period -> Anti-False-Cut SePay API verify -> Cut Alert + Webhook
+    if (Number.isFinite(cycleDueMs) && nowMs >= cycleDueMs + graceMs) {
+      const apiVerify = await tryVerifyCycleViaSellerApiToken(db, env, sub.seller_id, activePendingCycle.id);
+      if (apiVerify.matched) {
+        autoVerifiedByApi++;
+        continue;
+      }
+
+      await db
+        .prepare("UPDATE seller_billing_cycles SET status = 'OVERDUE', cut_alert_sent_at = ?, updated_at = ? WHERE id = ?")
+        .bind(nowIso, nowIso, activePendingCycle.id)
+        .run();
+      await db
+        .prepare(`
+          UPDATE seller_billing_subscriptions
+          SET status = 'OVERDUE_CUT_REQUIRED',
+              overdue_since = COALESCE(overdue_since, ?),
+              updated_at = ?
+          WHERE id = ?
+        `)
+        .bind(nowIso, nowIso, sub.id)
+        .run();
+
+      overdueCutAlertsSent++;
+      await dispatchBillingAlert(db, env, {
+        sellerId: sub.seller_id,
+        subscriptionId: sub.id,
+        cycleId: activePendingCycle.id,
+        eventType: 'overdue_cut_required',
+        webhookEventName: 'billing.cycle_overdue_cut_required',
+        title: `CẮT DỊCH VỤ NGAY — Quá hạn kỳ #${activePendingCycle.cycle_no}`,
+        message: `Khách chưa chuyển ${Number(activePendingCycle.amount_vnd || 0).toLocaleString('vi-VN')}đ (${activePendingCycle.invoice_memo_code}) quá hạn + ${sub.grace_minutes} phút ân hạn. Hệ thống Shop hãy cắt dịch vụ ngay (đơn gốc trên Sàn được giữ nguyên).`,
+        payloadData: {
+          action: 'CUT_SERVICE',
+          invoice_memo_code: activePendingCycle.invoice_memo_code,
+          amount_due_vnd: Number(activePendingCycle.amount_vnd || 0),
+          cycle_no: activePendingCycle.cycle_no,
+          due_at: activePendingCycle.due_at,
+          overdue_since: nowIso,
+          buyer_member_id: sub.buyer_member_id,
+          product_id: sub.product_id,
+          origin_order_code: sub.origin_order_code || null,
+          external_service_ref: sub.external_service_ref || null,
+        },
+        bypassCooldown: true,
+        fetchImpl: env.fetchImpl,
+      }).catch(() => {});
+    }
+  }
+
+  return {
+    sweptSubscriptions: subs.length,
+    createdCycles,
+    remindedCycles,
+    overdueCutAlertsSent,
+    autoVerifiedByApi,
+  };
+}
+
+export async function getSellerBillingOverview(
+  db: D1Database,
+  env: { MARKETPLACE_CODE_KEY?: string; TELEGRAM_BOT_TOKEN?: string; [k: string]: any },
+  sellerId: string
+) {
+  await ensureBillingSchemaReady(db);
+  await evaluateAndSweepBillingState(db, env, { sellerId }).catch(() => {});
+
+  const [subsRes, alertsRes, settings, sepayCfg, webhooksRes, unreadAlertsRow] = await Promise.all([
+    db
+      .prepare(`
+        SELECT s.*, p.name AS product_name, p.cover_url AS product_cover_url,
+               m.username AS buyer_username, m.display_name AS buyer_display_name, m.email AS buyer_email
+        FROM seller_billing_subscriptions s
+        LEFT JOIN seller_products p ON p.id = s.product_id
+        LEFT JOIN members m ON m.id = s.buyer_member_id
+        WHERE s.seller_id = ?
+        ORDER BY
+          CASE s.status
+            WHEN 'OVERDUE_CUT_REQUIRED' THEN 0
+            WHEN 'EXPIRING_SOON' THEN 1
+            WHEN 'ACTIVE' THEN 2
+            ELSE 3
+          END,
+          s.next_due_at ASC
+        LIMIT 100
+      `)
+      .bind(sellerId)
+      .all<any>(),
+    db
+      .prepare('SELECT * FROM seller_billing_alert_logs WHERE seller_id = ? ORDER BY created_at DESC LIMIT 40')
+      .bind(sellerId)
+      .all<any>(),
+    getSellerBillingAlertSettings(db, sellerId),
+    db
+      .prepare('SELECT is_enabled, admin_locked, bank_name, account_number, account_holder, api_token_encrypted, webhook_key_hash FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
+      .bind(sellerId)
+      .first<any>(),
+    db
+      .prepare('SELECT id, name, webhook_url, is_active FROM supplier_fulfillment_webhooks WHERE seller_id = ? ORDER BY created_at DESC')
+      .bind(sellerId)
+      .all<any>(),
+    db
+      .prepare('SELECT COUNT(*) AS cnt FROM seller_billing_alert_logs WHERE seller_id = ? AND is_read = 0')
+      .bind(sellerId)
+      .first<{ cnt: number }>(),
+  ]);
+
+  const subs = subsRes?.results || [];
+  const subIds = subs.map((s: any) => s.id);
+  const cyclesBySub = new Map<string, any[]>();
+  if (subIds.length > 0) {
+    const placeholders = subIds.map(() => '?').join(', ');
+    const cycRes = await db
+      .prepare(
+        `SELECT * FROM seller_billing_cycles WHERE subscription_id IN (${placeholders}) ORDER BY cycle_no DESC`
+      )
+      .bind(...subIds)
+      .all<any>();
+    for (const c of cycRes?.results || []) {
+      const arr = cyclesBySub.get(c.subscription_id) || [];
+      if (arr.length < 6) arr.push(c);
+      cyclesBySub.set(c.subscription_id, arr);
+    }
+  }
+
+  const enrichedSubs = subs.map((s: any) => {
+    const cycles = cyclesBySub.get(s.id) || [];
+    const latestCycle = cycles[0] || null;
+    return {
+      ...s,
+      cycles,
+      latest_cycle: latestCycle,
+    };
+  });
+
+  const kpis = {
+    activeCount: enrichedSubs.filter((s: any) => s.status === 'ACTIVE').length,
+    expiringSoonCount: enrichedSubs.filter((s: any) => s.status === 'EXPIRING_SOON').length,
+    overdueCutRequiredCount: enrichedSubs.filter((s: any) => s.status === 'OVERDUE_CUT_REQUIRED').length,
+    confirmedCutCount: enrichedSubs.filter((s: any) => s.status === 'SHOP_CONFIRMED_CUT').length,
+    unreadAlertsCount: Number(unreadAlertsRow?.cnt || 0),
+  };
+
+  return {
+    subscriptions: enrichedSubs,
+    alerts: alertsRes?.results || [],
+    settings,
+    webhooks: webhooksRes?.results || [],
+    sepay_status: {
+      configured: Boolean(sepayCfg?.webhook_key_hash && sepayCfg?.account_number),
+      is_enabled: Boolean(sepayCfg && Number(sepayCfg.is_enabled) === 1),
+      admin_locked: Boolean(sepayCfg && Number(sepayCfg.admin_locked) === 1),
+      has_api_token: Boolean(sepayCfg?.api_token_encrypted),
+      bank_name: sepayCfg?.bank_name || '',
+      account_number_masked: sepayCfg?.account_number ? maskSecretPrefix(sepayCfg.account_number) : '',
+    },
+    kpis,
+  };
+}
+
+export async function getBuyerBillingSubscriptions(
+  db: D1Database,
+  env: { MARKETPLACE_CODE_KEY?: string; [k: string]: any },
+  buyerMemberId: string
+) {
+  await ensureBillingSchemaReady(db);
+  await evaluateAndSweepBillingState(db, env, { buyerMemberId }).catch(() => {});
+
+  const subsRes = await db
+    .prepare(`
+      SELECT s.*, p.name AS product_name, p.cover_url AS product_cover_url,
+             sh.name AS seller_name, sh.slug AS seller_slug,
+             cfg.bank_name, cfg.account_number, cfg.account_holder
+      FROM seller_billing_subscriptions s
+      LEFT JOIN seller_products p ON p.id = s.product_id
+      LEFT JOIN sellers sh ON sh.id = s.seller_id
+      LEFT JOIN seller_sepay_configs cfg ON cfg.seller_id = s.seller_id
+      WHERE s.buyer_member_id = ?
+      ORDER BY s.updated_at DESC
+      LIMIT 50
+    `)
+    .bind(buyerMemberId)
+    .all<any>();
+
+  const subs = subsRes?.results || [];
+  const enriched = [];
+  for (const s of subs) {
+    const cycRes = await db
+      .prepare('SELECT * FROM seller_billing_cycles WHERE subscription_id = ? ORDER BY cycle_no DESC LIMIT 5')
+      .bind(s.id)
+      .all<any>();
+    const cycles = (cycRes?.results || []).map((c: any) => ({
+      ...c,
+      qr_url:
+        c.status !== 'PAID' && s.bank_name && s.account_number
+          ? buildSepayQrUrl({
+              bankName: s.bank_name,
+              accountNumber: s.account_number,
+              accountHolder: s.account_holder || s.seller_name || '',
+              amount: Number(c.amount_vnd || 0),
+              description: c.invoice_memo_code,
+            })
+          : null,
+    }));
+    enriched.push({
+      ...s,
+      cycles,
+      current_cycle: cycles[0] || null,
+    });
+  }
+
+  return enriched;
+}
+
+export async function acknowledgeShopCut(
+  db: D1Database,
+  sellerId: string,
+  subscriptionId: string,
+  note?: string
+): Promise<{ ok: boolean; error?: string }> {
+  await ensureBillingSchemaReady(db);
+  const nowIso = new Date().toISOString();
+  const res: any = await db
+    .prepare(`
+      UPDATE seller_billing_subscriptions
+      SET status = 'SHOP_CONFIRMED_CUT',
+          shop_cut_acknowledged_at = ?,
+          shop_note = COALESCE(?, shop_note),
+          updated_at = ?
+      WHERE id = ? AND seller_id = ?
+    `)
+    .bind(nowIso, note ? note.trim() : null, nowIso, subscriptionId, sellerId)
+    .run();
+
+  if (Number(res?.meta?.changes ?? res?.changes ?? 0) === 0) {
+    return { ok: false, error: 'Không tìm thấy hợp đồng thuê bao thuộc gian hàng.' };
+  }
+  return { ok: true };
+}
+
+export async function verifyCycleWithSepayApi(
+  db: D1Database,
+  env: { MARKETPLACE_CODE_KEY?: string; TELEGRAM_BOT_TOKEN?: string; [k: string]: any },
+  params: { cycleId?: string; subscriptionId?: string; sellerId?: string; buyerMemberId?: string }
+): Promise<{ ok: boolean; matched: boolean; checked: boolean; message: string }> {
+  await ensureBillingSchemaReady(db);
+  const whereParts: string[] = [];
+  const binds: any[] = [];
+  if (params.cycleId) {
+    whereParts.push('id = ?');
+    binds.push(params.cycleId);
+  }
+  if (params.subscriptionId) {
+    whereParts.push('subscription_id = ?');
+    binds.push(params.subscriptionId);
+  }
+  if (params.sellerId) {
+    whereParts.push('seller_id = ?');
+    binds.push(params.sellerId);
+  }
+  if (params.buyerMemberId) {
+    whereParts.push('buyer_member_id = ?');
+    binds.push(params.buyerMemberId);
+  }
+
+  if (whereParts.length === 0) {
+    return { ok: false, matched: false, checked: false, message: 'Thiếu tham số kỳ hóa đơn.' };
+  }
+
+  const cyc = await db
+    .prepare(
+      `SELECT id, seller_id, status FROM seller_billing_cycles
+       WHERE ${whereParts.join(' AND ')}
+       ORDER BY cycle_no DESC LIMIT 1`
+    )
+    .bind(...binds)
+    .first<{ id: string; seller_id: string; status: string }>();
+
+  if (!cyc) {
+    return { ok: false, matched: false, checked: false, message: 'Không tìm thấy kỳ hóa đơn cần kiểm tra.' };
+  }
+  if (cyc.status === 'PAID') {
+    return { ok: true, matched: true, checked: false, message: 'Kỳ hóa đơn đã được xác nhận thanh toán.' };
+  }
+
+  const res = await tryVerifyCycleViaSellerApiToken(db, env, cyc.seller_id, cyc.id);
+  return { ok: true, matched: res.matched, checked: res.checked, message: res.message };
+}
+
+/**
+ * Shared validator for product daily/cycle billing settings (POST & PUT seller/products).
+ */
+export async function validateProductBillingConfig(
+  db: D1Database,
+  sellerId: string,
+  body: any,
+  fallbackPriceCore: number,
+  existing?: any
+): Promise<{
+  ok: boolean;
+  error?: string;
+  code?: string;
+  values?: {
+    billing_mode: ProductBillingMode;
+    billing_interval_hours: number;
+    billing_unit_price_core: number | null;
+    billing_deposit_core: number;
+    billing_grace_minutes: number;
+  };
+}> {
+  const mode = normalizeProductBillingMode(
+    body.billing_mode !== undefined ? body.billing_mode : existing?.billing_mode
+  );
+  const rawHours =
+    body.billing_interval_hours !== undefined ? body.billing_interval_hours : existing?.billing_interval_hours ?? 24;
+  const intervalHours = Math.max(1, Math.min(8760, Math.round(Number(rawHours || 24))));
+  const rawUnitPrice =
+    body.billing_unit_price_core !== undefined
+      ? body.billing_unit_price_core
+      : existing?.billing_unit_price_core;
+  const unitPrice =
+    rawUnitPrice !== null && rawUnitPrice !== undefined && rawUnitPrice !== ''
+      ? Math.max(1000, Math.round(Number(rawUnitPrice)))
+      : null;
+  const rawDeposit =
+    body.billing_deposit_core !== undefined ? body.billing_deposit_core : existing?.billing_deposit_core ?? 0;
+  const depositCore = Math.max(0, Math.round(Number(rawDeposit || 0)));
+  const rawGrace =
+    body.billing_grace_minutes !== undefined ? body.billing_grace_minutes : existing?.billing_grace_minutes ?? 60;
+  const graceMinutes = Math.max(5, Math.min(4320, Math.round(Number(rawGrace || 60))));
+
+  if (mode !== 'ONE_TIME') {
+    const check = await requireSellerDirectSepayActive(db, sellerId);
+    if (!check.ok) {
+      return { ok: false, error: check.error, code: 'DIRECT_SEPAY_REQUIRED_FOR_DAILY_BILLING' };
+    }
+    if ((unitPrice ?? fallbackPriceCore) < 1000) {
+      return { ok: false, error: 'Đơn giá thu theo ngày / chu kỳ tối thiểu là 1.000đ.', code: 'INVALID_BILLING_PRICE' };
+    }
+  }
+
+  return {
+    ok: true,
+    values: {
+      billing_mode: mode,
+      billing_interval_hours: intervalHours,
+      billing_unit_price_core: unitPrice,
+      billing_deposit_core: depositCore,
+      billing_grace_minutes: graceMinutes,
+    },
+  };
+}
+
+/**
+ * Shared order-to-subscription bridge invoked once initial order settlement completes.
+ */
+export async function enrollPaidOrderIntoDailyBillingIfApplicable(
+  db: D1Database,
+  order: {
+    id: string;
+    order_code?: string;
+    seller_id: string;
+    buyer_member_id: string;
+    product_id: string;
+    price_core?: number;
+  },
+  sepayTxId?: string | null
+): Promise<void> {
+  if (!order?.product_id || !order?.seller_id || !order?.buyer_member_id) return;
+  const prod = await db
+    .prepare(
+      'SELECT billing_mode, billing_interval_hours, billing_unit_price_core, billing_deposit_core, billing_grace_minutes, price_core FROM seller_products WHERE id = ? LIMIT 1'
+    )
+    .bind(order.product_id)
+    .first<any>()
+    .catch(() => null);
+  const mode = normalizeProductBillingMode(prod?.billing_mode);
+  if (mode === 'ONE_TIME') return;
+
+  await createOrActivateBillingSubscriptionFromOrder(db, {
+    sellerId: order.seller_id,
+    buyerMemberId: order.buyer_member_id,
+    productId: order.product_id,
+    originOrderId: order.id,
+    originOrderCode: order.order_code || order.id,
+    billingMode: mode,
+    intervalHours: Number(prod?.billing_interval_hours || 24),
+    unitPriceCore: Number(prod?.billing_unit_price_core || prod?.price_core || order.price_core || 0),
+    depositCore: Number(prod?.billing_deposit_core || 0),
+    graceMinutes: Number(prod?.billing_grace_minutes || 60),
+    initialPeriodPaid: true,
+    sepayTxId: sepayTxId || null,
+  });
+}

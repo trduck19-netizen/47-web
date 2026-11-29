@@ -2,6 +2,7 @@ import { ensureMarketplaceSchema } from '../../../services/d1_service';
 import { getMarketplaceConfig } from '../../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { bumpCatalogEpoch } from '../../../services/cache_service';
+import { validateProductBillingConfig } from '../../../services/billing_service';
 import fallbackGamesData from '../../../data/compact_games_fallback.json';
 import {
   getSellerIndustryById,
@@ -324,6 +325,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const prodId = `sprod_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
 
+    const billingCfg = await validateProductBillingConfig(env.DB, sellerRow.id, body, priceCore);
+    if (!billingCfg.ok || !billingCfg.values) {
+      return new Response(
+        JSON.stringify({ success: false, error: billingCfg.error, code: billingCfg.code }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
     await env.DB
       .prepare(`
         INSERT INTO seller_products (
@@ -332,8 +341,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           fulfillment_mode, buyer_note_prompt, is_paused, is_featured,
           description, price_core, original_price_core, warranty_type, warranty_hours,
           delivery_type, low_stock_threshold, product_type, stock_quantity,
-          weight_grams, warehouse_address, status, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          weight_grams, warehouse_address,
+          billing_mode, billing_interval_hours, billing_unit_price_core, billing_deposit_core, billing_grace_minutes,
+          status, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .bind(
         prodId,
@@ -364,6 +375,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         stockQuantityParsed,
         weightGramsParsed,
         warehouseAddressClean,
+        billingCfg.values.billing_mode,
+        billingCfg.values.billing_interval_hours,
+        billingCfg.values.billing_unit_price_core,
+        billingCfg.values.billing_deposit_core,
+        billingCfg.values.billing_grace_minutes,
         initialStatus,
         nowIso,
         nowIso

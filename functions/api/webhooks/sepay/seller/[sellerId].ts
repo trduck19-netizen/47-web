@@ -87,6 +87,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (Number(cfg.admin_locked) === 1) {
+      try {
+        const { dispatchBillingAlert } = await import('../../../../services/billing_service');
+        await dispatchBillingAlert(env.DB, env as any, {
+          sellerId,
+          eventType: 'sepay_gateway_issue',
+          webhookEventName: 'billing.sepay_gateway_issue',
+          title: 'Cổng Direct SePay đang bị khóa',
+          message: 'Webhook SePay vừa đẩy giao dịch về nhưng cổng SePay của gian hàng đang bị Quản trị viên tạm khóa.',
+          payloadData: { http_status: 403, reason: 'ADMIN_LOCKED' },
+        });
+      } catch {}
       return new Response(
         JSON.stringify({ success: false, error: 'Cổng SePay riêng của gian hàng đang bị Quản trị viên tạm khóa.' }),
         { status: 403, headers: CORS_HEADERS }
@@ -95,6 +106,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const rateLimit = evaluateSepayWebhookRateLimit(cfg);
     if (rateLimit.blocked) {
+      try {
+        const { dispatchBillingAlert } = await import('../../../../services/billing_service');
+        await dispatchBillingAlert(env.DB, env as any, {
+          sellerId,
+          eventType: 'sepay_gateway_issue',
+          webhookEventName: 'billing.sepay_gateway_issue',
+          title: 'Webhook Direct SePay bị giới hạn tần suất (429)',
+          message: `Phát hiện ${SEPAY_WEBHOOK_FAIL_LIMIT_1H} lần sai khóa Webhook trong 1 giờ. Vui lòng xoay khóa Webhook mới trên trang Người bán.`,
+          payloadData: { http_status: 429, retry_after_seconds: rateLimit.retryAfterSeconds },
+        });
+      } catch {}
       return new Response(
         JSON.stringify({
           success: false,

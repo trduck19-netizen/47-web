@@ -326,6 +326,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       });
 
       const qrAllowedForItem = eligibility.eligible;
+      if (product.billing_mode && product.billing_mode !== 'ONE_TIME' && !qrAllowedForItem) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: `Sản phẩm thu tiền định kỳ "${product.name}" yêu cầu gian hàng đang bật cổng Direct SePay hợp lệ.`,
+            code: 'DIRECT_SEPAY_REQUIRED_FOR_DAILY_BILLING',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
       const affiliateWholesaleToReserve = qrAllowedForItem && isAffiliate ? eligibility.wholesaleReserveCore : 0;
       if (affiliateWholesaleToReserve > 0) {
         sellerOwnerBalanceRemaining.set(product.owner_member_id, ownerBal - affiliateWholesaleToReserve);

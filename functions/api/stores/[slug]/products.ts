@@ -58,6 +58,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           sp.warranty_hours, sp.delivery_type, COALESCE(sp.product_type, 'digital') as product_type,
           COALESCE(sp.stock_quantity, 0) as stock_quantity,
           sp.weight_grams, sp.warehouse_address, sp.created_at,
+          sp.billing_mode, sp.billing_interval_hours, sp.billing_unit_price_core, sp.billing_deposit_core, sp.billing_grace_minutes,
           sp.is_affiliate, sp.origin_seller_id, sp.origin_product_id,
           s_orig.name as supplier_name,
           (
@@ -138,6 +139,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         stock_quantity: isStockQtyMode ? Number(p.stock_quantity || 0) : undefined,
         weight_grams: p.weight_grams,
         warehouse_address: p.warehouse_address,
+        billing_mode: p.billing_mode || 'ONE_TIME',
+        billing_interval_hours: Number(p.billing_interval_hours || 24),
+        billing_unit_price_core: p.billing_unit_price_core ?? null,
+        billing_deposit_core: Number(p.billing_deposit_core || 0),
+        billing_grace_minutes: Number(p.billing_grace_minutes || 60),
         sold_count: Number(p.sold_count || 0),
         created_at: p.created_at,
         has_stock: isStockQtyMode
