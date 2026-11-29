@@ -7,6 +7,18 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-11-29]
 
+### 502. Sửa Nốt Đợt 5 Nhóm — Vòng 4 (`0b1dd88`, Docs-Only): Đưa Báo Cáo Tổng Kết Đã Đính Chính & Báo Cáo Vòng 3 Vào `docs/`, Đổi Tên Ảnh Brand Đúng Kích Thước `1024×576` (29/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Thực hiện trọn vẹn 2 nhóm thuần tài liệu từ kiểm chứng Vòng 3 trên `0b1dd88` theo kế hoạch đã duyệt (`ke_hoach_sua_not_5_nhom_vong4_0b1dd88_29_11.md`), không chỉnh sửa mã nguồn hay test logic, xoay vòng `#482` sang `docs/archive/CHANGELOG_ARCHIVE_2026.md` để giữ đúng 20 mục hiện hành (`#483–#502`).
+- **Giải pháp áp dụng (Solution)**:
+  1. *Nhóm 1 — Đưa 2 báo cáo vào `docs/` (`docs/bao_cao_sua_5_nhom_toan_dien_28_11.md`, `docs/bao_cao_sua_not_5_nhom_vong3_29_11.md`)*:
+     - Đưa bản báo cáo tổng kết đã đính chính đầy đủ 2 điểm ETag/Edge Cache (`functions/api/brand.ts:34` dùng `W/"brand-${buildTag}-${epoch}"` không dùng `caches.default`, `functions/api/sync-lite.ts:88-90` dùng `W/"sync-lite-${buildTag}-${currentEpoch}"` kèm khóa `?_epoch=<epoch>&_b=<buildTag>`) và phạm vi dọn local URI (chỉ 3 tệp trong repo `CHANGELOG.md`, `KNOWN_ISSUES.md`, `docs/bao_cao_tong_hop_sua_loi_nho_9837e04_28_11.md`; 6 báo cáo artifact ngoài repo) vào `docs/bao_cao_sua_5_nhom_toan_dien_28_11.md` (`13.034` B pure LF).
+     - Commit báo cáo chi tiết Vòng 3 nguyên vẹn vào `docs/bao_cao_sua_not_5_nhom_vong3_29_11.md` (`9.858` B pure LF).
+  2. *Nhóm 2 — Đổi tên ảnh Brand đúng kích thước thật `1024×576` (`docs/browser_evidence/bf678b3-admin-brand-identity-1024x576.png`, `docs/bao_cao_doi_ten_san_dong_bo_nhan_hieu_28_11.md`)*:
+     - Dùng `git mv` đổi tên tệp ảnh (`237.908` B, kích thước PNG thật `1024×576`) từ `bf678b3-admin-brand-identity-1366x768.png` sang `bf678b3-admin-brand-identity-1024x576.png`, đồng thời sửa tham chiếu tại dòng `94` của `docs/bao_cao_doi_ten_san_dong_bo_nhan_hieu_28_11.md` (`0` chuỗi `1366x768` còn sót cho ảnh này).
+- **Kiểm thử & Đo lường thực tế**:
+  - `npm test` (`docs/test_full_check.log`, `9.343` B): **`354/354 PASS`**; `npm run check:i18n` (`docs/i18n_full_check.log`, `2.136` B): **`36/36 PASSED`**; `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **Pre `5/5` + Post `4/4 PASS`**.
+
 ### 501. Sửa Nốt Đợt 5 Nhóm — Vòng 3 (`0f83887`): Chặn Bookmark Gọi `/api/games` Ở `/seller`, Song Ngữ Hóa `FloatingAnnouncement.tsx`, Đính Chính 4 Điểm + Bằng Chứng E2E SePay `429` & Đưa Báo Cáo Brand Vào Repo (29/11/2026)
 - **Bối cảnh & Yêu cầu**:
   - Xử lý triệt để 5 nhóm từ kiểm chứng độc lập trên commit `0f83887` theo kế hoạch Vòng 3 đã được duyệt (`ke_hoach_sua_not_5_nhom_vong3_0f83887_29_11.md`), xoay vòng `#481` sang `docs/archive/CHANGELOG_ARCHIVE_2026.md` để duy trì đúng 20 mục hiện hành (`#482–#501`).
@@ -347,20 +359,3 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
      - Bổ sung 145 khóa đối xứng dưới nhóm `intershopAffiliate` ở cả `vi.json` và `en.json` và đưa `InterShopAffiliateModule.tsx` vào `IN_SCOPE_UI_FILES` (`22/22 PASS`, `0` vi phạm).
 
 ## [2026-11-26]
-
-### 482. Liên Kết Gian Hàng Nội Bộ — Mảnh 2: Admin API Toàn Sàn (`/api/admin/affiliate*`), Seller Self-Service Webhook HMAC (`/api/seller/webhooks*`), Sổ Đơn 3 Bên (`/api/seller/affiliate/orders`), Scope `INTERSHOP_AFFILIATE_MANAGE` (Rule 8) & PA1 Catalog Epoch (26/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Tiếp nối Mảnh 1 (`5dfe4ed` / `d46129c`), hoàn thiện toàn bộ tầng Backend API, phân quyền và cô lập dữ liệu cho hệ thống bán lại liên gian hàng nội bộ theo bản kế hoạch Mảnh 2 đã được chủ sở hữu duyệt (`ke_hoach_lien_ket_noi_bo_manh2_26_11.md`), giữ nguyên ranh giới (không tạo bảng D1 mới, chưa mở UI Mảnh 3/4, Đợt 2 vẫn `BLOCKED`).
-- **Giải pháp áp dụng (Solution)**:
-  1. *Helper dùng chung & Admin API (`/api/admin/affiliate*`)* (`functions/services/seller_affiliate_service.ts`, `functions/api/seller/affiliate/requests/[id]/approve.ts`, `functions/api/admin/affiliate/index.ts`):
-     - Tách helper `approvePartnershipAndIssueKey(db, partnershipId)` dùng chung cho cả đường duyệt NCC (`approve.ts`) và đường duyệt Admin để đảm bảo đồng bộ sinh Pair Key `wcg_shop_*` và xóa `revoked_at`.
-     - Xây dựng `GET /api/admin/affiliate` (KPI tổng quan, `partnerships` selective projection tuyệt đối không trả `api_key_hash`/`one_time_raw_key`, `listings`, `sellers`, `config`), `POST /api/admin/affiliate/partnerships` (guard `affiliate_enabled`, chặn tự nối `A → A`, chặn trùng `APPROVED`), `PATCH /api/admin/affiliate/partnerships/:id` (duyệt `PENDING_ADMIN` → `APPROVED`, đình chỉ `SUSPENDED` / thu hồi `REVOKED` cascade ẩn listing với 2 mã cảnh báo `ADMIN_SUSPENDED`/`PARTNERSHIP_REVOKED` và tạm dừng `seller_products`, khôi phục `APPROVED` chỉ mở lại đúng sản phẩm thuộc partnership đó), và `PATCH /api/admin/affiliate/listings/:id` (chỉnh biên lợi nhuận, chế độ giá, gỡ cảnh báo lỗ, tự tính lại giá theo phí sàn động & MAP).
-  2. *Seller Self-Service Webhook HMAC (`/api/seller/webhooks*`)* (`functions/services/supplier_connector_service.ts`, `functions/api/seller/webhooks/index.ts`):
-     - Mở rộng `dispatchSupplierFulfillmentWebhook` nhận `webhookId?: string` (khi test đúng 1 webhook cụ thể sẽ lọc theo `id = ?` và bỏ `is_active = 1` để test được cả webhook đang tắt mà không bắn nhầm sang webhook cùng shop).
-     - Xây dựng đầy đủ CRUD + `/:id/test` + `/deliveries` + `/deliveries/:deliveryId/retry` cô lập tuyệt đối theo `seller_id === auth.seller.id` (bỏ qua `body.seller_id`, trả `403` cho mọi thao tác chéo shop, SSRF HTTPS-only qua `validateOutboundHttpsUrl`, mã hóa Fail-Closed AES-256-GCM qua `encryptSupplierSecret`, map `events_json` → `events`, 0 cột `encrypted_hmac_secret`).
-  3. *Seller 3-Way Payout Orders Ledger (`/api/seller/affiliate/orders`)* (`functions/api/seller/affiliate/orders.ts`):
-     - Cho phép shop tra cứu đơn liên shop theo `role=all|supplier|reseller`, selective projection trên cột thật của `seller_orders` (không lộ `delivered_code`/`buyer_email`/`code_id`), dẫn xuất đầy đủ `escrow_status` khớp `escrow_service.ts` cùng phân rã tiền 3 bên & `summary`.
-  4. *Worker Routing, PA1 Epoch & Rule 8* (`functions/_worker.ts`, `functions/services/cache_service.ts`, `functions/services/mission_service.ts`, `src/admin/modules/ApiKeysModule.tsx`):
-     - Đấu nối cả 3 nhóm tuyến mới vào `_worker.ts`, thêm `/api/admin/affiliate` vào `shouldBumpCatalogEpoch` (loại trừ `/api/seller/webhooks`), đăng ký scope `INTERSHOP_AFFILIATE_MANAGE` vào `hasScope` và `ALL_API_SCOPES`.
-  5. *Kiểm thử mở rộng (`scripts/tests/test_intershop_affiliate.ts`, `scripts/tests/test_catalog_epoch_sync.ts`)*:
-     - Thêm 6 test case mới (Test 13–18) nâng `test:intershop` lên **`18/18 PASS`** và 2 assertion mới nâng `test:sync-epoch` lên **`71/71 PASS`** → tổng `npm test` đạt **`223/223 PASS`** (`exit 0`).

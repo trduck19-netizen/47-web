@@ -91,7 +91,7 @@ Kịch bản đổi tên thật sang `NovaX Hyper Mall` / `NovaX` / `NovaX AI` /
   4. Sửa tiêu đề Mục 1 `BrandIdentityModule.tsx` gọn 1 dòng.
   5. Chuyển `overflow-x-hidden` → `overflow-x-clip` tại `BrandIdentityModule.tsx:267` & `src/index.css:584` để khung Live Preview dính cuộn mượt.
 
-![Giao diện trực quan bên trong phân hệ Đổi Tên Sàn & Thương Hiệu đã đăng nhập (nhãn BRAND, Topbar 1 dòng, Live Preview 5 bề mặt)](browser_evidence/bf678b3-admin-brand-identity-1366x768.png)
+![Giao diện trực quan bên trong phân hệ Đổi Tên Sàn & Thương Hiệu đã đăng nhập (nhãn BRAND, Topbar 1 dòng, Live Preview 5 bề mặt)](browser_evidence/bf678b3-admin-brand-identity-1024x576.png)
 
 ---
 
