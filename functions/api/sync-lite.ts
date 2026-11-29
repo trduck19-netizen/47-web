@@ -411,6 +411,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 seller_slug: p.seller_slug || '',
                 is_affiliate: Boolean(p.is_affiliate),
                 seller_qr_available: Boolean(p.seller_qr_available),
+                billing_mode: p.billing_mode || 'ONE_TIME',
+                ...(p.billing_mode && p.billing_mode !== 'ONE_TIME'
+                  ? {
+                      billing_interval_hours: Number(p.billing_interval_hours || 24),
+                      billing_unit_price_core: p.billing_unit_price_core ?? null,
+                      billing_deposit_core: Number(p.billing_deposit_core || 0),
+                      billing_grace_minutes: Number(p.billing_grace_minutes || 60),
+                    }
+                  : {}),
               }
             : {}),
           brand: p.brand || p.seller_name || meta.seller_name || '',

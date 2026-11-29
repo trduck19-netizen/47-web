@@ -18,6 +18,7 @@ import { onRequestPost as cronBillingSweepPost } from '../../functions/api/cron/
 import { onRequestPost as sellerSingleOrderPost } from '../../functions/api/seller-orders/index';
 import { onRequestPost as sellerMultiOrderPost } from '../../functions/api/seller-orders/multi';
 import { onRequestPost as sellerPayCorePost } from '../../functions/api/seller-orders/multi/[id]/pay-core';
+import { onRequestGet as syncLiteGet } from '../../functions/api/sync-lite';
 
 interface CheckResult {
   name: string;
@@ -511,15 +512,26 @@ async function main() {
       true
     );
 
-    // 12. loadAllStoreProductsD1 projects billing_* fields cleanly
+    // 12. loadAllStoreProductsD1 & /api/sync-lite project billing_* fields cleanly
     const projectedProducts = await loadAllStoreProductsD1(db);
     const projectedManual = projectedProducts.find((p: any) => p.id === 'prod_manual_daily');
+    const syncLiteRes = await syncLiteGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/sync-lite?nocache=1'),
+      env,
+    } as any);
+    const syncLiteJson: any = await syncLiteRes.json();
+    const syncLiteManual = (syncLiteJson?.storeProducts || []).find((p: any) => p.id === 'prod_manual_daily');
     check(
       'load_all_store_products_d1_projects_billing_fields',
       projectedManual?.billing_mode === 'PREPAID_CYCLE' &&
         Number(projectedManual?.billing_interval_hours) === 24 &&
         Number(projectedManual?.billing_unit_price_core) === 30000 &&
-        Number(projectedManual?.billing_grace_minutes) === 30,
+        Number(projectedManual?.billing_grace_minutes) === 30 &&
+        syncLiteRes.status === 200 &&
+        syncLiteManual?.billing_mode === 'PREPAID_CYCLE' &&
+        Number(syncLiteManual?.billing_interval_hours) === 24 &&
+        Number(syncLiteManual?.billing_unit_price_core) === 30000 &&
+        Number(syncLiteManual?.billing_grace_minutes) === 30,
       true
     );
 
