@@ -48,6 +48,20 @@ const SupplierConnectorsModule = React.lazy(() => import('./modules/SupplierConn
 import { MarketingNotificationToast } from '../components/MarketingNotificationToast';
 import { LanguageProvider, useLanguage } from '../context/LanguageContext';
 import { BrandProvider, useBrand } from '../context/BrandContext';
+import { useChatNotificationSettings, useUnreadSummaryPolling } from '../hooks/useAdaptiveMessaging';
+
+function getAdminPollingHeaders(): Record<string, string> {
+  let token = '';
+  let syncKey = '';
+  try {
+    token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
+    syncKey = localStorage.getItem('pine_admin_sync_key') || sessionStorage.getItem('pine_admin_sync_key') || '';
+  } catch {}
+  const h: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) h.Authorization = `Bearer ${token}`;
+  if (syncKey) h['X-Admin-Key'] = syncKey;
+  return h;
+}
 
 interface AdminAppProps {
   onBackToClient?: () => void;
@@ -182,15 +196,6 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
     return validTabs.includes(hash as AdminModuleTab) ? (hash as AdminModuleTab) : 'dashboard';
   });
 
-  // Dynamic Browser Tab Title based on active language, current tab & Brand SSOT
-  useEffect(() => {
-    const isEn = language === 'en';
-    const tabName = isEn ? (tabTitlesEn[currentTab] || 'Dashboard') : (tabTitlesVi[currentTab] || 'Bảng Điều Khiển');
-    document.title = isEn
-      ? `${tabName} - Admin Console | ${brand.adminPortalName}`
-      : `${tabName} - Trang Quản Trị Admin | ${brand.adminPortalName}`;
-  }, [language, currentTab, brand.adminPortalName]);
-
   // Selected game for code deep-linking
   const [filteredGameSlug, setFilteredGameSlug] = useState<string | undefined>(undefined);
 
@@ -198,6 +203,30 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   // SECURITY: never trust the client-side 'pine_admin_authenticated' flag.
   // isAuthenticated only becomes true after /api/auth/me confirms role === 'admin'.
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [chatSettings] = useChatNotificationSettings();
+  const {
+    unreadCount: adminUnreadMessages,
+    setUnreadCount: setAdminUnreadMessages,
+  } = useUnreadSummaryPolling({
+    enabled: isAuthenticated,
+    apiPrefix: '/api/admin/messages',
+    intervalMs: 12000,
+    pausePolling: currentTab === 'messages',
+    getHeaders: getAdminPollingHeaders,
+  });
+
+  // Dynamic Browser Tab Title based on active language, current tab, Brand SSOT & unread chat badge
+  useEffect(() => {
+    const isEn = language === 'en';
+    const tabName = isEn ? (tabTitlesEn[currentTab] || 'Dashboard') : (tabTitlesVi[currentTab] || 'Bảng Điều Khiển');
+    const baseTitle = isEn
+      ? `${tabName} - Admin Console | ${brand.adminPortalName}`
+      : `${tabName} - Trang Quản Trị Admin | ${brand.adminPortalName}`;
+    document.title =
+      adminUnreadMessages > 0 && chatSettings.tabBadgeEnabled
+        ? `(${adminUnreadMessages}) ${baseTitle}`
+        : baseTitle;
+  }, [language, currentTab, brand.adminPortalName, adminUnreadMessages, chatSettings.tabBadgeEnabled]);
   const [isVerifying, setIsVerifying] = useState<boolean>(() => {
     const hasToken = Boolean(localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token'));
     // Flag only narrows (respects logout); it never grants access without server verification.
@@ -734,7 +763,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
         )}
 
         {currentTab === 'messages' && (
-          <MessagesModule onShowToast={showToast} />
+          <MessagesModule onShowToast={showToast} onUnreadChanged={setAdminUnreadMessages} />
         )}
 
         {currentTab === 'translations' && (

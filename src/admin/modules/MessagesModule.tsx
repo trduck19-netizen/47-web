@@ -24,6 +24,7 @@ import { ConversationContextPanel } from '../../components/chat/ConversationCont
 
 interface MessagesModuleProps {
   onShowToast?: (type: 'success' | 'error' | 'info' | 'warning', message: string) => void;
+  onUnreadChanged?: (totalUnread: number) => void;
 }
 
 interface OversightAdminPermissions {
@@ -62,7 +63,7 @@ function getAdminHeaders(): Record<string, string> {
   return h;
 }
 
-export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) => {
+export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onUnreadChanged }) => {
   const { t, language } = useLanguage();
   const [conversations, setConversations] = useState<ChatConversationItem[]>([]);
   const [totalUnread, setTotalUnread] = useState<number>(0);
@@ -147,14 +148,16 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
       const data: any = await res.json().catch(() => null);
       if (res.ok && data?.success && Array.isArray(data.conversations)) {
         setConversations(data.conversations);
-        setTotalUnread(Number(data.total_unread || 0));
+        const nextTotalUnread = Number(data.total_unread || 0);
+        setTotalUnread(nextTotalUnread);
+        onUnreadChanged?.(nextTotalUnread);
       } else if (!res.ok && data?.error) {
         onShowToast?.('error', data.error);
       }
     } finally {
       setLoadingList(false);
     }
-  }, [filterMode, onShowToast]);
+  }, [filterMode, onShowToast, onUnreadChanged]);
 
   useEffect(() => {
     fetchConversations();

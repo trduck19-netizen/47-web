@@ -7,6 +7,17 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-11-29]
 
+### 506. Sửa Lỗi Cổng Admin Thiếu Số `(N)` Chưa Đọc Trên Tiêu Đề Tab & Kết Nối Công Tắc Cài Đặt (`AdminApp.tsx`, `MessagesModule.tsx`) (29/11/2026)
+- **Nguyên nhân gốc rễ (Root Cause)**:
+  - `src/admin/AdminApp.tsx` chưa gọi `useUnreadSummaryPolling` (`/api/admin/messages/unread-summary`) và `useChatNotificationSettings()`, nên `document.title` trong `AdminApp.tsx` bỏ sót tiền tố `(N) ` khi có tin nhắn chưa đọc và công tắc bật/tắt số tab trong `ChatSettingsPopover` không có tác dụng trên Admin Console; đồng thời `MessagesModule` chưa đẩy `onUnreadChanged` lên `AdminApp`.
+- **Giải pháp áp dụng (Solution)**:
+  - Bổ sung `getAdminPollingHeaders`, `useChatNotificationSettings()`, `useUnreadSummaryPolling({ enabled: isAuthenticated, apiPrefix: '/api/admin/messages', pausePolling: currentTab === 'messages', getHeaders: getAdminPollingHeaders })` trong `src/admin/AdminApp.tsx`, nối `(adminUnreadMessages > 0 && chatSettings.tabBadgeEnabled)` vào `document.title` và truyền `onUnreadChanged={setAdminUnreadMessages}` xuống `MessagesModule.tsx`.
+- **Kiểm thử & Đo lường thực tế**:
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.439` B): **`43/43 PASSED`**, `0` chuỗi cứng.
+  - `tsc` (`docs/tsc_full_check.log`, `241.237` B): `hp=0`, **`1.652` lỗi** (`0` lỗi mới).
+  - `npm run build` (`docs/build_success.log`, `21.335` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS** (`AdminApp 571.17 KB`, `_worker.js 7.14 MB`, `dist/ 69.58 MB`).
+  - `npm test` (`docs/test_full_check.log`, `12.168` B): **`exit 0` (11/11 suite PASS, `test:messaging` `19/19 PASS`, `test:e2e-wrangler-messages` `14/14 PASS`)**.
+
 ### 505. Toàn Quyền Chủ Web (`SUPER_ADMIN`) Giám Sát Tin Nhắn Toàn Sàn — Mặc Định Tắt, Tùy Chỉnh Quyền `ADMIN` Cấp Dưới, Mở Khóa Phòng (`Unblock`), Ẩn Tin Vi Phạm (`Moderate`) & Audit Log `security_logs` (29/11/2026)
 - **Bối cảnh & Yêu cầu**:
   - Thiết lập chế độ **Giám Sát Toàn Sàn (`Owner Messaging Oversight`)** cho Chủ Web tại `#/messages` theo kế hoạch đã duyệt (`ke_hoach_toan_quyen_chu_web_giam_sat_tin_nhan_29_11.md`): mặc định **TẮT**, chỉ **`SUPER_ADMIN`** (hoặc Master Key / API Key có `MESSAGES_OVERSIGHT` / `ADMIN_FULL`) được bật/tắt & tùy chỉnh 3 quyền con cho nhân sự `ADMIN` cấp dưới (mặc định đều tắt 100%), và giữ phòng `BUYER_SELLER` luôn ở chế độ **chỉ xem + Khóa/Mở khóa + Ẩn tin** (tuyệt đối không nhắn chen ngang vào phòng Khách ↔ Shop).
@@ -359,27 +370,6 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 - **Kiểm thử tự động trước commit code**:
   - `npm test`: `225/225 PASS` (`12` icons + `10` products + `112` suppliers + `71` sync-epoch + `20` intershop — `docs/test_full_check.log`).
   - `npm run check:i18n`: `22/22 PASSED` (`docs/i18n_full_check.log`). Rule 10 scan: `0` vi phạm (`docs/rule10_scan.log`).
-  - `tsc`: `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `tsconfig.json` tổng `1.726` lỗi (`full_tsc_exit=2`, giảm `1` so với `013718d`), `0` lỗi mới và `0` `TS6133` mới so với baseline `75fa59b` (`529` → `485` — `docs/tsc_full_check.log`).
-
-### 486. Loại Bỏ Hoàn Toàn Giao Diện Kho Giftcode Cũ & Game Zone, Hợp Nhất 100% Web Khách Trên `UniversalMallView` (`013718d`) (27/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Thực hiện kế hoạch đã duyệt (`ke_hoach_loai_bo_giao_dien_cu_chi_chay_san_moi_27_11.md`): gỡ bỏ triệt để giao diện kho giftcode cũ nền tối (`catalog` cùng 13 component cũ + `GameDetailModal`), nhánh `Game Zone`, và toàn bộ tên gọi/banner `test1` cũ; hợp nhất Web Khách tại `https://universal-mall-shop.pages.dev/` chạy duy nhất sàn cam đỏ `UniversalMallView.tsx`.
-- **Giải pháp áp dụng (Solution)**:
-  1. *Đổi tên & Gỡ bỏ tệp cũ (`34 files changed, 858 insertions(+), 11250 deletions(-)`)*:
-     - Xóa **15 tệp** (`AnnouncementBar.tsx`, `CategoryFilter.tsx`, `Footer.tsx`, `GameCard.tsx`, `GameCardSkeleton.tsx`, `GameDetailModal.tsx`, `GameGrid.tsx`, `Header.tsx`, `HeroBanner.tsx`, `MobileBottomNav.tsx`, `PinnedGamesBar.tsx`, `SearchAutocomplete.tsx`, `UpcomingGamesBanner.tsx`, `countdown/TopEventBanner.tsx`, `src/i18n/translations.ts`) + **đổi tên 3 tệp** sang `src/components/mall/` (`ShopeeTestView.tsx` → `UniversalMallView.tsx`, `ShopeeGuaranteeModal.tsx` → `MallGuaranteeModal.tsx`, `ShopeeSupportModal.tsx` → `MallSupportModal.tsx`) + sửa 16 tệp.
-  2. *Hợp nhất điều hướng & Route trong 1 shell duy nhất (`UniversalMallView.tsx` & `src/App.tsx`)*:
-     - Gộp toàn bộ route độc lập (`/cua-hang/:slug`, `/san-ta`, `/tien-ich`, `/giai-phap-ban-hang`, `/tin-tuc`, `/cart`, `/wishlist`, `/orders`, `/ban-hang`, `/san-giao-dich-game`, `/huong-dan`, `/khieu-nai`, `/ho-tro`, `/tai-khoan`, `/bao-mat`, `/nang-cap-vi-doanh-nghiep`) chạy bên trong `UniversalMallView` (`MallSubView` 17 giá trị, bỏ `'game-zone'`); thêm lọc `?game=` / pill trong `StoreView.tsx`.
-     - Thêm chốt lọc phòng thủ `sub.id !== 'nav_game_zone' && sub.id !== 'shortcut_game_zone'` tại cả 2 mảng và hàm render trong `UniversalMallView.tsx`; thay bằng 4 tab nội dung (`PublicStoreView`, `GiveawaysView`, `UtilitiesView`, `PlatformSolutionsView`), và đồng nhất `localStorage` theme key `wcg_shopee_theme`.
-     - Sửa lỗi biên dịch `TS2304` ở `WishlistDrawerModal` (`handleOpenStoreProduct` → `handleSelectProductById` + `handleFilterStoreByGame`) và dọn handler thừa trong `src/App.tsx`.
-  3. *Edge 301 Redirect, Sitemap & Song ngữ VI/EN (`functions/_worker.ts`, `vi.json`, `en.json`)*:
-     - Chuyển hướng HTTP `301` (`GET` & `HEAD`) mọi URL legacy `/test1`, `/test1/*`, `/game`, `/game/*`, `/g`, `/g/*` và query `/?game=` / `/?g=` về `${url.origin}/` trước SEO gate; gỡ nhánh SSR `/game/` + `parseHowToSteps` và loại URL `/game/` khỏi `handleDynamicSitemap` (`/sitemap.xml`).
-     - Cập nhật đối xứng 3 khóa `mall.topNav` trong `vi.json` & `en.json` (gỡ `gameZone`), cập nhật `scripts/check-hardcoded-i18n.cjs` (22 file) và bỏ nhãn `| /test1` trong `NewsView.tsx` / `TelegramView.tsx`.
-  4. *Cấu hình D1 qua Admin (`#/homepage-sections`)*:
-     - Tắt `1.5 Game Zone` (`nav_game_zone: false`, `shortcut_game_zone: false`) trên D1 `homepage_sections` qua `PUT /api/admin/homepage-sections` (`200`).
-- **Kiểm thử & Nghiệm thu (`013718d`)**:
-  - `npm test`: `225/225 PASS` (`12/12` icons, `10/10` products, `112/112` suppliers, `71/71` sync-epoch, `20/20` intershop — `docs/test_full_check.log`).
-  - `npm run check:i18n`: `22/22 PASSED`, `0` chuỗi tiếng Việt ghi cứng; `0` chuỗi `test1` trong `src/App.tsx` (`docs/i18n_full_check.log`). Scoped grep `test1|ShopeeTestView|game-zone` trên `src/ functions/` chỉ còn khối redirect `301` tại `functions/_worker.ts:2941,2944,2945` và tài khoản mẫu `playertest1`/`usr_playertest1` tại `functions/api/sync.ts:4845,4854`.
-  - `tsc`: tổng lỗi `tsconfig.json` giảm từ `1.825` xuống `1.727` (`docs/tsc_full_check.log`; đính chính kiểm chứng: log `013718d` chưa chứa dòng marker `homepage_exit=` và còn 1 `TS6133` mới là `isCodeExpired` ở `functions/_worker.ts:264`, được khắc phục cùng `stale selectedCategory` ở đợt sửa kế tiếp). Rule 10 scan: `0` vi phạm (`docs/rule10_scan.log`).
-  - `npm run build` & `npm run deploy:all`: Lean Guard Pre `5/5` + Post `4/4 PASS`, `Injected Build ID: 013718d`, `AdminApp 566.94 KB`, `UniversalMallView 584.20 kB`, `_worker.js 6.68 MB`, `dist/ 68.59 MB` (`docs/build_success.log`). Live `https://universal-mall-shop.pages.dev/` & `https://admin-universal-mall.pages.dev/admin` trả `200` (`X-Build-Id: 013718d`), `10/10` GET/HEAD redirect `301`, `/sitemap.xml` `51` `<loc>` (`0` `/game/`), trình duyệt thật VI/EN (`1280×800` & `762×702`) `0` lỗi overflow ngang, A-Z `#afk-arena` lọc `/en/store`, Seller Webhook `[TEST-E2E] Verify Hook` tạo/Ping/xóa sạch Rule 7.
+  - `tsc`: tổng lỗi `tsconfig.json` giảm từ `1.825` xuống `1.726` (`full_tsc_exit=2`), `0` lỗi mới và `0` `TS6133` mới so với baseline `75fa59b` (`529` → `485` — `docs/tsc_full_check.log`).
 
 ## [2026-11-26]

@@ -508,11 +508,11 @@ functions/services/virtualLayerService.ts(423,33): error TS7053: Element implici
   No index signature with a parameter of type 'string' was found on type 'Record<string, number> | {}'.
 functions/services/virtualLayerService.ts(714,50): error TS6133: 'env' is declared but its value is never read.
 functions/services/virtualLayerService.ts(714,60): error TS6133: 'waitUntil' is declared but its value is never read.
-src/admin/AdminApp.tsx(568,126): error TS2304: Cannot find name 'hostname'.
-src/admin/AdminApp.tsx(568,171): error TS2304: Cannot find name 'hostname'.
-src/admin/AdminApp.tsx(568,216): error TS2304: Cannot find name 'hostname'.
-src/admin/AdminApp.tsx(568,261): error TS2304: Cannot find name 'hostname'.
-src/admin/AdminApp.tsx(570,43): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
+src/admin/AdminApp.tsx(597,126): error TS2304: Cannot find name 'hostname'.
+src/admin/AdminApp.tsx(597,171): error TS2304: Cannot find name 'hostname'.
+src/admin/AdminApp.tsx(597,216): error TS2304: Cannot find name 'hostname'.
+src/admin/AdminApp.tsx(597,261): error TS2304: Cannot find name 'hostname'.
+src/admin/AdminApp.tsx(599,43): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
 src/admin/components/AdminLoginGuard.tsx(153,19): error TS2339: Property 'syncKey' does not exist on type 'AuthResponse'.
 src/admin/components/AdminLoginGuard.tsx(154,61): error TS2339: Property 'syncKey' does not exist on type 'AuthResponse'.
 src/admin/components/AdminLoginGuard.tsx(155,63): error TS2339: Property 'syncKey' does not exist on type 'AuthResponse'.
