@@ -19,6 +19,7 @@ import { onRequestPost as sellerSingleOrderPost } from '../../functions/api/sell
 import { onRequestPost as sellerMultiOrderPost } from '../../functions/api/seller-orders/multi';
 import { onRequestPost as sellerPayCorePost } from '../../functions/api/seller-orders/multi/[id]/pay-core';
 import { onRequestGet as syncLiteGet } from '../../functions/api/sync-lite';
+import { handleAdminSellerSepayRequest } from '../../functions/api/admin/seller-sepay/index';
 
 interface CheckResult {
   name: string;
@@ -141,6 +142,7 @@ async function main() {
     JWT_SECRET: jwtSecret,
     MARKETPLACE_CODE_KEY: codeKey,
     CRON_SECRET: cronSecret,
+    ADMIN_SYNC_SECRET: 'test_admin_sync_secret_key_for_billing_1234',
     fetchImpl: mockFetch,
   };
 
@@ -597,6 +599,100 @@ async function main() {
         verifyOutRes.status === 200 &&
         verifyOutJson?.checked === true &&
         verifyOutJson?.matched === false,
+      true
+    );
+
+    // 14. Admin /api/admin/seller-sepay/billing auth guard (401 for unauth & normal MEMBER), KPI, filters & manual sweep
+    const superAdminToken = await mintEdgeSessionToken('usr_superadmin_bill', jwtSecret);
+    sqlite.prepare(`INSERT INTO members (id, username, display_name, email, role, status, balance, session_token, created_at, updated_at) VALUES ('usr_superadmin_bill', 'super_admin_bill', 'Super Admin', 'sa_bill@example.com', 'SUPER_ADMIN', 'ACTIVE', 0, ?, ?, ?)`).run(superAdminToken, now, now);
+
+    const adminUnauthRes = await handleAdminSellerSepayRequest(
+      {
+        request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing'),
+        env,
+      },
+      ['billing']
+    );
+    const memberForbiddenRes = await handleAdminSellerSepayRequest(
+      {
+        request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing', {
+          headers: { Authorization: `Bearer ${buyerToken}` },
+        }),
+        env,
+      },
+      ['billing']
+    );
+    const adminBillingRes = await handleAdminSellerSepayRequest(
+      {
+        request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing?status=all&q=Shop%20VPS', {
+          headers: { Authorization: `Bearer ${superAdminToken}` },
+        }),
+        env,
+      },
+      ['billing']
+    );
+    const adminBillingJson: any = await adminBillingRes.json();
+    const adminSweepRes = await handleAdminSellerSepayRequest(
+      {
+        request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing/sweep', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${superAdminToken}` },
+        }),
+        env,
+      },
+      ['billing', 'sweep']
+    );
+    const adminSweepJson: any = await adminSweepRes.json();
+
+    check(
+      'admin_billing_overview_auth_guard_filters_and_manual_sweep',
+      adminUnauthRes.status === 401 &&
+        memberForbiddenRes.status === 401 &&
+        adminBillingRes.status === 200 &&
+        adminBillingJson?.success === true &&
+        Number(adminBillingJson?.kpi?.totalSubscriptions || 0) >= 4 &&
+        Number(adminBillingJson?.kpi?.paidRevenueVnd || 0) > 0 &&
+        Array.isArray(adminBillingJson?.alerts) &&
+        adminSweepRes.status === 200 &&
+        adminSweepJson?.success === true &&
+        !shouldBumpCatalogEpoch('/api/admin/seller-sepay/billing/sweep', 'POST'),
+      true
+    );
+
+    // 15. Admin pause & resume subscription preserves original seller_orders
+    const adminPauseRes = await handleAdminSellerSepayRequest(
+      {
+        request: new Request(`https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing/subscriptions/${subFromMulti.id}/status`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${superAdminToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'PAUSED', note: 'Admin review' }),
+        }),
+        env,
+      },
+      ['billing', 'subscriptions', subFromMulti.id, 'status']
+    );
+    const adminPauseJson: any = await adminPauseRes.json();
+    const adminResumeRes = await handleAdminSellerSepayRequest(
+      {
+        request: new Request(`https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing/subscriptions/${subFromMulti.id}/status`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${superAdminToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'ACTIVE', note: 'Verified OK' }),
+        }),
+        env,
+      },
+      ['billing', 'subscriptions', subFromMulti.id, 'status']
+    );
+    const adminResumeJson: any = await adminResumeRes.json();
+    const multiOrigOrderCheck = sqlite.prepare(`SELECT status FROM seller_orders WHERE id = ?`).get(multiChildId) as any;
+
+    check(
+      'admin_pause_and_resume_subscription_preserves_original_order',
+      adminPauseRes.status === 200 &&
+        adminPauseJson?.subscription?.status === 'PAUSED' &&
+        adminResumeRes.status === 200 &&
+        adminResumeJson?.subscription?.status === 'ACTIVE' &&
+        multiOrigOrderCheck?.status === 'PAID',
       true
     );
 

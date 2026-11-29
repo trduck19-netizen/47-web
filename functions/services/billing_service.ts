@@ -1719,3 +1719,247 @@ export async function enrollPaidOrderIntoDailyBillingIfApplicable(
     sepayTxId: sepayTxId || null,
   });
 }
+
+/**
+ * Platform-wide daily/cycle billing overview for Admin Console (#/seller-sepay).
+ * Never exposes encrypted tokens; returns selective columns & aggregate KPIs.
+ */
+export async function getAdminBillingOverview(
+  db: D1Database,
+  options?: { status?: string; eventType?: string; sellerId?: string; q?: string; limit?: number }
+): Promise<{
+  kpi: {
+    totalSubscriptions: number;
+    activeCount: number;
+    expiringSoonCount: number;
+    overdueCutRequiredCount: number;
+    confirmedCutCount: number;
+    pausedCount: number;
+    cancelledCount: number;
+    paidCyclesCount: number;
+    paidRevenueVnd: number;
+    failedAlertsCount: number;
+  };
+  subscriptions: any[];
+  alerts: any[];
+}> {
+  await ensureBillingSchemaReady(db);
+  const limit = Math.min(200, Math.max(20, Number(options?.limit || 100)));
+  const statusFilter = String(options?.status || 'all').trim().toUpperCase();
+  const eventFilter = String(options?.eventType || 'all').trim();
+  const sellerFilter = String(options?.sellerId || '').trim();
+  const searchClean = String(options?.q || '').trim().toLowerCase();
+
+  const subWhere: string[] = [];
+  const subBinds: any[] = [];
+  if (statusFilter && statusFilter !== 'ALL') {
+    subWhere.push('s.status = ?');
+    subBinds.push(statusFilter);
+  }
+  if (sellerFilter) {
+    subWhere.push('s.seller_id = ?');
+    subBinds.push(sellerFilter);
+  }
+  if (searchClean) {
+    const like = `%${searchClean}%`;
+    subWhere.push(`(
+      LOWER(COALESCE(sh.name, '')) LIKE ? OR
+      LOWER(COALESCE(p.name, '')) LIKE ? OR
+      LOWER(COALESCE(m.username, '')) LIKE ? OR
+      LOWER(COALESCE(m.email, '')) LIKE ? OR
+      LOWER(COALESCE(s.origin_order_code, '')) LIKE ? OR
+      LOWER(s.id) LIKE ? OR
+      EXISTS (
+        SELECT 1 FROM seller_billing_cycles sc_q
+        WHERE sc_q.subscription_id = s.id AND LOWER(sc_q.invoice_memo_code) LIKE ?
+      )
+    )`);
+    subBinds.push(like, like, like, like, like, like, like);
+  }
+  const subWhereSql = subWhere.length > 0 ? `WHERE ${subWhere.join(' AND ')}` : '';
+
+  const alertWhere: string[] = [];
+  const alertBinds: any[] = [];
+  if (eventFilter && eventFilter !== 'all') {
+    alertWhere.push('l.event_type = ?');
+    alertBinds.push(eventFilter);
+  }
+  if (sellerFilter) {
+    alertWhere.push('l.seller_id = ?');
+    alertBinds.push(sellerFilter);
+  }
+  const alertWhereSql = alertWhere.length > 0 ? `WHERE ${alertWhere.join(' AND ')}` : '';
+
+  const [kpiSubRow, kpiCycleRow, kpiAlertRow, subsRes, alertsRes] = await Promise.all([
+    db
+      .prepare(`
+        SELECT
+          COUNT(*) AS total_subscriptions,
+          SUM(CASE WHEN status = 'ACTIVE' THEN 1 ELSE 0 END) AS active_count,
+          SUM(CASE WHEN status = 'EXPIRING_SOON' THEN 1 ELSE 0 END) AS expiring_soon_count,
+          SUM(CASE WHEN status = 'OVERDUE_CUT_REQUIRED' THEN 1 ELSE 0 END) AS overdue_cut_count,
+          SUM(CASE WHEN status = 'SHOP_CONFIRMED_CUT' THEN 1 ELSE 0 END) AS confirmed_cut_count,
+          SUM(CASE WHEN status = 'PAUSED' THEN 1 ELSE 0 END) AS paused_count,
+          SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled_count
+        FROM seller_billing_subscriptions
+      `)
+      .first<any>(),
+    db
+      .prepare(`
+        SELECT
+          COUNT(*) AS paid_cycles_count,
+          COALESCE(SUM(amount_vnd), 0) AS paid_revenue_vnd
+        FROM seller_billing_cycles
+        WHERE status = 'PAID'
+      `)
+      .first<any>(),
+    db
+      .prepare(`
+        SELECT COUNT(*) AS failed_alerts_count
+        FROM seller_billing_alert_logs
+        WHERE delivery_status = 'FAILED'
+      `)
+      .first<any>(),
+    db
+      .prepare(`
+        SELECT s.*, sh.name AS seller_name, sh.slug AS seller_slug,
+               p.name AS product_name,
+               m.username AS buyer_username, m.display_name AS buyer_display_name, m.email AS buyer_email
+        FROM seller_billing_subscriptions s
+        LEFT JOIN sellers sh ON sh.id = s.seller_id
+        LEFT JOIN seller_products p ON p.id = s.product_id
+        LEFT JOIN members m ON m.id = s.buyer_member_id
+        ${subWhereSql}
+        ORDER BY
+          CASE s.status
+            WHEN 'OVERDUE_CUT_REQUIRED' THEN 0
+            WHEN 'EXPIRING_SOON' THEN 1
+            WHEN 'ACTIVE' THEN 2
+            WHEN 'SHOP_CONFIRMED_CUT' THEN 3
+            WHEN 'PAUSED' THEN 4
+            ELSE 5
+          END,
+          s.next_due_at ASC
+        LIMIT ?
+      `)
+      .bind(...subBinds, limit)
+      .all<any>(),
+    db
+      .prepare(`
+        SELECT l.id, l.seller_id, l.subscription_id, l.cycle_id, l.event_type, l.channel,
+               l.delivery_status, l.title, l.message, l.error_message, l.is_read, l.created_at,
+               sh.name AS seller_name, sh.slug AS seller_slug
+        FROM seller_billing_alert_logs l
+        LEFT JOIN sellers sh ON sh.id = l.seller_id
+        ${alertWhereSql}
+        ORDER BY l.created_at DESC
+        LIMIT 80
+      `)
+      .bind(...alertBinds)
+      .all<any>(),
+  ]);
+
+  const subs = subsRes?.results || [];
+  const subIds = subs.map((s: any) => s.id);
+  const latestCycleMap = new Map<string, any>();
+  if (subIds.length > 0) {
+    const placeholders = subIds.map(() => '?').join(', ');
+    const cycRes = await db
+      .prepare(
+        `SELECT id, subscription_id, cycle_no, amount_vnd, invoice_memo_code, due_at, status, paid_at
+         FROM seller_billing_cycles
+         WHERE subscription_id IN (${placeholders})
+         ORDER BY cycle_no DESC`
+      )
+      .bind(...subIds)
+      .all<any>();
+    for (const c of cycRes?.results || []) {
+      if (!latestCycleMap.has(c.subscription_id)) {
+        latestCycleMap.set(c.subscription_id, c);
+      }
+    }
+  }
+
+  return {
+    kpi: {
+      totalSubscriptions: Number(kpiSubRow?.total_subscriptions || 0),
+      activeCount: Number(kpiSubRow?.active_count || 0),
+      expiringSoonCount: Number(kpiSubRow?.expiring_soon_count || 0),
+      overdueCutRequiredCount: Number(kpiSubRow?.overdue_cut_count || 0),
+      confirmedCutCount: Number(kpiSubRow?.confirmed_cut_count || 0),
+      pausedCount: Number(kpiSubRow?.paused_count || 0),
+      cancelledCount: Number(kpiSubRow?.cancelled_count || 0),
+      paidCyclesCount: Number(kpiCycleRow?.paid_cycles_count || 0),
+      paidRevenueVnd: Number(kpiCycleRow?.paid_revenue_vnd || 0),
+      failedAlertsCount: Number(kpiAlertRow?.failed_alerts_count || 0),
+    },
+    subscriptions: subs.map((s: any) => ({
+      ...s,
+      latest_cycle: latestCycleMap.get(s.id) || null,
+    })),
+    alerts: alertsRes?.results || [],
+  };
+}
+
+/**
+ * Allows Admin/Owner with SELLER_SEPAY_MANAGE scope to pause, resume, or cancel a billing subscription
+ * without altering original seller_orders or hiding vault data.
+ */
+export async function adminSetBillingSubscriptionStatus(
+  db: D1Database,
+  subscriptionId: string,
+  nextStatus: 'ACTIVE' | 'PAUSED' | 'CANCELLED',
+  note?: string
+): Promise<{ ok: boolean; subscription?: any; error?: string }> {
+  await ensureBillingSchemaReady(db);
+  const existing = await db
+    .prepare('SELECT id, seller_id, interval_hours, status, next_due_at FROM seller_billing_subscriptions WHERE id = ? LIMIT 1')
+    .bind(subscriptionId)
+    .first<any>();
+
+  if (!existing) {
+    return { ok: false, error: 'Không tìm thấy hợp đồng thuê bao thu tiền theo ngày.' };
+  }
+
+  const nowIso = new Date().toISOString();
+  const cleanNote = String(note || '').trim().slice(0, 400);
+
+  if (nextStatus === 'ACTIVE') {
+    const existingDueMs = Date.parse(existing.next_due_at || '');
+    const intervalH = Math.max(1, Number(existing.interval_hours || 24));
+    const nextEnd = Number.isFinite(existingDueMs) && existingDueMs > Date.now()
+      ? existing.next_due_at
+      : addHoursIso(nowIso, intervalH);
+    await db
+      .prepare(`
+        UPDATE seller_billing_subscriptions
+        SET status = 'ACTIVE',
+            current_period_end = CASE WHEN ? > current_period_end THEN ? ELSE current_period_end END,
+            next_due_at = ?,
+            overdue_since = NULL,
+            shop_note = COALESCE(NULLIF(?, ''), shop_note),
+            updated_at = ?
+        WHERE id = ?
+      `)
+      .bind(nextEnd, nextEnd, nextEnd, cleanNote, nowIso, subscriptionId)
+      .run();
+  } else {
+    await db
+      .prepare(`
+        UPDATE seller_billing_subscriptions
+        SET status = ?,
+            shop_note = COALESCE(NULLIF(?, ''), shop_note),
+            updated_at = ?
+        WHERE id = ?
+      `)
+      .bind(nextStatus, cleanNote, nowIso, subscriptionId)
+      .run();
+  }
+
+  const updated = await db
+    .prepare('SELECT * FROM seller_billing_subscriptions WHERE id = ? LIMIT 1')
+    .bind(subscriptionId)
+    .first<any>();
+
+  return { ok: true, subscription: updated };
+}

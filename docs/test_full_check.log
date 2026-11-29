@@ -287,13 +287,15 @@ PASS | postpaid_daily_avoids_day1_double_charge_and_enforces_max_unpaid_cycles |
 PASS | manual_service_daily_product_supported_across_single_and_multi_core_orders | actual=true | expected=true
 PASS | load_all_store_products_d1_projects_billing_fields | actual=true | expected=true
 PASS | buyer_next_cycle_idempotent_and_sepay_verify_ignores_outgoing_tx | actual=true | expected=true
+PASS | admin_billing_overview_auth_guard_filters_and_manual_sweep | actual=true | expected=true
+PASS | admin_pause_and_resume_subscription_preserves_original_order | actual=true | expected=true
 
-Summary: 15/15 PASS
+Summary: 17/17 PASS
 
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T12:47:03.869Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T13:01:12.931Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200

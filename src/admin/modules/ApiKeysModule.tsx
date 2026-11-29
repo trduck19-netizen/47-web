@@ -159,7 +159,7 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     id: 'SELLER_SEPAY_MANAGE',
     name: 'Cổng SePay Riêng Gian Hàng (Seller Direct SePay API)',
     category: 'Sàn TMĐT',
-    description: 'Quản trị cổng thanh toán SePay & VietQR riêng của từng gian hàng: giám sát đối soát DIRECT_SEPAY, cấu hình % phí/trần công nợ và khóa khẩn cấp shop vi phạm (/api/admin/seller-sepay/*).',
+    description: 'Quản trị cổng SePay & Thu tiền theo ngày toàn sàn: giám sát đối soát DIRECT_SEPAY, cấu hình % phí/trần công nợ, khóa shop vi phạm, xem thuê bao & nhật ký cảnh báo cắt dịch vụ (/api/admin/seller-sepay/*, /api/admin/seller-sepay/billing*).',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-500',

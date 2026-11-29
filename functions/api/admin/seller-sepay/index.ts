@@ -3,6 +3,11 @@ import { logAdminAudit } from '../../../services/d1_service';
 import { getMarketplaceConfig } from '../../../services/marketplace_service';
 import { ensureSellerSepaySchema } from '../../../services/seller_sepay_service';
 import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
+import {
+  adminSetBillingSubscriptionStatus,
+  evaluateAndSweepBillingState,
+  getAdminBillingOverview,
+} from '../../../services/billing_service';
 
 interface Env {
   DB: D1Database;
@@ -11,6 +16,8 @@ interface Env {
   PINE_API_KEY?: string;
   MUSE_API_KEY?: string;
   JWT_SECRET?: string;
+  MARKETPLACE_CODE_KEY?: string;
+  TELEGRAM_BOT_TOKEN?: string;
 }
 
 const CORS_HEADERS = {
@@ -235,6 +242,84 @@ export async function handleAdminSellerSepayRequest(
             : `Đã mở khóa cổng SePay riêng cho gian hàng ${targetSellerId}.`,
           seller_id: targetSellerId,
           admin_locked: locked,
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    }
+
+    // 4. GET /api/admin/seller-sepay/billing — Tổng quan Thu tiền theo ngày & Nhật ký cảnh báo toàn sàn
+    if (method === 'GET' && segments.length === 1 && segments[0] === 'billing') {
+      const url = new URL(request.url);
+      const overview = await getAdminBillingOverview(env.DB, {
+        status: url.searchParams.get('status') || 'all',
+        eventType: url.searchParams.get('event_type') || 'all',
+        sellerId: url.searchParams.get('seller_id') || '',
+        q: url.searchParams.get('q') || '',
+        limit: Number(url.searchParams.get('limit') || 100),
+      });
+      return new Response(JSON.stringify({ success: true, ...overview }), {
+        status: 200,
+        headers: CORS_HEADERS,
+      });
+    }
+
+    // 5. POST /api/admin/seller-sepay/billing/sweep — Kích hoạt quét hạn & đối soát SePay toàn sàn ngay
+    if (method === 'POST' && segments.length === 2 && segments[0] === 'billing' && segments[1] === 'sweep') {
+      const sweepRes = await evaluateAndSweepBillingState(env.DB, env);
+      await logAdminAudit(env.DB, {
+        actorName: adminActor,
+        action: 'ADMIN_BILLING_MANUAL_SWEEP',
+        targetId: 'seller_billing_subscriptions',
+        details: sweepRes,
+      }).catch(() => {});
+      return new Response(JSON.stringify({ success: true, ...sweepRes }), {
+        status: 200,
+        headers: CORS_HEADERS,
+      });
+    }
+
+    // 6. POST /api/admin/seller-sepay/billing/subscriptions/:id/status — Tạm dừng / Mở lại / Hủy thuê bao
+    if (
+      method === 'POST' &&
+      segments.length === 4 &&
+      segments[0] === 'billing' &&
+      segments[1] === 'subscriptions' &&
+      segments[3] === 'status'
+    ) {
+      const subId = segments[2];
+      const body = (await request.json().catch(() => ({}))) as any;
+      const nextStatus = String(body.status || '').trim().toUpperCase();
+      if (!['ACTIVE', 'PAUSED', 'CANCELLED'].includes(nextStatus)) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Trạng thái không hợp lệ (chấp nhận ACTIVE, PAUSED, CANCELLED).' }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      const res = await adminSetBillingSubscriptionStatus(
+        env.DB,
+        subId,
+        nextStatus as 'ACTIVE' | 'PAUSED' | 'CANCELLED',
+        body.note
+      );
+      if (!res.ok) {
+        return new Response(JSON.stringify({ success: false, error: res.error }), {
+          status: 404,
+          headers: CORS_HEADERS,
+        });
+      }
+
+      await logAdminAudit(env.DB, {
+        actorName: adminActor,
+        action: 'ADMIN_BILLING_SUB_STATUS_UPDATED',
+        targetId: subId,
+        details: { status: nextStatus, note: body.note || '' },
+      }).catch(() => {});
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          subscription: res.subscription,
         }),
         { status: 200, headers: CORS_HEADERS }
       );

@@ -7,6 +7,21 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-11-29]
 
+### 510. Bổ Sung Giám Sát Thu Tiền Theo Ngày & Cảnh Báo Cắt Dịch Vụ Toàn Sàn Trong Admin Console (`#/seller-sepay` → `AdminDailyBillingSubPanel`, `/api/admin/seller-sepay/billing*`, Quét Hạn Thủ Công & Tạm Dừng/Mở Lại Thuê Bao) (29/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Theo yêu cầu Chủ web (`ke_hoach_bo_sung_giam_sat_thu_tien_theo_ngay_admin_29_11.md`), bổ sung góc nhìn quản trị toàn sàn cho hệ thống Thu Tiền Theo Ngày trực tiếp bên trong **SePay Gian Hàng** (`#/seller-sepay`) mà không làm phình Sidebar hoặc tăng chunk `AdminApp`.
+- **Giải pháp áp dụng (Solution)**:
+  1. *Service & Admin Endpoints (`functions/services/billing_service.ts`, `functions/api/admin/seller-sepay/index.ts`, `cache_service.ts`, `ApiKeysModule.tsx`)*:
+     - Thêm `getAdminBillingOverview` (tổng hợp KPI toàn sàn, danh sách `seller_billing_subscriptions` lọc theo `status`/`q` + `latest_cycle`, và tối đa `80` dòng `seller_billing_alert_logs`) cùng `adminSetBillingSubscriptionStatus` (`PAUSED`/`ACTIVE`/`CANCELLED`, giữ nguyên `seller_orders` gốc).
+     - Nối `GET /api/admin/seller-sepay/billing`, `POST /api/admin/seller-sepay/billing/sweep` (quét hạn toàn sàn ngay), và `POST /api/admin/seller-sepay/billing/subscriptions/:id/status` dưới quyền `SELLER_SEPAY_MANAGE`, loại trừ khỏi `shouldBumpCatalogEpoch`, ghi Audit Log `admin_audit_logs` và cập nhật mô tả scope `SELLER_SEPAY_MANAGE` (Rule 8).
+  2. *Giao Diện Admin Lazy-Load & Song Ngữ VI/EN (`AdminDailyBillingSubPanel.tsx`, `SellerSepayGatewayModule.tsx`, `vi.json`, `en.json`, `check-hardcoded-i18n.cjs`)*:
+     - Tạo `AdminDailyBillingSubPanel.tsx` tải lười qua `React.lazy()` với 2 tab con trong `#/seller-sepay` (*Thuê bao Theo Ngày* & *Cảnh báo & Cắt Dịch Vụ*), bảng chuẩn Rule 9 `table-fixed w-full`, modal nhập lý do trong ứng dụng (không dùng `window.prompt`), đồng bộ `45/45` file i18n guard.
+- **Kiểm thử & Đo lường thực tế**:
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.541` B): **`45/45 PASSED`**.
+  - `tsc` (`docs/tsc_full_check.log`, `241.211` B): `HP_EXIT=0`, `TSC_TOTAL=1652` (**`0` lỗi mới**).
+  - `npm run build` (`docs/build_success.log`, `21.702` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `dist/_worker.js 7.27 MB`, `dist/ 69.79 MB`).
+  - `npm test` (`docs/test_full_check.log`, `14.170` B): **`exit 0` (12/12 suite PASS: `daily-billing 17/17 PASS`, `messaging 20/20 PASS`, `e2e-wrangler-messages 14/14 PASS`)**; `docs/rule10_scan.log` (`154` B): `TOTAL_VIOLATIONS=0`.
+
 ### 509. Sửa 6 Lỗi Tích Hợp Thực Chiến Luồng Thu Tiền Theo Ngày Direct SePay (`billing.*` Webhook Auto-Upgrade, `POSTPAID_DAILY` Chu Kỳ #2+, Projection `sync-lite`, `POST /api/seller-orders`, `MANUAL_SERVICE` & Nút Tạo QR Đóng Sớm) (29/11/2026)
 - **Bối cảnh & Yêu cầu**:
   - Thực hiện kế hoạch kiểm toán & sửa lỗi `#509` đã duyệt (`ke_hoach_sua_loi_thu_tien_theo_ngay_29_11.md`) sau khi đối chiếu báo cáo `#508` với mã nguồn thực tế `4655439`.
@@ -359,26 +374,5 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   - Đối xứng từ điển `vi.json` / `en.json`: `2.634 / 2.634` khóa lá (`0` lệch). `npm run check:i18n`: `25/25 PASSED` (`0` vi phạm — `docs/i18n_full_check.log`); quét toàn sàn `--all` trên `121` tệp `.tsx`: `2.895` vi phạm (`+0` so với `ee88279` — `docs/check_hardcoded_i18n_all.log`).
   - `tsc`: `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `tsconfig.json` `full_tsc_exit=2`, tổng `1.690` lỗi (giảm `2` so với `1.692` tại `ee88279`, `0` lỗi mới ở mọi tệp tạo/sửa, `TS6133=467` — `docs/tsc_full_check.log`). Rule 10: `TOTAL_VIOLATIONS=0` (`docs/rule10_scan.log`).
   - Lean Guard Build (`docs/build_success.log`): Pre `5/5 PASS`, Post `4/4 PASS` (`AdminApp 567.82 KB < 600 KB`, `UniversalMallView 619.10 kB < 650 KB`, `_worker.js 6.87 MB <= 10 MB`, `dist/ 68.93 MB <= 85 MB`).
-
-## [2026-11-27]
-
-### 490. Xử Lý Triệt Để 41 Vấn Đề Tồn Đọng Nhỏ Trên 4 Phân Hệ: Mall UI & Song Ngữ, Modals & Tương Phản Sáng, Seller/Admin & PWA Cache, Edge Backend & Đồng Bộ Catalog Epoch (27/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Tích hợp sạch 4 nhánh sửa lỗi chuyên biệt đã qua kiểm chứng độc lập Giai đoạn 1 (`e0181bd`, `a2a99d0`, `f1a46d5`, `bd20f36` trên nền `8ce261d`, `33` tệp mã nguồn/cấu hình/kiểm thử/từ điển) nhằm giải quyết dứt điểm 41 vấn đề nhỏ tồn đọng (`#1, #4, #10, #15, #16, #18–#22, #27–#30, #32–#35, #43–#48, #50, #54, #56, #60, #61, #65–#69, #71, #72, #74–#80`) theo Phương án A (1 commit code duy nhất kèm đầy đủ 6 tệp log chuẩn LF).
-- **Giải pháp áp dụng (Solution)**:
-  1. *Phân hệ 1 — Mall UI, Điều hướng Song ngữ & Tin tức (`App.tsx`, `UniversalMallView.tsx`, `StoreView.tsx`, `NewsView.tsx`, `NewsDetailModal.tsx`, `AuthModal.tsx`, `MarketingNotificationToast.tsx`, `productPackageUtils.ts`)*:
-     - Việt/Anh hóa cảnh báo thiếu sitekey Turnstile & kiểm tra form `AuthModal` (`#1`), toàn bộ mẫu social-proof toast & đơn vị tiền tệ/thời gian trong `MarketingNotificationToast` (`#4`), và nhãn gói/thời hạn mặc định trong `productPackageUtils` (`#22`).
-     - Thay thế đường dẫn `/game_icons/${...}.webp` thô bằng `safeGameIconUrl` / `resolveProductCoverImage` / `sanitizeImageUrl` (`#32`), giữ nguyên route con tương đương khi chuyển đổi ngôn ngữ VI ↔ EN (`/store` ↔ `/en/store`, `/ban-hang` ↔ `/en/ban-hang`, `/news/:slug` ↔ `/en/news/:slug`, ... — `#67`), đưa `document.title` vào `mall.pageTitles.*` (`#69`), sửa tương phản nền sáng cho `NewsView` & `NewsDetailModal` (`#72`), đồng bộ số đếm breadcrumb `/store` theo bộ lọc (`#74`), tăng tương phản thanh tiến độ Flash Sale (`#75`), chống cắt chữ slogan EN & ô tìm kiếm `/store` (`#76, #78`), và giới hạn `FloatingAnnouncement` chỉ hiển thị ở `mallSubView === 'home'` (`#77`).
-  2. *Phân hệ 2 — Cụm Modal Mua Sắm, Đơn Vị Tiền Vật Lý & Giỏ Hàng (`ProductDetailModal.tsx`, `ProductCheckoutModal.tsx`, `PackageShareModal.tsx`, `CartDrawerModal.tsx`)*:
-     - Phân nhánh thông điệp yêu cầu đăng nhập, thẻ cam kết vận chuyển, giá chia sẻ và `PackageShareModal` theo `isPhysical` (`#18, #21, #30`), Việt/Anh hóa toàn bộ thông báo/toast/dialog tăng giá bậc thang còn lại trong `ProductCheckoutModal` (`#19`), khóa khung gallery vuông `1:1` (`#20`), thống nhất `formatCurrency` (`đ` / `VND`, gỡ ký hiệu `₫` khỏi bản EN) kèm dải cơ sở tính phí vận chuyển theo kho gửi & khối lượng × số lượng (`#27, #28, #29`).
-     - Tách khóa số ít/số nhiều cho `CartDrawerModal`, tính nguyên tử `totalItemCount` theo tổng `item.quantity` và chỉ gọi `syncWithServer()` khi giỏ local rỗng để chặn nhân đôi số lượng (`#79, #80`).
-  3. *Phân hệ 3 — Seller Center, Admin Modules, PWA Cache & Kiểm Thử Liên Shop (`AGENTS.md`, `public/_headers`, `public/sw.js`, `SellerCenterView.tsx`, `ApiKeysModule.tsx`, `InterShopAffiliateModule.tsx`, `test_intershop_affiliate.ts`)*:
-     - Cập nhật mô tả Turnstile Fail-Closed trong `AGENTS.md` (`#10`), nâng `sw.js` lên `codegame-pwa-v10` kiểm tra MIME trước khi lưu cache & gỡ `immutable` 1 năm khỏi tài nguyên gốc dễ thay đổi trong `public/_headers` (`#33-sw, #34`), cô lập bản sao dòng mock & mở rộng `test_intershop_affiliate.ts` lên `21/21` (`#54, #60, #61`), thêm skeleton loading & `cache: 'no-store'` cho `InterShopAffiliateModule` (`#56`), chuẩn hóa nhãn `Kiểm tra Ping` / `Ping Test` (`#65`), Việt/Anh hóa `ApiKeysModule` (`#43`) & lỗi 404 `SellerCenterView` (`#68`), bổ sung ô nhập/hiển thị `stock_quantity` hàng vật lý, nút xóa sản phẩm Rule 9 và tải phân trang `/api/games?page=1..totalPages&limit=100&sort=name_asc` cho đủ `593` game (`#71a, #71b, #71c`).
-  4. *Phân hệ 4 — Edge Worker, D1 Schema Timing, Đồng Bộ Epoch & Nguồn Hàng Ngoài (`_worker.ts`, `d1_service.ts`, `sync-lite.ts`, `products/index.ts`, `game_icons/[file].ts`, `supplier_connector_service.ts`, `admin/affiliate/index.ts`, `giveaways/claim.ts`, `giveaways/simulate.ts`, `orders/status.ts`)*:
-     - Trả `Promise<SchemaTiming>` chính xác trong `ensureSchemaUpgrades` (`#15`), đo `settings;dur=` sát thời điểm truy vấn D1 thực ở `sync-lite.ts` (`#16`), kiểm tra MIME `image/*` + `X-Content-Type-Options: nosniff` cho icon lưu trong D1 (`#33-d1`), đồng nhất fallback `/game_icons/physical-default.webp?v=2` ở `/api/products` (`#35`), tách mã lỗi chi tiết trong `reserveSupplierCreditAtomic` & chặn retry `4xx` cho webhook (`#44, #66`), trả `ETag` + `X-Catalog-Epoch` + chuẩn hóa `upcomingGames` trên `/api/sync?nocache=1` kèm `cloneSettingValue` chống đột biến RAM cache (`#45, #48`), khử gọi kép `invalidateCatalogEdgeCache` trên giveaway claim/simulate & tự động tăng epoch khi đơn hết hạn hoàn kho (`#46, #47`), và giữ nguyên `revoked_at` khi `SUSPENDED` (`#50`).
-- **Kiểm thử & Đo lường thực tế**:
-  - Đối xứng từ điển `vi.json` / `en.json`: `2.498 / 2.498` khóa lá (`0` lệch). `npm run check:i18n`: `23/23 PASSED` (`docs/i18n_full_check.log`); quét toàn sàn `--all` trên `119` tệp `.tsx` giảm từ `2.959` (`8ce261d`) xuống `2.895` vi phạm (`-64` chuỗi — `docs/check_hardcoded_i18n_all.log`).
-  - `npm test`: `246/246 PASS` (`12` icons + `10` products + `118` suppliers + `85` sync-epoch + `21` intershop — `docs/test_full_check.log`).
-  - `tsc`: `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `tsconfig.json` `full_tsc_exit=2`, tổng `1.692` lỗi (giảm `25` so với `1.717` tại `7770896`, `new_errors_vs_7770896=0`), `TS6133=467` (`new_ts6133_vs_75fa59b=0` so với mốc `529` — `docs/tsc_full_check.log`). Rule 10: `ZERO_RULE10_VIOLATIONS` (`docs/rule10_scan.log`).
 
 ## [2026-11-26]

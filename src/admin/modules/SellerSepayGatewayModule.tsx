@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import {
   QrCode,
   ShieldCheck,
@@ -10,8 +10,12 @@ import {
   CheckCircle2,
   Coins,
   Store,
+  CalendarClock,
+  BellRing,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+
+const AdminDailyBillingSubPanel = React.lazy(() => import('./AdminDailyBillingSubPanel'));
 
 interface SellerSepayGatewayModuleProps {
   onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -22,7 +26,7 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
   const [loading, setLoading] = useState<boolean>(true);
   const [savingPolicy, setSavingPolicy] = useState<boolean>(false);
   const [lockingId, setLockingId] = useState<string | null>(null);
-  const [activeSubTab, setActiveSubTab] = useState<'gateways' | 'transactions'>('gateways');
+  const [activeSubTab, setActiveSubTab] = useState<'gateways' | 'transactions' | 'billing_subs' | 'billing_alerts'>('gateways');
   const [txFilter, setTxFilter] = useState<'all' | 'exceptions' | 'success'>('all');
 
   const [kpi, setKpi] = useState<any>(null);
@@ -276,6 +280,26 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
           >
             {t('adminSellerSepay.tabTransactions', { count: transactions.length })}
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('billing_subs')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+              activeSubTab === 'billing_subs' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted/60'
+            }`}
+          >
+            <CalendarClock className="w-3.5 h-3.5" />
+            <span>{t('adminSellerSepay.tabBillingSubs')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('billing_alerts')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+              activeSubTab === 'billing_alerts' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted/60'
+            }`}
+          >
+            <BellRing className="w-3.5 h-3.5" />
+            <span>{t('adminSellerSepay.tabBillingAlerts')}</span>
+          </button>
         </div>
 
         {activeSubTab === 'transactions' && (
@@ -468,9 +492,25 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
                   </tr>
                 ))
               )}
-            </tbody>
-          </table>
-        </div>
+              </tbody>
+            </table>
+          </div>
+      )}
+
+      {(activeSubTab === 'billing_subs' || activeSubTab === 'billing_alerts') && (
+        <Suspense
+          fallback={
+            <div className="p-8 rounded-2xl bg-card border border-border text-center text-xs text-muted-foreground">
+              {t('common.loading')}
+            </div>
+          }
+        >
+          <AdminDailyBillingSubPanel
+            mode={activeSubTab === 'billing_subs' ? 'subscriptions' : 'alerts'}
+            getAdminHeaders={getAdminHeaders}
+            onShowToast={onShowToast}
+          />
+        </Suspense>
       )}
     </div>
   );

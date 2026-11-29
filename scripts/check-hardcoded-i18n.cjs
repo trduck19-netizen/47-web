@@ -57,6 +57,7 @@ const IN_SCOPE_UI_FILES = [
   'src/components/seller/SellerMessagesTab.tsx',
   'src/components/seller/SellerDailyBillingManager.tsx',
   'src/admin/modules/MessagesModule.tsx',
+  'src/admin/modules/AdminDailyBillingSubPanel.tsx',
 ];
 
 // Danh mục toàn bộ các thư mục giao diện UI (khi chạy ở chế độ audit toàn sàn --all)
