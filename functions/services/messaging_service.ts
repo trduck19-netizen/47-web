@@ -6,12 +6,47 @@
  *  - SELLER_ADMIN: Gian hàng  <-> Admin Sàn
  */
 
-import { ensureSchemaUpgrades } from './d1_service';
+import { ensureSchemaUpgrades, getSettingD1, setSettingD1 } from './d1_service';
 
 export type ChatChannelType = 'BUYER_SELLER' | 'BUYER_ADMIN' | 'SELLER_ADMIN';
 export type ChatActorRole = 'BUYER' | 'SELLER' | 'ADMIN';
 export type ChatMessageType = 'TEXT' | 'PRODUCT_CARD' | 'ORDER_CARD' | 'SYSTEM';
 export type ChatUnreadColumn = 'buyer_unread_count' | 'seller_unread_count' | 'admin_unread_count';
+
+export const MESSAGING_OVERSIGHT_SETTING_KEY = 'wcg_messaging_owner_oversight_v1';
+export const MODERATED_MESSAGE_PLACEHOLDER = '[Tin nhắn đã bị Quản trị viên ẩn do vi phạm quy định sàn]';
+
+export interface MessagingAdminPermissions {
+  canViewAllBuyerSeller: boolean;
+  canBlockUnblock: boolean;
+  canModerateHide: boolean;
+}
+
+export interface MessagingOversightConfig {
+  enabled: boolean;
+  adminPermissions: MessagingAdminPermissions;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+export interface MessagingAdminCapabilities {
+  isSuperAdminOwner: boolean;
+  canToggleOversight: boolean;
+  canViewAllBuyerSeller: boolean;
+  canBlockUnblock: boolean;
+  canModerateHide: boolean;
+}
+
+const DEFAULT_OVERSIGHT_CONFIG: MessagingOversightConfig = {
+  enabled: false,
+  adminPermissions: {
+    canViewAllBuyerSeller: false,
+    canBlockUnblock: false,
+    canModerateHide: false,
+  },
+  updated_at: null,
+  updated_by: null,
+};
 
 export const MAX_CHAT_BODY_LENGTH = 2000;
 export const MAX_PREVIEW_LENGTH = 120;
@@ -23,7 +58,7 @@ export const MESSAGING_NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
   'CDN-Cache-Control': 'no-store',
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Store-Key, X-Admin-Key, X-Sync-Key, X-Api-Key',
 };
 
@@ -422,6 +457,136 @@ export interface AccessContext {
   displayName: string;
   sellerId?: string;
   sellerSubRole?: 'OWNER' | 'VIEW_ORDERS' | 'MANAGE_STOCK';
+  adminRole?: 'OWNER_MASTER' | 'SUPER_ADMIN' | 'ADMIN' | 'API_KEY';
+  isSuperAdminOwner?: boolean;
+}
+
+function normalizeOversightConfig(raw: any): MessagingOversightConfig {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const perms = src.adminPermissions && typeof src.adminPermissions === 'object' ? src.adminPermissions : {};
+  return {
+    enabled: Boolean(src.enabled === true),
+    adminPermissions: {
+      canViewAllBuyerSeller: Boolean(perms.canViewAllBuyerSeller === true),
+      canBlockUnblock: Boolean(perms.canBlockUnblock === true),
+      canModerateHide: Boolean(perms.canModerateHide === true),
+    },
+    updated_at: typeof src.updated_at === 'string' && src.updated_at ? src.updated_at : null,
+    updated_by: typeof src.updated_by === 'string' && src.updated_by ? src.updated_by : null,
+  };
+}
+
+export async function getMessagingOversightConfig(db: D1Database): Promise<MessagingOversightConfig> {
+  await ensureMessagingSchemaReady(db);
+  const stored = await getSettingD1<any>(db, MESSAGING_OVERSIGHT_SETTING_KEY, DEFAULT_OVERSIGHT_CONFIG, true).catch(
+    () => DEFAULT_OVERSIGHT_CONFIG
+  );
+  return normalizeOversightConfig(stored);
+}
+
+export function resolveAdminCapabilities(
+  actor: Pick<AccessContext, 'role' | 'isSuperAdminOwner'> | null | undefined,
+  cfg: MessagingOversightConfig
+): MessagingAdminCapabilities {
+  const isOwner = Boolean(actor?.role === 'ADMIN' && actor?.isSuperAdminOwner === true);
+  const oversightOn = Boolean(cfg.enabled);
+  return {
+    isSuperAdminOwner: isOwner,
+    canToggleOversight: isOwner,
+    canViewAllBuyerSeller: oversightOn && (isOwner || Boolean(cfg.adminPermissions.canViewAllBuyerSeller)),
+    canBlockUnblock: isOwner || (oversightOn && Boolean(cfg.adminPermissions.canBlockUnblock)),
+    canModerateHide: oversightOn && (isOwner || Boolean(cfg.adminPermissions.canModerateHide)),
+  };
+}
+
+async function recordMessagingSecurityLog(
+  db: D1Database,
+  params: {
+    actor: AccessContext;
+    action: string;
+    targetId?: string;
+    targetUser?: string;
+    clientIp?: string;
+    severity?: 'INFO' | 'WARN' | 'CRITICAL';
+    details: Record<string, unknown>;
+  }
+): Promise<void> {
+  const logId = typeof crypto?.randomUUID === 'function' ? crypto.randomUUID() : `log_${Date.now()}`;
+  await db
+    .prepare(
+      `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, target_user, ip_address, severity, details, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
+    )
+    .bind(
+      logId,
+      params.actor.displayName || params.actor.role,
+      params.actor.adminRole || params.actor.memberId || '',
+      params.action,
+      params.targetId || '',
+      params.targetUser || '',
+      params.clientIp || '',
+      params.severity || 'INFO',
+      JSON.stringify(params.details || {})
+    )
+    .run()
+    .catch(() => {});
+}
+
+export async function updateMessagingOversightConfig(
+  db: D1Database,
+  actor: AccessContext,
+  patch: { enabled?: boolean; adminPermissions?: Partial<MessagingAdminPermissions> },
+  clientIp?: string
+): Promise<ServiceOutcome<{ config: MessagingOversightConfig; capabilities: MessagingAdminCapabilities }>> {
+  await ensureMessagingSchemaReady(db);
+  if (actor.role !== 'ADMIN' || !actor.isSuperAdminOwner) {
+    return {
+      ok: false,
+      status: 403,
+      error_code: 'SUPER_ADMIN_ONLY',
+      error: 'Chỉ Chủ Web (SUPER_ADMIN) mới được phép thay đổi cài đặt Giám Sát Toàn Sàn.',
+    };
+  }
+
+  const prev = await getMessagingOversightConfig(db);
+  const next: MessagingOversightConfig = {
+    enabled: typeof patch.enabled === 'boolean' ? patch.enabled : prev.enabled,
+    adminPermissions: {
+      canViewAllBuyerSeller:
+        typeof patch.adminPermissions?.canViewAllBuyerSeller === 'boolean'
+          ? patch.adminPermissions.canViewAllBuyerSeller
+          : prev.adminPermissions.canViewAllBuyerSeller,
+      canBlockUnblock:
+        typeof patch.adminPermissions?.canBlockUnblock === 'boolean'
+          ? patch.adminPermissions.canBlockUnblock
+          : prev.adminPermissions.canBlockUnblock,
+      canModerateHide:
+        typeof patch.adminPermissions?.canModerateHide === 'boolean'
+          ? patch.adminPermissions.canModerateHide
+          : prev.adminPermissions.canModerateHide,
+    },
+    updated_at: new Date().toISOString(),
+    updated_by: actor.displayName || actor.memberId || 'SUPER_ADMIN',
+  };
+
+  await setSettingD1(db, MESSAGING_OVERSIGHT_SETTING_KEY, next);
+  await recordMessagingSecurityLog(db, {
+    actor,
+    action: next.enabled ? 'MESSAGING_OVERSIGHT_ENABLED' : 'MESSAGING_OVERSIGHT_UPDATED',
+    targetId: MESSAGING_OVERSIGHT_SETTING_KEY,
+    clientIp,
+    severity: next.enabled ? 'WARN' : 'INFO',
+    details: { previous: prev, current: next },
+  });
+
+  return {
+    ok: true,
+    status: 200,
+    data: {
+      config: next,
+      capabilities: resolveAdminCapabilities(actor, next),
+    },
+  };
 }
 
 export async function assertConversationAccess(
@@ -488,19 +653,23 @@ export async function assertConversationAccess(
   if (conv.channel_type === 'BUYER_SELLER') {
     const auditOk = await isBuyerSellerAuditEligible(db, conv);
     if (!auditOk) {
-      return {
-        ok: false,
-        status: 403,
-        error_code: 'DISPUTE_AUDIT_NOT_ELIGIBLE',
-        error: 'Cuộc hội thoại giữa Khách và Shop không có khiếu nại/báo cáo nên không thể xem.',
-      };
+      const cfg = await getMessagingOversightConfig(db);
+      const caps = resolveAdminCapabilities(actor, cfg);
+      if (!caps.canViewAllBuyerSeller) {
+        return {
+          ok: false,
+          status: 403,
+          error_code: 'DISPUTE_AUDIT_NOT_ELIGIBLE',
+          error: 'Cuộc hội thoại giữa Khách và Shop không có khiếu nại/báo cáo nên không thể xem.',
+        };
+      }
     }
     if (options.write) {
       return {
         ok: false,
         status: 403,
         error_code: 'DISPUTE_AUDIT_READONLY',
-        error: 'Admin chỉ có quyền xem đối soát (chỉ đọc) với cuộc hội thoại Khách ↔ Gian hàng.',
+        error: 'Quản trị viên chỉ xem, khóa/mở khóa hoặc ẩn tin vi phạm — không nhắn chen ngang vào phòng Khách ↔ Gian hàng.',
       };
     }
     return {
@@ -1097,7 +1266,8 @@ export async function blockConversation(
   db: D1Database,
   actor: AccessContext,
   conversationId: string,
-  reasonInput?: string
+  reasonInput?: string,
+  clientIp?: string
 ): Promise<ServiceOutcome<{ conversation: ChatConversationRow }>> {
   await ensureMessagingSchemaReady(db);
 
@@ -1111,6 +1281,21 @@ export async function blockConversation(
         error_code: 'CONVERSATION_NOT_FOUND',
         error: 'Không tìm thấy cuộc hội thoại.',
       };
+    }
+    if (conv.channel_type === 'BUYER_SELLER') {
+      const auditOk = await isBuyerSellerAuditEligible(db, conv);
+      if (!auditOk) {
+        const cfg = await getMessagingOversightConfig(db);
+        const caps = resolveAdminCapabilities(actor, cfg);
+        if (!caps.canBlockUnblock) {
+          return {
+            ok: false,
+            status: 403,
+            error_code: 'OVERSIGHT_ACTION_FORBIDDEN',
+            error: 'Bạn chưa được Chủ Web cấp quyền khóa phòng Khách ↔ Gian hàng ngoài luồng khiếu nại.',
+          };
+        }
+      }
     }
   } else {
     const access = await assertConversationAccess(db, conversationId, actor, { write: false });
@@ -1164,8 +1349,250 @@ export async function blockConversation(
     .bind(sysId, sysId, nowIso, conversationId)
     .run();
 
+  if (actor.role === 'ADMIN') {
+    await recordMessagingSecurityLog(db, {
+      actor,
+      action: 'MESSAGING_CONVERSATION_BLOCKED',
+      targetId: conversationId,
+      clientIp,
+      severity: 'WARN',
+      details: { channel_type: conv.channel_type, reason: cleanReason },
+    });
+  }
+
   const updated = await getConversationWithParties(db, conversationId);
   return { ok: true, status: 200, data: { conversation: updated || { ...conv, status: 'BLOCKED' } } };
+}
+
+export async function unblockConversation(
+  db: D1Database,
+  actor: AccessContext,
+  conversationId: string,
+  reasonInput?: string,
+  clientIp?: string
+): Promise<ServiceOutcome<{ conversation: ChatConversationRow }>> {
+  await ensureMessagingSchemaReady(db);
+
+  if (actor.role !== 'ADMIN') {
+    return {
+      ok: false,
+      status: 403,
+      error_code: 'ADMIN_REQUIRED',
+      error: 'Chỉ Quản trị viên được phép mở khóa cuộc hội thoại.',
+    };
+  }
+
+  const cfg = await getMessagingOversightConfig(db);
+  const caps = resolveAdminCapabilities(actor, cfg);
+  if (!caps.canBlockUnblock) {
+    return {
+      ok: false,
+      status: 403,
+      error_code: 'OVERSIGHT_ACTION_FORBIDDEN',
+      error: 'Bạn chưa có quyền mở khóa phòng chat.',
+    };
+  }
+
+  const conv = await getConversationWithParties(db, conversationId);
+  if (!conv) {
+    return {
+      ok: false,
+      status: 404,
+      error_code: 'CONVERSATION_NOT_FOUND',
+      error: 'Không tìm thấy cuộc hội thoại.',
+    };
+  }
+
+  if (conv.status !== 'BLOCKED') {
+    return { ok: true, status: 200, data: { conversation: conv } };
+  }
+
+  const cleanReason = sanitizeChatText(reasonInput).slice(0, 300);
+  const nowIso = new Date().toISOString();
+  const metaJson = JSON.stringify({
+    action: 'UNBLOCKED',
+    unblocked_by_role: actor.role,
+    unblocked_by_id: actor.memberId,
+    reason: cleanReason,
+  });
+
+  const insertRes = await db
+    .prepare(
+      `INSERT INTO chat_messages (
+        conversation_id, client_msg_id, sender_member_id, sender_role,
+        sender_display_name, message_type, body, metadata_json,
+        is_read_by_recipient, created_at
+      ) VALUES (?, NULL, ?, 'SYSTEM', ?, 'SYSTEM', ?, ?, 1, ?)`
+    )
+    .bind(
+      conversationId,
+      actor.memberId,
+      actor.displayName || 'Quản trị viên',
+      cleanReason ? `Hội thoại đã được Quản trị viên mở khóa (${cleanReason})` : 'Hội thoại đã được Quản trị viên mở khóa.',
+      metaJson,
+      nowIso
+    )
+    .run();
+
+  const sysId = Number(insertRes.meta?.last_row_id || 0);
+  await db
+    .prepare(
+      `UPDATE chat_conversations
+       SET status = 'OPEN',
+           last_message_id = CASE WHEN ? > last_message_id THEN ? ELSE last_message_id END,
+           updated_at = ?
+       WHERE id = ?`
+    )
+    .bind(sysId, sysId, nowIso, conversationId)
+    .run();
+
+  await recordMessagingSecurityLog(db, {
+    actor,
+    action: 'MESSAGING_CONVERSATION_UNBLOCKED',
+    targetId: conversationId,
+    clientIp,
+    severity: 'INFO',
+    details: { channel_type: conv.channel_type, reason: cleanReason },
+  });
+
+  const updated = await getConversationWithParties(db, conversationId);
+  return { ok: true, status: 200, data: { conversation: updated || { ...conv, status: 'OPEN' } } };
+}
+
+export async function moderateHideMessage(
+  db: D1Database,
+  actor: AccessContext,
+  conversationId: string,
+  messageId: number,
+  reasonInput?: string,
+  clientIp?: string
+): Promise<ServiceOutcome<{ message: ChatMessageRow; conversation: ChatConversationRow }>> {
+  await ensureMessagingSchemaReady(db);
+
+  if (actor.role !== 'ADMIN') {
+    return {
+      ok: false,
+      status: 403,
+      error_code: 'ADMIN_REQUIRED',
+      error: 'Chỉ Quản trị viên được phép kiểm duyệt ẩn tin nhắn.',
+    };
+  }
+
+  const cfg = await getMessagingOversightConfig(db);
+  const caps = resolveAdminCapabilities(actor, cfg);
+  if (!caps.canModerateHide) {
+    return {
+      ok: false,
+      status: 403,
+      error_code: 'OVERSIGHT_ACTION_FORBIDDEN',
+      error: 'Cần bật chế độ Giám Sát Toàn Sàn (và được cấp quyền kiểm duyệt) để ẩn tin nhắn.',
+    };
+  }
+
+  const access = await assertConversationAccess(db, conversationId, actor, { write: false });
+  if (!access.ok || !access.data) {
+    return { ok: false, status: access.status, error_code: access.error_code, error: access.error };
+  }
+
+  const msg = await db
+    .prepare('SELECT * FROM chat_messages WHERE id = ? AND conversation_id = ? LIMIT 1')
+    .bind(messageId, conversationId)
+    .first<ChatMessageRow>();
+
+  if (!msg) {
+    return {
+      ok: false,
+      status: 404,
+      error_code: 'MESSAGE_NOT_FOUND',
+      error: 'Không tìm thấy tin nhắn cần kiểm duyệt.',
+    };
+  }
+
+  if (msg.message_type === 'SYSTEM') {
+    return {
+      ok: false,
+      status: 400,
+      error_code: 'CANNOT_MODERATE_SYSTEM_MESSAGE',
+      error: 'Không thể ẩn thông báo hệ thống.',
+    };
+  }
+
+  let parsedMeta: Record<string, any> = {};
+  if (msg.metadata_json && msg.metadata_json !== '{}') {
+    try {
+      parsedMeta = JSON.parse(msg.metadata_json);
+    } catch {}
+  }
+  if (parsedMeta.moderated) {
+    return {
+      ok: true,
+      status: 200,
+      data: { message: msg, conversation: access.data.conversation },
+    };
+  }
+
+  const cleanReason = sanitizeChatText(reasonInput).slice(0, 300) || 'Vi phạm quy định sàn';
+  const nowIso = new Date().toISOString();
+  const nextMeta = {
+    moderated: true,
+    moderated_by_id: actor.memberId,
+    moderated_by_name: actor.displayName || actor.role,
+    moderated_at: nowIso,
+    moderated_reason: cleanReason,
+    original_body: msg.body,
+  };
+  const nextMetaJson = JSON.stringify(nextMeta);
+
+  await db
+    .prepare(
+      `UPDATE chat_messages
+       SET body = ?, metadata_json = ?
+       WHERE id = ? AND conversation_id = ?`
+    )
+    .bind(MODERATED_MESSAGE_PLACEHOLDER, nextMetaJson, messageId, conversationId)
+    .run();
+
+  if (access.data.conversation.last_message_id === messageId) {
+    await db
+      .prepare(
+        `UPDATE chat_conversations
+         SET last_message_preview = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(MODERATED_MESSAGE_PLACEHOLDER.slice(0, MAX_PREVIEW_LENGTH), nowIso, conversationId)
+      .run();
+  }
+
+  await recordMessagingSecurityLog(db, {
+    actor,
+    action: 'MESSAGING_MESSAGE_MODERATED',
+    targetId: `${conversationId}:${messageId}`,
+    targetUser: msg.sender_member_id,
+    clientIp,
+    severity: 'WARN',
+    details: {
+      conversation_id: conversationId,
+      message_id: messageId,
+      sender_role: msg.sender_role,
+      reason: cleanReason,
+      original_preview: String(msg.body || '').slice(0, 120),
+    },
+  });
+
+  const updatedMsg = await db
+    .prepare('SELECT * FROM chat_messages WHERE id = ? LIMIT 1')
+    .bind(messageId)
+    .first<ChatMessageRow>();
+  const updatedConv = await getConversationWithParties(db, conversationId);
+
+  return {
+    ok: true,
+    status: 200,
+    data: {
+      message: updatedMsg || { ...msg, body: MODERATED_MESSAGE_PLACEHOLDER, metadata_json: nextMetaJson },
+      conversation: updatedConv || access.data.conversation,
+    },
+  };
 }
 
 export async function reportConversation(
@@ -1361,16 +1788,62 @@ export async function listSellerConversations(
 
 export async function listAdminConversations(
   db: D1Database,
-  params: { filter?: string; search?: string; limit?: number }
+  params: { filter?: string; search?: string; limit?: number; statusFilter?: string },
+  actor?: AccessContext
 ): Promise<{ conversations: ChatConversationRow[]; total_unread: number }> {
   await ensureMessagingSchemaReady(db);
   const limit = Math.min(120, Math.max(1, Number(params.limit || 60)));
   const filter = String(params.filter || 'ALL').toUpperCase();
+  const statusFilter = String(params.statusFilter || 'ALL').toUpperCase();
   const search = String(params.search || '').trim().toLowerCase();
 
   let list: ChatConversationRow[] = [];
 
-  if (filter === 'DISPUTE_AUDIT') {
+  if (filter === 'ALL_BUYER_SELLER') {
+    const cfg = await getMessagingOversightConfig(db);
+    const caps = resolveAdminCapabilities(actor, cfg);
+    if (!caps.canViewAllBuyerSeller) {
+      const unreadRow = await db
+        .prepare(
+          `SELECT COALESCE(SUM(admin_unread_count), 0) as total_unread
+           FROM chat_conversations
+           WHERE channel_type IN ('BUYER_ADMIN', 'SELLER_ADMIN')`
+        )
+        .first<{ total_unread?: number }>();
+      return { conversations: [], total_unread: Number(unreadRow?.total_unread || 0) };
+    }
+
+    let whereClause = "c.channel_type = 'BUYER_SELLER'";
+    if (statusFilter === 'OPEN' || statusFilter === 'BLOCKED') {
+      whereClause += ` AND UPPER(c.status) = '${statusFilter}'`;
+    }
+
+    const res = await db
+      .prepare(
+        `SELECT c.id, c.channel_type, c.buyer_member_id, c.seller_id, c.participant_key,
+                c.subject, c.context_order_id, c.context_product_id,
+                c.last_message_id, c.last_message_preview, c.last_sender_role, c.last_message_at,
+                c.buyer_unread_count, c.seller_unread_count, c.admin_unread_count,
+                c.status, c.created_at, c.updated_at,
+                m.display_name as buyer_display_name, m.username as buyer_username,
+                s.name as seller_name, s.slug as seller_slug, s.avatar_url as seller_avatar_url
+         FROM chat_conversations c
+         LEFT JOIN members m ON m.id = c.buyer_member_id
+         LEFT JOIN sellers s ON s.id = c.seller_id
+         WHERE ${whereClause}
+         ORDER BY c.last_message_at DESC, c.updated_at DESC
+         LIMIT ?`
+      )
+      .bind(limit)
+      .all<any>();
+
+    list = (res.results || []).map((r: any) => ({
+      ...r,
+      buyer_name: r.buyer_display_name || r.buyer_username || null,
+      seller_avatar_url: safeImagePath(r.seller_avatar_url) || null,
+      read_only: true,
+    }));
+  } else if (filter === 'DISPUTE_AUDIT') {
     const res = await db
       .prepare(
         `SELECT DISTINCT c.id, c.channel_type, c.buyer_member_id, c.seller_id, c.participant_key,

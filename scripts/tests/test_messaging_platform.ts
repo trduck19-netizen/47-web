@@ -153,10 +153,14 @@ async function main() {
       true
     );
     check(
-      'rule8_messages_manage_scope_registered',
+      'rule8_messages_manage_and_oversight_scopes_registered',
       ALL_API_SCOPES.some((s) => s.id === 'MESSAGES_MANAGE') &&
+        ALL_API_SCOPES.some((s) => s.id === 'MESSAGES_OVERSIGHT') &&
         hasScope('MESSAGES_MANAGE', 'MESSAGES_MANAGE') &&
-        hasScope('ADMIN_FULL', 'MESSAGES_MANAGE') &&
+        !hasScope('MESSAGES_MANAGE', 'MESSAGES_OVERSIGHT') &&
+        hasScope('MESSAGES_OVERSIGHT', 'MESSAGES_MANAGE') &&
+        hasScope('MESSAGES_OVERSIGHT', 'MESSAGES_OVERSIGHT') &&
+        hasScope('ADMIN_FULL', 'MESSAGES_OVERSIGHT') &&
         !hasScope('NEWS_FULL', 'MESSAGES_MANAGE'),
       true
     );
@@ -172,6 +176,8 @@ async function main() {
     const viewStaffToken = await mintEdgeSessionToken('usr_staff_view', JWT_SECRET);
     const stockStaffToken = await mintEdgeSessionToken('usr_staff_stock', JWT_SECRET);
     const ownerBToken = await mintEdgeSessionToken('usr_owner_b', JWT_SECRET);
+    const subAdminToken = await mintEdgeSessionToken('usr_sub_admin', JWT_SECRET);
+    const superAdminToken = await mintEdgeSessionToken('usr_super_admin', JWT_SECRET);
 
     sqlite
       .prepare(
@@ -209,6 +215,18 @@ async function main() {
          VALUES (?, ?, ?, ?, ?, 'ACTIVE', 1000, ?, ?)`
       )
       .run('usr_owner_b', 'ownerb', 'Owner Beta', 'ownerb@example.com', 'MEMBER', now, now);
+    sqlite
+      .prepare(
+        `INSERT INTO members (id, username, display_name, email, role, status, balance, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'ACTIVE', 0, ?, ?)`
+      )
+      .run('usr_sub_admin', 'subadmin', 'Support Admin', 'subadmin@example.com', 'ADMIN', now, now);
+    sqlite
+      .prepare(
+        `INSERT INTO members (id, username, display_name, email, role, status, balance, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'ACTIVE', 0, ?, ?)`
+      )
+      .run('usr_super_admin', 'ownerweb', 'Site Owner', 'ownerweb@example.com', 'SUPER_ADMIN', now, now);
 
     // Seed sellers (Shop A + Shop B + 11 extra shops for 10 rooms/hr rate limit test)
     sqlite
@@ -513,6 +531,100 @@ async function main() {
     check(
       'message_rate_limit_21st_returns_429_with_retry_after',
       status20 === 201 && msg21.status === 429 && msg21.headers.get('retry-after') === '60',
+      true
+    );
+
+    // 13. Owner Oversight (Default OFF, SUPER_ADMIN-only toggle, granular ADMIN perms, view-only + block/unblock + hide message, security_logs)
+    const normalBSRoom = await callRoute('BUYER', env, 'POST', 'conversations', { Authorization: `Bearer ${buyerAToken}` }, {
+      mode: 'SELLER',
+      seller_id: 'sel_rate_1',
+    });
+    const normalBSId = normalBSRoom.data.conversation.id;
+    const violatingSend = await callRoute('BUYER', env, 'POST', `conversations/${normalBSId}/messages`, { Authorization: `Bearer ${buyerAToken}` }, {
+      body: 'Lien he ngoai san qua Telegram @example',
+      client_msg_id: 'ov_msg_1',
+    });
+    const violatingMsgId = violatingSend.data.message.id;
+
+    // Default state must be OFF & all ADMIN perms false; ADMIN/keyWithoutOversight cannot toggle or view non-dispute BUYER_SELLER
+    const defaultOversight = await callRoute('ADMIN', env, 'GET', 'oversight-setting', { Authorization: `Bearer ${superAdminToken}` });
+    const subAdminDefaultCfg = await callRoute('ADMIN', env, 'GET', 'oversight-setting', { Authorization: `Bearer ${subAdminToken}` });
+    const subAdminToggleAttempt = await callRoute('ADMIN', env, 'PUT', 'oversight-setting', { Authorization: `Bearer ${subAdminToken}` }, { enabled: true });
+    const keyToggleAttempt = await callRoute('ADMIN', env, 'PUT', 'oversight-setting', { 'X-Api-Key': keyWithScope }, { enabled: true });
+    const superAdminReadWhileOff = await callRoute('ADMIN', env, 'GET', `conversations/${normalBSId}/messages`, { Authorization: `Bearer ${superAdminToken}` });
+    const listAllWhileOff = await callRoute('ADMIN', env, 'GET', 'conversations?filter=ALL_BUYER_SELLER', { Authorization: `Bearer ${superAdminToken}` });
+
+    check(
+      'oversight_default_off_and_super_admin_only_toggle',
+      defaultOversight.status === 200 &&
+        defaultOversight.data.config.enabled === false &&
+        defaultOversight.data.config.adminPermissions.canViewAllBuyerSeller === false &&
+        defaultOversight.data.config.adminPermissions.canBlockUnblock === false &&
+        defaultOversight.data.config.adminPermissions.canModerateHide === false &&
+        defaultOversight.data.capabilities.canToggleOversight === true &&
+        subAdminDefaultCfg.data.capabilities.canToggleOversight === false &&
+        subAdminDefaultCfg.data.capabilities.canViewAllBuyerSeller === false &&
+        subAdminToggleAttempt.status === 403 &&
+        subAdminToggleAttempt.data.error_code === 'SUPER_ADMIN_ONLY' &&
+        keyToggleAttempt.status === 403 &&
+        superAdminReadWhileOff.status === 403 &&
+        listAllWhileOff.data.conversations.length === 0,
+      true
+    );
+
+    // SUPER_ADMIN turns ON oversight -> reads BUYER_SELLER & /context, blocked from sending message (read-only), block -> unblock -> hide message -> turns OFF restores 403
+    const enableRes = await callRoute('ADMIN', env, 'PUT', 'oversight-setting', { Authorization: `Bearer ${superAdminToken}` }, { enabled: true });
+    const listAllWhileOn = await callRoute('ADMIN', env, 'GET', 'conversations?filter=ALL_BUYER_SELLER', { Authorization: `Bearer ${superAdminToken}` });
+    const superReadOn = await callRoute('ADMIN', env, 'GET', `conversations/${normalBSId}/messages`, { Authorization: `Bearer ${superAdminToken}` });
+    const superCtxOn = await callRoute('ADMIN', env, 'GET', `conversations/${normalBSId}/context`, { Authorization: `Bearer ${superAdminToken}` });
+    const superWriteAttempt = await callRoute('ADMIN', env, 'POST', `conversations/${normalBSId}/messages`, { Authorization: `Bearer ${superAdminToken}` }, { body: 'Khong duoc chen ngang' });
+    const blockOnRes = await callRoute('ADMIN', env, 'POST', `conversations/${normalBSId}/block`, { Authorization: `Bearer ${superAdminToken}` }, { reason: 'Nghi giao dich ngoai san' });
+    const unblockOnRes = await callRoute('ADMIN', env, 'POST', `conversations/${normalBSId}/unblock`, { Authorization: `Bearer ${superAdminToken}` }, { reason: 'Da xac minh' });
+    const hideMsgRes = await callRoute('ADMIN', env, 'POST', `conversations/${normalBSId}/messages/${violatingMsgId}/moderate`, { Authorization: `Bearer ${superAdminToken}` }, { reason: 'Chua lien ket ngoai san' });
+    const subAdminStillDenied = await callRoute('ADMIN', env, 'GET', `conversations/${normalBSId}/messages`, { Authorization: `Bearer ${subAdminToken}` });
+
+    check(
+      'oversight_super_admin_controls_view_block_unblock_moderate_no_write',
+      enableRes.status === 200 &&
+        enableRes.data.config.enabled === true &&
+        listAllWhileOn.data.conversations.some((c: any) => c.id === normalBSId) &&
+        superReadOn.status === 200 &&
+        superCtxOn.status === 200 &&
+        superWriteAttempt.status === 403 &&
+        superWriteAttempt.data.error_code === 'DISPUTE_AUDIT_READONLY' &&
+        blockOnRes.status === 200 &&
+        blockOnRes.data.conversation.status === 'BLOCKED' &&
+        unblockOnRes.status === 200 &&
+        unblockOnRes.data.conversation.status === 'OPEN' &&
+        hideMsgRes.status === 200 &&
+        JSON.parse(hideMsgRes.data.message.metadata_json).moderated === true &&
+        JSON.parse(hideMsgRes.data.message.metadata_json).original_body === 'Lien he ngoai san qua Telegram @example' &&
+        subAdminStillDenied.status === 403,
+      true
+    );
+
+    // Customizing granular ADMIN permissions + turning back OFF restores privacy + audit logs exist
+    const delegateViewOnly = await callRoute('ADMIN', env, 'PUT', 'oversight-setting', { Authorization: `Bearer ${superAdminToken}` }, {
+      adminPermissions: { canViewAllBuyerSeller: true, canBlockUnblock: false, canModerateHide: false },
+    });
+    const subAdminCanReadNow = await callRoute('ADMIN', env, 'GET', `conversations/${normalBSId}/messages`, { Authorization: `Bearer ${subAdminToken}` });
+    const subAdminUnblockDenied = await callRoute('ADMIN', env, 'POST', `conversations/${normalBSId}/unblock`, { Authorization: `Bearer ${subAdminToken}` }, {});
+    const disableRes = await callRoute('ADMIN', env, 'PUT', 'oversight-setting', { Authorization: `Bearer ${superAdminToken}` }, {
+      enabled: false,
+      adminPermissions: { canViewAllBuyerSeller: false, canBlockUnblock: false, canModerateHide: false },
+    });
+    const superReadAfterOff = await callRoute('ADMIN', env, 'GET', `conversations/${normalBSId}/messages`, { Authorization: `Bearer ${superAdminToken}` });
+    const secLogsCount = sqlite.prepare(`SELECT COUNT(*) as cnt FROM security_logs WHERE action LIKE 'MESSAGING_%'`).get() as { cnt: number };
+
+    check(
+      'oversight_custom_admin_perms_disable_and_security_audit_logs',
+      delegateViewOnly.status === 200 &&
+        subAdminCanReadNow.status === 200 &&
+        subAdminUnblockDenied.status === 403 &&
+        disableRes.status === 200 &&
+        disableRes.data.config.enabled === false &&
+        superReadAfterOff.status === 403 &&
+        Number(secLogsCount?.cnt || 0) >= 6,
       true
     );
 

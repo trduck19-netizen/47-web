@@ -1,11 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Loader2,
+  Lock,
   MessageSquare,
   RefreshCw,
   Search,
+  Shield,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Store,
   User,
 } from 'lucide-react';
@@ -22,6 +25,29 @@ import { ConversationContextPanel } from '../../components/chat/ConversationCont
 interface MessagesModuleProps {
   onShowToast?: (type: 'success' | 'error' | 'info' | 'warning', message: string) => void;
 }
+
+interface OversightAdminPermissions {
+  canViewAllBuyerSeller: boolean;
+  canBlockUnblock: boolean;
+  canModerateHide: boolean;
+}
+
+interface OversightConfigState {
+  enabled: boolean;
+  adminPermissions: OversightAdminPermissions;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+interface OversightCapabilitiesState {
+  isSuperAdminOwner: boolean;
+  canToggleOversight: boolean;
+  canViewAllBuyerSeller: boolean;
+  canBlockUnblock: boolean;
+  canModerateHide: boolean;
+}
+
+type AdminMsgFilterMode = 'ALL' | 'BUYER_ADMIN' | 'SELLER_ADMIN' | 'UNREAD' | 'DISPUTE_AUDIT' | 'ALL_BUYER_SELLER';
 
 function getAdminHeaders(): Record<string, string> {
   let token = '';
@@ -42,12 +68,70 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
   const [totalUnread, setTotalUnread] = useState<number>(0);
   const [loadingList, setLoadingList] = useState<boolean>(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [filterMode, setFilterMode] = useState<'ALL' | 'BUYER_ADMIN' | 'SELLER_ADMIN' | 'UNREAD' | 'DISPUTE_AUDIT'>('ALL');
+  const [filterMode, setFilterMode] = useState<AdminMsgFilterMode>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [mobileShowThread, setMobileShowThread] = useState<boolean>(false);
   const [showContextPanel, setShowContextPanel] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1280 : true
   );
+
+  const [oversightConfig, setOversightConfig] = useState<OversightConfigState>({
+    enabled: false,
+    adminPermissions: {
+      canViewAllBuyerSeller: false,
+      canBlockUnblock: false,
+      canModerateHide: false,
+    },
+    updated_at: null,
+    updated_by: null,
+  });
+  const [capabilities, setCapabilities] = useState<OversightCapabilitiesState>({
+    isSuperAdminOwner: false,
+    canToggleOversight: false,
+    canViewAllBuyerSeller: false,
+    canBlockUnblock: false,
+    canModerateHide: false,
+  });
+  const [savingOversight, setSavingOversight] = useState<boolean>(false);
+  const [showPermsPopover, setShowPermsPopover] = useState<boolean>(false);
+  const permsWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showPermsPopover) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowPermsPopover(false);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (permsWrapRef.current && !permsWrapRef.current.contains(e.target as Node)) {
+        setShowPermsPopover(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [showPermsPopover]);
+
+  const fetchOversightSetting = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/messages/oversight-setting', {
+        method: 'GET',
+        headers: getAdminHeaders(),
+        cache: 'no-store',
+      });
+      const data: any = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        if (data.config) setOversightConfig(data.config);
+        if (data.capabilities) setCapabilities(data.capabilities);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    fetchOversightSetting();
+  }, [fetchOversightSetting]);
 
   const fetchConversations = useCallback(async () => {
     setLoadingList(true);
@@ -76,6 +160,40 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
     fetchConversations();
   }, [fetchConversations]);
 
+  const handleUpdateOversight = async (patch: {
+    enabled?: boolean;
+    adminPermissions?: Partial<OversightAdminPermissions>;
+  }) => {
+    if (!capabilities.canToggleOversight || savingOversight) return;
+    setSavingOversight(true);
+    try {
+      const res = await fetch('/api/admin/messages/oversight-setting', {
+        method: 'PUT',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(patch),
+      });
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        onShowToast?.('error', data?.error || t('messaging.actionFailed'));
+        return;
+      }
+      if (data.config) setOversightConfig(data.config);
+      if (data.capabilities) setCapabilities(data.capabilities);
+      if (data.config && !data.config.enabled && filterMode === 'ALL_BUYER_SELLER') {
+        setFilterMode('ALL');
+        setSelectedId(null);
+      } else {
+        fetchConversations();
+      }
+      onShowToast?.(
+        data.config?.enabled ? 'warning' : 'success',
+        data.config?.enabled ? t('messaging.oversightEnabledToast') : t('messaging.oversightDisabledToast')
+      );
+    } finally {
+      setSavingOversight(false);
+    }
+  };
+
   const handleConvUpdated = useCallback((updated: ChatConversationItem) => {
     setConversations((prev) => {
       const idx = prev.findIndex((c) => c.id === updated.id);
@@ -91,13 +209,20 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
     [conversations, selectedId]
   );
 
+  const isBuyerSellerRoom = Boolean(
+    filterMode === 'DISPUTE_AUDIT' ||
+      filterMode === 'ALL_BUYER_SELLER' ||
+      selectedConv?.channel_type === 'BUYER_SELLER' ||
+      selectedConv?.read_only
+  );
+
   const thread = useConversationThread({
     enabled: Boolean(selectedId),
     apiPrefix: '/api/admin/messages',
     conversationId: selectedId,
     actorRole: 'ADMIN',
     actorDisplayName: t('messaging.roles.platformSupport'),
-    readOnly: filterMode === 'DISPUTE_AUDIT' || Boolean(selectedConv?.read_only),
+    readOnly: isBuyerSellerRoom,
     getHeaders: getAdminHeaders,
     onConversationUpdated: handleConvUpdated,
     onAfterSendOrRead: fetchConversations,
@@ -139,8 +264,20 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
     [t]
   );
 
+  const filterModes: AdminMsgFilterMode[] =
+    oversightConfig.enabled && capabilities.canViewAllBuyerSeller
+      ? ['ALL', 'BUYER_ADMIN', 'SELLER_ADMIN', 'UNREAD', 'DISPUTE_AUDIT', 'ALL_BUYER_SELLER']
+      : ['ALL', 'BUYER_ADMIN', 'SELLER_ADMIN', 'UNREAD', 'DISPUTE_AUDIT'];
+
+  const effectiveThreadReadOnly = Boolean(
+    filterMode === 'DISPUTE_AUDIT' ||
+      filterMode === 'ALL_BUYER_SELLER' ||
+      activeConv?.channel_type === 'BUYER_SELLER' ||
+      activeConv?.read_only
+  );
+
   return (
-    <div className="w-full max-w-full flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+    <div className="w-full max-w-full flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
       {/* Compact KPI Header — Rule 9 Single-Screen First */}
       <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -157,10 +294,115 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
           <span className="px-2.5 py-1 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 text-xs font-bold">
             {t('messaging.unreadBadgeCount', { count: totalUnread })}
           </span>
+
+          {capabilities.canToggleOversight && (
+            <div ref={permsWrapRef} className="relative flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={savingOversight}
+                onClick={() => handleUpdateOversight({ enabled: !oversightConfig.enabled })}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold cursor-pointer disabled:opacity-50 transition ${
+                  oversightConfig.enabled
+                    ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-500 shadow-sm'
+                    : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                }`}
+                title={t('messaging.oversightSecurityNote')}
+              >
+                <Shield className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {oversightConfig.enabled ? t('messaging.oversightBtnOn') : t('messaging.oversightBtnOff')}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowPermsPopover((v) => !v)}
+                className={`p-2 rounded-xl border transition cursor-pointer ${
+                  showPermsPopover
+                    ? 'bg-indigo-50 dark:bg-indigo-500/20 border-indigo-300 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-300'
+                    : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                }`}
+                title={t('messaging.oversightAdminPermsBtn')}
+                aria-label={t('messaging.oversightAdminPermsBtn')}
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+              </button>
+
+              {showPermsPopover && (
+                <div
+                  role="dialog"
+                  aria-label={t('messaging.oversightAdminPermsTitle')}
+                  className="absolute right-0 top-full mt-2 w-80 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-3.5 z-50 space-y-2.5"
+                >
+                  <div className="pb-2 border-b border-slate-200 dark:border-slate-800">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <span>{t('messaging.oversightAdminPermsTitle')}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                      {t('messaging.oversightSecurityNote')}
+                    </p>
+                  </div>
+
+                  <label className="flex items-start justify-between gap-3 cursor-pointer text-xs">
+                    <span className="text-slate-800 dark:text-slate-200 font-medium">
+                      {t('messaging.permAdminViewAll')}
+                    </span>
+                    <input
+                      type="checkbox"
+                      disabled={savingOversight}
+                      checked={oversightConfig.adminPermissions.canViewAllBuyerSeller}
+                      onChange={(e) =>
+                        handleUpdateOversight({
+                          adminPermissions: { canViewAllBuyerSeller: e.target.checked },
+                        })
+                      }
+                      className="mt-0.5 h-4 w-4 rounded accent-indigo-600 cursor-pointer shrink-0"
+                    />
+                  </label>
+
+                  <label className="flex items-start justify-between gap-3 cursor-pointer text-xs">
+                    <span className="text-slate-800 dark:text-slate-200 font-medium">
+                      {t('messaging.permAdminBlockUnblock')}
+                    </span>
+                    <input
+                      type="checkbox"
+                      disabled={savingOversight}
+                      checked={oversightConfig.adminPermissions.canBlockUnblock}
+                      onChange={(e) =>
+                        handleUpdateOversight({
+                          adminPermissions: { canBlockUnblock: e.target.checked },
+                        })
+                      }
+                      className="mt-0.5 h-4 w-4 rounded accent-indigo-600 cursor-pointer shrink-0"
+                    />
+                  </label>
+
+                  <label className="flex items-start justify-between gap-3 cursor-pointer text-xs">
+                    <span className="text-slate-800 dark:text-slate-200 font-medium">
+                      {t('messaging.permAdminModerate')}
+                    </span>
+                    <input
+                      type="checkbox"
+                      disabled={savingOversight}
+                      checked={oversightConfig.adminPermissions.canModerateHide}
+                      onChange={(e) =>
+                        handleUpdateOversight({
+                          adminPermissions: { canModerateHide: e.target.checked },
+                        })
+                      }
+                      className="mt-0.5 h-4 w-4 rounded accent-indigo-600 cursor-pointer shrink-0"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
+
           <ChatSettingsPopover />
           <button
             type="button"
@@ -173,6 +415,26 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
           </button>
         </div>
       </div>
+
+      {/* Slim Owner Oversight Active Banner */}
+      {oversightConfig.enabled && capabilities.canViewAllBuyerSeller && (
+        <div className="px-3.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 flex items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span className="font-semibold truncate">{t('messaging.oversightBanner')}</span>
+          </div>
+          {capabilities.canToggleOversight && (
+            <button
+              type="button"
+              disabled={savingOversight}
+              onClick={() => handleUpdateOversight({ enabled: false })}
+              className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              {t('messaging.oversightDisableBtn')}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Main Split Workspace — App-Shell flex-1 min-h-0 fits 100% in 1366x768 & 1280x720 */}
       <div className="rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-1 min-h-0">
@@ -195,7 +457,7 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
             </div>
 
             <div className="grid grid-cols-3 gap-1 text-[11px]">
-              {(['ALL', 'BUYER_ADMIN', 'SELLER_ADMIN', 'UNREAD', 'DISPUTE_AUDIT'] as const).map((fId) => (
+              {filterModes.map((fId) => (
                 <button
                   key={fId}
                   type="button"
@@ -205,7 +467,9 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
                   }}
                   className={`py-1 px-1.5 rounded-lg font-semibold cursor-pointer truncate transition ${
                     filterMode === fId
-                      ? 'bg-indigo-600 text-white'
+                      ? fId === 'ALL_BUYER_SELLER'
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-indigo-600 text-white'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                   }`}
                 >
@@ -217,7 +481,9 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
                     ? t('messaging.filters.stores')
                     : fId === 'UNREAD'
                     ? t('messaging.filters.unread')
-                    : t('messaging.filters.disputeAudit')}
+                    : fId === 'DISPUTE_AUDIT'
+                    ? t('messaging.filters.disputeAudit')
+                    : t('messaging.filters.allBuyerSeller')}
                 </button>
               ))}
             </div>
@@ -294,6 +560,9 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
                         <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
                           {conv.last_message_preview || t('messaging.noMessagesYet')}
                         </span>
+                        {conv.status === 'BLOCKED' && (
+                          <Lock className="w-3 h-3 text-rose-500 shrink-0" />
+                        )}
                         {conv.channel_type !== 'BUYER_SELLER' && unread > 0 && (
                           <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-rose-600 text-white text-[10px] font-bold shrink-0">
                             {unread}
@@ -323,7 +592,10 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
             loadingOlder={thread.loadingOlder}
             hasMoreOlder={thread.hasMoreOlder}
             sending={thread.sending}
-            readOnly={filterMode === 'DISPUTE_AUDIT' || Boolean(activeConv?.read_only)}
+            readOnly={effectiveThreadReadOnly}
+            readOnlyNoticeOverride={
+              filterMode === 'ALL_BUYER_SELLER' ? t('messaging.readOnlyOversightNotice') : undefined
+            }
             errorMsg={thread.errorMsg}
             onBackMobile={() => setMobileShowThread(false)}
             onLoadOlder={thread.loadOlderMessages}
@@ -332,7 +604,15 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
               convContext.refreshContext();
             }}
             onSendMessage={thread.sendMessage}
-            onBlockConversation={thread.blockThread}
+            onBlockConversation={
+              activeConv?.channel_type !== 'BUYER_SELLER' ||
+              filterMode === 'DISPUTE_AUDIT' ||
+              capabilities.canBlockUnblock
+                ? thread.blockThread
+                : undefined
+            }
+            onUnblockConversation={capabilities.canBlockUnblock ? thread.unblockThread : undefined}
+            onModerateMessage={capabilities.canModerateHide ? thread.moderateMessage : undefined}
             quickReplies={quickReplies}
             contextOrders={convContext.orders}
             contextProducts={convContext.products}
@@ -357,7 +637,7 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
                 orders={convContext.orders}
                 products={convContext.products}
                 loading={convContext.loading}
-                readOnly={filterMode === 'DISPUTE_AUDIT' || Boolean(activeConv?.read_only)}
+                readOnly={effectiveThreadReadOnly}
                 sending={thread.sending}
                 onSendOrderCard={(ord) =>
                   thread.sendMessage(t('messaging.defaultOrderQuestion', { code: ord.order_code }), {

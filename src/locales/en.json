@@ -3377,7 +3377,8 @@
       "support": "Support",
       "buyers": "Buyers",
       "unread": "Unread",
-      "disputeAudit": "Disputes"
+      "disputeAudit": "Disputes",
+      "allBuyerSeller": "Buyer ↔ Store"
     },
     "roles": {
       "platformSupport": "Platform Support",
@@ -3456,6 +3457,26 @@
     "copyMessage": "Copy message",
     "copiedMessage": "Copied",
     "scrollToLatest": "Jump to latest",
-    "newMessagesBelow": "New messages below"
+    "newMessagesBelow": "New messages below",
+    "oversightBtnOff": "Oversight: Off",
+    "oversightBtnOn": "Oversight: On",
+    "oversightAdminPermsBtn": "Admin Role Permissions",
+    "oversightAdminPermsTitle": "Customize ADMIN Oversight Permissions",
+    "oversightSecurityNote": "Only Site Owner (SUPER_ADMIN) can toggle Global Oversight. All changes are logged to Security Audit.",
+    "permAdminViewAll": "Allow ADMIN to view all Buyer ↔ Store chats when Oversight is On",
+    "permAdminBlockUnblock": "Allow ADMIN to Block / Unblock Buyer ↔ Store rooms",
+    "permAdminModerate": "Allow ADMIN to hide violating messages",
+    "oversightBanner": "Owner Global Oversight is ON — Buyer ↔ Store: view-only, Block/Unblock & Hide violations",
+    "oversightDisableBtn": "Turn Off",
+    "oversightEnabledToast": "Global Oversight enabled (Audit logged).",
+    "oversightDisabledToast": "Global Oversight turned off safely.",
+    "readOnlyOversightNotice": "Global Oversight Mode: View history, Block/Unblock room and Hide violating messages only (Admin cannot post into Buyer ↔ Store rooms).",
+    "unblockBtn": "Unblock room",
+    "unblockSuccess": "Conversation unblocked.",
+    "moderateHideBtn": "Hide violating message",
+    "moderateReasonPlaceholder": "Enter reason for hiding violating message...",
+    "moderateConfirmBtn": "Confirm hide",
+    "moderateSuccess": "Violating message hidden and audit logged.",
+    "moderatedBodyLabel": "[Message hidden by Platform Admin due to policy violation]"
   }
 }

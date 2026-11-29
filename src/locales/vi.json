@@ -3377,7 +3377,8 @@
       "support": "CSKH Sàn",
       "buyers": "Khách mua",
       "unread": "Chưa đọc",
-      "disputeAudit": "Khiếu nại"
+      "disputeAudit": "Khiếu nại",
+      "allBuyerSeller": "Khách ↔ Shop"
     },
     "roles": {
       "platformSupport": "CSKH Sàn",
@@ -3456,6 +3457,26 @@
     "copyMessage": "Chép nội dung",
     "copiedMessage": "Đã chép",
     "scrollToLatest": "Xuống tin mới nhất",
-    "newMessagesBelow": "Có tin nhắn mới bên dưới"
+    "newMessagesBelow": "Có tin nhắn mới bên dưới",
+    "oversightBtnOff": "Giám sát: Tắt",
+    "oversightBtnOn": "Giám sát: Bật",
+    "oversightAdminPermsBtn": "Phân quyền Admin cấp dưới",
+    "oversightAdminPermsTitle": "Tùy chỉnh quyền Giám sát cho ADMIN",
+    "oversightSecurityNote": "Chỉ Chủ Web (SUPER_ADMIN) được bật Giám sát toàn sàn. Mọi thay đổi đều ghi vào Nhật ký Bảo mật.",
+    "permAdminViewAll": "Cho phép ADMIN xem mọi phòng Khách ↔ Shop khi đang bật Giám sát",
+    "permAdminBlockUnblock": "Cho phép ADMIN Khóa / Mở khóa phòng Khách ↔ Shop",
+    "permAdminModerate": "Cho phép ADMIN Ẩn tin nhắn vi phạm",
+    "oversightBanner": "Chế độ Giám Sát Toàn Sàn (Chủ Web) đang BẬT — Khách ↔ Shop: chỉ xem, Khóa/Mở khóa & Ẩn tin vi phạm",
+    "oversightDisableBtn": "Tắt giám sát",
+    "oversightEnabledToast": "Đã bật Giám Sát Toàn Sàn (có ghi Audit Log).",
+    "oversightDisabledToast": "Đã tắt Giám Sát Toàn Sàn về mặc định an toàn.",
+    "readOnlyOversightNotice": "Chế độ Giám Sát Toàn Sàn: Chỉ xem lịch sử, Khóa/Mở khóa phòng và Ẩn tin vi phạm (không nhắn chen ngang vào phòng Khách ↔ Shop).",
+    "unblockBtn": "Mở khóa phòng",
+    "unblockSuccess": "Đã mở khóa lại cuộc hội thoại.",
+    "moderateHideBtn": "Ẩn tin vi phạm",
+    "moderateReasonPlaceholder": "Nhập lý do ẩn tin nhắn vi phạm...",
+    "moderateConfirmBtn": "Xác nhận ẩn",
+    "moderateSuccess": "Đã ẩn nội dung vi phạm và lưu nhật ký kiểm toán.",
+    "moderatedBodyLabel": "[Tin nhắn đã bị Quản trị viên ẩn do vi phạm quy định sàn]"
   }
 }

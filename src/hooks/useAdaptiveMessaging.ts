@@ -705,6 +705,67 @@ export function useConversationThread(options: {
     [conversationId, apiPrefix, pollDelta]
   );
 
+  const unblockThread = useCallback(
+    async (reason?: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!conversationId) return { ok: false };
+      try {
+        const res = await fetch(`${apiPrefix}/conversations/${encodeURIComponent(conversationId)}/unblock`, {
+          method: 'POST',
+          headers: getHeadersRef.current(),
+          body: JSON.stringify({ reason: reason || '' }),
+        });
+        const data: any = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.success) {
+          return { ok: false, error: data?.error || `HTTP ${res.status}` };
+        }
+        if (data.conversation) {
+          setConversation(data.conversation);
+          onConvRef.current?.(data.conversation);
+        }
+        pollDelta();
+        broadcastCrossTabEvent('CHAT_UPDATED', { conversationId });
+        onAfterRef.current?.();
+        return { ok: true };
+      } catch (err: any) {
+        return { ok: false, error: err?.message };
+      }
+    },
+    [conversationId, apiPrefix, pollDelta]
+  );
+
+  const moderateMessage = useCallback(
+    async (messageId: number, reason?: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!conversationId || !messageId) return { ok: false };
+      try {
+        const res = await fetch(
+          `${apiPrefix}/conversations/${encodeURIComponent(conversationId)}/messages/${messageId}/moderate`,
+          {
+            method: 'POST',
+            headers: getHeadersRef.current(),
+            body: JSON.stringify({ reason: reason || '' }),
+          }
+        );
+        const data: any = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.success) {
+          return { ok: false, error: data?.error || `HTTP ${res.status}` };
+        }
+        if (data.message) {
+          setMessages((prev) => prev.map((m) => (m.id === messageId ? data.message : m)));
+        }
+        if (data.conversation) {
+          setConversation(data.conversation);
+          onConvRef.current?.(data.conversation);
+        }
+        broadcastCrossTabEvent('CHAT_UPDATED', { conversationId });
+        onAfterRef.current?.();
+        return { ok: true };
+      } catch (err: any) {
+        return { ok: false, error: err?.message };
+      }
+    },
+    [conversationId, apiPrefix]
+  );
+
   return {
     conversation,
     messages,
@@ -718,7 +779,9 @@ export function useConversationThread(options: {
     refreshMessages: pollDelta,
     markRead,
     blockThread,
+    unblockThread,
     reportThread,
+    moderateMessage,
   };
 }
 

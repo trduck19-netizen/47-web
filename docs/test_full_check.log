@@ -245,7 +245,7 @@ Brand Identity Sync Suite: 12/12 PASSED, 0 FAILED
 
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 PASS | epoch_excluded_for_chat_routes | actual=true | expected=true
-PASS | rule8_messages_manage_scope_registered | actual=true | expected=true
+PASS | rule8_messages_manage_and_oversight_scopes_registered | actual=true | expected=true
 PASS | buyer_unread_summary_200_no_store | actual=true | expected=true
 PASS | anti_self_chat_rejected_400 | actual=true | expected=true
 PASS | open_conv_server_uuid_and_no_duplicate | actual=true | expected=true
@@ -260,13 +260,16 @@ PASS | admin_dispute_audit_read_only_rules | actual=true | expected=true
 PASS | block_enforced_by_buyer_and_admin | actual=true | expected=true
 PASS | room_rate_limit_11th_returns_429_with_retry_after | actual=true | expected=true
 PASS | message_rate_limit_21st_returns_429_with_retry_after | actual=true | expected=true
+PASS | oversight_default_off_and_super_admin_only_toggle | actual=true | expected=true
+PASS | oversight_super_admin_controls_view_block_unblock_moderate_no_write | actual=true | expected=true
+PASS | oversight_custom_admin_perms_disable_and_security_audit_logs | actual=true | expected=true
 
-Summary: 16/16 PASS
+Summary: 19/19 PASS
 
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T06:53:43.731Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T07:35:35.175Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200

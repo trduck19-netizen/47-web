@@ -147,7 +147,8 @@ export function hasScope(scopeStr: string | undefined | null, requiredScope: str
   if (target === 'INTERSHOP_AFFILIATE_MANAGE' && (scopes.includes('INTERSHOP_AFFILIATE_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('UNIVERSAL_MALL_FULL'))) return true;
   if (target === 'SELLER_SEPAY_MANAGE' && (scopes.includes('SELLER_SEPAY_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('MARKETPLACE_FINANCE_MANAGE') || scopes.includes('SEPAY_FULL') || scopes.includes('STORE_FULL') || scopes.includes('UNIVERSAL_MALL_FULL'))) return true;
   if ((target === 'SELLER_MEDIA_MANAGE' || target === 'SELLER_VOUCHERS_MANAGE') && (scopes.includes('SELLER_MEDIA_MANAGE') || scopes.includes('SELLER_VOUCHERS_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('PRODUCTS_FULL') || scopes.includes('VOUCHERS_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'MESSAGES_MANAGE' || target === 'MESSAGES_FULL') && (scopes.includes('MESSAGES_MANAGE') || scopes.includes('MESSAGES_FULL') || scopes.includes('MARKETPLACE_DISPUTES_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
+  if ((target === 'MESSAGES_MANAGE' || target === 'MESSAGES_FULL') && (scopes.includes('MESSAGES_MANAGE') || scopes.includes('MESSAGES_FULL') || scopes.includes('MESSAGES_OVERSIGHT') || scopes.includes('MARKETPLACE_DISPUTES_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
+  if (target === 'MESSAGES_OVERSIGHT' && (scopes.includes('MESSAGES_OVERSIGHT') || scopes.includes('ADMIN_FULL'))) return true;
   if ((target === 'ESCALATING_MANAGE' || target === 'ESCALATING_FULL') && (scopes.includes('ESCALATING_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
   // Cấp MEMBERS_FULL, WALLET_MANAGE, SEPAY_FULL cho khóa có MEMBERS_FULL, STORE_FULL hoặc ADMIN_FULL
   if ((target === 'MEMBERS_FULL' || target === 'MEMBERS_MANAGE' || target === 'WALLET_MANAGE' || target === 'SEPAY_FULL') && (scopes.includes('MEMBERS_FULL') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
@@ -268,7 +269,15 @@ export async function verifyAdminAuth(
   request: Request,
   env: Env,
   requiredScope: string = 'MISSIONS_FULL'
-): Promise<{ authorized: boolean; adminId?: string; adminName?: string; error?: string; scope?: string }> {
+): Promise<{
+  authorized: boolean;
+  adminId?: string;
+  adminName?: string;
+  adminRole?: 'OWNER_MASTER' | 'SUPER_ADMIN' | 'ADMIN' | 'API_KEY';
+  isSuperAdminOwner?: boolean;
+  error?: string;
+  scope?: string;
+}> {
   const authHeader = request.headers.get('Authorization') || '';
   const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
   const adminKeyHeader = request.headers.get('X-Admin-Key') || '';
@@ -302,6 +311,8 @@ export async function verifyAdminAuth(
         authorized: true,
         adminId: 'api_master',
         adminName: 'Master API Key',
+        adminRole: 'OWNER_MASTER',
+        isSuperAdminOwner: true,
         scope: 'FULL',
       };
     }
@@ -339,6 +350,8 @@ export async function verifyAdminAuth(
           authorized: true,
           adminId: keyRecord.id,
           adminName: keyRecord.key_name || 'API Client',
+          adminRole: 'API_KEY',
+          isSuperAdminOwner: hasScope(keyRecord.scope, 'MESSAGES_OVERSIGHT'),
           scope: hasScope(keyRecord.scope, 'ADMIN_FULL') ? 'ADMIN_FULL' : keyRecord.scope,
         };
       }
@@ -351,11 +364,15 @@ export async function verifyAdminAuth(
       const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
       if (auth.authenticated && auth.member) {
         const member = auth.member;
-        if ((member.role === 'ADMIN' || member.role === 'SUPER_ADMIN') && member.status !== 'BANNED') {
+        const roleUpper = String(member.role || '').toUpperCase();
+        if ((roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN') && member.status !== 'BANNED') {
+          const isSuperAdmin = roleUpper === 'SUPER_ADMIN';
           return {
             authorized: true,
             adminId: member.id,
             adminName: member.display_name || member.username || 'Admin',
+            adminRole: isSuperAdmin ? 'SUPER_ADMIN' : 'ADMIN',
+            isSuperAdminOwner: isSuperAdmin,
             scope: 'FULL',
           };
         }

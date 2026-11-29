@@ -113,6 +113,7 @@ export type ApiKeyScope =
   | 'SELLER_MEDIA_MANAGE'
   | 'SELLER_VOUCHERS_MANAGE'
   | 'MESSAGES_MANAGE'
+  | 'MESSAGES_OVERSIGHT'
   | 'SYNC_FULL' 
   | 'API_KEYS_FULL'
   | 'HISTORY_FULL'
@@ -132,6 +133,17 @@ export interface ScopeOption {
 }
 
 export const ALL_API_SCOPES: ScopeOption[] = [
+  {
+    id: 'MESSAGES_OVERSIGHT',
+    name: 'Giám Sát Tin Nhắn Toàn Sàn (Chủ Web Oversight)',
+    category: 'Sàn TMĐT',
+    description: 'Quyền Chủ Web (Super Admin): Bật/tắt chế độ Giám Sát Toàn Sàn (mặc định tắt), xem mọi hội thoại Khách ↔ Shop, Mở khóa phòng và Ẩn tin vi phạm (/api/admin/messages/oversight-setting).',
+    color: 'rose',
+    badgeBg: 'bg-rose-500/10',
+    badgeText: 'text-rose-500',
+    badgeBorder: 'border-rose-500/20',
+    icon: ShieldAlert,
+  },
   {
     id: 'MESSAGES_MANAGE',
     name: 'Trung Tâm Nhắn Tin Sàn (Platform Messaging API)',

@@ -7,6 +7,24 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-11-29]
 
+### 505. Toàn Quyền Chủ Web (`SUPER_ADMIN`) Giám Sát Tin Nhắn Toàn Sàn — Mặc Định Tắt, Tùy Chỉnh Quyền `ADMIN` Cấp Dưới, Mở Khóa Phòng (`Unblock`), Ẩn Tin Vi Phạm (`Moderate`) & Audit Log `security_logs` (29/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Thiết lập chế độ **Giám Sát Toàn Sàn (`Owner Messaging Oversight`)** cho Chủ Web tại `#/messages` theo kế hoạch đã duyệt (`ke_hoach_toan_quyen_chu_web_giam_sat_tin_nhan_29_11.md`): mặc định **TẮT**, chỉ **`SUPER_ADMIN`** (hoặc Master Key / API Key có `MESSAGES_OVERSIGHT` / `ADMIN_FULL`) được bật/tắt & tùy chỉnh 3 quyền con cho nhân sự `ADMIN` cấp dưới (mặc định đều tắt 100%), và giữ phòng `BUYER_SELLER` luôn ở chế độ **chỉ xem + Khóa/Mở khóa + Ẩn tin** (tuyệt đối không nhắn chen ngang vào phòng Khách ↔ Shop).
+- **Giải pháp áp dụng (Solution)**:
+  1. *Phân Quyền & Scope `MESSAGES_OVERSIGHT` (`functions/services/mission_service.ts`, `src/admin/modules/ApiKeysModule.tsx` — Rule 8)*:
+     - Mở rộng `verifyAdminAuth` trả rõ `adminRole` (`'OWNER_MASTER' | 'SUPER_ADMIN' | 'ADMIN' | 'API_KEY'`) và `isSuperAdminOwner`; đăng ký scope `MESSAGES_OVERSIGHT` vào `hasScope` và `ALL_API_SCOPES`.
+  2. *API Giám Sát, Mở Khóa & Kiểm Duyệt (`functions/services/messaging_service.ts`, `functions/api/messages/_router.ts`)*:
+     - Lưu cấu hình tập trung `wcg_messaging_owner_oversight_v1` trong D1 `system_settings` (mặc định `{ enabled: false, adminPermissions: { canViewAllBuyerSeller: false, canBlockUnblock: false, canModerateHide: false } }`), thêm `GET/PUT /api/admin/messages/oversight-setting`, `POST /api/admin/messages/conversations/:id/unblock`, `POST /api/admin/messages/conversations/:id/messages/:msgId/moderate`.
+     - Mọi thao tác Bật/Tắt/Phân quyền/Khóa/Mở khóa/Ẩn tin đều ghi Audit Log vào **`security_logs`**; giữ `POST .../messages` vào `BUYER_SELLER` trả cứng `403 DISPUTE_AUDIT_READONLY`.
+  3. *Giao Diện Admin & Kiểm Duyệt (`src/admin/modules/MessagesModule.tsx`, `src/components/chat/ChatThreadPane.tsx`, `src/hooks/useAdaptiveMessaging.ts`)*:
+     - Thêm công tắc `🛡️ Giám sát: Tắt/Bật` + popover tùy chỉnh quyền `ADMIN` dành riêng cho `SUPER_ADMIN`, banner nhắc tắt nhanh khi đang bật, tab `Khách ↔ Shop` (`ALL_BUYER_SELLER`), nút `🔓 Mở khóa phòng` và nút `Ẩn tin vi phạm` (có thanh xác nhận lý do trước khi ẩn).
+  4. *Song Ngữ VI/EN & Mở Rộng Unit Test (`vi.json`, `en.json`, `test_messaging_platform.ts`)*:
+     - Đồng bộ `vi.json` / `en.json` lên **`3.226 / 3.226`** khóa lá đối xứng (`check:i18n`: `43/43 PASSED`, `0` chuỗi cứng); bổ sung 3 bộ test mới (`Test 17–19`) nâng `test:messaging` từ `16/16` lên **`19/19 PASS`**.
+- **Kiểm thử & Đo lường thực tế**:
+  - `npm test` (`docs/test_full_check.log`, `12.168` B, **11/11 suite PASS, `exit 0`**): gồm `test:messaging` (**`19/19 PASS`**) và `test:e2e-wrangler-messages` (**`14/14 PASS`**, `docs/e2e_wrangler_messages.log`, `987` B).
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.439` B): **`43/43 PASSED`**; `tsc` (`docs/tsc_full_check.log`, `241.237` B): `hp=0`, **`1.652`** lỗi (`0` lỗi mới).
+  - `npm run build` (`docs/build_success.log`, `21.337` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES**; `docs/rule10_scan.log` (`53` B): `TOTAL_VIOLATIONS=0`.
+
 ### 504. Nâng Cấp Giao Diện Nhắn Tin App-Shell 1 Khung (`100dvh`) Đồng Bộ 3 Cổng, Bố Cục 3 Cột Ngữ Cảnh `/context`, `⚙️ Cài Đặt`, Câu Mẫu `⚡`, Emoji & Tiêu Đề Tab `(N)` (29/11/2026)
 - **Nguyên nhân gốc rễ (Root Cause)**:
   - Trên màn hình laptop tiêu chuẩn (`1366×768` có bookmark bar, chiều cao khả dụng ~`630–660px`), `/messages` vẫn giữ nguyên Sticky Search + Sub-nav (`~115px`), Breadcrumb thiếu nhãn `'messages'`, Footer 5 cột (`~500px`), cùng `min-h-[520px]` trên `MessagesCenterView` / `SellerMessagesTab` (`min-h-[460px]` trên `MessagesModule`), đẩy ô nhập tin nhắn tràn xuống dưới mép màn hình và phát sinh thanh cuộn dọc ngoài.
@@ -363,16 +381,5 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   - `npm run check:i18n`: `22/22 PASSED`, `0` chuỗi tiếng Việt ghi cứng; `0` chuỗi `test1` trong `src/App.tsx` (`docs/i18n_full_check.log`). Scoped grep `test1|ShopeeTestView|game-zone` trên `src/ functions/` chỉ còn khối redirect `301` tại `functions/_worker.ts:2941,2944,2945` và tài khoản mẫu `playertest1`/`usr_playertest1` tại `functions/api/sync.ts:4845,4854`.
   - `tsc`: tổng lỗi `tsconfig.json` giảm từ `1.825` xuống `1.727` (`docs/tsc_full_check.log`; đính chính kiểm chứng: log `013718d` chưa chứa dòng marker `homepage_exit=` và còn 1 `TS6133` mới là `isCodeExpired` ở `functions/_worker.ts:264`, được khắc phục cùng `stale selectedCategory` ở đợt sửa kế tiếp). Rule 10 scan: `0` vi phạm (`docs/rule10_scan.log`).
   - `npm run build` & `npm run deploy:all`: Lean Guard Pre `5/5` + Post `4/4 PASS`, `Injected Build ID: 013718d`, `AdminApp 566.94 KB`, `UniversalMallView 584.20 kB`, `_worker.js 6.68 MB`, `dist/ 68.59 MB` (`docs/build_success.log`). Live `https://universal-mall-shop.pages.dev/` & `https://admin-universal-mall.pages.dev/admin` trả `200` (`X-Build-Id: 013718d`), `10/10` GET/HEAD redirect `301`, `/sitemap.xml` `51` `<loc>` (`0` `/game/`), trình duyệt thật VI/EN (`1280×800` & `762×702`) `0` lỗi overflow ngang, A-Z `#afk-arena` lọc `/en/store`, Seller Webhook `[TEST-E2E] Verify Hook` tạo/Ping/xóa sạch Rule 7.
-
-### 485. Sửa Nốt Mảnh 4 & 3 Lỗi Backlog UI/Routing: Memoize `getHeaders`, Khóa Nút Dòng Đang Tải `SellerAffiliateManager`, `/en/ban-hang` & `AdminLayout` Mobile Nav (`8e5f4b0` + `9360d21`) (27/11/2026)
-- **Nguyên nhân gốc rễ (Root Cause)**:
-  1. `SellerCenterView.tsx:165` khai báo `getHeaders` là hàm thường không memoize; mỗi lần cha re-render tạo reference mới khiến `fetchRequestsAll`, `fetchPartners`, `fetchListings`, `fetchWebhooks` và `useEffect` mount trong `SellerAffiliateManager.tsx` chạy lặp lại liên tục, bật `loadingWebhooks = true` và tháo bỏ bảng `<table>` thay bằng `"Đang tải dữ liệu..."` — làm nút Xóa webhook bị stale DOM (10 lần bấm không bật `window.confirm`) và tải lần đầu kéo dài `13,4s–19,5s`.
-  2. `src/App.tsx` chưa khớp `/en/ban-hang` (tự chuyển về `/en/`) và `SellerCenterView.tsx:189` hiển thị nguyên văn lỗi tiếng Việt `404` ở chế độ EN; `AdminLayout.tsx` hiện thanh bottom mobile nav ở `760×702` (`< lg`) gây che nửa dưới nút hàng cuối bảng.
-- **Giải pháp áp dụng (Solution)**:
-  1. *Commit [`8e5f4b0`](https://github.com/trduck19-netizen/47-web/commit/8e5f4b0)*: Bọc `getHeaders` bằng `useCallback(..., [])` trong `SellerCenterView.tsx`, dùng `getHeadersRef = useRef(getHeaders)` bỏ `[getHeaders]` khỏi deps `useEffect` mount, giữ `<table>` khi đã có dữ liệu (`&& list.length === 0`), bổ sung định tuyến `/en/ban-hang` + dịch lỗi `404` EN, và chuyển mobile bottom nav sang `sm:hidden` + `pb-28 sm:pb-8` ở `AdminLayout.tsx`.
-  2. *Commit [`9360d21`](https://github.com/trduck19-netizen/47-web/commit/9360d21)*: Khóa cả 4 nút dòng Webhook (`Ping`, `Power`, `Rotate`, `Trash2`) và nút `Retry` theo `loadingWebhooks` (`disabled={Boolean(isBusy || loadingWebhooks)}`) kèm class `disabled:opacity-50 disabled:cursor-not-allowed` + `aria-label` riêng đúng từng khóa `whPingBtn` / `whToggleBtn` / `whRotateBtn` / `whDeleteBtn`, đồng bộ `getHeadersRef.current()` cho đủ 12 handler + `ResellSettingsModal.handleSubmit`. Không sửa API `/api/seller/webhooks` và không thêm chuỗi UI mới.
-- **Kiểm thử & Đo lường thực tế**:
-  - Repo logs (`docs/test_full_check.log` `225/225 PASS`, `docs/i18n_full_check.log` `23/23 PASS` & `vn_diacritics_outside_comments=0`, `docs/tsc_full_check.log` `homepage_exit=0` & `1.825` tổng / `0` lỗi ở `SellerAffiliateManager.tsx`, `docs/rule10_scan.log` `0`, `docs/build_success.log` Pre `5/5` + Post `4/4 PASS`).
-  - Live trên `Shop Test Anti` (`sel_1795764780992_eqp7i`, panel thực tế `760 × 702` px): tải sub-tab Webhook sau reload hoàn tất **`1,053s` (VI)** / **`1,339s` (EN)**; bấm Xóa webhook qua UI **`5/5` lần** (`4` VI + `1` EN kèm Ping Test) đều bật `window.confirm`, `DELETE 200`, `webhooks: []`; dọn sạch đúng mục `[TEST-E2E]` và giữ nguyên 2 shop thử, cặp `sap_mwug5g1i_7cixz`, `sal_mwug5ubc_ijx9m` (`ACTIVE`), và 2 sản phẩm thật của shop `anhlinh`.
 
 ## [2026-11-26]

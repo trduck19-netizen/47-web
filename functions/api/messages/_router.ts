@@ -9,16 +9,21 @@ import {
   ensureMessagingSchemaReady,
   getBuyerUnreadSummary,
   getConversationContextItems,
+  getMessagingOversightConfig,
   jsonNoStore,
   listAdminConversations,
   listBuyerConversations,
   listConversationMessages,
   listSellerConversations,
   markConversationRead,
+  moderateHideMessage,
   normalizeSellerChatSubRole,
   openOrCreateConversation,
   reportConversation,
+  resolveAdminCapabilities,
   sendChatMessage,
+  unblockConversation,
+  updateMessagingOversightConfig,
 } from '../../services/messaging_service';
 
 export type PortalMessagingRole = 'BUYER' | 'SELLER' | 'ADMIN';
@@ -138,6 +143,8 @@ async function resolveActor(
       role: 'ADMIN',
       memberId: String(adminAuth.adminId || 'admin'),
       displayName: String(adminAuth.adminName || 'CSKH Sàn'),
+      adminRole: adminAuth.adminRole,
+      isSuperAdminOwner: Boolean(adminAuth.isSuperAdminOwner),
     },
   };
 }
@@ -167,6 +174,35 @@ export async function handlePortalMessagingRequest(
     }
     const actor = authRes.actor;
     const url = new URL(request.url);
+    const clientIp =
+      request.headers.get('CF-Connecting-IP') ||
+      (request.headers.get('X-Forwarded-For') || '').split(',')[0].trim() ||
+      '';
+
+    // 0. ADMIN Oversight Setting (GET / PUT .../oversight-setting)
+    if (portalRole === 'ADMIN' && segments.length === 1 && segments[0] === 'oversight-setting') {
+      if (method === 'GET') {
+        const config = await getMessagingOversightConfig(env.DB);
+        const capabilities = resolveAdminCapabilities(actor, config);
+        return jsonNoStore({ success: true, config, capabilities });
+      }
+      if (method === 'PUT') {
+        const body: any = await request.json().catch(() => ({}));
+        const outcome = await updateMessagingOversightConfig(
+          env.DB,
+          actor,
+          {
+            enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+            adminPermissions: body.adminPermissions || body.admin_permissions,
+          },
+          clientIp
+        );
+        if (!outcome.ok) {
+          return jsonNoStore({ success: false, error_code: outcome.error_code, error: outcome.error }, outcome.status);
+        }
+        return jsonNoStore({ success: true, ...outcome.data }, outcome.status);
+      }
+    }
 
     // 1. GET .../unread-summary
     if (method === 'GET' && segments.length === 1 && segments[0] === 'unread-summary') {
@@ -208,7 +244,8 @@ export async function handlePortalMessagingRequest(
         return jsonNoStore({ success: true, ...res });
       }
       const filter = url.searchParams.get('filter') || 'ALL';
-      const res = await listAdminConversations(env.DB, { filter, search, limit });
+      const statusFilter = url.searchParams.get('status') || 'ALL';
+      const res = await listAdminConversations(env.DB, { filter, search, limit, statusFilter }, actor);
       return jsonNoStore({ success: true, ...res });
     }
 
@@ -295,7 +332,16 @@ export async function handlePortalMessagingRequest(
 
       if (action === 'block' && method === 'POST') {
         const body: any = await request.json().catch(() => ({}));
-        const outcome = await blockConversation(env.DB, actor, conversationId, body.reason);
+        const outcome = await blockConversation(env.DB, actor, conversationId, body.reason, clientIp);
+        if (!outcome.ok) {
+          return jsonNoStore({ success: false, error_code: outcome.error_code, error: outcome.error }, outcome.status);
+        }
+        return jsonNoStore({ success: true, ...outcome.data }, outcome.status);
+      }
+
+      if (action === 'unblock' && method === 'POST') {
+        const body: any = await request.json().catch(() => ({}));
+        const outcome = await unblockConversation(env.DB, actor, conversationId, body.reason, clientIp);
         if (!outcome.ok) {
           return jsonNoStore({ success: false, error_code: outcome.error_code, error: outcome.error }, outcome.status);
         }
@@ -310,6 +356,24 @@ export async function handlePortalMessagingRequest(
         }
         return jsonNoStore({ success: true, ...outcome.data }, outcome.status);
       }
+    }
+
+    // 5. Moderate / hide specific violating message: POST .../conversations/:id/messages/:msgId/moderate
+    if (
+      method === 'POST' &&
+      segments.length === 5 &&
+      segments[0] === 'conversations' &&
+      segments[2] === 'messages' &&
+      segments[4] === 'moderate'
+    ) {
+      const conversationId = decodeURIComponent(segments[1]);
+      const messageId = Number(segments[3] || 0);
+      const body: any = await request.json().catch(() => ({}));
+      const outcome = await moderateHideMessage(env.DB, actor, conversationId, messageId, body.reason, clientIp);
+      if (!outcome.ok) {
+        return jsonNoStore({ success: false, error_code: outcome.error_code, error: outcome.error }, outcome.status);
+      }
+      return jsonNoStore({ success: true, ...outcome.data }, outcome.status);
     }
 
     return jsonNoStore({ success: false, error_code: 'NOT_FOUND', error: 'Endpoint nhắn tin không tồn tại.' }, 404);

@@ -9,6 +9,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  EyeOff,
   Flag,
   Info,
   Loader2,
@@ -23,6 +24,7 @@ import {
   ShoppingBag,
   Smile,
   Store,
+  Unlock,
   X,
   Zap,
 } from 'lucide-react';
@@ -58,7 +60,10 @@ export interface ChatThreadPaneProps {
     opts?: { retryTempId?: number; clientMsgId?: string; contextProductId?: string; contextOrderId?: string }
   ) => Promise<{ ok: boolean; error?: string }>;
   onBlockConversation?: (reason?: string) => Promise<{ ok: boolean; error?: string }>;
+  onUnblockConversation?: (reason?: string) => Promise<{ ok: boolean; error?: string }>;
   onReportConversation?: (reason: string) => Promise<{ ok: boolean; error?: string }>;
+  onModerateMessage?: (messageId: number, reason?: string) => Promise<{ ok: boolean; error?: string }>;
+  readOnlyNoticeOverride?: string;
   quickReplies?: string[];
   contextOrders?: ConversationContextOrder[];
   contextProducts?: ConversationContextProduct[];
@@ -141,7 +146,10 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
   onRefresh,
   onSendMessage,
   onBlockConversation,
+  onUnblockConversation,
   onReportConversation,
+  onModerateMessage,
+  readOnlyNoticeOverride,
   quickReplies,
   contextOrders = [],
   contextProducts = [],
@@ -163,6 +171,8 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
     | null
   >(null);
   const [copiedMsgId, setCopiedMsgId] = useState<number | null>(null);
+  const [moderatingMsgId, setModeratingMsgId] = useState<number | null>(null);
+  const [moderateReason, setModerateReason] = useState<string>('');
   const [showScrollBottom, setShowScrollBottom] = useState<boolean>(false);
   const [hasNewBelow, setHasNewBelow] = useState<boolean>(false);
 
@@ -181,6 +191,8 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
     setOpenMenu(null);
     setShowReportBox(false);
     setReportReason('');
+    setModeratingMsgId(null);
+    setModerateReason('');
     setActionFeedback(null);
     setShowScrollBottom(false);
     setHasNewBelow(false);
@@ -355,6 +367,38 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
     }
   };
 
+  const handleConfirmUnblock = async () => {
+    if (!onUnblockConversation || submittingAction) return;
+    setSubmittingAction(true);
+    try {
+      const res = await onUnblockConversation();
+      setActionFeedback({
+        text: res.ok ? t('messaging.unblockSuccess') : res.error || t('messaging.actionFailed'),
+        ok: res.ok,
+      });
+    } finally {
+      setSubmittingAction(false);
+    }
+  };
+
+  const handleConfirmModerateMsg = async () => {
+    if (!onModerateMessage || !moderatingMsgId || submittingAction) return;
+    setSubmittingAction(true);
+    try {
+      const res = await onModerateMessage(moderatingMsgId, moderateReason.trim() || undefined);
+      setActionFeedback({
+        text: res.ok ? t('messaging.moderateSuccess') : res.error || t('messaging.actionFailed'),
+        ok: res.ok,
+      });
+      if (res.ok) {
+        setModeratingMsgId(null);
+        setModerateReason('');
+      }
+    } finally {
+      setSubmittingAction(false);
+    }
+  };
+
   const handleConfirmReport = async () => {
     if (!onReportConversation || submittingAction) return;
     const reason = reportReason.trim() || t('messaging.defaultReportReason');
@@ -513,6 +557,18 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
               <Ban className="w-3.5 h-3.5" />
             </button>
           )}
+          {onUnblockConversation && isBlocked && viewerRole === 'ADMIN' && (
+            <button
+              type="button"
+              onClick={handleConfirmUnblock}
+              disabled={submittingAction}
+              className="p-1.5 rounded-lg text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 transition cursor-pointer disabled:opacity-50"
+              title={t('messaging.unblockBtn')}
+              aria-label={t('messaging.unblockBtn')}
+            >
+              <Unlock className="w-3.5 h-3.5" />
+            </button>
+          )}
           {onExpandFull && (
             <button
               type="button"
@@ -580,11 +636,45 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
         </div>
       )}
 
-      {/* Read-only dispute banner */}
+      {/* Read-only dispute / oversight banner */}
       {effectiveReadOnly && (
         <div className="px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950/30 border-b border-indigo-200 dark:border-indigo-800 text-[11px] font-medium text-indigo-800 dark:text-indigo-200 flex items-center gap-1.5 shrink-0">
           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-          <span>{t('messaging.readOnlyAuditNotice')}</span>
+          <span>{readOnlyNoticeOverride || t('messaging.readOnlyAuditNotice')}</span>
+        </div>
+      )}
+
+      {/* Inline moderate-message confirm bar */}
+      {moderatingMsgId !== null && (
+        <div className="px-3 py-2 bg-rose-50 dark:bg-rose-950/30 border-b border-rose-200 dark:border-rose-800/60 flex items-center gap-2 shrink-0">
+          <EyeOff className="w-3.5 h-3.5 text-rose-600 dark:text-rose-300 shrink-0" />
+          <input
+            type="text"
+            value={moderateReason}
+            onChange={(e) => setModerateReason(e.target.value)}
+            placeholder={t('messaging.moderateReasonPlaceholder')}
+            maxLength={300}
+            className="flex-1 min-w-0 text-xs px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-700 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-rose-500"
+          />
+          <button
+            type="button"
+            onClick={handleConfirmModerateMsg}
+            disabled={submittingAction}
+            className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+          >
+            {t('messaging.moderateConfirmBtn')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setModeratingMsgId(null);
+              setModerateReason('');
+            }}
+            className="p-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 cursor-pointer"
+            aria-label={t('common.close')}
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
@@ -671,6 +761,7 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
                   meta = JSON.parse(msg.metadata_json);
                 } catch {}
               }
+              const isModerated = Boolean(meta?.moderated);
 
               return (
                 <React.Fragment key={msg.id}>
@@ -688,7 +779,9 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
 
                     <div
                       className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs sm:text-[13px] leading-relaxed shadow-sm break-words whitespace-pre-wrap ${
-                        isOwn
+                        isModerated
+                          ? 'bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border border-dashed border-slate-300 dark:border-slate-700 italic'
+                          : isOwn
                           ? 'bg-[#ee4d2d] text-white rounded-br-sm'
                           : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-bl-sm'
                       }`}
@@ -746,25 +839,42 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
                         </div>
                       )}
 
-                      <span>{msg.body}</span>
+                      <span>{isModerated ? t('messaging.moderatedBodyLabel') : msg.body}</span>
                     </div>
 
                     <div className="flex items-center gap-1.5 mt-0.5 px-1 text-[10px] text-slate-500 dark:text-slate-400">
                       <span>{formatMessageTime(msg.created_at, language)}</span>
 
-                      <button
-                        type="button"
-                        onClick={() => handleCopyBody(msg.id, msg.body)}
-                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center gap-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer transition"
-                        title={copiedMsgId === msg.id ? t('messaging.copiedMessage') : t('messaging.copyMessage')}
-                        aria-label={t('messaging.copyMessage')}
-                      >
-                        {copiedMsgId === msg.id ? (
-                          <Check className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
-                        ) : (
-                          <Copy className="w-2.5 h-2.5" />
-                        )}
-                      </button>
+                      {!isModerated && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyBody(msg.id, msg.body)}
+                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center gap-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer transition"
+                          title={copiedMsgId === msg.id ? t('messaging.copiedMessage') : t('messaging.copyMessage')}
+                          aria-label={t('messaging.copyMessage')}
+                        >
+                          {copiedMsgId === msg.id ? (
+                            <Check className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
+                          ) : (
+                            <Copy className="w-2.5 h-2.5" />
+                          )}
+                        </button>
+                      )}
+
+                      {viewerRole === 'ADMIN' && onModerateMessage && !isModerated && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setModeratingMsgId(msg.id);
+                            setModerateReason('');
+                          }}
+                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center gap-0.5 text-rose-500 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer transition"
+                          title={t('messaging.moderateHideBtn')}
+                          aria-label={t('messaging.moderateHideBtn')}
+                        >
+                          <EyeOff className="w-2.5 h-2.5" />
+                        </button>
+                      )}
 
                       {isOwn && msg._optimisticStatus === 'sending' && <Clock className="w-2.5 h-2.5 animate-pulse" />}
                       {isOwn && msg._optimisticStatus === 'failed' && (
@@ -819,7 +929,7 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
         </div>
       ) : effectiveReadOnly ? (
         <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/70 text-center text-xs text-slate-600 dark:text-slate-300 shrink-0">
-          {t('messaging.readOnlyAuditNotice')}
+          {readOnlyNoticeOverride || t('messaging.readOnlyAuditNotice')}
         </div>
       ) : (
         <div ref={composerWrapRef} className="relative border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shrink-0">
