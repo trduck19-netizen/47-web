@@ -7,6 +7,13 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-11-29]
 
+### 511. Cập Nhật Quy Tắc 7 (`GEMINI.md`, `AGENTS.md`): Cho Phép Tạo Dữ Liệu Thử Có Tiền Tố Định Danh & Bắt Buộc Xóa Sạch Ngay Sau Kiểm Chứng (`finally` + Zero-Residual Check) (29/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Chủ sở hữu yêu cầu làm rõ **Quy tắc 7** để tác nhân chủ động được phép tạo dữ liệu thử tạm thời phục vụ kiểm chứng E2E/giao diện (khi có quyền/phiên hợp lệ), đi kèm ràng buộc xóa sạch tức thì ngay sau khi kiểm chứng và đối soát 0 bản ghi tồn dư.
+- **Thay đổi áp dụng**:
+  - Cập nhật mục `### 🧹 7.` trong `GEMINI.md` và `AGENTS.md` theo chuẩn mới: cho phép tạo dữ liệu thử tạm gắn tiền tố nhận diện (`__TEST_VERIFY__`, `test_verify_`), bắt buộc xóa sạch trong khối `finally` / script dọn dẹp kể cả khi PASS hay FAIL, xóa cache liên quan nếu có, và đối soát 0 dữ liệu tồn dư trước khi báo cáo.
+  - Xoay vòng mục `#491` sang `docs/archive/CHANGELOG_ARCHIVE_2026.md` để giữ `CHANGELOG.md` đúng `20` mục hoạt động (Rule 6 Step 1).
+
 ### 510. Bổ Sung Giám Sát Thu Tiền Theo Ngày & Cảnh Báo Cắt Dịch Vụ Toàn Sàn Trong Admin Console (`#/seller-sepay` → `AdminDailyBillingSubPanel`, `/api/admin/seller-sepay/billing*`, Quét Hạn Thủ Công & Tạm Dừng/Mở Lại Thuê Bao) (29/11/2026)
 - **Bối cảnh & Yêu cầu**:
   - Theo yêu cầu Chủ web (`ke_hoach_bo_sung_giam_sat_thu_tien_theo_ngay_admin_29_11.md`), bổ sung góc nhìn quản trị toàn sàn cho hệ thống Thu Tiền Theo Ngày trực tiếp bên trong **SePay Gian Hàng** (`#/seller-sepay`) mà không làm phình Sidebar hoặc tăng chunk `AdminApp`.
@@ -353,26 +360,5 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   - `npm test`: **`296/296 PASS`** (`7` bộ test, thêm `22/22` ở `test_seller_portal_standalone.ts` — `docs/test_full_check.log`).
   - `vi.json` / `en.json`: **`2.704 / 2.704`** khóa lá (`0` lệch). `npm run check:i18n`: **`29/29 PASSED`** (`0` vi phạm — `docs/i18n_full_check.log`); quét toàn sàn `--all` (`125` `.tsx`): `2.895` (`+0` so với `8130471` — `docs/check_hardcoded_i18n_all.log`).
   - `tsc`: `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `tsconfig.json` `full_tsc_exit=2`, tổng `1.690` lỗi (`0` lỗi mới so với `8130471`, `TS6133=467` — `docs/tsc_full_check.log`). Rule 10: `TOTAL_VIOLATIONS=0` (`docs/rule10_scan.log`).
-
-### 491. Cổng Thanh Toán SePay & VietQR Riêng Cho Từng Gian Hàng (`DIRECT_SEPAY`), Gom QR Theo Shop, Tạm Giữ Vốn Sỉ Affiliate, Chống Gian Lận Hoàn Core & Giám Sát Admin Lazy-Load (28/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Triển khai trọn vẹn 4 mảnh theo kế hoạch đã duyệt (`ke_hoach_cong_sepay_rieng_tung_gian_hang_28_11.md`): cho phép mọi chủ gian hàng (`TRIAL` & `ACTIVE`) tự cấu hình tài khoản ngân hàng + Webhook SePay riêng để nhận tiền VietQR trực tiếp; tách biệt hoàn toàn với VietQR Sàn (`wcg_admin_sepay_v4`); ẩn VietQR (chỉ nhận Ví Core) với gian hàng chưa bật/bị khóa/vượt nợ phí; chống tuyệt đối kịch bản gian lận tạo Core ảo từ sàn; hỗ trợ bán lại Liên Shop (Affiliate) kèm tạm giữ vốn sỉ Core nguyên tử; đồng bộ 100% song ngữ VI/EN & Rule 8/9/10/12.
-- **Giải pháp áp dụng (Solution)**:
-  1. *Mảnh 1 — D1 Migration `0053`, Core Service & Seller SePay APIs (`d1_service.ts`, `marketplace_service.ts`, `cache_service.ts`, `sync-lite.ts`, `seller_sepay_service.ts`, `functions/api/seller/sepay/*`)*:
-     - Thêm Migration `0053_seller_direct_sepay_gateway_v1` tạo 2 bảng mới `seller_sepay_configs` & `seller_sepay_transactions` (tổng 91 bảng D1 tại thời điểm `8130471`) và bổ sung `payment_channel`, `shop_qr_group_code`, `affiliate_wholesale_reserved_core`, `direct_fee_core` vào `seller_orders` / `seller_parent_orders`.
-     - Xây dựng `seller_sepay_service.ts`: mã hóa SePay User API Token theo **Fail-Closed AES-256-GCM** (`enc_sep_v1`, HTTP `503` nếu `MARKETPLACE_CODE_KEY < 16` ký tự), băm SHA-256 khóa Webhook `wcg_shp_whk_<32hex>` (hiện đúng 1 lần), `evaluateSellerQrEligibility`, truy vấn `my.sepay.vn` (`fetchSepayBankAccounts`, `fetchSepayRecentTransactions`), và hàm quyết toán nguyên tử `settleDirectSepayTransfer`.
-     - Tạo 5 endpoint tự phục vụ cho chủ shop (`GET/PUT /api/seller/sepay`, `POST /rotate-key`, `POST /test-connection`, `GET /transactions`, `POST /transactions/:txId/resolve`, `POST /pay-debt`), mở rộng `sync-lite.ts` & `loadAllStoreProductsD1` xuất `seller_qr_available` (đồng thời sửa lỗi tồn kho vật lý `COALESCE(sp.stock_quantity, 0)` thay vì cứng `999`), và cập nhật `checkAndExpireSellerOrdersD1` hoàn nguyên tử `affiliate_wholesale_reserved_core` khi đơn hết hạn 15 phút.
-  2. *Mảnh 2 — Gom 1 QR/Shop, Webhook Chuyên Biệt, Fallback Đối Soát & Chống Gian Lận (`seller-orders/multi.ts`, `multi/[id].ts`, `pay-core.ts`, `verify-sepay.ts`, `webhooks/sepay/seller/[sellerId].ts`, `escrow_service.ts`, `resolve-report.ts`, `admin/seller-disputes/[id]/resolve.ts`, `stores/[slug]/index.ts`)*:
-     - Gỡ lệ thuộc `SEPAY_API_KEY` sàn khỏi `multi.ts`; hỗ trợ `quantity` từng sản phẩm; gom nhiều món cùng 1 gian hàng vào **1 mã VietQR duy nhất (`SHP-QR-...`)** trỏ tới STK riêng của gian hàng; trích tạm nguyên tử vốn sỉ Core chủ Shop A cho đơn Affiliate (hoàn ngay nếu `STOCK_RACE_CONFLICT`, hết hạn, hoặc chuyển `pay-core`). Sửa lỗi thiếu `request` trong `multi/[id].ts`.
-     - Tạo Webhook riêng `POST /api/webhooks/sepay/seller/:sellerId` (bảo vệ bằng `Apikey` SHA-256 + `timingSafeEqualStr`, rate-limit sai xác thực 1h, idempotent `sepay_tx_id`, log ngoại lệ `UNDERPAID`/`EXPIRED_PAYMENT`/`DUPLICATE_PAYMENT`/`UNMATCHED`), cùng nút đối soát tức thì `POST /api/seller-orders/multi/:id/verify-sepay`.
-     - Cách ly tuyệt đối `payment_channel = 'DIRECT_SEPAY'`: `0` Core Sàn phát hành cho shop bán (`pending_balance_core` / `available_balance_core` giữ nguyên `0`), chặn `releaseDueSellerOrders` & `confirmReceivedAndRelease`, và khóa `resolve-report.ts` / `admin/seller-disputes/[id]/resolve.ts` chỉ cho phép `REPLACE_CODE` hoặc trừ nguyên tử từ Ví Core thật của chủ shop (`WHERE balance >= ?`, `changes === 1`).
-  3. *Mảnh 3 & 4 — Seller UI, Buyer Checkout UI, Admin Oversight Lazy-Load, Rule 8 & Song Ngữ VI/EN (`SellerSepayManager.tsx`, `SellerCenterView.tsx`, `CartDrawerModal.tsx`, `ProductCheckoutModal.tsx`, `PublicStoreView.tsx`, `SellerSepayGatewayModule.tsx`, `admin/seller-sepay/index.ts`, `_worker.ts`, `AdminApp.tsx`, `AdminSidebar.tsx`, `AdminTopbar.tsx`, `mission_service.ts`, `ApiKeysModule.tsx`, `check-hardcoded-i18n.cjs`, `vi.json`, `en.json`)*:
-     - Tab **Cổng SePay Riêng** trong Seller Center (1 bảng chuẩn Rule 9 `table-fixed w-full`, xử lý ngoại lệ `DELIVER_ORDER`/`MARK_BANK_REFUNDED`, tất toán nợ phí); `CartDrawerModal` & `ProductCheckoutModal` hiển thị VietQR theo từng shop hoặc ẩn VietQR + ghi chú Ví Core khi shop chưa bật, kèm nút `"Kiểm tra chuyển khoản ngay"` (`verify-sepay`).
-     - Module Admin `SellerSepayGatewayModule.tsx` tải lười (`React.lazy()`, 2 bảng chuẩn Rule 9 `table-fixed w-full`) cấu hình chính sách phí (`0%` mặc định + trần nợ trả sau `500.000 Core`) và nút khóa khẩn cấp từng shop; đăng ký quyền `SELLER_SEPAY_MANAGE` (Rule 8); mở rộng `IN_SCOPE_UI_FILES` lên `25` tệp; thêm 28 bộ kiểm thử hồi quy mới (`scripts/tests/test_seller_direct_sepay.ts`, nối vào `npm test`).
-- **Kiểm thử & Đo lường thực tế**:
-  - `npm test`: `274/274 PASS` (`12` icons + `10` products + `118` suppliers + `85` sync-epoch + `21` intershop + `28` seller-sepay — `docs/test_full_check.log`).
-  - Đối xứng từ điển `vi.json` / `en.json`: `2.634 / 2.634` khóa lá (`0` lệch). `npm run check:i18n`: `25/25 PASSED` (`0` vi phạm — `docs/i18n_full_check.log`); quét toàn sàn `--all` trên `121` tệp `.tsx`: `2.895` vi phạm (`+0` so với `ee88279` — `docs/check_hardcoded_i18n_all.log`).
-  - `tsc`: `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `tsconfig.json` `full_tsc_exit=2`, tổng `1.690` lỗi (giảm `2` so với `1.692` tại `ee88279`, `0` lỗi mới ở mọi tệp tạo/sửa, `TS6133=467` — `docs/tsc_full_check.log`). Rule 10: `TOTAL_VIOLATIONS=0` (`docs/rule10_scan.log`).
-  - Lean Guard Build (`docs/build_success.log`): Pre `5/5 PASS`, Post `4/4 PASS` (`AdminApp 567.82 KB < 600 KB`, `UniversalMallView 619.10 kB < 650 KB`, `_worker.js 6.87 MB <= 10 MB`, `dist/ 68.93 MB <= 85 MB`).
 
 ## [2026-11-26]

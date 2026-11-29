@@ -28,10 +28,10 @@ Trước mỗi lần chỉnh sửa bất kỳ file nào trong dự án, AI Agent
 ### 🚀 6. TỰ ĐỘNG TRIỂN KHAI KHI KIỂM THỬ THÀNH CÔNG 100% (MỆNH LỆNH CHỦ SỞ HỮU)
 - Từ nay về sau, bất cứ khi nào tác nhân kiểm thử và build báo thành công 100%: **BẮT BUỘC TỰ ĐỘNG** chạy `npm run deploy:all` (triển khai đồng thời Web Khách `web-code-game` và Web Quản trị `admin-code-game-shop`) và `git push origin main` (đồng bộ GitHub), sau đó báo cáo kết quả và URL môi trường trực tiếp cho người dùng mà không cần dừng lại hỏi trước.
 
-### 🧹 7. NGUYÊN TẮC TỰ ĐỘNG XÓA SẢN PHẨM TEST (ZERO TEST ARTIFACTS ON PRODUCTION)
-- Tất cả sản phẩm, mã code hay dữ liệu test do tác nhân/hệ thống sinh ra trong khi kiểm thử **BẮT BUỘC** phải tự động xóa sạch sau khi kiểm thử xong (sử dụng khối `finally` hoặc lệnh dọn dẹp chuyên dụng).
-- Tuyệt đối không giữ lại hay để hiển thị bất kỳ sản phẩm test nào trên web thực tế.
-- Chỉ những sản phẩm thực tế do người dùng nhập vào kho mới được công nhận, lưu trữ và ghi nhận trạng thái còn hàng.
+### 🧹 7. NGUYÊN TẮC TẠO DỮ LIỆU THỬ CÓ KIỂM SOÁT & XÓA SẠCH NGAY SAU KIỂM CHỨNG (EPHEMERAL TEST DATA & ZERO RESIDUAL ARTIFACTS)
+- **Được phép tạo dữ liệu thử tạm thời để kiểm chứng**: Khi cần xác minh end-to-end các luồng nghiệp vụ hoặc giao diện (trên môi trường cục bộ lẫn production khi có quyền/phiên kiểm thử hợp lệ), tác nhân **được phép** tạo sản phẩm, mã code, đơn hàng, thuê bao, cảnh báo hoặc khóa thử gắn tiền tố nhận diện rõ ràng (ví dụ: `__TEST_VERIFY__`, `test_verify_`).
+- **Bắt buộc xóa sạch ngay sau khi kiểm chứng (`finally` Cleanup)**: Toàn bộ dữ liệu thử do tác nhân/hệ thống sinh ra **BẮT BUỘC** phải được xóa sạch ngay lập tức sau khi hoàn tất bước kiểm thử/chụp ảnh (dùng khối `finally` hoặc script dọn dẹp chuyên dụng — chạy kể cả khi test PASS hay FAIL) và xóa cache liên quan nếu cần.
+- **Đối soát 0 dữ liệu tồn dư & Bảo toàn dữ liệu thật**: Trước khi báo cáo hoàn thành, bắt buộc kiểm tra xác nhận **0 bản ghi thử còn sót** trên giao diện và CSDL thực tế; tuyệt đối không giữ lại hay để hiển thị sản phẩm test trên web, chỉ dữ liệu thực tế của người dùng mới được công nhận lưu trữ.
 
 ### 🔑 8. NGUYÊN TẮC TỰ ĐỘNG ĐỒNG BỘ QUYỀN API MỚI VÀO MỤC QUẢN LÝ API (AUTO-REGISTER NEW API PERMISSIONS)
 - Bất cứ khi nào trong tương lai tác nhân phát triển, mở thêm hoặc cấu hình bất kỳ quyền/endpoint API mới nào trên website:
