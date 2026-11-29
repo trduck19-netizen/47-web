@@ -4,7 +4,7 @@
 
 🛡️ 0. Scanning UI code for hardcoded Vietnamese strings (i18n Guard)...
 🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động chuỗi tiếng Việt ghi cứng...
-   Timestamp: 2026-11-29T06:46:05.760Z — Batch: Dot 20 Trang Chu (24/11/2026)
+   Timestamp: 2026-11-29T06:53:18.266Z — Batch: Dot 20 Trang Chu (24/11/2026)
    [PHẠM VI ĐA NGÔN NGỮ CHUẨN] Đang quét 43 file giao diện cốt lõi (Web Khách & Bảng Quản Trị)...
    [DANH SÁCH FILE QUÉT]: src/App.tsx, src/components/FloatingAnnouncement.tsx, src/components/MarketingNotificationToast.tsx, src/components/mall/UniversalMallView.tsx, src/components/seller/SellerCenterView.tsx, src/admin/AdminApp.tsx, src/admin/components/AdminSidebar.tsx, src/admin/components/AdminTopbar.tsx, src/admin/components/MultiLineAnalyticsChart.tsx, src/admin/components/RecentBalanceChangesWidget.tsx, src/admin/components/ui/DataTable.tsx, src/admin/modules/DashboardModule.tsx, src/admin/modules/OrdersModule.tsx, src/admin/modules/MembersModule.tsx, src/admin/modules/HomepageSectionsModule.tsx, src/components/ProductDetailModal.tsx, src/components/ProductCheckoutModal.tsx, src/components/PackageShareModal.tsx, src/components/ProductReviewsSection.tsx, src/components/AuthModal.tsx, src/admin/modules/SupplierConnectorsModule.tsx, src/admin/modules/InterShopAffiliateModule.tsx, src/admin/modules/SellerSepayGatewayModule.tsx, src/admin/modules/BrandIdentityModule.tsx, src/components/seller/SellerAffiliateManager.tsx, src/components/seller/SellerSepayManager.tsx, src/components/seller/SellerPortalApp.tsx, src/components/seller/SellerPortalSidebar.tsx, src/components/seller/SellerPortalTopbar.tsx, src/components/seller/SellerOnboardingLanding.tsx, src/components/seller/PublicStoreView.tsx, src/components/seller/SellerStorefrontStudio.tsx, src/components/seller/SellerProductGalleryUploader.tsx, src/components/seller/SellerProductEditorModal.tsx, src/components/seller/SellerVouchersManager.tsx, src/components/cart/CartDrawerModal.tsx, src/components/chat/ChatThreadPane.tsx, src/components/chat/ChatSettingsPopover.tsx, src/components/chat/ConversationContextPanel.tsx, src/components/chat/MessagesCenterView.tsx, src/components/chat/QuickChatWidget.tsx, src/components/seller/SellerMessagesTab.tsx, src/admin/modules/MessagesModule.tsx
 ✅ [I18N SCANNER PASSED] Đã quét sạch 43 file giao diện.
@@ -55,110 +55,110 @@ computing gzip size...
 [2mdist/[22m[36massets/GuideLinksBanner-DkGDEctL.js            [39m[1m[2m  4.28 kB[22m[1m[22m[2m │ gzip:   1.81 kB[22m
 [2mdist/[22m[36massets/BookmarkDrawer-Dg3ygNyV.js              [39m[1m[2m  4.55 kB[22m[1m[22m[2m │ gzip:   1.78 kB[22m
 [2mdist/[22m[36massets/vietQrUtils-CdQwUN5B.js                 [39m[1m[2m  4.56 kB[22m[1m[22m[2m │ gzip:   1.87 kB[22m
-[2mdist/[22m[36massets/LanguageSelector-qRgARR-_.js            [39m[1m[2m  5.37 kB[22m[1m[22m[2m │ gzip:   1.63 kB[22m
+[2mdist/[22m[36massets/LanguageSelector-p4tKM-Qd.js            [39m[1m[2m  5.37 kB[22m[1m[22m[2m │ gzip:   1.62 kB[22m
 [2mdist/[22m[36massets/CodePlaygroundModal-CJk5tgAI.js         [39m[1m[2m  5.45 kB[22m[1m[22m[2m │ gzip:   2.21 kB[22m
-[2mdist/[22m[36massets/ImageUploadInput-DhNCmhMt.js            [39m[1m[2m  5.80 kB[22m[1m[22m[2m │ gzip:   2.35 kB[22m
+[2mdist/[22m[36massets/ImageUploadInput-Dj5Umchf.js            [39m[1m[2m  5.80 kB[22m[1m[22m[2m │ gzip:   2.35 kB[22m
 [2mdist/[22m[36massets/SubmitCodeModal-7XKiqnMg.js             [39m[1m[2m  6.06 kB[22m[1m[22m[2m │ gzip:   2.25 kB[22m
-[2mdist/[22m[36massets/SecurityLogsModule-DiqVV7Qv.js          [39m[1m[2m  6.22 kB[22m[1m[22m[2m │ gzip:   2.66 kB[22m
+[2mdist/[22m[36massets/SecurityLogsModule-BmjYMUzL.js          [39m[1m[2m  6.22 kB[22m[1m[22m[2m │ gzip:   2.66 kB[22m
 [2mdist/[22m[36massets/voucherService-BCZkgwLR.js              [39m[1m[2m  6.65 kB[22m[1m[22m[2m │ gzip:   2.28 kB[22m
-[2mdist/[22m[36massets/StatusBadge-CjzLicGb.js                 [39m[1m[2m  6.90 kB[22m[1m[22m[2m │ gzip:   1.66 kB[22m
+[2mdist/[22m[36massets/StatusBadge-CqmqF5uH.js                 [39m[1m[2m  6.90 kB[22m[1m[22m[2m │ gzip:   1.66 kB[22m
 [2mdist/[22m[36massets/contentTranslationService-BVzAv6AV.js   [39m[1m[2m  6.93 kB[22m[1m[22m[2m │ gzip:   1.95 kB[22m
-[2mdist/[22m[36massets/WishlistDrawerModal-CmfEgFdU.js         [39m[1m[2m  7.19 kB[22m[1m[22m[2m │ gzip:   2.37 kB[22m
+[2mdist/[22m[36massets/WishlistDrawerModal-BnBCGVHm.js         [39m[1m[2m  7.19 kB[22m[1m[22m[2m │ gzip:   2.37 kB[22m
 [2mdist/[22m[36massets/Step2VerificationModal-fGoiuvnE.js      [39m[1m[2m  7.96 kB[22m[1m[22m[2m │ gzip:   3.61 kB[22m
 [2mdist/[22m[36massets/storefrontThemes-DVU3-x0i.js            [39m[1m[2m  8.41 kB[22m[1m[22m[2m │ gzip:   3.17 kB[22m
-[2mdist/[22m[36massets/QuickChatWidget-BW8mFYRb.js             [39m[1m[2m  9.02 kB[22m[1m[22m[2m │ gzip:   2.94 kB[22m
+[2mdist/[22m[36massets/QuickChatWidget-DoPM4nME.js             [39m[1m[2m  9.02 kB[22m[1m[22m[2m │ gzip:   2.94 kB[22m
 [2mdist/[22m[36massets/ShareModal-BAOybeqK.js                  [39m[1m[2m  9.14 kB[22m[1m[22m[2m │ gzip:   2.84 kB[22m
 [2mdist/[22m[36massets/eventSchedulerService-BFQmdm9p.js       [39m[1m[2m  9.30 kB[22m[1m[22m[2m │ gzip:   3.19 kB[22m
-[2mdist/[22m[36massets/MessagesModule-C-E_933K.js              [39m[1m[2m  9.56 kB[22m[1m[22m[2m │ gzip:   3.43 kB[22m
-[2mdist/[22m[36massets/SellerMessagesTab-CN32siIt.js           [39m[1m[2m  9.72 kB[22m[1m[22m[2m │ gzip:   3.50 kB[22m
+[2mdist/[22m[36massets/MessagesModule-CJ_VYDM9.js              [39m[1m[2m  9.56 kB[22m[1m[22m[2m │ gzip:   3.43 kB[22m
+[2mdist/[22m[36massets/SellerMessagesTab-gjHmueRn.js           [39m[1m[2m  9.72 kB[22m[1m[22m[2m │ gzip:   3.50 kB[22m
 [2mdist/[22m[36massets/missionService-iJE9O_8C.js              [39m[1m[2m 10.30 kB[22m[1m[22m[2m │ gzip:   1.90 kB[22m
 [2mdist/[22m[36massets/confetti-vendor-B5JVzsfH.js             [39m[1m[2m 10.66 kB[22m[1m[22m[2m │ gzip:   4.28 kB[22m
 [2mdist/[22m[36massets/SearchableGameSelect-CYFYviT0.js        [39m[1m[2m 11.10 kB[22m[1m[22m[2m │ gzip:   3.54 kB[22m
-[2mdist/[22m[36massets/ConversationContextPanel-Ce5OgCez.js    [39m[1m[2m 11.23 kB[22m[1m[22m[2m │ gzip:   2.63 kB[22m
-[2mdist/[22m[36massets/ShopeeCouponModal-DdSOSs1P.js           [39m[1m[2m 11.30 kB[22m[1m[22m[2m │ gzip:   3.12 kB[22m
-[2mdist/[22m[36massets/RecentBalanceChangesWidget-DsuAqrUS.js  [39m[1m[2m 11.75 kB[22m[1m[22m[2m │ gzip:   3.77 kB[22m
+[2mdist/[22m[36massets/ConversationContextPanel-B0oUq04w.js    [39m[1m[2m 11.23 kB[22m[1m[22m[2m │ gzip:   2.63 kB[22m
+[2mdist/[22m[36massets/ShopeeCouponModal-DnzDcuI8.js           [39m[1m[2m 11.30 kB[22m[1m[22m[2m │ gzip:   3.12 kB[22m
+[2mdist/[22m[36massets/RecentBalanceChangesWidget--svLt4bu.js  [39m[1m[2m 11.75 kB[22m[1m[22m[2m │ gzip:   3.76 kB[22m
 [2mdist/[22m[36massets/auth-service-CfF02CN6.js                [39m[1m[2m 11.85 kB[22m[1m[22m[2m │ gzip:   4.11 kB[22m
-[2mdist/[22m[36massets/MessagesCenterView-Cu22L0uL.js          [39m[1m[2m 11.99 kB[22m[1m[22m[2m │ gzip:   4.08 kB[22m
-[2mdist/[22m[36massets/ProfileModule-NQ-Flm9q.js               [39m[1m[2m 12.41 kB[22m[1m[22m[2m │ gzip:   3.62 kB[22m
-[2mdist/[22m[36massets/DataTable-DAAGwl5z.js                   [39m[1m[2m 12.48 kB[22m[1m[22m[2m │ gzip:   3.84 kB[22m
-[2mdist/[22m[36massets/TemporaryAuditTokenManager-Dclc1sEw.js  [39m[1m[2m 12.73 kB[22m[1m[22m[2m │ gzip:   4.33 kB[22m
+[2mdist/[22m[36massets/MessagesCenterView-qkU7MycH.js          [39m[1m[2m 11.99 kB[22m[1m[22m[2m │ gzip:   4.07 kB[22m
+[2mdist/[22m[36massets/ProfileModule-Cv_kWaNU.js               [39m[1m[2m 12.41 kB[22m[1m[22m[2m │ gzip:   3.61 kB[22m
+[2mdist/[22m[36massets/DataTable-BEfvIARq.js                   [39m[1m[2m 12.48 kB[22m[1m[22m[2m │ gzip:   3.84 kB[22m
+[2mdist/[22m[36massets/TemporaryAuditTokenManager-vgv1NwJz.js  [39m[1m[2m 12.73 kB[22m[1m[22m[2m │ gzip:   4.33 kB[22m
 [2mdist/[22m[36massets/TranslationsModule-CnZKtPrw.js          [39m[1m[2m 13.45 kB[22m[1m[22m[2m │ gzip:   3.72 kB[22m
-[2mdist/[22m[36massets/AutomationCenterModule-pTxXx092.js      [39m[1m[2m 13.65 kB[22m[1m[22m[2m │ gzip:   3.71 kB[22m
-[2mdist/[22m[36massets/SellerSepayGatewayModule-Crf_deZZ.js    [39m[1m[2m 15.43 kB[22m[1m[22m[2m │ gzip:   3.64 kB[22m
+[2mdist/[22m[36massets/AutomationCenterModule-B6q2iSd8.js      [39m[1m[2m 13.65 kB[22m[1m[22m[2m │ gzip:   3.71 kB[22m
+[2mdist/[22m[36massets/SellerSepayGatewayModule-BR3xiQ19.js    [39m[1m[2m 15.43 kB[22m[1m[22m[2m │ gzip:   3.63 kB[22m
 [2mdist/[22m[36massets/LuckyWheelAdminManager-Djc95KDJ.js      [39m[1m[2m 15.81 kB[22m[1m[22m[2m │ gzip:   4.63 kB[22m
 [2mdist/[22m[36massets/templateService-kbyvXi2a.js             [39m[1m[2m 15.85 kB[22m[1m[22m[2m │ gzip:   4.66 kB[22m
 [2mdist/[22m[36massets/ProductGalleryUpload-Sw3K73sS.js        [39m[1m[2m 16.08 kB[22m[1m[22m[2m │ gzip:   4.82 kB[22m
 [2mdist/[22m[36massets/AllUpcomingGamesModal-CFsvwhwr.js       [39m[1m[2m 16.08 kB[22m[1m[22m[2m │ gzip:   4.65 kB[22m
-[2mdist/[22m[36massets/DownloadAppModal-DXBJa7l1.js            [39m[1m[2m 16.19 kB[22m[1m[22m[2m │ gzip:   4.54 kB[22m
-[2mdist/[22m[36massets/FloatingAnnouncement-C8k7bx66.js        [39m[1m[2m 17.25 kB[22m[1m[22m[2m │ gzip:   4.70 kB[22m
-[2mdist/[22m[36massets/ShippingTrackingModal-8uS2ZB9P.js       [39m[1m[2m 17.53 kB[22m[1m[22m[2m │ gzip:   5.86 kB[22m
-[2mdist/[22m[36massets/QuickFomoAdjustModal-BxuWUb7E.js        [39m[1m[2m 18.27 kB[22m[1m[22m[2m │ gzip:   4.37 kB[22m
-[2mdist/[22m[36massets/FreeCodesModule-D48vDkyA.js             [39m[1m[2m 19.34 kB[22m[1m[22m[2m │ gzip:   6.03 kB[22m
-[2mdist/[22m[36massets/DashboardModule-9NntXdSq.js             [39m[1m[2m 19.90 kB[22m[1m[22m[2m │ gzip:   6.78 kB[22m
+[2mdist/[22m[36massets/DownloadAppModal-B2eO6EUU.js            [39m[1m[2m 16.19 kB[22m[1m[22m[2m │ gzip:   4.54 kB[22m
+[2mdist/[22m[36massets/FloatingAnnouncement-C8Qn6sMy.js        [39m[1m[2m 17.25 kB[22m[1m[22m[2m │ gzip:   4.70 kB[22m
+[2mdist/[22m[36massets/ShippingTrackingModal-D-Iw7U5D.js       [39m[1m[2m 17.53 kB[22m[1m[22m[2m │ gzip:   5.85 kB[22m
+[2mdist/[22m[36massets/QuickFomoAdjustModal-C7PjGO3-.js        [39m[1m[2m 18.27 kB[22m[1m[22m[2m │ gzip:   4.37 kB[22m
+[2mdist/[22m[36massets/FreeCodesModule-BIxd0yT1.js             [39m[1m[2m 19.34 kB[22m[1m[22m[2m │ gzip:   6.03 kB[22m
+[2mdist/[22m[36massets/DashboardModule-BGHXeLCc.js             [39m[1m[2m 19.90 kB[22m[1m[22m[2m │ gzip:   6.78 kB[22m
 [2mdist/[22m[36massets/telegramService-BVxNOSeZ.js             [39m[1m[2m 20.88 kB[22m[1m[22m[2m │ gzip:   6.21 kB[22m
-[2mdist/[22m[36massets/VouchersModule-D3be5dtg.js              [39m[1m[2m 20.90 kB[22m[1m[22m[2m │ gzip:   5.25 kB[22m
-[2mdist/[22m[36massets/PlatformLeadsModule-oFnD3VcO.js         [39m[1m[2m 21.95 kB[22m[1m[22m[2m │ gzip:   5.29 kB[22m
-[2mdist/[22m[36massets/MembersModule-CvKCJr3B.js               [39m[1m[2m 22.11 kB[22m[1m[22m[2m │ gzip:   7.17 kB[22m
+[2mdist/[22m[36massets/VouchersModule-xQ06Qm94.js              [39m[1m[2m 20.90 kB[22m[1m[22m[2m │ gzip:   5.25 kB[22m
+[2mdist/[22m[36massets/PlatformLeadsModule-CD9AaHNL.js         [39m[1m[2m 21.95 kB[22m[1m[22m[2m │ gzip:   5.29 kB[22m
+[2mdist/[22m[36massets/MembersModule-COf8ujmF.js               [39m[1m[2m 22.11 kB[22m[1m[22m[2m │ gzip:   7.17 kB[22m
 [2mdist/[22m[36massets/FirstPurchaseModule-BWh0LK3z.js         [39m[1m[2m 22.71 kB[22m[1m[22m[2m │ gzip:   6.02 kB[22m
-[2mdist/[22m[36massets/MarketingNotificationToast-C0FN5d-L.js  [39m[1m[2m 23.75 kB[22m[1m[22m[2m │ gzip:   7.28 kB[22m
-[2mdist/[22m[36massets/GiftcodesModerationModule-DPuLle72.js   [39m[1m[2m 23.91 kB[22m[1m[22m[2m │ gzip:   5.16 kB[22m
+[2mdist/[22m[36massets/MarketingNotificationToast-CG2Q1-hW.js  [39m[1m[2m 23.75 kB[22m[1m[22m[2m │ gzip:   7.28 kB[22m
+[2mdist/[22m[36massets/GiftcodesModerationModule-ZMF8I-gf.js   [39m[1m[2m 23.91 kB[22m[1m[22m[2m │ gzip:   5.16 kB[22m
 [2mdist/[22m[36massets/qrcode-vendor-CjSdxGTc.js               [39m[1m[2m 24.08 kB[22m[1m[22m[2m │ gzip:   9.47 kB[22m
-[2mdist/[22m[36massets/AuthModal-cUi_BwDV.js                   [39m[1m[2m 24.30 kB[22m[1m[22m[2m │ gzip:   5.11 kB[22m
-[2mdist/[22m[36massets/WalletModule-vOl3a1AG.js                [39m[1m[2m 24.65 kB[22m[1m[22m[2m │ gzip:   7.88 kB[22m
+[2mdist/[22m[36massets/AuthModal-DUcZ68Xg.js                   [39m[1m[2m 24.30 kB[22m[1m[22m[2m │ gzip:   5.11 kB[22m
+[2mdist/[22m[36massets/WalletModule-Bv_YuGMC.js                [39m[1m[2m 24.65 kB[22m[1m[22m[2m │ gzip:   7.88 kB[22m
 [2mdist/[22m[36massets/giveaways-data-fallback-B9OxCa2v.js     [39m[1m[2m 25.34 kB[22m[1m[22m[2m │ gzip:   3.42 kB[22m
 [2mdist/[22m[36massets/EmailSubscriptionModal-Ce46Sj0K.js      [39m[1m[2m 26.34 kB[22m[1m[22m[2m │ gzip:   7.59 kB[22m
-[2mdist/[22m[36massets/UserWalletModal-HyOW6ZDX.js             [39m[1m[2m 26.71 kB[22m[1m[22m[2m │ gzip:   7.46 kB[22m
-[2mdist/[22m[36massets/ChatThreadPane-B67Ytq2u.js              [39m[1m[2m 26.93 kB[22m[1m[22m[2m │ gzip:   6.71 kB[22m
+[2mdist/[22m[36massets/UserWalletModal-DQ3DbcSd.js             [39m[1m[2m 26.71 kB[22m[1m[22m[2m │ gzip:   7.46 kB[22m
+[2mdist/[22m[36massets/ChatThreadPane-tbmB434D.js              [39m[1m[2m 26.93 kB[22m[1m[22m[2m │ gzip:   6.71 kB[22m
 [2mdist/[22m[36massets/GrowthModule-DMFQ_Bml.js                [39m[1m[2m 27.38 kB[22m[1m[22m[2m │ gzip:   4.98 kB[22m
 [2mdist/[22m[36massets/upcoming-games-fallback-Ba4XTYeE.js     [39m[1m[2m 29.28 kB[22m[1m[22m[2m │ gzip:   5.52 kB[22m
 [2mdist/[22m[36massets/GrowthCenterModal-k22CHqIX.js           [39m[1m[2m 29.62 kB[22m[1m[22m[2m │ gzip:   7.70 kB[22m
-[2mdist/[22m[36massets/OrdersModule-BaPp_Sz_.js                [39m[1m[2m 30.61 kB[22m[1m[22m[2m │ gzip:   8.85 kB[22m
-[2mdist/[22m[36massets/BrandIdentityModule-BOJlQsxn.js         [39m[1m[2m 31.00 kB[22m[1m[22m[2m │ gzip:   5.90 kB[22m
+[2mdist/[22m[36massets/OrdersModule-B-DZTn67.js                [39m[1m[2m 30.61 kB[22m[1m[22m[2m │ gzip:   8.85 kB[22m
+[2mdist/[22m[36massets/BrandIdentityModule-BUd8CaKY.js         [39m[1m[2m 31.00 kB[22m[1m[22m[2m │ gzip:   5.90 kB[22m
 [2mdist/[22m[36massets/TelegramModule-LElyBP0a.js              [39m[1m[2m 32.60 kB[22m[1m[22m[2m │ gzip:   7.43 kB[22m
-[2mdist/[22m[36massets/SePayModule-jKV9ZbLB.js                 [39m[1m[2m 35.22 kB[22m[1m[22m[2m │ gzip:   8.90 kB[22m
+[2mdist/[22m[36massets/SePayModule-PsOji-SU.js                 [39m[1m[2m 35.22 kB[22m[1m[22m[2m │ gzip:   8.90 kB[22m
 [2mdist/[22m[36massets/EmailNotificationModule-Gjbpp6gI.js     [39m[1m[2m 35.39 kB[22m[1m[22m[2m │ gzip:   8.95 kB[22m
-[2mdist/[22m[36massets/MyReceivedCodesModal-L11H80_0.js        [39m[1m[2m 38.89 kB[22m[1m[22m[2m │ gzip:   8.73 kB[22m
-[2mdist/[22m[36massets/NewsDetailModal-BW7k9gqf.js             [39m[1m[2m 39.62 kB[22m[1m[22m[2m │ gzip:  10.01 kB[22m
-[2mdist/[22m[36massets/CartDrawerModal-CKQSxQ5C.js             [39m[1m[2m 39.87 kB[22m[1m[22m[2m │ gzip:   8.24 kB[22m
+[2mdist/[22m[36massets/MyReceivedCodesModal-122KPXZf.js        [39m[1m[2m 38.89 kB[22m[1m[22m[2m │ gzip:   8.73 kB[22m
+[2mdist/[22m[36massets/NewsDetailModal-NZdLDQK5.js             [39m[1m[2m 39.62 kB[22m[1m[22m[2m │ gzip:  10.01 kB[22m
+[2mdist/[22m[36massets/CartDrawerModal-DwQHAwbn.js             [39m[1m[2m 39.87 kB[22m[1m[22m[2m │ gzip:   8.24 kB[22m
 [2mdist/[22m[36massets/news-service-BH5tUuCL.js                [39m[1m[2m 45.46 kB[22m[1m[22m[2m │ gzip:  15.97 kB[22m
-[2mdist/[22m[36massets/SupplierConnectorsModule-CW1UcBH1.js    [39m[1m[2m 46.33 kB[22m[1m[22m[2m │ gzip:   7.83 kB[22m
+[2mdist/[22m[36massets/SupplierConnectorsModule-01LnSYcR.js    [39m[1m[2m 46.33 kB[22m[1m[22m[2m │ gzip:   7.83 kB[22m
 [2mdist/[22m[36massets/utilities-data-fallback-BMJSuZrY.js     [39m[1m[2m 46.76 kB[22m[1m[22m[2m │ gzip:   3.07 kB[22m
-[2mdist/[22m[36massets/FloatingNotificationModule-DOCG4z0t.js  [39m[1m[2m 49.41 kB[22m[1m[22m[2m │ gzip:  11.81 kB[22m
+[2mdist/[22m[36massets/FloatingNotificationModule-DLEC-S7n.js  [39m[1m[2m 49.41 kB[22m[1m[22m[2m │ gzip:  11.81 kB[22m
 [2mdist/[22m[36massets/MissionsModule-94gZC4Nb.js              [39m[1m[2m 53.84 kB[22m[1m[22m[2m │ gzip:  12.27 kB[22m
-[2mdist/[22m[36massets/InterShopAffiliateModule-58D26lIz.js    [39m[1m[2m 54.28 kB[22m[1m[22m[2m │ gzip:   8.73 kB[22m
-[2mdist/[22m[36massets/EventSchedulerModule-BLU7Fwe6.js        [39m[1m[2m 59.69 kB[22m[1m[22m[2m │ gzip:  13.15 kB[22m
-[2mdist/[22m[36massets/UtilitiesModule-6NOLoSvq.js             [39m[1m[2m 70.23 kB[22m[1m[22m[2m │ gzip:  15.86 kB[22m
-[2mdist/[22m[36massets/ProductDetailModal-WLAHBexD.js          [39m[1m[2m 77.66 kB[22m[1m[22m[2m │ gzip:  17.05 kB[22m
-[2mdist/[22m[36massets/UserProfileModal-Br5LyMyT.js            [39m[1m[2m 86.83 kB[22m[1m[22m[2m │ gzip:  18.84 kB[22m
-[2mdist/[22m[36massets/HomepageSectionsModule-BQEmAg0O.js      [39m[1m[2m 86.89 kB[22m[1m[22m[2m │ gzip:  15.69 kB[22m
-[2mdist/[22m[36massets/SellerModerationModule-Dz1mxUgk.js      [39m[1m[2m 91.92 kB[22m[1m[22m[2m │ gzip:  16.93 kB[22m
-[2mdist/[22m[36massets/CodeInventoryModule-BjSky08A.js         [39m[1m[2m 92.56 kB[22m[1m[22m[2m │ gzip:  19.62 kB[22m
+[2mdist/[22m[36massets/InterShopAffiliateModule-BToeDxE7.js    [39m[1m[2m 54.28 kB[22m[1m[22m[2m │ gzip:   8.73 kB[22m
+[2mdist/[22m[36massets/EventSchedulerModule-DWvFdz5Z.js        [39m[1m[2m 59.69 kB[22m[1m[22m[2m │ gzip:  13.15 kB[22m
+[2mdist/[22m[36massets/UtilitiesModule-CdqNAVVI.js             [39m[1m[2m 70.23 kB[22m[1m[22m[2m │ gzip:  15.85 kB[22m
+[2mdist/[22m[36massets/ProductDetailModal-Cryya-Re.js          [39m[1m[2m 77.66 kB[22m[1m[22m[2m │ gzip:  17.05 kB[22m
+[2mdist/[22m[36massets/UserProfileModal-05DwQenp.js            [39m[1m[2m 86.83 kB[22m[1m[22m[2m │ gzip:  18.84 kB[22m
+[2mdist/[22m[36massets/HomepageSectionsModule-DqPlMwcR.js      [39m[1m[2m 86.89 kB[22m[1m[22m[2m │ gzip:  15.69 kB[22m
+[2mdist/[22m[36massets/SellerModerationModule-Cp3u5vSu.js      [39m[1m[2m 91.92 kB[22m[1m[22m[2m │ gzip:  16.93 kB[22m
+[2mdist/[22m[36massets/CodeInventoryModule-Hm8aPk_4.js         [39m[1m[2m 92.56 kB[22m[1m[22m[2m │ gzip:  19.61 kB[22m
 [2mdist/[22m[36massets/lucide-icons-shbyk6rS.js                [39m[1m[2m 94.84 kB[22m[1m[22m[2m │ gzip:  18.96 kB[22m
-[2mdist/[22m[36massets/ProductCheckoutModal-2c61SYJx.js        [39m[1m[2m 98.53 kB[22m[1m[22m[2m │ gzip:  21.03 kB[22m
-[2mdist/[22m[36massets/ContentCMSModule-CXZtqotl.js            [39m[1m[2m 98.88 kB[22m[1m[22m[2m │ gzip:  19.13 kB[22m
+[2mdist/[22m[36massets/ProductCheckoutModal-sIqv-f4W.js        [39m[1m[2m 98.53 kB[22m[1m[22m[2m │ gzip:  21.03 kB[22m
+[2mdist/[22m[36massets/ContentCMSModule-Bu5XjM0p.js            [39m[1m[2m 98.88 kB[22m[1m[22m[2m │ gzip:  19.13 kB[22m
 [2mdist/[22m[36massets/marketing-service-DxYG6iDN.js           [39m[1m[2m102.60 kB[22m[1m[22m[2m │ gzip:  23.71 kB[22m
-[2mdist/[22m[36massets/MarketingModule-D5a78cZC.js             [39m[1m[2m124.15 kB[22m[1m[22m[2m │ gzip:  26.40 kB[22m
-[2mdist/[22m[36massets/GamesModule-D4pU9LON.js                 [39m[1m[2m141.38 kB[22m[1m[22m[2m │ gzip:  32.86 kB[22m
+[2mdist/[22m[36massets/MarketingModule-BRFdPLWw.js             [39m[1m[2m124.15 kB[22m[1m[22m[2m │ gzip:  26.40 kB[22m
+[2mdist/[22m[36massets/GamesModule-Byx81MxR.js                 [39m[1m[2m141.38 kB[22m[1m[22m[2m │ gzip:  32.86 kB[22m
 [2mdist/[22m[36massets/react-vendor-ebxS2RN4.js                [39m[1m[2m141.83 kB[22m[1m[22m[2m │ gzip:  45.44 kB[22m
-[2mdist/[22m[36massets/ApiKeysModule--7GWNO5l.js               [39m[1m[2m143.52 kB[22m[1m[22m[2m │ gzip:  31.22 kB[22m
-[2mdist/[22m[36massets/NewsModule-DYf26aF9.js                  [39m[1m[2m149.82 kB[22m[1m[22m[2m │ gzip:  34.89 kB[22m
+[2mdist/[22m[36massets/ApiKeysModule--tpZRe9U.js               [39m[1m[2m143.52 kB[22m[1m[22m[2m │ gzip:  31.22 kB[22m
+[2mdist/[22m[36massets/NewsModule-ux6b6IhX.js                  [39m[1m[2m149.82 kB[22m[1m[22m[2m │ gzip:  34.88 kB[22m
 [2mdist/[22m[36massets/growth-service-BeBetPy-.js              [39m[1m[2m155.15 kB[22m[1m[22m[2m │ gzip:  44.42 kB[22m
-[2mdist/[22m[36massets/PrivateCodesModule-EdEar8uI.js          [39m[1m[2m185.68 kB[22m[1m[22m[2m │ gzip:  37.15 kB[22m
-[2mdist/[22m[36massets/SellerPortalApp-CGNl4YXo.js             [39m[1m[2m300.05 kB[22m[1m[22m[2m │ gzip:  58.91 kB[22m
-[2mdist/[22m[36massets/index-CIIU8VFZ.js                       [39m[1m[2m406.44 kB[22m[1m[22m[2m │ gzip: 142.98 kB[22m
-[2mdist/[22m[36massets/UniversalMallView-DipDCSlg.js           [39m[1m[2m446.63 kB[22m[1m[22m[2m │ gzip: 104.45 kB[22m
-[2mdist/[22m[36massets/AdminApp-Da5E2lDC.js                    [39m[1m[2m559.14 kB[22m[1m[22m[2m │ gzip: 104.28 kB[22m
+[2mdist/[22m[36massets/PrivateCodesModule-CF1IbB93.js          [39m[1m[2m185.68 kB[22m[1m[22m[2m │ gzip:  37.15 kB[22m
+[2mdist/[22m[36massets/SellerPortalApp-D10QxgJn.js             [39m[1m[2m300.05 kB[22m[1m[22m[2m │ gzip:  58.91 kB[22m
+[2mdist/[22m[36massets/index-rnSnqROx.js                       [39m[1m[2m406.44 kB[22m[1m[22m[2m │ gzip: 142.98 kB[22m
+[2mdist/[22m[36massets/UniversalMallView-CIyMbgYe.js           [39m[1m[2m446.68 kB[22m[1m[22m[2m │ gzip: 104.46 kB[22m
+[2mdist/[22m[36massets/AdminApp-C0syugnF.js                    [39m[1m[2m559.14 kB[22m[1m[22m[2m │ gzip: 104.28 kB[22m
 [2mdist/[22m[36massets/games-catalog-fallback-DcEoXQue.js      [39m[1m[2m790.41 kB[22m[1m[22m[2m │ gzip: 123.00 kB[22m
 [2mdist/[22m[36massets/seed-news-fallback-CyezkEkv.js          [39m[1m[2m884.33 kB[22m[1m[22m[2m │ gzip: 185.96 kB[22m
-[2mdist/[22m[36massets/CrawlerModule-B0KPXb-2.js               [39m[1m[2m972.18 kB[22m[1m[22m[2m │ gzip: 180.04 kB[22m
-[32m✓ built in 10.37s[39m
+[2mdist/[22m[36massets/CrawlerModule-CAq3GhLP.js               [39m[1m[2m972.18 kB[22m[1m[22m[2m │ gzip: 180.04 kB[22m
+[32m✓ built in 8.32s[39m
 ⚡ 2. Compiling Cloudflare Pages Edge Worker bundle...
-⚠️ [Build Warning] Git working tree has uncommitted changes! Active HEAD is 90f7aaf. If this is a release build, commit first before deploying.
-   🏷️ Injected Build ID: 90f7aaf (2026-11-29T06:46:21.565Z)
+⚠️ [Build Warning] Git working tree has uncommitted changes! Active HEAD is df52e63. If this is a release build, commit first before deploying.
+   🏷️ Injected Build ID: df52e63 (2026-11-29T06:53:31.121Z)
 
   dist\_worker.js  7.1mb
 
-Done in 124ms
+Done in 122ms
 📄 3. Ensuring _routes.json in dist/ ...
    _routes.json copied to dist/_routes.json
 🛡️ 4. Running Post-build Chunk & Worker Budget Check (Lean Guard)...

@@ -2405,7 +2405,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               href={language === 'en' ? '/en/seller' : '/seller'}
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:opacity-80 transition cursor-pointer font-medium whitespace-nowrap"
+              className={`${isMessagesAppShell ? 'hidden sm:inline' : ''} hover:opacity-80 transition cursor-pointer font-medium whitespace-nowrap`}
             >
               {t('mall.topNav.sellerCenter')}
             </a>
@@ -2437,14 +2437,14 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             >
               <Package className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">{t('mall.topNav.myVault')}</span>
-              <span className="sm:hidden">{t('mall.topNav.myVault')}</span>
+              {!isMessagesAppShell && <span className="sm:hidden">{t('mall.topNav.myVault')}</span>}
             </button>
 
             {/* Trung tâm Nhắn tin (/messages) */}
             <button
               type="button"
               onClick={() => setSubView('messages')}
-              className={`hover:opacity-80 transition cursor-pointer flex items-center gap-1 px-2 py-0.5 rounded font-medium text-[11px] sm:text-xs whitespace-nowrap ${
+              className={`hover:opacity-80 transition cursor-pointer ${isMessagesAppShell ? 'hidden sm:flex' : 'flex'} items-center gap-1 px-2 py-0.5 rounded font-medium text-[11px] sm:text-xs whitespace-nowrap ${
                 subView === 'messages' ? 'bg-white text-[#ee4d2d] font-bold' : 'bg-white/15'
               }`}
               title={t('messaging.navLabel')}
