@@ -7,6 +7,7 @@ import {
   resetMessagingSchemaReadyForTests,
 } from '../../functions/services/messaging_service';
 import { handlePortalMessagingRequest } from '../../functions/api/messages/_router';
+import { onRequestGet as getProductByIdHandler } from '../../functions/api/products/[id]';
 
 interface CheckResult {
   name: string;
@@ -53,6 +54,16 @@ function createRealSqliteD1Adapter() {
       updated_at TEXT
     );
     CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, slug TEXT UNIQUE, name TEXT, icon_url TEXT, created_at TEXT);
+    CREATE TABLE IF NOT EXISTS products (
+      id TEXT PRIMARY KEY, slug TEXT, title TEXT, description TEXT,
+      current_price REAL, original_price REAL, stock_quantity INTEGER DEFAULT 0,
+      images_json TEXT, specifications_json TEXT, created_at TEXT, updated_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS product_variants (
+      id TEXT PRIMARY KEY, product_id TEXT, sku TEXT, variant_name TEXT,
+      attributes_json TEXT, price REAL, original_price REAL, stock_quantity INTEGER DEFAULT 0,
+      image_url TEXT, is_active INTEGER DEFAULT 1
+    );
     CREATE TABLE IF NOT EXISTS security_audit_logs (
       id TEXT PRIMARY KEY, actor_name TEXT, actor_email TEXT, actor_ip TEXT,
       action TEXT, target_id TEXT, severity TEXT, details TEXT, created_at TEXT
@@ -625,6 +636,27 @@ async function main() {
         disableRes.data.config.enabled === false &&
         superReadAfterOff.status === 403 &&
         Number(secLogsCount?.cnt || 0) >= 6,
+      true
+    );
+
+    // 20. Product Card clickability: metadata carries seller_slug + GET /api/products/:id resolves seller_products fallback & hides missing
+    const msg1Meta = JSON.parse(msg1Res.data.message.metadata_json);
+    const prodFetchRes = await getProductByIdHandler({ params: { id: 'prod_1' }, env } as any);
+    const prodFetchJson: any = await prodFetchRes.json();
+    const missingProdRes = await getProductByIdHandler({ params: { id: 'nonexistent_prod_999' }, env } as any);
+    const ctxAfterRes = await callRoute('BUYER', env, 'GET', `conversations/${bsConvId}/context`, { Authorization: `Bearer ${buyerAToken}` });
+    check(
+      'product_card_metadata_seller_slug_and_api_fallback_resolver',
+      msg1Meta?.product?.seller_slug === 'shop-alpha' &&
+        ctxAfterRes.data?.products?.[0]?.seller_slug === 'shop-alpha' &&
+        prodFetchRes.status === 200 &&
+        prodFetchJson?.success === true &&
+        prodFetchJson?.data?.id === 'prod_1' &&
+        prodFetchJson?.data?.seller_id === 'sel_a' &&
+        prodFetchJson?.data?.seller_slug === 'shop-alpha' &&
+        prodFetchJson?.data?.title === 'Tai Nghe Gaming Pro' &&
+        Number(prodFetchJson?.data?.current_price) === 199000 &&
+        missingProdRes.status === 404,
       true
     );
 

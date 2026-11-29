@@ -295,14 +295,15 @@ async function resolveContextProductFromD1(
   db: D1Database,
   productId: string | undefined | null,
   expectedSellerId?: string | null
-): Promise<{ id: string; seller_id: string; name: string; price_core: number; image_url: string } | null> {
+): Promise<{ id: string; seller_id: string; seller_slug?: string; name: string; price_core: number; image_url: string } | null> {
   const cleanId = String(productId || '').trim();
   if (!cleanId) return null;
   const prod = await db
     .prepare(
-      `SELECT id, seller_id, name, price_core, cover_url, images_json, deleted_at
-       FROM seller_products
-       WHERE id = ? AND deleted_at IS NULL
+      `SELECT sp.id, sp.seller_id, s.slug AS seller_slug, sp.name, sp.price_core, sp.cover_url, sp.images_json, sp.deleted_at
+       FROM seller_products sp
+       LEFT JOIN sellers s ON s.id = sp.seller_id
+       WHERE sp.id = ? AND sp.deleted_at IS NULL
        LIMIT 1`
     )
     .bind(cleanId)
@@ -312,6 +313,7 @@ async function resolveContextProductFromD1(
   return {
     id: String(prod.id),
     seller_id: String(prod.seller_id),
+    seller_slug: prod.seller_slug ? String(prod.seller_slug) : undefined,
     name: String(prod.name || ''),
     price_core: Number(prod.price_core || 0),
     image_url: firstProductImage(prod),
@@ -1983,6 +1985,7 @@ export interface ConversationContextOrder {
 
 export interface ConversationContextProduct {
   id: string;
+  seller_slug?: string;
   name: string;
   price_core: number;
   image_url: string;
@@ -2085,6 +2088,7 @@ export async function getConversationContextItems(
 
   const products: ConversationContextProduct[] = (productsRes.results || []).map((row: any) => ({
     id: String(row.id),
+    seller_slug: conv.seller_slug ? String(conv.seller_slug) : undefined,
     name: String(row.name || ''),
     price_core: Number(row.price_core || 0),
     image_url: firstProductImage(row),

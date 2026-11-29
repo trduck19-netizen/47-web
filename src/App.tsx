@@ -116,6 +116,32 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
   return 'home';
 };
 
+async function fetchPublicProductById(productId: string): Promise<StoreProduct | null> {
+  const cleanId = String(productId || '').trim();
+  if (!cleanId) return null;
+  try {
+    const res = await fetch(`/api/products/${encodeURIComponent(cleanId)}`, {
+      method: 'GET',
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const payload: any = await res.json().catch(() => null);
+    if (!payload?.success || !payload?.data) return null;
+    const raw = payload.data;
+    return {
+      ...raw,
+      id: String(raw.id || cleanId),
+      title: String(raw.title || raw.name || ''),
+      name: String(raw.name || raw.title || ''),
+      current_price: Number(raw.current_price ?? raw.price_core ?? 0),
+      original_price: Number(raw.original_price ?? raw.original_price_core ?? raw.current_price ?? raw.price_core ?? 0),
+      stock_quantity: typeof raw.stock_quantity === 'number' ? raw.stock_quantity : 0,
+    } as StoreProduct;
+  } catch {
+    return null;
+  }
+}
+
 export const App: React.FC = () => {
   const { language, t } = useLanguage();
   const isEn = language === 'en';
@@ -550,7 +576,13 @@ export const App: React.FC = () => {
             }
             return;
           } else {
-            showToast('Thông báo', 'Không tìm thấy gói hoặc sản phẩm được yêu cầu.', 'info');
+            const remoteProd = await fetchPublicProductById(pkgIdParam);
+            if (remoteProd) {
+              setSelectedProduct(remoteProd);
+              setSelectedPackageIdParam(null);
+              return;
+            }
+            showToast(t('messaging.productUnavailableTitle'), t('messaging.productUnavailableDesc'), 'info');
             return;
           }
         } else if (utilityId) {
@@ -1199,15 +1231,32 @@ export const App: React.FC = () => {
     showToast('Đã làm trống tủ game', undefined, 'info');
   };
 
-  const handleSelectProductById = (productId: string) => {
+  const handleSelectProductById = async (productId: string) => {
+    const cleanId = String(productId || '').trim();
+    if (!cleanId) return;
     const prods = dataService.getStoreProducts();
     const grouped = groupStoreProductsByGame(prods);
-    const found = grouped.find(
-      (p) => p.id === productId || p.id.toLowerCase() === productId.toLowerCase() || (p.packages && p.packages.some((pkg) => pkg.id.toLowerCase() === productId.toLowerCase()))
-    ) || prods.find((p) => p.id === productId || p.id.toLowerCase() === productId.toLowerCase());
+    const found =
+      grouped.find(
+        (p) =>
+          p.id === cleanId ||
+          p.id.toLowerCase() === cleanId.toLowerCase() ||
+          (p.packages && p.packages.some((pkg) => pkg.id.toLowerCase() === cleanId.toLowerCase()))
+      ) || prods.find((p) => p.id === cleanId || p.id.toLowerCase() === cleanId.toLowerCase());
     if (found) {
       setSelectedProduct(found);
+      const allPkgs = getProductPackages(found);
+      const matchedPkg = allPkgs.find((pkg) => pkg.id.toLowerCase() === cleanId.toLowerCase());
+      setSelectedPackageIdParam(matchedPkg && matchedPkg.id !== found.id ? matchedPkg.id : null);
+      return;
     }
+    const remoteProd = await fetchPublicProductById(cleanId);
+    if (remoteProd) {
+      setSelectedProduct(remoteProd);
+      setSelectedPackageIdParam(null);
+      return;
+    }
+    showToast(t('messaging.productUnavailableTitle'), t('messaging.productUnavailableDesc'), 'info');
   };
 
   // Share Handlers for Universal Share Modal
@@ -1480,6 +1529,7 @@ export const App: React.FC = () => {
                 setSelectedProduct(prod);
                 setSelectedPackageIdParam(null);
               }}
+              onSelectProductById={handleSelectProductById}
               onDirectCheckout={(prod, pkg) => {
                 setSelectedProduct(null);
                 setSelectedPackageIdParam(null);
@@ -1811,6 +1861,10 @@ export const App: React.FC = () => {
               handleSelectMallView('messages');
             }}
             onNavigateStore={(slug: string) => handleSelectMallView('store-detail', { storeSlug: slug })}
+            onNavigateProduct={(productId: string) => {
+              setIsQuickChatOpen(false);
+              handleSelectProductById(productId);
+            }}
             onRefreshUnread={refreshUnreadMessages}
           />
         </Suspense>

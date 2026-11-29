@@ -31,12 +31,13 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { formatCore } from '../../utils/textUtils';
 import { sanitizeImageUrl } from '../../utils/safeImageUrl';
-import type {
-  ChatConversationItem,
-  ChatMessageItem,
-  ClientChatActorRole,
-  ConversationContextOrder,
-  ConversationContextProduct,
+import {
+  openPublicProductPage,
+  type ChatConversationItem,
+  type ChatMessageItem,
+  type ClientChatActorRole,
+  type ConversationContextOrder,
+  type ConversationContextProduct,
 } from '../../hooks/useAdaptiveMessaging';
 
 export interface ChatThreadPaneProps {
@@ -53,6 +54,7 @@ export interface ChatThreadPaneProps {
   onBackMobile?: () => void;
   onExpandFull?: () => void;
   onNavigateStore?: (slug: string) => void;
+  onNavigateProduct?: (productId: string, sellerSlug?: string | null) => void;
   onLoadOlder?: () => void;
   onRefresh?: () => void;
   onSendMessage: (
@@ -142,6 +144,7 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
   onBackMobile,
   onExpandFull,
   onNavigateStore,
+  onNavigateProduct,
   onLoadOlder,
   onRefresh,
   onSendMessage,
@@ -786,13 +789,24 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
                           : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-bl-sm'
                       }`}
                     >
-                      {/* Server-verified Product Context Card */}
+                      {/* Server-verified Product Context Card (clickable -> jump straight to product purchase modal/page) */}
                       {meta?.product && (
-                        <div
-                          className={`mb-2 p-2 rounded-xl flex items-center gap-2.5 ${
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const targetId = String(meta.product.id || '').trim();
+                            if (!targetId) return;
+                            if (onNavigateProduct) {
+                              onNavigateProduct(targetId, meta.product.seller_slug || conversation?.seller_slug);
+                            } else {
+                              openPublicProductPage(targetId);
+                            }
+                          }}
+                          title={t('messaging.openProductTabHint')}
+                          className={`group/prod w-full text-left whitespace-normal mb-2 p-2 rounded-xl flex items-center gap-2.5 cursor-pointer transition ${
                             isOwn
-                              ? 'bg-black/15 text-white border border-white/20'
-                              : 'bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700'
+                              ? 'bg-black/20 hover:bg-black/30 text-white border border-white/25'
+                              : 'bg-slate-50 hover:bg-orange-50/70 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 hover:border-[#ee4d2d]/50 dark:border-slate-700'
                           }`}
                         >
                           {meta.product.image_url ? (
@@ -807,12 +821,30 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
                             </div>
                           )}
                           <div className="min-w-0 flex-1">
-                            <div className="font-semibold text-xs truncate">{meta.product.name}</div>
-                            <div className={`text-[11px] font-bold ${isOwn ? 'text-amber-200' : 'text-[#ee4d2d] dark:text-orange-400'}`}>
-                              {formatCore(Number(meta.product.price_core || 0), language)}
+                            <div className="font-semibold text-xs truncate group-hover/prod:underline">
+                              {meta.product.name}
+                            </div>
+                            <div className="flex items-center justify-between gap-2 mt-0.5">
+                              <span
+                                className={`text-[11px] font-bold ${
+                                  isOwn ? 'text-amber-200' : 'text-[#ee4d2d] dark:text-orange-400'
+                                }`}
+                              >
+                                {formatCore(Number(meta.product.price_core || 0), language)}
+                              </span>
+                              <span
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold shrink-0 transition ${
+                                  isOwn
+                                    ? 'bg-white/20 text-white group-hover/prod:bg-white/30'
+                                    : 'bg-[#ee4d2d]/10 text-[#ee4d2d] dark:bg-[#ee4d2d]/20 dark:text-orange-300 group-hover/prod:bg-[#ee4d2d] group-hover/prod:text-white'
+                                }`}
+                              >
+                                <span>{t('messaging.viewAndBuyCard')}</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </span>
                             </div>
                           </div>
-                        </div>
+                        </button>
                       )}
 
                       {/* Server-verified Order Context Card */}

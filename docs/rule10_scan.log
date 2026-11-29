@@ -1,2 +1,4 @@
-﻿PATTERNS_SCAN wcg=0 tg=0 pk=0
+wcg_[a-z]+_[0-9a-f]{32} => 0
+[0-9]{8,10}:[A-Za-z0-9_-]{35} => 0
+BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY => 0
 TOTAL_VIOLATIONS=0

@@ -7,6 +7,24 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-11-29]
 
+### 507. Clickable Thẻ Sản Phẩm Trong Tin Nhắn (Mở Ngay Mua Hàng + Fallback `seller_products`) & Làm Nổi Bật Danh Sách Hội Thoại Ở Kênh `Tất Cả` Trên 3 Cổng (29/11/2026)
+- **Nguyên nhân gốc rễ (Root Cause)**:
+  - Thẻ `meta.product` trong [`ChatThreadPane.tsx`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/src/components/chat/ChatThreadPane.tsx) và danh sách *"Sản phẩm của Shop"* trong [`ConversationContextPanel.tsx`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/src/components/chat/ConversationContextPanel.tsx) chỉ render `<div>` tĩnh, đồng thời `GET /api/products/:id` mới truy vấn bảng `products` mà chưa fallback sang `seller_products`.
+  - Cột danh sách hội thoại ở tab `Tất cả` trên cả 3 cổng dùng dòng phẳng `divide-y` thiếu nhãn phân loại kênh và thiếu viền thẻ nổi, khiến các phòng trong Dark Mode hòa lẫn vào nền.
+- **Giải pháp áp dụng (Solution)**:
+  1. *API Fallback `seller_products` & Metadata (`functions/api/products/[id].ts`, `functions/services/messaging_service.ts`)*:
+     - Mở rộng `GET /api/products/:id` tự động truy vấn fallback sang `seller_products` JOIN `sellers` (`APPROVED`, chưa ẩn/xóa) và chuẩn hóa đầy đủ trường `StoreProduct` / `variants` tương thích `ProductDetailModal` & `ProductCheckoutModal`; bổ sung `seller_slug` vào `resolveContextProductFromD1` và `getConversationContextItems`.
+  2. *Resolver & Routing Mua Ngay (`src/App.tsx`, `src/components/mall/UniversalMallView.tsx`, `src/hooks/useAdaptiveMessaging.ts`, `ChatThreadPane.tsx`, `ConversationContextPanel.tsx`)*:
+     - Nâng cấp `handleSelectProductById` và deep-link `?product=` trong `App.tsx` tự fallback gọi `/api/products/:id` rồi mở ngay `ProductDetailModal` tại chỗ cho Khách hàng (`/messages` và `QuickChatWidget`), hiện toast VI/EN nếu sản phẩm ngừng bán/xóa; thêm `openPublicProductPage` mở tab mới `/?product=<id>` cho Seller/Admin.
+     - Biến thẻ sản phẩm trong bong bóng chat và panel Ngữ cảnh thành nút bấm tương tác kèm nhãn `Xem & Mua` / `View & Buy`.
+  3. *Làm Nổi Bật Danh Sách Hội Thoại Ở Kênh `Tất cả` (`MessagesCenterView.tsx`, `QuickChatWidget.tsx`, `SellerMessagesTab.tsx`, `MessagesModule.tsx`, `vi.json`, `en.json`)*:
+     - Trích helper `getConversationCardClassName` nâng cấp các dòng thành thẻ `rounded-xl` tách khối rõ ràng trên cả Sáng/Tối, viền trái dày + nền sáng nổi bật cho phòng đang chọn/chưa đọc, gắn nhãn kênh phân biệt màu (`Gian hàng`, `CSKH Sàn`, `Khách hàng`, `Khách ↔ CSKH`, `Shop ↔ CSKH`, `Giám sát`), huy hiệu `Đang xem`/`Đã khóa`, và bộ đếm số lượng trên từng tab lọc.
+- **Kiểm thử & Đo lường thực tế**:
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.439` B): **`43/43 PASSED`**, `0` chuỗi cứng.
+  - `tsc` (`docs/tsc_full_check.log`, `241.211` B): `hp=0`, **`1.652` lỗi** (`0` lỗi mới).
+  - `npm run build` (`docs/build_success.log`, `21.335` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `_worker.js 7.15 MB`, `dist/ 69.60 MB`).
+  - `npm test` (`docs/test_full_check.log`, `12.265` B): **`exit 0` (`test:messaging` `20/20 PASS`, `test:e2e-wrangler-messages` `14/14 PASS`)**; `docs/rule10_scan.log` (`126` B): `TOTAL_VIOLATIONS=0`.
+
 ### 506. Sửa Lỗi Cổng Admin Thiếu Số `(N)` Chưa Đọc Trên Tiêu Đề Tab & Kết Nối Công Tắc Cài Đặt (`AdminApp.tsx`, `MessagesModule.tsx`) (29/11/2026)
 - **Nguyên nhân gốc rễ (Root Cause)**:
   - `src/admin/AdminApp.tsx` chưa gọi `useUnreadSummaryPolling` (`/api/admin/messages/unread-summary`) và `useChatNotificationSettings()`, nên `document.title` trong `AdminApp.tsx` bỏ sót tiền tố `(N) ` khi có tin nhắn chưa đọc và công tắc bật/tắt số tab trong `ChatSettingsPopover` không có tác dụng trên Admin Console; đồng thời `MessagesModule` chưa đẩy `onUnreadChanged` lên `AdminApp`.
@@ -358,18 +376,5 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   - `npm run check:i18n`: `22/22 PASSED`, `0` chuỗi tiếng Việt ghi cứng (`docs/i18n_full_check.log`); đối xứng từ điển `vi.json` / `en.json` đạt `2.093 / 2.093` khóa (`0` thiếu).
   - `tsc`: `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `tsconfig.json` tổng `1.717` lỗi (`full_tsc_exit=2`, giảm `9` lỗi so với baseline `1.726` tại `1515b7e`, `0` lỗi mới vs `1515b7e`), `TS6133` giảm `485 → 483` (`0` `TS6133` mới so với baseline `529` tại `75fa59b` — `docs/tsc_full_check.log`).
   - Rule 10 security scan: `0` vi phạm (`ZERO_RULE10_VIOLATIONS` — `docs/rule10_scan.log`).
-
-### 487. Sửa Nốt Stale `selectedCategory` (Cách a), Gỡ `TS6133 isCodeExpired`, Chuẩn Hóa Log `tsc`/Build & Đính Chính Số Liệu `013718d` (27/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Khắc phục 1 lỗi chức năng (`stale selectedCategory` ở chuỗi `A → B → A`) và 3 lỗi tầng bằng chứng/báo cáo từ kiểm chứng `013718d` theo kế hoạch `ke_hoach_sua_not_universal_mall_013718d_27_11.md`.
-- **Giải pháp áp dụng (Solution)**:
-  1. *Sửa 1 — Đồng bộ 2 chiều `storeCategoryFilter` ↔ `selectedCategory` (Cách a)*:
-     - `UniversalMallView.tsx` & `App.tsx`: thêm `storeCategory?: string` vào `onSubViewChange` / `setSubView` / `handleSelectMallView`, `handleFilterGameToStore` gọi `setSubView('store', { storeCategory: nextCategory })`, và truyền `onStoreCategoryChange={(cat: string) => setStoreCategoryFilter(cat || 'all')}` + `StoreView.tsx` (`onClearGameFilter`) cho cả chip `✕` lẫn các nút category nội bộ.
-  2. *Sửa 2 — Gỡ import thừa gây `TS6133` mới*: xóa `import { isCodeExpired } from '../src/utils/codeUtils';` ở `functions/_worker.ts` (`L264`).
-  3. *Sửa 3 & 4 — Chuẩn hóa bằng chứng & đính chính số liệu*: ghi nhận đủ `homepage_exit=0` + `HOMEPAGE_TSC_OK` + `full_tsc_exit=2` + `total_tsc_errors=1726` trong `docs/tsc_full_check.log` ngay cùng commit code; đính chính số liệu `013718d` thành **15 tệp bị xóa + 3 tệp đổi tên + 16 tệp sửa**; sau đó build sạch + `deploy:all` và commit `docs/build_success.log` khớp 100% Build ID thực tế theo Phương án 1.
-- **Kiểm thử tự động trước commit code**:
-  - `npm test`: `225/225 PASS` (`12` icons + `10` products + `112` suppliers + `71` sync-epoch + `20` intershop — `docs/test_full_check.log`).
-  - `npm run check:i18n`: `22/22 PASSED` (`docs/i18n_full_check.log`). Rule 10 scan: `0` vi phạm (`docs/rule10_scan.log`).
-  - `tsc`: tổng lỗi `tsconfig.json` giảm từ `1.825` xuống `1.726` (`full_tsc_exit=2`), `0` lỗi mới và `0` `TS6133` mới so với baseline `75fa59b` (`529` → `485` — `docs/tsc_full_check.log`).
 
 ## [2026-11-26]

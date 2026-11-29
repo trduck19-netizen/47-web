@@ -15,6 +15,7 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import {
   ChatConversationItem,
+  getConversationCardClassName,
   useConversationContext,
   useConversationThread,
 } from '../../hooks/useAdaptiveMessaging';
@@ -493,7 +494,7 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
           </div>
 
           <div
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 space-y-1.5 bg-slate-50/50 dark:bg-slate-950/35"
             style={{ scrollbarGutter: 'stable' }}
           >
             {loadingList && conversations.length === 0 ? (
@@ -507,13 +508,15 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
             ) : (
               filteredConversations.map((conv) => {
                 const isSelected = conv.id === selectedId;
-                const unread = Number(conv.admin_unread_count || 0);
-                const title =
-                  conv.channel_type === 'BUYER_SELLER'
-                    ? `${conv.buyer_name || t('messaging.roles.buyer')} ↔ ${conv.seller_name || t('messaging.roles.seller')}`
-                    : conv.channel_type === 'SELLER_ADMIN'
-                    ? conv.seller_name || conv.subject
-                    : conv.buyer_name || conv.buyer_username || conv.subject;
+                const isBuyerSellerRoomRow = conv.channel_type === 'BUYER_SELLER';
+                const isSellerAdminRow = conv.channel_type === 'SELLER_ADMIN';
+                const unread = isBuyerSellerRoomRow ? 0 : Number(conv.admin_unread_count || 0);
+                const isLocked = conv.status === 'BLOCKED';
+                const title = isBuyerSellerRoomRow
+                  ? `${conv.buyer_name || t('messaging.roles.buyer')} ↔ ${conv.seller_name || t('messaging.roles.seller')}`
+                  : isSellerAdminRow
+                  ? conv.seller_name || conv.subject
+                  : conv.buyer_name || conv.buyer_username || conv.subject;
 
                 return (
                   <button
@@ -523,33 +526,46 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
                       setSelectedId(conv.id);
                       setMobileShowThread(true);
                     }}
-                    className={`w-full text-left px-3 py-2.5 flex items-center gap-2.5 cursor-pointer transition ${
-                      isSelected
-                        ? 'bg-indigo-50/90 dark:bg-indigo-500/15 border-l-2 border-indigo-600'
-                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                    }`}
+                    className={getConversationCardClassName({
+                      isSelected,
+                      unread,
+                      tone: isBuyerSellerRoomRow ? 'amber' : 'indigo',
+                    })}
                   >
-                    <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center text-white text-xs shrink-0 ${
-                        conv.channel_type === 'BUYER_SELLER'
-                          ? 'bg-amber-600'
-                          : conv.channel_type === 'SELLER_ADMIN'
-                          ? 'bg-emerald-600'
-                          : 'bg-indigo-600'
-                      }`}
-                    >
-                      {conv.channel_type === 'BUYER_SELLER' ? (
-                        <ShieldAlert className="w-4 h-4" />
-                      ) : conv.channel_type === 'SELLER_ADMIN' ? (
-                        <Store className="w-4 h-4" />
-                      ) : (
-                        <User className="w-4 h-4" />
+                    <div className="relative shrink-0">
+                      <div
+                        className={`w-8 h-8 rounded-full flex items-center justify-center text-white text-xs shadow-sm ${
+                          isBuyerSellerRoomRow
+                            ? 'bg-amber-600'
+                            : isSellerAdminRow
+                            ? 'bg-emerald-600'
+                            : 'bg-indigo-600'
+                        }`}
+                      >
+                        {isBuyerSellerRoomRow ? (
+                          <ShieldAlert className="w-4 h-4" />
+                        ) : isSellerAdminRow ? (
+                          <Store className="w-4 h-4" />
+                        ) : (
+                          <User className="w-4 h-4" />
+                        )}
+                      </div>
+                      {unread > 0 && (
+                        <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-600 ring-2 ring-white dark:ring-slate-900" />
                       )}
                     </div>
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-900 dark:text-white truncate">{title}</span>
+                        <span
+                          className={`text-xs truncate ${
+                            unread > 0 || isSelected
+                              ? 'font-black text-slate-950 dark:text-white'
+                              : 'font-bold text-slate-900 dark:text-slate-100'
+                          }`}
+                        >
+                          {title}
+                        </span>
                         <span className="text-[10px] text-slate-400 shrink-0">
                           {conv.last_message_at
                             ? new Date(conv.last_message_at).toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN', {
@@ -559,21 +575,58 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
                             : ''}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-1 mt-0.5">
-                        <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
-                          {conv.last_message_preview || t('messaging.noMessagesYet')}
+
+                      <div className="flex items-center gap-1 mt-1 flex-wrap">
+                        <span
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold ${
+                            isBuyerSellerRoomRow
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+                              : isSellerAdminRow
+                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                              : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
+                          }`}
+                        >
+                          {isBuyerSellerRoomRow ? (
+                            <ShieldCheck className="w-2.5 h-2.5" />
+                          ) : isSellerAdminRow ? (
+                            <Store className="w-2.5 h-2.5" />
+                          ) : (
+                            <User className="w-2.5 h-2.5" />
+                          )}
+                          <span>
+                            {isBuyerSellerRoomRow
+                              ? t('messaging.channelBadges.oversight')
+                              : isSellerAdminRow
+                              ? t('messaging.channelBadges.sellerSupport')
+                              : t('messaging.channelBadges.buyerSupport')}
+                          </span>
                         </span>
-                        {conv.status === 'BLOCKED' && (
-                          <Lock className="w-3 h-3 text-rose-500 shrink-0" />
-                        )}
-                        {conv.channel_type !== 'BUYER_SELLER' && unread > 0 && (
-                          <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-rose-600 text-white text-[10px] font-bold shrink-0">
-                            {unread}
+                        {isSelected && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-indigo-500/15 dark:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-[9px] font-bold">
+                            {t('messaging.activeSelectedTag')}
                           </span>
                         )}
-                        {conv.channel_type === 'BUYER_SELLER' && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[9px] font-bold shrink-0">
-                            <ShieldCheck className="w-2.5 h-2.5 inline" />
+                        {isLocked && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 text-[9px] font-bold">
+                            <Lock className="w-2.5 h-2.5" />
+                            <span>{t('messaging.lockedShortTag')}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1 mt-1">
+                        <span
+                          className={`text-[11px] truncate ${
+                            unread > 0
+                              ? 'font-semibold text-slate-900 dark:text-white'
+                              : 'text-slate-600 dark:text-slate-300/90'
+                          }`}
+                        >
+                          {conv.last_message_preview || t('messaging.noMessagesYet')}
+                        </span>
+                        {unread > 0 && (
+                          <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-rose-600 text-white text-[10px] font-bold shadow-sm shrink-0">
+                            {unread > 99 ? '99+' : unread}
                           </span>
                         )}
                       </div>

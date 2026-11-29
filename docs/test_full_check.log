@@ -263,13 +263,14 @@ PASS | message_rate_limit_21st_returns_429_with_retry_after | actual=true | expe
 PASS | oversight_default_off_and_super_admin_only_toggle | actual=true | expected=true
 PASS | oversight_super_admin_controls_view_block_unblock_moderate_no_write | actual=true | expected=true
 PASS | oversight_custom_admin_perms_disable_and_security_audit_logs | actual=true | expected=true
+PASS | product_card_metadata_seller_slug_and_api_fallback_resolver | actual=true | expected=true
 
-Summary: 19/19 PASS
+Summary: 20/20 PASS
 
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T07:41:04.669Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T08:48:43.060Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200

@@ -13,11 +13,12 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { formatCore } from '../../utils/textUtils';
 import { sanitizeImageUrl } from '../../utils/safeImageUrl';
-import type {
-  ChatConversationItem,
-  ClientChatActorRole,
-  ConversationContextOrder,
-  ConversationContextProduct,
+import {
+  openPublicProductPage,
+  type ChatConversationItem,
+  type ClientChatActorRole,
+  type ConversationContextOrder,
+  type ConversationContextProduct,
 } from '../../hooks/useAdaptiveMessaging';
 
 export interface ConversationContextPanelProps {
@@ -31,6 +32,7 @@ export interface ConversationContextPanelProps {
   onSendOrderCard?: (order: ConversationContextOrder) => void;
   onSendProductCard?: (product: ConversationContextProduct) => void;
   onNavigateStore?: (slug: string) => void;
+  onNavigateProduct?: (productId: string, sellerSlug?: string | null) => void;
   onCloseMobile?: () => void;
 }
 
@@ -45,6 +47,7 @@ export const ConversationContextPanel: React.FC<ConversationContextPanelProps> =
   onSendOrderCard,
   onSendProductCard,
   onNavigateStore,
+  onNavigateProduct,
   onCloseMobile,
 }) => {
   const { t, language } = useLanguage();
@@ -216,40 +219,60 @@ export const ConversationContextPanel: React.FC<ConversationContextPanelProps> =
                 {products.map((prod) => (
                   <div
                     key={prod.id}
-                    className="rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 p-2 flex items-center gap-2"
+                    className="rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 hover:border-[#ee4d2d]/45 p-2 flex items-center gap-2 transition"
                   >
-                    {prod.image_url ? (
-                      <img
-                        src={sanitizeImageUrl(prod.image_url)}
-                        alt={prod.name}
-                        className="w-10 h-10 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0 bg-white"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-lg bg-orange-100 dark:bg-orange-500/20 text-[#ee4d2d] flex items-center justify-center shrink-0">
-                        <ShoppingBag className="w-4 h-4" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onNavigateProduct) {
+                          onNavigateProduct(prod.id, prod.seller_slug || conversation?.seller_slug);
+                        } else {
+                          openPublicProductPage(prod.id);
+                        }
+                      }}
+                      title={t('messaging.openProductTabHint')}
+                      className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer group/ctxprod"
+                    >
+                      {prod.image_url ? (
+                        <img
+                          src={sanitizeImageUrl(prod.image_url)}
+                          alt={prod.name}
+                          className="w-10 h-10 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0 bg-white"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg bg-orange-100 dark:bg-orange-500/20 text-[#ee4d2d] flex items-center justify-center shrink-0">
+                          <ShoppingBag className="w-4 h-4" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div
+                          className="text-[11px] font-semibold text-slate-900 dark:text-white truncate group-hover/ctxprod:text-[#ee4d2d] group-hover/ctxprod:underline"
+                          title={prod.name}
+                        >
+                          {prod.name}
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span className="text-[11px] font-bold text-[#ee4d2d] dark:text-orange-400 truncate">
+                            {formatCore(Number(prod.price_core || 0), language)}
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-slate-500 dark:text-slate-400 group-hover/ctxprod:text-[#ee4d2d] shrink-0">
+                            <ExternalLink className="w-2.5 h-2.5" />
+                            <span>{t('messaging.viewAndBuyCard')}</span>
+                          </span>
+                        </div>
                       </div>
+                    </button>
+                    {canSendCards && onSendProductCard && (
+                      <button
+                        type="button"
+                        disabled={sending}
+                        onClick={() => onSendProductCard(prod)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white text-[10px] font-semibold cursor-pointer disabled:opacity-50 transition shrink-0"
+                      >
+                        <Send className="w-2.5 h-2.5" />
+                        <span>{t('messaging.sendCardAction')}</span>
+                      </button>
                     )}
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[11px] font-semibold text-slate-900 dark:text-white truncate" title={prod.name}>
-                        {prod.name}
-                      </div>
-                      <div className="flex items-center justify-between gap-1.5 mt-1">
-                        <span className="text-[11px] font-bold text-[#ee4d2d] dark:text-orange-400 truncate">
-                          {formatCore(Number(prod.price_core || 0), language)}
-                        </span>
-                        {canSendCards && onSendProductCard && (
-                          <button
-                            type="button"
-                            disabled={sending}
-                            onClick={() => onSendProductCard(prod)}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white text-[10px] font-semibold cursor-pointer disabled:opacity-50 transition shrink-0"
-                          >
-                            <Send className="w-2.5 h-2.5" />
-                            <span>{t('messaging.sendCardAction')}</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
                   </div>
                 ))}
               </div>

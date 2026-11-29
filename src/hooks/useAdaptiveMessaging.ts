@@ -73,6 +73,7 @@ export interface ConversationContextOrder {
 
 export interface ConversationContextProduct {
   id: string;
+  seller_slug?: string;
   name: string;
   price_core: number;
   image_url: string;
@@ -837,4 +838,47 @@ export function useConversationContext(options: {
   }, [refreshContext]);
 
   return { orders, products, loading, refreshContext };
+}
+
+/**
+ * Mở trang chi tiết/mua sản phẩm công khai trong tab mới (dùng fallback cho cổng Seller/Admin).
+ */
+export function openPublicProductPage(productId: string): void {
+  const cleanId = String(productId || '').trim();
+  if (!cleanId || typeof window === 'undefined') return;
+  const host = window.location.hostname.toLowerCase();
+  const origin =
+    host === 'localhost' || host === '127.0.0.1' || host.includes('universal-mall-shop.pages.dev')
+      ? window.location.origin
+      : 'https://universal-mall-shop.pages.dev';
+  window.open(`${origin}/?product=${encodeURIComponent(cleanId)}`, '_blank', 'noopener,noreferrer');
+}
+
+/**
+ * Trả về bộ class thẻ hội thoại tách khối rõ ràng trên nền Sáng/Tối, làm nổi bật phòng đang chọn và phòng chưa đọc.
+ */
+export function getConversationCardClassName(opts: {
+  isSelected: boolean;
+  unread: number;
+  tone?: 'brand' | 'indigo' | 'amber';
+}): string {
+  const { isSelected, unread, tone = 'brand' } = opts;
+  const base =
+    'w-full text-left px-3 py-2.5 rounded-xl border flex items-center gap-2.5 cursor-pointer transition-all duration-150';
+  if (isSelected) {
+    if (tone === 'indigo') {
+      return `${base} bg-gradient-to-r from-indigo-500/15 via-indigo-500/8 to-indigo-50/70 dark:from-indigo-500/25 dark:via-indigo-500/12 dark:to-slate-800/85 border-indigo-500/60 border-l-4 border-l-indigo-600 ring-1 ring-indigo-500/35 shadow-sm`;
+    }
+    if (tone === 'amber') {
+      return `${base} bg-gradient-to-r from-amber-500/18 via-amber-500/10 to-amber-50/70 dark:from-amber-500/25 dark:via-amber-500/12 dark:to-slate-800/85 border-amber-500/65 border-l-4 border-l-amber-500 ring-1 ring-amber-500/35 shadow-sm`;
+    }
+    return `${base} bg-gradient-to-r from-[#ee4d2d]/16 via-orange-500/8 to-orange-50/70 dark:from-[#ee4d2d]/24 dark:via-orange-500/12 dark:to-slate-800/85 border-[#ee4d2d]/60 border-l-4 border-l-[#ee4d2d] ring-1 ring-[#ee4d2d]/35 shadow-sm`;
+  }
+  if (unread > 0) {
+    if (tone === 'indigo' || tone === 'amber') {
+      return `${base} bg-rose-50/75 dark:bg-rose-500/10 border-rose-300/80 dark:border-rose-500/45 hover:border-rose-400 shadow-sm`;
+    }
+    return `${base} bg-orange-50/80 dark:bg-[#ee4d2d]/12 border-orange-300/85 dark:border-[#ee4d2d]/50 hover:border-[#ee4d2d]/80 shadow-sm`;
+  }
+  return `${base} bg-white dark:bg-slate-800/45 border-slate-200/85 dark:border-slate-700/70 hover:bg-slate-50 dark:hover:bg-slate-800/85 hover:border-slate-300 dark:hover:border-slate-600`;
 }

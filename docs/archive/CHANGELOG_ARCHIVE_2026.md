@@ -1,4 +1,17 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 486)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 487)
+
+### 487. Sửa Nốt Stale `selectedCategory` (Cách a), Gỡ `TS6133 isCodeExpired`, Chuẩn Hóa Log `tsc`/Build & Đính Chính Số Liệu `013718d` (27/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Khắc phục 1 lỗi chức năng (`stale selectedCategory` ở chuỗi `A → B → A`) và 3 lỗi tầng bằng chứng/báo cáo từ kiểm chứng `013718d` theo kế hoạch `ke_hoach_sua_not_universal_mall_013718d_27_11.md`.
+- **Giải pháp áp dụng (Solution)**:
+  1. *Sửa 1 — Đồng bộ 2 chiều `storeCategoryFilter` ↔ `selectedCategory` (Cách a)*:
+     - `UniversalMallView.tsx` & `App.tsx`: thêm `storeCategory?: string` vào `onSubViewChange` / `setSubView` / `handleSelectMallView`, `handleFilterGameToStore` gọi `setSubView('store', { storeCategory: nextCategory })`, và truyền `onStoreCategoryChange={(cat: string) => setStoreCategoryFilter(cat || 'all')}` + `StoreView.tsx` (`onClearGameFilter`) cho cả chip `✕` lẫn các nút category nội bộ.
+  2. *Sửa 2 — Gỡ import thừa gây `TS6133` mới*: xóa `import { isCodeExpired } from '../src/utils/codeUtils';` ở `functions/_worker.ts` (`L264`).
+  3. *Sửa 3 & 4 — Chuẩn hóa bằng chứng & đính chính số liệu*: ghi nhận đủ `homepage_exit=0` + `HOMEPAGE_TSC_OK` + `full_tsc_exit=2` + `total_tsc_errors=1726` trong `docs/tsc_full_check.log` ngay cùng commit code; đính chính số liệu `013718d` thành **15 tệp bị xóa + 3 tệp đổi tên + 16 tệp sửa**; sau đó build sạch + `deploy:all` và commit `docs/build_success.log` khớp 100% Build ID thực tế theo Phương án 1.
+- **Kiểm thử tự động trước commit code**:
+  - `npm test`: `225/225 PASS` (`12` icons + `10` products + `112` suppliers + `71` sync-epoch + `20` intershop — `docs/test_full_check.log`).
+  - `npm run check:i18n`: `22/22 PASSED` (`docs/i18n_full_check.log`). Rule 10 scan: `0` vi phạm (`docs/rule10_scan.log`).
+  - `tsc`: tổng lỗi `tsconfig.json` giảm từ `1.825` xuống `1.726` (`full_tsc_exit=2`), `0` lỗi mới và `0` `TS6133` mới so với baseline `75fa59b` (`529` → `485` — `docs/tsc_full_check.log`).
 
 ### 486. Loại Bỏ Hoàn Toàn Giao Diện Kho Giftcode Cũ & Game Zone, Hợp Nhất 100% Web Khách Trên `UniversalMallView` (`013718d`) (27/11/2026)
 - **Bối cảnh & Yêu cầu**:

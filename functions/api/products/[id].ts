@@ -1,16 +1,143 @@
 import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth } from '../../services/mission_service';
+import { ensureMarketplaceSchema } from '../../services/d1_service';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
 /**
+ * Fallback lookup for seller storefront products (`seller_products`) when not present in `products`.
+ * Returns a normalized payload compatible with both StoreProduct / ProductDetailModal and PublicStoreView.
+ */
+async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Promise<any | null> {
+  await ensureMarketplaceSchema(db);
+  const sp = await db.prepare(`
+    SELECT sp.*, s.slug AS seller_slug, s.name AS seller_name,
+      (
+        SELECT COUNT(*) FROM seller_codes sc
+        WHERE sc.product_id = COALESCE(sp.origin_product_id, sp.id)
+          AND sc.status = 'IN_STOCK'
+          AND sc.deleted_at IS NULL
+      ) AS stock_count,
+      (
+        SELECT COUNT(*) FROM seller_orders so
+        WHERE so.product_id = sp.id AND so.status IN ('PAID', 'DELIVERED', 'COMPLETED')
+      ) AS sold_count
+    FROM seller_products sp
+    INNER JOIN sellers s ON sp.seller_id = s.id
+    WHERE (sp.id = ? OR LOWER(sp.id) = LOWER(?))
+      AND UPPER(sp.status) = 'APPROVED'
+      AND COALESCE(sp.is_paused, 0) = 0
+      AND sp.deleted_at IS NULL
+      AND s.deleted_at IS NULL
+      AND UPPER(s.status) IN ('ACTIVE', 'TRIAL')
+    LIMIT 1
+  `).bind(idOrSlug, idOrSlug).first<any>();
+
+  if (!sp) return null;
+
+  let images: string[] = [];
+  let specifications: any = {};
+  let parsedVariants: any[] = [];
+
+  try {
+    const rawImgs = JSON.parse(sp.images_json || '[]');
+    if (Array.isArray(rawImgs)) {
+      images = rawImgs.filter((u: unknown) => typeof u === 'string' && u.trim()).slice(0, 10);
+    }
+  } catch {}
+  if (images.length === 0 && sp.cover_url) {
+    images = [String(sp.cover_url)];
+  }
+  const coverUrl = images[0] || sp.cover_url || '';
+
+  try {
+    if (sp.specs_json) {
+      specifications = JSON.parse(sp.specs_json);
+    }
+  } catch {}
+
+  try {
+    const rawVars = JSON.parse(sp.variants_json || '[]');
+    if (Array.isArray(rawVars)) {
+      parsedVariants = rawVars.map((v: any, idx: number) => {
+        const price = Number(v?.price ?? v?.price_core ?? sp.price_core ?? 0);
+        const origPrice = Number(v?.original_price ?? v?.original_price_core ?? sp.original_price_core ?? price);
+        return {
+          ...v,
+          id: v?.id || `${sp.id}_var_${idx + 1}`,
+          name: String(v?.name || v?.variant_name || sp.name || ''),
+          price,
+          price_core: price,
+          original_price: origPrice,
+          stock_quantity: typeof v?.stock_quantity === 'number' ? v.stock_quantity : undefined,
+        };
+      });
+    }
+  } catch {}
+
+  const isStockQtyMode =
+    String(sp.product_type || '').toLowerCase() === 'physical' ||
+    String(sp.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
+  const resolvedStock = isStockQtyMode
+    ? Number(sp.stock_quantity ?? 0)
+    : Number(sp.stock_count ?? 0);
+
+  return {
+    id: String(sp.id),
+    slug: String(sp.id),
+    title: String(sp.name || ''),
+    name: String(sp.name || ''),
+    game_slug: sp.game_slug || '',
+    game_name: sp.category_name || sp.game_name || '',
+    industry_id: sp.industry_id || 'other',
+    category_id: sp.industry_id || 'other',
+    category_name: sp.category_name || sp.game_name || '',
+    product_type: sp.product_type || 'digital',
+    fulfillment_mode: sp.fulfillment_mode || (String(sp.product_type || '').toLowerCase() === 'physical' ? 'SHIPPING' : 'AUTO_VAULT'),
+    delivery_type: sp.delivery_type || 'AUTO',
+    current_price: Number(sp.price_core || 0),
+    price_core: Number(sp.price_core || 0),
+    original_price: Number(sp.original_price_core || sp.price_core || 0),
+    original_price_core: sp.original_price_core != null ? Number(sp.original_price_core) : null,
+    discount_percent: 0,
+    stock_quantity: resolvedStock,
+    sold_count: Number(sp.sold_count || 0),
+    thumbnail_url: coverUrl,
+    cover_image_url: coverUrl,
+    cover_url: coverUrl,
+    game_icon_url: coverUrl,
+    images,
+    product_images: images,
+    description: sp.description || '',
+    weight_grams: sp.weight_grams ?? null,
+    warehouse_address: sp.warehouse_address || '',
+    warranty_type: sp.warranty_type || '24H',
+    warranty_hours: Number(sp.warranty_hours || 24),
+    buyer_note_prompt: sp.buyer_note_prompt || '',
+    seller_id: String(sp.seller_id),
+    seller_slug: String(sp.seller_slug || ''),
+    seller_name: String(sp.seller_name || ''),
+    brand_name: String(sp.seller_name || ''),
+    brand: String(sp.seller_name || ''),
+    origin: sp.warehouse_address || '',
+    specifications,
+    variants: parsedVariants,
+    is_affiliate: Number(sp.is_affiliate || 0) === 1,
+    origin_product_id: sp.origin_product_id || null,
+    is_active: 1,
+    created_at: sp.created_at,
+    updated_at: sp.updated_at,
+  };
+}
+
+/**
  * GET /api/products/:id
- * Chi tiết sản phẩm kèm toàn bộ biến thể (variants)
+ * Chi tiết sản phẩm kèm toàn bộ biến thể (variants), hỗ trợ cả bảng products và seller_products
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { params, env } = context;
-  const idOrSlug = params.id as string;
+  const idOrSlug = String(params.id || '').trim();
 
   try {
     if (!env.DB) {
@@ -27,6 +154,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     `).bind(idOrSlug, idOrSlug).first<any>();
 
     if (!product) {
+      const sellerProduct = await findSellerProductForPublic(env.DB, idOrSlug);
+      if (sellerProduct) {
+        return new Response(
+          JSON.stringify({ success: true, data: sellerProduct }),
+          { status: 200, headers: CORS_HEADERS }
+        );
+      }
       return new Response(
         JSON.stringify({ success: false, message: 'Không tìm thấy sản phẩm.' }),
         { status: 404, headers: CORS_HEADERS }

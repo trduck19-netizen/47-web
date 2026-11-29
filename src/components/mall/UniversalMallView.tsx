@@ -84,6 +84,7 @@ interface UniversalMallViewProps {
   onClearInitialGiveawayId?: () => void;
   onClearSelectedUtility?: () => void;
   onSelectProduct?: (product: StoreProduct) => void;
+  onSelectProductById?: (productId: string) => void;
   onDirectCheckout?: (product: StoreProduct, packageVariant?: ProductPackageVariant | null) => void;
   onOpenShareProduct?: (product: StoreProduct, e?: React.MouseEvent) => void;
   onOpenShareGiveaway?: (campaign: GiveawayCampaign, e?: React.MouseEvent) => void;
@@ -215,6 +216,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   onClearInitialGiveawayId,
   onClearSelectedUtility,
   onSelectProduct,
+  onSelectProductById,
   onDirectCheckout,
   onOpenShareProduct,
   onOpenShareGiveaway,
@@ -3009,6 +3011,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               currentUser={currentUser}
               onOpenAuth={onOpenAuth}
               onNavigateStore={(slug: string) => setSubView('store-detail', { storeSlug: slug })}
+              onNavigateProduct={onSelectProductById}
               initialIntent={initialMessageIntent}
               onClearInitialIntent={onClearInitialMessageIntent}
               onUnreadChanged={onUnreadMessagesChanged}

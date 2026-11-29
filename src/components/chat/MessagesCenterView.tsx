@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Headphones,
   Loader2,
+  Lock,
   LogIn,
   MessageSquare,
   Search,
@@ -13,6 +14,7 @@ import { sanitizeImageUrl } from '../../utils/safeImageUrl';
 import {
   ChatConversationItem,
   getAuthHeadersFromStorage,
+  getConversationCardClassName,
   QuickChatIntent,
   useConversationContext,
   useConversationThread,
@@ -25,6 +27,7 @@ interface MessagesCenterViewProps {
   currentUser: any;
   onOpenAuth: () => void;
   onNavigateStore?: (slug: string) => void;
+  onNavigateProduct?: (productId: string, sellerSlug?: string | null) => void;
   initialIntent?: QuickChatIntent | null;
   onClearInitialIntent?: () => void;
   onUnreadChanged?: (totalUnread: number) => void;
@@ -34,6 +37,7 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
   currentUser,
   onOpenAuth,
   onNavigateStore,
+  onNavigateProduct,
   initialIntent,
   onClearInitialIntent,
   onUnreadChanged,
@@ -58,8 +62,7 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
     }
     setLoadingList(true);
     try {
-      const apiChannel = channelFilter === 'unread' ? 'all' : channelFilter;
-      const res = await fetch(`/api/messages/conversations?channel=${encodeURIComponent(apiChannel)}`, {
+      const res = await fetch('/api/messages/conversations?channel=all', {
         method: 'GET',
         headers: getAuthHeadersFromStorage(),
         cache: 'no-store',
@@ -75,7 +78,7 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
     } finally {
       setLoadingList(false);
     }
-  }, [currentUser, channelFilter, onUnreadChanged]);
+  }, [currentUser, onUnreadChanged]);
 
   useEffect(() => {
     fetchConversations();
@@ -198,6 +201,16 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
     conversationId: selectedId,
   });
 
+  const tabCounts = useMemo(
+    () => ({
+      all: conversations.length,
+      BUYER_SELLER: conversations.filter((c) => c.channel_type === 'BUYER_SELLER').length,
+      BUYER_ADMIN: conversations.filter((c) => c.channel_type === 'BUYER_ADMIN').length,
+      unread: conversations.filter((c) => Number(c.buyer_unread_count || 0) > 0).length,
+    }),
+    [conversations]
+  );
+
   const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return conversations.filter((c) => {
@@ -303,32 +316,51 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-4 gap-1 text-[11px]">
-              {(['all', 'BUYER_SELLER', 'BUYER_ADMIN', 'unread'] as const).map((tabId) => (
-                <button
-                  key={tabId}
-                  type="button"
-                  onClick={() => setChannelFilter(tabId)}
-                  className={`py-1 px-1.5 rounded-lg font-semibold cursor-pointer transition truncate ${
-                    channelFilter === tabId
-                      ? 'bg-[#ee4d2d] text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  {tabId === 'all'
-                    ? t('messaging.filters.all')
-                    : tabId === 'BUYER_SELLER'
-                    ? t('messaging.filters.stores')
-                    : tabId === 'BUYER_ADMIN'
-                    ? t('messaging.filters.support')
-                    : t('messaging.filters.unread')}
-                </button>
-              ))}
+            <div className="grid grid-cols-4 gap-1 text-[10px]">
+              {(['all', 'BUYER_SELLER', 'BUYER_ADMIN', 'unread'] as const).map((tabId) => {
+                const countVal = tabCounts[tabId];
+                const isUnreadHighlight = tabId === 'unread' && countVal > 0 && channelFilter !== tabId;
+                return (
+                  <button
+                    key={tabId}
+                    type="button"
+                    onClick={() => setChannelFilter(tabId)}
+                    className={`py-1.5 px-1 rounded-lg font-semibold cursor-pointer transition flex items-center justify-center gap-1 min-w-0 ${
+                      channelFilter === tabId
+                        ? 'bg-[#ee4d2d] text-white shadow-sm'
+                        : isUnreadHighlight
+                        ? 'bg-orange-50 dark:bg-[#ee4d2d]/15 text-[#ee4d2d] dark:text-orange-300 border border-[#ee4d2d]/40'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <span className="truncate">
+                      {tabId === 'all'
+                        ? t('messaging.filters.all')
+                        : tabId === 'BUYER_SELLER'
+                        ? t('messaging.filters.stores')
+                        : tabId === 'BUYER_ADMIN'
+                        ? t('messaging.filters.support')
+                        : t('messaging.filters.unread')}
+                    </span>
+                    {countVal > 0 && (
+                      <span
+                        className={`px-1 rounded-full text-[9px] font-bold leading-tight shrink-0 ${
+                          channelFilter === tabId
+                            ? 'bg-white/25 text-white'
+                            : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        {countVal > 99 ? '99+' : countVal}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 space-y-1.5 bg-slate-50/50 dark:bg-slate-950/35"
             style={{ scrollbarGutter: 'stable' }}
           >
             {loadingList && conversations.length === 0 ? (
@@ -348,6 +380,7 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
                   : conv.seller_name || conv.subject || t('messaging.roles.seller');
                 const avatar = !isAdminChannel ? sanitizeImageUrl(conv.seller_avatar_url || '') : '';
                 const unread = Number(conv.buyer_unread_count || 0);
+                const isLocked = conv.status === 'BLOCKED';
 
                 return (
                   <button
@@ -357,31 +390,43 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
                       setSelectedId(conv.id);
                       setMobileShowThread(true);
                     }}
-                    className={`w-full text-left px-3 py-2.5 flex items-center gap-2.5 cursor-pointer transition ${
-                      isSelected
-                        ? 'bg-orange-50/90 dark:bg-orange-500/10 border-l-2 border-[#ee4d2d]'
-                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                    }`}
+                    className={getConversationCardClassName({ isSelected, unread, tone: 'brand' })}
                   >
                     <div className="relative shrink-0">
                       {avatar ? (
-                        <img src={avatar} alt={displayName} className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700" />
+                        <img
+                          src={avatar}
+                          alt={displayName}
+                          className={`w-10 h-10 rounded-full object-cover border ${
+                            isSelected ? 'border-[#ee4d2d]/70' : 'border-slate-200 dark:border-slate-700'
+                          }`}
+                        />
                       ) : (
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm ${isAdminChannel ? 'bg-indigo-600' : 'bg-[#ee4d2d]'}`}>
+                        <div
+                          className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm ${
+                            isAdminChannel ? 'bg-indigo-600' : 'bg-[#ee4d2d]'
+                          }`}
+                        >
                           {isAdminChannel ? <ShieldCheck className="w-5 h-5" /> : <Store className="w-4 h-4" />}
                         </div>
                       )}
                       {unread > 0 && (
-                        <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#ee4d2d] ring-2 ring-white dark:ring-slate-900" />
+                        <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#ee4d2d] ring-2 ring-white dark:ring-slate-900" />
                       )}
                     </div>
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className={`text-xs truncate ${unread > 0 ? 'font-black text-slate-950 dark:text-white' : 'font-bold text-slate-900 dark:text-white'}`}>
+                        <span
+                          className={`text-xs truncate ${
+                            unread > 0 || isSelected
+                              ? 'font-black text-slate-950 dark:text-white'
+                              : 'font-bold text-slate-900 dark:text-slate-100'
+                          }`}
+                        >
                           {displayName}
                         </span>
-                        <span className="text-[10px] text-slate-400 shrink-0">
+                        <span className="text-[10px] text-slate-400 dark:text-slate-400 shrink-0">
                           {conv.last_message_at
                             ? new Date(conv.last_message_at).toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN', {
                                 month: '2-digit',
@@ -390,12 +435,45 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
                             : ''}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-1.5 mt-0.5">
-                        <span className={`text-[11px] truncate ${unread > 0 ? 'font-semibold text-slate-800 dark:text-slate-200' : 'text-slate-600 dark:text-slate-400'}`}>
+
+                      <div className="flex items-center gap-1 mt-1 flex-wrap">
+                        <span
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold ${
+                            isAdminChannel
+                              ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
+                              : 'bg-orange-100 text-[#d73211] dark:bg-orange-500/20 dark:text-orange-300'
+                          }`}
+                        >
+                          {isAdminChannel ? <ShieldCheck className="w-2.5 h-2.5" /> : <Store className="w-2.5 h-2.5" />}
+                          <span>
+                            {isAdminChannel ? t('messaging.channelBadges.support') : t('messaging.channelBadges.store')}
+                          </span>
+                        </span>
+                        {isSelected && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-[#ee4d2d]/15 dark:bg-[#ee4d2d]/25 text-[#ee4d2d] dark:text-orange-300 text-[9px] font-bold">
+                            {t('messaging.activeSelectedTag')}
+                          </span>
+                        )}
+                        {isLocked && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 text-[9px] font-bold">
+                            <Lock className="w-2.5 h-2.5" />
+                            <span>{t('messaging.lockedShortTag')}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1.5 mt-1">
+                        <span
+                          className={`text-[11px] truncate ${
+                            unread > 0
+                              ? 'font-semibold text-slate-900 dark:text-white'
+                              : 'text-slate-600 dark:text-slate-300/90'
+                          }`}
+                        >
                           {conv.last_message_preview || t('messaging.noMessagesYet')}
                         </span>
                         {unread > 0 && (
-                          <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-[#ee4d2d] text-white text-[10px] font-bold shrink-0">
+                          <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-[#ee4d2d] text-white text-[10px] font-bold shadow-sm shrink-0">
                             {unread > 99 ? '99+' : unread}
                           </span>
                         )}
@@ -421,6 +499,7 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
             errorMsg={thread.errorMsg}
             onBackMobile={() => setMobileShowThread(false)}
             onNavigateStore={onNavigateStore}
+            onNavigateProduct={onNavigateProduct}
             onLoadOlder={thread.loadOlderMessages}
             onRefresh={() => {
               thread.refreshMessages();
@@ -465,6 +544,7 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
                   })
                 }
                 onNavigateStore={onNavigateStore}
+                onNavigateProduct={onNavigateProduct}
                 onCloseMobile={() => setShowContextPanel(false)}
               />
             </div>

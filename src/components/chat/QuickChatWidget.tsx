@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   Headphones,
   Loader2,
+  Lock,
   LogIn,
   Maximize2,
   MessageSquare,
@@ -15,6 +16,7 @@ import { sanitizeImageUrl } from '../../utils/safeImageUrl';
 import {
   ChatConversationItem,
   getAuthHeadersFromStorage,
+  getConversationCardClassName,
   QuickChatIntent,
   useConversationThread,
 } from '../../hooks/useAdaptiveMessaging';
@@ -30,6 +32,7 @@ interface QuickChatWidgetProps {
   onOpenAuth: () => void;
   onExpandFullPage: (conversationId?: string | null) => void;
   onNavigateStore?: (slug: string) => void;
+  onNavigateProduct?: (productId: string, sellerSlug?: string | null) => void;
   onRefreshUnread: () => void;
 }
 
@@ -43,6 +46,7 @@ export const QuickChatWidget: React.FC<QuickChatWidgetProps> = ({
   onOpenAuth,
   onExpandFullPage,
   onNavigateStore,
+  onNavigateProduct,
   onRefreshUnread,
 }) => {
   const { t } = useLanguage();
@@ -280,6 +284,7 @@ export const QuickChatWidget: React.FC<QuickChatWidgetProps> = ({
               onSetOpen(false);
               onNavigateStore?.(slug);
             }}
+            onNavigateProduct={onNavigateProduct}
             onLoadOlder={thread.loadOlderMessages}
             onRefresh={thread.refreshMessages}
             onSendMessage={thread.sendMessage}
@@ -305,7 +310,7 @@ export const QuickChatWidget: React.FC<QuickChatWidgetProps> = ({
               <span>{t('messaging.contactSupportBtn')}</span>
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="flex-1 overflow-y-auto overscroll-contain p-2 space-y-1.5 bg-slate-50/50 dark:bg-slate-950/35">
             {loadingList && conversations.length === 0 ? (
               <div className="py-10 flex justify-center">
                 <Loader2 className="w-5 h-5 animate-spin text-[#ee4d2d]" />
@@ -322,30 +327,75 @@ export const QuickChatWidget: React.FC<QuickChatWidgetProps> = ({
                   : conv.seller_name || conv.subject || t('messaging.roles.seller');
                 const avatar = !isAdminChannel ? sanitizeImageUrl(conv.seller_avatar_url || '') : '';
                 const unread = Number(conv.buyer_unread_count || 0);
+                const isLocked = conv.status === 'BLOCKED';
                 return (
                   <button
                     key={conv.id}
                     type="button"
                     onClick={() => setSelectedId(conv.id)}
-                    className="w-full text-left px-3 py-2.5 flex items-center gap-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer transition"
+                    className={getConversationCardClassName({ isSelected: false, unread, tone: 'brand' })}
                   >
-                    {avatar ? (
-                      <img src={avatar} alt={displayName} className="w-9 h-9 rounded-full object-cover shrink-0 border border-slate-200 dark:border-slate-700" />
-                    ) : (
-                      <div className={`w-9 h-9 rounded-full flex items-center justify-center text-white shrink-0 ${isAdminChannel ? 'bg-indigo-600' : 'bg-[#ee4d2d]'}`}>
-                        {isAdminChannel ? <ShieldCheck className="w-4 h-4" /> : <Store className="w-4 h-4" />}
-                      </div>
-                    )}
+                    <div className="relative shrink-0">
+                      {avatar ? (
+                        <img
+                          src={avatar}
+                          alt={displayName}
+                          className="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+                        />
+                      ) : (
+                        <div
+                          className={`w-9 h-9 rounded-full flex items-center justify-center text-white ${
+                            isAdminChannel ? 'bg-indigo-600' : 'bg-[#ee4d2d]'
+                          }`}
+                        >
+                          {isAdminChannel ? <ShieldCheck className="w-4 h-4" /> : <Store className="w-4 h-4" />}
+                        </div>
+                      )}
+                      {unread > 0 && (
+                        <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#ee4d2d] ring-2 ring-white dark:ring-slate-900" />
+                      )}
+                    </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-900 dark:text-white truncate">{displayName}</span>
+                        <span
+                          className={`text-xs truncate ${
+                            unread > 0
+                              ? 'font-black text-slate-950 dark:text-white'
+                              : 'font-bold text-slate-900 dark:text-white'
+                          }`}
+                        >
+                          {displayName}
+                        </span>
                         {unread > 0 && (
                           <span className="px-1.5 py-0.5 rounded-full bg-[#ee4d2d] text-white text-[10px] font-bold shrink-0">
-                            {unread}
+                            {unread > 99 ? '99+' : unread}
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                        <span
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold ${
+                            isAdminChannel
+                              ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
+                              : 'bg-orange-100 text-[#d73211] dark:bg-orange-500/20 dark:text-orange-300'
+                          }`}
+                        >
+                          {isAdminChannel ? t('messaging.channelBadges.support') : t('messaging.channelBadges.store')}
+                        </span>
+                        {isLocked && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 text-[9px] font-bold">
+                            <Lock className="w-2.5 h-2.5" />
+                            <span>{t('messaging.lockedShortTag')}</span>
+                          </span>
+                        )}
+                      </div>
+                      <p
+                        className={`text-[11px] truncate mt-0.5 ${
+                          unread > 0
+                            ? 'font-semibold text-slate-900 dark:text-white'
+                            : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
                         {conv.last_message_preview || t('messaging.noMessagesYet')}
                       </p>
                     </div>

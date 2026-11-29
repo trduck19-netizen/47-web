@@ -3477,6 +3477,20 @@
     "moderateReasonPlaceholder": "Nhập lý do ẩn tin nhắn vi phạm...",
     "moderateConfirmBtn": "Xác nhận ẩn",
     "moderateSuccess": "Đã ẩn nội dung vi phạm và lưu nhật ký kiểm toán.",
-    "moderatedBodyLabel": "[Tin nhắn đã bị Quản trị viên ẩn do vi phạm quy định sàn]"
+    "moderatedBodyLabel": "[Tin nhắn đã bị Quản trị viên ẩn do vi phạm quy định sàn]",
+    "viewAndBuyCard": "Xem & Mua",
+    "openProductTabHint": "Nhấn để mở trang mua sản phẩm",
+    "productUnavailableTitle": "Sản phẩm không còn khả dụng",
+    "productUnavailableDesc": "Sản phẩm này có thể đã bị xóa, tạm ẩn hoặc ngừng kinh doanh.",
+    "activeSelectedTag": "Đang xem",
+    "lockedShortTag": "Đã khóa",
+    "channelBadges": {
+      "store": "Gian hàng",
+      "support": "CSKH Sàn",
+      "buyer": "Khách hàng",
+      "buyerSupport": "Khách ↔ CSKH",
+      "sellerSupport": "Shop ↔ CSKH",
+      "oversight": "Giám sát"
+    }
   }
 }

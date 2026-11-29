@@ -3477,6 +3477,20 @@
     "moderateReasonPlaceholder": "Enter reason for hiding violating message...",
     "moderateConfirmBtn": "Confirm hide",
     "moderateSuccess": "Violating message hidden and audit logged.",
-    "moderatedBodyLabel": "[Message hidden by Platform Admin due to policy violation]"
+    "moderatedBodyLabel": "[Message hidden by Platform Admin due to policy violation]",
+    "viewAndBuyCard": "View & Buy",
+    "openProductTabHint": "Click to open product purchase page",
+    "productUnavailableTitle": "Product unavailable",
+    "productUnavailableDesc": "This product may have been removed, hidden, or discontinued.",
+    "activeSelectedTag": "Active",
+    "lockedShortTag": "Locked",
+    "channelBadges": {
+      "store": "Store",
+      "support": "Platform Support",
+      "buyer": "Buyer",
+      "buyerSupport": "Buyer Support",
+      "sellerSupport": "Seller Support",
+      "oversight": "Oversight"
+    }
   }
 }
