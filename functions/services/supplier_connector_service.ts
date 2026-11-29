@@ -674,7 +674,13 @@ export async function dispatchSupplierFulfillmentWebhook(
       if (Array.isArray(parsed)) events = parsed.map(String);
     } catch {}
 
-    if (params.eventType !== 'webhook.test' && !events.includes(params.eventType) && !events.includes('*')) {
+    if (
+      params.eventType !== 'webhook.test' &&
+      !events.includes(params.eventType) &&
+      !events.includes('*') &&
+      !(params.eventType.startsWith('billing.') && events.includes('billing.*')) &&
+      !(params.eventType === 'billing.test_alert' && Boolean(targetWebhookId))
+    ) {
       continue;
     }
 

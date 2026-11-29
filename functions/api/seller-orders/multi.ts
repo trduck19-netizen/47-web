@@ -120,6 +120,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const childOrdersToInsert: any[] = [];
     const itemsToReserve: Array<{
       isPhysical: boolean;
+      usesStockQuantity: boolean;
       sourceProductId: string;
       codeId: string | null;
       childOrderId: string;
@@ -344,13 +345,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const isPhysical =
         String((isAffiliate ? origProd?.product_type : product.product_type) || product.product_type || '').toLowerCase() ===
         'physical';
+      const isManualService =
+        !isPhysical && String(product.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
+      const usesStockQuantity = isPhysical || isManualService;
 
       let availableCode: any = null;
-      if (isPhysical) {
-        const physicalStock = Number((isAffiliate ? origProd?.stock_quantity : product.stock_quantity) || 0);
-        if (physicalStock < 1) {
+      if (usesStockQuantity) {
+        const currentStock = Number((isAffiliate ? origProd?.stock_quantity : product.stock_quantity) || 0);
+        if (currentStock < 1) {
           return new Response(
-            JSON.stringify({ success: false, error: `Sản phẩm vật lý "${product.name}" đã tạm hết tồn kho.`, code: 'OUT_OF_STOCK' }),
+            JSON.stringify({
+              success: false,
+              error: isPhysical
+                ? `Sản phẩm vật lý "${product.name}" đã tạm hết tồn kho.`
+                : `Dịch vụ "${product.name}" đã tạm hết suất/tồn kho.`,
+              code: 'OUT_OF_STOCK',
+            }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -414,6 +424,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       itemsToReserve.push({
         isPhysical,
+        usesStockQuantity,
         sourceProductId,
         codeId: availableCode ? availableCode.id : null,
         childOrderId,
@@ -510,7 +521,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           .catch(() => {});
       }
       for (const item of reservedItems) {
-        if (item.isPhysical) {
+        if (item.usesStockQuantity) {
           await env.DB.prepare('UPDATE seller_products SET stock_quantity = stock_quantity + 1, updated_at = ? WHERE id = ?')
             .bind(rbIso, item.sourceProductId)
             .run()
@@ -529,7 +540,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     };
 
     for (const item of itemsToReserve) {
-      if (item.isPhysical) {
+      if (item.usesStockQuantity) {
         const res: any = await env.DB.prepare(`
           UPDATE seller_products
           SET stock_quantity = stock_quantity - 1, updated_at = ?
@@ -543,7 +554,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              error: `Sản phẩm vật lý "${item.productName}" vừa hết tồn kho. Đơn hàng chưa được tạo.`,
+              error: item.isPhysical
+                ? `Sản phẩm vật lý "${item.productName}" vừa hết tồn kho. Đơn hàng chưa được tạo.`
+                : `Dịch vụ "${item.productName}" vừa hết suất/tồn kho. Đơn hàng chưa được tạo.`,
               code: 'STOCK_RACE_CONFLICT',
             }),
             { status: 409, headers: CORS_HEADERS }

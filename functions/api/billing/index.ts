@@ -1,5 +1,6 @@
 import { verifyMemberAuth } from '../../services/mission_service';
 import {
+  createManualNextCycleForSubscription,
   ensureBillingSchemaReady,
   getBuyerBillingSubscriptions,
   verifyCycleWithSepayApi,
@@ -59,6 +60,15 @@ export async function handleBuyerBillingRequest(
         { success: res.ok, matched: res.matched, checked: res.checked, message: res.message },
         res.ok ? 200 : 404
       );
+    }
+
+    // POST /api/billing/subscriptions/:id/next-cycle
+    if (method === 'POST' && seg0 === 'subscriptions' && seg1 && seg2 === 'next-cycle') {
+      const res = await createManualNextCycleForSubscription(env.DB, seg1, buyerId);
+      if (!res.ok) {
+        return jsonRes({ success: false, error: res.error || 'Không thể tạo kỳ hóa đơn mới.' }, 400);
+      }
+      return jsonRes({ success: true, created: res.created, cycle: res.cycle });
     }
 
     return jsonRes({ success: false, error: 'Endpoint không tồn tại.' }, 404);

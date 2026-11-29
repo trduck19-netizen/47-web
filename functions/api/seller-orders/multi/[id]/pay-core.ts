@@ -196,60 +196,86 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
         let plainCode = '';
         let keyMissing = false;
+        let isManualService = false;
 
-        if (!env.MARKETPLACE_CODE_KEY || !env.MARKETPLACE_CODE_KEY.trim()) {
-          keyMissing = true;
-        } else if (reservedCode?.code_encrypted) {
-          try {
-            plainCode = await decryptCode(reservedCode.code_encrypted, env.MARKETPLACE_CODE_KEY);
-          } catch {
-            keyMissing = true;
-          }
-        } else {
-          keyMissing = true;
+        if (!reservedCode && co.product_id) {
+          const prodModeRow = await env.DB.prepare('SELECT fulfillment_mode FROM seller_products WHERE id = ? LIMIT 1')
+            .bind(co.product_id)
+            .first<{ fulfillment_mode?: string }>()
+            .catch(() => null);
+          isManualService = String(prodModeRow?.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
         }
 
-        if (keyMissing) {
-          batchStatements.push(
-            env.DB.prepare(`
-              UPDATE seller_orders
-              SET payment_method = 'CORE', payment_channel = 'CORE', affiliate_wholesale_reserved_core = 0, pending_manual_code = 1, updated_at = ?
-              WHERE id = ?
-            `).bind(nowIso, co.id)
-          );
-        } else {
+        if (isManualService) {
           batchStatements.push(
             env.DB.prepare(`
               UPDATE seller_orders
               SET status = 'PAID',
-                  code_id = ?,
-                  delivered_code = ?,
+                  delivered_code = NULL,
                   payment_method = 'CORE',
                   payment_channel = 'CORE',
                   affiliate_wholesale_reserved_core = 0,
+                  pending_manual_code = 0,
                   hold_until = ?,
                   updated_at = ?
               WHERE id = ?
-            `).bind(
-              reservedCode?.id || co.code_id,
-              plainCode,
-              digitalHoldUntil,
-              nowIso,
-              co.id
-            )
+            `).bind(digitalHoldUntil, nowIso, co.id)
           );
+        } else {
+          if (!env.MARKETPLACE_CODE_KEY || !env.MARKETPLACE_CODE_KEY.trim()) {
+            keyMissing = true;
+          } else if (reservedCode?.code_encrypted) {
+            try {
+              plainCode = await decryptCode(reservedCode.code_encrypted, env.MARKETPLACE_CODE_KEY);
+            } catch {
+              keyMissing = true;
+            }
+          } else {
+            keyMissing = true;
+          }
 
-          if (reservedCode?.id) {
+          if (keyMissing) {
             batchStatements.push(
               env.DB.prepare(`
-                UPDATE seller_codes
-                SET status = 'SOLD',
-                    order_id = ?,
-                    sold_at = ?,
+                UPDATE seller_orders
+                SET payment_method = 'CORE', payment_channel = 'CORE', affiliate_wholesale_reserved_core = 0, pending_manual_code = 1, updated_at = ?
+                WHERE id = ?
+              `).bind(nowIso, co.id)
+            );
+          } else {
+            batchStatements.push(
+              env.DB.prepare(`
+                UPDATE seller_orders
+                SET status = 'PAID',
+                    code_id = ?,
+                    delivered_code = ?,
+                    payment_method = 'CORE',
+                    payment_channel = 'CORE',
+                    affiliate_wholesale_reserved_core = 0,
+                    hold_until = ?,
                     updated_at = ?
                 WHERE id = ?
-              `).bind(co.id, nowIso, nowIso, reservedCode.id)
+              `).bind(
+                reservedCode?.id || co.code_id,
+                plainCode,
+                digitalHoldUntil,
+                nowIso,
+                co.id
+              )
             );
+
+            if (reservedCode?.id) {
+              batchStatements.push(
+                env.DB.prepare(`
+                  UPDATE seller_codes
+                  SET status = 'SOLD',
+                      order_id = ?,
+                      sold_at = ?,
+                      updated_at = ?
+                  WHERE id = ?
+                `).bind(co.id, nowIso, nowIso, reservedCode.id)
+              );
+            }
           }
         }
 

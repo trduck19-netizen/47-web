@@ -3,6 +3,11 @@ import { ensureMarketplaceSchema, logAdminAudit } from '../../services/d1_servic
 import { decryptCode, getMarketplaceConfig } from '../../services/marketplace_service';
 import { calculate3WaySplit, syncAffiliatePriceAndStock } from '../../services/seller_affiliate_service';
 import { dispatchSupplierFulfillmentWebhook } from '../../services/supplier_connector_service';
+import {
+  enrollPaidOrderIntoDailyBillingIfApplicable,
+  normalizeProductBillingMode,
+  requireSellerDirectSepayActive,
+} from '../../services/billing_service';
 
 interface Env {
   DB: D1Database;
@@ -92,6 +97,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({ success: false, error: 'Bạn không thể tự mua sản phẩm của chính gian hàng mình.' }),
         { status: 400, headers: CORS_HEADERS }
       );
+    }
+
+    if (normalizeProductBillingMode(product.billing_mode) !== 'ONE_TIME') {
+      const sepayGate = await requireSellerDirectSepayActive(env.DB, product.seller_id);
+      if (!sepayGate.ok) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: `Sản phẩm thu tiền định kỳ "${product.name}" yêu cầu gian hàng đang bật cổng Direct SePay hợp lệ.`,
+            code: 'DIRECT_SEPAY_REQUIRED_FOR_DAILY_BILLING',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
     }
 
     // 2. Đọc cấu hình sàn động + kiểm tra trạng thái liên shop (chặn ANTI_LOSS_PAUSED / HIDDEN / tắt liên shop)
@@ -524,6 +543,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await rollbackStockOrCode();
       throw finalizeErr;
     }
+
+    await enrollPaidOrderIntoDailyBillingIfApplicable(
+      env.DB,
+      {
+        id: orderId,
+        order_code: orderCode,
+        seller_id: product.seller_id,
+        buyer_member_id: buyer.id,
+        product_id: product.id,
+        price_core: priceCore,
+      },
+      null
+    ).catch((err) => console.warn('[SellerOrders] Daily billing enrollment warning:', err?.message));
 
     // Ghi audit log & gửi PA2 Supplier Fulfillment Webhook (Non-blocking theo mẫu orders/create.ts)
     const backgroundPromises: Promise<any>[] = [

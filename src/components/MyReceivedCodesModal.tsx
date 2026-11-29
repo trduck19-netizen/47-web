@@ -71,6 +71,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
   const [billingSubs, setBillingSubs] = useState<any[]>([]);
   const [loadingBillingSubs, setLoadingBillingSubs] = useState<boolean>(false);
   const [verifyingCycleId, setVerifyingCycleId] = useState<string | null>(null);
+  const [creatingNextSubId, setCreatingNextSubId] = useState<string | null>(null);
   const [reportingOrder, setReportingOrder] = useState<any>(null);
   const [reportReason, setReportReason] = useState<'not_working' | 'expired'>('not_working');
   const [reportNote, setReportNote] = useState<string>('');
@@ -150,8 +151,9 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
           setIsLoadingMissions(false);
         });
 
-      // Tải đơn hàng Sàn TMĐT
+      // Tải đơn hàng Sàn TMĐT & Thuê bao định kỳ
       loadMarketplaceOrders();
+      loadBillingSubscriptions();
     }
   };
 
@@ -206,6 +208,27 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
       }
     } finally {
       setVerifyingCycleId(null);
+    }
+  };
+
+  const handleCreateNextBillingCycle = async (subId: string) => {
+    const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
+    if (!token || !subId) return;
+    setCreatingNextSubId(subId);
+    try {
+      const res = await fetch(`/api/billing/subscriptions/${encodeURIComponent(subId)}/next-cycle`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok && data?.success) {
+        onShowToast(t('buyerBilling.tabTitle'), t('buyerBilling.createNextCycleDone'), 'success');
+        loadBillingSubscriptions();
+      } else {
+        onShowToast(t('buyerBilling.tabTitle'), data?.error || t('buyerBilling.verifyPending'), 'error');
+      }
+    } finally {
+      setCreatingNextSubId(null);
     }
   };
 
@@ -1116,7 +1139,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                                 <Copy className="w-3 h-3" />
                               </button>
                             </div>
-                            {!isPaid && (
+                            {!isPaid ? (
                               <button
                                 type="button"
                                 disabled={verifyingCycleId === cyc.id}
@@ -1128,6 +1151,20 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                                   {verifyingCycleId === cyc.id
                                     ? t('buyerBilling.verifyingBtn')
                                     : t('buyerBilling.verifyNowBtn')}
+                                </span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={creatingNextSubId === sub.id}
+                                onClick={() => handleCreateNextBillingCycle(sub.id)}
+                                className="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                              >
+                                <CalendarClock className="w-3 h-3 text-[#ee4d2d]" />
+                                <span>
+                                  {creatingNextSubId === sub.id
+                                    ? t('buyerBilling.creatingNextCycleBtn')
+                                    : t('buyerBilling.createNextCycleBtn')}
                                 </span>
                               </button>
                             )}

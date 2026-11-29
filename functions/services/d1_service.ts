@@ -6253,6 +6253,11 @@ export async function loadAllStoreProductsD1(
           sp.warranty_type,
           sp.warranty_hours,
           sp.delivery_type,
+          sp.billing_mode,
+          sp.billing_interval_hours,
+          sp.billing_unit_price_core,
+          sp.billing_deposit_core,
+          sp.billing_grace_minutes,
           COALESCE(sp.is_affiliate, 0) AS is_affiliate,
           sp.origin_product_id,
           sp.origin_seller_id,
@@ -6423,6 +6428,11 @@ export async function loadAllStoreProductsD1(
         variants: parsedVariants,
         is_affiliate: Number(sp.is_affiliate || 0) === 1,
         seller_qr_available: sellerQrAvailable,
+        billing_mode: sp.billing_mode || 'ONE_TIME',
+        billing_interval_hours: Number(sp.billing_interval_hours || 24),
+        billing_unit_price_core: sp.billing_unit_price_core ?? null,
+        billing_deposit_core: Number(sp.billing_deposit_core || 0),
+        billing_grace_minutes: Number(sp.billing_grace_minutes || 60),
       };
     });
 

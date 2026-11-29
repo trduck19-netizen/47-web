@@ -69,7 +69,19 @@ export async function handleSellerBillingRequest(
       if (method === 'PUT') {
         const body = await request.json().catch(() => ({}));
         const settings = await updateSellerBillingAlertSettings(env.DB, env, sellerId, body);
-        return jsonRes({ success: true, settings });
+        const hooksRes = await env.DB
+          .prepare('SELECT id, name, webhook_url, events_json, is_active FROM supplier_fulfillment_webhooks WHERE seller_id = ? ORDER BY created_at DESC')
+          .bind(sellerId)
+          .all<any>();
+        const webhooks = (hooksRes?.results || []).map((hk: any) => {
+          let evs: string[] = ['order.paid'];
+          try {
+            const parsed = JSON.parse(hk.events_json || '["order.paid"]');
+            if (Array.isArray(parsed) && parsed.length > 0) evs = parsed.map(String);
+          } catch {}
+          return { id: hk.id, name: hk.name, webhook_url: hk.webhook_url, is_active: hk.is_active, events: evs };
+        });
+        return jsonRes({ success: true, settings, webhooks });
       }
     }
 

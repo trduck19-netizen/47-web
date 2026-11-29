@@ -393,19 +393,19 @@ functions/data/compact_seed_news.ts(286,5): error TS2353: Object literal may onl
 functions/data/compact_seed_news.ts(319,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/services/d1_service.ts(5438,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
   Property 'success' is missing in type '{ results: any[]; }' but required in type 'D1Result<any>'.
-functions/services/d1_service.ts(6670,19): error TS2339: Property 'forEach' does not exist on type 'never'.
-functions/services/d1_service.ts(6748,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
-functions/services/d1_service.ts(6823,24): error TS2304: Cannot find name 'clm'.
-functions/services/d1_service.ts(6824,22): error TS2304: Cannot find name 'tot'.
-functions/services/d1_service.ts(6825,26): error TS2304: Cannot find name 'coverUrl'.
-functions/services/d1_service.ts(6826,24): error TS2304: Cannot find name 'iconUrl'.
-functions/services/d1_service.ts(6827,22): error TS2304: Cannot find name 'desc'.
-functions/services/d1_service.ts(6828,18): error TS2304: Cannot find name 'rew'.
-functions/services/d1_service.ts(6829,21): error TS2304: Cannot find name 'startTime'.
-functions/services/d1_service.ts(6830,19): error TS2304: Cannot find name 'endTime'.
-functions/services/d1_service.ts(7334,3): error TS6133: 'db' is declared but its value is never read.
-functions/services/d1_service.ts(7335,3): error TS6133: 'aggregates' is declared but its value is never read.
-functions/services/d1_service.ts(7336,3): error TS6133: 'events' is declared but its value is never read.
+functions/services/d1_service.ts(6680,19): error TS2339: Property 'forEach' does not exist on type 'never'.
+functions/services/d1_service.ts(6758,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
+functions/services/d1_service.ts(6833,24): error TS2304: Cannot find name 'clm'.
+functions/services/d1_service.ts(6834,22): error TS2304: Cannot find name 'tot'.
+functions/services/d1_service.ts(6835,26): error TS2304: Cannot find name 'coverUrl'.
+functions/services/d1_service.ts(6836,24): error TS2304: Cannot find name 'iconUrl'.
+functions/services/d1_service.ts(6837,22): error TS2304: Cannot find name 'desc'.
+functions/services/d1_service.ts(6838,18): error TS2304: Cannot find name 'rew'.
+functions/services/d1_service.ts(6839,21): error TS2304: Cannot find name 'startTime'.
+functions/services/d1_service.ts(6840,19): error TS2304: Cannot find name 'endTime'.
+functions/services/d1_service.ts(7344,3): error TS6133: 'db' is declared but its value is never read.
+functions/services/d1_service.ts(7345,3): error TS6133: 'aggregates' is declared but its value is never read.
+functions/services/d1_service.ts(7346,3): error TS6133: 'events' is declared but its value is never read.
 functions/services/giveaway_simulation_service.ts(1,28): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
 functions/services/giveaway_simulation_service.ts(265,112): error TS7006: Parameter 'e' implicitly has an 'any' type.
 functions/services/google_auth_service.ts(6,29): error TS6133: 'getSigningSecret' is declared but its value is never read.
@@ -1084,7 +1084,7 @@ src/components/MyReceivedCodesModal.tsx(15,3): error TS6133: 'ExternalLink' is d
 src/components/MyReceivedCodesModal.tsx(34,1): error TS6133: 'GuideLinksBanner' is declared but its value is never read.
 src/components/MyReceivedCodesModal.tsx(63,10): error TS6133: 'isLoadingMissions' is declared but its value is never read.
 src/components/MyReceivedCodesModal.tsx(68,10): error TS6133: 'isLoadingMarketplace' is declared but its value is never read.
-src/components/MyReceivedCodesModal.tsx(116,36): error TS2339: Property 'orderCode' does not exist on type 'OrderRecord'.
+src/components/MyReceivedCodesModal.tsx(117,36): error TS2339: Property 'orderCode' does not exist on type 'OrderRecord'.
 src/components/NewsDetailModal.tsx(17,3): error TS6133: 'ExternalLink' is declared but its value is never read.
 src/components/NewsDetailModal.tsx(22,1): error TS6133: 'newsService' is declared but its value is never read.
 src/components/NewsDetailModal.tsx(388,20): error TS18047: 'article' is possibly 'null'.

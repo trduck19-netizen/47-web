@@ -1,4 +1,18 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 488)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 489)
+
+### 489. Sửa Nốt 3 Lỗi Sau Kiểm Chứng `a779653`: Tương Phản Nền Sáng (33 Dòng Bắt Buộc + 10 Vị Trí Phụ Trợ), 8 Khóa Lỗi `CartDrawerModal` + Guard 23 File & Chuẩn Hóa `.gitattributes` Log LF (27/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Thực hiện kế hoạch đã hiệu đính (`ke_hoach_sua_not_shopee_a779653_27_11.md`, Phương án A — gộp 1 commit duy nhất bao gồm cả `docs/build_success.log`) để xử lý triệt để 3 lỗi phát hiện sau `a779653` + `ec54834`.
+- **Giải pháp áp dụng (Solution)**:
+  1. *Việc 1 — Gỡ toàn bộ class tối cứng dạng trần (`ProductCheckoutModal.tsx`, `ProductDetailModal.tsx`)*:
+     - Sửa đủ **33 dòng bắt buộc** (`30` dòng ở `ProductCheckoutModal.tsx`: `L1421, L1437, L1439, L1448, L1513, L1832, L2192, L2202, L2213, L2224, L2239, L2315, L2327, L2332, L2333, L2339, L2346, L2350, L2356, L2414, L2425, L2433, L2434, L2446, L2470, L2483, L2492, L2509, L2516, L2559` giữ nguyên `border`/`border-t` và đồng bộ viền `L2224`; `3` dòng ở `ProductDetailModal.tsx`: `L903, L909, L927`) cùng **10 vị trí icon/khung expired phụ trợ** (`ProductCheckoutModal`: `L1465, L1975, L1996, L2019, L2535, L2536`; `ProductDetailModal`: `L858, L917, L1059, L1100`). Miễn trừ có chủ đích hộp QR nền tối `L2283–L2295`.
+  2. *Việc 2 — Việt/Anh hóa 8 chuỗi lỗi `CartDrawerModal` & mở rộng `IN_SCOPE_UI_FILES` lên 23 file*:
+     - Bổ sung 8 khóa đối xứng `cart.errors.*` vào `src/locales/vi.json` & `src/locales/en.json` (`2.101 / 2.101` khóa, `0` lệch) và thay thế tại `CartDrawerModal.tsx` (`L270, L274, L286, L288, L323, L327, L348, L350`).
+     - Thêm `'src/components/cart/CartDrawerModal.tsx'` vào `IN_SCOPE_UI_FILES` của `scripts/check-hardcoded-i18n.cjs` (`23/23` file, in danh sách file quét ra log) và nâng cấp cửa sổ lookback 4 dòng nối chuỗi để nhận diện đúng ternary `isEn` tách dòng (`L616–L618`). Ghi nhận rõ giới hạn guard (chỉ quét JSX, không quét tham số hàm JS) và `data.error` tiếng Việt từ server.
+  3. *Việc 3 — Đính chính số liệu, `.gitattributes` & `KNOWN_ISSUES.md` (`ISSUE-341`)*:
+     - Đính chính dòng 16 mục `488` (`pageSize=24` giữ nguyên từ `a1c39a3`), thêm `.gitattributes` (`docs/*.log text eol=lf`), bổ sung `ISSUE-341` (bẫy Proxy `LanguageContext`, đính chính dương tính giả `sellerApiKeys.noKeys`, giới hạn guard/`data.error`), và gộp toàn bộ 5 file log chuẩn LF ngay trong cùng commit code.
+- **Kiểm thử tự động**:
+  - `npm test`: `225/225 PASS` (`docs/test_full_check.log`); `npm run check:i18n`: `23/23 PASSED` (`docs/i18n_full_check.log`); `tsc`: `homepage_exit=0` (`HOMEPAGE_TSC_OK`), tổng `1717` lỗi (`0` lỗi mới vs `a779653`, `0` `TS6133` mới vs `75fa59b` — `docs/tsc_full_check.log`); Rule 10: `ZERO_RULE10_VIOLATIONS` (`docs/rule10_scan.log`).
 
 ### 488. Đồng Bộ Giao Diện `UniversalMallView` & Cụm Thương Mại Chuẩn Shopee (Header Mobile 390px, Flash Sale, Cards, Store, Detail, Cart, Checkout & Song Ngữ VI/EN) (27/11/2026)
 - **Bối cảnh & Yêu cầu**:

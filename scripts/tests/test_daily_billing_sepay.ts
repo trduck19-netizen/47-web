@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { ensureSchemaUpgrades } from '../../functions/services/d1_service';
+import { ensureSchemaUpgrades, loadAllStoreProductsD1 } from '../../functions/services/d1_service';
 import { shouldBumpCatalogEpoch } from '../../functions/services/cache_service';
 import {
   acknowledgeShopCut,
@@ -15,6 +15,9 @@ import { encryptSupplierSecret, generateRandomHmacSecret } from '../../functions
 import { handleSellerBillingRequest } from '../../functions/api/seller/billing/index';
 import { handleBuyerBillingRequest } from '../../functions/api/billing/index';
 import { onRequestPost as cronBillingSweepPost } from '../../functions/api/cron/billing-sweep';
+import { onRequestPost as sellerSingleOrderPost } from '../../functions/api/seller-orders/index';
+import { onRequestPost as sellerMultiOrderPost } from '../../functions/api/seller-orders/multi';
+import { onRequestPost as sellerPayCorePost } from '../../functions/api/seller-orders/multi/[id]/pay-core';
 
 interface CheckResult {
   name: string;
@@ -113,6 +116,7 @@ async function main() {
   const codeKey = 'test_marketplace_code_aes256_secret_123456';
   const cronSecret = 'test_cron_secret_at_least_16_chars';
 
+  let mockSepayStatementTx: any[] = [];
   const webhookCalls: Array<{ url: string; headers: Record<string, string>; body: any }> = [];
   const mockFetch: typeof fetch = (async (input: any, init?: any) => {
     const urlStr = typeof input === 'string' ? input : input?.url || '';
@@ -126,7 +130,7 @@ async function main() {
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     }
     if (urlStr.includes('my.sepay.vn/userapi/transactions/list')) {
-      return new Response(JSON.stringify({ status: 200, transactions: [] }), { status: 200 });
+      return new Response(JSON.stringify({ status: 200, transactions: mockSepayStatementTx }), { status: 200 });
     }
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
   }) as any;
@@ -175,29 +179,79 @@ async function main() {
     `).run(whHash, now, now);
 
     const encHookSecret = await encryptSupplierSecret(generateRandomHmacSecret(), { MARKETPLACE_CODE_KEY: codeKey });
+    // Start with default ['order.paid'] event (real Affiliate default!) to verify auto-upgrade to 'billing.*'
     sqlite.prepare(`
       INSERT INTO supplier_fulfillment_webhooks (
         id, seller_id, name, webhook_url, encrypted_hmac_secret, secret_prefix, events_json, is_active, timeout_ms, retry_max, created_at, updated_at
-      ) VALUES ('wh_shop_1', 'sel_bill', 'Shop VPS Cut Hook', 'https://shop-service.example.com/webhook', ?, 'whsec_test', '["*"]', 1, 4000, 1, ?, ?)
+      ) VALUES ('wh_shop_1', 'sel_bill', 'Shop VPS Cut Hook', 'https://shop-service.example.com/webhook', ?, 'whsec_test', '["order.paid"]', 1, 4000, 1, ?, ?)
     `).run(encHookSecret, now, now);
 
     const gatedPass = await validateProductBillingConfig(db, 'sel_bill', { billing_mode: 'PREPAID_CYCLE', billing_interval_hours: 24 }, 25000);
     check('direct_sepay_enabled_allows_daily_billing', gatedPass.ok && gatedPass.values?.billing_mode === 'PREPAID_CYCLE', true);
 
-    // 3. Configure Shop alert preferences (mask bot token!) + order enrollment without modifying origin order
-    await updateSellerBillingAlertSettings(db, env, 'sel_bill', {
-      channels: { inApp: true, chat: true, telegram: false, webhook: true },
-      events: {
-        payment_verified: true,
-        payment_mismatch: true,
-        cycle_expiring_soon: true,
-        overdue_cut_required: true,
-        sepay_gateway_issue: true,
+    // 3. Configure Shop alert preferences via HTTP PUT with selected webhook -> auto-subscribes 'billing.*' & receives test-alert
+    const saveSettingsHttpRes = await handleSellerBillingRequest(
+      {
+        request: new Request('https://universal-mall-shop.pages.dev/api/seller/billing/alert-settings', {
+          method: 'PUT',
+          headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            channels: { inApp: true, chat: true, telegram: false, webhook: true },
+            events: {
+              payment_verified: true,
+              payment_mismatch: true,
+              cycle_expiring_soon: true,
+              overdue_cut_required: true,
+              sepay_gateway_issue: true,
+            },
+            webhook_ids: ['wh_shop_1'],
+            telegram_bot_token: '123456789:sample_secret_bot_token_for_aes_test',
+            default_grace_minutes: 30,
+            default_remind_before_minutes: 120,
+            postpaid_max_unpaid_cycles: 1,
+          }),
+        }),
+        env,
       },
-      telegram_bot_token: '123456789:sample_secret_bot_token_for_aes_test',
-      default_grace_minutes: 30,
-      default_remind_before_minutes: 120,
+      ['alert-settings']
+    );
+    const saveSettingsJson: any = await saveSettingsHttpRes.json();
+    const updatedHookRow = sqlite.prepare(`SELECT events_json FROM supplier_fulfillment_webhooks WHERE id = 'wh_shop_1'`).get() as any;
+    const upgradedEvents = JSON.parse(updatedHookRow?.events_json || '[]');
+    const testAlertHttpRes = await handleSellerBillingRequest(
+      {
+        request: new Request('https://universal-mall-shop.pages.dev/api/seller/billing/test-alert', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        }),
+        env: { ...env },
+      },
+      ['test-alert']
+    );
+    // testAlertHttpRes uses global fetch unless dispatch uses env.fetchImpl -> verify handleSellerBillingRequest returns ok and webhook events upgraded
+    const { dispatchBillingAlert } = await import('../../functions/services/billing_service');
+    const directTestAlert = await dispatchBillingAlert(db, env, {
+      sellerId: 'sel_bill',
+      eventType: 'overdue_cut_required',
+      webhookEventName: 'billing.test_alert',
+      title: 'Test Hook',
+      message: 'Ping billing hook',
+      bypassEventToggle: true,
+      bypassCooldown: true,
+      fetchImpl: mockFetch,
     });
+    check(
+      'selected_order_paid_webhook_auto_upgraded_to_billing_and_dispatches_test',
+      saveSettingsHttpRes.status === 200 &&
+        testAlertHttpRes.status === 200 &&
+        upgradedEvents.includes('order.paid') &&
+        upgradedEvents.includes('billing.*') &&
+        Array.isArray(saveSettingsJson?.webhooks) &&
+        directTestAlert.sentChannels.includes('webhook') &&
+        webhookCalls.some((w) => w.body?.event === 'billing.test_alert'),
+      true
+    );
 
     await enrollPaidOrderIntoDailyBillingIfApplicable(
       db,
@@ -243,13 +297,16 @@ async function main() {
       amount: 25000,
       content: `TT ${compactMemo}`,
     });
-    const cyc2AfterPay = sqlite.prepare(`SELECT status, matched_sepay_tx_id FROM seller_billing_cycles WHERE id = ?`).get(cyc2.id) as any;
+    const cyc2AfterPay = sqlite.prepare(`SELECT status, matched_sepay_tx_id, period_end FROM seller_billing_cycles WHERE id = ?`).get(cyc2.id) as any;
+    const subAfterPay2 = sqlite.prepare(`SELECT current_period_end, next_due_at FROM seller_billing_subscriptions WHERE id = ?`).get(subRow.id) as any;
     const verifiedHook = webhookCalls.find((w) => w.body?.event === 'billing.payment_verified');
     check(
-      'direct_sepay_compact_memo_verifies_shop_receipt_and_notifies',
+      'direct_sepay_compact_memo_verifies_shop_receipt_and_advances_exact_one_period',
       paidRes.status === 'COMPLETED' &&
         cyc2AfterPay.status === 'PAID' &&
         cyc2AfterPay.matched_sepay_tx_id === 'tx_ok_2' &&
+        subAfterPay2.current_period_end === cyc2AfterPay.period_end &&
+        subAfterPay2.next_due_at === cyc2AfterPay.period_end &&
         Boolean(verifiedHook),
       true
     );
@@ -353,6 +410,181 @@ async function main() {
         cronNoSecret.status === 503 &&
         cronWrongSecret.status === 401 &&
         cronOk.status === 200,
+      true
+    );
+
+    // 10. POSTPAID_DAILY multi-cycle (Cycle #1 PAID on checkout, Cycle #2 due at Day 2 + max_unpaid_cycles = 2)
+    await updateSellerBillingAlertSettings(db, env, 'sel_bill', { postpaid_max_unpaid_cycles: 2, default_grace_minutes: 30, default_remind_before_minutes: 120 });
+    const postpaidSub = await createOrActivateBillingSubscriptionFromOrder(db, {
+      sellerId: 'sel_bill',
+      buyerMemberId: 'usr_buyer',
+      productId: 'prod_vps',
+      billingMode: 'POSTPAID_DAILY',
+      intervalHours: 24,
+      unitPriceCore: 20000,
+      graceMinutes: 30,
+      initialPeriodPaid: true,
+      sepayTxId: 'sepay_init_postpaid',
+    });
+    const ppC1 = sqlite.prepare(`SELECT status FROM seller_billing_cycles WHERE id = ?`).get(postpaidSub.cycleId) as any;
+    const ppRow0 = sqlite.prepare(`SELECT * FROM seller_billing_subscriptions WHERE id = ?`).get(postpaidSub.subscriptionId) as any;
+    const ppDay1EndMs = Date.parse(ppRow0.current_period_end);
+
+    // At Day 1 + 1h -> Day 2 starts: mints Cycle #2 with due_at = Day 2 end, status stays ACTIVE (no false cut!)
+    await evaluateAndSweepBillingState(db, env, { sellerId: 'sel_bill', nowMs: ppDay1EndMs + 60 * 60 * 1000 });
+    const ppC2 = sqlite.prepare(`SELECT * FROM seller_billing_cycles WHERE subscription_id = ? AND cycle_no = 2`).get(postpaidSub.subscriptionId) as any;
+    const ppAfterMintC2 = sqlite.prepare(`SELECT status, next_due_at FROM seller_billing_subscriptions WHERE id = ?`).get(postpaidSub.subscriptionId) as any;
+
+    // Past Day 2 end + grace (Cycle #2 unpaid = 1 < max 2) -> soft EXPIRING_SOON, no OVERDUE_CUT_REQUIRED yet
+    const ppDay2EndMs = Date.parse(ppC2.due_at);
+    await evaluateAndSweepBillingState(db, env, { sellerId: 'sel_bill', nowMs: ppDay2EndMs + 45 * 60 * 1000 });
+    const ppAfter1Overdue = sqlite.prepare(`SELECT status FROM seller_billing_subscriptions WHERE id = ?`).get(postpaidSub.subscriptionId) as any;
+
+    // Mint Cycle #3 & miss Day 3 + grace -> unpaid = 2 >= max 2 -> NOW triggers OVERDUE_CUT_REQUIRED
+    await evaluateAndSweepBillingState(db, env, { sellerId: 'sel_bill', nowMs: ppDay2EndMs + 23 * 3600 * 1000 });
+    const ppC3 = sqlite.prepare(`SELECT * FROM seller_billing_cycles WHERE subscription_id = ? AND cycle_no = 3`).get(postpaidSub.subscriptionId) as any;
+    const ppDay3EndMs = Date.parse(ppC3.due_at);
+    await evaluateAndSweepBillingState(db, env, { sellerId: 'sel_bill', nowMs: ppDay3EndMs + 45 * 60 * 1000 });
+    const ppAfter2Overdue = sqlite.prepare(`SELECT status FROM seller_billing_subscriptions WHERE id = ?`).get(postpaidSub.subscriptionId) as any;
+
+    check(
+      'postpaid_daily_avoids_day1_double_charge_and_enforces_max_unpaid_cycles',
+      ppC1?.status === 'PAID' &&
+        ppC2?.status === 'PENDING' &&
+        ppAfterMintC2?.status === 'ACTIVE' &&
+        ppAfter1Overdue?.status === 'EXPIRING_SOON' &&
+        ppC3?.cycle_no === 3 &&
+        ppAfter2Overdue?.status === 'OVERDUE_CUT_REQUIRED',
+      true
+    );
+
+    // 11. MANUAL_SERVICE daily product through POST /api/seller-orders AND POST /api/seller-orders/multi + /pay-core
+    sqlite.prepare(`UPDATE members SET balance = 500000 WHERE id = 'usr_buyer'`).run();
+    sqlite.prepare(`INSERT INTO seller_products (id, seller_id, game_slug, name, cover_url, price_core, status, product_type, fulfillment_mode, stock_quantity, billing_mode, billing_interval_hours, billing_unit_price_core, billing_grace_minutes, created_at, updated_at) VALUES ('prod_manual_daily', 'sel_bill', 'software', 'Thue Tai Khoan Theo Ngay', '/logo.webp', 30000, 'APPROVED', 'digital', 'MANUAL_SERVICE', 10, 'PREPAID_CYCLE', 24, 30000, 30, ?, ?)`).run(now, now);
+
+    const pendingBg: Promise<any>[] = [];
+    const singleOrderRes = await sellerSingleOrderPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller-orders', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${buyerToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ product_id: 'prod_manual_daily' }),
+      }),
+      env,
+      waitUntil: (p: Promise<any>) => pendingBg.push(p),
+    } as any);
+    await Promise.allSettled(pendingBg);
+    const singleOrderJson: any = await singleOrderRes.json();
+    const subFromSingle = sqlite.prepare(`SELECT * FROM seller_billing_subscriptions WHERE origin_order_id = ?`).get(singleOrderJson?.order?.id) as any;
+
+    const multiOrderRes = await sellerMultiOrderPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller-orders/multi', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${buyerToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: [{ product_id: 'prod_manual_daily', quantity: 1 }] }),
+      }),
+      env,
+    } as any);
+    const multiOrderJson: any = await multiOrderRes.json();
+    const payCoreRes = await sellerPayCorePost({
+      params: { id: multiOrderJson?.parent_order?.id },
+      request: new Request(`https://universal-mall-shop.pages.dev/api/seller-orders/multi/${multiOrderJson?.parent_order?.id}/pay-core`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${buyerToken}` },
+      }),
+      env,
+    } as any);
+    const payCoreJson: any = await payCoreRes.json();
+    const multiChildId = multiOrderJson?.child_orders?.[0]?.id;
+    const multiOrderRow = sqlite.prepare(`SELECT status, pending_manual_code FROM seller_orders WHERE id = ?`).get(multiChildId) as any;
+    const subFromMulti = sqlite.prepare(`SELECT * FROM seller_billing_subscriptions WHERE origin_order_id = ?`).get(multiChildId) as any;
+
+    check(
+      'manual_service_daily_product_supported_across_single_and_multi_core_orders',
+      singleOrderRes.status === 201 &&
+        Boolean(subFromSingle?.id) &&
+        multiOrderRes.status === 200 &&
+        payCoreRes.status === 200 &&
+        payCoreJson?.success === true &&
+        multiOrderRow?.status === 'PAID' &&
+        Number(multiOrderRow?.pending_manual_code || 0) === 0 &&
+        Boolean(subFromMulti?.id),
+      true
+    );
+
+    // 12. loadAllStoreProductsD1 projects billing_* fields cleanly
+    const projectedProducts = await loadAllStoreProductsD1(db);
+    const projectedManual = projectedProducts.find((p: any) => p.id === 'prod_manual_daily');
+    check(
+      'load_all_store_products_d1_projects_billing_fields',
+      projectedManual?.billing_mode === 'PREPAID_CYCLE' &&
+        Number(projectedManual?.billing_interval_hours) === 24 &&
+        Number(projectedManual?.billing_unit_price_core) === 30000 &&
+        Number(projectedManual?.billing_grace_minutes) === 30,
+      true
+    );
+
+    // 13. Outgoing SePay statement item (transferType: 'out') must be ignored by verify-sepay API
+    const encSepayTok = await import('../../functions/services/seller_sepay_service').then((m) =>
+      m.encryptSellerSepayToken('sepay_ro_token_123456', codeKey)
+    );
+    sqlite.prepare(`UPDATE seller_sepay_configs SET api_token_encrypted = ? WHERE seller_id = 'sel_bill'`).run(encSepayTok);
+    const buyerNextRes = await handleBuyerBillingRequest(
+      {
+        request: new Request(`https://universal-mall-shop.pages.dev/api/billing/subscriptions/${subFromMulti.id}/next-cycle`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${buyerToken}` },
+        }),
+        env,
+      },
+      ['subscriptions', subFromMulti.id, 'next-cycle']
+    );
+    const buyerNextJson: any = await buyerNextRes.json();
+    const buyerNextIdemRes = await handleBuyerBillingRequest(
+      {
+        request: new Request(`https://universal-mall-shop.pages.dev/api/billing/subscriptions/${subFromMulti.id}/next-cycle`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${buyerToken}` },
+        }),
+        env,
+      },
+      ['subscriptions', subFromMulti.id, 'next-cycle']
+    );
+    const buyerNextIdemJson: any = await buyerNextIdemRes.json();
+
+    mockSepayStatementTx = [
+      {
+        id: 'tx_out_ignored',
+        gateway: 'MBBank',
+        account_number: '0900000001',
+        amount_in: 0,
+        transferAmount: 30000,
+        transferType: 'out',
+        transaction_content: buyerNextJson?.cycle?.invoice_memo_code || 'SUB-QR-OUT',
+      },
+    ];
+    const verifyOutRes = await handleBuyerBillingRequest(
+      {
+        request: new Request(`https://universal-mall-shop.pages.dev/api/billing/cycles/${buyerNextJson?.cycle?.id}/verify-sepay`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${buyerToken}` },
+        }),
+        env,
+      },
+      ['cycles', buyerNextJson?.cycle?.id, 'verify-sepay']
+    );
+    const verifyOutJson: any = await verifyOutRes.json();
+
+    check(
+      'buyer_next_cycle_idempotent_and_sepay_verify_ignores_outgoing_tx',
+      buyerNextRes.status === 200 &&
+        buyerNextJson?.created === true &&
+        String(buyerNextJson?.cycle?.invoice_memo_code || '').startsWith('SUB-QR-') &&
+        buyerNextIdemRes.status === 200 &&
+        buyerNextIdemJson?.created === false &&
+        buyerNextIdemJson?.cycle?.id === buyerNextJson?.cycle?.id &&
+        verifyOutRes.status === 200 &&
+        verifyOutJson?.checked === true &&
+        verifyOutJson?.matched === false,
       true
     );
 

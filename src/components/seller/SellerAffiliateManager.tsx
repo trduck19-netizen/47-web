@@ -148,7 +148,7 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
   const [showWebhookModal, setShowWebhookModal] = useState<boolean>(false);
   const [whName, setWhName] = useState<string>('');
   const [whUrl, setWhUrl] = useState<string>('');
-  const [whEvent, setWhEvent] = useState<'order.paid' | '*'>('order.paid');
+  const [whEvent, setWhEvent] = useState<'order.paid' | 'billing.*' | '*'>('order.paid');
   const [whTimeoutMs, setWhTimeoutMs] = useState<string>('5000');
   const [whRetryMax, setWhRetryMax] = useState<string>('2');
   const [savingWebhook, setSavingWebhook] = useState<boolean>(false);
@@ -2218,10 +2218,14 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                 </label>
                 <select
                   value={whEvent}
-                  onChange={(e) => setWhEvent(e.target.value === '*' ? '*' : 'order.paid')}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setWhEvent(val === '*' ? '*' : val === 'billing.*' ? 'billing.*' : 'order.paid');
+                  }}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background"
                 >
                   <option value="order.paid">{t('sellerAffiliate.whEventOrderPaid')}</option>
+                  <option value="billing.*">{t('sellerAffiliate.whEventBilling')}</option>
                   <option value="*">{t('sellerAffiliate.whEventAllFuture')}</option>
                 </select>
               </div>

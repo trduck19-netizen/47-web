@@ -73,8 +73,11 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
   const [telegramChatId, setTelegramChatId] = useState<string>('');
   const [telegramBotTokenInput, setTelegramBotTokenInput] = useState<string>('');
   const [hasTelegramToken, setHasTelegramToken] = useState<boolean>(false);
+  const [webhooks, setWebhooks] = useState<any[]>([]);
+  const [selectedWebhookIds, setSelectedWebhookIds] = useState<string[]>([]);
   const [graceMinutes, setGraceMinutes] = useState<number>(60);
   const [remindMinutes, setRemindMinutes] = useState<number>(120);
+  const [postpaidMaxUnpaid, setPostpaidMaxUnpaid] = useState<number>(1);
   const [cooldownMinutes, setCooldownMinutes] = useState<number>(30);
 
   const loadOverview = useCallback(async () => {
@@ -89,6 +92,7 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
       if (res.ok && data?.success) {
         setSubscriptions(Array.isArray(data.subscriptions) ? data.subscriptions : []);
         setAlerts(Array.isArray(data.alerts) ? data.alerts : []);
+        setWebhooks(Array.isArray(data.webhooks) ? data.webhooks : []);
         setSepayStatus(data.sepay_status || null);
         if (data.kpis) setKpis(data.kpis);
         if (data.settings) {
@@ -104,8 +108,10 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
           );
           setTelegramChatId(String(data.settings.telegram_chat_id || ''));
           setHasTelegramToken(Boolean(data.settings.has_telegram_bot_token));
+          setSelectedWebhookIds(Array.isArray(data.settings.webhook_ids) ? data.settings.webhook_ids : []);
           setGraceMinutes(Number(data.settings.default_grace_minutes || 60));
           setRemindMinutes(Number(data.settings.default_remind_before_minutes || 120));
+          setPostpaidMaxUnpaid(Number(data.settings.postpaid_max_unpaid_cycles || 1));
           setCooldownMinutes(Number(data.settings.cooldown_minutes || 30));
         }
       }
@@ -118,8 +124,7 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
     loadOverview();
   }, [loadOverview]);
 
-  const handleSaveSettings = async (e: React.FormEvent, clearToken = false) => {
-    e.preventDefault();
+  const saveSettingsPayload = async (clearToken = false) => {
     setSavingSettings(true);
     setToastMsg(null);
     try {
@@ -132,8 +137,10 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
           telegram_chat_id: telegramChatId,
           telegram_bot_token: telegramBotTokenInput.trim() || undefined,
           clear_telegram_bot_token: clearToken,
+          webhook_ids: selectedWebhookIds,
           default_grace_minutes: graceMinutes,
           default_remind_before_minutes: remindMinutes,
+          postpaid_max_unpaid_cycles: postpaidMaxUnpaid,
           cooldown_minutes: cooldownMinutes,
         }),
       });
@@ -141,6 +148,9 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
       if (res.ok && data?.success) {
         setTelegramBotTokenInput('');
         setHasTelegramToken(Boolean(data.settings?.has_telegram_bot_token));
+        if (Array.isArray(data.webhooks)) {
+          setWebhooks(data.webhooks);
+        }
         setToastMsg({ text: t('sellerBilling.saveSettingsSuccess'), ok: true });
       } else {
         setToastMsg({ text: data?.error || 'Error', ok: false });
@@ -148,6 +158,15 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
     } finally {
       setSavingSettings(false);
     }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveSettingsPayload(false);
+  };
+
+  const handleClearTelegramToken = async () => {
+    await saveSettingsPayload(true);
   };
 
   const handleTestAlert = async () => {
@@ -226,6 +245,8 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
       if (res.ok && data?.matched) {
         setToastMsg({ text: t('sellerBilling.verifyMatchedToast'), ok: true });
         loadOverview();
+      } else if (res.ok && data?.checked === false) {
+        setToastMsg({ text: t('sellerBilling.verifyNoTokenToast'), ok: false });
       } else {
         setToastMsg({ text: data?.message || t('sellerBilling.verifyNotFoundToast'), ok: false });
       }
@@ -481,7 +502,7 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
 
       {/* SubTab 2: Customizable Alert & Cut-Service Settings */}
       {subTab === 'settings' && (
-        <form onSubmit={(e) => handleSaveSettings(e, false)} className="space-y-4">
+        <form onSubmit={handleSaveSettings} className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Channels Card */}
             <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
@@ -529,7 +550,7 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
                       {hasTelegramToken && (
                         <button
                           type="button"
-                          onClick={(e) => handleSaveSettings(e, true)}
+                          onClick={handleClearTelegramToken}
                           className="text-[11px] text-rose-600 hover:underline cursor-pointer"
                         >
                           {t('sellerBilling.clearTokenBtn')}
@@ -547,16 +568,62 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
                 </div>
               )}
 
-              {channels.webhook && onNavigateTab && (
-                <div className="flex items-center justify-end">
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab('affiliate')}
-                    className="text-[11px] font-bold text-[#ee4d2d] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <Webhook className="w-3.5 h-3.5" />
-                    <span>{t('sellerBilling.channelWebhookDesc')}</span>
-                  </button>
+              {channels.webhook && (
+                <div className="p-3 rounded-xl bg-background border border-border space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">{t('sellerBilling.webhookSelectTitle')}</span>
+                    {onNavigateTab && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigateTab('affiliate')}
+                        className="text-[11px] font-bold text-[#ee4d2d] hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0"
+                      >
+                        <Webhook className="w-3.5 h-3.5" />
+                        <span>{t('sellerBilling.webhookManageBtn')}</span>
+                      </button>
+                    )}
+                  </div>
+                  {webhooks.length === 0 ? (
+                    <p className="text-[11px] text-muted-foreground">{t('sellerBilling.webhookEmptyHint')}</p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                      {webhooks.map((hk) => {
+                        const checked = selectedWebhookIds.includes(hk.id);
+                        const evLabels = Array.isArray(hk.events) ? hk.events.join(', ') : 'order.paid';
+                        return (
+                          <label
+                            key={hk.id}
+                            className="flex items-start gap-2 p-2 rounded-lg bg-muted/40 border border-border/70 cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                const isCh = e.target.checked;
+                                setSelectedWebhookIds((prev) =>
+                                  isCh ? Array.from(new Set([...prev, hk.id])) : prev.filter((id) => id !== hk.id)
+                                );
+                              }}
+                              className="w-3.5 h-3.5 mt-0.5 accent-[#ee4d2d]"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-bold text-foreground truncate">{hk.name}</span>
+                                {Number(hk.is_active) !== 1 && (
+                                  <span className="px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-700 text-[10px] text-muted-foreground">
+                                    {t('sellerBilling.webhookInactiveTag')}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[10px] font-mono text-muted-foreground truncate" title={hk.webhook_url}>
+                                {hk.webhook_url} · [{evLabels}]
+                              </div>
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -597,7 +664,7 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
                   <Clock className="w-4 h-4 text-[#ee4d2d]" />
                   <span>{t('sellerBilling.timingRulesTitle')}</span>
                 </h3>
-                <div className="grid grid-cols-3 gap-2.5 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                   <div>
                     <label className="block font-semibold mb-1 truncate">{t('sellerBilling.graceMinutesLabel')}</label>
                     <input
@@ -617,6 +684,17 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
                       max={2880}
                       value={remindMinutes}
                       onChange={(e) => setRemindMinutes(Number(e.target.value || 120))}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-background"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1 truncate">{t('sellerBilling.postpaidMaxUnpaidLabel')}</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={postpaidMaxUnpaid}
+                      onChange={(e) => setPostpaidMaxUnpaid(Number(e.target.value || 1))}
                       className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-background"
                     />
                   </div>
@@ -707,8 +785,11 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
                         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${
                           al.delivery_status === 'SENT'
                             ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                            : String(al.delivery_status || '').startsWith('SKIPPED')
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
                             : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
                         }`}
+                        title={al.error_message || al.delivery_status}
                       >
                         {al.delivery_status === 'FAILED' && <AlertTriangle className="w-2.5 h-2.5" />}
                         <span>{al.delivery_status}</span>

@@ -807,79 +807,117 @@ export async function settleDirectSepayTransfer(
 
       let plainDeliveredCode = '';
       let keyMissingOrFailed = false;
-      if (!env.MARKETPLACE_CODE_KEY || env.MARKETPLACE_CODE_KEY.trim().length < 16) {
-        keyMissingOrFailed = true;
-      } else if (reservedCode?.code_encrypted) {
-        try {
-          plainDeliveredCode = await decryptCode(reservedCode.code_encrypted, env.MARKETPLACE_CODE_KEY);
-        } catch {
-          keyMissingOrFailed = true;
-        }
-      } else {
-        keyMissingOrFailed = true;
+      let isManualService = false;
+
+      if (!reservedCode && co.product_id) {
+        const prodModeRow = await db
+          .prepare('SELECT fulfillment_mode FROM seller_products WHERE id = ? LIMIT 1')
+          .bind(co.product_id)
+          .first<{ fulfillment_mode?: string }>()
+          .catch(() => null);
+        isManualService = String(prodModeRow?.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
       }
 
-      if (keyMissingOrFailed) {
-        anyManualCode = true;
+      if (isManualService) {
+        const holdHours = Number(co.warranty_hours) || 48;
+        const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
         await db
           .prepare(`
             UPDATE seller_orders
-            SET sepay_transaction_id = ?,
+            SET status = 'PAID',
+                delivered_code = NULL,
+                sepay_transaction_id = ?,
                 payment_method = 'QR_SEPAY',
                 payment_channel = 'DIRECT_SEPAY',
                 direct_fee_core = ?,
-                pending_manual_code = 1,
+                pending_manual_code = 0,
+                hold_until = ?,
                 updated_at = ?
-            WHERE id = ?
+            WHERE id = ? AND status = 'PENDING_PAYMENT'
           `)
-          .bind(sepayTxId, orderFeeCore, nowIso, co.id)
+          .bind(sepayTxId, orderFeeCore, holdUntil, nowIso, co.id)
           .run();
-      } else {
-        const holdHours = Number(co.warranty_hours) || 48;
-        const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
-        const stmts: any[] = [
-          db
-            .prepare(`
-              UPDATE seller_orders
-              SET status = 'PAID',
-                  code_id = ?,
-                  delivered_code = ?,
-                  sepay_transaction_id = ?,
-                  payment_method = 'QR_SEPAY',
-                  payment_channel = 'DIRECT_SEPAY',
-                  direct_fee_core = ?,
-                  hold_until = ?,
-                  updated_at = ?
-              WHERE id = ? AND status = 'PENDING_PAYMENT'
-            `)
-            .bind(
-              reservedCode?.id || co.code_id,
-              plainDeliveredCode,
-              sepayTxId,
-              orderFeeCore,
-              holdUntil,
-              nowIso,
-              co.id
-            ),
-        ];
-        if (reservedCode?.id) {
-          stmts.push(
-            db
-              .prepare(`
-                UPDATE seller_codes
-                SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ?
-                WHERE id = ?
-              `)
-              .bind(co.id, nowIso, nowIso, reservedCode.id)
-          );
-        }
-        await db.batch(stmts);
         deliveredCodes.push({
           orderId: co.id,
           orderCode: co.order_code,
-          deliveredCode: plainDeliveredCode,
+          deliveredCode: null,
           productType: 'digital',
         });
+      } else {
+        if (!env.MARKETPLACE_CODE_KEY || env.MARKETPLACE_CODE_KEY.trim().length < 16) {
+          keyMissingOrFailed = true;
+        } else if (reservedCode?.code_encrypted) {
+          try {
+            plainDeliveredCode = await decryptCode(reservedCode.code_encrypted, env.MARKETPLACE_CODE_KEY);
+          } catch {
+            keyMissingOrFailed = true;
+          }
+        } else {
+          keyMissingOrFailed = true;
+        }
+
+        if (keyMissingOrFailed) {
+          anyManualCode = true;
+          await db
+            .prepare(`
+              UPDATE seller_orders
+              SET sepay_transaction_id = ?,
+                  payment_method = 'QR_SEPAY',
+                  payment_channel = 'DIRECT_SEPAY',
+                  direct_fee_core = ?,
+                  pending_manual_code = 1,
+                  updated_at = ?
+              WHERE id = ?
+            `)
+            .bind(sepayTxId, orderFeeCore, nowIso, co.id)
+            .run();
+        } else {
+          const holdHours = Number(co.warranty_hours) || 48;
+          const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
+          const stmts: any[] = [
+            db
+              .prepare(`
+                UPDATE seller_orders
+                SET status = 'PAID',
+                    code_id = ?,
+                    delivered_code = ?,
+                    sepay_transaction_id = ?,
+                    payment_method = 'QR_SEPAY',
+                    payment_channel = 'DIRECT_SEPAY',
+                    direct_fee_core = ?,
+                    hold_until = ?,
+                    updated_at = ?
+                WHERE id = ? AND status = 'PENDING_PAYMENT'
+              `)
+              .bind(
+                reservedCode?.id || co.code_id,
+                plainDeliveredCode,
+                sepayTxId,
+                orderFeeCore,
+                holdUntil,
+                nowIso,
+                co.id
+              ),
+          ];
+          if (reservedCode?.id) {
+            stmts.push(
+              db
+                .prepare(`
+                  UPDATE seller_codes
+                  SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ?
+                  WHERE id = ?
+                `)
+                .bind(co.id, nowIso, nowIso, reservedCode.id)
+            );
+          }
+          await db.batch(stmts);
+          deliveredCodes.push({
+            orderId: co.id,
+            orderCode: co.order_code,
+            deliveredCode: plainDeliveredCode,
+            productType: 'digital',
+          });
+        }
       }
     }
 

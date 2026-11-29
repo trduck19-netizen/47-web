@@ -275,20 +275,25 @@ Summary: 20/20 PASS
 PASS | catalog_epoch_excludes_billing_and_cron | actual=true | expected=true
 PASS | direct_sepay_required_before_enabling_daily_billing | actual=true | expected=true
 PASS | direct_sepay_enabled_allows_daily_billing | actual=true | expected=true
+PASS | selected_order_paid_webhook_auto_upgraded_to_billing_and_dispatches_test | actual=true | expected=true
 PASS | order_enrolled_creates_active_subscription_and_cycle_1_paid | actual=true | expected=true
 PASS | reminder_window_mints_cycle_2_and_dispatches_due_soon_alert | actual=true | expected=true
 PASS | underpaid_transfer_rejected_and_alerts_mismatch | actual=true | expected=true
-PASS | direct_sepay_compact_memo_verifies_shop_receipt_and_notifies | actual=true | expected=true
+PASS | direct_sepay_compact_memo_verifies_shop_receipt_and_advances_exact_one_period | actual=true | expected=true
 PASS | overdue_fires_cut_webhook_while_preserving_original_order | actual=true | expected=true
 PASS | ack_cut_and_late_payment_resumes_service | actual=true | expected=true
 PASS | seller_buyer_cron_endpoints_and_secret_masking | actual=true | expected=true
+PASS | postpaid_daily_avoids_day1_double_charge_and_enforces_max_unpaid_cycles | actual=true | expected=true
+PASS | manual_service_daily_product_supported_across_single_and_multi_core_orders | actual=true | expected=true
+PASS | load_all_store_products_d1_projects_billing_fields | actual=true | expected=true
+PASS | buyer_next_cycle_idempotent_and_sepay_verify_ignores_outgoing_tx | actual=true | expected=true
 
-Summary: 10/10 PASS
+Summary: 15/15 PASS
 
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T11:23:34.028Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T12:42:16.936Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200

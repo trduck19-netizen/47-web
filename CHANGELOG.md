@@ -7,6 +7,22 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-11-29]
 
+### 509. Sửa 6 Lỗi Tích Hợp Thực Chiến Luồng Thu Tiền Theo Ngày Direct SePay (`billing.*` Webhook Auto-Upgrade, `POSTPAID_DAILY` Chu Kỳ #2+, Projection `sync-lite`, `POST /api/seller-orders`, `MANUAL_SERVICE` & Nút Tạo QR Đóng Sớm) (29/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Thực hiện kế hoạch kiểm toán & sửa lỗi `#509` đã duyệt (`ke_hoach_sua_loi_thu_tien_theo_ngay_29_11.md`) sau khi đối chiếu báo cáo `#508` với mã nguồn thực tế `4655439`.
+- **Nguyên nhân & Giải pháp áp dụng (Solution)**:
+  1. *Tự động gán `billing.*` cho Webhook được chọn (`billing_service.ts`, `supplier_connector_service.ts`, `seller/billing/index.ts`, `SellerDailyBillingManager.tsx`, `SellerAffiliateManager.tsx`)*:
+     - Webhook tạo từ `#/affiliate` mặc định `events: ['order.paid']` khiến `dispatchSupplierFulfillmentWebhook` bỏ qua `billing.*` và `billing.test_alert`. Đã hỗ trợ khớp prefix `'billing.*'` + `billing.test_alert` khi chỉ định `webhookId`; bổ sung selector chọn `webhook_ids` & ô `postpaid_max_unpaid_cycles` ngay trong `SellerDailyBillingManager.tsx`, và tự động bổ sung `'billing.*'` vào `events_json` khi Shop lưu cài đặt Webhook.
+  2. *Sửa `POSTPAID_DAILY` & `PREPAID_CYCLE` tịnh tiến chu kỳ (`billing_service.ts`)*:
+     - Đánh dấu Kỳ #1 `PAID` khi đơn gốc đã thanh toán (chống thu trùng ngày đầu) và đặt hạn kỳ #2 cuối ngày 2 (`t2`); sửa `settleSubscriptionCycleFromSepay` để không nhảy cóc thêm 1 kỳ khi trả đúng hạn `PREPAID_CYCLE` và không kẹt mốc `due_at` cũ ở `POSTPAID_DAILY`; bổ sung thực thi `postpaid_max_unpaid_cycles` và lọc `tx.transferType === 'in'` trong `tryVerifyCycleViaSellerApiToken`.
+  3. *Projection `sync-lite`, Đơn Ví Core `/gian-hang/:slug`, `MANUAL_SERVICE` & Đóng Sớm (`d1_service.ts`, `seller-orders/index.ts`, `multi.ts`, `pay-core.ts`, `seller_sepay_service.ts`, `billing/index.ts`, `MyReceivedCodesModal.tsx`)*:
+     - Bổ sung 5 cột `billing_*` vào `loadAllStoreProductsD1`; gắn gate Direct SePay + `enrollPaidOrderIntoDailyBillingIfApplicable` cho `POST /api/seller-orders`; hỗ trợ `MANUAL_SERVICE` dùng `stock_quantity` xuyên suốt `multi.ts` → `pay-core.ts` → `seller_sepay_service.ts`; thêm `POST /api/billing/subscriptions/:id/next-cycle` (idempotent) và tự tải danh sách thuê bao ngay khi mở `MyReceivedCodesModal`.
+- **Kiểm thử & Đo lường thực tế**:
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.492` B): **`44/44 PASSED`**.
+  - `tsc` (`docs/tsc_full_check.log`, `241.211` B): `HP_EXIT=0`, `TSC_TOTAL=1652` (**`0` lỗi mới**).
+  - `npm run build` (`docs/build_success.log`, `21.522` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `_worker.js 7.26 MB`, `dist/ 69.76 MB`).
+  - `npm test` (`docs/test_full_check.log`, `13.976` B): **`exit 0` (12/12 suite PASS: `icons 12/12`, `products 10/10`, `suppliers 118/118`, `sync-epoch 93/93`, `intershop 21/21`, `seller-sepay 30/30`, `seller-portal 40/40`, `brand 12/12`, `seller-10img 18/18`, `messaging 20/20`, `daily-billing 15/15`, `e2e-wrangler-messages 14/14`)**; `docs/rule10_scan.log` (`154` B): `TOTAL_VIOLATIONS=0`.
+
 ### 508. Hệ Thống Thu Tiền Theo Ngày / Chu Kỳ Vào Thẳng STK Shop (`Direct SePay` `SUB-QR-...`, Linh Hoạt `PREPAID_CYCLE` / `POSTPAID_DAILY`, Cảnh Báo Đa Kênh + HMAC Webhook Chủ Động Cắt Dịch Vụ) (29/11/2026)
 - **Bối cảnh & Yêu cầu**:
   - Triển khai theo Implementation Plan đã duyệt (`ke_hoach_trien_khai_thu_tien_theo_ngay_sepay_29_11.md`): cho phép gian hàng bán dịch vụ bảo hành/thuê theo ngày ("dùng ngày nào thanh toán ngày đó") thu tiền thẳng vào STK Shop, Sàn tự động xác minh tiền về qua `Direct SePay` và phát cảnh báo + Webhook HMAC để Shop chủ động cắt dịch vụ ngay khi quá hạn (giữ nguyên vẹn đơn gốc `seller_orders` & Tủ mã).
@@ -364,19 +380,5 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   - Đối xứng từ điển `vi.json` / `en.json`: `2.498 / 2.498` khóa lá (`0` lệch). `npm run check:i18n`: `23/23 PASSED` (`docs/i18n_full_check.log`); quét toàn sàn `--all` trên `119` tệp `.tsx` giảm từ `2.959` (`8ce261d`) xuống `2.895` vi phạm (`-64` chuỗi — `docs/check_hardcoded_i18n_all.log`).
   - `npm test`: `246/246 PASS` (`12` icons + `10` products + `118` suppliers + `85` sync-epoch + `21` intershop — `docs/test_full_check.log`).
   - `tsc`: `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `tsconfig.json` `full_tsc_exit=2`, tổng `1.692` lỗi (giảm `25` so với `1.717` tại `7770896`, `new_errors_vs_7770896=0`), `TS6133=467` (`new_ts6133_vs_75fa59b=0` so với mốc `529` — `docs/tsc_full_check.log`). Rule 10: `ZERO_RULE10_VIOLATIONS` (`docs/rule10_scan.log`).
-
-### 489. Sửa Nốt 3 Lỗi Sau Kiểm Chứng `a779653`: Tương Phản Nền Sáng (33 Dòng Bắt Buộc + 10 Vị Trí Phụ Trợ), 8 Khóa Lỗi `CartDrawerModal` + Guard 23 File & Chuẩn Hóa `.gitattributes` Log LF (27/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Thực hiện kế hoạch đã hiệu đính (`ke_hoach_sua_not_shopee_a779653_27_11.md`, Phương án A — gộp 1 commit duy nhất bao gồm cả `docs/build_success.log`) để xử lý triệt để 3 lỗi phát hiện sau `a779653` + `ec54834`.
-- **Giải pháp áp dụng (Solution)**:
-  1. *Việc 1 — Gỡ toàn bộ class tối cứng dạng trần (`ProductCheckoutModal.tsx`, `ProductDetailModal.tsx`)*:
-     - Sửa đủ **33 dòng bắt buộc** (`30` dòng ở `ProductCheckoutModal.tsx`: `L1421, L1437, L1439, L1448, L1513, L1832, L2192, L2202, L2213, L2224, L2239, L2315, L2327, L2332, L2333, L2339, L2346, L2350, L2356, L2414, L2425, L2433, L2434, L2446, L2470, L2483, L2492, L2509, L2516, L2559` giữ nguyên `border`/`border-t` và đồng bộ viền `L2224`; `3` dòng ở `ProductDetailModal.tsx`: `L903, L909, L927`) cùng **10 vị trí icon/khung expired phụ trợ** (`ProductCheckoutModal`: `L1465, L1975, L1996, L2019, L2535, L2536`; `ProductDetailModal`: `L858, L917, L1059, L1100`). Miễn trừ có chủ đích hộp QR nền tối `L2283–L2295`.
-  2. *Việc 2 — Việt/Anh hóa 8 chuỗi lỗi `CartDrawerModal` & mở rộng `IN_SCOPE_UI_FILES` lên 23 file*:
-     - Bổ sung 8 khóa đối xứng `cart.errors.*` vào `src/locales/vi.json` & `src/locales/en.json` (`2.101 / 2.101` khóa, `0` lệch) và thay thế tại `CartDrawerModal.tsx` (`L270, L274, L286, L288, L323, L327, L348, L350`).
-     - Thêm `'src/components/cart/CartDrawerModal.tsx'` vào `IN_SCOPE_UI_FILES` của `scripts/check-hardcoded-i18n.cjs` (`23/23` file, in danh sách file quét ra log) và nâng cấp cửa sổ lookback 4 dòng nối chuỗi để nhận diện đúng ternary `isEn` tách dòng (`L616–L618`). Ghi nhận rõ giới hạn guard (chỉ quét JSX, không quét tham số hàm JS) và `data.error` tiếng Việt từ server.
-  3. *Việc 3 — Đính chính số liệu, `.gitattributes` & `KNOWN_ISSUES.md` (`ISSUE-341`)*:
-     - Đính chính dòng 16 mục `488` (`pageSize=24` giữ nguyên từ `a1c39a3`), thêm `.gitattributes` (`docs/*.log text eol=lf`), bổ sung `ISSUE-341` (bẫy Proxy `LanguageContext`, đính chính dương tính giả `sellerApiKeys.noKeys`, giới hạn guard/`data.error`), và gộp toàn bộ 5 file log chuẩn LF ngay trong cùng commit code.
-- **Kiểm thử tự động**:
-  - `npm test`: `225/225 PASS` (`docs/test_full_check.log`); `npm run check:i18n`: `23/23 PASSED` (`docs/i18n_full_check.log`); `tsc`: `homepage_exit=0` (`HOMEPAGE_TSC_OK`), tổng `1717` lỗi (`0` lỗi mới vs `a779653`, `0` `TS6133` mới vs `75fa59b` — `docs/tsc_full_check.log`); Rule 10: `ZERO_RULE10_VIOLATIONS` (`docs/rule10_scan.log`).
 
 ## [2026-11-26]

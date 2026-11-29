@@ -1,4 +1,4 @@
-wcg_[a-z]+_[0-9a-f]{32} => 0
-[0-9]{8,10}:[A-Za-z0-9_-]{35} => 0
-BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY => 0
+﻿wcg_[a-z]+_[0-9a-f]{32} -> 0 matches
+[0-9]{8,10}:[A-Za-z0-9_-]{35} -> 0 matches
+BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY -> 0 matches
 TOTAL_VIOLATIONS=0

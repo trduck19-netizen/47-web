@@ -10,6 +10,12 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-352: Bẫy `events: ["order.paid"]` Trên Webhook Mặc Định, Nhảy Cóc/Kẹt `due_at` Trong `POSTPAID_DAILY` & Thiếu `billing_*` Trong `loadAllStoreProductsD1` (29/11/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 509)**:
+  1. *Webhook mặc định chỉ đăng ký `order.paid` khiến `dispatchBillingAlert` bị `SKIPPED`*: `dispatchSupplierFulfillmentWebhook` (`supplier_connector_service.ts:677`) lọc bỏ mọi event không có trong `events_json` (và không có `'*'`). Vì `SellerAffiliateManager.tsx` tạo webhook mặc định `['order.paid']` và `SellerDailyBillingManager.tsx` thiếu selector `webhook_ids`, cảnh báo cắt dịch vụ `billing.cycle_overdue_cut_required` lẫn `billing.test_alert` bị bỏ qua. Phải hỗ trợ khớp `'billing.*'`, tự động gán `'billing.*'` vào `events_json` khi lưu cài đặt Webhook trong `#/billing`, và cho phép chọn `webhook_ids` trực tiếp trên UI.
+  2. *Tính `next_due_at` & `newDueAt` sai khi trả đúng hạn cho `PREPAID_CYCLE` / `POSTPAID_DAILY`*: Ở bản `4655439`, trả kỳ #2 đúng hạn trong `PREPAID_CYCLE` bị cộng dư thêm `intervalH` lên cuối kỳ #3, còn `POSTPAID_DAILY` giữ `current_period_end` kỳ #1 khiến kỳ #2 sinh ra đã có `due_at` ở quá khứ. Luôn tịnh tiến đúng 1 chu kỳ mỗi kỳ thanh toán, ghi nhận kỳ #1 `PAID` khi đơn gốc đã trả tiền, và kiểm đếm `postpaid_max_unpaid_cycles` trước khi chốt `OVERDUE_CUT_REQUIRED`.
+  3. *Đồng bộ projection `sync-lite` (`loadAllStoreProductsD1`), `POST /api/seller-orders` & `MANUAL_SERVICE`*: Khi thêm trường hiển thị sản phẩm mới bắt buộc cập nhật cả 3 nguồn (`GET /api/products/:id`, `GET /api/stores/:slug/products`, và `loadAllStoreProductsD1` tại `d1_service.ts`); mọi luồng mua đơn shop (`/api/seller-orders` và `/api/seller-orders/multi`) đều phải hỗ trợ `MANUAL_SERVICE` (`stock_quantity`) và `enrollPaidOrderIntoDailyBillingIfApplicable`.
+
 ### ISSUE-351: Bẫy `min-h-[520px]` Tràn Khung Nhắn Tin Trên Laptop `1366×768`, Đứt Chuỗi `flex-1 min-h-0` & Narrowing TS2367 Trong JSX (29/11/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 504)**:
   1. *Đặt cứng `min-h-[520px]` kết hợp Sticky Header + Breadcrumb + Footer (`~195px`)*: Trên trình duyệt laptop `1366×768` mở thanh bookmark (~`630–660px` viewport thực), `min-h-[520px]` làm khung chat cao hơn cửa sổ và cắt mất thanh soạn tin bên dưới. Giải pháp chuẩn là chuyển `/messages`, `/seller#/messages` và Admin `#/messages` sang App-Shell `h-dvh overflow-hidden flex flex-col` với chuỗi `flex-1 min-h-0` xuyên suốt từ gốc đến khung chat, đồng thời ẩn Sticky Search/Sub-nav/Breadcrumb/Footer ở `/messages`.
