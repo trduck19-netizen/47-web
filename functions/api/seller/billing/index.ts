@@ -116,7 +116,7 @@ export async function handleSellerBillingRequest(
     if (method === 'POST' && seg0 === 'subscriptions' && seg1 && seg2 === 'ack-cut') {
       const body: any = await request.json().catch(() => ({}));
       const res = await acknowledgeShopCut(env.DB, sellerId, seg1, body.note);
-      if (!res.ok) return jsonRes({ success: false, error: res.error }, 404);
+      if (!res.ok) return jsonRes({ success: false, code: res.code, error: res.error }, res.httpStatus || 404);
       return jsonRes({ success: true });
     }
 

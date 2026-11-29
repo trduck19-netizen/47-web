@@ -293,13 +293,16 @@ PASS | default_order_paid_webhook_auto_upgrades_while_custom_preserved | actual=
 PASS | resume_blocks_active_expiring_cancelled_and_preserves_paused_due_date | actual=true | expected=true
 PASS | unique_cycle_constraints_and_sweep_lock_prevent_duplicates | actual=true | expected=true
 PASS | late_payment_old_memo_keeps_newer_cycle_due_at_and_blocks_false_resume | actual=true | expected=true
+PASS | admin_billing_jwt_role_and_api_key_scope_gating | actual=true | expected=true
+PASS | billing_subscription_state_machine_admin_and_seller_ack_cut | actual=true | expected=true
+PASS | scoped_sweep_lock_prevents_concurrent_duplicate_execution_and_alerts | actual={"scopedHeld":true,"skippedWhileHeld":true,"ranCount":1,"skippedCount":1,"inAppAlertCount":1,"chatAlertCount":1,"webhookLogCount":1,"cutWebhookCount":1} | expected={"scopedHeld":true,"skippedWhileHeld":true,"ranCount":1,"skippedCount":1,"inAppAlertCount":1,"chatAlertCount":1,"webhookLogCount":1,"cutWebhookCount":1}
 
-Summary: 21/21 PASS
+Summary: 24/24 PASS
 
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T13:27:38.663Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T16:30:26.060Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200

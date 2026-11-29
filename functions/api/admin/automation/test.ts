@@ -54,7 +54,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (!authCheck.authorized) {
       return new Response(
         JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền quản trị Automation Center.' }),
-        { status: 401, headers: CORS_HEADERS }
+        { status: authCheck.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 

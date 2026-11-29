@@ -479,7 +479,7 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
                               <span>{t('sellerBilling.resumeBtn')}</span>
                             </button>
                           )}
-                          {(sub.status === 'ACTIVE' || sub.status === 'EXPIRING_SOON' || sub.status === 'OVERDUE_CUT_REQUIRED') && (
+                          {sub.status === 'OVERDUE_CUT_REQUIRED' && (
                             <button
                               type="button"
                               disabled={isBusy}

@@ -25,6 +25,9 @@ import { onRequestPost as sellerMultiOrderPost } from '../../functions/api/selle
 import { onRequestPost as sellerPayCorePost } from '../../functions/api/seller-orders/multi/[id]/pay-core';
 import { onRequestGet as syncLiteGet } from '../../functions/api/sync-lite';
 import { handleAdminSellerSepayRequest } from '../../functions/api/admin/seller-sepay/index';
+import { verifyAdminAuth } from '../../functions/services/mission_service';
+import fs from 'node:fs';
+import path from 'node:path';
 
 interface CheckResult {
   name: string;
@@ -1023,6 +1026,300 @@ async function main() {
         latePostAfter?.status === 'OVERDUE_CUT_REQUIRED' &&
         Number(resumedAlertsAfter?.cnt || 0) === Number(resumedAlertsBefore?.cnt || 0),
       true
+    );
+
+    // 22. Group 1 — Regular ADMIN JWT & under-scoped API key get 403 on SELLER_SEPAY_MANAGE endpoints, while SUPER_ADMIN JWT & scoped API key get 200 (and operational ADMIN routes remain accessible)
+    const regularAdminToken = await mintEdgeSessionToken('usr_admin_regular_bill', jwtSecret);
+    sqlite.prepare(`INSERT INTO members (id, username, display_name, email, role, status, balance, session_token, created_at, updated_at) VALUES ('usr_admin_regular_bill', 'admin_reg_bill', 'Regular Admin', 'reg_admin_bill@example.com', 'ADMIN', 'ACTIVE', 0, ?, ?, ?)`).run(regularAdminToken, now, now);
+
+    const apiKeyGoodRaw = `tok_test_${crypto.randomUUID().replace(/-/g, '')}`;
+    const apiKeyBadRaw = `tok_test_${crypto.randomUUID().replace(/-/g, '')}`;
+    const apiKeyGoodHash = await hashSecretSha256(apiKeyGoodRaw);
+    const apiKeyBadHash = await hashSecretSha256(apiKeyBadRaw);
+    sqlite.prepare(`INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, is_active, created_at) VALUES ('key_bill_ok', 'Sepay Manager Key', ?, 'tok_test_good', 'SELLER_SEPAY_MANAGE', 1, ?)`).run(apiKeyGoodHash, now);
+    sqlite.prepare(`INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, is_active, created_at) VALUES ('key_bill_no', 'Games Only Key', ?, 'tok_test_bad', 'GAMES_FULL', 1, ?)`).run(apiKeyBadHash, now);
+
+    const regAdminGetRes = await handleAdminSellerSepayRequest(
+      { request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing', { headers: { Authorization: `Bearer ${regularAdminToken}` } }), env },
+      ['billing']
+    );
+    const regAdminSweepRes = await handleAdminSellerSepayRequest(
+      { request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing/sweep', { method: 'POST', headers: { Authorization: `Bearer ${regularAdminToken}` } }), env },
+      ['billing', 'sweep']
+    );
+    const regAdminStatusRes = await handleAdminSellerSepayRequest(
+      {
+        request: new Request(`https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing/subscriptions/${lateSub.subscriptionId}/status`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${regularAdminToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'PAUSED' }),
+        }),
+        env,
+      },
+      ['billing', 'subscriptions', lateSub.subscriptionId, 'status']
+    );
+
+    const badKeyGetRes = await handleAdminSellerSepayRequest(
+      { request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing', { headers: { 'X-Api-Key': apiKeyBadRaw } }), env },
+      ['billing']
+    );
+    const badKeySweepRes = await handleAdminSellerSepayRequest(
+      { request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing/sweep', { method: 'POST', headers: { 'X-Api-Key': apiKeyBadRaw } }), env },
+      ['billing', 'sweep']
+    );
+    const badKeyStatusRes = await handleAdminSellerSepayRequest(
+      {
+        request: new Request(`https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing/subscriptions/${lateSub.subscriptionId}/status`, {
+          method: 'POST',
+          headers: { 'X-Api-Key': apiKeyBadRaw, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'PAUSED' }),
+        }),
+        env,
+      },
+      ['billing', 'subscriptions', lateSub.subscriptionId, 'status']
+    );
+
+    const goodKeyGetRes = await handleAdminSellerSepayRequest(
+      { request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing', { headers: { 'X-Api-Key': apiKeyGoodRaw } }), env },
+      ['billing']
+    );
+    const goodKeySweepRes = await handleAdminSellerSepayRequest(
+      { request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing/sweep', { method: 'POST', headers: { 'X-Api-Key': apiKeyGoodRaw } }), env },
+      ['billing', 'sweep']
+    );
+    const regAdminOpAuth = await verifyAdminAuth(
+      new Request('https://admin-universal-mall.pages.dev/api/admin/free-codes', { headers: { Authorization: `Bearer ${regularAdminToken}` } }),
+      env as any,
+      'GAMES_FULL'
+    );
+    const regAdminSensitiveAuth = await verifyAdminAuth(
+      new Request('https://admin-universal-mall.pages.dev/api/admin/settings', { headers: { Authorization: `Bearer ${regularAdminToken}` } }),
+      env as any,
+      'SYSTEM_SETTINGS_FULL'
+    );
+
+    check(
+      'admin_billing_jwt_role_and_api_key_scope_gating',
+      regAdminGetRes.status === 403 &&
+        regAdminSweepRes.status === 403 &&
+        regAdminStatusRes.status === 403 &&
+        badKeyGetRes.status === 403 &&
+        badKeySweepRes.status === 403 &&
+        badKeyStatusRes.status === 403 &&
+        goodKeyGetRes.status === 200 &&
+        goodKeySweepRes.status === 200 &&
+        adminBillingRes.status === 200 &&
+        regAdminOpAuth.authorized === true &&
+        regAdminSensitiveAuth.authorized === false &&
+        regAdminSensitiveAuth.statusCode === 403,
+      true
+    );
+
+    // 23. Group 2 — Subscription status state machine: CANCELLED terminal, PAUSED->ACTIVE clears shop_cut_acknowledged_at, seller ack-cut restricted to OVERDUE_CUT_REQUIRED + UI guards
+    const smSubCancel = await createOrActivateBillingSubscriptionFromOrder(db, {
+      sellerId: 'sel_bill',
+      buyerMemberId: 'usr_buyer',
+      productId: 'prod_vps',
+      billingMode: 'PREPAID_CYCLE',
+      intervalHours: 24,
+      unitPriceCore: 25000,
+      graceMinutes: 60,
+      initialPeriodPaid: true,
+    });
+    const toCancelRes = await handleAdminSellerSepayRequest(
+      {
+        request: new Request(`https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing/subscriptions/${smSubCancel.subscriptionId}/status`, {
+          method: 'POST',
+          headers: { 'X-Api-Key': apiKeyGoodRaw, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'CANCELLED', note: 'Close permanently' }),
+        }),
+        env,
+      },
+      ['billing', 'subscriptions', smSubCancel.subscriptionId, 'status']
+    );
+    const cancelToActiveRes = await handleAdminSellerSepayRequest(
+      {
+        request: new Request(`https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing/subscriptions/${smSubCancel.subscriptionId}/status`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${superAdminToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'ACTIVE', note: 'Try resurrect' }),
+        }),
+        env,
+      },
+      ['billing', 'subscriptions', smSubCancel.subscriptionId, 'status']
+    );
+    const cancelToPausedRes = await handleAdminSellerSepayRequest(
+      {
+        request: new Request(`https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing/subscriptions/${smSubCancel.subscriptionId}/status`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${superAdminToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'PAUSED' }),
+        }),
+        env,
+      },
+      ['billing', 'subscriptions', smSubCancel.subscriptionId, 'status']
+    );
+    const smSubCancelRow = sqlite.prepare(`SELECT status, shop_note FROM seller_billing_subscriptions WHERE id = ?`).get(smSubCancel.subscriptionId) as any;
+
+    const smSubAck = await createOrActivateBillingSubscriptionFromOrder(db, {
+      sellerId: 'sel_bill',
+      buyerMemberId: 'usr_buyer',
+      productId: 'prod_vps',
+      billingMode: 'PREPAID_CYCLE',
+      intervalHours: 24,
+      unitPriceCore: 25000,
+      graceMinutes: 60,
+      initialPeriodPaid: true,
+    });
+    const ackActiveRes = await handleSellerBillingRequest(
+      {
+        request: new Request(`https://universal-mall-shop.pages.dev/api/seller/billing/subscriptions/${smSubAck.subscriptionId}/ack-cut`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ note: 'Should reject on ACTIVE' }),
+        }),
+        env,
+      },
+      ['subscriptions', smSubAck.subscriptionId, 'ack-cut']
+    );
+    const smSubAfterBadAck = sqlite.prepare(`SELECT status, shop_cut_acknowledged_at FROM seller_billing_subscriptions WHERE id = ?`).get(smSubAck.subscriptionId) as any;
+
+    sqlite.prepare(`UPDATE seller_billing_subscriptions SET status = 'OVERDUE_CUT_REQUIRED' WHERE id = ?`).run(smSubAck.subscriptionId);
+    const ackOverdueRes = await handleSellerBillingRequest(
+      {
+        request: new Request(`https://universal-mall-shop.pages.dev/api/seller/billing/subscriptions/${smSubAck.subscriptionId}/ack-cut`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ note: 'Cut confirmed' }),
+        }),
+        env,
+      },
+      ['subscriptions', smSubAck.subscriptionId, 'ack-cut']
+    );
+    const smSubAfterGoodAck = sqlite.prepare(`SELECT status, shop_cut_acknowledged_at FROM seller_billing_subscriptions WHERE id = ?`).get(smSubAck.subscriptionId) as any;
+
+    const cutToPausedRes = await handleAdminSellerSepayRequest(
+      {
+        request: new Request(`https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing/subscriptions/${smSubAck.subscriptionId}/status`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${superAdminToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'PAUSED' }),
+        }),
+        env,
+      },
+      ['billing', 'subscriptions', smSubAck.subscriptionId, 'status']
+    );
+    const pausedToActiveRes = await handleAdminSellerSepayRequest(
+      {
+        request: new Request(`https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing/subscriptions/${smSubAck.subscriptionId}/status`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${superAdminToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'ACTIVE', note: 'Admin resumed' }),
+        }),
+        env,
+      },
+      ['billing', 'subscriptions', smSubAck.subscriptionId, 'status']
+    );
+    const smSubAfterAdminResume = sqlite.prepare(`SELECT status, shop_cut_acknowledged_at FROM seller_billing_subscriptions WHERE id = ?`).get(smSubAck.subscriptionId) as any;
+
+    const adminUiSrc = fs.readFileSync(path.join(process.cwd(), 'src/admin/modules/AdminDailyBillingSubPanel.tsx'), 'utf8');
+    const sellerUiSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/seller/SellerDailyBillingManager.tsx'), 'utf8');
+
+    check(
+      'billing_subscription_state_machine_admin_and_seller_ack_cut',
+      toCancelRes.status === 200 &&
+        cancelToActiveRes.status === 409 &&
+        cancelToPausedRes.status === 409 &&
+        smSubCancelRow?.status === 'CANCELLED' &&
+        smSubCancelRow?.shop_note === 'Close permanently' &&
+        ackActiveRes.status === 409 &&
+        smSubAfterBadAck?.status === 'ACTIVE' &&
+        smSubAfterBadAck?.shop_cut_acknowledged_at === null &&
+        ackOverdueRes.status === 200 &&
+        smSubAfterGoodAck?.status === 'SHOP_CONFIRMED_CUT' &&
+        Boolean(smSubAfterGoodAck?.shop_cut_acknowledged_at) &&
+        cutToPausedRes.status === 200 &&
+        pausedToActiveRes.status === 200 &&
+        smSubAfterAdminResume?.status === 'ACTIVE' &&
+        smSubAfterAdminResume?.shop_cut_acknowledged_at === null &&
+        adminUiSrc.includes("sub.status === 'CANCELLED'") &&
+        !adminUiSrc.includes("sub.status === 'PAUSED' || sub.status === 'CANCELLED'") &&
+        sellerUiSrc.includes("{sub.status === 'OVERDUE_CUT_REQUIRED' && (") &&
+        !sellerUiSrc.includes("sub.status === 'ACTIVE' || sub.status === 'EXPIRING_SOON' || sub.status === 'OVERDUE_CUT_REQUIRED'"),
+      true
+    );
+
+    // 24. Group 3 — Scoped billing sweep acquires per-seller lock so concurrent scoped sweeps do not run concurrently or duplicate alerts
+    sqlite.prepare(`INSERT OR IGNORE INTO sellers (id, owner_member_id, name, slug, status, created_at, updated_at) VALUES ('sel_lock_conc', 'usr_owner', 'Shop Lock Concurrent', 'shop-lock-conc', 'ACTIVE', ?, ?)`).run(now, now);
+    sqlite.prepare(`INSERT OR IGNORE INTO seller_sepay_configs (seller_id, is_enabled, admin_locked, bank_name, account_number, account_holder, payment_prefix, connection_verified, created_at, updated_at) VALUES ('sel_lock_conc', 1, 0, 'MBBank', '0900000002', 'SHOP LOCK CONC', 'LCK', 1, ?, ?)`).run(now, now);
+    sqlite.prepare(`INSERT OR IGNORE INTO seller_products (id, seller_id, game_slug, name, cover_url, price_core, status, product_type, stock_quantity, billing_mode, billing_interval_hours, billing_unit_price_core, billing_grace_minutes, created_at, updated_at) VALUES ('prod_lock_conc', 'sel_lock_conc', 'software', 'VPS Lock Conc', '/logo.webp', 25000, 'APPROVED', 'physical', 10, 'PREPAID_CYCLE', 24, 25000, 60, ?, ?)`).run(now, now);
+    const lockWebhookSecret = generateRandomHmacSecret();
+    const lockWebhookEnc = await encryptSupplierSecret(lockWebhookSecret, { MARKETPLACE_CODE_KEY: codeKey });
+    sqlite.prepare(`INSERT OR IGNORE INTO supplier_fulfillment_webhooks (id, seller_id, name, webhook_url, encrypted_hmac_secret, secret_prefix, events_json, is_active, timeout_ms, retry_max, created_at, updated_at) VALUES ('whk_lock_conc', 'sel_lock_conc', 'Lock Conc Hook', 'https://shop-lock-conc.example.com/hook', ?, 'whsec_lck', '["order.paid","billing.*"]', 1, 4000, 1, ?, ?)`).run(lockWebhookEnc, now, now);
+
+    const concLockSub = await createOrActivateBillingSubscriptionFromOrder(db, {
+      sellerId: 'sel_lock_conc',
+      buyerMemberId: 'usr_buyer',
+      productId: 'prod_lock_conc',
+      billingMode: 'PREPAID_CYCLE',
+      intervalHours: 24,
+      unitPriceCore: 25000,
+      graceMinutes: 60,
+      initialPeriodPaid: true,
+    });
+    const pastEndConc = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+    const pastStartConc = new Date(Date.now() - 26 * 3600 * 1000).toISOString();
+    sqlite.prepare(`UPDATE seller_billing_subscriptions SET current_period_start = ?, current_period_end = ?, next_due_at = ? WHERE id = ?`).run(pastStartConc, pastEndConc, pastEndConc, concLockSub.subscriptionId);
+    sqlite.prepare(`UPDATE seller_billing_cycles SET status = 'PENDING', period_end = ?, due_at = ? WHERE subscription_id = ?`).run(pastEndConc, pastEndConc, concLockSub.subscriptionId);
+
+    const concWebhookDeliveries: any[] = [];
+    const envSlowConc = {
+      ...env,
+      fetchImpl: async (input: RequestInfo | URL, init?: RequestInit) => {
+        await new Promise((r) => setTimeout(r, 40));
+        concWebhookDeliveries.push({ url: String(input), body: String(init?.body || '') });
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      },
+    };
+
+    const scopedHeld = await acquireBillingSweepLock(db, 'seller_billing_sweep:sel_lock_conc', 60);
+    const scopedWhileHeld = await evaluateAndSweepBillingState(db, envSlowConc, { sellerId: 'sel_lock_conc' });
+    await releaseBillingSweepLock(db, 'seller_billing_sweep:sel_lock_conc', scopedHeld.ownerToken);
+
+    const [par1, par2] = await Promise.all([
+      evaluateAndSweepBillingState(db, envSlowConc, { sellerId: 'sel_lock_conc' }),
+      evaluateAndSweepBillingState(db, envSlowConc, { sellerId: 'sel_lock_conc' }),
+    ]);
+    const parResults = [par1, par2];
+    const ranCount = parResults.filter((x) => !x.skippedBecauseLocked).length;
+    const skippedCount = parResults.filter((x) => x.skippedBecauseLocked === true).length;
+    const cutAlertsByChannel = sqlite
+      .prepare(`SELECT channel, COUNT(*) AS cnt FROM seller_billing_alert_logs WHERE subscription_id = ? AND event_type = 'overdue_cut_required' GROUP BY channel`)
+      .all(concLockSub.subscriptionId) as Array<{ channel: string; cnt: number }>;
+    const channelCountMap = Object.fromEntries(cutAlertsByChannel.map((r) => [r.channel, Number(r.cnt || 0)]));
+
+    check(
+      'scoped_sweep_lock_prevents_concurrent_duplicate_execution_and_alerts',
+      {
+        scopedHeld: scopedHeld.acquired,
+        skippedWhileHeld: scopedWhileHeld.skippedBecauseLocked === true,
+        ranCount,
+        skippedCount,
+        inAppAlertCount: channelCountMap['in_app'] || 0,
+        chatAlertCount: channelCountMap['chat'] || 0,
+        webhookLogCount: channelCountMap['webhook'] || 0,
+        cutWebhookCount: concWebhookDeliveries.filter((d) => d.body.includes('CUT_SERVICE')).length,
+      },
+      {
+        scopedHeld: true,
+        skippedWhileHeld: true,
+        ranCount: 1,
+        skippedCount: 1,
+        inAppAlertCount: 1,
+        chatAlertCount: 1,
+        webhookLogCount: 1,
+        cutWebhookCount: 1,
+      }
     );
 
     for (const r of results) {

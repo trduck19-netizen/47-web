@@ -38,7 +38,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     if (!authCheck.authorized) {
       const totalMs = Date.now() - reqStart;
       return new Response(JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền quản trị.' }), {
-        status: 401,
+        status: authCheck.statusCode || 401,
         headers: {
           ...CORS_HEADERS,
           'X-Timing-D1-Ms': String(authMs),
@@ -97,7 +97,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const authCheck = await verifyAdminAuth(request, env as any, 'AUTOMATION_CENTER_FULL');
     if (!authCheck.authorized) {
-      return new Response(JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền quản trị.' }), { status: 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền quản trị.' }), { status: authCheck.statusCode || 401, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);

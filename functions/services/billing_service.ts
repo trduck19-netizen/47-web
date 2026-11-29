@@ -1168,11 +1168,22 @@ export async function evaluateAndSweepBillingState(
   const nowMs = scope?.nowMs ?? Date.now();
   const nowIso = new Date(nowMs).toISOString();
   const isGlobalSweep = !scope?.sellerId && !scope?.buyerMemberId;
-  let globalLockToken = '';
+  const lockKey = isGlobalSweep
+    ? 'global_billing_sweep'
+    : scope?.sellerId && scope?.buyerMemberId
+      ? `scoped_billing_sweep:${scope.sellerId}:${scope.buyerMemberId}`
+      : scope?.sellerId
+        ? `seller_billing_sweep:${scope.sellerId}`
+        : `buyer_billing_sweep:${scope?.buyerMemberId}`;
+  let activeLockToken = '';
 
-  if (isGlobalSweep) {
-    const lock = await acquireBillingSweepLock(db, 'global_billing_sweep', 55, nowMs);
-    if (!lock.acquired) {
+  if (!isGlobalSweep) {
+    const globalHeld = await db
+      .prepare("SELECT 1 FROM billing_sweep_locks WHERE lock_key = 'global_billing_sweep' AND expires_at > ? LIMIT 1")
+      .bind(nowIso)
+      .first<any>()
+      .catch(() => null);
+    if (globalHeld) {
       return {
         sweptSubscriptions: 0,
         createdCycles: 0,
@@ -1182,8 +1193,20 @@ export async function evaluateAndSweepBillingState(
         skippedBecauseLocked: true,
       };
     }
-    globalLockToken = lock.ownerToken;
   }
+
+  const lock = await acquireBillingSweepLock(db, lockKey, 55, nowMs);
+  if (!lock.acquired) {
+    return {
+      sweptSubscriptions: 0,
+      createdCycles: 0,
+      remindedCycles: 0,
+      overdueCutAlertsSent: 0,
+      autoVerifiedByApi: 0,
+      skippedBecauseLocked: true,
+    };
+  }
+  activeLockToken = lock.ownerToken;
 
   try {
     const whereParts = [`status IN ('ACTIVE', 'EXPIRING_SOON')`];
@@ -1453,8 +1476,8 @@ export async function evaluateAndSweepBillingState(
       autoVerifiedByApi,
     };
   } finally {
-    if (globalLockToken) {
-      await releaseBillingSweepLock(db, 'global_billing_sweep', globalLockToken);
+    if (activeLockToken) {
+      await releaseBillingSweepLock(db, lockKey, activeLockToken);
     }
   }
 }
@@ -1634,8 +1657,32 @@ export async function acknowledgeShopCut(
   sellerId: string,
   subscriptionId: string,
   note?: string
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; httpStatus?: number; code?: string; error?: string }> {
   await ensureBillingSchemaReady(db);
+  const existing = await db
+    .prepare('SELECT id, seller_id, status FROM seller_billing_subscriptions WHERE id = ? AND seller_id = ? LIMIT 1')
+    .bind(subscriptionId, sellerId)
+    .first<any>();
+
+  if (!existing) {
+    return {
+      ok: false,
+      httpStatus: 404,
+      code: 'NOT_FOUND',
+      error: 'Không tìm thấy hợp đồng thuê bao thuộc gian hàng.',
+    };
+  }
+
+  const currentStatus = String(existing.status || '').toUpperCase();
+  if (currentStatus !== 'OVERDUE_CUT_REQUIRED') {
+    return {
+      ok: false,
+      httpStatus: 409,
+      code: 'INVALID_STATUS_FOR_ACK_CUT',
+      error: `Chỉ có thể xác nhận đã cắt dịch vụ khi thuê bao ở trạng thái OVERDUE_CUT_REQUIRED (hiện tại: ${currentStatus}).`,
+    };
+  }
+
   const nowIso = new Date().toISOString();
   const res: any = await db
     .prepare(`
@@ -1644,13 +1691,18 @@ export async function acknowledgeShopCut(
           shop_cut_acknowledged_at = ?,
           shop_note = COALESCE(?, shop_note),
           updated_at = ?
-      WHERE id = ? AND seller_id = ?
+      WHERE id = ? AND seller_id = ? AND status = 'OVERDUE_CUT_REQUIRED'
     `)
     .bind(nowIso, note ? note.trim() : null, nowIso, subscriptionId, sellerId)
     .run();
 
   if (Number(res?.meta?.changes ?? res?.changes ?? 0) === 0) {
-    return { ok: false, error: 'Không tìm thấy hợp đồng thuê bao thuộc gian hàng.' };
+    return {
+      ok: false,
+      httpStatus: 409,
+      code: 'INVALID_STATUS_FOR_ACK_CUT',
+      error: 'Trạng thái thuê bao đã thay đổi, không thể xác nhận đã cắt.',
+    };
   }
   return { ok: true };
 }
@@ -2212,7 +2264,7 @@ export async function adminSetBillingSubscriptionStatus(
   subscriptionId: string,
   nextStatus: 'ACTIVE' | 'PAUSED' | 'CANCELLED',
   note?: string
-): Promise<{ ok: boolean; subscription?: any; error?: string }> {
+): Promise<{ ok: boolean; httpStatus?: number; code?: string; subscription?: any; error?: string }> {
   await ensureBillingSchemaReady(db);
   const existing = await db
     .prepare('SELECT id, seller_id, interval_hours, status, next_due_at FROM seller_billing_subscriptions WHERE id = ? LIMIT 1')
@@ -2220,7 +2272,34 @@ export async function adminSetBillingSubscriptionStatus(
     .first<any>();
 
   if (!existing) {
-    return { ok: false, error: 'Không tìm thấy hợp đồng thuê bao thu tiền theo ngày.' };
+    return { ok: false, httpStatus: 404, code: 'NOT_FOUND', error: 'Không tìm thấy hợp đồng thuê bao thu tiền theo ngày.' };
+  }
+
+  const currentStatus = String(existing.status || '').toUpperCase();
+  if (currentStatus === 'CANCELLED') {
+    return {
+      ok: false,
+      httpStatus: 409,
+      code: 'ALREADY_CANCELLED',
+      error: 'Thuê bao đã hủy (CANCELLED) là trạng thái cuối, không thể mở lại hay chuyển trạng thái khác.',
+    };
+  }
+
+  const allowedTransitions: Record<string, Set<'ACTIVE' | 'PAUSED' | 'CANCELLED'>> = {
+    ACTIVE: new Set(['PAUSED', 'CANCELLED']),
+    EXPIRING_SOON: new Set(['PAUSED', 'CANCELLED']),
+    OVERDUE_CUT_REQUIRED: new Set(['PAUSED', 'CANCELLED']),
+    SHOP_CONFIRMED_CUT: new Set(['PAUSED', 'CANCELLED']),
+    PAUSED: new Set(['ACTIVE', 'CANCELLED']),
+  };
+
+  if (!allowedTransitions[currentStatus]?.has(nextStatus)) {
+    return {
+      ok: false,
+      httpStatus: 409,
+      code: 'INVALID_STATUS_TRANSITION',
+      error: `Không cho phép chuyển trạng thái thuê bao từ ${currentStatus} sang ${nextStatus}.`,
+    };
   }
 
   const nowIso = new Date().toISOString();
@@ -2239,9 +2318,10 @@ export async function adminSetBillingSubscriptionStatus(
             current_period_end = CASE WHEN ? > current_period_end THEN ? ELSE current_period_end END,
             next_due_at = ?,
             overdue_since = NULL,
+            shop_cut_acknowledged_at = NULL,
             shop_note = COALESCE(NULLIF(?, ''), shop_note),
             updated_at = ?
-        WHERE id = ?
+        WHERE id = ? AND status = 'PAUSED'
       `)
       .bind(nextEnd, nextEnd, nextEnd, cleanNote, nowIso, subscriptionId)
       .run();
@@ -2252,9 +2332,9 @@ export async function adminSetBillingSubscriptionStatus(
         SET status = ?,
             shop_note = COALESCE(NULLIF(?, ''), shop_note),
             updated_at = ?
-        WHERE id = ?
+        WHERE id = ? AND status = ?
       `)
-      .bind(nextStatus, cleanNote, nowIso, subscriptionId)
+      .bind(nextStatus, cleanNote, nowIso, subscriptionId, currentStatus)
       .run();
   }
 

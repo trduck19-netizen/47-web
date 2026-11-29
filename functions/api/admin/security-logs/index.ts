@@ -39,7 +39,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     if (!authCheck.authorized) {
       return new Response(
         JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền SECURITY_LOGS_FULL.' }),
-        { status: 401, headers: CORS_HEADERS }
+        { status: authCheck.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 
@@ -170,7 +170,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (!authCheck.authorized) {
       return new Response(
         JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền SECURITY_LOGS_FULL.' }),
-        { status: 401, headers: CORS_HEADERS }
+        { status: authCheck.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 

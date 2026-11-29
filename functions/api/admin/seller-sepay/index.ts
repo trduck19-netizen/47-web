@@ -54,7 +54,7 @@ export async function handleAdminSellerSepayRequest(
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (SELLER_SEPAY_MANAGE).' }),
-        { status: 401, headers: CORS_HEADERS }
+        { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 
@@ -303,8 +303,8 @@ export async function handleAdminSellerSepayRequest(
         body.note
       );
       if (!res.ok) {
-        return new Response(JSON.stringify({ success: false, error: res.error }), {
-          status: 404,
+        return new Response(JSON.stringify({ success: false, code: res.code, error: res.error }), {
+          status: res.httpStatus || 404,
           headers: CORS_HEADERS,
         });
       }

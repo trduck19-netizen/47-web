@@ -7,6 +7,7 @@
     "dev": "vite",
     "check:i18n": "node scripts/check-hardcoded-i18n.cjs",
     "check:lean": "node scripts/check-lean-budgets.cjs",
+    "check:rule10": "node scripts/check-rule10-secrets.cjs",
     "test:icons": "tsx scripts/tests/test_icon_and_products_fixes.ts",
     "test:products": "tsx scripts/tests/test_products_primary_select.ts",
     "test:suppliers": "tsx scripts/tests/test_supplier_connectors.ts",

@@ -95,7 +95,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền quản trị Automation Center.' }),
         {
-          status: 401,
+          status: authCheck.statusCode || 401,
           headers: {
             ...CORS_HEADERS,
             'X-Timing-D1-Ms': String(authMs),

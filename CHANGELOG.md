@@ -7,6 +7,32 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-11-29]
 
+### 513. Khắc Phục 4 Nhóm Còn Lại Sau Kiểm Toán Billing SePay (`verifyAdminAuth` Scope Gate `403`, Máy Trạng Thái Thuê Bao & `ack-cut`, Lock Cho Scoped Sweep, Script Rule 10 & Đính Chính Số Log `#507–#510`) (29/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Xử lý 4 nhóm còn lại sau kiểm toán 4 bản billing ngày 29/11/2026 (`4655439` → `cb3d07a` → `c1cee24` → `8c22d62`):
+    - **Nhóm 1:** `verifyAdminAuth` bước 3 gán `scope: 'FULL'` cho mọi JWT `ADMIN` thường dù không có quyền `SELLER_SEPAY_MANAGE`, và route trả `401` thay vì `403` cho API Key/Admin JWT thiếu scope.
+    - **Nhóm 2:** `adminSetBillingSubscriptionStatus` chưa chặn `CANCELLED` (trạng thái cuối) và nhánh resume về `ACTIVE` chưa xóa `shop_cut_acknowledged_at`; `acknowledgeShopCut` (#126) chưa kiểm `status === 'OVERDUE_CUT_REQUIRED'`; UI Admin/Seller chưa ẩn đúng nút thao tác.
+    - **Nhóm 3:** `evaluateAndSweepBillingState` chỉ lấy lock D1 khi `isGlobalSweep`, khiến các lần quét có `scope` (`sellerId`/`buyerMemberId`) chạy song song có nguy cơ phát trùng cảnh báo.
+    - **Nhóm 4 (Docs & Script):** `docs/rule10_scan.log` chỉ còn `RULE10_DONE` (`12` B) không có script sinh log trong repo, và `#507–#510` vẫn ghi `241.211` B (CRLF) thay vì `239.404` B (blob LF thật).
+- **Giải pháp áp dụng (Solution)**:
+  1. *Nhóm 1 — Phân quyền scope trong `verifyAdminAuth` (`functions/services/mission_service.ts`, `functions/api/admin/seller-sepay/index.ts`, `settings/index.ts`, `security-logs/index.ts`, `audit-log.ts`, `automation/*`, `homepage-sections.ts`)*:
+     - Bổ sung `ADMIN_DEFAULT_OPERATIONAL_SCOPES` (danh sách an toàn cho Admin vận hành qua 155 call site đã rà soát) và từ chối **`statusCode: 403`** cho JWT `ADMIN` thường (chưa có grant riêng) khi chạm các scope đặc quyền (`SELLER_SEPAY_MANAGE`, `API_KEYS_FULL`, `SYSTEM_SETTINGS_FULL`, `SYSTEM_SETTINGS_UPDATE`, `AUTOMATION_CENTER_FULL`, `SECURITY_LOGS_FULL`, `ADMIN_FULL`, hoặc scope mới ngoài allowlist) cũng như API Key hợp lệ thiếu scope. `SUPER_ADMIN` JWT, Master Secret và API Key đủ scope vẫn qua bình thường.
+  2. *Nhóm 2 — Máy trạng thái thuê bao & UI (`functions/services/billing_service.ts`, `functions/api/admin/seller-sepay/index.ts`, `functions/api/seller/billing/index.ts`, `AdminDailyBillingSubPanel.tsx`, `SellerDailyBillingManager.tsx`)*:
+     - Chặn `HTTP 409` (`ALREADY_CANCELLED` / `INVALID_STATUS_TRANSITION`) mọi chuyển đổi rời khỏi `CANCELLED` hoặc sai chuyển tiếp; chỉ cho `PAUSED → ACTIVE` (và `ACTIVE | EXPIRING_SOON | OVERDUE_CUT_REQUIRED | SHOP_CONFIRMED_CUT → PAUSED | CANCELLED`), đặt `shop_cut_acknowledged_at = NULL` khi Admin mở lại `ACTIVE`.
+     - Ràng buộc `acknowledgeShopCut` chỉ chấp nhận `status === 'OVERDUE_CUT_REQUIRED'` (`HTTP 409` cho trạng thái khác); cập nhật Admin UI không hiện nút Mở lại/Tạm dừng trên `CANCELLED` và Seller UI chỉ hiện nút `Xác nhận đã cắt` khi `status === 'OVERDUE_CUT_REQUIRED'`.
+     - Đợt này **không thêm chuỗi UI mới** (dùng khóa VI/EN hiện có).
+  3. *Nhóm 3 — Lock cho scoped sweep (`functions/services/billing_service.ts`)*:
+     - Mở rộng lock D1 `billing_sweep_locks` cho mọi sweep theo từng key riêng (`seller_billing_sweep:<sellerId>`, `buyer_billing_sweep:<buyerMemberId>`, `scoped_billing_sweep:<sellerId>:<buyerMemberId>`) đồng thời nhường nếu `global_billing_sweep` đang chạy; lần gọi chồng chéo trả `skippedBecauseLocked: true` và không phát trùng cảnh báo.
+  4. *Nhóm 4 — Script Rule 10 & Đính chính `CHANGELOG.md` (`scripts/check-rule10-secrets.cjs`, `package.json`, `docs/rule10_scan.log`, `CHANGELOG.md` #507–#510)*:
+     - Tạo `scripts/check-rule10-secrets.cjs` (`npm run check:rule10`) chạy 3 pattern Rule 10 sinh log kiểm chứng vào `docs/rule10_scan.log` (`304` B); đính chính kích thước blob LF `239.404` B cho `#507–#510`.
+- **Kiểm thử & Đo lường thực tế (đo đúng từ `docs/*.log`)**:
+  - `npm test` (`docs/test_full_check.log`, `15.166` B): **`exit 0` (12/12 suite PASS: `daily-billing 24/24 PASS` [+3 nhóm test mới cho Nhóm 1–3], `messaging 20/20 PASS`, `e2e-wrangler-messages 14/14 PASS`)**.
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.541` B): **`45/45 PASSED`**.
+  - `docs/tsc_full_check.log` (`254.687` B LF — `homepage_exit=0` + `full_tsc_exit=2`): tổng **`1.652` lỗi** (**`0` lỗi mới** trên toàn bộ tệp tạo/sửa).
+  - `npm run build` (`docs/build_success.log`, `21.702` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `dist/_worker.js 7.29 MB`, `dist/ 69.81 MB`).
+  - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B): **`TOTAL_VIOLATIONS=0` (`RULE10_DONE`)**.
+  - *(Chưa deploy / chưa `git push` theo đúng chỉ thị của Chủ web.)*
+
 ### 512. Khắc Phục Toàn Diện Nhóm 2, 3, 4, 5 & Lỗi Trả Muộn Kỳ Cũ (`billing.*` Auto-Upgrade Webhook Mặc Định, Chặn `409` Resume, Migration `0061` Chống Trùng Chu Kỳ + Lock Quét + GitHub Cron, Giữ Hạn Kỳ Mới Khi Trả Muộn Memo Cũ & Chuẩn Hóa Log `tsc_full_check.log`) (29/11/2026)
 - **Bối cảnh & Yêu cầu**:
   - Thực hiện kế hoạch `#512` đã duyệt (`ke_hoach_khac_phuc_toan_dien_nhom_2_3_4_5_va_tra_muon_29_11.md`) để xử lý triệt để 4 nhóm tồn đọng kiểm toán và lỗi trả muộn kỳ cũ làm lệch `next_due_at`:
@@ -44,7 +70,7 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
      - Tạo `AdminDailyBillingSubPanel.tsx` tải lười qua `React.lazy()` với 2 tab con trong `#/seller-sepay` (*Thuê bao Theo Ngày* & *Cảnh báo & Cắt Dịch Vụ*), bảng chuẩn Rule 9 `table-fixed w-full`, modal nhập lý do trong ứng dụng (không dùng `window.prompt`), đồng bộ `45/45` file i18n guard.
 - **Kiểm thử & Đo lường thực tế**:
   - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.541` B): **`45/45 PASSED`**.
-  - `tsc` (`docs/tsc_full_check.log`, `241.211` B): `HP_EXIT=0`, `TSC_TOTAL=1652` (**`0` lỗi mới**).
+  - `tsc` (`docs/tsc_full_check.log`, `239.404` B): `HP_EXIT=0`, `TSC_TOTAL=1652` (**`0` lỗi mới**).
   - `npm run build` (`docs/build_success.log`, `21.702` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `dist/_worker.js 7.27 MB`, `dist/ 69.79 MB`).
   - `npm test` (`docs/test_full_check.log`, `14.170` B): **`exit 0` (12/12 suite PASS: `daily-billing 17/17 PASS`, `messaging 20/20 PASS`, `e2e-wrangler-messages 14/14 PASS`)**; `docs/rule10_scan.log` (`154` B): `TOTAL_VIOLATIONS=0`.
 
@@ -60,7 +86,7 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
      - Bổ sung 5 cột `billing_*` vào `loadAllStoreProductsD1` và whitelist của `/api/sync-lite` (`functions/api/sync-lite.ts`); gắn gate Direct SePay + `enrollPaidOrderIntoDailyBillingIfApplicable` cho `POST /api/seller-orders`; hỗ trợ `MANUAL_SERVICE` dùng `stock_quantity` xuyên suốt `multi.ts` → `pay-core.ts` → `seller_sepay_service.ts`; thêm `POST /api/billing/subscriptions/:id/next-cycle` (idempotent) và tự tải danh sách thuê bao ngay khi mở `MyReceivedCodesModal`.
 - **Kiểm thử & Đo lường thực tế**:
   - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.492` B): **`44/44 PASSED`**.
-  - `tsc` (`docs/tsc_full_check.log`, `241.211` B): `HP_EXIT=0`, `TSC_TOTAL=1652` (**`0` lỗi mới**).
+  - `tsc` (`docs/tsc_full_check.log`, `239.404` B): `HP_EXIT=0`, `TSC_TOTAL=1652` (**`0` lỗi mới**).
   - `npm run build` (`docs/build_success.log`, `21.522` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `_worker.js 7.26 MB`, `dist/ 69.76 MB`).
   - `npm test` (`docs/test_full_check.log`, `13.976` B): **`exit 0` (12/12 suite PASS: `icons 12/12`, `products 10/10`, `suppliers 118/118`, `sync-epoch 93/93`, `intershop 21/21`, `seller-sepay 30/30`, `seller-portal 40/40`, `brand 12/12`, `seller-10img 18/18`, `messaging 20/20`, `daily-billing 15/15`, `e2e-wrangler-messages 14/14`)**; `docs/rule10_scan.log` (`154` B): `TOTAL_VIOLATIONS=0`.
 
@@ -80,7 +106,7 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
      - Thêm tab `#/billing` lazy-loaded (`ALL_SELLER_TABS` 12 → 13) chuẩn Rule 9 `table-fixed w-full`, form tùy chỉnh 4 kênh & 5 nhóm sự kiện + test alert 1 chạm; tab **Dịch vụ định kỳ** cho Khách xem VietQR & nút **Tôi đã chuyển khoản — Kiểm tra ngay**.
 - **Kiểm thử & Đo lường thực tế**:
   - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.492` B): **`44/44 PASSED`**, `0` chuỗi cứng.
-  - `tsc` (`docs/tsc_full_check.log`, `241.211` B): `hp=0`, `TSC_TOTAL_ERRS=1652` (**`0` lỗi mới** trên toàn repo & `0` lỗi trong toàn bộ tệp mới/sửa).
+  - `tsc` (`docs/tsc_full_check.log`, `239.404` B): `hp=0`, `TSC_TOTAL_ERRS=1652` (**`0` lỗi mới** trên toàn repo & `0` lỗi trong toàn bộ tệp mới/sửa).
   - `npm run build` (`docs/build_success.log`, `21.520` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `_worker.js 7.25 MB`, `dist/ 69.74 MB`).
   - `npm test` (`docs/test_full_check.log`, `13.438` B): **`exit 0` (12/12 suite PASS: `icons 12/12`, `products 10/10`, `suppliers 118/118`, `sync-epoch 93/93`, `intershop 21/21`, `seller-sepay 30/30`, `seller-portal 40/40`, `brand 12/12`, `seller-10img 18/18`, `messaging 20/20`, `daily-billing 10/10`, `e2e-wrangler-messages 14/14`)**; `docs/rule10_scan.log` (`126` B): `TOTAL_VIOLATIONS=0`.
 
@@ -98,7 +124,7 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
      - Trích helper `getConversationCardClassName` nâng cấp các dòng thành thẻ `rounded-xl` tách khối rõ ràng trên cả Sáng/Tối, viền trái dày + nền sáng nổi bật cho phòng đang chọn/chưa đọc, gắn nhãn kênh phân biệt màu (`Gian hàng`, `CSKH Sàn`, `Khách hàng`, `Khách ↔ CSKH`, `Shop ↔ CSKH`, `Giám sát`), huy hiệu `Đang xem`/`Đã khóa`, và bộ đếm số lượng trên từng tab lọc.
 - **Kiểm thử & Đo lường thực tế**:
   - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.439` B): **`43/43 PASSED`**, `0` chuỗi cứng.
-  - `tsc` (`docs/tsc_full_check.log`, `241.211` B): `hp=0`, **`1.652` lỗi** (`0` lỗi mới).
+  - `tsc` (`docs/tsc_full_check.log`, `239.404` B): `hp=0`, **`1.652` lỗi** (`0` lỗi mới).
   - `npm run build` (`docs/build_success.log`, `21.335` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `_worker.js 7.15 MB`, `dist/ 69.60 MB`).
   - `npm test` (`docs/test_full_check.log`, `12.265` B): **`exit 0` (`test:messaging` `20/20 PASS`, `test:e2e-wrangler-messages` `14/14 PASS`)**; `docs/rule10_scan.log` (`126` B): `TOTAL_VIOLATIONS=0`.
 
@@ -347,16 +373,5 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   - Đối xứng từ điển `vi.json` / `en.json`: **`2.790 / 2.790`** khóa lá (`0` lệch; `th.json`: `238` khóa). `npm run check:i18n` (`docs/i18n_full_check.log`): **`30/30 PASSED`** (`0` vi phạm, gồm `BrandIdentityModule.tsx`). Quét toàn sàn `--all` trên `126` `.tsx` (`docs/check_hardcoded_i18n_all.log`): **`2.892`** (giảm `-3` so với `2.895` ở `6588932` nhờ chuẩn hóa song ngữ `ImageUploadInput.tsx`).
   - `tsc` (`docs/tsc_full_check.log`): `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `tsconfig.json` `full_tsc_exit=2`, tổng **`1.678` lỗi** (giảm `11` lỗi so với `1.689` ở `6588932`, `0` lỗi mới ở toàn bộ file tạo/sửa, `TS6133=466`). Rule 10 (`docs/rule10_scan.log`): `TOTAL_VIOLATIONS=0`.
   - `npm run build` (`docs/build_success.log`): Thành công, Lean Guard Pre `5/5` + Post `4/4 PASS` (`BrandIdentityModule 30.95 kB / 5.87 kB gzip`, `UniversalMallView 414.64 kB`, `AdminApp 568.75 KB < 600 KB`, `_worker.js 6.92 MB <= 10.00 MB`, `dist/ 69.09 MB <= 85.00 MB`).
-
-### 493. Kiểm Thử E2E Toàn Trình Gian Hàng Trên Edge Worker + D1 Thật, Đo Thời Gian Đồng Bộ & Vá 3 Lỗi Backend (`subaccounts`, `report`, `is_vacation` Epoch) (28/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Thực thi kế hoạch kiểm thử toàn trình gian hàng (`ke_hoach_test_gian_hang_va_do_dong_bo_28_11.md`, Phương án A trên Local Cloudflare Pages Edge Worker + SQLite D1 thật, bỏ qua gán API SePay): tạo shop, duyệt `PENDING → TRIAL → ACTIVE`, nạp Core, tạo sản phẩm số & vật lý, mua bán, xử lý khiếu nại, kiểm tra nhân viên phụ, đo thời gian đồng bộ (ms) và kiểm tra ma trận lỗi.
-- **3 Lỗi Thật Bắt Được & Đã Vá Triệt Để**:
-  1. `functions/api/seller/subaccounts/index.ts:106`: Sửa lỗi `HTTP 500 D1_TYPE_ERROR: Type 'undefined'` do đọc nhầm `storeAuth.seller.member_id` thành `storeAuth.member?.id || storeAuth.memberId || storeAuth.seller.owner_member_id || null`.
-  2. [`functions/api/seller-orders/[id]/report.ts:69`](functions/api/seller-orders/[id]/report.ts#L69): Mở rộng điều kiện báo lỗi cho phép cả đơn trạng thái `'PAID'` (vì đơn mua bằng Ví Core giao mã tức thì mang trạng thái `'PAID'`, trước đây bị chặn `400`).
-  3. `functions/services/cache_service.ts:182-184`: Bổ sung `p === '/api/seller' && (m === 'PUT' || m === 'PATCH')` vào `shouldBumpCatalogEpoch` để thao tác bật/tắt **Nghỉ Bán 1 Chạm (`is_vacation`)** tự tăng `X-Catalog-Epoch` và làm mới `/api/sync-lite` tức thì.
-- **Kiểm thử & Đo lường thực tế**:
-  - Đo độ trễ đồng bộ trên Edge Worker + SQLite D1 (`http://127.0.0.1:8788`): Duyệt sản phẩm → `/api/sync-lite` thấy hàng mới **`21.26 ms`**, Mua hàng → `/api/sync-lite` cập nhật tồn kho **`19.62 ms`**, Bật Nghỉ Bán → cập nhật `X-Catalog-Epoch` **`27.58 ms`**.
-  - Khóa hồi quy 3 lỗi trên vào `scripts/tests/test_seller_portal_standalone.ts` (`25/25 PASS`). Tổng `npm test`: **`299/299 PASS`** (`docs/test_full_check.log`), `npm run check:i18n`: **`29/29 PASSED`** (`docs/i18n_full_check.log`), `tsc`: `homepage_exit=0` & tổng `1.689` lỗi (giảm `1` lỗi so với `94dacc4`, `0` lỗi mới — `docs/tsc_full_check.log`), Lean Guard: Pre `5/5` + Post `4/4 PASS` (`docs/build_success.log`).
 
 ## [2026-11-26]

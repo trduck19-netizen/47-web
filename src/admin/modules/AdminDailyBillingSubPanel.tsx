@@ -361,7 +361,8 @@ export const AdminDailyBillingSubPanel: React.FC<AdminDailyBillingSubPanelProps>
                 {subscriptions.map((sub) => {
                   const cyc = sub.latest_cycle;
                   const badge = getSubStatusBadge(sub.status);
-                  const isPausedOrCut = sub.status === 'PAUSED' || sub.status === 'CANCELLED';
+                  const isCancelled = sub.status === 'CANCELLED';
+                  const isPaused = sub.status === 'PAUSED';
                   return (
                     <tr key={sub.id} className="hover:bg-muted/30">
                       <td className="px-3 py-2.5 align-top">
@@ -401,19 +402,9 @@ export const AdminDailyBillingSubPanel: React.FC<AdminDailyBillingSubPanelProps>
                       </td>
                       <td className="px-3 py-2.5 align-top text-right">
                         <div className="inline-flex items-center justify-end gap-1 flex-wrap">
-                          {!isPausedOrCut ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActionNote('');
-                                setPendingAction({ sub, nextStatus: 'PAUSED' });
-                              }}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold cursor-pointer"
-                            >
-                              <PauseCircle className="w-3 h-3" />
-                              <span>{t('adminSellerSepay.billing.pauseBtn')}</span>
-                            </button>
-                          ) : (
+                          {isCancelled ? (
+                            <span className="text-[10px] text-muted-foreground font-medium">—</span>
+                          ) : isPaused ? (
                             <button
                               type="button"
                               onClick={() => {
@@ -424,6 +415,18 @@ export const AdminDailyBillingSubPanel: React.FC<AdminDailyBillingSubPanelProps>
                             >
                               <Play className="w-3 h-3" />
                               <span>{t('adminSellerSepay.billing.activateBtn')}</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActionNote('');
+                                setPendingAction({ sub, nextStatus: 'PAUSED' });
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold cursor-pointer"
+                            >
+                              <PauseCircle className="w-3 h-3" />
+                              <span>{t('adminSellerSepay.billing.pauseBtn')}</span>
                             </button>
                           )}
                         </div>

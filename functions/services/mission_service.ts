@@ -262,6 +262,39 @@ export async function verifyAiKeyAuth(
 }
 
 /**
+ * Operational scopes allowed by default for JWT sessions with role = 'ADMIN'.
+ * High-privilege financial, API key, security-log, automation, and system-config
+ * scopes (e.g. SELLER_SEPAY_MANAGE, API_KEYS_FULL, SYSTEM_SETTINGS_FULL,
+ * SYSTEM_SETTINGS_UPDATE, AUTOMATION_CENTER_FULL, SECURITY_LOGS_FULL,
+ * ADMIN_FULL, MESSAGES_OVERSIGHT) require SUPER_ADMIN, Master Secret, or
+ * a scoped API Key (or explicit per-member grant).
+ */
+const ADMIN_DEFAULT_OPERATIONAL_SCOPES = new Set<string>([
+  'MISSIONS_FULL',
+  'DASHBOARD_STATS_FULL',
+  'GAMES_FULL',
+  'NEWS_FULL',
+  'CRAWLER_MANAGE',
+  'GROWTH_FULL',
+  'MARKETING_FULL',
+  'MEMBERS_FULL',
+  'NOTIFICATIONS_FULL',
+  'STORE_FULL',
+  'INVENTORY_ITEMS_MANAGE',
+  'FIRST_PURCHASE_MANAGE',
+  'ESCALATING_MANAGE',
+  'MESSAGES_MANAGE',
+  'BRAND_MANAGE',
+  'SYSTEM_SETTINGS_READ',
+  'MARKETPLACE_MANAGE',
+  'INTERSHOP_AFFILIATE_MANAGE',
+  'SUPPLIER_CONNECTORS_FULL',
+  'SUPPLIER_FULFILLMENT_MANAGE',
+  'WALLET_MANAGE',
+  'TELEGRAM_FULL',
+]);
+
+/**
  * Authenticate Admin Session / Master Secret / Full Access API Key
  * Cấp toàn quyền quản trị và thực thi API cho toàn bộ module Nhiệm Vụ (Missions)
  */
@@ -271,6 +304,7 @@ export async function verifyAdminAuth(
   requiredScope: string = 'MISSIONS_FULL'
 ): Promise<{
   authorized: boolean;
+  statusCode?: 401 | 403;
   adminId?: string;
   adminName?: string;
   adminRole?: 'OWNER_MASTER' | 'SUPER_ADMIN' | 'ADMIN' | 'API_KEY';
@@ -294,7 +328,11 @@ export async function verifyAdminAuth(
   ].filter(Boolean);
 
   if (allTokens.length === 0) {
-    return { authorized: false, error: 'Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>).' };
+    return {
+      authorized: false,
+      statusCode: 401,
+      error: 'Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>).',
+    };
   }
 
   // 1. Direct Master Secret Match (Cấp toàn quyền tối cao)
@@ -317,6 +355,10 @@ export async function verifyAdminAuth(
       };
     }
   }
+
+  let sawInsufficientScopeKey = false;
+  let insufficientScopeMessage = '';
+  const targetScope = String(requiredScope || 'MISSIONS_FULL').toUpperCase().trim() || 'MISSIONS_FULL';
 
   // 2. Mission API Key Check từ bảng mission_ai_api_keys
   if (env.DB) {
@@ -342,7 +384,9 @@ export async function verifyAdminAuth(
           .run()
           .catch(() => {});
 
-        if (!hasScope(keyRecord.scope, requiredScope) && !hasScope(keyRecord.scope, 'ADMIN_FULL')) {
+        if (!hasScope(keyRecord.scope, targetScope) && !hasScope(keyRecord.scope, 'ADMIN_FULL')) {
+          sawInsufficientScopeKey = true;
+          insufficientScopeMessage = `Khóa API không có quyền ${targetScope}.`;
           continue;
         }
 
@@ -367,20 +411,44 @@ export async function verifyAdminAuth(
         const roleUpper = String(member.role || '').toUpperCase();
         if ((roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN') && member.status !== 'BANNED') {
           const isSuperAdmin = roleUpper === 'SUPER_ADMIN';
+          if (!isSuperAdmin) {
+            const memberScopesRaw = member.admin_scopes || member.permissions_json || member.permissions || '';
+            const hasExplicitGrant = Boolean(memberScopesRaw && hasScope(String(memberScopesRaw), targetScope));
+            const isOperationalAllowed = ADMIN_DEFAULT_OPERATIONAL_SCOPES.has(targetScope);
+            if (!hasExplicitGrant && !isOperationalAllowed) {
+              return {
+                authorized: false,
+                statusCode: 403,
+                adminId: member.id,
+                adminName: member.display_name || member.username || 'Admin',
+                adminRole: 'ADMIN',
+                isSuperAdminOwner: false,
+                error: `Tài khoản ADMIN không có quyền ${targetScope}. Yêu cầu SUPER_ADMIN hoặc khóa API được cấp quyền.`,
+              };
+            }
+          }
           return {
             authorized: true,
             adminId: member.id,
             adminName: member.display_name || member.username || 'Admin',
             adminRole: isSuperAdmin ? 'SUPER_ADMIN' : 'ADMIN',
             isSuperAdminOwner: isSuperAdmin,
-            scope: 'FULL',
+            scope: isSuperAdmin ? 'FULL' : targetScope,
           };
         }
       }
     }
   }
 
-  return { authorized: false, error: 'Khóa API hoặc phiên đăng nhập không có quyền quản trị.' };
+  if (sawInsufficientScopeKey) {
+    return {
+      authorized: false,
+      statusCode: 403,
+      error: insufficientScopeMessage || `Khóa API không đủ quyền (${targetScope}).`,
+    };
+  }
+
+  return { authorized: false, statusCode: 401, error: 'Khóa API hoặc phiên đăng nhập không có quyền quản trị.' };
 }
 
 /**
