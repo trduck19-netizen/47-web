@@ -10,6 +10,13 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-355: 3 Route `SYSTEM_SETTINGS_UPDATE` Còn Trả `401`, `git grep` Thiếu Quét Untracked, Thiếu Cột `members.admin_scopes` (0062) & Race Hai Chiều Global↔Scoped Sweep (30/11/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 514)**:
+  1. *Nhánh `!auth.authorized` trả cứng `401`*: `ai-generate-image.ts`, `ai-suggest.ts`, `upload-image.ts` phải trả `auth.statusCode || 401` để thiếu quyền trả `403` và thiếu token trả `401`.
+  2. *`scripts/check-rule10-secrets.cjs` dùng `git grep`*: Bị lỗi ngoài `.git` và bỏ sót file untracked; luôn quét thẳng bằng Node `fs` (loại `.git`, `node_modules`, `dist`, binary).
+  3. *`verifyAdminAuth` đọc `members.admin_scopes` khi chưa có Migration `0062` & fallback `parseScopes`*: Phải có Migration `0062_member_admin_scopes_v1` (`admin_scopes TEXT NOT NULL DEFAULT ''`) và `parseMemberAdminScopes` fail-closed `[]` cho JSON sai định dạng.
+  4. *TOCTOU giữa `global_billing_sweep` và scoped sweep*: Scoped sweep phải lấy lock `lockKey` trước rồi kiểm tra lại `global_billing_sweep` (release trong `finally` nếu global đang giữ), và global sweep chủ động bỏ qua các seller/buyer đang có lock scoped hoạt động.
+
 ### ISSUE-354: Bẫy `verifyAdminAuth` Bước 3 Cho JWT `ADMIN` Qua `SELLER_SEPAY_MANAGE`, Hồi Sinh Thuê Bao `CANCELLED`, `ack-cut` Trên `ACTIVE` & Scoped Sweep Thiếu Lock (29/11/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 513)**:
   1. *`verifyAdminAuth` bước 3 từng cấp `scope: 'FULL'` cho cả `ADMIN` thường*: Mọi endpoint truyền `requiredScope` nhạy cảm như `SELLER_SEPAY_MANAGE` không chặn được JWT `ADMIN` thường và trả nhầm `401` thay vì `403` cho API Key/Admin thiếu quyền. Bắt buộc kiểm `ADMIN_DEFAULT_OPERATIONAL_SCOPES` (allowlist 22 scope vận hành đã rà soát qua 155 call site) và trả `statusCode: 403` khi `ADMIN` thường (hoặc API Key thiếu scope) gọi các scope đặc quyền/tài chính (`SELLER_SEPAY_MANAGE`, `API_KEYS_FULL`, `SYSTEM_SETTINGS_FULL`, `SYSTEM_SETTINGS_UPDATE`, `AUTOMATION_CENTER_FULL`, `SECURITY_LOGS_FULL`, `ADMIN_FULL`, `MESSAGES_OVERSIGHT`) hoặc scope mới chưa được cấp phép.

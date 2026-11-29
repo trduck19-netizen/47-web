@@ -296,13 +296,16 @@ PASS | late_payment_old_memo_keeps_newer_cycle_due_at_and_blocks_false_resume | 
 PASS | admin_billing_jwt_role_and_api_key_scope_gating | actual=true | expected=true
 PASS | billing_subscription_state_machine_admin_and_seller_ack_cut | actual=true | expected=true
 PASS | scoped_sweep_lock_prevents_concurrent_duplicate_execution_and_alerts | actual={"scopedHeld":true,"skippedWhileHeld":true,"ranCount":1,"skippedCount":1,"inAppAlertCount":1,"chatAlertCount":1,"webhookLogCount":1,"cutWebhookCount":1} | expected={"scopedHeld":true,"skippedWhileHeld":true,"ranCount":1,"skippedCount":1,"inAppAlertCount":1,"chatAlertCount":1,"webhookLogCount":1,"cutWebhookCount":1}
+PASS | homepage_ai_and_upload_routes_return_403_for_scope_missing_and_401_unauth | actual={"unauthStatuses":[401,401,401],"regAdminStatuses":[403,403,403],"badKeyStatuses":[403,403,403]} | expected={"unauthStatuses":[401,401,401],"regAdminStatuses":[403,403,403],"badKeyStatuses":[403,403,403]}
+PASS | member_admin_scopes_migration_grant_and_malformed_json_fail_closed | actual={"mig62Applied":true,"hasAdminScopesCol":true,"grantedAdminStatus":200,"noGrantAdminStatus":403,"malformedJsonAdminStatus":403,"objJsonAdminStatus":403} | expected={"mig62Applied":true,"hasAdminScopesCol":true,"grantedAdminStatus":200,"noGrantAdminStatus":403,"malformedJsonAdminStatus":403,"objJsonAdminStatus":403}
+PASS | global_and_scoped_sweep_locks_are_mutually_safe | actual={"scopedSkippedWhenGlobalHeld":true,"scopedLockReleasedOnYield":true,"globalSkippedLockedSellerSub":true} | expected={"scopedSkippedWhenGlobalHeld":true,"scopedLockReleasedOnYield":true,"globalSkippedLockedSellerSub":true}
 
-Summary: 24/24 PASS
+Summary: 27/27 PASS
 
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T16:30:26.060Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T17:24:03.929Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200

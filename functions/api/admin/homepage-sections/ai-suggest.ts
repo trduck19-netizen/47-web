@@ -29,7 +29,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên để gọi tính năng AI.' }),
-        { status: 401, headers: CORS_HEADERS }
+        { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 

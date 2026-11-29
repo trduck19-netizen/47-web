@@ -5,6 +5,29 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ---
 
+## [2026-11-30]
+
+### 514. Vá Nốt 4 Nhóm Sau #513 (HTTP `403` Cho 3 Route AI/Upload Homepage, Script Rule 10 Độc Lập `.git`, Migration `0062` `members.admin_scopes` + Parse JSON Fail-Closed, Khóa Lock 2 Chiều Global↔Scoped & Đính Chính Số Call Site `#513`) (30/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Khắc phục triệt để 4 nhóm nhỏ còn lại sau kiểm toán `#513` (`d894874`), giữ lựa chọn **(1)** của Chủ web (duy trì allowlist 22 scope vận hành cho `ADMIN` thường + mở cơ chế cấp riêng qua `members.admin_scopes` + chặn `403` các scope đặc quyền/mới). Đợt này **không thêm chuỗi UI mới**.
+- **Giải pháp áp dụng (Solution)**:
+  1. *Nhóm 1 (`functions/api/admin/homepage-sections/ai-generate-image.ts`, `ai-suggest.ts`, `upload-image.ts`)*:
+     - Đổi `{ status: 401 }` sang `{ status: auth.statusCode || 401 }` tại 3 nhánh `!auth.authorized` (lệch scope/JWT `ADMIN` thường trả `403`, thiếu token vẫn trả `401`).
+  2. *Nhóm 2 (`scripts/check-rule10-secrets.cjs`)*:
+     - Viết lại thuần Node.js `fs` (bỏ `git grep`, bỏ qua `.git/`, `node_modules/`, `dist/`, `.wrangler/`), quét cả file untracked và chạy độc lập ngoài thư mục `.git` (đã xác minh `exit 0` trong thư mục sao chép không có `.git` và bắt `UNTRACKED_LEAK_EXIT=1` khi có file untracked vi phạm).
+  3. *Nhóm 3 (`functions/services/d1_service.ts`, `functions/services/mission_service.ts`)*:
+     - Bổ sung cột `admin_scopes TEXT NOT NULL DEFAULT ''` vào `members` và Migration `0062_member_admin_scopes_v1` (chạy lazy an toàn trong `ensureSchemaUpgrades`).
+     - Thêm `parseMemberAdminScopes` và siết `parseScopes` để chuỗi JSON sai định dạng / không phải mảng chuỗi fail-closed trả `[]` (`403`, không fallback tách chuỗi).
+  4. *Nhóm 4 (`functions/services/billing_service.ts`, `CHANGELOG.md`)*:
+     - Loại bỏ race `TOCTOU` giữa `global_billing_sweep` và scoped sweep: scoped sweep lấy lock `lockKey` trước rồi mới kiểm tra lại `global_billing_sweep` (nếu global đang giữ thì release `lockKey` ngay trong `finally` và trả `skippedBecauseLocked: true`), đồng thời global sweep chủ động bỏ qua các `seller_id`/`buyer_member_id` đang có lock scoped còn hiệu lực.
+     - Đính chính `"155 call site"` → `"149 call site"` ở `#513`.
+- **Kiểm thử & Đo lường thực tế (đo từ `docs/*.log`)**:
+  - `npm test` (`docs/test_full_check.log`, `16.148` B): **`exit 0` — 12/12 suite PASS** (`test:daily-billing 27/27 PASS` [+3 nhóm test `#25–#27`], `messaging 20/20`, `e2e-wrangler-messages 14/14`).
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.541` B): **`45/45 PASSED`**.
+  - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B): **`TOTAL_VIOLATIONS=0`, `RULE10_DONE`** (chạy sạch cả trong repo và thư mục không `.git`).
+  - `docs/tsc_full_check.log` (`254.683` B LF — `homepage_exit=0` + `full_tsc_exit=2`): tổng `1.652` lỗi cũ (**`0` lỗi mới**).
+  - `npm run build` (`docs/build_success.log`, `21.702` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `dist/_worker.js 7.29 MB`, `dist/ 69.81 MB`).
+
 ## [2026-11-29]
 
 ### 513. Khắc Phục 4 Nhóm Còn Lại Sau Kiểm Toán Billing SePay (`verifyAdminAuth` Scope Gate `403`, Máy Trạng Thái Thuê Bao & `ack-cut`, Lock Cho Scoped Sweep, Script Rule 10 & Đính Chính Số Log `#507–#510`) (29/11/2026)
@@ -16,7 +39,7 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
     - **Nhóm 4 (Docs & Script):** `docs/rule10_scan.log` chỉ còn `RULE10_DONE` (`12` B) không có script sinh log trong repo, và `#507–#510` vẫn ghi `241.211` B (CRLF) thay vì `239.404` B (blob LF thật).
 - **Giải pháp áp dụng (Solution)**:
   1. *Nhóm 1 — Phân quyền scope trong `verifyAdminAuth` (`functions/services/mission_service.ts`, `functions/api/admin/seller-sepay/index.ts`, `settings/index.ts`, `security-logs/index.ts`, `audit-log.ts`, `automation/*`, `homepage-sections.ts`)*:
-     - Bổ sung `ADMIN_DEFAULT_OPERATIONAL_SCOPES` (danh sách an toàn cho Admin vận hành qua 155 call site đã rà soát) và từ chối **`statusCode: 403`** cho JWT `ADMIN` thường (chưa có grant riêng) khi chạm các scope đặc quyền (`SELLER_SEPAY_MANAGE`, `API_KEYS_FULL`, `SYSTEM_SETTINGS_FULL`, `SYSTEM_SETTINGS_UPDATE`, `AUTOMATION_CENTER_FULL`, `SECURITY_LOGS_FULL`, `ADMIN_FULL`, hoặc scope mới ngoài allowlist) cũng như API Key hợp lệ thiếu scope. `SUPER_ADMIN` JWT, Master Secret và API Key đủ scope vẫn qua bình thường.
+     - Bổ sung `ADMIN_DEFAULT_OPERATIONAL_SCOPES` (danh sách an toàn cho Admin vận hành qua 149 call site đã rà soát) và từ chối **`statusCode: 403`** cho JWT `ADMIN` thường (chưa có grant riêng) khi chạm các scope đặc quyền (`SELLER_SEPAY_MANAGE`, `API_KEYS_FULL`, `SYSTEM_SETTINGS_FULL`, `SYSTEM_SETTINGS_UPDATE`, `AUTOMATION_CENTER_FULL`, `SECURITY_LOGS_FULL`, `ADMIN_FULL`, hoặc scope mới ngoài allowlist) cũng như API Key hợp lệ thiếu scope. `SUPER_ADMIN` JWT, Master Secret và API Key đủ scope vẫn qua bình thường.
   2. *Nhóm 2 — Máy trạng thái thuê bao & UI (`functions/services/billing_service.ts`, `functions/api/admin/seller-sepay/index.ts`, `functions/api/seller/billing/index.ts`, `AdminDailyBillingSubPanel.tsx`, `SellerDailyBillingManager.tsx`)*:
      - Chặn `HTTP 409` (`ALREADY_CANCELLED` / `INVALID_STATUS_TRANSITION`) mọi chuyển đổi rời khỏi `CANCELLED` hoặc sai chuyển tiếp; chỉ cho `PAUSED → ACTIVE` (và `ACTIVE | EXPIRING_SOON | OVERDUE_CUT_REQUIRED | SHOP_CONFIRMED_CUT → PAUSED | CANCELLED`), đặt `shop_cut_acknowledged_at = NULL` khi Admin mở lại `ACTIVE`.
      - Ràng buộc `acknowledgeShopCut` chỉ chấp nhận `status === 'OVERDUE_CUT_REQUIRED'` (`HTTP 409` cho trạng thái khác); cập nhật Admin UI không hiện nút Mở lại/Tạm dừng trên `CANCELLED` và Seller UI chỉ hiện nút `Xác nhận đã cắt` khi `status === 'OVERDUE_CUT_REQUIRED'`.
@@ -351,27 +374,5 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   - `tsc` (`docs/tsc_full_check.log`): `homepage_exit=0`, `tsconfig.json` tổng **`1.675` lỗi** (giảm `-3` so với `1.678` ở `bf678b3`, `0` lỗi mới, `TS6133=459`). Rule 10 (`docs/rule10_scan.log`): `TOTAL_VIOLATIONS=0`.
   - `npm run build` (`docs/build_success.log`): Thành công, Lean Guard Pre `5/5` + Post `4/4 PASS` (`SellerPortalApp 255.40 kB / 50.14 kB gzip`, `UniversalMallView 432.28 kB / 101.06 kB gzip`, `AdminApp 568.94 KB < 600 KB`, `_worker.js 6.95 MB <= 10.00 MB`, `dist/ 69.18 MB <= 85.00 MB`).
   - Kiểm thử trình duyệt thực tế (`1366×768`) trên Cloudflare Edge Worker + SQLite D1 cục bộ: `/seller` sau đăng nhập & reload soak 4 giây chỉ gọi đúng **`1` request `GET /api/seller`** (`0` lặp, `0` đơ, `0px` tràn ngang, `0` lỗi console); lưu Studio `PUT /api/seller` HTTP `200` (`shopee_flame` + thông báo ghim) đồng bộ tức thì sang `/gian-hang/demo-flagship-shop` & `/en/gian-hang/demo-flagship-shop` với `0` `{COUNT}`, `0` `CodeGame.Shop`, `0` ảnh vỡ (`brokenImagesCount=0`), `0` lỗi JS console và `0px` tràn ngang.
-
-### 494. Phân Hệ Admin Đổi Tên Sàn & Thương Hiệu (`BrandIdentityModule`), Đồng Bộ Nhãn Hiệu Toàn Sàn, Thương Hiệu AI (`aiBrandName`) & Đơn Vị Tiền Ví (`coreUnitName`) (28/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Triển khai trọn vẹn 4 mảnh theo kế hoạch đã duyệt (`ke_hoach_doi_ten_san_dong_bo_nhan_hieu_28_11.md`): tạo phân hệ nổi bật ngay trên Sidebar Admin (**Đổi Tên Sàn & Thương Hiệu** kèm **Live Preview 5 bề mặt** và phím tắt 1 chạm từ Tab 9 CMS), xây dựng nguồn chân lý duy nhất (SSOT) đồng bộ tức thì tên sàn, tên thương hiệu AI nội bộ (`Pine AI` → tùy biến), và tên đơn vị tiền ví (`Core` → `Xu`/`Point`/`Coin`/`Gem`...) trên toàn bộ Sàn Khách (`/` & `/en/`), Cổng Người Bán (`/seller` & `/en/seller`), Trang Quản Trị (`/admin`), SSR SEO/OG/JSON-LD, PWA `/manifest.json`, Preloader, Email OTP/Broadcast và Telegram Bot.
-- **Giải pháp áp dụng (Solution)**:
-  1. *Mảnh 1 — Backend Brand SSOT, API, SSR Zero-FOUC, Dynamic `/manifest.json`, Email & Telegram (`brand_service.ts`, `api/brand.ts`, `api/admin/brand.ts`, `sync-lite.ts`, `cache_service.ts`, `mission_service.ts`, `_worker.ts`, Email/Telegram/Escrow endpoints)*:
-     - Tạo SSOT `wcg_brand_identity_v1` trong D1 `system_settings` (gồm `brandName`, `shortName`, `brandBadge`, `sellerPortalName`, `adminPortalName`, `aiBrandName`, `coreUnitName`, `taglineVi/En`, `logoUrl`, `faviconUrl`, `copyrightHolder`, `autoDerive`), đồng bộ 2 chiều sang `wcg_admin_content_v4`, tự đổi tên Gian hàng chính hãng (`Official Store`), tăng `X-Catalog-Epoch` và xóa RAM/Edge cache ngay lập tức.
-     - Tạo `GET /api/brand` (công khai, `ETag` gắn `__BUILD_ID__` + `CatalogEpoch` chống `304` chéo bản build), `GET/PUT/POST /api/admin/brand` (bảo vệ bằng `BRAND_MANAGE`, hỗ trợ `reset: true`, ghi `logAdminAudit`), ghép `brandIdentity` vào `/api/sync-lite` (0 truy vấn D1 phụ, khóa `ETag`/`epochCacheKey` gắn `__BUILD_ID__`), phục vụ động `GET /manifest.json` (đã gỡ loại trừ `/manifest.json` khỏi `public/_routes.json`), lọc bản ghi kế thừa cũ (`CodeGame.Shop` + `/logo.png`) trong fallback `wcg_admin_content_v4` & `brandRuntime.ts`, và tiêm `window.__WCG_BRAND__` + `<title>` động cho `/`, `/en/`, `/seller`, `/en/seller`, `/admin` qua Worker Edge Cache gắn khóa `${buildTag}/${CatalogEpoch}` kèm `CDN-Cache-Control: no-store`.
-     - Thay toàn bộ tên sàn và đơn vị `"Core"` cứng trong Email OTP/Reset/Broadcast/Unsubscribe, Telegram Bot, và mô tả QR đơn hàng sang đọc động từ `getBrandIdentity()`.
-  2. *Mảnh 2 & 3 — Frontend Brand Runtime, `BrandContext`, `formatCore()`, Từ Điển Song Ngữ & Toàn Bộ Bề Mặt UI (`brandRuntime.ts`, `BrandContext.tsx`, `crossTabSync.ts`, `textUtils.ts`, `LanguageContext.tsx`, `index.html`, `dataService.ts`, `vi.json`, `en.json`, `th.json`, `UniversalMallView.tsx`, `CyberLoader.tsx`, `LanguageSeoHead.tsx`, Modals, Seller Portal & Admin Shell)*:
-     - Lưu cache cục bộ `pine_brand_identity_cache_v1` (tránh xung đột migration `wcg_*`), đồng bộ đa tab qua `BroadcastChannel` (`BRAND_UPDATED`), cập nhật `index.html` preloader chống FOUC.
-     - Nội suy tự động 10 biến thương hiệu (`{brandName}`, `{shortName}`, `{aiBrandName}`, `{coreUnit}`, `{sellerPortalName}`, `{adminPortalName}`...) ngay trong `LanguageContext` (`t()`, Proxy `t.section.key`, `tStatic()`) và cập nhật `formatCore()` (bao phủ 86 điểm gọi). Giữ nguyên cột D1, route `/pay-core`, enum `'CORE'` và chuỗi tiếng Anh `"6 Core Pillars of Our Architecture"`.
-     - Quét và gỡ sạch toàn bộ thương hiệu cũ (`Codegame Mall`, `Shop Code Game`, `CODEGAME.SHOP`, `CODE GAME`) trên toàn bộ UI Khách, Modal, Cổng Người Bán và Vỏ Admin.
-  3. *Mảnh 4 — Module Admin `BrandIdentityModule.tsx`, Phím Tắt CMS Tab 9, Quyền API Rule 8 & Kiểm Thử Hồi Quy (`BrandIdentityModule.tsx`, `AdminSidebar.tsx`, `AdminApp.tsx`, `ContentCMSModule.tsx`, `ApiKeysModule.tsx`, `check-hardcoded-i18n.cjs`, `test_brand_identity_sync.ts`)*:
-     - Xây dựng `BrandIdentityModule.tsx` tải lười (`React.lazy()`, `30.95 kB` / `5.87 kB` gzip), 100% song ngữ VI/EN (`86` khóa `brandIdentity.*` đối xứng + chuẩn hóa song ngữ `ImageUploadInput.tsx`), bảng phạm vi 7 kênh chuẩn Rule 9 `table-fixed w-full`, gợi ý nhanh `Core`/`Xu`/`Point`/`Coin`/`Gem`, và khung **Live Preview 5 bề mặt** dính cuộn (`overflow-x-clip`). Sửa lỗi ẩn badge chuỗi (`item.badge > 0`) trong `AdminSidebar.tsx` để hiện nhãn `BRAND`/`VI+EN` và giữ nút `AdminTopbar` gọn 1 dòng tại `1366px`.
-     - Gắn mục riêng trên Sidebar Admin (`#/brand-identity` kèm nhãn `BRAND`), thêm banner lối tắt 1 chạm ở Tab 9 CMS, đăng ký quyền `BRAND_MANAGE` vào `ALL_API_SCOPES` + mẫu cURL (Rule 8), thêm vào `IN_SCOPE_UI_FILES` (`30` tệp) và bộ test `test_brand_identity_sync.ts` (`10/10 PASS`, nối vào `npm test`).
-- **Kiểm thử & Đo lường thực tế**:
-  - `npm test` (`docs/test_full_check.log`): **`311/311 PASS`** (`8` bộ test, thêm `12/12` ở `test_brand_identity_sync.ts`).
-  - Đo độ trễ đồng bộ E2E trên Edge Worker + SQLite D1 (`13/13 PASS` — `PUT /api/admin/brand` đổi sang `NovaX Hyper Mall` / `NovaX AI` / `Xu` hết **`59.15 ms`** → `reset: true` hết **`25.94 ms`**): `GET /api/brand` **`6.99 ms`** (`304`: `5.98 ms`), `GET /manifest.json` **`6.69 ms`**, SSR VI `/` **`12.48 ms`**, SSR `/seller` **`13.37 ms`**, SSR EN `/en/` **`13.64 ms`**, SSR `/admin` **`13.73 ms`**, `GET /api/sync-lite` **`21.88 ms`** (tất cả cập nhật tức thì ở request kế tiếp nhờ khóa `${buildTag}/${CatalogEpoch}`).
-  - Đối xứng từ điển `vi.json` / `en.json`: **`2.790 / 2.790`** khóa lá (`0` lệch; `th.json`: `238` khóa). `npm run check:i18n` (`docs/i18n_full_check.log`): **`30/30 PASSED`** (`0` vi phạm, gồm `BrandIdentityModule.tsx`). Quét toàn sàn `--all` trên `126` `.tsx` (`docs/check_hardcoded_i18n_all.log`): **`2.892`** (giảm `-3` so với `2.895` ở `6588932` nhờ chuẩn hóa song ngữ `ImageUploadInput.tsx`).
-  - `tsc` (`docs/tsc_full_check.log`): `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `tsconfig.json` `full_tsc_exit=2`, tổng **`1.678` lỗi** (giảm `11` lỗi so với `1.689` ở `6588932`, `0` lỗi mới ở toàn bộ file tạo/sửa, `TS6133=466`). Rule 10 (`docs/rule10_scan.log`): `TOTAL_VIOLATIONS=0`.
-  - `npm run build` (`docs/build_success.log`): Thành công, Lean Guard Pre `5/5` + Post `4/4 PASS` (`BrandIdentityModule 30.95 kB / 5.87 kB gzip`, `UniversalMallView 414.64 kB`, `AdminApp 568.75 KB < 600 KB`, `_worker.js 6.92 MB <= 10.00 MB`, `dist/ 69.09 MB <= 85.00 MB`).
 
 ## [2026-11-26]

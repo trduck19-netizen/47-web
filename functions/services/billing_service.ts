@@ -1177,24 +1177,6 @@ export async function evaluateAndSweepBillingState(
         : `buyer_billing_sweep:${scope?.buyerMemberId}`;
   let activeLockToken = '';
 
-  if (!isGlobalSweep) {
-    const globalHeld = await db
-      .prepare("SELECT 1 FROM billing_sweep_locks WHERE lock_key = 'global_billing_sweep' AND expires_at > ? LIMIT 1")
-      .bind(nowIso)
-      .first<any>()
-      .catch(() => null);
-    if (globalHeld) {
-      return {
-        sweptSubscriptions: 0,
-        createdCycles: 0,
-        remindedCycles: 0,
-        overdueCutAlertsSent: 0,
-        autoVerifiedByApi: 0,
-        skippedBecauseLocked: true,
-      };
-    }
-  }
-
   const lock = await acquireBillingSweepLock(db, lockKey, 55, nowMs);
   if (!lock.acquired) {
     return {
@@ -1209,6 +1191,49 @@ export async function evaluateAndSweepBillingState(
   activeLockToken = lock.ownerToken;
 
   try {
+    // Re-check global lock AFTER acquiring scoped lock to avoid TOCTOU overlap
+    // (finally block always releases activeLockToken if we yield to global sweep).
+    if (!isGlobalSweep) {
+      const globalHeld = await db
+        .prepare("SELECT 1 FROM billing_sweep_locks WHERE lock_key = 'global_billing_sweep' AND expires_at > ? LIMIT 1")
+        .bind(nowIso)
+        .first<any>()
+        .catch(() => null);
+      if (globalHeld) {
+        return {
+          sweptSubscriptions: 0,
+          createdCycles: 0,
+          remindedCycles: 0,
+          overdueCutAlertsSent: 0,
+          autoVerifiedByApi: 0,
+          skippedBecauseLocked: true,
+        };
+      }
+    }
+
+    // Conversely, when global sweep runs, skip any seller/buyer currently locked by an active scoped sweep
+    const activeLockedSellers = new Set<string>();
+    const activeLockedBuyers = new Set<string>();
+    if (isGlobalSweep) {
+      const scopedLocksRes = await db
+        .prepare("SELECT lock_key FROM billing_sweep_locks WHERE lock_key != 'global_billing_sweep' AND expires_at > ?")
+        .bind(nowIso)
+        .all<{ lock_key: string }>()
+        .catch(() => ({ results: [] }));
+      for (const row of scopedLocksRes?.results || []) {
+        const lk = String(row.lock_key || '');
+        if (lk.startsWith('seller_billing_sweep:')) {
+          activeLockedSellers.add(lk.slice('seller_billing_sweep:'.length));
+        } else if (lk.startsWith('buyer_billing_sweep:')) {
+          activeLockedBuyers.add(lk.slice('buyer_billing_sweep:'.length));
+        } else if (lk.startsWith('scoped_billing_sweep:')) {
+          const rest = lk.slice('scoped_billing_sweep:'.length);
+          const sepIdx = rest.indexOf(':');
+          if (sepIdx > 0) activeLockedSellers.add(rest.slice(0, sepIdx));
+        }
+      }
+    }
+
     const whereParts = [`status IN ('ACTIVE', 'EXPIRING_SOON')`];
     const binds: any[] = [];
     if (scope?.sellerId) {
@@ -1235,6 +1260,9 @@ export async function evaluateAndSweepBillingState(
     const checkedGatewaySellers = new Set<string>();
 
     for (const sub of subs) {
+      if (isGlobalSweep && (activeLockedSellers.has(sub.seller_id) || activeLockedBuyers.has(sub.buyer_member_id))) {
+        continue;
+      }
       // 1. Check Direct SePay health for Shop (with cooldown)
       if (!checkedGatewaySellers.has(sub.seller_id)) {
         checkedGatewaySellers.add(sub.seller_id);

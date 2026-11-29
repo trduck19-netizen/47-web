@@ -91,17 +91,52 @@ const MASTER_SYSTEM_KEYS: string[] = [];
 export function parseScopes(scopeStr: string | undefined | null): string[] {
   if (!scopeStr) return [];
   const clean = String(scopeStr).trim();
-  if (clean.startsWith('[') && clean.endsWith(']')) {
+  if (!clean) return [];
+  if (clean.startsWith('[') || clean.startsWith('{')) {
     try {
       const parsed = JSON.parse(clean);
-      if (Array.isArray(parsed)) return parsed.map((s) => String(s).toUpperCase().trim()).filter(Boolean);
-    } catch {}
+      if (Array.isArray(parsed)) {
+        return parsed.map((s) => String(s).toUpperCase().trim()).filter(Boolean);
+      }
+      return [];
+    } catch {
+      return [];
+    }
   }
   return clean
     .toUpperCase()
     .split(/[,\s]+/)
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+/**
+ * Strictly parse per-member `admin_scopes` JSON array (or safe bare scope token).
+ * Any malformed JSON/bracket/quote payload fails closed by returning [].
+ */
+export function parseMemberAdminScopes(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.map((s) => String(s).toUpperCase().trim()).filter(Boolean);
+  }
+  if (!raw) return [];
+  const clean = String(raw).trim();
+  if (!clean) return [];
+  if (clean.startsWith('[') || clean.startsWith('{') || clean.includes('[') || clean.includes(']') || clean.includes('"')) {
+    try {
+      const parsed = JSON.parse(clean);
+      if (Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')) {
+        return parsed.map((s) => s.toUpperCase().trim()).filter(Boolean);
+      }
+    } catch {
+      return [];
+    }
+    return [];
+  }
+  return clean
+    .toUpperCase()
+    .split(/[,\s]+/)
+    .map((s) => s.trim())
+    .filter((s) => /^[A-Z0-9_*]+$/.test(s));
 }
 
 /**
@@ -413,7 +448,8 @@ export async function verifyAdminAuth(
           const isSuperAdmin = roleUpper === 'SUPER_ADMIN';
           if (!isSuperAdmin) {
             const memberScopesRaw = member.admin_scopes || member.permissions_json || member.permissions || '';
-            const hasExplicitGrant = Boolean(memberScopesRaw && hasScope(String(memberScopesRaw), targetScope));
+            const explicitMemberScopes = parseMemberAdminScopes(memberScopesRaw);
+            const hasExplicitGrant = explicitMemberScopes.some((s) => hasScope(s, targetScope));
             const isOperationalAllowed = ADMIN_DEFAULT_OPERATIONAL_SCOPES.has(targetScope);
             if (!hasExplicitGrant && !isOperationalAllowed) {
               return {

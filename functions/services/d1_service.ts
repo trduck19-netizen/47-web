@@ -226,6 +226,7 @@ CREATE TABLE IF NOT EXISTS members (
   salt TEXT,
   password_hash TEXT,
   avatar_url TEXT,
+  admin_scopes TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -4589,6 +4590,16 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     }
   } catch (err: any) {
     console.warn('[Migration 0061_billing_cycle_uniqueness_and_lock_v1 error]', err?.message);
+  }
+
+  // Migration 0062: Per-account ADMIN scopes grant column (JSON array, fail-closed on empty/malformed)
+  try {
+    if (!appliedMigSet.has('0062_member_admin_scopes_v1')) {
+      await db.prepare("ALTER TABLE members ADD COLUMN admin_scopes TEXT NOT NULL DEFAULT '';").run().catch(() => {});
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0062_member_admin_scopes_v1');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0062_member_admin_scopes_v1 error]', err?.message);
   }
 
   if (

@@ -25,6 +25,9 @@ import { onRequestPost as sellerMultiOrderPost } from '../../functions/api/selle
 import { onRequestPost as sellerPayCorePost } from '../../functions/api/seller-orders/multi/[id]/pay-core';
 import { onRequestGet as syncLiteGet } from '../../functions/api/sync-lite';
 import { handleAdminSellerSepayRequest } from '../../functions/api/admin/seller-sepay/index';
+import { onRequestPost as aiGenerateImagePost } from '../../functions/api/admin/homepage-sections/ai-generate-image';
+import { onRequestPost as aiSuggestPost } from '../../functions/api/admin/homepage-sections/ai-suggest';
+import { onRequestPost as uploadHomepageImagePost } from '../../functions/api/admin/homepage-sections/upload-image';
 import { verifyAdminAuth } from '../../functions/services/mission_service';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1319,6 +1322,108 @@ async function main() {
         chatAlertCount: 1,
         webhookLogCount: 1,
         cutWebhookCount: 1,
+      }
+    );
+
+    // 25. Nhóm 1 (#514) — 3 SYSTEM_SETTINGS_UPDATE routes return 403 on missing scope (ADMIN JWT / bad API Key) and 401 when unauthenticated
+    const hsAiGenUnauth = await aiGenerateImagePost({ request: new Request('https://admin-universal-mall.pages.dev/api/admin/homepage-sections/ai-generate-image', { method: 'POST', body: '{}' }), env } as any);
+    const hsAiSugUnauth = await aiSuggestPost({ request: new Request('https://admin-universal-mall.pages.dev/api/admin/homepage-sections/ai-suggest', { method: 'POST', body: '{}' }), env } as any);
+    const hsUploadUnauth = await uploadHomepageImagePost({ request: new Request('https://admin-universal-mall.pages.dev/api/admin/homepage-sections/upload-image', { method: 'POST', body: '{}' }), env } as any);
+
+    const hsAiGenAdmin = await aiGenerateImagePost({ request: new Request('https://admin-universal-mall.pages.dev/api/admin/homepage-sections/ai-generate-image', { method: 'POST', headers: { Authorization: `Bearer ${regularAdminToken}` }, body: '{}' }), env } as any);
+    const hsAiSugAdmin = await aiSuggestPost({ request: new Request('https://admin-universal-mall.pages.dev/api/admin/homepage-sections/ai-suggest', { method: 'POST', headers: { Authorization: `Bearer ${regularAdminToken}` }, body: '{}' }), env } as any);
+    const hsUploadAdmin = await uploadHomepageImagePost({ request: new Request('https://admin-universal-mall.pages.dev/api/admin/homepage-sections/upload-image', { method: 'POST', headers: { Authorization: `Bearer ${regularAdminToken}` }, body: '{}' }), env } as any);
+
+    const hsAiGenBadKey = await aiGenerateImagePost({ request: new Request('https://admin-universal-mall.pages.dev/api/admin/homepage-sections/ai-generate-image', { method: 'POST', headers: { 'X-Api-Key': apiKeyBadRaw }, body: '{}' }), env } as any);
+    const hsAiSugBadKey = await aiSuggestPost({ request: new Request('https://admin-universal-mall.pages.dev/api/admin/homepage-sections/ai-suggest', { method: 'POST', headers: { 'X-Api-Key': apiKeyBadRaw }, body: '{}' }), env } as any);
+    const hsUploadBadKey = await uploadHomepageImagePost({ request: new Request('https://admin-universal-mall.pages.dev/api/admin/homepage-sections/upload-image', { method: 'POST', headers: { 'X-Api-Key': apiKeyBadRaw }, body: '{}' }), env } as any);
+
+    check(
+      'homepage_ai_and_upload_routes_return_403_for_scope_missing_and_401_unauth',
+      {
+        unauthStatuses: [hsAiGenUnauth.status, hsAiSugUnauth.status, hsUploadUnauth.status],
+        regAdminStatuses: [hsAiGenAdmin.status, hsAiSugAdmin.status, hsUploadAdmin.status],
+        badKeyStatuses: [hsAiGenBadKey.status, hsAiSugBadKey.status, hsUploadBadKey.status],
+      },
+      {
+        unauthStatuses: [401, 401, 401],
+        regAdminStatuses: [403, 403, 403],
+        badKeyStatuses: [403, 403, 403],
+      }
+    );
+
+    // 26. Nhóm 3 (#514) — Migration 0062 adds members.admin_scopes; valid JSON array grants 200 while empty/malformed JSON fails closed (403, no crash)
+    const mig62Row = sqlite.prepare(`SELECT id FROM schema_migrations WHERE id = '0062_member_admin_scopes_v1'`).get() as any;
+    const memberCols = sqlite.prepare(`PRAGMA table_info(members)`).all() as Array<{ name: string }>;
+    const hasAdminScopesCol = memberCols.some((c) => c.name === 'admin_scopes');
+
+    const grantedAdminTok = await mintEdgeSessionToken('usr_admin_granted_62', jwtSecret);
+    sqlite.prepare(`INSERT INTO members (id, username, display_name, email, role, status, balance, session_token, admin_scopes, created_at, updated_at) VALUES ('usr_admin_granted_62', 'admin_grant_62', 'Admin Granted', 'grant62@example.com', 'ADMIN', 'ACTIVE', 0, ?, '["SELLER_SEPAY_MANAGE"]', ?, ?)`).run(grantedAdminTok, now, now);
+
+    const malformedAdminTok = await mintEdgeSessionToken('usr_admin_malformed_62', jwtSecret);
+    sqlite.prepare(`INSERT INTO members (id, username, display_name, email, role, status, balance, session_token, admin_scopes, created_at, updated_at) VALUES ('usr_admin_malformed_62', 'admin_bad_json_62', 'Admin Malformed', 'badjson62@example.com', 'ADMIN', 'ACTIVE', 0, ?, '["SELLER_SEPAY_MANAGE", broken', ?, ?)`).run(malformedAdminTok, now, now);
+
+    const objJsonAdminTok = await mintEdgeSessionToken('usr_admin_obj_62', jwtSecret);
+    sqlite.prepare(`INSERT INTO members (id, username, display_name, email, role, status, balance, session_token, admin_scopes, created_at, updated_at) VALUES ('usr_admin_obj_62', 'admin_obj_json_62', 'Admin Obj', 'objjson62@example.com', 'ADMIN', 'ACTIVE', 0, ?, '{"SELLER_SEPAY_MANAGE":true}', ?, ?)`).run(objJsonAdminTok, now, now);
+
+    const grantGetRes = await handleAdminSellerSepayRequest(
+      { request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing', { headers: { Authorization: `Bearer ${grantedAdminTok}` } }), env },
+      ['billing']
+    );
+    const malformedGetRes = await handleAdminSellerSepayRequest(
+      { request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing', { headers: { Authorization: `Bearer ${malformedAdminTok}` } }), env },
+      ['billing']
+    );
+    const objJsonGetRes = await handleAdminSellerSepayRequest(
+      { request: new Request('https://admin-universal-mall.pages.dev/api/admin/seller-sepay/billing', { headers: { Authorization: `Bearer ${objJsonAdminTok}` } }), env },
+      ['billing']
+    );
+
+    check(
+      'member_admin_scopes_migration_grant_and_malformed_json_fail_closed',
+      {
+        mig62Applied: Boolean(mig62Row?.id),
+        hasAdminScopesCol,
+        grantedAdminStatus: grantGetRes.status,
+        noGrantAdminStatus: regAdminGetRes.status,
+        malformedJsonAdminStatus: malformedGetRes.status,
+        objJsonAdminStatus: objJsonGetRes.status,
+      },
+      {
+        mig62Applied: true,
+        hasAdminScopesCol: true,
+        grantedAdminStatus: 200,
+        noGrantAdminStatus: 403,
+        malformedJsonAdminStatus: 403,
+        objJsonAdminStatus: 403,
+      }
+    );
+
+    // 27. Nhóm 4 (#514) — Atomic global-vs-scoped lock mutual exclusion: scoped yields cleanly & releases its lock when global holds lock, and global skips sellers locked by active scoped sweep
+    const globalHeld27 = await acquireBillingSweepLock(db, 'global_billing_sweep', 60);
+    const scopedYieldedRes = await evaluateAndSweepBillingState(db, envSlowConc, { sellerId: 'sel_lock_conc' });
+    const orphanedScopedLock = sqlite.prepare(`SELECT lock_key FROM billing_sweep_locks WHERE lock_key = 'seller_billing_sweep:sel_lock_conc' AND expires_at > ?`).get(new Date().toISOString()) as any;
+    await releaseBillingSweepLock(db, 'global_billing_sweep', globalHeld27.ownerToken);
+
+    // Conversely, hold scoped lock for sel_lock_conc and reset subscription back to ACTIVE + PENDING past due, then run global sweep -> must skip sel_lock_conc
+    sqlite.prepare(`UPDATE seller_billing_subscriptions SET status = 'ACTIVE' WHERE id = ?`).run(concLockSub.subscriptionId);
+    sqlite.prepare(`UPDATE seller_billing_cycles SET status = 'PENDING', cut_alert_sent_at = NULL WHERE subscription_id = ?`).run(concLockSub.subscriptionId);
+    const scopedHeld27 = await acquireBillingSweepLock(db, 'seller_billing_sweep:sel_lock_conc', 60);
+    const globalWhileScopedHeld = await evaluateAndSweepBillingState(db, envSlowConc);
+    const subAfterSkippedGlobal = sqlite.prepare(`SELECT status FROM seller_billing_subscriptions WHERE id = ?`).get(concLockSub.subscriptionId) as any;
+    await releaseBillingSweepLock(db, 'seller_billing_sweep:sel_lock_conc', scopedHeld27.ownerToken);
+
+    check(
+      'global_and_scoped_sweep_locks_are_mutually_safe',
+      {
+        scopedSkippedWhenGlobalHeld: scopedYieldedRes.skippedBecauseLocked === true,
+        scopedLockReleasedOnYield: !orphanedScopedLock,
+        globalSkippedLockedSellerSub: globalWhileScopedHeld.skippedBecauseLocked !== true && subAfterSkippedGlobal?.status === 'ACTIVE',
+      },
+      {
+        scopedSkippedWhenGlobalHeld: true,
+        scopedLockReleasedOnYield: true,
+        globalSkippedLockedSellerSub: true,
       }
     );
 
