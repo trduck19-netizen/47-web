@@ -5,6 +5,7 @@ import {
   ensureBillingSchemaReady,
   getSellerBillingAlertSettings,
   getSellerBillingOverview,
+  resumeSellerBillingSubscription,
   updateSellerBillingAlertSettings,
   verifyCycleWithSepayApi,
 } from '../../../services/billing_service';
@@ -121,23 +122,11 @@ export async function handleSellerBillingRequest(
 
     // POST /api/seller/billing/subscriptions/:id/resume
     if (method === 'POST' && seg0 === 'subscriptions' && seg1 && seg2 === 'resume') {
-      const nowIso = new Date().toISOString();
-      const sub = await env.DB
-        .prepare('SELECT id, interval_hours FROM seller_billing_subscriptions WHERE id = ? AND seller_id = ? LIMIT 1')
-        .bind(seg1, sellerId)
-        .first<{ id: string; interval_hours: number }>();
-      if (!sub) return jsonRes({ success: false, error: 'Không tìm thấy thuê bao.' }, 404);
-      const nextEnd = new Date(Date.now() + Math.max(1, Number(sub.interval_hours || 24)) * 3600 * 1000).toISOString();
-      await env.DB
-        .prepare(`
-          UPDATE seller_billing_subscriptions
-          SET status = 'ACTIVE', current_period_start = ?, current_period_end = ?, next_due_at = ?,
-              overdue_since = NULL, shop_cut_acknowledged_at = NULL, updated_at = ?
-          WHERE id = ? AND seller_id = ?
-        `)
-        .bind(nowIso, nextEnd, nextEnd, nowIso, seg1, sellerId)
-        .run();
-      return jsonRes({ success: true, next_due_at: nextEnd });
+      const res = await resumeSellerBillingSubscription(env.DB, sellerId, seg1);
+      if (!res.ok) {
+        return jsonRes({ success: false, code: res.code, error: res.error }, res.httpStatus);
+      }
+      return jsonRes({ success: true, status: res.status, next_due_at: res.next_due_at });
     }
 
     // POST /api/seller/billing/subscriptions/:id/verify-sepay

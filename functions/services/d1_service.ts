@@ -4536,6 +4536,61 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0060_seller_daily_billing_v1 error]', err?.message);
   }
 
+  try {
+    if (!appliedMigSet.has('0061_billing_cycle_uniqueness_and_lock_v1')) {
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS billing_sweep_locks (
+          lock_key TEXT PRIMARY KEY,
+          owner_token TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+      `).run();
+
+      // Deduplicate any historical conflicting cycle_no or multiple PENDING cycles before unique index creation
+      await db.prepare(`
+        DELETE FROM seller_billing_cycles
+        WHERE id IN (
+          SELECT c1.id
+          FROM seller_billing_cycles c1
+          JOIN seller_billing_cycles c2
+            ON c1.subscription_id = c2.subscription_id
+           AND c1.cycle_no = c2.cycle_no
+           AND c1.id <> c2.id
+          WHERE (CASE WHEN c2.status = 'PAID' THEN 1 ELSE 0 END) > (CASE WHEN c1.status = 'PAID' THEN 1 ELSE 0 END)
+             OR (
+               (CASE WHEN c2.status = 'PAID' THEN 1 ELSE 0 END) = (CASE WHEN c1.status = 'PAID' THEN 1 ELSE 0 END)
+               AND c1.rowid < c2.rowid
+             )
+        );
+      `).run().catch(() => {});
+
+      await db.prepare(`
+        UPDATE seller_billing_cycles
+        SET status = 'WAIVED', updated_at = datetime('now')
+        WHERE status = 'PENDING'
+          AND id NOT IN (
+            SELECT c.id FROM (
+              SELECT subscription_id, MAX(cycle_no) AS max_no
+              FROM seller_billing_cycles
+              WHERE status = 'PENDING'
+              GROUP BY subscription_id
+            ) best
+            JOIN seller_billing_cycles c
+              ON c.subscription_id = best.subscription_id
+             AND c.cycle_no = best.max_no
+             AND c.status = 'PENDING'
+          );
+      `).run().catch(() => {});
+
+      await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS uq_sbc_sub_cycle_no ON seller_billing_cycles(subscription_id, cycle_no);').run();
+      await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS uq_sbc_sub_one_pending ON seller_billing_cycles(subscription_id) WHERE status = 'PENDING';").run();
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0061_billing_cycle_uniqueness_and_lock_v1');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0061_billing_cycle_uniqueness_and_lock_v1 error]', err?.message);
+  }
+
   if (
     appliedMigSet.has('core_subschemas_v1') &&
     appliedMigSet.has('0054_seller_storefront_branding_v1') &&

@@ -1,3 +1,191 @@
+=== SECTION 1: npx tsc -p tsconfig.homepage.json --noEmit --listFiles === 
+UTC: 2026-11-29T13:28:53.0246352Z 
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es5.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2016.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.dom.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.dom.iterable.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.core.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.collection.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.generator.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.iterable.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.promise.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.proxy.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.reflect.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.symbol.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.symbol.wellknown.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2016.array.include.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2016.intl.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.arraybuffer.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.date.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.object.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.sharedmemory.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.string.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.intl.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.typedarrays.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.asyncgenerator.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.asynciterable.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.intl.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.promise.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.regexp.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.array.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.object.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.string.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.symbol.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.intl.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.bigint.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.date.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.promise.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.sharedmemory.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.string.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.symbol.wellknown.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.intl.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.number.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.decorators.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.decorators.legacy.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/react/global.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/csstype/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/prop-types/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/react/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/react/jsx-runtime.d.ts
+C:/4 Antigravity all/47 web da nganh/src/locales/vi.json
+C:/4 Antigravity all/47 web da nganh/src/locales/en.json
+C:/4 Antigravity all/47 web da nganh/src/config/homepageSections.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/lucide-react/dist/lucide-react.d.ts
+C:/4 Antigravity all/47 web da nganh/src/locales/th.json
+C:/4 Antigravity all/47 web da nganh/src/i18n/config.ts
+C:/4 Antigravity all/47 web da nganh/src/utils/formatUtils.ts
+C:/4 Antigravity all/47 web da nganh/src/utils/brandRuntime.ts
+C:/4 Antigravity all/47 web da nganh/src/context/LanguageContext.tsx
+C:/4 Antigravity all/47 web da nganh/src/services/homepageSectionsService.ts
+C:/4 Antigravity all/47 web da nganh/src/utils/clientImageCompressor.ts
+C:/4 Antigravity all/47 web da nganh/src/admin/modules/HomepageSectionsModule.tsx
+C:/4 Antigravity all/47 web da nganh/node_modules/@babel/types/lib/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/babel__generator/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@babel/parser/typings/babel-parser.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/babel__template/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/babel__traverse/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/babel__core/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/bcryptjs/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/canvas-confetti/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/estree/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/compatibility/disposable.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/compatibility/indexable.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/compatibility/iterators.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/compatibility/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/globals.typedarray.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/buffer.buffer.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/globals.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/abortcontroller.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/domexception.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/events.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/header.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/readable.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/file.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/fetch.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/formdata.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/connector.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/client.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/errors.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/dispatcher.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/global-dispatcher.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/global-origin.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/pool-stats.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/pool.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/handlers.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/balanced-pool.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/agent.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-interceptor.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-agent.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-client.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-pool.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-errors.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/proxy-agent.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/env-http-proxy-agent.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/retry-handler.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/retry-agent.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/api.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/interceptors.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/util.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/cookies.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/patch.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/websocket.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/eventsource.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/filereader.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/diagnostics-channel.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/content-type.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/cache.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/fetch.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/navigator.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/storage.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/streams.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/assert.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/assert/strict.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/async_hooks.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/buffer.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/child_process.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/cluster.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/console.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/constants.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/crypto.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/dgram.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/diagnostics_channel.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/dns.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/dns/promises.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/domain.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/events.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/fs.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/fs/promises.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/http.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/http2.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/https.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/inspector.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/inspector.generated.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/module.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/net.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/os.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/path.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/perf_hooks.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/process.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/punycode.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/querystring.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/readline.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/readline/promises.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/repl.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/sea.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/sqlite.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/stream.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/stream/promises.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/stream/consumers.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/stream/web.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/string_decoder.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/test.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/timers.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/timers/promises.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/tls.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/trace_events.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/tty.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/url.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/util.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/v8.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/vm.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/wasi.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/worker_threads.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/zlib.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/fs-extra/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/qrcode/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/react-dom/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/slice-ansi/index.d.ts
+homepage_exit=0 
+ 
+=== SECTION 2: npx tsc -p tsconfig.json --noEmit === 
+UTC: 2026-11-29T13:28:53.0246352Z 
 functions/_worker.ts(25,1): error TS6133: 'adminMigrateApi' is declared but its value is never read.
 functions/_worker.ts(550,65): error TS2345: Argument of type 'Env' is not assignable to parameter of type '{ [key: string]: any; DB: D1Database; }'.
   Types of property 'DB' are incompatible.
@@ -391,21 +579,21 @@ functions/data/compact_seed_news.ts(219,5): error TS2353: Object literal may onl
 functions/data/compact_seed_news.ts(253,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(286,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(319,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
-functions/services/d1_service.ts(5438,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
+functions/services/d1_service.ts(5493,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
   Property 'success' is missing in type '{ results: any[]; }' but required in type 'D1Result<any>'.
-functions/services/d1_service.ts(6680,19): error TS2339: Property 'forEach' does not exist on type 'never'.
-functions/services/d1_service.ts(6758,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
-functions/services/d1_service.ts(6833,24): error TS2304: Cannot find name 'clm'.
-functions/services/d1_service.ts(6834,22): error TS2304: Cannot find name 'tot'.
-functions/services/d1_service.ts(6835,26): error TS2304: Cannot find name 'coverUrl'.
-functions/services/d1_service.ts(6836,24): error TS2304: Cannot find name 'iconUrl'.
-functions/services/d1_service.ts(6837,22): error TS2304: Cannot find name 'desc'.
-functions/services/d1_service.ts(6838,18): error TS2304: Cannot find name 'rew'.
-functions/services/d1_service.ts(6839,21): error TS2304: Cannot find name 'startTime'.
-functions/services/d1_service.ts(6840,19): error TS2304: Cannot find name 'endTime'.
-functions/services/d1_service.ts(7344,3): error TS6133: 'db' is declared but its value is never read.
-functions/services/d1_service.ts(7345,3): error TS6133: 'aggregates' is declared but its value is never read.
-functions/services/d1_service.ts(7346,3): error TS6133: 'events' is declared but its value is never read.
+functions/services/d1_service.ts(6735,19): error TS2339: Property 'forEach' does not exist on type 'never'.
+functions/services/d1_service.ts(6813,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
+functions/services/d1_service.ts(6888,24): error TS2304: Cannot find name 'clm'.
+functions/services/d1_service.ts(6889,22): error TS2304: Cannot find name 'tot'.
+functions/services/d1_service.ts(6890,26): error TS2304: Cannot find name 'coverUrl'.
+functions/services/d1_service.ts(6891,24): error TS2304: Cannot find name 'iconUrl'.
+functions/services/d1_service.ts(6892,22): error TS2304: Cannot find name 'desc'.
+functions/services/d1_service.ts(6893,18): error TS2304: Cannot find name 'rew'.
+functions/services/d1_service.ts(6894,21): error TS2304: Cannot find name 'startTime'.
+functions/services/d1_service.ts(6895,19): error TS2304: Cannot find name 'endTime'.
+functions/services/d1_service.ts(7399,3): error TS6133: 'db' is declared but its value is never read.
+functions/services/d1_service.ts(7400,3): error TS6133: 'aggregates' is declared but its value is never read.
+functions/services/d1_service.ts(7401,3): error TS6133: 'events' is declared but its value is never read.
 functions/services/giveaway_simulation_service.ts(1,28): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
 functions/services/giveaway_simulation_service.ts(265,112): error TS7006: Parameter 'e' implicitly has an 'any' type.
 functions/services/google_auth_service.ts(6,29): error TS6133: 'getSigningSecret' is declared but its value is never read.
@@ -1805,3 +1993,4 @@ src/utils/productPackageUtils.ts(501,58): error TS2367: This comparison appears 
 src/utils/productPackageUtils.ts(501,82): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'string' have no overlap.
 src/utils/productPackageUtils.ts(501,113): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
 src/utils/productPackageUtils.ts(510,9): error TS2353: Object literal may only specify known properties, and 'status' does not exist in type 'GiveawayCampaign'.
+full_tsc_exit=2

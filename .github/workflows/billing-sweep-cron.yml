@@ -1,0 +1,25 @@
+name: Daily Billing Sweep Cron
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger Cloudflare Pages billing-sweep cron endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ] || [ ${#CRON_SECRET} -lt 16 ]; then
+            echo "Notice: CRON_SECRET GitHub Secret is not configured (>= 16 chars required)."
+            echo "Set CRON_SECRET in Repository Settings -> Secrets and variables -> Actions to match Cloudflare Pages env."
+            exit 0
+          fi
+          curl -fsS --max-time 25 --connect-timeout 10 \
+            -X POST "https://universal-mall-shop.pages.dev/api/cron/billing-sweep" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json"

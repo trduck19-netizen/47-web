@@ -468,17 +468,7 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
                           >
                             {t('sellerBilling.verifySepayBtn')}
                           </button>
-                          {sub.status !== 'SHOP_CONFIRMED_CUT' ? (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleAckCut(sub.id)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold cursor-pointer disabled:opacity-50"
-                            >
-                              <Scissors className="w-2.5 h-2.5" />
-                              <span>{t('sellerBilling.ackCutBtn')}</span>
-                            </button>
-                          ) : (
+                          {(sub.status === 'SHOP_CONFIRMED_CUT' || sub.status === 'OVERDUE_CUT_REQUIRED' || sub.status === 'PAUSED') && (
                             <button
                               type="button"
                               disabled={isBusy}
@@ -487,6 +477,17 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
                             >
                               <Play className="w-2.5 h-2.5" />
                               <span>{t('sellerBilling.resumeBtn')}</span>
+                            </button>
+                          )}
+                          {(sub.status === 'ACTIVE' || sub.status === 'EXPIRING_SOON' || sub.status === 'OVERDUE_CUT_REQUIRED') && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleAckCut(sub.id)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold cursor-pointer disabled:opacity-50"
+                            >
+                              <Scissors className="w-2.5 h-2.5" />
+                              <span>{t('sellerBilling.ackCutBtn')}</span>
                             </button>
                           )}
                         </div>

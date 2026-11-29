@@ -7,6 +7,25 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-11-29]
 
+### 512. Khắc Phục Toàn Diện Nhóm 2, 3, 4, 5 & Lỗi Trả Muộn Kỳ Cũ (`billing.*` Auto-Upgrade Webhook Mặc Định, Chặn `409` Resume, Migration `0061` Chống Trùng Chu Kỳ + Lock Quét + GitHub Cron, Giữ Hạn Kỳ Mới Khi Trả Muộn Memo Cũ & Chuẩn Hóa Log `tsc_full_check.log`) (29/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Thực hiện kế hoạch `#512` đã duyệt (`ke_hoach_khac_phuc_toan_dien_nhom_2_3_4_5_va_tra_muon_29_11.md`) để xử lý triệt để 4 nhóm tồn đọng kiểm toán và lỗi trả muộn kỳ cũ làm lệch `next_due_at`:
+    - Nhóm 2: Shop tạo sẵn webhook mặc định `["order.paid"]` nhưng chưa từng bấm lưu cài đặt `#/billing` vẫn chưa được nâng cấp `'billing.*'`.
+    - Nhóm 3: `POST /api/seller/billing/subscriptions/:id/resume` không kiểm tra trạng thái, cho phép bấm trên thuê bao `ACTIVE` để gia hạn miễn phí 1 chu kỳ.
+    - Nhóm 4: Thiếu `UNIQUE(subscription_id, cycle_no)`, thiếu ràng buộc chỉ 1 chu kỳ `PENDING`, thiếu lock khi quét đồng thời và chưa có lịch cron trong repo.
+    - Lỗi mới: Trả muộn kỳ cũ bằng `memo` cũ (`settleSubscriptionCycleFromSepay`) ghi đè `next_due_at` vượt qua kỳ `PENDING`/`OVERDUE` mới hơn hoặc mở khóa `ACTIVE` dù còn kỳ quá hạn.
+    - Nhóm 5 & Đính chính Rule 14 Chốt Chặn 2/3: Blob LF thực của `docs/tsc_full_check.log` tại `#509/#510` trên Git là **`239.404` B** (không phải `241.211` B kích thước CRLF Windows) và trước đó thiếu phần `tsconfig.homepage.json --noEmit --listFiles` + `full_tsc_exit=`.
+- **Giải pháp áp dụng (Solution)**:
+  1. *Nhóm 2 (`functions/services/billing_service.ts`)*: Thêm `ensureDefaultShopWebhooksSubscribedToBilling(db, sellerId, explicitWebhookIds?)` gọi tại cả `validateProductBillingConfig` (khi bật `billing_mode !== 'ONE_TIME'`) và `dispatchBillingAlert` (khi `channels.webhook` bật và `webhook_ids` rỗng), tự nâng cấp webhook mặc định `['order.paid']` sang `['order.paid', 'billing.*']` nhưng tôn trọng danh sách sự kiện tùy chỉnh của Shop.
+  2. *Nhóm 3 (`functions/services/billing_service.ts`, `functions/api/seller/billing/index.ts`, `src/components/seller/SellerDailyBillingManager.tsx`)*: Tạo `resumeSellerBillingSubscription` chặn `409 Conflict` (`ALREADY_ACTIVE` / `ALREADY_CANCELLED`) với `ACTIVE` / `EXPIRING_SOON` / `CANCELLED`; khi mở lại từ `PAUSED` / `OVERDUE_CUT_REQUIRED` / `SHOP_CONFIRMED_CUT`, chuyển kỳ `OVERDUE` cũ thành `WAIVED` và bảo toàn nguyên `next_due_at` tương lai nếu còn (UI đồng bộ ẩn nút Mở lại khi `ACTIVE`/`EXPIRING_SOON`/`CANCELLED`).
+  3. *Nhóm 4 (`functions/services/d1_service.ts`, `functions/services/billing_service.ts`, `.github/workflows/billing-sweep-cron.yml`)*: Thêm Migration `0061_billing_cycle_uniqueness_and_lock_v1` tạo bảng `billing_sweep_locks`, `uq_sbc_sub_cycle_no (subscription_id, cycle_no)` và partial unique index `uq_sbc_sub_one_pending (subscription_id) WHERE status = 'PENDING'`; thêm `acquireBillingSweepLock`/`releaseBillingSweepLock` (TTL `55s`) bọc `evaluateAndSweepBillingState` toàn sàn; bắt lỗi `UNIQUE` trả kết quả idempotent trong cả sweep lẫn `createManualNextCycleForSubscription`; thêm workflow GitHub Actions chạy mỗi 15 phút gọi `/api/cron/billing-sweep` với `secrets.CRON_SECRET`.
+  4. *Lỗi trả muộn kỳ cũ (`functions/services/billing_service.ts`)*: Trong `settleSubscriptionCycleFromSepay`, kiểm tra các chu kỳ `PENDING`/`OVERDUE` còn lại (`ORDER BY cycle_no ASC`); nếu còn, neo `current_period_*` & `next_due_at` đúng theo chu kỳ nợ/chờ cũ nhất (`oldestRemaining.due_at`) và giữ nguyên trạng thái cắt / không phát `billing.service_resumed` nếu số kỳ `OVERDUE` vẫn chạm ngưỡng.
+- **Kiểm thử & Đo lường thực tế (đo đúng theo Git LF blob)**:
+  - `npm test` (`docs/test_full_check.log`, `14.582` B): **`exit 0` (12/12 suite PASS: `daily-billing 21/21 PASS`, `messaging 20/20 PASS`, `e2e-wrangler-messages 14/14 PASS`)**.
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.541` B): **`45/45 PASSED`**.
+  - `docs/tsc_full_check.log` (`254.210` B LF — đã chuẩn hóa đủ Section 1 `npx tsc -p tsconfig.homepage.json --noEmit --listFiles` `homepage_exit=0` + Section 2 `npx tsc -p tsconfig.json --noEmit` `full_tsc_exit=2` + UTC timestamp): tổng `1.652` lỗi (**`0` lỗi mới**).
+  - `npm run build` (`docs/build_success.log`, `21.702` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `dist/_worker.js 7.29 MB`, `dist/ 69.80 MB`); `docs/rule10_scan.log` (`12` B): `RULE10_DONE` (`0` vi phạm).
+
 ### 511. Cập Nhật Quy Tắc 7 (`GEMINI.md`, `AGENTS.md`): Cho Phép Tạo Dữ Liệu Thử Có Tiền Tố Định Danh & Bắt Buộc Xóa Sạch Ngay Sau Kiểm Chứng (`finally` + Zero-Residual Check) (29/11/2026)
 - **Bối cảnh & Yêu cầu**:
   - Chủ sở hữu yêu cầu làm rõ **Quy tắc 7** để tác nhân chủ động được phép tạo dữ liệu thử tạm thời phục vụ kiểm chứng E2E/giao diện (khi có quyền/phiên hợp lệ), đi kèm ràng buộc xóa sạch tức thì ngay sau khi kiểm chứng và đối soát 0 bản ghi tồn dư.
@@ -339,26 +358,5 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 - **Kiểm thử & Đo lường thực tế**:
   - Đo độ trễ đồng bộ trên Edge Worker + SQLite D1 (`http://127.0.0.1:8788`): Duyệt sản phẩm → `/api/sync-lite` thấy hàng mới **`21.26 ms`**, Mua hàng → `/api/sync-lite` cập nhật tồn kho **`19.62 ms`**, Bật Nghỉ Bán → cập nhật `X-Catalog-Epoch` **`27.58 ms`**.
   - Khóa hồi quy 3 lỗi trên vào `scripts/tests/test_seller_portal_standalone.ts` (`25/25 PASS`). Tổng `npm test`: **`299/299 PASS`** (`docs/test_full_check.log`), `npm run check:i18n`: **`29/29 PASSED`** (`docs/i18n_full_check.log`), `tsc`: `homepage_exit=0` & tổng `1.689` lỗi (giảm `1` lỗi so với `94dacc4`, `0` lỗi mới — `docs/tsc_full_check.log`), Lean Guard: Pre `5/5` + Post `4/4 PASS` (`docs/build_success.log`).
-
-### 492. Tách Cổng Quản Trị Gian Hàng Độc Lập Toàn Màn Hình (`/seller` & `/en/seller`), Sidebar RBAC, Đồng Bộ Đa Tab, Tùy Chỉnh Giao Diện Admin & Giảm `-204 KB` Chunk Trang Chủ (28/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Triển khai trọn vẹn 4 mảnh theo kế hoạch đã duyệt (`ke_hoach_tach_cong_quan_tri_gian_hang_seller_portal_28_11.md`): tách hoàn toàn Kênh Người Bán ra khỏi vỏ Sàn Mua Sắm (`UniversalMallView`) thành bàn làm việc toàn màn hình độc lập trên cùng domain (`/seller` & `/en/seller`, mở tab mới `_blank` giống Shopee Seller Centre), đồng bộ đăng nhập/Ví Core/Sáng-Tối tức thì giữa các tab, phân quyền Sidebar theo `sub_role`, và cho phép Admin tùy chỉnh bộ màu chủ đạo & thông báo ghim đầu trang `/seller`.
-- **Giải pháp áp dụng (Solution)**:
-  1. *Mảnh 1 — Cấu hình giao diện Admin, API Portal Config & Edge `301` Redirect (`marketplace_service.ts`, `admin/seller-config.ts`, `seller/portal-config.ts`, `seller/index.ts`, `_worker.ts`)*:
-     - Mở rộng `wcg_marketplace_config_v1` thêm `seller_portal_theme_preset` (`'shopee_orange'` mặc định `#ee4d2d` | `'enterprise_indigo'` | `'emerald_fintech'` | `'royal_violet'`), `seller_portal_allow_dark_mode`, `seller_portal_banner_vi/en`.
-     - Tạo endpoint công khai nhẹ `GET /api/seller/portal-config` và bổ sung `portal_config` + `sepay_summary` (`configured`, `is_enabled`, `admin_locked`, `fee_debt_core`, `open_exceptions`) vào `GET /api/seller`.
-     - Thêm chuyển hướng HTTP `301` (`GET` & `HEAD`) cho `/ban-hang*`, `/seller-center*` → `/seller` và `/en/ban-hang*`, `/en/seller-center*` → `/en/seller`.
-  2. *Mảnh 2 — Bàn làm việc toàn màn hình & Đồng bộ đa tab (`SellerPortalApp.tsx`, `SellerPortalSidebar.tsx`, `SellerPortalTopbar.tsx`, `SellerOnboardingLanding.tsx`, `sellerPortalTheme.ts`, `crossTabSync.ts`)*:
-     - Xây dựng `SellerPortalApp` độc lập hỗ trợ hash từng phân hệ (`#/dashboard` .. `#/settings`), Sidebar dọc 4 nhóm thu gọn được (semantic `<nav>`, `aria-current="page"` kèm thanh chỉ báo không phụ thuộc màu WCAG 1.4.1), tự động lọc ẩn các mục nhạy cảm (`sepay`, `finance`, `api_keys`, `settings`) cho `MANAGE_STOCK` & `VIEW_ORDERS`.
-     - Topbar gọn `56px` gồm tên shop, huy hiệu vai trò, chấm trạng thái SePay (`ONLINE`/`CORE ONLY`/`LOCKED`), số dư Ví Core + nút Nạp Ví tại chỗ, Xem Shop công khai, VI/EN (giữ nguyên `#/hash`), Sáng/Tối (cập nhật `<meta name="color-scheme">` + đồng bộ `storage`/`BroadcastChannel`), Về Sàn Mua Sắm & Đăng xuất.
-     - Trang Landing & Form Mở Gian Hàng ngay trong `/seller` cho khách chưa đăng nhập / chưa tạo shop.
-  3. *Mảnh 3 & 4 — Tách Chunk Lazy-Load Khỏi `UniversalMallView`, Chặn Va Chạm Hash Admin, Tùy Chỉnh Admin & Kiểm Thử (`App.tsx`, `UniversalMallView.tsx`, `SellerCenterView.tsx`, `UserProfileModal.tsx`, `homepageSections.ts`, `SellerModerationModule.tsx`, `vi.json`, `en.json`, `check-hardcoded-i18n.cjs`, `test_seller_portal_standalone.ts`)*:
-     - Kiểm tra `isSellerPortalPathname(path)` **trước** `ADMIN_HASH_PREFIXES` trong `App.tsx` (chặn tuyệt đối `/seller#/dashboard`, `/seller#/orders`, `/seller#/sepay` mở nhầm `AdminApp`), tải lười `SellerPortalApp`, gắn `AuthModal` & `UserWalletModal` tại chỗ, và **gỡ bỏ hoàn toàn import tĩnh `SellerCenterView`** khỏi `UniversalMallView.tsx`.
-     - Đổi toàn bộ nút *"Kênh Người Bán"* / *"Mở Gian Hàng"* trên Sàn sang mở tab mới `target="_blank"`. Thêm bộ chọn 4 bộ màu & thông báo song ngữ `/seller` vào tab Cấu Hình Sàn trong `SellerModerationModule.tsx`.
-- **Kiểm thử & Đo lường thực tế**:
-  - **Cải thiện hiệu năng trang chủ khách mua (`docs/build_success.log`)**: Chunk `UniversalMallView` giảm từ **`619.10 kB` (`135.87 kB` gzip)** xuống **`414.81 kB` (`97.72 kB` gzip)** (**`-204.29 kB` / `-33.0%`**); `SellerPortalApp` tách thành chunk lazy **`231.21 kB` (`45.33 kB` gzip)**. Lean Guard Pre `5/5` + Post `4/4 PASS` (`AdminApp 567.82 KB < 600 KB`, `_worker.js 6.88 MB <= 10 MB`, `dist/ 68.99 MB <= 85 MB`).
-  - `npm test`: **`296/296 PASS`** (`7` bộ test, thêm `22/22` ở `test_seller_portal_standalone.ts` — `docs/test_full_check.log`).
-  - `vi.json` / `en.json`: **`2.704 / 2.704`** khóa lá (`0` lệch). `npm run check:i18n`: **`29/29 PASSED`** (`0` vi phạm — `docs/i18n_full_check.log`); quét toàn sàn `--all` (`125` `.tsx`): `2.895` (`+0` so với `8130471` — `docs/check_hardcoded_i18n_all.log`).
-  - `tsc`: `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `tsconfig.json` `full_tsc_exit=2`, tổng `1.690` lỗi (`0` lỗi mới so với `8130471`, `TS6133=467` — `docs/tsc_full_check.log`). Rule 10: `TOTAL_VIOLATIONS=0` (`docs/rule10_scan.log`).
 
 ## [2026-11-26]

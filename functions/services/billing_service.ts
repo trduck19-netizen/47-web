@@ -68,6 +68,10 @@ export function resetBillingSchemaReadyForTests(): void {
   billingSchemaInflight = null;
 }
 
+function isUniqueConstraintError(err: any): boolean {
+  return /unique|constraint/i.test(String(err?.message || err || ''));
+}
+
 export async function ensureBillingSchemaReady(db: D1Database): Promise<void> {
   if (billingSchemaEnsured) return;
   if (billingSchemaInflight) return billingSchemaInflight;
@@ -79,18 +83,19 @@ export async function ensureBillingSchemaReady(db: D1Database): Promise<void> {
         .first<any>()
         .catch(() => null);
       if (fastCheck) {
-        const colCheck = await db
-          .prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'billing_mode' LIMIT 1")
-          .first<any>()
-          .catch(() => null);
-        if (colCheck) {
+        const [colCheck, lockCheck, idxCheck] = await Promise.all([
+          db.prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'billing_mode' LIMIT 1").first<any>().catch(() => null),
+          db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'billing_sweep_locks' LIMIT 1").first<any>().catch(() => null),
+          db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'uq_sbc_sub_one_pending' LIMIT 1").first<any>().catch(() => null),
+        ]);
+        if (colCheck && lockCheck && idxCheck) {
           billingSchemaEnsured = true;
           return;
         }
       }
       await ensureSchemaUpgrades(db);
       const afterCheck = await db
-        .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_billing_subscriptions' LIMIT 1")
+        .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'billing_sweep_locks' LIMIT 1")
         .first<any>()
         .catch(() => null);
       if (afterCheck) {
@@ -102,6 +107,46 @@ export async function ensureBillingSchemaReady(db: D1Database): Promise<void> {
   })();
 
   return billingSchemaInflight;
+}
+
+export async function acquireBillingSweepLock(
+  db: D1Database,
+  lockKey: string,
+  ttlSeconds = 55,
+  nowMs?: number
+): Promise<{ acquired: boolean; ownerToken: string }> {
+  await ensureBillingSchemaReady(db);
+  const now = nowMs ?? Date.now();
+  const nowIso = new Date(now).toISOString();
+  const expiresIso = new Date(now + Math.max(5, ttlSeconds) * 1000).toISOString();
+  const ownerToken = generateId('lck');
+  const res: any = await db
+    .prepare(`
+      INSERT INTO billing_sweep_locks (lock_key, owner_token, expires_at, updated_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(lock_key) DO UPDATE SET
+        owner_token = excluded.owner_token,
+        expires_at = excluded.expires_at,
+        updated_at = excluded.updated_at
+      WHERE billing_sweep_locks.expires_at <= ?
+    `)
+    .bind(lockKey, ownerToken, expiresIso, nowIso, nowIso)
+    .run()
+    .catch(() => null);
+  const changes = Number(res?.meta?.changes ?? res?.changes ?? 0);
+  return { acquired: changes === 1, ownerToken };
+}
+
+export async function releaseBillingSweepLock(
+  db: D1Database,
+  lockKey: string,
+  ownerToken: string
+): Promise<void> {
+  await db
+    .prepare('DELETE FROM billing_sweep_locks WHERE lock_key = ? AND owner_token = ?')
+    .bind(lockKey, ownerToken)
+    .run()
+    .catch(() => {});
 }
 
 export function normalizeProductBillingMode(raw?: string | null): ProductBillingMode {
@@ -290,32 +335,68 @@ export async function updateSellerBillingAlertSettings(
     .run();
 
   const settings = await getSellerBillingAlertSettings(db, sellerId);
-  if (settings.webhook_ids.length > 0) {
-    // Auto-subscribe selected webhooks to 'billing.*' while preserving existing events (e.g. 'order.paid')
-    const placeholders = settings.webhook_ids.map(() => '?').join(', ');
-    const hooksRes = await db
-      .prepare(`SELECT id, events_json FROM supplier_fulfillment_webhooks WHERE seller_id = ? AND id IN (${placeholders})`)
-      .bind(sellerId, ...settings.webhook_ids)
-      .all<{ id: string; events_json?: string | null }>()
-      .catch(() => ({ results: [] }));
-    for (const hk of hooksRes?.results || []) {
-      let evs: string[] = ['order.paid'];
-      try {
-        const parsed = JSON.parse(hk.events_json || '["order.paid"]');
-        if (Array.isArray(parsed) && parsed.length > 0) evs = parsed.map(String);
-      } catch {}
-      if (!evs.includes('*') && !evs.includes('billing.*')) {
-        const nextEvs = Array.from(new Set([...evs, 'billing.*']));
-        await db
-          .prepare('UPDATE supplier_fulfillment_webhooks SET events_json = ?, updated_at = ? WHERE id = ? AND seller_id = ?')
-          .bind(JSON.stringify(nextEvs), nowIso, hk.id, sellerId)
-          .run()
-          .catch(() => {});
-      }
-    }
-  }
+  await ensureDefaultShopWebhooksSubscribedToBilling(db, sellerId, settings.webhook_ids);
 
   return settings;
+}
+
+/**
+ * Auto-subscribes Shop webhooks to 'billing.*':
+ * - For explicitWebhookIds (when Shop chooses specific webhooks in #/billing): appends 'billing.*' if missing.
+ * - When explicitWebhookIds is empty/omitted: upgrades active default webhooks (still on initial ['order.paid'] or empty)
+ *   to ['order.paid', 'billing.*'], while respecting webhooks where Shop customized a non-billing event list.
+ */
+export async function ensureDefaultShopWebhooksSubscribedToBilling(
+  db: D1Database,
+  sellerId: string,
+  explicitWebhookIds?: string[]
+): Promise<number> {
+  const nowIso = new Date().toISOString();
+  const explicitIds = Array.isArray(explicitWebhookIds)
+    ? explicitWebhookIds.map((x) => String(x || '').trim()).filter(Boolean)
+    : [];
+  const isExplicit = explicitIds.length > 0;
+
+  const hooksRes = isExplicit
+    ? await db
+        .prepare(
+          `SELECT id, events_json FROM supplier_fulfillment_webhooks WHERE seller_id = ? AND id IN (${explicitIds.map(() => '?').join(', ')})`
+        )
+        .bind(sellerId, ...explicitIds)
+        .all<{ id: string; events_json?: string | null }>()
+        .catch(() => ({ results: [] }))
+    : await db
+        .prepare('SELECT id, events_json FROM supplier_fulfillment_webhooks WHERE seller_id = ? AND is_active = 1')
+        .bind(sellerId)
+        .all<{ id: string; events_json?: string | null }>()
+        .catch(() => ({ results: [] }));
+
+  let updated = 0;
+  for (const hk of hooksRes?.results || []) {
+    let evs: string[] = [];
+    let hasRawCustom = false;
+    try {
+      const parsed = JSON.parse(String(hk.events_json || '[]'));
+      if (Array.isArray(parsed)) {
+        evs = parsed.map((e) => String(e || '').trim()).filter(Boolean);
+        hasRawCustom = evs.length > 0;
+      }
+    } catch {}
+
+    if (evs.includes('*') || evs.includes('billing.*')) continue;
+    const isDefaultOrderOnly = !hasRawCustom || (evs.length === 1 && evs[0] === 'order.paid');
+    if (!isExplicit && !isDefaultOrderOnly) continue;
+
+    const baseEvs = evs.length > 0 ? evs : ['order.paid'];
+    const nextEvs = Array.from(new Set([...baseEvs, 'billing.*']));
+    await db
+      .prepare('UPDATE supplier_fulfillment_webhooks SET events_json = ?, updated_at = ? WHERE id = ? AND seller_id = ?')
+      .bind(JSON.stringify(nextEvs), nowIso, hk.id, sellerId)
+      .run()
+      .catch(() => {});
+    updated++;
+  }
+  return updated;
 }
 
 /**
@@ -507,6 +588,9 @@ export async function dispatchBillingAlert(
 
   if (settings.channels.webhook) {
     try {
+      if (settings.webhook_ids.length === 0) {
+        await ensureDefaultShopWebhooksSubscribedToBilling(db, params.sellerId).catch(() => {});
+      }
       const hookIds = settings.webhook_ids.length > 0 ? settings.webhook_ids : [undefined];
       let matchedTotal = 0;
       let deliveredTotal = 0;
@@ -714,7 +798,8 @@ export async function settleSubscriptionCycleFromSepay(
   const cycle = await db
     .prepare(`
       SELECT c.*, s.billing_mode, s.interval_hours, s.grace_minutes, s.status AS sub_status,
-             s.current_period_end, s.origin_order_code, s.external_service_ref, p.name AS product_name
+             s.current_period_start, s.current_period_end, s.overdue_since,
+             s.shop_cut_acknowledged_at, s.origin_order_code, s.external_service_ref, p.name AS product_name
       FROM seller_billing_cycles c
       INNER JOIN seller_billing_subscriptions s ON s.id = c.subscription_id
       LEFT JOIN seller_products p ON p.id = s.product_id
@@ -832,34 +917,93 @@ export async function settleSubscriptionCycleFromSepay(
   const cycleEndMs = Date.parse(cycle.period_end || nowIso);
   const subEndMs = Date.parse(cycle.current_period_end || nowIso);
 
+  const remainingRes = await db
+    .prepare(`
+      SELECT id, cycle_no, status, period_start, period_end, due_at
+      FROM seller_billing_cycles
+      WHERE subscription_id = ? AND status IN ('PENDING', 'OVERDUE')
+      ORDER BY cycle_no ASC
+    `)
+    .bind(cycle.subscription_id)
+    .all<any>();
+  const remainingUnpaid = remainingRes?.results || [];
+
+  let nextStatus = 'ACTIVE';
   let nextPeriodStart = cycle.period_start || nowIso;
   let nextPeriodEnd = cycle.period_end || addHoursIso(nowIso, intervalH);
-  if (wasCut || (Number.isFinite(cycleEndMs) && nowMs > cycleEndMs && cycle.billing_mode !== 'POSTPAID_DAILY')) {
-    nextPeriodStart = nowIso;
-    nextPeriodEnd = addHoursIso(nowIso, intervalH);
-  } else if (Number.isFinite(subEndMs) && Number.isFinite(cycleEndMs) && subEndMs > cycleEndMs) {
-    nextPeriodEnd = cycle.current_period_end;
-  }
+  let nextDueAt = nextPeriodEnd;
+  let nextOverdueSince: string | null = null;
+  let nextCutAckAt: string | null = null;
+  let shouldEmitResumed = wasCut;
 
-  const nextDueAt =
-    cycle.billing_mode === 'POSTPAID_DAILY'
-      ? addHoursIso(wasCut ? nowIso : nextPeriodEnd, intervalH)
-      : nextPeriodEnd;
+  if (remainingUnpaid.length > 0) {
+    // Customer paid an older cycle (late memo) while newer PENDING/OVERDUE cycles still exist:
+    // MUST anchor next_due_at & period to the oldest remaining unpaid cycle so displayed deadline
+    // matches what evaluateAndSweepBillingState enforces (never push past active PENDING/OVERDUE cycle).
+    const oldestRemaining = remainingUnpaid[0];
+    nextPeriodStart = oldestRemaining.period_start || nextPeriodStart;
+    nextPeriodEnd = oldestRemaining.period_end || nextPeriodEnd;
+    nextDueAt = oldestRemaining.due_at || nextPeriodEnd;
+
+    const remainingOverdueCount = remainingUnpaid.filter((r: any) => r.status === 'OVERDUE').length;
+    const sellerSettings = await getSellerBillingAlertSettings(db, input.sellerId);
+    const maxUnpaidAllowed =
+      cycle.billing_mode === 'POSTPAID_DAILY' ? Math.max(1, Number(sellerSettings.postpaid_max_unpaid_cycles || 1)) : 1;
+
+    if (remainingOverdueCount >= maxUnpaidAllowed) {
+      nextStatus = cycle.sub_status === 'SHOP_CONFIRMED_CUT' ? 'SHOP_CONFIRMED_CUT' : 'OVERDUE_CUT_REQUIRED';
+      nextOverdueSince = cycle.overdue_since || nowIso;
+      nextCutAckAt = cycle.shop_cut_acknowledged_at || null;
+      shouldEmitResumed = false;
+    } else if (remainingOverdueCount > 0) {
+      nextStatus = 'EXPIRING_SOON';
+      nextOverdueSince = cycle.overdue_since || nowIso;
+      nextCutAckAt = null;
+      shouldEmitResumed = wasCut;
+    } else {
+      nextStatus = 'ACTIVE';
+      nextOverdueSince = null;
+      nextCutAckAt = null;
+      shouldEmitResumed = wasCut;
+    }
+  } else {
+    if (wasCut || (Number.isFinite(cycleEndMs) && nowMs > cycleEndMs && cycle.billing_mode !== 'POSTPAID_DAILY')) {
+      nextPeriodStart = nowIso;
+      nextPeriodEnd = addHoursIso(nowIso, intervalH);
+    } else if (Number.isFinite(subEndMs) && Number.isFinite(cycleEndMs) && subEndMs > cycleEndMs) {
+      nextPeriodEnd = cycle.current_period_end;
+    }
+
+    nextDueAt =
+      cycle.billing_mode === 'POSTPAID_DAILY'
+        ? addHoursIso(wasCut ? nowIso : nextPeriodEnd, intervalH)
+        : nextPeriodEnd;
+  }
 
   await db
     .prepare(`
       UPDATE seller_billing_subscriptions
-      SET status = 'ACTIVE',
+      SET status = ?,
           current_period_start = ?,
           current_period_end = ?,
           next_due_at = ?,
           last_paid_at = ?,
-          overdue_since = NULL,
-          shop_cut_acknowledged_at = NULL,
+          overdue_since = ?,
+          shop_cut_acknowledged_at = ?,
           updated_at = ?
       WHERE id = ?
     `)
-    .bind(nextPeriodStart, nextPeriodEnd, nextDueAt, nowIso, nowIso, cycle.subscription_id)
+    .bind(
+      nextStatus,
+      nextPeriodStart,
+      nextPeriodEnd,
+      nextDueAt,
+      nowIso,
+      nextOverdueSince,
+      nextCutAckAt,
+      nowIso,
+      cycle.subscription_id
+    )
     .run();
 
   await db
@@ -903,7 +1047,7 @@ export async function settleSubscriptionCycleFromSepay(
     fetchImpl: env.fetchImpl,
   }).catch(() => {});
 
-  if (wasCut) {
+  if (shouldEmitResumed) {
     await dispatchBillingAlert(db, env, {
       sellerId: input.sellerId,
       subscriptionId: cycle.subscription_id,
@@ -1018,203 +1162,191 @@ export async function evaluateAndSweepBillingState(
   remindedCycles: number;
   overdueCutAlertsSent: number;
   autoVerifiedByApi: number;
+  skippedBecauseLocked?: boolean;
 }> {
   await ensureBillingSchemaReady(db);
   const nowMs = scope?.nowMs ?? Date.now();
   const nowIso = new Date(nowMs).toISOString();
+  const isGlobalSweep = !scope?.sellerId && !scope?.buyerMemberId;
+  let globalLockToken = '';
 
-  const whereParts = [`status IN ('ACTIVE', 'EXPIRING_SOON')`];
-  const binds: any[] = [];
-  if (scope?.sellerId) {
-    whereParts.push('seller_id = ?');
-    binds.push(scope.sellerId);
+  if (isGlobalSweep) {
+    const lock = await acquireBillingSweepLock(db, 'global_billing_sweep', 55, nowMs);
+    if (!lock.acquired) {
+      return {
+        sweptSubscriptions: 0,
+        createdCycles: 0,
+        remindedCycles: 0,
+        overdueCutAlertsSent: 0,
+        autoVerifiedByApi: 0,
+        skippedBecauseLocked: true,
+      };
+    }
+    globalLockToken = lock.ownerToken;
   }
-  if (scope?.buyerMemberId) {
-    whereParts.push('buyer_member_id = ?');
-    binds.push(scope.buyerMemberId);
-  }
 
-  const subsRes = await db
-    .prepare(
-      `SELECT * FROM seller_billing_subscriptions WHERE ${whereParts.join(' AND ')} ORDER BY next_due_at ASC LIMIT 100`
-    )
-    .bind(...binds)
-    .all<any>();
-
-  const subs = subsRes?.results || [];
-  let createdCycles = 0;
-  let remindedCycles = 0;
-  let overdueCutAlertsSent = 0;
-  let autoVerifiedByApi = 0;
-  const checkedGatewaySellers = new Set<string>();
-
-  for (const sub of subs) {
-    // 1. Check Direct SePay health for Shop (with cooldown)
-    if (!checkedGatewaySellers.has(sub.seller_id)) {
-      checkedGatewaySellers.add(sub.seller_id);
-      const gwCheck = await requireSellerDirectSepayActive(db, sub.seller_id);
-      if (!gwCheck.ok) {
-        await dispatchBillingAlert(db, env, {
-          sellerId: sub.seller_id,
-          subscriptionId: sub.id,
-          eventType: 'sepay_gateway_issue',
-          webhookEventName: 'billing.sepay_gateway_issue',
-          title: 'Cảnh báo cổng Direct SePay gặp sự cố',
-          message: gwCheck.error || 'Cổng Direct SePay chưa sẵn sàng để đối soát tự động.',
-          payloadData: { reason: gwCheck.error || 'GATEWAY_INACTIVE' },
-          fetchImpl: env.fetchImpl,
-        }).catch(() => {});
-      }
+  try {
+    const whereParts = [`status IN ('ACTIVE', 'EXPIRING_SOON')`];
+    const binds: any[] = [];
+    if (scope?.sellerId) {
+      whereParts.push('seller_id = ?');
+      binds.push(scope.sellerId);
+    }
+    if (scope?.buyerMemberId) {
+      whereParts.push('buyer_member_id = ?');
+      binds.push(scope.buyerMemberId);
     }
 
-    const latestCycle = await db
-      .prepare('SELECT * FROM seller_billing_cycles WHERE subscription_id = ? ORDER BY cycle_no DESC LIMIT 1')
-      .bind(sub.id)
-      .first<any>();
+    const subsRes = await db
+      .prepare(
+        `SELECT * FROM seller_billing_subscriptions WHERE ${whereParts.join(' AND ')} ORDER BY next_due_at ASC LIMIT 100`
+      )
+      .bind(...binds)
+      .all<any>();
 
-    const nextDueMs = Date.parse(sub.next_due_at);
-    const remindLeadMs = Math.max(5, Number(sub.remind_before_minutes || 120)) * 60 * 1000;
-    const graceMs = Math.max(5, Number(sub.grace_minutes || 60)) * 60 * 1000;
+    const subs = subsRes?.results || [];
+    let createdCycles = 0;
+    let remindedCycles = 0;
+    let overdueCutAlertsSent = 0;
+    let autoVerifiedByApi = 0;
+    const checkedGatewaySellers = new Set<string>();
 
-    // 2. Ensure upcoming/current due cycle invoice exists
-    const currentSubEndMs = Date.parse(sub.current_period_end);
-    const shouldMintNextCycle =
-      sub.billing_mode === 'POSTPAID_DAILY'
-        ? (Number.isFinite(currentSubEndMs) && nowMs >= currentSubEndMs) || (Number.isFinite(nextDueMs) && nowMs >= nextDueMs - remindLeadMs)
-        : Number.isFinite(nextDueMs) && nowMs >= nextDueMs - remindLeadMs;
-
-    let activePendingCycle = latestCycle && latestCycle.status === 'PENDING' ? latestCycle : null;
-
-    if (!activePendingCycle && shouldMintNextCycle) {
-      const nextNo = Number(latestCycle?.cycle_no || 0) + 1;
-      const intervalH = Math.max(1, Number(sub.interval_hours || 24));
-      const pStart = sub.current_period_end || nowIso;
-      const pEnd = addHoursIso(pStart, intervalH);
-      const newDueAt = sub.billing_mode === 'POSTPAID_DAILY' ? pEnd : sub.next_due_at;
-      const newCycId = generateId('cyc');
-      const newMemo = generateCycleMemoCode();
-
-      await db
-        .prepare(`
-          INSERT INTO seller_billing_cycles (
-            id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd,
-            invoice_memo_code, period_start, period_end, due_at, status, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
-        `)
-        .bind(
-          newCycId,
-          sub.id,
-          sub.seller_id,
-          sub.buyer_member_id,
-          nextNo,
-          Number(sub.unit_price_core || 0),
-          newMemo,
-          pStart,
-          pEnd,
-          newDueAt,
-          nowIso,
-          nowIso
-        )
-        .run();
-
-      if (sub.billing_mode === 'POSTPAID_DAILY') {
-        await db
-          .prepare(`
-            UPDATE seller_billing_subscriptions
-            SET current_period_start = ?, current_period_end = ?, next_due_at = ?, updated_at = ?
-            WHERE id = ?
-          `)
-          .bind(pStart, pEnd, newDueAt, nowIso, sub.id)
-          .run();
-        sub.current_period_start = pStart;
-        sub.current_period_end = pEnd;
-        sub.next_due_at = newDueAt;
+    for (const sub of subs) {
+      // 1. Check Direct SePay health for Shop (with cooldown)
+      if (!checkedGatewaySellers.has(sub.seller_id)) {
+        checkedGatewaySellers.add(sub.seller_id);
+        const gwCheck = await requireSellerDirectSepayActive(db, sub.seller_id);
+        if (!gwCheck.ok) {
+          await dispatchBillingAlert(db, env, {
+            sellerId: sub.seller_id,
+            subscriptionId: sub.id,
+            eventType: 'sepay_gateway_issue',
+            webhookEventName: 'billing.sepay_gateway_issue',
+            title: 'Cảnh báo cổng Direct SePay gặp sự cố',
+            message: gwCheck.error || 'Cổng Direct SePay chưa sẵn sàng để đối soát tự động.',
+            payloadData: { reason: gwCheck.error || 'GATEWAY_INACTIVE' },
+            fetchImpl: env.fetchImpl,
+          }).catch(() => {});
+        }
       }
 
-      createdCycles++;
-      activePendingCycle = await db
-        .prepare('SELECT * FROM seller_billing_cycles WHERE id = ? LIMIT 1')
-        .bind(newCycId)
-        .first<any>();
-    }
-
-    if (!activePendingCycle) continue;
-
-    // 3. Reminder check before overdue cut
-    const cycleDueMs = Date.parse(activePendingCycle.due_at || sub.next_due_at);
-    if (!activePendingCycle.reminded_at && Number.isFinite(cycleDueMs) && nowMs >= cycleDueMs - remindLeadMs && nowMs < cycleDueMs + graceMs) {
-      await db
-        .prepare("UPDATE seller_billing_cycles SET reminded_at = ?, updated_at = ? WHERE id = ?")
-        .bind(nowIso, nowIso, activePendingCycle.id)
-        .run();
-      await db
-        .prepare("UPDATE seller_billing_subscriptions SET status = 'EXPIRING_SOON', updated_at = ? WHERE id = ? AND status = 'ACTIVE'")
-        .bind(nowIso, sub.id)
-        .run();
-
-      remindedCycles++;
-      await dispatchBillingAlert(db, env, {
-        sellerId: sub.seller_id,
-        subscriptionId: sub.id,
-        cycleId: activePendingCycle.id,
-        eventType: 'cycle_expiring_soon',
-        webhookEventName: 'billing.cycle_due_soon',
-        title: `Sắp đến hạn thu kỳ #${activePendingCycle.cycle_no} (${activePendingCycle.invoice_memo_code})`,
-        message: `Khách cần chuyển ${Number(activePendingCycle.amount_vnd || 0).toLocaleString('vi-VN')}đ cho chu kỳ #${activePendingCycle.cycle_no}. Mã QR: ${activePendingCycle.invoice_memo_code}.`,
-        payloadData: {
-          invoice_memo_code: activePendingCycle.invoice_memo_code,
-          amount_due_vnd: Number(activePendingCycle.amount_vnd || 0),
-          cycle_no: activePendingCycle.cycle_no,
-          due_at: activePendingCycle.due_at,
-          external_service_ref: sub.external_service_ref || null,
-        },
-        fetchImpl: env.fetchImpl,
-      }).catch(() => {});
-      continue;
-    }
-
-    // 4. Overdue past grace period -> Anti-False-Cut SePay API verify -> check postpaid_max_unpaid_cycles -> Cut Alert + Webhook
-    if (Number.isFinite(cycleDueMs) && nowMs >= cycleDueMs + graceMs) {
-      const apiVerify = await tryVerifyCycleViaSellerApiToken(db, env, sub.seller_id, activePendingCycle.id);
-      if (apiVerify.matched) {
-        autoVerifiedByApi++;
-        continue;
-      }
-
-      const sellerSettings = await getSellerBillingAlertSettings(db, sub.seller_id);
-      const maxUnpaidAllowed =
-        sub.billing_mode === 'POSTPAID_DAILY' ? Math.max(1, Number(sellerSettings.postpaid_max_unpaid_cycles || 1)) : 1;
-
-      await db
-        .prepare("UPDATE seller_billing_cycles SET status = 'OVERDUE', updated_at = ? WHERE id = ?")
-        .bind(nowIso, activePendingCycle.id)
-        .run();
-
-      const unpaidRes = await db
-        .prepare("SELECT COUNT(*) AS cnt FROM seller_billing_cycles WHERE subscription_id = ? AND status = 'OVERDUE'")
+      const latestCycle = await db
+        .prepare('SELECT * FROM seller_billing_cycles WHERE subscription_id = ? ORDER BY cycle_no DESC LIMIT 1')
         .bind(sub.id)
-        .first<{ cnt: number }>();
-      const overdueCyclesCount = Number(unpaidRes?.cnt || 1);
+        .first<any>();
 
-      if (overdueCyclesCount < maxUnpaidAllowed) {
+      const nextDueMs = Date.parse(sub.next_due_at);
+      const remindLeadMs = Math.max(5, Number(sub.remind_before_minutes || 120)) * 60 * 1000;
+      const graceMs = Math.max(5, Number(sub.grace_minutes || 60)) * 60 * 1000;
+
+      // 2. Ensure upcoming/current due cycle invoice exists (concurrency-safe via UNIQUE indexes)
+      const currentSubEndMs = Date.parse(sub.current_period_end);
+      const shouldMintNextCycle =
+        sub.billing_mode === 'POSTPAID_DAILY'
+          ? (Number.isFinite(currentSubEndMs) && nowMs >= currentSubEndMs) || (Number.isFinite(nextDueMs) && nowMs >= nextDueMs - remindLeadMs)
+          : Number.isFinite(nextDueMs) && nowMs >= nextDueMs - remindLeadMs;
+
+      let activePendingCycle = latestCycle && latestCycle.status === 'PENDING' ? latestCycle : null;
+      if (!activePendingCycle) {
+        activePendingCycle = await db
+          .prepare("SELECT * FROM seller_billing_cycles WHERE subscription_id = ? AND status = 'PENDING' ORDER BY cycle_no DESC LIMIT 1")
+          .bind(sub.id)
+          .first<any>();
+      }
+
+      if (!activePendingCycle && shouldMintNextCycle) {
+        const nextNo = Number(latestCycle?.cycle_no || 0) + 1;
+        const intervalH = Math.max(1, Number(sub.interval_hours || 24));
+        const pStart = sub.current_period_end || nowIso;
+        const pEnd = addHoursIso(pStart, intervalH);
+        const newDueAt = sub.billing_mode === 'POSTPAID_DAILY' ? pEnd : sub.next_due_at;
+        const newCycId = generateId('cyc');
+        const newMemo = generateCycleMemoCode();
+
+        let inserted = false;
+        try {
+          await db
+            .prepare(`
+              INSERT INTO seller_billing_cycles (
+                id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd,
+                invoice_memo_code, period_start, period_end, due_at, status, created_at, updated_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
+            `)
+            .bind(
+              newCycId,
+              sub.id,
+              sub.seller_id,
+              sub.buyer_member_id,
+              nextNo,
+              Number(sub.unit_price_core || 0),
+              newMemo,
+              pStart,
+              pEnd,
+              newDueAt,
+              nowIso,
+              nowIso
+            )
+            .run();
+          inserted = true;
+        } catch (insertErr: any) {
+          if (!isUniqueConstraintError(insertErr)) throw insertErr;
+          activePendingCycle = await db
+            .prepare("SELECT * FROM seller_billing_cycles WHERE subscription_id = ? AND status = 'PENDING' ORDER BY cycle_no DESC LIMIT 1")
+            .bind(sub.id)
+            .first<any>();
+        }
+
+        if (inserted) {
+          if (sub.billing_mode === 'POSTPAID_DAILY') {
+            await db
+              .prepare(`
+                UPDATE seller_billing_subscriptions
+                SET current_period_start = ?, current_period_end = ?, next_due_at = ?, updated_at = ?
+                WHERE id = ?
+              `)
+              .bind(pStart, pEnd, newDueAt, nowIso, sub.id)
+              .run();
+            sub.current_period_start = pStart;
+            sub.current_period_end = pEnd;
+            sub.next_due_at = newDueAt;
+          }
+
+          createdCycles++;
+          activePendingCycle = await db
+            .prepare('SELECT * FROM seller_billing_cycles WHERE id = ? LIMIT 1')
+            .bind(newCycId)
+            .first<any>();
+        }
+      }
+
+      if (!activePendingCycle) continue;
+
+      // 3. Reminder check before overdue cut
+      const cycleDueMs = Date.parse(activePendingCycle.due_at || sub.next_due_at);
+      if (!activePendingCycle.reminded_at && Number.isFinite(cycleDueMs) && nowMs >= cycleDueMs - remindLeadMs && nowMs < cycleDueMs + graceMs) {
         await db
-          .prepare("UPDATE seller_billing_subscriptions SET status = 'EXPIRING_SOON', updated_at = ? WHERE id = ?")
+          .prepare("UPDATE seller_billing_cycles SET reminded_at = ?, updated_at = ? WHERE id = ?")
+          .bind(nowIso, nowIso, activePendingCycle.id)
+          .run();
+        await db
+          .prepare("UPDATE seller_billing_subscriptions SET status = 'EXPIRING_SOON', updated_at = ? WHERE id = ? AND status = 'ACTIVE'")
           .bind(nowIso, sub.id)
           .run();
+
+        remindedCycles++;
         await dispatchBillingAlert(db, env, {
           sellerId: sub.seller_id,
           subscriptionId: sub.id,
           cycleId: activePendingCycle.id,
           eventType: 'cycle_expiring_soon',
           webhookEventName: 'billing.cycle_due_soon',
-          title: `Quá hạn nhẹ kỳ #${activePendingCycle.cycle_no} (${overdueCyclesCount}/${maxUnpaidAllowed} chu kỳ cho phép)`,
-          message: `Kỳ #${activePendingCycle.cycle_no} (${activePendingCycle.invoice_memo_code}) đã quá hạn. Gian hàng đang cho phép tối đa ${maxUnpaidAllowed} chu kỳ nợ trả sau trước khi cắt.`,
+          title: `Sắp đến hạn thu kỳ #${activePendingCycle.cycle_no} (${activePendingCycle.invoice_memo_code})`,
+          message: `Khách cần chuyển ${Number(activePendingCycle.amount_vnd || 0).toLocaleString('vi-VN')}đ cho chu kỳ #${activePendingCycle.cycle_no}. Mã QR: ${activePendingCycle.invoice_memo_code}.`,
           payloadData: {
             invoice_memo_code: activePendingCycle.invoice_memo_code,
             amount_due_vnd: Number(activePendingCycle.amount_vnd || 0),
             cycle_no: activePendingCycle.cycle_no,
-            overdue_cycles: overdueCyclesCount,
-            max_unpaid_cycles: maxUnpaidAllowed,
+            due_at: activePendingCycle.due_at,
             external_service_ref: sub.external_service_ref || null,
           },
           fetchImpl: env.fetchImpl,
@@ -1222,55 +1354,109 @@ export async function evaluateAndSweepBillingState(
         continue;
       }
 
-      await db
-        .prepare("UPDATE seller_billing_cycles SET cut_alert_sent_at = ?, updated_at = ? WHERE id = ?")
-        .bind(nowIso, nowIso, activePendingCycle.id)
-        .run();
-      await db
-        .prepare(`
-          UPDATE seller_billing_subscriptions
-          SET status = 'OVERDUE_CUT_REQUIRED',
-              overdue_since = COALESCE(overdue_since, ?),
-              updated_at = ?
-          WHERE id = ?
-        `)
-        .bind(nowIso, nowIso, sub.id)
-        .run();
+      // 4. Overdue past grace period -> Anti-False-Cut SePay API verify -> check postpaid_max_unpaid_cycles -> Cut Alert + Webhook
+      if (Number.isFinite(cycleDueMs) && nowMs >= cycleDueMs + graceMs) {
+        const apiVerify = await tryVerifyCycleViaSellerApiToken(db, env, sub.seller_id, activePendingCycle.id);
+        if (apiVerify.matched) {
+          autoVerifiedByApi++;
+          continue;
+        }
 
-      overdueCutAlertsSent++;
-      await dispatchBillingAlert(db, env, {
-        sellerId: sub.seller_id,
-        subscriptionId: sub.id,
-        cycleId: activePendingCycle.id,
-        eventType: 'overdue_cut_required',
-        webhookEventName: 'billing.cycle_overdue_cut_required',
-        title: `CẮT DỊCH VỤ NGAY — Quá hạn kỳ #${activePendingCycle.cycle_no}`,
-        message: `Khách chưa chuyển ${Number(activePendingCycle.amount_vnd || 0).toLocaleString('vi-VN')}đ (${activePendingCycle.invoice_memo_code}) quá hạn + ${sub.grace_minutes} phút ân hạn. Hệ thống Shop hãy cắt dịch vụ ngay (đơn gốc trên Sàn được giữ nguyên).`,
-        payloadData: {
-          action: 'CUT_SERVICE',
-          invoice_memo_code: activePendingCycle.invoice_memo_code,
-          amount_due_vnd: Number(activePendingCycle.amount_vnd || 0),
-          cycle_no: activePendingCycle.cycle_no,
-          due_at: activePendingCycle.due_at,
-          overdue_since: nowIso,
-          buyer_member_id: sub.buyer_member_id,
-          product_id: sub.product_id,
-          origin_order_code: sub.origin_order_code || null,
-          external_service_ref: sub.external_service_ref || null,
-        },
-        bypassCooldown: true,
-        fetchImpl: env.fetchImpl,
-      }).catch(() => {});
+        const sellerSettings = await getSellerBillingAlertSettings(db, sub.seller_id);
+        const maxUnpaidAllowed =
+          sub.billing_mode === 'POSTPAID_DAILY' ? Math.max(1, Number(sellerSettings.postpaid_max_unpaid_cycles || 1)) : 1;
+
+        await db
+          .prepare("UPDATE seller_billing_cycles SET status = 'OVERDUE', updated_at = ? WHERE id = ?")
+          .bind(nowIso, activePendingCycle.id)
+          .run();
+
+        const unpaidRes = await db
+          .prepare("SELECT COUNT(*) AS cnt FROM seller_billing_cycles WHERE subscription_id = ? AND status = 'OVERDUE'")
+          .bind(sub.id)
+          .first<{ cnt: number }>();
+        const overdueCyclesCount = Number(unpaidRes?.cnt || 1);
+
+        if (overdueCyclesCount < maxUnpaidAllowed) {
+          await db
+            .prepare("UPDATE seller_billing_subscriptions SET status = 'EXPIRING_SOON', updated_at = ? WHERE id = ?")
+            .bind(nowIso, sub.id)
+            .run();
+          await dispatchBillingAlert(db, env, {
+            sellerId: sub.seller_id,
+            subscriptionId: sub.id,
+            cycleId: activePendingCycle.id,
+            eventType: 'cycle_expiring_soon',
+            webhookEventName: 'billing.cycle_due_soon',
+            title: `Quá hạn nhẹ kỳ #${activePendingCycle.cycle_no} (${overdueCyclesCount}/${maxUnpaidAllowed} chu kỳ cho phép)`,
+            message: `Kỳ #${activePendingCycle.cycle_no} (${activePendingCycle.invoice_memo_code}) đã quá hạn. Gian hàng đang cho phép tối đa ${maxUnpaidAllowed} chu kỳ nợ trả sau trước khi cắt.`,
+            payloadData: {
+              invoice_memo_code: activePendingCycle.invoice_memo_code,
+              amount_due_vnd: Number(activePendingCycle.amount_vnd || 0),
+              cycle_no: activePendingCycle.cycle_no,
+              overdue_cycles: overdueCyclesCount,
+              max_unpaid_cycles: maxUnpaidAllowed,
+              external_service_ref: sub.external_service_ref || null,
+            },
+            fetchImpl: env.fetchImpl,
+          }).catch(() => {});
+          continue;
+        }
+
+        await db
+          .prepare("UPDATE seller_billing_cycles SET cut_alert_sent_at = ?, updated_at = ? WHERE id = ?")
+          .bind(nowIso, nowIso, activePendingCycle.id)
+          .run();
+        await db
+          .prepare(`
+            UPDATE seller_billing_subscriptions
+            SET status = 'OVERDUE_CUT_REQUIRED',
+                overdue_since = COALESCE(overdue_since, ?),
+                updated_at = ?
+            WHERE id = ?
+          `)
+          .bind(nowIso, nowIso, sub.id)
+          .run();
+
+        overdueCutAlertsSent++;
+        await dispatchBillingAlert(db, env, {
+          sellerId: sub.seller_id,
+          subscriptionId: sub.id,
+          cycleId: activePendingCycle.id,
+          eventType: 'overdue_cut_required',
+          webhookEventName: 'billing.cycle_overdue_cut_required',
+          title: `CẮT DỊCH VỤ NGAY — Quá hạn kỳ #${activePendingCycle.cycle_no}`,
+          message: `Khách chưa chuyển ${Number(activePendingCycle.amount_vnd || 0).toLocaleString('vi-VN')}đ (${activePendingCycle.invoice_memo_code}) quá hạn + ${sub.grace_minutes} phút ân hạn. Hệ thống Shop hãy cắt dịch vụ ngay (đơn gốc trên Sàn được giữ nguyên).`,
+          payloadData: {
+            action: 'CUT_SERVICE',
+            invoice_memo_code: activePendingCycle.invoice_memo_code,
+            amount_due_vnd: Number(activePendingCycle.amount_vnd || 0),
+            cycle_no: activePendingCycle.cycle_no,
+            due_at: activePendingCycle.due_at,
+            overdue_since: nowIso,
+            buyer_member_id: sub.buyer_member_id,
+            product_id: sub.product_id,
+            origin_order_code: sub.origin_order_code || null,
+            external_service_ref: sub.external_service_ref || null,
+          },
+          bypassCooldown: true,
+          fetchImpl: env.fetchImpl,
+        }).catch(() => {});
+      }
+    }
+
+    return {
+      sweptSubscriptions: subs.length,
+      createdCycles,
+      remindedCycles,
+      overdueCutAlertsSent,
+      autoVerifiedByApi,
+    };
+  } finally {
+    if (globalLockToken) {
+      await releaseBillingSweepLock(db, 'global_billing_sweep', globalLockToken);
     }
   }
-
-  return {
-    sweptSubscriptions: subs.length,
-    createdCycles,
-    remindedCycles,
-    overdueCutAlertsSent,
-    autoVerifiedByApi,
-  };
 }
 
 export async function getSellerBillingOverview(
@@ -1519,6 +1705,101 @@ export async function verifyCycleWithSepayApi(
 }
 
 /**
+ * Safely resumes a PAUSED or CUT billing subscription without granting free cycle extensions to ACTIVE ones.
+ */
+export async function resumeSellerBillingSubscription(
+  db: D1Database,
+  sellerId: string,
+  subscriptionId: string
+): Promise<{ ok: boolean; httpStatus: number; code?: string; error?: string; status?: string; next_due_at?: string }> {
+  await ensureBillingSchemaReady(db);
+  const sub = await db
+    .prepare(
+      'SELECT id, seller_id, billing_mode, interval_hours, status, current_period_start, current_period_end, next_due_at FROM seller_billing_subscriptions WHERE id = ? AND seller_id = ? LIMIT 1'
+    )
+    .bind(subscriptionId, sellerId)
+    .first<any>();
+
+  if (!sub) {
+    return { ok: false, httpStatus: 404, code: 'NOT_FOUND', error: 'Không tìm thấy thuê bao.' };
+  }
+
+  const curStatus = String(sub.status || '').toUpperCase();
+  if (curStatus === 'ACTIVE' || curStatus === 'EXPIRING_SOON') {
+    return {
+      ok: false,
+      httpStatus: 409,
+      code: 'ALREADY_ACTIVE',
+      error: 'Thuê bao đang hoạt động, không thể gia hạn miễn phí qua thao tác mở lại.',
+    };
+  }
+  if (curStatus === 'CANCELLED') {
+    return {
+      ok: false,
+      httpStatus: 409,
+      code: 'ALREADY_CANCELLED',
+      error: 'Thuê bao đã hủy, không thể mở lại trực tiếp.',
+    };
+  }
+
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const intervalH = Math.max(1, Number(sub.interval_hours || 24));
+
+  await db
+    .prepare("UPDATE seller_billing_cycles SET status = 'WAIVED', updated_at = ? WHERE subscription_id = ? AND status = 'OVERDUE'")
+    .bind(nowIso, sub.id)
+    .run();
+
+  const pendingCycle = await db
+    .prepare("SELECT id, period_start, period_end, due_at FROM seller_billing_cycles WHERE subscription_id = ? AND status = 'PENDING' ORDER BY cycle_no DESC LIMIT 1")
+    .bind(sub.id)
+    .first<any>();
+
+  let nextPeriodStart = sub.current_period_start || nowIso;
+  let nextPeriodEnd = sub.current_period_end || addHoursIso(nowIso, intervalH);
+  let nextDueAt = sub.next_due_at;
+
+  const pendingDueMs = pendingCycle ? Date.parse(pendingCycle.due_at || '') : NaN;
+  const existingDueMs = Date.parse(sub.next_due_at || '');
+
+  if (pendingCycle && Number.isFinite(pendingDueMs) && pendingDueMs > nowMs) {
+    nextPeriodStart = pendingCycle.period_start;
+    nextPeriodEnd = pendingCycle.period_end;
+    nextDueAt = pendingCycle.due_at;
+  } else if (curStatus === 'PAUSED' && Number.isFinite(existingDueMs) && existingDueMs > nowMs) {
+    nextDueAt = sub.next_due_at;
+  } else {
+    if (pendingCycle) {
+      await db
+        .prepare("UPDATE seller_billing_cycles SET status = 'WAIVED', updated_at = ? WHERE id = ? AND status = 'PENDING'")
+        .bind(nowIso, pendingCycle.id)
+        .run();
+    }
+    nextPeriodStart = nowIso;
+    nextPeriodEnd = addHoursIso(nowIso, intervalH);
+    nextDueAt = nextPeriodEnd;
+  }
+
+  await db
+    .prepare(`
+      UPDATE seller_billing_subscriptions
+      SET status = 'ACTIVE',
+          current_period_start = ?,
+          current_period_end = ?,
+          next_due_at = ?,
+          overdue_since = NULL,
+          shop_cut_acknowledged_at = NULL,
+          updated_at = ?
+      WHERE id = ? AND seller_id = ?
+    `)
+    .bind(nextPeriodStart, nextPeriodEnd, nextDueAt, nowIso, sub.id, sellerId)
+    .run();
+
+  return { ok: true, httpStatus: 200, status: 'ACTIVE', next_due_at: nextDueAt };
+}
+
+/**
  * Allows the authenticated buyer to pre-create (idempotently) the next billing cycle QR invoice
  * when the current latest cycle is already PAID and the subscription is ACTIVE / EXPIRING_SOON.
  */
@@ -1571,6 +1852,14 @@ export async function createManualNextCycleForSubscription(
     return { ok: false, error: 'Hợp đồng dịch vụ đã tạm dừng hoặc hủy.' };
   }
 
+  const existingPending = await db
+    .prepare("SELECT * FROM seller_billing_cycles WHERE subscription_id = ? AND status = 'PENDING' ORDER BY cycle_no DESC LIMIT 1")
+    .bind(sub.id)
+    .first<any>();
+  if (existingPending) {
+    return { ok: true, created: false, cycle: attachQr(existingPending) };
+  }
+
   const nowIso = new Date().toISOString();
   const nextNo = Number(latestCycle?.cycle_no || 0) + 1;
   const intervalH = Math.max(1, Number(sub.interval_hours || 24));
@@ -1580,28 +1869,40 @@ export async function createManualNextCycleForSubscription(
   const newCycId = generateId('cyc');
   const newMemo = generateCycleMemoCode();
 
-  await db
-    .prepare(`
-      INSERT INTO seller_billing_cycles (
-        id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd,
-        invoice_memo_code, period_start, period_end, due_at, status, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
-    `)
-    .bind(
-      newCycId,
-      sub.id,
-      sub.seller_id,
-      sub.buyer_member_id,
-      nextNo,
-      Number(sub.unit_price_core || 0),
-      newMemo,
-      pStart,
-      pEnd,
-      newDueAt,
-      nowIso,
-      nowIso
-    )
-    .run();
+  try {
+    await db
+      .prepare(`
+        INSERT INTO seller_billing_cycles (
+          id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd,
+          invoice_memo_code, period_start, period_end, due_at, status, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
+      `)
+      .bind(
+        newCycId,
+        sub.id,
+        sub.seller_id,
+        sub.buyer_member_id,
+        nextNo,
+        Number(sub.unit_price_core || 0),
+        newMemo,
+        pStart,
+        pEnd,
+        newDueAt,
+        nowIso,
+        nowIso
+      )
+      .run();
+  } catch (insertErr: any) {
+    if (!isUniqueConstraintError(insertErr)) throw insertErr;
+    const concurrentCycle = await db
+      .prepare("SELECT * FROM seller_billing_cycles WHERE subscription_id = ? AND status IN ('PENDING', 'OVERDUE') ORDER BY cycle_no DESC LIMIT 1")
+      .bind(sub.id)
+      .first<any>();
+    if (concurrentCycle) {
+      return { ok: true, created: false, cycle: attachQr(concurrentCycle) };
+    }
+    throw insertErr;
+  }
 
   if (sub.billing_mode === 'POSTPAID_DAILY') {
     await db
@@ -1664,6 +1965,7 @@ export async function validateProductBillingConfig(
     if ((unitPrice ?? fallbackPriceCore) < 1000) {
       return { ok: false, error: 'Đơn giá thu theo ngày / chu kỳ tối thiểu là 1.000đ.', code: 'INVALID_BILLING_PRICE' };
     }
+    await ensureDefaultShopWebhooksSubscribedToBilling(db, sellerId).catch(() => {});
   }
 
   return {

@@ -3,10 +3,15 @@ import { ensureSchemaUpgrades, loadAllStoreProductsD1 } from '../../functions/se
 import { shouldBumpCatalogEpoch } from '../../functions/services/cache_service';
 import {
   acknowledgeShopCut,
+  acquireBillingSweepLock,
+  createManualNextCycleForSubscription,
   createOrActivateBillingSubscriptionFromOrder,
+  dispatchBillingAlert,
   enrollPaidOrderIntoDailyBillingIfApplicable,
   evaluateAndSweepBillingState,
+  releaseBillingSweepLock,
   resetBillingSchemaReadyForTests,
+  resumeSellerBillingSubscription,
   updateSellerBillingAlertSettings,
   validateProductBillingConfig,
 } from '../../functions/services/billing_service';
@@ -693,6 +698,330 @@ async function main() {
         adminResumeRes.status === 200 &&
         adminResumeJson?.subscription?.status === 'ACTIVE' &&
         multiOrigOrderCheck?.status === 'PAID',
+      true
+    );
+
+    // 16. Group 2: Default ["order.paid"] webhook auto-upgrades to include "billing.*" even without saving #/billing settings,
+    // while custom non-default webhook lists without "billing.*" are respected
+    const autoHookId = 'wh_auto_default_billing';
+    const customHookSeller = 'seller_custom_hook_respect';
+    const customHookId = 'wh_custom_only_refund';
+    const hmacSecretEnc = await encryptSupplierSecret(generateRandomHmacSecret(), env);
+
+    sqlite
+      .prepare(
+        `INSERT INTO members (id, username, display_name, email, role, status, balance, created_at, updated_at)
+         VALUES ('m_custom_hk', 'customhk', 'Custom HK', 'customhk@example.com', 'MEMBER', 'ACTIVE', 0, datetime('now'), datetime('now'))`
+      )
+      .run();
+    sqlite
+      .prepare(
+        `INSERT INTO sellers (id, owner_member_id, name, slug, status, created_at, updated_at)
+         VALUES (?, 'm_custom_hk', 'Custom Hook Shop', 'custom-hook-shop', 'ACTIVE', datetime('now'), datetime('now'))`
+      )
+      .run(customHookSeller);
+    sqlite
+      .prepare(
+        `INSERT INTO seller_sepay_configs (seller_id, is_enabled, admin_locked, bank_name, account_number, account_holder, payment_prefix, webhook_key_hash, webhook_key_prefix, created_at, updated_at)
+         VALUES (?, 1, 0, 'MBBank', '88889999', 'CUSTOM SHOP', 'SHP', 'hash_custom', 'wcg_shp_cust', datetime('now'), datetime('now'))`
+      )
+      .run(customHookSeller);
+
+    sqlite
+      .prepare(
+        `INSERT INTO supplier_fulfillment_webhooks (id, seller_id, name, webhook_url, encrypted_hmac_secret, secret_prefix, events_json, is_active, timeout_ms, retry_max, created_at, updated_at)
+         VALUES (?, 'sel_bill', 'Affiliate Default Hook', 'https://shop-auto.example.com/hook', ?, 'whsec_aa', '["order.paid"]', 1, 4000, 1, datetime('now'), datetime('now'))`
+      )
+      .run(autoHookId, hmacSecretEnc);
+
+    sqlite
+      .prepare(
+        `INSERT INTO supplier_fulfillment_webhooks (id, seller_id, name, webhook_url, encrypted_hmac_secret, secret_prefix, events_json, is_active, timeout_ms, retry_max, created_at, updated_at)
+         VALUES (?, ?, 'Custom Multi Events', 'https://shop-custom.example.com/hook', ?, 'whsec_cc', '["order.paid","order.refunded"]', 1, 4000, 1, datetime('now'), datetime('now'))`
+      )
+      .run(customHookId, customHookSeller, hmacSecretEnc);
+
+    // Temporarily delete sel_bill settings row so it simulates a shop that NEVER saved #/billing settings
+    sqlite.prepare(`DELETE FROM seller_billing_alert_settings WHERE seller_id = 'sel_bill'`).run();
+    sqlite.prepare(`UPDATE supplier_fulfillment_webhooks SET is_active = 0 WHERE id = 'wh_shop_1'`).run();
+
+    const prodCfgAutoRes = await validateProductBillingConfig(db, 'sel_bill', {
+      billing_mode: 'POSTPAID_DAILY',
+      billing_interval_hours: 24,
+      billing_unit_price_core: 25000,
+    }, 25000);
+    const autoHookAfterProductSave = sqlite
+      .prepare(`SELECT events_json FROM supplier_fulfillment_webhooks WHERE id = ?`)
+      .get(autoHookId) as any;
+
+    // Revert autoHookId back to raw ['order.paid'] and verify dispatchBillingAlert ALSO upgrades default hook & dispatches webhook
+    sqlite.prepare(`UPDATE supplier_fulfillment_webhooks SET events_json = '["order.paid"]' WHERE id = ?`).run(autoHookId);
+    const dispatchedAutoUrls: string[] = [];
+    const dispatchAutoRes = await dispatchBillingAlert(db, env, {
+      sellerId: 'sel_bill',
+      subscriptionId: subFromMulti.id,
+      eventType: 'overdue_cut_required',
+      webhookEventName: 'billing.cycle_overdue_cut_required',
+      title: 'Test auto-upgrade webhook on cut',
+      message: 'Should auto-upgrade default order.paid webhook',
+      bypassCooldown: true,
+      fetchImpl: (async (url: string) => {
+        dispatchedAutoUrls.push(String(url));
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }) as any,
+    });
+
+    await validateProductBillingConfig(db, customHookSeller, {
+      billing_mode: 'POSTPAID_DAILY',
+      billing_interval_hours: 24,
+      billing_unit_price_core: 25000,
+    }, 25000);
+    const customHookRow = sqlite
+      .prepare(`SELECT events_json FROM supplier_fulfillment_webhooks WHERE id = ?`)
+      .get(customHookId) as any;
+
+    // Restore original settings & webhook state on sel_bill
+    sqlite.prepare(`UPDATE supplier_fulfillment_webhooks SET is_active = 1 WHERE id = 'wh_shop_1'`).run();
+    sqlite.prepare(`UPDATE supplier_fulfillment_webhooks SET is_active = 0 WHERE id = ?`).run(autoHookId);
+    await updateSellerBillingAlertSettings(db, env, 'sel_bill', {
+      channels: { inApp: true, chat: true, telegram: false, webhook: true },
+      webhook_ids: ['wh_shop_1'],
+      postpaid_max_unpaid_cycles: 1,
+    });
+
+    check(
+      'default_order_paid_webhook_auto_upgrades_while_custom_preserved',
+      prodCfgAutoRes.ok === true &&
+        String(autoHookAfterProductSave?.events_json || '').includes('billing.*') &&
+        dispatchAutoRes.sentChannels.includes('webhook') &&
+        dispatchedAutoUrls.includes('https://shop-auto.example.com/hook') &&
+        customHookRow?.events_json === '["order.paid","order.refunded"]',
+      true
+    );
+
+    // 17. Group 3: Resume must fail 409 on ACTIVE / EXPIRING_SOON / CANCELLED and preserve future due dates on PAUSED
+    const activeResumeSub = await createOrActivateBillingSubscriptionFromOrder(db, {
+      sellerId: 'sel_bill',
+      buyerMemberId: 'usr_buyer',
+      productId: 'prod_vps',
+      billingMode: 'PREPAID_CYCLE',
+      intervalHours: 24,
+      unitPriceCore: 25000,
+      graceMinutes: 60,
+      initialPeriodPaid: true,
+    });
+    const activeSubBefore = sqlite
+      .prepare(`SELECT status, next_due_at FROM seller_billing_subscriptions WHERE id = ?`)
+      .get(activeResumeSub.subscriptionId) as any;
+
+    const resumeActiveHttp = await handleSellerBillingRequest(
+      {
+        request: new Request(`https://universal-mall-shop.pages.dev/api/seller/billing/subscriptions/${activeResumeSub.subscriptionId}/resume`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${ownerToken}` },
+          body: JSON.stringify({}),
+        }),
+        env,
+      },
+      ['subscriptions', activeResumeSub.subscriptionId, 'resume']
+    );
+    const activeSubAfter = sqlite
+      .prepare(`SELECT status, next_due_at FROM seller_billing_subscriptions WHERE id = ?`)
+      .get(activeResumeSub.subscriptionId) as any;
+
+    sqlite.prepare(`UPDATE seller_billing_subscriptions SET status = 'EXPIRING_SOON' WHERE id = ?`).run(activeResumeSub.subscriptionId);
+    const resumeExpiringRes = await resumeSellerBillingSubscription(db, 'sel_bill', activeResumeSub.subscriptionId);
+
+    sqlite.prepare(`UPDATE seller_billing_subscriptions SET status = 'CANCELLED' WHERE id = ?`).run(activeResumeSub.subscriptionId);
+    const resumeCancelledRes = await resumeSellerBillingSubscription(db, 'sel_bill', activeResumeSub.subscriptionId);
+
+    // Pause with next_due_at still in future -> resume keeps remaining paid time intact
+    sqlite.prepare(`UPDATE seller_billing_subscriptions SET status = 'PAUSED' WHERE id = ?`).run(activeResumeSub.subscriptionId);
+    const resumePausedRes = await resumeSellerBillingSubscription(db, 'sel_bill', activeResumeSub.subscriptionId);
+
+    // Cut state with OVERDUE cycle -> resume marks OVERDUE as WAIVED and activates cleanly
+    sqlite.prepare(`UPDATE seller_billing_subscriptions SET status = 'SHOP_CONFIRMED_CUT', next_due_at = datetime('now', '-2 hours') WHERE id = ?`).run(activeResumeSub.subscriptionId);
+    sqlite
+      .prepare(
+        `INSERT INTO seller_billing_cycles (id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd, invoice_memo_code, period_start, period_end, due_at, status)
+         VALUES ('cyc_overdue_res_t', ?, 'sel_bill', 'usr_buyer', 2, 25000, 'SUB-QR-RES002', datetime('now', '-26 hours'), datetime('now', '-2 hours'), datetime('now', '-2 hours'), 'OVERDUE')`
+      )
+      .run(activeResumeSub.subscriptionId);
+    const resumeCutRes = await resumeSellerBillingSubscription(db, 'sel_bill', activeResumeSub.subscriptionId);
+    const waivedCheck = sqlite.prepare(`SELECT status FROM seller_billing_cycles WHERE id = 'cyc_overdue_res_t'`).get() as any;
+
+    check(
+      'resume_blocks_active_expiring_cancelled_and_preserves_paused_due_date',
+      resumeActiveHttp.status === 409 &&
+        activeSubAfter?.next_due_at === activeSubBefore?.next_due_at &&
+        resumeExpiringRes.httpStatus === 409 &&
+        resumeCancelledRes.httpStatus === 409 &&
+        resumePausedRes.httpStatus === 200 &&
+        resumePausedRes.next_due_at === activeSubBefore?.next_due_at &&
+        resumeCutRes.httpStatus === 200 &&
+        waivedCheck?.status === 'WAIVED',
+      true
+    );
+
+    // 18. Group 4: SQLite UNIQUE indexes (sub+cycle_no, single PENDING) + concurrent next-cycle idempotency + global sweep lock
+    const concSub = await createOrActivateBillingSubscriptionFromOrder(db, {
+      sellerId: 'sel_bill',
+      buyerMemberId: 'usr_buyer',
+      productId: 'prod_vps',
+      billingMode: 'PREPAID_CYCLE',
+      intervalHours: 24,
+      unitPriceCore: 25000,
+      graceMinutes: 60,
+      initialPeriodPaid: true,
+    });
+    let dupCycleNoBlocked = false;
+    try {
+      sqlite
+        .prepare(
+          `INSERT INTO seller_billing_cycles (id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd, invoice_memo_code, period_start, period_end, due_at, status)
+           VALUES ('cyc_dup_no', ?, 'sel_bill', 'usr_buyer', 1, 25000, 'SUB-QR-DUP001', datetime('now'), datetime('now', '+24 hours'), datetime('now', '+24 hours'), 'PENDING')`
+        )
+        .run(concSub.subscriptionId);
+    } catch {
+      dupCycleNoBlocked = true;
+    }
+
+    const [man1, man2] = await Promise.all([
+      createManualNextCycleForSubscription(db, concSub.subscriptionId, 'usr_buyer'),
+      createManualNextCycleForSubscription(db, concSub.subscriptionId, 'usr_buyer'),
+    ]);
+    let dupPendingBlocked = false;
+    try {
+      sqlite
+        .prepare(
+          `INSERT INTO seller_billing_cycles (id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd, invoice_memo_code, period_start, period_end, due_at, status)
+           VALUES ('cyc_dup_pend', ?, 'sel_bill', 'usr_buyer', 99, 25000, 'SUB-QR-DUP099', datetime('now'), datetime('now', '+24 hours'), datetime('now', '+24 hours'), 'PENDING')`
+        )
+        .run(concSub.subscriptionId);
+    } catch {
+      dupPendingBlocked = true;
+    }
+    const concPendingCount = sqlite
+      .prepare(`SELECT COUNT(*) AS cnt FROM seller_billing_cycles WHERE subscription_id = ? AND status = 'PENDING'`)
+      .get(concSub.subscriptionId) as any;
+
+    const lockHeld = await acquireBillingSweepLock(db, 'global_billing_sweep', 60);
+    const sweepWhileLocked = await evaluateAndSweepBillingState(db, env);
+    await releaseBillingSweepLock(db, 'global_billing_sweep', lockHeld.ownerToken);
+    const lockAfterRelease = await acquireBillingSweepLock(db, 'global_billing_sweep', 60);
+    await releaseBillingSweepLock(db, 'global_billing_sweep', lockAfterRelease.ownerToken);
+
+    check(
+      'unique_cycle_constraints_and_sweep_lock_prevent_duplicates',
+      dupCycleNoBlocked === true &&
+        dupPendingBlocked === true &&
+        man1.ok === true &&
+        man2.ok === true &&
+        man1.cycle?.id === man2.cycle?.id &&
+        Number(concPendingCount?.cnt) === 1 &&
+        lockHeld.acquired === true &&
+        sweepWhileLocked.skippedBecauseLocked === true &&
+        lockAfterRelease.acquired === true,
+      true
+    );
+
+    // 19. Late payment of older cycle memo must NOT push next_due_at past newer PENDING/OVERDUE cycle or falsely emit service_resumed
+    const lateSub = await createOrActivateBillingSubscriptionFromOrder(db, {
+      sellerId: 'sel_bill',
+      buyerMemberId: 'usr_buyer',
+      productId: 'prod_vps',
+      billingMode: 'PREPAID_CYCLE',
+      intervalHours: 24,
+      unitPriceCore: 25000,
+      graceMinutes: 60,
+      initialPeriodPaid: true,
+    });
+    const tPast1 = new Date(Date.now() - 30 * 3600 * 1000).toISOString();
+    const tPast2 = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+    const tFuture2 = new Date(Date.now() + 18 * 3600 * 1000).toISOString();
+
+    sqlite.prepare(`DELETE FROM seller_billing_cycles WHERE subscription_id = ?`).run(lateSub.subscriptionId);
+    sqlite
+      .prepare(
+        `INSERT INTO seller_billing_cycles (id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd, invoice_memo_code, period_start, period_end, due_at, status)
+         VALUES ('cyc_late_old_1', ?, 'sel_bill', 'usr_buyer', 1, 25000, 'SUB-QR-LATE01', ?, ?, ?, 'OVERDUE')`
+      )
+      .run(lateSub.subscriptionId, tPast1, tPast2, tPast2);
+    sqlite
+      .prepare(
+        `INSERT INTO seller_billing_cycles (id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd, invoice_memo_code, period_start, period_end, due_at, status)
+         VALUES ('cyc_late_new_2', ?, 'sel_bill', 'usr_buyer', 2, 25000, 'SUB-QR-LATE02', ?, ?, ?, 'PENDING')`
+      )
+      .run(lateSub.subscriptionId, tPast2, tFuture2, tFuture2);
+    sqlite
+      .prepare(`UPDATE seller_billing_subscriptions SET status = 'OVERDUE_CUT_REQUIRED', current_period_start = ?, current_period_end = ?, next_due_at = ? WHERE id = ?`)
+      .run(tPast2, tFuture2, tFuture2, lateSub.subscriptionId);
+
+    await settleDirectSepayTransfer(db, env, cfgRow, {
+      sellerId: 'sel_bill',
+      sepayTxId: 'sepay_tx_late_old_01',
+      gateway: 'MBBank',
+      accountNumber: '0900000001',
+      amount: 25000,
+      content: 'Tra bu SUB-QR-LATE01',
+    });
+    const lateSubAfter1 = sqlite
+      .prepare(`SELECT status, next_due_at FROM seller_billing_subscriptions WHERE id = ?`)
+      .get(lateSub.subscriptionId) as any;
+
+    // Also test POSTPAID with 2 OVERDUE cycles: paying older #1 keeps OVERDUE_CUT_REQUIRED & keeps #2 due_at
+    const latePostSub = await createOrActivateBillingSubscriptionFromOrder(db, {
+      sellerId: 'sel_bill',
+      buyerMemberId: 'usr_buyer',
+      productId: 'prod_vps',
+      billingMode: 'POSTPAID_DAILY',
+      intervalHours: 24,
+      unitPriceCore: 25000,
+      graceMinutes: 60,
+      initialPeriodPaid: true,
+    });
+    sqlite.prepare(`DELETE FROM seller_billing_cycles WHERE subscription_id = ?`).run(latePostSub.subscriptionId);
+    sqlite
+      .prepare(
+        `INSERT INTO seller_billing_cycles (id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd, invoice_memo_code, period_start, period_end, due_at, status)
+         VALUES ('cyc_post_old_1', ?, 'sel_bill', 'usr_buyer', 1, 25000, 'SUB-QR-POSTL1', ?, ?, ?, 'OVERDUE')`
+      )
+      .run(latePostSub.subscriptionId, tPast1, tPast2, tPast2);
+    sqlite
+      .prepare(
+        `INSERT INTO seller_billing_cycles (id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd, invoice_memo_code, period_start, period_end, due_at, status)
+         VALUES ('cyc_post_old_2', ?, 'sel_bill', 'usr_buyer', 2, 25000, 'SUB-QR-POSTL2', ?, ?, ?, 'OVERDUE')`
+      )
+      .run(latePostSub.subscriptionId, tPast2, tFuture2, tFuture2);
+    sqlite
+      .prepare(`UPDATE seller_billing_subscriptions SET status = 'OVERDUE_CUT_REQUIRED', current_period_start = ?, current_period_end = ?, next_due_at = ? WHERE id = ?`)
+      .run(tPast2, tFuture2, tFuture2, latePostSub.subscriptionId);
+
+    const resumedAlertsBefore = sqlite
+      .prepare(`SELECT COUNT(*) AS cnt FROM seller_billing_alert_logs WHERE subscription_id = ? AND event_type = 'service_resumed'`)
+      .get(latePostSub.subscriptionId) as any;
+    await settleDirectSepayTransfer(db, env, cfgRow, {
+      sellerId: 'sel_bill',
+      sepayTxId: 'sepay_tx_post_late_01',
+      gateway: 'MBBank',
+      accountNumber: '0900000001',
+      amount: 25000,
+      content: 'Tra muon SUB-QR-POSTL1',
+    });
+    const latePostAfter = sqlite
+      .prepare(`SELECT status, next_due_at FROM seller_billing_subscriptions WHERE id = ?`)
+      .get(latePostSub.subscriptionId) as any;
+    const resumedAlertsAfter = sqlite
+      .prepare(`SELECT COUNT(*) AS cnt FROM seller_billing_alert_logs WHERE subscription_id = ? AND event_type = 'service_resumed'`)
+      .get(latePostSub.subscriptionId) as any;
+
+    check(
+      'late_payment_old_memo_keeps_newer_cycle_due_at_and_blocks_false_resume',
+      lateSubAfter1?.next_due_at === tFuture2 &&
+        lateSubAfter1?.status === 'ACTIVE' &&
+        latePostAfter?.next_due_at === tFuture2 &&
+        latePostAfter?.status === 'OVERDUE_CUT_REQUIRED' &&
+        Number(resumedAlertsAfter?.cnt || 0) === Number(resumedAlertsBefore?.cnt || 0),
       true
     );
 

@@ -1,4 +1,25 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 491)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 492)
+
+### 492. Tách Cổng Quản Trị Gian Hàng Độc Lập Toàn Màn Hình (`/seller` & `/en/seller`), Sidebar RBAC, Đồng Bộ Đa Tab, Tùy Chỉnh Giao Diện Admin & Giảm `-204 KB` Chunk Trang Chủ (28/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Triển khai trọn vẹn 4 mảnh theo kế hoạch đã duyệt (`ke_hoach_tach_cong_quan_tri_gian_hang_seller_portal_28_11.md`): tách hoàn toàn Kênh Người Bán ra khỏi vỏ Sàn Mua Sắm (`UniversalMallView`) thành bàn làm việc toàn màn hình độc lập trên cùng domain (`/seller` & `/en/seller`, mở tab mới `_blank` giống Shopee Seller Centre), đồng bộ đăng nhập/Ví Core/Sáng-Tối tức thì giữa các tab, phân quyền Sidebar theo `sub_role`, và cho phép Admin tùy chỉnh bộ màu chủ đạo & thông báo ghim đầu trang `/seller`.
+- **Giải pháp áp dụng (Solution)**:
+  1. *Mảnh 1 — Cấu hình giao diện Admin, API Portal Config & Edge `301` Redirect (`marketplace_service.ts`, `admin/seller-config.ts`, `seller/portal-config.ts`, `seller/index.ts`, `_worker.ts`)*:
+     - Mở rộng `wcg_marketplace_config_v1` thêm `seller_portal_theme_preset` (`'shopee_orange'` mặc định `#ee4d2d` | `'enterprise_indigo'` | `'emerald_fintech'` | `'royal_violet'`), `seller_portal_allow_dark_mode`, `seller_portal_banner_vi/en`.
+     - Tạo endpoint công khai nhẹ `GET /api/seller/portal-config` và bổ sung `portal_config` + `sepay_summary` (`configured`, `is_enabled`, `admin_locked`, `fee_debt_core`, `open_exceptions`) vào `GET /api/seller`.
+     - Thêm chuyển hướng HTTP `301` (`GET` & `HEAD`) cho `/ban-hang*`, `/seller-center*` → `/seller` và `/en/ban-hang*`, `/en/seller-center*` → `/en/seller`.
+  2. *Mảnh 2 — Bàn làm việc toàn màn hình & Đồng bộ đa tab (`SellerPortalApp.tsx`, `SellerPortalSidebar.tsx`, `SellerPortalTopbar.tsx`, `SellerOnboardingLanding.tsx`, `sellerPortalTheme.ts`, `crossTabSync.ts`)*:
+     - Xây dựng `SellerPortalApp` độc lập hỗ trợ hash từng phân hệ (`#/dashboard` .. `#/settings`), Sidebar dọc 4 nhóm thu gọn được (semantic `<nav>`, `aria-current="page"` kèm thanh chỉ báo không phụ thuộc màu WCAG 1.4.1), tự động lọc ẩn các mục nhạy cảm (`sepay`, `finance`, `api_keys`, `settings`) cho `MANAGE_STOCK` & `VIEW_ORDERS`.
+     - Topbar gọn `56px` gồm tên shop, huy hiệu vai trò, chấm trạng thái SePay (`ONLINE`/`CORE ONLY`/`LOCKED`), số dư Ví Core + nút Nạp Ví tại chỗ, Xem Shop công khai, VI/EN (giữ nguyên `#/hash`), Sáng/Tối (cập nhật `<meta name="color-scheme">` + đồng bộ `storage`/`BroadcastChannel`), Về Sàn Mua Sắm & Đăng xuất.
+     - Trang Landing & Form Mở Gian Hàng ngay trong `/seller` cho khách chưa đăng nhập / chưa tạo shop.
+  3. *Mảnh 3 & 4 — Tách Chunk Lazy-Load Khỏi `UniversalMallView`, Chặn Va Chạm Hash Admin, Tùy Chỉnh Admin & Kiểm Thử (`App.tsx`, `UniversalMallView.tsx`, `SellerCenterView.tsx`, `UserProfileModal.tsx`, `homepageSections.ts`, `SellerModerationModule.tsx`, `vi.json`, `en.json`, `check-hardcoded-i18n.cjs`, `test_seller_portal_standalone.ts`)*:
+     - Kiểm tra `isSellerPortalPathname(path)` **trước** `ADMIN_HASH_PREFIXES` trong `App.tsx` (chặn tuyệt đối `/seller#/dashboard`, `/seller#/orders`, `/seller#/sepay` mở nhầm `AdminApp`), tải lười `SellerPortalApp`, gắn `AuthModal` & `UserWalletModal` tại chỗ, và **gỡ bỏ hoàn toàn import tĩnh `SellerCenterView`** khỏi `UniversalMallView.tsx`.
+     - Đổi toàn bộ nút *"Kênh Người Bán"* / *"Mở Gian Hàng"* trên Sàn sang mở tab mới `target="_blank"`. Thêm bộ chọn 4 bộ màu & thông báo song ngữ `/seller` vào tab Cấu Hình Sàn trong `SellerModerationModule.tsx`.
+- **Kiểm thử & Đo lường thực tế**:
+  - **Cải thiện hiệu năng trang chủ khách mua (`docs/build_success.log`)**: Chunk `UniversalMallView` giảm từ **`619.10 kB` (`135.87 kB` gzip)** xuống **`414.81 kB` (`97.72 kB` gzip)** (**`-204.29 kB` / `-33.0%`**); `SellerPortalApp` tách thành chunk lazy **`231.21 kB` (`45.33 kB` gzip)**. Lean Guard Pre `5/5` + Post `4/4 PASS` (`AdminApp 567.82 KB < 600 KB`, `_worker.js 6.88 MB <= 10 MB`, `dist/ 68.99 MB <= 85 MB`).
+  - `npm test`: **`296/296 PASS`** (`7` bộ test, thêm `22/22` ở `test_seller_portal_standalone.ts` — `docs/test_full_check.log`).
+  - `vi.json` / `en.json`: **`2.704 / 2.704`** khóa lá (`0` lệch). `npm run check:i18n`: **`29/29 PASSED`** (`0` vi phạm — `docs/i18n_full_check.log`); quét toàn sàn `--all` (`125` `.tsx`): `2.895` (`+0` so với `8130471` — `docs/check_hardcoded_i18n_all.log`).
+  - `tsc`: `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `tsconfig.json` `full_tsc_exit=2`, tổng `1.690` lỗi (`0` lỗi mới so với `8130471`, `TS6133=467` — `docs/tsc_full_check.log`). Rule 10: `TOTAL_VIOLATIONS=0` (`docs/rule10_scan.log`).
 
 ### 491. Cổng Thanh Toán SePay & VietQR Riêng Cho Từng Gian Hàng (`DIRECT_SEPAY`), Gom QR Theo Shop, Tạm Giữ Vốn Sỉ Affiliate, Chống Gian Lận Hoàn Core & Giám Sát Admin Lazy-Load (28/11/2026)
 - **Bối cảnh & Yêu cầu**:
