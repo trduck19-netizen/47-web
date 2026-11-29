@@ -112,6 +112,7 @@ export type ApiKeyScope =
   | 'SELLER_SEPAY_MANAGE'
   | 'SELLER_MEDIA_MANAGE'
   | 'SELLER_VOUCHERS_MANAGE'
+  | 'MESSAGES_MANAGE'
   | 'SYNC_FULL' 
   | 'API_KEYS_FULL'
   | 'HISTORY_FULL'
@@ -131,6 +132,17 @@ export interface ScopeOption {
 }
 
 export const ALL_API_SCOPES: ScopeOption[] = [
+  {
+    id: 'MESSAGES_MANAGE',
+    name: 'Trung Tâm Nhắn Tin Sàn (Platform Messaging API)',
+    category: 'Sàn TMĐT',
+    description: 'Quản lý hộp thư hỗ trợ Khách ↔ Admin, Gian hàng ↔ Admin, đối soát tranh chấp và khóa phòng chat vi phạm (/api/admin/messages/*).',
+    color: 'blue',
+    badgeBg: 'bg-blue-500/10',
+    badgeText: 'text-blue-500',
+    badgeBorder: 'border-blue-500/20',
+    icon: Send,
+  },
   {
     id: 'SELLER_SEPAY_MANAGE',
     name: 'Cổng SePay Riêng Gian Hàng (Seller Direct SePay API)',

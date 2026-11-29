@@ -10,6 +10,12 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-350: Bẫy `so.escrow_status` Không Tồn Tại Trên `seller_orders`, Tham Số `requiredRole` Của `verifyStoreApiAccess` & Cờ `--d1` Ghi Đè Binding Ở Wrangler E2E (29/11/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 503)**:
+  1. *`seller_orders` không có cột `escrow_status` (`d1_service.ts:1066`)*: `escrow_status` chỉ nằm trên bảng `orders` (sàn cũ), còn `seller_orders` dùng cột `status` (`REPORTED`, `DISPUTED`) kết hợp bảng `seller_disputes`. Truy vấn `so.escrow_status` trong `messaging_service.ts` gây lỗi `SQLITE_ERROR: no such column: so.escrow_status`. Đã sửa về `UPPER(so.status) IN ('REPORTED', 'DISPUTED')`.
+  2. *`verifyStoreApiAccess` chỉ nhận `requiredRole?: 'ANY' | 'MANAGE_STOCK' | 'OWNER'` (`store_api_service.ts:106`)*: Tuyệt đối không truyền `requiredRole: 'VIEW_ORDERS'` — phải truyền `'ANY'` rồi kiểm tra `storeAuth.role` bên trong `messaging_service.ts` (`OWNER`: cả `BUYER_SELLER` & `SELLER_ADMIN`; `VIEW_ORDERS`: chỉ `BUYER_SELLER`; `MANAGE_STOCK`: chặn `403`).
+  3. *Truyền `--d1 DB=47webdanganh` vào `wrangler pages dev` khi test E2E cục bộ*: `wrangler.toml` đã khai báo `database_id = "f1c32d22-9ad3-41a7-93a4-e9025240c6b2"`; thêm `--d1 DB=47webdanganh` làm `pages dev` tạo file SQLite local khác với `wrangler d1 execute 47webdanganh --local`. Cần bỏ `--d1` khi chạy chung `--persist-to`.
+
 ### ISSUE-349: Bẫy `d1.batch()` Trong Mock Unit Test Thiếu `.results`, Sliding Window Rate Limit SePay & Tải Chéo Trang Chủ Trên `/seller` (28/11/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 500)**:
   1. *Mock `D1Database.batch()` trong `test_multi_industry_seller_10_images.ts` gọi `.run()` thay vì `.all()`*: Khi tối ưu `verifyStoreApiAccess` (`functions/services/store_api_service.ts`) gộp 3 câu `SELECT` (`members`, `sellers owner`, `seller_subaccounts`) vào 1 RTT `env.DB.batch([...])`, Cloudflare D1 thật trả `[{ results: [...] }]`, còn mock SQLite trong test chỉ trả `{ success: true, meta }` không có mảng `.results`. Nếu kiểm `if (!memRow)` ngay mà không kiểm `Array.isArray(memEntry?.results)`, test fail `401`. Phải luôn kiểm `if (memEntry && Array.isArray(memEntry.results))` rồi fallback cleanly sang `verifyMemberAuth`.

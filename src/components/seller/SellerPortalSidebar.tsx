@@ -16,6 +16,7 @@ import {
   Store,
   Lock,
   Ticket,
+  MessageSquare,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
@@ -31,6 +32,7 @@ export interface SellerPortalSidebarBadges {
   lowStockCount: number;
   reportedOrdersCount: number;
   unresolvedDisputesCount: number;
+  unreadMessagesCount?: number;
   sepayOpenExceptions: number;
   sepayOnline: boolean;
   sepayLocked: boolean;
@@ -128,6 +130,13 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
           labelKey: 'sellerPortal.sidebar.disputes',
           icon: ShieldAlert,
           badgeCount: badges.unresolvedDisputesCount > 0 ? badges.unresolvedDisputesCount : undefined,
+          badgeTone: 'danger',
+        },
+        {
+          id: 'messages',
+          labelKey: 'messaging.sellerSidebarLabel',
+          icon: MessageSquare,
+          badgeCount: (badges.unreadMessagesCount || 0) > 0 ? badges.unreadMessagesCount : undefined,
           badgeTone: 'danger',
         },
       ],

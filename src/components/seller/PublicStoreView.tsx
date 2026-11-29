@@ -31,7 +31,9 @@ import {
   Images,
   ListChecks,
   Layers,
+  MessageSquare,
 } from 'lucide-react';
+import { dispatchOpenChatIntent } from '../../hooks/useAdaptiveMessaging';
 import QRCode from 'qrcode';
 import { dataService } from '../../services/dataService';
 import { cartService } from '../../services/cartService';
@@ -698,6 +700,20 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
 
             {/* Store Share & Quick Actions */}
             <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!currentUser) {
+                    onOpenLogin();
+                    return;
+                  }
+                  dispatchOpenChatIntent({ sellerId: store.id, sellerSlug: store.slug || slug });
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white text-xs font-extrabold shadow-md border border-white/25 transition cursor-pointer"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>{t('messaging.chatNowBtn')}</span>
+              </button>
               <button
                 type="button"
                 onClick={handleCopyStoreUrl}

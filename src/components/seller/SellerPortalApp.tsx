@@ -3,6 +3,7 @@ import { RefreshCw, AlertCircle, Store } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import type { GameItem } from '../../types/game';
 import { broadcastCrossTabEvent, subscribeCrossTabEvents } from '../../utils/crossTabSync';
+import { useUnreadSummaryPolling } from '../../hooks/useAdaptiveMessaging';
 import { SellerCenterView, type SellerPortalContextSnapshot } from './SellerCenterView';
 import { prefetchSellerAffiliateData } from './SellerAffiliateManager';
 import { SellerPortalSidebar } from './SellerPortalSidebar';
@@ -128,6 +129,16 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
   const [bootstrapError, setBootstrapError] = useState<string>('');
   const [bootstrapVersion, setBootstrapVersion] = useState<number>(0);
   const bootstrapAbortRef = useRef<AbortController | null>(null);
+
+  const {
+    unreadCount: sellerUnreadMessages,
+    setUnreadCount: setSellerUnreadMessages,
+  } = useUnreadSummaryPolling({
+    enabled: Boolean(currentUserId && sellerSnapshot.hasSeller && sellerSnapshot.subRole !== 'MANAGE_STOCK'),
+    apiPrefix: '/api/seller/messages',
+    intervalMs: 12000,
+    pausePolling: activeTab === 'messages',
+  });
 
   const effectiveDarkMode = portalConfig.allow_dark_mode ? isDarkMode : false;
   const palette = useMemo(
@@ -589,6 +600,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
             controlledTab={activeTab}
             onControlledTabChange={handleSelectTab}
             onPortalContextChange={handleSellerContextLoaded}
+            onUnreadMessagesChanged={setSellerUnreadMessages}
           />
         }
       />
@@ -618,6 +630,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
           lowStockCount: Number(sellerSnapshot.stats?.low_stock_products_count || 0),
           reportedOrdersCount: Number(sellerSnapshot.stats?.reported_orders_count || 0),
           unresolvedDisputesCount: Number(sellerSnapshot.unresolvedDisputeCount || 0),
+          unreadMessagesCount: sellerUnreadMessages,
           sepayOpenExceptions: Number(sepaySummary?.open_exceptions || 0),
           sepayOnline: Boolean(sepaySummary?.is_enabled && !sepaySummary?.admin_locked),
           sepayLocked: Boolean(sepaySummary?.admin_locked),
@@ -659,6 +672,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
             controlledTab={activeTab}
             onControlledTabChange={handleSelectTab}
             onPortalContextChange={handleSellerContextLoaded}
+            onUnreadMessagesChanged={setSellerUnreadMessages}
           />
         </main>
       </div>

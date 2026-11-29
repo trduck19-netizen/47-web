@@ -49,6 +49,11 @@ const IN_SCOPE_UI_FILES = [
   'src/components/seller/SellerProductEditorModal.tsx',
   'src/components/seller/SellerVouchersManager.tsx',
   'src/components/cart/CartDrawerModal.tsx',
+  'src/components/chat/ChatThreadPane.tsx',
+  'src/components/chat/MessagesCenterView.tsx',
+  'src/components/chat/QuickChatWidget.tsx',
+  'src/components/seller/SellerMessagesTab.tsx',
+  'src/admin/modules/MessagesModule.tsx',
 ];
 
 // Danh mục toàn bộ các thư mục giao diện UI (khi chạy ở chế độ audit toàn sàn --all)

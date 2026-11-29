@@ -1,4 +1,3 @@
---- tsconfig.homepage.json --noEmit --listFiles (UTC: 2026-11-28T17:52:14.569Z) ---
 C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es5.d.ts
 C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.d.ts
 C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2016.d.ts
@@ -181,143 +180,141 @@ C:/4 Antigravity all/47 web da nganh/node_modules/@types/fs-extra/index.d.ts
 C:/4 Antigravity all/47 web da nganh/node_modules/@types/qrcode/index.d.ts
 C:/4 Antigravity all/47 web da nganh/node_modules/@types/react-dom/index.d.ts
 C:/4 Antigravity all/47 web da nganh/node_modules/@types/slice-ansi/index.d.ts
-homepage_exit=0
-HOMEPAGE_TSC_OK
---- tsc --noEmit (UTC: 2026-11-28T17:52:14.569Z) ---
+HOMEPAGE_TSC_OK homepage_exit=0  
 functions/_worker.ts(25,1): error TS6133: 'adminMigrateApi' is declared but its value is never read.
-functions/_worker.ts(546,65): error TS2345: Argument of type 'Env' is not assignable to parameter of type '{ [key: string]: any; DB: D1Database; }'.
+functions/_worker.ts(547,65): error TS2345: Argument of type 'Env' is not assignable to parameter of type '{ [key: string]: any; DB: D1Database; }'.
   Types of property 'DB' are incompatible.
     Type 'D1Database | undefined' is not assignable to type 'D1Database'.
       Type 'undefined' is not assignable to type 'D1Database'.
-functions/_worker.ts(1374,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1399,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1405,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1453,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1461,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1584,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1591,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1600,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1638,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1647,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1651,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1656,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1665,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1670,72): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1677,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1683,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1687,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1695,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1700,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1708,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1715,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1723,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1729,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1734,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1742,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1747,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1755,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1765,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1770,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1780,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1788,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1797,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1806,72): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1812,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1819,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1827,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1833,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1840,81): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1846,79): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1851,78): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1859,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1867,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1875,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1883,79): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1890,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1897,83): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1904,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1909,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1914,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1975,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1989,61): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2031,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2038,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2046,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2053,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2058,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2063,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2069,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2076,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2081,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2086,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2094,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2100,61): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2108,58): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2116,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2124,60): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2132,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2146,61): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2204,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2210,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2218,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2227,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2236,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2243,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2251,72): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2259,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2266,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2283,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2316,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2325,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2342,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2354,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2362,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2369,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2377,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2385,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2393,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2402,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2410,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2465,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2474,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2482,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2490,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2579,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2588,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2598,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2606,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2613,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2621,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2628,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2635,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2643,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2651,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2659,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2667,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2675,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2681,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2689,78): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2697,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2703,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2713,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2721,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2737,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2746,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2752,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2758,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2817,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2823,81): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2832,87): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2838,84): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2848,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2856,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2864,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2872,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3523,37): error TS2304: Cannot find name 'xml'.
-functions/_worker.ts(3523,44): error TS2304: Cannot find name 'xml'.
-functions/_worker.ts(3525,45): error TS2304: Cannot find name 'xml'.
-functions/_worker.ts(3571,26): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
-functions/_worker.ts(3862,24): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
+functions/_worker.ts(1375,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1400,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1406,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1454,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1462,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1585,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1592,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1601,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1639,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1648,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1652,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1657,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1666,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1671,72): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1678,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1684,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1688,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1696,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1701,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1709,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1716,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1724,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1730,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1735,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1743,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1748,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1756,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1766,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1771,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1781,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1789,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1798,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1807,72): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1813,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1820,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1828,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1834,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1841,81): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1847,79): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1852,78): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1860,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1868,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1876,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1884,79): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1891,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1898,83): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1905,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1910,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1915,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1976,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1990,61): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2032,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2039,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2047,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2054,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2059,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2064,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2070,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2077,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2082,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2087,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2095,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2101,61): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2109,58): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2117,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2125,60): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2133,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2147,61): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2205,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2211,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2219,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2228,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2237,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2244,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2252,72): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2260,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2267,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2284,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2317,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2326,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2343,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2355,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2363,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2370,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2378,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2386,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2394,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2403,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2411,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2466,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2475,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2483,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2491,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2580,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2589,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2599,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2607,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2614,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2622,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2629,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2636,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2644,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2652,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2660,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2668,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2676,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2682,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2690,78): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2698,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2704,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2714,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2722,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2738,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2747,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2753,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2759,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2832,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2838,81): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2847,87): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2853,84): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2863,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2871,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2879,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2887,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3542,37): error TS2304: Cannot find name 'xml'.
+functions/_worker.ts(3542,44): error TS2304: Cannot find name 'xml'.
+functions/_worker.ts(3544,45): error TS2304: Cannot find name 'xml'.
+functions/_worker.ts(3590,26): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
+functions/_worker.ts(3881,24): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
 functions/api/admin/audit-log.ts(63,11): error TS6133: 'bindings' is declared but its value is never read.
 functions/api/admin/automation/status.ts(63,16): error TS6133: 'readSystemSettingJson' is declared but its value is never read.
 functions/api/admin/free-codes/index.ts(163,11): error TS6133: 'isHot' is declared but its value is never read.
@@ -577,21 +574,21 @@ functions/data/compact_seed_news.ts(219,5): error TS2353: Object literal may onl
 functions/data/compact_seed_news.ts(253,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(286,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(319,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
-functions/services/d1_service.ts(5261,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
+functions/services/d1_service.ts(5316,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
   Property 'success' is missing in type '{ results: any[]; }' but required in type 'D1Result<any>'.
-functions/services/d1_service.ts(6493,19): error TS2339: Property 'forEach' does not exist on type 'never'.
-functions/services/d1_service.ts(6571,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
-functions/services/d1_service.ts(6646,24): error TS2304: Cannot find name 'clm'.
-functions/services/d1_service.ts(6647,22): error TS2304: Cannot find name 'tot'.
-functions/services/d1_service.ts(6648,26): error TS2304: Cannot find name 'coverUrl'.
-functions/services/d1_service.ts(6649,24): error TS2304: Cannot find name 'iconUrl'.
-functions/services/d1_service.ts(6650,22): error TS2304: Cannot find name 'desc'.
-functions/services/d1_service.ts(6651,18): error TS2304: Cannot find name 'rew'.
-functions/services/d1_service.ts(6652,21): error TS2304: Cannot find name 'startTime'.
-functions/services/d1_service.ts(6653,19): error TS2304: Cannot find name 'endTime'.
-functions/services/d1_service.ts(7157,3): error TS6133: 'db' is declared but its value is never read.
-functions/services/d1_service.ts(7158,3): error TS6133: 'aggregates' is declared but its value is never read.
-functions/services/d1_service.ts(7159,3): error TS6133: 'events' is declared but its value is never read.
+functions/services/d1_service.ts(6548,19): error TS2339: Property 'forEach' does not exist on type 'never'.
+functions/services/d1_service.ts(6626,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
+functions/services/d1_service.ts(6701,24): error TS2304: Cannot find name 'clm'.
+functions/services/d1_service.ts(6702,22): error TS2304: Cannot find name 'tot'.
+functions/services/d1_service.ts(6703,26): error TS2304: Cannot find name 'coverUrl'.
+functions/services/d1_service.ts(6704,24): error TS2304: Cannot find name 'iconUrl'.
+functions/services/d1_service.ts(6705,22): error TS2304: Cannot find name 'desc'.
+functions/services/d1_service.ts(6706,18): error TS2304: Cannot find name 'rew'.
+functions/services/d1_service.ts(6707,21): error TS2304: Cannot find name 'startTime'.
+functions/services/d1_service.ts(6708,19): error TS2304: Cannot find name 'endTime'.
+functions/services/d1_service.ts(7212,3): error TS6133: 'db' is declared but its value is never read.
+functions/services/d1_service.ts(7213,3): error TS6133: 'aggregates' is declared but its value is never read.
+functions/services/d1_service.ts(7214,3): error TS6133: 'events' is declared but its value is never read.
 functions/services/giveaway_simulation_service.ts(1,28): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
 functions/services/giveaway_simulation_service.ts(265,112): error TS7006: Parameter 'e' implicitly has an 'any' type.
 functions/services/google_auth_service.ts(6,29): error TS6133: 'getSigningSecret' is declared but its value is never read.
@@ -693,18 +690,18 @@ functions/services/virtualLayerService.ts(423,33): error TS7053: Element implici
   No index signature with a parameter of type 'string' was found on type 'Record<string, number> | {}'.
 functions/services/virtualLayerService.ts(714,50): error TS6133: 'env' is declared but its value is never read.
 functions/services/virtualLayerService.ts(714,60): error TS6133: 'waitUntil' is declared but its value is never read.
-src/admin/AdminApp.tsx(563,126): error TS2304: Cannot find name 'hostname'.
-src/admin/AdminApp.tsx(563,171): error TS2304: Cannot find name 'hostname'.
-src/admin/AdminApp.tsx(563,216): error TS2304: Cannot find name 'hostname'.
-src/admin/AdminApp.tsx(563,261): error TS2304: Cannot find name 'hostname'.
-src/admin/AdminApp.tsx(565,43): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
+src/admin/AdminApp.tsx(568,126): error TS2304: Cannot find name 'hostname'.
+src/admin/AdminApp.tsx(568,171): error TS2304: Cannot find name 'hostname'.
+src/admin/AdminApp.tsx(568,216): error TS2304: Cannot find name 'hostname'.
+src/admin/AdminApp.tsx(568,261): error TS2304: Cannot find name 'hostname'.
+src/admin/AdminApp.tsx(570,43): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
 src/admin/components/AdminLoginGuard.tsx(153,19): error TS2339: Property 'syncKey' does not exist on type 'AuthResponse'.
 src/admin/components/AdminLoginGuard.tsx(154,61): error TS2339: Property 'syncKey' does not exist on type 'AuthResponse'.
 src/admin/components/AdminLoginGuard.tsx(155,63): error TS2339: Property 'syncKey' does not exist on type 'AuthResponse'.
 src/admin/components/AdminModuleSkeleton.tsx(61,43): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/admin/components/AdminSidebar.tsx(118,9): error TS6133: 'isEn' is declared but its value is never read.
-src/admin/components/AdminTopbar.tsx(34,7): error TS2740: Type '{ dashboard: { title: string; subtitle: string; }; 'brand-identity': { title: string; subtitle: string; }; games: { title: string; subtitle: string; }; news: { title: string; subtitle: string; }; crawler: { title: string; subtitle: string; }; ... 23 more ...; 'platform-leads': { ...; }; }' is missing the following properties from type 'Record<AdminModuleTab, { title: string; subtitle: string; }>': vouchers, telegram, translations, "first-purchase", and 2 more.
-src/admin/components/AdminTopbar.tsx(101,7): error TS2740: Type '{ dashboard: string; 'brand-identity': string; games: string; news: string; crawler: string; 'free-codes': string; giftcodes: string; members: string; wallet: string; 'private-codes': string; 'code-inventory': string; ... 15 more ...; 'seller-sepay': string; }' is missing the following properties from type 'Record<AdminModuleTab, string>': vouchers, telegram, marketplace, "platform-leads", and 4 more.
+src/admin/components/AdminSidebar.tsx(120,9): error TS6133: 'isEn' is declared but its value is never read.
+src/admin/components/AdminTopbar.tsx(34,7): error TS2740: Type '{ dashboard: { title: string; subtitle: string; }; 'brand-identity': { title: string; subtitle: string; }; games: { title: string; subtitle: string; }; news: { title: string; subtitle: string; }; crawler: { title: string; subtitle: string; }; ... 23 more ...; 'platform-leads': { ...; }; }' is missing the following properties from type 'Record<AdminModuleTab, { title: string; subtitle: string; }>': messages, vouchers, telegram, translations, and 3 more.
+src/admin/components/AdminTopbar.tsx(101,7): error TS2740: Type '{ dashboard: string; 'brand-identity': string; games: string; news: string; crawler: string; 'free-codes': string; giftcodes: string; members: string; wallet: string; 'private-codes': string; 'code-inventory': string; ... 15 more ...; 'seller-sepay': string; }' is missing the following properties from type 'Record<AdminModuleTab, string>': messages, vouchers, telegram, marketplace, and 5 more.
 src/admin/components/LuckyWheelAdminManager.tsx(7,3): error TS6133: 'Copy' is declared but its value is never read.
 src/admin/components/LuckyWheelAdminManager.tsx(9,3): error TS6133: 'RotateCw' is declared but its value is never read.
 src/admin/components/LuckyWheelAdminManager.tsx(10,3): error TS6133: 'Coins' is declared but its value is never read.
@@ -760,7 +757,7 @@ src/admin/modules/ApiKeysModule.tsx(32,3): error TS6133: 'Timer' is declared but
 src/admin/modules/ApiKeysModule.tsx(33,3): error TS6133: 'ChevronRight' is declared but its value is never read.
 src/admin/modules/ApiKeysModule.tsx(34,3): error TS6133: 'ExternalLink' is declared but its value is never read.
 src/admin/modules/ApiKeysModule.tsx(40,3): error TS6133: 'Database' is declared but its value is never read.
-src/admin/modules/ApiKeysModule.tsx(858,9): error TS6133: 'toggleVisibility' is declared but its value is never read.
+src/admin/modules/ApiKeysModule.tsx(870,9): error TS6133: 'toggleVisibility' is declared but its value is never read.
 src/admin/modules/AutomationCenterModule.tsx(10,3): error TS6133: 'Power' is declared but its value is never read.
 src/admin/modules/AutomationCenterModule.tsx(13,3): error TS6133: 'AlertTriangle' is declared but its value is never read.
 src/admin/modules/AutomationCenterModule.tsx(15,3): error TS6133: 'ExternalLink' is declared but its value is never read.
@@ -1123,29 +1120,29 @@ src/admin/services/adminDataService.ts(4114,51): error TS2367: This comparison a
 src/admin/services/adminDataService.ts(4123,11): error TS2322: Type '"HOLD"' is not assignable to type '"AVAILABLE" | "SOLD" | "RESERVED"'.
 src/admin/services/adminDataService.ts(4583,42): error TS6133: 'forceReset' is declared but its value is never read.
 src/admin/services/adminDataService.ts(5521,18): error TS2551: Property 'saveGame' does not exist on type 'AdminDataService'. Did you mean 'saveGames'?
-src/App.tsx(1214,29): error TS2339: Property 'image_url' does not exist on type 'UtilityProduct'.
-src/App.tsx(1214,50): error TS2339: Property 'icon' does not exist on type 'UtilityProduct'.
-src/App.tsx(1415,33): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(1419,34): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(1419,40): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
-src/App.tsx(1483,24): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(1483,30): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
-src/App.tsx(1483,35): error TS7006: Parameter 'qty' implicitly has an 'any' type.
-src/App.tsx(1518,23): error TS7006: Parameter '_slug' implicitly has an 'any' type.
-src/App.tsx(1518,30): error TS7006: Parameter 'code' implicitly has an 'any' type.
-src/App.tsx(1529,30): error TS7006: Parameter 'id' implicitly has an 'any' type.
-src/App.tsx(1530,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(1554,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(1643,35): error TS7006: Parameter 'initialTab' implicitly has an 'any' type.
-src/App.tsx(1647,31): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(1667,32): error TS7006: Parameter 'id' implicitly has an 'any' type.
-src/App.tsx(1667,36): error TS7006: Parameter 'type' implicitly has an 'any' type.
-src/App.tsx(1693,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(1694,28): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(1707,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(1709,31): error TS7006: Parameter 'utilityId' implicitly has an 'any' type.
-src/App.tsx(1713,32): error TS7006: Parameter 'giveawayId' implicitly has an 'any' type.
-src/App.tsx(1723,51): error TS7006: Parameter 'tab' implicitly has an 'any' type.
+src/App.tsx(1264,29): error TS2339: Property 'image_url' does not exist on type 'UtilityProduct'.
+src/App.tsx(1264,50): error TS2339: Property 'icon' does not exist on type 'UtilityProduct'.
+src/App.tsx(1465,33): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(1469,34): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(1469,40): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
+src/App.tsx(1537,24): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(1537,30): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
+src/App.tsx(1537,35): error TS7006: Parameter 'qty' implicitly has an 'any' type.
+src/App.tsx(1572,23): error TS7006: Parameter '_slug' implicitly has an 'any' type.
+src/App.tsx(1572,30): error TS7006: Parameter 'code' implicitly has an 'any' type.
+src/App.tsx(1583,30): error TS7006: Parameter 'id' implicitly has an 'any' type.
+src/App.tsx(1584,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(1608,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(1697,35): error TS7006: Parameter 'initialTab' implicitly has an 'any' type.
+src/App.tsx(1701,31): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(1721,32): error TS7006: Parameter 'id' implicitly has an 'any' type.
+src/App.tsx(1721,36): error TS7006: Parameter 'type' implicitly has an 'any' type.
+src/App.tsx(1747,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(1748,28): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(1761,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(1763,31): error TS7006: Parameter 'utilityId' implicitly has an 'any' type.
+src/App.tsx(1767,32): error TS7006: Parameter 'giveawayId' implicitly has an 'any' type.
+src/App.tsx(1777,51): error TS7006: Parameter 'tab' implicitly has an 'any' type.
 src/components/AllUpcomingGamesModal.tsx(120,56): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
 src/components/AllUpcomingGamesModal.tsx(282,82): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
 src/components/AuthModal.tsx(64,40): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
@@ -1211,66 +1208,66 @@ src/components/LuckyWheelSection.tsx(13,3): error TS6133: 'AlertCircle' is decla
 src/components/LuckyWheelSection.tsx(14,3): error TS6133: 'HelpCircle' is declared but its value is never read.
 src/components/LuckyWheelSection.tsx(15,3): error TS6133: 'Flame' is declared but its value is never read.
 src/components/LuckyWheelSection.tsx(17,3): error TS6133: 'ExternalLink' is declared but its value is never read.
-src/components/mall/UniversalMallView.tsx(363,9): error TS6133: 'handleToggleBookmark' is declared but its value is never read.
-src/components/mall/UniversalMallView.tsx(768,91): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"LAUNCHED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(768,118): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"RELEASED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(768,181): error TS2769: No overload matches this call.
+src/components/mall/UniversalMallView.tsx(376,9): error TS6133: 'handleToggleBookmark' is declared but its value is never read.
+src/components/mall/UniversalMallView.tsx(781,91): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"LAUNCHED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(781,118): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"RELEASED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(781,181): error TS2769: No overload matches this call.
   Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number | Date'.
       Type 'undefined' is not assignable to type 'string | number | Date'.
   Overload 2 of 4, '(value: string | number): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number'.
       Type 'undefined' is not assignable to type 'string | number'.
-src/components/mall/UniversalMallView.tsx(772,60): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(772,123): error TS2769: No overload matches this call.
+src/components/mall/UniversalMallView.tsx(785,60): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(785,123): error TS2769: No overload matches this call.
   Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number | Date'.
       Type 'undefined' is not assignable to type 'string | number | Date'.
   Overload 2 of 4, '(value: string | number): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number'.
       Type 'undefined' is not assignable to type 'string | number'.
-src/components/mall/UniversalMallView.tsx(783,112): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"LAUNCHED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(783,139): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"RELEASED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(783,202): error TS2769: No overload matches this call.
+src/components/mall/UniversalMallView.tsx(796,112): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"LAUNCHED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(796,139): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"RELEASED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(796,202): error TS2769: No overload matches this call.
   Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number | Date'.
       Type 'undefined' is not assignable to type 'string | number | Date'.
   Overload 2 of 4, '(value: string | number): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number'.
       Type 'undefined' is not assignable to type 'string | number'.
-src/components/mall/UniversalMallView.tsx(793,81): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(793,144): error TS2769: No overload matches this call.
+src/components/mall/UniversalMallView.tsx(806,81): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(806,144): error TS2769: No overload matches this call.
   Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number | Date'.
       Type 'undefined' is not assignable to type 'string | number | Date'.
   Overload 2 of 4, '(value: string | number): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number'.
       Type 'undefined' is not assignable to type 'string | number'.
-src/components/mall/UniversalMallView.tsx(2174,35): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(2174,50): error TS2339: Property 'review_count' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(2174,71): error TS2339: Property 'review_count' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(2177,74): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(2348,32): error TS2339: Property 'category' does not exist on type 'NewsArticle'.
-src/components/mall/UniversalMallView.tsx(2455,59): error TS2339: Property 'name' does not exist on type 'UserProfile'.
-src/components/mall/UniversalMallView.tsx(2849,46): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "LAUNCHED" | "CANCELLED"' and '"RELEASED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(2849,145): error TS2769: No overload matches this call.
+src/components/mall/UniversalMallView.tsx(2187,35): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
+src/components/mall/UniversalMallView.tsx(2187,50): error TS2339: Property 'review_count' does not exist on type 'StoreProduct'.
+src/components/mall/UniversalMallView.tsx(2187,71): error TS2339: Property 'review_count' does not exist on type 'StoreProduct'.
+src/components/mall/UniversalMallView.tsx(2190,74): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
+src/components/mall/UniversalMallView.tsx(2361,32): error TS2339: Property 'category' does not exist on type 'NewsArticle'.
+src/components/mall/UniversalMallView.tsx(2487,59): error TS2339: Property 'name' does not exist on type 'UserProfile'.
+src/components/mall/UniversalMallView.tsx(2881,46): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "LAUNCHED" | "CANCELLED"' and '"RELEASED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(2881,145): error TS2769: No overload matches this call.
   Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number | Date'.
       Type 'undefined' is not assignable to type 'string | number | Date'.
   Overload 2 of 4, '(value: string | number): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number'.
       Type 'undefined' is not assignable to type 'string | number'.
-src/components/mall/UniversalMallView.tsx(2988,33): error TS2339: Property 'avatar' does not exist on type 'UserProfile'.
-src/components/mall/UniversalMallView.tsx(2989,43): error TS2339: Property 'avatar' does not exist on type 'UserProfile'.
-src/components/mall/UniversalMallView.tsx(2997,65): error TS2339: Property 'name' does not exist on type 'UserProfile'.
+src/components/mall/UniversalMallView.tsx(3040,33): error TS2339: Property 'avatar' does not exist on type 'UserProfile'.
+src/components/mall/UniversalMallView.tsx(3041,43): error TS2339: Property 'avatar' does not exist on type 'UserProfile'.
+src/components/mall/UniversalMallView.tsx(3049,65): error TS2339: Property 'name' does not exist on type 'UserProfile'.
 src/components/MarketingNotificationToast.tsx(329,13): error TS6133: 'slotHideTimeMs' is declared but its value is never read.
 src/components/MissionsView.tsx(12,3): error TS6133: 'ShieldCheck' is declared but its value is never read.
 src/components/MyReceivedCodesModal.tsx(14,3): error TS6133: 'BookOpen' is declared but its value is never read.
 src/components/MyReceivedCodesModal.tsx(15,3): error TS6133: 'ExternalLink' is declared but its value is never read.
-src/components/MyReceivedCodesModal.tsx(30,1): error TS6133: 'GuideLinksBanner' is declared but its value is never read.
-src/components/MyReceivedCodesModal.tsx(59,10): error TS6133: 'isLoadingMissions' is declared but its value is never read.
-src/components/MyReceivedCodesModal.tsx(64,10): error TS6133: 'isLoadingMarketplace' is declared but its value is never read.
-src/components/MyReceivedCodesModal.tsx(107,36): error TS2339: Property 'orderCode' does not exist on type 'OrderRecord'.
+src/components/MyReceivedCodesModal.tsx(32,1): error TS6133: 'GuideLinksBanner' is declared but its value is never read.
+src/components/MyReceivedCodesModal.tsx(61,10): error TS6133: 'isLoadingMissions' is declared but its value is never read.
+src/components/MyReceivedCodesModal.tsx(66,10): error TS6133: 'isLoadingMarketplace' is declared but its value is never read.
+src/components/MyReceivedCodesModal.tsx(109,36): error TS2339: Property 'orderCode' does not exist on type 'OrderRecord'.
 src/components/NewsDetailModal.tsx(17,3): error TS6133: 'ExternalLink' is declared but its value is never read.
 src/components/NewsDetailModal.tsx(22,1): error TS6133: 'newsService' is declared but its value is never read.
 src/components/NewsDetailModal.tsx(388,20): error TS18047: 'article' is possibly 'null'.
@@ -1299,22 +1296,22 @@ src/components/ProductCheckoutModal.tsx(614,9): error TS6133: 'effectiveOriginal
 src/components/ProductCheckoutModal.tsx(689,23): error TS2339: Property 'max_original_price' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; escalating?: any; }'.
 src/components/ProductCheckoutModal.tsx(951,11): error TS2353: Object literal may only specify known properties, and 'productFallback' does not exist in type '{ expectedPrice?: number | undefined; paymentMethod?: "wallet" | "vietqr" | undefined; orderType?: "physical" | "digital" | undefined; shippingInfo?: { name: string; phone: string; address: string; note?: string | undefined; } | undefined; ... 8 more ...; freeshipDiscount?: number | undefined; }'.
 src/components/ProductCheckoutModal.tsx(1212,9): error TS2353: Object literal may only specify known properties, and 'productFallback' does not exist in type '{ expectedPrice?: number | undefined; paymentMethod?: "wallet" | "vietqr" | undefined; orderType?: "physical" | "digital" | undefined; shippingInfo?: { name: string; phone: string; address: string; note?: string | undefined; } | undefined; ... 8 more ...; freeshipDiscount?: number | undefined; }'.
-src/components/ProductDetailModal.tsx(15,3): error TS6133: 'ExternalLink' is declared but its value is never read.
-src/components/ProductDetailModal.tsx(27,3): error TS6133: 'Lock' is declared but its value is never read.
-src/components/ProductDetailModal.tsx(28,3): error TS6133: 'TrendingUp' is declared but its value is never read.
-src/components/ProductDetailModal.tsx(309,25): error TS2339: Property 'created_at' does not exist on type 'StoreProduct | UtilityProduct | { packages: any; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; game_icon_url?: string | undefined; ... 51 more ...; resell_map_price?: number | undefined; }'.
+src/components/ProductDetailModal.tsx(17,3): error TS6133: 'ExternalLink' is declared but its value is never read.
+src/components/ProductDetailModal.tsx(29,3): error TS6133: 'Lock' is declared but its value is never read.
+src/components/ProductDetailModal.tsx(30,3): error TS6133: 'TrendingUp' is declared but its value is never read.
+src/components/ProductDetailModal.tsx(311,25): error TS2339: Property 'created_at' does not exist on type 'StoreProduct | UtilityProduct | { packages: any; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; game_icon_url?: string | undefined; ... 51 more ...; resell_map_price?: number | undefined; }'.
   Property 'created_at' does not exist on type 'StoreProduct'.
-src/components/ProductDetailModal.tsx(331,101): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(333,33): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(363,5): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
-src/components/ProductDetailModal.tsx(369,29): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
-src/components/ProductDetailModal.tsx(1292,33): error TS2353: Object literal may only specify known properties, and 'isFirstPurchaseOffer' does not exist in type 'ProductPackageVariant'.
-src/components/ProductDetailModal.tsx(1362,131): error TS2339: Property 'require_verified_email' does not exist on type '{ enabled: boolean; offer_price: number; }'.
-src/components/ProductDetailModal.tsx(1455,99): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(1456,51): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(1478,25): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
-src/components/ProductDetailModal.tsx(1484,49): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
-src/components/ProductDetailModal.tsx(1598,240): error TS2339: Property 'created_at' does not exist on type 'StoreProduct | UtilityProduct | { packages: any; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; game_icon_url?: string | undefined; ... 51 more ...; resell_map_price?: number | undefined; }'.
+src/components/ProductDetailModal.tsx(333,101): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(335,33): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(365,5): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
+src/components/ProductDetailModal.tsx(371,29): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
+src/components/ProductDetailModal.tsx(1313,33): error TS2353: Object literal may only specify known properties, and 'isFirstPurchaseOffer' does not exist in type 'ProductPackageVariant'.
+src/components/ProductDetailModal.tsx(1383,131): error TS2339: Property 'require_verified_email' does not exist on type '{ enabled: boolean; offer_price: number; }'.
+src/components/ProductDetailModal.tsx(1476,99): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(1477,51): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(1499,25): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
+src/components/ProductDetailModal.tsx(1505,49): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
+src/components/ProductDetailModal.tsx(1619,240): error TS2339: Property 'created_at' does not exist on type 'StoreProduct | UtilityProduct | { packages: any; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; game_icon_url?: string | undefined; ... 51 more ...; resell_map_price?: number | undefined; }'.
   Property 'created_at' does not exist on type 'StoreProduct'.
 src/components/ProductModal.tsx(2,39): error TS6133: 'RotateCcw' is declared but its value is never read.
 src/components/ProductModal.tsx(2,70): error TS6133: 'Zap' is declared but its value is never read.
@@ -1323,90 +1320,90 @@ src/components/ProductReviewsSection.tsx(97,34): error TS2339: Property 'name' d
 src/components/ProductReviewsSection.tsx(160,26): error TS18048: 'averageRating' is possibly 'undefined'.
 src/components/ProductReviewsSection.tsx(168,44): error TS2345: Argument of type 'number | undefined' is not assignable to parameter of type 'number'.
   Type 'undefined' is not assignable to type 'number'.
-src/components/seller/PublicStoreView.tsx(67,68): error TS18048: 'u' is possibly 'undefined'.
-src/components/seller/SellerCenterView.tsx(18,3): error TS6133: 'EyeOff' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(24,3): error TS6133: 'Send' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(28,3): error TS6133: 'FileText' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(32,3): error TS6133: 'Layers' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(37,3): error TS6133: 'Lock' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(50,10): error TS2305: Module '"../../types/game"' has no exported member 'Game'.
-src/components/seller/SellerCenterView.tsx(86,3): error TS6133: 'games' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(87,3): error TS6133: 'onNavigateHome' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(197,30): error TS6133: 'setRegBankAccountName' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(895,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(898,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(904,52): error TS6133: 'keyName' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(905,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(913,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(916,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(919,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(923,52): error TS6133: 'keyName' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(924,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(935,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(938,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(942,50): error TS6133: 'appName' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(943,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(951,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(954,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(957,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1452,86): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1946,83): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2744,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2747,45): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2755,45): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2763,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2768,38): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2772,44): error TS2345: Argument of type '"No API keys yet. Click \"Create Key\" to issue your first key." | "Chưa có khóa API nào. Bấm \"Tạo Khóa Mới\" để cấp khóa đầu tiên."' is not assignable to parameter of type 'Record<string, any> | undefined'.
+src/components/seller/PublicStoreView.tsx(69,68): error TS18048: 'u' is possibly 'undefined'.
+src/components/seller/SellerCenterView.tsx(19,3): error TS6133: 'EyeOff' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(25,3): error TS6133: 'Send' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(29,3): error TS6133: 'FileText' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(33,3): error TS6133: 'Layers' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(38,3): error TS6133: 'Lock' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(51,10): error TS2305: Module '"../../types/game"' has no exported member 'Game'.
+src/components/seller/SellerCenterView.tsx(90,3): error TS6133: 'games' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(91,3): error TS6133: 'onNavigateHome' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(202,30): error TS6133: 'setRegBankAccountName' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(900,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(903,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(909,52): error TS6133: 'keyName' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(910,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(918,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(921,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(924,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(928,52): error TS6133: 'keyName' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(929,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(940,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(943,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(947,50): error TS6133: 'appName' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(948,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(956,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(959,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(962,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1457,86): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1951,83): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2766,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2769,45): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2777,45): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2785,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2790,38): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2794,44): error TS2345: Argument of type '"No API keys yet. Click \"Create Key\" to issue your first key." | "Chưa có khóa API nào. Bấm \"Tạo Khóa Mới\" để cấp khóa đầu tiên."' is not assignable to parameter of type 'Record<string, any> | undefined'.
   Type 'string' is not assignable to type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2779,93): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2780,95): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2781,94): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2782,96): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2783,97): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2784,105): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2785,107): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2786,107): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2805,80): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2806,89): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2807,93): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2808,61): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2815,125): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2823,64): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2827,65): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2836,69): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2840,63): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2844,69): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2848,63): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2853,65): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2869,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2872,57): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2877,38): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2881,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2895,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2903,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2907,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2921,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2925,47): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2929,94): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2946,61): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2956,62): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3325,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3335,52): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3342,70): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3349,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3356,70): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3357,79): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3358,83): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3359,79): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3369,49): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3376,56): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3376,109): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3391,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3396,57): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3400,82): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3420,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3425,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3438,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2801,93): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2802,95): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2803,94): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2804,96): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2805,97): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2806,105): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2807,107): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2808,107): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2827,80): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2828,89): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2829,93): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2830,61): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2837,125): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2845,64): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2849,65): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2858,69): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2862,63): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2866,69): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2870,63): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2875,65): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2891,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2894,57): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2899,38): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2903,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2917,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2925,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2929,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2943,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2947,47): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2951,94): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2968,61): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2978,62): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3347,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3357,52): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3364,70): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3371,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3378,70): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3379,79): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3380,83): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3381,79): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3391,49): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3398,56): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3398,109): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3413,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3418,57): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3422,82): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3442,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3447,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3460,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
 src/components/ShareModal.tsx(83,9): error TS6133: 'success' is declared but its value is never read.
 src/components/shipping/ShippingTrackingModal.tsx(12,3): error TS6133: 'CheckCircle2' is declared but its value is never read.
 src/components/shipping/ShippingTrackingModal.tsx(16,3): error TS6133: 'ExternalLink' is declared but its value is never read.
@@ -1991,6 +1988,4 @@ src/utils/productPackageUtils.ts(501,58): error TS2367: This comparison appears 
 src/utils/productPackageUtils.ts(501,82): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'string' have no overlap.
 src/utils/productPackageUtils.ts(501,113): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
 src/utils/productPackageUtils.ts(510,9): error TS2353: Object literal may only specify known properties, and 'status' does not exist in type 'GiveawayCampaign'.
-full_tsc_exit=2
-total_tsc_errors=1652
-current_ts6133_count=455
+full_tsc_exit=2 

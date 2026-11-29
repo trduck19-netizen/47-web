@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import {
   Store,
   Package,
@@ -57,6 +58,8 @@ import { SellerVouchersManager } from './SellerVouchersManager';
 import type { SellerPortalConfigData, SellerPortalTabId, SellerSubRole } from './sellerPortalTheme';
 import type { SellerSepayTopbarSummary } from './SellerPortalTopbar';
 
+const SellerMessagesTab = lazyWithRetry(() => import('./SellerMessagesTab'));
+
 export interface SellerPortalContextSnapshot {
   loading: boolean;
   hasSeller: boolean;
@@ -78,6 +81,7 @@ interface SellerCenterViewProps {
   controlledTab?: SellerPortalTabId;
   onControlledTabChange?: (tab: SellerPortalTabId) => void;
   onPortalContextChange?: (snapshot: SellerPortalContextSnapshot) => void;
+  onUnreadMessagesChanged?: (count: number) => void;
 }
 
 export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
@@ -90,6 +94,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   controlledTab,
   onControlledTabChange,
   onPortalContextChange,
+  onUnreadMessagesChanged,
 }) => {
   const { t, language } = useLanguage();
   const isEn = language === 'en';
@@ -2247,6 +2252,23 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             </div>
           )}
         </div>
+      )}
+
+      {/* Tab 4c: Trung Tâm Tin Nhắn Gian Hàng (/seller#/messages) */}
+      {activeTab === 'messages' && sellerData && (
+        <Suspense
+          fallback={
+            <div className="rounded-2xl p-10 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
+              {t('messaging.loadingThread')}
+            </div>
+          }
+        >
+          <SellerMessagesTab
+            seller={sellerData}
+            subRole={subRole}
+            onUnreadChanged={onUnreadMessagesChanged}
+          />
+        </Suspense>
       )}
 
       {/* Tab 4b: Quản Lý Khiếu Nại Sàn TMĐT (§B) */}

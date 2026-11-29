@@ -36,6 +36,7 @@ import {
   PlugZap,
   Link2,
   QrCode,
+  MessageSquare,
 } from 'lucide-react';
 import { AdminUser } from '../types/adminTypes';
 import { normalizeVietnamese } from '../../utils/textUtils';
@@ -67,6 +68,7 @@ export type AdminModuleTab =
   | 'marketplace'
   | 'intershop-affiliate'
   | 'seller-sepay'
+  | 'messages'
   | 'platform-leads'
   | 'translations'
   | 'vouchers'
@@ -291,6 +293,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           id: 'seller-sepay',
           label: t('adminSellerSepay.menuLabel'),
           icon: QrCode,
+        },
+        {
+          id: 'messages',
+          label: t('messaging.adminMenuLabel'),
+          icon: MessageSquare,
         },
         {
           id: 'platform-leads',

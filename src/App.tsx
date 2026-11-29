@@ -10,8 +10,10 @@ import { homepageSectionsService } from './services/homepageSectionsService';
 import type { MallSubView } from './components/mall/UniversalMallView';
 import { isSellerPortalPathname } from './components/seller/sellerPortalTheme';
 import { broadcastCrossTabEvent, subscribeCrossTabEvents } from './utils/crossTabSync';
+import { QuickChatIntent, useUnreadSummaryPolling } from './hooks/useAdaptiveMessaging';
 
 // P4: Code Splitting & Lazy Loaded Views / Modals with auto-recovery on stale deployment chunks
+const QuickChatWidget = lazyWithRetry(() => import('./components/chat/QuickChatWidget'));
 const FloatingAnnouncement = lazyWithRetry(() => import('./components/FloatingAnnouncement').then((m) => ({ default: m.FloatingAnnouncement })));
 const MarketingNotificationToast = lazyWithRetry(() => import('./components/MarketingNotificationToast').then((m) => ({ default: m.MarketingNotificationToast })));
 const AdminApp = lazyWithRetry(() => import('./admin/AdminApp'));
@@ -67,6 +69,7 @@ const ADMIN_HASH_PREFIXES = [
   '#/orders',
   '#/sepay',
   '#/content',
+  '#/messages',
   '#/security-logs',
   '#/profile',
 ];
@@ -94,6 +97,7 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
   ) return 'platform-solutions';
 
   if (isSellerPortalPathname(path) || hash.includes('ban-hang')) return 'seller';
+  if (path === '/messages' || path.startsWith('/messages/') || hash === '#messages' || hash.startsWith('#/messages')) return 'messages';
   if (hash.includes('gian-hang') || path.startsWith('/gian-hang/')) return 'store-detail';
   if (hash.includes('ma-hom-nay') || hash.includes('today') || path === '/ma-hom-nay' || path.startsWith('/ma-hom-nay/')) return 'today-codes';
   if (hash.includes('su-kien') || hash.includes('events') || path === '/su-kien' || path.startsWith('/su-kien/') || path === '/events' || path.startsWith('/events/')) return 'events';
@@ -251,6 +255,44 @@ export const App: React.FC = () => {
   });
 
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+  const [isQuickChatOpen, setIsQuickChatOpen] = useState(false);
+  const [pendingQuickChatIntent, setPendingQuickChatIntent] = useState<QuickChatIntent | null>(null);
+  const [initialMessageIntent, setInitialMessageIntent] = useState<QuickChatIntent | null>(null);
+
+  const {
+    unreadCount: unreadMessagesCount,
+    refreshUnread: refreshUnreadMessages,
+    setUnreadCount: setUnreadMessagesCount,
+  } = useUnreadSummaryPolling({
+    enabled: Boolean(currentUser?.id && currentTab === 'mall'),
+    apiPrefix: '/api/messages',
+    intervalMs: 12000,
+    pausePolling: mallSubView === 'messages',
+  });
+
+  useEffect(() => {
+    const onOpenQuickChat = (ev: Event) => {
+      const detail = (ev as CustomEvent<QuickChatIntent>)?.detail || {};
+      if (!dataService.getCurrentUser()) {
+        setIsAuthModalOpen(true);
+        return;
+      }
+      if (detail.openFullPage) {
+        setInitialMessageIntent(detail);
+        setCurrentTab('mall');
+        setMallSubView('messages');
+        const target = withLangPrefix('/messages', language === 'en');
+        if (window.location.pathname !== target) {
+          window.history.pushState(null, '', target);
+        }
+        return;
+      }
+      setPendingQuickChatIntent(detail);
+      setIsQuickChatOpen(true);
+    };
+    window.addEventListener('pine_open_quick_chat', onOpenQuickChat);
+    return () => window.removeEventListener('pine_open_quick_chat', onOpenQuickChat);
+  }, [language]);
 
   const handleOpenReceivedCodes = (tab: 'giveaways' | 'orders' | 'privates' | 'missions' | 'marketplace' = 'giveaways') => {
     setReceivedCodesInitialTab(tab);
@@ -641,6 +683,8 @@ export const App: React.FC = () => {
         return withLangPrefix('/seller', isEnMode);
       case 'store-detail':
         return withLangPrefix(`/gian-hang/${storeSlugOverride || currentStoreSlug}`, isEnMode);
+      case 'messages':
+        return withLangPrefix('/messages', isEnMode);
       case 'missions':
         return withLangPrefix('/nhiem-vu', isEnMode);
       case 'today-codes':
@@ -820,6 +864,12 @@ export const App: React.FC = () => {
         if (window.location.pathname !== expectedStoreDetailPath || window.location.hash) {
           window.history.replaceState(null, '', expectedStoreDetailPath);
         }
+      }
+    } else if (mallSubView === 'messages') {
+      document.title = t('mall.pageTitles.messages');
+      const expectedMessagesPath = withLangPrefix('/messages', isEnMode);
+      if (window.location.pathname !== expectedMessagesPath || window.location.hash) {
+        window.history.replaceState(null, '', `${expectedMessagesPath}${window.location.search}`);
       }
     } else if (mallSubView === 'platform-solutions') {
       document.title = t('mall.pageTitles.platformSolutions');
@@ -1450,6 +1500,10 @@ export const App: React.FC = () => {
               onShowToast={showToast}
               onLogout={handleLogout}
               onUpdateUser={handleUpdateUser}
+              unreadMessagesCount={unreadMessagesCount}
+              initialMessageIntent={initialMessageIntent}
+              onClearInitialMessageIntent={() => setInitialMessageIntent(null)}
+              onUnreadMessagesChanged={setUnreadMessagesCount}
             />
           </Suspense>
         </main>
@@ -1722,6 +1776,29 @@ export const App: React.FC = () => {
           {currentTab === 'mall' && mallSubView === 'home' && !isLegacyCodeGamePopup && (
             <FloatingAnnouncement onNavigateTab={(tab) => handleSelectMallView(mapLegacyTabToMallSubView(tab))} />
           )}
+        </Suspense>
+      )}
+
+      {/* Shopee-style Quick Chat Floating Widget (ẩn khi đang ở trang /messages hoặc portal khác, dùng chung unreadCount từ App) */}
+      {currentTab === 'mall' && mallSubView !== 'messages' && (
+        <Suspense fallback={null}>
+          <QuickChatWidget
+            currentUser={currentUser}
+            unreadCount={unreadMessagesCount}
+            isOpen={isQuickChatOpen}
+            pendingIntent={pendingQuickChatIntent}
+            onSetOpen={setIsQuickChatOpen}
+            onClearIntent={() => setPendingQuickChatIntent(null)}
+            onOpenAuth={() => setIsAuthModalOpen(true)}
+            onExpandFullPage={(convId?: string | null) => {
+              if (convId) {
+                setInitialMessageIntent({ conversationId: convId });
+              }
+              handleSelectMallView('messages');
+            }}
+            onNavigateStore={(slug: string) => handleSelectMallView('store-detail', { storeSlug: slug })}
+            onRefreshUnread={refreshUnreadMessages}
+          />
         </Suspense>
       )}
 

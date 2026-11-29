@@ -1,4 +1,6 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, Suspense } from 'react';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+import type { QuickChatIntent } from '../../hooks/useAdaptiveMessaging';
 import type { GameItem, UserProfile, StoreProduct, UtilityProduct, GiveawayCampaign, UpcomingGame, ProductCategoriesConfig, ProductPackageVariant } from '../../types/game';
 import rawGamesFallback from '../../data/games188.json';
 import { 
@@ -8,7 +10,7 @@ import {
   ShoppingBag, Package, User, Plus, 
   Layers, Clock, Send, Rocket,
   Calendar, Newspaper, Store, List, FileText, ArrowUpDown, 
-  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon
+  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { broadcastCrossTabEvent } from '../../utils/crossTabSync';
@@ -41,6 +43,8 @@ import { useBrand } from '../../context/BrandContext';
 import { groupStoreProductsByGame } from '../../utils/productPackageUtils';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage, safeGameIconUrl, sanitizeImageUrl } from '../../utils/safeImageUrl';
 
+const MessagesCenterView = lazyWithRetry(() => import('../chat/MessagesCenterView'));
+
 export type MallSubView =
   | 'home'
   | 'news'
@@ -49,6 +53,7 @@ export type MallSubView =
   | 'upcoming'
   | 'store'
   | 'store-detail'
+  | 'messages'
   | 'seller'
   | 'account'
   | 'missions'
@@ -99,6 +104,10 @@ interface UniversalMallViewProps {
   onShowToast: (message: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
   onLogout?: () => void;
   onUpdateUser?: (user: UserProfile) => void;
+  unreadMessagesCount?: number;
+  initialMessageIntent?: QuickChatIntent | null;
+  onClearInitialMessageIntent?: () => void;
+  onUnreadMessagesChanged?: (count: number) => void;
 }
 
 // Tạo danh sách biến thể độ phân giải responsive srcSet cho ảnh tối ưu hóa (480w cho mobile, 800w cho tablet, 1200w cho desktop)
@@ -224,6 +233,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   currentUser,
   onShowToast,
   onUpdateUser,
+  unreadMessagesCount = 0,
+  initialMessageIntent,
+  onClearInitialMessageIntent,
+  onUnreadMessagesChanged,
 }) => {
   const { t, language } = useLanguage();
   const isEn = language === 'en';
@@ -2406,6 +2419,25 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               <span className="sm:hidden">{t('mall.topNav.myVault')}</span>
             </button>
 
+            {/* Trung tâm Nhắn tin (/messages) */}
+            <button
+              type="button"
+              onClick={() => setSubView('messages')}
+              className={`hover:opacity-80 transition cursor-pointer flex items-center gap-1 px-2 py-0.5 rounded font-medium text-[11px] sm:text-xs whitespace-nowrap ${
+                subView === 'messages' ? 'bg-white text-[#ee4d2d] font-bold' : 'bg-white/15'
+              }`}
+              title={t('messaging.navLabel')}
+              aria-label={t('messaging.navLabel')}
+            >
+              <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden md:inline">{t('messaging.navLabel')}</span>
+              {unreadMessagesCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-amber-300 text-slate-900 text-[10px] font-black leading-tight">
+                  {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
+                </span>
+              )}
+            </button>
+
             {/* Thông Báo */}
             <button 
               onClick={onOpenEmailModal}
@@ -2933,6 +2965,26 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               onOpenCart={onOpenCart}
             />
           </div>
+        )}
+
+        {/* SUBVIEW 5.55: TRUNG TÂM NHẮN TIN ĐỘNG (/messages & /en/messages) */}
+        {subView === 'messages' && (
+          <Suspense
+            fallback={
+              <div className="rounded-xl p-10 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
+                {t('messaging.loadingThread')}
+              </div>
+            }
+          >
+            <MessagesCenterView
+              currentUser={currentUser}
+              onOpenAuth={onOpenAuth}
+              onNavigateStore={(slug: string) => setSubView('store-detail', { storeSlug: slug })}
+              initialIntent={initialMessageIntent}
+              onClearInitialIntent={onClearInitialMessageIntent}
+              onUnreadChanged={onUnreadMessagesChanged}
+            />
+          </Suspense>
         )}
 
         {/* SUBVIEW 5.6: SỰ KIỆN GIVEAWAY */}

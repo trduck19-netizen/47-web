@@ -1,0 +1,406 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Headphones,
+  Loader2,
+  LogIn,
+  MessageSquare,
+  Search,
+  ShieldCheck,
+  Store,
+} from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
+import { sanitizeImageUrl } from '../../utils/safeImageUrl';
+import {
+  ChatConversationItem,
+  getAuthHeadersFromStorage,
+  QuickChatIntent,
+  useConversationThread,
+} from '../../hooks/useAdaptiveMessaging';
+import { ChatThreadPane } from './ChatThreadPane';
+
+interface MessagesCenterViewProps {
+  currentUser: any;
+  onOpenAuth: () => void;
+  onNavigateStore?: (slug: string) => void;
+  initialIntent?: QuickChatIntent | null;
+  onClearInitialIntent?: () => void;
+  onUnreadChanged?: (totalUnread: number) => void;
+}
+
+export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
+  currentUser,
+  onOpenAuth,
+  onNavigateStore,
+  initialIntent,
+  onClearInitialIntent,
+  onUnreadChanged,
+}) => {
+  const { t, language } = useLanguage();
+  const [conversations, setConversations] = useState<ChatConversationItem[]>([]);
+  const [loadingList, setLoadingList] = useState<boolean>(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [channelFilter, setChannelFilter] = useState<'all' | 'BUYER_SELLER' | 'BUYER_ADMIN'>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [mobileShowThread, setMobileShowThread] = useState<boolean>(false);
+  const [openingSupport, setOpeningSupport] = useState<boolean>(false);
+  const [intentError, setIntentError] = useState<string>('');
+
+  const fetchConversations = useCallback(async () => {
+    if (!currentUser) {
+      setConversations([]);
+      return;
+    }
+    setLoadingList(true);
+    try {
+      const res = await fetch(`/api/messages/conversations?channel=${encodeURIComponent(channelFilter)}`, {
+        method: 'GET',
+        headers: getAuthHeadersFromStorage(),
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const data: any = await res.json().catch(() => null);
+      if (data?.success && Array.isArray(data.conversations)) {
+        setConversations(data.conversations);
+        if (typeof data.total_unread === 'number') {
+          onUnreadChanged?.(data.total_unread);
+        }
+      }
+    } finally {
+      setLoadingList(false);
+    }
+  }, [currentUser, channelFilter, onUnreadChanged]);
+
+  useEffect(() => {
+    fetchConversations();
+  }, [fetchConversations]);
+
+  // Xử lý deep-link query params (?shop=, ?sellerId=, ?productId=, ?orderId=, ?support=admin, ?conv=)
+  useEffect(() => {
+    if (!currentUser) return;
+    let urlIntent: QuickChatIntent | null = initialIntent || null;
+    if (!urlIntent && typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      const shop = sp.get('shop') || '';
+      const sellerId = sp.get('sellerId') || '';
+      const productId = sp.get('productId') || '';
+      const orderId = sp.get('orderId') || '';
+      const support = sp.get('support') || '';
+      const conv = sp.get('conv') || '';
+      if (shop || sellerId || support === 'admin' || conv) {
+        urlIntent = {
+          sellerSlug: shop || undefined,
+          sellerId: sellerId || undefined,
+          productId: productId || undefined,
+          orderId: orderId || undefined,
+          supportAdmin: support === 'admin',
+          conversationId: conv || undefined,
+        };
+      }
+    }
+    if (!urlIntent) return;
+
+    if (urlIntent.conversationId) {
+      setSelectedId(urlIntent.conversationId);
+      setMobileShowThread(true);
+      onClearInitialIntent?.();
+      return;
+    }
+
+    const openFromIntent = async () => {
+      setIntentError('');
+      try {
+        const res = await fetch('/api/messages/conversations', {
+          method: 'POST',
+          headers: getAuthHeadersFromStorage(),
+          body: JSON.stringify({
+            mode: urlIntent?.supportAdmin ? 'ADMIN' : 'SELLER',
+            seller_id: urlIntent?.sellerId,
+            seller_slug: urlIntent?.sellerSlug,
+            product_id: urlIntent?.productId,
+            order_id: urlIntent?.orderId,
+          }),
+        });
+        const data: any = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.success || !data?.conversation) {
+          setIntentError(data?.error || t('messaging.openFailed'));
+          return;
+        }
+        setConversations((prev) => {
+          const rest = prev.filter((c) => c.id !== data.conversation.id);
+          return [data.conversation, ...rest];
+        });
+        setSelectedId(data.conversation.id);
+        setMobileShowThread(true);
+        onClearInitialIntent?.();
+      } catch {
+        setIntentError(t('messaging.openFailed'));
+      }
+    };
+
+    openFromIntent();
+  }, [currentUser, initialIntent, onClearInitialIntent, t]);
+
+  const handleOpenSupportChat = async () => {
+    if (!currentUser || openingSupport) return;
+    setOpeningSupport(true);
+    setIntentError('');
+    try {
+      const res = await fetch('/api/messages/conversations', {
+        method: 'POST',
+        headers: getAuthHeadersFromStorage(),
+        body: JSON.stringify({ mode: 'ADMIN' }),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok && data?.success && data?.conversation) {
+        setConversations((prev) => [data.conversation, ...prev.filter((c) => c.id !== data.conversation.id)]);
+        setSelectedId(data.conversation.id);
+        setMobileShowThread(true);
+      } else {
+        setIntentError(data?.error || t('messaging.openFailed'));
+      }
+    } finally {
+      setOpeningSupport(false);
+    }
+  };
+
+  const handleConvUpdated = useCallback(
+    (updated: ChatConversationItem) => {
+      setConversations((prev) => {
+        const next = [updated, ...prev.filter((c) => c.id !== updated.id)];
+        const total = next.reduce((acc, c) => acc + Number(c.buyer_unread_count || 0), 0);
+        onUnreadChanged?.(total);
+        return next;
+      });
+    },
+    [onUnreadChanged]
+  );
+
+  const thread = useConversationThread({
+    enabled: Boolean(currentUser && selectedId),
+    apiPrefix: '/api/messages',
+    conversationId: selectedId,
+    actorRole: 'BUYER',
+    actorDisplayName: currentUser?.displayName || currentUser?.name || currentUser?.username || '',
+    onConversationUpdated: handleConvUpdated,
+    onAfterSendOrRead: fetchConversations,
+  });
+
+  const filteredConversations = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return conversations.filter((c) => {
+      if (channelFilter !== 'all' && c.channel_type !== channelFilter) return false;
+      if (!q) return true;
+      const title = c.channel_type === 'BUYER_ADMIN' ? t('messaging.roles.platformSupport') : c.seller_name || c.subject || '';
+      return title.toLowerCase().includes(q) || String(c.last_message_preview || '').toLowerCase().includes(q);
+    });
+  }, [conversations, channelFilter, searchQuery, t]);
+
+  const activeConv = useMemo(
+    () => thread.conversation || conversations.find((c) => c.id === selectedId) || null,
+    [thread.conversation, conversations, selectedId]
+  );
+
+  const quickReplies = useMemo(
+    () => [t('messaging.quickBuyer1'), t('messaging.quickBuyer2'), t('messaging.quickBuyer3')],
+    [t]
+  );
+
+  if (!currentUser) {
+    return (
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 sm:p-12 text-center shadow-sm">
+        <div className="w-16 h-16 mx-auto rounded-2xl bg-orange-100 dark:bg-orange-500/15 text-[#ee4d2d] flex items-center justify-center mb-4">
+          <MessageSquare className="w-8 h-8" />
+        </div>
+        <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+          {t('messaging.loginRequiredTitle')}
+        </h2>
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1.5 max-w-md mx-auto">
+          {t('messaging.loginRequiredDesc')}
+        </p>
+        <button
+          type="button"
+          onClick={onOpenAuth}
+          className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold text-sm shadow-sm cursor-pointer transition"
+        >
+          <LogIn className="w-4 h-4" />
+          <span>{t('nav.login')}</span>
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col h-[calc(100dvh-170px)] min-h-[520px] max-h-[820px]">
+      {/* Top strip */}
+      <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-900 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-[#ee4d2d] text-white flex items-center justify-center shrink-0">
+            <MessageSquare className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="font-black text-sm sm:text-base text-slate-900 dark:text-white truncate">
+              {t('messaging.centerTitle')}
+            </h1>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              {t('messaging.centerSubtitle')}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleOpenSupportChat}
+          disabled={openingSupport}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition shrink-0"
+        >
+          {openingSupport ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Headphones className="w-3.5 h-3.5" />}
+          <span>{t('messaging.contactSupportBtn')}</span>
+        </button>
+      </div>
+
+      {intentError && (
+        <div className="px-4 py-2 bg-rose-50 dark:bg-rose-950/30 border-b border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 shrink-0">
+          {intentError}
+        </div>
+      )}
+
+      {/* 2-pane responsive body */}
+      <div className="flex-1 min-h-0 flex">
+        {/* Left Inbox */}
+        <div
+          className={`${
+            mobileShowThread ? 'hidden md:flex' : 'flex'
+          } w-full md:w-[320px] lg:w-[340px] border-r border-slate-200 dark:border-slate-800 flex-col min-h-0 shrink-0 bg-white dark:bg-slate-900`}
+        >
+          <div className="p-3 space-y-2.5 border-b border-slate-200 dark:border-slate-800 shrink-0">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t('messaging.searchPlaceholder')}
+                className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#ee4d2d]/35"
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5 text-[11px]">
+              {(['all', 'BUYER_SELLER', 'BUYER_ADMIN'] as const).map((tabId) => (
+                <button
+                  key={tabId}
+                  type="button"
+                  onClick={() => setChannelFilter(tabId)}
+                  className={`flex-1 py-1 px-2 rounded-lg font-semibold cursor-pointer transition truncate ${
+                    channelFilter === tabId
+                      ? 'bg-[#ee4d2d] text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {tabId === 'all'
+                    ? t('messaging.filters.all')
+                    : tabId === 'BUYER_SELLER'
+                    ? t('messaging.filters.stores')
+                    : t('messaging.filters.support')}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800">
+            {loadingList && conversations.length === 0 ? (
+              <div className="py-10 flex justify-center">
+                <Loader2 className="w-5 h-5 animate-spin text-[#ee4d2d]" />
+              </div>
+            ) : filteredConversations.length === 0 ? (
+              <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                {t('messaging.emptyInbox')}
+              </div>
+            ) : (
+              filteredConversations.map((conv) => {
+                const isSelected = conv.id === selectedId;
+                const isAdminChannel = conv.channel_type === 'BUYER_ADMIN';
+                const displayName = isAdminChannel
+                  ? t('messaging.roles.platformSupport')
+                  : conv.seller_name || conv.subject || t('messaging.roles.seller');
+                const avatar = !isAdminChannel ? sanitizeImageUrl(conv.seller_avatar_url || '') : '';
+                const unread = Number(conv.buyer_unread_count || 0);
+
+                return (
+                  <button
+                    key={conv.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedId(conv.id);
+                      setMobileShowThread(true);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 flex items-center gap-2.5 cursor-pointer transition ${
+                      isSelected
+                        ? 'bg-orange-50/90 dark:bg-orange-500/10 border-l-2 border-[#ee4d2d]'
+                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                    }`}
+                  >
+                    {avatar ? (
+                      <img src={avatar} alt={displayName} className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" />
+                    ) : (
+                      <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 ${isAdminChannel ? 'bg-indigo-600' : 'bg-[#ee4d2d]'}`}>
+                        {isAdminChannel ? <ShieldCheck className="w-5 h-5" /> : <Store className="w-4 h-4" />}
+                      </div>
+                    )}
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="font-bold text-xs text-slate-900 dark:text-white truncate">{displayName}</span>
+                        <span className="text-[10px] text-slate-400 shrink-0">
+                          {conv.last_message_at
+                            ? new Date(conv.last_message_at).toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN', {
+                                month: '2-digit',
+                                day: '2-digit',
+                              })
+                            : ''}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-1.5 mt-0.5">
+                        <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                          {conv.last_message_preview || t('messaging.noMessagesYet')}
+                        </span>
+                        {unread > 0 && (
+                          <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-[#ee4d2d] text-white text-[10px] font-bold shrink-0">
+                            {unread > 99 ? '99+' : unread}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Right Thread */}
+        <div className={`${mobileShowThread ? 'flex' : 'hidden md:flex'} flex-1 min-w-0 flex-col min-h-0`}>
+          <ChatThreadPane
+            conversation={activeConv}
+            messages={thread.messages}
+            viewerRole="BUYER"
+            loadingInitial={thread.loadingInitial}
+            loadingOlder={thread.loadingOlder}
+            hasMoreOlder={thread.hasMoreOlder}
+            sending={thread.sending}
+            errorMsg={thread.errorMsg}
+            onBackMobile={() => setMobileShowThread(false)}
+            onNavigateStore={onNavigateStore}
+            onLoadOlder={thread.loadOlderMessages}
+            onRefresh={thread.refreshMessages}
+            onSendMessage={thread.sendMessage}
+            onBlockConversation={thread.blockThread}
+            onReportConversation={thread.reportThread}
+            quickReplies={quickReplies}
+          />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default MessagesCenterView;

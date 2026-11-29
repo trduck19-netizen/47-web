@@ -39,6 +39,7 @@ const SellerModerationModule = React.lazy(() => import('./modules/SellerModerati
 const InterShopAffiliateModule = React.lazy(() => import('./modules/InterShopAffiliateModule').then((m) => ({ default: m.InterShopAffiliateModule })));
 const SellerSepayGatewayModule = React.lazy(() => import('./modules/SellerSepayGatewayModule').then((m) => ({ default: m.SellerSepayGatewayModule })));
 const PlatformLeadsModule = React.lazy(() => import('./modules/PlatformLeadsModule').then((m) => ({ default: m.PlatformLeadsModule })));
+const MessagesModule = React.lazy(() => import('./modules/MessagesModule').then((m) => ({ default: m.MessagesModule })));
 const TranslationsModule = React.lazy(() => import('./modules/TranslationsModule').then((m) => ({ default: m.TranslationsModule })));
 const VouchersModule = React.lazy(() => import('./modules/VouchersModule').then((m) => ({ default: m.VouchersModule })));
 const HomepageSectionsModule = React.lazy(() => import('./modules/HomepageSectionsModule').then((m) => ({ default: m.HomepageSectionsModule })));
@@ -77,6 +78,7 @@ const tabTitlesVi: Record<AdminModuleTab, string> = {
   marketplace: 'Sàn TMĐT & Gian Hàng Người Bán',
   'intershop-affiliate': 'Liên Kết Gian Hàng Nội Bộ',
   'seller-sepay': 'Cổng SePay Riêng Gian Hàng',
+  messages: 'Trung Tâm Nhắn Tin & CSKH',
   'platform-leads': 'Khách Thuê / Mua Sàn',
   translations: 'Quản Lý Bản Dịch (i18n)',
   vouchers: 'Quản Lý Voucher & Freeship',
@@ -115,6 +117,7 @@ const tabTitlesEn: Record<AdminModuleTab, string> = {
   marketplace: 'E-Commerce Marketplace',
   'intershop-affiliate': 'Inter-Shop Affiliate',
   'seller-sepay': 'Seller Direct SePay Gateways',
+  messages: 'Live Messaging & Customer Support',
   'platform-leads': 'Platform SaaS Leads',
   translations: 'Translations & i18n Management',
   vouchers: 'Vouchers & Shipping Discounts',
@@ -163,6 +166,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
       'marketplace',
       'intershop-affiliate',
       'seller-sepay',
+      'messages',
       'platform-leads',
       'translations',
       'vouchers',
@@ -447,6 +451,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
       'marketplace',
       'intershop-affiliate',
       'seller-sepay',
+      'messages',
       'platform-leads',
       'translations',
       'vouchers',
@@ -726,6 +731,10 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
 
         {currentTab === 'platform-leads' && (
           <PlatformLeadsModule onShowToast={showToast} />
+        )}
+
+        {currentTab === 'messages' && (
+          <MessagesModule onShowToast={showToast} />
         )}
 
         {currentTab === 'translations' && (

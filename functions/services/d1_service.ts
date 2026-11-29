@@ -4359,6 +4359,61 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0058_clean_legacy_content_and_auth_indexes_v1 error]', err?.message);
   }
 
+  // Migration 0059: Dynamic Platform Messaging Center (Buyer <-> Seller <-> Admin)
+  try {
+    const mig59Check = appliedMigSet.has('0059_platform_messaging_v1');
+    if (!mig59Check) {
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS chat_conversations (
+          id TEXT PRIMARY KEY,
+          channel_type TEXT NOT NULL,
+          buyer_member_id TEXT DEFAULT NULL,
+          seller_id TEXT DEFAULT NULL,
+          participant_key TEXT NOT NULL UNIQUE,
+          subject TEXT NOT NULL DEFAULT '',
+          context_order_id TEXT DEFAULT NULL,
+          context_product_id TEXT DEFAULT NULL,
+          last_message_id INTEGER NOT NULL DEFAULT 0,
+          last_message_preview TEXT NOT NULL DEFAULT '',
+          last_sender_role TEXT NOT NULL DEFAULT '',
+          last_message_at TEXT NOT NULL,
+          buyer_unread_count INTEGER NOT NULL DEFAULT 0,
+          seller_unread_count INTEGER NOT NULL DEFAULT 0,
+          admin_unread_count INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'OPEN',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+      `).run();
+
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS chat_messages (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          conversation_id TEXT NOT NULL,
+          client_msg_id TEXT DEFAULT NULL,
+          sender_member_id TEXT NOT NULL,
+          sender_role TEXT NOT NULL,
+          sender_display_name TEXT NOT NULL,
+          message_type TEXT NOT NULL DEFAULT 'TEXT',
+          body TEXT NOT NULL,
+          metadata_json TEXT NOT NULL DEFAULT '{}',
+          is_read_by_recipient INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL
+        );
+      `).run();
+
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_conv_buyer_time ON chat_conversations(buyer_member_id, last_message_at DESC);').run().catch(() => {});
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_conv_seller_time ON chat_conversations(seller_id, last_message_at DESC);').run().catch(() => {});
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_conv_channel_time ON chat_conversations(channel_type, last_message_at DESC);').run().catch(() => {});
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_msg_conv_id ON chat_messages(conversation_id, id ASC);').run().catch(() => {});
+      await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_msg_idemp ON chat_messages(conversation_id, client_msg_id) WHERE client_msg_id IS NOT NULL;').run().catch(() => {});
+
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0059_platform_messaging_v1');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0059_platform_messaging_v1 error]', err?.message);
+  }
+
   if (
     appliedMigSet.has('core_subschemas_v1') &&
     appliedMigSet.has('0054_seller_storefront_branding_v1') &&

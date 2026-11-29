@@ -3,8 +3,10 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage, sanitizeImageUrl } from '../utils/safeImageUrl';
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
+import { dispatchOpenChatIntent } from '../hooks/useAdaptiveMessaging';
 import {
   X,
+  MessageSquare,
   AlertCircle,
   ShieldCheck,
   Zap,
@@ -620,6 +622,25 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {((product as any).seller_id || (product as any).seller_slug) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    dispatchOpenChatIntent({
+                      sellerId: (product as any).seller_id || undefined,
+                      sellerSlug: (product as any).seller_slug || undefined,
+                      productId: product.id,
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/15 dark:hover:bg-orange-500/25 text-[#ee4d2d] dark:text-orange-400 border border-orange-200 dark:border-orange-500/30 text-xs font-bold cursor-pointer transition-all active:scale-95"
+                  title={t('messaging.chatWithShopBtn')}
+                  aria-label={t('messaging.chatWithShopBtn')}
+                >
+                  <MessageSquare className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">{t('messaging.chatWithShopBtn')}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {

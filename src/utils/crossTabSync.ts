@@ -4,13 +4,21 @@
  * trên cùng origin qua BroadcastChannel + fallback window storage event.
  */
 
-export type CrossTabEventType = 'AUTH_UPDATED' | 'AUTH_LOGOUT' | 'WALLET_UPDATED' | 'THEME_UPDATED' | 'BRAND_UPDATED';
+export type CrossTabEventType =
+  | 'AUTH_UPDATED'
+  | 'AUTH_LOGOUT'
+  | 'WALLET_UPDATED'
+  | 'THEME_UPDATED'
+  | 'BRAND_UPDATED'
+  | 'CHAT_UPDATED';
 
 export interface CrossTabEventPayload {
   type: CrossTabEventType;
   balance?: number;
   theme?: 'light' | 'dark';
   brand?: Record<string, any>;
+  conversationId?: string;
+  unreadCount?: number;
   ts: number;
   senderId: string;
 }
@@ -35,7 +43,7 @@ function getChannel(): BroadcastChannel | null {
 
 export function broadcastCrossTabEvent(
   type: CrossTabEventType,
-  extra?: { balance?: number; theme?: 'light' | 'dark'; brand?: Record<string, any> }
+  extra?: { balance?: number; theme?: 'light' | 'dark'; brand?: Record<string, any>; conversationId?: string; unreadCount?: number }
 ): void {
   if (typeof window === 'undefined') return;
   const payload: CrossTabEventPayload = {

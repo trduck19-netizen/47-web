@@ -137,7 +137,13 @@ export function shouldBumpCatalogEpoch(pathname: string, method: string): boolea
     p.startsWith('/api/admin/suppliers/webhooks') ||
     p.startsWith('/api/seller/webhooks') ||
     p.startsWith('/api/webhooks/') ||
-    p.startsWith('/api/telegram/')
+    p.startsWith('/api/telegram/') ||
+    p === '/api/messages' ||
+    p.startsWith('/api/messages/') ||
+    p === '/api/seller/messages' ||
+    p.startsWith('/api/seller/messages/') ||
+    p === '/api/admin/messages' ||
+    p.startsWith('/api/admin/messages/')
   ) {
     return false;
   }

@@ -171,6 +171,7 @@ import * as sellerSepayTxApi from './api/seller/sepay/transactions';
 import * as sellerSepayPayDebtApi from './api/seller/sepay/pay-debt';
 import * as sellerSepayWebhookApi from './api/webhooks/sepay/seller/[sellerId]';
 import * as adminSellerSepayApi from './api/admin/seller-sepay/index';
+import * as messagesRouter from './api/messages/_router';
 import * as sellerFinanceIndexApi from './api/seller/finance/index';
 import * as sellerFinanceWithdrawApi from './api/seller/finance/withdraw';
 import * as sellerFinanceWithdrawalsApi from './api/seller/finance/withdrawals';
@@ -2810,6 +2811,20 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return await adminSellerSepayApi.handleAdminSellerSepayRequest(context as any, segs);
       }
 
+      // Dynamic Platform Messaging Center (/api/messages/*, /api/seller/messages/*, /api/admin/messages/*)
+      if (pathname === '/api/messages' || pathname.startsWith('/api/messages/')) {
+        const segs = pathname.replace(/^\/api\/messages\/?/, '').split('/').filter(Boolean);
+        return await messagesRouter.handlePortalMessagingRequest('BUYER', context as any, segs);
+      }
+      if (pathname === '/api/seller/messages' || pathname.startsWith('/api/seller/messages/')) {
+        const segs = pathname.replace(/^\/api\/seller\/messages\/?/, '').split('/').filter(Boolean);
+        return await messagesRouter.handlePortalMessagingRequest('SELLER', context as any, segs);
+      }
+      if (pathname === '/api/admin/messages' || pathname.startsWith('/api/admin/messages/')) {
+        const segs = pathname.replace(/^\/api\/admin\/messages\/?/, '').split('/').filter(Boolean);
+        return await messagesRouter.handlePortalMessagingRequest('ADMIN', context as any, segs);
+      }
+
       // =========================================================================
       // 20.12. Marketplace Phase 2: Admin Seller Finance & Ledger
       // =========================================================================
@@ -3115,6 +3130,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname.startsWith('/seller/') ||
         pathname === '/en/seller' ||
         pathname.startsWith('/en/seller/') ||
+        pathname === '/messages' ||
+        pathname === '/messages/' ||
+        pathname === '/en/messages' ||
+        pathname === '/en/messages/' ||
         pathname.startsWith('/gian-hang/') ||
         pathname.startsWith('/en/gian-hang/');
 
@@ -4344,6 +4363,14 @@ async function renderSeoHtml(
         : '/og-image.jpg';
     const canonicalStorePath = isEnStore ? `/en/gian-hang/${rawStoreSlug}` : `/gian-hang/${rawStoreSlug}`;
     replaceTitleAndMeta(title, description, canonicalStorePath, ogImg);
+  } else if (pathname === '/en/messages' || pathname === '/en/messages/') {
+    const title = `Messages & Live Support | ${brandName}`;
+    const description = `Real-time buyer, store, and customer support messaging directly on ${brandName}.`;
+    replaceTitleAndMeta(title, description, '/en/messages', '/og-image.jpg');
+  } else if (pathname === '/messages' || pathname === '/messages/') {
+    const title = `Tin Nhắn & Hỗ Trợ Trực Tiếp | ${brandName}`;
+    const description = `Nhắn tin trực tiếp với Gian hàng và đội ngũ CSKH ngay trên sàn ${brandName}.`;
+    replaceTitleAndMeta(title, description, '/messages', '/og-image.jpg');
   } else if (pathname === '/en/seller' || pathname.startsWith('/en/seller/')) {
     const title = `Seller Portal & Store Management | ${brand.sellerPortalName}`;
     const description = `Manage your storefront, digital & physical products, instant code vault, and payouts directly on ${brandName}.`;

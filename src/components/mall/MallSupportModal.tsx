@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { HelpCircle, X, Send, PhoneCall, ShieldAlert, BookOpen, MessageSquare } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { dispatchOpenChatIntent } from '../../hooks/useAdaptiveMessaging';
 
 interface MallSupportModalProps {
   isOpen: boolean;
@@ -71,7 +72,25 @@ export const MallSupportModal: React.FC<MallSupportModalProps> = ({
         {/* Content */}
         <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto overscroll-contain text-sm">
           {/* Quick Support Channels */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                dispatchOpenChatIntent({ supportAdmin: true });
+              }}
+              className="p-3.5 rounded-xl border border-orange-200 dark:border-orange-900/50 bg-orange-50/70 dark:bg-orange-950/25 hover:bg-orange-100/70 dark:hover:bg-orange-900/30 transition flex flex-col items-center text-center group cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-full bg-[#ee4d2d] text-white flex items-center justify-center mb-2 shadow-sm group-hover:scale-105 transition">
+                <MessageSquare className="w-5 h-5" />
+              </div>
+              <div className="font-bold text-orange-900 dark:text-orange-300 text-xs">
+                {t('messaging.liveSupportTitle')}
+              </div>
+              <div className="text-[11px] text-orange-700 dark:text-orange-400 mt-0.5">
+                {t('messaging.liveSupportDesc')}
+              </div>
+            </button>
             <a
               href={brand.telegramUrl || 'https://t.me/webcodegame_vn'}
               target="_blank"

@@ -21,7 +21,9 @@ import {
   ShieldAlert,
   AlertCircle,
   Star,
+  MessageSquare,
 } from 'lucide-react';
+import { dispatchOpenChatIntent } from '../hooks/useAdaptiveMessaging';
 import { dataService } from '../services/dataService';
 import { missionService } from '../services/missionService';
 import { marketingService } from '../services/marketingService';
@@ -732,7 +734,24 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                       </button>
                     )}
 
-                    {/* Nút Khiếu Nại Tự Động Trong Thời Gian Giữ Tiền (§B) */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          dispatchOpenChatIntent({
+                            sellerId: mOrder.seller_id || undefined,
+                            sellerSlug: mOrder.seller_slug || undefined,
+                            orderId: mOrder.id || mOrder.order_code,
+                          });
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-[#ee4d2d] dark:text-orange-300 text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
+                        title={t('messaging.chatWithShopBtn')}
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>{t('messaging.chatWithShopBtn')}</span>
+                      </button>
+
+                      {/* Nút Khiếu Nại Tự Động Trong Thời Gian Giữ Tiền (§B) */}
                     {(mOrder.status === 'PAID' || mOrder.status === 'DELIVERED' || mOrder.status === 'REPORTED') && !mOrder.dispute_id && (
                       <button
                         onClick={() => {

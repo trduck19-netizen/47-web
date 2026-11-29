@@ -7,6 +7,29 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-11-29]
 
+### 503. Tính Năng Nhắn Tin Web Động Phương Án A: D1 `chat_conversations` / `chat_messages` (Migration `0059`), 3 Cổng Khách (`/messages` + `QuickChatWidget`), Seller (`/seller#/messages`) & Admin (`#/messages`), Chặn/Báo Cáo, Scope `MESSAGES_MANAGE` (Rule 8) & Song Ngữ VI/EN (29/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Triển khai trọn vẹn hệ thống Nhắn tin web động theo **Phương án A** (D1 SQLite + Edge HTTP API + Smart Adaptive Polling + Cross-Tab `BroadcastChannel`) dựa trên kế hoạch chốt qua `/grill-me` và Mục bổ sung 6 (`ke_hoach_tinh_nang_nhan_tin_phuong_an_a_29_11.md`), giữ đúng 3 luồng giao dịch & hỗ trợ an toàn (`BUYER_SELLER`, `BUYER_ADMIN`, `SELLER_ADMIN`) — chưa mở `BUYER_BUYER`. Chốt 1 commit kèm log thô để người dùng kiểm tra trước khi deploy.
+- **Giải pháp áp dụng (Solution)**:
+  1. *CSDL D1 Migration `0059_platform_messaging_v1` & Lõi Nghiệp Vụ (`functions/services/d1_service.ts`, `functions/services/messaging_service.ts`, `functions/services/cache_service.ts`)*:
+     - Tạo bảng `chat_conversations` (`participant_key` unique chống mở trùng phòng, `status`), `chat_messages` (`id AUTOINCREMENT`, `client_msg_id` idempotency) và 5 index.
+     - `openOrCreateConversation` sinh UUID ở server (`crypto.randomUUID()`), chống tự chat gian hàng của mình, giới hạn tối đa **10 phòng mới / 60 phút / người gửi** (`HTTP 429` + `Retry-After: 3600`).
+     - `sendChatMessage` lấy danh tính từ D1 xác thực, build thẻ `PRODUCT_CARD`/`ORDER_CARD` trực tiếp từ `seller_products`/`seller_orders`, chống spam **20 tin / 60 giây** (`429`), chèn đơn đọc `meta.last_row_id` và cập nhật `last_message_id` đơn điệu + cắt preview 120 ký tự, map chính xác 6 trường hợp `*_unread_count`.
+     - Bổ sung `ensureMessagingSchemaReady(db)` (fast-path `SELECT 1` + single-flight `ensureSchemaUpgrades`), `blockConversation` / `reportConversation`, chế độ Admin `DISPUTE_AUDIT` chỉ đọc khi có `seller_disputes` / `seller_orders` `REPORTED`/`DISPUTED` / báo cáo `REPORTED`, và loại trừ `/api/messages/*`, `/api/seller/messages/*`, `/api/admin/messages/*` khỏi `shouldBumpCatalogEpoch`.
+  2. *Edge Router, SSR & Rule 8 (`functions/api/messages/_router.ts`, `[[path]].ts`, `functions/_worker.ts`, `functions/services/mission_service.ts`, `src/admin/modules/ApiKeysModule.tsx`)*:
+     - Toàn bộ API chat trả `Cache-Control: no-store, no-cache, must-revalidate, max-age=0`; tuyến Seller gọi `verifyStoreApiAccess(..., { requiredRole: 'ANY' })` và kiểm tra `storeAuth.role` (`OWNER` cả 2 kênh, `VIEW_ORDERS` chỉ `BUYER_SELLER`, `MANAGE_STOCK` bị `403`).
+     - Bổ sung `/messages` & `/en/messages` vào `isDynamicShellPath` + `renderSeoHtml`; đăng ký scope `MESSAGES_MANAGE` vào `ALL_API_SCOPES` & `hasScope`.
+  3. *Giao Diện Web Động & Cổng Seller/Admin (`useAdaptiveMessaging.ts`, `ChatThreadPane.tsx`, `MessagesCenterView.tsx`, `QuickChatWidget.tsx`, `UniversalMallView.tsx`, `App.tsx`, `PublicStoreView.tsx`, `ProductDetailModal.tsx`, `MallSupportModal.tsx`, `MyReceivedCodesModal.tsx`, `SellerMessagesTab.tsx`, `SellerPortalApp.tsx`, `SellerPortalSidebar.tsx`, `SellerCenterView.tsx`, `sellerPortalTheme.ts`, `MessagesModule.tsx`, `AdminSidebar.tsx`, `AdminApp.tsx`, `crossTabSync.ts`)*:
+     - Trang web động `/messages` & `/en/messages` + `QuickChatWidget` lazy-loaded dùng chung **1 nguồn poll `unread-summary` (`12s`)** tại `App.tsx` + `BroadcastChannel` `'CHAT_UPDATED'` (0 poll cho khách vãng lai, 0 poll khi ẩn tab), gắn nút **"Chat Ngay" / "Chat với Shop" / "Chat CSKH Sàn"** trên Gian hàng, Sản phẩm, Hỗ trợ và Đơn mua.
+     - Lazy-load `SellerMessagesTab` (`/seller#/messages`) và `MessagesModule` (`#/messages` chuẩn Rule 9); nâng `ALL_SELLER_TABS` lên `12` tab (`test_seller_portal_standalone.ts`).
+  4. *Song Ngữ VI/EN & Kiểm Thử Tự Động (`vi.json`, `en.json`, `check-hardcoded-i18n.cjs`, `test_messaging_platform.ts`, `e2e_wrangler_messages.mjs`, `package.json`)*:
+     - Đồng bộ `vi.json` / `en.json` lên **`3.176 / 3.176`** khóa lá, đưa 5 file UI mới vào `IN_SCOPE_UI_FILES` (`41/41 PASSED`, `0` chuỗi cứng), thêm `test:messaging` & `test:e2e-wrangler-messages` nối vào `npm test`.
+- **Kiểm thử & Đo lường thực tế**:
+  - `npm run build` (`docs/build_success.log`, `21.109` B, `Injected Build ID: 1f628a9`) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 570.31 KB`, `dist/_worker.js 7.12 MB`, `dist/ 69.50 MB`).
+  - `npm test` (`docs/test_full_check.log`, `11.670` B, **toàn bộ 11 suite PASS, `exit 0`**): gồm `test:messaging` (**`15/15 PASS`**) & `test:e2e-wrangler-messages` (**`12/12 PASS`** trên `docs/e2e_wrangler_messages.log`, `894` B, `18` dòng `PASS |`).
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.344` B): **`41/41 PASSED`**; `tsc` (`docs/tsc_full_check.log`, `254.233` B): `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `full_tsc_exit=2` tổng **`1.652` lỗi** (**`0` lỗi mới** so với baseline `1f628a9`, `TS6133 = 455`).
+  - `docs/rule10_scan.log` (`89` B): `TOTAL_VIOLATIONS=0`.
+
 ### 502. Sửa Nốt Đợt 5 Nhóm — Vòng 4 (`0b1dd88`, Docs-Only): Đưa Báo Cáo Tổng Kết Đã Đính Chính & Báo Cáo Vòng 3 Vào `docs/`, Đổi Tên Ảnh Brand Đúng Kích Thước `1024×576` (29/11/2026)
 - **Bối cảnh & Yêu cầu**:
   - Thực hiện trọn vẹn 2 nhóm thuần tài liệu từ kiểm chứng Vòng 3 trên `0b1dd88` theo kế hoạch đã duyệt (`ke_hoach_sua_not_5_nhom_vong4_0b1dd88_29_11.md`), không chỉnh sửa mã nguồn hay test logic, xoay vòng `#482` sang `docs/archive/CHANGELOG_ARCHIVE_2026.md` để giữ đúng 20 mục hiện hành (`#483–#502`).
@@ -326,7 +349,7 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 - **Giải pháp áp dụng (Solution)**:
   1. *Commit [`8e5f4b0`](https://github.com/trduck19-netizen/47-web/commit/8e5f4b0)*: Bọc `getHeaders` bằng `useCallback(..., [])` trong `SellerCenterView.tsx`, dùng `getHeadersRef = useRef(getHeaders)` bỏ `[getHeaders]` khỏi deps `useEffect` mount, giữ `<table>` khi đã có dữ liệu (`&& list.length === 0`), bổ sung định tuyến `/en/ban-hang` + dịch lỗi `404` EN, và chuyển mobile bottom nav sang `sm:hidden` + `pb-28 sm:pb-8` ở `AdminLayout.tsx`.
   2. *Commit [`9360d21`](https://github.com/trduck19-netizen/47-web/commit/9360d21)*: Khóa cả 4 nút dòng Webhook (`Ping`, `Power`, `Rotate`, `Trash2`) và nút `Retry` theo `loadingWebhooks` (`disabled={Boolean(isBusy || loadingWebhooks)}`) kèm class `disabled:opacity-50 disabled:cursor-not-allowed` + `aria-label` riêng đúng từng khóa `whPingBtn` / `whToggleBtn` / `whRotateBtn` / `whDeleteBtn`, đồng bộ `getHeadersRef.current()` cho đủ 12 handler + `ResellSettingsModal.handleSubmit`. Không sửa API `/api/seller/webhooks` và không thêm chuỗi UI mới.
-- **Kiểm chứng & Số đo thực tế**:
+- **Kiểm thử & Đo lường thực tế**:
   - Repo logs (`docs/test_full_check.log` `225/225 PASS`, `docs/i18n_full_check.log` `23/23 PASS` & `vn_diacritics_outside_comments=0`, `docs/tsc_full_check.log` `homepage_exit=0` & `1.825` tổng / `0` lỗi ở `SellerAffiliateManager.tsx`, `docs/rule10_scan.log` `0`, `docs/build_success.log` Pre `5/5` + Post `4/4 PASS`).
   - Live trên `Shop Test Anti` (`sel_1795764780992_eqp7i`, panel thực tế `760 × 702` px): tải sub-tab Webhook sau reload hoàn tất **`1,053s` (VI)** / **`1,339s` (EN)**; bấm Xóa webhook qua UI **`5/5` lần** (`4` VI + `1` EN kèm Ping Test) đều bật `window.confirm`, `DELETE 200`, `webhooks: []`; dọn sạch đúng mục `[TEST-E2E]` và giữ nguyên 2 shop thử, cặp `sap_mwug5g1i_7cixz`, `sal_mwug5ubc_ijx9m` (`ACTIVE`), và 2 sản phẩm thật của shop `anhlinh`.
 
@@ -342,20 +365,5 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
      - Đổi 2 subquery từ `orders` sang `seller_orders` (`is_affiliate_order = 1 AND deleted_at IS NULL`, doanh thu chỉ tính `COMPLETED` dùng `price_core`).
   3. *Song Ngữ 100% VI/EN, I18N Guard 23/23 & Test E2E 225/225 (`src/locales/vi.json`, `en.json`, `scripts/check-hardcoded-i18n.cjs`, `scripts/tests/test_intershop_affiliate.ts`)*:
      - Đưa `SellerAffiliateManager.tsx` vào `IN_SCOPE_UI_FILES` (`23/23 PASS`), grep tay `0` ký tự tiếng Việt có dấu, bổ sung Test 19 (E2E 2 shop full lifecycle) & Test 20 (đối xứng khóa VI/EN), tổng `npm test` đạt `225/225 PASS`, `tsc` giảm lỗi `1.827 -> 1.825` (`SellerAffiliateManager=0`, `SellerCenterView=89`, `partners=0`).
-
-### 483. Liên Kết Gian Hàng Nội Bộ — Mảnh 3: Giao Diện Quản Trị Độc Lập `InterShopAffiliateModule` (Lazy-Loaded, Rule 9 Single-Screen, Rule 12 Song Ngữ VI/EN 22/22) (27/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Tiếp nối Mảnh 2 (`a43a34b` / `eb0752d`), xây dựng giao diện Quản trị độc lập cho hệ thống bán lại liên gian hàng nội bộ theo bản kế hoạch Mảnh 3 đã duyệt (`ke_hoach_lien_ket_noi_bo_manh3_27_11.md` cùng 2 sửa bắt buộc + 6 sửa nhỏ + 2 bổ sung), tách biệt khỏi `SellerModerationModule` (`marketplace`) và `SupplierConnectorsModule` (`supplier-connectors`), không sửa backend hay tạo bảng D1 mới, giữ Mảnh 4 ở backlog và Đợt 2 ở trạng thái `BLOCKED`.
-- **Giải pháp áp dụng (Solution)**:
-  1. *Module Quản Trị Mới (`src/admin/modules/InterShopAffiliateModule.tsx`)*:
-     - 5 KPI tổng quan + 3 banner cảnh báo hành động nhanh (`!affiliate_enabled`, `PENDING_ADMIN`, `ANTI_LOSS_PAUSED`) và 3 sub-tab:
-       - **Cặp Gian Hàng Liên Kết**: tìm kiếm, lọc trạng thái/shop (`ACTIVE` + `TRIAL`), bảng Rule 9 `table-fixed w-full` (`32%+20%+10%+14%+24%=100%`), nút hành động 1 chạm (`Duyệt`, `Từ chối`, `Tạm khóa`, `Mở lại`, `Thu hồi`, `Kích hoạt lại` kèm lưu ý khôi phục listing từ `REVOKED`), và modal `POST /api/admin/affiliate/partnerships` xử lý đúng cả `201` / `200` / `409`.
-       - **Sản Phẩm Bán Lại Liên Shop**: lọc `ANTI_LOSS_PAUSED` / trạng thái / shop, bảng Rule 9 (`26%+20%+18%+14%+12%+10%=100%`), modal `PATCH /api/admin/affiliate/listings/:id` chỉnh `price_mode`, `markup_type`, `markup_value`, `locked_price`, `status`, `show_supplier`, `clear_warning`.
-       - **Chính Sách Toàn Sàn**: biểu mẫu 7 tham số động nạp trực tiếp từ `GET /api/admin/affiliate` (fallback khớp chuẩn `true / 5% / 2% / true / true / 500% / 600 RPM`) và lưu đủ 7 trường qua `PUT /api/admin/seller-config`.
-  2. *Gắn Kết Điều Hướng & Lazy Loading (`src/admin/components/AdminSidebar.tsx`, `src/admin/components/AdminTopbar.tsx`, `src/admin/AdminApp.tsx`)*:
-     - Thêm tab độc lập `'intershop-affiliate'` với icon `Link2` ngay dưới `marketplace` trong nhóm `THƯƠNG MẠI & KHO` (`adminSidebarStrict.k17`), không gán badge string (giữ `AdminSidebar.tsx` đúng `11` lỗi TS cũ và `AdminTopbar.tsx` đúng `2` lỗi cũ).
-     - Đăng ký `React.lazy` và route `'intershop-affiliate'` tại đủ 5 vị trí trong `AdminApp.tsx`.
-  3. *Song Ngữ 100% VI/EN & I18N Guard (`src/locales/vi.json`, `src/locales/en.json`, `scripts/check-hardcoded-i18n.cjs`)*:
-     - Bổ sung 145 khóa đối xứng dưới nhóm `intershopAffiliate` ở cả `vi.json` và `en.json` và đưa `InterShopAffiliateModule.tsx` vào `IN_SCOPE_UI_FILES` (`22/22 PASS`, `0` vi phạm).
 
 ## [2026-11-26]

@@ -13,6 +13,7 @@ export type SellerPortalTabId =
   | 'codes'
   | 'orders'
   | 'disputes'
+  | 'messages'
   | 'finance'
   | 'sepay'
   | 'affiliate'
@@ -118,6 +119,7 @@ export const ALL_SELLER_TABS: SellerPortalTabId[] = [
   'codes',
   'orders',
   'disputes',
+  'messages',
   'finance',
   'sepay',
   'affiliate',
@@ -128,7 +130,7 @@ export const ALL_SELLER_TABS: SellerPortalTabId[] = [
 const RBAC_ALLOWED_TABS: Record<SellerSubRole, SellerPortalTabId[]> = {
   OWNER: ALL_SELLER_TABS,
   MANAGE_STOCK: ['dashboard', 'products', 'vouchers', 'codes', 'orders'],
-  VIEW_ORDERS: ['dashboard', 'orders', 'disputes'],
+  VIEW_ORDERS: ['dashboard', 'orders', 'disputes', 'messages'],
 };
 
 export function normalizeSellerSubRole(rawRole?: string | null): SellerSubRole {
@@ -154,6 +156,7 @@ const HASH_TO_TAB: Record<string, SellerPortalTabId> = {
   codes: 'codes',
   orders: 'orders',
   disputes: 'disputes',
+  messages: 'messages',
   finance: 'finance',
   sepay: 'sepay',
   affiliate: 'affiliate',
@@ -169,6 +172,7 @@ const TAB_TO_HASH: Record<SellerPortalTabId, string> = {
   codes: '#/codes',
   orders: '#/orders',
   disputes: '#/disputes',
+  messages: '#/messages',
   finance: '#/finance',
   sepay: '#/sepay',
   affiliate: '#/affiliate',
