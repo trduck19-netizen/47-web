@@ -389,6 +389,34 @@ async function main() {
       true
     );
 
+    // 8.5 Conversation context endpoint (/context) & IDOR protection + ORDER_CARD send
+    const buyerCtx = await callRoute('BUYER', env, 'GET', `conversations/${bsConvId}/context`, { Authorization: `Bearer ${buyerAToken}` });
+    const sellerCtx = await callRoute('SELLER', env, 'GET', `conversations/${bsConvId}/context`, { Authorization: `Bearer ${ownerAToken}` });
+    const otherBuyerCtx = await callRoute('BUYER', env, 'GET', `conversations/${bsConvId}/context`, { Authorization: `Bearer ${buyerBToken}` });
+    const otherSellerCtx = await callRoute('SELLER', env, 'GET', `conversations/${bsConvId}/context`, { Authorization: `Bearer ${ownerBToken}` });
+    const adminCtxBeforeReport = await callRoute('ADMIN', env, 'GET', `conversations/${bsConvId}/context`, { 'X-Admin-Key': ADMIN_API_KEY });
+    const orderCardMsg = await callRoute('BUYER', env, 'POST', `conversations/${bsConvId}/messages`, { Authorization: `Bearer ${buyerAToken}` }, {
+      body: 'Nhờ shop kiểm tra giúp đơn này ạ',
+      client_msg_id: 'cid_ctx_order_1',
+      context_order_id: buyerCtx.data?.orders?.[0]?.id,
+    });
+    check(
+      'conversation_context_returns_orders_products_and_enforces_idor',
+      buyerCtx.status === 200 &&
+        buyerCtx.data.orders?.length === 1 &&
+        buyerCtx.data.orders[0].order_code === 'ORD-MSG-001' &&
+        buyerCtx.data.products?.length === 1 &&
+        buyerCtx.data.products[0].id === 'prod_1' &&
+        sellerCtx.status === 200 &&
+        sellerCtx.data.orders?.length === 1 &&
+        otherBuyerCtx.status === 403 &&
+        otherSellerCtx.status === 403 &&
+        adminCtxBeforeReport.status === 403 &&
+        orderCardMsg.status === 201 &&
+        orderCardMsg.data.message.message_type === 'ORDER_CARD',
+      true
+    );
+
     // 9. Verify all 6 unread mapping cases across BUYER_ADMIN & SELLER_ADMIN + API key scope
     const openBA = await callRoute('BUYER', env, 'POST', 'conversations', { Authorization: `Bearer ${buyerAToken}` }, { mode: 'ADMIN' });
     const baId = openBA.data.conversation.id;

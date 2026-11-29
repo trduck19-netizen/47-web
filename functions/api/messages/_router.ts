@@ -7,6 +7,8 @@ import {
   blockConversation,
   checkSellerRoleForChannel,
   ensureMessagingSchemaReady,
+  getBuyerUnreadSummary,
+  getConversationContextItems,
   jsonNoStore,
   listAdminConversations,
   listBuyerConversations,
@@ -17,7 +19,6 @@ import {
   openOrCreateConversation,
   reportConversation,
   sendChatMessage,
-  getBuyerUnreadSummary,
 } from '../../services/messaging_service';
 
 export type PortalMessagingRole = 'BUYER' | 'SELLER' | 'ADMIN';
@@ -274,6 +275,14 @@ export async function handlePortalMessagingRequest(
           }
           return jsonNoStore({ success: true, ...outcome.data }, outcome.status);
         }
+      }
+
+      if (action === 'context' && method === 'GET') {
+        const outcome = await getConversationContextItems(env.DB, actor, conversationId);
+        if (!outcome.ok) {
+          return jsonNoStore({ success: false, error_code: outcome.error_code, error: outcome.error }, outcome.status);
+        }
+        return jsonNoStore({ success: true, ...outcome.data }, outcome.status);
       }
 
       if (action === 'read' && method === 'POST') {

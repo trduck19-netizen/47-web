@@ -61,6 +61,122 @@ export interface QuickChatIntent {
   openFullPage?: boolean;
 }
 
+export interface ConversationContextOrder {
+  id: string;
+  order_code: string;
+  product_id: string;
+  product_name: string;
+  price_core: number;
+  status: string;
+  created_at: string;
+}
+
+export interface ConversationContextProduct {
+  id: string;
+  name: string;
+  price_core: number;
+  image_url: string;
+}
+
+export interface ChatNotificationSettings {
+  soundEnabled: boolean;
+  tabBadgeEnabled: boolean;
+}
+
+const CHAT_SETTINGS_STORAGE_KEY = 'pine_chat_settings_v1';
+const CHAT_SETTINGS_EVENT = 'pine_chat_settings_changed';
+let lastChimeTimestamp = 0;
+
+export function getChatNotificationSettings(): ChatNotificationSettings {
+  const defaults: ChatNotificationSettings = { soundEnabled: true, tabBadgeEnabled: true };
+  if (typeof window === 'undefined') return defaults;
+  try {
+    const raw = localStorage.getItem(CHAT_SETTINGS_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      soundEnabled: typeof parsed?.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+      tabBadgeEnabled: typeof parsed?.tabBadgeEnabled === 'boolean' ? parsed.tabBadgeEnabled : true,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+export function saveChatNotificationSettings(next: ChatNotificationSettings): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(CHAT_SETTINGS_STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent<ChatNotificationSettings>(CHAT_SETTINGS_EVENT, { detail: next }));
+  } catch {}
+}
+
+export function useChatNotificationSettings(): [
+  ChatNotificationSettings,
+  (patch: Partial<ChatNotificationSettings>) => void
+] {
+  const [settings, setSettings] = useState<ChatNotificationSettings>(() => getChatNotificationSettings());
+
+  useEffect(() => {
+    const syncFromStorage = () => setSettings(getChatNotificationSettings());
+    const onCustom = (ev: Event) => {
+      const detail = (ev as CustomEvent<ChatNotificationSettings>).detail;
+      if (detail) setSettings(detail);
+      else syncFromStorage();
+    };
+    window.addEventListener(CHAT_SETTINGS_EVENT, onCustom);
+    window.addEventListener('storage', syncFromStorage);
+    return () => {
+      window.removeEventListener(CHAT_SETTINGS_EVENT, onCustom);
+      window.removeEventListener('storage', syncFromStorage);
+    };
+  }, []);
+
+  const updateSettings = useCallback((patch: Partial<ChatNotificationSettings>) => {
+    const merged: ChatNotificationSettings = { ...getChatNotificationSettings(), ...patch };
+    saveChatNotificationSettings(merged);
+    setSettings(merged);
+  }, []);
+
+  return [settings, updateSettings];
+}
+
+/**
+ * Phát âm báo nhẹ (0 KB tải file) bằng Web Audio API khi có tin nhắn mới.
+ * Chống phát dồn dập trong 1.8 giây.
+ */
+export function playChatNotificationChime(forcePlay = false): void {
+  if (typeof window === 'undefined') return;
+  if (!forcePlay && !getChatNotificationSettings().soundEnabled) return;
+  const now = Date.now();
+  if (!forcePlay && now - lastChimeTimestamp < 1800) return;
+  lastChimeTimestamp = now;
+
+  try {
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    const startAt = ctx.currentTime;
+    osc.frequency.setValueAtTime(880, startAt);
+    osc.frequency.setValueAtTime(1174.66, startAt + 0.065);
+    gain.gain.setValueAtTime(0.055, startAt);
+    gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.19);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(startAt);
+    osc.stop(startAt + 0.2);
+    osc.onended = () => {
+      ctx.close().catch(() => {});
+    };
+  } catch {}
+}
+
 export function dispatchOpenChatIntent(intent: QuickChatIntent): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent<QuickChatIntent>('pine_open_quick_chat', { detail: intent }));
@@ -117,6 +233,9 @@ export function useUnreadSummaryPolling(options: {
   const getHeadersRef = useRef(getHeaders);
   getHeadersRef.current = getHeaders;
   const inflightRef = useRef<boolean>(false);
+  const hasBaselineRef = useRef<boolean>(false);
+  const prevUnreadRef = useRef<number>(0);
+  const prevLatestIdRef = useRef<number>(0);
 
   const refreshUnread = useCallback(async () => {
     if (!enabled || inflightRef.current) return;
@@ -134,8 +253,20 @@ export function useUnreadSummaryPolling(options: {
       if (!res.ok) return;
       const data: any = await res.json().catch(() => null);
       if (data?.success) {
-        setUnreadCount(Number(data.total_unread || 0));
-        setLatestMessageId(Number(data.latest_message_id || 0));
+        const nextUnread = Number(data.total_unread || 0);
+        const nextLatestId = Number(data.latest_message_id || 0);
+        if (
+          hasBaselineRef.current &&
+          nextUnread > 0 &&
+          (nextUnread > prevUnreadRef.current || nextLatestId > prevLatestIdRef.current)
+        ) {
+          playChatNotificationChime();
+        }
+        hasBaselineRef.current = true;
+        prevUnreadRef.current = nextUnread;
+        prevLatestIdRef.current = nextLatestId;
+        setUnreadCount(nextUnread);
+        setLatestMessageId(nextLatestId);
       }
     } catch {
       // Bỏ qua lỗi mạng tạm thời, không crash UI
@@ -346,6 +477,10 @@ export function useConversationThread(options: {
       if (delta.length > 0) {
         lastActivityRef.current = Date.now();
         mergeServerMessages(delta, 'append');
+        const hasIncomingFromPartner = delta.some((m) => m.sender_role !== actorRole && m.message_type !== 'SYSTEM');
+        if (hasIncomingFromPartner) {
+          playChatNotificationChime();
+        }
         if (delta.some((m) => m.sender_role !== actorRole) && !data.read_only) {
           markRead();
         }
@@ -585,4 +720,58 @@ export function useConversationThread(options: {
     blockThread,
     reportThread,
   };
+}
+
+/**
+ * Tải ngữ cảnh Đơn hàng & Sản phẩm của phòng chat (GET .../conversations/:id/context)
+ */
+export function useConversationContext(options: {
+  enabled: boolean;
+  apiPrefix: string;
+  conversationId: string | null;
+  getHeaders?: () => Record<string, string>;
+}) {
+  const { enabled, apiPrefix, conversationId, getHeaders = getAuthHeadersFromStorage } = options;
+  const [orders, setOrders] = useState<ConversationContextOrder[]>([]);
+  const [products, setProducts] = useState<ConversationContextProduct[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
+  const getHeadersRef = useRef(getHeaders);
+  getHeadersRef.current = getHeaders;
+
+  const refreshContext = useCallback(async () => {
+    if (!enabled || !conversationId) {
+      setOrders([]);
+      setProducts([]);
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch(`${apiPrefix}/conversations/${encodeURIComponent(conversationId)}/context`, {
+        method: 'GET',
+        headers: getHeadersRef.current(),
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        setOrders([]);
+        setProducts([]);
+        return;
+      }
+      const data: any = await res.json().catch(() => null);
+      if (data?.success) {
+        setOrders(Array.isArray(data.orders) ? data.orders : []);
+        setProducts(Array.isArray(data.products) ? data.products : []);
+      }
+    } catch {
+      setOrders([]);
+      setProducts([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [enabled, apiPrefix, conversationId]);
+
+  useEffect(() => {
+    refreshContext();
+  }, [refreshContext]);
+
+  return { orders, products, loading, refreshContext };
 }

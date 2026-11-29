@@ -43,8 +43,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const [collapsed, setCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
+  const isMessagesTab = currentTab === 'messages';
+
   return (
-    <div className={`min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 ${isDarkMode ? 'dark' : ''}`}>
+    <div className={`${isMessagesTab ? 'h-dvh overflow-hidden flex flex-col' : 'min-h-screen'} bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 ${isDarkMode ? 'dark' : ''}`}>
       {/* Desktop Sidebar */}
       <div className="hidden lg:block">
         <AdminSidebar
@@ -89,7 +91,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
       {/* Main Content Area */}
       <div
-        className={`flex flex-col transition-all duration-300 ${
+        className={`${isMessagesTab ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'flex flex-col'} transition-all duration-300 ${
           collapsed ? 'lg:pl-20' : 'lg:pl-64'
         }`}
       >
@@ -108,7 +110,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         />
 
         {/* Module Content */}
-        <main className="flex-1 p-3 sm:p-5 lg:p-6 max-w-7xl w-full mx-auto pb-28 sm:pb-8 scroll-pb-24 sm:scroll-pb-8">
+        <main
+          className={
+            isMessagesTab
+              ? 'flex-1 min-h-0 flex flex-col p-2 sm:p-3 lg:p-4 max-w-7xl w-full mx-auto overflow-hidden pb-20 sm:pb-3'
+              : 'flex-1 p-3 sm:p-5 lg:p-6 max-w-7xl w-full mx-auto pb-28 sm:pb-8 scroll-pb-24 sm:scroll-pb-8'
+          }
+        >
           {children}
         </main>
       </div>

@@ -1,24 +1,30 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  ArrowDown,
   Ban,
   Check,
   CheckCheck,
   ChevronLeft,
   Clock,
+  Copy,
   ExternalLink,
   Flag,
+  Info,
   Loader2,
   Lock,
   Maximize2,
   MessageSquare,
   Package,
+  Paperclip,
   RefreshCw,
   Send,
   ShieldCheck,
   ShoppingBag,
+  Smile,
   Store,
   X,
+  Zap,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatCore } from '../../utils/textUtils';
@@ -27,6 +33,8 @@ import type {
   ChatConversationItem,
   ChatMessageItem,
   ClientChatActorRole,
+  ConversationContextOrder,
+  ConversationContextProduct,
 } from '../../hooks/useAdaptiveMessaging';
 
 export interface ChatThreadPaneProps {
@@ -45,11 +53,27 @@ export interface ChatThreadPaneProps {
   onNavigateStore?: (slug: string) => void;
   onLoadOlder?: () => void;
   onRefresh?: () => void;
-  onSendMessage: (body: string, opts?: { retryTempId?: number; clientMsgId?: string; contextProductId?: string; contextOrderId?: string }) => Promise<{ ok: boolean; error?: string }>;
+  onSendMessage: (
+    body: string,
+    opts?: { retryTempId?: number; clientMsgId?: string; contextProductId?: string; contextOrderId?: string }
+  ) => Promise<{ ok: boolean; error?: string }>;
   onBlockConversation?: (reason?: string) => Promise<{ ok: boolean; error?: string }>;
   onReportConversation?: (reason: string) => Promise<{ ok: boolean; error?: string }>;
   quickReplies?: string[];
+  contextOrders?: ConversationContextOrder[];
+  contextProducts?: ConversationContextProduct[];
+  contextLoading?: boolean;
+  showContextToggle?: boolean;
+  contextPanelOpen?: boolean;
+  onToggleContextPanel?: () => void;
 }
+
+const COMPACT_EMOJIS = [
+  '👍', '❤️', '😄', '🙏', '✅', '🎉',
+  '🔥', '✨', '📦', '💳', '💬', '🤝',
+  '💯', '⭐', '👌', '😍', '😅', '🤔',
+  '👏', '🚀', '💎', '⚡', '🛡️', '❓',
+];
 
 function formatMessageTime(isoStr: string, lang: string): string {
   if (!isoStr) return '';
@@ -59,6 +83,40 @@ function formatMessageTime(isoStr: string, lang: string): string {
     return d.toLocaleTimeString(lang === 'en' ? 'en-US' : 'vi-VN', {
       hour: '2-digit',
       minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
+function getLocalDayKey(isoStr: string): string {
+  if (!isoStr) return '';
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return '';
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  } catch {
+    return '';
+  }
+}
+
+function formatDateDividerLabel(isoStr: string, lang: string, todayLabel: string, yesterdayLabel: string): string {
+  if (!isoStr) return '';
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return '';
+    const now = new Date();
+    const todayKey = getLocalDayKey(now.toISOString());
+    const yest = new Date(now);
+    yest.setDate(now.getDate() - 1);
+    const yestKey = getLocalDayKey(yest.toISOString());
+    const msgKey = getLocalDayKey(isoStr);
+    if (msgKey === todayKey) return todayLabel;
+    if (msgKey === yestKey) return yesterdayLabel;
+    return d.toLocaleDateString(lang === 'en' ? 'en-US' : 'vi-VN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
     });
   } catch {
     return '';
@@ -85,6 +143,12 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
   onBlockConversation,
   onReportConversation,
   quickReplies,
+  contextOrders = [],
+  contextProducts = [],
+  contextLoading = false,
+  showContextToggle = false,
+  contextPanelOpen = false,
+  onToggleContextPanel,
 }) => {
   const { t, language } = useLanguage();
   const [draft, setDraft] = useState<string>('');
@@ -92,18 +156,69 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
   const [showReportBox, setShowReportBox] = useState<boolean>(false);
   const [reportReason, setReportReason] = useState<string>('');
   const [submittingAction, setSubmittingAction] = useState<boolean>(false);
+  const [openMenu, setOpenMenu] = useState<'quick' | 'attach' | 'emoji' | null>(null);
+  const [attachedItem, setAttachedItem] = useState<
+    | { type: 'order'; item: ConversationContextOrder }
+    | { type: 'product'; item: ConversationContextProduct }
+    | null
+  >(null);
+  const [copiedMsgId, setCopiedMsgId] = useState<number | null>(null);
+  const [showScrollBottom, setShowScrollBottom] = useState<boolean>(false);
+  const [hasNewBelow, setHasNewBelow] = useState<boolean>(false);
 
   const listRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const composerWrapRef = useRef<HTMLDivElement>(null);
   const prevCountRef = useRef<number>(0);
 
-  // Reset form state khi chuyển phòng chat
+  const effectiveReadOnly = Boolean(readOnly || conversation?.read_only);
+  const isBlocked = conversation?.status === 'BLOCKED';
+
+  // Reset form state khi chuyển phòng chat & auto-focus trên Desktop
   useEffect(() => {
     setDraft('');
+    setAttachedItem(null);
+    setOpenMenu(null);
     setShowReportBox(false);
     setReportReason('');
     setActionFeedback(null);
+    setShowScrollBottom(false);
+    setHasNewBelow(false);
     prevCountRef.current = 0;
-  }, [conversation?.id]);
+
+    if (conversation?.id && !effectiveReadOnly && !isBlocked && typeof window !== 'undefined' && window.innerWidth >= 768) {
+      window.requestAnimationFrame(() => {
+        textareaRef.current?.focus({ preventScroll: true });
+      });
+    }
+  }, [conversation?.id, effectiveReadOnly, isBlocked]);
+
+  // Đóng popover composer khi bấm Esc hoặc click ra ngoài
+  useEffect(() => {
+    if (!openMenu) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenu(null);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (composerWrapRef.current && !composerWrapRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [openMenu]);
+
+  // Tự co giãn chiều cao textarea gọn (tối đa ~92px)
+  useEffect(() => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = `${Math.min(ta.scrollHeight, 92)}px`;
+  }, [draft]);
 
   // Auto-scroll thông minh khi đang ở đáy hoặc lần đầu nạp phòng
   useEffect(() => {
@@ -114,9 +229,31 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
     const isNearBottom = distanceFromBottom < 140;
     if (isInitialLoad || (messages.length > prevCountRef.current && isNearBottom)) {
       el.scrollTop = el.scrollHeight;
+      setShowScrollBottom(false);
+      setHasNewBelow(false);
+    } else if (messages.length > prevCountRef.current && !isNearBottom) {
+      setShowScrollBottom(true);
+      setHasNewBelow(true);
     }
     prevCountRef.current = messages.length;
   }, [messages.length, conversation?.id]);
+
+  const handleFeedScroll = () => {
+    const el = listRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const away = distanceFromBottom > 140;
+    setShowScrollBottom(away);
+    if (!away) setHasNewBelow(false);
+  };
+
+  const scrollToLatest = () => {
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    setShowScrollBottom(false);
+    setHasNewBelow(false);
+  };
 
   const partnerInfo = useMemo(() => {
     if (!conversation) {
@@ -154,7 +291,6 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
         slug: conversation.seller_slug || '',
       };
     }
-    // BUYER_SELLER
     if (viewerRole === 'BUYER') {
       return {
         name: conversation.seller_name || conversation.subject || t('messaging.roles.seller'),
@@ -171,7 +307,6 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
         slug: '',
       };
     }
-    // ADMIN audit view of BUYER_SELLER
     return {
       name: `${conversation.buyer_name || t('messaging.roles.buyer')} ↔ ${conversation.seller_name || t('messaging.roles.seller')}`,
       badge: t('messaging.channels.disputeAudit'),
@@ -180,15 +315,27 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
     };
   }, [conversation, viewerRole, t]);
 
-  const effectiveReadOnly = Boolean(readOnly || conversation?.read_only);
-  const isBlocked = conversation?.status === 'BLOCKED';
-
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const clean = draft.trim();
-    if (!clean || sending || effectiveReadOnly || isBlocked) return;
+    if (sending || effectiveReadOnly || isBlocked) return;
+    let clean = draft.trim();
+    if (!clean && attachedItem) {
+      clean =
+        attachedItem.type === 'order'
+          ? t('messaging.defaultOrderQuestion', { code: attachedItem.item.order_code })
+          : t('messaging.defaultProductQuestion', { name: attachedItem.item.name });
+    }
+    if (!clean) return;
+
+    const currentAttach = attachedItem;
     setDraft('');
-    const res = await onSendMessage(clean);
+    setAttachedItem(null);
+    setOpenMenu(null);
+
+    const res = await onSendMessage(clean, {
+      contextOrderId: currentAttach?.type === 'order' ? currentAttach.item.id : undefined,
+      contextProductId: currentAttach?.type === 'product' ? currentAttach.item.id : undefined,
+    });
     if (!res.ok && res.error) {
       setActionFeedback({ text: res.error, ok: false });
     }
@@ -227,6 +374,16 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
     }
   };
 
+  const handleCopyBody = async (msgId: number, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMsgId(msgId);
+      window.setTimeout(() => {
+        setCopiedMsgId((curr) => (curr === msgId ? null : curr));
+      }, 1500);
+    } catch {}
+  };
+
   if (!conversation) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-slate-50/70 dark:bg-slate-900/40">
@@ -244,15 +401,15 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
   }
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-slate-900">
+    <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-white dark:bg-slate-900">
       {/* Header */}
-      <div className={`${compact ? 'px-3 py-2' : 'px-4 py-3'} border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-white dark:bg-slate-900 shrink-0`}>
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className={`${compact ? 'px-3 py-2' : 'px-3.5 py-2.5'} border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-white dark:bg-slate-900 shrink-0`}>
+        <div className="flex items-center gap-2 min-w-0">
           {onBackMobile && (
             <button
               type="button"
               onClick={onBackMobile}
-              className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer shrink-0"
+              className="md:hidden p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer shrink-0"
               aria-label={t('messaging.backToList')}
               title={t('messaging.backToList')}
             >
@@ -289,12 +446,12 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
               )}
             </div>
             <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-              <span>{partnerInfo.badge}</span>
+              <span className="truncate">{partnerInfo.badge}</span>
               {partnerInfo.slug && onNavigateStore && viewerRole !== 'SELLER' && (
                 <button
                   type="button"
                   onClick={() => onNavigateStore(partnerInfo.slug)}
-                  className="inline-flex items-center gap-0.5 text-[#ee4d2d] dark:text-orange-400 hover:underline font-medium cursor-pointer"
+                  className="inline-flex items-center gap-0.5 text-[#ee4d2d] dark:text-orange-400 hover:underline font-medium cursor-pointer shrink-0"
                 >
                   <Store className="w-3 h-3" />
                   <span>{t('messaging.visitStore')}</span>
@@ -306,6 +463,22 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {showContextToggle && onToggleContextPanel && (
+            <button
+              type="button"
+              onClick={onToggleContextPanel}
+              className={`p-1.5 rounded-lg transition cursor-pointer ${
+                contextPanelOpen
+                  ? 'bg-orange-50 dark:bg-orange-500/15 text-[#ee4d2d] dark:text-orange-300'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+              title={t('messaging.contextPanelTitle')}
+              aria-label={t('messaging.contextPanelTitle')}
+              aria-pressed={contextPanelOpen}
+            >
+              <Info className="w-4 h-4" />
+            </button>
+          )}
           {onRefresh && (
             <button
               type="button"
@@ -415,159 +588,231 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
         </div>
       )}
 
-      {/* Messages Scroll Area */}
-      <div
-        ref={listRef}
-        className={`flex-1 overflow-y-auto overscroll-contain ${compact ? 'p-3' : 'p-4'} space-y-2.5 bg-slate-50/80 dark:bg-slate-950/60`}
-      >
-        {hasMoreOlder && onLoadOlder && (
-          <div className="flex justify-center pb-1">
-            <button
-              type="button"
-              onClick={onLoadOlder}
-              disabled={loadingOlder}
-              className="px-3 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer disabled:opacity-50"
-            >
-              {loadingOlder ? t('messaging.loadingOlder') : t('messaging.loadOlder')}
-            </button>
-          </div>
-        )}
+      {/* Messages Scroll Container with floating scroll-to-latest button */}
+      <div className="relative flex-1 min-h-0 flex flex-col">
+        <div
+          ref={listRef}
+          onScroll={handleFeedScroll}
+          className={`flex-1 min-h-0 overflow-y-auto overscroll-contain ${compact ? 'p-3' : 'px-3.5 py-3'} bg-slate-50/80 dark:bg-slate-950/60`}
+          style={{ scrollbarGutter: 'stable' }}
+        >
+          {hasMoreOlder && onLoadOlder && (
+            <div className="flex justify-center pb-2">
+              <button
+                type="button"
+                onClick={onLoadOlder}
+                disabled={loadingOlder}
+                className="px-3 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer disabled:opacity-50"
+              >
+                {loadingOlder ? t('messaging.loadingOlder') : t('messaging.loadOlder')}
+              </button>
+            </div>
+          )}
 
-        {loadingInitial && messages.length === 0 ? (
-          <div className="py-12 flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 gap-2">
-            <Loader2 className="w-6 h-6 animate-spin text-[#ee4d2d]" />
-            <span className="text-xs">{t('messaging.loadingThread')}</span>
-          </div>
-        ) : messages.length === 0 ? (
-          <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
-            {t('messaging.noMessagesYet')}
-          </div>
-        ) : (
-          messages.map((msg) => {
-            if (msg.message_type === 'SYSTEM') {
-              return (
-                <div key={msg.id} className="flex justify-center my-1">
-                  <span className="px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-[11px] text-slate-700 dark:text-slate-300 text-center max-w-[90%]">
-                    {msg.body}
+          {loadingInitial && messages.length === 0 ? (
+            <div className="py-12 flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 gap-2">
+              <Loader2 className="w-6 h-6 animate-spin text-[#ee4d2d]" />
+              <span className="text-xs">{t('messaging.loadingThread')}</span>
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t('messaging.noMessagesYet')}
+            </div>
+          ) : (
+            messages.map((msg, idx) => {
+              const prevMsg = idx > 0 ? messages[idx - 1] : null;
+              const currDayKey = getLocalDayKey(msg.created_at);
+              const prevDayKey = prevMsg ? getLocalDayKey(prevMsg.created_at) : '';
+              const showDateDivider = Boolean(currDayKey && currDayKey !== prevDayKey);
+
+              const dayDivider = showDateDivider ? (
+                <div className="flex justify-center my-2.5">
+                  <span className="px-2.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                    {formatDateDividerLabel(
+                      msg.created_at,
+                      language,
+                      t('messaging.today'),
+                      t('messaging.yesterday')
+                    )}
                   </span>
                 </div>
+              ) : null;
+
+              if (msg.message_type === 'SYSTEM') {
+                return (
+                  <React.Fragment key={msg.id}>
+                    {dayDivider}
+                    <div className="flex justify-center my-2">
+                      <span className="px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-[11px] text-slate-700 dark:text-slate-300 text-center max-w-[90%]">
+                        {msg.body}
+                      </span>
+                    </div>
+                  </React.Fragment>
+                );
+              }
+
+              const isOwn = msg.sender_role === viewerRole;
+              const currTs = new Date(msg.created_at).getTime();
+              const prevTs = prevMsg ? new Date(prevMsg.created_at).getTime() : 0;
+              const isGroupedWithPrev = Boolean(
+                prevMsg &&
+                  !showDateDivider &&
+                  prevMsg.message_type !== 'SYSTEM' &&
+                  prevMsg.sender_role === msg.sender_role &&
+                  prevMsg.sender_display_name === msg.sender_display_name &&
+                  !isNaN(currTs) &&
+                  !isNaN(prevTs) &&
+                  Math.abs(currTs - prevTs) < 120000
               );
-            }
 
-            const isOwn = msg.sender_role === viewerRole;
-            let meta: any = null;
-            if (msg.metadata_json && msg.metadata_json !== '{}') {
-              try {
-                meta = JSON.parse(msg.metadata_json);
-              } catch {}
-            }
+              let meta: any = null;
+              if (msg.metadata_json && msg.metadata_json !== '{}') {
+                try {
+                  meta = JSON.parse(msg.metadata_json);
+                } catch {}
+              }
 
-            return (
-              <div key={msg.id} className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
-                {!isOwn && (
-                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5 px-1">
-                    {msg.sender_display_name}
-                  </span>
-                )}
+              return (
+                <React.Fragment key={msg.id}>
+                  {dayDivider}
+                  <div
+                    className={`group flex flex-col ${isOwn ? 'items-end' : 'items-start'} ${
+                      isGroupedWithPrev ? 'mt-1' : 'mt-2.5'
+                    }`}
+                  >
+                    {!isOwn && !isGroupedWithPrev && (
+                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5 px-1">
+                        {msg.sender_display_name}
+                      </span>
+                    )}
 
-                <div
-                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs sm:text-[13px] leading-relaxed shadow-sm break-words whitespace-pre-wrap ${
-                    isOwn
-                      ? 'bg-[#ee4d2d] text-white rounded-br-sm'
-                      : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-bl-sm'
-                  }`}
-                >
-                  {/* Server-verified Product Context Card */}
-                  {meta?.product && (
                     <div
-                      className={`mb-2 p-2 rounded-xl flex items-center gap-2.5 ${
+                      className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs sm:text-[13px] leading-relaxed shadow-sm break-words whitespace-pre-wrap ${
                         isOwn
-                          ? 'bg-black/15 text-white border border-white/20'
-                          : 'bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700'
+                          ? 'bg-[#ee4d2d] text-white rounded-br-sm'
+                          : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-bl-sm'
                       }`}
                     >
-                      {meta.product.image_url ? (
-                        <img
-                          src={sanitizeImageUrl(meta.product.image_url)}
-                          alt={meta.product.name}
-                          className="w-10 h-10 rounded-lg object-cover shrink-0 bg-white"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-lg bg-orange-100 dark:bg-orange-500/20 text-[#ee4d2d] flex items-center justify-center shrink-0">
-                          <ShoppingBag className="w-4 h-4" />
+                      {/* Server-verified Product Context Card */}
+                      {meta?.product && (
+                        <div
+                          className={`mb-2 p-2 rounded-xl flex items-center gap-2.5 ${
+                            isOwn
+                              ? 'bg-black/15 text-white border border-white/20'
+                              : 'bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          {meta.product.image_url ? (
+                            <img
+                              src={sanitizeImageUrl(meta.product.image_url)}
+                              alt={meta.product.name}
+                              className="w-10 h-10 rounded-lg object-cover shrink-0 bg-white"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-lg bg-orange-100 dark:bg-orange-500/20 text-[#ee4d2d] flex items-center justify-center shrink-0">
+                              <ShoppingBag className="w-4 h-4" />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-xs truncate">{meta.product.name}</div>
+                            <div className={`text-[11px] font-bold ${isOwn ? 'text-amber-200' : 'text-[#ee4d2d] dark:text-orange-400'}`}>
+                              {formatCore(Number(meta.product.price_core || 0), language)}
+                            </div>
+                          </div>
                         </div>
                       )}
-                      <div className="min-w-0 flex-1">
-                        <div className="font-semibold text-xs truncate">{meta.product.name}</div>
-                        <div className={`text-[11px] font-bold ${isOwn ? 'text-amber-200' : 'text-[#ee4d2d] dark:text-orange-400'}`}>
-                          {formatCore(Number(meta.product.price_core || 0), language)}
+
+                      {/* Server-verified Order Context Card */}
+                      {meta?.order && (
+                        <div
+                          className={`mb-2 p-2 rounded-xl flex items-center gap-2.5 ${
+                            isOwn
+                              ? 'bg-black/15 text-white border border-white/20'
+                              : 'bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          <div className="w-9 h-9 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                            <Package className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-xs truncate">
+                              {t('messaging.orderTag')} #{meta.order.order_code}
+                            </div>
+                            <div className="text-[11px] truncate opacity-90">{meta.order.product_name}</div>
+                            <div className="text-[10px] font-bold opacity-85">
+                              {formatCore(Number(meta.order.price_core || 0), language)} · {meta.order.status}
+                            </div>
+                          </div>
                         </div>
-                      </div>
+                      )}
+
+                      <span>{msg.body}</span>
                     </div>
-                  )}
 
-                  {/* Server-verified Order Context Card */}
-                  {meta?.order && (
-                    <div
-                      className={`mb-2 p-2 rounded-xl flex items-center gap-2.5 ${
-                        isOwn
-                          ? 'bg-black/15 text-white border border-white/20'
-                          : 'bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700'
-                      }`}
-                    >
-                      <div className="w-9 h-9 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                        <Package className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-semibold text-xs truncate">
-                          {t('messaging.orderTag')} #{meta.order.order_code}
-                        </div>
-                        <div className="text-[11px] truncate opacity-90">{meta.order.product_name}</div>
-                        <div className="text-[10px] font-bold opacity-85">
-                          {formatCore(Number(meta.order.price_core || 0), language)} · {meta.order.status}
-                        </div>
-                      </div>
+                    <div className="flex items-center gap-1.5 mt-0.5 px-1 text-[10px] text-slate-500 dark:text-slate-400">
+                      <span>{formatMessageTime(msg.created_at, language)}</span>
+
+                      <button
+                        type="button"
+                        onClick={() => handleCopyBody(msg.id, msg.body)}
+                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center gap-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer transition"
+                        title={copiedMsgId === msg.id ? t('messaging.copiedMessage') : t('messaging.copyMessage')}
+                        aria-label={t('messaging.copyMessage')}
+                      >
+                        {copiedMsgId === msg.id ? (
+                          <Check className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
+                        ) : (
+                          <Copy className="w-2.5 h-2.5" />
+                        )}
+                      </button>
+
+                      {isOwn && msg._optimisticStatus === 'sending' && <Clock className="w-2.5 h-2.5 animate-pulse" />}
+                      {isOwn && msg._optimisticStatus === 'failed' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSendMessage(msg.body, {
+                              retryTempId: msg.id,
+                              clientMsgId: msg.client_msg_id || undefined,
+                              contextProductId: msg._retryContext?.contextProductId,
+                              contextOrderId: msg._retryContext?.contextOrderId,
+                            })
+                          }
+                          className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400 font-semibold hover:underline cursor-pointer"
+                        >
+                          <AlertCircle className="w-2.5 h-2.5" />
+                          <span>{t('messaging.retrySend')}</span>
+                        </button>
+                      )}
+                      {isOwn && !msg._optimisticStatus && (
+                        msg.is_read_by_recipient ? (
+                          <CheckCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" aria-label={t('messaging.seen')} />
+                        ) : (
+                          <Check className="w-3 h-3" aria-label={t('messaging.sent')} />
+                        )
+                      )}
                     </div>
-                  )}
+                  </div>
+                </React.Fragment>
+              );
+            })
+          )}
+        </div>
 
-                  <span>{msg.body}</span>
-                </div>
-
-                <div className="flex items-center gap-1 mt-0.5 px-1 text-[10px] text-slate-500 dark:text-slate-400">
-                  <span>{formatMessageTime(msg.created_at, language)}</span>
-                  {isOwn && msg._optimisticStatus === 'sending' && <Clock className="w-2.5 h-2.5 animate-pulse" />}
-                  {isOwn && msg._optimisticStatus === 'failed' && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onSendMessage(msg.body, {
-                          retryTempId: msg.id,
-                          clientMsgId: msg.client_msg_id || undefined,
-                          contextProductId: msg._retryContext?.contextProductId,
-                          contextOrderId: msg._retryContext?.contextOrderId,
-                        })
-                      }
-                      className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400 font-semibold hover:underline cursor-pointer"
-                    >
-                      <AlertCircle className="w-2.5 h-2.5" />
-                      <span>{t('messaging.retrySend')}</span>
-                    </button>
-                  )}
-                  {isOwn && !msg._optimisticStatus && (
-                    msg.is_read_by_recipient ? (
-                      <CheckCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" aria-label={t('messaging.seen')} />
-                    ) : (
-                      <Check className="w-3 h-3" aria-label={t('messaging.sent')} />
-                    )
-                  )}
-                </div>
-              </div>
-            );
-          })
+        {/* Floating Scroll to Bottom Pill */}
+        {showScrollBottom && (
+          <button
+            type="button"
+            onClick={scrollToLatest}
+            className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-slate-900/90 dark:bg-slate-800 text-white border border-white/15 shadow-lg text-[11px] font-bold cursor-pointer hover:bg-slate-800 dark:hover:bg-slate-700 transition"
+          >
+            <ArrowDown className="w-3 h-3 text-amber-300" />
+            <span>{hasNewBelow ? t('messaging.newMessagesBelow') : t('messaging.scrollToLatest')}</span>
+          </button>
         )}
       </div>
 
-      {/* Blocked Banner OR Composer */}
+      {/* Blocked Banner OR Slim Composer */}
       {isBlocked ? (
         <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-rose-50 dark:bg-rose-950/30 text-center text-xs text-rose-700 dark:text-rose-300 font-medium shrink-0">
           {t('messaging.conversationBlockedNotice')}
@@ -577,15 +822,26 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
           {t('messaging.readOnlyAuditNotice')}
         </div>
       ) : (
-        <div className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 shrink-0 space-y-2">
-          {quickReplies && quickReplies.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+        <div ref={composerWrapRef} className="relative border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shrink-0">
+          {/* Popover: ⚡ Quick Replies */}
+          {openMenu === 'quick' && quickReplies && quickReplies.length > 0 && (
+            <div
+              role="menu"
+              className="absolute left-3 right-3 sm:right-auto sm:w-80 bottom-full mb-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-2 z-30 space-y-1"
+            >
+              <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                {t('messaging.quickRepliesBtn')}
+              </div>
               {quickReplies.map((qr, idx) => (
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => setDraft(qr)}
-                  className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-orange-50 dark:hover:bg-orange-500/15 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-200 whitespace-nowrap cursor-pointer transition shrink-0"
+                  onClick={() => {
+                    setDraft(qr);
+                    setOpenMenu(null);
+                    window.requestAnimationFrame(() => textareaRef.current?.focus());
+                  }}
+                  className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-orange-50 dark:hover:bg-orange-500/15 text-xs text-slate-800 dark:text-slate-200 cursor-pointer transition"
                 >
                   {qr}
                 </button>
@@ -593,24 +849,211 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="flex items-end gap-2">
-            <textarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSubmit();
-                }
-              }}
-              rows={compact ? 1 : 2}
-              maxLength={2000}
-              placeholder={t('messaging.inputPlaceholder')}
-              className="flex-1 min-w-0 resize-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#ee4d2d]/40"
-            />
+          {/* Popover: + Attach Order / Product */}
+          {openMenu === 'attach' && (
+            <div
+              role="menu"
+              className="absolute left-3 right-3 sm:right-auto sm:w-80 bottom-full mb-2 max-h-72 overflow-y-auto overscroll-contain rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-2.5 z-30 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-bold text-slate-900 dark:text-white">
+                  {t('messaging.attachCardBtn')}
+                </span>
+                {contextLoading && <Loader2 className="w-3 h-3 animate-spin text-slate-400" />}
+              </div>
+
+              {contextOrders.length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 px-1">
+                    {t('messaging.attachOrdersTitle')}
+                  </div>
+                  {contextOrders.map((ord) => (
+                    <button
+                      key={ord.id}
+                      type="button"
+                      onClick={() => {
+                        setAttachedItem({ type: 'order', item: ord });
+                        setOpenMenu(null);
+                        window.requestAnimationFrame(() => textareaRef.current?.focus());
+                      }}
+                      className="w-full text-left px-2 py-1.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-500/10 border border-transparent hover:border-emerald-200 dark:hover:border-emerald-800 flex items-center gap-2 cursor-pointer transition"
+                    >
+                      <Package className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                          #{ord.order_code} · {ord.status}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {ord.product_name}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {contextProducts.length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 px-1">
+                    {t('messaging.attachProductsTitle')}
+                  </div>
+                  {contextProducts.map((prod) => (
+                    <button
+                      key={prod.id}
+                      type="button"
+                      onClick={() => {
+                        setAttachedItem({ type: 'product', item: prod });
+                        setOpenMenu(null);
+                        window.requestAnimationFrame(() => textareaRef.current?.focus());
+                      }}
+                      className="w-full text-left px-2 py-1.5 rounded-xl hover:bg-orange-50 dark:hover:bg-orange-500/10 border border-transparent hover:border-orange-200 dark:hover:border-orange-800 flex items-center gap-2 cursor-pointer transition"
+                    >
+                      <ShoppingBag className="w-4 h-4 text-[#ee4d2d] shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                          {prod.name}
+                        </div>
+                        <div className="text-[11px] font-bold text-[#ee4d2d] dark:text-orange-400">
+                          {formatCore(Number(prod.price_core || 0), language)}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {!contextLoading && contextOrders.length === 0 && contextProducts.length === 0 && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-3">
+                  {t('messaging.noContextItems')}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Popover: 😊 Compact Emoji Grid */}
+          {openMenu === 'emoji' && (
+            <div
+              role="menu"
+              className="absolute left-3 bottom-full mb-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-2.5 z-30"
+            >
+              <div className="grid grid-cols-6 gap-1">
+                {COMPACT_EMOJIS.map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => {
+                      setDraft((prev) => `${prev}${em}`);
+                      setOpenMenu(null);
+                      window.requestAnimationFrame(() => textareaRef.current?.focus());
+                    }}
+                    className="h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-base flex items-center justify-center cursor-pointer transition"
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Attached Order / Product Draft Chip */}
+          {attachedItem && (
+            <div className="mb-1.5 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-500/10 border border-orange-200 dark:border-orange-500/30 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                {attachedItem.type === 'order' ? (
+                  <Package className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                ) : (
+                  <ShoppingBag className="w-3.5 h-3.5 text-[#ee4d2d] shrink-0" />
+                )}
+                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                  {attachedItem.type === 'order'
+                    ? `${t('messaging.orderTag')} #${attachedItem.item.order_code} · ${attachedItem.item.product_name}`
+                    : `${attachedItem.item.name} · ${formatCore(Number(attachedItem.item.price_core || 0), language)}`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAttachedItem(null)}
+                className="p-0.5 text-slate-500 hover:text-rose-600 cursor-pointer shrink-0"
+                aria-label={t('common.close')}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="flex items-end gap-1.5">
+            {!compact && (
+              <button
+                type="button"
+                onClick={() => setOpenMenu((m) => (m === 'attach' ? null : 'attach'))}
+                className={`p-2 rounded-xl border transition cursor-pointer shrink-0 ${
+                  openMenu === 'attach' || attachedItem
+                    ? 'bg-orange-50 dark:bg-orange-500/15 border-orange-300 dark:border-orange-500/40 text-[#ee4d2d] dark:text-orange-300'
+                    : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                }`}
+                title={t('messaging.attachCardBtn')}
+                aria-label={t('messaging.attachCardBtn')}
+              >
+                <Paperclip className="w-4 h-4" />
+              </button>
+            )}
+
+            {quickReplies && quickReplies.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setOpenMenu((m) => (m === 'quick' ? null : 'quick'))}
+                className={`p-2 rounded-xl border transition cursor-pointer shrink-0 ${
+                  openMenu === 'quick'
+                    ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-300 dark:border-amber-500/40 text-amber-600 dark:text-amber-300'
+                    : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                }`}
+                title={t('messaging.quickRepliesBtn')}
+                aria-label={t('messaging.quickRepliesBtn')}
+              >
+                <Zap className="w-4 h-4" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setOpenMenu((m) => (m === 'emoji' ? null : 'emoji'))}
+              className={`p-2 rounded-xl border transition cursor-pointer shrink-0 ${
+                openMenu === 'emoji'
+                  ? 'bg-orange-50 dark:bg-orange-500/15 border-orange-300 dark:border-orange-500/40 text-[#ee4d2d] dark:text-orange-300'
+                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+              }`}
+              title={t('messaging.emojiBtn')}
+              aria-label={t('messaging.emojiBtn')}
+            >
+              <Smile className="w-4 h-4" />
+            </button>
+
+            <div className="flex-1 min-w-0 relative">
+              <textarea
+                ref={textareaRef}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSubmit();
+                  }
+                }}
+                rows={1}
+                maxLength={2000}
+                placeholder={t('messaging.inputPlaceholder')}
+                className="w-full resize-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#ee4d2d]/40 leading-snug max-h-[92px] overflow-y-auto"
+              />
+              {draft.length > 1400 && (
+                <span className="absolute right-2 bottom-1 text-[10px] font-medium text-slate-400 pointer-events-none">
+                  {draft.length}/2000
+                </span>
+              )}
+            </div>
+
             <button
               type="submit"
-              disabled={!draft.trim() || sending}
+              disabled={(!draft.trim() && !attachedItem) || sending}
               className="px-3.5 py-2 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition shrink-0"
               aria-label={t('messaging.sendBtn')}
             >

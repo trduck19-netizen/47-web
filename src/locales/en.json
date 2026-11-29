@@ -3387,6 +3387,7 @@
     "channels": {
       "buyerAdmin": "Buyer Support",
       "sellerAdmin": "Store Support",
+      "buyerSeller": "Buyer ↔ Store",
       "disputeAudit": "Dispute Audit (Read-only)"
     },
     "emptyInbox": "No conversations yet.",
@@ -3427,6 +3428,34 @@
     "quickSeller2": "This item is in stock and ready for instant order.",
     "quickSeller3": "Your request has been processed, please check and confirm!",
     "quickAdmin1": "Hello! Platform Support has received your request and is assisting you.",
-    "quickAdmin2": "Please share your order code so Admin can inspect it promptly."
+    "quickAdmin2": "Please share your order code so Admin can inspect it promptly.",
+    "pageTitle": "Messages & Live Support | Pine Universal Mall",
+    "backToMall": "Back to Mall",
+    "breadcrumbLabel": "Messaging Center",
+    "settingsTitle": "Messaging Settings",
+    "settingSoundLabel": "New message sound alert",
+    "settingSoundDesc": "Play a gentle chime when a Store or Support replies.",
+    "settingTabBadgeLabel": "Show unread count in tab title",
+    "settingTabBadgeDesc": "Show (N) prefix in the browser tab title.",
+    "testSoundBtn": "Test sound",
+    "contextPanelTitle": "Info & Context",
+    "activeRoomBadge": "Active",
+    "attachCardBtn": "Attach Order / Product",
+    "attachOrdersTitle": "Recent Orders",
+    "attachProductsTitle": "Store Products",
+    "noOrdersInContext": "No related orders yet.",
+    "noProductsInContext": "No active store products.",
+    "noContextItems": "No orders or products available to attach.",
+    "sendCardAction": "Send card",
+    "defaultOrderQuestion": "Please help check order #{code}",
+    "defaultProductQuestion": "Hi, I have a question about: {name}",
+    "quickRepliesBtn": "Quick replies",
+    "emojiBtn": "Emoji",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "copyMessage": "Copy message",
+    "copiedMessage": "Copied",
+    "scrollToLatest": "Jump to latest",
+    "newMessagesBelow": "New messages below"
   }
 }

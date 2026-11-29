@@ -248,6 +248,24 @@ CREATE TABLE IF NOT EXISTS security_logs (
     const sellerReplyJson = await sellerReply.json();
     assert(sellerReply.status === 201 && sellerReplyJson.message?.id > firstMsgId, 'seller_replies_message', sellerReplyJson);
 
+    // 5.5 Buyer & Seller fetch /context
+    const [buyerCtxRes, sellerCtxRes] = await Promise.all([
+      fetch(`${BASE_URL}/api/messages/conversations/${convId}/context`, { headers: { Authorization: `Bearer ${buyerToken}` } }),
+      fetch(`${BASE_URL}/api/seller/messages/conversations/${convId}/context`, { headers: { Authorization: `Bearer ${sellerToken}` } }),
+    ]);
+    const buyerCtxJson = await buyerCtxRes.json();
+    const sellerCtxJson = await sellerCtxRes.json();
+    assert(
+      buyerCtxRes.status === 200 && Array.isArray(buyerCtxJson.orders) && Array.isArray(buyerCtxJson.products),
+      'buyer_fetches_conversation_context_200',
+      buyerCtxJson
+    );
+    assert(
+      sellerCtxRes.status === 200 && Array.isArray(sellerCtxJson.orders) && Array.isArray(sellerCtxJson.products),
+      'seller_fetches_conversation_context_200',
+      sellerCtxJson
+    );
+
     // 6. Buyer polls ?after_id=firstMsgId & receives reply, then marks read -> unread === 0
     const buyerPoll = await fetch(`${BASE_URL}/api/messages/conversations/${convId}/messages?after_id=${firstMsgId}`, {
       headers: { Authorization: `Bearer ${buyerToken}` },
@@ -295,7 +313,7 @@ CREATE TABLE IF NOT EXISTS security_logs (
     const adminReplyJson = await adminReply.json();
     assert(adminReply.status === 201 && adminReplyJson.conversation?.buyer_unread_count === 1, 'admin_replies_to_buyer_support', adminReplyJson);
 
-    console.log('\nSummary: 12/12 PASS (Wrangler Local Worker + D1 Messaging E2E)');
+    console.log('\nSummary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)');
   } catch (err) {
     console.error('\n[E2E-WRANGLER-MESSAGES FAILED]', err?.message || err);
     if (serverLogs.length > 0) {

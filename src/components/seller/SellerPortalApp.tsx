@@ -3,7 +3,7 @@ import { RefreshCw, AlertCircle, Store } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import type { GameItem } from '../../types/game';
 import { broadcastCrossTabEvent, subscribeCrossTabEvents } from '../../utils/crossTabSync';
-import { useUnreadSummaryPolling } from '../../hooks/useAdaptiveMessaging';
+import { useChatNotificationSettings, useUnreadSummaryPolling } from '../../hooks/useAdaptiveMessaging';
 import { SellerCenterView, type SellerPortalContextSnapshot } from './SellerCenterView';
 import { prefetchSellerAffiliateData } from './SellerAffiliateManager';
 import { SellerPortalSidebar } from './SellerPortalSidebar';
@@ -130,6 +130,8 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
   const [bootstrapVersion, setBootstrapVersion] = useState<number>(0);
   const bootstrapAbortRef = useRef<AbortController | null>(null);
 
+  const [chatSettings] = useChatNotificationSettings();
+
   const {
     unreadCount: sellerUnreadMessages,
     setUnreadCount: setSellerUnreadMessages,
@@ -139,6 +141,16 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     intervalMs: 12000,
     pausePolling: activeTab === 'messages',
   });
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const cleanTitle = document.title.replace(/^\(\d+\)\s+/, '');
+    if (sellerUnreadMessages > 0 && chatSettings.tabBadgeEnabled) {
+      document.title = `(${sellerUnreadMessages}) ${cleanTitle}`;
+    } else if (document.title !== cleanTitle) {
+      document.title = cleanTitle;
+    }
+  }, [sellerUnreadMessages, chatSettings.tabBadgeEnabled]);
 
   const effectiveDarkMode = portalConfig.allow_dark_mode ? isDarkMode : false;
   const palette = useMemo(
@@ -611,9 +623,13 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
   const subRole = normalizeSellerSubRole(sellerSnapshot.subRole);
   const sepaySummary: SellerSepayTopbarSummary | null = sellerSnapshot.sepaySummary || null;
 
+  const isMessagesShell = activeTab === 'messages';
+
   return (
     <div
-      className="min-h-dvh bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex"
+      className={`${
+        isMessagesShell ? 'h-dvh overflow-hidden' : 'min-h-dvh'
+      } bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex`}
       style={{ ['--seller-accent' as any]: palette.primaryHex }}
     >
       <SellerPortalSidebar
@@ -637,7 +653,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
         }}
       />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className={`flex-1 flex flex-col min-w-0 ${isMessagesShell ? 'min-h-0 overflow-hidden' : ''}`}>
         <SellerPortalTopbar
           seller={sellerSnapshot.seller}
           currentUser={currentUser}
@@ -655,13 +671,19 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
           onLogout={onLogout}
         />
 
-        {activeBanner && (
+        {activeBanner && !isMessagesShell && (
           <div className={`px-4 py-1.5 text-center text-xs font-semibold text-white ${palette.accentBgClass}`}>
             {activeBanner}
           </div>
         )}
 
-        <main className="flex-1 min-w-0 px-3 sm:px-5 py-4 overflow-x-clip">
+        <main
+          className={
+            isMessagesShell
+              ? 'flex-1 min-w-0 min-h-0 flex flex-col px-2 sm:px-4 py-2 overflow-hidden'
+              : 'flex-1 min-w-0 px-3 sm:px-5 py-4 overflow-x-clip'
+          }
+        >
           <SellerCenterView
             currentUser={currentUser}
             onOpenLogin={onOpenLogin}

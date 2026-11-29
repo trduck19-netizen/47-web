@@ -3387,6 +3387,7 @@
     "channels": {
       "buyerAdmin": "Hỗ trợ Khách hàng",
       "sellerAdmin": "Hỗ trợ Gian hàng",
+      "buyerSeller": "Khách hàng ↔ Gian hàng",
       "disputeAudit": "Đối soát khiếu nại (Chỉ đọc)"
     },
     "emptyInbox": "Chưa có cuộc hội thoại nào.",
@@ -3427,6 +3428,34 @@
     "quickSeller2": "Sản phẩm hiện đang sẵn kho, bạn có thể đặt trực tiếp trên shop nhé.",
     "quickSeller3": "Shop đã xử lý xong yêu cầu của bạn, bạn kiểm tra lại giúp shop nhé!",
     "quickAdmin1": "Chào bạn, CSKH Sàn đã tiếp nhận yêu cầu và đang hỗ trợ xử lý.",
-    "quickAdmin2": "Vui lòng cung cấp thêm mã đơn hàng để Admin kiểm tra nhanh giúp bạn."
+    "quickAdmin2": "Vui lòng cung cấp thêm mã đơn hàng để Admin kiểm tra nhanh giúp bạn.",
+    "pageTitle": "Tin Nhắn & Hỗ Trợ Trực Tuyến | Pine Universal Mall",
+    "backToMall": "Về Sàn",
+    "breadcrumbLabel": "Trung Tâm Tin Nhắn",
+    "settingsTitle": "Cài đặt tin nhắn",
+    "settingSoundLabel": "Âm báo tin nhắn mới",
+    "settingSoundDesc": "Phát chuông nhẹ khi có phản hồi mới từ Shop hoặc CSKH.",
+    "settingTabBadgeLabel": "Hiện số tin chưa đọc trên tab",
+    "settingTabBadgeDesc": "Hiển thị tiền tố (N) trên tiêu đề tab trình duyệt.",
+    "testSoundBtn": "Nghe thử",
+    "contextPanelTitle": "Thông tin & Ngữ cảnh",
+    "activeRoomBadge": "Đang mở",
+    "attachCardBtn": "Đính kèm Đơn hàng / Sản phẩm",
+    "attachOrdersTitle": "Đơn hàng gần đây",
+    "attachProductsTitle": "Sản phẩm của Shop",
+    "noOrdersInContext": "Chưa có đơn hàng liên quan.",
+    "noProductsInContext": "Gian hàng chưa có sản phẩm đang bán.",
+    "noContextItems": "Chưa có Đơn hàng hoặc Sản phẩm để đính kèm.",
+    "sendCardAction": "Gửi thẻ",
+    "defaultOrderQuestion": "Nhờ kiểm tra giúp đơn #{code} ạ",
+    "defaultProductQuestion": "Cho mình hỏi về sản phẩm: {name}",
+    "quickRepliesBtn": "Câu mẫu nhanh",
+    "emojiBtn": "Biểu cảm",
+    "today": "Hôm nay",
+    "yesterday": "Hôm qua",
+    "copyMessage": "Chép nội dung",
+    "copiedMessage": "Đã chép",
+    "scrollToLatest": "Xuống tin mới nhất",
+    "newMessagesBelow": "Có tin nhắn mới bên dưới"
   }
 }

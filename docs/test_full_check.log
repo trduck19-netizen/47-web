@@ -254,18 +254,19 @@ PASS | idempotent_client_msg_id_deduplicated | actual=true | expected=true
 PASS | concurrent_2_msgs_last_id_and_120_preview_and_unread_map | actual=true | expected=true
 PASS | idor_and_seller_subrole_rbac_enforced | actual=true | expected=true
 PASS | delta_after_id_and_mark_read_resets_only_caller_unread | actual=true | expected=true
+PASS | conversation_context_returns_orders_products_and_enforces_idor | actual=true | expected=true
 PASS | admin_channels_unread_map_and_scope_guard | actual=true | expected=true
 PASS | admin_dispute_audit_read_only_rules | actual=true | expected=true
 PASS | block_enforced_by_buyer_and_admin | actual=true | expected=true
 PASS | room_rate_limit_11th_returns_429_with_retry_after | actual=true | expected=true
 PASS | message_rate_limit_21st_returns_429_with_retry_after | actual=true | expected=true
 
-Summary: 15/15 PASS
+Summary: 16/16 PASS
 
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T05:43:55.339Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-11-29T06:46:35.271Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -278,6 +279,8 @@ PASS | buyer_opens_shop_conversation
 PASS | buyer_sends_message
 PASS | seller_receives_unread_conversation
 PASS | seller_replies_message
+PASS | buyer_fetches_conversation_context_200
+PASS | seller_fetches_conversation_context_200
 PASS | buyer_polls_after_id_receives_reply
 PASS | buyer_marks_conversation_read
 PASS | buyer_unread_summary_reset_to_0
@@ -285,4 +288,4 @@ PASS | buyer_opens_admin_support_chat
 PASS | admin_sees_buyer_support_thread
 PASS | admin_replies_to_buyer_support
 
-Summary: 12/12 PASS (Wrangler Local Worker + D1 Messaging E2E)
+Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)

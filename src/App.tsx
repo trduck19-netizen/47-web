@@ -10,7 +10,7 @@ import { homepageSectionsService } from './services/homepageSectionsService';
 import type { MallSubView } from './components/mall/UniversalMallView';
 import { isSellerPortalPathname } from './components/seller/sellerPortalTheme';
 import { broadcastCrossTabEvent, subscribeCrossTabEvents } from './utils/crossTabSync';
-import { QuickChatIntent, useUnreadSummaryPolling } from './hooks/useAdaptiveMessaging';
+import { QuickChatIntent, useChatNotificationSettings, useUnreadSummaryPolling } from './hooks/useAdaptiveMessaging';
 
 // P4: Code Splitting & Lazy Loaded Views / Modals with auto-recovery on stale deployment chunks
 const QuickChatWidget = lazyWithRetry(() => import('./components/chat/QuickChatWidget'));
@@ -258,6 +258,8 @@ export const App: React.FC = () => {
   const [isQuickChatOpen, setIsQuickChatOpen] = useState(false);
   const [pendingQuickChatIntent, setPendingQuickChatIntent] = useState<QuickChatIntent | null>(null);
   const [initialMessageIntent, setInitialMessageIntent] = useState<QuickChatIntent | null>(null);
+
+  const [chatSettings] = useChatNotificationSettings();
 
   const {
     unreadCount: unreadMessagesCount,
@@ -1378,7 +1380,9 @@ export const App: React.FC = () => {
   }
 
   const activeSeoTitle =
-    mallSubView === 'seller'
+    mallSubView === 'messages'
+      ? t('messaging.pageTitle')
+      : mallSubView === 'seller'
       ? t('mall.pageTitles.seller')
       : mallSubView === 'store'
       ? t('mall.pageTitles.store')
@@ -1402,13 +1406,23 @@ export const App: React.FC = () => {
       ? t('mall.pageTitles.telegram')
       : t('mall.pageTitles.home');
 
+  const finalSeoTitle =
+    unreadMessagesCount > 0 && chatSettings.tabBadgeEnabled
+      ? `(${unreadMessagesCount}) ${activeSeoTitle}`
+      : activeSeoTitle;
+  const isMessagesAppShell = currentTab === 'mall' && mallSubView === 'messages';
+
   const floatingAnnouncementCfg = dataService.getFloatingNotificationConfig();
   const isLegacyCodeGamePopup = /codegame\.shop|#game-catalog|giftcode vip/i.test(
     `${floatingAnnouncementCfg?.title || ''} ${floatingAnnouncementCfg?.ctaLink || ''} ${floatingAnnouncementCfg?.message || ''}`
   );
 
   return (
-    <div className="min-h-screen flex flex-col relative text-foreground selection:bg-primary selection:text-white overflow-x-clip w-full max-w-full box-border">
+    <div
+      className={`${
+        isMessagesAppShell ? 'h-dvh overflow-hidden' : 'min-h-screen'
+      } flex flex-col relative text-foreground selection:bg-primary selection:text-white overflow-x-clip w-full max-w-full box-border`}
+    >
       {/* Dynamic Background Wallpaper Container (Layered between base and content) */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
         {/* Base dark/light background */}
@@ -1440,12 +1454,12 @@ export const App: React.FC = () => {
       </div>
 
       {/* Main App Content (relative z-10) */}
-      <div className="relative z-10 flex-1 flex flex-col w-full max-w-full">
+      <div className={`relative z-10 flex-1 flex flex-col w-full max-w-full ${isMessagesAppShell ? 'min-h-0 overflow-hidden' : ''}`}>
         {/* Dynamic SEO hreflang, canonical & Meta Title / Description */}
-        <LanguageSeoHead title={activeSeoTitle} description={t('mall.pageTitles.homeMetaDesc')} />
+        <LanguageSeoHead title={finalSeoTitle} description={t('mall.pageTitles.homeMetaDesc')} />
 
         {/* Unified Universal Mall Client Shell */}
-        <main className="flex-1">
+        <main className={isMessagesAppShell ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'flex-1'}>
           <Suspense fallback={<div className="py-20 flex justify-center"><CyberLoader title={isEn ? (t?.common?.loadingInterface || 'LOADING INTERFACE...') : (t?.common?.loadingInterface || 'ĐANG TẢI GIAO DIỆN...')} subText={isEn ? (t?.common?.loadingData || 'Loading data...') : (t?.common?.loadingData || 'Đang nạp dữ liệu...')} /></div>}>
             <UniversalMallView
               allGames={dataService.getGames().length > 0 ? dataService.getGames() : allGamesList}

@@ -10,6 +10,11 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-351: Bẫy `min-h-[520px]` Tràn Khung Nhắn Tin Trên Laptop `1366×768`, Đứt Chuỗi `flex-1 min-h-0` & Narrowing TS2367 Trong JSX (29/11/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 504)**:
+  1. *Đặt cứng `min-h-[520px]` kết hợp Sticky Header + Breadcrumb + Footer (`~195px`)*: Trên trình duyệt laptop `1366×768` mở thanh bookmark (~`630–660px` viewport thực), `min-h-[520px]` làm khung chat cao hơn cửa sổ và cắt mất thanh soạn tin bên dưới. Giải pháp chuẩn là chuyển `/messages`, `/seller#/messages` và Admin `#/messages` sang App-Shell `h-dvh overflow-hidden flex flex-col` với chuỗi `flex-1 min-h-0` xuyên suốt từ gốc đến khung chat, đồng thời ẩn Sticky Search/Sub-nav/Breadcrumb/Footer ở `/messages`.
+  2. *TS narrowing `TS2367` khi kiểm tra `subView === 'messages'` bên trong nhánh `!isMessagesAppShell`*: TypeScript thu hẹp union `subView` ngay khi guard phủ định ở ngoài, báo lỗi `TS2367` nếu nhánh con vẫn so sánh `subView === 'messages'`. Cần loại bỏ nhánh thừa ở bên trong guard phủ định.
+
 ### ISSUE-350: Bẫy `so.escrow_status` Không Tồn Tại Trên `seller_orders`, Tham Số `requiredRole` Của `verifyStoreApiAccess` & Cờ `--d1` Ghi Đè Binding Ở Wrangler E2E (29/11/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 503)**:
   1. *`seller_orders` không có cột `escrow_status` (`d1_service.ts:1066`)*: `escrow_status` chỉ nằm trên bảng `orders` (sàn cũ), còn `seller_orders` dùng cột `status` (`REPORTED`, `DISPUTED`) kết hợp bảng `seller_disputes`. Truy vấn `so.escrow_status` trong `messaging_service.ts` gây lỗi `SQLITE_ERROR: no such column: so.escrow_status`. Đã sửa về `UPPER(so.status) IN ('REPORTED', 'DISPUTED')`.

@@ -50,6 +50,8 @@ const IN_SCOPE_UI_FILES = [
   'src/components/seller/SellerVouchersManager.tsx',
   'src/components/cart/CartDrawerModal.tsx',
   'src/components/chat/ChatThreadPane.tsx',
+  'src/components/chat/ChatSettingsPopover.tsx',
+  'src/components/chat/ConversationContextPanel.tsx',
   'src/components/chat/MessagesCenterView.tsx',
   'src/components/chat/QuickChatWidget.tsx',
   'src/components/seller/SellerMessagesTab.tsx',

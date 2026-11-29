@@ -14,9 +14,12 @@ import {
   ChatConversationItem,
   getAuthHeadersFromStorage,
   QuickChatIntent,
+  useConversationContext,
   useConversationThread,
 } from '../../hooks/useAdaptiveMessaging';
 import { ChatThreadPane } from './ChatThreadPane';
+import { ChatSettingsPopover } from './ChatSettingsPopover';
+import { ConversationContextPanel } from './ConversationContextPanel';
 
 interface MessagesCenterViewProps {
   currentUser: any;
@@ -39,9 +42,12 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
   const [conversations, setConversations] = useState<ChatConversationItem[]>([]);
   const [loadingList, setLoadingList] = useState<boolean>(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [channelFilter, setChannelFilter] = useState<'all' | 'BUYER_SELLER' | 'BUYER_ADMIN'>('all');
+  const [channelFilter, setChannelFilter] = useState<'all' | 'BUYER_SELLER' | 'BUYER_ADMIN' | 'unread'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [mobileShowThread, setMobileShowThread] = useState<boolean>(false);
+  const [showContextPanel, setShowContextPanel] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1280 : true
+  );
   const [openingSupport, setOpeningSupport] = useState<boolean>(false);
   const [intentError, setIntentError] = useState<string>('');
 
@@ -52,7 +58,8 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
     }
     setLoadingList(true);
     try {
-      const res = await fetch(`/api/messages/conversations?channel=${encodeURIComponent(channelFilter)}`, {
+      const apiChannel = channelFilter === 'unread' ? 'all' : channelFilter;
+      const res = await fetch(`/api/messages/conversations?channel=${encodeURIComponent(apiChannel)}`, {
         method: 'GET',
         headers: getAuthHeadersFromStorage(),
         cache: 'no-store',
@@ -185,10 +192,17 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
     onAfterSendOrRead: fetchConversations,
   });
 
+  const convContext = useConversationContext({
+    enabled: Boolean(currentUser && selectedId),
+    apiPrefix: '/api/messages',
+    conversationId: selectedId,
+  });
+
   const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return conversations.filter((c) => {
-      if (channelFilter !== 'all' && c.channel_type !== channelFilter) return false;
+      if (channelFilter === 'unread' && Number(c.buyer_unread_count || 0) <= 0) return false;
+      if (channelFilter !== 'all' && channelFilter !== 'unread' && c.channel_type !== channelFilter) return false;
       if (!q) return true;
       const title = c.channel_type === 'BUYER_ADMIN' ? t('messaging.roles.platformSupport') : c.seller_name || c.subject || '';
       return title.toLowerCase().includes(q) || String(c.last_message_preview || '').toLowerCase().includes(q);
@@ -207,55 +221,60 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
 
   if (!currentUser) {
     return (
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 sm:p-12 text-center shadow-sm">
-        <div className="w-16 h-16 mx-auto rounded-2xl bg-orange-100 dark:bg-orange-500/15 text-[#ee4d2d] flex items-center justify-center mb-4">
-          <MessageSquare className="w-8 h-8" />
+      <div className="flex-1 min-h-0 flex items-center justify-center p-4">
+        <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 sm:p-10 text-center shadow-sm">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-orange-100 dark:bg-orange-500/15 text-[#ee4d2d] flex items-center justify-center mb-4">
+            <MessageSquare className="w-8 h-8" />
+          </div>
+          <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+            {t('messaging.loginRequiredTitle')}
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1.5 max-w-md mx-auto">
+            {t('messaging.loginRequiredDesc')}
+          </p>
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold text-sm shadow-sm cursor-pointer transition"
+          >
+            <LogIn className="w-4 h-4" />
+            <span>{t('nav.login')}</span>
+          </button>
         </div>
-        <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-          {t('messaging.loginRequiredTitle')}
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1.5 max-w-md mx-auto">
-          {t('messaging.loginRequiredDesc')}
-        </p>
-        <button
-          type="button"
-          onClick={onOpenAuth}
-          className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold text-sm shadow-sm cursor-pointer transition"
-        >
-          <LogIn className="w-4 h-4" />
-          <span>{t('nav.login')}</span>
-        </button>
       </div>
     );
   }
 
   return (
-    <div className="rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col h-[calc(100dvh-170px)] min-h-[520px] max-h-[820px]">
+    <div className="rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col flex-1 min-h-0">
       {/* Top strip */}
-      <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-900 shrink-0">
+      <div className="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-900 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#ee4d2d] text-white flex items-center justify-center shrink-0">
-            <MessageSquare className="w-5 h-5" />
+          <div className="w-8 h-8 rounded-xl bg-[#ee4d2d] text-white flex items-center justify-center shrink-0">
+            <MessageSquare className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <h1 className="font-black text-sm sm:text-base text-slate-900 dark:text-white truncate">
+            <h1 className="font-black text-sm text-slate-900 dark:text-white truncate">
               {t('messaging.centerTitle')}
             </h1>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block">
               {t('messaging.centerSubtitle')}
             </p>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleOpenSupportChat}
-          disabled={openingSupport}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition shrink-0"
-        >
-          {openingSupport ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Headphones className="w-3.5 h-3.5" />}
-          <span>{t('messaging.contactSupportBtn')}</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <ChatSettingsPopover />
+          <button
+            type="button"
+            onClick={handleOpenSupportChat}
+            disabled={openingSupport}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition shrink-0"
+          >
+            {openingSupport ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Headphones className="w-3.5 h-3.5" />}
+            <span>{t('messaging.contactSupportBtn')}</span>
+          </button>
+        </div>
       </div>
 
       {intentError && (
@@ -264,15 +283,15 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
         </div>
       )}
 
-      {/* 2-pane responsive body */}
+      {/* 3-pane responsive App-Shell body */}
       <div className="flex-1 min-h-0 flex">
         {/* Left Inbox */}
         <div
           className={`${
             mobileShowThread ? 'hidden md:flex' : 'flex'
-          } w-full md:w-[320px] lg:w-[340px] border-r border-slate-200 dark:border-slate-800 flex-col min-h-0 shrink-0 bg-white dark:bg-slate-900`}
+          } w-full md:w-[270px] lg:w-[290px] xl:w-[300px] border-r border-slate-200 dark:border-slate-800 flex-col min-h-0 shrink-0 bg-white dark:bg-slate-900`}
         >
-          <div className="p-3 space-y-2.5 border-b border-slate-200 dark:border-slate-800 shrink-0">
+          <div className="p-2.5 space-y-2 border-b border-slate-200 dark:border-slate-800 shrink-0">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -284,13 +303,13 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
               />
             </div>
 
-            <div className="flex items-center gap-1.5 text-[11px]">
-              {(['all', 'BUYER_SELLER', 'BUYER_ADMIN'] as const).map((tabId) => (
+            <div className="grid grid-cols-4 gap-1 text-[11px]">
+              {(['all', 'BUYER_SELLER', 'BUYER_ADMIN', 'unread'] as const).map((tabId) => (
                 <button
                   key={tabId}
                   type="button"
                   onClick={() => setChannelFilter(tabId)}
-                  className={`flex-1 py-1 px-2 rounded-lg font-semibold cursor-pointer transition truncate ${
+                  className={`py-1 px-1.5 rounded-lg font-semibold cursor-pointer transition truncate ${
                     channelFilter === tabId
                       ? 'bg-[#ee4d2d] text-white'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -300,13 +319,18 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
                     ? t('messaging.filters.all')
                     : tabId === 'BUYER_SELLER'
                     ? t('messaging.filters.stores')
-                    : t('messaging.filters.support')}
+                    : tabId === 'BUYER_ADMIN'
+                    ? t('messaging.filters.support')
+                    : t('messaging.filters.unread')}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800">
+          <div
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800"
+            style={{ scrollbarGutter: 'stable' }}
+          >
             {loadingList && conversations.length === 0 ? (
               <div className="py-10 flex justify-center">
                 <Loader2 className="w-5 h-5 animate-spin text-[#ee4d2d]" />
@@ -339,17 +363,24 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
                         : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
                     }`}
                   >
-                    {avatar ? (
-                      <img src={avatar} alt={displayName} className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" />
-                    ) : (
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 ${isAdminChannel ? 'bg-indigo-600' : 'bg-[#ee4d2d]'}`}>
-                        {isAdminChannel ? <ShieldCheck className="w-5 h-5" /> : <Store className="w-4 h-4" />}
-                      </div>
-                    )}
+                    <div className="relative shrink-0">
+                      {avatar ? (
+                        <img src={avatar} alt={displayName} className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700" />
+                      ) : (
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm ${isAdminChannel ? 'bg-indigo-600' : 'bg-[#ee4d2d]'}`}>
+                          {isAdminChannel ? <ShieldCheck className="w-5 h-5" /> : <Store className="w-4 h-4" />}
+                        </div>
+                      )}
+                      {unread > 0 && (
+                        <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#ee4d2d] ring-2 ring-white dark:ring-slate-900" />
+                      )}
+                    </div>
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="font-bold text-xs text-slate-900 dark:text-white truncate">{displayName}</span>
+                        <span className={`text-xs truncate ${unread > 0 ? 'font-black text-slate-950 dark:text-white' : 'font-bold text-slate-900 dark:text-white'}`}>
+                          {displayName}
+                        </span>
                         <span className="text-[10px] text-slate-400 shrink-0">
                           {conv.last_message_at
                             ? new Date(conv.last_message_at).toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN', {
@@ -360,7 +391,7 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-1.5 mt-0.5">
-                        <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                        <span className={`text-[11px] truncate ${unread > 0 ? 'font-semibold text-slate-800 dark:text-slate-200' : 'text-slate-600 dark:text-slate-400'}`}>
                           {conv.last_message_preview || t('messaging.noMessagesYet')}
                         </span>
                         {unread > 0 && (
@@ -377,7 +408,7 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
           </div>
         </div>
 
-        {/* Right Thread */}
+        {/* Center Thread */}
         <div className={`${mobileShowThread ? 'flex' : 'hidden md:flex'} flex-1 min-w-0 flex-col min-h-0`}>
           <ChatThreadPane
             conversation={activeConv}
@@ -391,13 +422,54 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
             onBackMobile={() => setMobileShowThread(false)}
             onNavigateStore={onNavigateStore}
             onLoadOlder={thread.loadOlderMessages}
-            onRefresh={thread.refreshMessages}
+            onRefresh={() => {
+              thread.refreshMessages();
+              convContext.refreshContext();
+            }}
             onSendMessage={thread.sendMessage}
             onBlockConversation={thread.blockThread}
             onReportConversation={thread.reportThread}
             quickReplies={quickReplies}
+            contextOrders={convContext.orders}
+            contextProducts={convContext.products}
+            contextLoading={convContext.loading}
+            showContextToggle={Boolean(activeConv)}
+            contextPanelOpen={showContextPanel}
+            onToggleContextPanel={() => setShowContextPanel((v) => !v)}
           />
         </div>
+
+        {/* Right Context Panel (3rd col >= xl, slide drawer < xl) */}
+        {activeConv && showContextPanel && (
+          <>
+            <div
+              className="fixed inset-0 bg-slate-950/40 z-30 xl:hidden"
+              onClick={() => setShowContextPanel(false)}
+            />
+            <div className="fixed inset-y-0 right-0 z-40 w-[290px] max-w-[85vw] shadow-2xl xl:static xl:z-auto xl:w-[272px] 2xl:w-[296px] xl:shadow-none border-l border-slate-200 dark:border-slate-800 flex flex-col min-h-0 shrink-0 bg-white dark:bg-slate-900">
+              <ConversationContextPanel
+                conversation={activeConv}
+                viewerRole="BUYER"
+                orders={convContext.orders}
+                products={convContext.products}
+                loading={convContext.loading}
+                sending={thread.sending}
+                onSendOrderCard={(ord) =>
+                  thread.sendMessage(t('messaging.defaultOrderQuestion', { code: ord.order_code }), {
+                    contextOrderId: ord.id,
+                  })
+                }
+                onSendProductCard={(prod) =>
+                  thread.sendMessage(t('messaging.defaultProductQuestion', { name: prod.name }), {
+                    contextProductId: prod.id,
+                  })
+                }
+                onNavigateStore={onNavigateStore}
+                onCloseMobile={() => setShowContextPanel(false)}
+              />
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

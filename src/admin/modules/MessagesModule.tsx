@@ -12,9 +12,12 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import {
   ChatConversationItem,
+  useConversationContext,
   useConversationThread,
 } from '../../hooks/useAdaptiveMessaging';
 import { ChatThreadPane } from '../../components/chat/ChatThreadPane';
+import { ChatSettingsPopover } from '../../components/chat/ChatSettingsPopover';
+import { ConversationContextPanel } from '../../components/chat/ConversationContextPanel';
 
 interface MessagesModuleProps {
   onShowToast?: (type: 'success' | 'error' | 'info' | 'warning', message: string) => void;
@@ -42,6 +45,9 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
   const [filterMode, setFilterMode] = useState<'ALL' | 'BUYER_ADMIN' | 'SELLER_ADMIN' | 'UNREAD' | 'DISPUTE_AUDIT'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [mobileShowThread, setMobileShowThread] = useState<boolean>(false);
+  const [showContextPanel, setShowContextPanel] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1280 : true
+  );
 
   const fetchConversations = useCallback(async () => {
     setLoadingList(true);
@@ -97,6 +103,13 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
     onAfterSendOrRead: fetchConversations,
   });
 
+  const convContext = useConversationContext({
+    enabled: Boolean(selectedId),
+    apiPrefix: '/api/admin/messages',
+    conversationId: selectedId,
+    getHeaders: getAdminHeaders,
+  });
+
   const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return conversations;
@@ -127,18 +140,18 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
   );
 
   return (
-    <div className="w-full max-w-full overflow-x-clip space-y-3">
+    <div className="w-full max-w-full flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
       {/* Compact KPI Header — Rule 9 Single-Screen First */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-            <MessageSquare className="w-5 h-5" />
+          <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+            <MessageSquare className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <h2 className="font-black text-sm sm:text-base text-slate-900 dark:text-white truncate">
+            <h2 className="font-black text-sm text-slate-900 dark:text-white truncate">
               {t('messaging.adminInboxTitle')}
             </h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block">
               {t('messaging.adminInboxSubtitle')}
             </p>
           </div>
@@ -148,6 +161,7 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
           <span className="px-2.5 py-1 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 text-xs font-bold">
             {t('messaging.unreadBadgeCount', { count: totalUnread })}
           </span>
+          <ChatSettingsPopover />
           <button
             type="button"
             onClick={fetchConversations}
@@ -155,18 +169,18 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingList ? 'animate-spin' : ''}`} />
-            <span>{t('messaging.refresh')}</span>
+            <span className="hidden sm:inline">{t('messaging.refresh')}</span>
           </button>
         </div>
       </div>
 
-      {/* Main Split Workspace — fits cleanly in 1366x768 & 1280x720 */}
-      <div className="rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex h-[calc(100dvh-210px)] min-h-[460px] max-h-[760px]">
+      {/* Main Split Workspace — App-Shell flex-1 min-h-0 fits 100% in 1366x768 & 1280x720 */}
+      <div className="rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-1 min-h-0">
         {/* Left List */}
         <div
           className={`${
             mobileShowThread ? 'hidden md:flex' : 'flex'
-          } w-full md:w-[300px] lg:w-[320px] border-r border-slate-200 dark:border-slate-800 flex-col min-h-0 shrink-0`}
+          } w-full md:w-[270px] lg:w-[290px] xl:w-[300px] border-r border-slate-200 dark:border-slate-800 flex-col min-h-0 shrink-0`}
         >
           <div className="p-2.5 space-y-2 border-b border-slate-200 dark:border-slate-800 shrink-0">
             <div className="relative">
@@ -209,7 +223,10 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800">
+          <div
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800"
+            style={{ scrollbarGutter: 'stable' }}
+          >
             {loadingList && conversations.length === 0 ? (
               <div className="py-10 flex justify-center">
                 <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
@@ -296,7 +313,7 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
           </div>
         </div>
 
-        {/* Right Thread */}
+        {/* Center Thread */}
         <div className={`${mobileShowThread ? 'flex' : 'hidden md:flex'} flex-1 min-w-0 flex-col min-h-0`}>
           <ChatThreadPane
             conversation={activeConv}
@@ -310,12 +327,48 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast }) =
             errorMsg={thread.errorMsg}
             onBackMobile={() => setMobileShowThread(false)}
             onLoadOlder={thread.loadOlderMessages}
-            onRefresh={thread.refreshMessages}
+            onRefresh={() => {
+              thread.refreshMessages();
+              convContext.refreshContext();
+            }}
             onSendMessage={thread.sendMessage}
             onBlockConversation={thread.blockThread}
             quickReplies={quickReplies}
+            contextOrders={convContext.orders}
+            contextProducts={convContext.products}
+            contextLoading={convContext.loading}
+            showContextToggle={Boolean(activeConv)}
+            contextPanelOpen={showContextPanel}
+            onToggleContextPanel={() => setShowContextPanel((v) => !v)}
           />
         </div>
+
+        {/* Right Context Panel (Order/Product Dispute Audit & Support) */}
+        {activeConv && showContextPanel && (
+          <>
+            <div
+              className="fixed inset-0 bg-slate-950/40 z-30 xl:hidden"
+              onClick={() => setShowContextPanel(false)}
+            />
+            <div className="fixed inset-y-0 right-0 z-40 w-[290px] max-w-[85vw] shadow-2xl xl:static xl:z-auto xl:w-[272px] 2xl:w-[296px] xl:shadow-none border-l border-slate-200 dark:border-slate-800 flex flex-col min-h-0 shrink-0 bg-white dark:bg-slate-900">
+              <ConversationContextPanel
+                conversation={activeConv}
+                viewerRole="ADMIN"
+                orders={convContext.orders}
+                products={convContext.products}
+                loading={convContext.loading}
+                readOnly={filterMode === 'DISPUTE_AUDIT' || Boolean(activeConv?.read_only)}
+                sending={thread.sending}
+                onSendOrderCard={(ord) =>
+                  thread.sendMessage(t('messaging.defaultOrderQuestion', { code: ord.order_code }), {
+                    contextOrderId: ord.id,
+                  })
+                }
+                onCloseMobile={() => setShowContextPanel(false)}
+              />
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

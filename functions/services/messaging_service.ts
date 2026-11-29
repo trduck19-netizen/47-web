@@ -1497,3 +1497,134 @@ export async function getBuyerUnreadSummary(
     latest_at: String(row?.latest_at || ''),
   };
 }
+
+export interface ConversationContextOrder {
+  id: string;
+  order_code: string;
+  product_id: string;
+  product_name: string;
+  price_core: number;
+  status: string;
+  created_at: string;
+}
+
+export interface ConversationContextProduct {
+  id: string;
+  name: string;
+  price_core: number;
+  image_url: string;
+}
+
+export interface ConversationContextPayload {
+  orders: ConversationContextOrder[];
+  products: ConversationContextProduct[];
+  read_only: boolean;
+  channel_type: ChatChannelType;
+}
+
+export async function getConversationContextItems(
+  db: D1Database,
+  actor: AccessContext,
+  conversationId: string
+): Promise<ServiceOutcome<ConversationContextPayload>> {
+  await ensureMessagingSchemaReady(db);
+
+  const access = await assertConversationAccess(db, conversationId, actor, { write: false });
+  if (!access.ok || !access.data) {
+    return { ok: false, status: access.status, error_code: access.error_code, error: access.error };
+  }
+
+  const conv = access.data.conversation;
+  let ordersRes: { results?: any[] } = { results: [] };
+  let productsRes: { results?: any[] } = { results: [] };
+
+  const orderQueryPromise = (() => {
+    if (conv.channel_type === 'BUYER_SELLER' && conv.buyer_member_id && conv.seller_id) {
+      return db
+        .prepare(
+          `SELECT id, order_code, product_id, product_name, price_core, status, created_at
+           FROM seller_orders
+           WHERE buyer_member_id = ? AND seller_id = ?
+           ORDER BY created_at DESC
+           LIMIT 5`
+        )
+        .bind(conv.buyer_member_id, conv.seller_id)
+        .all<any>()
+        .catch(() => ({ results: [] }));
+    }
+    if (conv.channel_type === 'BUYER_ADMIN' && conv.buyer_member_id) {
+      return db
+        .prepare(
+          `SELECT id, order_code, product_id, product_name, price_core, status, created_at
+           FROM seller_orders
+           WHERE buyer_member_id = ?
+           ORDER BY created_at DESC
+           LIMIT 5`
+        )
+        .bind(conv.buyer_member_id)
+        .all<any>()
+        .catch(() => ({ results: [] }));
+    }
+    if (conv.channel_type === 'SELLER_ADMIN' && conv.seller_id) {
+      return db
+        .prepare(
+          `SELECT id, order_code, product_id, product_name, price_core, status, created_at
+           FROM seller_orders
+           WHERE seller_id = ?
+           ORDER BY created_at DESC
+           LIMIT 5`
+        )
+        .bind(conv.seller_id)
+        .all<any>()
+        .catch(() => ({ results: [] }));
+    }
+    return Promise.resolve({ results: [] });
+  })();
+
+  const productQueryPromise = (() => {
+    if (conv.seller_id && (conv.channel_type === 'BUYER_SELLER' || conv.channel_type === 'SELLER_ADMIN')) {
+      return db
+        .prepare(
+          `SELECT id, name, price_core, cover_url, images_json
+           FROM seller_products
+           WHERE seller_id = ? AND deleted_at IS NULL AND UPPER(status) = 'APPROVED'
+           ORDER BY updated_at DESC, created_at DESC
+           LIMIT 6`
+        )
+        .bind(conv.seller_id)
+        .all<any>()
+        .catch(() => ({ results: [] }));
+    }
+    return Promise.resolve({ results: [] });
+  })();
+
+  [ordersRes, productsRes] = await Promise.all([orderQueryPromise, productQueryPromise]);
+
+  const orders: ConversationContextOrder[] = (ordersRes.results || []).map((row: any) => ({
+    id: String(row.id),
+    order_code: String(row.order_code || row.id),
+    product_id: String(row.product_id || ''),
+    product_name: String(row.product_name || ''),
+    price_core: Number(row.price_core || 0),
+    status: String(row.status || ''),
+    created_at: String(row.created_at || ''),
+  }));
+
+  const products: ConversationContextProduct[] = (productsRes.results || []).map((row: any) => ({
+    id: String(row.id),
+    name: String(row.name || ''),
+    price_core: Number(row.price_core || 0),
+    image_url: firstProductImage(row),
+  }));
+
+  return {
+    ok: true,
+    status: 200,
+    data: {
+      orders,
+      products,
+      read_only: access.data.readOnly,
+      channel_type: conv.channel_type,
+    },
+  };
+}

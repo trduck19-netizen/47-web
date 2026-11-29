@@ -2372,14 +2372,35 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     }
   };
 
+  const isMessagesAppShell = subView === 'messages';
+
   return (
-    <div className={`min-h-screen transition-colors duration-200 font-sans ${isShopeeDark ? 'bg-[#0a0f1d] text-slate-100' : 'bg-[#f5f5f5] text-slate-800'}`}>
+    <div
+      className={`${
+        isMessagesAppShell ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'min-h-screen'
+      } transition-colors duration-200 font-sans ${
+        isShopeeDark ? 'bg-[#0a0f1d] text-slate-100' : 'bg-[#f5f5f5] text-slate-800'
+      }`}
+    >
 
       {/* 1. UNIVERSAL MALL TOPBAR */}
-      <div className="bg-[#ee4d2d] text-white text-[11px] sm:text-[12px] py-1 px-2.5 sm:px-4 border-b border-white/10">
+      <div className="bg-[#ee4d2d] text-white text-[11px] sm:text-[12px] py-1 px-2.5 sm:px-4 border-b border-white/10 shrink-0">
         <div className="max-w-6xl mx-auto flex justify-between items-center gap-2 min-w-0">
-          {/* Left Topbar Links: Kênh Người Bán (Mở tab mới giống Shopee Seller Centre) */}
+          {/* Left Topbar Links: Về Sàn (ở App-Shell /messages) + Kênh Người Bán */}
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 overflow-hidden">
+            {isMessagesAppShell && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setSubView('home')}
+                  className="inline-flex items-center gap-1 bg-white/20 hover:bg-white/30 px-2 py-0.5 rounded font-bold text-white cursor-pointer whitespace-nowrap transition shrink-0"
+                >
+                  <ArrowLeft className="w-3 h-3 shrink-0" />
+                  <span>{t('messaging.backToMall')}</span>
+                </button>
+                <span className="opacity-40 hidden sm:inline">|</span>
+              </>
+            )}
             <a
               href={language === 'en' ? '/en/seller' : '/seller'}
               target="_blank"
@@ -2504,7 +2525,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         </div>
       </div>
 
-      {/* 2. STICKY HEADER CONTAINER (Main Header + Sub-nav anchored cleanly at top-0, z-30 below z-50+ modals) */}
+      {/* 2. STICKY HEADER CONTAINER (Ẩn trong chế độ App-Shell 1 khung /messages) */}
+      {!isMessagesAppShell && (
       <div className="sticky top-0 z-30 shopee-sticky-header">
         <div className="shopee-sticky-inner shadow-md">
         {/* MAIN HEADER SHOPEE */}
@@ -2745,9 +2767,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       })()}
         </div>
       </div>
+      )}
 
-      {/* 2.2. BREADCRUMB QUAY LẠI TRANG CHỦ SÀN (KHI ĐANG XEM SUBVIEW KHÁC) */}
-      {subView !== 'home' && (
+      {/* 2.2. BREADCRUMB QUAY LẠI TRANG CHỦ SÀN (KHI ĐANG XEM SUBVIEW KHÁC NGOÀI /messages) */}
+      {subView !== 'home' && !isMessagesAppShell && (
         <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2">
           <div className={`${subView === 'seller' ? 'max-w-[1600px]' : 'max-w-6xl'} mx-auto flex items-center justify-between`}>
             <div className="flex items-center gap-2 text-xs">
@@ -2787,7 +2810,13 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       )}
 
       {/* 3. MAIN BODY CONTAINER */}
-      <div className={`${subView === 'seller' ? 'max-w-[1600px]' : 'max-w-6xl'} mx-auto px-2 sm:px-4 py-4 space-y-5`}>
+      <div
+        className={
+          isMessagesAppShell
+            ? 'max-w-[1440px] w-full mx-auto px-2 sm:px-3 py-2 flex-1 min-h-0 flex flex-col overflow-hidden'
+            : `${subView === 'seller' ? 'max-w-[1600px]' : 'max-w-6xl'} mx-auto px-2 sm:px-4 py-4 space-y-5`
+        }
+      >
         
         {/* SUBVIEW 1: TIN TỨC, SỰ KIỆN & MÃ HÔM NAY */}
         {(subView === 'news' || subView === 'events' || subView === 'today-codes') && (
@@ -3399,7 +3428,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       </div>
 
       {/* 3.6. SHOPEE-STYLE FULL-BLEED LIGHT-GRAY FOOTER (5 COLUMNS + PAYMENT & SHIPPING BADGES) */}
-      {isSectionEnabled('footer') && (() => {
+      {!isMessagesAppShell && isSectionEnabled('footer') && (() => {
         const footerSection = orderedSections.find((s) => s.id === 'footer');
         const customFooterTitle = isEn ? footerSection?.title_en : footerSection?.title_vi;
         const footerLinkUrl = footerSection?.link_url;

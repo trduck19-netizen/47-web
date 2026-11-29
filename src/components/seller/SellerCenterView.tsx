@@ -1228,7 +1228,15 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
 
   // 5. Bảng điều khiển người bán chính (TRIAL / ACTIVE)
   return (
-    <div className={portalMode ? 'w-full max-w-[1600px] mx-auto' : 'max-w-[1600px] 2xl:max-w-[1900px] mx-auto px-3 sm:px-4 py-6'}>
+    <div
+      className={
+        portalMode
+          ? activeTab === 'messages'
+            ? 'w-full max-w-[1600px] mx-auto flex-1 min-h-0 flex flex-col'
+            : 'w-full max-w-[1600px] mx-auto'
+          : 'max-w-[1600px] 2xl:max-w-[1900px] mx-auto px-3 sm:px-4 py-6'
+      }
+    >
       {/* Header Profile Bar (Ẩn trong portalMode vì SellerPortalTopbar đã hiển thị gọn chuẩn Rule 9) */}
       {!portalMode && (
       <div className="bg-card border border-border rounded-2xl p-4 sm:p-6 mb-6 shadow-sm">

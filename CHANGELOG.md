@@ -7,6 +7,28 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-11-29]
 
+### 504. Nâng Cấp Giao Diện Nhắn Tin App-Shell 1 Khung (`100dvh`) Đồng Bộ 3 Cổng, Bố Cục 3 Cột Ngữ Cảnh `/context`, `⚙️ Cài Đặt`, Câu Mẫu `⚡`, Emoji & Tiêu Đề Tab `(N)` (29/11/2026)
+- **Nguyên nhân gốc rễ (Root Cause)**:
+  - Trên màn hình laptop tiêu chuẩn (`1366×768` có bookmark bar, chiều cao khả dụng ~`630–660px`), `/messages` vẫn giữ nguyên Sticky Search + Sub-nav (`~115px`), Breadcrumb thiếu nhãn `'messages'`, Footer 5 cột (`~500px`), cùng `min-h-[520px]` trên `MessagesCenterView` / `SellerMessagesTab` (`min-h-[460px]` trên `MessagesModule`), đẩy ô nhập tin nhắn tràn xuống dưới mép màn hình và phát sinh thanh cuộn dọc ngoài.
+  - Ngoài ra ở bản v1, mũi tên `<` mobile hiển thị cả trên Desktop, dải 3 nút câu mẫu chiếm `~38px` cố định, thiếu chọn Đơn hàng/Sản phẩm 1 chạm, chia ngày, nút Copy tin nhắn, `↓ Tin mới`, lọc `Chưa đọc`, âm báo và tiêu đề tab `(N)`.
+- **Giải pháp áp dụng (Solution)**:
+  1. *Backend API Ngữ Cảnh `/context` (`functions/services/messaging_service.ts`, `functions/api/messages/_router.ts`)*:
+     - Bổ sung `getConversationContextItems(db, actor, conversationId)` cùng 3 tuyến `GET /api/messages/conversations/:id/context`, `/api/seller/messages/.../context`, `/api/admin/messages/.../context` kiểm tra quyền qua `assertConversationAccess(..., { write: false })` (anti-IDOR), trả selective projection tối đa 5 đơn `seller_orders` và 6 sản phẩm `APPROVED`.
+  2. *App-Shell `100dvh` 1 Khung Đồng Bộ 3 Cổng (`src/App.tsx`, `UniversalMallView.tsx`, `SellerPortalApp.tsx`, `SellerCenterView.tsx`, `SellerMessagesTab.tsx`, `AdminLayout.tsx`, `MessagesModule.tsx`, `MessagesCenterView.tsx`)*:
+     - Khách hàng (`/messages` & `/en/messages`): giữ Topbar gọn kèm nút **`← Về Sàn`**, ẩn Sticky Search/Sub-nav/Breadcrumb/Footer, khóa `h-dvh overflow-hidden flex flex-col`.
+     - Seller Portal (`#/messages`) & Admin (`#/messages`): khóa `h-dvh overflow-hidden flex flex-col` + `flex-1 min-h-0`, gỡ bỏ toàn bộ `min-h-[520px]` / `min-h-[460px]`, giữ nguyên đáy an toàn Mobile Admin (`pb-20 sm:pb-3`) và thu gọn KPI bar Admin thành 1 dòng chuẩn Rule 9.
+     - Bố cục 3 cột thông minh trên `>= 1280px` (`xl:` mở sẵn `ConversationContextPanel` ~`272–296px`, `< xl` trượt drawer qua nút `ⓘ`), thêm lọc **Chưa đọc (`unread`)**, chấm cam chưa đọc, và **1 nút `⚙️ Cài đặt` duy nhất** (`ChatSettingsPopover.tsx`) gom công tắc Âm báo Web Audio (`0 KB` tải file) & Tiêu đề tab `(N)` — giữ Header phòng chat sạch tinh.
+  3. *Nâng Tầm Trải Nghiệm `ChatThreadPane.tsx` & Hooks (`src/hooks/useAdaptiveMessaging.ts`, `src/components/chat/ChatThreadPane.tsx`, `ConversationContextPanel.tsx`)*:
+     - Ẩn nút `<` trên Desktop (`md:hidden`), bổ sung vạch chia ngày (`Hôm nay`/`Hôm qua`/`dd/MM/yyyy`), gom cụm tin liên tiếp 2 phút, nút Copy khi rê chuột, nút nổi **`↓ Tin mới`**, auto-focus ô nhập trên Desktop, và thanh soạn tin 1 dòng tự giãn với `paperclip` **`+ Đính kèm`**, `⚡ Câu mẫu` nổi, và `😊 Emoji`.
+  4. *Song Ngữ VI/EN & Kiểm Thử Mở Rộng (`vi.json`, `en.json`, `check-hardcoded-i18n.cjs`, `test_messaging_platform.ts`, `e2e_wrangler_messages.mjs`)*:
+     - Đồng bộ `vi.json` / `en.json` đạt **`3.205 / 3.205`** khóa lá đối xứng, đưa `ChatSettingsPopover.tsx` & `ConversationContextPanel.tsx` vào `IN_SCOPE_UI_FILES` (`43/43 PASSED`, `0` chuỗi cứng).
+- **Kiểm thử & Đo lường thực tế**:
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.439` B): **`43/43 PASSED`**, `0` chuỗi cứng.
+  - `tsc` (`docs/tsc_full_check.log`, `239.452` B): `homepage_exit=0`, `full_exit=2` tổng **`1.652` lỗi** (`0` lỗi mới, `TS6133 = 455`).
+  - `npm run build` (`docs/build_success.log`, `21.336` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 570.58 KB`, `dist/_worker.js 7.12 MB`, `dist/ 69.54 MB`).
+  - `npm test` (`docs/test_full_check.log`, `11.863` B, **11/11 suite PASS, `exit 0`**): gồm `test:messaging` (**`16/16 PASS`**) và `test:e2e-wrangler-messages` (**`14/14 PASS`** trong `docs/e2e_wrangler_messages.log`, `987` B).
+  - `docs/rule10_scan.log` (`53` B): `TOTAL_VIOLATIONS=0`.
+
 ### 503. Tính Năng Nhắn Tin Web Động Phương Án A: D1 `chat_conversations` / `chat_messages` (Migration `0059`), 3 Cổng Khách (`/messages` + `QuickChatWidget`), Seller (`/seller#/messages`) & Admin (`#/messages`), Chặn/Báo Cáo, Scope `MESSAGES_MANAGE` (Rule 8) & Song Ngữ VI/EN (29/11/2026)
 - **Bối cảnh & Yêu cầu**:
   - Triển khai trọn vẹn hệ thống Nhắn tin web động theo **Phương án A** (D1 SQLite + Edge HTTP API + Smart Adaptive Polling + Cross-Tab `BroadcastChannel`) dựa trên kế hoạch chốt qua `/grill-me` và Mục bổ sung 6 (`ke_hoach_tinh_nang_nhan_tin_phuong_an_a_29_11.md`), giữ đúng 3 luồng giao dịch & hỗ trợ an toàn (`BUYER_SELLER`, `BUYER_ADMIN`, `SELLER_ADMIN`) — chưa mở `BUYER_BUYER`. Chốt 1 commit kèm log thô để người dùng kiểm tra trước khi deploy.
@@ -352,18 +374,5 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 - **Kiểm thử & Đo lường thực tế**:
   - Repo logs (`docs/test_full_check.log` `225/225 PASS`, `docs/i18n_full_check.log` `23/23 PASS` & `vn_diacritics_outside_comments=0`, `docs/tsc_full_check.log` `homepage_exit=0` & `1.825` tổng / `0` lỗi ở `SellerAffiliateManager.tsx`, `docs/rule10_scan.log` `0`, `docs/build_success.log` Pre `5/5` + Post `4/4 PASS`).
   - Live trên `Shop Test Anti` (`sel_1795764780992_eqp7i`, panel thực tế `760 × 702` px): tải sub-tab Webhook sau reload hoàn tất **`1,053s` (VI)** / **`1,339s` (EN)**; bấm Xóa webhook qua UI **`5/5` lần** (`4` VI + `1` EN kèm Ping Test) đều bật `window.confirm`, `DELETE 200`, `webhooks: []`; dọn sạch đúng mục `[TEST-E2E]` và giữ nguyên 2 shop thử, cặp `sap_mwug5g1i_7cixz`, `sal_mwug5ubc_ijx9m` (`ACTIVE`), và 2 sản phẩm thật của shop `anhlinh`.
-
-### 484. Liên Kết Gian Hàng Nội Bộ — Mảnh 4: Nâng Cấp Giao Diện Gian Hàng `SellerAffiliateManager.tsx` (4 Sub-Tab, Sửa 9 Lệch Hợp Đồng, Partners `seller_orders`, E2E 225/225, I18N 23/23) (27/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Tiếp nối Mảnh 3 (`28931f1`), sửa triệt để các lỗi lệch hợp đồng API có sẵn trong `SellerAffiliateManager.tsx` và hoàn thiện trọn bộ 4 sub-tab tự chủ cho chủ gian hàng theo kế hoạch Mảnh 4 đã duyệt (`ke_hoach_lien_ket_noi_bo_manh4_27_11.md` kèm 9 điểm sửa).
-- **Giải pháp áp dụng (Solution)**:
-  1. *Sửa 9 Lệch Hợp Đồng & Nâng Cấp 4 Sub-Tab (`src/components/seller/SellerAffiliateManager.tsx`)*:
-     - Sửa `GET /api/seller/affiliate/requests?role=all` đọc `incoming_requests`/`outgoing_requests` + bắt `one_time_raw_key` 1 lần cho Shop B; `POST /requests` gửi đúng `supplier_seller_id`; `approve` xử lý đúng `PENDING_ADMIN` và `APPROVED`; `partners` đọc đúng `partnership_id`, `partnership_status`, `api_key_prefix`, `connected_at`, `total_revenue_core`; `catalog` luôn truyền `partnership_id`/`supplier_id` & đọc `base_price`; `POST /listings` gửi `partnership_id` + `supplier_product_id`; `myListings` đọc `my_selling_price`, `origin_price`, `price_warning` và mở modal chỉnh sửa `PUT /api/seller/affiliate/listings/:id` (hiển thị rõ lưu ý gỡ `price_warning` vô điều kiện).
-     - Bổ sung Sub-tab **Webhook Thông Báo Đơn (HMAC)** kết nối 7 route `/api/seller/webhooks*` (chỉ chọn `order.paid` hoặc `*`, hiển thị `raw_hmac_secret` 1 lần) và Sub-tab **Đơn Hàng & Chia Tiền 3 Bên** kết nối `GET /api/seller/affiliate/orders` (4 KPI + đủ 9 trạng thái `escrow_status`).
-     - Chuẩn hóa prop `t(key, params)`, 8 bảng `table-fixed w-full` tổng cột `100%`, xóa sạch 97 fallback & 4 chuỗi ghi cứng tiếng Việt.
-  2. *Sửa Truy Vấn Doanh Thu Đối Tác (`functions/api/seller/affiliate/partners/index.ts`)*:
-     - Đổi 2 subquery từ `orders` sang `seller_orders` (`is_affiliate_order = 1 AND deleted_at IS NULL`, doanh thu chỉ tính `COMPLETED` dùng `price_core`).
-  3. *Song Ngữ 100% VI/EN, I18N Guard 23/23 & Test E2E 225/225 (`src/locales/vi.json`, `en.json`, `scripts/check-hardcoded-i18n.cjs`, `scripts/tests/test_intershop_affiliate.ts`)*:
-     - Đưa `SellerAffiliateManager.tsx` vào `IN_SCOPE_UI_FILES` (`23/23 PASS`), grep tay `0` ký tự tiếng Việt có dấu, bổ sung Test 19 (E2E 2 shop full lifecycle) & Test 20 (đối xứng khóa VI/EN), tổng `npm test` đạt `225/225 PASS`, `tsc` giảm lỗi `1.827 -> 1.825` (`SellerAffiliateManager=0`, `SellerCenterView=89`, `partners=0`).
 
 ## [2026-11-26]
