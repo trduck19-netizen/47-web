@@ -186,6 +186,11 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
 
   const effectiveReadOnly = Boolean(readOnly || conversation?.read_only);
   const isBlocked = conversation?.status === 'BLOCKED';
+  const canViewerUnblock = Boolean(
+    isBlocked &&
+      onUnblockConversation &&
+      (viewerRole === 'ADMIN' || conversation?.blocked_by_role === viewerRole)
+  );
 
   // Reset form state khi chuyển phòng chat & auto-focus trên Desktop
   useEffect(() => {
@@ -560,7 +565,7 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
               <Ban className="w-3.5 h-3.5" />
             </button>
           )}
-          {onUnblockConversation && isBlocked && viewerRole === 'ADMIN' && (
+          {canViewerUnblock && (
             <button
               type="button"
               onClick={handleConfirmUnblock}
@@ -956,8 +961,25 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
 
       {/* Blocked Banner OR Slim Composer */}
       {isBlocked ? (
-        <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-rose-50 dark:bg-rose-950/30 text-center text-xs text-rose-700 dark:text-rose-300 font-medium shrink-0">
-          {t('messaging.conversationBlockedNotice')}
+        <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-rose-50 dark:bg-rose-950/30 flex items-center justify-center gap-3 flex-wrap text-xs text-rose-700 dark:text-rose-300 font-medium shrink-0">
+          <span>
+            {conversation?.blocked_by_role === 'ADMIN' && viewerRole !== 'ADMIN'
+              ? t('messaging.blockedByAdminNotice')
+              : conversation?.blocked_by_role && conversation.blocked_by_role !== viewerRole && viewerRole !== 'ADMIN'
+                ? t('messaging.blockedByPartnerNotice')
+                : t('messaging.conversationBlockedNotice')}
+          </span>
+          {canViewerUnblock && (
+            <button
+              type="button"
+              onClick={handleConfirmUnblock}
+              disabled={submittingAction}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50 transition shrink-0"
+            >
+              <Unlock className="w-3.5 h-3.5" />
+              <span>{t('messaging.unblockBtn')}</span>
+            </button>
+          )}
         </div>
       ) : effectiveReadOnly ? (
         <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/70 text-center text-xs text-slate-600 dark:text-slate-300 shrink-0">

@@ -1,4 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import path from 'node:path';
 import { ensureSchemaUpgrades } from '../../functions/services/d1_service';
 import { shouldBumpCatalogEpoch } from '../../functions/services/cache_service';
 import { computeSha256, hasScope } from '../../functions/services/mission_service';
@@ -657,6 +659,56 @@ async function main() {
         prodFetchJson?.data?.title === 'Tai Nghe Gaming Pro' &&
         Number(prodFetchJson?.data?.current_price) === 199000 &&
         missingProdRes.status === 404,
+      true
+    );
+
+    // 21. Blocker-only & Admin-lock unblock rules + UI wiring across Buyer / Seller / QuickChatWidget / ChatThreadPane
+    // (a) Buyer blocks -> Seller denied (403) -> Buyer self-unblocks (200)
+    const buyerBlockRes21 = await callRoute('BUYER', env, 'POST', `conversations/${bsConvId}/block`, { Authorization: `Bearer ${buyerAToken}` }, { reason: 'Tam khoa tu buyer' });
+    const sellerUnblockBuyerDenied = await callRoute('SELLER', env, 'POST', `conversations/${bsConvId}/unblock`, { Authorization: `Bearer ${ownerAToken}` }, {});
+    const buyerSelfUnblockRes = await callRoute('BUYER', env, 'POST', `conversations/${bsConvId}/unblock`, { Authorization: `Bearer ${buyerAToken}` }, { reason: 'Mo lai trao doi' });
+
+    // (b) Seller blocks -> Buyer denied (403) -> Seller self-unblocks (200)
+    const sellerBlockRes21 = await callRoute('SELLER', env, 'POST', `conversations/${bsConvId}/block`, { Authorization: `Bearer ${ownerAToken}` }, { reason: 'Tam khoa tu shop' });
+    const buyerUnblockSellerDenied = await callRoute('BUYER', env, 'POST', `conversations/${bsConvId}/unblock`, { Authorization: `Bearer ${buyerAToken}` }, {});
+    const sellerSelfUnblockRes = await callRoute('SELLER', env, 'POST', `conversations/${bsConvId}/unblock`, { Authorization: `Bearer ${ownerAToken}` }, {});
+
+    // (c) Admin blocks (oversight ON) -> Both Buyer & Seller denied (403 ADMIN_LOCK_CANNOT_BE_SELF_UNBLOCKED) -> SUPER_ADMIN unlocks (200)
+    await callRoute('ADMIN', env, 'PUT', 'oversight-setting', { Authorization: `Bearer ${superAdminToken}` }, { enabled: true });
+    const adminBlockRes21 = await callRoute('ADMIN', env, 'POST', `conversations/${bsConvId}/block`, { Authorization: `Bearer ${superAdminToken}` }, { reason: 'Admin khoa kiem tra' });
+    const buyerUnblockAdminDenied = await callRoute('BUYER', env, 'POST', `conversations/${bsConvId}/unblock`, { Authorization: `Bearer ${buyerAToken}` }, {});
+    const sellerUnblockAdminDenied = await callRoute('SELLER', env, 'POST', `conversations/${bsConvId}/unblock`, { Authorization: `Bearer ${ownerAToken}` }, {});
+    const superAdminUnblock21 = await callRoute('ADMIN', env, 'POST', `conversations/${bsConvId}/unblock`, { Authorization: `Bearer ${superAdminToken}` }, {});
+    await callRoute('ADMIN', env, 'PUT', 'oversight-setting', { Authorization: `Bearer ${superAdminToken}` }, { enabled: false });
+
+    const chatPaneSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/chat/ChatThreadPane.tsx'), 'utf8');
+    const centerViewSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/chat/MessagesCenterView.tsx'), 'utf8');
+    const sellerTabSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/seller/SellerMessagesTab.tsx'), 'utf8');
+    const quickWidgetSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/chat/QuickChatWidget.tsx'), 'utf8');
+
+    check(
+      'blocker_party_can_unblock_own_lock_while_other_party_and_admin_locks_denied',
+      buyerBlockRes21.status === 200 &&
+        buyerBlockRes21.data?.conversation?.blocked_by_role === 'BUYER' &&
+        sellerUnblockBuyerDenied.status === 403 &&
+        buyerSelfUnblockRes.status === 200 &&
+        buyerSelfUnblockRes.data?.conversation?.status === 'OPEN' &&
+        sellerBlockRes21.status === 200 &&
+        sellerBlockRes21.data?.conversation?.blocked_by_role === 'SELLER' &&
+        buyerUnblockSellerDenied.status === 403 &&
+        sellerSelfUnblockRes.status === 200 &&
+        sellerSelfUnblockRes.data?.conversation?.status === 'OPEN' &&
+        adminBlockRes21.status === 200 &&
+        buyerUnblockAdminDenied.status === 403 &&
+        buyerUnblockAdminDenied.data?.error_code === 'ADMIN_LOCK_CANNOT_BE_SELF_UNBLOCKED' &&
+        sellerUnblockAdminDenied.status === 403 &&
+        sellerUnblockAdminDenied.data?.error_code === 'ADMIN_LOCK_CANNOT_BE_SELF_UNBLOCKED' &&
+        superAdminUnblock21.status === 200 &&
+        superAdminUnblock21.data?.conversation?.status === 'OPEN' &&
+        chatPaneSrc.includes('canViewerUnblock') &&
+        centerViewSrc.includes('onUnblockConversation={thread.unblockThread}') &&
+        sellerTabSrc.includes('onUnblockConversation={thread.unblockThread}') &&
+        quickWidgetSrc.includes('onUnblockConversation={thread.unblockThread}'),
       true
     );
 

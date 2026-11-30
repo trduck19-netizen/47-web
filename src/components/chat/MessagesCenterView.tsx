@@ -507,6 +507,7 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
             }}
             onSendMessage={thread.sendMessage}
             onBlockConversation={thread.blockThread}
+            onUnblockConversation={thread.unblockThread}
             onReportConversation={thread.reportThread}
             quickReplies={quickReplies}
             contextOrders={convContext.orders}

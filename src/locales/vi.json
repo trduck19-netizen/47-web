@@ -3501,6 +3501,8 @@
     "readOnlyOversightNotice": "Chế độ Giám Sát Toàn Sàn: Chỉ xem lịch sử, Khóa/Mở khóa phòng và Ẩn tin vi phạm (không nhắn chen ngang vào phòng Khách ↔ Shop).",
     "unblockBtn": "Mở khóa phòng",
     "unblockSuccess": "Đã mở khóa lại cuộc hội thoại.",
+    "blockedByAdminNotice": "Cuộc hội thoại đã bị Quản trị viên khóa. Không thể tự mở khóa.",
+    "blockedByPartnerNotice": "Đối phương đã chặn/khóa cuộc hội thoại này. Không thể gửi thêm tin nhắn.",
     "moderateHideBtn": "Ẩn tin vi phạm",
     "moderateReasonPlaceholder": "Nhập lý do ẩn tin nhắn vi phạm...",
     "moderateConfirmBtn": "Xác nhận ẩn",

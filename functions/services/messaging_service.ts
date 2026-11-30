@@ -1317,6 +1317,7 @@ export async function blockConversation(
   const metaJson = JSON.stringify({
     action: 'BLOCKED',
     blocked_by_role: actor.role,
+    blocked_by_id: actor.memberId,
     reason: cleanReason,
   });
 
@@ -1375,38 +1376,57 @@ export async function unblockConversation(
 ): Promise<ServiceOutcome<{ conversation: ChatConversationRow }>> {
   await ensureMessagingSchemaReady(db);
 
-  if (actor.role !== 'ADMIN') {
-    return {
-      ok: false,
-      status: 403,
-      error_code: 'ADMIN_REQUIRED',
-      error: 'Chỉ Quản trị viên được phép mở khóa cuộc hội thoại.',
-    };
-  }
+  let conv: ChatConversationRow | null = null;
+  if (actor.role === 'ADMIN') {
+    const cfg = await getMessagingOversightConfig(db);
+    const caps = resolveAdminCapabilities(actor, cfg);
+    if (!caps.canBlockUnblock) {
+      return {
+        ok: false,
+        status: 403,
+        error_code: 'OVERSIGHT_ACTION_FORBIDDEN',
+        error: 'Bạn chưa có quyền mở khóa phòng chat.',
+      };
+    }
 
-  const cfg = await getMessagingOversightConfig(db);
-  const caps = resolveAdminCapabilities(actor, cfg);
-  if (!caps.canBlockUnblock) {
-    return {
-      ok: false,
-      status: 403,
-      error_code: 'OVERSIGHT_ACTION_FORBIDDEN',
-      error: 'Bạn chưa có quyền mở khóa phòng chat.',
-    };
-  }
-
-  const conv = await getConversationWithParties(db, conversationId);
-  if (!conv) {
-    return {
-      ok: false,
-      status: 404,
-      error_code: 'CONVERSATION_NOT_FOUND',
-      error: 'Không tìm thấy cuộc hội thoại.',
-    };
+    conv = await getConversationWithParties(db, conversationId);
+    if (!conv) {
+      return {
+        ok: false,
+        status: 404,
+        error_code: 'CONVERSATION_NOT_FOUND',
+        error: 'Không tìm thấy cuộc hội thoại.',
+      };
+    }
+  } else {
+    const access = await assertConversationAccess(db, conversationId, actor, { write: false });
+    if (!access.ok || !access.data) {
+      return { ok: false, status: access.status, error_code: access.error_code, error: access.error };
+    }
+    conv = access.data.conversation;
   }
 
   if (conv.status !== 'BLOCKED') {
     return { ok: true, status: 200, data: { conversation: conv } };
+  }
+
+  if (actor.role !== 'ADMIN') {
+    if (conv.blocked_by_role === 'ADMIN') {
+      return {
+        ok: false,
+        status: 403,
+        error_code: 'ADMIN_LOCK_CANNOT_BE_SELF_UNBLOCKED',
+        error: 'Cuộc hội thoại đã bị Quản trị viên khóa, không thể tự mở khóa.',
+      };
+    }
+    if (conv.blocked_by_role !== actor.role) {
+      return {
+        ok: false,
+        status: 403,
+        error_code: 'ONLY_BLOCKER_CAN_UNBLOCK',
+        error: 'Chỉ bên đã chặn/khóa cuộc hội thoại mới có quyền mở khóa.',
+      };
+    }
   }
 
   const cleanReason = sanitizeChatText(reasonInput).slice(0, 300);
@@ -1417,6 +1437,16 @@ export async function unblockConversation(
     unblocked_by_id: actor.memberId,
     reason: cleanReason,
   });
+
+  const actorLabel = actor.role === 'ADMIN' ? actor.displayName || 'Quản trị viên' : actor.displayName || actor.role;
+  const sysBody =
+    actor.role === 'ADMIN'
+      ? cleanReason
+        ? `Hội thoại đã được Quản trị viên mở khóa (${cleanReason})`
+        : 'Hội thoại đã được Quản trị viên mở khóa.'
+      : cleanReason
+        ? `Hội thoại đã được mở khóa lại (${cleanReason})`
+        : 'Hội thoại đã được mở khóa lại.';
 
   const insertRes = await db
     .prepare(
@@ -1429,8 +1459,8 @@ export async function unblockConversation(
     .bind(
       conversationId,
       actor.memberId,
-      actor.displayName || 'Quản trị viên',
-      cleanReason ? `Hội thoại đã được Quản trị viên mở khóa (${cleanReason})` : 'Hội thoại đã được Quản trị viên mở khóa.',
+      actorLabel,
+      sysBody,
       metaJson,
       nowIso
     )
@@ -1448,14 +1478,16 @@ export async function unblockConversation(
     .bind(sysId, sysId, nowIso, conversationId)
     .run();
 
-  await recordMessagingSecurityLog(db, {
-    actor,
-    action: 'MESSAGING_CONVERSATION_UNBLOCKED',
-    targetId: conversationId,
-    clientIp,
-    severity: 'INFO',
-    details: { channel_type: conv.channel_type, reason: cleanReason },
-  });
+  if (actor.role === 'ADMIN') {
+    await recordMessagingSecurityLog(db, {
+      actor,
+      action: 'MESSAGING_CONVERSATION_UNBLOCKED',
+      targetId: conversationId,
+      clientIp,
+      severity: 'INFO',
+      details: { channel_type: conv.channel_type, reason: cleanReason },
+    });
+  }
 
   const updated = await getConversationWithParties(db, conversationId);
   return { ok: true, status: 200, data: { conversation: updated || { ...conv, status: 'OPEN' } } };

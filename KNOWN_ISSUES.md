@@ -10,6 +10,11 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-356: Khóa Phòng Chat Từ Buyer/Seller Không Có Nút Mở Khóa Vì `unblockConversation` & `ChatThreadPane` Chỉ Cho `ADMIN` (30/11/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 515)**:
+  - `ChatThreadPane` đã gắn nút Chặn/Khóa (`Ban`) cho cả Buyer và Seller, nhưng `unblockConversation` chặn `403 ADMIN_REQUIRED` cho mọi non-Admin, còn `MessagesCenterView` / `SellerMessagesTab` / `QuickChatWidget` không truyền `onUnblockConversation` và `ChatThreadPane` giới hạn `viewerRole === 'ADMIN'`.
+  - Quy tắc chuẩn: Chỉ bên trực tiếp khóa phòng (`conv.blocked_by_role === actor.role`) hoặc `ADMIN` có `canBlockUnblock` mới được mở khóa; khóa từ `ADMIN` hoặc đối phương luôn trả `403` (`ADMIN_LOCK_CANNOT_BE_SELF_UNBLOCKED` / `ONLY_BLOCKER_CAN_UNBLOCK`). Trên UI, nút `Mở khóa phòng` phải hiện ở cả tiêu đề lẫn ngay trong khung banner đỏ phía dưới để người khóa dễ thấy ngay.
+
 ### ISSUE-355: 3 Route `SYSTEM_SETTINGS_UPDATE` Còn Trả `401`, `git grep` Thiếu Quét Untracked, Thiếu Cột `members.admin_scopes` (0062) & Race Hai Chiều Global↔Scoped Sweep (30/11/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 514)**:
   1. *Nhánh `!auth.authorized` trả cứng `401`*: `ai-generate-image.ts`, `ai-suggest.ts`, `upload-image.ts` phải trả `auth.statusCode || 401` để thiếu quyền trả `403` và thiếu token trả `401`.

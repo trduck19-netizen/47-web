@@ -400,6 +400,7 @@ export const SellerMessagesTab: React.FC<SellerMessagesTabProps> = ({
             }}
             onSendMessage={thread.sendMessage}
             onBlockConversation={thread.blockThread}
+            onUnblockConversation={thread.unblockThread}
             onReportConversation={thread.reportThread}
             quickReplies={quickReplies}
             contextOrders={convContext.orders}

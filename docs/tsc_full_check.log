@@ -1992,4 +1992,4 @@ src/utils/productPackageUtils.ts(501,82): error TS2367: This comparison appears 
 src/utils/productPackageUtils.ts(501,113): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
 src/utils/productPackageUtils.ts(510,9): error TS2353: Object literal may only specify known properties, and 'status' does not exist in type 'GiveawayCampaign'.
 full_tsc_exit=2
-UTC=2026-11-29T17:26:07.087Z
+UTC=2026-11-30T04:22:31.224Z

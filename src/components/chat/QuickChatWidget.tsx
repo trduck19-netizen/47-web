@@ -289,6 +289,7 @@ export const QuickChatWidget: React.FC<QuickChatWidgetProps> = ({
             onRefresh={thread.refreshMessages}
             onSendMessage={thread.sendMessage}
             onBlockConversation={thread.blockThread}
+            onUnblockConversation={thread.unblockThread}
             onReportConversation={thread.reportThread}
             quickReplies={quickReplies}
           />

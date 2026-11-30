@@ -7,6 +7,24 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-11-30]
 
+### 515. Bổ Sung Nút Mở Khóa Phòng Chat Cho Bên Đã Khóa & Bảo Vệ Phân Quyền Mở Khóa (`messaging_service.ts`, `ChatThreadPane.tsx`, `MessagesCenterView.tsx`, `SellerMessagesTab.tsx`, `QuickChatWidget.tsx`, VI/EN) (30/11/2026)
+- **Nguyên nhân gốc rễ (Root Cause)**:
+  - Người mua (`/messages`, `QuickChatWidget`) và Gian hàng (`/seller#/messages`) đã có nút Chặn/Khóa hội thoại (`POST /api/messages/conversations/:id/block`), nhưng sau khi khóa lại không có nút Mở khóa và không thể tự mở lại do 3 điểm: (1) `unblockConversation` trong `messaging_service.ts` chặn `403 ADMIN_REQUIRED` cho mọi non-Admin; (2) `ChatThreadPane.tsx` chỉ hiện nút `<Unlock />` khi `viewerRole === 'ADMIN'` và thanh thông báo khóa bên dưới không có nút Mở khóa; (3) `MessagesCenterView.tsx`, `SellerMessagesTab.tsx`, `QuickChatWidget.tsx` chưa truyền prop `onUnblockConversation={thread.unblockThread}`.
+- **Giải pháp áp dụng (Solution)**:
+  1. *Backend phân quyền an toàn (`functions/services/messaging_service.ts`)*:
+     - Ghi thêm `blocked_by_id` khi khóa phòng; mở rộng `unblockConversation` cho phép bên `BUYER`/`SELLER` **đã trực tiếp khóa phòng** (`conv.blocked_by_role === actor.role` sau `assertConversationAccess`) tự mở khóa lại (`200`, `status = 'OPEN'`).
+     - Chặn cứng `HTTP 403`: `ADMIN_LOCK_CANNOT_BE_SELF_UNBLOCKED` nếu phòng do Quản trị viên khóa (`blocked_by_role === 'ADMIN'`), và `ONLY_BLOCKER_CAN_UNBLOCK` nếu đối phương tìm cách mở khóa hộ; Admin có quyền `canBlockUnblock` vẫn mở khóa được mọi phòng kèm Security Audit Log.
+  2. *Giao diện 3 cổng & Song ngữ VI/EN (`ChatThreadPane.tsx`, `MessagesCenterView.tsx`, `SellerMessagesTab.tsx`, `QuickChatWidget.tsx`, `vi.json`, `en.json`)*:
+     - Truyền `onUnblockConversation={thread.unblockThread}` trên cả 3 cổng Buyer/Widget/Seller.
+     - Hiện nút **Mở khóa phòng** (`Unlock`) ở cả thanh tiêu đề lẫn **nút xanh nổi bật ngay trong khung thông báo khóa phía dưới** khi `canViewerUnblock` hợp lệ; khi bị Admin hoặc đối phương khóa thì hiển thị đúng thông báo giải thích song ngữ (`messaging.blockedByAdminNotice`, `messaging.blockedByPartnerNotice`).
+  3. *Kiểm thử hồi quy (`scripts/tests/test_messaging_platform.ts`)*: Thêm Test #21 kiểm tra đủ 6 kịch bản khóa/mở khóa (`BUYER`, `SELLER`, `ADMIN` khóa & kiểm tra prop UI 4 tệp).
+- **Kiểm thử & Đo lường thực tế (đo từ `docs/*.log`)**:
+  - `npm test` (`docs/test_full_check.log`, `16.261` B): **`exit 0` — 12/12 suite PASS** (`test:messaging 21/21 PASS`, `test:daily-billing 27/27 PASS`, `test:e2e-wrangler-messages 14/14 PASS`).
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.541` B): **`45/45 PASSED`**.
+  - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B): **`TOTAL_VIOLATIONS=0`, `RULE10_DONE`**.
+  - `docs/tsc_full_check.log` (`254.683` B LF — `homepage_exit=0` + `full_tsc_exit=2`): tổng `1.652` lỗi cũ (**`0` lỗi mới**).
+  - `npm run build` (`docs/build_success.log`, `21.702` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `dist/_worker.js 7.30 MB`, `dist/ 69.81 MB`).
+
 ### 514. Vá Nốt 4 Nhóm Sau #513 (HTTP `403` Cho 3 Route AI/Upload Homepage, Script Rule 10 Độc Lập `.git`, Migration `0062` `members.admin_scopes` + Parse JSON Fail-Closed, Khóa Lock 2 Chiều Global↔Scoped & Đính Chính Số Call Site `#513`) (30/11/2026)
 - **Bối cảnh & Yêu cầu**:
   - Khắc phục triệt để 4 nhóm nhỏ còn lại sau kiểm toán `#513` (`d894874`), giữ lựa chọn **(1)** của Chủ web (duy trì allowlist 22 scope vận hành cho `ADMIN` thường + mở cơ chế cấp riêng qua `members.admin_scopes` + chặn `403` các scope đặc quyền/mới). Đợt này **không thêm chuỗi UI mới**.
@@ -349,30 +367,5 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 - **Kiểm thử & Đo lường thực tế**:
   - Post-grep `mall.topNav.(marketplace|editionDesc|mainSiteUnaffected|mallHomepage)` trong `src/`: **`0` vị trí còn sót**.
   - `npm test` (`docs/test_full_check.log`): **`325/325 PASS`**, `npm run check:i18n` (`docs/i18n_full_check.log`): **`32/32 PASSED`**, `tsc` (`docs/tsc_full_check.log`): `homepage_exit=0` & tổng `1.675` lỗi (`0` lỗi mới), Rule 10 (`docs/rule10_scan.log`): `TOTAL_VIOLATIONS=0`, `npm run build` (`docs/build_success.log`): Lean Guard Pre `5/5` + Post `4/4 PASS`.
-
-### 495. Vá Triệt Để Lỗi Đơ Trình Duyệt Kênh Người Bán (`/seller`), Sửa Lỗi `{COUNT}`/Ảnh 404/SW v11/SSR `/gian-hang/*`, Xây Dựng Storefront Studio (`0054`) & Nâng Cấp Giao Diện Gian Hàng Chuẩn Shopee Mall (`PublicStoreView`) (28/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Triển khai trọn vẹn 4 lát cắt theo kế hoạch đã duyệt (`ke_hoach_sua_treo_seller_va_nang_cap_gian_hang_28_11.md`): khắc phục dứt điểm lỗi bấm vào `/seller` không tải được dữ liệu & gây đơ trình duyệt, xử lý toàn bộ lỗi trên trang `/gian-hang/:slug` (`{COUNT}`, thương hiệu cũ `CodeGame.Shop`, icon 404), bổ sung Studio trang trí gian hàng trong `/seller#/settings` và nâng cấp toàn diện giao diện `PublicStoreView.tsx` chuẩn flagship Shopee Mall song ngữ 100% VI/EN.
-- **Nguyên nhân gốc rễ (Root Cause)**:
-  - **Vòng lặp Mount–Unmount gây treo `/seller`**: `SellerPortalApp.tsx` cũ gắn `<SellerCenterView>` bên trong `<SellerOnboardingLanding>` khi `isApprovedWorkspace === false`; khi `GET /api/seller` trả `has_seller: true`, chuyển nhánh JSX gỡ bỏ bản thể #1 và gắn mới bản thể #2 (`loading = true, sellerData = null`), kích hoạt `onPortalContextChange({ hasSeller: false })` làm sập lại `isApprovedWorkspace = false` trong vòng lặp vô hạn 20–30 FPS. Kèm lỗi phụ dội vòng đa tab `WALLET_UPDATED` trong `App.tsx`.
-  - **Lỗi trên `/gian-hang/:slug`**: `UniversalMallView.tsx:2791` dùng Proxy `t.mall?.breadcrumb?.store` thiếu biến `{ count }` → hiển thị `{COUNT}`; `sw.js` (`v10`) pre-cache tĩnh `'/'` & `'/logo.png'`; `_worker.ts` chưa chạy SSR thương hiệu + SEO cho `/gian-hang/*`; và sản phẩm số thiếu fallback khi ảnh icon 404.
-- **Giải pháp áp dụng (Solution)**:
-  1. *Lát cắt 1 — Chống treo `/seller`, chống dội vòng đa tab, sửa `{COUNT}`, SW v11 & SSR `/gian-hang/*` (`SellerPortalApp.tsx`, `SellerCenterView.tsx`, `App.tsx`, `UniversalMallView.tsx`, `public/sw.js`, `functions/_worker.ts`)*:
-     - Chuyển `SellerPortalApp.tsx` sang **Single-Source Bootstrap**: gọi duy nhất 1 lần `GET /api/seller` theo chuỗi nguyên thủy `currentUserId` (`AbortController`, timeout 10s, xử lý tường minh `404` cho thành viên chưa mở shop và `401` hết phiên), hiển thị khung skeleton sạch khi đang tải và truyền `initialBootstrap={sellerSnapshot}` xuống `SellerCenterView.tsx` (kèm chốt chặn không ghi đè `hasSeller` khi đang loading).
-     - Chuyển `handleUpdateUser` trong `App.tsx` sang `options?: { broadcast?: boolean }` (các listener bị động truyền `{ broadcast: false }`, loại bỏ echo loop đa tab).
-     - Đổi breadcrumb sang `t('mall.breadcrumb.partnerStore')` (xóa sạch `{COUNT}`), nâng `public/sw.js` lên `codegame-pwa-v11` (gỡ pre-cache `'/'`, `'/manifest.json'`, `'/logo.png'`), thêm `/gian-hang/*` & `/en/gian-hang/*` vào SSR động trong `functions/_worker.ts` (tiêm `<title>` tên gian hàng + `window.__WCG_BRAND__`).
-  2. *Lát cắt 2 — D1 Migration `0054`, Mở rộng API Seller/Store & Studio Trang Trí Gian Hàng (`d1_service.ts`, `api/seller/index.ts`, `api/stores/[slug]/index.ts`, `api/stores/[slug]/products.ts`, `storefrontThemes.ts`, `SellerStorefrontStudio.tsx`, `SellerCenterView.tsx`)*:
-     - Thêm migration `0054_seller_storefront_branding_v1` (`banner_preset`, `pinned_notice` trên bảng `sellers`) kèm chốt kiểm `pragma_table_info('sellers')` trong `ensureMarketplaceSchema` chống lỗi cold-isolate.
-     - Mở rộng `PUT /api/seller` hỗ trợ đổi tên shop, `avatar_url`, `cover_url` (`sanitizeMediaUrl`), `banner_preset` (6 mẫu chủ đề), `pinned_notice`, mô tả, giờ hỗ trợ, SĐT, chính sách bảo hành/hoàn tiền và tự tăng `CatalogEpoch`; mở rộng `GET /api/stores/:slug` & `/products` trả `total_products`, `completed_orders_count`, `sold_count`, `banner_preset`, `pinned_notice`, `has_stock` cho cả hàng số và vật lý.
-     - Xây dựng `SellerStorefrontStudio.tsx` trong `/seller#/settings` (6 chủ đề bìa Shopee Mall, `ImageUploadInput` nén WebP 0ms cho Logo & Ảnh bìa, khung **Live Storefront Header Preview** dính cuộn) và nâng cấp Tab Tổng Quan Dashboard (4 thẻ KPI chuẩn `formatCore()` + Checklist mức độ sẵn sàng gian hàng).
-  3. *Lát cắt 3 & 4 — Đại Tu Giao Diện Gian Hàng `PublicStoreView.tsx`, Đồng Bộ Song Ngữ & Khóa Hồi Quy (`PublicStoreView.tsx`, `vi.json`, `en.json`, `check-hardcoded-i18n.cjs`, `test_seller_portal_standalone.ts`)*:
-     - Thiết kế lại toàn bộ `PublicStoreView.tsx` theo chuẩn flagship Shopee Mall & Modern Web Guidance: Hero Cover Banner + Avatar/Monogram + huy hiệu Đối Tác/VietQR/Đang Mở Bán + Sao Chép Link & Modal Mã QR Shop + Thanh 6 Chỉ Số Tin Cậy trực tiếp + Khung Thông Báo Ghim + Thanh 3 Trụ Cột Bảo Vệ Người Mua + Thanh Tab WCAG `role="tablist"` 1 dòng có gạch chân `3px` + Bộ lọc Tìm kiếm / Chip tựa game / Chỉ hiện còn hàng / Sắp xếp + Thẻ sản phẩm `<article>` (`content-visibility: auto`, fallback monogram khi ảnh 404, đơn vị tiền `formatCore(..., language)`).
-     - Đồng bộ đối xứng từ điển `vi.json` & `en.json` lên **`2.916 / 2.916`** khóa lá (`0` lệch), thêm `PublicStoreView.tsx` & `SellerStorefrontStudio.tsx` vào `IN_SCOPE_UI_FILES` (`32` tệp) và mở rộng `test_seller_portal_standalone.ts` lên **`39/39 PASS`**.
-- **Kiểm thử & Đo lường thực tế**:
-  - `npm test` (`docs/test_full_check.log`): **`325/325 PASS`** (`8` bộ test, `0` lỗi).
-  - `npm run check:i18n` (`docs/i18n_full_check.log`): **`32/32 PASSED`** (`0` chuỗi tiếng Việt ghi cứng). Quét toàn sàn `--all` trên `127` `.tsx` (`docs/check_hardcoded_i18n_all.log`): **`2.872`** (giảm `-20` so với `2.892` ở `bf678b3`).
-  - `tsc` (`docs/tsc_full_check.log`): `homepage_exit=0`, `tsconfig.json` tổng **`1.675` lỗi** (giảm `-3` so với `1.678` ở `bf678b3`, `0` lỗi mới, `TS6133=459`). Rule 10 (`docs/rule10_scan.log`): `TOTAL_VIOLATIONS=0`.
-  - `npm run build` (`docs/build_success.log`): Thành công, Lean Guard Pre `5/5` + Post `4/4 PASS` (`SellerPortalApp 255.40 kB / 50.14 kB gzip`, `UniversalMallView 432.28 kB / 101.06 kB gzip`, `AdminApp 568.94 KB < 600 KB`, `_worker.js 6.95 MB <= 10.00 MB`, `dist/ 69.18 MB <= 85.00 MB`).
-  - Kiểm thử trình duyệt thực tế (`1366×768`) trên Cloudflare Edge Worker + SQLite D1 cục bộ: `/seller` sau đăng nhập & reload soak 4 giây chỉ gọi đúng **`1` request `GET /api/seller`** (`0` lặp, `0` đơ, `0px` tràn ngang, `0` lỗi console); lưu Studio `PUT /api/seller` HTTP `200` (`shopee_flame` + thông báo ghim) đồng bộ tức thì sang `/gian-hang/demo-flagship-shop` & `/en/gian-hang/demo-flagship-shop` với `0` `{COUNT}`, `0` `CodeGame.Shop`, `0` ảnh vỡ (`brokenImagesCount=0`), `0` lỗi JS console và `0px` tràn ngang.
 
 ## [2026-11-26]
