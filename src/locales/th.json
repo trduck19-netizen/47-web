@@ -115,7 +115,6 @@
     "payViaVietQR": "โอนเงิน QR",
     "balance": "ยอดคงเหลือ",
     "priceTotal": "ยอดรวมที่ต้องชำระ",
-    "freeShipping": "ส่งฟรีทั่วประเทศ",
     "confirmOrder": "ยืนยันการสั่งซื้อ",
     "processing": "กำลังดำเนินการ...",
     "orderSuccessTitle": "สั่งซื้อสำเร็จ!",
@@ -125,7 +124,8 @@
     "copy": "คัดลอก",
     "copied": "คัดลอกแล้ว",
     "viewOrders": "เปิดคลังรหัสของฉัน",
-    "close": "ปิด"
+    "close": "ปิด",
+    "zeroShipping": "ส่งฟรีทั่วประเทศ"
   },
   "orders": {
     "title": "คำสั่งซื้อและคลังโค้ด",

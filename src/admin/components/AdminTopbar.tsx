@@ -94,7 +94,7 @@ const tabTitlesEn: Record<string, { title: string; subtitle: string }> = {
   'security-logs': { title: 'Security Audit Logs', subtitle: 'Immutable tamper-proof logs of administrative actions' },
   profile: { title: 'Admin Account & Security', subtitle: 'Update personal credentials, password, and two-factor auth' },
   translations: { title: 'Translations & i18n Management', subtitle: 'Manage multilingual localized keys (Vietnamese & English)' },
-  vouchers: { title: 'Vouchers & Shipping Discounts', subtitle: 'Shopee-style multi-tier discounts & freeship management' },
+  vouchers: { title: 'Platform & Shop Vouchers', subtitle: 'Digital-first two-tier platform & moderated shop vouchers' },
   'first-purchase': { title: 'First Purchase Offers', subtitle: 'Welcome discounts and bonuses for newly registered users' },
 };
 

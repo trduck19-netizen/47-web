@@ -2,13 +2,12 @@ import React, { useState, useEffect } from 'react';
 import {
   X,
   Ticket,
-  Truck,
+  Store,
+  Zap,
   Check,
   AlertCircle,
-  HelpCircle,
-  ChevronRight,
   Sparkles,
-  Info,
+  Copy,
 } from 'lucide-react';
 import {
   voucherService,
@@ -16,154 +15,308 @@ import {
   VoucherStackingResult,
 } from '../../services/voucherService';
 import { formatCurrency } from '../../utils/formatUtils';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface ShopeeCouponModalProps {
   isOpen: boolean;
   onClose: () => void;
   productTotal: number;
-  shippingFee: number;
-  isPhysical: boolean;
-  initialFreeship?: VoucherItem | null;
-  initialDiscount?: VoucherItem | null;
-  onApply: (freeship: VoucherItem | null, discount: VoucherItem | null) => void;
+  shippingFee?: number;
+  isPhysical?: boolean;
+  sellerId?: string;
+  initialPlatformVoucher?: VoucherItem | null;
+  initialShopVoucher?: VoucherItem | null;
+  onApply: (platformVoucher: VoucherItem | null, shopVoucher: VoucherItem | null) => void;
 }
 
 export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
   isOpen,
   onClose,
   productTotal,
-  shippingFee,
-  isPhysical,
-  initialFreeship = null,
-  initialDiscount = null,
+  shippingFee = 0,
+  isPhysical = false,
+  sellerId,
+  initialPlatformVoucher = null,
+  initialShopVoucher = null,
   onApply,
 }) => {
-  const [activeTab, setActiveTab] = useState<'freeship' | 'discount'>('freeship');
-  const [selectedFreeship, setSelectedFreeship] = useState<VoucherItem | null>(initialFreeship);
-  const [selectedDiscount, setSelectedDiscount] = useState<VoucherItem | null>(initialDiscount);
+  const { t, language } = useLanguage();
+  const [activeTab, setActiveTab] = useState<'platform' | 'shop'>('platform');
+  const [selectedPlatform, setSelectedPlatform] = useState<VoucherItem | null>(initialPlatformVoucher);
+  const [selectedShop, setSelectedShop] = useState<VoucherItem | null>(initialShopVoucher);
   const [manualCode, setManualCode] = useState('');
   const [inputError, setInputError] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [, setSyncTick] = useState(0);
 
-  // Sync initial
   useEffect(() => {
     if (isOpen) {
-      setSelectedFreeship(initialFreeship || null);
-      setSelectedDiscount(initialDiscount || null);
+      setSelectedPlatform(initialPlatformVoucher || null);
+      setSelectedShop(initialShopVoucher || null);
       setManualCode('');
       setInputError(null);
+      setActiveTab('platform');
+      voucherService
+        .fetchVouchersFromApi({ activeOnly: true, includeShop: true })
+        .then(() => setSyncTick((x) => x + 1))
+        .catch(() => {});
     }
-  }, [isOpen, initialFreeship, initialDiscount]);
+  }, [isOpen, initialPlatformVoucher, initialShopVoucher]);
 
   if (!isOpen) return null;
 
-  const { freeshipVouchers, discountVouchers } = voucherService.evaluateVouchers({
+  const { platformVouchers, shopVouchers } = voucherService.evaluateVouchers({
     productTotal,
-    shippingFee,
     isPhysical,
+    sellerId,
   });
 
   const stackingPreview: VoucherStackingResult = voucherService.calculateStacking({
     productTotal,
     shippingFee,
-    freeshipVoucher: selectedFreeship,
-    discountVoucher: selectedDiscount,
+    platformVoucher: selectedPlatform,
+    shopVoucher: selectedShop,
   });
 
   const handleApplyManualCode = () => {
     setInputError(null);
     if (!manualCode.trim()) {
-      setInputError('Vui lòng nhập mã giảm giá');
+      setInputError(t('voucherHub.errEmpty'));
       return;
     }
 
     const found = voucherService.getByCode(manualCode);
     if (!found) {
-      setInputError('Mã giảm giá không tồn tại hoặc đã hết hạn');
+      setInputError(t('voucherHub.errNotFound'));
       return;
     }
 
-    // Check scope
     if (found.scopeType === 'physical_only' && !isPhysical) {
-      setInputError('Mã này chỉ áp dụng cho đơn hàng vật lý');
+      setInputError(t('voucherHub.errPhysicalOnly'));
       return;
     }
     if (found.scopeType === 'digital_only' && isPhysical) {
-      setInputError('Mã này chỉ áp dụng cho sản phẩm kỹ thuật số / game code');
+      setInputError(t('voucherHub.errDigitalOnly'));
       return;
     }
-
-    // Check min order
     if (productTotal < found.minOrderValue) {
-      setInputError(`Đơn hàng chưa đạt mức tối thiểu ${formatCurrency(found.minOrderValue)}`);
+      setInputError(t('voucherHub.errMinOrder', { amount: formatCurrency(found.minOrderValue) }));
       return;
     }
 
-    if (found.voucherType === 'freeship') {
-      setSelectedFreeship(found);
-      setActiveTab('freeship');
+    if (found.voucherType === 'shop') {
+      setSelectedShop(found);
+      setActiveTab('shop');
     } else {
-      setSelectedDiscount(found);
-      setActiveTab('discount');
+      setSelectedPlatform(found);
+      setActiveTab('platform');
     }
     setManualCode('');
   };
 
-  const handleToggleFreeship = (v: VoucherItem) => {
-    if (selectedFreeship?.id === v.id) {
-      setSelectedFreeship(null);
-    } else {
-      setSelectedFreeship(v);
+  const handleCopyCode = (code: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(code).catch(() => {});
     }
+    setCopiedCode(code);
+    setTimeout(() => setCopiedCode(null), 1500);
   };
 
-  const handleToggleDiscount = (v: VoucherItem) => {
-    if (selectedDiscount?.id === v.id) {
-      setSelectedDiscount(null);
-    } else {
-      setSelectedDiscount(v);
-    }
-  };
+  const renderVoucherCard = (
+    item: { voucher: VoucherItem; eligible: boolean; diffNeeded: number },
+    tier: 'platform' | 'shop'
+  ) => {
+    const { voucher, eligible, diffNeeded } = item;
+    const isSelected =
+      tier === 'platform' ? selectedPlatform?.id === voucher.id : selectedShop?.id === voucher.id;
+    const toggle = () => {
+      if (!eligible) return;
+      if (tier === 'platform') {
+        setSelectedPlatform(isSelected ? null : voucher);
+      } else {
+        setSelectedShop(isSelected ? null : voucher);
+      }
+    };
 
-  const handleConfirm = () => {
-    onApply(selectedFreeship, selectedDiscount);
-    onClose();
+    const gradientClass =
+      tier === 'platform'
+        ? 'from-[#ee4d2d] to-orange-600'
+        : 'from-indigo-600 to-violet-700';
+
+    const selectedRingClass =
+      tier === 'platform'
+        ? 'bg-orange-50/40 dark:bg-orange-950/30 border-[#ee4d2d] shadow-md ring-1 ring-[#ee4d2d]'
+        : 'bg-indigo-50/40 dark:bg-indigo-950/30 border-indigo-500 shadow-md ring-1 ring-indigo-500';
+
+    const usagePct =
+      voucher.totalUsage > 0
+        ? Math.min(100, Math.round(((voucher.usedCount || 0) / voucher.totalUsage) * 100))
+        : 0;
+
+    return (
+      <div
+        key={voucher.id}
+        onClick={toggle}
+        className={`relative rounded-xl border transition-all overflow-hidden flex ${
+          !eligible
+            ? 'opacity-65 bg-slate-100 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 cursor-not-allowed'
+            : isSelected
+              ? `${selectedRingClass} cursor-pointer`
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-orange-300 dark:hover:border-orange-700 cursor-pointer'
+        }`}
+      >
+        {/* Left Coupon Notch */}
+        <div
+          className={`w-24 sm:w-28 p-3 bg-gradient-to-br ${gradientClass} text-white flex flex-col items-center justify-center text-center shrink-0 border-r border-dashed border-white/40`}
+        >
+          {tier === 'platform' ? (
+            <Zap className="w-5 h-5 mb-1" />
+          ) : (
+            <Store className="w-5 h-5 mb-1" />
+          )}
+          <span className="text-[10px] uppercase font-bold tracking-wider leading-tight">
+            {voucher.badgeText || (tier === 'platform' ? t('voucherHub.scopeDigital') : 'SHOP')}
+          </span>
+          <span className="text-xs font-extrabold mt-1">
+            {voucher.discountType === 'fixed'
+              ? formatCurrency(voucher.discountValue)
+              : t('voucherHub.offPercent', { val: voucher.discountValue })}
+          </span>
+        </div>
+
+        {/* Right Coupon Info */}
+        <div className="flex-1 p-3 flex flex-col justify-between min-w-0">
+          <div>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white leading-tight truncate">
+                  {voucher.title}
+                </h4>
+                {voucher.sellerName && (
+                  <p className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 truncate mt-0.5">
+                    {voucher.sellerName}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={(e) => handleCopyCode(voucher.code, e)}
+                  className="p-1 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer"
+                  title={voucher.code}
+                >
+                  {copiedCode === voucher.code ? (
+                    <Check className="w-3 h-3 text-emerald-500" />
+                  ) : (
+                    <Copy className="w-3 h-3" />
+                  )}
+                </button>
+                <div
+                  className={`w-5 h-5 rounded-full flex items-center justify-center border ${
+                    isSelected
+                      ? tier === 'platform'
+                        ? 'bg-[#ee4d2d] border-[#ee4d2d] text-white'
+                        : 'bg-indigo-600 border-indigo-600 text-white'
+                      : 'border-slate-300 dark:border-slate-700'
+                  }`}
+                >
+                  {isSelected && <Check className="w-3 h-3" />}
+                </div>
+              </div>
+            </div>
+
+            {voucher.description && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
+                {voucher.description}
+              </p>
+            )}
+
+            <div className="flex items-center gap-2 flex-wrap mt-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+              <span>
+                {voucher.minOrderValue > 0
+                  ? t('voucherHub.minOrder', { amount: formatCurrency(voucher.minOrderValue) })
+                  : t('voucherHub.noMinOrder')}
+              </span>
+              {voucher.discountType === 'percent' && voucher.maxDiscount && (
+                <span>• {t('voucherHub.maxCap', { amount: formatCurrency(voucher.maxDiscount) })}</span>
+              )}
+              {voucher.endDate && (
+                <span>
+                  •{' '}
+                  {t('voucherHub.expiryLabel', {
+                    date: new Date(voucher.endDate).toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN'),
+                  })}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
+            {eligible ? (
+              <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                <Sparkles className="w-3 h-3 shrink-0" />
+                <span>{t('voucherHub.eligibleBadge')}</span>
+              </span>
+            ) : (
+              <span className="text-[11px] font-medium text-rose-500">
+                {t('voucherHub.buyMoreNeeded', { amount: formatCurrency(diffNeeded) })}
+              </span>
+            )}
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-[10px] text-slate-400">
+                {t('voucherHub.usedProgress', { used: voucher.usedCount, limit: voucher.totalUsage })} ({usagePct}%)
+              </span>
+              <code className="text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                {voucher.code}
+              </code>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
+    <div
+      className="fixed inset-0 z-[150] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm animate-fadeIn"
+      onClick={onClose}
+    >
       <div
         className="relative w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-gradient-to-r from-orange-500 to-[#ee4d2d] text-white">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white shrink-0">
               <Ticket className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="font-bold text-base sm:text-lg leading-tight">Shopee Voucher Đa Tầng</h3>
-              <p className="text-xs text-white/80">Áp dụng đồng thời 1 Mã Vận Chuyển + 1 Mã Giảm Giá</p>
+            <div className="min-w-0">
+              <h3 className="font-bold text-base sm:text-lg leading-tight truncate">{t('voucherHub.title')}</h3>
+              <p className="text-xs text-white/85 truncate">{t('voucherHub.subtitle')}</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+            aria-label={t('voucherHub.cancelBtn')}
+            className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Input Mã Thủ Công */}
+        {/* Manual Code Input */}
         <div className="p-4 bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
           <div className="flex gap-2">
             <div className="relative flex-1">
               <input
                 type="text"
-                placeholder="Nhập mã giảm giá (ví dụ: FREESHIP30K, SAN20K...)"
+                placeholder={t('voucherHub.inputPlaceholder')}
                 value={manualCode}
                 onChange={(e) => {
-                  setManualCode(e.target.value);
+                  setManualCode(e.target.value.toUpperCase());
                   setInputError(null);
                 }}
                 onKeyDown={(e) => e.key === 'Enter' && handleApplyManualCode()}
@@ -171,240 +324,115 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
               />
             </div>
             <button
+              type="button"
               onClick={handleApplyManualCode}
               disabled={!manualCode.trim()}
-              className="px-4 py-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] disabled:opacity-50 text-white text-xs sm:text-sm font-semibold transition-all shrink-0"
+              className="px-4 py-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] disabled:opacity-50 text-white text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer"
             >
-              Áp Dụng
+              {t('voucherHub.applyBtn')}
             </button>
           </div>
           {inputError && (
             <div className="mt-2 text-xs text-rose-500 flex items-center gap-1.5 animate-fadeIn">
-              <AlertCircle className="w-3.5 h-3.5" /> {inputError}
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>{inputError}</span>
             </div>
           )}
         </div>
 
-        {/* Tab Switcher: Freeship vs Discount */}
+        {/* Two-Tier Tabs: Tab 1 (Default) Platform & Digital Deals -> Tab 2 Shop Vouchers */}
         <div className="grid grid-cols-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <button
-            onClick={() => setActiveTab('freeship')}
-            className={`py-3 px-4 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-all ${
-              activeTab === 'freeship'
-                ? 'border-[#00bfa5] text-[#00bfa5] bg-emerald-50/50 dark:bg-emerald-950/20'
-                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900'
+            type="button"
+            onClick={() => setActiveTab('platform')}
+            className={`py-3 px-3 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 border-b-2 transition-all cursor-pointer ${
+              activeTab === 'platform'
+                ? 'border-[#ee4d2d] text-[#ee4d2d] bg-orange-50/50 dark:bg-orange-950/20'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
-            <Truck className="w-4 h-4" />
-            <span>Mã Vận Chuyển {selectedFreeship ? '✓' : ''}</span>
+            <Zap className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t('voucherHub.tabPlatform')}</span>
+            {selectedPlatform && <Check className="w-3.5 h-3.5 shrink-0" />}
           </button>
 
           <button
-            onClick={() => setActiveTab('discount')}
-            className={`py-3 px-4 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-all ${
-              activeTab === 'discount'
-                ? 'border-[#ee4d2d] text-[#ee4d2d] bg-orange-50/50 dark:bg-orange-950/20'
-                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900'
+            type="button"
+            onClick={() => setActiveTab('shop')}
+            className={`py-3 px-3 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 border-b-2 transition-all cursor-pointer ${
+              activeTab === 'shop'
+                ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-indigo-50/50 dark:bg-indigo-950/20'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
-            <Ticket className="w-4 h-4" />
-            <span>Mã Giảm Giá {selectedDiscount ? '✓' : ''}</span>
+            <Store className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t('voucherHub.tabShop')}</span>
+            {selectedShop && <Check className="w-3.5 h-3.5 shrink-0" />}
           </button>
         </div>
 
-        {/* Voucher List Content */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-100/60 dark:bg-slate-950">
-          {activeTab === 'freeship' ? (
-            !isPhysical ? (
+        {/* Voucher List */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-100/60 dark:bg-slate-950 min-h-[220px]">
+          {activeTab === 'platform' ? (
+            platformVouchers.length === 0 ? (
               <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-800">
-                <Truck className="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto mb-2" />
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  Đơn hàng kỹ thuật số nhận mã tức thì
-                </p>
-                <p className="text-xs text-slate-500 mt-1">
-                  Mã miễn phí vận chuyển chỉ áp dụng cho đơn hàng vật lý giao qua GHTK, GHN, Viettel Post.
+                <Ticket className="w-9 h-9 text-slate-300 dark:text-slate-700 mx-auto mb-2" />
+                <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400">
+                  {t('voucherHub.emptyPlatform')}
                 </p>
               </div>
-            ) : freeshipVouchers.length === 0 ? (
-              <div className="p-8 text-center text-slate-500">Hiện không có mã vận chuyển khả dụng.</div>
             ) : (
-              freeshipVouchers.map(({ voucher, eligible, diffNeeded }) => {
-                const isSelected = selectedFreeship?.id === voucher.id;
-                return (
-                  <div
-                    key={voucher.id}
-                    onClick={() => eligible && handleToggleFreeship(voucher)}
-                    className={`relative rounded-xl border transition-all overflow-hidden flex ${
-                      !eligible
-                        ? 'opacity-60 bg-slate-100 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 cursor-not-allowed'
-                        : isSelected
-                        ? 'bg-emerald-50/30 dark:bg-emerald-950/30 border-emerald-500 shadow-md ring-1 ring-emerald-500 cursor-pointer'
-                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-emerald-300 cursor-pointer'
-                    }`}
-                  >
-                    {/* Left Coupon Notch */}
-                    <div className="w-24 sm:w-28 p-3 bg-gradient-to-br from-[#00bfa5] to-teal-700 text-white flex flex-col items-center justify-center text-center shrink-0 border-r border-dashed border-white/40">
-                      <Truck className="w-6 h-6 mb-1" />
-                      <span className="text-[10px] uppercase font-bold tracking-wider leading-tight">
-                        {voucher.badgeText || 'Freeship'}
-                      </span>
-                      <span className="text-xs font-extrabold mt-1">
-                        {voucher.discountType === 'fixed'
-                          ? formatCurrency(voucher.discountValue)
-                          : `${voucher.discountValue}%`}
-                      </span>
-                    </div>
-
-                    {/* Right Coupon Info */}
-                    <div className="flex-1 p-3 flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">
-                            {voucher.title}
-                          </h4>
-                          {/* Selection indicator */}
-                          <div
-                            className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-all ${
-                              isSelected
-                                ? 'bg-emerald-500 border-emerald-500 text-white'
-                                : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800'
-                            }`}
-                          >
-                            {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                          </div>
-                        </div>
-
-                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                          {voucher.description}
-                        </p>
-                      </div>
-
-                      <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px]">
-                        {!eligible ? (
-                          <span className="text-rose-500 font-medium">
-                            Mua thêm {formatCurrency(diffNeeded)} để dùng mã
-                          </span>
-                        ) : (
-                          <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                            Đủ điều kiện áp dụng
-                          </span>
-                        )}
-                        <span className="text-slate-400 font-mono">Mã: {voucher.code}</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
+              platformVouchers.map((item) => renderVoucherCard(item, 'platform'))
             )
-          ) : discountVouchers.length === 0 ? (
-            <div className="p-8 text-center text-slate-500">Hiện không có mã giảm giá khả dụng.</div>
+          ) : shopVouchers.length === 0 ? (
+            <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-800">
+              <Store className="w-9 h-9 text-slate-300 dark:text-slate-700 mx-auto mb-2" />
+              <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400">
+                {t('voucherHub.emptyShop')}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-1">{t('voucherHub.emptyShopPhase1')}</p>
+            </div>
           ) : (
-            discountVouchers.map(({ voucher, eligible, diffNeeded }) => {
-              const isSelected = selectedDiscount?.id === voucher.id;
-              return (
-                <div
-                  key={voucher.id}
-                  onClick={() => eligible && handleToggleDiscount(voucher)}
-                  className={`relative rounded-xl border transition-all overflow-hidden flex ${
-                    !eligible
-                      ? 'opacity-60 bg-slate-100 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 cursor-not-allowed'
-                      : isSelected
-                      ? 'bg-orange-50/30 dark:bg-orange-950/30 border-[#ee4d2d] shadow-md ring-1 ring-[#ee4d2d] cursor-pointer'
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-orange-300 cursor-pointer'
-                  }`}
-                >
-                  {/* Left Coupon Notch */}
-                  <div
-                    className="w-24 sm:w-28 p-3 text-white flex flex-col items-center justify-center text-center shrink-0 border-r border-dashed border-white/40"
-                    style={{ backgroundColor: voucher.highlightColor || '#ee4d2d' }}
-                  >
-                    <Ticket className="w-6 h-6 mb-1" />
-                    <span className="text-[10px] uppercase font-bold tracking-wider leading-tight">
-                      {voucher.badgeText || 'Voucher'}
-                    </span>
-                    <span className="text-xs font-extrabold mt-1">
-                      {voucher.discountType === 'fixed'
-                        ? formatCurrency(voucher.discountValue)
-                        : `-${voucher.discountValue}%`}
-                    </span>
-                  </div>
-
-                  {/* Right Coupon Info */}
-                  <div className="flex-1 p-3 flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">
-                          {voucher.title}
-                        </h4>
-                        {/* Selection indicator */}
-                        <div
-                          className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-all ${
-                            isSelected
-                              ? 'bg-[#ee4d2d] border-[#ee4d2d] text-white'
-                              : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800'
-                          }`}
-                        >
-                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                        </div>
-                      </div>
-
-                      <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                        {voucher.description}
-                      </p>
-                    </div>
-
-                    <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px]">
-                      {!eligible ? (
-                        <span className="text-rose-500 font-medium">
-                          Mua thêm {formatCurrency(diffNeeded)} để dùng mã
-                        </span>
-                      ) : (
-                        <span className="text-orange-600 dark:text-orange-400 font-medium">
-                          Đủ điều kiện áp dụng
-                        </span>
-                      )}
-                      <span className="text-slate-400 font-mono">Mã: {voucher.code}</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })
+            shopVouchers.map((item) => renderVoucherCard(item, 'shop'))
           )}
         </div>
 
-        {/* Footer: Stacking Summary & Action Button */}
-        <div className="p-4 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="space-y-0.5 w-full sm:w-auto text-center sm:text-left">
-            <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-center sm:justify-start gap-1">
-              <span>Đã chọn:</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {selectedFreeship ? '1 Mã Vận Chuyển' : '0 Vận Chuyển'}
-              </span>
-              <span>+</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {selectedDiscount ? '1 Mã Giảm Giá' : '0 Giảm Giá'}
-              </span>
+        {/* Footer */}
+        <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs space-y-0.5">
+            <div className="text-slate-600 dark:text-slate-400">
+              {t('voucherHub.selectedLabel')}{' '}
+              <strong className="text-slate-900 dark:text-white">
+                {selectedPlatform ? t('voucherHub.summarySelectedPlatform') : t('voucherHub.summaryNoPlatform')}
+                {' + '}
+                {selectedShop ? t('voucherHub.summarySelectedShop') : t('voucherHub.summaryNoShop')}
+              </strong>
             </div>
-            <div className="text-sm">
-              <span className="text-slate-600 dark:text-slate-400">Tiết kiệm: </span>
-              <strong className="text-base text-[#ee4d2d]">
+            <div className="text-slate-600 dark:text-slate-400">
+              {t('voucherHub.savingsLabel')}{' '}
+              <strong className="text-[#ee4d2d] text-sm font-extrabold">
                 {formatCurrency(stackingPreview.totalSavings)}
               </strong>
             </div>
           </div>
 
-          <div className="flex gap-2 w-full sm:w-auto">
+          <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={onClose}
-              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors"
+              className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
-              Hủy
+              {t('voucherHub.cancelBtn')}
             </button>
             <button
-              onClick={handleConfirm}
-              className="flex-1 sm:flex-initial px-6 py-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white text-xs sm:text-sm font-bold shadow-md shadow-orange-500/20 transition-all"
+              type="button"
+              onClick={() => {
+                onApply(selectedPlatform, selectedShop);
+                onClose();
+              }}
+              className="px-5 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-[#ee4d2d] hover:opacity-95 text-white text-xs sm:text-sm font-bold shadow-md shadow-orange-500/25 cursor-pointer"
             >
-              Đồng Ý Dùng Voucher
+              {t('voucherHub.confirmBtn')}
             </button>
           </div>
         </div>

@@ -1,4 +1,24 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 498)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 499)
+
+### 499. Vá Lỗi Thật S1 (`total_products = 0` Ở `GET /api/stores/:slug`), Chuẩn Hóa Bằng Chứng E2E Wrangler, Gộp Log `tsc`, Đính Chính Báo Cáo & 2 Điểm UI Nhóm 4 — Commit `0fe1469` (`0fe1469301e465521847475d438e77c8e7e6f147`) (28/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Khắc phục triệt để toàn bộ 4 nhóm + 5 đính chính (C1–C5) từ kiểm chứng độc lập chuỗi `8f237d8` → `e147eaa` → `d68c338` → `055cc0a` → `0fe1469` (xoay vòng `#478`–`#479` sang `docs/archive/CHANGELOG_ARCHIVE_2026.md` để giữ đúng 20 mục `#480–#499`). Không phát sinh chuỗi UI mới; giữ nguyên cấu trúc song ngữ 35 tệp (`vi.json` == `en.json`, `3.091 / 3.091` khóa).
+- **Giải pháp áp dụng (Solution)**:
+  1. *Nhóm 1 — Lỗi thật S1 (`functions/api/stores/[slug]/index.ts`, `scripts/tests/test_multi_industry_seller_10_images.ts`)*:
+     - Sửa truy vấn `totalProdCount` tại `functions/api/stores/[slug]/index.ts:68-72` thêm alias `FROM seller_products sp` (`sp.seller_id`, `sp.status`, `sp.deleted_at`) khớp `COALESCE(sp.is_paused, 0) = 0` (trước đó lỗi `no such column: sp.is_paused` bị `.catch()` nuốt về `0`).
+     - Khóa hồi quy trong `test_multi_industry_seller_10_images.ts` bằng cách gọi trực tiếp handler `onRequestGet` với 2 sản phẩm đang bán + 1 sản phẩm tạm dừng → khẳng định `total_products === 2`.
+  2. *Nhóm 4 — 2 điểm sửa UI & C2/C4 (`src/admin/components/AdminSidebar.tsx`, `src/components/seller/sellerPortalTheme.ts`, `scripts/tests/test_seller_portal_standalone.ts`)*:
+     - `AdminSidebar.tsx`: mặc định thu gọn các nhóm chưa lưu trong `localStorage` nếu không chứa tab đang active (`typeof storedCollapsed === 'boolean' ? storedCollapsed : true`), đồng thời truyền `hasActiveItem` vào `toggleGroupCollapse(idx, hasActiveItem)`. *Lưu ý trung thực (C4):* nhóm chứa tab đang xem luôn mở; bấm tiêu đề nhóm đang active chỉ lưu trạng thái mong muốn cho lần chuyển tab khác.
+     - `sellerPortalTheme.ts`: export `ALL_SELLER_TABS` (C2) và bổ sung `vouchers: '#/vouchers'` vào `TAB_TO_HASH`, sửa triệt để lỗi tải lại mất tab Voucher Shop lẫn lỗi `TS2741` tại dòng `165`; khóa hồi quy toàn bộ 11 tab trong `test_seller_portal_standalone.ts`.
+  3. *Nhóm 2 & 3 — Bằng chứng E2E Wrangler, hợp nhất `docs/tsc_full_check.log` & làm sạch liên kết cục bộ (`scripts/tests/e2e_wrangler_10_images.mjs`, `package.json`, `docs/tsc_full_check.log`, `docs/e2e_wrangler_10_images.log`, xóa `docs/tsc_homepage_check.log`)*:
+     - Thêm `npm run test:e2e-wrangler` dựng `wrangler pages dev --port 8789 --local` trên SQLite D1 cô lập (duyệt shop trực tiếp qua `wrangler d1 execute --local` theo C5), chạy HTTP E2E thật qua Worker 10 ảnh WebP + chặn ảnh 11 (`MAX_10_IMAGES_EXCEEDED`) + `SHOP30K` (`180 - 30 = 150 Core`) + `GET /api/stores/:slug` (`total_products: 1`), lưu log tại `docs/e2e_wrangler_10_images.log`.
+     - Xóa tệp 0 byte `docs/tsc_homepage_check.log` và ghi gộp `tsconfig.homepage.json --noEmit --listFiles` + `tsconfig.json --noEmit` vào một tệp duy nhất `docs/tsc_full_check.log` theo `AGENTS.md` §14.
+     - Gỡ toàn bộ đường dẫn `local file URI` khỏi `CHANGELOG.md`, chuẩn hóa `industry_id` & `SHOP30K` và bổ sung chuỗi commit `8f237d8`, `e147eaa`, `d68c338`, `055cc0a`, `0fe1469`.
+- **Kiểm thử & Đo lường thực tế**:
+  - `npm test` (`docs/test_full_check.log`): **`343/343 PASS`** trên 9 bộ (gồm `test_multi_industry_seller_10_images`: **`18/18 PASS`**).
+  - `npm run test:e2e-wrangler` (`docs/e2e_wrangler_10_images.log`): **`26/26 PASS`** (26 dòng `^PASS |`) trên Wrangler local Worker + SQLite D1.
+  - `npm run check:i18n` (`docs/i18n_full_check.log`): **`35/35 PASSED`** (`0` chuỗi cứng); `tsc` (`docs/tsc_full_check.log`): `tsconfig.homepage.json` `exit=0` (`183` dòng), `tsconfig.json` `exit=2` tổng **`1.663` lỗi** (giảm `-1` nhờ vá `TS2741`, `TS6133=455`).
+  - `npm run build` (`docs/build_success.log`: `Injected Build ID: 055cc0a` theo hash cha; live `X-Build-Id: 0fe1469`) & `npm run check:lean` (`docs/lean_guard_check_success.log`): Pre `5/5` + Post `4/4 PASS`.
 
 ### 498. Tạm Tắt Cloudflare Turnstile Qua Cờ Môi Trường Để Phục Vụ Bot Kiểm Thử Toàn Diện — Commit `055cc0a` (28/11/2026)
 - **Bối cảnh & Yêu cầu**:

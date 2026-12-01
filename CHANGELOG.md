@@ -7,6 +7,26 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-12-01]
 
+### 519. Đợt 1 Hệ Thống Mã Giảm Giá 2 Tầng: Đưa Mã Sàn Lên D1, Dọn Sạch `freeship` & 4 Mã Mẫu Cũ, Tạo Sổ Cái `platform_voucher_ledger` & Migration `0065` (01/12/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Triển khai **Đợt 1** của kế hoạch 2 đợt đã duyệt (`ke_hoach_he_thong_ma_giam_gia_san_pham_so.md` v3): xóa bỏ hoàn toàn mã vận chuyển (`freeship`) và 4 mã mẫu tĩnh cũ, chuyển Admin & Web Khách sang lưu/đọc 100% Mã Sàn trên D1 (`vouchers`), ghi sổ cái trợ giá Sàn, chống race `per_user_limit`, và chuẩn hóa cấu trúc 2 tab (`Tab 1: Ưu Đãi Sàn & Sản Phẩm Số` + `Tab 2: Mã Gian Hàng`).
+- **Giải pháp áp dụng (Solution)**:
+  1. *Migration `0065_digital_voucher_ecosystem_v1` (`d1_service.ts`, `verify-and-apply-d1-migrations.mjs`, `schema.sql`, `migrate.ts`)*:
+     - Mở rộng `vouchers` (`title`, `description`, `scope_type`, `target_category`, `per_user_limit`, `badge_text`, `updated_at`), mở rộng `voucher_redemptions` (`voucher_id`, `slot_no` + `UNIQUE INDEX idx_vr_voucher_member_slot`), tạo bảng sổ cái trợ giá Sàn **`platform_voucher_ledger`**, và chuẩn bị cột DDL cho Đợt 2 (`seller_vouchers.admin_status` kèm grandfather các dòng cũ đang `is_active = 1` sang `APPROVED`, `seller_voucher_redemptions`, `seller_orders`/`seller_parent_orders`). Khóa mềm `is_active = 0` với `v_free_01..v_disc_02` (chỉ xóa khi `0` tham chiếu để bảo toàn lịch sử đối soát).
+  2. *Helper & Backend Mã Sàn (`functions/services/voucher_helper.ts`, `functions/api/vouchers/*`, `functions/api/orders/create.ts`, `functions/api/orders/create-qr.ts`)*:
+     - Tạo `validatePlatformVoucher` (tính `min_order_amount` trên **giá gốc trước khi trừ mã giảm**), `claimPlatformVoucherSlot` (atomic quota + chống race `UNIQUE(voucher_id, member_id, slot_no)`), và **`recordPlatformVoucherSubsidy`** ghi tường minh vào `platform_voucher_ledger`.
+     - Sửa `/api/vouchers` & `/api/vouchers/[id]` hỗ trợ đầy đủ trường mới và chặn tạo mã vận chuyển; tích hợp `validatePlatformVoucher` + `recordPlatformVoucherSubsidy` vào `orders/create.ts` & `orders/create-qr.ts`.
+  3. *Dọn sạch toàn repo & Giao diện Tab 1 (`src/services/voucherService.ts`, `src/admin/modules/VouchersModule.tsx`, `src/components/voucher/ShopeeCouponModal.tsx`, `UniversalMallView.tsx`, `ProductCheckoutModal.tsx`, `vi.json`, `en.json`, `th.json`, `glossary.json`)*:
+     - Xóa sạch `INITIAL_VOUCHERS` và toàn bộ từ khóa `freeship` trên 28+ file (kết quả `git grep -i freeship -- src/ functions/ schema.sql tests/` = `0`).
+     - Nối `VouchersModule.tsx` vào D1 API thật (`/api/vouchers` & `/api/vouchers/:id`) thay cho lưu RAM tạm; thiết kế `ShopeeCouponModal.tsx` song ngữ 100% VI/EN với Tab 1 mặc định **Ưu Đãi Sàn & Sản Phẩm Số** + Tab 2 **Mã Gian Hàng (Shop)**.
+- **Kiểm thử & Bằng chứng (đo trực tiếp từ `docs/*.log`)**:
+  - `npm test` (`docs/test_full_check.log`, `23.100` B): **`exit 0` — 15/15 suite PASS** (gồm `test:vouchers-p1` **`19/19 PASS`**).
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.584` B): **`46/46 PASSED`** (`0` chuỗi Việt cứng); `git grep -i freeship -- src/ functions/ schema.sql tests/`: **`0` kết quả**.
+  - `tsc` (`docs/tsc_full_check.log`, `255.689` B): `tsconfig.homepage.json` `exit=0`; `tsconfig.json` tổng **`1.644` lỗi** (`0` lỗi trên các file sửa).
+  - `npm run build` (`docs/build_success.log`, `22.140` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **`9` PASS, `0` warnings, `0` failures** (`AdminApp 571.29 KB`, `dist/_worker.js 7.41 MB`, `dist/ 70.00 MB`).
+  - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B): **`TOTAL_VIOLATIONS=0`, `RULE10_DONE`**.
+  - Kiểm thử trực quan trình duyệt trên `http://127.0.0.1:8798` (`1366×768`, VI & EN): Admin tạo `TESTDIGI25` -> reload giữ nguyên từ D1 -> Web Khách mở Tab 1 mặc định thấy `TESTDIGI25` (`0` mã Freeship) -> xóa sạch `TESTDIGI25` qua UI (`overflowPx = 0`, `0` ảnh vỡ, `0` lỗi JS console); bằng chứng `5` ảnh WebP (`131.4 KB` tổng) & log máy Antigravity (`28.948` B) lưu tại `docs/visual_evidence/voucher_phase1/`.
+
 ### 518. Tích Hợp 6 Mẫu Giao Diện Lễ Hội Thế Giới + `auto_holiday` (Opt-in Chủ Gian Hàng, Khung Thẻ Ngoài Sàn & Lịch Bật/Tắt Toàn Sàn Admin) — Migration `0064` (01/12/2026)
 - **Bối cảnh & Yêu cầu**:
   - Thực hiện kế hoạch đã duyệt ([`ke_hoach_them_6_mau_le_hoi_the_gioi.md`](file:///C:/Users/farm2/.gemini/antigravity/brain/c58a85f1-825d-41a8-9289-bc4c2394c6f8/ke_hoach_them_6_mau_le_hoi_the_gioi.md)): đưa **6 mẫu giao diện Lễ Hội Thế Giới** (`lunar_tet`, `christmas_winter`, `black_friday`, `halloween_night`, `valentine_love`, `new_year_gala`) và chế độ tự đổi theo lịch **`auto_holiday`** vào sàn chính thức theo 3 nguyên tắc: (1) Sàn Tổng (`/`) giữ nguyên bố cục, chỉ đổi **khung viền & huy hiệu nổi bật trên thẻ sản phẩm** của shop bật lễ hội; (2) Mặc định TẮT — chỉ bật khi chủ gian hàng chủ động opt-in (`holiday_opt_in = 1`); (3) Admin có bảng bật/tắt toàn bộ và hẹn khung thời gian tự động Bật → Tắt trong `/admin#/marketplace`.
@@ -369,25 +389,3 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.095` B): **`35/35 PASSED`** (`0` chuỗi cứng); `docs/rule10_scan.log` (`130` B): `TOTAL_VIOLATIONS=0`.
   - `tsc` (`docs/tsc_full_check.log`, `252.439` B pure LF): `tsconfig.homepage.json` `homepage_exit=0` (`HOMEPAGE_TSC_OK`); `tsconfig.json` `full_tsc_exit=2` tổng **`1.652` lỗi** (giảm `11` lỗi so với `1.663` ở `0fe1469`, `TS6133 = 455`).
   - `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): Pre `5/5` + Post `4/4 PASS` (`AdminApp 569.88 KB`, `_worker.js 7.05 MB`, `dist/ 69.36 MB`).
-
-### 499. Vá Lỗi Thật S1 (`total_products = 0` Ở `GET /api/stores/:slug`), Chuẩn Hóa Bằng Chứng E2E Wrangler, Gộp Log `tsc`, Đính Chính Báo Cáo & 2 Điểm UI Nhóm 4 — Commit `0fe1469` (`0fe1469301e465521847475d438e77c8e7e6f147`) (28/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Khắc phục triệt để toàn bộ 4 nhóm + 5 đính chính (C1–C5) từ kiểm chứng độc lập chuỗi `8f237d8` → `e147eaa` → `d68c338` → `055cc0a` → `0fe1469` (xoay vòng `#478`–`#479` sang `docs/archive/CHANGELOG_ARCHIVE_2026.md` để giữ đúng 20 mục `#480–#499`). Không phát sinh chuỗi UI mới; giữ nguyên cấu trúc song ngữ 35 tệp (`vi.json` == `en.json`, `3.091 / 3.091` khóa).
-- **Giải pháp áp dụng (Solution)**:
-  1. *Nhóm 1 — Lỗi thật S1 (`functions/api/stores/[slug]/index.ts`, `scripts/tests/test_multi_industry_seller_10_images.ts`)*:
-     - Sửa truy vấn `totalProdCount` tại `functions/api/stores/[slug]/index.ts:68-72` thêm alias `FROM seller_products sp` (`sp.seller_id`, `sp.status`, `sp.deleted_at`) khớp `COALESCE(sp.is_paused, 0) = 0` (trước đó lỗi `no such column: sp.is_paused` bị `.catch()` nuốt về `0`).
-     - Khóa hồi quy trong `test_multi_industry_seller_10_images.ts` bằng cách gọi trực tiếp handler `onRequestGet` với 2 sản phẩm đang bán + 1 sản phẩm tạm dừng → khẳng định `total_products === 2`.
-  2. *Nhóm 4 — 2 điểm sửa UI & C2/C4 (`src/admin/components/AdminSidebar.tsx`, `src/components/seller/sellerPortalTheme.ts`, `scripts/tests/test_seller_portal_standalone.ts`)*:
-     - `AdminSidebar.tsx`: mặc định thu gọn các nhóm chưa lưu trong `localStorage` nếu không chứa tab đang active (`typeof storedCollapsed === 'boolean' ? storedCollapsed : true`), đồng thời truyền `hasActiveItem` vào `toggleGroupCollapse(idx, hasActiveItem)`. *Lưu ý trung thực (C4):* nhóm chứa tab đang xem luôn mở; bấm tiêu đề nhóm đang active chỉ lưu trạng thái mong muốn cho lần chuyển tab khác.
-     - `sellerPortalTheme.ts`: export `ALL_SELLER_TABS` (C2) và bổ sung `vouchers: '#/vouchers'` vào `TAB_TO_HASH`, sửa triệt để lỗi tải lại mất tab Voucher Shop lẫn lỗi `TS2741` tại dòng `165`; khóa hồi quy toàn bộ 11 tab trong `test_seller_portal_standalone.ts`.
-  3. *Nhóm 2 & 3 — Bằng chứng E2E Wrangler, hợp nhất `docs/tsc_full_check.log` & làm sạch liên kết cục bộ (`scripts/tests/e2e_wrangler_10_images.mjs`, `package.json`, `docs/tsc_full_check.log`, `docs/e2e_wrangler_10_images.log`, xóa `docs/tsc_homepage_check.log`)*:
-     - Thêm `npm run test:e2e-wrangler` dựng `wrangler pages dev --port 8789 --local` trên SQLite D1 cô lập (duyệt shop trực tiếp qua `wrangler d1 execute --local` theo C5), chạy HTTP E2E thật qua Worker 10 ảnh WebP + chặn ảnh 11 (`MAX_10_IMAGES_EXCEEDED`) + `SHOP30K` (`180 - 30 = 150 Core`) + `GET /api/stores/:slug` (`total_products: 1`), lưu log tại `docs/e2e_wrangler_10_images.log`.
-     - Xóa tệp 0 byte `docs/tsc_homepage_check.log` và ghi gộp `tsconfig.homepage.json --noEmit --listFiles` + `tsconfig.json --noEmit` vào một tệp duy nhất `docs/tsc_full_check.log` theo `AGENTS.md` §14.
-     - Gỡ toàn bộ đường dẫn `local file URI` khỏi `CHANGELOG.md`, chuẩn hóa `industry_id` & `SHOP30K` và bổ sung chuỗi commit `8f237d8`, `e147eaa`, `d68c338`, `055cc0a`, `0fe1469`.
-- **Kiểm thử & Đo lường thực tế**:
-  - `npm test` (`docs/test_full_check.log`): **`343/343 PASS`** trên 9 bộ (gồm `test_multi_industry_seller_10_images`: **`18/18 PASS`**).
-  - `npm run test:e2e-wrangler` (`docs/e2e_wrangler_10_images.log`): **`26/26 PASS`** (26 dòng `^PASS |`) trên Wrangler local Worker + SQLite D1.
-  - `npm run check:i18n` (`docs/i18n_full_check.log`): **`35/35 PASSED`** (`0` chuỗi cứng); `tsc` (`docs/tsc_full_check.log`): `tsconfig.homepage.json` `exit=0` (`183` dòng), `tsconfig.json` `exit=2` tổng **`1.663` lỗi** (giảm `-1` nhờ vá `TS2741`, `TS6133=455`).
-  - `npm run build` (`docs/build_success.log`: `Injected Build ID: 055cc0a` theo hash cha; live `X-Build-Id: 0fe1469`) & `npm run check:lean` (`docs/lean_guard_check_success.log`): Pre `5/5` + Post `4/4 PASS`.
-
-## [2026-11-26]

@@ -61,8 +61,8 @@ BẮT BUỘC trả về đúng định dạng JSON chuẩn (không chứa markdo
   "title_en": "Engaging English title, max 50 characters",
   "description_vi": "Mô tả ngắn tiếng Việt súc tích, tối đa 120 ký tự",
   "description_en": "Short concise English description, max 120 characters",
-  "badge_vi": "Huy hiệu tiếng Việt ngắn gọn (vd: HOT, MỚI, -50%, FREESHIP), tối đa 15 ký tự",
-  "badge_en": "Short English badge (e.g. HOT, NEW, 50% OFF, FREE SHIP), max 15 characters"
+  "badge_vi": "Huy hiệu tiếng Việt ngắn gọn (vd: HOT, MỚI, -50%, GIẢM SỐC), tối đa 15 ký tự",
+  "badge_en": "Short English badge (e.g. HOT, NEW, 50% OFF, FLASH), max 15 characters"
 }`;
 
     const contextDesc = `Mục: ${sectionId || 'homepage_section'} (${isSubsection ? 'Mục con / Shortcut' : 'Mục lớn / Section'}).

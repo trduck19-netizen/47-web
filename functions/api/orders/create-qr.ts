@@ -9,6 +9,11 @@ import {
 } from '../../services/d1_service';
 import { verifyToken } from '../../services/auth_service';
 import { getBrandIdentity } from '../../services/brand_service';
+import {
+  validatePlatformVoucher,
+  claimPlatformVoucherSlot,
+  recordPlatformVoucherSubsidy,
+} from '../../services/voucher_helper';
 
 interface Env {
   DB: D1Database;
@@ -349,53 +354,31 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 3.1 Áp dụng Voucher giảm giá nếu khách hàng cung cấp (Server-Authoritative Validation)
+    // 3.1 Áp dụng Mã Giảm Giá Sàn (nếu khách hàng cung cấp - tính ngưỡng trên GIÁ GỐC trước giảm)
     const effectiveVoucherCode = String(body?.voucherCode || body?.voucher_code || '').trim().toUpperCase();
+    let appliedPlatformVoucher: any = null;
     let appliedVoucherCode: string | null = null;
     let appliedVoucherDiscount = 0;
     if (effectiveVoucherCode) {
       try {
-        const vRec = await env.DB.prepare(
-          'SELECT * FROM vouchers WHERE UPPER(TRIM(code)) = ? AND is_active = 1 LIMIT 1'
-        ).bind(effectiveVoucherCode).first<any>();
+        const vCheck = await validatePlatformVoucher(env.DB, {
+          code: effectiveVoucherCode,
+          memberId: member.id,
+          grossAmountCore: originalPriceTotal,
+          isPhysical: String(product.product_type || '').toLowerCase() === 'physical',
+          productCategory: product.category || product.category_label || null,
+        });
 
-        if (vRec) {
-          const now = new Date();
-          const isDateValid = (!vRec.start_date || new Date(vRec.start_date) <= now) &&
-                              (!vRec.end_date || new Date(vRec.end_date) >= now);
-          const isUsageValid = !vRec.usage_limit || Number(vRec.usage_count || 0) < Number(vRec.usage_limit);
-          const minOrder = Number(vRec.min_order_amount) || 0;
-          const isMinOrderMet = finalTotalAmount >= minOrder;
-
-          if (isDateValid && isUsageValid && isMinOrderMet) {
-            let vDiscount = 0;
-            const maxCap = vRec.max_discount_amount ? Number(vRec.max_discount_amount) : Infinity;
-
-            if (vRec.voucher_type === 'freeship') {
-              const shippingFee = Number(body?.shipping_fee || body?.shippingFee || 0);
-              if (shippingFee > 0) {
-                if (vRec.discount_type === 'percent') {
-                  vDiscount = Math.min(Math.round((shippingFee * Number(vRec.discount_value)) / 100), maxCap, shippingFee);
-                } else {
-                  vDiscount = Math.min(Number(vRec.discount_value) || 0, maxCap, shippingFee);
-                }
-              }
-            } else {
-              if (vRec.discount_type === 'percent') {
-                vDiscount = Math.min(Math.round((finalTotalAmount * Number(vRec.discount_value)) / 100), maxCap, finalTotalAmount);
-              } else {
-                vDiscount = Math.min(Number(vRec.discount_value) || 0, maxCap, finalTotalAmount);
-              }
-            }
-
-            if (vDiscount > 0) {
-              discountAmount += vDiscount;
-              finalTotalAmount = Math.max(2000, finalTotalAmount - vDiscount);
-              pricePaidTotal = finalTotalAmount;
-              discountType = `voucher:${vRec.code}`;
-              appliedVoucherCode = vRec.code;
-              appliedVoucherDiscount = vDiscount;
-            }
+        if (vCheck.valid && vCheck.voucher && vCheck.discountCore > 0) {
+          const cappedDiscount = Math.min(vCheck.discountCore, Math.max(0, finalTotalAmount - 2000));
+          if (cappedDiscount > 0) {
+            discountAmount += cappedDiscount;
+            finalTotalAmount = Math.max(2000, finalTotalAmount - cappedDiscount);
+            pricePaidTotal = finalTotalAmount;
+            discountType = `voucher:${vCheck.voucher.code}`;
+            appliedPlatformVoucher = vCheck.voucher;
+            appliedVoucherCode = vCheck.voucher.code;
+            appliedVoucherDiscount = cappedDiscount;
           }
         }
       } catch (e) {
@@ -498,21 +481,28 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Ghi nhận trừ lượt dùng voucher nguyên tử trong D1 nếu có áp dụng
-    if (appliedVoucherCode && appliedVoucherDiscount > 0) {
+    // Ghi nhận trừ lượt dùng Mã Sàn + sổ cái trợ giá Sàn trong D1 nếu có áp dụng
+    if (appliedPlatformVoucher && appliedVoucherCode && appliedVoucherDiscount > 0) {
       try {
-        await env.DB.prepare(`
-          UPDATE vouchers
-          SET usage_count = usage_count + 1
-          WHERE UPPER(TRIM(code)) = ? AND is_active = 1
-            AND (usage_limit IS NULL OR usage_limit = 0 OR usage_count < usage_limit)
-        `).bind(appliedVoucherCode).run();
-
-        const redId = `vred_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-        await env.DB.prepare(`
-          INSERT OR IGNORE INTO voucher_redemptions (id, order_id, code, member_id, discount_amount, created_at)
-          VALUES (?, ?, ?, ?, ?, datetime('now'))
-        `).bind(redId, orderId, appliedVoucherCode, member.id, appliedVoucherDiscount).run();
+        await claimPlatformVoucherSlot(env.DB, {
+          voucherId: appliedPlatformVoucher.id,
+          code: appliedVoucherCode,
+          orderId,
+          memberId: member.id,
+          discountAmount: appliedVoucherDiscount,
+          perUserLimit: Number(appliedPlatformVoucher.per_user_limit || 1),
+        });
+        await recordPlatformVoucherSubsidy(env.DB, {
+          voucherId: appliedPlatformVoucher.id,
+          voucherCode: appliedVoucherCode,
+          orderId,
+          orderTable: 'orders',
+          buyerMemberId: member.id,
+          platformDiscountCore: appliedVoucherDiscount,
+          grossAmountCore: originalPriceTotal,
+          netAmountCore: finalTotalAmount,
+          note: `Trợ giá Mã Sàn ${appliedVoucherCode} (QR Sàn) cho đơn ${orderId}`,
+        });
       } catch (e) {
         console.warn('[Voucher redemption error]', e);
       }

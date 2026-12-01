@@ -346,9 +346,8 @@ export interface OrderRecord {
   carrier?: string; // Mã đơn vị vận chuyển ('GHTK' | 'GHN' | 'VTP')
   carrier_name?: string; // Tên đầy đủ hãng vận chuyển
   estimated_delivery?: string; // Thời gian giao hàng dự kiến
-  voucher_code?: string; // Mã voucher giảm giá đã áp dụng
-  voucher_discount?: number; // Số tiền giảm giá từ voucher sàn/shop
-  freeship_discount?: number; // Số tiền giảm phí vận chuyển
+  voucher_code?: string; // Mã giảm giá đã áp dụng
+  voucher_discount?: number; // Số tiền giảm giá từ mã sàn/shop
   variant_id?: string; // Mã SKU biến thể
   variant_name?: string; // Tên biến thể (ví dụ: "Size L - Trắng")
   variant_attributes?: Record<string, string>; // Chi tiết thuộc tính đã chọn {"Màu sắc": "Trắng", "Size": "L"}

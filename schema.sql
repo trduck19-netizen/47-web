@@ -90,10 +90,10 @@ CREATE TABLE IF NOT EXISTS orders (
   shipping_fee INTEGER NOT NULL DEFAULT 0,
   discount_amount INTEGER NOT NULL DEFAULT 0,
   voucher_code TEXT,
-  freeship_voucher_code TEXT,
   total_amount INTEGER NOT NULL,
   payment_method TEXT NOT NULL DEFAULT 'vietqr', -- 'vietqr' | 'wallet' | 'cod'
   payment_status TEXT NOT NULL DEFAULT 'PENDING', -- 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED'
+  status TEXT NOT NULL DEFAULT 'PENDING',
   shipping_status TEXT NOT NULL DEFAULT 'PENDING', -- 'PENDING' | 'PICKING' | 'SHIPPING' | 'DELIVERED' | 'CANCELLED'
   shipping_carrier TEXT, -- 'GHTK' | 'GHN' | 'VIETTEL_POST'
   tracking_code TEXT,
@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS orders (
   shipping_district TEXT,
   shipping_ward TEXT,
   shipping_notes TEXT,
+  delivered_codes TEXT NOT NULL DEFAULT '',
   delivered_codes_json TEXT, -- Dành cho sản phẩm số
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -113,12 +114,12 @@ CREATE INDEX IF NOT EXISTS idx_orders_code ON orders(order_code);
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_orders_tracking ON orders(tracking_code);
 
--- 6. Bảng Voucher / Mã giảm giá đa tầng Shopee Style
+-- 6. Bảng Voucher / Mã Giảm Giá Sàn (Digital-First)
 CREATE TABLE IF NOT EXISTS vouchers (
   id TEXT PRIMARY KEY,
   code TEXT UNIQUE NOT NULL,
-  voucher_type TEXT NOT NULL, -- 'freeship' | 'discount'
-  discount_type TEXT NOT NULL, -- 'fixed' (giảm thẳng VNĐ) | 'percent' (giảm theo %)
+  voucher_type TEXT NOT NULL DEFAULT 'platform', -- 'platform' | 'discount'
+  discount_type TEXT NOT NULL, -- 'fixed' (giảm thẳng Core) | 'percent' (giảm theo %)
   discount_value INTEGER NOT NULL,
   min_order_amount INTEGER NOT NULL DEFAULT 0,
   max_discount_amount INTEGER,
@@ -127,6 +128,13 @@ CREATE TABLE IF NOT EXISTS vouchers (
   is_active INTEGER NOT NULL DEFAULT 1,
   start_date TEXT,
   end_date TEXT,
+  title TEXT DEFAULT NULL,
+  description TEXT DEFAULT NULL,
+  scope_type TEXT NOT NULL DEFAULT 'digital_only',
+  target_category TEXT DEFAULT NULL,
+  per_user_limit INTEGER NOT NULL DEFAULT 1,
+  badge_text TEXT DEFAULT NULL,
+  updated_at TEXT DEFAULT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_vouchers_code ON vouchers(code);
@@ -194,13 +202,6 @@ INSERT OR IGNORE INTO system_settings (key, value) VALUES
   ('hotline', '1900.888.999'),
   ('primary_color', 'orange'),
   ('currency', 'VND');
-
--- Nạp Voucher mẫu ban đầu
-INSERT OR IGNORE INTO vouchers (id, code, voucher_type, discount_type, discount_value, min_order_amount, max_discount_amount) VALUES
-  ('v_free_01', 'FREESHIP30K', 'freeship', 'fixed', 30000, 100000, 30000),
-  ('v_free_02', 'FREESHIPMAX', 'freeship', 'fixed', 50000, 300000, 50000),
-  ('v_disc_01', 'MALL50K', 'discount', 'fixed', 50000, 200000, 50000),
-  ('v_disc_02', 'UNIVERSAL10', 'discount', 'percent', 10, 150000, 100000);
 
 
 -- Migration 0034: Cart Items & User Addresses

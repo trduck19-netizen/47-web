@@ -1,3 +1,188 @@
+=== tsconfig.homepage.json exit=0 ===
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es5.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2016.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.dom.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.dom.iterable.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.core.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.collection.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.generator.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.iterable.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.promise.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.proxy.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.reflect.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.symbol.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.symbol.wellknown.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2016.array.include.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2016.intl.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.arraybuffer.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.date.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.object.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.sharedmemory.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.string.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.intl.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.typedarrays.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.asyncgenerator.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.asynciterable.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.intl.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.promise.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.regexp.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.array.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.object.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.string.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.symbol.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.intl.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.bigint.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.date.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.promise.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.sharedmemory.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.string.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.symbol.wellknown.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.intl.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.number.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.decorators.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.decorators.legacy.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/react/global.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/csstype/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/prop-types/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/react/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/react/jsx-runtime.d.ts
+C:/4 Antigravity all/47 web da nganh/src/locales/vi.json
+C:/4 Antigravity all/47 web da nganh/src/locales/en.json
+C:/4 Antigravity all/47 web da nganh/src/config/homepageSections.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/lucide-react/dist/lucide-react.d.ts
+C:/4 Antigravity all/47 web da nganh/src/locales/th.json
+C:/4 Antigravity all/47 web da nganh/src/i18n/config.ts
+C:/4 Antigravity all/47 web da nganh/src/utils/formatUtils.ts
+C:/4 Antigravity all/47 web da nganh/src/utils/brandRuntime.ts
+C:/4 Antigravity all/47 web da nganh/src/context/LanguageContext.tsx
+C:/4 Antigravity all/47 web da nganh/src/services/homepageSectionsService.ts
+C:/4 Antigravity all/47 web da nganh/src/utils/clientImageCompressor.ts
+C:/4 Antigravity all/47 web da nganh/src/admin/modules/HomepageSectionsModule.tsx
+C:/4 Antigravity all/47 web da nganh/node_modules/@babel/types/lib/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/babel__generator/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@babel/parser/typings/babel-parser.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/babel__template/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/babel__traverse/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/babel__core/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/bcryptjs/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/canvas-confetti/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/estree/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/compatibility/disposable.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/compatibility/indexable.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/compatibility/iterators.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/compatibility/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/globals.typedarray.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/buffer.buffer.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/globals.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/abortcontroller.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/domexception.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/events.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/header.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/readable.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/file.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/fetch.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/formdata.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/connector.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/client.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/errors.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/dispatcher.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/global-dispatcher.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/global-origin.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/pool-stats.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/pool.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/handlers.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/balanced-pool.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/agent.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-interceptor.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-agent.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-client.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-pool.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-errors.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/proxy-agent.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/env-http-proxy-agent.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/retry-handler.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/retry-agent.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/api.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/interceptors.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/util.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/cookies.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/patch.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/websocket.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/eventsource.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/filereader.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/diagnostics-channel.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/content-type.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/cache.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/fetch.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/navigator.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/storage.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/streams.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/assert.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/assert/strict.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/async_hooks.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/buffer.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/child_process.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/cluster.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/console.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/constants.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/crypto.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/dgram.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/diagnostics_channel.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/dns.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/dns/promises.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/domain.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/events.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/fs.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/fs/promises.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/http.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/http2.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/https.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/inspector.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/inspector.generated.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/module.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/net.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/os.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/path.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/perf_hooks.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/process.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/punycode.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/querystring.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/readline.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/readline/promises.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/repl.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/sea.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/sqlite.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/stream.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/stream/promises.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/stream/consumers.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/stream/web.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/string_decoder.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/test.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/timers.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/timers/promises.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/tls.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/trace_events.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/tty.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/url.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/util.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/v8.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/vm.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/wasi.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/worker_threads.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/zlib.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/fs-extra/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/qrcode/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/react-dom/index.d.ts
+C:/4 Antigravity all/47 web da nganh/node_modules/@types/slice-ansi/index.d.ts
+
+=== tsconfig.json exit=2 ===
 functions/_worker.ts(25,1): error TS6133: 'adminMigrateApi' is declared but its value is never read.
 functions/_worker.ts(551,65): error TS2345: Argument of type 'Env' is not assignable to parameter of type '{ [key: string]: any; DB: D1Database; }'.
   Types of property 'DB' are incompatible.
@@ -241,8 +426,9 @@ functions/api/notifications/subscribe.ts(42,7): error TS2322: Type 'unknown[]' i
 functions/api/notifications/subscribe.ts(42,82): error TS7006: Parameter 's' implicitly has an 'any' type.
 functions/api/notifications/subscribers.ts(32,28): error TS2347: Untyped function calls may not accept type arguments.
 functions/api/orders/create.ts(5,3): error TS6133: 'isProductExcludedFromFirstPurchase' is declared but its value is never read.
-functions/api/orders/create.ts(55,7): error TS6133: 'memberEmail' is declared but its value is never read.
-functions/api/orders/create.ts(57,7): error TS6133: 'buyerPhone' is declared but its value is never read.
+functions/api/orders/create.ts(60,7): error TS6133: 'memberEmail' is declared but its value is never read.
+functions/api/orders/create.ts(62,7): error TS6133: 'buyerPhone' is declared but its value is never read.
+functions/api/orders/create.ts(377,9): error TS2322: Type '`voucher:${any}`' is not assignable to type '"first_purchase"'.
 functions/api/products/index.ts(1,63): error TS6133: 'hasScope' is declared but its value is never read.
 functions/api/seller-orders/[id]/dispute.ts(1,31): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
 functions/api/seller-orders/[id]/dispute.ts(26,57): error TS7006: Parameter 'context' implicitly has an 'any' type.
@@ -309,71 +495,71 @@ functions/api/stores/[slug]/ratings.ts(57,25): error TS2347: Untyped function ca
 functions/api/stores/[slug]/ratings.ts(72,24): error TS2347: Untyped function calls may not accept type arguments.
 functions/api/stores/[slug]/ratings.ts(86,48): error TS7006: Parameter 'r' implicitly has an 'any' type.
 functions/api/sync.ts(21,3): error TS6133: 'syncProductStockCounter' is declared but its value is never read.
-functions/api/sync.ts(1978,32): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(1977,32): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(1984,34): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(1984,103): error TS2339: Property 'data' does not exist on type 'never'.
 functions/api/sync.ts(1985,34): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(1985,103): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(1985,120): error TS2339: Property 'data' does not exist on type 'never'.
 functions/api/sync.ts(1986,34): error TS2339: Property 'data' does not exist on type 'never'.
 functions/api/sync.ts(1986,120): error TS2339: Property 'data' does not exist on type 'never'.
 functions/api/sync.ts(1987,34): error TS2339: Property 'data' does not exist on type 'never'.
 functions/api/sync.ts(1987,120): error TS2339: Property 'data' does not exist on type 'never'.
 functions/api/sync.ts(1988,34): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(1988,120): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(1989,34): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(1989,125): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(1990,20): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(1990,106): error TS2339: Property 'data' does not exist on type 'never'.
-functions/api/sync.ts(1998,29): error TS2339: Property 'gamesCount' does not exist on type 'never'.
-functions/api/sync.ts(1999,36): error TS2339: Property 'pendingGamesCount' does not exist on type 'never'.
-functions/api/sync.ts(2000,36): error TS2339: Property 'pendingCodesCount' does not exist on type 'never'.
-functions/api/sync.ts(2001,37): error TS2339: Property 'upcomingGamesCount' does not exist on type 'never'.
-functions/api/sync.ts(2188,15): error TS6133: 'mRes' is declared but its value is never read.
-functions/api/sync.ts(2231,22): error TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.
+functions/api/sync.ts(1988,125): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(1989,20): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(1989,106): error TS2339: Property 'data' does not exist on type 'never'.
+functions/api/sync.ts(1997,29): error TS2339: Property 'gamesCount' does not exist on type 'never'.
+functions/api/sync.ts(1998,36): error TS2339: Property 'pendingGamesCount' does not exist on type 'never'.
+functions/api/sync.ts(1999,36): error TS2339: Property 'pendingCodesCount' does not exist on type 'never'.
+functions/api/sync.ts(2000,37): error TS2339: Property 'upcomingGamesCount' does not exist on type 'never'.
+functions/api/sync.ts(2187,15): error TS6133: 'mRes' is declared but its value is never read.
+functions/api/sync.ts(2230,22): error TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.
   No index signature with a parameter of type 'string' was found on type '{}'.
-functions/api/sync.ts(2409,46): error TS2339: Property 'publisher' does not exist on type 'never'.
-functions/api/sync.ts(2436,13): error TS2322: Type 'any' is not assignable to type 'never'.
-functions/api/sync.ts(2436,37): error TS2698: Spread types may only be created from object types.
-functions/api/sync.ts(2438,34): error TS2345: Argument of type '{ id: string; slug: string; name: string; publisher: string; category: string; rating: number; icon_url: string; cover_image_url: string; banner_url: string; description: string; instructions: string; ... 9 more ...; source: string; }' is not assignable to parameter of type 'never'.
-functions/api/sync.ts(2443,28): error TS2339: Property 'codes_count' does not exist on type 'never'.
-functions/api/sync.ts(2444,28): error TS2339: Property 'free_codes_count' does not exist on type 'never'.
-functions/api/sync.ts(2464,24): error TS2339: Property 'url' does not exist on type 'never'.
-functions/api/sync.ts(2464,33): error TS2339: Property 'url' does not exist on type 'never'.
-functions/api/sync.ts(2465,17): error TS2339: Property 'id' does not exist on type 'never'.
-functions/api/sync.ts(2466,17): error TS2339: Property 'name' does not exist on type 'never'.
-functions/api/sync.ts(2467,17): error TS2339: Property 'targetGameSlug' does not exist on type 'never'.
-functions/api/sync.ts(2468,17): error TS2339: Property 'description' does not exist on type 'never'.
-functions/api/sync.ts(2929,31): error TS2345: Argument of type '{ id: string; gameSlug: string; slug: string; gameId: string; code: string; codeValue: string; rewards: string; status: string; is_active: boolean; is_verified: boolean; expiresAt: string; expires_at: string; source: string; added_at: string; }' is not assignable to parameter of type 'never'.
-functions/api/sync.ts(3016,35): error TS2339: Property 'gameSlug' does not exist on type 'never'.
-functions/api/sync.ts(3016,49): error TS2339: Property 'slug' does not exist on type 'never'.
-functions/api/sync.ts(3016,59): error TS2339: Property 'gameId' does not exist on type 'never'.
-functions/api/sync.ts(3017,38): error TS2339: Property 'code' does not exist on type 'never'.
-functions/api/sync.ts(3017,48): error TS2339: Property 'codeValue' does not exist on type 'never'.
-functions/api/sync.ts(3019,26): error TS2339: Property 'id' does not exist on type 'never'.
-functions/api/sync.ts(3020,50): error TS2339: Property 'rewards' does not exist on type 'never'.
-functions/api/sync.ts(3020,63): error TS2339: Property 'description' does not exist on type 'never'.
-functions/api/sync.ts(3022,30): error TS2339: Property 'status' does not exist on type 'never'.
-functions/api/sync.ts(3022,56): error TS2339: Property 'status' does not exist on type 'never'.
-functions/api/sync.ts(3023,33): error TS2339: Property 'expires_at' does not exist on type 'never'.
-functions/api/sync.ts(3023,49): error TS2339: Property 'expiresAt' does not exist on type 'never'.
-functions/api/sync.ts(3023,64): error TS2339: Property 'expiry' does not exist on type 'never'.
-functions/api/sync.ts(3024,30): error TS2339: Property 'source' does not exist on type 'never'.
-functions/api/sync.ts(3025,31): error TS2339: Property 'added_at' does not exist on type 'never'.
-functions/api/sync.ts(3025,45): error TS2339: Property 'updated_at' does not exist on type 'never'.
-functions/api/sync.ts(3025,61): error TS2339: Property 'created_at' does not exist on type 'never'.
-functions/api/sync.ts(4000,17): error TS6133: 'isWhitelisted' is declared but its value is never read.
-functions/api/sync.ts(4002,17): error TS6133: 'autoPublishWhenHasCodes' is declared but its value is never read.
-functions/api/sync.ts(4246,17): error TS6133: 'isWhitelisted' is declared but its value is never read.
-functions/api/sync.ts(4249,17): error TS6133: 'autoPublishWhenHasCodes' is declared but its value is never read.
-functions/api/sync.ts(4924,50): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(2408,46): error TS2339: Property 'publisher' does not exist on type 'never'.
+functions/api/sync.ts(2435,13): error TS2322: Type 'any' is not assignable to type 'never'.
+functions/api/sync.ts(2435,37): error TS2698: Spread types may only be created from object types.
+functions/api/sync.ts(2437,34): error TS2345: Argument of type '{ id: string; slug: string; name: string; publisher: string; category: string; rating: number; icon_url: string; cover_image_url: string; banner_url: string; description: string; instructions: string; ... 9 more ...; source: string; }' is not assignable to parameter of type 'never'.
+functions/api/sync.ts(2442,28): error TS2339: Property 'codes_count' does not exist on type 'never'.
+functions/api/sync.ts(2443,28): error TS2339: Property 'free_codes_count' does not exist on type 'never'.
+functions/api/sync.ts(2463,24): error TS2339: Property 'url' does not exist on type 'never'.
+functions/api/sync.ts(2463,33): error TS2339: Property 'url' does not exist on type 'never'.
+functions/api/sync.ts(2464,17): error TS2339: Property 'id' does not exist on type 'never'.
+functions/api/sync.ts(2465,17): error TS2339: Property 'name' does not exist on type 'never'.
+functions/api/sync.ts(2466,17): error TS2339: Property 'targetGameSlug' does not exist on type 'never'.
+functions/api/sync.ts(2467,17): error TS2339: Property 'description' does not exist on type 'never'.
+functions/api/sync.ts(2928,31): error TS2345: Argument of type '{ id: string; gameSlug: string; slug: string; gameId: string; code: string; codeValue: string; rewards: string; status: string; is_active: boolean; is_verified: boolean; expiresAt: string; expires_at: string; source: string; added_at: string; }' is not assignable to parameter of type 'never'.
+functions/api/sync.ts(3015,35): error TS2339: Property 'gameSlug' does not exist on type 'never'.
+functions/api/sync.ts(3015,49): error TS2339: Property 'slug' does not exist on type 'never'.
+functions/api/sync.ts(3015,59): error TS2339: Property 'gameId' does not exist on type 'never'.
+functions/api/sync.ts(3016,38): error TS2339: Property 'code' does not exist on type 'never'.
+functions/api/sync.ts(3016,48): error TS2339: Property 'codeValue' does not exist on type 'never'.
+functions/api/sync.ts(3018,26): error TS2339: Property 'id' does not exist on type 'never'.
+functions/api/sync.ts(3019,50): error TS2339: Property 'rewards' does not exist on type 'never'.
+functions/api/sync.ts(3019,63): error TS2339: Property 'description' does not exist on type 'never'.
+functions/api/sync.ts(3021,30): error TS2339: Property 'status' does not exist on type 'never'.
+functions/api/sync.ts(3021,56): error TS2339: Property 'status' does not exist on type 'never'.
+functions/api/sync.ts(3022,33): error TS2339: Property 'expires_at' does not exist on type 'never'.
+functions/api/sync.ts(3022,49): error TS2339: Property 'expiresAt' does not exist on type 'never'.
+functions/api/sync.ts(3022,64): error TS2339: Property 'expiry' does not exist on type 'never'.
+functions/api/sync.ts(3023,30): error TS2339: Property 'source' does not exist on type 'never'.
+functions/api/sync.ts(3024,31): error TS2339: Property 'added_at' does not exist on type 'never'.
+functions/api/sync.ts(3024,45): error TS2339: Property 'updated_at' does not exist on type 'never'.
+functions/api/sync.ts(3024,61): error TS2339: Property 'created_at' does not exist on type 'never'.
+functions/api/sync.ts(3999,17): error TS6133: 'isWhitelisted' is declared but its value is never read.
+functions/api/sync.ts(4001,17): error TS6133: 'autoPublishWhenHasCodes' is declared but its value is never read.
+functions/api/sync.ts(4245,17): error TS6133: 'isWhitelisted' is declared but its value is never read.
+functions/api/sync.ts(4248,17): error TS6133: 'autoPublishWhenHasCodes' is declared but its value is never read.
+functions/api/sync.ts(4923,50): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(4925,21): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(4924,21): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(4925,43): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(4924,43): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(5057,50): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(5056,50): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(5058,21): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(5057,21): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
-functions/api/sync.ts(5058,43): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
+functions/api/sync.ts(5057,43): error TS2339: Property 'giveaways' does not exist on type '{} | {}'.
   Property 'giveaways' does not exist on type '{}'.
 functions/api/telegram/notify-followers.ts(265,21): error TS2339: Property 'expiry' does not exist on type 'NotifyCodeItem'.
 functions/api/telegram/user.ts(11,10): error TS6133: 'verifyToken' is declared but its value is never read.
@@ -392,21 +578,21 @@ functions/data/compact_seed_news.ts(219,5): error TS2353: Object literal may onl
 functions/data/compact_seed_news.ts(253,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(286,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(319,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
-functions/services/d1_service.ts(5588,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
+functions/services/d1_service.ts(5684,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
   Property 'success' is missing in type '{ results: any[]; }' but required in type 'D1Result<any>'.
-functions/services/d1_service.ts(6906,19): error TS2339: Property 'forEach' does not exist on type 'never'.
-functions/services/d1_service.ts(6984,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
-functions/services/d1_service.ts(7059,24): error TS2304: Cannot find name 'clm'.
-functions/services/d1_service.ts(7060,22): error TS2304: Cannot find name 'tot'.
-functions/services/d1_service.ts(7061,26): error TS2304: Cannot find name 'coverUrl'.
-functions/services/d1_service.ts(7062,24): error TS2304: Cannot find name 'iconUrl'.
-functions/services/d1_service.ts(7063,22): error TS2304: Cannot find name 'desc'.
-functions/services/d1_service.ts(7064,18): error TS2304: Cannot find name 'rew'.
-functions/services/d1_service.ts(7065,21): error TS2304: Cannot find name 'startTime'.
-functions/services/d1_service.ts(7066,19): error TS2304: Cannot find name 'endTime'.
-functions/services/d1_service.ts(7570,3): error TS6133: 'db' is declared but its value is never read.
-functions/services/d1_service.ts(7571,3): error TS6133: 'aggregates' is declared but its value is never read.
-functions/services/d1_service.ts(7572,3): error TS6133: 'events' is declared but its value is never read.
+functions/services/d1_service.ts(7002,19): error TS2339: Property 'forEach' does not exist on type 'never'.
+functions/services/d1_service.ts(7080,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
+functions/services/d1_service.ts(7155,24): error TS2304: Cannot find name 'clm'.
+functions/services/d1_service.ts(7156,22): error TS2304: Cannot find name 'tot'.
+functions/services/d1_service.ts(7157,26): error TS2304: Cannot find name 'coverUrl'.
+functions/services/d1_service.ts(7158,24): error TS2304: Cannot find name 'iconUrl'.
+functions/services/d1_service.ts(7159,22): error TS2304: Cannot find name 'desc'.
+functions/services/d1_service.ts(7160,18): error TS2304: Cannot find name 'rew'.
+functions/services/d1_service.ts(7161,21): error TS2304: Cannot find name 'startTime'.
+functions/services/d1_service.ts(7162,19): error TS2304: Cannot find name 'endTime'.
+functions/services/d1_service.ts(7666,3): error TS6133: 'db' is declared but its value is never read.
+functions/services/d1_service.ts(7667,3): error TS6133: 'aggregates' is declared but its value is never read.
+functions/services/d1_service.ts(7668,3): error TS6133: 'events' is declared but its value is never read.
 functions/services/giveaway_simulation_service.ts(1,28): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
 functions/services/giveaway_simulation_service.ts(265,112): error TS7006: Parameter 'e' implicitly has an 'any' type.
 functions/services/google_auth_service.ts(6,29): error TS6133: 'getSigningSecret' is declared but its value is never read.
@@ -891,11 +1077,6 @@ src/admin/modules/UtilitiesModule.tsx(36,1): error TS6133: 'PackageManagerSectio
 src/admin/modules/UtilitiesModule.tsx(37,1): error TS6133: 'ProductPackageVariant' is declared but its value is never read.
 src/admin/modules/UtilitiesModule.tsx(404,7): error TS2353: Object literal may only specify known properties, and 'created_at' does not exist in type 'Omit<UtilityProduct, "id"> & { id?: string | undefined; }'.
 src/admin/modules/UtilitiesModule.tsx(404,35): error TS2339: Property 'created_at' does not exist on type 'UtilityProduct'.
-src/admin/modules/VouchersModule.tsx(9,3): error TS6133: 'AlertCircle' is declared but its value is never read.
-src/admin/modules/VouchersModule.tsx(15,3): error TS6133: 'Layers' is declared but its value is never read.
-src/admin/modules/VouchersModule.tsx(16,3): error TS6133: 'HelpCircle' is declared but its value is never read.
-src/admin/modules/VouchersModule.tsx(94,7): error TS2722: Cannot invoke an object which is possibly 'undefined'.
-src/admin/modules/VouchersModule.tsx(94,83): error TS2554: Expected 2 arguments, but got 3.
 src/admin/modules/WalletModule.tsx(13,3): error TS6133: 'Wallet' is declared but its value is never read.
 src/admin/modules/WalletModule.tsx(16,3): error TS6133: 'Check' is declared but its value is never read.
 src/admin/modules/WalletModule.tsx(22,1): error TS6133: 'ConfirmModal' is declared but its value is never read.
@@ -1111,8 +1292,8 @@ src/components/notification/EmailSubscriptionModal.tsx(188,9): error TS2322: Typ
   Type 'null' is not assignable to type 'string | undefined'.
 src/components/ProductCheckoutModal.tsx(614,9): error TS6133: 'effectiveOriginalPrice' is declared but its value is never read.
 src/components/ProductCheckoutModal.tsx(689,23): error TS2339: Property 'max_original_price' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; escalating?: any; }'.
-src/components/ProductCheckoutModal.tsx(951,11): error TS2353: Object literal may only specify known properties, and 'productFallback' does not exist in type '{ expectedPrice?: number | undefined; paymentMethod?: "wallet" | "vietqr" | undefined; orderType?: "physical" | "digital" | undefined; shippingInfo?: { name: string; phone: string; address: string; note?: string | undefined; } | undefined; ... 8 more ...; freeshipDiscount?: number | undefined; }'.
-src/components/ProductCheckoutModal.tsx(1212,9): error TS2353: Object literal may only specify known properties, and 'productFallback' does not exist in type '{ expectedPrice?: number | undefined; paymentMethod?: "wallet" | "vietqr" | undefined; orderType?: "physical" | "digital" | undefined; shippingInfo?: { name: string; phone: string; address: string; note?: string | undefined; } | undefined; ... 8 more ...; freeshipDiscount?: number | undefined; }'.
+src/components/ProductCheckoutModal.tsx(951,11): error TS2353: Object literal may only specify known properties, and 'productFallback' does not exist in type '{ expectedPrice?: number | undefined; paymentMethod?: "wallet" | "vietqr" | undefined; orderType?: "physical" | "digital" | undefined; shippingInfo?: { name: string; phone: string; address: string; note?: string | undefined; } | undefined; ... 7 more ...; voucherDiscount?: number | undefined; }'.
+src/components/ProductCheckoutModal.tsx(1210,9): error TS2353: Object literal may only specify known properties, and 'productFallback' does not exist in type '{ expectedPrice?: number | undefined; paymentMethod?: "wallet" | "vietqr" | undefined; orderType?: "physical" | "digital" | undefined; shippingInfo?: { name: string; phone: string; address: string; note?: string | undefined; } | undefined; ... 7 more ...; voucherDiscount?: number | undefined; }'.
 src/components/ProductDetailModal.tsx(17,3): error TS6133: 'ExternalLink' is declared but its value is never read.
 src/components/ProductDetailModal.tsx(29,3): error TS6133: 'Lock' is declared but its value is never read.
 src/components/ProductDetailModal.tsx(30,3): error TS6133: 'TrendingUp' is declared but its value is never read.
@@ -1332,10 +1513,6 @@ src/components/UtilitiesView.tsx(720,70): error TS2339: Property 'getUtilities' 
 src/components/UtilitiesView.tsx(729,70): error TS2339: Property 'getUtilities' does not exist on type 'DataService'.
 src/components/UtilitiesView.tsx(855,76): error TS2339: Property 'getUtilities' does not exist on type 'DataService'.
 src/components/UtilitiesView.tsx(864,76): error TS2339: Property 'getUtilities' does not exist on type 'DataService'.
-src/components/voucher/ShopeeCouponModal.tsx(8,3): error TS6133: 'HelpCircle' is declared but its value is never read.
-src/components/voucher/ShopeeCouponModal.tsx(9,3): error TS6133: 'ChevronRight' is declared but its value is never read.
-src/components/voucher/ShopeeCouponModal.tsx(10,3): error TS6133: 'Sparkles' is declared but its value is never read.
-src/components/voucher/ShopeeCouponModal.tsx(11,3): error TS6133: 'Info' is declared but its value is never read.
 src/components/wishlist/WishlistDrawerModal.tsx(8,3): error TS6133: 'ExternalLink' is declared but its value is never read.
 src/components/wishlist/WishlistDrawerModal.tsx(10,3): error TS6133: 'Sparkles' is declared but its value is never read.
 src/components/wishlist/WishlistDrawerModal.tsx(93,17): error TS2339: Property 'addItem' does not exist on type 'CartService'.
@@ -1708,14 +1885,14 @@ src/services/dataService.ts(3106,23): error TS2339: Property 'created_at' does n
 src/services/dataService.ts(3106,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; game_icon_url: string; cover_image_url: string; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; product_images?: string[] | undefined; ... 49 more ...; resell_map_price?: number | undefined; }'.
 src/services/dataService.ts(3107,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; game_icon_url: string; cover_image_url: string; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; product_images?: string[] | undefined; ... 49 more ...; resell_map_price?: number | undefined; }'.
 src/services/dataService.ts(3107,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; game_icon_url: string; cover_image_url: string; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; product_images?: string[] | undefined; ... 49 more ...; resell_map_price?: number | undefined; }'.
-src/services/dataService.ts(3294,76): error TS2339: Property 'stock' does not exist on type 'ProductVariantItem'.
-src/services/dataService.ts(3394,14): error TS2339: Property 'saveRemoteData' does not exist on type 'DataService'.
-src/services/dataService.ts(3561,38): error TS2339: Property 'orderCode' does not exist on type 'OrderRecord'.
-src/services/dataService.ts(3634,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
-src/services/dataService.ts(3634,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
-src/services/dataService.ts(3635,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
-src/services/dataService.ts(3635,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
-src/services/dataService.ts(4684,11): error TS6133: 'isLocalhost' is declared but its value is never read.
+src/services/dataService.ts(3293,76): error TS2339: Property 'stock' does not exist on type 'ProductVariantItem'.
+src/services/dataService.ts(3391,14): error TS2339: Property 'saveRemoteData' does not exist on type 'DataService'.
+src/services/dataService.ts(3558,38): error TS2339: Property 'orderCode' does not exist on type 'OrderRecord'.
+src/services/dataService.ts(3631,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
+src/services/dataService.ts(3631,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
+src/services/dataService.ts(3632,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
+src/services/dataService.ts(3632,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
+src/services/dataService.ts(4681,11): error TS6133: 'isLocalhost' is declared but its value is never read.
 src/services/gameEventService.ts(1,30): error TS6196: 'GameEventStatus' is declared but never used.
 src/services/growthService.ts(6,3): error TS6196: 'MilestoneTier' is declared but never used.
 src/services/growthService.ts(232,9): error TS2322: Type 'GrowthConfig | null' is not assignable to type 'GrowthConfig'.

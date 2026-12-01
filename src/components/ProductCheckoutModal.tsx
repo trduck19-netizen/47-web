@@ -211,8 +211,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   const [selectedCarrier, setSelectedCarrier] = useState<CarrierCode>(() => {
     return shippingService.getConfig().defaultCarrier || 'GHTK';
   });
-  const [selectedFreeship, setSelectedFreeship] = useState<VoucherItem | null>(null);
-  const [selectedDiscount, setSelectedDiscount] = useState<VoucherItem | null>(null);
+  const [selectedPlatformVoucher, setSelectedPlatformVoucher] = useState<VoucherItem | null>(null);
+  const [selectedShopVoucher, setSelectedShopVoucher] = useState<VoucherItem | null>(null);
   const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
   const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
   const [trackingModalOrder, setTrackingModalOrder] = useState<ShippingOrderRecord | null>(null);
@@ -746,11 +746,11 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   const voucherStacking: VoucherStackingResult = voucherService.calculateStacking({
     productTotal: totalPrice,
     shippingFee: rawShippingFee,
-    freeshipVoucher: selectedFreeship,
-    discountVoucher: selectedDiscount,
+    platformVoucher: selectedPlatformVoucher,
+    shopVoucher: selectedShopVoucher,
   });
 
-  const finalShippingFee = isPhysical ? voucherStacking.finalShippingFee : 0;
+  const finalShippingFee = rawShippingFee;
   const finalGrandTotal = isPhysical ? voucherStacking.finalTotal : Math.max(0, totalPrice - voucherStacking.productDiscount);
   const totalDiscountAmount = (isFirstPurchaseEligible
     ? Math.max(0, (effectiveRegularPrice * safeQty) - totalPrice)
@@ -964,9 +964,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           carrierName: carrierInfo.name,
           trackingCode: trackingCode,
           estimatedDelivery: carrierInfo.estimatedDelivery,
-          voucherCode: [selectedFreeship?.code, selectedDiscount?.code].filter(Boolean).join(', ') || undefined,
+          voucherCode: [selectedPlatformVoucher?.code, selectedShopVoucher?.code].filter(Boolean).join(', ') || undefined,
           voucherDiscount: voucherStacking.productDiscount,
-          freeshipDiscount: voucherStacking.freeshipDiscount,
         });
 
         if (res.success && res.order) {
@@ -984,12 +983,11 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           res.order.tracking_code = shipOrder.trackingCode;
           res.order.estimated_delivery = carrierInfo.estimatedDelivery;
           res.order.shipping_fee = finalShippingFee;
-          res.order.voucher_code = [selectedFreeship?.code, selectedDiscount?.code].filter(Boolean).join(', ');
+          res.order.voucher_code = [selectedPlatformVoucher?.code, selectedShopVoucher?.code].filter(Boolean).join(', ');
           res.order.voucher_discount = voucherStacking.productDiscount;
-          res.order.freeship_discount = voucherStacking.freeshipDiscount;
 
-          voucherService.recordUsage(selectedFreeship?.code);
-          voucherService.recordUsage(selectedDiscount?.code);
+          voucherService.recordUsage(selectedPlatformVoucher?.code, res.order.id, voucherStacking.platformDiscount);
+          voucherService.recordUsage(selectedShopVoucher?.code, res.order.id, voucherStacking.shopDiscount);
 
           const activeUser = currentUser || (typeof window !== 'undefined' ? dataService.getCurrentUser() : null);
           marketingService.recordRealOrder(effectiveTitle, effectiveTargetId, finalGrandTotal, 'store', activeUser, safeQty);
@@ -1225,9 +1223,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         carrierName: isPhysical ? carrierInfo.name : undefined,
         trackingCode: trackingCode || undefined,
         estimatedDelivery: isPhysical ? carrierInfo.estimatedDelivery : undefined,
-        voucherCode: [selectedFreeship?.code, selectedDiscount?.code].filter(Boolean).join(', ') || undefined,
+        voucherCode: [selectedPlatformVoucher?.code, selectedShopVoucher?.code].filter(Boolean).join(', ') || undefined,
         voucherDiscount: voucherStacking.productDiscount,
-        freeshipDiscount: voucherStacking.freeshipDiscount,
       });
       const timeoutPromise = new Promise<{ success: boolean; message: string }>((_, reject) =>
         setTimeout(() => reject(new Error(t('checkoutModal.serverTimeoutError'))), 15000)
@@ -1262,14 +1259,13 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           res.order.tracking_code = shipOrder.trackingCode;
           res.order.estimated_delivery = carrierInfo.estimatedDelivery;
           res.order.shipping_fee = finalShippingFee;
-          res.order.voucher_code = [selectedFreeship?.code, selectedDiscount?.code].filter(Boolean).join(', ');
+          res.order.voucher_code = [selectedPlatformVoucher?.code, selectedShopVoucher?.code].filter(Boolean).join(', ');
           res.order.voucher_discount = voucherStacking.productDiscount;
-          res.order.freeship_discount = voucherStacking.freeshipDiscount;
           setTrackingModalOrder(shipOrder);
         }
 
-        voucherService.recordUsage(selectedFreeship?.code);
-        voucherService.recordUsage(selectedDiscount?.code);
+        voucherService.recordUsage(selectedPlatformVoucher?.code, res.order.id, voucherStacking.platformDiscount);
+        voucherService.recordUsage(selectedShopVoucher?.code, res.order.id, voucherStacking.shopDiscount);
 
         const activeUser = currentUser || (typeof window !== 'undefined' ? dataService.getCurrentUser() : null);
         marketingService.recordRealOrder(effectiveTitle, effectiveTargetId, finalGrandTotal, 'store', activeUser, safeQty);
@@ -1693,7 +1689,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                           <Ticket className="w-3.5 h-3.5" /> Voucher: {completedOrder.voucher_code}
                         </span>
                         <span className="text-[#ee4d2d] font-bold">
-                          {t('checkoutModal.savedAmountPrefix')} -{formatCurrency((completedOrder.voucher_discount || 0) + (completedOrder.freeship_discount || 0))}
+                          {t('checkoutModal.savedAmountPrefix')} -{formatCurrency(completedOrder.voucher_discount || 0)}
                         </span>
                       </div>
                     )}
@@ -2284,19 +2280,19 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-xs font-bold text-foreground">{t('shopeePhysical.voucherSectionTitle')}</span>
-                      {selectedFreeship && (
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#00bfa5]/15 text-[#00897b] dark:text-[#00bfa5] border border-[#00bfa5]/30">
-                          🚚 -{formatCurrency(voucherStacking.freeshipDiscount)}
+                      {selectedPlatformVoucher && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#ee4d2d]/15 text-[#ee4d2d] border border-[#ee4d2d]/30">
+                          ⚡ -{formatCurrency(voucherStacking.platformDiscount)}
                         </span>
                       )}
-                      {selectedDiscount && (
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#ee4d2d]/15 text-[#ee4d2d] border border-[#ee4d2d]/30">
-                          🎟️ -{formatCurrency(voucherStacking.productDiscount)}
+                      {selectedShopVoucher && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
+                          🛍️ -{formatCurrency(voucherStacking.shopDiscount)}
                         </span>
                       )}
                     </div>
                     <p className="text-[11px] text-muted-foreground truncate">
-                      {selectedFreeship || selectedDiscount
+                      {selectedPlatformVoucher || selectedShopVoucher
                         ? t('shopeePhysical.voucherAppliedDesc', { amount: formatCurrency(voucherStacking.totalSavings) })
                         : t('shopeePhysical.voucherSelectDesc')}
                     </p>
@@ -2304,7 +2300,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1 text-xs text-[#ee4d2d] font-semibold shrink-0 group-hover:translate-x-0.5 transition-transform">
-                  <span>{selectedFreeship || selectedDiscount ? t('shopeePhysical.voucherChangeBtn') : t('shopeePhysical.voucherChooseBtn')}</span>
+                  <span>{selectedPlatformVoucher || selectedShopVoucher ? t('shopeePhysical.voucherChangeBtn') : t('shopeePhysical.voucherChooseBtn')}</span>
                   <ChevronRight className="w-4 h-4" />
                 </div>
               </button>
@@ -2842,15 +2838,9 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                           {t('shopeePhysical.subtotalShipping')} ({CARRIERS[selectedCarrier]?.shortName})
                         </span>
                         <span className="font-mono text-slate-900 dark:text-foreground">
-                          {rawShippingFee === 0 ? t('shopeePhysical.freeShippingLabel') : formatCurrency(rawShippingFee)}
+                          {rawShippingFee === 0 ? t('shopeePhysical.zeroShippingLabel') : formatCurrency(rawShippingFee)}
                         </span>
                       </div>
-                      {voucherStacking.freeshipDiscount > 0 && (
-                        <div className="flex items-center justify-between text-[#00897b] dark:text-[#00bfa5]">
-                          <span>{t('shopeePhysical.discountShipping')}</span>
-                          <span className="font-mono font-semibold">-{formatCurrency(voucherStacking.freeshipDiscount)}</span>
-                        </div>
-                      )}
                       {voucherStacking.productDiscount > 0 && (
                         <div className="flex items-center justify-between text-[#ee4d2d]">
                           <span>{t('shopeePhysical.discountVoucher')}</span>
@@ -3079,13 +3069,13 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         isOpen={isCouponModalOpen}
         onClose={() => setIsCouponModalOpen(false)}
         productTotal={totalPrice}
-        shippingFee={rawShippingFee}
         isPhysical={isPhysical}
-        initialFreeship={selectedFreeship}
-        initialDiscount={selectedDiscount}
-        onApply={(fs, disc) => {
-          setSelectedFreeship(fs);
-          setSelectedDiscount(disc);
+        sellerId={isSellerProduct ? String((liveProduct as any)?.seller_id || (product as any)?.seller_id || '') : undefined}
+        initialPlatformVoucher={selectedPlatformVoucher}
+        initialShopVoucher={selectedShopVoucher}
+        onApply={(pv, sv) => {
+          setSelectedPlatformVoucher(pv);
+          setSelectedShopVoucher(sv);
         }}
       />
     )}

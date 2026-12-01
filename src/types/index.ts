@@ -81,7 +81,6 @@ export interface UniversalOrder {
   shipping_fee: number;
   discount_amount: number;
   voucher_code?: string;
-  freeship_voucher_code?: string;
   total_amount: number;
   payment_method: 'vietqr' | 'wallet' | 'cod';
   payment_status: 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';

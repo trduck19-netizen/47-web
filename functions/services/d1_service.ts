@@ -4686,6 +4686,102 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0064_storefront_holiday_themes_v1 error]', err?.message);
   }
 
+  // Migration 0065: Two-Tier Digital-First Voucher Ecosystem (Platform + Shop Approval & Anti-Race)
+  try {
+    if (!appliedMigSet.has('0065_digital_voucher_ecosystem_v1')) {
+      const mig65Stmts = [
+        // 1. Mở rộng bảng vouchers (Mã Sàn)
+        'ALTER TABLE vouchers ADD COLUMN title TEXT DEFAULT NULL;',
+        'ALTER TABLE vouchers ADD COLUMN description TEXT DEFAULT NULL;',
+        "ALTER TABLE vouchers ADD COLUMN scope_type TEXT NOT NULL DEFAULT 'digital_only';",
+        'ALTER TABLE vouchers ADD COLUMN target_category TEXT DEFAULT NULL;',
+        'ALTER TABLE vouchers ADD COLUMN per_user_limit INTEGER NOT NULL DEFAULT 1;',
+        'ALTER TABLE vouchers ADD COLUMN badge_text TEXT DEFAULT NULL;',
+        'ALTER TABLE vouchers ADD COLUMN updated_at TEXT DEFAULT NULL;',
+        // 2. Nâng cấp voucher_redemptions hỗ trợ chống race per_user_limit bằng slot_no UNIQUE
+        'ALTER TABLE voucher_redemptions ADD COLUMN voucher_id TEXT DEFAULT NULL;',
+        'ALTER TABLE voucher_redemptions ADD COLUMN slot_no INTEGER NOT NULL DEFAULT 1;',
+        `CREATE UNIQUE INDEX IF NOT EXISTS idx_vr_voucher_member_slot ON voucher_redemptions(voucher_id, member_id, slot_no) WHERE voucher_id IS NOT NULL AND member_id IS NOT NULL;`,
+        // 3. Bảng sổ cái trợ giá Mã Sàn (Point #6)
+        `CREATE TABLE IF NOT EXISTS platform_voucher_ledger (
+          id TEXT PRIMARY KEY,
+          voucher_id TEXT NOT NULL,
+          voucher_code TEXT NOT NULL,
+          order_id TEXT NOT NULL,
+          parent_order_id TEXT DEFAULT NULL,
+          order_table TEXT NOT NULL DEFAULT 'orders',
+          buyer_member_id TEXT DEFAULT NULL,
+          seller_id TEXT DEFAULT NULL,
+          platform_discount_core INTEGER NOT NULL,
+          gross_amount_core INTEGER NOT NULL,
+          net_amount_core INTEGER NOT NULL,
+          note TEXT DEFAULT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_pvl_order_voucher ON platform_voucher_ledger(order_id, voucher_code);',
+        'CREATE INDEX IF NOT EXISTS idx_pvl_voucher_time ON platform_voucher_ledger(voucher_id, created_at DESC);',
+        // 4. Mở rộng bảng seller_vouchers (Bắt buộc chờ Admin duyệt PENDING -> APPROVED)
+        "ALTER TABLE seller_vouchers ADD COLUMN admin_status TEXT NOT NULL DEFAULT 'PENDING';",
+        'ALTER TABLE seller_vouchers ADD COLUMN admin_note TEXT DEFAULT NULL;',
+        'ALTER TABLE seller_vouchers ADD COLUMN reviewed_at TEXT DEFAULT NULL;',
+        'ALTER TABLE seller_vouchers ADD COLUMN reviewed_by TEXT DEFAULT NULL;',
+        'ALTER TABLE seller_vouchers ADD COLUMN is_featured_on_mall INTEGER NOT NULL DEFAULT 0;',
+        'ALTER TABLE seller_vouchers ADD COLUMN starts_at TEXT DEFAULT NULL;',
+        'ALTER TABLE seller_vouchers ADD COLUMN description TEXT DEFAULT NULL;',
+        'ALTER TABLE seller_vouchers ADD COLUMN per_user_limit INTEGER NOT NULL DEFAULT 1;',
+        'ALTER TABLE seller_vouchers ADD COLUMN min_qty INTEGER NOT NULL DEFAULT 1;',
+        'ALTER TABLE seller_vouchers ADD COLUMN first_shop_order_only INTEGER NOT NULL DEFAULT 0;',
+        "ALTER TABLE seller_vouchers ADD COLUMN scope_mode TEXT NOT NULL DEFAULT 'ALL_SHOP';",
+        'ALTER TABLE seller_vouchers ADD COLUMN target_product_ids_json TEXT DEFAULT NULL;',
+        'ALTER TABLE seller_vouchers ADD COLUMN target_shop_category TEXT DEFAULT NULL;',
+        'ALTER TABLE seller_vouchers ADD COLUMN is_public INTEGER NOT NULL DEFAULT 1;',
+        'ALTER TABLE seller_vouchers ADD COLUMN updated_at TEXT DEFAULT NULL;',
+        // 5. Bảng seller_voucher_redemptions chống race condition per_user_limit
+        `CREATE TABLE IF NOT EXISTS seller_voucher_redemptions (
+          id TEXT PRIMARY KEY,
+          voucher_id TEXT NOT NULL,
+          voucher_code TEXT NOT NULL,
+          seller_id TEXT NOT NULL,
+          member_id TEXT NOT NULL,
+          order_id TEXT NOT NULL,
+          parent_order_id TEXT DEFAULT NULL,
+          discount_core INTEGER NOT NULL DEFAULT 0,
+          slot_no INTEGER NOT NULL DEFAULT 1,
+          status TEXT NOT NULL DEFAULT 'ACTIVE',
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_svr_voucher_member_slot ON seller_voucher_redemptions(voucher_id, member_id, slot_no) WHERE status = 'ACTIVE';",
+        'CREATE INDEX IF NOT EXISTS idx_svr_order ON seller_voucher_redemptions(order_id);',
+        // 6. Tách bạch cột Mã Sàn trên đơn hàng shop
+        'ALTER TABLE seller_orders ADD COLUMN platform_voucher_code TEXT DEFAULT NULL;',
+        'ALTER TABLE seller_orders ADD COLUMN platform_discount_core INTEGER NOT NULL DEFAULT 0;',
+        'ALTER TABLE seller_parent_orders ADD COLUMN platform_voucher_code TEXT DEFAULT NULL;',
+        'ALTER TABLE seller_parent_orders ADD COLUMN platform_discount_core INTEGER NOT NULL DEFAULT 0;',
+      ];
+      for (const sql of mig65Stmts) {
+        await db.prepare(sql).run().catch(() => {});
+      }
+
+      // Point #1: Grandfather các mã Shop đã tạo & đang bật trước 0065 sang APPROVED để không tắt nhầm
+      await db
+        .prepare(
+          "UPDATE seller_vouchers SET admin_status = 'APPROVED', reviewed_at = COALESCE(reviewed_at, datetime('now')), reviewed_by = COALESCE(reviewed_by, 'migration_0065_grandfather') WHERE is_active = 1 AND reviewed_by IS NULL;"
+        )
+        .run()
+        .catch(() => {});
+
+      // Point #2: Khóa mềm 4 mã mẫu cũ + mọi mã không thuộc (platform/discount) (giữ nguyên dữ liệu đối soát đơn cũ)
+      await db
+        .prepare("UPDATE vouchers SET is_active = 0 WHERE id IN ('v_free_01', 'v_free_02', 'v_disc_01', 'v_disc_02') OR LOWER(COALESCE(voucher_type, 'platform')) NOT IN ('platform', 'discount');")
+        .run()
+        .catch(() => {});
+
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0065_digital_voucher_ecosystem_v1');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0065_digital_voucher_ecosystem_v1 error]', err?.message);
+  }
+
   if (
     appliedMigSet.has('core_subschemas_v1') &&
     appliedMigSet.has('0054_seller_storefront_branding_v1') &&

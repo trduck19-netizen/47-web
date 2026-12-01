@@ -1,6 +1,7 @@
 import { CORS_HEADERS, Env } from '../../services/mission_service';
 import { authenticateCaller, authenticateAdmin } from '../../services/auth_service';
 import { ensureSchemaUpgrades } from '../../services/d1_service';
+import { claimPlatformVoucherSlot } from '../../services/voucher_helper';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -8,9 +9,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * POST /api/vouchers/redeem
- * Ghi nhận trừ lượt dùng voucher trong Cloudflare D1 khi đơn hàng hoàn tất.
- * Bảo vệ: Bắt buộc xác thực danh tính người mua sở hữu đơn hàng, kiểm tra giới hạn lượt dùng nguyên tử,
- * và ràng buộc tính duy nhất (UNIQUE) trên cặp (order_id, code) để chống cạn kiệt quota trái phép.
+ * Ghi nhận trừ lượt dùng Mã Giảm Giá Sàn trong D1 kèm chống race per_user_limit.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -35,17 +34,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!isAdmin && !callerMember) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập để áp dụng voucher.' }),
+        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập để áp dụng mã giảm giá.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
     const body: any = await request.json().catch(() => ({}));
-    const { code, order_id } = body;
+    const { code, order_id, discount_amount = 0 } = body;
 
     if (!code || typeof code !== 'string') {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu mã voucher.' }),
+        JSON.stringify({ success: false, message: 'Thiếu mã giảm giá.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -60,7 +59,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const cleanCode = code.trim().toUpperCase();
 
-    // 1. Kiểm tra đơn hàng có tồn tại và thuộc quyền sở hữu của người gọi
     let orderOwnerId: string | null = null;
     const directOrder = await env.DB.prepare(
       'SELECT id, member_id FROM orders WHERE id = ? LIMIT 1'
@@ -94,45 +92,29 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!isAdmin && callerMember.id !== orderOwnerId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Bạn không có quyền áp dụng voucher cho đơn hàng của người khác.' }),
+        JSON.stringify({ success: false, message: 'Bạn không có quyền áp dụng mã cho đơn hàng của người khác.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
-    // 2. Chống lặp: Kiểm tra đơn hàng đã áp dụng voucher này chưa
-    const existing = await env.DB.prepare(
-      'SELECT id FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ? LIMIT 1'
-    ).bind(cleanOrderId, cleanCode).first<any>();
-
-    if (existing) {
-      return new Response(
-        JSON.stringify({
-          success: true,
-          message: 'Voucher đã được áp dụng cho đơn hàng này.',
-          already_redeemed: true,
-        }),
-        { status: 200, headers: CORS_HEADERS }
-      );
-    }
-
-    // 2.5 Kiểm tra tính hợp lệ của Voucher (Active + Thời hạn hiệu lực start_date / end_date)
     const targetVoucher = await env.DB.prepare(`
-      SELECT id, code, is_active, usage_count, usage_limit, start_date, end_date, voucher_type
+      SELECT id, code, is_active, usage_count, usage_limit, start_date, end_date, voucher_type, per_user_limit
       FROM vouchers
       WHERE UPPER(TRIM(code)) = ?
+        AND LOWER(COALESCE(voucher_type, 'platform')) IN ('platform', 'discount')
       LIMIT 1
     `).bind(cleanCode).first<any>();
 
     if (!targetVoucher) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Mã voucher không tồn tại trên hệ thống.' }),
+        JSON.stringify({ success: false, message: 'Mã giảm giá không tồn tại trên hệ thống.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (!targetVoucher.is_active) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Mã voucher đang bị tạm khóa hoặc không còn hoạt động.' }),
+        JSON.stringify({ success: false, message: 'Mã giảm giá đang bị tạm khóa hoặc không còn hoạt động.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -140,74 +122,44 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const now = new Date();
     if (targetVoucher.start_date && new Date(targetVoucher.start_date) > now) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Mã voucher chưa đến thời gian áp dụng.' }),
+        JSON.stringify({ success: false, message: 'Mã giảm giá chưa đến thời gian áp dụng.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
-
     if (targetVoucher.end_date && new Date(targetVoucher.end_date) < now) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Mã voucher đã hết hạn sử dụng.' }),
+        JSON.stringify({ success: false, message: 'Mã giảm giá đã hết hạn sử dụng.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    if (targetVoucher.usage_limit && targetVoucher.usage_limit > 0 && targetVoucher.usage_count >= targetVoucher.usage_limit) {
+    const claimRes = await claimPlatformVoucherSlot(env.DB, {
+      voucherId: targetVoucher.id,
+      code: cleanCode,
+      orderId: cleanOrderId,
+      memberId: callerMember ? callerMember.id : orderOwnerId,
+      discountAmount: Number(discount_amount) || 0,
+      perUserLimit: Number(targetVoucher.per_user_limit || 1),
+    });
+
+    if (!claimRes.ok) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Mã voucher đã hết lượt sử dụng.' }),
+        JSON.stringify({ success: false, message: claimRes.error || 'Không thể áp dụng mã giảm giá.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
-
-    // 3. Cập nhật tăng số lượt dùng trong D1 (Atomic check usage_limit & date validity)
-    const nowIso = now.toISOString();
-    const updateRes: any = await env.DB.prepare(`
-      UPDATE vouchers
-      SET usage_count = usage_count + 1
-      WHERE UPPER(TRIM(code)) = ? AND is_active = 1
-        AND (usage_limit IS NULL OR usage_limit = 0 OR usage_count < usage_limit)
-        AND (start_date IS NULL OR start_date <= ?)
-        AND (end_date IS NULL OR end_date >= ?)
-    `).bind(cleanCode, nowIso, nowIso).run();
-
-    if (!updateRes || updateRes.meta?.changes === 0) {
-      return new Response(
-        JSON.stringify({ success: false, message: 'Mã voucher đã hết lượt sử dụng hoặc không còn hiệu lực.' }),
-        { status: 400, headers: CORS_HEADERS }
-      );
-    }
-
-    // 4. Ghi nhận nhật ký đổi mã nguyên tử
-    const redBytes = new Uint8Array(4);
-    if (typeof crypto === 'undefined' || !crypto.getRandomValues) {
-      return new Response(
-        JSON.stringify({ success: false, message: 'WebCrypto không khả dụng để tạo mã giao dịch voucher an toàn.' }),
-        { status: 500, headers: CORS_HEADERS }
-      );
-    }
-    crypto.getRandomValues(redBytes);
-    const redSuffix = Array.from(redBytes).map(b => b.toString(16).padStart(2, '0')).join('');
-    const redId = `vred_${Date.now()}_${redSuffix}`;
-    await env.DB.prepare(`
-      INSERT OR IGNORE INTO voucher_redemptions (id, order_id, code, member_id, created_at)
-      VALUES (?, ?, ?, ?, datetime('now'))
-    `).bind(redId, cleanOrderId, cleanCode, callerMember ? callerMember.id : 'admin').run();
-
-    const voucher = await env.DB.prepare(`
-      SELECT id, code, usage_count, usage_limit, voucher_type
-      FROM vouchers
-      WHERE UPPER(TRIM(code)) = ?
-      LIMIT 1
-    `).bind(cleanCode).first<any>();
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã ghi nhận áp dụng voucher ${cleanCode} thành công.`,
+        already_redeemed: Boolean(claimRes.alreadyRedeemed),
+        message: claimRes.alreadyRedeemed
+          ? 'Mã giảm giá đã được áp dụng cho đơn hàng này.'
+          : `Đã ghi nhận áp dụng mã ${cleanCode} thành công.`,
         data: {
           code: cleanCode,
-          usage_count: voucher?.usage_count || 1,
-          usage_limit: voucher?.usage_limit || 1000,
+          usage_count: claimRes.usageCount || Number(targetVoucher.usage_count || 0) + 1,
+          usage_limit: Number(targetVoucher.usage_limit || 1000),
           order_id: cleanOrderId,
         },
       }),
@@ -215,7 +167,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi ghi nhận voucher.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi ghi nhận sử dụng mã.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

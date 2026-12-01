@@ -3213,7 +3213,6 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       estimatedDelivery?: string;
       voucherCode?: string;
       voucherDiscount?: number;
-      freeshipDiscount?: number;
     }
   ): Promise<{ success: boolean; order?: OrderRecord; message?: string; newBalance?: number; remainingBalance?: number; code?: string; old_price?: number; new_price?: number }> {
     const products = this.getStoreProducts();
@@ -3349,7 +3348,6 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         estimated_delivery: options?.estimatedDelivery || '',
         voucher_code: options?.voucherCode || '',
         voucher_discount: options?.voucherDiscount || 0,
-        freeship_discount: options?.freeshipDiscount || 0,
       };
 
       // Save client order
@@ -3384,7 +3382,6 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           estimatedDelivery: options?.estimatedDelivery || '',
           voucherCode: options?.voucherCode || '',
           voucherDiscount: options?.voucherDiscount || 0,
-          freeshipDiscount: options?.freeshipDiscount || 0,
           variantName: physicalOrder.variant_name,
           variantAttributes: physicalOrder.variant_attributes,
           shippingFee: physicalOrder.shipping_fee,

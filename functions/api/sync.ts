@@ -1299,7 +1299,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 shippingFee: Number(o.shipping_fee ?? o.shippingFee) || 0,
                 voucherCode: o.voucher_code || o.voucherCode || '',
                 voucherDiscount: Number(o.voucher_discount ?? o.voucherDiscount) || 0,
-                freeshipDiscount: Number(o.freeship_discount ?? o.freeshipDiscount) || 0,
                 variantName: o.variant_name || o.variantName || '',
               };
             });

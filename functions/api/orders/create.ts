@@ -10,6 +10,11 @@ import {
 import { verifyToken } from '../../services/auth_service';
 import { getRealEventsHub, saveRealEventsHub } from '../../services/realEventsHub';
 import { sendOutOfStockAlert, sendNewOrderAlert } from '../../services/telegram_service';
+import {
+  validatePlatformVoucher,
+  claimPlatformVoucherSlot,
+  recordPlatformVoucherSubsidy,
+} from '../../services/voucher_helper';
 
 interface Env {
   DB: D1Database;
@@ -342,6 +347,38 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       effectiveUnitPrice = isFirstPurchaseEligible ? offerUnitPrice : baseUnitPrice;
     }
 
+    // 2.6 Kiểm tra Mã Giảm Giá Sàn (nếu khách hàng truyền voucherCode) - ngưỡng tối thiểu tính trên GIÁ GỐC trước giảm
+    const requestedVoucherCode = String(body?.voucherCode || body?.voucher_code || '').trim().toUpperCase();
+    let appliedPlatformVoucher: any = null;
+    let platformVoucherDiscount = 0;
+    if (requestedVoucherCode && discountAmount === 0) {
+      const vCheck = await validatePlatformVoucher(env.DB, {
+        code: requestedVoucherCode,
+        memberId: member.id,
+        grossAmountCore: originalPriceTotal,
+        isPhysical: String(product.product_type || '').toLowerCase() === 'physical',
+        productCategory: product.category || product.category_label || null,
+      });
+      if (!vCheck.valid || !vCheck.voucher) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            message: vCheck.error || `Mã giảm giá "${requestedVoucherCode}" không hợp lệ.`,
+            code: 'INVALID_VOUCHER',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      if (vCheck.discountCore > 0) {
+        platformVoucherDiscount = Math.min(finalTotalAmount, vCheck.discountCore);
+        discountAmount += platformVoucherDiscount;
+        finalTotalAmount = Math.max(0, finalTotalAmount - platformVoucherDiscount);
+        pricePaidTotal = finalTotalAmount;
+        discountType = `voucher:${vCheck.voucher.code}`;
+        appliedPlatformVoucher = vCheck.voucher;
+      }
+    }
+
     // 3. Pre-flight Balance check
     const currentBalance = Number(member.balance) || 0;
     if (currentBalance < finalTotalAmount) {
@@ -501,6 +538,32 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const finalBalance = d1Result.newBalance !== undefined
       ? d1Result.newBalance
       : Math.max(0, currentBalance - finalTotalAmount);
+
+    if (appliedPlatformVoucher && platformVoucherDiscount > 0) {
+      try {
+        await claimPlatformVoucherSlot(env.DB, {
+          voucherId: appliedPlatformVoucher.id,
+          code: appliedPlatformVoucher.code,
+          orderId: newOrderId,
+          memberId: member.id,
+          discountAmount: platformVoucherDiscount,
+          perUserLimit: Number(appliedPlatformVoucher.per_user_limit || 1),
+        });
+        await recordPlatformVoucherSubsidy(env.DB, {
+          voucherId: appliedPlatformVoucher.id,
+          voucherCode: appliedPlatformVoucher.code,
+          orderId: newOrderId,
+          orderTable: 'orders',
+          buyerMemberId: member.id,
+          platformDiscountCore: platformVoucherDiscount,
+          grossAmountCore: originalPriceTotal,
+          netAmountCore: finalTotalAmount,
+          note: `Trợ giá Mã Sàn ${appliedPlatformVoucher.code} (Ví Core) cho đơn ${newOrderId}`,
+        });
+      } catch (vErr: any) {
+        console.warn('[OrdersCreate] Platform voucher ledger warning:', vErr?.message);
+      }
+    }
 
     // 6. Update Real Events Hub for Marketing FOMO (Non-blocking background execution via waitUntil)
     const updateHubPromise = (async () => {

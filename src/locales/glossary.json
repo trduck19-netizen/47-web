@@ -111,11 +111,6 @@
       "en": "Vouchers",
       "context": "Mã ưu đãi giảm giá đơn hàng"
     },
-    "freeship": {
-      "vi": "Miễn phí vận chuyển",
-      "en": "Free Shipping",
-      "context": "Ưu đãi phí giao hàng"
-    },
     "members": {
       "vi": "Thành viên",
       "en": "Members",
@@ -205,6 +200,11 @@
       "vi": "Có lỗi xảy ra, vui lòng thử lại.",
       "en": "An error occurred, please try again.",
       "context": "Thông báo thao tác thất bại"
+    },
+    "digitalDeals": {
+      "vi": "Ưu đãi sản phẩm số",
+      "en": "Digital Product Deals",
+      "context": "Mã giảm giá chuyên biệt cho sản phẩm số trên sàn"
     }
   }
 }

@@ -61,6 +61,12 @@ function main() {
       SELECT name FROM sqlite_master WHERE type = 'table';
       PRAGMA table_info(members);
       PRAGMA table_info(sellers);
+      PRAGMA table_info(vouchers);
+      PRAGMA table_info(voucher_redemptions);
+      PRAGMA table_info(seller_vouchers);
+      PRAGMA table_info(seller_orders);
+      PRAGMA table_info(seller_parent_orders);
+      SELECT MAX(CASE WHEN id = '0065_digital_voucher_ecosystem_v1' THEN 1 ELSE 0 END) AS has_0065 FROM schema_migrations;
     `,
   });
 
@@ -71,6 +77,12 @@ function main() {
 
   const memberCols = new Set((inspectRes[2]?.results || []).map((r) => String(r.name || '')));
   const sellerCols = new Set((inspectRes[3]?.results || []).map((r) => String(r.name || '')));
+  const voucherCols = new Set((inspectRes[4]?.results || []).map((r) => String(r.name || '')));
+  const vrCols = new Set((inspectRes[5]?.results || []).map((r) => String(r.name || '')));
+  const svCols = new Set((inspectRes[6]?.results || []).map((r) => String(r.name || '')));
+  const soCols = new Set((inspectRes[7]?.results || []).map((r) => String(r.name || '')));
+  const spoCols = new Set((inspectRes[8]?.results || []).map((r) => String(r.name || '')));
+  const alreadyHas0065 = Number(inspectRes[9]?.results?.[0]?.has_0065 || 0) === 1;
   const statementsToApply = [];
 
   if (!memberCols.has('trust_score')) {
@@ -113,15 +125,136 @@ function main() {
     `CREATE INDEX IF NOT EXISTS idx_tsl_entity_time ON trust_score_logs(entity_type, entity_id, created_at DESC);`,
     `CREATE INDEX IF NOT EXISTS idx_tsl_pair_cap ON trust_score_logs(entity_type, entity_id, counterparty_id, reason_code, created_at);`
   );
+
+  // Migration 0065: Digital-First Voucher Ecosystem DDL
+  if (tableSet.has('vouchers')) {
+    const voucherAlterList = [
+      ['title', 'ALTER TABLE vouchers ADD COLUMN title TEXT DEFAULT NULL;'],
+      ['description', 'ALTER TABLE vouchers ADD COLUMN description TEXT DEFAULT NULL;'],
+      ['scope_type', "ALTER TABLE vouchers ADD COLUMN scope_type TEXT NOT NULL DEFAULT 'digital_only';"],
+      ['target_category', 'ALTER TABLE vouchers ADD COLUMN target_category TEXT DEFAULT NULL;'],
+      ['per_user_limit', 'ALTER TABLE vouchers ADD COLUMN per_user_limit INTEGER NOT NULL DEFAULT 1;'],
+      ['badge_text', 'ALTER TABLE vouchers ADD COLUMN badge_text TEXT DEFAULT NULL;'],
+      ['updated_at', 'ALTER TABLE vouchers ADD COLUMN updated_at TEXT DEFAULT NULL;'],
+    ];
+    for (const [col, ddl] of voucherAlterList) {
+      if (!voucherCols.has(col)) statementsToApply.push(ddl);
+    }
+  }
+  if (!tableSet.has('voucher_redemptions')) {
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS voucher_redemptions (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL,
+      code TEXT NOT NULL,
+      member_id TEXT,
+      discount_amount INTEGER DEFAULT 0,
+      voucher_id TEXT DEFAULT NULL,
+      slot_no INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(order_id, code)
+    );`);
+  } else {
+    if (!vrCols.has('voucher_id')) statementsToApply.push('ALTER TABLE voucher_redemptions ADD COLUMN voucher_id TEXT DEFAULT NULL;');
+    if (!vrCols.has('slot_no')) statementsToApply.push('ALTER TABLE voucher_redemptions ADD COLUMN slot_no INTEGER NOT NULL DEFAULT 1;');
+  }
+  statementsToApply.push(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_vr_voucher_member_slot ON voucher_redemptions(voucher_id, member_id, slot_no) WHERE voucher_id IS NOT NULL AND member_id IS NOT NULL;`
+  );
+
+  if (!tableSet.has('platform_voucher_ledger')) {
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS platform_voucher_ledger (
+      id TEXT PRIMARY KEY,
+      voucher_id TEXT NOT NULL,
+      voucher_code TEXT NOT NULL,
+      order_id TEXT NOT NULL,
+      parent_order_id TEXT DEFAULT NULL,
+      order_table TEXT NOT NULL DEFAULT 'orders',
+      buyer_member_id TEXT DEFAULT NULL,
+      seller_id TEXT DEFAULT NULL,
+      platform_discount_core INTEGER NOT NULL,
+      gross_amount_core INTEGER NOT NULL,
+      net_amount_core INTEGER NOT NULL,
+      note TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`);
+  }
+  statementsToApply.push(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_pvl_order_voucher ON platform_voucher_ledger(order_id, voucher_code);`,
+    `CREATE INDEX IF NOT EXISTS idx_pvl_voucher_time ON platform_voucher_ledger(voucher_id, created_at DESC);`
+  );
+
+  if (tableSet.has('seller_vouchers')) {
+    const svAlterList = [
+      ['admin_status', "ALTER TABLE seller_vouchers ADD COLUMN admin_status TEXT NOT NULL DEFAULT 'PENDING';"],
+      ['admin_note', 'ALTER TABLE seller_vouchers ADD COLUMN admin_note TEXT DEFAULT NULL;'],
+      ['reviewed_at', 'ALTER TABLE seller_vouchers ADD COLUMN reviewed_at TEXT DEFAULT NULL;'],
+      ['reviewed_by', 'ALTER TABLE seller_vouchers ADD COLUMN reviewed_by TEXT DEFAULT NULL;'],
+      ['is_featured_on_mall', 'ALTER TABLE seller_vouchers ADD COLUMN is_featured_on_mall INTEGER NOT NULL DEFAULT 0;'],
+      ['starts_at', 'ALTER TABLE seller_vouchers ADD COLUMN starts_at TEXT DEFAULT NULL;'],
+      ['description', 'ALTER TABLE seller_vouchers ADD COLUMN description TEXT DEFAULT NULL;'],
+      ['per_user_limit', 'ALTER TABLE seller_vouchers ADD COLUMN per_user_limit INTEGER NOT NULL DEFAULT 1;'],
+      ['min_qty', 'ALTER TABLE seller_vouchers ADD COLUMN min_qty INTEGER NOT NULL DEFAULT 1;'],
+      ['first_shop_order_only', 'ALTER TABLE seller_vouchers ADD COLUMN first_shop_order_only INTEGER NOT NULL DEFAULT 0;'],
+      ['scope_mode', "ALTER TABLE seller_vouchers ADD COLUMN scope_mode TEXT NOT NULL DEFAULT 'ALL_SHOP';"],
+      ['target_product_ids_json', 'ALTER TABLE seller_vouchers ADD COLUMN target_product_ids_json TEXT DEFAULT NULL;'],
+      ['target_shop_category', 'ALTER TABLE seller_vouchers ADD COLUMN target_shop_category TEXT DEFAULT NULL;'],
+      ['is_public', 'ALTER TABLE seller_vouchers ADD COLUMN is_public INTEGER NOT NULL DEFAULT 1;'],
+      ['updated_at', 'ALTER TABLE seller_vouchers ADD COLUMN updated_at TEXT DEFAULT NULL;'],
+    ];
+    for (const [col, ddl] of svAlterList) {
+      if (!svCols.has(col)) statementsToApply.push(ddl);
+    }
+  }
+  if (!tableSet.has('seller_voucher_redemptions')) {
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS seller_voucher_redemptions (
+      id TEXT PRIMARY KEY,
+      voucher_id TEXT NOT NULL,
+      voucher_code TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      member_id TEXT NOT NULL,
+      order_id TEXT NOT NULL,
+      parent_order_id TEXT DEFAULT NULL,
+      discount_core INTEGER NOT NULL DEFAULT 0,
+      slot_no INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL DEFAULT 'ACTIVE',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`);
+  }
+  statementsToApply.push(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_svr_voucher_member_slot ON seller_voucher_redemptions(voucher_id, member_id, slot_no) WHERE status = 'ACTIVE';`,
+    `CREATE INDEX IF NOT EXISTS idx_svr_order ON seller_voucher_redemptions(order_id);`
+  );
+
+  if (tableSet.has('seller_orders')) {
+    if (!soCols.has('platform_voucher_code')) statementsToApply.push('ALTER TABLE seller_orders ADD COLUMN platform_voucher_code TEXT DEFAULT NULL;');
+    if (!soCols.has('platform_discount_core')) statementsToApply.push('ALTER TABLE seller_orders ADD COLUMN platform_discount_core INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (tableSet.has('seller_parent_orders')) {
+    if (!spoCols.has('platform_voucher_code')) statementsToApply.push('ALTER TABLE seller_parent_orders ADD COLUMN platform_voucher_code TEXT DEFAULT NULL;');
+    if (!spoCols.has('platform_discount_core')) statementsToApply.push('ALTER TABLE seller_parent_orders ADD COLUMN platform_discount_core INTEGER NOT NULL DEFAULT 0;');
+  }
+
+  if (!alreadyHas0065 && tableSet.has('seller_vouchers')) {
+    statementsToApply.push(
+      "UPDATE seller_vouchers SET admin_status = 'APPROVED', reviewed_at = COALESCE(reviewed_at, datetime('now')), reviewed_by = COALESCE(reviewed_by, 'migration_0065_grandfather') WHERE is_active = 1 AND reviewed_by IS NULL;"
+    );
+  }
+  if (tableSet.has('vouchers')) {
+    statementsToApply.push(
+      "UPDATE vouchers SET is_active = 0 WHERE id IN ('v_free_01', 'v_free_02', 'v_disc_01', 'v_disc_02') OR LOWER(COALESCE(voucher_type, 'platform')) NOT IN ('platform', 'discount');"
+    );
+  }
+
   if (tableSet.has('sellers')) {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0063_trust_reputation_system_v1');`);
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0064_storefront_holiday_themes_v1');`);
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0065_digital_voucher_ecosystem_v1');`);
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (immune to CLI quoting limits)
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-mig-apply-'));
   try {
-    const sqlPath = path.join(tmpDir, 'apply_0063.sql');
+    const sqlPath = path.join(tmpDir, 'apply_0065.sql');
     fs.writeFileSync(sqlPath, `${statementsToApply.join('\n')}\n`, 'utf8');
     executeD1Batch({ filePath: sqlPath });
   } finally {
@@ -134,10 +267,13 @@ function main() {
       PRAGMA table_info(members);
       PRAGMA table_info(sellers);
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'trust_score_logs';
-      SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'trust_score_logs';
+      SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'platform_voucher_ledger';
+      SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_voucher_redemptions';
+      PRAGMA table_info(seller_vouchers);
       SELECT COUNT(*) AS total,
         MAX(CASE WHEN id = '0063_trust_reputation_system_v1' THEN 1 ELSE 0 END) AS has_0063,
-        MAX(CASE WHEN id = '0064_storefront_holiday_themes_v1' THEN 1 ELSE 0 END) AS has_0064
+        MAX(CASE WHEN id = '0064_storefront_holiday_themes_v1' THEN 1 ELSE 0 END) AS has_0064,
+        MAX(CASE WHEN id = '0065_digital_voucher_ecosystem_v1' THEN 1 ELSE 0 END) AS has_0065
       FROM schema_migrations;
     `,
   });
@@ -145,10 +281,13 @@ function main() {
   const postMemberCols = new Set((verifyRes[0]?.results || []).map((r) => String(r.name || '')));
   const postSellerCols = new Set((verifyRes[1]?.results || []).map((r) => String(r.name || '')));
   const hasTrustLogsTable = (verifyRes[2]?.results || []).length === 1;
-  const idxNames = (verifyRes[3]?.results || []).map((r) => String(r.name || ''));
-  const totalMigrations = Number(verifyRes[4]?.results?.[0]?.total || 0);
-  const has0063 = Number(verifyRes[4]?.results?.[0]?.has_0063 || 0) === 1;
-  const has0064 = Number(verifyRes[4]?.results?.[0]?.has_0064 || 0) === 1;
+  const hasPlatformLedger = (verifyRes[3]?.results || []).length === 1;
+  const hasSellerRedemptions = (verifyRes[4]?.results || []).length === 1;
+  const postSvCols = new Set((verifyRes[5]?.results || []).map((r) => String(r.name || '')));
+  const totalMigrations = Number(verifyRes[6]?.results?.[0]?.total || 0);
+  const has0063 = Number(verifyRes[6]?.results?.[0]?.has_0063 || 0) === 1;
+  const has0064 = Number(verifyRes[6]?.results?.[0]?.has_0064 || 0) === 1;
+  const has0065 = Number(verifyRes[6]?.results?.[0]?.has_0065 || 0) === 1;
 
   const hasMemberTrustScore = postMemberCols.has('trust_score');
   const hasMemberTrustUpdatedAt = postMemberCols.has('trust_updated_at');
@@ -158,11 +297,15 @@ function main() {
     (postSellerCols.has('holiday_opt_in') &&
       postSellerCols.has('holiday_fx_enabled') &&
       postSellerCols.has('holiday_preset'));
+  const hasSvModerationCols =
+    !tableSet.has('seller_vouchers') ||
+    (postSvCols.has('admin_status') && postSvCols.has('per_user_limit') && postSvCols.has('is_public'));
 
   log(`PASS | members.trust_score=${hasMemberTrustScore} members.trust_updated_at=${hasMemberTrustUpdatedAt}`);
   log(`PASS | sellers.reputation_updated_at=${hasSellerRepUpdatedAt} sellers.holiday_cols=${hasSellerHolidayCols}`);
-  log(`PASS | trust_score_logs=${hasTrustLogsTable} indexes=${idxNames.filter((n) => n.startsWith('idx_tsl_')).join(',')}`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064}`);
+  log(`PASS | trust_score_logs=${hasTrustLogsTable} platform_voucher_ledger=${hasPlatformLedger} seller_voucher_redemptions=${hasSellerRedemptions}`);
+  log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065}`);
 
   if (
     !hasMemberTrustScore ||
@@ -170,9 +313,12 @@ function main() {
     !hasSellerRepUpdatedAt ||
     !hasSellerHolidayCols ||
     !hasTrustLogsTable ||
-    (tableSet.has('sellers') && (!has0063 || !has0064))
+    !hasPlatformLedger ||
+    !hasSellerRedemptions ||
+    !hasSvModerationCols ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065))
   ) {
-    throw new Error('Post-migration verification failed: required 0063/0064 columns/table/record missing.');
+    throw new Error('Post-migration verification failed: required 0063/0064/0065 columns/table/record missing.');
   }
 
   if (logOutArg) {

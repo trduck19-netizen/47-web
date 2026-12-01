@@ -673,12 +673,12 @@ export const StoreView: React.FC<StoreViewProps> = ({
                     </div>
                   )}
 
-                  {/* Bottom-left Freeship / Instant Strip + Share button */}
+                  {/* Bottom-left Instant / Nationwide Strip + Share button */}
                   <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between px-1.5 py-1 bg-gradient-to-t from-black/55 via-black/20 to-transparent">
                     {isPhysical ? (
                       <span className="bg-[#00bfa5] text-white text-[9px] leading-none font-extrabold px-1.5 py-1 rounded-xs flex items-center gap-1 tracking-tight shadow-xs">
                         <Truck className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                        <span>{t('shopeePhysical.freeshipXtra')}</span>
+                        <span>{t('shopeePhysical.nationwideShip')}</span>
                       </span>
                     ) : (
                       <span className="bg-violet-600/95 text-white text-[9px] leading-none font-bold px-1.5 py-1 rounded-xs flex items-center gap-1 shadow-xs">

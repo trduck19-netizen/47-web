@@ -725,7 +725,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 z-10">
                       <span className="px-2 py-0.5 rounded-xs bg-[#00bfa5] text-white text-[10px] font-extrabold shadow flex items-center gap-1">
                         <Truck className="w-3 h-3" aria-hidden="true" />
-                        <span>{t('shopeePhysical.freeshipXtra')}</span>
+                        <span>{t('shopeePhysical.nationwideShip')}</span>
                       </span>
                       <span className="px-2 py-0.5 rounded-xs bg-[#ee4d2d] text-white text-[10px] font-bold shadow">
                         {t('shopeePhysical.return15Days')}
@@ -979,7 +979,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       <div>
                         <span className="text-muted-foreground">{t('productDetailModal.shipping')} </span>
                         <span className="font-bold text-emerald-700 dark:text-emerald-500">
-                          {(product as any).shipping_fee === 0 ? (t('productDetailModal.freeShipping')) : formatPriceVal((product as any).shipping_fee)}
+                          {(product as any).shipping_fee === 0 ? (t('productDetailModal.zeroShipping')) : formatPriceVal((product as any).shipping_fee)}
                         </span>
                       </div>
                     )}
@@ -1152,8 +1152,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             <span>{t('shopeePhysical.voucherOff15k')}</span>
                           </span>
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#00bfa5]/10 border border-dashed border-[#00bfa5]/50 text-[#00897b] dark:text-[#00bfa5] text-[10px] font-bold">
-                            <Truck className="w-3 h-3" />
-                            <span>{t('shopeePhysical.voucherFreeship30k')}</span>
+                            <Ticket className="w-3 h-3" />
+                            <span>{t('shopeePhysical.voucherPlatformDeal')}</span>
                           </span>
                         </div>
                       </div>

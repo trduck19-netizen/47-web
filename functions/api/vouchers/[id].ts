@@ -1,4 +1,5 @@
 import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth } from '../../services/mission_service';
+import { ensureSchemaUpgrades } from '../../services/d1_service';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -19,13 +20,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
+    await ensureSchemaUpgrades(env.DB);
+
     const row = await env.DB.prepare(
-      'SELECT * FROM vouchers WHERE id = ? OR code = ? LIMIT 1'
+      'SELECT * FROM vouchers WHERE id = ? OR UPPER(code) = UPPER(?) LIMIT 1'
     ).bind(id, id).first<any>();
 
     if (!row) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy voucher' }),
+        JSON.stringify({ success: false, message: 'Không tìm thấy mã giảm giá' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -36,7 +39,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     });
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: err?.message || 'Lỗi truy vấn voucher' }),
+      JSON.stringify({ success: false, message: err?.message || 'Lỗi truy vấn mã giảm giá' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -57,6 +60,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
+    await ensureSchemaUpgrades(env.DB);
+
     const adminCheck = await verifyAdminAuth(request, env);
     let isAuthorized = adminCheck.authorized;
     if (!isAuthorized) {
@@ -71,19 +76,96 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const body: any = await request.json().catch(() => ({}));
-    const { discount_value, min_order_amount, max_discount_amount, usage_limit, is_active, start_date, end_date } = body;
+    const existing = await env.DB.prepare('SELECT * FROM vouchers WHERE id = ? LIMIT 1').bind(id).first<any>();
+    if (!existing) {
+      return new Response(
+        JSON.stringify({ success: false, message: 'Không tìm thấy mã giảm giá để cập nhật.' }),
+        { status: 404, headers: CORS_HEADERS }
+      );
+    }
 
+    const body: any = await request.json().catch(() => ({}));
     const updates: string[] = [];
     const bindParams: any[] = [];
 
-    if (discount_value !== undefined) { updates.push('discount_value = ?'); bindParams.push(discount_value); }
-    if (min_order_amount !== undefined) { updates.push('min_order_amount = ?'); bindParams.push(min_order_amount); }
-    if (max_discount_amount !== undefined) { updates.push('max_discount_amount = ?'); bindParams.push(max_discount_amount); }
-    if (usage_limit !== undefined) { updates.push('usage_limit = ?'); bindParams.push(usage_limit); }
-    if (is_active !== undefined) { updates.push('is_active = ?'); bindParams.push(is_active ? 1 : 0); }
-    if (start_date !== undefined) { updates.push('start_date = ?'); bindParams.push(start_date); }
-    if (end_date !== undefined) { updates.push('end_date = ?'); bindParams.push(end_date); }
+    if (body.code !== undefined) {
+      const nextCode = String(body.code || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').trim();
+      if (nextCode.length >= 2 && nextCode !== existing.code) {
+        const dup = await env.DB.prepare('SELECT id FROM vouchers WHERE UPPER(TRIM(code)) = ? AND id != ? LIMIT 1')
+          .bind(nextCode, id)
+          .first<any>();
+        if (dup) {
+          return new Response(
+            JSON.stringify({ success: false, message: `Mã "${nextCode}" đã tồn tại.` }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+        updates.push('code = ?');
+        bindParams.push(nextCode);
+      }
+    }
+    if (body.discount_type !== undefined) {
+      const dt = String(body.discount_type).toLowerCase() === 'percent' ? 'percent' : 'fixed';
+      updates.push('discount_type = ?');
+      bindParams.push(dt);
+    }
+    if (body.discount_value !== undefined) {
+      updates.push('discount_value = ?');
+      bindParams.push(Math.max(1, Math.round(Number(body.discount_value) || 0)));
+    }
+    if (body.min_order_amount !== undefined) {
+      updates.push('min_order_amount = ?');
+      bindParams.push(Math.max(0, Math.round(Number(body.min_order_amount) || 0)));
+    }
+    if (body.max_discount_amount !== undefined) {
+      updates.push('max_discount_amount = ?');
+      bindParams.push(
+        body.max_discount_amount === null || body.max_discount_amount === ''
+          ? null
+          : Math.max(1, Math.round(Number(body.max_discount_amount) || 0))
+      );
+    }
+    if (body.usage_limit !== undefined) {
+      updates.push('usage_limit = ?');
+      bindParams.push(Math.max(Number(existing.usage_count || 0), Math.round(Number(body.usage_limit) || 1)));
+    }
+    if (body.per_user_limit !== undefined) {
+      updates.push('per_user_limit = ?');
+      bindParams.push(Math.max(1, Math.min(100, Math.round(Number(body.per_user_limit) || 1))));
+    }
+    if (body.is_active !== undefined) {
+      updates.push('is_active = ?');
+      bindParams.push(body.is_active ? 1 : 0);
+    }
+    if (body.start_date !== undefined) {
+      updates.push('start_date = ?');
+      bindParams.push(body.start_date ? String(body.start_date).trim() : null);
+    }
+    if (body.end_date !== undefined) {
+      updates.push('end_date = ?');
+      bindParams.push(body.end_date ? String(body.end_date).trim() : null);
+    }
+    if (body.title !== undefined) {
+      updates.push('title = ?');
+      bindParams.push(body.title ? String(body.title).trim().slice(0, 120) : null);
+    }
+    if (body.description !== undefined) {
+      updates.push('description = ?');
+      bindParams.push(body.description ? String(body.description).trim().slice(0, 300) : null);
+    }
+    if (body.scope_type !== undefined) {
+      const st = String(body.scope_type).toLowerCase();
+      updates.push('scope_type = ?');
+      bindParams.push(['all', 'digital_only', 'physical_only', 'category'].includes(st) ? st : 'digital_only');
+    }
+    if (body.target_category !== undefined) {
+      updates.push('target_category = ?');
+      bindParams.push(body.target_category ? String(body.target_category).trim().slice(0, 80) : null);
+    }
+    if (body.badge_text !== undefined) {
+      updates.push('badge_text = ?');
+      bindParams.push(body.badge_text ? String(body.badge_text).trim().slice(0, 40) : null);
+    }
 
     if (updates.length === 0) {
       return new Response(
@@ -92,16 +174,20 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
+    updates.push('updated_at = ?');
+    bindParams.push(new Date().toISOString());
     bindParams.push(id);
+
     await env.DB.prepare(`UPDATE vouchers SET ${updates.join(', ')} WHERE id = ?`).bind(...bindParams).run();
+    const updated = await env.DB.prepare('SELECT * FROM vouchers WHERE id = ? LIMIT 1').bind(id).first<any>();
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Cập nhật voucher thành công!' }),
+      JSON.stringify({ success: true, message: 'Cập nhật mã giảm giá sàn thành công!', data: updated }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi cập nhật voucher.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi cập nhật mã giảm giá.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -109,6 +195,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
 /**
  * DELETE /api/vouchers/:id
+ * Point #2: Chỉ xóa cứng nếu không còn tham chiếu lịch sử; nếu đã có đơn tham chiếu thì khóa mềm (is_active = 0).
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, params, env } = context;
@@ -122,6 +209,8 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       );
     }
 
+    await ensureSchemaUpgrades(env.DB);
+
     const adminCheck = await verifyAdminAuth(request, env);
     let isAuthorized = adminCheck.authorized;
     if (!isAuthorized) {
@@ -136,15 +225,43 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       );
     }
 
-    await env.DB.prepare('UPDATE vouchers SET is_active = 0 WHERE id = ?').bind(id).run();
+    const row = await env.DB.prepare('SELECT id, code FROM vouchers WHERE id = ? LIMIT 1').bind(id).first<any>();
+    if (!row) {
+      return new Response(
+        JSON.stringify({ success: false, message: 'Không tìm thấy mã giảm giá.' }),
+        { status: 404, headers: CORS_HEADERS }
+      );
+    }
 
+    const [ordRef, redRef, ledRef] = await Promise.all([
+      env.DB.prepare('SELECT COUNT(*) AS cnt FROM orders WHERE UPPER(COALESCE(voucher_code, \'\')) = UPPER(?)').bind(row.code).first<any>().catch(() => ({ cnt: 0 })),
+      env.DB.prepare('SELECT COUNT(*) AS cnt FROM voucher_redemptions WHERE voucher_id = ? OR UPPER(code) = UPPER(?)').bind(id, row.code).first<any>().catch(() => ({ cnt: 0 })),
+      env.DB.prepare('SELECT COUNT(*) AS cnt FROM platform_voucher_ledger WHERE voucher_id = ? OR UPPER(voucher_code) = UPPER(?)').bind(id, row.code).first<any>().catch(() => ({ cnt: 0 })),
+    ]);
+
+    const refTotal = Number(ordRef?.cnt || 0) + Number(redRef?.cnt || 0) + Number(ledRef?.cnt || 0);
+    if (refTotal > 0) {
+      await env.DB.prepare('UPDATE vouchers SET is_active = 0, updated_at = ? WHERE id = ?')
+        .bind(new Date().toISOString(), id)
+        .run();
+      return new Response(
+        JSON.stringify({
+          success: true,
+          softDeleted: true,
+          message: 'Đã khóa vĩnh viễn mã giảm giá (giữ lại lịch sử đơn hàng đối soát).',
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    }
+
+    await env.DB.prepare('DELETE FROM vouchers WHERE id = ?').bind(id).run();
     return new Response(
-      JSON.stringify({ success: true, message: 'Đã hủy kích hoạt voucher.' }),
+      JSON.stringify({ success: true, softDeleted: false, message: 'Đã xóa mã giảm giá sàn.' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi xóa voucher.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi xóa mã giảm giá.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

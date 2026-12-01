@@ -82,7 +82,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       SELECT 
         id, order_code, user_id, product_id, product_title, product_type,
         quantity, unit_price, subtotal_amount, shipping_fee, discount_amount, total_amount,
-        voucher_code, freeship_voucher_code, payment_method, payment_status,
+        voucher_code, payment_method, payment_status,
         shipping_status, shipping_carrier, tracking_code, customer_name, customer_email,
         customer_phone, shipping_address, created_at
       FROM orders

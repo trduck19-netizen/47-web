@@ -95,7 +95,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         shipping_fee INTEGER NOT NULL DEFAULT 0,
         discount_amount INTEGER NOT NULL DEFAULT 0,
         voucher_code TEXT,
-        freeship_voucher_code TEXT,
         total_amount INTEGER NOT NULL,
         payment_method TEXT NOT NULL DEFAULT 'vietqr',
         payment_status TEXT NOT NULL DEFAULT 'PENDING',
@@ -118,7 +117,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       CREATE TABLE IF NOT EXISTS vouchers (
         id TEXT PRIMARY KEY,
         code TEXT UNIQUE NOT NULL,
-        voucher_type TEXT NOT NULL,
+        voucher_type TEXT NOT NULL DEFAULT 'platform',
         discount_type TEXT NOT NULL,
         discount_value INTEGER NOT NULL,
         min_order_amount INTEGER NOT NULL DEFAULT 0,
@@ -128,6 +127,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         is_active INTEGER NOT NULL DEFAULT 1,
         start_date TEXT,
         end_date TEXT,
+        title TEXT DEFAULT NULL,
+        description TEXT DEFAULT NULL,
+        scope_type TEXT NOT NULL DEFAULT 'digital_only',
+        target_category TEXT DEFAULT NULL,
+        per_user_limit INTEGER NOT NULL DEFAULT 1,
+        badge_text TEXT DEFAULT NULL,
+        updated_at TEXT DEFAULT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
 
@@ -189,12 +195,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         ('hotline', '1900.888.999'),
         ('primary_color', 'orange'),
         ('currency', 'VND');
-
-      INSERT OR IGNORE INTO vouchers (id, code, voucher_type, discount_type, discount_value, min_order_amount, max_discount_amount) VALUES
-        ('v_free_01', 'FREESHIP30K', 'freeship', 'fixed', 30000, 100000, 30000),
-        ('v_free_02', 'FREESHIPMAX', 'freeship', 'fixed', 50000, 300000, 50000),
-        ('v_disc_01', 'MALL50K', 'discount', 'fixed', 50000, 200000, 50000),
-        ('v_disc_02', 'UNIVERSAL10', 'discount', 'percent', 10, 150000, 100000);
     `);
 
     // 3. Đếm số bảng đã tạo

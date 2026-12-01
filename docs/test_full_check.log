@@ -1,6 +1,6 @@
 
 > universal-commerce-platform@1.0.0 test
-> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
+> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
 
 
 > universal-commerce-platform@1.0.0 test:icons
@@ -307,7 +307,6 @@ Summary: 27/27 PASS
 > tsx scripts/tests/test_trust_reputation.ts
 
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
-[Heal order error] table orders has no column named product_id
 PASS: Migration 0063 creates trust_score_logs table
 PASS: Default member trust_score is 70
 PASS: POST /api/seller returns 201 for new seller
@@ -376,10 +375,36 @@ PASS: Tier boundaries accurate
 
 SUMMARY: 65/65 checks passed.
 
+> universal-commerce-platform@1.0.0 test:vouchers-p1
+> tsx scripts/tests/test_platform_vouchers_phase1.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+PASS | 0065_migration_recorded | actual=true | expected=true
+PASS | legacy_presets_soft_disabled | actual=[0,0] | expected=[0,0]
+PASS | grandfather_active_seller_voucher_approved | actual="APPROVED" | expected="APPROVED"
+PASS | grandfather_paused_seller_voucher_kept_pending | actual="PENDING" | expected="PENDING"
+PASS | public_vouchers_initially_empty_no_legacy | actual=0 | expected=0
+PASS | reject_legacy_ship_voucher_creation | actual=400 | expected=400
+PASS | create_platform_voucher_d1_status | actual=201 | expected=201
+PASS | create_platform_voucher_d1_code | actual="DIGI20K" | expected="DIGI20K"
+PASS | update_platform_voucher_d1 | actual=[200,25000] | expected=[200,25000]
+PASS | verify_fails_below_min_gross | actual=false | expected=false
+PASS | verify_digital_only_blocks_physical | actual=false | expected=false
+PASS | verify_passes_at_exact_min_gross | actual=[true,25000] | expected=[true,25000]
+PASS | claim_slot_1_succeeds | actual=true | expected=true
+PASS | claim_slot_2_blocked_by_per_user_limit | actual=false | expected=false
+PASS | db_unique_index_blocks_slot_race | actual=true | expected=true
+PASS | platform_voucher_ledger_recorded | actual=[true,"DIGI20K",25000] | expected=[true,"DIGI20K",25000]
+PASS | referenced_voucher_soft_deleted | actual=[true,0] | expected=[true,0]
+PASS | unreferenced_voucher_hard_deleted | actual=false | expected=false
+PASS | frontend_two_tier_stacking_math | actual=[10000,20000,70000] | expected=[10000,20000,70000]
+
+SUMMARY: 19/19 checks passed.
+
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-01T10:55:04.240Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-01T12:51:15.195Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -406,7 +431,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-01T10:55:18.407Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-01T12:51:29.135Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -425,3 +450,5 @@ PASS | holiday_theme_activates_after_seller_opt_in
 PASS | admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in
 PASS | admin_scheduled_window_re_enables_seller_holiday_automatically
 SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
+[Heal order error] table orders has no column named product_id
+[Heal order error] table orders has no column named product_id

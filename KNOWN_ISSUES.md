@@ -10,6 +10,11 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-360: Bẫy `tsconfig.homepage.json` Chỉ Quét 4 File Gây Lọt Lỗi Import Icon `Zap` & Lệch Cột `orders` Khi Khởi Tạo Từ `schema.sql` (01/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 519)**:
+  1. *Phạm vi hẹp của `tsconfig.homepage.json`*: File này chỉ `include` 4 tệp cấu hình trang chủ; không kiểm tra `UniversalMallView.tsx`, `VouchersModule.tsx` hay `ShopeeCouponModal.tsx`. Khi thêm icon `<Zap />` vào `UniversalMallView.tsx`, `tsconfig.homepage.json` báo exit `0` nhưng trình duyệt văng `ReferenceError: Zap is not defined`. **Khắc phục:** Sau mọi chỉnh sửa frontend, luôn chạy kèm `npx tsc --noEmit` kiểm tra lỗi trong đúng các file đã sửa VÀ kiểm thử trình duyệt thật trước khi báo cáo.
+  2. *Khởi tạo D1 local từ `schema.sql` thiếu cột `orders.status` / `orders.delivered_codes`*: `functions/api/auth/me.ts` truy vấn trực tiếp `orders.status` & `orders.delivered_codes` trong khi `schema.sql` cũ thiếu 2 cột này (chỉ `ensureOrdersSchema` thêm khi tạo đơn). **Khắc phục:** Đã bổ sung cột vào `schema.sql` và ghi nhận kiểm tra trước khi chạy E2E trên D1 mới.
+
 ### ISSUE-359: Bẫy Nhầm `/api/products` Với `/api/sync-lite` Cho Thẻ Sản Phẩm Sàn Tổng & Cold DB Thiếu Cột `holiday_opt_in` (01/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 518)**:
   1. *Nguồn dữ liệu thật của `UniversalMallView`*: Lưới Flash Sale và Sản phẩm đa ngành trên `/` đồng bộ từ `GET /api/sync-lite` (`loadAllStoreProductsD1` trong `functions/services/d1_service.ts`), KHÔNG dùng `/api/products`. Nếu chỉ gắn `seller_banner_preset` ở `/api/products` thì ngoài trang chủ `/` sẽ không hiện khung thẻ lễ hội. Luôn cập nhật đồng bộ cả `loadAllStoreProductsD1` + `sync-lite.ts` lẫn `/api/products`.

@@ -655,7 +655,7 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     id: 'VOUCHERS_MANAGE',
     name: 'Quản Lý Mã Giảm Giá Đa Tầng (Shopee Vouchers Management)',
     category: 'Khuyến Mãi',
-    description: 'Thêm, sửa, xóa và cấu hình hệ thống voucher đa tầng: Mã Vận Chuyển Freeship Xtra, Voucher Sàn và Voucher Shop.',
+    description: 'Thêm, sửa, xóa và cấu hình hệ thống mã giảm giá 2 tầng chuyên sản phẩm số: Mã Giảm Giá Sàn và Duyệt Mã Gian Hàng (Shop).',
     color: 'orange',
     badgeBg: 'bg-orange-500/10',
     badgeText: 'text-orange-500',

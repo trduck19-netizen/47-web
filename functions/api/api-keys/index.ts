@@ -160,7 +160,7 @@ async function ensureDefaultPresetKeys(env: Env) {
     const keyPrefix = `${rawKey.slice(0, 12)}••••••••••••••••••••${rawKey.slice(-4)}`;
     await env.DB.prepare(`
       INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
-      VALUES ('ak_preset_vouchers_shipping', 'Toàn Quyền Voucher & Vận Chuyển (Vouchers & Shipping Full)', ?, ?, 'VOUCHERS_FULL,SHIPPING_FULL,ORDERS_FULL', 'Toàn quyền quản trị mã giảm giá/freeship đa tầng, tạo và tra cứu vận đơn bưu chính tự động (GHTK, GHN, Viettel Post).', ?, '', 1, '', ?)
+      VALUES ('ak_preset_vouchers_shipping', 'Toàn Quyền Voucher & Vận Chuyển (Vouchers & Shipping Full)', ?, ?, 'VOUCHERS_FULL,SHIPPING_FULL,ORDERS_FULL', 'Toàn quyền quản trị mã giảm giá 2 tầng (Mã Sàn & Mã Shop), tạo và tra cứu vận đơn bưu chính tự động (GHTK, GHN, Viettel Post).', ?, '', 1, '', ?)
     `).bind(keyHash, keyPrefix, expires90d, nowIso).run().catch(() => {});
   }
 

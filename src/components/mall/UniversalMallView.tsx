@@ -10,7 +10,7 @@ import {
   ShoppingBag, Package, User, Plus, 
   Layers, Clock, Send, Rocket,
   Calendar, Newspaper, Store, List, FileText, ArrowUpDown, 
-  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare
+  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { broadcastCrossTabEvent } from '../../utils/crossTabSync';
@@ -307,7 +307,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   const [searchKeyword, setSearchKeyword] = useState('');
   const [selectedProductType, setSelectedProductType] = useState<'all' | 'physical' | 'digital' | 'giftcode' | 'utility' | 'account' | 'giveaway'>('all');
   const [mallSortBy, setMallSortBy] = useState<'popular' | 'newest' | 'sales' | 'price_asc' | 'price_desc'>('popular');
-  const [onlyFreeshipFilter, setOnlyFreeshipFilter] = useState(false);
+  const [onlyInstantDealsFilter, setOnlyInstantDealsFilter] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>(controlledStoreCategory || 'all');
   const [sortOrder, setSortOrder] = useState<'latest' | 'codes' | 'licensed'>('latest');
 
@@ -755,8 +755,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     } else if (selectedProductType === 'digital') {
       list = list.filter((p) => p.product_type !== 'physical');
     }
-    if (onlyFreeshipFilter) {
-      list = list.filter((p) => p.product_type === 'physical' || Number((p as any).shipping_fee ?? 0) === 0);
+    if (onlyInstantDealsFilter) {
+      list = list.filter((p) => p.product_type !== 'physical');
     }
     const sorted = [...list];
     if (mallSortBy === 'price_asc') {
@@ -769,7 +769,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       sorted.sort((a, b) => String((b as any).created_at || '').localeCompare(String((a as any).created_at || '')));
     }
     return sorted;
-  }, [filteredStoreProducts, selectedProductType, onlyFreeshipFilter, mallSortBy]);
+  }, [filteredStoreProducts, selectedProductType, onlyInstantDealsFilter, mallSortBy]);
 
   const mallTotalPages = Math.max(1, Math.ceil(currentMallProducts.length / pageSize));
 
@@ -1120,23 +1120,23 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             </span>
           </button>
         );
-      case 'shortcut_freeship_xtra':
+      case 'shortcut_digital_deals':
         return (
           <button
             key={shortcutId}
             onClick={() => handleShortcutClick(() => {
-              setOnlyFreeshipFilter(true);
-              setSelectedProductType('all');
+              setOnlyInstantDealsFilter(true);
+              setSelectedProductType('digital');
               setCurrentPage(1);
-              onShowToast(t('mall.toasts.freeshipEnabled'), 'success');
+              onShowToast(t('mall.toasts.digitalDealsEnabled'), 'success');
               const el = document.getElementById('shopee-products-grid');
               if (el) el.scrollIntoView({ behavior: 'smooth' });
             })}
             className="group flex flex-col items-center cursor-pointer relative"
           >
-            {renderIconBox('✨', 'bg-teal-500/10 border border-teal-500/30 text-teal-600')}
+            {renderIconBox('⚡', 'bg-violet-500/10 border border-violet-500/30 text-violet-600')}
             <span className="text-[11px] font-medium mt-2 leading-tight">
-              {customTitle || sub.internal_name || t('mall.services.freeshipXtra')}
+              {customTitle || sub.internal_name || t('mall.services.digitalDeals')}
             </span>
           </button>
         );
@@ -1567,8 +1567,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         const shortcutSubsections = getOrderedSubsections('categories_grid', 'shortcuts');
         const baseShortcuts = shortcutSubsections.filter((s) => s.enabled && s.id !== 'nav_game_zone' && s.id !== 'shortcut_game_zone');
         const activeShortcuts =
-          baseShortcuts.length === 7 && !baseShortcuts.some((s) => s.id === 'shortcut_freeship_xtra')
-            ? [...baseShortcuts, { id: 'shortcut_freeship_xtra', enabled: true, order: 99 } as any]
+          baseShortcuts.length === 7 && !baseShortcuts.some((s) => s.id === 'shortcut_digital_deals')
+            ? [...baseShortcuts, { id: 'shortcut_digital_deals', enabled: true, order: 99 } as any]
             : baseShortcuts;
 
         const categorySubsections = getOrderedSubsections('categories_grid', 'categories');
@@ -1888,7 +1888,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                         )}
                       </h4>
                       <p className="text-xs text-slate-500">
-                        {customVoucherDesc || t.mall?.vouchers?.exclusiveDesc || (language === 'en' ? 'Apply vouchers FREESHIP30K, FREESHIPMAX, MALL50K, UNIVERSAL10 to all orders' : 'Áp dụng mã FREESHIP30K, FREESHIPMAX, MALL50K, UNIVERSAL10 cho toàn bộ đơn hàng')}
+                        {customVoucherDesc || t.mall?.vouchers?.exclusiveDesc || (language === 'en' ? 'Hunt instant Digital Platform Vouchers & Verified Shop Vouchers across the mall' : 'Săn Mã Giảm Giá Sàn (ưu đãi sản phẩm số) & Mã Gian Hàng đã kiểm duyệt')}
                       </p>
                     </div>
                   </div>
@@ -2040,19 +2040,19 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setOnlyFreeshipFilter((v) => !v);
+                    setOnlyInstantDealsFilter((v) => !v);
                     setCurrentPage(1);
                   }}
                   className={`px-2.5 py-1.5 rounded text-[11px] font-bold flex items-center gap-1.5 border transition cursor-pointer ${
-                    onlyFreeshipFilter
-                      ? 'bg-[#00bfa5] text-white border-[#00bfa5] shadow-xs'
+                    onlyInstantDealsFilter
+                      ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
                       : isShopeeDark
-                        ? 'bg-slate-800 border-slate-700 text-emerald-400 hover:border-[#00bfa5]'
-                        : 'bg-white border-slate-200 text-[#00897b] hover:border-[#00bfa5]'
+                        ? 'bg-slate-800 border-slate-700 text-violet-400 hover:border-violet-500'
+                        : 'bg-white border-slate-200 text-violet-700 hover:border-violet-500'
                   }`}
                 >
-                  <Truck className="w-3.5 h-3.5" />
-                  <span>{t('shopeePhysical.filterFreeship')}</span>
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>{t('shopeePhysical.filterInstant0s')}</span>
                 </button>
               </div>
 
@@ -2150,12 +2150,12 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                                 -{discountPercent}%
                               </span>
                             )}
-                            {/* Bottom-left Freeship Xtra / Voucher Xtra Overlay */}
+                            {/* Bottom-left Nationwide / Instant Overlay */}
                             {isPhysicalProd && (
                               <div className="absolute bottom-0 left-0 right-0 px-1.5 py-1 bg-gradient-to-t from-black/55 to-transparent flex items-center gap-1">
                                 <span className="bg-[#00bfa5] text-white text-[8px] font-extrabold px-1.5 py-0.5 rounded-xs inline-flex items-center gap-0.5 tracking-tight">
                                   <Truck className="w-2.5 h-2.5 shrink-0" />
-                                  <span>{t('shopeePhysical.freeshipXtra')}</span>
+                                  <span>{t('shopeePhysical.nationwideShip')}</span>
                                 </span>
                               </div>
                             )}
@@ -3700,10 +3700,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           isOpen={isCouponModalOpen}
           onClose={() => setIsCouponModalOpen(false)}
           productTotal={100000}
-          shippingFee={30000}
-          isPhysical={true}
-          onApply={(fs, disc) => {
-            const pickedCode = disc?.code || fs?.code;
+          shippingFee={0}
+          isPhysical={false}
+          onApply={(platformVoucher, shopVoucher) => {
+            const pickedCode = platformVoucher?.code || shopVoucher?.code;
             if (pickedCode) {
               if (typeof navigator !== 'undefined' && navigator.clipboard) {
                 navigator.clipboard.writeText(pickedCode).catch(() => {});
