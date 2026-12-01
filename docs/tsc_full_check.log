@@ -357,11 +357,11 @@ functions/api/admin/seller-disputes/index.ts(107,28): error TS2347: Untyped func
 functions/api/admin/seller-disputes/index.ts(113,27): error TS2347: Untyped function calls may not accept type arguments.
 functions/api/admin/seller-disputes/index.ts(115,52): error TS7006: Parameter 'd' implicitly has an 'any' type.
 functions/api/admin/seller-ratings/[id]/moderate.ts(1,31): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
-functions/api/admin/seller-ratings/[id]/moderate.ts(25,57): error TS7006: Parameter 'context' implicitly has an 'any' type.
-functions/api/admin/seller-ratings/[id]/moderate.ts(49,24): error TS2347: Untyped function calls may not accept type arguments.
-functions/api/admin/seller-ratings/[id]/moderate.ts(56,24): error TS2347: Untyped function calls may not accept type arguments.
-functions/api/admin/seller-ratings/[id]/moderate.ts(103,19): error TS2347: Untyped function calls may not accept type arguments.
-functions/api/admin/seller-ratings/[id]/moderate.ts(137,7): error TS2353: Object literal may only specify known properties, and 'adminEmail' does not exist in type '{ actorName?: string | undefined; actorEmail?: string | undefined; action: string; targetId?: string | undefined; targetUser?: string | undefined; severity?: "INFO" | "CRITICAL" | "WARN" | undefined; ipAddress?: string | undefined; details?: any; }'.
+functions/api/admin/seller-ratings/[id]/moderate.ts(29,57): error TS7006: Parameter 'context' implicitly has an 'any' type.
+functions/api/admin/seller-ratings/[id]/moderate.ts(53,24): error TS2347: Untyped function calls may not accept type arguments.
+functions/api/admin/seller-ratings/[id]/moderate.ts(60,24): error TS2347: Untyped function calls may not accept type arguments.
+functions/api/admin/seller-ratings/[id]/moderate.ts(108,38): error TS2347: Untyped function calls may not accept type arguments.
+functions/api/admin/seller-ratings/[id]/moderate.ts(157,7): error TS2353: Object literal may only specify known properties, and 'adminEmail' does not exist in type '{ actorName?: string | undefined; actorEmail?: string | undefined; action: string; targetId?: string | undefined; targetUser?: string | undefined; severity?: "INFO" | "CRITICAL" | "WARN" | undefined; ipAddress?: string | undefined; details?: any; }'.
 functions/api/admin/seller-ratings/index.ts(1,31): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
 functions/api/admin/seller-ratings/index.ts(24,56): error TS7006: Parameter 'context' implicitly has an 'any' type.
 functions/api/admin/seller-ratings/index.ts(44,28): error TS2347: Untyped function calls may not accept type arguments.
@@ -574,21 +574,21 @@ functions/data/compact_seed_news.ts(219,5): error TS2353: Object literal may onl
 functions/data/compact_seed_news.ts(253,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(286,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(319,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
-functions/services/d1_service.ts(5552,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
+functions/services/d1_service.ts(5553,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
   Property 'success' is missing in type '{ results: any[]; }' but required in type 'D1Result<any>'.
-functions/services/d1_service.ts(6794,19): error TS2339: Property 'forEach' does not exist on type 'never'.
-functions/services/d1_service.ts(6872,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
-functions/services/d1_service.ts(6947,24): error TS2304: Cannot find name 'clm'.
-functions/services/d1_service.ts(6948,22): error TS2304: Cannot find name 'tot'.
-functions/services/d1_service.ts(6949,26): error TS2304: Cannot find name 'coverUrl'.
-functions/services/d1_service.ts(6950,24): error TS2304: Cannot find name 'iconUrl'.
-functions/services/d1_service.ts(6951,22): error TS2304: Cannot find name 'desc'.
-functions/services/d1_service.ts(6952,18): error TS2304: Cannot find name 'rew'.
-functions/services/d1_service.ts(6953,21): error TS2304: Cannot find name 'startTime'.
-functions/services/d1_service.ts(6954,19): error TS2304: Cannot find name 'endTime'.
-functions/services/d1_service.ts(7458,3): error TS6133: 'db' is declared but its value is never read.
-functions/services/d1_service.ts(7459,3): error TS6133: 'aggregates' is declared but its value is never read.
-functions/services/d1_service.ts(7460,3): error TS6133: 'events' is declared but its value is never read.
+functions/services/d1_service.ts(6795,19): error TS2339: Property 'forEach' does not exist on type 'never'.
+functions/services/d1_service.ts(6873,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
+functions/services/d1_service.ts(6948,24): error TS2304: Cannot find name 'clm'.
+functions/services/d1_service.ts(6949,22): error TS2304: Cannot find name 'tot'.
+functions/services/d1_service.ts(6950,26): error TS2304: Cannot find name 'coverUrl'.
+functions/services/d1_service.ts(6951,24): error TS2304: Cannot find name 'iconUrl'.
+functions/services/d1_service.ts(6952,22): error TS2304: Cannot find name 'desc'.
+functions/services/d1_service.ts(6953,18): error TS2304: Cannot find name 'rew'.
+functions/services/d1_service.ts(6954,21): error TS2304: Cannot find name 'startTime'.
+functions/services/d1_service.ts(6955,19): error TS2304: Cannot find name 'endTime'.
+functions/services/d1_service.ts(7459,3): error TS6133: 'db' is declared but its value is never read.
+functions/services/d1_service.ts(7460,3): error TS6133: 'aggregates' is declared but its value is never read.
+functions/services/d1_service.ts(7461,3): error TS6133: 'events' is declared but its value is never read.
 functions/services/giveaway_simulation_service.ts(1,28): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
 functions/services/giveaway_simulation_service.ts(265,112): error TS7006: Parameter 'e' implicitly has an 'any' type.
 functions/services/google_auth_service.ts(6,29): error TS6133: 'getSigningSecret' is declared but its value is never read.
@@ -596,11 +596,11 @@ functions/services/image_converter_service.ts(1,18): error TS6133: 'Image' is de
 functions/services/marketingAuditService.ts(11,1): error TS6133: 'getOrRefreshSnapshot' is declared but its value is never read.
 functions/services/marketplace_service.ts(136,9): error TS6133: 'effectiveKey' is declared but its value is never read.
 functions/services/marketplace_service.ts(163,34): error TS18048: 'secretKeyStr' is possibly 'undefined'.
-functions/services/marketplace_service.ts(638,17): error TS2339: Property 'is_affiliate_order' does not exist on type 'SellerOrderRecord'.
-functions/services/marketplace_service.ts(638,51): error TS2339: Property 'affiliate_breakdown' does not exist on type 'SellerOrderRecord'.
-functions/services/marketplace_service.ts(641,40): error TS2339: Property 'affiliate_breakdown' does not exist on type 'SellerOrderRecord'.
-functions/services/marketplace_service.ts(644,34): error TS2339: Property 'supplier_seller_id' does not exist on type 'SellerOrderRecord'.
-functions/services/marketplace_service.ts(798,3): error TS6133: 'actor' is declared but its value is never read.
+functions/services/marketplace_service.ts(649,17): error TS2339: Property 'is_affiliate_order' does not exist on type 'SellerOrderRecord'.
+functions/services/marketplace_service.ts(649,51): error TS2339: Property 'affiliate_breakdown' does not exist on type 'SellerOrderRecord'.
+functions/services/marketplace_service.ts(652,40): error TS2339: Property 'affiliate_breakdown' does not exist on type 'SellerOrderRecord'.
+functions/services/marketplace_service.ts(655,34): error TS2339: Property 'supplier_seller_id' does not exist on type 'SellerOrderRecord'.
+functions/services/marketplace_service.ts(809,3): error TS6133: 'actor' is declared but its value is never read.
 functions/services/mission_service.ts(1,10): error TS6133: 'verifyToken' is declared but its value is never read.
 functions/services/realEventsHub.ts(229,21): error TS18048: 'hub.lowestProductStock' is possibly 'undefined'.
 functions/services/realEventsHub.ts(230,19): error TS18048: 'hub.lowestProductStock' is possibly 'undefined'.

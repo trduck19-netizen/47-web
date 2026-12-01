@@ -8,7 +8,8 @@
 import { ensureSchemaUpgrades } from './d1_service';
 import { sendTelegramApiMessage } from './telegram_service';
 import { dispatchSupplierFulfillmentWebhook } from './supplier_connector_service';
-import { applyPairCappedPositiveTrust, applyTrustScoreChange } from './trust_service';
+import { getMarketplaceConfig } from './marketplace_service';
+import { applyPairCappedPositiveTrust, applyTrustScoreChange, logTrustHookFailure } from './trust_service';
 import {
   type DirectSepaySettleResult,
   SellerSepayConfigError,
@@ -1024,6 +1025,11 @@ export async function settleSubscriptionCycleFromSepay(
   await insertTx('SUCCESS', input.amount > expected ? 'OVERPAID' : null, okNote);
 
   if (Number(cycle.cycle_no || 0) >= 2 && cycle.buyer_member_id && input.sellerId) {
+    const mConfig = await getMarketplaceConfig(db).catch(() => null);
+    const minBillingVnd =
+      mConfig && typeof mConfig.trust_daily_billing_min_vnd === 'number'
+        ? Math.max(0, mConfig.trust_daily_billing_min_vnd)
+        : 10000;
     await applyPairCappedPositiveTrust(db, {
       entityType: 'MEMBER',
       entityId: String(cycle.buyer_member_id),
@@ -1031,10 +1037,12 @@ export async function settleSubscriptionCycleFromSepay(
       delta: 1,
       reasonCode: 'DAILY_BILLING_PAID',
       reasonText: `Thanh toán đúng hạn kỳ #${cycle.cycle_no} (${cycle.invoice_memo_code})`,
+      amountCore: expected,
+      minAmountThreshold: minBillingVnd,
       refType: 'BILLING_CYCLE',
       refId: String(cycle.id),
       idempotencyKey: `billing_paid:${cycle.id}`,
-    }).catch(() => {});
+    }).catch((err) => logTrustHookFailure('billingCyclePaid', err, { cycleId: cycle.id, buyerId: cycle.buyer_member_id }));
   }
 
   await dispatchBillingAlert(db, env, {
@@ -1496,7 +1504,7 @@ export async function evaluateAndSweepBillingState(
             refId: String(activePendingCycle.id),
             actorId: 'system_billing_sweep',
             idempotencyKey: `billing_overdue_cut:${activePendingCycle.id}`,
-          }).catch(() => {});
+          }).catch((err) => logTrustHookFailure('billingOverdueCut', err, { cycleId: activePendingCycle.id, buyerId: sub.buyer_member_id }));
         }
 
         overdueCutAlertsSent++;

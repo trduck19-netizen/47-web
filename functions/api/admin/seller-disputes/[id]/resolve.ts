@@ -2,7 +2,7 @@ import { PagesFunction } from '@cloudflare/workers-types';
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
 import { recordLedgerTransaction } from '../../../../services/marketplace_service';
-import { applyTrustScoreChange } from '../../../../services/trust_service';
+import { applyTrustScoreChange, logTrustHookFailure } from '../../../../services/trust_service';
 
 interface Env {
   DB: D1Database;
@@ -273,7 +273,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           refId: disputeId,
           actorId: adminActor,
           idempotencyKey: `dispute_resolve:${disputeId}:seller_refund`,
-        }).catch(() => {});
+        }).catch((err) => logTrustHookFailure('disputeRefundSeller', err, { disputeId, sellerTargetId }));
 
         if (!String(dispute.seller_response || '').trim()) {
           await applyTrustScoreChange(env.DB, {
@@ -287,7 +287,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             refId: disputeId,
             actorId: adminActor,
             idempotencyKey: `dispute_resolve:${disputeId}:no_resp`,
-          }).catch(() => {});
+          }).catch((err) => logTrustHookFailure('disputeNoResponseSeller', err, { disputeId, sellerTargetId }));
         }
       }
 
@@ -371,7 +371,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           refId: disputeId,
           actorId: adminActor,
           idempotencyKey: `dispute_resolve:${disputeId}:seller_replace`,
-        }).catch(() => {});
+        }).catch((err) => logTrustHookFailure('disputeReplaceSeller', err, { disputeId, sellerTargetId }));
       }
 
       return new Response(
@@ -440,7 +440,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           refId: disputeId,
           actorId: adminActor,
           idempotencyKey: `dispute_resolve:${disputeId}:buyer_reject`,
-        }).catch(() => {});
+        }).catch((err) => logTrustHookFailure('disputeRejectBuyer', err, { disputeId, buyerId: dispute.buyer_member_id }));
       }
 
       return new Response(

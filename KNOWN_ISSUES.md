@@ -10,6 +10,13 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-358: Bẫy Lặp Chặn/Mở Chat Bào Điểm Buyer, Khóa SePay Admin Lặp Phạt Theo Timestamp, TOCTOU Pair Cap & Thiếu `sellers.reputation_updated_at` Trên Cold DB (01/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 517)**:
+  1. *Vòng lặp `block -> unblock -> block` trong chat (`CHAT_BLOCKED_BY_SELLER`)*: Trước đây chỉ kiểm khóa theo `blockCount` hoặc từng lần gọi `blockConversation`, nên Seller có thể bấm Chặn → Mở khóa phòng → Chặn lại liên tiếp để trừ `-3` điểm Buyer không giới hạn. Bắt buộc dùng cửa sổ cặp âm **`CHAT_BLOCK_COOLDOWN_DAYS = 30`** trong `applyTrustScoreChange` (tối đa 1 lần `-3`/30 ngày/cặp) và bỏ qua trừ điểm khi phòng đã `BLOCKED`.
+  2. *Khóa SePay bởi Admin (`POST /api/admin/seller-sepay/:sellerId/lock`) dùng timestamp trong `idempotencyKey`*: Tạo khóa mới mỗi lần gọi khiến admin bấm khóa 2 lần trừ `-15` đến 2 lần (`75 -> 60 -> 45`). Phải chuyển sang cập nhật nguyên tử `SET admin_locked = ?, ... WHERE seller_id = ? AND COALESCE(admin_locked, 0) = 0` (với tham số `seller_id` ở vị trí cuối tương thích cả D1 lẫn regex mock test) và chỉ phạt 1 lần trên chuyển trạng thái `0 -> 1` với key cố định `sepay_admin_locked:${sellerId}:lock_${lockSeq}`.
+  3. *TOCTOU pair cap, silent `.catch(() => {})` & sai lệch biên điều chỉnh `[-50, 50]`*: Kiểm tra đếm cặp trước rồi mới `UPDATE` dễ trượt khi chạy song song 5 request cùng lúc — bắt buộc gộp đếm trần vào chính câu `INSERT OR IGNORE INTO trust_score_logs (...) SELECT ... WHERE (SELECT COUNT(*) ...) < ?` và đọc/cộng điểm tương đối trong DB; luôn dùng `logTrustHookFailure` thay `.catch(() => {})`; kiểm tự giao dịch qua `sellers.owner_member_id` & `seller_subaccounts` (`isSelfDealingPair`); và khóa chung hằng `ADMIN_ADJUST_MIN_DELTA = -50` / `ADMIN_ADJUST_MAX_DELTA = 50`.
+  4. *Cold DB & Wrangler Windows CLI*: Base `CREATE TABLE IF NOT EXISTS sellers` trong `d1_service.ts` thiếu cột `reputation_updated_at` nên phải thêm vào schema gốc lẫn `ensureTrustSchemaReady`; ngoài ra `cmd /c npx wrangler d1 execute --command` trên Windows ngắt chuỗi tại `\n`, vì vậy `scripts/verify-and-apply-d1-migrations.mjs` luôn gom DDL thành batch qua file `--file=`.
+
 ### ISSUE-357: Bẫy `reputation_score || 100` Ẩn Điểm `0`, Độ Lệch Return Shape `adminAdjustTrustScore` (`ok` vs `applied`) & Thiếu `partner_trust` Trên `ConversationContextPayload` (01/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 516)**:
   1. *Dùng `reputation_score || 100` trên UI*: Giá trị `0` (falsy trong JavaScript) bị ép hiển thị thành `100 / 100`. Bắt buộc dùng `??` hoặc `resolveTrustScore()` (`src/utils/trustTier.ts`) để bảo toàn đúng số `0` (`HIGH_RISK`).

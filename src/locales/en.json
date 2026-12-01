@@ -3664,6 +3664,7 @@
       "currentScore": "Current score",
       "adjustSectionTitle": "Manual score adjustment",
       "deltaLabel": "Score delta",
+      "deltaRangeHint": "Between -50 and +50 (non-zero)",
       "reasonLabel": "Adjustment reason",
       "reasonPlaceholder": "e.g., Adjusted score after dispute audit...",
       "applyBtn": "Apply Adjustment",
@@ -3674,6 +3675,14 @@
       "actionBtn": "Trust",
       "adjustSuccess": "Trust score updated successfully",
       "adjustError": "Failed to adjust trust score"
+    },
+    "adminConfig": {
+      "sectionTitle": "Two-Way Trust Anti-Farming Thresholds",
+      "sectionDesc": "Configure minimum completed order value and daily billing renewal amount required to earn positive Trust Score.",
+      "minOrderCoreLabel": "Min order / review value for trust boost (Core)",
+      "minOrderCoreHint": "Default 10,000 Core. Orders or linked reviews below this threshold do not add trust points.",
+      "dailyBillingMinLabel": "Min Daily Billing renewal value for trust boost (VND)",
+      "dailyBillingMinHint": "Default 10,000 VND. Renewals from cycle #2 meeting this amount earn +1 buyer trust."
     }
   }
 }

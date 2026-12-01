@@ -1,5 +1,5 @@
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
-import { applyTrustScoreChange } from '../../../services/trust_service';
+import { applyTrustScoreChange, logTrustHookFailure } from '../../../services/trust_service';
 import {
   SellerSepayConfigError,
   SellerSepayConfigRow,
@@ -83,7 +83,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       refId: seller.id,
       actorId: storeAuth.member?.id || seller.owner_member_id || 'seller',
       idempotencyKey: `sepay_verified:${seller.id}`,
-    }).catch(() => {});
+    }).catch((err) => logTrustHookFailure('sellerSepayVerified', err, { sellerId: seller.id }));
 
     return new Response(
       JSON.stringify({

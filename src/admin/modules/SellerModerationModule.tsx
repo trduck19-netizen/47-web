@@ -121,6 +121,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const [sellerPortalAllowDarkMode, setSellerPortalAllowDarkMode] = useState<boolean>(true);
   const [sellerPortalBannerVi, setSellerPortalBannerVi] = useState<string>('');
   const [sellerPortalBannerEn, setSellerPortalBannerEn] = useState<string>('');
+  const [trustMinOrderCore, setTrustMinOrderCore] = useState<number>(10000);
+  const [trustDailyBillingMinVnd, setTrustDailyBillingMinVnd] = useState<number>(10000);
   const [savingConfig, setSavingConfig] = useState<boolean>(false);
 
   const getAdminHeaders = () => {
@@ -265,6 +267,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         setSellerPortalAllowDarkMode(data.config.seller_portal_allow_dark_mode !== false);
         setSellerPortalBannerVi(data.config.seller_portal_banner_vi || '');
         setSellerPortalBannerEn(data.config.seller_portal_banner_en || '');
+        setTrustMinOrderCore(typeof data.config.trust_min_order_core === 'number' ? data.config.trust_min_order_core : 10000);
+        setTrustDailyBillingMinVnd(typeof data.config.trust_daily_billing_min_vnd === 'number' ? data.config.trust_daily_billing_min_vnd : 10000);
       }
     } catch (err) {
       console.warn('Fetch config error:', err);
@@ -691,6 +695,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           seller_portal_allow_dark_mode: sellerPortalAllowDarkMode,
           seller_portal_banner_vi: sellerPortalBannerVi,
           seller_portal_banner_en: sellerPortalBannerEn,
+          trust_min_order_core: Number.isFinite(trustMinOrderCore) ? Math.max(0, Math.round(trustMinOrderCore)) : 10000,
+          trust_daily_billing_min_vnd: Number.isFinite(trustDailyBillingMinVnd) ? Math.max(0, Math.round(trustDailyBillingMinVnd)) : 10000,
         }),
       });
       const data = await res.json();
@@ -2247,6 +2253,45 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                     placeholder={t('sellerPortal.adminTheme.bannerPlaceholderEn')}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
                   />
+                </div>
+              </div>
+            </div>
+
+            {/* Khối Cấu Hình Ngưỡng Chống Cày Điểm Uy Tín 2 Chiều (Mục #516) */}
+            <div className="mt-5 pt-5 border-t border-border space-y-4">
+              <div>
+                <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                  <span>{t('trust.adminConfig.sectionTitle')}</span>
+                </h4>
+                <p className="text-[11px] text-muted-foreground mt-0.5">{t('trust.adminConfig.sectionDesc')}</p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold mb-1">{t('trust.adminConfig.minOrderCoreLabel')}</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={10000000}
+                    step={1000}
+                    value={trustMinOrderCore}
+                    onChange={(e) => setTrustMinOrderCore(parseInt(e.target.value || '0', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-background font-bold focus:outline-none focus:border-primary"
+                  />
+                  <span className="text-[10px] text-muted-foreground mt-1 block">{t('trust.adminConfig.minOrderCoreHint')}</span>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">{t('trust.adminConfig.dailyBillingMinLabel')}</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={10000000}
+                    step={1000}
+                    value={trustDailyBillingMinVnd}
+                    onChange={(e) => setTrustDailyBillingMinVnd(parseInt(e.target.value || '0', 10))}
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-background font-bold focus:outline-none focus:border-primary"
+                  />
+                  <span className="text-[10px] text-muted-foreground mt-1 block">{t('trust.adminConfig.dailyBillingMinHint')}</span>
                 </div>
               </div>
             </div>

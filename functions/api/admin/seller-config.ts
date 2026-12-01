@@ -30,7 +30,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
-        { status: 401, headers: CORS_HEADERS }
+        { status: (auth as any).statusCode || 401, headers: CORS_HEADERS }
       );
     }
 
@@ -57,7 +57,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
-        { status: 401, headers: CORS_HEADERS }
+        { status: (auth as any).statusCode || 401, headers: CORS_HEADERS }
       );
     }
 
@@ -142,6 +142,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       seller_portal_banner_en: typeof body.seller_portal_banner_en === 'string'
         ? body.seller_portal_banner_en.trim().slice(0, 300)
         : currentConfig.seller_portal_banner_en,
+      trust_min_order_core: typeof body.trust_min_order_core !== 'undefined' && Number.isFinite(Number(body.trust_min_order_core))
+        ? Math.min(10000000, Math.max(0, Math.round(Number(body.trust_min_order_core))))
+        : currentConfig.trust_min_order_core,
+      trust_daily_billing_min_vnd: typeof body.trust_daily_billing_min_vnd !== 'undefined' && Number.isFinite(Number(body.trust_daily_billing_min_vnd))
+        ? Math.min(10000000, Math.max(0, Math.round(Number(body.trust_daily_billing_min_vnd))))
+        : currentConfig.trust_daily_billing_min_vnd,
     };
 
     const nowIso = new Date().toISOString();

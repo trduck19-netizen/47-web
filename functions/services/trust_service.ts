@@ -1,4 +1,5 @@
 import { ensureSchemaUpgrades } from './d1_service';
+import { getMarketplaceConfig } from './marketplace_service';
 
 export type TrustEntityType = 'SELLER' | 'MEMBER';
 export type TrustTier = 'DIAMOND' | 'TRUSTED' | 'STANDARD' | 'WARNING' | 'HIGH_RISK';
@@ -8,6 +9,18 @@ export const MEMBER_INITIAL_TRUST = 70;
 export const POSTPAID_MIN_TRUST_SCORE = 60;
 export const MIN_ORDER_CORE_FOR_POSITIVE_TRUST = 10000;
 export const PAIR_POSITIVE_CAP_30D = 3;
+export const CHAT_BLOCK_COOLDOWN_DAYS = 30;
+export const ADMIN_ADJUST_MIN_DELTA = -50;
+export const ADMIN_ADJUST_MAX_DELTA = 50;
+
+export function logTrustHookFailure(
+  hookName: string,
+  err: unknown,
+  context?: Record<string, unknown>
+): void {
+  const message = err instanceof Error ? err.message : String(err || 'Unknown trust hook error');
+  console.warn('[TrustHookError]', JSON.stringify({ hook: hookName, message, ...(context || {}) }));
+}
 
 export interface TrustTierInfo {
   tier: TrustTier;
@@ -63,9 +76,19 @@ export async function ensureTrustSchemaReady(db: D1Database): Promise<void> {
           .prepare("SELECT 1 FROM pragma_table_info('members') WHERE name = 'trust_score' LIMIT 1")
           .first<any>()
           .catch(() => null);
-        if (colCheck) {
+        const sellerColCheck = await db
+          .prepare("SELECT 1 FROM pragma_table_info('sellers') WHERE name = 'reputation_updated_at' LIMIT 1")
+          .first<any>()
+          .catch(() => null);
+        if (colCheck && sellerColCheck) {
           ensuredTrustDbs.add(db as any);
           return;
+        }
+        if (!sellerColCheck) {
+          await db
+            .prepare("ALTER TABLE sellers ADD COLUMN reputation_updated_at TEXT NOT NULL DEFAULT ''")
+            .run()
+            .catch(() => {});
         }
       }
       await ensureSchemaUpgrades(db);
@@ -128,6 +151,32 @@ async function readCurrentEntityScore(
   };
 }
 
+async function isSelfDealingPair(
+  db: D1Database,
+  entityType: TrustEntityType,
+  entityId: string,
+  counterpartyId: string
+): Promise<boolean> {
+  if (!entityId || !counterpartyId) return false;
+  if (entityId === counterpartyId) return true;
+  const sellerId = entityType === 'SELLER' ? entityId : counterpartyId;
+  const memberId = entityType === 'SELLER' ? counterpartyId : entityId;
+  const seller = await db
+    .prepare('SELECT owner_member_id FROM sellers WHERE id = ? LIMIT 1')
+    .bind(sellerId)
+    .first<{ owner_member_id?: string | null }>()
+    .catch(() => null);
+  if (seller?.owner_member_id && String(seller.owner_member_id) === String(memberId)) {
+    return true;
+  }
+  const sub = await db
+    .prepare("SELECT 1 FROM seller_subaccounts WHERE seller_id = ? AND member_id = ? AND COALESCE(status, 'ACTIVE') = 'ACTIVE' LIMIT 1")
+    .bind(sellerId, memberId)
+    .first<any>()
+    .catch(() => null);
+  return Boolean(sub);
+}
+
 export async function applyTrustScoreChange(
   db: D1Database,
   params: {
@@ -141,10 +190,16 @@ export async function applyTrustScoreChange(
     refId?: string;
     actorId?: string;
     idempotencyKey?: string;
+    pairWindowLimit?: {
+      maxCount: number;
+      days: number;
+      direction?: 'POSITIVE' | 'NEGATIVE' | 'ANY';
+    };
   }
 ): Promise<{
   applied: boolean;
   duplicate?: boolean;
+  windowCapped?: boolean;
   notFound?: boolean;
   scoreBefore: number;
   scoreAfter: number;
@@ -164,43 +219,101 @@ export async function applyTrustScoreChange(
   }
 
   const delta = Math.trunc(Number(params.delta || 0));
-  const scoreBefore = current.score;
-  const scoreAfter = Math.max(0, Math.min(100, scoreBefore + delta));
+  const counterparty = String(params.counterpartyId || '').trim();
+  const reasonCode = String(params.reasonCode || 'MANUAL_ADJUST').slice(0, 64);
+  const reasonText = String(params.reasonText || '').slice(0, 400);
   const idempKey = params.idempotencyKey ? String(params.idempotencyKey).trim() : null;
   const nowIso = new Date().toISOString();
 
-  // Insert log FIRST with idempotency_key UNIQUE so concurrent/repeated triggers never double-apply.
-  try {
-    const ins: any = await db
-      .prepare(`
-        INSERT OR IGNORE INTO trust_score_logs (
-          id, entity_type, entity_id, delta, score_before, score_after,
-          reason_code, reason_text, counterparty_id, ref_type, ref_id, actor_id, idempotency_key, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `)
-      .bind(
-        makeLogId(),
-        params.entityType,
-        entityId,
-        delta,
-        scoreBefore,
-        scoreAfter,
-        String(params.reasonCode || 'MANUAL_ADJUST').slice(0, 64),
-        String(params.reasonText || '').slice(0, 400),
-        String(params.counterpartyId || '').trim(),
-        params.refType || null,
-        params.refId || null,
-        params.actorId || null,
-        idempKey,
-        nowIso
-      )
-      .run();
+  // Read live current score from DB inside INSERT ... SELECT so concurrent calls never overwrite stale scores.
+  const scoreSubquery =
+    params.entityType === 'SELLER'
+      ? `(SELECT COALESCE(reputation_score, ${fallback}) FROM sellers WHERE id = ?)`
+      : `(SELECT COALESCE(trust_score, ${fallback}) FROM members WHERE id = ?)`;
 
+  const win = params.pairWindowLimit;
+  const useWindowGuard = Boolean(win && win.maxCount > 0 && win.days > 0 && counterparty);
+  const sinceWindowIso = useWindowGuard
+    ? new Date(Date.now() - win!.days * 24 * 3600 * 1000).toISOString()
+    : '';
+  const directionSql =
+    win?.direction === 'POSITIVE'
+      ? 'AND delta > 0'
+      : win?.direction === 'NEGATIVE'
+      ? 'AND delta < 0'
+      : '';
+
+  const whereWindowSql = useWindowGuard
+    ? `WHERE (
+         SELECT COUNT(*)
+         FROM trust_score_logs
+         WHERE entity_type = ?
+           AND entity_id = ?
+           AND counterparty_id = ?
+           AND reason_code = ?
+           AND created_at >= ?
+           ${directionSql}
+       ) < ?`
+    : '';
+
+  const insertSql = `
+    INSERT OR IGNORE INTO trust_score_logs (
+      id, entity_type, entity_id, delta, score_before, score_after,
+      reason_code, reason_text, counterparty_id, ref_type, ref_id, actor_id, idempotency_key, created_at
+    )
+    SELECT
+      ?, ?, ?, ?,
+      MAX(0, MIN(100, COALESCE(${scoreSubquery}, ?))),
+      MAX(0, MIN(100, COALESCE(${scoreSubquery}, ?) + ?)),
+      ?, ?, ?, ?, ?, ?, ?, ?
+    ${whereWindowSql}
+  `;
+
+  const bindArgs: unknown[] = [
+    makeLogId(),
+    params.entityType,
+    entityId,
+    delta,
+    entityId,
+    fallback,
+    entityId,
+    fallback,
+    delta,
+    reasonCode,
+    reasonText,
+    counterparty,
+    params.refType || null,
+    params.refId || null,
+    params.actorId || null,
+    idempKey,
+    nowIso,
+  ];
+  if (useWindowGuard) {
+    bindArgs.push(params.entityType, entityId, counterparty, reasonCode, sinceWindowIso, win!.maxCount);
+  }
+
+  let scoreBefore = current.score;
+  let scoreAfter = Math.max(0, Math.min(100, scoreBefore + delta));
+
+  try {
+    const ins: any = await db.prepare(insertSql).bind(...bindArgs).run();
     const inserted = Number(ins?.meta?.changes ?? ins?.changes ?? 0);
     if (inserted === 0) {
+      let duplicate = true;
+      if (useWindowGuard && idempKey) {
+        const dupRow = await db
+          .prepare('SELECT 1 FROM trust_score_logs WHERE idempotency_key = ? LIMIT 1')
+          .bind(idempKey)
+          .first<any>()
+          .catch(() => null);
+        duplicate = Boolean(dupRow);
+      } else if (useWindowGuard && !idempKey) {
+        duplicate = false;
+      }
       return {
         applied: false,
-        duplicate: true,
+        duplicate,
+        windowCapped: useWindowGuard && !duplicate,
         scoreBefore,
         scoreAfter: scoreBefore,
         tier: getTrustTierInfo(scoreBefore, fallback).tier,
@@ -219,19 +332,22 @@ export async function applyTrustScoreChange(
     throw err;
   }
 
-  if (delta !== 0 || scoreAfter !== scoreBefore) {
+  if (delta !== 0) {
     if (params.entityType === 'SELLER') {
       await db
-        .prepare('UPDATE sellers SET reputation_score = ?, reputation_updated_at = ?, updated_at = ? WHERE id = ?')
-        .bind(scoreAfter, nowIso, nowIso, entityId)
+        .prepare(`UPDATE sellers SET reputation_score = MAX(0, MIN(100, COALESCE(reputation_score, ?) + ?)), reputation_updated_at = ?, updated_at = ? WHERE id = ?`)
+        .bind(fallback, delta, nowIso, nowIso, entityId)
         .run();
     } else {
       await db
-        .prepare('UPDATE members SET trust_score = ?, trust_updated_at = ?, updated_at = ? WHERE id = ?')
-        .bind(scoreAfter, nowIso, nowIso, entityId)
+        .prepare(`UPDATE members SET trust_score = MAX(0, MIN(100, COALESCE(trust_score, ?) + ?)), trust_updated_at = ?, updated_at = ? WHERE id = ?`)
+        .bind(fallback, delta, nowIso, nowIso, entityId)
         .run();
     }
   }
+
+  const latest = await readCurrentEntityScore(db, params.entityType, entityId);
+  scoreAfter = latest.exists ? latest.score : scoreAfter;
 
   return {
     applied: true,
@@ -243,8 +359,9 @@ export async function applyTrustScoreChange(
 
 /**
  * Positive trust boost with anti-gaming protections:
- * - Minimum order amount guard (>= 10,000 Core when amountCore is provided)
- * - Monthly cap per (entity, counterparty, reasonCode) pair
+ * - Cross-space self-dealing guard (owner_member_id / seller_subaccounts)
+ * - Configurable minimum amount guard (default 10,000 from MarketplaceConfig)
+ * - Atomic single-SQL monthly cap per (entity, counterparty, reasonCode) pair
  */
 export async function applyPairCappedPositiveTrust(
   db: D1Database,
@@ -255,7 +372,8 @@ export async function applyPairCappedPositiveTrust(
     delta: number;
     reasonCode: string;
     reasonText: string;
-    amountCore?: number;
+    amountCore: number;
+    minAmountThreshold?: number;
     refType?: string;
     refId?: string;
     idempotencyKey: string;
@@ -266,33 +384,49 @@ export async function applyPairCappedPositiveTrust(
   if (params.delta <= 0) {
     return { applied: false, skippedReason: 'NON_POSITIVE_DELTA' };
   }
-  if (typeof params.amountCore === 'number' && params.amountCore < MIN_ORDER_CORE_FOR_POSITIVE_TRUST) {
+  if (typeof params.amountCore !== 'number' || !Number.isFinite(params.amountCore)) {
+    return { applied: false, skippedReason: 'MISSING_AMOUNT_CORE' };
+  }
+
+  let threshold = params.minAmountThreshold;
+  if (typeof threshold !== 'number' || !Number.isFinite(threshold)) {
+    const mConfig = await getMarketplaceConfig(db).catch(() => null);
+    threshold =
+      mConfig && typeof mConfig.trust_min_order_core === 'number'
+        ? Math.max(0, mConfig.trust_min_order_core)
+        : MIN_ORDER_CORE_FOR_POSITIVE_TRUST;
+  }
+
+  if (params.amountCore < threshold) {
     return { applied: false, skippedReason: 'BELOW_MIN_ORDER_CORE' };
   }
-  if (!params.entityId || !params.counterpartyId || params.entityId === params.counterpartyId) {
+  if (!params.entityId || !params.counterpartyId) {
     return { applied: false, skippedReason: 'INVALID_PAIR' };
   }
-
-  const since30d = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
-  const capRow = await db
-    .prepare(`
-      SELECT COUNT(*) AS cnt
-      FROM trust_score_logs
-      WHERE entity_type = ?
-        AND entity_id = ?
-        AND counterparty_id = ?
-        AND reason_code = ?
-        AND created_at >= ?
-    `)
-    .bind(params.entityType, params.entityId, params.counterpartyId, params.reasonCode, since30d)
-    .first<{ cnt?: number }>();
-
-  if (Number(capRow?.cnt || 0) >= PAIR_POSITIVE_CAP_30D) {
-    return { applied: false, skippedReason: 'PAIR_MONTHLY_CAP_REACHED' };
+  if (await isSelfDealingPair(db, params.entityType, params.entityId, params.counterpartyId)) {
+    return { applied: false, skippedReason: 'SELF_DEALING_BLOCKED' };
   }
 
-  const res = await applyTrustScoreChange(db, params);
-  return { applied: res.applied, skippedReason: res.duplicate ? 'DUPLICATE_IDEMPOTENCY' : undefined };
+  const res = await applyTrustScoreChange(db, {
+    ...params,
+    pairWindowLimit: {
+      maxCount: PAIR_POSITIVE_CAP_30D,
+      days: 30,
+      direction: 'POSITIVE',
+    },
+  });
+
+  if (!res.applied) {
+    return {
+      applied: false,
+      skippedReason: res.windowCapped
+        ? 'PAIR_MONTHLY_CAP_REACHED'
+        : res.duplicate
+        ? 'DUPLICATE_IDEMPOTENCY'
+        : 'NOT_APPLIED',
+    };
+  }
+  return { applied: true };
 }
 
 export async function evaluatePostpaidTrustEligibility(
@@ -486,8 +620,12 @@ export async function adminAdjustTrustScore(
 }> {
   const cleanReason = String(params.reason || '').trim();
   const delta = Math.trunc(Number(params.delta));
-  if (!Number.isFinite(delta) || delta === 0 || delta < -50 || delta > 50) {
-    return { ok: false, httpStatus: 400, error: 'Mức điều chỉnh điểm phải nằm trong [-50, 50] và khác 0.' };
+  if (!Number.isFinite(delta) || delta === 0 || delta < ADMIN_ADJUST_MIN_DELTA || delta > ADMIN_ADJUST_MAX_DELTA) {
+    return {
+      ok: false,
+      httpStatus: 400,
+      error: `Mức điều chỉnh điểm phải nằm trong [${ADMIN_ADJUST_MIN_DELTA}, ${ADMIN_ADJUST_MAX_DELTA}] và khác 0.`,
+    };
   }
   if (cleanReason.length < 3) {
     return { ok: false, httpStatus: 400, error: 'Vui lòng nhập lý do điều chỉnh uy tín tối thiểu 3 ký tự.' };

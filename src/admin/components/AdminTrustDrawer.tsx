@@ -193,14 +193,15 @@ export const AdminTrustDrawer: React.FC<AdminTrustDrawerProps> = ({
                 <label className="block text-[11px] text-muted-foreground mb-1">{t('trust.admin.deltaLabel')}</label>
                 <input
                   type="number"
-                  min={-100}
-                  max={100}
+                  min={-50}
+                  max={50}
                   step={1}
                   required
                   value={deltaStr}
                   onChange={(e) => setDeltaStr(e.target.value)}
                   className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-card text-xs font-mono font-bold"
                 />
+                <span className="text-[10px] text-muted-foreground mt-0.5 block">{t('trust.admin.deltaRangeHint')}</span>
               </div>
               <div className="col-span-2">
                 <label className="block text-[11px] text-muted-foreground mb-1">{t('trust.admin.reasonLabel')}</label>

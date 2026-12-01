@@ -1,0 +1,15 @@
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-01T08:16:32.505Z Base=http://127.0.0.1:8794
+PASS | initialized_isolated_local_d1_pre_0063
+PASS | proactive_d1_migration_0063_applied_and_verified
+PASS | wrangler_pages_dev_ready
+PASS | register_3_test_accounts
+PASS | seller_created_at_75
+PASS | ssr_storefront_vi_en_200
+PASS | chat_conv_opened
+PASS | first_block_drops_70_to_67_standard
+PASS | reblock_loop_preserves_67_no_double_penalty
+PASS | sepay_lock_idempotent_flags
+PASS | sepay_lock_2x_penalizes_once_75_to_60
+PASS | admin_trust_adjust_rejects_delta_60
+PASS | admin_config_saves_custom_trust_thresholds
+SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED

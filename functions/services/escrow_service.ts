@@ -1,6 +1,6 @@
 import { getMarketplaceConfig, recordLedgerTransaction } from './marketplace_service';
 import { getBrandIdentity } from './brand_service';
-import { applyPairCappedPositiveTrust } from './trust_service';
+import { applyPairCappedPositiveTrust, logTrustHookFailure } from './trust_service';
 
 async function awardOrderCompletionTrust(
   db: D1Database,
@@ -21,7 +21,7 @@ async function awardOrderCompletionTrust(
     refType: 'ORDER',
     refId: orderId,
     idempotencyKey: `order_completed_seller:${orderId}`,
-  }).catch(() => {});
+  }).catch((err) => logTrustHookFailure('awardOrderCompletionTrustSeller', err, { orderId, sellerId }));
 
   await applyPairCappedPositiveTrust(db, {
     entityType: 'MEMBER',
@@ -34,7 +34,7 @@ async function awardOrderCompletionTrust(
     refType: 'ORDER',
     refId: orderId,
     idempotencyKey: `order_completed_buyer:${orderId}`,
-  }).catch(() => {});
+  }).catch((err) => logTrustHookFailure('awardOrderCompletionTrustBuyer', err, { orderId, buyerMemberId }));
 }
 
 function generateSecureIdSuffix(length = 4): string {

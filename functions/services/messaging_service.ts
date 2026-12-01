@@ -7,7 +7,13 @@
  */
 
 import { ensureSchemaUpgrades, getSettingD1, setSettingD1 } from './d1_service';
-import { applyTrustScoreChange, getPartnerTrustSummary, type PartnerTrustSummary } from './trust_service';
+import {
+  applyTrustScoreChange,
+  CHAT_BLOCK_COOLDOWN_DAYS,
+  getPartnerTrustSummary,
+  logTrustHookFailure,
+  type PartnerTrustSummary,
+} from './trust_service';
 
 export type ChatChannelType = 'BUYER_SELLER' | 'BUYER_ADMIN' | 'SELLER_ADMIN';
 export type ChatActorRole = 'BUYER' | 'SELLER' | 'ADMIN';
@@ -1354,8 +1360,10 @@ export async function blockConversation(
     .bind(sysId, sysId, nowIso, conversationId)
     .run();
 
+  let chatBlockPenaltySkipped = false;
   if (actor.role === 'SELLER' && conv.buyer_member_id) {
-    await applyTrustScoreChange(db, {
+    const windowBucket = new Date().toISOString().slice(0, 7);
+    const trustRes = await applyTrustScoreChange(db, {
       entityType: 'MEMBER',
       entityId: String(conv.buyer_member_id),
       delta: -3,
@@ -1365,8 +1373,19 @@ export async function blockConversation(
       refType: 'CHAT_CONVERSATION',
       refId: conversationId,
       actorId: actor.memberId,
-      idempotencyKey: `chat_block:${conversationId}:${sysId}`,
-    }).catch(() => {});
+      idempotencyKey: `chat_block:${conv.seller_id || 'seller'}:${conv.buyer_member_id}:${windowBucket}`,
+      pairWindowLimit: {
+        maxCount: 1,
+        days: CHAT_BLOCK_COOLDOWN_DAYS,
+        direction: 'NEGATIVE',
+      },
+    }).catch((err) => {
+      logTrustHookFailure('blockConversation', err, { conversationId, buyerId: conv.buyer_member_id });
+      return null;
+    });
+    if (trustRes && !trustRes.applied) {
+      chatBlockPenaltySkipped = true;
+    }
   }
 
   if (actor.role === 'ADMIN') {
@@ -1381,7 +1400,14 @@ export async function blockConversation(
   }
 
   const updated = await getConversationWithParties(db, conversationId);
-  return { ok: true, status: 200, data: { conversation: updated || { ...conv, status: 'BLOCKED' } } };
+  return {
+    ok: true,
+    status: 200,
+    data: {
+      conversation: updated || { ...conv, status: 'BLOCKED' },
+      ...(chatBlockPenaltySkipped ? { trust_penalty_skipped: true } : {}),
+    },
+  };
 }
 
 export async function unblockConversation(
@@ -1643,7 +1669,7 @@ export async function moderateHideMessage(
       refId: String(messageId),
       actorId: actor.memberId,
       idempotencyKey: `chat_moderate:${conversationId}:${messageId}`,
-    }).catch(() => {});
+    }).catch((err) => logTrustHookFailure('moderateHideMessageSeller', err, { conversationId, messageId }));
   } else if (msg.sender_role === 'BUYER' && msg.sender_member_id) {
     await applyTrustScoreChange(db, {
       entityType: 'MEMBER',
@@ -1656,7 +1682,7 @@ export async function moderateHideMessage(
       refId: String(messageId),
       actorId: actor.memberId,
       idempotencyKey: `chat_moderate:${conversationId}:${messageId}`,
-    }).catch(() => {});
+    }).catch((err) => logTrustHookFailure('moderateHideMessageBuyer', err, { conversationId, messageId }));
   }
 
   const updatedMsg = await db

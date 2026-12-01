@@ -991,6 +991,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
         trial_product_limit INTEGER NOT NULL DEFAULT 5,
         trial_order_max INTEGER NOT NULL DEFAULT 200,
         reputation_score INTEGER NOT NULL DEFAULT 100,
+        reputation_updated_at TEXT NOT NULL DEFAULT '',
         pending_balance_core INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),

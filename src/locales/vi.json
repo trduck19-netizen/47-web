@@ -3664,6 +3664,7 @@
       "currentScore": "Điểm hiện tại",
       "adjustSectionTitle": "Điều chỉnh điểm thủ công",
       "deltaLabel": "Mức thay đổi (delta)",
+      "deltaRangeHint": "Trong khoảng -50 đến +50 (khác 0)",
       "reasonLabel": "Lý do điều chỉnh",
       "reasonPlaceholder": "Ví dụ: Điều chỉnh điểm sau khi đối soát tranh chấp...",
       "applyBtn": "Cập nhật điểm",
@@ -3674,6 +3675,14 @@
       "actionBtn": "Uy tín",
       "adjustSuccess": "Đã cập nhật điểm uy tín thành công",
       "adjustError": "Không thể điều chỉnh điểm uy tín"
+    },
+    "adminConfig": {
+      "sectionTitle": "Ngưỡng Chống Cày Điểm Uy Tín 2 Chiều",
+      "sectionDesc": "Thiết lập giá trị đơn hàng tối thiểu và giá trị kỳ thanh toán định kỳ tối thiểu để được xét cộng Điểm Uy Tín.",
+      "minOrderCoreLabel": "Đơn hàng / Đánh giá tối thiểu để cộng điểm (Core)",
+      "minOrderCoreHint": "Mặc định 10.000 Core. Đơn hàng hoặc đánh giá gắn đơn dưới mức này sẽ không cộng điểm.",
+      "dailyBillingMinLabel": "Chu kỳ Daily Billing tối thiểu để cộng điểm (VNĐ)",
+      "dailyBillingMinHint": "Mặc định 10.000 VNĐ. Gia hạn từ kỳ #2 đạt từ mức này trở lên mới cộng +1 điểm uy tín."
     }
   }
 }

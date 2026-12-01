@@ -3,7 +3,7 @@ import { logAdminAudit } from '../../../services/d1_service';
 import { getMarketplaceConfig } from '../../../services/marketplace_service';
 import { ensureSellerSepaySchema } from '../../../services/seller_sepay_service';
 import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
-import { applyTrustScoreChange } from '../../../services/trust_service';
+import { applyTrustScoreChange, logTrustHookFailure } from '../../../services/trust_service';
 import {
   adminSetBillingSubscriptionStatus,
   evaluateAndSweepBillingState,
@@ -204,9 +204,9 @@ export async function handleAdminSellerSepayRequest(
       const reason = String(body.reason || '').trim();
       const nowIso = new Date().toISOString();
 
-      const existing = await env.DB.prepare('SELECT seller_id FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
+      const existing = await env.DB.prepare('SELECT seller_id, admin_locked FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
         .bind(targetSellerId)
-        .first<{ seller_id: string }>();
+        .first<{ seller_id: string; admin_locked?: number }>();
 
       if (!existing) {
         return new Response(
@@ -215,49 +215,94 @@ export async function handleAdminSellerSepayRequest(
         );
       }
 
-      await env.DB.prepare(`
-        UPDATE seller_sepay_configs
-        SET admin_locked = ?,
-            admin_lock_reason = ?,
-            is_enabled = CASE WHEN ? = 1 THEN 0 ELSE is_enabled END,
-            updated_at = ?
-        WHERE seller_id = ?
-      `)
-        .bind(locked ? 1 : 0, locked ? (reason || 'Khóa khẩn cấp bởi Quản trị viên') : null, locked ? 1 : 0, nowIso, targetSellerId)
-        .run();
+      const wasAlreadyLocked = Number(existing.admin_locked || 0) === 1;
+      let duplicateLockSkipped = false;
+
+      if (locked) {
+        const lockRes: any = await env.DB.prepare(`
+          UPDATE seller_sepay_configs
+          SET admin_locked = ?,
+              admin_lock_reason = ?,
+              is_enabled = CASE WHEN ? = 1 THEN 0 ELSE is_enabled END,
+              updated_at = ?
+          WHERE seller_id = ? AND COALESCE(admin_locked, 0) = 0
+        `)
+          .bind(1, reason || 'Khóa khẩn cấp bởi Quản trị viên', 1, nowIso, targetSellerId)
+          .run();
+
+        const transitioned = Number(lockRes?.meta?.changes ?? lockRes?.changes ?? 0) > 0;
+        duplicateLockSkipped = wasAlreadyLocked || !transitioned;
+
+        if (duplicateLockSkipped) {
+          await env.DB.prepare(`
+            UPDATE seller_sepay_configs
+            SET admin_lock_reason = COALESCE(?, admin_lock_reason),
+                is_enabled = 0,
+                updated_at = ?
+            WHERE seller_id = ?
+          `)
+            .bind(reason || null, nowIso, targetSellerId)
+            .run()
+            .catch(() => {});
+        } else {
+          const prevLocksRow = await env.DB
+            .prepare("SELECT COUNT(*) AS cnt FROM trust_score_logs WHERE entity_type = 'SELLER' AND entity_id = ? AND reason_code = 'SEPAY_ADMIN_LOCKED'")
+            .bind(targetSellerId)
+            .first<{ cnt?: number }>()
+            .catch(() => ({ cnt: 0 }));
+          const lockSeq = Number(prevLocksRow?.cnt || 0) + 1;
+          await applyTrustScoreChange(env.DB, {
+            entityType: 'SELLER',
+            entityId: targetSellerId,
+            delta: -15,
+            reasonCode: 'SEPAY_ADMIN_LOCKED',
+            reasonText: reason ? `Khóa khẩn cấp cổng Direct SePay: ${reason}` : 'Quản trị viên khóa khẩn cấp cổng Direct SePay',
+            counterpartyId: '',
+            refType: 'SELLER_SEPAY',
+            refId: targetSellerId,
+            actorId: adminActor,
+            idempotencyKey: `sepay_admin_locked:${targetSellerId}:lock_${lockSeq}`,
+          }).catch((err) => {
+            logTrustHookFailure('adminSellerSepayLock', err, { targetSellerId, lockSeq });
+          });
+        }
+      } else {
+        await env.DB.prepare(`
+          UPDATE seller_sepay_configs
+          SET admin_locked = ?,
+              admin_lock_reason = ?,
+              updated_at = ?
+          WHERE seller_id = ?
+        `)
+          .bind(0, null, nowIso, targetSellerId)
+          .run();
+      }
 
       await invalidateCatalogEdgeCache(context as any, request, env as any).catch(() => {});
 
-      if (locked) {
-        await applyTrustScoreChange(env.DB, {
-          entityType: 'SELLER',
-          entityId: targetSellerId,
-          delta: -15,
-          reasonCode: 'SEPAY_ADMIN_LOCKED',
-          reasonText: reason ? `Khóa khẩn cấp cổng Direct SePay: ${reason}` : 'Quản trị viên khóa khẩn cấp cổng Direct SePay',
-          counterpartyId: '',
-          refType: 'SELLER_SEPAY',
-          refId: targetSellerId,
-          actorId: adminActor,
-          idempotencyKey: `sepay_admin_locked:${targetSellerId}:${nowIso}`,
-        }).catch(() => {});
-      }
-
       await logAdminAudit(env.DB, {
         actorName: adminActor,
-        action: locked ? 'ADMIN_SELLER_SEPAY_LOCKED' : 'ADMIN_SELLER_SEPAY_UNLOCKED',
+        action: locked
+          ? duplicateLockSkipped
+            ? 'ADMIN_SELLER_SEPAY_LOCK_DUPLICATE_SKIPPED'
+            : 'ADMIN_SELLER_SEPAY_LOCKED'
+          : 'ADMIN_SELLER_SEPAY_UNLOCKED',
         targetId: targetSellerId,
-        details: { locked, reason },
+        details: { locked, reason, duplicate_lock_skipped: duplicateLockSkipped },
       }).catch(() => {});
 
       return new Response(
         JSON.stringify({
           success: true,
           message: locked
-            ? `Đã khóa khẩn cấp cổng SePay riêng của gian hàng ${targetSellerId}.`
+            ? duplicateLockSkipped
+              ? `Cổng SePay của gian hàng ${targetSellerId} đã ở trạng thái khóa khẩn cấp (bỏ qua trừ điểm lặp).`
+              : `Đã khóa khẩn cấp cổng SePay riêng của gian hàng ${targetSellerId}.`
             : `Đã mở khóa cổng SePay riêng cho gian hàng ${targetSellerId}.`,
           seller_id: targetSellerId,
           admin_locked: locked,
+          already_locked: locked ? duplicateLockSkipped : false,
+          trust_penalty_skipped: locked ? duplicateLockSkipped : false,
         }),
         { status: 200, headers: CORS_HEADERS }
       );

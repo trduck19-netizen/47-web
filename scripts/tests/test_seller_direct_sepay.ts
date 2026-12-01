@@ -282,9 +282,12 @@ function createDirectSepayMockDb() {
           cfg.total_direct_volume_vnd += Number(boundArgs[2] || 0);
           cfg.last_webhook_at = boundArgs[3];
         } else if (u.includes('ADMIN_LOCKED = ?')) {
+          if (u.includes('COALESCE(ADMIN_LOCKED, 0) = 0') && Number(cfg.admin_locked || 0) !== 0) {
+            return { success: true, meta: { changes: 0 } };
+          }
           cfg.admin_locked = Number(boundArgs[0]);
           cfg.admin_lock_reason = boundArgs[1];
-          if (Number(boundArgs[2]) === 1) cfg.is_enabled = 0;
+          if (boundArgs.length >= 5 && Number(boundArgs[2]) === 1) cfg.is_enabled = 0;
         } else if (u.includes('UNAUTH_FAIL_COUNT_1H = 0')) {
           cfg.unauth_fail_count_1h = 0;
           cfg.unauth_fail_window_started_at = null;

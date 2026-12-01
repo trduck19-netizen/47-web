@@ -1,7 +1,11 @@
 import { PagesFunction } from '@cloudflare/workers-types';
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
-import { applyPairCappedPositiveTrust, applyTrustScoreChange } from '../../../../services/trust_service';
+import {
+  applyPairCappedPositiveTrust,
+  applyTrustScoreChange,
+  logTrustHookFailure,
+} from '../../../../services/trust_service';
 
 interface Env {
   DB: D1Database;
@@ -99,24 +103,40 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (decision === 'APPROVED' && rating.status !== 'APPROVED' && rating.seller_id) {
       const stars = Number(rating.stars || 0);
       if (stars >= 4) {
-        const orderRow = rating.order_id
-          ? await env.DB
-              .prepare('SELECT price_core FROM seller_orders WHERE id = ? LIMIT 1')
+        let verifiedOrderAmount: number | null = null;
+        if (rating.order_id) {
+          const sellerOrdRow = await env.DB
+            .prepare('SELECT price_core FROM seller_orders WHERE id = ? LIMIT 1')
+            .bind(rating.order_id)
+            .first<{ price_core: number }>()
+            .catch(() => null);
+          if (sellerOrdRow) {
+            verifiedOrderAmount = Number(sellerOrdRow.price_core || 0);
+          } else {
+            const legacyOrdRow = (await env.DB
+              .prepare('SELECT total_amount FROM orders WHERE id = ? LIMIT 1')
               .bind(rating.order_id)
-              .first<{ price_core: number }>()
-          : null;
-        await applyPairCappedPositiveTrust(env.DB, {
-          entityType: 'SELLER',
-          entityId: String(rating.seller_id),
-          counterpartyId: String(rating.buyer_member_id || 'buyer'),
-          delta: 1,
-          reasonCode: 'RATING_GOOD',
-          reasonText: `Nhận đánh giá tích cực (${stars} sao) được duyệt`,
-          amountCore: orderRow ? Number(orderRow.price_core || 0) : undefined,
-          refType: 'SELLER_RATING',
-          refId: ratingId,
-          idempotencyKey: `rating_approved:${ratingId}`,
-        }).catch(() => {});
+              .first()
+              .catch(() => null)) as { total_amount?: number } | null;
+            if (legacyOrdRow) {
+              verifiedOrderAmount = Number(legacyOrdRow.total_amount || 0);
+            }
+          }
+        }
+        if (verifiedOrderAmount !== null && rating.buyer_member_id) {
+          await applyPairCappedPositiveTrust(env.DB, {
+            entityType: 'SELLER',
+            entityId: String(rating.seller_id),
+            counterpartyId: String(rating.buyer_member_id),
+            delta: 1,
+            reasonCode: 'RATING_GOOD',
+            reasonText: `Nhận đánh giá tích cực (${stars} sao) được duyệt`,
+            amountCore: verifiedOrderAmount,
+            refType: 'SELLER_RATING',
+            refId: ratingId,
+            idempotencyKey: `rating_approved:${ratingId}`,
+          }).catch((err) => logTrustHookFailure('moderateRatingPositive', err, { ratingId, sellerId: rating.seller_id }));
+        }
       } else if (stars <= 2 && stars > 0) {
         await applyTrustScoreChange(env.DB, {
           entityType: 'SELLER',
@@ -129,7 +149,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           refId: ratingId,
           actorId: moderatorName,
           idempotencyKey: `rating_approved:${ratingId}`,
-        }).catch(() => {});
+        }).catch((err) => logTrustHookFailure('moderateRatingNegative', err, { ratingId, sellerId: rating.seller_id }));
       }
     }
 

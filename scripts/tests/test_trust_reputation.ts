@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ensureSchemaUpgrades } from '../../functions/services/d1_service';
 import {
+  ADMIN_ADJUST_MAX_DELTA,
+  ADMIN_ADJUST_MIN_DELTA,
   applyPairCappedPositiveTrust,
   applyTrustScoreChange,
   clampTrustScore,
@@ -20,10 +22,16 @@ import {
   getConversationContextItems,
   moderateHideMessage,
   resetMessagingSchemaReadyForTests,
+  unblockConversation,
   updateMessagingOversightConfig,
 } from '../../functions/services/messaging_service';
-import { evaluateAndSweepBillingState, resetBillingSchemaReadyForTests } from '../../functions/services/billing_service';
+import {
+  evaluateAndSweepBillingState,
+  resetBillingSchemaReadyForTests,
+  settleSubscriptionCycleFromSepay,
+} from '../../functions/services/billing_service';
 import { hasScope } from '../../functions/services/mission_service';
+import { onRequestGet as adminConfigGet, onRequestPut as adminConfigPut } from '../../functions/api/admin/seller-config';
 import { onRequestPost as moderateRatingPost } from '../../functions/api/admin/seller-ratings/[id]/moderate';
 import { onRequestPost as resolveDisputePost } from '../../functions/api/admin/seller-disputes/[id]/resolve';
 import { onRequestPost as singleOrderPost } from '../../functions/api/seller-orders/index';
@@ -335,6 +343,16 @@ async function main() {
   check('Seller block conversation returns ok', blockRes.ok, true);
   check('Seller blocking chat reduces buyer2 trust -3 (66 -> 63)', (await db.prepare(`SELECT trust_score FROM members WHERE id = 'mem_buyer2'`).first<any>())?.trust_score, 63);
 
+  // Double block while already BLOCKED -> no-op
+  const blockAgainWhileBlocked = await blockConversation(db, { role: 'SELLER', memberId: 'mem_seller_owner', sellerId: 'sel_1', isSuperAdminOwner: false }, 'conv_trust_1', 'Still blocked');
+  check('Blocking while already BLOCKED is no-op and keeps buyer2 at 63', [blockAgainWhileBlocked.ok, (await db.prepare(`SELECT trust_score FROM members WHERE id = 'mem_buyer2'`).first<any>())?.trust_score], [true, 63]);
+
+  // Anti-farming loop: Seller unlocks then re-blocks within 30d -> NO second -3 penalty!
+  const unblockLoop = await unblockConversation(db, { role: 'SELLER', memberId: 'mem_seller_owner', sellerId: 'sel_1', isSuperAdminOwner: false }, 'conv_trust_1', 'Test unblock');
+  check('Seller unblock succeeds before re-block loop check', unblockLoop.ok, true);
+  const reblockRes = await blockConversation(db, { role: 'SELLER', memberId: 'mem_seller_owner', sellerId: 'sel_1', isSuperAdminOwner: false }, 'conv_trust_1', 'Loop block attempt');
+  check('Re-block in 30d loop skips penalty and preserves buyer2 trust at 63', [reblockRes.ok, reblockRes.data?.trust_penalty_skipped, (await db.prepare(`SELECT trust_score FROM members WHERE id = 'mem_buyer2'`).first<any>())?.trust_score], [true, true, 63]);
+
   await updateMessagingOversightConfig(
     db,
     { role: 'ADMIN', memberId: 'mem_super_admin', displayName: 'Super Admin', isSuperAdminOwner: true },
@@ -394,6 +412,20 @@ async function main() {
   check('Admin Direct SePay lock returns 200', lockRes.status, 200);
   check('Direct SePay admin lock penalizes seller -15 (73 -> 58)', (await db.prepare(`SELECT reputation_score FROM sellers WHERE id = 'sel_1'`).first<any>())?.reputation_score, 58);
 
+  const dupLockRes = await handleAdminSellerSepayRequest(
+    {
+      request: new Request('https://example.com/api/admin/seller-sepay/sel_1/lock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superAdminTok}` },
+        body: JSON.stringify({ locked: true, reason: 'Duplicate click check' }),
+      }),
+      env: { DB: db, JWT_SECRET: jwtSecret },
+    } as any,
+    ['sel_1', 'lock']
+  );
+  const dupLockJson: any = await dupLockRes.json();
+  check('Duplicate Admin Direct SePay lock skips -15 penalty', [dupLockRes.status, dupLockJson?.already_locked, dupLockJson?.trust_penalty_skipped, (await db.prepare(`SELECT reputation_score FROM sellers WHERE id = 'sel_1'`).first<any>())?.reputation_score], [200, true, true, 58]);
+
   // 12. Admin Trust API RBAC (Option A: 401 unauth, 403 std ADMIN on adjust, 200 SUPER_ADMIN) & Rule 8 static wiring check
   const unauthGet = await adminTrustGet({
     request: new Request('https://example.com/api/admin/trust?entity_type=SELLER&entity_id=sel_1'),
@@ -444,6 +476,108 @@ async function main() {
   check('ApiKeysModule registers TRUST_MANAGE in ALL_API_SCOPES (Rule 8)', apiKeysSrc.includes("id: 'TRUST_MANAGE'"), true);
   check('_worker.ts registers /api/admin/trust & /api/admin/trust/adjust', workerSrc.includes("'/api/admin/trust/adjust'"), true);
   check('POSTPAID_MIN_TRUST_SCORE matches 60', POSTPAID_MIN_TRUST_SCORE, 60);
+  check('ADMIN_ADJUST delta unified to [-50, 50]', [ADMIN_ADJUST_MIN_DELTA, ADMIN_ADJUST_MAX_DELTA], [-50, 50]);
+
+  const overDeltaAdjust = await adminTrustAdjustPost({
+    request: new Request('https://example.com/api/admin/trust/adjust', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superAdminTok}` },
+      body: JSON.stringify({ entity_type: 'SELLER', entity_id: 'sel_1', delta: 60, reason: 'Exceeds max 50' }),
+    }),
+    env: { DB: db, JWT_SECRET: jwtSecret },
+  } as any);
+  check('POST /api/admin/trust/adjust rejects delta 60 with 400 matching [-50, 50]', overDeltaAdjust.status, 400);
+
+  // 13. Cross-space self-dealing blocked + Rating missing order fails closed + Atomic parallel pair cap + Configurable Billing threshold
+  const selfDealingSeller = await applyPairCappedPositiveTrust(db, {
+    entityType: 'SELLER',
+    entityId: 'sel_1',
+    counterpartyId: 'mem_seller_owner',
+    delta: 1,
+    reasonCode: 'ORDER_COMPLETED',
+    reasonText: 'Self deal attempt',
+    amountCore: 50000,
+    idempotencyKey: 'self_deal_seller_1',
+  });
+  check('Owner cannot boost own shop (SELF_DEALING_BLOCKED)', selfDealingSeller.skippedReason, 'SELF_DEALING_BLOCKED');
+
+  const selfDealingBuyer = await applyPairCappedPositiveTrust(db, {
+    entityType: 'MEMBER',
+    entityId: 'mem_seller_owner',
+    counterpartyId: 'sel_1',
+    delta: 1,
+    reasonCode: 'ORDER_COMPLETED',
+    reasonText: 'Self deal buyer attempt',
+    amountCore: 50000,
+    idempotencyKey: 'self_deal_buyer_1',
+  });
+  check('Owner cannot boost own member score via own shop (SELF_DEALING_BLOCKED)', selfDealingBuyer.skippedReason, 'SELF_DEALING_BLOCKED');
+
+  await db.prepare(`INSERT INTO seller_ratings (id, seller_id, order_id, buyer_member_id, stars, comment, status, created_at) VALUES (?, ?, ?, ?, 5, 'No real order', 'PENDING', ?)`).bind('rat_no_order', 'sel_1', 'missing_order_xyz', 'mem_buyer2', nowIso).run();
+  const scoreBeforeNoOrder = (await db.prepare(`SELECT reputation_score FROM sellers WHERE id = 'sel_1'`).first<any>())?.reputation_score;
+  await moderateRatingPost({
+    request: new Request('https://example.com/api/admin/seller-ratings/rat_no_order/moderate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${stdAdminTok}` },
+      body: JSON.stringify({ decision: 'APPROVED' }),
+    }),
+    env: { DB: db, JWT_SECRET: jwtSecret },
+    params: { id: 'rat_no_order' },
+  } as any);
+  check('Rating with non-existent order fails closed (score unchanged)', (await db.prepare(`SELECT reputation_score FROM sellers WHERE id = 'sel_1'`).first<any>())?.reputation_score, scoreBeforeNoOrder);
+
+  // Concurrent atomic pair-cap (5 simultaneous boosts -> only 3 applied!)
+  await db.prepare(`INSERT INTO members (id, username, display_name, email, role, status, balance, created_at, updated_at) VALUES ('mem_conc', 'concbuyer', 'Conc Buyer', 'conc@example.com', 'MEMBER', 'ACTIVE', 100000, ?, ?)`).bind(nowIso, nowIso).run();
+  await db.prepare(`INSERT INTO sellers (id, owner_member_id, name, slug, status, reputation_score, created_at, updated_at) VALUES ('sel_conc', 'mem_conc', 'Conc Shop', 'conc-shop', 'ACTIVE', 75, ?, ?)`).bind(nowIso, nowIso).run();
+  // Create non-owner buyer for concurrent test
+  await db.prepare(`INSERT INTO members (id, username, display_name, email, role, status, balance, created_at, updated_at) VALUES ('mem_conc_b', 'concbuyer2', 'Conc Buyer2', 'conc2@example.com', 'MEMBER', 'ACTIVE', 100000, ?, ?)`).bind(nowIso, nowIso).run();
+  const concResults = await Promise.all(
+    [1, 2, 3, 4, 5].map((n) =>
+      applyPairCappedPositiveTrust(db, {
+        entityType: 'SELLER',
+        entityId: 'sel_conc',
+        counterpartyId: 'mem_conc_b',
+        delta: 1,
+        reasonCode: 'ORDER_COMPLETED',
+        reasonText: `Concurrent order ${n}`,
+        amountCore: 50000,
+        idempotencyKey: `conc_ord_${n}`,
+      })
+    )
+  );
+  const concApplied = concResults.filter((r) => r.applied).length;
+  check('Parallel 5 boosts capped atomically at 3 (no TOCTOU)', [concApplied, (await db.prepare(`SELECT reputation_score FROM sellers WHERE id = 'sel_conc'`).first<any>())?.reputation_score], [3, 78]);
+
+  // Dynamic Admin config for trust_min_order_core & trust_daily_billing_min_vnd (default 10000)
+  const cfgGetRes = await adminConfigGet({
+    request: new Request('https://example.com/api/admin/seller-config', { headers: { Authorization: `Bearer ${stdAdminTok}` } }),
+    env: { DB: db, JWT_SECRET: jwtSecret },
+  } as any);
+  const cfgGetJson: any = await cfgGetRes.json();
+  check('Marketplace config defaults trust thresholds to 10000', [cfgGetJson?.config?.trust_min_order_core, cfgGetJson?.config?.trust_daily_billing_min_vnd], [10000, 10000]);
+
+  await db.prepare(`INSERT INTO seller_billing_subscriptions (id, seller_id, buyer_member_id, product_id, origin_order_code, billing_mode, interval_hours, unit_price_core, grace_minutes, status, current_period_start, current_period_end, next_due_at, created_at, updated_at) VALUES ('sub_dyn_1', 'sel_1', 'mem_conc_b', 'prod_postpaid_1', 'ORD-DYN-1', 'PREPAID_CYCLE', 24, 5000, 60, 'ACTIVE', ?, ?, ?, ?, ?)`).bind(nowIso, nowIso, nowIso, nowIso, nowIso).run();
+  await db.prepare(`INSERT INTO seller_billing_cycles (id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd, invoice_memo_code, period_start, period_end, due_at, status, created_at, updated_at) VALUES ('cyc_dyn_2', 'sub_dyn_1', 'sel_1', 'mem_conc_b', 2, 5000, 'SUBQRDYN2', ?, ?, ?, 'PENDING', ?, ?)`).bind(nowIso, nowIso, nowIso, nowIso, nowIso).run();
+  const fakeSepayCfg: any = { seller_id: 'sel_1', account_number: '0900000002', account_holder: 'SHOP', bank_name: 'MB', is_enabled: 1, admin_locked: 0 };
+
+  await settleSubscriptionCycleFromSepay(db, {}, fakeSepayCfg, { sellerId: 'sel_1', sepayTxId: 'tx_dyn_2', gateway: 'MB', accountNumber: '0900000002', amount: 5000, content: 'SUBQRDYN2' }, 'SUBQRDYN2');
+  check('Daily billing 5,000 VND < default 10,000 VND does NOT add trust point', (await db.prepare(`SELECT trust_score FROM members WHERE id = 'mem_conc_b'`).first<any>())?.trust_score, 70);
+
+  const cfgPutRes = await adminConfigPut({
+    request: new Request('https://example.com/api/admin/seller-config', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${stdAdminTok}` },
+      body: JSON.stringify({ trust_daily_billing_min_vnd: 4000, trust_min_order_core: 10000 }),
+    }),
+    env: { DB: db, JWT_SECRET: jwtSecret },
+  } as any);
+  check('PUT /api/admin/seller-config updates trust_daily_billing_min_vnd = 4000', cfgPutRes.status, 200);
+
+  await db.prepare(`INSERT INTO seller_billing_subscriptions (id, seller_id, buyer_member_id, product_id, origin_order_code, billing_mode, interval_hours, unit_price_core, grace_minutes, status, current_period_start, current_period_end, next_due_at, created_at, updated_at) VALUES ('sub_dyn_2', 'sel_1', 'mem_conc_b', 'prod_postpaid_1', 'ORD-DYN-2', 'PREPAID_CYCLE', 24, 5000, 60, 'ACTIVE', ?, ?, ?, ?, ?)`).bind(nowIso, nowIso, nowIso, nowIso, nowIso).run();
+  await db.prepare(`INSERT INTO seller_billing_cycles (id, subscription_id, seller_id, buyer_member_id, cycle_no, amount_vnd, invoice_memo_code, period_start, period_end, due_at, status, created_at, updated_at) VALUES ('cyc_dyn_3', 'sub_dyn_2', 'sel_1', 'mem_conc_b', 2, 5000, 'SUBQRDYN3', ?, ?, ?, 'PENDING', ?, ?)`).bind(nowIso, nowIso, nowIso, nowIso, nowIso).run();
+  await settleSubscriptionCycleFromSepay(db, {}, fakeSepayCfg, { sellerId: 'sel_1', sepayTxId: 'tx_dyn_3', gateway: 'MB', accountNumber: '0900000002', amount: 5000, content: 'SUBQRDYN3' }, 'SUBQRDYN3');
+  check('After Admin lowers daily billing threshold to 4,000, 5,000 VND renewal earns +1 trust', (await db.prepare(`SELECT trust_score FROM members WHERE id = 'mem_conc_b'`).first<any>())?.trust_score, 71);
+
   check('Tier boundaries accurate', [
     getTrustTierInfo(90).tier,
     getTrustTierInfo(75).tier,

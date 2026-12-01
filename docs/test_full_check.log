@@ -1,6 +1,6 @@
 
 > universal-commerce-platform@1.0.0 test
-> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:e2e-wrangler-messages
+> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
 
 
 > universal-commerce-platform@1.0.0 test:icons
@@ -339,6 +339,9 @@ PASS: Chat context exposes buyer partner_trust score 66 to seller
 PASS: Chat context exposes seller partner_trust score 73 to buyer
 PASS: Seller block conversation returns ok
 PASS: Seller blocking chat reduces buyer2 trust -3 (66 -> 63)
+PASS: Blocking while already BLOCKED is no-op and keeps buyer2 at 63
+PASS: Seller unblock succeeds before re-block loop check
+PASS: Re-block in 30d loop skips penalty and preserves buyer2 trust at 63
 PASS: Super Admin moderateHideMessage returns ok
 PASS: Moderated message reduces buyer2 trust -8 (63 -> 55)
 PASS: evaluatePostpaidTrustEligibility denies buyer2 at score 55
@@ -348,6 +351,7 @@ PASS: Buyer1 at 70 passes trust gate and reaches SePay check (status 400, not 40
 PASS: Overdue billing sweep penalizes buyer1 -12 (70 -> 58)
 PASS: Admin Direct SePay lock returns 200
 PASS: Direct SePay admin lock penalizes seller -15 (73 -> 58)
+PASS: Duplicate Admin Direct SePay lock skips -15 penalty
 PASS: Unauthenticated GET /api/admin/trust fails closed 401
 PASS: Standard ADMIN GET /api/admin/trust?entity_type=SELLER allowed (200)
 PASS: Admin Trust GET returns entity summary score 58
@@ -358,14 +362,24 @@ PASS: hasScope grants TRUST_MANAGE only to TRUST_MANAGE/ADMIN_FULL
 PASS: ApiKeysModule registers TRUST_MANAGE in ALL_API_SCOPES (Rule 8)
 PASS: _worker.ts registers /api/admin/trust & /api/admin/trust/adjust
 PASS: POSTPAID_MIN_TRUST_SCORE matches 60
+PASS: ADMIN_ADJUST delta unified to [-50, 50]
+PASS: POST /api/admin/trust/adjust rejects delta 60 with 400 matching [-50, 50]
+PASS: Owner cannot boost own shop (SELF_DEALING_BLOCKED)
+PASS: Owner cannot boost own member score via own shop (SELF_DEALING_BLOCKED)
+PASS: Rating with non-existent order fails closed (score unchanged)
+PASS: Parallel 5 boosts capped atomically at 3 (no TOCTOU)
+PASS: Marketplace config defaults trust thresholds to 10000
+PASS: Daily billing 5,000 VND < default 10,000 VND does NOT add trust point
+PASS: PUT /api/admin/seller-config updates trust_daily_billing_min_vnd = 4000
+PASS: After Admin lowers daily billing threshold to 4,000, 5,000 VND renewal earns +1 trust
 PASS: Tier boundaries accurate
 
-SUMMARY: 51/51 checks passed.
+SUMMARY: 65/65 checks passed.
 
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-01T07:44:32.342Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-01T08:16:17.040Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -388,3 +402,22 @@ PASS | admin_sees_buyer_support_thread
 PASS | admin_replies_to_buyer_support
 
 Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
+
+> universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
+> node scripts/tests/e2e_wrangler_trust_visual.mjs
+
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-01T08:16:32.505Z Base=http://127.0.0.1:8794
+PASS | initialized_isolated_local_d1_pre_0063
+PASS | proactive_d1_migration_0063_applied_and_verified
+PASS | wrangler_pages_dev_ready
+PASS | register_3_test_accounts
+PASS | seller_created_at_75
+PASS | ssr_storefront_vi_en_200
+PASS | chat_conv_opened
+PASS | first_block_drops_70_to_67_standard
+PASS | reblock_loop_preserves_67_no_double_penalty
+PASS | sepay_lock_idempotent_flags
+PASS | sepay_lock_2x_penalizes_once_75_to_60
+PASS | admin_trust_adjust_rejects_delta_60
+PASS | admin_config_saves_custom_trust_thresholds
+SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED

@@ -255,6 +255,9 @@ export interface MarketplaceConfig {
   seller_portal_allow_dark_mode: boolean; // Mặc định true
   seller_portal_banner_vi: string; // Thông báo ghim đầu trang /seller (VI)
   seller_portal_banner_en: string; // Thông báo ghim đầu trang /en/seller (EN)
+  // Ngưỡng tối thiểu đơn hàng / chu kỳ thu tiền để được cộng Điểm Uy Tín (Mục 516)
+  trust_min_order_core: number; // Mặc định 10000 Core
+  trust_daily_billing_min_vnd: number; // Mặc định 10000 VNĐ
 }
 
 export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
@@ -281,6 +284,8 @@ export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
   seller_portal_allow_dark_mode: true,
   seller_portal_banner_vi: '',
   seller_portal_banner_en: '',
+  trust_min_order_core: 10000,
+  trust_daily_billing_min_vnd: 10000,
 };
 
 // Interface các thực thể Giai đoạn 2
@@ -422,6 +427,12 @@ export async function getMarketplaceConfig(db: D1Database): Promise<MarketplaceC
         seller_portal_banner_en: typeof parsed.seller_portal_banner_en === 'string'
           ? parsed.seller_portal_banner_en.trim().slice(0, 300)
           : DEFAULT_MARKETPLACE_CONFIG.seller_portal_banner_en,
+        trust_min_order_core: parsed.trust_min_order_core !== undefined && Number.isFinite(Number(parsed.trust_min_order_core))
+          ? Math.min(10000000, Math.max(0, Math.round(Number(parsed.trust_min_order_core))))
+          : DEFAULT_MARKETPLACE_CONFIG.trust_min_order_core,
+        trust_daily_billing_min_vnd: parsed.trust_daily_billing_min_vnd !== undefined && Number.isFinite(Number(parsed.trust_daily_billing_min_vnd))
+          ? Math.min(10000000, Math.max(0, Math.round(Number(parsed.trust_daily_billing_min_vnd))))
+          : DEFAULT_MARKETPLACE_CONFIG.trust_daily_billing_min_vnd,
       };
     }
   } catch (err) {

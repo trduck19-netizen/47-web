@@ -1,6 +1,8 @@
 import { verifyAdminAuth } from '../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../services/d1_service';
 import {
+  ADMIN_ADJUST_MAX_DELTA,
+  ADMIN_ADJUST_MIN_DELTA,
   adminAdjustTrustScore,
   getAdminTrustOverview,
   type TrustEntityType,
@@ -101,9 +103,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    if (!Number.isFinite(delta) || delta === 0 || delta < -100 || delta > 100) {
+    if (!Number.isFinite(delta) || delta === 0 || delta < ADMIN_ADJUST_MIN_DELTA || delta > ADMIN_ADJUST_MAX_DELTA) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Mức điều chỉnh delta phải là số nguyên khác 0 trong khoảng -100..100.' }),
+        JSON.stringify({
+          success: false,
+          error: `Mức điều chỉnh điểm phải là số nguyên khác 0 trong [${ADMIN_ADJUST_MIN_DELTA}, ${ADMIN_ADJUST_MAX_DELTA}].`,
+        }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
