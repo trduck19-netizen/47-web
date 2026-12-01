@@ -1,6 +1,6 @@
 
 > universal-commerce-platform@1.0.0 test
-> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
+> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
 
 
 > universal-commerce-platform@1.0.0 test:icons
@@ -307,6 +307,7 @@ Summary: 27/27 PASS
 > tsx scripts/tests/test_trust_reputation.ts
 
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Heal order error] table orders has no column named product_id
 PASS: Migration 0063 creates trust_score_logs table
 PASS: Default member trust_score is 70
 PASS: POST /api/seller returns 201 for new seller
@@ -379,6 +380,7 @@ SUMMARY: 65/65 checks passed.
 > tsx scripts/tests/test_platform_vouchers_phase1.ts
 
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Heal order error] table orders has no column named product_id
 PASS | 0065_migration_recorded | actual=true | expected=true
 PASS | legacy_presets_soft_disabled | actual=[0,0] | expected=[0,0]
 PASS | grandfather_active_seller_voucher_approved | actual="APPROVED" | expected="APPROVED"
@@ -401,10 +403,48 @@ PASS | frontend_two_tier_stacking_math | actual=[10000,20000,70000] | expected=[
 
 SUMMARY: 19/19 checks passed.
 
+> universal-commerce-platform@1.0.0 test:vouchers-p2
+> tsx scripts/tests/test_shop_vouchers_phase2.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Heal order error] table orders has no column named product_id
+[PASS] 1a. Hidden code <6 chars rejected
+[PASS] 1b. Hidden code blacklist FREE100 rejected
+[PASS] 1c. Hidden code <slug><digits> rejected
+[PASS] 1d. Strong hidden code accepted
+[PASS] 2a. POST /api/seller/vouchers succeeds (201)
+[PASS] 2b. New shop voucher forces admin_status = PENDING
+[PASS] 2c. Public /api/vouchers excludes PENDING shop voucher
+[PASS] 2d. Public /api/stores/alpha-shop excludes PENDING voucher
+[PASS] 2e. Checkout rejects PENDING shop voucher with HTTP 400
+[PASS] 3a. Admin GET pending_count is 1
+[PASS] 3b. Admin APPROVE_AND_FEATURE returns APPROVED + featured=1
+[PASS] 3c. Public /api/vouchers now exposes APPROVED ALPHA10K
+[PASS] 4a. Toggle is_active=0 preserves APPROVED
+[PASS] 4b. Core edit resets admin_status to PENDING & clears featured
+[PASS] 5. Seller cannot self-enable REJECTED voucher
+[PASS] 6a. Future Flash Drop is blocked before starts_at
+[PASS] 6b. Combo min_qty=2 blocks qty=1 and passes qty=2
+[PASS] 6c. Hidden voucher is excluded from public APIs but redeemable by exact code
+[PASS] 7a. Single Core stacked order succeeds (201)
+[PASS] 7b. Single Core accounting: buyer paid 73,000 (500k->427k), seller held 88,000, ledger recorded 15,000
+[PASS] 7c. per_user_limit=1 blocks 2nd redemption by same buyer
+[PASS] 7d. first_shop_order_only blocks returning buyer mem_b1
+[PASS] 8a. Direct SePay QR rejects platform_voucher_code (HTTP 400)
+[PASS] 8b. Direct SePay QR with Shop Voucher succeeds (88,000 amount)
+[PASS] 8c. Expiry of PENDING_PAYMENT releases shop voucher slot
+[PASS] 8d. Multi-shop Core checkout creates stacked parent total 128,000
+[PASS] 8e. Multi-shop pay-core settles exact 128,000 Core (500k->372k)
+[PASS] 9. Trust awards on gross=11,000 (>=10k) and skips on gross=9,000 (<10k)
+[PASS] 10a. Admin Policy PUT saves custom thresholds
+[PASS] 10b. Admin DELETE on redeemed voucher performs soft-suspend
+
+Phase 2 Shop Vouchers Summary: 30/30 passed
+
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-01T12:51:15.195Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-01T13:55:13.118Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -431,7 +471,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-01T12:51:29.135Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-01T13:55:29.368Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -450,5 +490,3 @@ PASS | holiday_theme_activates_after_seller_opt_in
 PASS | admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in
 PASS | admin_scheduled_window_re_enables_seller_holiday_automatically
 SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
-[Heal order error] table orders has no column named product_id
-[Heal order error] table orders has no column named product_id

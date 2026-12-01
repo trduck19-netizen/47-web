@@ -1,4 +1,29 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 499)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 500)
+
+### 500. Khắc Phục Toàn Diện 5 Nhóm: Đính Chính Tài Liệu `0fe1469`, Rate Limit `429` SePay 1 Giờ, Dọn 3 Chuỗi Kế Thừa & Lỗi `tsc`, Bổ Sung 5 Tuyến PA1 Epoch, Tối Ưu Tải Lạnh `/seller#/affiliate` & Modal Xóa Webhook Song Ngữ (28/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Thực hiện trọn vẹn 5 nhóm theo kế hoạch đã duyệt (`ke_hoach_sua_5_nhom_toan_dien_28_11.md` kèm Đ1–Đ4), xoay vòng `#480` sang `docs/archive/CHANGELOG_ARCHIVE_2026.md` để duy trì đúng 20 mục hiện hành (`#481–#500`). Không đụng 8 tệp logo/favicon tĩnh và không sửa `functions/api/seller/webhooks/*`.
+- **Giải pháp áp dụng (Solution)**:
+  1. *Nhóm 1 — Đính chính báo cáo & bằng chứng (`CHANGELOG.md`, `PROJECT_MEMORY.md`, `docs/bao_cao_tong_hop_sua_loi_nho_9837e04_28_11.md`, `docs/browser_evidence/0fe1469-admin-sidebar-1366x768.png`)*:
+     - Đính chính mục `#499` (`27/27` → `26/26 PASS`), SHA đầy đủ `0fe1469301e465521847475d438e77c8e7e6f147`, `Injected Build ID: 055cc0a` trong log build `0fe1469`, lưu ảnh sidebar Admin `1366×768` trong repo (`165.920` bytes), đính chính mục `#491` & `PROJECT_MEMORY.md:23` (`69` → `91` bảng tại `8130471`; `94` hiện tại gồm `sqlite_sequence` / `93` bảng thực), và áp dụng Option B cho báo cáo `9837e04` (`L50-57`/`L59-65` và `L416`).
+  2. *Nhóm 2 — Option A Rate Limit SePay Webhook (`functions/services/d1_service.ts`, `functions/services/seller_sepay_service.ts`, `functions/api/webhooks/sepay/seller/[sellerId].ts`, `functions/api/seller/sepay/rotate-key.ts`, `scripts/tests/test_seller_direct_sepay.ts`)*:
+     - Thêm Migration `0057_seller_sepay_webhook_window_v1` (`unauth_fail_window_started_at TEXT`), giới hạn cửa sổ trượt 1 giờ (`SEPAY_WEBHOOK_FAIL_LIMIT_1H = 10`, `3.600s`) trả `HTTP 429` kèm header `Retry-After` khi vượt ngưỡng sai auth, tự reset về `0` khi hết cửa sổ, xác thực thành công hoặc xoay khóa SePay (`rotate-key.ts`); nâng `test:seller-sepay` từ `28` lên **`30/30 PASS`**.
+  3. *Nhóm 3 — Dọn D1 `wcg_admin_content_v4` & Sửa 3 Lỗi `tsc` (`functions/services/d1_service.ts`, `src/utils/imageCompressor.ts`, `functions/services/store_api_service.ts`, `functions/api/seller/subaccounts/index.ts`, `docs/tsc_full_check.log`)*:
+     - Migration `0058_clean_legacy_content_and_auth_indexes_v1`: chuyển 3 chuỗi `CodeGame.Shop`/`Web Code Game` sang `Pine Universal Mall` theo Option 3a-A (bảo toàn `t.me/webcodegame_vn` và `hotro@webcodegame.vn`) và tạo index `idx_members_session_token`.
+     - Thêm `originalSizeFormatted`/`compressedSizeFormatted` vào `CompressionResult` (`ImageUploadInput.tsx:152` hết `TS2339`); thêm `member?: { id: string; username?: string; email?: string; role?: string }` vào `StoreAuthResult` (`store_api_service.ts:53-58` & `:547-552`, `subaccounts/index.ts:106,158,159` hết `TS2551`); khôi phục block tóm tắt cuối `docs/tsc_full_check.log`.
+  4. *Nhóm 4 — PA1 Catalog Epoch (`functions/services/cache_service.ts`, `scripts/tests/test_catalog_epoch_sync.ts`)*:
+     - Bổ sung 5 tuyến ghi còn thiếu vào `shouldBumpCatalogEpoch`: `POST /api/seller`, `POST /api/seller/orders/:id/resolve-report`, `POST /api/admin/orders/:id/refund`, `DELETE /api/seller/codes/:id`, `DELETE /api/seller/affiliate/partners/:id`; nâng `test:sync-epoch` từ `85` lên **`93/93 PASS`**.
+  5. *Nhóm 5 — Tăng Tốc `/seller#/affiliate` & Modal Xóa Webhook Song Ngữ (`d1_service.ts`, `auth_service.ts`, `store_api_service.ts`, `seller/index.ts`, `affiliate/requests.ts`, `App.tsx`, `dataService.ts`, `SellerPortalApp.tsx`, `SellerAffiliateManager.tsx`, `vi.json`, `en.json`)*:
+     - Tối ưu D1 RTT không đụng `functions/api/seller/webhooks/*`: `ensureMarketplaceSchema` single-flight + 1-RTT `db.batch` + đánh dấu hoàn tất sau `ensureSchemaUpgrades`; `authenticateCaller` ưu tiên kiểm tra chữ ký HMAC-SHA256 trước; `verifyStoreApiAccess` gộp 3 `SELECT` qua `db.batch` (kèm chốt kiểm tra `Array.isArray(memEntry?.results)` tương thích mock SQLite); `GET /api/seller` và `requests.ts` song song hóa bằng `db.batch`/`Promise.all`.
+     - `App.tsx` và `dataService.ts` (`syncWithCloudflareKV`) bỏ qua tải `/api/sync-lite` (`~260 KB`) và `queryGames` trên route `/seller` (trừ khi `forceFresh`); `SellerPortalApp.tsx` & `SellerAffiliateManager.tsx` dùng `prefetchSellerAffiliateData` chạy song song 4 endpoint Affiliate với `GET /api/seller`.
+     - Thay `window.confirm` ở `handleDeleteWebhook` bằng modal xác nhận trong ứng dụng (`role="dialog"`, khóa nút khi đang xóa, hỗ trợ `Escape`), bổ sung đối xứng `sellerAffiliate.whDeleteModalTitle` ở `vi.json` & `en.json`.
+     - Không có endpoint logout phía server; sau khi đăng xuất hoặc đổi mật khẩu, JWT đã ký hợp lệ vẫn xác thực được tối đa 30 ngày (chỉ tài khoản `BANNED` mới bị chặn ngay). Revoke thật đưa vào Backlog.
+- **Kiểm thử & Đo lường thực tế**:
+  - `npm test` (`docs/test_full_check.log`, `9.343` B): **`353/353 PASS`** trên toàn bộ 9 bộ (`12` icons + `10` products + `118` suppliers + `93` sync-epoch + `21` intershop + `30` seller-sepay + `39` seller-portal + `12` brand + `18` seller-10img).
+  - `npm run test:e2e-wrangler` (`docs/e2e_wrangler_10_images.log`, `1.451` B): **`26/26 PASS`** trên Wrangler local Worker + SQLite D1 cô lập.
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.095` B): **`35/35 PASSED`** (`0` chuỗi cứng); `docs/rule10_scan.log` (`130` B): `TOTAL_VIOLATIONS=0`.
+  - `tsc` (`docs/tsc_full_check.log`, `252.439` B pure LF): `tsconfig.homepage.json` `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `tsconfig.json` `full_tsc_exit=2` tổng **`1.652` lỗi** (giảm `11` lỗi so với `1.663` ở `0fe1469`, `TS6133 = 455`).
+  - `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): Pre `5/5` + Post `4/4 PASS` (`AdminApp 569.88 KB`, `_worker.js 7.05 MB`, `dist/ 69.36 MB`).
 
 ### 499. Vá Lỗi Thật S1 (`total_products = 0` Ở `GET /api/stores/:slug`), Chuẩn Hóa Bằng Chứng E2E Wrangler, Gộp Log `tsc`, Đính Chính Báo Cáo & 2 Điểm UI Nhóm 4 — Commit `0fe1469` (`0fe1469301e465521847475d438e77c8e7e6f147`) (28/11/2026)
 - **Bối cảnh & Yêu cầu**:

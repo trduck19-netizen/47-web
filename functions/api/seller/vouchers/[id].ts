@@ -1,6 +1,7 @@
 import { ensureMarketplaceSchema } from '../../../services/d1_service';
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { bumpCatalogEpoch } from '../../../services/cache_service';
+import { getVoucherPolicy, validateHiddenVoucherCode } from '../../../services/voucher_helper';
 
 interface Env {
   DB: D1Database;
@@ -46,32 +47,202 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     }
 
     const body = (await request.json().catch(() => ({}))) as any;
-    const nextActive =
-      body.is_active !== undefined ? (body.is_active ? 1 : 0) : existing.is_active ? 0 : 1;
-    const nextTitle = body.title !== undefined ? String(body.title).trim() || existing.title : existing.title;
+    const currentAdminStatus = String(existing.admin_status || 'PENDING').toUpperCase();
+
+    // Chỉ có toggle is_active hay sửa nội dung/điều kiện?
+    const hasCoreEdit =
+      body.title !== undefined ||
+      body.description !== undefined ||
+      body.discount_type !== undefined ||
+      body.discount_value !== undefined ||
+      body.max_discount_core !== undefined ||
+      body.min_order_core !== undefined ||
+      body.per_user_limit !== undefined ||
+      body.min_qty !== undefined ||
+      body.first_shop_order_only !== undefined ||
+      body.scope_mode !== undefined ||
+      body.target_product_ids !== undefined ||
+      body.target_shop_category !== undefined ||
+      body.is_public !== undefined ||
+      body.starts_at !== undefined ||
+      body.expires_at !== undefined ||
+      body.usage_limit !== undefined;
+
+    if (!hasCoreEdit && body.is_active !== undefined) {
+      // Bật/tắt trạng thái trên mã đã APPROVED -> giữ nguyên APPROVED; cấm tự bật nếu đang REJECTED/SUSPENDED
+      if (currentAdminStatus === 'REJECTED' || currentAdminStatus === 'SUSPENDED') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: 'Mã đang bị Admin từ chối hoặc khóa. Vui lòng chỉnh sửa nội dung và gửi duyệt lại.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const nextActive = body.is_active ? 1 : 0;
+      await env.DB
+        .prepare('UPDATE seller_vouchers SET is_active = ?, updated_at = ? WHERE id = ? AND seller_id = ?')
+        .bind(nextActive, new Date().toISOString(), voucherId, sellerId)
+        .run();
+      await bumpCatalogEpoch(env.DB).catch(() => {});
+      return new Response(
+        JSON.stringify({
+          success: true,
+          is_active: nextActive,
+          admin_status: currentAdminStatus,
+          message: nextActive ? 'Đã kích hoạt mã giảm giá.' : 'Đã tạm dừng mã giảm giá.',
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    }
+
+    const policy = await getVoucherPolicy(env.DB);
+    const nextTitle = body.title !== undefined ? String(body.title).trim().slice(0, 90) || existing.title : existing.title;
+    const nextDescription =
+      body.description !== undefined ? (body.description ? String(body.description).trim().slice(0, 260) : null) : existing.description;
+
+    const nextDiscountType =
+      body.discount_type !== undefined
+        ? String(body.discount_type).toUpperCase() === 'PERCENT'
+          ? 'PERCENT'
+          : 'FIXED'
+        : existing.discount_type;
+    const nextDiscountValue =
+      body.discount_value !== undefined ? Math.max(1, parseInt(body.discount_value, 10) || existing.discount_value) : existing.discount_value;
+
+    if (
+      Number(existing.used_count || 0) > 0 &&
+      (nextDiscountType !== existing.discount_type || Number(nextDiscountValue) !== Number(existing.discount_value))
+    ) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Không thể thay đổi mức giảm khi mã đã có lượt sử dụng.' }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+    if (nextDiscountType === 'PERCENT' && nextDiscountValue > policy.max_percent_discount) {
+      return new Response(
+        JSON.stringify({ success: false, error: `Mức giảm % tối đa là ${policy.max_percent_discount}%.` }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const nextIsPublic =
+      body.is_public !== undefined ? (body.is_public === false || body.is_public === 0 ? 0 : 1) : Number(existing.is_public ?? 1);
+    if (nextIsPublic === 0) {
+      const hiddenCheck = validateHiddenVoucherCode(existing.code, storeAuth.seller.slug);
+      if (!hiddenCheck.valid) {
+        return new Response(
+          JSON.stringify({ success: false, error: hiddenCheck.error }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+    }
+
+    const nextMaxDiscount =
+      body.max_discount_core !== undefined
+        ? body.max_discount_core !== null && body.max_discount_core !== ''
+          ? Math.max(1, parseInt(body.max_discount_core, 10) || 0)
+          : null
+        : existing.max_discount_core;
+    const nextMinOrder =
+      body.min_order_core !== undefined ? Math.max(0, parseInt(body.min_order_core, 10) || 0) : existing.min_order_core;
     const nextLimit =
       body.usage_limit !== undefined
         ? Math.max(Number(existing.used_count || 0), parseInt(body.usage_limit, 10) || existing.usage_limit)
         : existing.usage_limit;
-    const nextExpires =
-      body.expires_at !== undefined ? (body.expires_at ? String(body.expires_at).trim() : null) : existing.expires_at;
+    const nextPerUser =
+      body.per_user_limit !== undefined
+        ? Math.max(1, Math.min(50, parseInt(body.per_user_limit, 10) || 1))
+        : existing.per_user_limit || 1;
+    const nextMinQty =
+      body.min_qty !== undefined ? Math.max(1, Math.min(100, parseInt(body.min_qty, 10) || 1)) : existing.min_qty || 1;
+    const nextFirstOrder =
+      body.first_shop_order_only !== undefined
+        ? body.first_shop_order_only
+          ? 1
+          : 0
+        : existing.first_shop_order_only || 0;
+    const nextScope =
+      body.scope_mode !== undefined
+        ? ['ALL_SHOP', 'SPECIFIC_PRODUCTS', 'SHOP_CATEGORY'].includes(String(body.scope_mode).toUpperCase())
+          ? String(body.scope_mode).toUpperCase()
+          : 'ALL_SHOP'
+        : existing.scope_mode || 'ALL_SHOP';
+    const nextProdIds =
+      body.target_product_ids !== undefined
+        ? Array.isArray(body.target_product_ids) && body.target_product_ids.length > 0
+          ? JSON.stringify(body.target_product_ids.map((x: any) => String(x)))
+          : null
+        : existing.target_product_ids_json;
+    const nextShopCat =
+      body.target_shop_category !== undefined
+        ? body.target_shop_category
+          ? String(body.target_shop_category).trim().slice(0, 80)
+          : null
+        : existing.target_shop_category;
+    const nextStarts = body.starts_at !== undefined ? (body.starts_at ? String(body.starts_at).trim() : null) : existing.starts_at;
+    const nextExpires = body.expires_at !== undefined ? (body.expires_at ? String(body.expires_at).trim() : null) : existing.expires_at;
+    const nowIso = new Date().toISOString();
 
+    // Sửa mức giảm / điều kiện cốt lõi -> bắt buộc đưa về PENDING chờ Admin duyệt lại
     await env.DB
       .prepare(`
         UPDATE seller_vouchers
-        SET is_active = ?, title = ?, usage_limit = ?, expires_at = ?
+        SET is_active = 1,
+            admin_status = 'PENDING',
+            admin_note = NULL,
+            is_featured_on_mall = 0,
+            title = ?,
+            description = ?,
+            discount_type = ?,
+            discount_value = ?,
+            max_discount_core = ?,
+            min_order_core = ?,
+            usage_limit = ?,
+            per_user_limit = ?,
+            min_qty = ?,
+            first_shop_order_only = ?,
+            scope_mode = ?,
+            target_product_ids_json = ?,
+            target_shop_category = ?,
+            is_public = ?,
+            starts_at = ?,
+            expires_at = ?,
+            updated_at = ?
         WHERE id = ? AND seller_id = ?
       `)
-      .bind(nextActive, nextTitle, nextLimit, nextExpires, voucherId, sellerId)
+      .bind(
+        nextTitle,
+        nextDescription,
+        nextDiscountType,
+        nextDiscountValue,
+        nextMaxDiscount,
+        nextMinOrder,
+        nextLimit,
+        nextPerUser,
+        nextMinQty,
+        nextFirstOrder,
+        nextScope,
+        nextProdIds,
+        nextShopCat,
+        nextIsPublic,
+        nextStarts,
+        nextExpires,
+        nowIso,
+        voucherId,
+        sellerId
+      )
       .run();
 
     await bumpCatalogEpoch(env.DB).catch(() => {});
+    const updated = await env.DB.prepare('SELECT * FROM seller_vouchers WHERE id = ? LIMIT 1').bind(voucherId).first<any>();
 
     return new Response(
       JSON.stringify({
         success: true,
-        is_active: nextActive,
-        message: nextActive ? 'Đã kích hoạt mã giảm giá.' : 'Đã tạm dừng mã giảm giá.',
+        admin_status: 'PENDING',
+        voucher: updated,
+        message: 'Đã cập nhật mã và gửi lại Admin phê duyệt.',
       }),
       { status: 200, headers: CORS_HEADERS }
     );

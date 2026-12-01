@@ -1,6 +1,7 @@
 import fallbackGiveawaysData from '../../src/data/giveaways.json';
 import { recordEscrowHold } from './escrow_service';
 import { bumpCatalogEpoch } from './cache_service';
+import { releaseSellerVoucherRedemptionsByOrder } from './voucher_helper';
 import {
   evaluateAdminHolidayGate,
   isHolidayPresetId,
@@ -8374,6 +8375,7 @@ export async function checkAndExpireSellerOrdersD1(
       }
 
       if (orderExpiredChanges === 1) {
+        await releaseSellerVoucherRedemptionsByOrder(db, oId).catch(() => {});
         count++;
       }
 

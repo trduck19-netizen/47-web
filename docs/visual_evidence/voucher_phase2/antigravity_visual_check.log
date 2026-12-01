@@ -1,0 +1,26 @@
+[ANTIGRAVITY VISUAL CHECK - VOUCHER PHASE 2]
+Timestamp: 2026-12-01T13:53:47.594Z
+Viewport: 1366x768 Desktop Chromium (Real Local Wrangler Pages Dev + Isolated D1)
+Origin: http://127.0.0.1:8796
+Overflow Check: scrollWidth <= clientWidth (0px horizontal overflow across all screens)
+Freeship Residual Check: 0 matches in DOM (VI & EN)
+Console & Broken Images: 0 errors, 0 broken images
+
+E2E Flow Verified:
+1. Seller Studio (/seller#/vouchers): Created VISSHOP10K -> status PENDING (Chờ Admin duyệt); hidden from /gian-hang.
+2. Admin Tab 2 (/admin#/vouchers): Approved & Pinned VISSHOP10K (APPROVE_AND_FEATURE) + Verified Tab 3 Policy + Verified /en/admin.
+3. Client Voucher Vault (/ -> ShopeeCouponModal): Tab 1 shows DIGI15K, Tab 2 shows VISSHOP10K + "Vào Gian Hàng" CTA.
+4. Cart Drawer (CartDrawerModal): QR mode disables Platform Voucher (Shop-only); Core Wallet stacks VISSHOP10K (-10k) + DIGI15K (-15k) = 75,000 Core; completed checkout (500,000 -> 425,000) with 0s digital code delivery.
+5. Anti-Abuse Gate: 2nd order with VISSHOP10K blocked with HTTP 400 (per_user_limit=1 enforced).
+6. English Storefront (/en/gian-hang): Rendered Exclusive Shop Vouchers strip cleanly with 0px overflow.
+
+Archived WebP Visual Evidence:
+- 01_seller_studio_pending_vi.webp (46.13 KB)
+- 02_admin_shop_moderation_vi.webp (39.57 KB)
+- 03_admin_shop_moderation_en.webp (38.45 KB)
+- 04_client_coupon_vault_tab2_shop_vi.webp (21.30 KB)
+- 05_storefront_approved_voucher_vi.webp (42.63 KB)
+- 06_cart_qr_shop_only_locked_platform.webp (36.49 KB)
+- 07_cart_core_stacking_shop_plus_platform.webp (37.55 KB)
+- 08_cart_core_checkout_delivered_0s.webp (24.03 KB)
+- 09_storefront_voucher_strip_en.webp (43.60 KB)

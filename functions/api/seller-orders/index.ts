@@ -9,6 +9,15 @@ import {
   requireSellerDirectSepayActive,
 } from '../../services/billing_service';
 import { evaluatePostpaidTrustEligibility, POSTPAID_MIN_TRUST_SCORE } from '../../services/trust_service';
+import {
+  getVoucherPolicy,
+  validateSellerVoucherForItems,
+  claimSellerVoucherSlot,
+  releaseSellerVoucherRedemptionsByOrder,
+  validatePlatformVoucher,
+  claimPlatformVoucherSlot,
+  recordPlatformVoucherSubsidy,
+} from '../../services/voucher_helper';
 
 interface Env {
   DB: D1Database;
@@ -260,60 +269,70 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const buyerNoteClean = body.buyer_note ? String(body.buyer_note).trim().slice(0, 400) : null;
 
-    // Kiểm tra và tính giảm giá Voucher riêng của Shop (nếu khách truyền voucher_code)
+    // Kiểm tra và tính giảm giá Mã Gian Hàng (Shop) & Mã Sàn (Core only stacking)
     let appliedVoucher: any = null;
     let discountCore = 0;
     const reqVoucherCode = String(body.voucher_code || '').toUpperCase().trim();
-    if (reqVoucherCode && !isAffiliate) {
-      const vRow = await env.DB
-        .prepare(`
-          SELECT * FROM seller_vouchers
-          WHERE seller_id = ? AND code = ? AND is_active = 1
-          LIMIT 1
-        `)
-        .bind(product.seller_id, reqVoucherCode)
-        .first<any>()
-        .catch(() => null);
+    if (reqVoucherCode) {
+      if (isAffiliate) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Mã giảm giá riêng của gian hàng không áp dụng cho sản phẩm liên kết (Affiliate).' }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const shopVal = await validateSellerVoucherForItems(env.DB, {
+        sellerId: product.seller_id,
+        code: reqVoucherCode,
+        memberId: buyer.id,
+        items: [
+          {
+            product_id: product.id,
+            price_core: unitPriceCore,
+            quantity: 1,
+            shop_category: product.shop_category || product.game_slug || '',
+          },
+        ],
+      });
+      if (!shopVal.valid || !shopVal.voucher) {
+        return new Response(
+          JSON.stringify({ success: false, error: shopVal.error || `Mã giảm giá "${reqVoucherCode}" không hợp lệ.` }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      appliedVoucher = shopVal.voucher;
+      discountCore = Math.max(0, Math.min(unitPriceCore - 1, shopVal.discountCore));
+    }
 
-      if (!vRow) {
-        return new Response(
-          JSON.stringify({ success: false, error: `Mã giảm giá "${reqVoucherCode}" không tồn tại hoặc đã ngừng áp dụng.` }),
-          { status: 400, headers: CORS_HEADERS }
-        );
-      }
-      if (Number(vRow.used_count || 0) >= Number(vRow.usage_limit || 0)) {
-        return new Response(
-          JSON.stringify({ success: false, error: `Mã giảm giá "${reqVoucherCode}" đã hết lượt sử dụng.` }),
-          { status: 400, headers: CORS_HEADERS }
-        );
-      }
-      if (vRow.expires_at && new Date(vRow.expires_at).getTime() < Date.now()) {
-        return new Response(
-          JSON.stringify({ success: false, error: `Mã giảm giá "${reqVoucherCode}" đã hết hạn.` }),
-          { status: 400, headers: CORS_HEADERS }
-        );
-      }
-      if (unitPriceCore < Number(vRow.min_order_core || 0)) {
+    let appliedPlatformVoucher: any = null;
+    let platformDiscountCore = 0;
+    const reqPlatformVoucherCode = String(body.platform_voucher_code || '').toUpperCase().trim();
+    if (reqPlatformVoucherCode) {
+      const voucherPolicy = await getVoucherPolicy(env.DB);
+      if (appliedVoucher && !voucherPolicy.allow_platform_shop_stacking) {
         return new Response(
           JSON.stringify({
             success: false,
-            error: `Đơn tối thiểu ${vRow.min_order_core} mới áp dụng được mã "${reqVoucherCode}".`,
+            error: 'Chính sách sàn hiện không cho phép dùng đồng thời Mã Sàn và Mã Gian Hàng.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
-
-      if (String(vRow.discount_type).toUpperCase() === 'PERCENT') {
-        const rawDisc = Math.floor((unitPriceCore * Number(vRow.discount_value || 0)) / 100);
-        discountCore =
-          vRow.max_discount_core && Number(vRow.max_discount_core) > 0
-            ? Math.min(rawDisc, Number(vRow.max_discount_core))
-            : rawDisc;
-      } else {
-        discountCore = Number(vRow.discount_value || 0);
+      const pvVal = await validatePlatformVoucher(env.DB, {
+        code: reqPlatformVoucherCode,
+        memberId: buyer.id,
+        grossAmountCore: unitPriceCore,
+        isPhysical,
+        productCategory: product.category || product.game_slug || '',
+      });
+      if (!pvVal.valid || !pvVal.voucher) {
+        return new Response(
+          JSON.stringify({ success: false, error: pvVal.error || `Mã giảm giá sàn "${reqPlatformVoucherCode}" không hợp lệ.` }),
+          { status: 400, headers: CORS_HEADERS }
+        );
       }
-      discountCore = Math.max(0, Math.min(unitPriceCore - 1, discountCore));
-      appliedVoucher = vRow;
+      const afterShopCore = Math.max(1, unitPriceCore - discountCore);
+      appliedPlatformVoucher = pvVal.voucher;
+      platformDiscountCore = Math.max(0, Math.min(afterShopCore - 1, pvVal.discountCore));
     }
 
     let availableCode: any = null;
@@ -358,13 +377,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const userCore = Number(memberRow?.balance ?? buyer.balance) || 0;
     const priceCore = Math.max(1, unitPriceCore - discountCore);
+    const buyerPayCore = Math.max(1, priceCore - platformDiscountCore);
 
-    if (userCore < priceCore) {
+    if (userCore < buyerPayCore) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Số dư ví không đủ để thanh toán. Bạn có ${userCore} Core, đơn hàng cần ${priceCore} Core.`,
-          required_core: priceCore,
+          error: `Số dư ví không đủ để thanh toán. Bạn có ${userCore} Core, đơn hàng cần ${buyerPayCore} Core.`,
+          required_core: buyerPayCore,
           current_balance_core: userCore,
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -447,7 +467,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       UPDATE members
       SET balance = balance - ?, updated_at = ?
       WHERE id = ? AND balance >= ?
-    `).bind(priceCore, nowIso, buyer.id, priceCore).run();
+    `).bind(buyerPayCore, nowIso, buyer.id, buyerPayCore).run();
 
     const debitChanges = Number(debitRes?.meta?.changes ?? debitRes?.changes ?? 0);
     if (debitChanges !== 1) {
@@ -462,7 +482,66 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Pha 3: Batch chốt đơn nguyên tử (nếu lỗi bất ngờ -> hoàn tác cả tiền lẫn kho/mã)
+    let platformVoucherClaimedThisTx = false;
+    const rollbackAllOnVoucherRace = async () => {
+      await releaseSellerVoucherRedemptionsByOrder(env.DB, orderId);
+      if (platformVoucherClaimedThisTx && appliedPlatformVoucher?.id) {
+        await env.DB.prepare('DELETE FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?')
+          .bind(orderId, String(appliedPlatformVoucher.code || '').toUpperCase())
+          .run()
+          .catch(() => {});
+        await env.DB.prepare('UPDATE vouchers SET usage_count = MAX(0, usage_count - 1) WHERE id = ?')
+          .bind(appliedPlatformVoucher.id)
+          .run()
+          .catch(() => {});
+      }
+      await env.DB.prepare(`
+        UPDATE members
+        SET balance = balance + ?, updated_at = ?
+        WHERE id = ?
+      `).bind(buyerPayCore, new Date().toISOString(), buyer.id).run().catch(() => {});
+      await rollbackStockOrCode();
+    };
+
+    if (appliedVoucher?.id) {
+      const svClaim = await claimSellerVoucherSlot(env.DB, {
+        voucherId: appliedVoucher.id,
+        code: appliedVoucher.code,
+        sellerId: product.seller_id,
+        memberId: buyer.id,
+        orderId,
+        discountCore,
+        perUserLimit: Number(appliedVoucher.per_user_limit || 1),
+      });
+      if (!svClaim.ok) {
+        await rollbackAllOnVoucherRace();
+        return new Response(
+          JSON.stringify({ success: false, error: svClaim.error || 'Không thể áp dụng mã giảm giá shop.' }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+    }
+
+    if (appliedPlatformVoucher?.id && platformDiscountCore > 0) {
+      const pvClaim = await claimPlatformVoucherSlot(env.DB, {
+        voucherId: appliedPlatformVoucher.id,
+        code: appliedPlatformVoucher.code,
+        orderId,
+        memberId: buyer.id,
+        discountAmount: platformDiscountCore,
+        perUserLimit: Number(appliedPlatformVoucher.per_user_limit || 1),
+      });
+      if (!pvClaim.ok) {
+        await rollbackAllOnVoucherRace();
+        return new Response(
+          JSON.stringify({ success: false, error: pvClaim.error || 'Không thể áp dụng mã giảm giá sàn.' }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      platformVoucherClaimedThisTx = !pvClaim.alreadyRedeemed;
+    }
+
+    // Pha 3: Batch chốt đơn nguyên tử (nếu lỗi bất ngờ -> hoàn tác cả tiền lẫn kho/mã & voucher)
     const finalizeStatements: any[] = [];
     if (!usesStockQuantity && availableCode?.id) {
       finalizeStatements.push(
@@ -473,18 +552,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         `).bind(orderId, nowIso, nowIso, availableCode.id, orderId)
       );
     }
-    if (appliedVoucher?.id) {
-      finalizeStatements.push(
-        env.DB.prepare(`
-          UPDATE seller_vouchers
-          SET used_count = used_count + 1
-          WHERE id = ? AND is_active = 1 AND used_count < usage_limit
-        `).bind(appliedVoucher.id)
-      );
-    }
 
     finalizeStatements.push(
-      // Cộng Core chờ rút cho gian hàng
+      // Cộng Core chờ rút cho gian hàng (shop nhận gross - shop_discount; sàn trợ giá phần Mã Sàn)
       env.DB.prepare(`
         UPDATE sellers
         SET pending_balance_core = pending_balance_core + ?, updated_at = ?
@@ -511,16 +581,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         nowIso
       ),
 
-      // Thêm đơn hàng trạng thái PAID trong 168h giữ tiền (lưu phân rã tài chính 3 bên + biến thể + voucher shop)
+      // Thêm đơn hàng trạng thái PAID trong 168h giữ tiền (lưu phân rã tài chính 3 bên + biến thể + voucher 2 tầng)
       env.DB.prepare(`
         INSERT INTO seller_orders (
           id, order_code, buyer_member_id, buyer_name, buyer_email,
           seller_id, product_id, product_name, game_slug, code_id,
-          delivered_code, price_core, discount_core, voucher_code, payment_method, product_type, hold_until,
+          delivered_code, price_core, discount_core, voucher_code,
+          payment_method, product_type, hold_until,
           selected_variant_json, buyer_note,
           status, supplier_seller_id, is_affiliate_order, affiliate_breakdown,
-          created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CORE', ?, ?, ?, ?, 'PAID', ?, ?, ?, ?, ?)
+          created_at, updated_at,
+          platform_voucher_code, platform_discount_core
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CORE', ?, ?, ?, ?, 'PAID', ?, ?, ?, ?, ?, ?, ?)
       `).bind(
         orderId,
         orderCode,
@@ -544,20 +616,33 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         isAffiliate ? 1 : 0,
         affiliateBreakdownJson,
         nowIso,
-        nowIso
+        nowIso,
+        appliedPlatformVoucher ? appliedPlatformVoucher.code : null,
+        platformDiscountCore
       )
     );
 
     try {
       await env.DB.batch(finalizeStatements);
     } catch (finalizeErr: any) {
-      await env.DB.prepare(`
-        UPDATE members
-        SET balance = balance + ?, updated_at = ?
-        WHERE id = ?
-      `).bind(priceCore, new Date().toISOString(), buyer.id).run().catch(() => {});
-      await rollbackStockOrCode();
+      await rollbackAllOnVoucherRace();
       throw finalizeErr;
+    }
+
+    if (appliedPlatformVoucher?.id && platformDiscountCore > 0) {
+      await recordPlatformVoucherSubsidy(env.DB, {
+        voucherId: appliedPlatformVoucher.id,
+        voucherCode: appliedPlatformVoucher.code,
+        orderId,
+        parentOrderId: null,
+        orderTable: 'seller_orders',
+        buyerMemberId: buyer.id,
+        sellerId: product.seller_id,
+        platformDiscountCore,
+        grossAmountCore: unitPriceCore,
+        netAmountCore: buyerPayCore,
+        note: `Trợ giá Mã Sàn ${appliedPlatformVoucher.code} (Mua lẻ Core đơn ${orderCode})`,
+      }).catch((e) => console.warn('[SellerOrders] Platform subsidy log warning:', e?.message));
     }
 
     await enrollPaidOrderIntoDailyBillingIfApplicable(
@@ -622,7 +707,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       Promise.all(backgroundPromises).catch(() => {});
     }
 
-    const newBalance = Math.max(0, userCore - priceCore);
+    const newBalance = Math.max(0, userCore - buyerPayCore);
 
     return new Response(
       JSON.stringify({
@@ -637,10 +722,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           product_name: product.name,
           product_type: isPhysical ? 'physical' : 'digital',
           game_slug: product.game_slug,
+          gross_price_core: unitPriceCore,
           price_core: priceCore,
+          buyer_paid_core: buyerPayCore,
           discount_core: discountCore,
           voucher_discount_core: discountCore,
           voucher_code: appliedVoucher ? appliedVoucher.code : null,
+          platform_voucher_code: appliedPlatformVoucher ? appliedPlatformVoucher.code : null,
+          platform_discount_core: platformDiscountCore,
           selected_variant: selectedVariantObj ? selectedVariantObj.name : null,
           buyer_note: buyerNoteClean,
           delivered_code: plainDeliveredCode,

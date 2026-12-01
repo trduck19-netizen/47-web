@@ -12,12 +12,20 @@ import {
   Power,
   Layers,
   Store,
+  ShieldCheck,
+  Clock,
+  Star,
+  XCircle,
+  Ban,
+  Sliders,
 } from 'lucide-react';
 import {
   voucherService,
   VoucherItem,
   DiscountType,
   VoucherScope,
+  VoucherPolicySettings,
+  getVoucherAuthHeaders,
 } from '../../services/voucherService';
 import { formatCurrency } from '../../utils/formatUtils';
 import { useLanguage } from '../../context/LanguageContext';
@@ -34,6 +42,19 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
   const [searchQuery, setSearchQuery] = useState('');
   const [scopeFilter, setScopeFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+
+  // Phase 2 Sub-tabs + Shop Vouchers Moderation & Policy State
+  const [activeSubTab, setActiveSubTab] = useState<'platform' | 'shop' | 'policy'>('platform');
+  const [shopVouchers, setShopVouchers] = useState<any[]>([]);
+  const [loadingShop, setLoadingShop] = useState(false);
+  const [shopModFilter, setShopModFilter] = useState<string>('ALL');
+  const [shopSearchQuery, setShopSearchQuery] = useState('');
+  const [policyForm, setPolicyForm] = useState<VoucherPolicySettings>({
+    max_active_per_shop: 10,
+    max_percent_discount: 80,
+    allow_platform_shop_stacking: true,
+  });
+  const [savingPolicy, setSavingPolicy] = useState(false);
 
   const [editingVoucher, setEditingVoucher] = useState<VoucherItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -55,10 +76,34 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
     endDate: '',
   });
 
+  const loadShopModeration = useCallback(async () => {
+    setLoadingShop(true);
+    try {
+      const res = await fetch('/api/admin/seller-vouchers', {
+        headers: getVoucherAuthHeaders(),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok && data?.success) {
+        setShopVouchers(Array.isArray(data.vouchers) ? data.vouchers : []);
+        if (data.policy) {
+          setPolicyForm({
+            max_active_per_shop: Number(data.policy.max_active_per_shop) || 10,
+            max_percent_discount: Number(data.policy.max_percent_discount) || 80,
+            allow_platform_shop_stacking: Boolean(data.policy.allow_platform_shop_stacking ?? true),
+          });
+        }
+      }
+    } catch {}
+    setLoadingShop(false);
+  }, []);
+
   const loadData = useCallback(async (showNotify = false) => {
     setLoading(true);
     try {
-      const list = await voucherService.fetchVouchersFromApi({ activeOnly: false });
+      const [list] = await Promise.all([
+        voucherService.fetchVouchersFromApi({ activeOnly: false }),
+        loadShopModeration(),
+      ]);
       setVouchers(list);
       if (showNotify && onShowToast) {
         onShowToast('info', t('adminVouchers.toastLoaded'));
@@ -66,7 +111,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
     } finally {
       setLoading(false);
     }
-  }, [onShowToast, t]);
+  }, [onShowToast, t, loadShopModeration]);
 
   useEffect(() => {
     loadData(false);
@@ -97,6 +142,118 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
       return true;
     });
   }, [vouchers, scopeFilter, statusFilter, searchQuery]);
+
+  const shopStats = useMemo(() => {
+    return {
+      pending: shopVouchers.filter((v) => String(v.admin_status || 'PENDING').toUpperCase() === 'PENDING').length,
+      approved: shopVouchers.filter((v) => String(v.admin_status || '').toUpperCase() === 'APPROVED').length,
+      featured: shopVouchers.filter((v) => Number(v.is_featured_on_mall || 0) === 1).length,
+    };
+  }, [shopVouchers]);
+
+  const filteredShopVouchers = useMemo(() => {
+    return shopVouchers.filter((sv) => {
+      const mod = String(sv.admin_status || 'PENDING').toUpperCase();
+      if (shopModFilter !== 'ALL' && mod !== shopModFilter) return false;
+      if (shopSearchQuery.trim()) {
+        const q = shopSearchQuery.toLowerCase();
+        return (
+          String(sv.code || '').toLowerCase().includes(q) ||
+          String(sv.title || '').toLowerCase().includes(q) ||
+          String(sv.seller_name || '').toLowerCase().includes(q) ||
+          String(sv.seller_slug || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [shopVouchers, shopModFilter, shopSearchQuery]);
+
+  const handleModerateShopVoucher = async (
+    sv: any,
+    action: 'APPROVE' | 'APPROVE_AND_FEATURE' | 'TOGGLE_FEATURE' | 'REJECT' | 'SUSPEND'
+  ) => {
+    let adminNote = '';
+    if (action === 'REJECT') {
+      const entered = window.prompt(t('adminVouchers.notePromptReject', { code: sv.code }), sv.admin_note || '');
+      if (entered === null) return;
+      adminNote = entered.trim();
+      if (adminNote.length < 4) {
+        if (onShowToast) onShowToast('warning', t('adminVouchers.notePromptReject', { code: sv.code }));
+        return;
+      }
+    } else if (action === 'SUSPEND') {
+      const entered = window.prompt(t('adminVouchers.notePromptSuspend', { code: sv.code }), sv.admin_note || '');
+      if (entered === null) return;
+      adminNote = entered.trim();
+      if (adminNote.length < 4) {
+        if (onShowToast) onShowToast('warning', t('adminVouchers.notePromptSuspend', { code: sv.code }));
+        return;
+      }
+    }
+
+    const res = await fetch(`/api/admin/seller-vouchers/${encodeURIComponent(sv.id)}`, {
+      method: 'PATCH',
+      headers: getVoucherAuthHeaders(),
+      body: JSON.stringify({
+        action,
+        admin_note: adminNote || undefined,
+        is_featured_on_mall: action === 'TOGGLE_FEATURE' ? !sv.is_featured_on_mall : undefined,
+      }),
+    });
+    const data: any = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.success) {
+      if (onShowToast) onShowToast('error', data?.error || t('adminVouchers.toastSaveError'));
+      return;
+    }
+    await loadShopModeration();
+    if (onShowToast) {
+      if (action === 'APPROVE' || action === 'APPROVE_AND_FEATURE') {
+        onShowToast('success', t('adminVouchers.toastModApproved', { code: sv.code }));
+      } else if (action === 'REJECT') {
+        onShowToast('info', t('adminVouchers.toastModRejected', { code: sv.code }));
+      } else if (action === 'SUSPEND') {
+        onShowToast('warning', t('adminVouchers.toastModSuspended', { code: sv.code }));
+      } else {
+        onShowToast('info', t('adminVouchers.toastFeatureToggled', { code: sv.code }));
+      }
+    }
+  };
+
+  const handleDeleteShopVoucher = async (sv: any) => {
+    if (!window.confirm(t('adminVouchers.confirmDeleteShop', { code: sv.code }))) return;
+    const res = await fetch(`/api/admin/seller-vouchers/${encodeURIComponent(sv.id)}`, {
+      method: 'DELETE',
+      headers: getVoucherAuthHeaders(),
+    });
+    const data: any = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.success) {
+      if (onShowToast) onShowToast('error', data?.error || t('adminVouchers.toastSaveError'));
+      return;
+    }
+    await loadShopModeration();
+    if (onShowToast) onShowToast('success', t('adminVouchers.toastShopDeleted', { code: sv.code }));
+  };
+
+  const handleSavePolicy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPolicy(true);
+    try {
+      const res = await fetch('/api/admin/seller-vouchers', {
+        method: 'PUT',
+        headers: getVoucherAuthHeaders(),
+        body: JSON.stringify(policyForm),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        if (onShowToast) onShowToast('error', data?.error || t('adminVouchers.toastSaveError'));
+        return;
+      }
+      if (data.policy) setPolicyForm(data.policy);
+      if (onShowToast) onShowToast('success', t('adminVouchers.policySavedToast'));
+    } finally {
+      setSavingPolicy(false);
+    }
+  };
 
   const handleOpenCreate = () => {
     let codeSuffix = 'DIGI01';
@@ -248,17 +405,55 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
         </div>
       </div>
 
-      {/* Sub-Tabs Indicator (Phase 1 Platform Active / Phase 2 Shop Moderation Placeholder) */}
-      <div className="flex items-center gap-2 border-b border-neutral-800 pb-2">
-        <span className="px-3 py-1.5 rounded-lg bg-[#ee4d2d]/15 text-[#ee4d2d] border border-[#ee4d2d]/30 text-xs font-bold inline-flex items-center gap-1.5">
+      {/* Interactive 3-Tab Switcher (Platform / Shop Moderation / Policy) */}
+      <div className="flex items-center gap-2 border-b border-neutral-800 pb-2 flex-wrap">
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('platform')}
+          className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+            activeSubTab === 'platform'
+              ? 'bg-[#ee4d2d]/15 text-[#ee4d2d] border-[#ee4d2d]/30'
+              : 'bg-neutral-900 text-neutral-400 border-neutral-800 hover:text-neutral-200'
+          }`}
+        >
           <Zap className="w-3.5 h-3.5" />
           <span>{t('adminVouchers.subTabPlatform')}</span>
-        </span>
-        <span className="px-3 py-1.5 rounded-lg bg-neutral-900 text-neutral-500 border border-neutral-800 text-xs font-semibold inline-flex items-center gap-1.5">
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('shop')}
+          className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+            activeSubTab === 'shop'
+              ? 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30'
+              : 'bg-neutral-900 text-neutral-400 border-neutral-800 hover:text-neutral-200'
+          }`}
+        >
           <Store className="w-3.5 h-3.5" />
-          <span>{t('adminVouchers.subTabShopNotice')}</span>
-        </span>
+          <span>{t('adminVouchers.subTabShopModeration')}</span>
+          {shopStats.pending > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-neutral-950 text-[10px] font-black leading-none">
+              {shopStats.pending}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('policy')}
+          className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+            activeSubTab === 'policy'
+              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+              : 'bg-neutral-900 text-neutral-400 border-neutral-800 hover:text-neutral-200'
+          }`}
+        >
+          <Sliders className="w-3.5 h-3.5" />
+          <span>{t('adminVouchers.subTabPolicySettings')}</span>
+        </button>
       </div>
+
+      {activeSubTab === 'platform' && (
+        <>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -477,6 +672,330 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
           </tbody>
         </table>
       </div>
+        </>
+      )}
+
+      {activeSubTab === 'shop' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+              <div>
+                <div className="text-[11px] font-semibold text-amber-400 uppercase tracking-wider">{t('adminVouchers.statPendingMod')}</div>
+                <div className="text-xl font-black text-amber-400 mt-0.5">{shopStats.pending}</div>
+              </div>
+              <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
+                <Clock className="w-4 h-4" />
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+              <div>
+                <div className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">{t('adminVouchers.statApprovedShop')}</div>
+                <div className="text-xl font-black text-emerald-400 mt-0.5">{shopStats.approved}</div>
+              </div>
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+              <div>
+                <div className="text-[11px] font-semibold text-orange-400 uppercase tracking-wider">{t('adminVouchers.statFeaturedShop')}</div>
+                <div className="text-xl font-black text-orange-400 mt-0.5">{shopStats.featured}</div>
+              </div>
+              <div className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-400 flex items-center justify-center">
+                <Star className="w-4 h-4" />
+              </div>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={shopSearchQuery}
+                  onChange={(e) => setShopSearchQuery(e.target.value)}
+                  placeholder={t('adminVouchers.searchShopPlaceholder')}
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-white placeholder-neutral-500 outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <select
+                value={shopModFilter}
+                onChange={(e) => setShopModFilter(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 outline-none focus:border-indigo-500"
+              >
+                <option value="ALL">{t('adminVouchers.filterModAll')}</option>
+                <option value="PENDING">{t('adminVouchers.filterModPending')}</option>
+                <option value="APPROVED">{t('adminVouchers.filterModApproved')}</option>
+                <option value="REJECTED">{t('adminVouchers.filterModRejected')}</option>
+                <option value="SUSPENDED">{t('adminVouchers.filterModSuspended')}</option>
+              </select>
+            </div>
+            <div className="text-[11px] text-neutral-400 italic">{t('adminVouchers.preDiscountRuleNote')}</div>
+          </div>
+
+          <div className="rounded-xl border border-neutral-800 bg-neutral-900 overflow-hidden">
+            <table className="table-fixed w-full border-collapse text-left">
+              <thead>
+                <tr className="border-b border-neutral-800 bg-neutral-950/70 text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
+                  <th className="w-[26%] px-3 py-3">{t('adminVouchers.colVoucher')}</th>
+                  <th className="w-[18%] px-3 py-3">{t('adminVouchers.colDiscount')}</th>
+                  <th className="w-[18%] px-3 py-3">{t('adminVouchers.colUsage')}</th>
+                  <th className="w-[16%] px-3 py-3">{t('adminVouchers.colModStatus')}</th>
+                  <th className="w-[22%] px-3 py-3 text-right">{t('adminVouchers.colActions')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-800/60 text-xs">
+                {loadingShop ? (
+                  <tr>
+                    <td colSpan={5} className="px-3 py-8 text-center text-neutral-400">
+                      {t('adminVouchers.loadingText')}
+                    </td>
+                  </tr>
+                ) : filteredShopVouchers.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-3 py-8 text-center text-neutral-500">
+                      {t('adminVouchers.emptyShopList')}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredShopVouchers.map((sv) => {
+                    const modStatus = String(sv.admin_status || 'PENDING').toUpperCase();
+                    const isApproved = modStatus === 'APPROVED';
+                    const isFeatured = Number(sv.is_featured_on_mall || 0) === 1;
+                    return (
+                      <tr key={sv.id} className="hover:bg-neutral-800/30 transition-colors">
+                        <td className="px-3 py-2.5 align-middle">
+                          <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-400 border border-indigo-500/20">
+                              <Store className="w-3 h-3" /> {sv.seller_name || sv.seller_slug}
+                            </span>
+                            {Number(sv.is_public ?? 1) === 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-400 text-[10px] font-bold">
+                                {t('adminVouchers.isHiddenTag')}
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-mono font-bold text-white text-xs tracking-wider truncate" title={sv.code}>
+                            {sv.code}
+                          </div>
+                          <div className="text-neutral-300 font-semibold truncate text-[11px] mt-0.5" title={sv.title}>
+                            {sv.title}
+                          </div>
+                        </td>
+
+                        <td className="px-3 py-2.5 align-middle">
+                          <div className="font-bold text-sm text-emerald-400 truncate">
+                            {String(sv.discount_type || '').toUpperCase() === 'PERCENT'
+                              ? t('adminVouchers.discountPercent', { val: sv.discount_value })
+                              : formatCurrency(sv.discount_value)}
+                          </div>
+                          {sv.max_discount_core ? (
+                            <div className="text-[10px] text-neutral-400 truncate">
+                              {t('adminVouchers.maxCap', { amount: formatCurrency(sv.max_discount_core) })}
+                            </div>
+                          ) : null}
+                          <div className="text-[10px] text-neutral-400 truncate">
+                            {t('adminVouchers.minOrderLine')} {formatCurrency(sv.min_order_core || 0)}
+                          </div>
+                        </td>
+
+                        <td className="px-3 py-2.5 align-middle">
+                          <div className="text-xs text-neutral-300">
+                            {t('adminVouchers.usedLabel')} <strong className="text-orange-400 font-mono">{sv.used_count}</strong>/{sv.usage_limit}
+                          </div>
+                          <div className="text-[10px] text-neutral-400 truncate mt-0.5">
+                            {t('adminVouchers.perUserLine', { count: sv.per_user_limit || 1 })}
+                            {Number(sv.min_qty || 1) >= 2 ? ` • >=${sv.min_qty}` : ''}
+                            {Number(sv.first_shop_order_only || 0) === 1 ? ' • 1st' : ''}
+                          </div>
+                          <div className="text-[10px] text-neutral-500 font-mono truncate">
+                            {sv.expires_at
+                              ? new Date(sv.expires_at).toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN')
+                              : t('adminVouchers.noExpiry')}
+                          </div>
+                        </td>
+
+                        <td className="px-3 py-2.5 align-middle">
+                          <div className="flex flex-col gap-1 items-start">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                modStatus === 'APPROVED'
+                                  ? 'bg-emerald-500/15 text-emerald-400'
+                                  : modStatus === 'PENDING'
+                                    ? 'bg-amber-500/15 text-amber-400'
+                                    : 'bg-rose-500/15 text-rose-400'
+                              }`}
+                            >
+                              {modStatus === 'APPROVED'
+                                ? t('adminVouchers.modApproved')
+                                : modStatus === 'PENDING'
+                                  ? t('adminVouchers.modPending')
+                                  : modStatus === 'REJECTED'
+                                    ? t('adminVouchers.modRejected')
+                                    : t('adminVouchers.modSuspended')}
+                            </span>
+                            {isFeatured && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/15 text-orange-400">
+                                <Star className="w-2.5 h-2.5 fill-current" />
+                                <span>{t('adminVouchers.featuredPin')}</span>
+                              </span>
+                            )}
+                            {sv.admin_note && (
+                              <span className="text-[10px] text-rose-400 truncate max-w-[140px]" title={sv.admin_note}>
+                                {sv.admin_note}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="px-3 py-2.5 align-middle text-right">
+                          <div className="flex items-center justify-end gap-1 flex-wrap">
+                            {!isApproved && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleModerateShopVoucher(sv, 'APPROVE')}
+                                  title={t('adminVouchers.approveBtn')}
+                                  className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 text-[10px] font-bold cursor-pointer inline-flex items-center gap-1"
+                                >
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  <span>{t('adminVouchers.approveBtn')}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleModerateShopVoucher(sv, 'APPROVE_AND_FEATURE')}
+                                  title={t('adminVouchers.approveFeatureBtn')}
+                                  className="p-1.5 rounded-lg bg-orange-500/15 text-orange-400 border border-orange-500/30 hover:bg-orange-500/25 cursor-pointer"
+                                >
+                                  <Star className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
+                            {isApproved && (
+                              <button
+                                type="button"
+                                onClick={() => handleModerateShopVoucher(sv, 'TOGGLE_FEATURE')}
+                                title={isFeatured ? t('adminVouchers.unfeatureBtn') : t('adminVouchers.featureBtn')}
+                                className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                                  isFeatured
+                                    ? 'bg-orange-500/20 text-orange-400 border-orange-500/40'
+                                    : 'bg-neutral-800 text-neutral-400 border-neutral-700 hover:text-orange-400'
+                                }`}
+                              >
+                                <Star className={`w-3.5 h-3.5 ${isFeatured ? 'fill-current' : ''}`} />
+                              </button>
+                            )}
+                            {modStatus !== 'REJECTED' && (
+                              <button
+                                type="button"
+                                onClick={() => handleModerateShopVoucher(sv, 'REJECT')}
+                                title={t('adminVouchers.rejectBtn')}
+                                className="p-1.5 rounded-lg bg-neutral-800 hover:bg-rose-950 text-neutral-400 hover:text-rose-400 border border-neutral-700 cursor-pointer"
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {modStatus !== 'SUSPENDED' && (
+                              <button
+                                type="button"
+                                onClick={() => handleModerateShopVoucher(sv, 'SUSPEND')}
+                                title={t('adminVouchers.suspendBtn')}
+                                className="p-1.5 rounded-lg bg-neutral-800 hover:bg-amber-950 text-neutral-400 hover:text-amber-400 border border-neutral-700 cursor-pointer"
+                              >
+                                <Ban className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteShopVoucher(sv)}
+                              title={t('adminVouchers.deleteTitle')}
+                              className="p-1.5 rounded-lg bg-neutral-800 hover:bg-rose-950 text-neutral-400 hover:text-rose-400 border border-neutral-700 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {activeSubTab === 'policy' && (
+        <form onSubmit={handleSavePolicy} className="p-5 rounded-xl bg-neutral-900 border border-neutral-800 space-y-5 max-w-2xl text-xs">
+          <div>
+            <h3 className="text-sm font-bold text-white">{t('adminVouchers.policyTitle')}</h3>
+            <p className="text-neutral-400 mt-0.5">{t('adminVouchers.policySubtitle')}</p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="font-semibold text-neutral-300 block mb-1.5">
+                {t('adminVouchers.policyMaxActiveLabel')}
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={policyForm.max_active_per_shop}
+                onChange={(e) =>
+                  setPolicyForm((prev) => ({ ...prev, max_active_per_shop: Math.max(1, Number(e.target.value) || 1) }))
+                }
+                className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white font-bold"
+              />
+            </div>
+
+            <div>
+              <label className="font-semibold text-neutral-300 block mb-1.5">
+                {t('adminVouchers.policyMaxPercentLabel')}
+              </label>
+              <input
+                type="number"
+                min={5}
+                max={90}
+                value={policyForm.max_percent_discount}
+                onChange={(e) =>
+                  setPolicyForm((prev) => ({ ...prev, max_percent_discount: Math.max(5, Number(e.target.value) || 5) }))
+                }
+                className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white font-bold"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-start gap-3 p-3.5 rounded-xl bg-neutral-950 border border-neutral-800 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={policyForm.allow_platform_shop_stacking}
+              onChange={(e) =>
+                setPolicyForm((prev) => ({ ...prev, allow_platform_shop_stacking: e.target.checked }))
+              }
+              className="mt-0.5 accent-[#ee4d2d] w-4 h-4"
+            />
+            <div>
+              <div className="font-bold text-white">{t('adminVouchers.policyAllowStackLabel')}</div>
+              <div className="text-neutral-400 mt-1">{t('adminVouchers.policyAllowStackHint')}</div>
+            </div>
+          </label>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={savingPolicy}
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold shadow-md disabled:opacity-50 cursor-pointer"
+            >
+              {savingPolicy ? t('adminVouchers.savingBtn') : t('adminVouchers.policySaveBtn')}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Modal Create / Edit Platform Voucher */}
       {isModalOpen && (

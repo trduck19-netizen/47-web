@@ -39,6 +39,18 @@ export interface VoucherItem {
   isFeaturedOnMall?: boolean;
   minQty?: number;
   firstShopOrderOnly?: boolean;
+  scopeMode?: 'ALL_SHOP' | 'SHOP_CATEGORY' | 'SPECIFIC_PRODUCTS' | string;
+  targetShopCategory?: string;
+  targetProductIds?: string[];
+  adminStatus?: string;
+  adminNote?: string;
+  isPublic?: boolean;
+}
+
+export interface VoucherPolicySettings {
+  max_active_per_shop: number;
+  max_percent_discount: number;
+  allow_platform_shop_stacking: boolean;
 }
 
 export interface VoucherStackingResult {
@@ -62,7 +74,7 @@ function formatCompactMoney(val: number): string {
   return Number(val || 0).toLocaleString('vi-VN');
 }
 
-function getAuthHeaders(extraHeaders?: Record<string, string>): Record<string, string> {
+export function getVoucherAuthHeaders(extraHeaders?: Record<string, string>): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(extraHeaders || {}),
@@ -92,6 +104,11 @@ function getAuthHeaders(extraHeaders?: Record<string, string>): Record<string, s
 class VoucherService {
   private vouchers: Map<string, VoucherItem> = new Map();
   private shopVouchers: Map<string, VoucherItem> = new Map();
+  private policy: VoucherPolicySettings = {
+    max_active_per_shop: 10,
+    max_percent_discount: 80,
+    allow_platform_shop_stacking: true,
+  };
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -168,9 +185,24 @@ class VoucherService {
             this.vouchers.set(item.id, item);
           });
 
+          if (json.policy && typeof json.policy === 'object') {
+            this.policy = {
+              max_active_per_shop: Number(json.policy.max_active_per_shop) || 10,
+              max_percent_discount: Number(json.policy.max_percent_discount) || 80,
+              allow_platform_shop_stacking: Boolean(json.policy.allow_platform_shop_stacking ?? true),
+            };
+          }
+
           if (Array.isArray(json.shop_vouchers)) {
             this.shopVouchers.clear();
             json.shop_vouchers.forEach((sv: any) => {
+              let targetIds: string[] = [];
+              try {
+                if (sv.target_product_ids_json) {
+                  const parsed = JSON.parse(sv.target_product_ids_json);
+                  if (Array.isArray(parsed)) targetIds = parsed.map(String);
+                }
+              } catch {}
               const sType: DiscountType = String(sv.discount_type || 'FIXED').toUpperCase() === 'PERCENT' ? 'percent' : 'fixed';
               const sItem: VoucherItem = {
                 id: String(sv.id),
@@ -194,10 +226,13 @@ class VoucherService {
                 sellerId: sv.seller_id,
                 sellerName: sv.seller_name,
                 sellerSlug: sv.seller_slug,
-                sellerAvatar: sv.seller_avatar,
+                sellerAvatar: sv.seller_avatar_url || sv.seller_avatar,
                 isFeaturedOnMall: Boolean(sv.is_featured_on_mall),
                 minQty: Number(sv.min_qty) || 1,
                 firstShopOrderOnly: Boolean(sv.first_shop_order_only),
+                scopeMode: sv.scope_mode || 'ALL_SHOP',
+                targetShopCategory: sv.target_shop_category || undefined,
+                targetProductIds: targetIds,
               };
               this.shopVouchers.set(sItem.id, sItem);
             });
@@ -220,7 +255,7 @@ class VoucherService {
     try {
       const res = await fetch('/api/vouchers/redeem', {
         method: 'POST',
-        headers: getAuthHeaders(),
+        headers: getVoucherAuthHeaders(),
         body: JSON.stringify({ code: cleanCode, order_id: orderId, discount_amount: discountAmount }),
       });
       if (res.ok) {
@@ -242,6 +277,10 @@ class VoucherService {
 
   public getAllShopVouchers(): VoucherItem[] {
     return Array.from(this.shopVouchers.values());
+  }
+
+  public getPolicy(): VoucherPolicySettings {
+    return this.policy;
   }
 
   public getById(id: string): VoucherItem | undefined {
@@ -412,7 +451,7 @@ class VoucherService {
     const url = isUpdate ? `/api/vouchers/${encodeURIComponent(item.id!)}` : '/api/vouchers';
     const res = await fetch(url, {
       method: isUpdate ? 'PUT' : 'POST',
-      headers: getAuthHeaders(extraHeaders),
+      headers: getVoucherAuthHeaders(extraHeaders),
       body: JSON.stringify(payload),
     });
     const json: any = await res.json().catch(() => ({}));
@@ -437,7 +476,7 @@ class VoucherService {
     const nextState = !item.isActive;
     const res = await fetch(`/api/vouchers/${encodeURIComponent(id)}`, {
       method: 'PUT',
-      headers: getAuthHeaders(extraHeaders),
+      headers: getVoucherAuthHeaders(extraHeaders),
       body: JSON.stringify({ is_active: nextState ? 1 : 0 }),
     });
     const json: any = await res.json().catch(() => ({}));
@@ -455,7 +494,7 @@ class VoucherService {
   ): Promise<{ success: boolean; softDeleted?: boolean; message?: string }> {
     const res = await fetch(`/api/vouchers/${encodeURIComponent(id)}`, {
       method: 'DELETE',
-      headers: getAuthHeaders(extraHeaders),
+      headers: getVoucherAuthHeaders(extraHeaders),
     });
     const json: any = await res.json().catch(() => ({}));
     if (!res.ok || !json?.success) {

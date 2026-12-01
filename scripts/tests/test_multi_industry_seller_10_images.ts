@@ -453,6 +453,7 @@ async function main() {
     waitUntil() {},
   } as any);
   check('create_shop_voucher_succeeds', createVoucherRes.ok, true);
+  sqlite.prepare("UPDATE seller_vouchers SET admin_status = 'APPROVED' WHERE code = 'SHOP30K'").run();
 
   const pubStoreRes = await getPublicStore({
     request: new Request('https://universal-mall-shop.pages.dev/api/stores/nova-lifestyle'),

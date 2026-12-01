@@ -241,12 +241,16 @@ export async function confirmReceivedAndRelease(
           reason: `Giải ngân vốn sỉ đơn Liên Shop DIRECT_SEPAY ${order.order_code || order.id} (đã đối ứng 100% từ Ví Core chủ shop bán lại)`,
         }).catch(() => {});
       }
+      // QUY TẮC BẤT BIẾN (Point #4): Ngưỡng uy tín 10.000 Core luôn tính trên GIÁ GỐC TRƯỚC KHI TRỪ MÃ GIẢM
+      const grossOrderAmountCore =
+        Math.max(0, Number(amount || 0)) +
+        Math.max(0, Number(order.discount_core ?? order.discount_amount ?? 0));
       await awardOrderCompletionTrust(
         db,
         String(order.id),
         sellerId,
         orderBuyerId ? String(orderBuyerId) : undefined,
-        amount
+        grossOrderAmountCore
       );
       return {
         success: true,
@@ -344,12 +348,16 @@ export async function confirmReceivedAndRelease(
         await db.prepare("UPDATE seller_orders SET fee_core = ? WHERE id = ?").bind(platformFee, order.id).run().catch(() => {});
       }
 
+      // QUY TẮC BẤT BIẾN (Point #4): Ngưỡng uy tín 10.000 Core luôn tính trên GIÁ GỐC TRƯỚC KHI TRỪ MÃ GIẢM
+      const grossOrderAmountCore =
+        Math.max(0, Number(amount || 0)) +
+        Math.max(0, Number(order.discount_core ?? order.discount_amount ?? 0));
       await awardOrderCompletionTrust(
         db,
         String(order.id),
         sellerId,
         orderBuyerId ? String(orderBuyerId) : undefined,
-        amount
+        grossOrderAmountCore
       );
 
       return {
@@ -438,12 +446,16 @@ export async function confirmReceivedAndRelease(
       .run()
       .catch(() => {});
 
+    // QUY TẮC BẤT BIẾN (Point #4): Ngưỡng uy tín 10.000 Core luôn tính trên GIÁ GỐC TRƯỚC KHI TRỪ MÃ GIẢM
+    const grossOrderAmountCore =
+      Math.max(0, Number(amount || 0)) +
+      Math.max(0, Number(order.discount_core ?? order.discount_amount ?? 0));
     await awardOrderCompletionTrust(
       db,
       String(order.id),
       sellerId,
       orderBuyerId ? String(orderBuyerId) : undefined,
-      amount
+      grossOrderAmountCore
     );
 
     return {

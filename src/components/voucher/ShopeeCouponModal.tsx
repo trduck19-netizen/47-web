@@ -27,6 +27,7 @@ interface ShopeeCouponModalProps {
   initialPlatformVoucher?: VoucherItem | null;
   initialShopVoucher?: VoucherItem | null;
   onApply: (platformVoucher: VoucherItem | null, shopVoucher: VoucherItem | null) => void;
+  onVisitShop?: (sellerSlug: string) => void;
 }
 
 export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
@@ -39,6 +40,7 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
   initialPlatformVoucher = null,
   initialShopVoucher = null,
   onApply,
+  onVisitShop,
 }) => {
   const { t, language } = useLanguage();
   const [activeTab, setActiveTab] = useState<'platform' | 'shop'>('platform');
@@ -190,13 +192,35 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
           <div>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white leading-tight truncate">
-                  {voucher.title}
-                </h4>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white leading-tight truncate">
+                    {voucher.title}
+                  </h4>
+                  {tier === 'shop' && voucher.isFeaturedOnMall && (
+                    <span className="px-1.5 py-0.5 rounded bg-orange-500/15 text-[#ee4d2d] text-[9px] font-extrabold shrink-0">
+                      {t('voucherHub.featuredOnMallBadge')}
+                    </span>
+                  )}
+                </div>
                 {voucher.sellerName && (
-                  <p className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 truncate mt-0.5">
-                    {voucher.sellerName}
-                  </p>
+                  <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                    <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 truncate">
+                      {voucher.sellerName}
+                    </span>
+                    {tier === 'shop' && voucher.sellerSlug && onVisitShop && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onClose();
+                          onVisitShop(voucher.sellerSlug!);
+                        }}
+                        className="text-[10px] font-bold text-[#ee4d2d] hover:underline cursor-pointer"
+                      >
+                        {t('voucherHub.goToShopBtn')} ➔
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -240,6 +264,21 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
               </span>
               {voucher.discountType === 'percent' && voucher.maxDiscount && (
                 <span>• {t('voucherHub.maxCap', { amount: formatCurrency(voucher.maxDiscount) })}</span>
+              )}
+              {tier === 'shop' && voucher.firstShopOrderOnly && (
+                <span className="px-1.5 py-0.2 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 font-semibold">
+                  {t('voucherHub.firstOrderOnlyTag')}
+                </span>
+              )}
+              {tier === 'shop' && Number(voucher.minQty || 1) >= 2 && (
+                <span className="px-1.5 py-0.2 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold">
+                  {t('voucherHub.comboQtyTag', { qty: voucher.minQty })}
+                </span>
+              )}
+              {tier === 'shop' && voucher.startDate && voucher.endDate && (
+                <span className="px-1.5 py-0.2 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 font-semibold">
+                  {t('voucherHub.flashDropTag')}
+                </span>
               )}
               {voucher.endDate && (
                 <span>
@@ -390,10 +429,15 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
               <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400">
                 {t('voucherHub.emptyShop')}
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">{t('voucherHub.emptyShopPhase1')}</p>
+              <p className="text-[11px] text-slate-500 mt-1">{t('voucherHub.stackWithPlatformTip')}</p>
             </div>
           ) : (
-            shopVouchers.map((item) => renderVoucherCard(item, 'shop'))
+            <>
+              <div className="px-3 py-2 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-[11px] text-indigo-700 dark:text-indigo-300 font-medium">
+                {t('voucherHub.stackWithPlatformTip')}
+              </div>
+              {shopVouchers.map((item) => renderVoucherCard(item, 'shop'))}
+            </>
           )}
         </div>
 

@@ -3702,6 +3702,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           productTotal={100000}
           shippingFee={0}
           isPhysical={false}
+          onVisitShop={(slug) => onSubViewChange?.('store-detail', { storeSlug: slug })}
           onApply={(platformVoucher, shopVoucher) => {
             const pickedCode = platformVoucher?.code || shopVoucher?.code;
             if (pickedCode) {

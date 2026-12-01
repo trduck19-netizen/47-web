@@ -18,9 +18,12 @@ import {
   ShieldCheck,
   Truck,
   Wallet,
+  Ticket,
+  Zap,
 } from 'lucide-react';
 import { cartService, type CartItem, type StoreCartGroup } from '../../services/cartService';
 import { dataService } from '../../services/dataService';
+import { voucherService, type VoucherItem } from '../../services/voucherService';
 import type { UserProfile } from '../../types/game';
 import { useLanguage } from '../../context/LanguageContext';
 import { PHYSICAL_DEFAULT_IMAGE_URL, sanitizeImageUrl } from '../../utils/safeImageUrl';
@@ -99,6 +102,14 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(900);
 
+  // Two-Tier Cart Voucher & Channel State
+  const [checkoutChannel, setCheckoutChannel] = useState<'CORE' | 'QR'>('CORE');
+  const [selectedShopVouchers, setSelectedShopVouchers] = useState<Record<string, string>>({});
+  const [selectedPlatformCode, setSelectedPlatformCode] = useState<string>('');
+  const [platformVouchersList, setPlatformVouchersList] = useState<VoucherItem[]>([]);
+  const [shopVouchersBySeller, setShopVouchersBySeller] = useState<Record<string, VoucherItem[]>>({});
+  const [allowPlatformShopStacking, setAllowPlatformShopStacking] = useState<boolean>(true);
+
   const pollingTimerRef = useRef<any>(null);
 
   // Sync cart from service & events (single snapshot so count, groups & totalCore never diverge)
@@ -137,6 +148,21 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || cartItems.length === 0) return;
+    voucherService
+      .fetchVouchersFromApi({ activeOnly: true, includeShop: true })
+      .then((platList) => {
+        setPlatformVouchersList(platList.filter((v) => v.isActive));
+        const bySeller: Record<string, VoucherItem[]> = {};
+        voucherService.getAllShopVouchers().forEach((sv) => {
+          if (!sv.sellerId) return;
+          if (!bySeller[sv.sellerId]) bySeller[sv.sellerId] = [];
+          bySeller[sv.sellerId].push(sv);
+        });
+        setShopVouchersBySeller(bySeller);
+        setAllowPlatformShopStacking(voucherService.getPolicy().allow_platform_shop_stacking);
+      })
+      .catch(() => {});
+
     const storesWithPhysical = groupedStores.filter((s) =>
       s.items.some((i) => i.productType === 'physical') && s.sellerSlug
     );
@@ -299,6 +325,64 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     return h;
   };
 
+  const voucherSummary = useMemo(() => {
+    const shopDiscountBySeller: Record<string, number> = {};
+    let totalShopDiscount = 0;
+
+    for (const store of groupedStores) {
+      const codeUpper = String(selectedShopVouchers[store.sellerId] || '').toUpperCase().trim();
+      if (!codeUpper) continue;
+      const list = shopVouchersBySeller[store.sellerId] || [];
+      const matched = list.find((v) => v.code.toUpperCase() === codeUpper);
+      if (!matched) continue;
+      const storeQty = store.items.reduce((s, it) => s + Math.max(1, Number(it.quantity) || 1), 0);
+      if (store.subtotal < Number(matched.minOrderValue || 0)) continue;
+      if (Number(matched.minQty || 1) > storeQty) continue;
+
+      let d = 0;
+      if (matched.discountType === 'percent') {
+        d = Math.floor((store.subtotal * Number(matched.discountValue || 0)) / 100);
+        if (matched.maxDiscount && matched.maxDiscount > 0) d = Math.min(d, matched.maxDiscount);
+      } else {
+        d = Number(matched.discountValue || 0);
+      }
+      d = Math.max(0, Math.min(d, Math.max(0, store.subtotal - store.items.length)));
+      shopDiscountBySeller[store.sellerId] = d;
+      totalShopDiscount += d;
+    }
+
+    let platformDiscount = 0;
+    const platUpper = selectedPlatformCode.trim().toUpperCase();
+    const hasAnyShopCode = Object.values(selectedShopVouchers).some((v) => String(v || '').trim().length > 0);
+    if (checkoutChannel === 'CORE' && platUpper && (!hasAnyShopCode || allowPlatformShopStacking)) {
+      const matchedPlat = platformVouchersList.find((v) => v.code.toUpperCase() === platUpper);
+      if (matchedPlat && totalCore >= Number(matchedPlat.minOrderValue || 0)) {
+        let pd = 0;
+        if (matchedPlat.discountType === 'percent') {
+          pd = Math.round((totalCore * Number(matchedPlat.discountValue || 0)) / 100);
+          if (matchedPlat.maxDiscount && matchedPlat.maxDiscount > 0) pd = Math.min(pd, matchedPlat.maxDiscount);
+        } else {
+          pd = Number(matchedPlat.discountValue || 0);
+        }
+        const remainingAfterShop = Math.max(1, totalCore - totalShopDiscount);
+        platformDiscount = Math.max(0, Math.min(pd, Math.max(0, remainingAfterShop - 1)));
+      }
+    }
+
+    const netTotal = cartItems.length > 0 ? Math.max(1, totalCore - totalShopDiscount - platformDiscount) : 0;
+    return { shopDiscountBySeller, totalShopDiscount, platformDiscount, netTotal };
+  }, [
+    groupedStores,
+    selectedShopVouchers,
+    shopVouchersBySeller,
+    checkoutChannel,
+    selectedPlatformCode,
+    allowPlatformShopStacking,
+    platformVouchersList,
+    totalCore,
+    cartItems.length,
+  ]);
+
   // 1. Submit Multi-Order to create parent + child orders
   const handleCreateOrder = async () => {
     if (!currentUser) {
@@ -319,10 +403,24 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
         product_id: i.productId,
         quantity: Math.max(1, Number(i.quantity) || 1),
       }));
+      const shopVouchersPayload: Record<string, string> = {};
+      for (const store of groupedStores) {
+        const c = String(selectedShopVouchers[store.sellerId] || '').toUpperCase().trim();
+        if (c) shopVouchersPayload[store.sellerId] = c;
+      }
+
       const res = await fetch('/api/seller-orders/multi', {
         method: 'POST',
         headers: getHeaders(),
-        body: JSON.stringify({ items: itemsPayload }),
+        body: JSON.stringify({
+          items: itemsPayload,
+          shop_vouchers: Object.keys(shopVouchersPayload).length > 0 ? shopVouchersPayload : undefined,
+          platform_voucher_code:
+            checkoutChannel === 'CORE' && selectedPlatformCode.trim()
+              ? selectedPlatformCode.trim().toUpperCase()
+              : undefined,
+          payment_preference: checkoutChannel,
+        }),
         signal: controller.signal,
       });
 
@@ -348,7 +446,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       const hasAnyQrGroup = Array.isArray(data.shop_groups)
         ? data.shop_groups.some((g: any) => g.qr_allowed)
         : (data.child_orders || []).some((c: any) => c.qr_allowed);
-      setPaymentMode(hasAnyQrGroup ? 'QR' : 'CORE');
+      setPaymentMode(checkoutChannel === 'QR' && hasAnyQrGroup ? 'QR' : 'CORE');
       setSecondsLeft(data.parent_order.seconds_left || 900);
       // Clear cart once order is confirmed
       cartService.clearCart();
@@ -1253,6 +1351,72 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                           </div>
                         </div>
                       )}
+
+                      {/* Shop-Specific Voucher Picker inside Store Group */}
+                      <div className="p-3 bg-indigo-50/40 dark:bg-indigo-950/20 border-t border-slate-200/80 dark:border-slate-800 space-y-1.5 text-[11px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
+                            <Ticket className="w-3.5 h-3.5 text-indigo-500" />
+                            <span>{t('cart.shopVoucherLabel', { shop: store.sellerName })}</span>
+                          </span>
+                          {voucherSummary.shopDiscountBySeller[store.sellerId] > 0 && (
+                            <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
+                              {t('cart.shopVoucherApplied', {
+                                code: selectedShopVouchers[store.sellerId],
+                                amount: `${voucherSummary.shopDiscountBySeller[store.sellerId].toLocaleString()} Core`,
+                              })}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {(shopVouchersBySeller[store.sellerId] || []).length > 0 && (
+                            <select
+                              value={selectedShopVouchers[store.sellerId] || ''}
+                              onChange={(e) =>
+                                setSelectedShopVouchers((prev) => ({
+                                  ...prev,
+                                  [store.sellerId]: e.target.value,
+                                }))
+                              }
+                              className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-[11px]"
+                            >
+                              <option value="">{t('cart.shopVoucherSelectPlaceholder')}</option>
+                              {(shopVouchersBySeller[store.sellerId] || []).map((sv) => (
+                                <option key={sv.id} value={sv.code}>
+                                  {sv.code} — {sv.title}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <input
+                            type="text"
+                            value={selectedShopVouchers[store.sellerId] || ''}
+                            onChange={(e) =>
+                              setSelectedShopVouchers((prev) => ({
+                                ...prev,
+                                [store.sellerId]: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''),
+                              }))
+                            }
+                            placeholder={t('cart.shopVoucherCodePlaceholder')}
+                            className="w-40 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono uppercase text-[11px]"
+                          />
+                          {selectedShopVouchers[store.sellerId] && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedShopVouchers((prev) => {
+                                  const next = { ...prev };
+                                  delete next[store.sellerId];
+                                  return next;
+                                })
+                              }
+                              className="px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-[10px] font-semibold cursor-pointer"
+                            >
+                              {t('cart.removeVoucherBtn')}
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1289,19 +1453,116 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
               </div>
             )}
 
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-600 dark:text-slate-400 font-medium">
-                {totalItemCount === 1
-                  ? t('cart.totalWithCountSingular', { count: 1 })
-                  : t('cart.totalWithCountPlural', { count: totalItemCount })}
-              </span>
-              <div className="text-right">
-                <span className="font-mono text-lg font-extrabold text-[#ee4d2d]">
-                  {totalCore.toLocaleString()} Core
+            {/* Kênh thanh toán & Mã Sàn (Core: Gộp Sàn + Shop | QR SePay: Chỉ Mã Shop) */}
+            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2 text-[11px]">
+              <div className="font-bold text-slate-700 dark:text-slate-200">{t('cart.checkoutChannelLabel')}</div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCheckoutChannel('CORE')}
+                  className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
+                    checkoutChannel === 'CORE'
+                      ? 'bg-orange-500/10 border-[#ee4d2d] text-[#ee4d2d]'
+                      : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-1">
+                    <Wallet className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{t('cart.channelCoreBtn')}</span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCheckoutChannel('QR')}
+                  className={`py-1.5 px-2.5 rounded-lg border text-left font-bold transition cursor-pointer ${
+                    checkoutChannel === 'QR'
+                      ? 'bg-emerald-500/10 border-emerald-500 text-emerald-600 dark:text-emerald-400'
+                      : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-1">
+                    <QrCode className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{t('cart.channelQrBtn')}</span>
+                  </div>
+                </button>
+              </div>
+
+              {checkoutChannel === 'CORE' ? (
+                <div className="space-y-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-700">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1">
+                      <Zap className="w-3.5 h-3.5 text-[#ee4d2d]" />
+                      <span>{t('cart.platformVoucherLabel')}</span>
+                    </span>
+                    {voucherSummary.platformDiscount > 0 && (
+                      <span className="font-extrabold text-[#ee4d2d]">
+                        {t('cart.platformVoucherApplied', {
+                          code: selectedPlatformCode,
+                          amount: `${voucherSummary.platformDiscount.toLocaleString()} Core`,
+                        })}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {platformVouchersList.length > 0 && (
+                      <select
+                        value={selectedPlatformCode}
+                        onChange={(e) => setSelectedPlatformCode(e.target.value)}
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
+                      >
+                        <option value="">{t('cart.platformVoucherSelectPlaceholder')}</option>
+                        {platformVouchersList.map((pv) => (
+                          <option key={pv.id} value={pv.code}>
+                            {pv.code} — {pv.title}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <input
+                      type="text"
+                      value={selectedPlatformCode}
+                      onChange={(e) => setSelectedPlatformCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
+                      placeholder={t('cart.platformVoucherCodePlaceholder')}
+                      className="w-36 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono uppercase text-[11px]"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="text-[10px] text-amber-700 dark:text-amber-300 font-medium pt-0.5">
+                  {t('cart.platformVoucherDisabledOnQr')}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-1 text-xs">
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                <span>{t('cart.grossSubtotalLabel', { count: totalItemCount })}</span>
+                <span className="font-mono font-semibold">{totalCore.toLocaleString()} Core</span>
+              </div>
+              {voucherSummary.totalShopDiscount > 0 && (
+                <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
+                  <span>{t('cart.shopSavingsLabel')}</span>
+                  <span className="font-mono">-{voucherSummary.totalShopDiscount.toLocaleString()} Core</span>
+                </div>
+              )}
+              {voucherSummary.platformDiscount > 0 && (
+                <div className="flex items-center justify-between text-[#ee4d2d] font-semibold">
+                  <span>{t('cart.platformSavingsLabel')}</span>
+                  <span className="font-mono">-{voucherSummary.platformDiscount.toLocaleString()} Core</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between pt-1 border-t border-slate-200 dark:border-slate-800">
+                <span className="text-slate-700 dark:text-slate-200 font-bold">
+                  {t('cart.netPayableLabel')}
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-1">
-                  ({t('cart.coreRateHint')})
-                </span>
+                <div className="text-right">
+                  <span className="font-mono text-lg font-extrabold text-[#ee4d2d]">
+                    {voucherSummary.netTotal.toLocaleString()} Core
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-1">
+                    ({t('cart.coreRateHint')})
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -1328,7 +1589,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                 </>
               ) : (
                 <>
-                  <CreditCard className="w-4 h-4" aria-hidden="true" /> {t('cart.proceedCheckoutWithTotal', { total: totalCore.toLocaleString() })}
+                  <CreditCard className="w-4 h-4" aria-hidden="true" /> {t('cart.proceedCheckoutWithTotal', { total: voucherSummary.netTotal.toLocaleString() })}
                 </>
               )}
             </button>

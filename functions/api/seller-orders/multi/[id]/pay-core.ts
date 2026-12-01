@@ -5,6 +5,11 @@ import {
   recordLedgerTransaction,
   getMarketplaceConfig,
 } from '../../../../services/marketplace_service';
+import {
+  validatePlatformVoucher,
+  claimPlatformVoucherSlot,
+  recordPlatformVoucherSubsidy,
+} from '../../../../services/voucher_helper';
 
 interface Env {
   DB: D1Database;
@@ -109,7 +114,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const totalToPay = childOrders.reduce((sum: number, co: any) => sum + (Number(co.price_core) || 0), 0);
+    const totalBeforePlat = childOrders.reduce((sum: number, co: any) => sum + (Number(co.price_core) || 0), 0);
+    const parentPlatDiscount = Math.max(0, Number(parentOrder.platform_discount_core || 0));
+    const childPlatDiscountSum = childOrders.reduce(
+      (sum: number, co: any) => sum + Math.max(0, Number(co.platform_discount_core || 0)),
+      0
+    );
+    const effectivePlatDiscount = parentPlatDiscount > 0 ? parentPlatDiscount : childPlatDiscountSum;
+    const totalToPay = Math.max(1, totalBeforePlat - effectivePlatDiscount);
 
     // 4. Kiểm tra số dư Core của khách trên bảng members
     const memberRow = await env.DB.prepare(`
@@ -131,9 +143,44 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    let claimedPlatformVoucherObj: any = null;
+    const parentPlatCode = String(parentOrder.platform_voucher_code || '').trim().toUpperCase();
+    if (parentPlatCode && effectivePlatDiscount > 0) {
+      const totalGrossBeforeVoucher = childOrders.reduce(
+        (sum: number, co: any) => sum + Math.max(0, Number(co.price_core || 0)) + Math.max(0, Number(co.discount_core || 0)),
+        0
+      );
+      const pvCheck = await validatePlatformVoucher(env.DB, {
+        code: parentPlatCode,
+        memberId: buyer.id,
+        grossAmountCore: totalGrossBeforeVoucher,
+        isPhysical: childOrders.every((co: any) => co.product_type === 'physical'),
+        productCategory: childOrders[0]?.game_slug || '',
+      });
+      if (!pvCheck.valid || !pvCheck.voucher) {
+        return new Response(
+          JSON.stringify({ success: false, error: pvCheck.error || `Mã sàn "${parentPlatCode}" không còn hợp lệ.` }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const pvClaim = await claimPlatformVoucherSlot(env.DB, {
+        voucherId: pvCheck.voucher.id,
+        code: pvCheck.voucher.code,
+        orderId: parentOrder.id,
+        memberId: buyer.id,
+        discountAmount: effectivePlatDiscount,
+        perUserLimit: Number(pvCheck.voucher.per_user_limit || 1),
+      });
+      if (!pvClaim.ok) {
+        return new Response(
+          JSON.stringify({ success: false, error: pvClaim.error || `Không thể áp dụng mã sàn "${parentPlatCode}".` }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      claimedPlatformVoucherObj = { voucher: pvCheck.voucher, alreadyRedeemed: Boolean(pvClaim.alreadyRedeemed) };
+    }
+
     const mConfig = await getMarketplaceConfig(env.DB);
-    const holdHours = mConfig.hold_hours || 168;
-    const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
     const nowIso = new Date().toISOString();
 
     // 5. Chuẩn bị giao mã và cập nhật từng đơn con
@@ -319,10 +366,40 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const batchRes = await env.DB.batch(batchStatements);
     const memberUpdateMeta = (batchRes[0] as any)?.meta;
     if (memberUpdateMeta && memberUpdateMeta.changes === 0) {
+      if (claimedPlatformVoucherObj?.voucher && !claimedPlatformVoucherObj.alreadyRedeemed) {
+        await env.DB.prepare('DELETE FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?')
+          .bind(parentOrder.id, claimedPlatformVoucherObj.voucher.code)
+          .run()
+          .catch(() => {});
+        await env.DB.prepare('UPDATE vouchers SET usage_count = MAX(0, usage_count - 1) WHERE id = ?')
+          .bind(claimedPlatformVoucherObj.voucher.id)
+          .run()
+          .catch(() => {});
+      }
       return new Response(
         JSON.stringify({ success: false, error: 'Số dư không đủ hoặc có giao dịch khác thực hiện song song.' }),
         { status: 409, headers: CORS_HEADERS }
       );
+    }
+
+    if (claimedPlatformVoucherObj?.voucher && effectivePlatDiscount > 0) {
+      const grossSum = childOrders.reduce(
+        (sum: number, co: any) => sum + Math.max(0, Number(co.price_core || 0)) + Math.max(0, Number(co.discount_core || 0)),
+        0
+      );
+      await recordPlatformVoucherSubsidy(env.DB, {
+        voucherId: claimedPlatformVoucherObj.voucher.id,
+        voucherCode: claimedPlatformVoucherObj.voucher.code,
+        orderId: parentOrder.id,
+        parentOrderId: parentOrder.id,
+        orderTable: 'seller_parent_orders',
+        buyerMemberId: buyer.id,
+        sellerId: childOrders.length === 1 ? childOrders[0].seller_id : null,
+        platformDiscountCore: effectivePlatDiscount,
+        grossAmountCore: grossSum,
+        netAmountCore: totalToPay,
+        note: `Trợ giá Mã Sàn ${claimedPlatformVoucherObj.voucher.code} (Giỏ Core ${parentOrder.parent_order_code || parentOrder.id})`,
+      }).catch((e) => console.warn('[payCore] Platform subsidy ledger warning:', e?.message));
     }
 
     // 6. Ghi dòng HOLD vào sổ cái cho từng gian hàng (§4.3)

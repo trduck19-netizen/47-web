@@ -1,322 +1,139 @@
-=== tsconfig.homepage.json exit=0 ===
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es5.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2016.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.dom.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.dom.iterable.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.core.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.collection.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.generator.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.iterable.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.promise.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.proxy.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.reflect.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.symbol.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2015.symbol.wellknown.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2016.array.include.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2016.intl.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.arraybuffer.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.date.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.object.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.sharedmemory.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.string.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.intl.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2017.typedarrays.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.asyncgenerator.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.asynciterable.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.intl.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.promise.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2018.regexp.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.array.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.object.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.string.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.symbol.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2019.intl.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.bigint.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.date.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.promise.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.sharedmemory.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.string.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.symbol.wellknown.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.intl.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.es2020.number.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.decorators.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/typescript/lib/lib.decorators.legacy.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/react/global.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/csstype/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/prop-types/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/react/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/react/jsx-runtime.d.ts
-C:/4 Antigravity all/47 web da nganh/src/locales/vi.json
-C:/4 Antigravity all/47 web da nganh/src/locales/en.json
-C:/4 Antigravity all/47 web da nganh/src/config/homepageSections.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/lucide-react/dist/lucide-react.d.ts
-C:/4 Antigravity all/47 web da nganh/src/locales/th.json
-C:/4 Antigravity all/47 web da nganh/src/i18n/config.ts
-C:/4 Antigravity all/47 web da nganh/src/utils/formatUtils.ts
-C:/4 Antigravity all/47 web da nganh/src/utils/brandRuntime.ts
-C:/4 Antigravity all/47 web da nganh/src/context/LanguageContext.tsx
-C:/4 Antigravity all/47 web da nganh/src/services/homepageSectionsService.ts
-C:/4 Antigravity all/47 web da nganh/src/utils/clientImageCompressor.ts
-C:/4 Antigravity all/47 web da nganh/src/admin/modules/HomepageSectionsModule.tsx
-C:/4 Antigravity all/47 web da nganh/node_modules/@babel/types/lib/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/babel__generator/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@babel/parser/typings/babel-parser.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/babel__template/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/babel__traverse/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/babel__core/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/bcryptjs/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/canvas-confetti/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/estree/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/compatibility/disposable.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/compatibility/indexable.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/compatibility/iterators.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/compatibility/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/globals.typedarray.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/buffer.buffer.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/globals.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/abortcontroller.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/domexception.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/events.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/header.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/readable.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/file.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/fetch.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/formdata.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/connector.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/client.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/errors.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/dispatcher.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/global-dispatcher.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/global-origin.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/pool-stats.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/pool.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/handlers.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/balanced-pool.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/agent.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-interceptor.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-agent.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-client.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-pool.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/mock-errors.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/proxy-agent.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/env-http-proxy-agent.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/retry-handler.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/retry-agent.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/api.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/interceptors.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/util.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/cookies.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/patch.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/websocket.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/eventsource.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/filereader.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/diagnostics-channel.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/content-type.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/cache.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/undici-types/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/fetch.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/navigator.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/storage.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/web-globals/streams.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/assert.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/assert/strict.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/async_hooks.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/buffer.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/child_process.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/cluster.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/console.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/constants.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/crypto.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/dgram.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/diagnostics_channel.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/dns.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/dns/promises.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/domain.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/events.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/fs.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/fs/promises.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/http.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/http2.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/https.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/inspector.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/inspector.generated.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/module.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/net.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/os.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/path.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/perf_hooks.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/process.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/punycode.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/querystring.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/readline.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/readline/promises.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/repl.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/sea.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/sqlite.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/stream.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/stream/promises.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/stream/consumers.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/stream/web.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/string_decoder.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/test.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/timers.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/timers/promises.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/tls.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/trace_events.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/tty.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/url.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/util.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/v8.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/vm.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/wasi.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/worker_threads.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/zlib.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/node/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/fs-extra/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/qrcode/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/react-dom/index.d.ts
-C:/4 Antigravity all/47 web da nganh/node_modules/@types/slice-ansi/index.d.ts
-
-=== tsconfig.json exit=2 ===
 functions/_worker.ts(25,1): error TS6133: 'adminMigrateApi' is declared but its value is never read.
-functions/_worker.ts(551,65): error TS2345: Argument of type 'Env' is not assignable to parameter of type '{ [key: string]: any; DB: D1Database; }'.
+functions/_worker.ts(553,65): error TS2345: Argument of type 'Env' is not assignable to parameter of type '{ [key: string]: any; DB: D1Database; }'.
   Types of property 'DB' are incompatible.
     Type 'D1Database | undefined' is not assignable to type 'D1Database'.
       Type 'undefined' is not assignable to type 'D1Database'.
-functions/_worker.ts(1379,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1404,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1410,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1458,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1466,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1589,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1596,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1605,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1643,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1652,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1656,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1661,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1670,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1675,72): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1682,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1688,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1692,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1700,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1705,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1713,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1720,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1728,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1734,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1739,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1747,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1752,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1760,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1770,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1775,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1785,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1793,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1802,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1811,72): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1817,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1824,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1832,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1838,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1845,81): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1851,79): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1856,78): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1864,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1872,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1880,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1888,79): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1895,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1902,83): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1909,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1914,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1919,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1980,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1994,61): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2036,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2043,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2051,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2058,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2063,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2068,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2074,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2081,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2086,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2091,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2099,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2105,61): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2113,58): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2121,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2129,60): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2137,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2151,61): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2209,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2215,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2223,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2232,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2241,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2248,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2256,72): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2264,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2271,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2288,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2321,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2330,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2347,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2359,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2367,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2374,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2382,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2390,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2398,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2407,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2415,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2470,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2479,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2487,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2495,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2584,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2593,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2603,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2611,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2618,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2626,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2633,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2640,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2648,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2656,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2664,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2672,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2680,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2686,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2694,78): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2702,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2708,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2718,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2726,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2742,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2751,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2757,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2763,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2862,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2868,81): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2877,87): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2883,84): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2893,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2901,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2909,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2917,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3572,37): error TS2304: Cannot find name 'xml'.
-functions/_worker.ts(3572,44): error TS2304: Cannot find name 'xml'.
-functions/_worker.ts(3574,45): error TS2304: Cannot find name 'xml'.
-functions/_worker.ts(3620,26): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
-functions/_worker.ts(3911,24): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
+functions/_worker.ts(1381,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1406,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1412,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1460,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1468,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1591,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1598,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1607,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1645,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1654,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1658,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1663,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1672,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1677,72): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1684,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1690,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1694,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1702,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1707,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1715,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1722,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1730,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1736,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1741,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1749,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1754,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1762,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1772,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1777,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1787,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1795,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1804,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1813,72): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1819,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1826,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1834,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1840,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1847,81): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1853,79): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1858,78): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1866,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1874,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1882,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1890,79): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1897,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1904,83): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1911,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1916,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1921,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1982,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1996,61): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2038,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2045,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2053,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2060,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2065,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2070,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2076,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2083,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2088,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2093,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2101,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2107,61): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2115,58): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2123,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2131,60): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2139,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2153,61): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2211,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2217,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2225,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2234,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2243,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2250,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2258,72): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2266,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2273,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2290,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2323,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2332,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2349,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2361,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2369,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2376,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2384,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2392,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2400,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2409,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2417,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2472,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2481,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2489,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2497,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2586,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2595,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2605,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2613,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2620,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2628,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2635,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2642,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2650,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2658,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2666,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2674,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2682,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2688,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2696,78): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2704,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2710,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2717,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2725,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2735,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2743,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2759,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2768,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2774,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2780,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2879,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2885,81): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2894,87): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2900,84): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2910,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2918,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2926,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2934,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3589,37): error TS2304: Cannot find name 'xml'.
+functions/_worker.ts(3589,44): error TS2304: Cannot find name 'xml'.
+functions/_worker.ts(3591,45): error TS2304: Cannot find name 'xml'.
+functions/_worker.ts(3637,26): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
+functions/_worker.ts(3928,24): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
 functions/api/admin/audit-log.ts(63,11): error TS6133: 'bindings' is declared but its value is never read.
 functions/api/admin/automation/status.ts(63,16): error TS6133: 'readSystemSettingJson' is declared but its value is never read.
 functions/api/admin/free-codes/index.ts(163,11): error TS6133: 'isHot' is declared but its value is never read.
@@ -442,7 +259,7 @@ functions/api/seller-orders/[id]/rate.ts(23,57): error TS7006: Parameter 'contex
 functions/api/seller-orders/[id]/rate.ts(56,25): error TS2347: Untyped function calls may not accept type arguments.
 functions/api/seller-orders/[id]/rate.ts(81,34): error TS2347: Untyped function calls may not accept type arguments.
 functions/api/seller-orders/[id]/rate.ts(95,38): error TS2347: Untyped function calls may not accept type arguments.
-functions/api/seller-orders/multi/[id]/pay-core.ts(136,11): error TS6133: 'holdUntil' is declared but its value is never read.
+functions/api/seller-orders/multi/[id]/pay-core.ts(183,11): error TS6133: 'mConfig' is declared but its value is never read.
 functions/api/seller/codes/[id].ts(1,1): error TS6133: 'verifyMemberAuth' is declared but its value is never read.
 functions/api/seller/codes/[id]/reveal.ts(1,1): error TS6133: 'verifyMemberAuth' is declared but its value is never read.
 functions/api/seller/codes/[id]/reveal.ts(70,69): error TS2339: Property 'member_id' does not exist on type 'SellerRecord'.
@@ -578,21 +395,21 @@ functions/data/compact_seed_news.ts(219,5): error TS2353: Object literal may onl
 functions/data/compact_seed_news.ts(253,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(286,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(319,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
-functions/services/d1_service.ts(5684,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
+functions/services/d1_service.ts(5685,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
   Property 'success' is missing in type '{ results: any[]; }' but required in type 'D1Result<any>'.
-functions/services/d1_service.ts(7002,19): error TS2339: Property 'forEach' does not exist on type 'never'.
-functions/services/d1_service.ts(7080,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
-functions/services/d1_service.ts(7155,24): error TS2304: Cannot find name 'clm'.
-functions/services/d1_service.ts(7156,22): error TS2304: Cannot find name 'tot'.
-functions/services/d1_service.ts(7157,26): error TS2304: Cannot find name 'coverUrl'.
-functions/services/d1_service.ts(7158,24): error TS2304: Cannot find name 'iconUrl'.
-functions/services/d1_service.ts(7159,22): error TS2304: Cannot find name 'desc'.
-functions/services/d1_service.ts(7160,18): error TS2304: Cannot find name 'rew'.
-functions/services/d1_service.ts(7161,21): error TS2304: Cannot find name 'startTime'.
-functions/services/d1_service.ts(7162,19): error TS2304: Cannot find name 'endTime'.
-functions/services/d1_service.ts(7666,3): error TS6133: 'db' is declared but its value is never read.
-functions/services/d1_service.ts(7667,3): error TS6133: 'aggregates' is declared but its value is never read.
-functions/services/d1_service.ts(7668,3): error TS6133: 'events' is declared but its value is never read.
+functions/services/d1_service.ts(7003,19): error TS2339: Property 'forEach' does not exist on type 'never'.
+functions/services/d1_service.ts(7081,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
+functions/services/d1_service.ts(7156,24): error TS2304: Cannot find name 'clm'.
+functions/services/d1_service.ts(7157,22): error TS2304: Cannot find name 'tot'.
+functions/services/d1_service.ts(7158,26): error TS2304: Cannot find name 'coverUrl'.
+functions/services/d1_service.ts(7159,24): error TS2304: Cannot find name 'iconUrl'.
+functions/services/d1_service.ts(7160,22): error TS2304: Cannot find name 'desc'.
+functions/services/d1_service.ts(7161,18): error TS2304: Cannot find name 'rew'.
+functions/services/d1_service.ts(7162,21): error TS2304: Cannot find name 'startTime'.
+functions/services/d1_service.ts(7163,19): error TS2304: Cannot find name 'endTime'.
+functions/services/d1_service.ts(7667,3): error TS6133: 'db' is declared but its value is never read.
+functions/services/d1_service.ts(7668,3): error TS6133: 'aggregates' is declared but its value is never read.
+functions/services/d1_service.ts(7669,3): error TS6133: 'events' is declared but its value is never read.
 functions/services/giveaway_simulation_service.ts(1,28): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
 functions/services/giveaway_simulation_service.ts(265,112): error TS7006: Parameter 'e' implicitly has an 'any' type.
 functions/services/google_auth_service.ts(6,29): error TS6133: 'getSigningSecret' is declared but its value is never read.
@@ -761,7 +578,7 @@ src/admin/modules/ApiKeysModule.tsx(32,3): error TS6133: 'Timer' is declared but
 src/admin/modules/ApiKeysModule.tsx(33,3): error TS6133: 'ChevronRight' is declared but its value is never read.
 src/admin/modules/ApiKeysModule.tsx(34,3): error TS6133: 'ExternalLink' is declared but its value is never read.
 src/admin/modules/ApiKeysModule.tsx(40,3): error TS6133: 'Database' is declared but its value is never read.
-src/admin/modules/ApiKeysModule.tsx(894,9): error TS6133: 'toggleVisibility' is declared but its value is never read.
+src/admin/modules/ApiKeysModule.tsx(906,9): error TS6133: 'toggleVisibility' is declared but its value is never read.
 src/admin/modules/AutomationCenterModule.tsx(10,3): error TS6133: 'Power' is declared but its value is never read.
 src/admin/modules/AutomationCenterModule.tsx(13,3): error TS6133: 'AlertTriangle' is declared but its value is never read.
 src/admin/modules/AutomationCenterModule.tsx(15,3): error TS6133: 'ExternalLink' is declared but its value is never read.
@@ -1318,7 +1135,7 @@ src/components/ProductReviewsSection.tsx(97,34): error TS2339: Property 'name' d
 src/components/ProductReviewsSection.tsx(160,26): error TS18048: 'averageRating' is possibly 'undefined'.
 src/components/ProductReviewsSection.tsx(168,44): error TS2345: Argument of type 'number | undefined' is not assignable to parameter of type 'number'.
   Type 'undefined' is not assignable to type 'number'.
-src/components/seller/PublicStoreView.tsx(73,68): error TS18048: 'u' is possibly 'undefined'.
+src/components/seller/PublicStoreView.tsx(74,68): error TS18048: 'u' is possibly 'undefined'.
 src/components/seller/SellerCenterView.tsx(20,3): error TS6133: 'EyeOff' is declared but its value is never read.
 src/components/seller/SellerCenterView.tsx(26,3): error TS6133: 'Send' is declared but its value is never read.
 src/components/seller/SellerCenterView.tsx(30,3): error TS6133: 'FileText' is declared but its value is never read.

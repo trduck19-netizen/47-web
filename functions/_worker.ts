@@ -253,6 +253,8 @@ import * as productMediaApi from './api/product-media/[file]';
 import * as sellerMediaUploadApi from './api/seller/media/upload';
 import * as sellerVouchersIndexApi from './api/seller/vouchers/index';
 import * as sellerVouchersIdApi from './api/seller/vouchers/[id]';
+import * as adminSellerVouchersIndexApi from './api/admin/seller-vouchers/index';
+import * as adminSellerVouchersIdApi from './api/admin/seller-vouchers/[id]';
 import * as homepageSectionsPublicApi from './api/homepage-sections';
 // Universal Commerce Platform RESTful APIs
 import * as productsIndexApi from './api/products/index';
@@ -2708,6 +2710,21 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'OPTIONS') return await adminSellerConfigApi.onRequestOptions();
         if (method === 'GET') return await adminSellerConfigApi.onRequestGet(context);
         if (method === 'PUT') return await adminSellerConfigApi.onRequestPut(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/seller-vouchers') {
+        if (method === 'OPTIONS') return await adminSellerVouchersIndexApi.onRequestOptions();
+        if (method === 'GET') return await adminSellerVouchersIndexApi.onRequestGet(context);
+        if (method === 'PUT') return await adminSellerVouchersIndexApi.onRequestPut(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+      const matchAdminSellerVoucherId = pathname.match(/^\/api\/admin\/seller-vouchers\/([^/]+)$/);
+      if (matchAdminSellerVoucherId) {
+        context.params = { ...(context.params || {}), id: matchAdminSellerVoucherId[1] };
+        if (method === 'OPTIONS') return await adminSellerVouchersIdApi.onRequestOptions();
+        if (method === 'PATCH') return await adminSellerVouchersIdApi.onRequestPatch(context);
+        if (method === 'DELETE') return await adminSellerVouchersIdApi.onRequestDelete(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
 

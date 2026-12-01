@@ -6,6 +6,7 @@ import {
 } from '../../../services/marketplace_service';
 import { ensureSellerSepaySchema, evaluateSellerQrEligibility, SellerSepayConfigRow } from '../../../services/seller_sepay_service';
 import { getTrustTierInfo, SELLER_INITIAL_REPUTATION } from '../../../services/trust_service';
+import { getVoucherPolicy } from '../../../services/voucher_helper';
 import { isHolidayPresetId } from '../../../../src/components/seller/storefrontThemes';
 
 interface Env {
@@ -62,7 +63,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     await ensureSellerSepaySchema(env.DB);
-    const [availableProdCount, totalProdCount, completedOrdersCount, sepayCfg, mConfig, vouchersRes] = await Promise.all([
+    const [availableProdCount, totalProdCount, completedOrdersCount, sepayCfg, mConfig, vouchersRes, voucherPolicy] = await Promise.all([
       env.DB.prepare(`
         SELECT COUNT(DISTINCT sp.id) as count
         FROM seller_products sp
@@ -97,17 +98,22 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         .catch(() => null),
       getMarketplaceConfig(env.DB),
       env.DB.prepare(`
-        SELECT id, code, title, discount_type, discount_value, max_discount_core,
-               min_order_core, usage_limit, used_count, expires_at
+        SELECT id, code, title, description, discount_type, discount_value, max_discount_core,
+               min_order_core, usage_limit, used_count, per_user_limit, min_qty,
+               first_shop_order_only, scope_mode, target_product_ids_json, target_shop_category,
+               is_featured_on_mall, starts_at, expires_at
         FROM seller_vouchers
-        WHERE seller_id = ? AND is_active = 1 AND used_count < usage_limit
-          AND (expires_at IS NULL OR expires_at = '' OR expires_at > datetime('now'))
-        ORDER BY created_at DESC
-        LIMIT 10
+        WHERE seller_id = ? AND admin_status = 'APPROVED' AND is_active = 1
+          AND COALESCE(is_public, 1) = 1 AND used_count < usage_limit
+          AND (starts_at IS NULL OR starts_at = '' OR datetime(starts_at) <= datetime('now'))
+          AND (expires_at IS NULL OR expires_at = '' OR datetime(expires_at) > datetime('now'))
+        ORDER BY COALESCE(is_featured_on_mall, 0) DESC, created_at DESC
+        LIMIT 20
       `)
         .bind(seller.id)
         .all<any>()
         .catch(() => ({ results: [] })),
+      getVoucherPolicy(env.DB),
     ]);
 
     let shopCategories: string[] = [];
@@ -153,6 +159,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           pinned_notice: seller.pinned_notice || '',
           shop_categories: shopCategories,
           vouchers: vouchersRes?.results || [],
+          voucher_policy: voucherPolicy,
           description: seller.description,
           support_hours: seller.support_hours,
           warranty_policy: seller.warranty_policy,

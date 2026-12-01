@@ -1,6 +1,6 @@
 import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth } from '../../services/mission_service';
 import { ensureSchemaUpgrades } from '../../services/d1_service';
-import { LEGACY_ARCHIVED_VOUCHER_IDS } from '../../services/voucher_helper';
+import { LEGACY_ARCHIVED_VOUCHER_IDS, getVoucherPolicy } from '../../services/voucher_helper';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -27,6 +27,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const voucherType = url.searchParams.get('type') || '';
     const activeOnly = url.searchParams.get('active_only') !== 'false';
     const includeArchived = url.searchParams.get('include_archived') === 'true';
+    const includeShopVouchers =
+      url.searchParams.get('include_shop_vouchers') === '1' ||
+      url.searchParams.get('include_shop_vouchers') === 'true';
+    const filterSellerId = (url.searchParams.get('seller_id') || '').trim();
 
     let query = `
       SELECT id, code, voucher_type, discount_type, discount_value,
@@ -58,9 +62,48 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     query += ` WHERE ${conditions.join(' AND ')} ORDER BY created_at DESC`;
 
     const { results } = await env.DB.prepare(query).bind(...params).all<any>();
+    const platformVouchers = results || [];
+
+    let shopVouchers: any[] = [];
+    let policy: any = undefined;
+    if (includeShopVouchers) {
+      policy = await getVoucherPolicy(env.DB);
+      let shopSql = `
+        SELECT sv.id, sv.seller_id, sv.code, sv.title, sv.description,
+               sv.discount_type, sv.discount_value, sv.max_discount_core,
+               sv.min_order_core, sv.usage_limit, sv.used_count,
+               sv.per_user_limit, sv.min_qty, sv.first_shop_order_only,
+               sv.scope_mode, sv.target_product_ids_json, sv.target_shop_category,
+               sv.is_featured_on_mall, sv.starts_at, sv.expires_at,
+               sv.created_at, s.name AS seller_name, s.slug AS seller_slug,
+               s.avatar_url AS seller_avatar_url
+        FROM seller_vouchers sv
+        INNER JOIN sellers s ON s.id = sv.seller_id
+        WHERE sv.admin_status = 'APPROVED'
+          AND sv.is_active = 1
+          AND COALESCE(sv.is_public, 1) = 1
+          AND sv.used_count < sv.usage_limit
+          AND (sv.starts_at IS NULL OR sv.starts_at = '' OR datetime(sv.starts_at) <= datetime('now'))
+          AND (sv.expires_at IS NULL OR sv.expires_at = '' OR datetime(sv.expires_at) > datetime('now'))
+          AND s.status IN ('ACTIVE', 'TRIAL')
+          AND (s.deleted_at IS NULL OR s.deleted_at = '')
+      `;
+      const shopBinds: any[] = [];
+      if (filterSellerId) {
+        shopSql += ` AND sv.seller_id = ?`;
+        shopBinds.push(filterSellerId);
+      }
+      shopSql += ` ORDER BY COALESCE(sv.is_featured_on_mall, 0) DESC, sv.created_at DESC LIMIT 80`;
+      const shopRes = await env.DB.prepare(shopSql).bind(...shopBinds).all<any>().catch(() => ({ results: [] }));
+      shopVouchers = shopRes?.results || [];
+    }
 
     return new Response(
-      JSON.stringify({ success: true, data: results || [] }),
+      JSON.stringify({
+        success: true,
+        data: platformVouchers,
+        ...(includeShopVouchers ? { platform_vouchers: platformVouchers, shop_vouchers: shopVouchers, policy } : {}),
+      }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {

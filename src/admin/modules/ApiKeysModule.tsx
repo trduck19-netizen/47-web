@@ -113,6 +113,7 @@ export type ApiKeyScope =
   | 'SELLER_SEPAY_MANAGE'
   | 'SELLER_MEDIA_MANAGE'
   | 'SELLER_VOUCHERS_MANAGE'
+  | 'ADMIN_SELLER_VOUCHERS_MANAGE'
   | 'MESSAGES_MANAGE'
   | 'MESSAGES_OVERSIGHT'
   | 'SYNC_FULL' 
@@ -722,6 +723,17 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     name: 'Quản Lý Mã Giảm Giá Riêng Từng Gian Hàng (Seller Shop Vouchers API)',
     category: 'Khuyến Mãi',
     description: 'Tạo, bật/tắt và xóa mã giảm giá riêng của từng gian hàng đối tác qua GET/POST/PATCH/DELETE /api/seller/vouchers.',
+    color: 'orange',
+    badgeBg: 'bg-orange-500/10',
+    badgeText: 'text-orange-500',
+    badgeBorder: 'border-orange-500/20',
+    icon: Ticket,
+  },
+  {
+    id: 'ADMIN_SELLER_VOUCHERS_MANAGE',
+    name: 'Kiểm Duyệt Mã Giảm Giá Gian Hàng & Chính Sách Sàn (Admin Seller Vouchers API)',
+    category: 'Khuyến Mãi',
+    description: 'Duyệt, từ chối, tạm ngưng, ghim nổi bật mã gian hàng và cấu hình chính sách giới hạn voucher qua /api/admin/seller-vouchers.',
     color: 'orange',
     badgeBg: 'bg-orange-500/10',
     badgeText: 'text-orange-500',

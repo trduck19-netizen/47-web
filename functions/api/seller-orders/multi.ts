@@ -12,6 +12,13 @@ import {
   generateShopQrGroupCode,
 } from '../../services/seller_sepay_service';
 import { evaluatePostpaidTrustEligibility, POSTPAID_MIN_TRUST_SCORE } from '../../services/trust_service';
+import {
+  getVoucherPolicy,
+  validateSellerVoucherForItems,
+  claimSellerVoucherSlot,
+  releaseSellerVoucherRedemptionsByOrder,
+  validatePlatformVoucher,
+} from '../../services/voucher_helper';
 
 interface Env {
   DB: D1Database;
@@ -56,6 +63,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // 2. Phân tích danh sách sản phẩm (hỗ trợ quantity trên từng item)
     const body = (await request.json().catch(() => ({}))) as any;
+    const rawShopVouchers = body?.shop_vouchers && typeof body.shop_vouchers === 'object' ? body.shop_vouchers : {};
+    const reqPlatformVoucherCode = String(body?.platform_voucher_code || '').toUpperCase().trim();
+    const paymentPreference = String(body?.payment_preference || '').toUpperCase().trim(); // 'CORE' | 'QR' | ''
+    const singleFallbackShopVoucher = String(body?.voucher_code || '').toUpperCase().trim();
     const rawItems = Array.isArray(body?.items)
       ? body.items
       : body?.product_id
@@ -436,6 +447,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         affiliate_breakdown: affiliateBreakdownJson,
         supplier_seller_id: supplierSellerId,
         affiliate_wholesale_reserved_core: affiliateWholesaleToReserve,
+        shop_category: product.shop_category || product.game_slug || '',
+        gross_price_core: priceCore,
+        discount_core: 0,
+        voucher_code: null as string | null,
+        platform_voucher_code: null as string | null,
+        platform_discount_core: 0,
       });
 
       itemsToReserve.push({
@@ -457,6 +474,166 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    // 3b. Áp dụng Mã Gian Hàng (Shop) riêng theo từng shop & Mã Sàn (chỉ Ví Core)
+    const shopVouchersInput = new Map<string, string>();
+    for (const [k, v] of Object.entries(rawShopVouchers)) {
+      const sId = String(k || '').trim();
+      const code = String(v || '').toUpperCase().trim();
+      if (sId && code) shopVouchersInput.set(sId, code);
+    }
+    const distinctSellerIds = Array.from(new Set(childOrdersToInsert.map((co) => co.seller_id)));
+    if (singleFallbackShopVoucher && distinctSellerIds.length === 1 && !shopVouchersInput.has(distinctSellerIds[0])) {
+      shopVouchersInput.set(distinctSellerIds[0], singleFallbackShopVoucher);
+    }
+
+    const appliedShopVouchersToClaim: Array<{
+      sellerId: string;
+      voucher: any;
+      discountCore: number;
+      anchorOrderId: string;
+    }> = [];
+
+    for (const [sellerId, shopCode] of shopVouchersInput.entries()) {
+      const shopOrders = childOrdersToInsert.filter((co) => co.seller_id === sellerId);
+      if (shopOrders.length === 0) {
+        return new Response(
+          JSON.stringify({ success: false, error: `Mã shop "${shopCode}" không khớp gian hàng nào trong giỏ.` }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const eligibleOrders = shopOrders.filter((co) => !co.is_affiliate_order);
+      if (eligibleOrders.length === 0) {
+        return new Response(
+          JSON.stringify({ success: false, error: `Mã shop "${shopCode}" không áp dụng cho sản phẩm liên kết (Affiliate).` }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const shopVal = await validateSellerVoucherForItems(env.DB, {
+        sellerId,
+        code: shopCode,
+        memberId: buyer.id,
+        items: eligibleOrders.map((co) => ({
+          product_id: co.product_id,
+          price_core: co.gross_price_core,
+          quantity: 1,
+          shop_category: co.shop_category || co.game_slug || '',
+        })),
+      });
+      if (!shopVal.valid || !shopVal.voucher) {
+        return new Response(
+          JSON.stringify({ success: false, error: shopVal.error || `Mã shop "${shopCode}" không hợp lệ.` }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      const matchedSet = new Set(shopVal.matchedProductIds || []);
+      const targetOrders = eligibleOrders.filter((co) => matchedSet.size === 0 || matchedSet.has(co.product_id));
+      const sumTargetGross = targetOrders.reduce((s, co) => s + Number(co.gross_price_core || 0), 0);
+      const maxAllowableDiscount = Math.max(0, sumTargetGross - targetOrders.length);
+      const totalShopDiscount = Math.max(0, Math.min(maxAllowableDiscount, shopVal.discountCore));
+
+      if (totalShopDiscount > 0 && targetOrders.length > 0 && sumTargetGross > 0) {
+        let remaining = totalShopDiscount;
+        for (let i = 0; i < targetOrders.length; i++) {
+          const co = targetOrders[i];
+          const maxForUnit = Math.max(0, co.gross_price_core - 1);
+          let share =
+            i === targetOrders.length - 1
+              ? remaining
+              : Math.min(remaining, Math.floor((totalShopDiscount * co.gross_price_core) / sumTargetGross));
+          share = Math.max(0, Math.min(maxForUnit, share));
+          co.discount_core = share;
+          co.price_core = Math.max(1, co.gross_price_core - share);
+          co.voucher_code = shopVal.voucher.code;
+          remaining -= share;
+        }
+        // Reconcile rounding dust if any
+        if (remaining > 0) {
+          for (const co of targetOrders) {
+            if (remaining <= 0) break;
+            const headroom = Math.max(0, co.price_core - 1);
+            const add = Math.min(remaining, headroom);
+            if (add > 0) {
+              co.discount_core += add;
+              co.price_core -= add;
+              remaining -= add;
+            }
+          }
+        }
+      }
+
+      const actualDiscountSum = targetOrders.reduce((s, co) => s + Number(co.discount_core || 0), 0);
+      appliedShopVouchersToClaim.push({
+        sellerId,
+        voucher: shopVal.voucher,
+        discountCore: actualDiscountSum,
+        anchorOrderId: (targetOrders[0] || shopOrders[0]).id,
+      });
+    }
+
+    const grossTotalBeforeVoucher = childOrdersToInsert.reduce((s, co) => s + Number(co.gross_price_core || 0), 0);
+    const totalAfterShopVouchers = childOrdersToInsert.reduce((s, co) => s + Number(co.price_core || 0), 0);
+    totalAmount = totalAfterShopVouchers;
+
+    let appliedPlatformVoucher: any = null;
+    let platformDiscountCore = 0;
+    if (reqPlatformVoucherCode) {
+      if (paymentPreference === 'QR') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: 'Thanh toán chuyển khoản QR SePay chỉ hỗ trợ tối đa 1 Mã Gian Hàng (Shop), không áp dụng Mã Sàn.',
+            code: 'QR_PLATFORM_VOUCHER_NOT_ALLOWED',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const voucherPolicy = await getVoucherPolicy(env.DB);
+      if (appliedShopVouchersToClaim.length > 0 && !voucherPolicy.allow_platform_shop_stacking) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: 'Chính sách sàn hiện không cho phép dùng đồng thời Mã Sàn và Mã Gian Hàng.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const allPhysical = childOrdersToInsert.every((co) => co.product_type === 'physical');
+      const pvVal = await validatePlatformVoucher(env.DB, {
+        code: reqPlatformVoucherCode,
+        memberId: buyer.id,
+        grossAmountCore: grossTotalBeforeVoucher,
+        isPhysical: allPhysical,
+        productCategory: childOrdersToInsert[0]?.game_slug || '',
+      });
+      if (!pvVal.valid || !pvVal.voucher) {
+        return new Response(
+          JSON.stringify({ success: false, error: pvVal.error || `Mã sàn "${reqPlatformVoucherCode}" không hợp lệ.` }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const maxPlat = Math.max(0, totalAfterShopVouchers - 1);
+      platformDiscountCore = Math.max(0, Math.min(maxPlat, pvVal.discountCore));
+      appliedPlatformVoucher = pvVal.voucher;
+
+      if (platformDiscountCore > 0 && totalAfterShopVouchers > 0) {
+        let platRemaining = platformDiscountCore;
+        for (let i = 0; i < childOrdersToInsert.length; i++) {
+          const co = childOrdersToInsert[i];
+          const share =
+            i === childOrdersToInsert.length - 1
+              ? platRemaining
+              : Math.min(platRemaining, Math.floor((platformDiscountCore * co.price_core) / totalAfterShopVouchers));
+          co.platform_voucher_code = appliedPlatformVoucher.code;
+          co.platform_discount_core = Math.max(0, share);
+          platRemaining -= share;
+        }
+        totalAmount = Math.max(1, totalAfterShopVouchers - platformDiscountCore);
+      }
+    }
+
+    const forceCoreChannel = paymentPreference === 'CORE' || Boolean(appliedPlatformVoucher);
+
     // 4. Gom nhóm QR theo từng Gian hàng (1 shop = 1 mã VietQR tổng hợp toàn bộ món hợp lệ của shop đó)
     const shopGroupsMap = new Map<string, any>();
     for (const co of childOrdersToInsert) {
@@ -465,9 +642,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           seller_id: co.seller_id,
           seller_name: co.seller_name,
           shop_qr_group_code: co.shop_qr_group_code,
+          gross_amount: 0,
+          shop_discount_core: 0,
+          applied_shop_voucher: co.voucher_code || null,
           total_amount: 0,
-          qr_allowed: true,
-          qr_ineligible_reason: null as string | null,
+          qr_allowed: !forceCoreChannel,
+          qr_ineligible_reason: forceCoreChannel
+            ? 'Đơn hàng chọn thanh toán bằng Ví Core (hỗ trợ gộp Mã Sàn + Mã Shop).'
+            : (null as string | null),
           bank_name: co.bank_name,
           account_number: co.account_number,
           bank_account: co.bank_account,
@@ -479,9 +661,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         });
       }
       const grp = shopGroupsMap.get(co.seller_id);
+      grp.gross_amount += Number(co.gross_price_core || co.price_core || 0);
+      grp.shop_discount_core += Number(co.discount_core || 0);
+      if (!grp.applied_shop_voucher && co.voucher_code) grp.applied_shop_voucher = co.voucher_code;
       grp.total_amount += co.price_core;
       grp.order_ids.push(co.id);
-      if (!co.qr_allowed) {
+      if (forceCoreChannel || !co.qr_allowed) {
         grp.qr_allowed = false;
         grp.qr_ineligible_reason = grp.qr_ineligible_reason || co.qr_ineligible_reason;
       }
@@ -627,8 +812,31 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 6. Pha 2: Chèn đơn cha và từng đơn con
-    const anyDirectQr = Array.from(shopGroupsMap.values()).some((g) => g.qr_allowed);
+    // 6. Pha 1b: Chiếm slot Mã Gian Hàng & Pha 2: Chèn đơn cha và từng đơn con
+    if (appliedShopVouchersToClaim.length > 0) {
+      for (const svClaimInput of appliedShopVouchersToClaim) {
+        const svClaim = await claimSellerVoucherSlot(env.DB, {
+          voucherId: svClaimInput.voucher.id,
+          code: svClaimInput.voucher.code,
+          sellerId: svClaimInput.sellerId,
+          memberId: buyer.id,
+          orderId: svClaimInput.anchorOrderId,
+          parentOrderId,
+          discountCore: svClaimInput.discountCore,
+          perUserLimit: Number(svClaimInput.voucher.per_user_limit || 1),
+        });
+        if (!svClaim.ok) {
+          await releaseSellerVoucherRedemptionsByOrder(env.DB, parentOrderId);
+          await rollbackReservedItems();
+          return new Response(
+            JSON.stringify({ success: false, error: svClaim.error || 'Không thể giữ lượt dùng mã giảm giá shop.' }),
+            { status: 409, headers: CORS_HEADERS }
+          );
+        }
+      }
+    }
+
+    const anyDirectQr = !forceCoreChannel && Array.from(shopGroupsMap.values()).some((g) => g.qr_allowed);
     const parentChannel = anyDirectQr ? 'DIRECT_SEPAY' : 'CORE';
     const parentMethod = anyDirectQr ? 'QR_SEPAY' : 'CORE';
 
@@ -636,8 +844,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       env.DB.prepare(`
         INSERT INTO seller_parent_orders (
           id, parent_order_code, buyer_member_id, buyer_email,
-          total_amount, payment_method, payment_channel, status, expires_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?)
+          total_amount, payment_method, payment_channel, status, expires_at, created_at, updated_at,
+          platform_voucher_code, platform_discount_core
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?)
       `).bind(
         parentOrderId,
         parentOrderCode,
@@ -648,7 +857,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         parentChannel,
         expiresAt,
         nowIso,
-        nowIso
+        nowIso,
+        appliedPlatformVoucher ? appliedPlatformVoucher.code : null,
+        platformDiscountCore
       ),
     ];
 
@@ -659,8 +870,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             id, order_code, parent_order_id, buyer_member_id, buyer_name, buyer_email,
             seller_id, product_id, product_name, game_slug, code_id,
             price_core, payment_method, payment_channel, shop_qr_group_code, product_type, status, expires_at, created_at, updated_at,
-            is_affiliate_order, affiliate_breakdown, supplier_seller_id, affiliate_wholesale_reserved_core
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?)
+            is_affiliate_order, affiliate_breakdown, supplier_seller_id, affiliate_wholesale_reserved_core,
+            discount_core, voucher_code, platform_voucher_code, platform_discount_core
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).bind(
           co.id,
           co.order_code,
@@ -684,7 +896,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           co.is_affiliate_order || 0,
           co.affiliate_breakdown || null,
           co.supplier_seller_id || null,
-          co.affiliate_wholesale_reserved_core || 0
+          co.affiliate_wholesale_reserved_core || 0,
+          co.discount_core || 0,
+          co.voucher_code || null,
+          co.platform_voucher_code || null,
+          co.platform_discount_core || 0
         )
       );
     }
@@ -692,6 +908,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     try {
       await env.DB.batch(batchStatements);
     } catch (batchErr: any) {
+      await releaseSellerVoucherRedemptionsByOrder(env.DB, parentOrderId);
       await rollbackReservedItems();
       throw batchErr;
     }
@@ -717,6 +934,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         parent_order: {
           id: parentOrderId,
           parent_order_code: parentOrderCode,
+          gross_amount: grossTotalBeforeVoucher,
+          shop_discount_total: grossTotalBeforeVoucher - totalAfterShopVouchers,
+          platform_voucher_code: appliedPlatformVoucher ? appliedPlatformVoucher.code : null,
+          platform_discount_core: platformDiscountCore,
           total_amount: totalAmount,
           payment_method: parentMethod,
           payment_channel: parentChannel,
@@ -733,6 +954,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           product_id: co.product_id,
           product_name: co.product_name,
           product_type: co.product_type,
+          gross_price_core: co.gross_price_core,
+          discount_core: co.discount_core || 0,
+          voucher_code: co.voucher_code || null,
+          platform_voucher_code: co.platform_voucher_code || null,
+          platform_discount_core: co.platform_discount_core || 0,
           price_core: co.price_core,
           status: co.status,
           payment_channel: co.payment_channel,

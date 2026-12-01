@@ -40,6 +40,7 @@ import { dispatchOpenChatIntent } from '../../hooks/useAdaptiveMessaging';
 import QRCode from 'qrcode';
 import { dataService } from '../../services/dataService';
 import { cartService } from '../../services/cartService';
+import { voucherService, VoucherItem } from '../../services/voucherService';
 import { useBrand } from '../../context/BrandContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatCore } from '../../utils/textUtils';
@@ -130,6 +131,8 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [buyerNote, setBuyerNote] = useState<string>('');
   const [voucherInput, setVoucherInput] = useState<string>('');
+  const [platformVoucherInput, setPlatformVoucherInput] = useState<string>('');
+  const [platformVouchersList, setPlatformVouchersList] = useState<VoucherItem[]>([]);
   const [purchasing, setPurchasing] = useState<boolean>(false);
   const [purchasedOrder, setPurchasedOrder] = useState<any>(null);
   const [purchaseError, setPurchaseError] = useState<string>('');
@@ -178,10 +181,15 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     setSelectedVariantId(firstAvailableVar?.id || '');
     setBuyerNote('');
     setVoucherInput(savedVoucherCode || '');
+    setPlatformVoucherInput('');
     setPurchasedOrder(null);
     setPurchaseError('');
     setDirectQrOrder(null);
     setDirectQrImg('');
+    voucherService
+      .fetchVouchersFromApi({ activeOnly: true })
+      .then((list) => setPlatformVouchersList(list.filter((v) => v.isActive)))
+      .catch(() => {});
   };
 
   const closeProductModal = () => {
@@ -406,7 +414,36 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     return { discount, voucher: matched, invalidMin: false };
   }, [voucherInput, activeUnitPrice, storeVouchers]);
 
-  const finalPayableCore = Math.max(1, activeUnitPrice - appliedVoucherPreview.discount);
+  const appliedPlatformPreview = useMemo(() => {
+    const cleanCode = platformVoucherInput.trim().toUpperCase();
+    if (!cleanCode || activeUnitPrice <= 0) return { discount: 0, voucher: null as VoucherItem | null, invalidMin: false };
+    const matched = platformVouchersList.find((v) => v.code.toUpperCase() === cleanCode);
+    if (!matched) return { discount: 0, voucher: null as VoucherItem | null, invalidMin: false };
+    if (activeUnitPrice < Number(matched.minOrderValue || 0)) {
+      return { discount: 0, voucher: matched, invalidMin: true };
+    }
+    const allowStack = store?.voucher_policy?.allow_platform_shop_stacking !== false;
+    if (appliedVoucherPreview.voucher && !allowStack) {
+      return { discount: 0, voucher: matched, invalidMin: false };
+    }
+    let discount = 0;
+    if (matched.discountType === 'percent') {
+      discount = Math.floor((activeUnitPrice * Number(matched.discountValue || 0)) / 100);
+      if (matched.maxDiscount && Number(matched.maxDiscount) > 0) {
+        discount = Math.min(discount, Number(matched.maxDiscount));
+      }
+    } else {
+      discount = Number(matched.discountValue || 0);
+    }
+    const remainingAfterShop = Math.max(1, activeUnitPrice - appliedVoucherPreview.discount);
+    discount = Math.max(0, Math.min(discount, Math.max(0, remainingAfterShop - 1)));
+    return { discount, voucher: matched, invalidMin: false };
+  }, [platformVoucherInput, activeUnitPrice, platformVouchersList, appliedVoucherPreview.voucher, appliedVoucherPreview.discount, store?.voucher_policy?.allow_platform_shop_stacking]);
+
+  const finalPayableCore = Math.max(
+    1,
+    activeUnitPrice - appliedVoucherPreview.discount - appliedPlatformPreview.discount
+  );
 
   const storePublicUrl = useMemo(() => {
     const path = isEn ? `/en/gian-hang/${slug}` : `/gian-hang/${slug}`;
@@ -496,6 +533,8 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
               variant_name: activeVariantObj?.name,
             },
           ],
+          voucher_code: voucherInput.trim().toUpperCase() || undefined,
+          payment_preference: 'QR',
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -540,6 +579,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           variant_id: activeVariantObj?.id || undefined,
           buyer_note: buyerNote.trim() || undefined,
           voucher_code: voucherInput.trim().toUpperCase() || undefined,
+          platform_voucher_code: platformVoucherInput.trim().toUpperCase() || undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -900,11 +940,16 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                       className="flex-none min-w-[235px] max-w-[270px] p-3 rounded-2xl bg-primary/5 border border-dashed border-primary/40 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-sm font-black text-primary">{discountText}</span>
                           <span className="px-1.5 py-0.2 rounded bg-primary/15 text-primary font-mono text-[10px] font-bold">
                             {v.code}
                           </span>
+                          {Number(v.is_featured_on_mall || 0) === 1 && (
+                            <span className="px-1.5 py-0.2 rounded bg-orange-500/15 text-orange-600 dark:text-orange-400 text-[9px] font-extrabold">
+                              {t('publicStore.voucherFeaturedBadge')}
+                            </span>
+                          )}
                         </div>
                         <div className="text-[10px] text-muted-foreground truncate mt-0.5">
                           {Number(v.min_order_core || 0) > 0
@@ -912,7 +957,24 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                                 amount: formatCore(Number(v.min_order_core), language),
                               })
                             : t('publicStore.voucherNoMinSpend')}
+                          {v.discount_type === 'PERCENT' && Number(v.max_discount_core || 0) > 0
+                            ? ` • ${t('publicStore.voucherMaxCap', { amount: formatCore(Number(v.max_discount_core), language) })}`
+                            : ''}
                         </div>
+                        {(Number(v.first_shop_order_only || 0) === 1 || Number(v.min_qty || 1) >= 2) && (
+                          <div className="flex items-center gap-1 flex-wrap mt-1">
+                            {Number(v.first_shop_order_only || 0) === 1 && (
+                              <span className="px-1.5 py-0.2 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[9px] font-bold">
+                                {t('publicStore.voucherFirstOrder')}
+                              </span>
+                            )}
+                            {Number(v.min_qty || 1) >= 2 && (
+                              <span className="px-1.5 py-0.2 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[9px] font-bold">
+                                {t('publicStore.voucherMinQty', { qty: v.min_qty })}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       <button
@@ -1699,10 +1761,11 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         )}
                       </div>
                       {(appliedVoucherPreview.discount > 0 ||
+                        appliedPlatformPreview.discount > 0 ||
                         Number(selectedProduct.original_price_core || 0) > activeUnitPrice) && (
                         <div className="text-[11px] text-muted-foreground line-through">
                           {formatCore(
-                            appliedVoucherPreview.discount > 0
+                            appliedVoucherPreview.discount > 0 || appliedPlatformPreview.discount > 0
                               ? activeUnitPrice
                               : Number(selectedProduct.original_price_core),
                             language
@@ -1803,6 +1866,62 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                           })}
                         </div>
                       )}
+                    </div>
+
+                    {/* Platform Voucher Selector (Core Wallet Stacking) */}
+                    <div className="p-3 rounded-2xl bg-orange-500/5 border border-orange-500/20 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-foreground inline-flex items-center gap-1.5">
+                          <Zap className="w-3.5 h-3.5 text-[#ee4d2d]" />
+                          <span>{t('publicStore.applyPlatformVoucherLabel')}</span>
+                        </span>
+                        {appliedPlatformPreview.discount > 0 && (
+                          <span className="text-[11px] font-extrabold text-[#ee4d2d]">
+                            -{formatCore(appliedPlatformPreview.discount, language)}
+                          </span>
+                        )}
+                      </div>
+
+                      <input
+                        type="text"
+                        value={platformVoucherInput}
+                        onChange={(e) => setPlatformVoucherInput(e.target.value.toUpperCase())}
+                        placeholder={t('publicStore.platformVoucherPlaceholder')}
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-background font-mono text-xs uppercase focus:outline-none focus:border-[#ee4d2d]"
+                      />
+
+                      {platformVouchersList.length > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {platformVouchersList.slice(0, 6).map((pv) => (
+                            <button
+                              key={pv.id}
+                              type="button"
+                              onClick={() =>
+                                setPlatformVoucherInput((prev) => (prev === pv.code ? '' : pv.code))
+                              }
+                              className={`px-2 py-0.5 rounded-lg border text-[10px] font-mono font-bold cursor-pointer ${
+                                platformVoucherInput.trim().toUpperCase() === pv.code
+                                  ? 'bg-[#ee4d2d] text-white border-[#ee4d2d]'
+                                  : 'bg-background border-border text-foreground hover:border-[#ee4d2d]/50'
+                              }`}
+                            >
+                              {pv.code}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {appliedPlatformPreview.invalidMin && appliedPlatformPreview.voucher && (
+                        <div className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">
+                          {t('publicStore.voucherMinSpend', {
+                            amount: formatCore(Number(appliedPlatformPreview.voucher.minOrderValue), language),
+                          })}
+                        </div>
+                      )}
+
+                      <p className="text-[10px] text-muted-foreground leading-relaxed">
+                        {t('publicStore.platformVoucherCoreOnlyNote')}
+                      </p>
                     </div>
 
                     {/* Wallet & Fulfillment Summary */}

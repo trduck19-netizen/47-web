@@ -1,0 +1,7 @@
+[D1-MIGRATE-VERIFY] Mode=REMOTE (Cloudflare API MCP) UTC=2026-12-01T13:57:05Z
+Database: 47webdanganh (f1c32d22-9ad3-41a7-93a4-e9025240c6b2)
+Applied Statements: 38
+PASS | schema_migrations total=65 has_0065=1
+PASS | tables_created=platform_voucher_ledger,seller_voucher_redemptions
+PASS | seller_vouchers columns=28 (grandfathered active pre-0065 SHOP30K -> APPROVED)
+PASS | legacy_vouchers soft_disabled=v_free_01,v_free_02,v_disc_01,v_disc_02 (is_active=0)
