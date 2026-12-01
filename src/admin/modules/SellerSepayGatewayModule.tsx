@@ -12,10 +12,14 @@ import {
   Store,
   CalendarClock,
   BellRing,
+  Smartphone,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 
 const AdminDailyBillingSubPanel = React.lazy(() => import('./AdminDailyBillingSubPanel'));
+const AdminMomoGatewayPanel = React.lazy(() =>
+  import('./AdminMomoGatewayPanel').then((m) => ({ default: m.AdminMomoGatewayPanel }))
+);
 
 interface SellerSepayGatewayModuleProps {
   onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -26,6 +30,7 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
   const [loading, setLoading] = useState<boolean>(true);
   const [savingPolicy, setSavingPolicy] = useState<boolean>(false);
   const [lockingId, setLockingId] = useState<string | null>(null);
+  const [activeGateway, setActiveGateway] = useState<'sepay' | 'momo'>('sepay');
   const [activeSubTab, setActiveSubTab] = useState<'gateways' | 'transactions' | 'billing_subs' | 'billing_alerts'>('gateways');
   const [txFilter, setTxFilter] = useState<'all' | 'exceptions' | 'success'>('all');
 
@@ -140,8 +145,63 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
     }
   };
 
+  const adminGatewaySwitcher = (
+    <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-card border border-border">
+      <button
+        type="button"
+        onClick={() => setActiveGateway('sepay')}
+        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+          activeGateway === 'sepay'
+            ? 'bg-emerald-600 text-white shadow-sm'
+            : 'bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'
+        }`}
+      >
+        <QrCode className="w-3.5 h-3.5" />
+        <span>{t('sellerSepay.gatewayTabSePay')}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setActiveGateway('momo')}
+        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+          activeGateway === 'momo'
+            ? 'bg-fuchsia-600 text-white shadow-sm'
+            : 'bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'
+        }`}
+      >
+        <Smartphone className="w-3.5 h-3.5" />
+        <span>{t('adminSellerMomo.subTabLabel')}</span>
+      </button>
+      <span className="px-3 py-1.5 rounded-xl text-[11px] font-bold text-slate-500 dark:text-slate-400 bg-white/50 dark:bg-muted/40 border border-border/60 inline-flex items-center gap-1.5 select-none">
+        <span>{t('sellerSepay.gatewayTabZaloPay')}</span>
+        <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-muted text-slate-700 dark:text-slate-300 text-[9px] uppercase">{t('sellerSepay.comingSoonBadge')}</span>
+      </span>
+      <span className="px-3 py-1.5 rounded-xl text-[11px] font-bold text-slate-500 dark:text-slate-400 bg-white/50 dark:bg-muted/40 border border-border/60 inline-flex items-center gap-1.5 select-none">
+        <span>{t('sellerSepay.gatewayTabVNPay')}</span>
+        <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-muted text-slate-700 dark:text-slate-300 text-[9px] uppercase">{t('sellerSepay.comingSoonBadge')}</span>
+      </span>
+    </div>
+  );
+
+  if (activeGateway === 'momo') {
+    return (
+      <div className="space-y-5">
+        {adminGatewaySwitcher}
+        <Suspense
+          fallback={
+            <div className="p-8 rounded-2xl bg-card border border-border text-center text-xs text-muted-foreground">
+              {t('common.loading')}
+            </div>
+          }
+        >
+          <AdminMomoGatewayPanel getAdminHeaders={getAdminHeaders} onShowToast={onShowToast} />
+        </Suspense>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
+      {adminGatewaySwitcher}
       {/* Header + 4 KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-4 rounded-2xl bg-card border border-border">

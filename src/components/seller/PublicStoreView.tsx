@@ -35,6 +35,8 @@ import {
   MessageSquare,
   Pause,
   Play,
+  Smartphone,
+  ExternalLink,
 } from 'lucide-react';
 import { dispatchOpenChatIntent } from '../../hooks/useAdaptiveMessaging';
 import QRCode from 'qrcode';
@@ -140,6 +142,15 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   const [directQrOrder, setDirectQrOrder] = useState<any>(null);
   const [directQrImg, setDirectQrImg] = useState<string>('');
   const [creatingQr, setCreatingQr] = useState<boolean>(false);
+  const [directMomoSession, setDirectMomoSession] = useState<{
+    parentId: string;
+    orderRef: string;
+    amount: number;
+    payUrl: string;
+    qrCodeUrl?: string | null;
+    fallbackMethods?: string[];
+  } | null>(null);
+  const [creatingMomo, setCreatingMomo] = useState<boolean>(false);
 
   const getAuthToken = () => {
     try {
@@ -186,6 +197,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     setPurchaseError('');
     setDirectQrOrder(null);
     setDirectQrImg('');
+    setDirectMomoSession(null);
     voucherService
       .fetchVouchersFromApi({ activeOnly: true })
       .then((list) => setPlatformVouchersList(list.filter((v) => v.isActive)))
@@ -199,14 +211,16 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     setPurchaseError('');
     setDirectQrOrder(null);
     setDirectQrImg('');
+    setDirectMomoSession(null);
   };
 
-  // Poll Direct SePay VietQR order status
+  // Poll Direct SePay VietQR & Direct MoMo order status
   useEffect(() => {
-    if (!directQrOrder?.parentId) return;
+    const activeParentId = directQrOrder?.parentId || directMomoSession?.parentId;
+    if (!activeParentId) return;
     const timer = setInterval(async () => {
       try {
-        const res = await fetch(`/api/seller-orders/multi/${encodeURIComponent(directQrOrder.parentId)}`, {
+        const res = await fetch(`/api/seller-orders/multi/${encodeURIComponent(activeParentId)}`, {
           headers: getHeaders(),
         });
         if (!res.ok) return;
@@ -217,11 +231,12 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           setPurchasedOrder(firstChild || { delivered_code: '' });
           setDirectQrOrder(null);
           setDirectQrImg('');
+          setDirectMomoSession(null);
         }
       } catch {}
     }, 3000);
     return () => clearInterval(timer);
-  }, [directQrOrder?.parentId]);
+  }, [directQrOrder?.parentId, directMomoSession?.parentId]);
 
   // Fetch Store, Products & Ratings in parallel
   useEffect(() => {
@@ -557,6 +572,76 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       setPurchaseError(t('sellerSepay.connectionError'));
     } finally {
       setCreatingQr(false);
+    }
+  };
+
+  const handleCreateDirectMomo = async () => {
+    if (!currentUser) {
+      onOpenLogin();
+      return;
+    }
+    if (!selectedProduct || !store) return;
+    if (platformVoucherInput.trim()) {
+      setPurchaseError(t('sellerMomo.platformVoucherBlockedNote'));
+      return;
+    }
+    setCreatingMomo(true);
+    setPurchaseError('');
+    try {
+      const orderRes = await fetch('/api/seller-orders/multi', {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          items: [
+            {
+              product_id: selectedProduct.id,
+              quantity: 1,
+              variant_id: activeVariantObj?.id,
+              variant_name: activeVariantObj?.name,
+            },
+          ],
+          voucher_code: voucherInput.trim().toUpperCase() || undefined,
+          payment_preference: 'MOMO',
+        }),
+      });
+      const orderData = await orderRes.json().catch(() => ({}));
+      if (!orderRes.ok || !orderData.success || !orderData?.parent_order?.id) {
+        setPurchaseError(orderData.error || t('sellerMomo.connectionError'));
+        return;
+      }
+
+      const initRes = await fetch(
+        `/api/seller-orders/multi/${encodeURIComponent(orderData.parent_order.id)}/gateway-init`,
+        {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify({
+            gateway: 'MOMO',
+            seller_id: store.id,
+            redirect_url: `${window.location.origin}/?gateway_return=momo&order_id=${encodeURIComponent(
+              orderData.parent_order.id
+            )}&seller_id=${encodeURIComponent(store.id)}`,
+          }),
+        }
+      );
+      const initData = await initRes.json().catch(() => ({}));
+      if (!initRes.ok || !initData.success || !initData.pay_url) {
+        setPurchaseError(initData.error || t('sellerMomo.momoFallbackHint'));
+        return;
+      }
+
+      setDirectMomoSession({
+        parentId: orderData.parent_order.id,
+        orderRef: initData.order_ref,
+        amount: Number(initData.amount_vnd || orderData.parent_order.total_amount || 0),
+        payUrl: initData.pay_url,
+        qrCodeUrl: initData.qr_code_url || null,
+        fallbackMethods: Array.isArray(initData.fallback_methods) ? initData.fallback_methods : ['CORE'],
+      });
+    } catch {
+      setPurchaseError(t('sellerMomo.connectionError'));
+    } finally {
+      setCreatingMomo(false);
     }
   };
 
@@ -1983,6 +2068,53 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         >
                           {t('publicStore.loginToBuyBtn')}
                         </button>
+                      ) : directMomoSession ? (
+                        <div className="p-3.5 rounded-xl bg-fuchsia-50 dark:bg-fuchsia-500/10 border border-fuchsia-200 dark:border-fuchsia-500/30 space-y-2.5 text-center">
+                          <div className="text-xs font-extrabold text-fuchsia-800 dark:text-fuchsia-300 flex items-center justify-center gap-1.5">
+                            <Smartphone className="w-4 h-4" />
+                            <span>{t('sellerMomo.momoReadyTitle')}</span>
+                          </div>
+                          <div className="text-xs bg-background p-2.5 rounded-lg border border-border flex justify-between">
+                            <span className="text-muted-foreground font-mono">{directMomoSession.orderRef}</span>
+                            <strong className="font-mono text-fuchsia-600 dark:text-fuchsia-400">
+                              {directMomoSession.amount.toLocaleString()}đ
+                            </strong>
+                          </div>
+                          <a
+                            href={directMomoSession.payUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-full py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>{t('sellerMomo.momoOpenPayBtn')}</span>
+                          </a>
+                          <div className="text-[11px] text-fuchsia-700 dark:text-fuchsia-300 font-semibold flex items-center justify-center gap-1.5">
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            <span>{t('sellerMomo.momoWaitIpnHint')}</span>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 border-t border-fuchsia-200/70 dark:border-fuchsia-500/20">
+                            <button
+                              type="button"
+                              onClick={() => setDirectMomoSession(null)}
+                              className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-bold cursor-pointer"
+                            >
+                              {t('sellerMomo.fallbackCoreBtn')}
+                            </button>
+                            {store?.sepay_qr_available && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDirectMomoSession(null);
+                                  handleCreateDirectQr();
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                              >
+                                {t('sellerMomo.fallbackSepayBtn')}
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       ) : directQrOrder ? (
                         <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 space-y-2.5 text-center">
                           {directQrImg && (
@@ -2039,6 +2171,19 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                               <QrCode className="w-4 h-4" />
                               <span>
                                 {creatingQr ? t('checkoutModal.qrCreatingTitle') : t('sellerSepay.payWithShopQrBtn')}
+                              </span>
+                            </button>
+                          )}
+                          {(store?.momo_available || store?.available_gateways?.momo) && selectedProduct.has_stock && (
+                            <button
+                              type="button"
+                              disabled={creatingMomo}
+                              onClick={handleCreateDirectMomo}
+                              className="w-full py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                            >
+                              <Smartphone className="w-4 h-4" />
+                              <span>
+                                {creatingMomo ? t('sellerMomo.momoCreatingBtn') : t('sellerMomo.payWithShopMomoBtn')}
                               </span>
                             </button>
                           )}

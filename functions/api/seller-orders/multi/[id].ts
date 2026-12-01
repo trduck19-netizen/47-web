@@ -1,7 +1,12 @@
 import { checkAndExpireSellerOrdersD1 } from '../../../services/d1_service';
-import { generateVietQrPayload } from '../../../services/marketplace_service';
+import { generateVietQrPayload, getMarketplaceConfig } from '../../../services/marketplace_service';
 import { authenticateCaller, authenticateAdmin } from '../../../services/auth_service';
 import { ensureSellerSepaySchema, SellerSepayConfigRow } from '../../../services/seller_sepay_service';
+import {
+  ensureSellerMomoSchema,
+  evaluateSellerMomoEligibility,
+  SellerMomoConfigRow,
+} from '../../../services/seller_momo_service';
 
 interface Env {
   DB: D1Database;
@@ -40,6 +45,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     await ensureSellerSepaySchema(env.DB);
+    await ensureSellerMomoSchema(env.DB);
     await checkAndExpireSellerOrdersD1(env.DB, orderId);
 
     const parentOrder = await env.DB.prepare(`
@@ -84,31 +90,52 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const rawChildren = childOrdersRes?.results || [];
     const sellerIds = Array.from(new Set(rawChildren.map((c: any) => String(c.seller_id)).filter(Boolean)));
+    const mConfig = await getMarketplaceConfig(env.DB);
     const sepayMap = new Map<string, SellerSepayConfigRow>();
+    const momoMap = new Map<string, SellerMomoConfigRow>();
     for (const sId of sellerIds) {
-      const cfg = await env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
-        .bind(sId)
-        .first<SellerSepayConfigRow>();
+      const [cfg, mCfg] = await Promise.all([
+        env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
+          .bind(sId)
+          .first<SellerSepayConfigRow>(),
+        env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
+          .bind(sId)
+          .first<SellerMomoConfigRow>(),
+      ]);
       if (cfg) sepayMap.set(sId, cfg);
+      if (mCfg) momoMap.set(sId, mCfg);
     }
 
-    // Gom nhóm theo seller_id để tái dựng đúng mã VietQR riêng từng shop
+    const hasPlatformVoucher = Boolean(parentOrder.platform_voucher_code) || Number(parentOrder.platform_discount_core || 0) > 0;
+
+    // Gom nhóm theo seller_id để tái dựng đúng mã VietQR & MoMo riêng từng shop
     const shopGroupsMap = new Map<string, any>();
     for (const co of rawChildren) {
       const cfg = sepayMap.get(String(co.seller_id));
+      const mCfg = momoMap.get(String(co.seller_id)) || null;
       const isDirectQr =
         co.payment_channel === 'DIRECT_SEPAY' &&
         Boolean(co.shop_qr_group_code) &&
         Boolean(cfg && Number(cfg.is_enabled) === 1 && Number(cfg.admin_locked) !== 1 && cfg.account_number);
+      const momoElig = hasPlatformVoucher
+        ? { eligible: false, reason: 'Đơn có Mã Sàn chỉ thanh toán qua Ví Core.' }
+        : evaluateSellerMomoEligibility({ momoConfig: mCfg, marketplaceConfig: mConfig });
 
       if (!shopGroupsMap.has(co.seller_id)) {
         const prefix = cfg?.payment_prefix || 'SHP';
         shopGroupsMap.set(co.seller_id, {
           seller_id: co.seller_id,
           seller_name: co.seller_name,
-          shop_qr_group_code: isDirectQr ? co.shop_qr_group_code : null,
+          shop_qr_group_code: (isDirectQr || momoElig.eligible) ? co.shop_qr_group_code : null,
           total_amount: 0,
           qr_allowed: isDirectQr,
+          momo_allowed: momoElig.eligible,
+          momo_ineligible_reason: momoElig.reason || null,
+          available_gateways: {
+            core: true,
+            sepay: isDirectQr,
+            momo: momoElig.eligible,
+          },
           bank_name: isDirectQr ? cfg?.bank_name || '' : '',
           account_number: isDirectQr ? cfg?.account_number || '' : '',
           bank_account: isDirectQr ? cfg?.account_holder || '' : '',

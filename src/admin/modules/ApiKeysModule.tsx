@@ -111,6 +111,7 @@ export type ApiKeyScope =
   | 'SUPPLIER_FULFILLMENT_MANAGE'
   | 'INTERSHOP_AFFILIATE_MANAGE'
   | 'SELLER_SEPAY_MANAGE'
+  | 'SELLER_GATEWAYS_MANAGE'
   | 'SELLER_MEDIA_MANAGE'
   | 'SELLER_VOUCHERS_MANAGE'
   | 'ADMIN_SELLER_VOUCHERS_MANAGE'
@@ -156,6 +157,17 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     badgeText: 'text-blue-500',
     badgeBorder: 'border-blue-500/20',
     icon: Send,
+  },
+  {
+    id: 'SELLER_GATEWAYS_MANAGE',
+    name: 'Cổng Thanh Toán Gian Hàng (SePay & MoMo Business API)',
+    category: 'Sàn TMĐT',
+    description: 'Quản trị thống nhất các cổng thanh toán trực tiếp từng Shop (/api/admin/seller-sepay/*, /api/admin/seller-momo/*): bật/tắt toàn sàn, cấu hình % phí MoMo ước tính, khóa/mở khóa cổng shop vi phạm và đối soát IPN.',
+    color: 'fuchsia',
+    badgeBg: 'bg-fuchsia-500/10',
+    badgeText: 'text-fuchsia-500',
+    badgeBorder: 'border-fuchsia-500/20',
+    icon: ShieldAlert,
   },
   {
     id: 'SELLER_SEPAY_MANAGE',

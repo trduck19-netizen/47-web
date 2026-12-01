@@ -234,6 +234,66 @@ function main() {
     if (!spoCols.has('platform_discount_core')) statementsToApply.push('ALTER TABLE seller_parent_orders ADD COLUMN platform_discount_core INTEGER NOT NULL DEFAULT 0;');
   }
 
+  // Migration 0066: Seller MoMo Gateway DDL
+  if (!tableSet.has('seller_momo_config')) {
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS seller_momo_config (
+      seller_id TEXT PRIMARY KEY,
+      shop_id TEXT NOT NULL,
+      partner_code TEXT NOT NULL DEFAULT '',
+      access_key_encrypted TEXT DEFAULT NULL,
+      access_key_prefix TEXT DEFAULT NULL,
+      secret_key_encrypted TEXT DEFAULT NULL,
+      secret_key_prefix TEXT DEFAULT NULL,
+      webhook_secret_hash TEXT DEFAULT NULL,
+      environment TEXT NOT NULL DEFAULT 'sandbox',
+      is_active INTEGER NOT NULL DEFAULT 0,
+      admin_locked INTEGER NOT NULL DEFAULT 0,
+      admin_lock_reason TEXT DEFAULT NULL,
+      connection_verified INTEGER NOT NULL DEFAULT 0,
+      last_verified_at TEXT DEFAULT NULL,
+      last_webhook_at TEXT DEFAULT NULL,
+      unauth_fail_count_1h INTEGER NOT NULL DEFAULT 0,
+      unauth_fail_window_started_at TEXT DEFAULT NULL,
+      fee_debt_core INTEGER NOT NULL DEFAULT 0,
+      total_orders INTEGER NOT NULL DEFAULT 0,
+      total_volume_vnd INTEGER NOT NULL DEFAULT 0,
+      total_fee_vnd INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`);
+  }
+  if (!tableSet.has('seller_momo_transactions')) {
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS seller_momo_transactions (
+      id TEXT PRIMARY KEY,
+      order_id TEXT DEFAULT NULL,
+      parent_order_id TEXT DEFAULT NULL,
+      shop_id TEXT NOT NULL,
+      buyer_member_id TEXT DEFAULT NULL,
+      amount_vnd INTEGER NOT NULL DEFAULT 0,
+      gateway_trans_id TEXT NOT NULL,
+      request_id TEXT DEFAULT NULL,
+      pay_type TEXT DEFAULT NULL,
+      gateway_fee_vnd INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      exception_code TEXT DEFAULT NULL,
+      raw_payload_hash TEXT DEFAULT NULL,
+      seller_resolution_note TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`);
+  }
+  statementsToApply.push(
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_smt_gateway_trans_id ON seller_momo_transactions(gateway_trans_id);',
+    'CREATE INDEX IF NOT EXISTS idx_smt_shop_time ON seller_momo_transactions(shop_id, created_at DESC);',
+    'CREATE INDEX IF NOT EXISTS idx_smt_order ON seller_momo_transactions(order_id);'
+  );
+  if (tableSet.has('seller_orders')) {
+    if (!soCols.has('gateway_fee_core')) statementsToApply.push('ALTER TABLE seller_orders ADD COLUMN gateway_fee_core INTEGER NOT NULL DEFAULT 0;');
+    if (!soCols.has('gateway_trans_id')) statementsToApply.push('ALTER TABLE seller_orders ADD COLUMN gateway_trans_id TEXT DEFAULT NULL;');
+  }
+  if (tableSet.has('seller_parent_orders')) {
+    if (!spoCols.has('gateway_fee_core')) statementsToApply.push('ALTER TABLE seller_parent_orders ADD COLUMN gateway_fee_core INTEGER NOT NULL DEFAULT 0;');
+  }
+
   if (!alreadyHas0065 && tableSet.has('seller_vouchers')) {
     statementsToApply.push(
       "UPDATE seller_vouchers SET admin_status = 'APPROVED', reviewed_at = COALESCE(reviewed_at, datetime('now')), reviewed_by = COALESCE(reviewed_by, 'migration_0065_grandfather') WHERE is_active = 1 AND reviewed_by IS NULL;"
@@ -249,6 +309,7 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0063_trust_reputation_system_v1');`);
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0064_storefront_holiday_themes_v1');`);
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0065_digital_voucher_ecosystem_v1');`);
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0066_seller_momo_v1');`);
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (immune to CLI quoting limits)
@@ -273,8 +334,11 @@ function main() {
       SELECT COUNT(*) AS total,
         MAX(CASE WHEN id = '0063_trust_reputation_system_v1' THEN 1 ELSE 0 END) AS has_0063,
         MAX(CASE WHEN id = '0064_storefront_holiday_themes_v1' THEN 1 ELSE 0 END) AS has_0064,
-        MAX(CASE WHEN id = '0065_digital_voucher_ecosystem_v1' THEN 1 ELSE 0 END) AS has_0065
+        MAX(CASE WHEN id = '0065_digital_voucher_ecosystem_v1' THEN 1 ELSE 0 END) AS has_0065,
+        MAX(CASE WHEN id = '0066_seller_momo_v1' THEN 1 ELSE 0 END) AS has_0066
       FROM schema_migrations;
+      SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
+      SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
     `,
   });
 
@@ -288,6 +352,9 @@ function main() {
   const has0063 = Number(verifyRes[6]?.results?.[0]?.has_0063 || 0) === 1;
   const has0064 = Number(verifyRes[6]?.results?.[0]?.has_0064 || 0) === 1;
   const has0065 = Number(verifyRes[6]?.results?.[0]?.has_0065 || 0) === 1;
+  const has0066 = Number(verifyRes[6]?.results?.[0]?.has_0066 || 0) === 1;
+  const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
+  const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
 
   const hasMemberTrustScore = postMemberCols.has('trust_score');
   const hasMemberTrustUpdatedAt = postMemberCols.has('trust_updated_at');
@@ -304,8 +371,9 @@ function main() {
   log(`PASS | members.trust_score=${hasMemberTrustScore} members.trust_updated_at=${hasMemberTrustUpdatedAt}`);
   log(`PASS | sellers.reputation_updated_at=${hasSellerRepUpdatedAt} sellers.holiday_cols=${hasSellerHolidayCols}`);
   log(`PASS | trust_score_logs=${hasTrustLogsTable} platform_voucher_ledger=${hasPlatformLedger} seller_voucher_redemptions=${hasSellerRedemptions}`);
+  log(`PASS | seller_momo_config=${hasSellerMomoConfig} seller_momo_transactions=${hasSellerMomoTx}`);
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066}`);
 
   if (
     !hasMemberTrustScore ||
@@ -315,10 +383,12 @@ function main() {
     !hasTrustLogsTable ||
     !hasPlatformLedger ||
     !hasSellerRedemptions ||
+    !hasSellerMomoConfig ||
+    !hasSellerMomoTx ||
     !hasSvModerationCols ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065))
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066))
   ) {
-    throw new Error('Post-migration verification failed: required 0063/0064/0065 columns/table/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0066 columns/table/record missing.');
   }
 
   if (logOutArg) {

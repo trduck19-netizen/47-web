@@ -1,7 +1,8 @@
-[D1-MIGRATE-VERIFY] Mode=REMOTE (Cloudflare API MCP) UTC=2026-12-01T13:57:05Z
-Database: 47webdanganh (f1c32d22-9ad3-41a7-93a4-e9025240c6b2)
-Applied Statements: 38
-PASS | schema_migrations total=65 has_0065=1
-PASS | tables_created=platform_voucher_ledger,seller_voucher_redemptions
-PASS | seller_vouchers columns=28 (grandfathered active pre-0065 SHOP30K -> APPROVED)
-PASS | legacy_vouchers soft_disabled=v_free_01,v_free_02,v_disc_01,v_disc_02 (is_active=0)
+[D1-MIGRATE-VERIFY] Mode=REMOTE_MCP_FALLBACK UTC=2026-12-01T16:53:16Z
+Account=9e6387498b4b3426ea4bd7656ff5142d DB=f1c32d22-9ad3-41a7-93a4-e9025240c6f2 (47webdanganh)
+Applied Migration: 0066_seller_momo_v1
+PASS | seller_momo_config=true seller_momo_transactions=true
+PASS | idx_smt_gateway_trans_id (UNIQUE)=true idx_smt_shop_time=true idx_smt_order=true
+PASS | seller_orders.gateway_fee_core=true seller_orders.gateway_trans_id=true
+PASS | seller_parent_orders.gateway_fee_core=true
+PASS | schema_migrations total=66 has_0065=1 has_0066=1

@@ -164,6 +164,7 @@ import * as sellerOrdersMultiApi from './api/seller-orders/multi';
 import * as sellerOrdersMultiIdApi from './api/seller-orders/multi/[id]';
 import * as sellerOrdersMultiPayCoreApi from './api/seller-orders/multi/[id]/pay-core';
 import * as sellerOrdersMultiVerifySepayApi from './api/seller-orders/multi/[id]/verify-sepay';
+import * as sellerOrdersMultiGatewayInitApi from './api/seller-orders/multi/[id]/gateway-init';
 import * as sellerSepayIndexApi from './api/seller/sepay/index';
 import * as sellerSepayRotateKeyApi from './api/seller/sepay/rotate-key';
 import * as sellerSepayTestConnApi from './api/seller/sepay/test-connection';
@@ -171,6 +172,12 @@ import * as sellerSepayTxApi from './api/seller/sepay/transactions';
 import * as sellerSepayPayDebtApi from './api/seller/sepay/pay-debt';
 import * as sellerSepayWebhookApi from './api/webhooks/sepay/seller/[sellerId]';
 import * as adminSellerSepayApi from './api/admin/seller-sepay/index';
+import * as sellerMomoIndexApi from './api/seller/momo/index';
+import * as sellerMomoRotateKeyApi from './api/seller/momo/rotate-key';
+import * as sellerMomoTestConnApi from './api/seller/momo/test-connection';
+import * as sellerMomoTxApi from './api/seller/momo/transactions';
+import * as sellerMomoWebhookApi from './api/webhooks/momo/seller/[sellerId]';
+import * as adminSellerMomoApi from './api/admin/seller-momo/index';
 import * as messagesRouter from './api/messages/_router';
 import * as sellerBillingApi from './api/seller/billing/index';
 import * as buyerBillingApi from './api/billing/index';
@@ -1343,6 +1350,16 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'OPTIONS') return await sellerSepayWebhookApi.onRequestOptions(context);
         if (method === 'GET') return await sellerSepayWebhookApi.onRequestGet(context);
         if (method === 'POST') return await sellerSepayWebhookApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      // 6a-momo. /api/webhooks/momo/seller/:sellerId (Per-Seller Direct MoMo IPN Webhook — MOMO_DIRECT)
+      const matchSellerMomoWebhook = pathname.match(/^\/api\/webhooks\/momo\/seller\/([^/]+)$/);
+      if (matchSellerMomoWebhook) {
+        context.params = { ...(context.params || {}), sellerId: matchSellerMomoWebhook[1] };
+        if (method === 'OPTIONS') return await sellerMomoWebhookApi.onRequestOptions(context);
+        if (method === 'GET') return await sellerMomoWebhookApi.onRequestGet(context);
+        if (method === 'POST') return await sellerMomoWebhookApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
 
@@ -2753,6 +2770,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return new Response('Method Not Allowed', { status: 405 });
       }
 
+      const matchSellerOrderMultiGatewayInit = pathname.match(/^\/api\/seller-orders\/multi\/([^/]+)\/gateway-init$/);
+      if (matchSellerOrderMultiGatewayInit) {
+        context.params = { ...(context.params || {}), id: matchSellerOrderMultiGatewayInit[1] };
+        if (method === 'OPTIONS') return await sellerOrdersMultiGatewayInitApi.onRequestOptions(context);
+        if (method === 'POST') return await sellerOrdersMultiGatewayInitApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
       const matchSellerOrderMultiId = pathname.match(/^\/api\/seller-orders\/multi\/([^/]+)$/);
       if (matchSellerOrderMultiId) {
         context.params = { ...(context.params || {}), id: matchSellerOrderMultiId[1] };
@@ -2830,6 +2855,49 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           .split('/')
           .filter(Boolean);
         return await adminSellerSepayApi.handleAdminSellerSepayRequest(context as any, segs);
+      }
+
+      // =========================================================================
+      // 20.11c. Seller Direct MoMo Gateway & Admin Oversight (/api/seller/momo/*, /api/admin/seller-momo/*)
+      // =========================================================================
+      if (pathname === '/api/seller/momo') {
+        if (method === 'OPTIONS') return await sellerMomoIndexApi.onRequestOptions(context);
+        if (method === 'GET') return await sellerMomoIndexApi.onRequestGet(context);
+        if (method === 'PUT') return await sellerMomoIndexApi.onRequestPut(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/seller/momo/rotate-key') {
+        if (method === 'OPTIONS') return await sellerMomoRotateKeyApi.onRequestOptions(context);
+        if (method === 'POST') return await sellerMomoRotateKeyApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/seller/momo/test-connection') {
+        if (method === 'OPTIONS') return await sellerMomoTestConnApi.onRequestOptions(context);
+        if (method === 'POST') return await sellerMomoTestConnApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      const matchSellerMomoResolve = pathname.match(/^\/api\/seller\/momo\/transactions\/([^/]+)\/resolve$/);
+      if (matchSellerMomoResolve) {
+        if (method === 'OPTIONS') return await sellerMomoTxApi.onRequestOptions(context);
+        if (method === 'POST') return await sellerMomoTxApi.handleResolveSellerMomoTx(context as any, matchSellerMomoResolve[1]);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/seller/momo/transactions') {
+        if (method === 'OPTIONS') return await sellerMomoTxApi.onRequestOptions(context);
+        if (method === 'GET') return await sellerMomoTxApi.onRequestGet(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/seller-momo' || pathname.startsWith('/api/admin/seller-momo/')) {
+        const segs = pathname
+          .replace(/^\/api\/admin\/seller-momo\/?/, '')
+          .split('/')
+          .filter(Boolean);
+        return await adminSellerMomoApi.handleAdminSellerMomoRequest(context as any, segs);
       }
 
       // Dynamic Platform Messaging Center (/api/messages/*, /api/seller/messages/*, /api/admin/messages/*)

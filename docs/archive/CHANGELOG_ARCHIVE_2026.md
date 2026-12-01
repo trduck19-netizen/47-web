@@ -1,4 +1,26 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 500)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 501)
+
+### 501. Sửa Nốt Đợt 5 Nhóm — Vòng 3 (`0f83887`): Chặn Bookmark Gọi `/api/games` Ở `/seller`, Song Ngữ Hóa `FloatingAnnouncement.tsx`, Đính Chính 4 Điểm + Bằng Chứng E2E SePay `429` & Đưa Báo Cáo Brand Vào Repo (29/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Xử lý triệt để 5 nhóm từ kiểm chứng độc lập trên commit `0f83887` theo kế hoạch Vòng 3 đã được duyệt (`ke_hoach_sua_not_5_nhom_vong3_0f83887_29_11.md`), xoay vòng `#481` sang `docs/archive/CHANGELOG_ARCHIVE_2026.md` để duy trì đúng 20 mục hiện hành (`#482–#501`).
+- **Giải pháp áp dụng (Solution)**:
+  1. *Nhóm 1 — Guard effect bookmark & rà soát `App.tsx` (`src/App.tsx`, `scripts/tests/test_seller_portal_standalone.ts`)*:
+     - Bổ sung `isSellerPortalPathname(window.location.pathname.toLowerCase())` ngay đầu `useEffect` `[bookmarks]` (`src/App.tsx:975-983`) để trên route `/seller` luôn `setBookmarkedGamesList([])` và không gọi `dataService.getBookmarkedGames(bookmarks)` → `/api/games?slugs=...` dù trình duyệt đã lưu bookmark. Khóa hồi quy tại `test_seller_portal_standalone.ts` (`40/40 PASS`).
+  2. *Nhóm 2 — Đính chính 4 điểm & Bằng chứng E2E SePay `429` (`scripts/tests/e2e_wrangler_sepay_429.mjs`, `package.json`, `docs/e2e_wrangler_sepay_429.log`, `CHANGELOG.md`, báo cáo)*:
+     - Thêm script chạy 1 lệnh `npm run test:e2e-wrangler-sepay` dựng `wrangler pages dev` + SQLite D1 cô lập kiểm chứng `401×10 -> 429 (Retry-After: 3600, RATE_LIMITED) -> rotate-key 200 -> 401/200` trên `dist/_worker.js`, lưu log thô tại `docs/e2e_wrangler_sepay_429.log` (`1.366` B).
+     - Đính chính lại `#500` kiểu chính xác `StoreAuthResult.member?: { id: string; username?: string; email?: string; role?: string; }` (`store_api_service.ts:53-58` & `:547-552`) và dung lượng thuần LF của `docs/tsc_full_check.log` (`252.439` B).
+  3. *Nhóm 3 — Ghi chú giới hạn thu hồi JWT (docs-only)*:
+     - Bổ sung đúng 1 dòng ghi chú chuẩn xác dưới Nhóm 5 trong mục `#500` về giới hạn token stateless 30 ngày trừ tài khoản `BANNED`.
+  4. *Nhóm 4 — Song ngữ hóa nhãn UI trong `src/components/FloatingAnnouncement.tsx` (`vi.json`, `en.json`, `scripts/check-hardcoded-i18n.cjs`)*:
+     - Thêm 13 khóa đối xứng nhóm `floatingAnnouncement.*` trong `vi.json` & `en.json`, chuyển toàn bộ nhãn UI cố định & fallback (modal giữa, top/bottom bar, thẻ góc nổi, spotlight) sang `t(...)` và đăng ký `FloatingAnnouncement.tsx` vào `IN_SCOPE_UI_FILES` (`36/36 PASSED`, `0` chuỗi cứng ở cả mặc định lẫn `--all`); giữ nguyên 100% nội dung động đọc từ D1 `wcg_admin_content_v4`.
+  5. *Nhóm 5 — Ảnh §3.4 & Báo cáo Brand trong Repo (`docs/browser_evidence/bf678b3-admin-brand-identity-1366x768.png`, `docs/bao_cao_doi_ten_san_dong_bo_nhan_hieu_28_11.md`)*:
+     - Lưu ảnh `bf678b3-admin-brand-identity-1366x768.png` (`237.908` B) vào `docs/browser_evidence/` và commit báo cáo brand đã bỏ hoàn toàn đường dẫn `C:/` / local URI vào `docs/bao_cao_doi_ten_san_dong_bo_nhan_hieu_28_11.md` (`18.846` B, giữ nguyên toàn bộ số liệu và câu Nhóm 3b).
+- **Kiểm thử & Đo lường thực tế**:
+  - `npm test` (`docs/test_full_check.log`, `9.343` B): **`354/354 PASS`** trên toàn bộ 9 bộ (`test:seller-portal`: `40/40 PASS`).
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.136` B): **`36/36 PASSED`** (`0` vi phạm); `--all` (`docs/check_hardcoded_i18n_all.log`, `488.899` B): `0` dòng lỗi trong `FloatingAnnouncement.tsx`.
+  - `npm run test:e2e-wrangler` (`docs/e2e_wrangler_10_images.log`, `1.451` B): **`26/26 PASS`**; `npm run test:e2e-wrangler-sepay` (`docs/e2e_wrangler_sepay_429.log`, `1.366` B): **`22/22 PASS`**.
+  - `tsc` (`docs/tsc_full_check.log`, `252.439` B pure LF): `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `full_tsc_exit=2` (`1.652` tổng lỗi, `TS6133 = 455`).
+  - `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): Pre `5/5` + Post `4/4 PASS`; `docs/rule10_scan.log` (`130` B): `TOTAL_VIOLATIONS=0`.
 
 ### 500. Khắc Phục Toàn Diện 5 Nhóm: Đính Chính Tài Liệu `0fe1469`, Rate Limit `429` SePay 1 Giờ, Dọn 3 Chuỗi Kế Thừa & Lỗi `tsc`, Bổ Sung 5 Tuyến PA1 Epoch, Tối Ưu Tải Lạnh `/seller#/affiliate` & Modal Xóa Webhook Song Ngữ (28/11/2026)
 - **Bối cảnh & Yêu cầu**:

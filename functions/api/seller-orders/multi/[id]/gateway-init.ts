@@ -1,0 +1,293 @@
+import { checkAndExpireSellerOrdersD1 } from '../../../../services/d1_service';
+import { getMarketplaceConfig } from '../../../../services/marketplace_service';
+import { verifyMemberAuth } from '../../../../services/mission_service';
+import { SellerGatewayConfigError } from '../../../../services/seller_gateway_shared';
+import {
+  SellerMomoConfigRow,
+  createMomoPaymentSession,
+  ensureSellerMomoSchema,
+  evaluateSellerMomoEligibility,
+} from '../../../../services/seller_momo_service';
+import {
+  SellerSepayConfigRow,
+  ensureSellerSepaySchema,
+  evaluateSellerQrEligibility,
+  generateShopQrGroupCode,
+} from '../../../../services/seller_sepay_service';
+
+interface Env {
+  DB: D1Database;
+  JWT_SECRET?: string;
+  MARKETPLACE_CODE_KEY?: string;
+}
+
+const CORS_HEADERS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
+
+export const onRequestOptions: PagesFunction = async () =>
+  new Response(null, { status: 204, headers: CORS_HEADERS });
+
+/**
+ * POST /api/seller-orders/multi/:id/gateway-init
+ * Khởi tạo phiên thanh toán cổng trực tiếp của từng Gian hàng (Đợt 1: MOMO).
+ * - Chặn tuyệt đối nếu đơn đã áp dụng Mã Sàn (chỉ chấp nhận tối đa 1 Mã Shop).
+ * - Khi MoMo lỗi kết nối hoặc bị khóa, trả về `fallback_methods` (`CORE`, `QR_SEPAY`) để khách không bị kẹt đơn.
+ */
+export const onRequestPost: PagesFunction<Env> = async (context) => {
+  const { params, request, env } = context;
+  const orderId = String(params?.id || '').trim();
+
+  try {
+    if (!orderId) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Thiếu mã đơn hàng.' }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    await ensureSellerSepaySchema(env.DB);
+    await ensureSellerMomoSchema(env.DB);
+    await checkAndExpireSellerOrdersD1(env.DB, orderId);
+
+    const auth = await verifyMemberAuth(request, env as any);
+    if (!auth.authorized || !auth.member) {
+      return new Response(
+        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập để tiếp tục thanh toán.' }),
+        { status: 401, headers: CORS_HEADERS }
+      );
+    }
+
+    const parentOrder = await env.DB.prepare(
+      'SELECT * FROM seller_parent_orders WHERE (id = ? OR parent_order_code = ?) AND deleted_at IS NULL LIMIT 1'
+    )
+      .bind(orderId, orderId)
+      .first<any>();
+
+    if (!parentOrder) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Không tìm thấy đơn hàng.' }),
+        { status: 404, headers: CORS_HEADERS }
+      );
+    }
+
+    if (parentOrder.buyer_member_id !== auth.member.id) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Bạn không có quyền khởi tạo thanh toán cho đơn hàng này.' }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
+    if (parentOrder.status === 'EXPIRED' || (parentOrder.expires_at && new Date(parentOrder.expires_at).getTime() <= Date.now())) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'ORDER_EXPIRED',
+          error: 'Đơn hàng đã quá hạn giữ chỗ 15 phút. Vui lòng tạo đơn hàng mới.',
+        }),
+        { status: 410, headers: CORS_HEADERS }
+      );
+    }
+
+    if (parentOrder.platform_voucher_code || Number(parentOrder.platform_discount_core || 0) > 0) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'DIRECT_GATEWAY_PLATFORM_VOUCHER_NOT_ALLOWED',
+          error: 'Cổng thanh toán MoMo trực tiếp gian hàng chỉ hỗ trợ Mã Gian Hàng (Shop), không áp dụng kèm Mã Sàn. Vui lòng dùng Ví Core.',
+          fallback_methods: ['CORE'],
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const body = (await request.json().catch(() => ({}))) as any;
+    const gateway = String(body.gateway || 'MOMO').toUpperCase().trim();
+    const targetSellerId = String(body.seller_id || '').trim();
+
+    if (gateway !== 'MOMO') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'UNSUPPORTED_GATEWAY',
+          error: `Cổng thanh toán "${gateway}" chưa kích hoạt ở phiên bản hiện tại (chỉ hỗ trợ MOMO).`,
+          fallback_methods: ['CORE', 'QR_SEPAY'],
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const pendingRes = await env.DB.prepare(`
+      SELECT so.*, s.name AS seller_name, s.owner_member_id
+      FROM seller_orders so
+      LEFT JOIN sellers s ON s.id = so.seller_id
+      WHERE so.parent_order_id = ?
+        AND so.status = 'PENDING_PAYMENT'
+        AND so.deleted_at IS NULL
+        ${targetSellerId ? 'AND so.seller_id = ?' : ''}
+      ORDER BY so.created_at ASC
+    `)
+      .bind(...(targetSellerId ? [parentOrder.id, targetSellerId] : [parentOrder.id]))
+      .all<any>();
+
+    const pendingChildren = pendingRes?.results || [];
+    if (pendingChildren.length === 0) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'NO_PENDING_SHOP_ITEMS',
+          error: 'Nhóm đơn hàng này đã hoàn tất thanh toán hoặc không còn món chờ xử lý.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const distinctSellers = Array.from(new Set(pendingChildren.map((c: any) => String(c.seller_id))));
+    if (distinctSellers.length > 1) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SELLER_ID_REQUIRED',
+          error: 'Đơn hàng gồm nhiều gian hàng; vui lòng chỉ định seller_id cho nhóm muốn thanh toán MoMo.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const sellerId = distinctSellers[0];
+    const [momoCfg, sepayCfg, mConfig] = await Promise.all([
+      env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
+        .bind(sellerId)
+        .first<SellerMomoConfigRow>(),
+      env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
+        .bind(sellerId)
+        .first<SellerSepayConfigRow>(),
+      getMarketplaceConfig(env.DB),
+    ]);
+
+    const fallbackMethods: Array<'CORE' | 'QR_SEPAY'> = ['CORE'];
+    if (evaluateSellerQrEligibility({ sepayConfig: sepayCfg || null, marketplaceConfig: mConfig }).eligible) {
+      fallbackMethods.push('QR_SEPAY');
+    }
+
+    const momoElig = evaluateSellerMomoEligibility({
+      momoConfig: momoCfg || null,
+      marketplaceConfig: mConfig,
+    });
+
+    if (!momoElig.eligible || !momoCfg) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'MOMO_INELIGIBLE',
+          error: momoElig.reason || 'Gian hàng chưa bật cổng MoMo trực tiếp.',
+          fallback_methods: fallbackMethods,
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const totalAmountVnd = pendingChildren.reduce(
+      (sum: number, c: any) => sum + Math.max(0, Math.round(Number(c.price_core || 0))),
+      0
+    );
+
+    if (totalAmountVnd < 1000) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'MOMO_MIN_AMOUNT',
+          error: 'MoMo yêu cầu giá trị giao dịch tối thiểu 1.000đ. Vui lòng chọn Ví Core cho đơn giá trị nhỏ.',
+          fallback_methods: fallbackMethods,
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const groupRef = String(
+      pendingChildren.find((c: any) => c.shop_qr_group_code)?.shop_qr_group_code ||
+        generateShopQrGroupCode(Date.now())
+    )
+      .trim()
+      .toUpperCase();
+
+    const nowIso = new Date().toISOString();
+    await env.DB.prepare(`
+      UPDATE seller_orders
+      SET shop_qr_group_code = ?,
+          payment_method = 'MOMO_DIRECT',
+          payment_channel = 'DIRECT_MOMO',
+          updated_at = ?
+      WHERE parent_order_id = ? AND seller_id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
+    `)
+      .bind(groupRef, nowIso, parentOrder.id, sellerId)
+      .run();
+
+    const origin = new URL(request.url).origin;
+    const rawRedirect = typeof body.redirect_url === 'string' && body.redirect_url.startsWith(origin)
+      ? body.redirect_url
+      : `${origin}/?gateway_return=momo&order_id=${encodeURIComponent(parentOrder.id)}&seller_id=${encodeURIComponent(sellerId)}`;
+    const ipnUrl = `${origin}/api/webhooks/momo/seller/${encodeURIComponent(sellerId)}`;
+    const sellerName = String(pendingChildren[0]?.seller_name || 'Gian hang Universal Mall').slice(0, 48);
+
+    const session = await createMomoPaymentSession({
+      cfg: momoCfg,
+      secretKeyMaster: env.MARKETPLACE_CODE_KEY,
+      orderId: groupRef,
+      amountVnd: totalAmountVnd,
+      orderInfo: `Thanh toan don ${groupRef} - ${sellerName}`,
+      redirectUrl: rawRedirect,
+      ipnUrl,
+      extraData: btoa(JSON.stringify({ parent_order_id: parentOrder.id, seller_id: sellerId })),
+    });
+
+    if (!session.success || !session.payUrl) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'MOMO_GATEWAY_UNAVAILABLE',
+          error: session.message || 'Cổng MoMo hiện không phản hồi. Bạn có thể chuyển sang Ví Core hoặc QR SePay.',
+          result_code: session.resultCode,
+          fallback_methods: fallbackMethods,
+          order_ref: groupRef,
+        }),
+        { status: 502, headers: CORS_HEADERS }
+      );
+    }
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        gateway: 'MOMO',
+        seller_id: sellerId,
+        order_ref: groupRef,
+        parent_order_id: parentOrder.id,
+        amount_vnd: totalAmountVnd,
+        pay_url: session.payUrl,
+        qr_code_url: session.qrCodeUrl || null,
+        deeplink: session.deeplink || null,
+        request_id: session.requestId || null,
+        fallback_methods: fallbackMethods,
+      }),
+      { status: 200, headers: CORS_HEADERS }
+    );
+  } catch (err: any) {
+    if (err instanceof SellerGatewayConfigError) {
+      return new Response(
+        JSON.stringify({ success: false, code: err.code, error: err.message }),
+        { status: err.httpStatus || 500, headers: CORS_HEADERS }
+      );
+    }
+    return new Response(
+      JSON.stringify({
+        success: false,
+        error: err?.message || 'Lỗi khởi tạo phiên thanh toán MoMo.',
+        fallback_methods: ['CORE', 'QR_SEPAY'],
+      }),
+      { status: 500, headers: CORS_HEADERS }
+    );
+  }
+};

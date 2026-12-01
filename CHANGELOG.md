@@ -7,6 +7,29 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-12-01]
 
+### 521. Đợt 1 Hệ Thống 3 Cổng Thanh Toán Gian Hàng: Tích Hợp Cổng MoMo Business Trực Tiếp (`MOMO_DIRECT`, API v2 HMAC-SHA256, Phí Shop Chịu, Rule 10.2 AES-256-GCM, Giao Diện Gom Cổng & Migration `0066`) (01/12/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Triển khai hoàn chỉnh **Đợt 1 (MoMo Business)** theo kế hoạch đã duyệt (`ke_hoach_them_3_cong_thanh_toan_momo_zalopay_vnpay.md`): cho phép mỗi gian hàng tự cấu hình Partner Code, Access Key & Secret Key nhận tiền thẳng về tài khoản MoMo Merchant của Shop (Zero Platform Custody — Sàn thu `0%` hoa hồng, Shop chịu phí cổng MoMo ước tính mặc định `1.5%`), gom chung trong mục **Cổng Thanh Toán Gian Hàng** (SePay VietQR | MoMo Business | ZaloPay/VNPay sắp mở), bắt buộc Migrate D1 `0066` trước khi deploy.
+- **Giải pháp áp dụng (Solution)**:
+  1. *CSDL `0066_seller_momo_v1` & Engine Chung (`functions/services/d1_service.ts`, `scripts/verify-and-apply-d1-migrations.mjs`, `marketplace_service.ts`, `seller_gateway_shared.ts`, `seller_momo_service.ts`)*:
+     - Tạo bảng `seller_momo_config`, `seller_momo_transactions` (gồm `UNIQUE INDEX idx_smt_gateway_trans_id` chống xử lý trùng IPN, `idx_smt_shop_time`, `idx_smt_order`), bổ sung `gateway_fee_core`, `gateway_trans_id` trên `seller_orders` và `gateway_fee_core` trên `seller_parent_orders`.
+     - Xây dựng `seller_gateway_shared.ts` mã hóa Fail-Closed AES-256-GCM (`MARKETPLACE_CODE_KEY`, prefix `enc_gw_v1:`, HTTP `500` nếu thiếu khóa >= 16 ký tự), hàm băm SHA-256, giới hạn rate limit `10` lần sai chữ ký/1 giờ → HTTP `429` (`Retry-After: 3600`), và bộ tất toán nguyên tử `settleDirectGatewayOrders` (giao mã số `0s`, hàng vật lý `PROCESSING` `168h`, Affiliate 3 bên, `0` Core đúc vào ví sàn).
+     - Xây dựng `seller_momo_service.ts` chuẩn MoMo API v2 (`captureWallet` + IPN HMAC-SHA256 canonical), khớp đúng tiền sau Shop Voucher (chặn Mã Sàn), tính `gateway_fee_vnd` từ payload hoặc `momo_estimated_fee_pct`.
+  2. *API Webhook, Quản Lý Gian Hàng, Admin Oversight & Checkout (`webhooks/momo/seller/[sellerId].ts`, `seller/momo/*`, `admin/seller-momo/index.ts`, `seller-orders/multi.ts`, `multi/[id].ts`, `multi/[id]/gateway-init.ts`, `stores/[slug]/index.ts`, `_worker.ts`, `mission_service.ts`, `ApiKeysModule.tsx`)*:
+     - Webhook `GET/POST /api/webhooks/momo/seller/:sellerId` kiểm tra `admin_locked` (`403`), rate limit (`429`), chữ ký HMAC-SHA256 (`401`), `partnerCode`, quá hạn 15 phút (`EXPIRED_PAYMENT`), sai số tiền (`UNDERPAID`/`AMOUNT_MISMATCH`), idempotency `gateway_trans_id`.
+     - Seller API `GET/PUT /api/seller/momo`, `POST /test-connection`, `POST /rotate-key` (chỉ hiển thị 1 lần và chỉ lưu `webhook_secret_hash`), `GET /transactions`; Admin API `GET /api/admin/seller-momo`, `PUT /policy`, `POST /:sellerId/lock` (trừ `-15` điểm Uy tín idempotent). Đăng ký scope Rule 8 **`SELLER_GATEWAYS_MANAGE`** (giữ tương thích ngược `SELLER_SEPAY_MANAGE`).
+     - `POST /api/seller-orders/multi/:id/gateway-init` chặn tuyệt đối đơn có `platform_voucher_code` (fallback `CORE`/`QR_SEPAY`), trả `pay_url`/`qr_code_url` hoặc mã `fallback_methods` khi cổng lỗi; gắn `momo_available` / `available_gateways` vào `/api/stores/:slug` & `/api/seller-orders/multi*`.
+  3. *Giao Diện Song Ngữ VI/EN Gom Cổng (`SellerSepayManager.tsx`, `SellerMomoPanel.tsx`, `SellerSepayGatewayModule.tsx`, `AdminMomoGatewayPanel.tsx` lazy-load, `PublicStoreView.tsx`, `CartDrawerModal.tsx`, `AdminTopbar.tsx`, `AdminApp.tsx`, `vi.json`, `en.json`)*:
+     - Gom sub-tab thống nhất tại Admin & Seller Portal với độ tương phản rõ nét, giữ trạng thái tab đang chọn, tất cả bảng áp dụng Rule 9 `table-fixed w-full` (`0px` tràn ngang). Web Khách chỉ hiển thị nút **Thanh Toán Ví MoMo Shop** tại gian hàng có bật MoMo và hỗ trợ chuyển dự phòng `CORE`/`QR_SEPAY` + auto-poll `?gateway_return=momo`.
+- **Kiểm thử, Migration & Đo lường thực tế (trích xuất trực tiếp từ `docs/*.log`)**:
+  - **Remote D1 Migration `0066` (trước deploy, `docs/d1_migration_verify.log`, `539` B)**: xác minh trên `47webdanganh` tạo đủ `seller_momo_config`, `seller_momo_transactions`, các index + cột `gateway_fee_core`/`gateway_trans_id`, `schema_migrations` (`total=66, has_0065=1, has_0066=1`).
+  - `npm test` (`docs/test_full_check.log`, `27.918` B): **`exit 0` — 17/17 suite PASS** (gồm `test:momo-p1` **`36/36 checks passed`**, `docs/momo_p1_test.log`, `2.634` B).
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.672` B): **`48/48` file PASS** (`0` chuỗi Việt ghi cứng).
+  - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B): **`TOTAL_VIOLATIONS=0`, `RULE10_DONE`**.
+  - `tsc` (`docs/tsc_full_check.log`, `241.023` B): `tsconfig.homepage.json` `exit=0`; `tsconfig.json` `1.646` lỗi baseline (**`0` lỗi mới** ở các file Đợt 1 MoMo).
+  - `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): Pre `5/5` + Post `4/4 PASS` (`AdminApp 571.28 KB`, `dist/_worker.js 7.58 MB`, `dist/ 70.28 MB`).
+  - **Kiểm thử trực quan Chromium (`http://127.0.0.1:8796`, `1366×768` VI & EN)**: Seller lưu MoMo Sandbox (che prefix `ak_vis••••••••0011`) + kiểm tra ký HMAC -> Khách thấy nút MoMo ở `/gian-hang/momo-visual-shop` & không thấy ở `/gian-hang/no-momo-shop` -> đơn hàng + IPN MoMo ký HMAC-SHA256 tất toán `PAID` giao mã `0s` + ghi phí `1.500đ` -> Admin `MoMo Gian Hàng` thấy đủ `100.000đ` / `1.500đ` & khóa/mở khóa khẩn cấp; `0px` tràn ngang, `0` ảnh vỡ, `0` lỗi JS console; `8` ảnh WebP (`37.1–47.3 KB`) & log máy Anti lưu tại [`docs/visual_evidence/momo_phase1/`](docs/visual_evidence/momo_phase1/antigravity_visual_check.log).
+
 ### 520. Đợt 2 Hệ Thống Mã Giảm Giá 2 Tầng: Mã Shop `seller_vouchers`, Kiểm Duyệt Bắt Buộc Admin `PENDING -> APPROVED`, Seller Studio 5 Chế Độ Số, Tab 2 Kho Mã Web Khách & Gộp Mã Ví Core / Chỉ Mã Shop QR SePay (01/12/2026)
 - **Bối cảnh & Yêu cầu**:
   - Hoàn tất **Đợt 2** của kế hoạch đã duyệt (`ke_hoach_he_thong_ma_giam_gia_san_pham_so.md` v3): toàn bộ Mã Gian Hàng (`seller_vouchers`) tạo mới/sửa lõi phải qua Admin duyệt (`PENDING -> APPROVED | REJECTED | SUSPENDED`), Seller Studio 5 chế độ chuyên sản phẩm số (`Standard`, `Flash Drop`, `Khách mới`, `Combo SL >= 2`, `Mã Ẩn VIP >= 6 ký tự`), Tab 2 Web Khách công khai mã đã duyệt kèm nút vào shop, tách kênh thanh toán (**Ví Core**: gộp tối đa 1 Mã Shop/shop + 1 Mã Sàn; **QR SePay**: chỉ tối đa 1 Mã Shop, không trừ Mã Sàn), và áp dụng **Migration `0065`** lên D1 production trước khi deploy.
@@ -361,26 +384,4 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
      - Dùng `git mv` đổi tên tệp ảnh (`237.908` B, kích thước PNG thật `1024×576`) từ `bf678b3-admin-brand-identity-1366x768.png` sang `bf678b3-admin-brand-identity-1024x576.png`, đồng thời sửa tham chiếu tại dòng `94` của `docs/bao_cao_doi_ten_san_dong_bo_nhan_hieu_28_11.md` (`0` chuỗi `1366x768` còn sót cho ảnh này).
 - **Kiểm thử & Đo lường thực tế**:
   - `npm test` (`docs/test_full_check.log`, `9.343` B): **`354/354 PASS`**; `npm run check:i18n` (`docs/i18n_full_check.log`, `2.136` B): **`36/36 PASSED`**; `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **Pre `5/5` + Post `4/4 PASS`**.
-
-### 501. Sửa Nốt Đợt 5 Nhóm — Vòng 3 (`0f83887`): Chặn Bookmark Gọi `/api/games` Ở `/seller`, Song Ngữ Hóa `FloatingAnnouncement.tsx`, Đính Chính 4 Điểm + Bằng Chứng E2E SePay `429` & Đưa Báo Cáo Brand Vào Repo (29/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Xử lý triệt để 5 nhóm từ kiểm chứng độc lập trên commit `0f83887` theo kế hoạch Vòng 3 đã được duyệt (`ke_hoach_sua_not_5_nhom_vong3_0f83887_29_11.md`), xoay vòng `#481` sang `docs/archive/CHANGELOG_ARCHIVE_2026.md` để duy trì đúng 20 mục hiện hành (`#482–#501`).
-- **Giải pháp áp dụng (Solution)**:
-  1. *Nhóm 1 — Guard effect bookmark & rà soát `App.tsx` (`src/App.tsx`, `scripts/tests/test_seller_portal_standalone.ts`)*:
-     - Bổ sung `isSellerPortalPathname(window.location.pathname.toLowerCase())` ngay đầu `useEffect` `[bookmarks]` (`src/App.tsx:975-983`) để trên route `/seller` luôn `setBookmarkedGamesList([])` và không gọi `dataService.getBookmarkedGames(bookmarks)` → `/api/games?slugs=...` dù trình duyệt đã lưu bookmark. Khóa hồi quy tại `test_seller_portal_standalone.ts` (`40/40 PASS`).
-  2. *Nhóm 2 — Đính chính 4 điểm & Bằng chứng E2E SePay `429` (`scripts/tests/e2e_wrangler_sepay_429.mjs`, `package.json`, `docs/e2e_wrangler_sepay_429.log`, `CHANGELOG.md`, báo cáo)*:
-     - Thêm script chạy 1 lệnh `npm run test:e2e-wrangler-sepay` dựng `wrangler pages dev` + SQLite D1 cô lập kiểm chứng `401×10 -> 429 (Retry-After: 3600, RATE_LIMITED) -> rotate-key 200 -> 401/200` trên `dist/_worker.js`, lưu log thô tại `docs/e2e_wrangler_sepay_429.log` (`1.366` B).
-     - Đính chính lại `#500` kiểu chính xác `StoreAuthResult.member?: { id: string; username?: string; email?: string; role?: string; }` (`store_api_service.ts:53-58` & `:547-552`) và dung lượng thuần LF của `docs/tsc_full_check.log` (`252.439` B).
-  3. *Nhóm 3 — Ghi chú giới hạn thu hồi JWT (docs-only)*:
-     - Bổ sung đúng 1 dòng ghi chú chuẩn xác dưới Nhóm 5 trong mục `#500` về giới hạn token stateless 30 ngày trừ tài khoản `BANNED`.
-  4. *Nhóm 4 — Song ngữ hóa nhãn UI trong `src/components/FloatingAnnouncement.tsx` (`vi.json`, `en.json`, `scripts/check-hardcoded-i18n.cjs`)*:
-     - Thêm 13 khóa đối xứng nhóm `floatingAnnouncement.*` trong `vi.json` & `en.json`, chuyển toàn bộ nhãn UI cố định & fallback (modal giữa, top/bottom bar, thẻ góc nổi, spotlight) sang `t(...)` và đăng ký `FloatingAnnouncement.tsx` vào `IN_SCOPE_UI_FILES` (`36/36 PASSED`, `0` chuỗi cứng ở cả mặc định lẫn `--all`); giữ nguyên 100% nội dung động đọc từ D1 `wcg_admin_content_v4`.
-  5. *Nhóm 5 — Ảnh §3.4 & Báo cáo Brand trong Repo (`docs/browser_evidence/bf678b3-admin-brand-identity-1366x768.png`, `docs/bao_cao_doi_ten_san_dong_bo_nhan_hieu_28_11.md`)*:
-     - Lưu ảnh `bf678b3-admin-brand-identity-1366x768.png` (`237.908` B) vào `docs/browser_evidence/` và commit báo cáo brand đã bỏ hoàn toàn đường dẫn `C:/` / local URI vào `docs/bao_cao_doi_ten_san_dong_bo_nhan_hieu_28_11.md` (`18.846` B, giữ nguyên toàn bộ số liệu và câu Nhóm 3b).
-- **Kiểm thử & Đo lường thực tế**:
-  - `npm test` (`docs/test_full_check.log`, `9.343` B): **`354/354 PASS`** trên toàn bộ 9 bộ (`test:seller-portal`: `40/40 PASS`).
-  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.136` B): **`36/36 PASSED`** (`0` vi phạm); `--all` (`docs/check_hardcoded_i18n_all.log`, `488.899` B): `0` dòng lỗi trong `FloatingAnnouncement.tsx`.
-  - `npm run test:e2e-wrangler` (`docs/e2e_wrangler_10_images.log`, `1.451` B): **`26/26 PASS`**; `npm run test:e2e-wrangler-sepay` (`docs/e2e_wrangler_sepay_429.log`, `1.366` B): **`22/22 PASS`**.
-  - `tsc` (`docs/tsc_full_check.log`, `252.439` B pure LF): `homepage_exit=0` (`HOMEPAGE_TSC_OK`), `full_tsc_exit=2` (`1.652` tổng lỗi, `TS6133 = 455`).
-  - `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): Pre `5/5` + Post `4/4 PASS`; `docs/rule10_scan.log` (`130` B): `TOTAL_VIOLATIONS=0`.
 

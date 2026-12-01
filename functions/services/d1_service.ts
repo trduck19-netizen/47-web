@@ -4783,6 +4783,68 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0065_digital_voucher_ecosystem_v1 error]', err?.message);
   }
 
+  // Migration 0066: Cổng thanh toán trực tiếp MoMo riêng từng gian hàng (0066_seller_momo_v1)
+  try {
+    if (!appliedMigSet.has('0066_seller_momo_v1')) {
+      const mig66Stmts = [
+        `CREATE TABLE IF NOT EXISTS seller_momo_config (
+          seller_id TEXT PRIMARY KEY,
+          shop_id TEXT NOT NULL,
+          partner_code TEXT NOT NULL DEFAULT '',
+          access_key_encrypted TEXT DEFAULT NULL,
+          access_key_prefix TEXT DEFAULT NULL,
+          secret_key_encrypted TEXT DEFAULT NULL,
+          secret_key_prefix TEXT DEFAULT NULL,
+          webhook_secret_hash TEXT DEFAULT NULL,
+          environment TEXT NOT NULL DEFAULT 'sandbox',
+          is_active INTEGER NOT NULL DEFAULT 0,
+          admin_locked INTEGER NOT NULL DEFAULT 0,
+          admin_lock_reason TEXT DEFAULT NULL,
+          connection_verified INTEGER NOT NULL DEFAULT 0,
+          last_verified_at TEXT DEFAULT NULL,
+          last_webhook_at TEXT DEFAULT NULL,
+          unauth_fail_count_1h INTEGER NOT NULL DEFAULT 0,
+          unauth_fail_window_started_at TEXT DEFAULT NULL,
+          fee_debt_core INTEGER NOT NULL DEFAULT 0,
+          total_orders INTEGER NOT NULL DEFAULT 0,
+          total_volume_vnd INTEGER NOT NULL DEFAULT 0,
+          total_fee_vnd INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        `CREATE TABLE IF NOT EXISTS seller_momo_transactions (
+          id TEXT PRIMARY KEY,
+          order_id TEXT DEFAULT NULL,
+          parent_order_id TEXT DEFAULT NULL,
+          shop_id TEXT NOT NULL,
+          buyer_member_id TEXT DEFAULT NULL,
+          amount_vnd INTEGER NOT NULL DEFAULT 0,
+          gateway_trans_id TEXT NOT NULL,
+          request_id TEXT DEFAULT NULL,
+          pay_type TEXT DEFAULT NULL,
+          gateway_fee_vnd INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'PENDING',
+          exception_code TEXT DEFAULT NULL,
+          raw_payload_hash TEXT DEFAULT NULL,
+          seller_resolution_note TEXT DEFAULT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_smt_gateway_trans_id ON seller_momo_transactions(gateway_trans_id);',
+        'CREATE INDEX IF NOT EXISTS idx_smt_shop_time ON seller_momo_transactions(shop_id, created_at DESC);',
+        'CREATE INDEX IF NOT EXISTS idx_smt_order ON seller_momo_transactions(order_id);',
+        'ALTER TABLE seller_orders ADD COLUMN gateway_fee_core INTEGER NOT NULL DEFAULT 0;',
+        'ALTER TABLE seller_orders ADD COLUMN gateway_trans_id TEXT DEFAULT NULL;',
+        'ALTER TABLE seller_parent_orders ADD COLUMN gateway_fee_core INTEGER NOT NULL DEFAULT 0;',
+      ];
+      for (const sql of mig66Stmts) {
+        await db.prepare(sql).run().catch(() => {});
+      }
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0066_seller_momo_v1');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0066_seller_momo_v1 error]', err?.message);
+  }
+
   if (
     appliedMigSet.has('core_subschemas_v1') &&
     appliedMigSet.has('0054_seller_storefront_branding_v1') &&

@@ -5,6 +5,7 @@ import {
   resolveEffectiveStorefrontPresetId,
 } from '../../../services/marketplace_service';
 import { ensureSellerSepaySchema, evaluateSellerQrEligibility, SellerSepayConfigRow } from '../../../services/seller_sepay_service';
+import { ensureSellerMomoSchema, evaluateSellerMomoEligibility, SellerMomoConfigRow } from '../../../services/seller_momo_service';
 import { getTrustTierInfo, SELLER_INITIAL_REPUTATION } from '../../../services/trust_service';
 import { getVoucherPolicy } from '../../../services/voucher_helper';
 import { isHolidayPresetId } from '../../../../src/components/seller/storefrontThemes';
@@ -63,7 +64,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     await ensureSellerSepaySchema(env.DB);
-    const [availableProdCount, totalProdCount, completedOrdersCount, sepayCfg, mConfig, vouchersRes, voucherPolicy] = await Promise.all([
+    await ensureSellerMomoSchema(env.DB);
+    const [availableProdCount, totalProdCount, completedOrdersCount, sepayCfg, momoCfg, mConfig, vouchersRes, voucherPolicy] = await Promise.all([
       env.DB.prepare(`
         SELECT COUNT(DISTINCT sp.id) as count
         FROM seller_products sp
@@ -95,6 +97,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
         .bind(seller.id)
         .first<SellerSepayConfigRow>()
+        .catch(() => null),
+      env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
+        .bind(seller.id)
+        .first<SellerMomoConfigRow>()
         .catch(() => null),
       getMarketplaceConfig(env.DB),
       env.DB.prepare(`
@@ -129,6 +135,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const hasAvailableProducts = (availableProdCount?.count || 0) > 0;
     const qrEligibility = evaluateSellerQrEligibility({
       sepayConfig: sepayCfg || null,
+      marketplaceConfig: mConfig,
+    });
+    const momoEligibility = evaluateSellerMomoEligibility({
+      momoConfig: momoCfg || null,
       marketplaceConfig: mConfig,
     });
     const adminHolidayGate = evaluateAdminHolidayGate(mConfig);
@@ -179,6 +189,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           completed_orders_count: Number(completedOrdersCount?.count || 0),
           has_available_products: hasAvailableProducts,
           sepay_qr_available: qrEligibility.eligible,
+          momo_available: momoEligibility.eligible,
+          available_gateways: {
+            core: true,
+            sepay: qrEligibility.eligible,
+            momo: momoEligibility.eligible,
+          },
           created_at: seller.created_at,
         },
       }),

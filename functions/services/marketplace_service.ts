@@ -279,6 +279,9 @@ export interface MarketplaceConfig {
   holiday_active_from: string; // ISO datetime hoặc ''
   holiday_active_until: string; // ISO datetime hoặc ''
   holiday_allowed_presets: string[]; // Danh sách mã lễ hội được phép dùng
+  // Cổng MoMo riêng từng Gian hàng (MOMO_DIRECT — mặc định 0% phí Sàn, phí cổng ước tính do Shop chịu)
+  direct_momo_global_enabled: boolean;
+  momo_estimated_fee_pct: number;
 }
 
 export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
@@ -312,6 +315,8 @@ export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
   holiday_active_from: '',
   holiday_active_until: '',
   holiday_allowed_presets: [...HOLIDAY_PRESET_IDS],
+  direct_momo_global_enabled: true,
+  momo_estimated_fee_pct: 1.5,
 };
 
 // Interface các thực thể Giai đoạn 2
@@ -321,7 +326,7 @@ export interface SellerParentOrderRecord {
   buyer_member_id: string;
   buyer_email?: string;
   total_amount: number;
-  payment_method: 'CORE' | 'QR_SEPAY';
+  payment_method: 'CORE' | 'QR_SEPAY' | 'MOMO_DIRECT' | 'ZALOPAY_DIRECT' | 'VNPAY_DIRECT';
   status: 'PENDING_PAYMENT' | 'PARTIALLY_PAID' | 'PAID' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED';
   expires_at: string;
   created_at: string;
@@ -475,6 +480,12 @@ export async function getMarketplaceConfig(db: D1Database): Promise<MarketplaceC
         holiday_allowed_presets: Array.isArray(parsed.holiday_allowed_presets)
           ? parsed.holiday_allowed_presets.filter((p: any) => isHolidayPresetId(String(p)))
           : [...DEFAULT_MARKETPLACE_CONFIG.holiday_allowed_presets],
+        direct_momo_global_enabled: typeof parsed.direct_momo_global_enabled === 'boolean'
+          ? parsed.direct_momo_global_enabled
+          : DEFAULT_MARKETPLACE_CONFIG.direct_momo_global_enabled,
+        momo_estimated_fee_pct: parsed.momo_estimated_fee_pct !== undefined && Number.isFinite(Number(parsed.momo_estimated_fee_pct))
+          ? Math.min(20, Math.max(0, Number(parsed.momo_estimated_fee_pct)))
+          : DEFAULT_MARKETPLACE_CONFIG.momo_estimated_fee_pct,
       };
     }
   } catch (err) {

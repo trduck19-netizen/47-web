@@ -1,0 +1,296 @@
+import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
+import { logAdminAudit } from '../../../services/d1_service';
+import { getMarketplaceConfig } from '../../../services/marketplace_service';
+import { verifyAdminAuth } from '../../../services/mission_service';
+import { ensureSellerMomoSchema } from '../../../services/seller_momo_service';
+import { applyTrustScoreChange, logTrustHookFailure } from '../../../services/trust_service';
+
+interface Env {
+  DB: D1Database;
+  JWT_SECRET?: string;
+  ADMIN_SYNC_SECRET?: string;
+}
+
+const CORS_HEADERS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key',
+};
+
+export const onRequestOptions: PagesFunction = async () =>
+  new Response(null, { status: 204, headers: CORS_HEADERS });
+
+/**
+ * Router Quản trị Cổng MoMo Gian Hàng (/api/admin/seller-momo/*)
+ * - GET /api/admin/seller-momo: KPI + chính sách + danh sách shop đã cấu hình (che bí mật) + giao dịch
+ * - PUT /api/admin/seller-momo/policy: Bật/tắt toàn sàn & cập nhật % phí MoMo ước tính
+ * - POST /api/admin/seller-momo/:sellerId/lock: Khóa/Mở khóa khẩn cấp cổng MoMo của 1 shop
+ */
+export async function handleAdminSellerMomoRequest(
+  context: { request: Request; env: Env },
+  segments: string[]
+): Promise<Response> {
+  const { request, env } = context;
+  const method = request.method.toUpperCase();
+  if (method === 'OPTIONS') return onRequestOptions(context as any);
+
+  try {
+    await ensureSellerMomoSchema(env.DB);
+    const auth = await verifyAdminAuth(request, env as any, 'SELLER_GATEWAYS_MANAGE');
+    if (!auth.authorized) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: auth.error || 'Yêu cầu quyền Quản trị viên (SELLER_GATEWAYS_MANAGE).',
+        }),
+        { status: auth.statusCode || 401, headers: CORS_HEADERS }
+      );
+    }
+    const adminActor = auth.adminName || 'admin';
+
+    // 1. GET /api/admin/seller-momo
+    if (method === 'GET' && segments.length === 0) {
+      const mConfig = await getMarketplaceConfig(env.DB);
+
+      const [configsRes, txsRes, kpiRow, openExRow] = await Promise.all([
+        env.DB.prepare(`
+          SELECT
+            c.seller_id, c.shop_id, c.partner_code,
+            c.access_key_prefix, c.secret_key_prefix,
+            CASE WHEN c.access_key_encrypted IS NOT NULL AND c.access_key_encrypted != '' THEN 1 ELSE 0 END AS has_access_key,
+            CASE WHEN c.secret_key_encrypted IS NOT NULL AND c.secret_key_encrypted != '' THEN 1 ELSE 0 END AS has_secret_key,
+            CASE WHEN c.webhook_secret_hash IS NOT NULL AND c.webhook_secret_hash != '' THEN 1 ELSE 0 END AS has_webhook_secret,
+            c.environment, c.is_active, c.admin_locked, c.admin_lock_reason,
+            c.connection_verified, c.last_verified_at, c.last_webhook_at,
+            c.unauth_fail_count_1h, c.fee_debt_core,
+            c.total_orders, c.total_volume_vnd, c.total_fee_vnd,
+            c.created_at, c.updated_at,
+            s.name AS seller_name, s.slug AS seller_slug, s.status AS seller_status
+          FROM seller_momo_config c
+          LEFT JOIN sellers s ON s.id = c.seller_id
+          ORDER BY c.updated_at DESC
+          LIMIT 200
+        `).all<any>(),
+        env.DB.prepare(`
+          SELECT
+            t.id, t.order_id, t.parent_order_id, t.shop_id, t.buyer_member_id,
+            t.amount_vnd, t.gateway_trans_id, t.request_id, t.pay_type,
+            t.gateway_fee_vnd, t.status, t.exception_code,
+            t.seller_resolution_note, t.created_at,
+            s.name AS seller_name, s.slug AS seller_slug
+          FROM seller_momo_transactions t
+          LEFT JOIN sellers s ON s.id = t.shop_id
+          ORDER BY t.created_at DESC
+          LIMIT 150
+        `).all<any>(),
+        env.DB.prepare(`
+          SELECT
+            COUNT(*) AS total_configured,
+            SUM(CASE WHEN is_active = 1 AND admin_locked = 0 THEN 1 ELSE 0 END) AS active_gateways,
+            SUM(CASE WHEN admin_locked = 1 THEN 1 ELSE 0 END) AS locked_gateways,
+            SUM(COALESCE(total_orders, 0)) AS total_momo_orders,
+            SUM(COALESCE(total_volume_vnd, 0)) AS total_momo_volume_vnd,
+            SUM(COALESCE(total_fee_vnd, 0)) AS total_momo_fee_vnd
+          FROM seller_momo_config
+        `).first<any>(),
+        env.DB.prepare(`
+          SELECT COUNT(*) AS cnt
+          FROM seller_momo_transactions
+          WHERE status IN ('UNDERPAID', 'AMOUNT_MISMATCH', 'EXPIRED_PAYMENT', 'DUPLICATE_PAYMENT', 'UNMATCHED', 'PENDING_MANUAL_CODE', 'FAILED')
+        `).first<{ cnt: number }>(),
+      ]);
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          policy: {
+            direct_momo_global_enabled: mConfig.direct_momo_global_enabled !== false,
+            momo_estimated_fee_pct: Number(mConfig.momo_estimated_fee_pct ?? 1.5),
+          },
+          kpi: {
+            total_configured: Number(kpiRow?.total_configured || 0),
+            active_gateways: Number(kpiRow?.active_gateways || 0),
+            locked_gateways: Number(kpiRow?.locked_gateways || 0),
+            total_momo_orders: Number(kpiRow?.total_momo_orders || 0),
+            total_momo_volume_vnd: Number(kpiRow?.total_momo_volume_vnd || 0),
+            total_momo_fee_vnd: Number(kpiRow?.total_momo_fee_vnd || 0),
+            open_exceptions: Number(openExRow?.cnt || 0),
+          },
+          configs: configsRes?.results || [],
+          transactions: txsRes?.results || [],
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    }
+
+    // 2. PUT /api/admin/seller-momo/policy
+    if (method === 'PUT' && segments.length === 1 && segments[0] === 'policy') {
+      const body = (await request.json().catch(() => ({}))) as any;
+      const current = await getMarketplaceConfig(env.DB);
+      const nextConfig = {
+        ...current,
+        direct_momo_global_enabled:
+          typeof body.direct_momo_global_enabled === 'boolean'
+            ? body.direct_momo_global_enabled
+            : current.direct_momo_global_enabled,
+        momo_estimated_fee_pct:
+          body.momo_estimated_fee_pct !== undefined && Number.isFinite(Number(body.momo_estimated_fee_pct))
+            ? Math.min(10, Math.max(0, Number(body.momo_estimated_fee_pct)))
+            : current.momo_estimated_fee_pct,
+      };
+
+      await env.DB.prepare(`
+        INSERT INTO system_settings (key, value, updated_at)
+        VALUES ('wcg_marketplace_config_v1', ?, datetime('now'))
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+      `)
+        .bind(JSON.stringify(nextConfig))
+        .run();
+
+      await invalidateCatalogEdgeCache(context as any, request, env as any).catch(() => {});
+      await logAdminAudit(env.DB, {
+        actorName: adminActor,
+        action: 'ADMIN_SELLER_MOMO_POLICY_UPDATED',
+        targetId: 'wcg_marketplace_config_v1',
+        details: {
+          direct_momo_global_enabled: nextConfig.direct_momo_global_enabled,
+          momo_estimated_fee_pct: nextConfig.momo_estimated_fee_pct,
+        },
+      }).catch(() => {});
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          message: 'Đã cập nhật chính sách Cổng MoMo Gian Hàng toàn sàn.',
+          policy: {
+            direct_momo_global_enabled: nextConfig.direct_momo_global_enabled,
+            momo_estimated_fee_pct: nextConfig.momo_estimated_fee_pct,
+          },
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    }
+
+    // 3. POST /api/admin/seller-momo/:sellerId/lock
+    if (method === 'POST' && segments.length === 2 && segments[1] === 'lock') {
+      const targetSellerId = segments[0];
+      const body = (await request.json().catch(() => ({}))) as any;
+      const locked = Boolean(body.locked);
+      const reason = String(body.reason || '').trim();
+      const nowIso = new Date().toISOString();
+
+      const existing = await env.DB.prepare(
+        'SELECT seller_id, admin_locked FROM seller_momo_config WHERE seller_id = ? LIMIT 1'
+      )
+        .bind(targetSellerId)
+        .first<{ seller_id: string; admin_locked?: number }>();
+
+      if (!existing) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Gian hàng này chưa khởi tạo cấu hình MoMo riêng.' }),
+          { status: 404, headers: CORS_HEADERS }
+        );
+      }
+
+      const wasAlreadyLocked = Number(existing.admin_locked || 0) === 1;
+      let duplicateLockSkipped = false;
+
+      if (locked) {
+        const lockRes: any = await env.DB.prepare(`
+          UPDATE seller_momo_config
+          SET admin_locked = 1,
+              admin_lock_reason = ?,
+              is_active = 0,
+              updated_at = ?
+          WHERE seller_id = ? AND COALESCE(admin_locked, 0) = 0
+        `)
+          .bind(reason || 'Khóa khẩn cấp cổng MoMo bởi Quản trị viên', nowIso, targetSellerId)
+          .run();
+
+        const transitioned = Number(lockRes?.meta?.changes ?? lockRes?.changes ?? 0) > 0;
+        duplicateLockSkipped = wasAlreadyLocked || !transitioned;
+
+        if (duplicateLockSkipped) {
+          await env.DB.prepare(`
+            UPDATE seller_momo_config
+            SET admin_lock_reason = COALESCE(?, admin_lock_reason),
+                is_active = 0,
+                updated_at = ?
+            WHERE seller_id = ?
+          `)
+            .bind(reason || null, nowIso, targetSellerId)
+            .run()
+            .catch(() => {});
+        } else {
+          const prevLocksRow = await env.DB.prepare(
+            "SELECT COUNT(*) AS cnt FROM trust_score_logs WHERE entity_type = 'SELLER' AND entity_id = ? AND reason_code = 'MOMO_ADMIN_LOCKED'"
+          )
+            .bind(targetSellerId)
+            .first<{ cnt?: number }>()
+            .catch(() => ({ cnt: 0 }));
+          const lockSeq = Number(prevLocksRow?.cnt || 0) + 1;
+          await applyTrustScoreChange(env.DB, {
+            entityType: 'SELLER',
+            entityId: targetSellerId,
+            delta: -15,
+            reasonCode: 'MOMO_ADMIN_LOCKED',
+            reasonText: reason ? `Khóa khẩn cấp cổng Direct MoMo: ${reason}` : 'Quản trị viên khóa khẩn cấp cổng Direct MoMo',
+            counterpartyId: '',
+            refType: 'SELLER_MOMO',
+            refId: targetSellerId,
+            actorId: adminActor,
+            idempotencyKey: `momo_admin_locked:${targetSellerId}:lock_${lockSeq}`,
+          }).catch((err) => {
+            logTrustHookFailure('adminSellerMomoLock', err, { targetSellerId, lockSeq });
+          });
+        }
+      } else {
+        await env.DB.prepare(`
+          UPDATE seller_momo_config
+          SET admin_locked = 0,
+              admin_lock_reason = NULL,
+              updated_at = ?
+          WHERE seller_id = ?
+        `)
+          .bind(nowIso, targetSellerId)
+          .run();
+      }
+
+      await invalidateCatalogEdgeCache(context as any, request, env as any).catch(() => {});
+      await logAdminAudit(env.DB, {
+        actorName: adminActor,
+        action: locked
+          ? duplicateLockSkipped
+            ? 'ADMIN_SELLER_MOMO_LOCK_DUPLICATE_SKIPPED'
+            : 'ADMIN_SELLER_MOMO_LOCKED'
+          : 'ADMIN_SELLER_MOMO_UNLOCKED',
+        targetId: targetSellerId,
+        details: { locked, reason, duplicate_lock_skipped: duplicateLockSkipped },
+      }).catch(() => {});
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          message: locked
+            ? `Đã khóa khẩn cấp cổng MoMo riêng của gian hàng ${targetSellerId}.`
+            : `Đã mở khóa cổng MoMo riêng cho gian hàng ${targetSellerId}.`,
+          seller_id: targetSellerId,
+          admin_locked: locked,
+          already_locked: locked ? duplicateLockSkipped : false,
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    }
+
+    return new Response(
+      JSON.stringify({ success: false, error: 'Tuyến quản trị MoMo gian hàng không tồn tại.' }),
+      { status: 404, headers: CORS_HEADERS }
+    );
+  } catch (err: any) {
+    return new Response(
+      JSON.stringify({ success: false, error: err?.message || 'Lỗi máy chủ quản trị MoMo gian hàng.' }),
+      { status: 500, headers: CORS_HEADERS }
+    );
+  }
+}

@@ -58,6 +58,8 @@ const IN_SCOPE_UI_FILES = [
   'src/components/seller/SellerDailyBillingManager.tsx',
   'src/admin/modules/MessagesModule.tsx',
   'src/admin/modules/AdminDailyBillingSubPanel.tsx',
+  'src/admin/modules/AdminMomoGatewayPanel.tsx',
+  'src/components/seller/SellerMomoPanel.tsx',
   'src/admin/components/AdminTrustDrawer.tsx',
 ];
 

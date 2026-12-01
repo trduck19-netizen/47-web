@@ -15,8 +15,10 @@ import {
   Coins,
   Send,
   Ban,
+  Smartphone,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { SellerMomoPanel } from './SellerMomoPanel';
 
 interface SellerSepayManagerProps {
   getHeaders: () => Record<string, string>;
@@ -49,6 +51,21 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
   const getHeadersRef = useRef(getHeaders);
   getHeadersRef.current = getHeaders;
 
+  const [activeGateway, setActiveGateway] = useState<'sepay' | 'momo'>(() => {
+    try {
+      return typeof sessionStorage !== 'undefined' && sessionStorage.getItem('wcg_seller_gw_tab') === 'momo'
+        ? 'momo'
+        : 'sepay';
+    } catch {
+      return 'sepay';
+    }
+  });
+  const selectGatewayTab = (gw: 'sepay' | 'momo') => {
+    setActiveGateway(gw);
+    try {
+      sessionStorage.setItem('wcg_seller_gw_tab', gw);
+    } catch {}
+  };
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
   const [rotating, setRotating] = useState<boolean>(false);
@@ -310,11 +327,60 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
   const isExceptionStatus = (status: string) =>
     ['UNDERPAID', 'EXPIRED_PAYMENT', 'DUPLICATE_PAYMENT', 'UNMATCHED', 'PENDING_MANUAL_CODE'].includes(status);
 
+  const gatewayTabsBar = (
+    <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-card border border-border">
+      <button
+        type="button"
+        onClick={() => selectGatewayTab('sepay')}
+        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+          activeGateway === 'sepay'
+            ? 'bg-emerald-600 text-white shadow-sm'
+            : 'bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'
+        }`}
+      >
+        <QrCode className="w-3.5 h-3.5" />
+        <span>{t('sellerSepay.gatewayTabSePay')}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => selectGatewayTab('momo')}
+        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+          activeGateway === 'momo'
+            ? 'bg-fuchsia-600 text-white shadow-sm'
+            : 'bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'
+        }`}
+      >
+        <Smartphone className="w-3.5 h-3.5" />
+        <span>{t('sellerSepay.gatewayTabMomo')}</span>
+      </button>
+      <span className="px-3 py-1.5 rounded-xl text-[11px] font-bold text-slate-500 dark:text-slate-400 bg-white/50 dark:bg-muted/40 border border-border/60 inline-flex items-center gap-1.5 select-none">
+        <span>{t('sellerSepay.gatewayTabZaloPay')}</span>
+        <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-muted text-slate-700 dark:text-slate-300 text-[9px] uppercase">{t('sellerSepay.comingSoonBadge')}</span>
+      </span>
+      <span className="px-3 py-1.5 rounded-xl text-[11px] font-bold text-slate-500 dark:text-slate-400 bg-white/50 dark:bg-muted/40 border border-border/60 inline-flex items-center gap-1.5 select-none">
+        <span>{t('sellerSepay.gatewayTabVNPay')}</span>
+        <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-muted text-slate-700 dark:text-slate-300 text-[9px] uppercase">{t('sellerSepay.comingSoonBadge')}</span>
+      </span>
+    </div>
+  );
+
+  if (activeGateway === 'momo') {
+    return (
+      <div className="space-y-5">
+        {gatewayTabsBar}
+        <SellerMomoPanel getHeaders={getHeaders} onRefreshSeller={onRefreshSeller} />
+      </div>
+    );
+  }
+
   if (loading && !config) {
     return (
-      <div className="p-8 text-center text-muted-foreground flex items-center justify-center gap-2 text-xs">
-        <RefreshCw className="w-4 h-4 animate-spin" />
-        <span>{t('sellerSepay.loading')}</span>
+      <div className="space-y-5">
+        {gatewayTabsBar}
+        <div className="p-8 text-center text-muted-foreground flex items-center justify-center gap-2 text-xs">
+          <RefreshCw className="w-4 h-4 animate-spin" />
+          <span>{t('sellerSepay.loading')}</span>
+        </div>
       </div>
     );
   }
@@ -325,6 +391,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
 
   return (
     <div className="space-y-5">
+      {gatewayTabsBar}
       {/* Top Status Banner & Alerts */}
       {config?.admin_locked && (
         <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs flex items-start gap-2.5">

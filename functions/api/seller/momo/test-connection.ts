@@ -1,0 +1,154 @@
+import { verifyStoreApiAccess } from '../../../services/store_api_service';
+import { SellerGatewayConfigError, decryptGatewaySecret } from '../../../services/seller_gateway_shared';
+import {
+  SellerMomoConfigRow,
+  buildMomoCreateRawSignature,
+  ensureSellerMomoSchema,
+  hmacSha256Hex,
+} from '../../../services/seller_momo_service';
+
+interface Env {
+  DB: D1Database;
+  JWT_SECRET?: string;
+  MARKETPLACE_CODE_KEY?: string;
+}
+
+const CORS_HEADERS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Store-Key',
+};
+
+export const onRequestOptions: PagesFunction = async () =>
+  new Response(null, { status: 204, headers: CORS_HEADERS });
+
+/**
+ * POST /api/seller/momo/test-connection
+ * Kiểm tra giải mã AES-256-GCM Access Key / Secret Key và ký thử chữ ký HMAC-SHA256 chuẩn MoMo API v2.
+ * Nếu payload truyền `{ live_ping: true }`, gọi thẳng endpoint MoMo Sandbox/Production để đối soát.
+ */
+export const onRequestPost: PagesFunction<Env> = async (context) => {
+  const { request, env } = context;
+  try {
+    await ensureSellerMomoSchema(env.DB);
+    const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
+    if (!storeAuth.authorized || !storeAuth.seller) {
+      return new Response(
+        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được kiểm tra kết nối MoMo.' }),
+        { status: storeAuth.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
+    const sellerId = storeAuth.seller.id;
+    const body = (await request.json().catch(() => ({}))) as any;
+    const livePing = Boolean(body?.live_ping);
+
+    const cfg = await env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
+      .bind(sellerId)
+      .first<SellerMomoConfigRow>();
+
+    if (!cfg || !cfg.partner_code || !cfg.access_key_encrypted || !cfg.secret_key_encrypted) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: 'Vui lòng lưu Partner Code, Access Key và Secret Key trước khi kiểm tra kết nối.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const accessKey = await decryptGatewaySecret(cfg.access_key_encrypted, env.MARKETPLACE_CODE_KEY);
+    const secretKey = await decryptGatewaySecret(cfg.secret_key_encrypted, env.MARKETPLACE_CODE_KEY);
+    const requestId = `MOMO_PING_${Date.now()}`;
+    const orderId = `PING_${sellerId.slice(-6).toUpperCase()}_${Date.now()}`;
+    const origin = new URL(request.url).origin;
+    const rawSig = buildMomoCreateRawSignature({
+      accessKey,
+      amount: 10000,
+      extraData: '',
+      ipnUrl: `${origin}/api/webhooks/momo/seller/${encodeURIComponent(sellerId)}`,
+      orderId,
+      orderInfo: 'Test signature Universal Mall',
+      partnerCode: cfg.partner_code.trim(),
+      redirectUrl: `${origin}/seller`,
+      requestId,
+      requestType: 'captureWallet',
+    });
+    const testSignature = await hmacSha256Hex(rawSig, secretKey);
+
+    let liveMessage = 'Giải mã AES-256-GCM và ký thử HMAC-SHA256 thành công.';
+    let liveResultCode: number | null = null;
+
+    if (livePing) {
+      const endpoint =
+        cfg.environment === 'production'
+          ? 'https://payment.momo.vn/v2/gateway/api/create'
+          : 'https://test-payment.momo.vn/v2/gateway/api/create';
+      const pingPayload = {
+        partnerCode: cfg.partner_code.trim(),
+        partnerName: 'Universal Mall Test',
+        storeId: sellerId,
+        requestId,
+        amount: 10000,
+        orderId,
+        orderInfo: 'Test signature Universal Mall',
+        redirectUrl: `${origin}/seller`,
+        ipnUrl: `${origin}/api/webhooks/momo/seller/${encodeURIComponent(sellerId)}`,
+        lang: 'vi',
+        extraData: '',
+        requestType: 'captureWallet',
+        signature: testSignature,
+      };
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(pingPayload),
+        signal: AbortSignal.timeout(10000),
+      });
+      const resData: any = await res.json().catch(() => ({}));
+      liveResultCode = Number(resData.resultCode ?? res.status);
+      if (!res.ok || liveResultCode !== 0) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            resultCode: liveResultCode,
+            error: resData.message || `MoMo từ chối kết nối thử (HTTP ${res.status}).`,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      liveMessage = 'Kết nối trực tiếp MoMo API v2 thành công và tạo được URL thanh toán thử!';
+    }
+
+    const nowIso = new Date().toISOString();
+    await env.DB.prepare(
+      'UPDATE seller_momo_config SET connection_verified = 1, last_verified_at = ?, updated_at = ? WHERE seller_id = ?'
+    )
+      .bind(nowIso, nowIso, sellerId)
+      .run();
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        environment: cfg.environment,
+        live_ping: livePing,
+        resultCode: liveResultCode ?? 0,
+        signature_preview: `${testSignature.slice(0, 8)}...${testSignature.slice(-6)}`,
+        message: liveMessage,
+      }),
+      { status: 200, headers: CORS_HEADERS }
+    );
+  } catch (err: any) {
+    if (err instanceof SellerGatewayConfigError) {
+      return new Response(
+        JSON.stringify({ success: false, code: err.code, error: err.message }),
+        { status: err.httpStatus || 500, headers: CORS_HEADERS }
+      );
+    }
+    return new Response(
+      JSON.stringify({ success: false, error: err?.message || 'Lỗi kiểm tra kết nối MoMo.' }),
+      { status: 500, headers: CORS_HEADERS }
+    );
+  }
+};

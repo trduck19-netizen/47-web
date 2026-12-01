@@ -20,6 +20,7 @@ import {
   Wallet,
   Ticket,
   Zap,
+  Smartphone,
 } from 'lucide-react';
 import { cartService, type CartItem, type StoreCartGroup } from '../../services/cartService';
 import { dataService } from '../../services/dataService';
@@ -99,6 +100,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   const [isVerifyingSepay, setIsVerifyingSepay] = useState(false);
   const [verifySepayMsg, setVerifySepayMsg] = useState<string>('');
   const [qrImages, setQrImages] = useState<Record<string, string>>({});
+  const [momoSessions, setMomoSessions] = useState<Record<string, { payUrl: string; qrCodeUrl?: string | null; orderRef: string; amount: number; fallbackMethods?: string[] }>>({});
+  const [initingMomoSellerId, setInitingMomoSellerId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(900);
 
@@ -232,6 +235,27 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       }
     });
   }, [activeShopGroups, activeChildOrders]);
+
+  // Resume active order when returning from MoMo (?gateway_return=momo&order_id=...)
+  useEffect(() => {
+    if (!isOpen || !currentUser || activeParentOrder || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('gateway_return') !== 'momo') return;
+    const retOrderId = params.get('order_id');
+    if (!retOrderId) return;
+    fetch(`/api/seller-orders/multi/${encodeURIComponent(retOrderId)}`, { headers: getHeaders() })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.success && data?.parent_order) {
+          setActiveParentOrder(data.parent_order);
+          setActiveChildOrders(data.child_orders || []);
+          setActiveShopGroups(Array.isArray(data.shop_groups) ? data.shop_groups : []);
+          setPaymentMode('QR');
+          setSecondsLeft(data.parent_order.seconds_left || 900);
+        }
+      })
+      .catch(() => {});
+  }, [isOpen, currentUser?.id, activeParentOrder]);
 
   // Polling for Parent Order status updates
   useEffect(() => {
@@ -444,8 +468,9 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       setActiveShopGroups(Array.isArray(data.shop_groups) ? data.shop_groups : []);
       setVerifySepayMsg('');
       const hasAnyQrGroup = Array.isArray(data.shop_groups)
-        ? data.shop_groups.some((g: any) => g.qr_allowed)
-        : (data.child_orders || []).some((c: any) => c.qr_allowed);
+        ? data.shop_groups.some((g: any) => g.qr_allowed || g.momo_allowed)
+        : (data.child_orders || []).some((c: any) => c.qr_allowed || c.momo_allowed);
+      setMomoSessions({});
       setPaymentMode(checkoutChannel === 'QR' && hasAnyQrGroup ? 'QR' : 'CORE');
       setSecondsLeft(data.parent_order.seconds_left || 900);
       // Clear cart once order is confirmed
@@ -551,6 +576,43 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       setVerifySepayMsg(t('cart.errors.createOrderConnection'));
     } finally {
       setIsVerifyingSepay(false);
+    }
+  };
+
+  // 3b. Initialize MoMo Direct Payment Session for a specific Shop Group
+  const handleInitMomoForShop = async (sellerId: string) => {
+    if (!activeParentOrder?.id) return;
+    setInitingMomoSellerId(sellerId);
+    setCorePayError('');
+    try {
+      const res = await fetch(`/api/seller-orders/multi/${encodeURIComponent(activeParentOrder.id)}/gateway-init`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          gateway: 'MOMO',
+          seller_id: sellerId,
+          redirect_url: `${window.location.origin}/?gateway_return=momo&order_id=${encodeURIComponent(activeParentOrder.id)}&seller_id=${encodeURIComponent(sellerId)}`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.pay_url) {
+        setCorePayError(data.error || t('sellerMomo.momoFallbackHint'));
+        return;
+      }
+      setMomoSessions((prev) => ({
+        ...prev,
+        [sellerId]: {
+          payUrl: data.pay_url,
+          qrCodeUrl: data.qr_code_url || null,
+          orderRef: data.order_ref,
+          amount: Number(data.amount_vnd || 0),
+          fallbackMethods: Array.isArray(data.fallback_methods) ? data.fallback_methods : ['CORE'],
+        },
+      }));
+    } catch {
+      setCorePayError(t('sellerMomo.connectionError'));
+    } finally {
+      setInitingMomoSellerId(null);
     }
   };
 
@@ -813,86 +875,148 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                   </div>
 
                                   {!grpAllPaid ? (
-                                    !grp.qr_allowed || !grp.qr_payload ? (
-                                      <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-xs space-y-1.5">
-                                        <div className="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5">
-                                          <AlertCircle className="w-4 h-4 shrink-0" />
-                                          {t('cart.onlyCoreSupportedTitle')}
-                                        </div>
-                                        <p className="text-[11px] text-slate-600 dark:text-muted-foreground leading-relaxed">
-                                          {t('cart.onlyCoreSupportedDesc', { shop: grp.seller_name })}
-                                        </p>
-                                      </div>
-                                    ) : (
-                                      <div className="space-y-3">
-                                        <div className="flex flex-col sm:flex-row items-center gap-4">
-                                          <div className="p-2 rounded-xl bg-white shadow-sm border border-slate-200 dark:border-border shrink-0">
-                                            {qrImages[qrKey] ? (
-                                              <img
-                                                src={qrImages[qrKey]}
-                                                alt="VietQR Code"
-                                                className="w-36 h-36 object-contain"
-                                              />
-                                            ) : (
-                                              <div className="w-36 h-36 flex items-center justify-center text-slate-500 dark:text-slate-400">
-                                                <RefreshCw className="w-6 h-6 animate-spin" />
-                                              </div>
-                                            )}
+                                    (() => {
+                                      const canUseMomo =
+                                        Boolean(grp.momo_allowed) && !activeParentOrder?.platform_voucher_code;
+                                      const hasSepayQr = Boolean(grp.qr_allowed && grp.qr_payload);
+                                      const momoSession = momoSessions[grp.seller_id];
+
+                                      if (!hasSepayQr && !canUseMomo) {
+                                        return (
+                                          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-xs space-y-1.5">
+                                            <div className="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5">
+                                              <AlertCircle className="w-4 h-4 shrink-0" />
+                                              {t('cart.onlyCoreSupportedTitle')}
+                                            </div>
+                                            <p className="text-[11px] text-slate-600 dark:text-muted-foreground leading-relaxed">
+                                              {t('cart.onlyCoreSupportedDesc', { shop: grp.seller_name })}
+                                            </p>
                                           </div>
+                                        );
+                                      }
 
-                                          <div className="flex-1 space-y-2 text-xs w-full">
-                                            <div>
-                                              <div className="text-[10px] text-slate-500 dark:text-muted-foreground">{t('cart.bankAndAccount')}</div>
-                                              <div className="font-bold text-slate-900 dark:text-foreground">
-                                                {grp.bank_name} • <span className="font-mono">{grp.account_number}</span>
+                                      return (
+                                        <div className="space-y-3">
+                                          {hasSepayQr && (
+                                            <div className="space-y-3">
+                                              <div className="flex flex-col sm:flex-row items-center gap-4">
+                                                <div className="p-2 rounded-xl bg-white shadow-sm border border-slate-200 dark:border-border shrink-0">
+                                                  {qrImages[qrKey] ? (
+                                                    <img
+                                                      src={qrImages[qrKey]}
+                                                      alt="VietQR Code"
+                                                      className="w-36 h-36 object-contain"
+                                                    />
+                                                  ) : (
+                                                    <div className="w-36 h-36 flex items-center justify-center text-slate-500 dark:text-slate-400">
+                                                      <RefreshCw className="w-6 h-6 animate-spin" />
+                                                    </div>
+                                                  )}
+                                                </div>
+
+                                                <div className="flex-1 space-y-2 text-xs w-full">
+                                                  <div>
+                                                    <div className="text-[10px] text-slate-500 dark:text-muted-foreground">{t('cart.bankAndAccount')}</div>
+                                                    <div className="font-bold text-slate-900 dark:text-foreground">
+                                                      {grp.bank_name} • <span className="font-mono">{grp.account_number}</span>
+                                                    </div>
+                                                    <div className="text-[10px] text-slate-500 dark:text-muted-foreground uppercase">{grp.bank_account}</div>
+                                                  </div>
+
+                                                  <div>
+                                                    <div className="text-[10px] text-slate-500 dark:text-muted-foreground">{t('cart.transferAmount')}</div>
+                                                    <div className="font-mono text-sm font-black text-[#ee4d2d]">
+                                                      {formatCurrency(Number(grp.total_amount))}
+                                                    </div>
+                                                  </div>
+
+                                                  <div>
+                                                    <div className="text-[10px] text-slate-500 dark:text-muted-foreground">{t('cart.transferMemoRequired')}</div>
+                                                    <div className="flex items-center gap-2 mt-0.5">
+                                                      <span className="font-mono font-black text-xs px-2.5 py-1 rounded-lg bg-[#ee4d2d]/10 text-[#ee4d2d] border border-[#ee4d2d]/25 select-all">
+                                                        {grp.qr_content}
+                                                      </span>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => handleCopy(grp.qr_content, `qr_${grp.seller_id}`)}
+                                                        className="p-1.5 rounded text-slate-500 hover:text-slate-900 dark:hover:text-foreground cursor-pointer"
+                                                        title={t('cart.copyMemo')}
+                                                        aria-label={t('cart.copyMemo')}
+                                                      >
+                                                        {copiedKey === `qr_${grp.seller_id}` ? (
+                                                          <Check className="w-4 h-4 text-emerald-600" />
+                                                        ) : (
+                                                          <Copy className="w-4 h-4" />
+                                                        )}
+                                                      </button>
+                                                    </div>
+                                                  </div>
+                                                </div>
                                               </div>
-                                              <div className="text-[10px] text-slate-500 dark:text-muted-foreground uppercase">{grp.bank_account}</div>
-                                            </div>
 
-                                            <div>
-                                              <div className="text-[10px] text-slate-500 dark:text-muted-foreground">{t('cart.transferAmount')}</div>
-                                              <div className="font-mono text-sm font-black text-[#ee4d2d]">
-                                                {formatCurrency(Number(grp.total_amount))}
-                                              </div>
-                                            </div>
-
-                                            <div>
-                                              <div className="text-[10px] text-slate-500 dark:text-muted-foreground">{t('cart.transferMemoRequired')}</div>
-                                              <div className="flex items-center gap-2 mt-0.5">
-                                                <span className="font-mono font-black text-xs px-2.5 py-1 rounded-lg bg-[#ee4d2d]/10 text-[#ee4d2d] border border-[#ee4d2d]/25 select-all">
-                                                  {grp.qr_content}
-                                                </span>
+                                              {grp.has_api_token && (
                                                 <button
                                                   type="button"
-                                                  onClick={() => handleCopy(grp.qr_content, `qr_${grp.seller_id}`)}
-                                                  className="p-1.5 rounded text-slate-500 hover:text-slate-900 dark:hover:text-foreground cursor-pointer"
-                                                  title={t('cart.copyMemo')}
-                                                  aria-label={t('cart.copyMemo')}
+                                                  disabled={isVerifyingSepay}
+                                                  onClick={handleVerifyDirectSepay}
+                                                  className="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                                                 >
-                                                  {copiedKey === `qr_${grp.seller_id}` ? (
-                                                    <Check className="w-4 h-4 text-emerald-600" />
-                                                  ) : (
-                                                    <Copy className="w-4 h-4" />
-                                                  )}
+                                                  <RefreshCw className={`w-3.5 h-3.5 ${isVerifyingSepay ? 'animate-spin' : ''}`} />
+                                                  {isVerifyingSepay ? t('cart.verifyingSepayBtn') : t('cart.verifySepayNowBtn')}
                                                 </button>
-                                              </div>
+                                              )}
                                             </div>
-                                          </div>
-                                        </div>
+                                          )}
 
-                                        {grp.has_api_token && (
-                                          <button
-                                            type="button"
-                                            disabled={isVerifyingSepay}
-                                            onClick={handleVerifyDirectSepay}
-                                            className="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                                          >
-                                            <RefreshCw className={`w-3.5 h-3.5 ${isVerifyingSepay ? 'animate-spin' : ''}`} />
-                                            {isVerifyingSepay ? t('cart.verifyingSepayBtn') : t('cart.verifySepayNowBtn')}
-                                          </button>
-                                        )}
-                                      </div>
-                                    )
+                                          {canUseMomo && (
+                                            <div className="pt-2 border-t border-slate-200/80 dark:border-border/70 space-y-2">
+                                              {momoSession ? (
+                                                <div className="p-3 rounded-xl bg-fuchsia-50 dark:bg-fuchsia-500/10 border border-fuchsia-200 dark:border-fuchsia-500/30 space-y-2 text-center">
+                                                  <div className="text-xs font-extrabold text-fuchsia-800 dark:text-fuchsia-300 flex items-center justify-center gap-1.5">
+                                                    <Smartphone className="w-4 h-4" />
+                                                    <span>{t('sellerMomo.momoReadyTitle')}</span>
+                                                  </div>
+                                                  <a
+                                                    href={momoSession.payUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="w-full py-2 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5"
+                                                  >
+                                                    <ExternalLink className="w-3.5 h-3.5" />
+                                                    <span>{t('sellerMomo.momoOpenPayBtn')}</span>
+                                                  </a>
+                                                  <div className="text-[11px] text-fuchsia-700 dark:text-fuchsia-300 font-semibold flex items-center justify-center gap-1.5">
+                                                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                                    <span>{t('sellerMomo.momoWaitIpnHint')}</span>
+                                                  </div>
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => setPaymentMode('CORE')}
+                                                    className="px-2.5 py-1 rounded-lg border border-border bg-background text-[11px] font-bold cursor-pointer"
+                                                  >
+                                                    {t('sellerMomo.fallbackCoreBtn')}
+                                                  </button>
+                                                </div>
+                                              ) : (
+                                                <button
+                                                  type="button"
+                                                  disabled={initingMomoSellerId === grp.seller_id}
+                                                  onClick={() => handleInitMomoForShop(grp.seller_id)}
+                                                  className="w-full py-2.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                                                >
+                                                  <Smartphone className="w-4 h-4" />
+                                                  <span>
+                                                    {initingMomoSellerId === grp.seller_id
+                                                      ? t('sellerMomo.momoCreatingBtn')
+                                                      : t('sellerMomo.payWithShopMomoBtn')}
+                                                  </span>
+                                                </button>
+                                              )}
+                                            </div>
+                                          )}
+                                        </div>
+                                      );
+                                    })()
                                   ) : (
                                     <div className="space-y-2">
                                       {grpChildren.map((co) =>

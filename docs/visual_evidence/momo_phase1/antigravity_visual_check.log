@@ -1,0 +1,30 @@
+[ANTIGRAVITY VISUAL CHECK — MOMO DIRECT GATEWAY ĐỢT 1 (0066_seller_momo_v1)]
+Timestamp: 2026-12-01T16:48:59Z
+Viewport: 1366x768 (Desktop Standard, Rule 9 Single-Screen First)
+Environment: Local Wrangler Pages Dev (Isolated SQLite D1 with 0066_seller_momo_v1 verified)
+
+1. Seller Portal Unified Payment Gateways (VI & EN):
+   - Route: /seller#/sepay & /en/seller#/sepay
+   - Switcher tabs: VietQR SePay | MoMo Business | ZaloPay (Soon) | VNPay (Soon)
+   - Save Sandbox config & Verify HMAC-SHA256 Signing: PASS (HTTP 200)
+   - Rule 10 Masking Check: Masked prefix ak_vis••••••••0011 rendered; 0 raw keys in DOM
+   - Live Settled TX Row: +100,000đ | -1,500đ gateway fee | status SUCCESS
+   - Layout / Media / Console: 0px horizontal overflow (body=1269.6px <= 1366px), 0 broken images, 0 console errors
+   - Evidence: seller_momo_vi_1366.webp, seller_momo_en_1366.webp, seller_momo_tx_log_1366.webp
+
+2. Public Storefront & Multi-Store Cart Drawer (1366x768):
+   - Enabled Shop (/gian-hang/momo-visual-shop): "Thanh Toán Ví MoMo Shop" button VISIBLE
+   - Control Shop (/gian-hang/no-momo-shop): MoMo button ABSENT (count === 0)
+   - Multi-Order + Signed HMAC-SHA256 IPN E2E: PASS (HTTP 200 COMPLETED, 1,500đ fee, PAID, 0s digital code delivered, 0 Platform Core minted)
+   - Cart Drawer & QR/Direct Shop channel notice rendered with 0px overflow
+   - Evidence: storefront_momo_modal_vi_1366.webp, cart_drawer_vi_1366.webp, storefront_no_momo_control_1366.webp
+
+3. Admin Portal Unified Gateways & MoMo Oversight (VI & EN):
+   - Route: /admin#/seller-sepay & /en/admin#/seller-sepay
+   - Tab: MoMo Gian Hàng / MoMo Gateways (lazy-loaded AdminMomoGatewayPanel)
+   - KPI Cards: 1 configured shop | 100,000đ volume | 1,500đ gateway fee | 0 open exceptions
+   - Store Configs Table (Rule 9 table-fixed w-full): MOMO_PARTNER_VIS (SANDBOX), masked AK: ak_vis••••••••0011, HMAC Verified badge
+   - IPN Audit Log Table: SUCCESS +100,000đ / ~1,500đ
+   - Emergency Lock -> Unlock: PASS (locked -> Bị khóa Admin -> unlocked cleanly)
+   - Layout / Media / Console: 0px horizontal overflow (body=1269.6px <= 1366px, table=932px), 0 broken images, 0 console errors
+   - Evidence: admin_momo_vi_1366.webp, admin_momo_en_1366.webp

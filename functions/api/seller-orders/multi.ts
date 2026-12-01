@@ -11,6 +11,11 @@ import {
   evaluateSellerQrEligibility,
   generateShopQrGroupCode,
 } from '../../services/seller_sepay_service';
+import {
+  SellerMomoConfigRow,
+  ensureSellerMomoSchema,
+  evaluateSellerMomoEligibility,
+} from '../../services/seller_momo_service';
 import { evaluatePostpaidTrustEligibility, POSTPAID_MIN_TRUST_SCORE } from '../../services/trust_service';
 import {
   getVoucherPolicy,
@@ -50,6 +55,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     await ensureSellerSepaySchema(env.DB);
+    await ensureSellerMomoSchema(env.DB);
 
     // 1. Xác thực người mua đăng nhập
     const auth = await verifyMemberAuth(request, env as any);
@@ -143,6 +149,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // Cache theo từng seller_id trong cùng 1 request
     const sellerSepayCache = new Map<string, SellerSepayConfigRow | null>();
+    const sellerMomoCache = new Map<string, SellerMomoConfigRow | null>();
     const sellerOwnerBalanceRemaining = new Map<string, number>();
     const sellerGroupCodeMap = new Map<string, string>();
     const pickedCodeIdsInRequest = new Set<string>();
@@ -153,6 +160,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           .bind(sellerId)
           .first<SellerSepayConfigRow>();
         sellerSepayCache.set(sellerId, cfg || null);
+      }
+      if (!sellerMomoCache.has(sellerId)) {
+        const mCfg = await env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
+          .bind(sellerId)
+          .first<SellerMomoConfigRow>();
+        sellerMomoCache.set(sellerId, mCfg || null);
       }
       if (!sellerOwnerBalanceRemaining.has(ownerMemberId)) {
         const ownerRow = await env.DB.prepare('SELECT COALESCE(balance, 0) as balance FROM members WHERE id = ? LIMIT 1')
@@ -165,6 +178,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
       return {
         sepayCfg: sellerSepayCache.get(sellerId) || null,
+        momoCfg: sellerMomoCache.get(sellerId) || null,
         ownerBal: sellerOwnerBalanceRemaining.get(ownerMemberId) || 0,
         shopGroupCode: sellerGroupCodeMap.get(sellerId)!,
       };
@@ -221,7 +235,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
-      const { sepayCfg, ownerBal, shopGroupCode } = await loadSellerSepayAndOwner(
+      const { sepayCfg, momoCfg, ownerBal, shopGroupCode } = await loadSellerSepayAndOwner(
         product.seller_id,
         product.owner_member_id
       );
@@ -329,7 +343,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         affiliateBreakdownJson = JSON.stringify(split);
       }
 
-      // Kiểm tra điều kiện sinh QR SePay riêng của đúng Gian hàng này
+      // Kiểm tra điều kiện sinh QR SePay & MoMo trực tiếp riêng của đúng Gian hàng này
       const eligibility = evaluateSellerQrEligibility({
         sepayConfig: sepayCfg,
         marketplaceConfig: config,
@@ -337,8 +351,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         wholesaleNeededCore: affiliateWholesaleNeeded,
         sellerOwnerCoreBalance: ownerBal,
       });
+      const momoEligibility = evaluateSellerMomoEligibility({
+        momoConfig: momoCfg,
+        marketplaceConfig: config,
+        isAffiliate,
+        wholesaleNeededCore: affiliateWholesaleNeeded,
+        sellerOwnerCoreBalance: ownerBal,
+      });
 
       const qrAllowedForItem = eligibility.eligible;
+      const momoAllowedForItem = momoEligibility.eligible;
       if (String(product.billing_mode || '').toUpperCase() === 'POSTPAID_DAILY') {
         const trustGate = await evaluatePostpaidTrustEligibility(env.DB, String(buyer.id));
         if (!trustGate.allowed) {
@@ -432,12 +454,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         code_id: availableCode ? availableCode.id : null,
         price_core: priceCore,
         status: 'PENDING_PAYMENT',
-        payment_method: qrAllowedForItem ? 'QR_SEPAY' : 'CORE',
-        payment_channel: qrAllowedForItem ? 'DIRECT_SEPAY' : 'CORE',
-        shop_qr_group_code: qrAllowedForItem ? shopGroupCode : null,
+        payment_method: qrAllowedForItem ? 'QR_SEPAY' : (momoAllowedForItem && paymentPreference === 'MOMO' ? 'MOMO_DIRECT' : 'CORE'),
+        payment_channel: qrAllowedForItem ? 'DIRECT_SEPAY' : (momoAllowedForItem && paymentPreference === 'MOMO' ? 'DIRECT_MOMO' : 'CORE'),
+        shop_qr_group_code: (qrAllowedForItem || momoAllowedForItem) ? shopGroupCode : null,
         expires_at: expiresAt,
         qr_allowed: qrAllowedForItem,
         qr_ineligible_reason: eligibility.reason || null,
+        momo_allowed: momoAllowedForItem,
+        momo_ineligible_reason: momoEligibility.reason || null,
         qr_content: transferContent,
         bank_name: qrAllowedForItem ? sepayCfg?.bank_name || '' : '',
         account_number: qrAllowedForItem ? sepayCfg?.account_number || '' : '',
@@ -578,12 +602,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let appliedPlatformVoucher: any = null;
     let platformDiscountCore = 0;
     if (reqPlatformVoucherCode) {
-      if (paymentPreference === 'QR') {
+      if (paymentPreference === 'QR' || paymentPreference === 'MOMO') {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Thanh toán chuyển khoản QR SePay chỉ hỗ trợ tối đa 1 Mã Gian Hàng (Shop), không áp dụng Mã Sàn.',
-            code: 'QR_PLATFORM_VOUCHER_NOT_ALLOWED',
+            error:
+              paymentPreference === 'MOMO'
+                ? 'Thanh toán trực tiếp MoMo Business chỉ hỗ trợ tối đa 1 Mã Gian Hàng (Shop), không áp dụng Mã Sàn.'
+                : 'Thanh toán chuyển khoản QR SePay chỉ hỗ trợ tối đa 1 Mã Gian Hàng (Shop), không áp dụng Mã Sàn.',
+            code: paymentPreference === 'MOMO' ? 'MOMO_PLATFORM_VOUCHER_NOT_ALLOWED' : 'QR_PLATFORM_VOUCHER_NOT_ALLOWED',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -634,7 +661,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const forceCoreChannel = paymentPreference === 'CORE' || Boolean(appliedPlatformVoucher);
 
-    // 4. Gom nhóm QR theo từng Gian hàng (1 shop = 1 mã VietQR tổng hợp toàn bộ món hợp lệ của shop đó)
+    // 4. Gom nhóm QR / MoMo theo từng Gian hàng (1 shop = 1 mã tổng hợp toàn bộ món hợp lệ của shop đó)
     const shopGroupsMap = new Map<string, any>();
     for (const co of childOrdersToInsert) {
       if (!shopGroupsMap.has(co.seller_id)) {
@@ -650,6 +677,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           qr_ineligible_reason: forceCoreChannel
             ? 'Đơn hàng chọn thanh toán bằng Ví Core (hỗ trợ gộp Mã Sàn + Mã Shop).'
             : (null as string | null),
+          momo_allowed: !forceCoreChannel,
+          momo_ineligible_reason: forceCoreChannel
+            ? 'Đơn hàng chọn thanh toán bằng Ví Core (hỗ trợ gộp Mã Sàn + Mã Shop).'
+            : (null as string | null),
+          available_gateways: { core: true, sepay: !forceCoreChannel, momo: !forceCoreChannel },
           bank_name: co.bank_name,
           account_number: co.account_number,
           bank_account: co.bank_account,
@@ -670,6 +702,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         grp.qr_allowed = false;
         grp.qr_ineligible_reason = grp.qr_ineligible_reason || co.qr_ineligible_reason;
       }
+      if (forceCoreChannel || !co.momo_allowed) {
+        grp.momo_allowed = false;
+        grp.momo_ineligible_reason = grp.momo_ineligible_reason || co.momo_ineligible_reason;
+      }
     }
 
     // Nếu 1 gian hàng có ít nhất 1 món không đủ điều kiện QR (VD: Affiliate thiếu vốn sỉ), đồng bộ cờ trên cả nhóm
@@ -686,6 +722,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         grp.qr_payload = null;
         grp.qr_content = null;
       }
+      grp.available_gateways = {
+        core: true,
+        sepay: Boolean(grp.qr_allowed),
+        momo: Boolean(grp.momo_allowed),
+      };
     }
 
     // Gán qr_payload tương ứng cho từng child_order để tương thích ngược UI
@@ -695,17 +736,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         co.qr_allowed = false;
         co.qr_payload = null;
         co.qr_content = null;
-        co.shop_qr_group_code = null;
-        co.payment_channel = 'CORE';
-        co.payment_method = 'CORE';
-        co.affiliate_wholesale_reserved_core = 0;
-        const rItem = itemsToReserve.find((it) => it.childOrderId === co.id);
-        if (rItem) {
-          rItem.affiliateWholesaleCore = 0;
-          rItem.resellerOwnerMemberId = null;
+        const keepGroupForMomo = Boolean(grp?.momo_allowed) && paymentPreference === 'MOMO';
+        if (!keepGroupForMomo) {
+          co.shop_qr_group_code = grp?.momo_allowed ? co.shop_qr_group_code : null;
+          co.payment_channel = 'CORE';
+          co.payment_method = 'CORE';
+          co.affiliate_wholesale_reserved_core = 0;
+          const rItem = itemsToReserve.find((it) => it.childOrderId === co.id);
+          if (rItem) {
+            rItem.affiliateWholesaleCore = 0;
+            rItem.resellerOwnerMemberId = null;
+          }
+        } else {
+          co.payment_channel = 'DIRECT_MOMO';
+          co.payment_method = 'MOMO_DIRECT';
         }
       } else {
         co.qr_payload = grp.qr_payload;
+      }
+      if (!grp?.momo_allowed) {
+        co.momo_allowed = false;
       }
     }
 
@@ -837,8 +887,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const anyDirectQr = !forceCoreChannel && Array.from(shopGroupsMap.values()).some((g) => g.qr_allowed);
-    const parentChannel = anyDirectQr ? 'DIRECT_SEPAY' : 'CORE';
-    const parentMethod = anyDirectQr ? 'QR_SEPAY' : 'CORE';
+    const anyDirectMomo =
+      !forceCoreChannel &&
+      paymentPreference === 'MOMO' &&
+      Array.from(shopGroupsMap.values()).some((g) => g.momo_allowed);
+    const parentChannel = anyDirectQr ? 'DIRECT_SEPAY' : anyDirectMomo ? 'DIRECT_MOMO' : 'CORE';
+    const parentMethod = anyDirectQr ? 'QR_SEPAY' : anyDirectMomo ? 'MOMO_DIRECT' : 'CORE';
 
     const batchStatements: any[] = [
       env.DB.prepare(`
@@ -966,6 +1020,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           expires_at: co.expires_at,
           qr_allowed: co.qr_allowed,
           qr_ineligible_reason: co.qr_ineligible_reason,
+          momo_allowed: Boolean(co.momo_allowed),
+          momo_ineligible_reason: co.momo_ineligible_reason || null,
           qr_payload: co.qr_payload,
           qr_content: co.qr_content,
           bank_name: co.bank_name,
