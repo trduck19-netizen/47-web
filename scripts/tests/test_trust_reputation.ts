@@ -444,7 +444,16 @@ async function main() {
   check('ApiKeysModule registers TRUST_MANAGE in ALL_API_SCOPES (Rule 8)', apiKeysSrc.includes("id: 'TRUST_MANAGE'"), true);
   check('_worker.ts registers /api/admin/trust & /api/admin/trust/adjust', workerSrc.includes("'/api/admin/trust/adjust'"), true);
   check('POSTPAID_MIN_TRUST_SCORE matches 60', POSTPAID_MIN_TRUST_SCORE, 60);
-  check('Tier boundaries accurate', [getTrustTierInfo(90).tier, getTrustTierInfo(75).tier, getTrustTierInfo(60).tier, getTrustTierInfo(40).tier, getTrustTierInfo(20).tier], ['DIAMOND', 'TRUSTED', 'STANDARD', 'WARNING', 'HIGH_RISK']);
+  check('Tier boundaries accurate', [
+    getTrustTierInfo(90).tier,
+    getTrustTierInfo(75).tier,
+    getTrustTierInfo(70).tier,
+    getTrustTierInfo(60).tier,
+    getTrustTierInfo(59).tier,
+    getTrustTierInfo(40).tier,
+    getTrustTierInfo(39).tier,
+    getTrustTierInfo(0).tier,
+  ], ['DIAMOND', 'TRUSTED', 'STANDARD', 'STANDARD', 'WARNING', 'WARNING', 'HIGH_RISK', 'HIGH_RISK']);
 
   let failed = 0;
   for (const r of results) {

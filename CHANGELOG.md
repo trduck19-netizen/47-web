@@ -24,7 +24,10 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.584` B LF): **`46/46 PASSED`** (đã bổ sung `AdminTrustDrawer.tsx`, `0` chuỗi ghi cứng).
   - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B LF): **`TOTAL_VIOLATIONS=0`, `RULE10_DONE`**.
   - `docs/tsc_full_check.log` (`254.527` B LF — `homepage_exit=0` + `TOTAL_TS_ERRORS=1652`, **`0` lỗi mới**).
-  - `npm run build` (`docs/build_success.log`, `22.010` B LF) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B LF): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.25 KB`, `dist/_worker.js 7.33 MB`, `dist/ 69.87 MB`).
+  - `npm run build` (`docs/build_success.log`, `22.009` B LF) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B LF): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.25 KB`, `dist/_worker.js 7.33 MB`, `dist/ 69.87 MB`).
+  - **Kiểm thử trực quan trình duyệt (`1366×768` trên Wrangler D1 cục bộ `http://127.0.0.1:8793`, VI & EN)**:
+    - Đã xác minh toàn bộ 5 bề mặt (`/gian-hang/visual-trust-shop` `75 -> 80/100`, `/gian-hang/zero-risk-shop` giữ nguyên `0/100 · Rủi Ro Cao / High Risk`, `UserProfileModal` `70/100 · Tiêu Chuẩn · Đủ chuẩn trả sau`, `/seller` `75/100`, `/seller#/messages` `Hồ Sơ Uy Tín Đối Tác`, và `/admin` `AdminTrustDrawer` `+5` cập nhật live `75 -> 80`); `overflowPx = 0`, `0` ảnh vỡ, `0` lỗi console JS.
+    - Chính phiên kiểm trực quan này đã bắt được lệch ngưỡng `getTrustTierInfo` (`>= 70` vs `>= 75`, khiến `70/100` ở khung chat hiển thị `Tin Cậy` thay vì `Tiêu Chuẩn`), đã vá đồng bộ về `[90, 75, 60, 40]` trong `trust_service.ts`, bổ sung kiểm thử biên vào `test_trust_reputation.ts`, xác nhận lại trực quan cả VI/EN (`70/100 · Tiêu Chuẩn` / `Standard`), và bổ sung **Mục 16** vào `GEMINI.md` yêu cầu kiểm thử trực quan bắt buộc trước khi báo cáo.
 
 ## [2026-11-30]
 

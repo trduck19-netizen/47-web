@@ -88,9 +88,9 @@ export function clampTrustScore(raw: unknown, fallback: number): number {
 export function getTrustTierInfo(rawScore: unknown, fallback = MEMBER_INITIAL_TRUST): TrustTierInfo {
   const score = clampTrustScore(rawScore, fallback);
   if (score >= 90) return { tier: 'DIAMOND', score };
-  if (score >= 70) return { tier: 'TRUSTED', score };
-  if (score >= 50) return { tier: 'STANDARD', score };
-  if (score >= 30) return { tier: 'WARNING', score };
+  if (score >= 75) return { tier: 'TRUSTED', score };
+  if (score >= 60) return { tier: 'STANDARD', score };
+  if (score >= 40) return { tier: 'WARNING', score };
   return { tier: 'HIGH_RISK', score };
 }
 

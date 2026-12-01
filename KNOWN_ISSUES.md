@@ -15,6 +15,7 @@
   1. *Dùng `reputation_score || 100` trên UI*: Giá trị `0` (falsy trong JavaScript) bị ép hiển thị thành `100 / 100`. Bắt buộc dùng `??` hoặc `resolveTrustScore()` (`src/utils/trustTier.ts`) để bảo toàn đúng số `0` (`HIGH_RISK`).
   2. *Lệch tên trường kết quả giữa `adminAdjustTrustScore` (`{ ok, scoreBefore, scoreAfter }`) và handler `POST /api/admin/trust/adjust` (`!result.applied`)*: Dẫn tới trả sai HTTP `404` ngay cả khi cập nhật DB thành công. Luôn kiểm tra `result.ok` kèm kiểm thử tích hợp thực tế cho cả `GET` và `POST`.
   3. *Quyền hạn `TRUST_MANAGE`*: Chỉ cấp qua `SUPER_ADMIN`, `OWNER_MASTER`, API Key có `TRUST_MANAGE`/`ADMIN_FULL`, hoặc `members.admin_scopes`; tuyệt đối không đưa vào `ADMIN_DEFAULT_OPERATIONAL_SCOPES` để ngăn Admin thường tự nâng điểm uy tín.
+  4. *Lệch ngưỡng phân hạng `getTrustTierInfo` (`functions/services/trust_service.ts`) so với `getClientTrustTier` (`src/utils/trustTier.ts`)*: Backend từng dùng `[90, 70, 50, 30]` làm điểm `70` (mặc định của Buyer) hiển thị `Tin Cậy / Trusted` trong khung chat thay vì `Tiêu Chuẩn / Standard`. Đã đồng bộ về `[90, 75, 60, 40]` và khóa test tại mọi điểm biên (`90, 75, 70, 60, 59, 40, 39, 0`).
 
 ### ISSUE-356: Khóa Phòng Chat Từ Buyer/Seller Không Có Nút Mở Khóa Vì `unblockConversation` & `ChatThreadPane` Chỉ Cho `ADMIN` (30/11/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 515)**:

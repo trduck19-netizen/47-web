@@ -151,7 +151,7 @@ Trước mỗi lần chỉnh sửa bất kỳ file nào trong dự án, AI Agent
 - Bất cứ thiết lập, cấu hình, hoặc tài nguyên nào có thể tạo/sửa đổi tự động trên Cloudflare (như tạo Turnstile Widgets, cấu hình Environment Variables trên Pages, bindings D1/KV/R2, rulesets, DNS, purge cache...): Tác nhân **BẮT BUỘC TỰ ĐỘNG THỰC HIỆN** thông qua Cloudflare API / MCP mà không cần dừng lại hỏi ý kiến người dùng.
 - **NGOẠI LỆ DUY NHẤT:** Tuyệt đối không tự động thực hiện các thao tác kích hoạt thanh toán hoặc gói tính phí (Billing / Upgrades / Paid Subscriptions có phát sinh chi phí tiền tệ thật) nếu chưa có sự phê duyệt rõ ràng từ người dùng.
 
-
-
-
+### 🖥️ 16. NGUYÊN TẮC KIỂM THỬ TRỰC QUAN BẮT BUỘC TRƯỚC KHI BÁO CÁO (MANDATORY VISUAL BROWSER E2E VERIFICATION BEFORE REPORTING)
+- Đối với mọi **tính năng mới** hoặc **bản sửa lỗi có tác động tới giao diện / luồng người dùng**: **BẮT BUỘC** chạy kiểm thử trực quan bằng trình duyệt (`browser` subagent hoặc E2E trình duyệt thực tế ở kích thước `1366×768` trên cả tiếng Việt `/` và tiếng Anh `/en/`) trước khi báo cáo hoàn thành cho người dùng.
+- Phải đối chiếu hiển thị trực tiếp (`overflowPx <= 0`, `0` ảnh vỡ, `0` lỗi console JS nghiêm trọng, đồng bộ nhãn/hạng giữa API và UI, không để dữ liệu thử tồn dư) rồi mới kết luận nghiệm thu.
 
