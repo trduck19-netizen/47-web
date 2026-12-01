@@ -155,3 +155,8 @@ Trước mỗi lần chỉnh sửa bất kỳ file nào trong dự án, AI Agent
 - Đối với mọi **tính năng mới** hoặc **bản sửa lỗi có tác động tới giao diện / luồng người dùng**: **BẮT BUỘC** chạy kiểm thử trực quan bằng trình duyệt (`browser` subagent hoặc E2E trình duyệt thực tế ở kích thước `1366×768` trên cả tiếng Việt `/` và tiếng Anh `/en/`) trước khi báo cáo hoàn thành cho người dùng.
 - Phải đối chiếu hiển thị trực tiếp (`overflowPx <= 0`, `0` ảnh vỡ, `0` lỗi console JS nghiêm trọng, đồng bộ nhãn/hạng giữa API và UI, không để dữ liệu thử tồn dư) rồi mới kết luận nghiệm thu.
 
+### 📸 17. NGUYÊN TẮC COMMIT ẢNH CHỤP KIỂM CHỨNG & LOG TỪ MÁY ANTIGRAVITY VÀO REPO (MANDATORY REPO ARCHIVE OF VISUAL EVIDENCE & ANTI LOGS)
+- Bất cứ khi nào báo cáo có thực hiện kiểm thử trực quan kèm ảnh chụp từ máy Antigravity (`browser` subagent): **BẮT BUỘC** xuất và commit đồng thời **ảnh chụp màn hình kiểm chứng** (đã nén chuẩn **WebP** nhẹ `<= 350 KB`/ảnh) cùng **file `.log` trích xuất kết quả từ máy Antigravity** vào thư mục `docs/visual_evidence/<commit_hoac_ngay_slug>/` trong repository để người dùng kiểm tra trực tiếp.
+- Chỉ lưu bằng chứng trực quan dưới `docs/visual_evidence/` (tuyệt đối không bỏ vào `public/` hoặc `src/` để không làm phình gói phân phối `dist/`), đồng thời luôn rà soát tuân thủ **Rule 10** (không để lộ secret/token thật trong ảnh chụp hoặc file `.log`).
+
+
