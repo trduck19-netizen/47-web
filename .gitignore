@@ -35,6 +35,7 @@ dist/
 # Logs
 *.log
 !docs/*.log
+!docs/visual_evidence/**/*.log
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
