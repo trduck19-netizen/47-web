@@ -197,6 +197,7 @@ import * as sellerDisputesIndexApi from './api/seller/disputes/index';
 import * as sellerDisputesRespondApi from './api/seller/disputes/[id]/respond';
 import * as adminSellerDisputesIndexApi from './api/admin/seller-disputes/index';
 import * as adminSellerDisputesResolveApi from './api/admin/seller-disputes/[id]/resolve';
+import * as adminTrustApi from './api/admin/trust';
 
 // Dedicated Admin APIs for 9 Modules
 import * as adminMembersIndexApi from './api/admin/members/index';
@@ -2840,6 +2841,17 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       if (pathname === '/api/cron/billing-sweep') {
         if (method === 'OPTIONS') return await cronBillingSweepApi.onRequestOptions(context as any);
         if (method === 'POST') return await cronBillingSweepApi.onRequestPost(context as any);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/trust') {
+        if (method === 'OPTIONS') return await adminTrustApi.onRequestOptions(context as any);
+        if (method === 'GET') return await adminTrustApi.onRequestGet(context as any);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+      if (pathname === '/api/admin/trust/adjust') {
+        if (method === 'OPTIONS') return await adminTrustApi.onRequestOptions(context as any);
+        if (method === 'POST') return await adminTrustApi.onRequestPost(context as any);
         return new Response('Method Not Allowed', { status: 405 });
       }
 

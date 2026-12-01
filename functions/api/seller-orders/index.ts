@@ -8,6 +8,7 @@ import {
   normalizeProductBillingMode,
   requireSellerDirectSepayActive,
 } from '../../services/billing_service';
+import { evaluatePostpaidTrustEligibility, POSTPAID_MIN_TRUST_SCORE } from '../../services/trust_service';
 
 interface Env {
   DB: D1Database;
@@ -100,6 +101,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (normalizeProductBillingMode(product.billing_mode) !== 'ONE_TIME') {
+      if (normalizeProductBillingMode(product.billing_mode) === 'POSTPAID_DAILY') {
+        const trustGate = await evaluatePostpaidTrustEligibility(env.DB, String(buyer.id));
+        if (!trustGate.allowed) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: trustGate.error || `Sản phẩm dùng trước trả sau yêu cầu Điểm Uy Tín >= ${POSTPAID_MIN_TRUST_SCORE}.`,
+              code: trustGate.code || 'POSTPAID_TRUST_THRESHOLD_REQUIRED',
+              trust_score: trustGate.trustScore,
+              required_score: POSTPAID_MIN_TRUST_SCORE,
+            }),
+            { status: 403, headers: CORS_HEADERS }
+          );
+        }
+      }
       const sepayGate = await requireSellerDirectSepayActive(env.DB, product.seller_id);
       if (!sepayGate.ok) {
         return new Response(

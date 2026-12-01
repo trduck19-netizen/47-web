@@ -5,6 +5,27 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ---
 
+## [2026-12-01]
+
+### 516. Xây Dựng Hệ Thống Điểm Uy Tín 2 Chiều Gian Hàng & Người Mua (Event-Driven Trust & Reputation System, Migration `0063`, `TRUST_MANAGE`, Gate `POSTPAID_DAILY` & UI Song Ngữ VI/EN) (01/12/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Triển khai theo kế hoạch đã duyệt ([`ke_hoach_he_thong_uy_tin_2_chieu_shop_va_nguoi_mua.md`](file:///C:/Users/farm2/.gemini/antigravity/brain/c58a85f1-825d-41a8-9289-bc4c2394c6f8/ke_hoach_he_thong_uy_tin_2_chieu_shop_va_nguoi_mua.md)): biến chỉ số `reputation_score` (`0–100`) của Gian hàng thành động cơ tính điểm thời gian thực theo sự kiện, đồng thời mở rộng Điểm Uy Tín Người Mua (`members.trust_score`, mặc định `70`) với chốt chặn `POSTPAID_DAILY >= 60`, chống cày điểm ảo (`>= 10.000 Core`, trần `<= 3` lần cộng/30 ngày mỗi cặp), phân quyền đặc biệt `TRUST_MANAGE` (chỉ `SUPER_ADMIN` / `OWNER_MASTER` / API Key được cấp), và vá lỗi `|| 100` biến điểm `0` thành `100` trên UI.
+- **Giải pháp áp dụng (Solution)**:
+  1. *CSDL & Động cơ lõi (`functions/services/d1_service.ts`, `functions/services/trust_service.ts`)*:
+     - Thêm Migration `0063_trust_reputation_system_v1` (`members.trust_score DEFAULT 70`, `members.trust_updated_at`, `sellers.reputation_updated_at`, bảng `trust_score_logs` kèm `idempotency_key UNIQUE` & các index truy vấn lịch sử/trần 30 ngày).
+     - Xây dựng `trust_service.ts` (`applyTrustScoreChange` idempotent & clamp `[0..100]`, `applyPairCappedPositiveTrust` với ngưỡng `10.000 Core` & trần `3` lần/30 ngày, `evaluatePostpaidTrustEligibility`, `getPartnerTrustSummary`, `getAdminTrustOverview`, `adminAdjustTrustScore`).
+  2. *Gắn sự kiện nghiệp vụ & Chốt chặn (`seller/index.ts`, `escrow_service.ts`, `seller-ratings/[id]/moderate.ts`, `seller-disputes/[id]/resolve.ts`, `messaging_service.ts`, `billing_service.ts`, `seller-orders/index.ts`, `seller-orders/multi.ts`, `seller/sepay/test-connection.ts`, `admin/seller-sepay/index.ts`)*:
+     - Shop đăng ký mới khởi tạo `75` điểm (giữ nguyên điểm shop cũ), xác minh Direct SePay `+3`, khóa khẩn cấp SePay `-15`, giải ngân Escrow hoàn tất `+1` cho cả Shop & Khách, duyệt đánh giá `4–5⭐` `+1` / `1–2⭐` `-3`, xử thua khiếu nại `REFUND` (`-6` + `-3` nếu thiếu phản hồi), `REPLACE` (`-2`), `REJECT` (`-5` cho Khách), chặn chat bởi Shop (`-3`), ẩn tin nhắn vi phạm (`-8`), gia hạn đúng hạn từ kỳ #2 (`+1`), quá hạn cắt dịch vụ (`-12`), và chặn `HTTP 403 POSTPAID_TRUST_THRESHOLD_REQUIRED` khi mua `POSTPAID_DAILY` nếu Khách `< 60` điểm hoặc còn nợ `OVERDUE_CUT_REQUIRED`.
+  3. *API Quản trị, Rule 8 & Giao diện Song ngữ (`functions/api/admin/trust.ts`, `_worker.ts`, `mission_service.ts`, `ApiKeysModule.tsx`, `auth/me.ts`, `stores/[slug]/index.ts`, `trustTier.ts`, `PublicStoreView.tsx`, `SellerCenterView.tsx`, `SellerStorefrontStudio.tsx`, `UserProfileModal.tsx`, `useAdaptiveMessaging.ts`, `ConversationContextPanel.tsx`, `AdminTrustDrawer.tsx`, `SellerModerationModule.tsx`, `MembersModule.tsx`, `vi.json`, `en.json`)*:
+     - Tạo `GET /api/admin/trust` & `POST /api/admin/trust/adjust`, đăng ký `TRUST_MANAGE` vào `ALL_API_SCOPES` (Rule 8) và `hasScope` (giữ tùy chọn A không đưa vào `ADMIN_DEFAULT_OPERATIONAL_SCOPES`), trả `trust_score`/`reputation_tier` ở `/api/auth/me`, `/api/stores/:slug`, và `partner_trust` ở ngữ cảnh phòng chat.
+     - Vá toàn bộ `|| 100` → `?? 75` / `resolveTrustScore`, hiển thị hạng uy tín (`Kim Cương` → `Rủi Ro Cao`) và tạo `AdminTrustDrawer.tsx` tải lười (`React.lazy`) trên Admin Gian Hàng & Thành Viên.
+- **Kiểm thử & Đo lường thực tế (đo từ `docs/*.log`)**:
+  - `npm test` (`docs/test_full_check.log`, `19.316` B LF): **`exit 0` — 13/13 suite PASS** (`test:trust 51/51 PASS`, `test:messaging 21/21 PASS`, `test:daily-billing 27/27 PASS`, `test:e2e-wrangler-messages 14/14 PASS`).
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.584` B LF): **`46/46 PASSED`** (đã bổ sung `AdminTrustDrawer.tsx`, `0` chuỗi ghi cứng).
+  - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B LF): **`TOTAL_VIOLATIONS=0`, `RULE10_DONE`**.
+  - `docs/tsc_full_check.log` (`254.527` B LF — `homepage_exit=0` + `TOTAL_TS_ERRORS=1652`, **`0` lỗi mới**).
+  - `npm run build` (`docs/build_success.log`, `22.010` B LF) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B LF): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.25 KB`, `dist/_worker.js 7.33 MB`, `dist/ 69.87 MB`).
+
 ## [2026-11-30]
 
 ### 515. Bổ Sung Nút Mở Khóa Phòng Chat Cho Bên Đã Khóa & Bảo Vệ Phân Quyền Mở Khóa (`messaging_service.ts`, `ChatThreadPane.tsx`, `MessagesCenterView.tsx`, `SellerMessagesTab.tsx`, `QuickChatWidget.tsx`, VI/EN) (30/11/2026)
@@ -358,14 +379,5 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   - `tsc`: `docs/tsc_full_check.log` (`homepage exit=0`, `tsconfig.json` tổng **`1.664` lỗi**, `TS6133=455` trước khi vá `TS2741` ở `#499`), Rule 10 (`docs/rule10_scan.log`): `TOTAL_VIOLATIONS=0`.
   - `npm run build` (`docs/build_success.log`) & `npm run check:lean`: Lean Guard Pre `5/5` + Post `4/4 PASS` (`AdminApp 569.82 KB < 600 KB`, `SellerPortalApp 295.36 kB / 57.53 kB gzip`, `UniversalMallView 442.90 kB / 103.62 kB gzip`, `dist/_worker.js 7.04 MB`, `dist/ 69.34 MB <= 85.00 MB`).
   - Kiểm thử trình duyệt E2E cục bộ (`1366×768` trên Cloudflare Edge Worker + SQLite D1 `http://127.0.0.1:8789`) đạt **5/5 bước**: `overflowPx=0px` toàn sàn & Shop VI/EN, tải lên đủ **`10 / 10`** ảnh WebP, chặn cứng ảnh thứ 11, `brokenImagesCount=0`, lưu voucher `SHOP30K` tính đúng **`180 - 30 = 150 Core`**, `0` lỗi HTTP `>= 400`.
-
-### 496. Gỡ Bỏ Thanh Thông Báo Nền Vàng Đỉnh Trang (`Bản Sàn Toàn Diện`) Trên Giao Diện Khách `UniversalMallView` (28/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Theo yêu cầu trực tiếp từ chủ sở hữu kèm ảnh chụp thực tế: xóa khung thanh thông báo nền vàng trên cùng (`BẢN SÀN TOÀN DIỆN | Pine Universal Mall — Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng (Giao mã 0s & Bảo chứng 168h) | Trang Chủ Pine Universal Mall`) để thanh đầu trang màu cam của sàn ghim gọn ngay mép trên màn hình.
-- **Giải pháp áp dụng (Solution)**:
-  - Xóa khối render `bg-amber-400` (`top_announcement` top ribbon) trong `src/components/mall/UniversalMallView.tsx` (`-57` dòng). Giữ nguyên nhánh render thanh điều hướng chính bên dưới (`Trang Chủ Sàn`, `Cửa Hàng Đa Ngành`, `Kênh Người Bán`, `Tài Khoản & Ví`, `Nhiệm Vụ`, `Telegram`, `Mục Lục A-Z`, `+ Gửi Mã Mới`) cùng cấu hình `top_announcement` trong `homepageSections.ts`.
-- **Kiểm thử & Đo lường thực tế**:
-  - Post-grep `mall.topNav.(marketplace|editionDesc|mainSiteUnaffected|mallHomepage)` trong `src/`: **`0` vị trí còn sót**.
-  - `npm test` (`docs/test_full_check.log`): **`325/325 PASS`**, `npm run check:i18n` (`docs/i18n_full_check.log`): **`32/32 PASSED`**, `tsc` (`docs/tsc_full_check.log`): `homepage_exit=0` & tổng `1.675` lỗi (`0` lỗi mới), Rule 10 (`docs/rule10_scan.log`): `TOTAL_VIOLATIONS=0`, `npm run build` (`docs/build_success.log`): Lean Guard Pre `5/5` + Post `4/4 PASS`.
 
 ## [2026-11-26]

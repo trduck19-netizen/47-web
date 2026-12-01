@@ -79,6 +79,7 @@ export type ApiKeyScope =
   | 'MARKETPLACE_FINANCE_MANAGE'
   | 'MARKETPLACE_RATINGS_MANAGE'
   | 'MARKETPLACE_DISPUTES_MANAGE'
+  | 'TRUST_MANAGE'
   | 'FIRST_PURCHASE_MANAGE'
   | 'ESCALATING_MANAGE'
   | 'MEMBERS_FULL'
@@ -352,6 +353,17 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     badgeText: 'text-amber-400',
     badgeBorder: 'border-amber-500/20',
     icon: Store,
+  },
+  {
+    id: 'TRUST_MANAGE',
+    name: 'Quản Trị Điểm Uy Tín 2 Chiều (Two-Way Trust & Reputation API)',
+    category: 'Thương Mại & Kho',
+    description: 'Quyền đặc biệt xem nhật ký và điều chỉnh thủ công Điểm Uy Tín Gian Hàng & Người Mua (POST /api/admin/trust/adjust). Mặc định chỉ cấp cho Super Admin hoặc Khóa API được ủy quyền rõ ràng.',
+    color: 'emerald',
+    badgeBg: 'bg-emerald-500/10',
+    badgeText: 'text-emerald-400',
+    badgeBorder: 'border-emerald-500/20',
+    icon: ShieldAlert,
   },
   {
     id: 'MARKETPLACE_FINANCE_MANAGE',

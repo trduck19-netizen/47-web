@@ -1,6 +1,7 @@
 import { ensureMarketplaceSchema } from '../../../services/d1_service';
 import { getMarketplaceConfig } from '../../../services/marketplace_service';
 import { ensureSellerSepaySchema, evaluateSellerQrEligibility, SellerSepayConfigRow } from '../../../services/seller_sepay_service';
+import { getTrustTierInfo, SELLER_INITIAL_REPUTATION } from '../../../services/trust_service';
 
 interface Env {
   DB: D1Database;
@@ -134,7 +135,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           support_hours: seller.support_hours,
           warranty_policy: seller.warranty_policy,
           refund_policy: seller.refund_policy,
-          reputation_score: seller.reputation_score,
+          reputation_score:
+            seller.reputation_score !== undefined && seller.reputation_score !== null
+              ? Number(seller.reputation_score)
+              : SELLER_INITIAL_REPUTATION,
+          reputation_tier: getTrustTierInfo(
+            seller.reputation_score !== undefined && seller.reputation_score !== null
+              ? Number(seller.reputation_score)
+              : SELLER_INITIAL_REPUTATION,
+            SELLER_INITIAL_REPUTATION
+          ).tier,
           is_vacation: Boolean(seller.is_vacation),
           total_products: Number(totalProdCount?.count || 0),
           completed_orders_count: Number(completedOrdersCount?.count || 0),

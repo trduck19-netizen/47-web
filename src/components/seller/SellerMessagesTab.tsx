@@ -424,6 +424,7 @@ export const SellerMessagesTab: React.FC<SellerMessagesTabProps> = ({
                 viewerRole="SELLER"
                 orders={convContext.orders}
                 products={convContext.products}
+                partnerTrust={convContext.partnerTrust}
                 loading={convContext.loading}
                 sending={thread.sending}
                 onSendOrderCard={(ord) =>

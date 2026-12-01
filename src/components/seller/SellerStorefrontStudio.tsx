@@ -15,6 +15,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getClientTrustTier } from '../../utils/trustTier';
 import { ImageUploadInput } from '../../admin/components/ui/ImageUploadInput';
 import {
   STOREFRONT_BANNER_PRESETS,
@@ -399,7 +400,7 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-extrabold text-sm truncate max-w-[165px]">{previewName}</span>
                     <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/25 border border-emerald-300/40 text-emerald-100 inline-flex items-center gap-0.5">
-                      <ShieldCheck className="w-2.5 h-2.5" /> {seller?.reputation_score || 100}
+                      <ShieldCheck className="w-2.5 h-2.5" /> {getClientTrustTier(seller?.reputation_score, 75).score}
                     </span>
                     {sepayOnline && (
                       <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-white/20 border border-white/30 text-white inline-flex items-center gap-0.5">

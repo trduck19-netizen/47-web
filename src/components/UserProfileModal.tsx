@@ -52,6 +52,7 @@ import { formatCore, formatFullDateTime } from '../utils/textUtils';
 import { LanguageSelector } from './LanguageSelector';
 import { useLanguage } from '../context/LanguageContext';
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
+import { getClientTrustTier } from '../utils/trustTier';
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -100,7 +101,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   onOpenAuth,
   onNavigateToSellerCenter,
 }) => {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const isEn = language === 'en';
   const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'telegram' | 'missions' | 'ai_keys'>(initialTab);
 
@@ -691,9 +692,38 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       className="text-[11px] text-primary-light hover:underline font-bold flex items-center gap-1 cursor-pointer"
                     >
                       <Wallet className="w-3 h-3" />
-                      <span>Nạp Core ↗</span>
+                      <span>{isEn ? 'Top Up ↗' : 'Nạp Core ↗'}</span>
                     </button>
                   </div>
+
+                  {/* Buyer Trust Score & Postpaid Eligibility Pill */}
+                  {(() => {
+                    const trust = getClientTrustTier(currentUser.trust_score, 70);
+                    const postpaidOk = trust.score >= 60;
+                    return (
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1 text-[11px]">
+                        <span className="inline-flex items-center gap-1 text-muted-foreground font-semibold">
+                          <Shield className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>{t('trust.scoreLabel')}:</span>
+                          <strong className="font-mono text-foreground">{trust.score}/100</strong>
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${trust.badgeClass}`}>
+                          {t(`trust.tiers.${trust.tier}`)}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                            postpaidOk
+                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
+                              : 'bg-rose-500/10 text-rose-400 border-rose-500/25'
+                          }`}
+                        >
+                          {postpaidOk
+                            ? t('trust.postpaidEligible', { score: trust.score })
+                            : t('trust.postpaidBlocked')}
+                        </span>
+                      </div>
+                    );
+                  })()}
 
                   {/* Quick Action: Kho mã & Kênh Người Bán */}
                   <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-2 border-t border-border/40">

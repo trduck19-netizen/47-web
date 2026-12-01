@@ -1,5 +1,41 @@
 import { getMarketplaceConfig, recordLedgerTransaction } from './marketplace_service';
 import { getBrandIdentity } from './brand_service';
+import { applyPairCappedPositiveTrust } from './trust_service';
+
+async function awardOrderCompletionTrust(
+  db: D1Database,
+  orderId: string,
+  sellerId: string | undefined,
+  buyerMemberId: string | undefined,
+  amountCore: number
+): Promise<void> {
+  if (!sellerId || !buyerMemberId || sellerId === buyerMemberId) return;
+  await applyPairCappedPositiveTrust(db, {
+    entityType: 'SELLER',
+    entityId: sellerId,
+    counterpartyId: buyerMemberId,
+    delta: 1,
+    reasonCode: 'ORDER_COMPLETED',
+    reasonText: `Hoàn tất giao dịch và giải ngân đơn hàng #${orderId}`,
+    amountCore,
+    refType: 'ORDER',
+    refId: orderId,
+    idempotencyKey: `order_completed_seller:${orderId}`,
+  }).catch(() => {});
+
+  await applyPairCappedPositiveTrust(db, {
+    entityType: 'MEMBER',
+    entityId: buyerMemberId,
+    counterpartyId: sellerId,
+    delta: 1,
+    reasonCode: 'ORDER_COMPLETED',
+    reasonText: `Hoàn tất xác nhận đơn hàng #${orderId}`,
+    amountCore,
+    refType: 'ORDER',
+    refId: orderId,
+    idempotencyKey: `order_completed_buyer:${orderId}`,
+  }).catch(() => {});
+}
 
 function generateSecureIdSuffix(length = 4): string {
   if (typeof crypto === 'undefined' || !crypto.getRandomValues) {
@@ -205,6 +241,13 @@ export async function confirmReceivedAndRelease(
           reason: `Giải ngân vốn sỉ đơn Liên Shop DIRECT_SEPAY ${order.order_code || order.id} (đã đối ứng 100% từ Ví Core chủ shop bán lại)`,
         }).catch(() => {});
       }
+      await awardOrderCompletionTrust(
+        db,
+        String(order.id),
+        sellerId,
+        orderBuyerId ? String(orderBuyerId) : undefined,
+        amount
+      );
       return {
         success: true,
         message: `Đã hoàn tất xác nhận nhận hàng đơn DIRECT_SEPAY ${order.order_code || order.id} (0 Core cộng thêm vào Ví Sàn).`,
@@ -301,6 +344,14 @@ export async function confirmReceivedAndRelease(
         await db.prepare("UPDATE seller_orders SET fee_core = ? WHERE id = ?").bind(platformFee, order.id).run().catch(() => {});
       }
 
+      await awardOrderCompletionTrust(
+        db,
+        String(order.id),
+        sellerId,
+        orderBuyerId ? String(orderBuyerId) : undefined,
+        amount
+      );
+
       return {
         success: true,
         message: `Đã giải ngân thành công đơn liên shop ${order.id}: NCC nhận ${(supplierPayout + shippingFee).toLocaleString('vi-VN')} Core, Shop gán nhận ${resellerPayout.toLocaleString('vi-VN')} Core, Sàn thu ${platformFee.toLocaleString('vi-VN')} Core.`,
@@ -386,6 +437,14 @@ export async function confirmReceivedAndRelease(
     `).bind(logId1, actor, order.id, JSON.stringify({ amount, feeCore, sellerId }), nowIso)
       .run()
       .catch(() => {});
+
+    await awardOrderCompletionTrust(
+      db,
+      String(order.id),
+      sellerId,
+      orderBuyerId ? String(orderBuyerId) : undefined,
+      amount
+    );
 
     return {
       success: true,

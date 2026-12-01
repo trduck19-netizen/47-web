@@ -7,6 +7,7 @@
  */
 
 import { ensureSchemaUpgrades, getSettingD1, setSettingD1 } from './d1_service';
+import { applyTrustScoreChange, getPartnerTrustSummary, type PartnerTrustSummary } from './trust_service';
 
 export type ChatChannelType = 'BUYER_SELLER' | 'BUYER_ADMIN' | 'SELLER_ADMIN';
 export type ChatActorRole = 'BUYER' | 'SELLER' | 'ADMIN';
@@ -1274,6 +1275,7 @@ export async function blockConversation(
   await ensureMessagingSchemaReady(db);
 
   let conv: ChatConversationRow | null = null;
+
   if (actor.role === 'ADMIN') {
     conv = await getConversationWithParties(db, conversationId);
     if (!conv) {
@@ -1352,6 +1354,21 @@ export async function blockConversation(
     .bind(sysId, sysId, nowIso, conversationId)
     .run();
 
+  if (actor.role === 'SELLER' && conv.buyer_member_id) {
+    await applyTrustScoreChange(db, {
+      entityType: 'MEMBER',
+      entityId: String(conv.buyer_member_id),
+      delta: -3,
+      reasonCode: 'CHAT_BLOCKED_BY_SELLER',
+      reasonText: cleanReason ? `Bị gian hàng chặn hội thoại (${cleanReason})` : 'Bị gian hàng chặn hội thoại do quấy rối/vi phạm',
+      counterpartyId: String(conv.seller_id || ''),
+      refType: 'CHAT_CONVERSATION',
+      refId: conversationId,
+      actorId: actor.memberId,
+      idempotencyKey: `chat_block:${conversationId}:${sysId}`,
+    }).catch(() => {});
+  }
+
   if (actor.role === 'ADMIN') {
     await recordMessagingSecurityLog(db, {
       actor,
@@ -1377,6 +1394,7 @@ export async function unblockConversation(
   await ensureMessagingSchemaReady(db);
 
   let conv: ChatConversationRow | null = null;
+
   if (actor.role === 'ADMIN') {
     const cfg = await getMessagingOversightConfig(db);
     const caps = resolveAdminCapabilities(actor, cfg);
@@ -1612,6 +1630,34 @@ export async function moderateHideMessage(
       original_preview: String(msg.body || '').slice(0, 120),
     },
   });
+
+  if (msg.sender_role === 'SELLER' && access.data.conversation.seller_id) {
+    await applyTrustScoreChange(db, {
+      entityType: 'SELLER',
+      entityId: String(access.data.conversation.seller_id),
+      delta: -8,
+      reasonCode: 'CHAT_MSG_MODERATED',
+      reasonText: `Tin nhắn bị Quản trị viên ẩn do vi phạm (${cleanReason})`,
+      counterpartyId: String(access.data.conversation.buyer_member_id || ''),
+      refType: 'CHAT_MESSAGE',
+      refId: String(messageId),
+      actorId: actor.memberId,
+      idempotencyKey: `chat_moderate:${conversationId}:${messageId}`,
+    }).catch(() => {});
+  } else if (msg.sender_role === 'BUYER' && msg.sender_member_id) {
+    await applyTrustScoreChange(db, {
+      entityType: 'MEMBER',
+      entityId: String(msg.sender_member_id),
+      delta: -8,
+      reasonCode: 'CHAT_MSG_MODERATED',
+      reasonText: `Tin nhắn bị Quản trị viên ẩn do vi phạm (${cleanReason})`,
+      counterpartyId: String(access.data.conversation.seller_id || ''),
+      refType: 'CHAT_MESSAGE',
+      refId: String(messageId),
+      actorId: actor.memberId,
+      idempotencyKey: `chat_moderate:${conversationId}:${messageId}`,
+    }).catch(() => {});
+  }
 
   const updatedMsg = await db
     .prepare('SELECT * FROM chat_messages WHERE id = ? LIMIT 1')
@@ -2028,6 +2074,7 @@ export interface ConversationContextPayload {
   products: ConversationContextProduct[];
   read_only: boolean;
   channel_type: ChatChannelType;
+  partner_trust?: PartnerTrustSummary | null;
 }
 
 export async function getConversationContextItems(
@@ -2106,7 +2153,18 @@ export async function getConversationContextItems(
     return Promise.resolve({ results: [] });
   })();
 
-  [ordersRes, productsRes] = await Promise.all([orderQueryPromise, productQueryPromise]);
+  const partnerTrustPromise: Promise<PartnerTrustSummary | null> = (() => {
+    if (conv.channel_type === 'BUYER_SELLER' && actor.role !== 'BUYER' && conv.buyer_member_id) {
+      return getPartnerTrustSummary(db, { entityType: 'MEMBER', entityId: String(conv.buyer_member_id) }).catch(() => null);
+    }
+    if (conv.seller_id && (actor.role === 'BUYER' || conv.channel_type === 'SELLER_ADMIN')) {
+      return getPartnerTrustSummary(db, { entityType: 'SELLER', entityId: String(conv.seller_id) }).catch(() => null);
+    }
+    return Promise.resolve(null);
+  })();
+
+  let partnerTrust: PartnerTrustSummary | null = null;
+  [ordersRes, productsRes, partnerTrust] = await Promise.all([orderQueryPromise, productQueryPromise, partnerTrustPromise]);
 
   const orders: ConversationContextOrder[] = (ordersRes.results || []).map((row: any) => ({
     id: String(row.id),
@@ -2134,6 +2192,7 @@ export async function getConversationContextItems(
       products,
       read_only: access.data.readOnly,
       channel_type: conv.channel_type,
+      partner_trust: partnerTrust,
     },
   };
 }

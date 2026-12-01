@@ -2,6 +2,7 @@ import { PagesFunction } from '@cloudflare/workers-types';
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
 import { recordLedgerTransaction } from '../../../../services/marketplace_service';
+import { applyTrustScoreChange } from '../../../../services/trust_service';
 
 interface Env {
   DB: D1Database;
@@ -259,6 +260,37 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         },
       });
 
+      const sellerTargetId = String(dispute.seller_id || dispute.order_seller_id || '').trim();
+      if (sellerTargetId) {
+        await applyTrustScoreChange(env.DB, {
+          entityType: 'SELLER',
+          entityId: sellerTargetId,
+          delta: -6,
+          reasonCode: 'DISPUTE_REFUND_SELLER',
+          reasonText: `Xử thua khiếu nại hoàn tiền đơn #${dispute.order_code || dispute.order_id}`,
+          counterpartyId: String(dispute.buyer_member_id || ''),
+          refType: 'SELLER_DISPUTE',
+          refId: disputeId,
+          actorId: adminActor,
+          idempotencyKey: `dispute_resolve:${disputeId}:seller_refund`,
+        }).catch(() => {});
+
+        if (!String(dispute.seller_response || '').trim()) {
+          await applyTrustScoreChange(env.DB, {
+            entityType: 'SELLER',
+            entityId: sellerTargetId,
+            delta: -3,
+            reasonCode: 'DISPUTE_NO_RESPONSE',
+            reasonText: `Không phản hồi khiếu nại trước khi xử hoàn tiền (#${dispute.order_code || dispute.order_id})`,
+            counterpartyId: String(dispute.buyer_member_id || ''),
+            refType: 'SELLER_DISPUTE',
+            refId: disputeId,
+            actorId: adminActor,
+            idempotencyKey: `dispute_resolve:${disputeId}:no_resp`,
+          }).catch(() => {});
+        }
+      }
+
       return new Response(
         JSON.stringify({
           success: true,
@@ -326,6 +358,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         },
       });
 
+      const sellerTargetId = String(dispute.seller_id || dispute.order_seller_id || '').trim();
+      if (sellerTargetId) {
+        await applyTrustScoreChange(env.DB, {
+          entityType: 'SELLER',
+          entityId: sellerTargetId,
+          delta: -2,
+          reasonCode: 'DISPUTE_REPLACE',
+          reasonText: `Phải cấp mã/hàng thay thế cho khiếu nại đơn #${dispute.order_code || dispute.order_id}`,
+          counterpartyId: String(dispute.buyer_member_id || ''),
+          refType: 'SELLER_DISPUTE',
+          refId: disputeId,
+          actorId: adminActor,
+          idempotencyKey: `dispute_resolve:${disputeId}:seller_replace`,
+        }).catch(() => {});
+      }
+
       return new Response(
         JSON.stringify({
           success: true,
@@ -379,6 +427,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           note,
         },
       });
+
+      if (dispute.buyer_member_id) {
+        await applyTrustScoreChange(env.DB, {
+          entityType: 'MEMBER',
+          entityId: String(dispute.buyer_member_id),
+          delta: -5,
+          reasonCode: 'DISPUTE_FALSE_CLAIM',
+          reasonText: `Khiếu nại bị từ chối sau đối soát (#${dispute.order_code || dispute.order_id})`,
+          counterpartyId: String(dispute.seller_id || dispute.order_seller_id || ''),
+          refType: 'SELLER_DISPUTE',
+          refId: disputeId,
+          actorId: adminActor,
+          idempotencyKey: `dispute_resolve:${disputeId}:buyer_reject`,
+        }).catch(() => {});
+      }
 
       return new Response(
         JSON.stringify({

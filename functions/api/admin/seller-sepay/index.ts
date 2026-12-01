@@ -3,6 +3,7 @@ import { logAdminAudit } from '../../../services/d1_service';
 import { getMarketplaceConfig } from '../../../services/marketplace_service';
 import { ensureSellerSepaySchema } from '../../../services/seller_sepay_service';
 import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
+import { applyTrustScoreChange } from '../../../services/trust_service';
 import {
   adminSetBillingSubscriptionStatus,
   evaluateAndSweepBillingState,
@@ -226,6 +227,21 @@ export async function handleAdminSellerSepayRequest(
         .run();
 
       await invalidateCatalogEdgeCache(context as any, request, env as any).catch(() => {});
+
+      if (locked) {
+        await applyTrustScoreChange(env.DB, {
+          entityType: 'SELLER',
+          entityId: targetSellerId,
+          delta: -15,
+          reasonCode: 'SEPAY_ADMIN_LOCKED',
+          reasonText: reason ? `Khóa khẩn cấp cổng Direct SePay: ${reason}` : 'Quản trị viên khóa khẩn cấp cổng Direct SePay',
+          counterpartyId: '',
+          refType: 'SELLER_SEPAY',
+          refId: targetSellerId,
+          actorId: adminActor,
+          idempotencyKey: `sepay_admin_locked:${targetSellerId}:${nowIso}`,
+        }).catch(() => {});
+      }
 
       await logAdminAudit(env.DB, {
         actorName: adminActor,

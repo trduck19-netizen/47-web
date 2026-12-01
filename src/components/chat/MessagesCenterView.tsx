@@ -532,6 +532,7 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
                 viewerRole="BUYER"
                 orders={convContext.orders}
                 products={convContext.products}
+                partnerTrust={convContext.partnerTrust}
                 loading={convContext.loading}
                 sending={thread.sending}
                 onSendOrderCard={(ord) =>

@@ -8,6 +8,7 @@
 import { ensureSchemaUpgrades } from './d1_service';
 import { sendTelegramApiMessage } from './telegram_service';
 import { dispatchSupplierFulfillmentWebhook } from './supplier_connector_service';
+import { applyPairCappedPositiveTrust, applyTrustScoreChange } from './trust_service';
 import {
   type DirectSepaySettleResult,
   SellerSepayConfigError,
@@ -1022,6 +1023,20 @@ export async function settleSubscriptionCycleFromSepay(
   const okNote = `Đã xác minh nhận đủ ${input.amount.toLocaleString('vi-VN')}đ vào STK Shop (${config.account_number}) cho kỳ #${cycle.cycle_no} (${cycle.invoice_memo_code}).`;
   await insertTx('SUCCESS', input.amount > expected ? 'OVERPAID' : null, okNote);
 
+  if (Number(cycle.cycle_no || 0) >= 2 && cycle.buyer_member_id && input.sellerId) {
+    await applyPairCappedPositiveTrust(db, {
+      entityType: 'MEMBER',
+      entityId: String(cycle.buyer_member_id),
+      counterpartyId: String(input.sellerId),
+      delta: 1,
+      reasonCode: 'DAILY_BILLING_PAID',
+      reasonText: `Thanh toán đúng hạn kỳ #${cycle.cycle_no} (${cycle.invoice_memo_code})`,
+      refType: 'BILLING_CYCLE',
+      refId: String(cycle.id),
+      idempotencyKey: `billing_paid:${cycle.id}`,
+    }).catch(() => {});
+  }
+
   await dispatchBillingAlert(db, env, {
     sellerId: input.sellerId,
     subscriptionId: cycle.subscription_id,
@@ -1468,6 +1483,21 @@ export async function evaluateAndSweepBillingState(
           `)
           .bind(nowIso, nowIso, sub.id)
           .run();
+
+        if (sub.buyer_member_id) {
+          await applyTrustScoreChange(db, {
+            entityType: 'MEMBER',
+            entityId: String(sub.buyer_member_id),
+            delta: -12,
+            reasonCode: 'BILLING_OVERDUE_CUT',
+            reasonText: `Quá hạn thanh toán kỳ #${activePendingCycle.cycle_no} (${activePendingCycle.invoice_memo_code}) — Yêu cầu ngắt dịch vụ`,
+            counterpartyId: String(sub.seller_id || ''),
+            refType: 'BILLING_CYCLE',
+            refId: String(activePendingCycle.id),
+            actorId: 'system_billing_sweep',
+            idempotencyKey: `billing_overdue_cut:${activePendingCycle.id}`,
+          }).catch(() => {});
+        }
 
         overdueCutAlertsSent++;
         await dispatchBillingAlert(db, env, {

@@ -79,7 +79,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const offset = (page - 1) * limit;
 
     const dataSql = `
-      SELECT id, email, phone, full_name, role, balance, email_verified, status, created_at
+      SELECT id, email, phone, full_name, role, balance, COALESCE(trust_score, 70) AS trust_score, email_verified, status, created_at
       FROM members
       ${whereClause}
       ORDER BY created_at DESC
@@ -95,6 +95,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       phone: m.phone || '',
       role: m.role || 'customer',
       balance: Number(m.balance || 0),
+      trustScore: m.trust_score !== undefined && m.trust_score !== null ? Number(m.trust_score) : 70,
       totalSpent: 0,
       status: m.status ? m.status.toUpperCase() : 'ACTIVE',
       emailVerified: m.email_verified === 1 || m.email_verified === true,

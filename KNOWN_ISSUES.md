@@ -10,6 +10,12 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-357: Bẫy `reputation_score || 100` Ẩn Điểm `0`, Độ Lệch Return Shape `adminAdjustTrustScore` (`ok` vs `applied`) & Thiếu `partner_trust` Trên `ConversationContextPayload` (01/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 516)**:
+  1. *Dùng `reputation_score || 100` trên UI*: Giá trị `0` (falsy trong JavaScript) bị ép hiển thị thành `100 / 100`. Bắt buộc dùng `??` hoặc `resolveTrustScore()` (`src/utils/trustTier.ts`) để bảo toàn đúng số `0` (`HIGH_RISK`).
+  2. *Lệch tên trường kết quả giữa `adminAdjustTrustScore` (`{ ok, scoreBefore, scoreAfter }`) và handler `POST /api/admin/trust/adjust` (`!result.applied`)*: Dẫn tới trả sai HTTP `404` ngay cả khi cập nhật DB thành công. Luôn kiểm tra `result.ok` kèm kiểm thử tích hợp thực tế cho cả `GET` và `POST`.
+  3. *Quyền hạn `TRUST_MANAGE`*: Chỉ cấp qua `SUPER_ADMIN`, `OWNER_MASTER`, API Key có `TRUST_MANAGE`/`ADMIN_FULL`, hoặc `members.admin_scopes`; tuyệt đối không đưa vào `ADMIN_DEFAULT_OPERATIONAL_SCOPES` để ngăn Admin thường tự nâng điểm uy tín.
+
 ### ISSUE-356: Khóa Phòng Chat Từ Buyer/Seller Không Có Nút Mở Khóa Vì `unblockConversation` & `ChatThreadPane` Chỉ Cho `ADMIN` (30/11/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 515)**:
   - `ChatThreadPane` đã gắn nút Chặn/Khóa (`Ban`) cho cả Buyer và Seller, nhưng `unblockConversation` chặn `403 ADMIN_REQUIRED` cho mọi non-Admin, còn `MessagesCenterView` / `SellerMessagesTab` / `QuickChatWidget` không truyền `onUnblockConversation` và `ChatThreadPane` giới hạn `viewerRole === 'ADMIN'`.

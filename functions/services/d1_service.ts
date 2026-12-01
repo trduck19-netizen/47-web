@@ -227,6 +227,8 @@ CREATE TABLE IF NOT EXISTS members (
   password_hash TEXT,
   avatar_url TEXT,
   admin_scopes TEXT NOT NULL DEFAULT '',
+  trust_score INTEGER NOT NULL DEFAULT 70,
+  trust_updated_at TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -4600,6 +4602,52 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     }
   } catch (err: any) {
     console.warn('[Migration 0062_member_admin_scopes_v1 error]', err?.message);
+  }
+
+  // Migration 0063: Two-Way Trust & Reputation System (members.trust_score, sellers.reputation_updated_at, trust_score_logs)
+  try {
+    if (!appliedMigSet.has('0063_trust_reputation_system_v1')) {
+      const trustAlters = [
+        'ALTER TABLE members ADD COLUMN trust_score INTEGER NOT NULL DEFAULT 70;',
+        "ALTER TABLE members ADD COLUMN trust_updated_at TEXT NOT NULL DEFAULT '';",
+        "ALTER TABLE sellers ADD COLUMN reputation_updated_at TEXT NOT NULL DEFAULT '';",
+      ];
+      for (const sql of trustAlters) {
+        await db.prepare(sql).run().catch(() => {});
+      }
+
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS trust_score_logs (
+          id TEXT PRIMARY KEY,
+          entity_type TEXT NOT NULL CHECK (entity_type IN ('SELLER', 'MEMBER')),
+          entity_id TEXT NOT NULL,
+          delta INTEGER NOT NULL,
+          score_before INTEGER NOT NULL,
+          score_after INTEGER NOT NULL,
+          reason_code TEXT NOT NULL,
+          reason_text TEXT NOT NULL DEFAULT '',
+          counterparty_id TEXT NOT NULL DEFAULT '',
+          ref_type TEXT,
+          ref_id TEXT,
+          actor_id TEXT,
+          idempotency_key TEXT UNIQUE,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+      `).run().catch(() => {});
+
+      await db
+        .prepare('CREATE INDEX IF NOT EXISTS idx_tsl_entity_time ON trust_score_logs(entity_type, entity_id, created_at DESC);')
+        .run()
+        .catch(() => {});
+      await db
+        .prepare('CREATE INDEX IF NOT EXISTS idx_tsl_pair_cap ON trust_score_logs(entity_type, entity_id, counterparty_id, reason_code, created_at DESC);')
+        .run()
+        .catch(() => {});
+
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0063_trust_reputation_system_v1');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0063_trust_reputation_system_v1 error]', err?.message);
   }
 
   if (

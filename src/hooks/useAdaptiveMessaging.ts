@@ -79,6 +79,14 @@ export interface ConversationContextProduct {
   image_url: string;
 }
 
+export interface PartnerTrustInfo {
+  entityType: 'SELLER' | 'MEMBER';
+  score: number;
+  tier: 'DIAMOND' | 'TRUSTED' | 'STANDARD' | 'WARNING' | 'HIGH_RISK';
+  completedOrders: number;
+  overdueCuts: number;
+}
+
 export interface ChatNotificationSettings {
   soundEnabled: boolean;
   tabBadgeEnabled: boolean;
@@ -798,6 +806,7 @@ export function useConversationContext(options: {
   const { enabled, apiPrefix, conversationId, getHeaders = getAuthHeadersFromStorage } = options;
   const [orders, setOrders] = useState<ConversationContextOrder[]>([]);
   const [products, setProducts] = useState<ConversationContextProduct[]>([]);
+  const [partnerTrust, setPartnerTrust] = useState<PartnerTrustInfo | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const getHeadersRef = useRef(getHeaders);
   getHeadersRef.current = getHeaders;
@@ -806,6 +815,7 @@ export function useConversationContext(options: {
     if (!enabled || !conversationId) {
       setOrders([]);
       setProducts([]);
+      setPartnerTrust(null);
       return;
     }
     setLoading(true);
@@ -818,16 +828,19 @@ export function useConversationContext(options: {
       if (!res.ok) {
         setOrders([]);
         setProducts([]);
+        setPartnerTrust(null);
         return;
       }
       const data: any = await res.json().catch(() => null);
       if (data?.success) {
         setOrders(Array.isArray(data.orders) ? data.orders : []);
         setProducts(Array.isArray(data.products) ? data.products : []);
+        setPartnerTrust(data.partner_trust || null);
       }
     } catch {
       setOrders([]);
       setProducts([]);
+      setPartnerTrust(null);
     } finally {
       setLoading(false);
     }
@@ -837,7 +850,7 @@ export function useConversationContext(options: {
     refreshContext();
   }, [refreshContext]);
 
-  return { orders, products, loading, refreshContext };
+  return { orders, products, partnerTrust, loading, refreshContext };
 }
 
 /**

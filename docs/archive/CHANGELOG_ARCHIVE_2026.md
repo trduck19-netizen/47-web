@@ -1,4 +1,13 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 495)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 496)
+
+### 496. Gỡ Bỏ Thanh Thông Báo Nền Vàng Đỉnh Trang (`Bản Sàn Toàn Diện`) Trên Giao Diện Khách `UniversalMallView` (28/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Theo yêu cầu trực tiếp từ chủ sở hữu kèm ảnh chụp thực tế: xóa khung thanh thông báo nền vàng trên cùng (`BẢN SÀN TOÀN DIỆN | Pine Universal Mall — Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng (Giao mã 0s & Bảo chứng 168h) | Trang Chủ Pine Universal Mall`) để thanh đầu trang màu cam của sàn ghim gọn ngay mép trên màn hình.
+- **Giải pháp áp dụng (Solution)**:
+  - Xóa khối render `bg-amber-400` (`top_announcement` top ribbon) trong `src/components/mall/UniversalMallView.tsx` (`-57` dòng). Giữ nguyên nhánh render thanh điều hướng chính bên dưới (`Trang Chủ Sàn`, `Cửa Hàng Đa Ngành`, `Kênh Người Bán`, `Tài Khoản & Ví`, `Nhiệm Vụ`, `Telegram`, `Mục Lục A-Z`, `+ Gửi Mã Mới`) cùng cấu hình `top_announcement` trong `homepageSections.ts`.
+- **Kiểm thử & Đo lường thực tế**:
+  - Post-grep `mall.topNav.(marketplace|editionDesc|mainSiteUnaffected|mallHomepage)` trong `src/`: **`0` vị trí còn sót**.
+  - `npm test` (`docs/test_full_check.log`): **`325/325 PASS`**, `npm run check:i18n` (`docs/i18n_full_check.log`): **`32/32 PASSED`**, `tsc` (`docs/tsc_full_check.log`): `homepage_exit=0` & tổng `1.675` lỗi (`0` lỗi mới), Rule 10 (`docs/rule10_scan.log`): `TOTAL_VIOLATIONS=0`, `npm run build` (`docs/build_success.log`): Lean Guard Pre `5/5` + Post `4/4 PASS`.
 
 ### 495. Vá Triệt Để Lỗi Đơ Trình Duyệt Kênh Người Bán (`/seller`), Sửa Lỗi `{COUNT}`/Ảnh 404/SW v11/SSR `/gian-hang/*`, Xây Dựng Storefront Studio (`0054`) & Nâng Cấp Giao Diện Gian Hàng Chuẩn Shopee Mall (`PublicStoreView`) (28/11/2026)
 - **Bối cảnh & Yêu cầu**:

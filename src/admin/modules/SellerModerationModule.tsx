@@ -1,4 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
+import { getClientTrustTier } from '../../utils/trustTier';
+
+const AdminTrustDrawer = React.lazy(() => import('../components/AdminTrustDrawer'));
 import {
   Store,
   Package,
@@ -70,6 +73,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const [rejectReason, setRejectReason] = useState<string>('');
   const [requestingInfoSeller, setRequestingInfoSeller] = useState<any>(null);
   const [requestInfoNote, setRequestInfoNote] = useState<string>('');
+  const [trustDrawerSeller, setTrustDrawerSeller] = useState<any>(null);
 
   // Products State
   const [products, setProducts] = useState<any[]>([]);
@@ -895,7 +899,17 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                         </div>
                       </td>
                       <td className="p-3">
-                        <div className="font-bold text-foreground">{s.reputation_score || 100} ⭐</div>
+                        {(() => {
+                          const rep = getClientTrustTier(s.reputation_score, 75);
+                          return (
+                            <div className="flex items-center gap-1 flex-wrap">
+                              <span className="font-bold text-foreground">{rep.score} ⭐</span>
+                              <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${rep.badgeClass}`}>
+                                {t(`trust.tiers.${rep.tier}`)}
+                              </span>
+                            </div>
+                          );
+                        })()}
                         <div className="text-[10px] text-muted-foreground">{s.trial_product_limit || 5} {isEn ? 'prods' : 'sp'} / {s.trial_order_max || 200} Core</div>
                       </td>
                       <td className="p-3">
@@ -966,6 +980,15 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                               {isEn ? 'Unsuspend' : 'Mở khóa'}
                             </button>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => setTrustDrawerSeller(s)}
+                            className="px-2 py-1 rounded-lg border border-sky-500/30 text-sky-500 font-bold hover:bg-sky-500/10 cursor-pointer inline-flex items-center gap-1"
+                            title={t('trust.admin.drawerTitleSeller')}
+                          >
+                            <ShieldCheck className="w-3 h-3" />
+                            <span>{t('trust.admin.actionBtn')}</span>
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -2717,6 +2740,26 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           </div>
         </div>
       )}
+
+      <Suspense fallback={null}>
+        {trustDrawerSeller && (
+          <AdminTrustDrawer
+            isOpen={Boolean(trustDrawerSeller)}
+            entityType="SELLER"
+            entityId={String(trustDrawerSeller.id)}
+            entityName={String(trustDrawerSeller.name || trustDrawerSeller.slug || trustDrawerSeller.id)}
+            initialScore={trustDrawerSeller.reputation_score ?? 75}
+            onClose={() => setTrustDrawerSeller(null)}
+            onAdjusted={(newScore) => {
+              setSellers((prev) =>
+                prev.map((row) => (row.id === trustDrawerSeller.id ? { ...row, reputation_score: newScore } : row))
+              );
+              setTrustDrawerSeller((prev: any) => (prev ? { ...prev, reputation_score: newScore } : null));
+            }}
+            onShowToast={onShowToast}
+          />
+        )}
+      </Suspense>
     </div>
   );
 };

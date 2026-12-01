@@ -1,4 +1,5 @@
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
+import { applyTrustScoreChange } from '../../../services/trust_service';
 import {
   SellerSepayConfigError,
   SellerSepayConfigRow,
@@ -71,6 +72,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .bind(nowIso, nowIso, seller.id)
       .run()
       .catch(() => {});
+
+    await applyTrustScoreChange(env.DB, {
+      entityType: 'SELLER',
+      entityId: seller.id,
+      delta: 3,
+      reasonCode: 'SEPAY_VERIFIED',
+      reasonText: 'Xác minh kết nối cổng thanh toán Direct SePay thành công',
+      refType: 'SELLER_SEPAY',
+      refId: seller.id,
+      actorId: storeAuth.member?.id || seller.owner_member_id || 'seller',
+      idempotencyKey: `sepay_verified:${seller.id}`,
+    }).catch(() => {});
 
     return new Response(
       JSON.stringify({

@@ -3,6 +3,7 @@ import { ensureMarketplaceSchema, logAdminAudit } from '../../services/d1_servic
 import { getMarketplaceConfig } from '../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../services/store_api_service';
 import { bumpCatalogEpoch } from '../../services/cache_service';
+import { SELLER_INITIAL_REPUTATION } from '../../services/trust_service';
 
 const ALLOWED_BANNER_PRESETS = new Set([
   'shopee_flame',
@@ -190,7 +191,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           low_stock_products_count: lowStockCount?.count || 0,
           total_products: totalProducts?.count || 0,
           pending_balance_core: seller.pending_balance_core || 0,
-          reputation_score: seller.reputation_score || 100,
+          reputation_score: seller.reputation_score ?? SELLER_INITIAL_REPUTATION,
         },
       }),
       { status: 200, headers: CORS_HEADERS }
@@ -334,8 +335,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .prepare(`
           INSERT INTO sellers (
             id, owner_member_id, name, slug, contact_phone, bank_name, bank_account, bank_account_name,
-            description, support_hours, warranty_policy, refund_policy, status, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
+            description, support_hours, warranty_policy, refund_policy, status, reputation_score, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)
         `)
         .bind(
           sellerId,
@@ -350,6 +351,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           support_hours?.trim() || '08:00 - 22:00',
           warranty_policy?.trim() || null,
           refund_policy?.trim() || null,
+          SELLER_INITIAL_REPUTATION,
           nowIso,
           nowIso
         )

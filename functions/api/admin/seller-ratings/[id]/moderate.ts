@@ -1,6 +1,7 @@
 import { PagesFunction } from '@cloudflare/workers-types';
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
+import { applyPairCappedPositiveTrust, applyTrustScoreChange } from '../../../../services/trust_service';
 
 interface Env {
   DB: D1Database;
@@ -29,7 +30,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên.' }),
-        { status: 401, headers: CORS_HEADERS }
+        { status: (auth as any).statusCode || 401, headers: CORS_HEADERS }
       );
     }
 
@@ -94,6 +95,43 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       `)
       .bind(decision, rejectReason, moderatorName, nowIso, ratingId)
       .run();
+
+    if (decision === 'APPROVED' && rating.status !== 'APPROVED' && rating.seller_id) {
+      const stars = Number(rating.stars || 0);
+      if (stars >= 4) {
+        const orderRow = rating.order_id
+          ? await env.DB
+              .prepare('SELECT price_core FROM seller_orders WHERE id = ? LIMIT 1')
+              .bind(rating.order_id)
+              .first<{ price_core: number }>()
+          : null;
+        await applyPairCappedPositiveTrust(env.DB, {
+          entityType: 'SELLER',
+          entityId: String(rating.seller_id),
+          counterpartyId: String(rating.buyer_member_id || 'buyer'),
+          delta: 1,
+          reasonCode: 'RATING_GOOD',
+          reasonText: `Nhận đánh giá tích cực (${stars} sao) được duyệt`,
+          amountCore: orderRow ? Number(orderRow.price_core || 0) : undefined,
+          refType: 'SELLER_RATING',
+          refId: ratingId,
+          idempotencyKey: `rating_approved:${ratingId}`,
+        }).catch(() => {});
+      } else if (stars <= 2 && stars > 0) {
+        await applyTrustScoreChange(env.DB, {
+          entityType: 'SELLER',
+          entityId: String(rating.seller_id),
+          delta: -3,
+          reasonCode: 'RATING_BAD',
+          reasonText: `Nhận đánh giá thấp (${stars} sao) đã xác minh`,
+          counterpartyId: String(rating.buyer_member_id || ''),
+          refType: 'SELLER_RATING',
+          refId: ratingId,
+          actorId: moderatorName,
+          idempotencyKey: `rating_approved:${ratingId}`,
+        }).catch(() => {});
+      }
+    }
 
     await logAdminAudit(env.DB, {
       adminEmail: moderatorName,

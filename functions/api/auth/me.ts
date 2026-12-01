@@ -1,4 +1,5 @@
 import { ensureSchemaUpgrades, getSettingD1, isMemberEmailVerified } from '../../services/d1_service';
+import { getTrustTierInfo, MEMBER_INITIAL_TRUST } from '../../services/trust_service';
 import {
   authenticateCaller,
   verifyToken,
@@ -270,6 +271,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     // Member balance in table members is the authoritative SSOT updated by ACID transactions
     const currentBalance = Number(member.balance) || 0;
+    const memberTrustScore =
+      member.trust_score !== undefined && member.trust_score !== null
+        ? Number(member.trust_score)
+        : MEMBER_INITIAL_TRUST;
+    const memberTrustTier = getTrustTierInfo(memberTrustScore, MEMBER_INITIAL_TRUST).tier;
 
     return new Response(
       JSON.stringify({
@@ -284,6 +290,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           phone: member.phone || '',
           role: isAdmin ? 'admin' : member.role === 'VIP' ? 'VIP' : 'user',
           wallet_balance: currentBalance,
+          trust_score: memberTrustScore,
+          trust_tier: memberTrustTier,
           avatar_url: member.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(member.display_name || member.username)}&backgroundColor=0b0d19,16192e,241a45`,
           registered_ip: member.registered_ip || clientIp,
           created_at: member.created_at,

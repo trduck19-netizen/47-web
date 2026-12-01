@@ -446,6 +446,8 @@ export interface UserProfile {
   phone?: string;
   role: 'user' | 'admin' | 'VIP' | 'SUPER_ADMIN' | 'MEMBER' | 'guest';
   wallet_balance: number;
+  trust_score?: number;
+  trust_tier?: string;
   avatar_url?: string;
   session_token?: string;
   registered_ip?: string;

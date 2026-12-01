@@ -3642,5 +3642,38 @@
     "statusPaid": "Paid for current cycle",
     "statusPending": "Awaiting transfer",
     "statusOverdue": "Overdue — Shop Cut Alert Sent"
+  },
+  "trust": {
+    "scoreLabel": "Trust Score",
+    "storeReputationLabel": "Store reputation",
+    "postpaidEligible": "Postpaid eligible ({score}/100)",
+    "postpaidBlocked": "Requires >= 60 pts for postpaid",
+    "partnerCardTitle": "Partner Trust Profile",
+    "completedOrdersLabel": "Completed orders:",
+    "overdueCutsLabel": "Overdue cuts:",
+    "tiers": {
+      "DIAMOND": "Diamond",
+      "TRUSTED": "Trusted",
+      "STANDARD": "Standard",
+      "WARNING": "Watchlist",
+      "HIGH_RISK": "High Risk"
+    },
+    "admin": {
+      "drawerTitleSeller": "Store Reputation Profile",
+      "drawerTitleMember": "Member Trust Profile",
+      "currentScore": "Current score",
+      "adjustSectionTitle": "Manual score adjustment",
+      "deltaLabel": "Score delta",
+      "reasonLabel": "Adjustment reason",
+      "reasonPlaceholder": "e.g., Adjusted score after dispute audit...",
+      "applyBtn": "Apply Adjustment",
+      "applyingBtn": "Saving...",
+      "historyTitle": "Recent trust log entries",
+      "emptyLogs": "No trust score log entries recorded yet.",
+      "forbiddenNote": "Requires TRUST_MANAGE or SUPER_ADMIN permission to adjust scores.",
+      "actionBtn": "Trust",
+      "adjustSuccess": "Trust score updated successfully",
+      "adjustError": "Failed to adjust trust score"
+    }
   }
 }

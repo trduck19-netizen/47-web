@@ -3642,5 +3642,38 @@
     "statusPaid": "Đã thanh toán kỳ này",
     "statusPending": "Chờ chuyển khoản",
     "statusOverdue": "Quá hạn — Sắp/Đã bị Shop cắt"
+  },
+  "trust": {
+    "scoreLabel": "Điểm Uy Tín",
+    "storeReputationLabel": "Uy tín gian hàng",
+    "postpaidEligible": "Đủ chuẩn trả sau ({score}/100)",
+    "postpaidBlocked": "Cần >= 60đ để dùng trả sau",
+    "partnerCardTitle": "Hồ Sơ Uy Tín Đối Tác",
+    "completedOrdersLabel": "Đơn hoàn tất:",
+    "overdueCutsLabel": "Nợ quá hạn:",
+    "tiers": {
+      "DIAMOND": "Kim Cương",
+      "TRUSTED": "Tin Cậy",
+      "STANDARD": "Tiêu Chuẩn",
+      "WARNING": "Cần Lưu Ý",
+      "HIGH_RISK": "Rủi Ro Cao"
+    },
+    "admin": {
+      "drawerTitleSeller": "Hồ Sơ Uy Tín Gian Hàng",
+      "drawerTitleMember": "Hồ Sơ Uy Tín Thành Viên",
+      "currentScore": "Điểm hiện tại",
+      "adjustSectionTitle": "Điều chỉnh điểm thủ công",
+      "deltaLabel": "Mức thay đổi (delta)",
+      "reasonLabel": "Lý do điều chỉnh",
+      "reasonPlaceholder": "Ví dụ: Điều chỉnh điểm sau khi đối soát tranh chấp...",
+      "applyBtn": "Cập nhật điểm",
+      "applyingBtn": "Đang lưu...",
+      "historyTitle": "Nhật ký biến động gần đây",
+      "emptyLogs": "Chưa có nhật ký biến động điểm nào.",
+      "forbiddenNote": "Cần quyền TRUST_MANAGE hoặc SUPER_ADMIN để điều chỉnh điểm.",
+      "actionBtn": "Uy tín",
+      "adjustSuccess": "Đã cập nhật điểm uy tín thành công",
+      "adjustError": "Không thể điều chỉnh điểm uy tín"
+    }
   }
 }

@@ -13,12 +13,14 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { formatCore } from '../../utils/textUtils';
 import { sanitizeImageUrl } from '../../utils/safeImageUrl';
+import { getClientTrustTier } from '../../utils/trustTier';
 import {
   openPublicProductPage,
   type ChatConversationItem,
   type ClientChatActorRole,
   type ConversationContextOrder,
   type ConversationContextProduct,
+  type PartnerTrustInfo,
 } from '../../hooks/useAdaptiveMessaging';
 
 export interface ConversationContextPanelProps {
@@ -26,6 +28,7 @@ export interface ConversationContextPanelProps {
   viewerRole: ClientChatActorRole;
   orders: ConversationContextOrder[];
   products: ConversationContextProduct[];
+  partnerTrust?: PartnerTrustInfo | null;
   loading?: boolean;
   readOnly?: boolean;
   sending?: boolean;
@@ -41,6 +44,7 @@ export const ConversationContextPanel: React.FC<ConversationContextPanelProps> =
   viewerRole,
   orders,
   products,
+  partnerTrust = null,
   loading = false,
   readOnly = false,
   sending = false,
@@ -144,6 +148,34 @@ export const ConversationContextPanel: React.FC<ConversationContextPanelProps> =
               </button>
             )}
           </div>
+
+          {partnerTrust && (
+            <div className="pt-2 mt-1 border-t border-slate-100 dark:border-slate-700/70 space-y-1.5 text-[11px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400 font-semibold">{t('trust.partnerCardTitle')}</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                    getClientTrustTier(partnerTrust.score, partnerTrust.entityType === 'SELLER' ? 75 : 70).badgeClass
+                  }`}
+                >
+                  {partnerTrust.score}/100 · {t(`trust.tiers.${partnerTrust.tier}`)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400">
+                <span>
+                  {t('trust.completedOrdersLabel')} <strong className="text-slate-800 dark:text-slate-200">{partnerTrust.completedOrders}</strong>
+                </span>
+                {partnerTrust.entityType === 'MEMBER' && (
+                  <span>
+                    {t('trust.overdueCutsLabel')}{' '}
+                    <strong className={partnerTrust.overdueCuts > 0 ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}>
+                      {partnerTrust.overdueCuts}
+                    </strong>
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Orders Context */}

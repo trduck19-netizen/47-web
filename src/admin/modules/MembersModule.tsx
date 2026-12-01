@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import {
   Shield,
+  ShieldCheck,
   Wallet,
   UserCheck,
   UserX,
@@ -21,6 +22,9 @@ import { adminDataService } from '../services/adminDataService';
 import { MemberRecord, UserRole } from '../types/adminTypes';
 import { formatCore } from '../../utils/textUtils';
 import { useLanguage } from '../../context/LanguageContext';
+import { getClientTrustTier } from '../../utils/trustTier';
+
+const AdminTrustDrawer = React.lazy(() => import('../components/AdminTrustDrawer'));
 
 interface MembersModuleProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -33,6 +37,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [isLoading, setIsLoading] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [trustDrawerMember, setTrustDrawerMember] = useState<MemberRecord | null>(null);
 
   // Wallet adjustment modal state
   const [adjustingMember, setAdjustingMember] = useState<MemberRecord | null>(null);
@@ -314,7 +319,7 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       key: 'displayName',
       header: isEn ? 'Member' : 'Thành Viên',
       sortable: true,
-      width: '26%',
+      width: '24%',
       render: (item) => {
         const name = item?.displayName || item?.id || (isEn ? 'Customer' : 'Khách hàng');
         const email = item?.email || (isEn ? 'Email not set' : 'Chưa cập nhật email');
@@ -345,14 +350,14 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       key: 'role',
       header: isEn ? 'Role' : 'Vai Trò',
       sortable: true,
-      width: '12%',
+      width: '11%',
       render: (item) => <StatusBadge status={item?.role || 'MEMBER'} size="sm" />,
     },
     {
       key: 'balance',
       header: isEn ? 'Balance & Spent' : 'Số Dư & Đã Mua',
       sortable: true,
-      width: '18%',
+      width: '17%',
       render: (item) => {
         const bal = Number(item?.balance) || 0;
         const spent = Number(item?.totalSpent) || 0;
@@ -372,13 +377,25 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       key: 'status',
       header: isEn ? 'Status' : 'Trạng Thái',
       sortable: true,
-      width: '12%',
-      render: (item) => <StatusBadge status={item?.status || 'ACTIVE'} size="sm" />,
+      width: '13%',
+      render: (item) => {
+        const trust = getClientTrustTier(item?.trustScore, 70);
+        return (
+          <div className="space-y-1">
+            <StatusBadge status={item?.status || 'ACTIVE'} size="sm" />
+            <div>
+              <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${trust.badgeClass}`}>
+                {trust.score}/100
+              </span>
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: 'actions',
       header: isEn ? 'Admin Actions' : 'Thao Tác Quản Trị',
-      width: '32%',
+      width: '35%',
       align: 'right',
       sticky: 'right',
       render: (item) => (
@@ -415,6 +432,15 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
           >
             <KeyRound className="h-3 w-3 text-amber-500" />
             <span>Pass</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTrustDrawerMember(item)}
+            title={t('trust.admin.drawerTitleMember')}
+            className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-white px-2 py-1 text-[11px] font-semibold text-sky-600 hover:bg-sky-50 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-sky-950/40 cursor-pointer shadow-xs whitespace-nowrap"
+          >
+            <ShieldCheck className="h-3 w-3 text-sky-500" />
+            <span>{t('trust.admin.actionBtn')}</span>
           </button>
           <button
             onClick={() => setBanningMember(item)}
@@ -746,6 +772,23 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
           </div>
         </form>
       </FormModal>
+
+      <Suspense fallback={null}>
+        {trustDrawerMember && (
+          <AdminTrustDrawer
+            isOpen={Boolean(trustDrawerMember)}
+            entityType="MEMBER"
+            entityId={String(trustDrawerMember.id)}
+            entityName={String(trustDrawerMember.displayName || trustDrawerMember.email || trustDrawerMember.id)}
+            initialScore={trustDrawerMember.trustScore ?? 70}
+            onClose={() => setTrustDrawerMember(null)}
+            onAdjusted={() => {
+              setRefreshTrigger((prev) => prev + 1);
+            }}
+            onShowToast={onShowToast}
+          />
+        )}
+      </Suspense>
     </div>
   );
 };

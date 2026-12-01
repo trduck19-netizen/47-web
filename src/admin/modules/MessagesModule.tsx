@@ -692,6 +692,7 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
                 viewerRole="ADMIN"
                 orders={convContext.orders}
                 products={convContext.products}
+                partnerTrust={convContext.partnerTrust}
                 loading={convContext.loading}
                 readOnly={effectiveThreadReadOnly}
                 sending={thread.sending}

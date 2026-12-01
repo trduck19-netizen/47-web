@@ -123,6 +123,7 @@ export interface MemberRecord {
   phone?: string;
   role: UserRole;
   balance: number;
+  trustScore?: number;
   totalSpent: number;
   status: 'ACTIVE' | 'BANNED';
   avatar?: string;

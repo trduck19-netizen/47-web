@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
+import { getClientTrustTier } from '../../utils/trustTier';
 import {
   Store,
   Package,
@@ -1273,7 +1274,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                   {isEn ? 'URL:' : 'Đường dẫn:'} <a href={`/gian-hang/${sellerData.slug}`} target="_blank" rel="noreferrer" className="text-primary hover:underline">/gian-hang/{sellerData.slug}</a>
                 </span>
                 <span>•</span>
-                <span>{isEn ? 'Reputation:' : 'Uy tín:'} <strong className="text-foreground">{sellerData.reputation_score || 100} {isEn ? 'pts' : 'điểm'}</strong></span>
+                <span>{isEn ? 'Reputation:' : 'Uy tín:'} <strong className="text-foreground">{sellerData.reputation_score ?? 75} {isEn ? 'pts' : 'điểm'}</strong></span>
                 <span>•</span>
                 <span>{isEn ? 'Support Hours:' : 'Giờ hỗ trợ:'} {sellerData.support_hours}</span>
               </div>
@@ -1310,7 +1311,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         <div className="mb-4 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300 flex-wrap">
             <span>
-              {t('sellerPortal.dashboardStrip.reputation')}: <strong className="text-slate-900 dark:text-white">{sellerData.reputation_score || 100}</strong>
+              {t('sellerPortal.dashboardStrip.reputation')}: <strong className="text-slate-900 dark:text-white">{sellerData.reputation_score ?? 75}</strong>
             </span>
             <span>•</span>
             <span>{t('sellerPortal.dashboardStrip.supportHours')}: <strong className="text-slate-900 dark:text-white">{sellerData.support_hours}</strong></span>
@@ -1516,8 +1517,18 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                   <Shield className="w-4 h-4" />
                 </span>
               </div>
-              <div className="text-xl sm:text-2xl font-black text-primary tracking-tight">
-                {stats.reputation_score} <span className="text-xs font-medium text-muted-foreground">/ 100</span>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="text-xl sm:text-2xl font-black text-primary tracking-tight">
+                  {stats.reputation_score ?? 75} <span className="text-xs font-medium text-muted-foreground">/ 100</span>
+                </div>
+                {(() => {
+                  const rep = getClientTrustTier(stats.reputation_score, 75);
+                  return (
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${rep.badgeClass}`}>
+                      {t(`trust.tiers.${rep.tier}`)}
+                    </span>
+                  );
+                })()}
               </div>
             </div>
           </div>

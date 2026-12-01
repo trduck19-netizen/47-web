@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { getClientTrustTier } from '../../utils/trustTier';
 import {
   Store,
   ShieldCheck,
@@ -768,7 +769,17 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
             <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
             <div className="min-w-0">
               <div className="text-[10px] text-muted-foreground font-medium truncate">{t('publicStore.metricReputation')}</div>
-              <div className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">{store.reputation_score || 100} / 100</div>
+              {(() => {
+                const rep = getClientTrustTier(store.reputation_score, 75);
+                return (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">{rep.score} / 100</span>
+                    <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${rep.badgeClass}`}>
+                      {t(`trust.tiers.${rep.tier}`)}
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
