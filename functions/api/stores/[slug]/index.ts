@@ -1,7 +1,12 @@
 import { ensureMarketplaceSchema } from '../../../services/d1_service';
-import { getMarketplaceConfig } from '../../../services/marketplace_service';
+import {
+  evaluateAdminHolidayGate,
+  getMarketplaceConfig,
+  resolveEffectiveStorefrontPresetId,
+} from '../../../services/marketplace_service';
 import { ensureSellerSepaySchema, evaluateSellerQrEligibility, SellerSepayConfigRow } from '../../../services/seller_sepay_service';
 import { getTrustTierInfo, SELLER_INITIAL_REPUTATION } from '../../../services/trust_service';
+import { isHolidayPresetId } from '../../../../src/components/seller/storefrontThemes';
 
 interface Env {
   DB: D1Database;
@@ -30,7 +35,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         SELECT 
           id, name, slug, avatar_url, cover_url, description,
           support_hours, warranty_policy, refund_policy, reputation_score,
-          status, is_vacation, banner_preset, pinned_notice, shop_categories_json, created_at
+          status, is_vacation, banner_preset, pinned_notice, shop_categories_json,
+          COALESCE(holiday_opt_in, 0) AS holiday_opt_in,
+          COALESCE(holiday_fx_enabled, 1) AS holiday_fx_enabled,
+          COALESCE(holiday_preset, '') AS holiday_preset,
+          created_at
         FROM sellers
         WHERE slug = ? AND deleted_at IS NULL
         LIMIT 1
@@ -116,6 +125,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       sepayConfig: sepayCfg || null,
       marketplaceConfig: mConfig,
     });
+    const adminHolidayGate = evaluateAdminHolidayGate(mConfig);
+    const sellerHolidayOptIn = Number(seller.holiday_opt_in || 0) === 1;
+    const effectiveBannerPreset = resolveEffectiveStorefrontPresetId({
+      bannerPreset: sellerHolidayOptIn ? (seller.holiday_preset || seller.banner_preset) : seller.banner_preset,
+      holidayOptIn: sellerHolidayOptIn,
+      fallbackBrandPreset: seller.banner_preset,
+      adminGate: adminHolidayGate,
+    });
+    const isHolidayActive = isHolidayPresetId(effectiveBannerPreset);
 
     return new Response(
       JSON.stringify({
@@ -128,6 +146,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           avatar_url: seller.avatar_url,
           cover_url: seller.cover_url,
           banner_preset: seller.banner_preset || 'aurora_indigo',
+          effective_banner_preset: effectiveBannerPreset,
+          holiday_opt_in: sellerHolidayOptIn,
+          holiday_active: isHolidayActive,
+          holiday_fx_enabled: seller.holiday_fx_enabled === undefined ? true : Number(seller.holiday_fx_enabled) !== 0,
           pinned_notice: seller.pinned_notice || '',
           shop_categories: shopCategories,
           vouchers: vouchersRes?.results || [],

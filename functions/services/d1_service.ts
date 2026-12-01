@@ -1,6 +1,11 @@
 import fallbackGiveawaysData from '../../src/data/giveaways.json';
 import { recordEscrowHold } from './escrow_service';
 import { bumpCatalogEpoch } from './cache_service';
+import {
+  evaluateAdminHolidayGate,
+  isHolidayPresetId,
+  resolveEffectiveStorefrontPresetId,
+} from '../../src/components/seller/storefrontThemes';
 /**
  * D1 Database Service for web-code-game
  * Implements atomic batch operations, strict constraint validations, and schema management.
@@ -863,23 +868,26 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
             db.prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'images_json' LIMIT 1"),
             db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_media_assets' LIMIT 1"),
             db.prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'billing_mode' LIMIT 1"),
+            db.prepare("SELECT 1 FROM pragma_table_info('sellers') WHERE name = 'holiday_opt_in' LIMIT 1"),
           ]);
           quickCheck = batchRes?.[0]?.results?.[0] || null;
           hasBannerPreset = batchRes?.[1]?.results?.[0] || null;
           hasImagesJson = batchRes?.[2]?.results?.[0] || null;
           hasMediaTbl = batchRes?.[3]?.results?.[0] || null;
           hasBillingModeCol = batchRes?.[4]?.results?.[0] || null;
+          var hasHolidayThemeCols: any = batchRes?.[5]?.results?.[0] || null;
         } catch {
           quickCheck = await db
             .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_disputes' LIMIT 1")
             .first<any>()
             .catch(() => null);
           if (quickCheck) {
-            [hasBannerPreset, hasImagesJson, hasMediaTbl, hasBillingModeCol] = await Promise.all([
+            [hasBannerPreset, hasImagesJson, hasMediaTbl, hasBillingModeCol, hasHolidayThemeCols] = await Promise.all([
               db.prepare("SELECT 1 FROM pragma_table_info('sellers') WHERE name = 'banner_preset' LIMIT 1").first<any>().catch(() => null),
               db.prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'images_json' LIMIT 1").first<any>().catch(() => null),
               db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_media_assets' LIMIT 1").first<any>().catch(() => null),
               db.prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'billing_mode' LIMIT 1").first<any>().catch(() => null),
+              db.prepare("SELECT 1 FROM pragma_table_info('sellers') WHERE name = 'holiday_opt_in' LIMIT 1").first<any>().catch(() => null),
             ]);
           }
         }
@@ -888,11 +896,12 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
           .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_disputes' LIMIT 1")
           .first<any>();
         if (quickCheck) {
-          [hasBannerPreset, hasImagesJson, hasMediaTbl, hasBillingModeCol] = await Promise.all([
+          [hasBannerPreset, hasImagesJson, hasMediaTbl, hasBillingModeCol, hasHolidayThemeCols] = await Promise.all([
             db.prepare("SELECT 1 FROM pragma_table_info('sellers') WHERE name = 'banner_preset' LIMIT 1").first<any>().catch(() => null),
             db.prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'images_json' LIMIT 1").first<any>().catch(() => null),
             db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'seller_media_assets' LIMIT 1").first<any>().catch(() => null),
             db.prepare("SELECT 1 FROM pragma_table_info('seller_products') WHERE name = 'billing_mode' LIMIT 1").first<any>().catch(() => null),
+            db.prepare("SELECT 1 FROM pragma_table_info('sellers') WHERE name = 'holiday_opt_in' LIMIT 1").first<any>().catch(() => null),
           ]);
         }
       }
@@ -901,6 +910,11 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
         if (!hasBannerPreset) {
         await db.prepare("ALTER TABLE sellers ADD COLUMN banner_preset TEXT DEFAULT 'aurora_indigo';").run().catch(() => {});
         await db.prepare("ALTER TABLE sellers ADD COLUMN pinned_notice TEXT DEFAULT NULL;").run().catch(() => {});
+      }
+      if (!hasHolidayThemeCols) {
+        await db.prepare('ALTER TABLE sellers ADD COLUMN holiday_opt_in INTEGER NOT NULL DEFAULT 0;').run().catch(() => {});
+        await db.prepare('ALTER TABLE sellers ADD COLUMN holiday_fx_enabled INTEGER NOT NULL DEFAULT 1;').run().catch(() => {});
+        await db.prepare("ALTER TABLE sellers ADD COLUMN holiday_preset TEXT NOT NULL DEFAULT '';").run().catch(() => {});
       }
       if (!hasBillingModeCol) {
         await db.prepare("ALTER TABLE seller_products ADD COLUMN billing_mode TEXT NOT NULL DEFAULT 'ONE_TIME';").run().catch(() => {});
@@ -992,6 +1006,10 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
         trial_order_max INTEGER NOT NULL DEFAULT 200,
         reputation_score INTEGER NOT NULL DEFAULT 100,
         reputation_updated_at TEXT NOT NULL DEFAULT '',
+        banner_preset TEXT DEFAULT 'aurora_indigo',
+        holiday_opt_in INTEGER NOT NULL DEFAULT 0,
+        holiday_fx_enabled INTEGER NOT NULL DEFAULT 1,
+        holiday_preset TEXT NOT NULL DEFAULT '',
         pending_balance_core INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -4651,6 +4669,23 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0063_trust_reputation_system_v1 error]', err?.message);
   }
 
+  // Migration 0064: Global Holiday Storefront Themes (opt-in per shop + Admin schedule gate)
+  try {
+    if (!appliedMigSet.has('0064_storefront_holiday_themes_v1')) {
+      const holidayAlters = [
+        'ALTER TABLE sellers ADD COLUMN holiday_opt_in INTEGER NOT NULL DEFAULT 0;',
+        'ALTER TABLE sellers ADD COLUMN holiday_fx_enabled INTEGER NOT NULL DEFAULT 1;',
+        "ALTER TABLE sellers ADD COLUMN holiday_preset TEXT NOT NULL DEFAULT '';",
+      ];
+      for (const sql of holidayAlters) {
+        await db.prepare(sql).run().catch(() => {});
+      }
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0064_storefront_holiday_themes_v1');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0064_storefront_holiday_themes_v1 error]', err?.message);
+  }
+
   if (
     appliedMigSet.has('core_subschemas_v1') &&
     appliedMigSet.has('0054_seller_storefront_branding_v1') &&
@@ -6377,6 +6412,10 @@ export async function loadAllStoreProductsD1(
           sp.origin_product_id,
           sp.origin_seller_id,
           s.owner_member_id AS seller_owner_member_id,
+          COALESCE(s.banner_preset, 'aurora_indigo') AS _s_banner_preset,
+          COALESCE(s.holiday_opt_in, 0) AS _s_holiday_opt_in,
+          COALESCE(s.holiday_fx_enabled, 1) AS _s_holiday_fx_enabled,
+          COALESCE(s.holiday_preset, '') AS _s_holiday_preset,
           CASE 
             WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' OR UPPER(COALESCE(sp.fulfillment_mode, '')) = 'MANUAL_SERVICE'
               THEN COALESCE(sp.stock_quantity, 0)
@@ -6435,7 +6474,7 @@ export async function loadAllStoreProductsD1(
         WHERE resell_enabled = 1 AND deleted_at IS NULL
       `).all().catch(() => null);
 
-    const [metaSetting, legacyRes, sellerRes, sepayConfigsRes, mConfigRow, origAffRes] = await Promise.all([
+    let [metaSetting, legacyRes, sellerRes, sepayConfigsRes, mConfigRow, origAffRes] = await Promise.all([
       metaPromise,
       legacyPromise,
       sellerPromise,
@@ -6443,11 +6482,65 @@ export async function loadAllStoreProductsD1(
       mConfigSettingPromise,
       origAffProductsPromise,
     ]);
+    if (sellerRes === null) {
+      try {
+        await ensureMarketplaceSchema(db);
+        sellerRes = await db.prepare(`
+          SELECT
+            sp.id, sp.seller_id, s.name AS seller_name, s.slug AS seller_slug,
+            sp.game_slug, sp.game_name, sp.industry_id, sp.category_name, sp.shop_category, sp.sku,
+            sp.images_json, sp.specs_json, sp.variants_json, sp.fulfillment_mode, sp.buyer_note_prompt,
+            COALESCE(sp.is_featured, 0) AS is_featured,
+            sp.name AS title, sp.name, sp.cover_url AS cover_image_url, sp.cover_url AS game_icon_url,
+            sp.description, sp.price_core, sp.price_core AS current_price,
+            sp.original_price_core, sp.original_price_core AS original_price,
+            COALESCE(sp.product_type, 'digital') AS product_type,
+            sp.weight_grams, sp.warehouse_address, sp.warranty_type, sp.warranty_hours, sp.delivery_type,
+            sp.billing_mode, sp.billing_interval_hours, sp.billing_unit_price_core,
+            sp.billing_deposit_core, sp.billing_grace_minutes,
+            COALESCE(sp.is_affiliate, 0) AS is_affiliate, sp.origin_product_id, sp.origin_seller_id,
+            s.owner_member_id AS seller_owner_member_id,
+            COALESCE(s.banner_preset, 'aurora_indigo') AS _s_banner_preset,
+            COALESCE(s.holiday_opt_in, 0) AS _s_holiday_opt_in,
+            COALESCE(s.holiday_fx_enabled, 1) AS _s_holiday_fx_enabled,
+            COALESCE(s.holiday_preset, '') AS _s_holiday_preset,
+            CASE
+              WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' OR UPPER(COALESCE(sp.fulfillment_mode, '')) = 'MANUAL_SERVICE'
+                THEN COALESCE(sp.stock_quantity, 0)
+              ELSE COALESCE(sc_agg.available_codes, 0)
+            END AS stock_quantity,
+            CASE
+              WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' OR UPPER(COALESCE(sp.fulfillment_mode, '')) = 'MANUAL_SERVICE'
+                THEN COALESCE(sp.stock_quantity, 0)
+              ELSE COALESCE(sc_agg.available_codes, 0)
+            END AS in_stock_count,
+            COALESCE(sc_agg.sold_codes, 0) AS sold_count,
+            1 AS is_active,
+            CASE WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' THEN 'Hàng Vật Lý' ELSE 'Hàng Số' END AS badge,
+            COALESCE(NULLIF(sp.industry_id, ''), CASE WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' THEN 'physical' ELSE 'digital' END) AS category,
+            COALESCE(NULLIF(sp.category_name, ''), CASE WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' THEN 'Hàng Vật Lý' ELSE 'Hàng Số' END) AS category_label,
+            sp.created_at
+          FROM seller_products sp
+          INNER JOIN sellers s ON sp.seller_id = s.id
+          LEFT JOIN (
+            SELECT product_id,
+              SUM(CASE WHEN status = 'IN_STOCK' AND deleted_at IS NULL THEN 1 ELSE 0 END) AS available_codes,
+              SUM(CASE WHEN status = 'SOLD' AND deleted_at IS NULL THEN 1 ELSE 0 END) AS sold_codes
+            FROM seller_codes GROUP BY product_id
+          ) sc_agg ON sp.id = sc_agg.product_id
+          WHERE sp.status = 'APPROVED' AND COALESCE(sp.is_paused, 0) = 0
+            AND sp.deleted_at IS NULL AND s.deleted_at IS NULL AND s.status IN ('ACTIVE', 'TRIAL')
+          ORDER BY COALESCE(sp.is_featured, 0) DESC, sp.created_at DESC
+        `).all().catch(() => null);
+      } catch {}
+    }
     let directSepayGlobalEnabled = true;
     let directSepayDebtLimitCore = 500000;
+    let parsedMConfig: any = null;
     try {
       if (mConfigRow?.value) {
         const parsedCfg = typeof mConfigRow.value === 'string' ? JSON.parse(mConfigRow.value) : mConfigRow.value;
+        parsedMConfig = parsedCfg;
         if (typeof parsedCfg?.direct_sepay_global_enabled === 'boolean') {
           directSepayGlobalEnabled = parsedCfg.direct_sepay_global_enabled;
         }
@@ -6456,6 +6549,7 @@ export async function loadAllStoreProductsD1(
         }
       }
     } catch {}
+    const adminHolidayGate = evaluateAdminHolidayGate(parsedMConfig);
 
     const sepayMap = new Map<string, any>();
     for (const row of ((sepayConfigsRes as any)?.results || [])) {
@@ -6508,7 +6602,22 @@ export async function loadAllStoreProductsD1(
           sellerQrAvailable = false;
         }
       }
-      const { seller_owner_member_id: _omitOwner, ...cleanSp } = sp;
+      const {
+        seller_owner_member_id: _omitOwner,
+        _s_banner_preset,
+        _s_holiday_opt_in,
+        _s_holiday_fx_enabled,
+        _s_holiday_preset,
+        ...cleanSp
+      } = sp;
+      const sellerOptIn = Number(_s_holiday_opt_in || 0) === 1;
+      const effectiveSellerPreset = resolveEffectiveStorefrontPresetId({
+        bannerPreset: sellerOptIn ? _s_holiday_preset || _s_banner_preset : _s_banner_preset,
+        holidayOptIn: sellerOptIn,
+        fallbackBrandPreset: _s_banner_preset,
+        adminGate: adminHolidayGate,
+      });
+      const sellerHolidayBannerPreset = isHolidayPresetId(effectiveSellerPreset) ? effectiveSellerPreset : '';
       let parsedImages: string[] = [];
       let parsedSpecs: any[] = [];
       let parsedVariants: any[] = [];
@@ -6543,6 +6652,8 @@ export async function loadAllStoreProductsD1(
         variants: parsedVariants,
         is_affiliate: Number(sp.is_affiliate || 0) === 1,
         seller_qr_available: sellerQrAvailable,
+        seller_banner_preset: sellerHolidayBannerPreset,
+        seller_holiday_fx_enabled: _s_holiday_fx_enabled === undefined ? true : Number(_s_holiday_fx_enabled) !== 0,
         billing_mode: sp.billing_mode || 'ONE_TIME',
         billing_interval_hours: Number(sp.billing_interval_hours || 24),
         billing_unit_price_core: sp.billing_unit_price_core ?? null,

@@ -17,6 +17,13 @@ import {
   formatSellerPortalHash,
   getSellerPortalPalette,
 } from '../../src/components/seller/sellerPortalTheme';
+import {
+  BRAND_BANNER_PRESETS,
+  HOLIDAY_BANNER_PRESETS,
+  evaluateAdminHolidayGate,
+  resolveCalendarHolidayPreset,
+  resolveEffectiveStorefrontPresetId,
+} from '../../src/components/seller/storefrontThemes';
 
 interface CheckResult {
   name: string;
@@ -360,8 +367,11 @@ async function main() {
   const storeApiSrc = fs.readFileSync(path.resolve(root, 'functions/api/stores/[slug]/index.ts'), 'utf8');
   const storeProductsApiSrc = fs.readFileSync(path.resolve(root, 'functions/api/stores/[slug]/products.ts'), 'utf8');
   check(
-    'api_seller_put_supports_storefront_branding_fields',
-    sellerApiSrc.includes('ALLOWED_BANNER_PRESETS') &&
+    'api_seller_put_supports_storefront_branding_and_holiday_fields',
+    sellerApiSrc.includes('ALLOWED_BRAND_PRESETS') &&
+      sellerApiSrc.includes('isHolidayOrAutoPresetId') &&
+      sellerApiSrc.includes('holiday_opt_in') &&
+      sellerApiSrc.includes('holiday_fx_enabled') &&
       sellerApiSrc.includes('sanitizeMediaUrl') &&
       sellerApiSrc.includes('pinned_notice') &&
       sellerApiSrc.includes('bumpCatalogEpoch'),
@@ -370,6 +380,8 @@ async function main() {
   check(
     'api_stores_returns_live_metrics_and_branding',
     storeApiSrc.includes('banner_preset') &&
+      storeApiSrc.includes('effective_banner_preset') &&
+      storeApiSrc.includes('holiday_fx_enabled') &&
       storeApiSrc.includes('pinned_notice') &&
       storeApiSrc.includes('completed_orders_count') &&
       storeApiSrc.includes('total_products'),
@@ -394,13 +406,58 @@ async function main() {
     true
   );
   check(
-    'seller_storefront_studio_embeds_6_themes_and_live_preview',
-    studioSrc.includes('STOREFRONT_BANNER_PRESETS') &&
+    'seller_storefront_studio_embeds_6_brand_and_6_holiday_themes_with_opt_in',
+    studioSrc.includes('BRAND_BANNER_PRESETS') &&
+      studioSrc.includes('HOLIDAY_BANNER_PRESETS') &&
+      studioSrc.includes('holidayOptIn') &&
       studioSrc.includes('ImageUploadInput') &&
       studioSrc.includes('PUT') &&
+      BRAND_BANNER_PRESETS.length === 6 &&
+      HOLIDAY_BANNER_PRESETS.length === 6 &&
       themesSrc.includes('aurora_indigo') &&
-      themesSrc.includes('shopee_flame') &&
-      themesSrc.includes('gold_luxury'),
+      themesSrc.includes('lunar_tet') &&
+      themesSrc.includes('christmas_winter'),
+    true
+  );
+
+  // Holiday Gate, Opt-In & Calendar Tests
+  const gateOpen = evaluateAdminHolidayGate({ holiday_themes_enabled: true, holiday_schedule_mode: 'always' });
+  const gateOff = evaluateAdminHolidayGate({ holiday_themes_enabled: false, holiday_schedule_mode: 'always' });
+  const gateFuture = evaluateAdminHolidayGate(
+    {
+      holiday_themes_enabled: true,
+      holiday_schedule_mode: 'scheduled',
+      holiday_active_from: '2027-12-01T00:00:00Z',
+      holiday_active_until: '2027-12-31T00:00:00Z',
+    },
+    new Date('2026-12-01T10:00:00Z')
+  );
+  const gateWindowOk = evaluateAdminHolidayGate(
+    {
+      holiday_themes_enabled: true,
+      holiday_schedule_mode: 'scheduled',
+      holiday_active_from: '2026-12-01T00:00:00Z',
+      holiday_active_until: '2026-12-31T00:00:00Z',
+    },
+    new Date('2026-12-10T10:00:00Z')
+  );
+  check('holiday_default_off_when_not_opted_in', resolveEffectiveStorefrontPresetId({ bannerPreset: 'lunar_tet', holidayOptIn: false, fallbackBrandPreset: 'shopee_flame', adminGate: gateOpen }), 'shopee_flame');
+  check('holiday_enabled_when_shop_opts_in_and_admin_open', resolveEffectiveStorefrontPresetId({ bannerPreset: 'lunar_tet', holidayOptIn: true, fallbackBrandPreset: 'shopee_flame', adminGate: gateOpen }), 'lunar_tet');
+  check('holiday_blocked_when_admin_disabled', resolveEffectiveStorefrontPresetId({ bannerPreset: 'lunar_tet', holidayOptIn: true, fallbackBrandPreset: 'shopee_flame', adminGate: gateOff }), 'shopee_flame');
+  check('holiday_blocked_before_admin_schedule', resolveEffectiveStorefrontPresetId({ bannerPreset: 'christmas_winter', holidayOptIn: true, fallbackBrandPreset: 'royal_violet', adminGate: gateFuture }), 'royal_violet');
+  check('holiday_active_inside_admin_schedule_window', resolveEffectiveStorefrontPresetId({ bannerPreset: 'christmas_winter', holidayOptIn: true, fallbackBrandPreset: 'royal_violet', adminGate: gateWindowOk }), 'christmas_winter');
+  check('auto_holiday_resolves_xmas_and_valentine_and_fallback', [
+    resolveCalendarHolidayPreset(new Date('2026-12-20T05:00:00Z')),
+    resolveCalendarHolidayPreset(new Date('2026-02-14T05:00:00Z')),
+    resolveCalendarHolidayPreset(new Date('2026-07-15T05:00:00Z')),
+  ], ['christmas_winter', 'valentine_love', null]);
+
+  const viHolidayLeaves = flattenLeaves(viDict.holidayThemes || {});
+  const enHolidayLeaves = flattenLeaves(enDict.holidayThemes || {});
+  check(
+    'rule12_holiday_themes_dict_symmetry',
+    viHolidayLeaves.length >= 25 &&
+      JSON.stringify(viHolidayLeaves.sort()) === JSON.stringify(enHolidayLeaves.sort()),
     true
   );
 

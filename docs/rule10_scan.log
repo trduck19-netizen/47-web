@@ -2,7 +2,7 @@
 > universal-commerce-platform@1.0.0 check:rule10
 > node scripts/check-rule10-secrets.cjs
 
-Rule 10 Security Scan UTC=2026-12-01T08:27:10.598Z
+Rule 10 Security Scan UTC=2026-12-01T11:04:02.885Z
 wcg_[a-z]+_[0-9a-f]{32} -> 0 matches
 [0-9]{8,10}:[A-Za-z0-9_-]{35} -> 0 matches
 BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY -> 0 matches

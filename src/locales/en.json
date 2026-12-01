@@ -3684,5 +3684,44 @@
       "dailyBillingMinLabel": "Min Daily Billing renewal value for trust boost (VND)",
       "dailyBillingMinHint": "Default 10,000 VND. Renewals from cycle #2 meeting this amount earn +1 buyer trust."
     }
+  },
+  "holidayThemes": {
+    "admin": {
+      "sectionTitle": "Global Holiday Storefront Governance & Auto-Schedule (6 World Themes)",
+      "sectionDesc": "Control global availability and schedule automatic start/stop windows for all festival themes across the Marketplace and Storefronts. Shops remain opted-out until owners enable them.",
+      "enableToggle": "Allow Global Holiday Storefront Themes platform-wide",
+      "modeLabel": "Platform availability mode",
+      "modeAlways": "Always open (Store owners can enable anytime)",
+      "modeScheduled": "Scheduled automatic ON → OFF window",
+      "modeOff": "Disable all holiday themes immediately (preserves Seller choices)",
+      "activeFromLabel": "Auto-enable start time",
+      "activeUntilLabel": "Auto-disable end time",
+      "quick7Days": "Open next 7 days",
+      "clearSchedule": "Clear dates",
+      "allowedPresetsLabel": "Allowed holiday themes on the marketplace",
+      "statusOpen": "Live status: Open for Store owners to enable",
+      "statusScheduledOpen": "Live status: Inside scheduled active window",
+      "statusScheduledWait": "Live status: Waiting until scheduled start ({from})",
+      "statusDisabled": "Live status: Holiday themes disabled platform-wide",
+      "statusEnded": "Live status: Scheduled window has ended ({until})"
+    },
+    "studio": {
+      "brandGroupTitle": "1. Core Brand Cover Themes (6 Presets — Always Active & Brand Fallback)",
+      "holidayGroupTitle": "2. World Holiday Themes (Default OFF — Opt-In By Store Owner Only)",
+      "holidayOptInLabel": "Enable Holiday Theme for your Storefront",
+      "holidayOptInHint": "Off by default. When enabled, your product cards on Marketplace Home (/) receive festive frames & badges and /gian-hang renders the full festival theme.",
+      "autoHolidayTitle": "Auto-Switch By Holiday Calendar",
+      "autoHolidayDesc": "Automatically switches between Lunar New Year, Valentine, Halloween, Black Friday, Christmas & New Year in season (uses your brand theme outside holidays).",
+      "fxToggleLabel": "Enable 3D falling/floating festival particles on Storefront",
+      "previewShelfTitle": "Product Card Frame on Marketplace (/)",
+      "previewShopTitle": "Storefront Hero (/gian-hang)",
+      "adminOffNotice": "Platform Admins currently paused all holiday themes. Your selection is safely saved and will appear automatically once re-enabled.",
+      "adminScheduledWaitNotice": "Holiday theme saved — scheduled by Platform Admins to go live on {from}."
+    },
+    "storefront": {
+      "pauseFx": "Pause effects",
+      "playFx": "Play effects",
+      "holidayBadgePrefix": "Festival"
+    }
   }
 }

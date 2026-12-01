@@ -1,7 +1,12 @@
 import { verifyAdminAuth } from '../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../services/d1_service';
-import { getMarketplaceConfig, sanitizeSellerPortalThemePreset } from '../../services/marketplace_service';
-import { invalidateCatalogEdgeCache } from '../../services/cache_service';
+import {
+  evaluateAdminHolidayGate,
+  getMarketplaceConfig,
+  sanitizeSellerPortalThemePreset,
+} from '../../services/marketplace_service';
+import { bumpCatalogEpoch, invalidateCatalogEdgeCache } from '../../services/cache_service';
+import { isHolidayPresetId } from '../../../src/components/seller/storefrontThemes';
 
 interface Env {
   DB: D1Database;
@@ -35,9 +40,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     const config = await getMarketplaceConfig(env.DB);
+    const holidayGate = evaluateAdminHolidayGate(config);
 
     return new Response(
-      JSON.stringify({ success: true, config }),
+      JSON.stringify({ success: true, config, holiday_gate: holidayGate }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
@@ -148,7 +154,40 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       trust_daily_billing_min_vnd: typeof body.trust_daily_billing_min_vnd !== 'undefined' && Number.isFinite(Number(body.trust_daily_billing_min_vnd))
         ? Math.min(10000000, Math.max(0, Math.round(Number(body.trust_daily_billing_min_vnd))))
         : currentConfig.trust_daily_billing_min_vnd,
+      holiday_themes_enabled: typeof body.holiday_themes_enabled === 'boolean'
+        ? body.holiday_themes_enabled
+        : currentConfig.holiday_themes_enabled,
+      holiday_schedule_mode:
+        body.holiday_schedule_mode === 'scheduled' || body.holiday_schedule_mode === 'off' || body.holiday_schedule_mode === 'always'
+          ? body.holiday_schedule_mode
+          : currentConfig.holiday_schedule_mode,
+      holiday_active_from: typeof body.holiday_active_from === 'string'
+        ? body.holiday_active_from.trim().slice(0, 40)
+        : currentConfig.holiday_active_from,
+      holiday_active_until: typeof body.holiday_active_until === 'string'
+        ? body.holiday_active_until.trim().slice(0, 40)
+        : currentConfig.holiday_active_until,
+      holiday_allowed_presets: Array.isArray(body.holiday_allowed_presets)
+        ? body.holiday_allowed_presets.filter((p: any) => isHolidayPresetId(String(p)))
+        : currentConfig.holiday_allowed_presets,
     };
+
+    if (newConfig.holiday_schedule_mode === 'scheduled') {
+      const fromMs = newConfig.holiday_active_from ? Date.parse(newConfig.holiday_active_from) : NaN;
+      const untilMs = newConfig.holiday_active_until ? Date.parse(newConfig.holiday_active_until) : NaN;
+      const hasFrom = !Number.isNaN(fromMs);
+      const hasUntil = !Number.isNaN(untilMs);
+      if ((!hasFrom && !hasUntil) || (hasFrom && hasUntil && fromMs > untilMs)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error_code: 'INVALID_HOLIDAY_SCHEDULE',
+            error: 'Khung thời gian mở giao diện lễ hội không hợp lệ (thời điểm bắt đầu phải nhỏ hơn hoặc bằng thời điểm tắt).',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+    }
 
     const nowIso = new Date().toISOString();
     await env.DB
@@ -159,6 +198,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       `)
       .bind(JSON.stringify(newConfig), nowIso)
       .run();
+
+    await bumpCatalogEpoch(env.DB).catch(() => {});
 
     await invalidateCatalogEdgeCache(context as any, request, env as any, [
       new URL('/api/seller/portal-config', request.url).toString(),
@@ -172,8 +213,15 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       details: newConfig,
     });
 
+    const holidayGate = evaluateAdminHolidayGate(newConfig);
+
     return new Response(
-      JSON.stringify({ success: true, message: 'Đã cập nhật cấu hình sàn TMĐT thành công.', config: newConfig }),
+      JSON.stringify({
+        success: true,
+        message: 'Đã cập nhật cấu hình sàn TMĐT thành công.',
+        config: newConfig,
+        holiday_gate: holidayGate,
+      }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {

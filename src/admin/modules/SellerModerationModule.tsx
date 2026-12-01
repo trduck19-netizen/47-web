@@ -1,5 +1,11 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { getClientTrustTier } from '../../utils/trustTier';
+import {
+  HOLIDAY_BANNER_PRESETS,
+  HolidayBannerPresetId,
+  HolidayScheduleMode,
+  evaluateAdminHolidayGate,
+} from '../../components/seller/storefrontThemes';
 
 const AdminTrustDrawer = React.lazy(() => import('../components/AdminTrustDrawer'));
 import {
@@ -123,7 +129,28 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const [sellerPortalBannerEn, setSellerPortalBannerEn] = useState<string>('');
   const [trustMinOrderCore, setTrustMinOrderCore] = useState<number>(10000);
   const [trustDailyBillingMinVnd, setTrustDailyBillingMinVnd] = useState<number>(10000);
+  const [holidayThemesEnabled, setHolidayThemesEnabled] = useState<boolean>(true);
+  const [holidayScheduleMode, setHolidayScheduleMode] = useState<HolidayScheduleMode>('always');
+  const [holidayActiveFrom, setHolidayActiveFrom] = useState<string>('');
+  const [holidayActiveUntil, setHolidayActiveUntil] = useState<string>('');
+  const [holidayAllowedPresets, setHolidayAllowedPresets] = useState<HolidayBannerPresetId[]>(
+    HOLIDAY_BANNER_PRESETS.map((p) => p.id as HolidayBannerPresetId)
+  );
   const [savingConfig, setSavingConfig] = useState<boolean>(false);
+
+  const isoToDatetimeLocal = (isoStr: string): string => {
+    if (!isoStr) return '';
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const datetimeLocalToIso = (localVal: string): string => {
+    if (!localVal) return '';
+    const d = new Date(localVal);
+    return Number.isNaN(d.getTime()) ? '' : d.toISOString();
+  };
 
   const getAdminHeaders = () => {
     const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
@@ -269,6 +296,17 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         setSellerPortalBannerEn(data.config.seller_portal_banner_en || '');
         setTrustMinOrderCore(typeof data.config.trust_min_order_core === 'number' ? data.config.trust_min_order_core : 10000);
         setTrustDailyBillingMinVnd(typeof data.config.trust_daily_billing_min_vnd === 'number' ? data.config.trust_daily_billing_min_vnd : 10000);
+        setHolidayThemesEnabled(data.config.holiday_themes_enabled !== false);
+        setHolidayScheduleMode(
+          data.config.holiday_schedule_mode === 'scheduled' || data.config.holiday_schedule_mode === 'off'
+            ? data.config.holiday_schedule_mode
+            : 'always'
+        );
+        setHolidayActiveFrom(isoToDatetimeLocal(data.config.holiday_active_from || ''));
+        setHolidayActiveUntil(isoToDatetimeLocal(data.config.holiday_active_until || ''));
+        if (Array.isArray(data.config.holiday_allowed_presets) && data.config.holiday_allowed_presets.length > 0) {
+          setHolidayAllowedPresets(data.config.holiday_allowed_presets);
+        }
       }
     } catch (err) {
       console.warn('Fetch config error:', err);
@@ -697,6 +735,11 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           seller_portal_banner_en: sellerPortalBannerEn,
           trust_min_order_core: Number.isFinite(trustMinOrderCore) ? Math.max(0, Math.round(trustMinOrderCore)) : 10000,
           trust_daily_billing_min_vnd: Number.isFinite(trustDailyBillingMinVnd) ? Math.max(0, Math.round(trustDailyBillingMinVnd)) : 10000,
+          holiday_themes_enabled: holidayThemesEnabled,
+          holiday_schedule_mode: holidayScheduleMode,
+          holiday_active_from: datetimeLocalToIso(holidayActiveFrom),
+          holiday_active_until: datetimeLocalToIso(holidayActiveUntil),
+          holiday_allowed_presets: holidayAllowedPresets,
         }),
       });
       const data = await res.json();
@@ -2295,6 +2338,164 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                 </div>
               </div>
             </div>
+
+            {/* Khối Điều Khiển & Hẹn Lịch Giao Diện Lễ Hội Toàn Sàn (Mục #518) */}
+            {(() => {
+              const gatePreview = evaluateAdminHolidayGate({
+                holiday_themes_enabled: holidayThemesEnabled,
+                holiday_schedule_mode: holidayScheduleMode,
+                holiday_active_from: datetimeLocalToIso(holidayActiveFrom),
+                holiday_active_until: datetimeLocalToIso(holidayActiveUntil),
+                holiday_allowed_presets: holidayAllowedPresets,
+              });
+              const statusText = !gatePreview.allowed
+                ? gatePreview.reason === 'BEFORE_SCHEDULE'
+                  ? t('holidayThemes.admin.statusScheduledWait', { from: holidayActiveFrom.replace('T', ' ') })
+                  : gatePreview.reason === 'AFTER_SCHEDULE'
+                  ? t('holidayThemes.admin.statusEnded', { until: holidayActiveUntil.replace('T', ' ') })
+                  : t('holidayThemes.admin.statusDisabled')
+                : gatePreview.reason === 'IN_SCHEDULE_WINDOW'
+                ? t('holidayThemes.admin.statusScheduledOpen')
+                : t('holidayThemes.admin.statusOpen');
+
+              return (
+                <div className="mt-5 pt-5 border-t border-border space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                        <Sliders className="w-4 h-4 text-amber-500" />
+                        <span>{t('holidayThemes.admin.sectionTitle')}</span>
+                      </h4>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">{t('holidayThemes.admin.sectionDesc')}</p>
+                    </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 w-fit ${
+                        gatePreview.allowed
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                      }`}
+                    >
+                      {statusText}
+                    </span>
+                  </div>
+
+                  <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={holidayThemesEnabled}
+                      onChange={(e) => setHolidayThemesEnabled(e.target.checked)}
+                      className="w-4 h-4 rounded border-border accent-primary"
+                    />
+                    <span className="font-semibold text-foreground">{t('holidayThemes.admin.enableToggle')}</span>
+                  </label>
+
+                  <div className="space-y-2">
+                    <label className="block font-semibold">{t('holidayThemes.admin.modeLabel')}</label>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                      {([
+                        { id: 'always', labelKey: 'holidayThemes.admin.modeAlways' },
+                        { id: 'scheduled', labelKey: 'holidayThemes.admin.modeScheduled' },
+                        { id: 'off', labelKey: 'holidayThemes.admin.modeOff' },
+                      ] as const).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setHolidayScheduleMode(m.id)}
+                          className={`px-3 py-2.5 rounded-xl border text-left text-xs transition cursor-pointer ${
+                            holidayScheduleMode === m.id
+                              ? 'border-primary bg-primary/10 ring-1 ring-primary font-bold text-foreground'
+                              : 'border-border bg-background hover:bg-muted/60 text-muted-foreground font-medium'
+                          }`}
+                        >
+                          {t(m.labelKey)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {holidayScheduleMode === 'scheduled' && (
+                    <div className="p-3.5 rounded-xl bg-muted/40 border border-border space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label className="block font-semibold mb-1">{t('holidayThemes.admin.activeFromLabel')}</label>
+                          <input
+                            type="datetime-local"
+                            value={holidayActiveFrom}
+                            onChange={(e) => setHolidayActiveFrom(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold mb-1">{t('holidayThemes.admin.activeUntilLabel')}</label>
+                          <input
+                            type="datetime-local"
+                            value={holidayActiveUntil}
+                            onChange={(e) => setHolidayActiveUntil(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const now = new Date();
+                            const end = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+                            setHolidayActiveFrom(isoToDatetimeLocal(now.toISOString()));
+                            setHolidayActiveUntil(isoToDatetimeLocal(end.toISOString()));
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/25 text-[11px] font-bold hover:bg-primary/20 cursor-pointer"
+                        >
+                          {t('holidayThemes.admin.quick7Days')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHolidayActiveFrom('');
+                            setHolidayActiveUntil('');
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-background border border-border text-muted-foreground text-[11px] font-semibold hover:text-foreground cursor-pointer"
+                        >
+                          {t('holidayThemes.admin.clearSchedule')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <label className="block font-semibold">{t('holidayThemes.admin.allowedPresetsLabel')}</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {HOLIDAY_BANNER_PRESETS.map((hp) => {
+                        const checked = holidayAllowedPresets.includes(hp.id as HolidayBannerPresetId);
+                        return (
+                          <label
+                            key={hp.id}
+                            className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs cursor-pointer transition ${
+                              checked
+                                ? 'border-primary/50 bg-primary/5 font-semibold text-foreground'
+                                : 'border-border bg-background text-muted-foreground'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                const id = hp.id as HolidayBannerPresetId;
+                                setHolidayAllowedPresets((prev) =>
+                                  e.target.checked ? Array.from(new Set([...prev, id])) : prev.filter((x) => x !== id)
+                                );
+                              }}
+                              className="w-3.5 h-3.5 rounded accent-primary"
+                            />
+                            <span className="truncate">{isEn ? hp.labelEn : hp.labelVi}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="pt-4">
               <button

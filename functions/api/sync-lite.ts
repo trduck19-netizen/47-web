@@ -409,6 +409,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             ? {
                 seller_id: p.seller_id,
                 seller_slug: p.seller_slug || '',
+                seller_banner_preset: p.seller_banner_preset || '',
+                seller_holiday_fx_enabled:
+                  p.seller_holiday_fx_enabled === undefined ? true : Boolean(p.seller_holiday_fx_enabled),
                 is_affiliate: Boolean(p.is_affiliate),
                 seller_qr_available: Boolean(p.seller_qr_available),
                 billing_mode: p.billing_mode || 'ONE_TIME',

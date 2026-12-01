@@ -3684,5 +3684,44 @@
       "dailyBillingMinLabel": "Chu kỳ Daily Billing tối thiểu để cộng điểm (VNĐ)",
       "dailyBillingMinHint": "Mặc định 10.000 VNĐ. Gia hạn từ kỳ #2 đạt từ mức này trở lên mới cộng +1 điểm uy tín."
     }
+  },
+  "holidayThemes": {
+    "admin": {
+      "sectionTitle": "Điều Khiển & Hẹn Lịch Giao Diện Lễ Hội Toàn Sàn (6 Mẫu Thế Giới)",
+      "sectionDesc": "Thiết lập quyền cho phép, hẹn thời điểm tự động bật/tắt toàn bộ giao diện lễ hội trên Sàn Tổng & Gian hàng. Mặc định mỗi shop tự tắt cho tới khi chủ shop bật.",
+      "enableToggle": "Cho phép toàn bộ giao diện Lễ Hội hoạt động trên sàn",
+      "modeLabel": "Chế độ áp dụng toàn sàn",
+      "modeAlways": "Luôn mở (Chủ shop tự bật bất kỳ lúc nào)",
+      "modeScheduled": "Hẹn khung thời gian tự động Bật → Tắt",
+      "modeOff": "Tạm tắt toàn bộ ngay (giữ nguyên cài đặt Seller)",
+      "activeFromLabel": "Thời điểm tự động BẬT",
+      "activeUntilLabel": "Thời điểm tự động TẮT",
+      "quick7Days": "Mở 7 ngày từ lúc này",
+      "clearSchedule": "Xóa mốc giờ",
+      "allowedPresetsLabel": "Các mẫu lễ hội được phép sử dụng trên sàn",
+      "statusOpen": "Trạng thái hiện tại: Đang mở cho Gian hàng tự bật",
+      "statusScheduledOpen": "Trạng thái hiện tại: Đang trong khung giờ Admin hẹn mở",
+      "statusScheduledWait": "Trạng thái hiện tại: Chưa đến thời điểm Admin hẹn bật ({from})",
+      "statusDisabled": "Trạng thái hiện tại: Đang tắt toàn bộ giao diện lễ hội",
+      "statusEnded": "Trạng thái hiện tại: Đã hết khung giờ hẹn tắt ({until})"
+    },
+    "studio": {
+      "brandGroupTitle": "1. Chủ Đề Thương Hiệu Cơ Bản (6 Mẫu — Luôn Hoạt Động & Làm Nền Dự Phòng)",
+      "holidayGroupTitle": "2. Giao Diện Lễ Hội Thế Giới (Mặc Định TẮT — Chỉ Hiện Khi Chủ Shop Tự Bật)",
+      "holidayOptInLabel": "Bật giao diện Lễ Hội cho Gian Hàng của bạn",
+      "holidayOptInHint": "Mặc định tắt. Khi bật, thẻ sản phẩm của bạn ngoài Sàn Tổng (/) sẽ đổi khung viền & huy hiệu nổi bật, đồng thời trang /gian-hang sẽ hiển thị trọn bộ chủ đề lễ hội.",
+      "autoHolidayTitle": "Tự Động Theo Lịch Lễ Hội",
+      "autoHolidayDesc": "Tự động đổi Tết / Valentine / Halloween / Black Friday / Giáng Sinh / Giao Thừa đúng mùa lễ (ngoài mùa tự về nền thương hiệu).",
+      "fxToggleLabel": "Bật hiệu ứng hạt rơi / bay 3D trong trang Gian Hàng",
+      "previewShelfTitle": "Thẻ Sản Phẩm Ngoài Sàn Tổng (/)",
+      "previewShopTitle": "Đầu Trang Trong Shop (/gian-hang)",
+      "adminOffNotice": "Quản trị viên sàn hiện đang tạm tắt toàn bộ giao diện lễ hội. Cài đặt của bạn vẫn được lưu và sẽ tự động hiển thị ngay khi Quản trị viên mở lại.",
+      "adminScheduledWaitNotice": "Chủ đề lễ hội đã được lưu, sẽ tự động kích hoạt theo lịch Quản trị viên từ {from}."
+    },
+    "storefront": {
+      "pauseFx": "Tạm dừng hiệu ứng",
+      "playFx": "Bật hiệu ứng",
+      "holidayBadgePrefix": "Lễ hội"
+    }
   }
 }

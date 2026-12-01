@@ -82,6 +82,15 @@ function main() {
   if (tableSet.has('sellers') && !sellerCols.has('reputation_updated_at')) {
     statementsToApply.push(`ALTER TABLE sellers ADD COLUMN reputation_updated_at TEXT NOT NULL DEFAULT '';`);
   }
+  if (tableSet.has('sellers') && !sellerCols.has('holiday_opt_in')) {
+    statementsToApply.push(`ALTER TABLE sellers ADD COLUMN holiday_opt_in INTEGER NOT NULL DEFAULT 0;`);
+  }
+  if (tableSet.has('sellers') && !sellerCols.has('holiday_fx_enabled')) {
+    statementsToApply.push(`ALTER TABLE sellers ADD COLUMN holiday_fx_enabled INTEGER NOT NULL DEFAULT 1;`);
+  }
+  if (tableSet.has('sellers') && !sellerCols.has('holiday_preset')) {
+    statementsToApply.push(`ALTER TABLE sellers ADD COLUMN holiday_preset TEXT NOT NULL DEFAULT '';`);
+  }
   if (!tableSet.has('trust_score_logs')) {
     statementsToApply.push(`CREATE TABLE IF NOT EXISTS trust_score_logs (
       id TEXT PRIMARY KEY,
@@ -106,6 +115,7 @@ function main() {
   );
   if (tableSet.has('sellers')) {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0063_trust_reputation_system_v1');`);
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0064_storefront_holiday_themes_v1');`);
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (immune to CLI quoting limits)
@@ -125,7 +135,10 @@ function main() {
       PRAGMA table_info(sellers);
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'trust_score_logs';
       SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'trust_score_logs';
-      SELECT COUNT(*) AS total, MAX(CASE WHEN id = '0063_trust_reputation_system_v1' THEN 1 ELSE 0 END) AS has_0063 FROM schema_migrations;
+      SELECT COUNT(*) AS total,
+        MAX(CASE WHEN id = '0063_trust_reputation_system_v1' THEN 1 ELSE 0 END) AS has_0063,
+        MAX(CASE WHEN id = '0064_storefront_holiday_themes_v1' THEN 1 ELSE 0 END) AS has_0064
+      FROM schema_migrations;
     `,
   });
 
@@ -135,18 +148,31 @@ function main() {
   const idxNames = (verifyRes[3]?.results || []).map((r) => String(r.name || ''));
   const totalMigrations = Number(verifyRes[4]?.results?.[0]?.total || 0);
   const has0063 = Number(verifyRes[4]?.results?.[0]?.has_0063 || 0) === 1;
+  const has0064 = Number(verifyRes[4]?.results?.[0]?.has_0064 || 0) === 1;
 
   const hasMemberTrustScore = postMemberCols.has('trust_score');
   const hasMemberTrustUpdatedAt = postMemberCols.has('trust_updated_at');
   const hasSellerRepUpdatedAt = !tableSet.has('sellers') || postSellerCols.has('reputation_updated_at');
+  const hasSellerHolidayCols =
+    !tableSet.has('sellers') ||
+    (postSellerCols.has('holiday_opt_in') &&
+      postSellerCols.has('holiday_fx_enabled') &&
+      postSellerCols.has('holiday_preset'));
 
   log(`PASS | members.trust_score=${hasMemberTrustScore} members.trust_updated_at=${hasMemberTrustUpdatedAt}`);
-  log(`PASS | sellers.reputation_updated_at=${hasSellerRepUpdatedAt}`);
+  log(`PASS | sellers.reputation_updated_at=${hasSellerRepUpdatedAt} sellers.holiday_cols=${hasSellerHolidayCols}`);
   log(`PASS | trust_score_logs=${hasTrustLogsTable} indexes=${idxNames.filter((n) => n.startsWith('idx_tsl_')).join(',')}`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064}`);
 
-  if (!hasMemberTrustScore || !hasMemberTrustUpdatedAt || !hasSellerRepUpdatedAt || !hasTrustLogsTable || (tableSet.has('sellers') && !has0063)) {
-    throw new Error('Post-migration verification failed: required 0063 columns/table/record missing.');
+  if (
+    !hasMemberTrustScore ||
+    !hasMemberTrustUpdatedAt ||
+    !hasSellerRepUpdatedAt ||
+    !hasSellerHolidayCols ||
+    !hasTrustLogsTable ||
+    (tableSet.has('sellers') && (!has0063 || !has0064))
+  ) {
+    throw new Error('Post-migration verification failed: required 0063/0064 columns/table/record missing.');
   }
 
   if (logOutArg) {

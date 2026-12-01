@@ -1,18 +1,19 @@
 import { verifyMemberAuth } from '../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../services/d1_service';
-import { getMarketplaceConfig } from '../../services/marketplace_service';
+import {
+  evaluateAdminHolidayGate,
+  getMarketplaceConfig,
+  resolveEffectiveStorefrontPresetId,
+} from '../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../services/store_api_service';
 import { bumpCatalogEpoch } from '../../services/cache_service';
 import { SELLER_INITIAL_REPUTATION } from '../../services/trust_service';
+import {
+  BRAND_PRESET_IDS,
+  isHolidayOrAutoPresetId,
+} from '../../../src/components/seller/storefrontThemes';
 
-const ALLOWED_BANNER_PRESETS = new Set([
-  'shopee_flame',
-  'aurora_indigo',
-  'cyber_emerald',
-  'royal_violet',
-  'crimson_gaming',
-  'gold_luxury',
-]);
+const ALLOWED_BRAND_PRESETS = new Set<string>(BRAND_PRESET_IDS);
 
 function sanitizeMediaUrl(raw: unknown): string | null | undefined {
   if (raw === undefined) return undefined;
@@ -58,6 +59,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       getMarketplaceConfig(env.DB),
       verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' }),
     ]);
+    const holidayAdminGate = evaluateAdminHolidayGate(mConfig);
     const portalConfig = {
       theme_preset: mConfig.seller_portal_theme_preset || 'shopee_orange',
       allow_dark_mode: mConfig.seller_portal_allow_dark_mode !== false,
@@ -69,7 +71,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       // Nếu là phiên web nhưng chưa có gian hàng -> trả has_seller: false để web hiển thị form mở gian hàng
       if (storeAuth.authType === 'MEMBER_SESSION' && storeAuth.status === 404) {
         return new Response(
-          JSON.stringify({ success: true, has_seller: false, portal_config: portalConfig }),
+          JSON.stringify({
+            success: true,
+            has_seller: false,
+            portal_config: portalConfig,
+            holiday_admin_gate: holidayAdminGate,
+          }),
           { status: 200, headers: CORS_HEADERS }
         );
       }
@@ -169,14 +176,28 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         ]);
     }
 
+    const enrichedSeller = {
+      ...seller,
+      holiday_opt_in: Number(seller.holiday_opt_in || 0) === 1,
+      holiday_fx_enabled: seller.holiday_fx_enabled === undefined ? true : Number(seller.holiday_fx_enabled) !== 0,
+      holiday_preset: seller.holiday_preset || '',
+      effective_banner_preset: resolveEffectiveStorefrontPresetId({
+        bannerPreset: Number(seller.holiday_opt_in || 0) === 1 ? (seller.holiday_preset || seller.banner_preset) : seller.banner_preset,
+        holidayOptIn: Number(seller.holiday_opt_in || 0) === 1,
+        fallbackBrandPreset: seller.banner_preset,
+        adminGate: holidayAdminGate,
+      }),
+    };
+
     return new Response(
       JSON.stringify({
         success: true,
         has_seller: true,
-        seller,
+        seller: enrichedSeller,
         is_subaccount: subRole !== 'OWNER',
         sub_role: subRole,
         portal_config: portalConfig,
+        holiday_admin_gate: holidayAdminGate,
         sepay_summary: {
           configured: Boolean(sepayCfgRow),
           is_enabled: Number(sepayCfgRow?.is_enabled || 0) === 1,
@@ -409,6 +430,9 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       cover_url,
       contact_phone,
       banner_preset,
+      holiday_preset,
+      holiday_opt_in,
+      holiday_fx_enabled,
       pinned_notice,
       shop_categories,
     } = body;
@@ -437,10 +461,24 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const cleanAvatar = sanitizeMediaUrl(avatar_url);
     const cleanCover = sanitizeMediaUrl(cover_url);
-    const cleanBannerPreset =
-      typeof banner_preset === 'string' && ALLOWED_BANNER_PRESETS.has(banner_preset.trim())
-        ? banner_preset.trim()
+    const rawBannerStr = typeof banner_preset === 'string' ? banner_preset.trim() : '';
+    const cleanBrandBannerPreset = rawBannerStr && ALLOWED_BRAND_PRESETS.has(rawBannerStr) ? rawBannerStr : null;
+    const rawHolidayPresetStr =
+      holiday_preset !== undefined
+        ? String(holiday_preset || '').trim()
+        : isHolidayOrAutoPresetId(rawBannerStr)
+        ? rawBannerStr
+        : '';
+    const cleanHolidayPreset =
+      holiday_preset !== undefined || isHolidayOrAutoPresetId(rawBannerStr)
+        ? isHolidayOrAutoPresetId(rawHolidayPresetStr)
+          ? rawHolidayPresetStr
+          : ''
         : null;
+    const cleanHolidayOptIn =
+      holiday_opt_in !== undefined ? (holiday_opt_in === true || Number(holiday_opt_in) === 1 ? 1 : 0) : null;
+    const cleanHolidayFxEnabled =
+      holiday_fx_enabled !== undefined ? (holiday_fx_enabled === true || Number(holiday_fx_enabled) === 1 ? 1 : 0) : null;
     const cleanPinnedNotice =
       pinned_notice !== undefined
         ? String(pinned_notice || '').replace(/[<>]/g, '').trim().slice(0, 240)
@@ -469,6 +507,9 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             cover_url = CASE WHEN ? IS NOT NULL THEN ? ELSE cover_url END,
             contact_phone = COALESCE(?, contact_phone),
             banner_preset = COALESCE(?, banner_preset),
+            holiday_preset = COALESCE(?, holiday_preset),
+            holiday_opt_in = COALESCE(?, holiday_opt_in),
+            holiday_fx_enabled = COALESCE(?, holiday_fx_enabled),
             pinned_notice = CASE WHEN ? IS NOT NULL THEN ? ELSE pinned_notice END,
             shop_categories_json = COALESCE(?, shop_categories_json),
             updated_at = ?
@@ -485,7 +526,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         cleanCover !== undefined ? cleanCover : null,
         cleanCover !== undefined ? (cleanCover || null) : null,
         contact_phone !== undefined ? String(contact_phone || '').slice(0, 40) : null,
-        cleanBannerPreset,
+        cleanBrandBannerPreset,
+        cleanHolidayPreset,
+        cleanHolidayOptIn,
+        cleanHolidayFxEnabled,
         pinned_notice !== undefined ? cleanPinnedNotice : null,
         pinned_notice !== undefined ? (cleanPinnedNotice || null) : null,
         cleanShopCategoriesJson,
@@ -496,17 +540,35 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     await bumpCatalogEpoch(env.DB).catch(() => {});
 
-    const updatedSeller = await env.DB
-      .prepare('SELECT * FROM sellers WHERE id = ? LIMIT 1')
-      .bind(seller.id)
-      .first<any>()
-      .catch(() => null);
+    const [updatedSeller, mConfig] = await Promise.all([
+      env.DB.prepare('SELECT * FROM sellers WHERE id = ? LIMIT 1').bind(seller.id).first<any>().catch(() => null),
+      getMarketplaceConfig(env.DB),
+    ]);
+    const holidayAdminGate = evaluateAdminHolidayGate(mConfig);
+    const mergedSeller = updatedSeller || seller;
+    const enrichedUpdatedSeller = {
+      ...mergedSeller,
+      holiday_opt_in: Number(mergedSeller.holiday_opt_in || 0) === 1,
+      holiday_fx_enabled:
+        mergedSeller.holiday_fx_enabled === undefined ? true : Number(mergedSeller.holiday_fx_enabled) !== 0,
+      holiday_preset: mergedSeller.holiday_preset || '',
+      effective_banner_preset: resolveEffectiveStorefrontPresetId({
+        bannerPreset:
+          Number(mergedSeller.holiday_opt_in || 0) === 1
+            ? mergedSeller.holiday_preset || mergedSeller.banner_preset
+            : mergedSeller.banner_preset,
+        holidayOptIn: Number(mergedSeller.holiday_opt_in || 0) === 1,
+        fallbackBrandPreset: mergedSeller.banner_preset,
+        adminGate: holidayAdminGate,
+      }),
+    };
 
     return new Response(
       JSON.stringify({
         success: true,
         message: 'Đã cập nhật thông tin và giao diện gian hàng thành công.',
-        seller: updatedSeller || seller,
+        seller: enrichedUpdatedSeller,
+        holiday_admin_gate: holidayAdminGate,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

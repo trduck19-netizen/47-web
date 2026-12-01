@@ -42,6 +42,8 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
 import { groupStoreProductsByGame } from '../../utils/productPackageUtils';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage, safeGameIconUrl, sanitizeImageUrl } from '../../utils/safeImageUrl';
+import { getStorefrontBannerPreset, isHolidayPresetId } from '../seller/storefrontThemes';
+import { HolidayEmblemSvg } from '../seller/StorefrontHolidayFx';
 
 const MessagesCenterView = lazyWithRetry(() => import('../chat/MessagesCenterView'));
 
@@ -1763,11 +1765,19 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       : (prod.discount_percent || 0);
                     const flashSold = Math.max(0, Number(prod.sold_count || 0) + Number(prod.virtual_sold_count || 0));
                     const flashProgressPct = flashSold > 0 ? Math.min(92, Math.max(24, Math.round((flashSold / (flashSold + 25)) * 100))) : 38;
+                    const flashHolidayId = isHolidayPresetId((prod as any).seller_banner_preset)
+                      ? (prod as any).seller_banner_preset
+                      : null;
+                    const flashHolidayPreset = flashHolidayId ? getStorefrontBannerPreset(flashHolidayId) : null;
                     return (
                     <div 
                       key={prod.id}
                       onClick={() => onSelectProduct ? onSelectProduct(prod) : onShowToast(t('mall.toasts.productLabel', { title: prod.title }), 'info')}
-                      className={`rounded-md border p-2 flex flex-col justify-between hover:border-[#ee4d2d] hover:-translate-y-0.5 hover:shadow-md transition cursor-pointer group relative ${isShopeeDark ? 'bg-slate-800/80 border-slate-700' : 'bg-white border-slate-200'}`}
+                      className={`rounded-md border p-2 flex flex-col justify-between hover:-translate-y-0.5 hover:shadow-md transition cursor-pointer group relative ${
+                        flashHolidayPreset
+                          ? `${flashHolidayPreset.shelfCardClass} ${isShopeeDark ? 'bg-slate-800/90' : 'bg-white'}`
+                          : `hover:border-[#ee4d2d] ${isShopeeDark ? 'bg-slate-800/80 border-slate-700' : 'bg-white border-slate-200'}`
+                      }`}
                     >
                       <div>
                         <div className="relative w-full aspect-square rounded overflow-hidden bg-slate-50 dark:bg-slate-800 mb-2 flex items-center justify-center">
@@ -1790,9 +1800,18 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                             }}
                             className={isFlashPlaceholder ? 'w-full h-full object-contain p-4' : 'w-full h-full object-cover group-hover:scale-105 transition duration-200'}
                           />
-                          <span className="absolute top-0 left-0 bg-[#ee4d2d] text-white font-extrabold text-[9px] px-1.5 py-0.5 rounded-br">
-                            MALL
-                          </span>
+                          {flashHolidayPreset ? (
+                            <span
+                              className={`absolute top-0 left-0 font-extrabold text-[9px] px-1.5 py-0.5 rounded-br inline-flex items-center gap-1 ${flashHolidayPreset.shelfBadgeClass}`}
+                            >
+                              <HolidayEmblemSvg presetId={flashHolidayPreset.id} size="mini" />
+                              <span>{flashHolidayPreset.tagText}</span>
+                            </span>
+                          ) : (
+                            <span className="absolute top-0 left-0 bg-[#ee4d2d] text-white font-extrabold text-[9px] px-1.5 py-0.5 rounded-br">
+                              MALL
+                            </span>
+                          )}
                           {flashDiscount > 0 && (
                             <span className="absolute top-0 right-0 bg-[#ffe97a] text-[#ee4d2d] font-extrabold text-[10px] px-1.5 py-0.5 rounded-bl shadow-2xs">
                               -{flashDiscount}%
@@ -2066,12 +2085,20 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     const isPhysicalProd = prod.product_type === 'physical';
                     const totalSoldCount = Math.max(0, Number(prod.sold_count || 0) + Number(prod.virtual_sold_count || 0));
                     const shipLocation = (prod as any).warehouse_address || (prod as any).origin || t('shopeePhysical.warehouseDefault');
+                    const shelfHolidayId = isHolidayPresetId((prod as any).seller_banner_preset)
+                      ? (prod as any).seller_banner_preset
+                      : null;
+                    const shelfHolidayPreset = shelfHolidayId ? getStorefrontBannerPreset(shelfHolidayId) : null;
 
                     return (
                       <div
                         key={prod.id}
                         onClick={() => onSelectProduct ? onSelectProduct(prod) : onShowToast(t('mall.toasts.productLabel', { title: prod.title }), 'info')}
-                        className={`rounded-sm border hover:border-[#ee4d2d] hover:-translate-y-0.5 hover:z-10 transition duration-150 shadow-2xs hover:shadow-md cursor-pointer overflow-hidden flex flex-col justify-between group relative h-full ${isShopeeDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/90'}`}
+                        className={`rounded-sm border hover:-translate-y-0.5 hover:z-10 transition duration-150 shadow-2xs hover:shadow-md cursor-pointer overflow-hidden flex flex-col justify-between group relative h-full ${
+                          shelfHolidayPreset
+                            ? `${shelfHolidayPreset.shelfCardClass} ${isShopeeDark ? 'bg-slate-900' : 'bg-white'}`
+                            : `hover:border-[#ee4d2d] ${isShopeeDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/90'}`
+                        }`}
                       >
                         <div>
                           <div className="w-full aspect-square bg-slate-50 dark:bg-slate-800 relative flex items-center justify-center overflow-hidden">
@@ -2100,14 +2127,23 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                                 />
                               );
                             })()}
-                            {/* Top-left Mall / Preferred Shopee Ribbon */}
-                            <span className={`absolute top-2 left-0 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-r shadow-xs ${isPhysicalProd ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'}`}>
-                              {isPhysicalProd
-                                ? t('shopeePhysical.mallBadge')
-                                : (prod.badge && prod.badge !== 'Hàng Số' && prod.badge !== 'Hàng Vật Lý'
-                                    ? prod.badge
-                                    : t('shopeePhysical.favoriteBadge'))}
-                            </span>
+                            {/* Top-left Holiday Badge or Preferred Shopee Ribbon */}
+                            {shelfHolidayPreset ? (
+                              <span
+                                className={`absolute top-2 left-0 text-[9px] font-extrabold px-1.5 py-0.5 rounded-r shadow-xs inline-flex items-center gap-1 ${shelfHolidayPreset.shelfBadgeClass}`}
+                              >
+                                <HolidayEmblemSvg presetId={shelfHolidayPreset.id} size="mini" />
+                                <span>{shelfHolidayPreset.tagText}</span>
+                              </span>
+                            ) : (
+                              <span className={`absolute top-2 left-0 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-r shadow-xs ${isPhysicalProd ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'}`}>
+                                {isPhysicalProd
+                                  ? t('shopeePhysical.mallBadge')
+                                  : (prod.badge && prod.badge !== 'Hàng Số' && prod.badge !== 'Hàng Vật Lý'
+                                      ? prod.badge
+                                      : t('shopeePhysical.favoriteBadge'))}
+                              </span>
+                            )}
                             {/* Top-right Shopee Yellow Discount Flag */}
                             {discountPercent > 0 && (
                               <span className="absolute top-0 right-0 bg-[#ffe97a] text-[#ee4d2d] text-[10px] font-extrabold px-1.5 py-0.5 rounded-bl shadow-xs">

@@ -4,6 +4,16 @@
  * atomic Core transactions, and dispute resolutions.
  */
 
+import {
+  HOLIDAY_PRESET_IDS,
+  HolidayScheduleMode,
+  isHolidayPresetId,
+  evaluateAdminHolidayGate,
+  resolveEffectiveStorefrontPresetId,
+} from '../../src/components/seller/storefrontThemes';
+
+export { evaluateAdminHolidayGate, resolveEffectiveStorefrontPresetId };
+
 export interface SellerRecord {
   id: string;
   owner_member_id: string;
@@ -27,6 +37,11 @@ export interface SellerRecord {
   trial_order_max: number;
   reputation_score: number;
   pending_balance_core: number;
+  banner_preset?: string | null;
+  pinned_notice?: string | null;
+  holiday_opt_in?: number | boolean | null;
+  holiday_fx_enabled?: number | boolean | null;
+  holiday_preset?: string | null;
   created_at: string;
   updated_at: string;
   deleted_at?: string;
@@ -258,6 +273,12 @@ export interface MarketplaceConfig {
   // Ngưỡng tối thiểu đơn hàng / chu kỳ thu tiền để được cộng Điểm Uy Tín (Mục 516)
   trust_min_order_core: number; // Mặc định 10000 Core
   trust_daily_billing_min_vnd: number; // Mặc định 10000 VNĐ
+  // Chính sách & Lịch Bật/Tắt Giao Diện Lễ Hội Toàn Sàn (Mục 518)
+  holiday_themes_enabled: boolean; // Công tắc tổng cho phép giao diện lễ hội trên sàn
+  holiday_schedule_mode: HolidayScheduleMode; // 'always' | 'scheduled' | 'off'
+  holiday_active_from: string; // ISO datetime hoặc ''
+  holiday_active_until: string; // ISO datetime hoặc ''
+  holiday_allowed_presets: string[]; // Danh sách mã lễ hội được phép dùng
 }
 
 export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
@@ -286,6 +307,11 @@ export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
   seller_portal_banner_en: '',
   trust_min_order_core: 10000,
   trust_daily_billing_min_vnd: 10000,
+  holiday_themes_enabled: true,
+  holiday_schedule_mode: 'always',
+  holiday_active_from: '',
+  holiday_active_until: '',
+  holiday_allowed_presets: [...HOLIDAY_PRESET_IDS],
 };
 
 // Interface các thực thể Giai đoạn 2
@@ -433,6 +459,22 @@ export async function getMarketplaceConfig(db: D1Database): Promise<MarketplaceC
         trust_daily_billing_min_vnd: parsed.trust_daily_billing_min_vnd !== undefined && Number.isFinite(Number(parsed.trust_daily_billing_min_vnd))
           ? Math.min(10000000, Math.max(0, Math.round(Number(parsed.trust_daily_billing_min_vnd))))
           : DEFAULT_MARKETPLACE_CONFIG.trust_daily_billing_min_vnd,
+        holiday_themes_enabled: typeof parsed.holiday_themes_enabled === 'boolean'
+          ? parsed.holiday_themes_enabled
+          : DEFAULT_MARKETPLACE_CONFIG.holiday_themes_enabled,
+        holiday_schedule_mode:
+          parsed.holiday_schedule_mode === 'scheduled' || parsed.holiday_schedule_mode === 'off'
+            ? parsed.holiday_schedule_mode
+            : 'always',
+        holiday_active_from: typeof parsed.holiday_active_from === 'string'
+          ? parsed.holiday_active_from.trim().slice(0, 40)
+          : DEFAULT_MARKETPLACE_CONFIG.holiday_active_from,
+        holiday_active_until: typeof parsed.holiday_active_until === 'string'
+          ? parsed.holiday_active_until.trim().slice(0, 40)
+          : DEFAULT_MARKETPLACE_CONFIG.holiday_active_until,
+        holiday_allowed_presets: Array.isArray(parsed.holiday_allowed_presets)
+          ? parsed.holiday_allowed_presets.filter((p: any) => isHolidayPresetId(String(p)))
+          : [...DEFAULT_MARKETPLACE_CONFIG.holiday_allowed_presets],
       };
     }
   } catch (err) {

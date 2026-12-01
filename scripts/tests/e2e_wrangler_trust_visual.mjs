@@ -310,6 +310,74 @@ VALUES ('${shopId}', 1, 0, 'MB', '0900000001', 'TRUST SHOP', 'hash_local_test', 
       cfgUpdateJson?.config
     );
 
+    // 5. Global Holiday Themes: Default OFF -> Seller Opt-In -> Admin Toggle/Schedule Gate
+    const storeDefault = await (await fetch(`${BASE_URL}/api/stores/${shopSlug}`)).json();
+    assert(
+      storeDefault?.store?.holiday_opt_in === false &&
+        storeDefault?.store?.effective_banner_preset === 'aurora_indigo',
+      'holiday_theme_defaults_off_until_seller_opts_in',
+      storeDefault?.store
+    );
+
+    const optInPut = await fetch(`${BASE_URL}/api/seller`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regSeller.token}` },
+      body: JSON.stringify({
+        banner_preset: 'shopee_flame',
+        holiday_opt_in: true,
+        holiday_preset: 'lunar_tet',
+        holiday_fx_enabled: true,
+      }),
+    });
+    const optInJson = await optInPut.json();
+    const storeOptedIn = await (await fetch(`${BASE_URL}/api/stores/${shopSlug}`)).json();
+    assert(
+      optInPut.status === 200 &&
+        optInJson?.seller?.effective_banner_preset === 'lunar_tet' &&
+        storeOptedIn?.store?.effective_banner_preset === 'lunar_tet' &&
+        storeOptedIn?.store?.holiday_active === true,
+      'holiday_theme_activates_after_seller_opt_in',
+      { seller: optInJson?.seller, store: storeOptedIn?.store }
+    );
+
+    // Admin disables all holiday themes globally -> store cleanly falls back to Seller's brand theme (shopee_flame), preserving holiday preference
+    const adminTurnOff = await fetch(`${BASE_URL}/api/admin/seller-config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regAdmin.token}` },
+      body: JSON.stringify({ holiday_themes_enabled: false, holiday_schedule_mode: 'off' }),
+    });
+    const storeAdminOff = await (await fetch(`${BASE_URL}/api/stores/${shopSlug}`)).json();
+    assert(
+      adminTurnOff.status === 200 &&
+        storeAdminOff?.store?.effective_banner_preset === 'shopee_flame' &&
+        storeAdminOff?.store?.holiday_active === false &&
+        storeAdminOff?.store?.holiday_opt_in === true,
+      'admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in',
+      storeAdminOff?.store
+    );
+
+    // Admin schedules active window including now -> holiday theme automatically turns back ON
+    const fromIso = new Date(Date.now() - 3600 * 1000).toISOString();
+    const untilIso = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+    const adminScheduleOn = await fetch(`${BASE_URL}/api/admin/seller-config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regAdmin.token}` },
+      body: JSON.stringify({
+        holiday_themes_enabled: true,
+        holiday_schedule_mode: 'scheduled',
+        holiday_active_from: fromIso,
+        holiday_active_until: untilIso,
+      }),
+    });
+    const storeScheduledOn = await (await fetch(`${BASE_URL}/api/stores/${shopSlug}`)).json();
+    assert(
+      adminScheduleOn.status === 200 &&
+        storeScheduledOn?.store?.effective_banner_preset === 'lunar_tet' &&
+        storeScheduledOn?.store?.holiday_active === true,
+      'admin_scheduled_window_re_enables_seller_holiday_automatically',
+      storeScheduledOn?.store
+    );
+
     record('SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED');
   } finally {
     killProcessTree(child);

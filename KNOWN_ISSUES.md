@@ -10,6 +10,12 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-359: Bẫy Nhầm `/api/products` Với `/api/sync-lite` Cho Thẻ Sản Phẩm Sàn Tổng & Cold DB Thiếu Cột `holiday_opt_in` (01/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 518)**:
+  1. *Nguồn dữ liệu thật của `UniversalMallView`*: Lưới Flash Sale và Sản phẩm đa ngành trên `/` đồng bộ từ `GET /api/sync-lite` (`loadAllStoreProductsD1` trong `functions/services/d1_service.ts`), KHÔNG dùng `/api/products`. Nếu chỉ gắn `seller_banner_preset` ở `/api/products` thì ngoài trang chủ `/` sẽ không hiện khung thẻ lễ hội. Luôn cập nhật đồng bộ cả `loadAllStoreProductsD1` + `sync-lite.ts` lẫn `/api/products`.
+  2. *Tách `banner_preset` (Brand fallback) khỏi `holiday_preset` + `holiday_opt_in`*: Không ghi đè trực tiếp ID lễ hội vào `sellers.banner_preset` mà lưu riêng `holiday_preset`, `holiday_opt_in`, `holiday_fx_enabled` (Migration `0064_storefront_holiday_themes_v1`) để khi Admin tạm tắt toàn sàn hoặc ngoài khung giờ hẹn, shop tự động rơi về chính chủ đề thương hiệu đã chọn mà không làm mất thiết lập của Seller.
+  3. *Bảo vệ cold DB trong `loadAllStoreProductsD1`*: Vì `sync-lite` truyền `skipSchemaCheck: true`, nếu `sellerPromise` trả `null` trên D1 chưa chạy Migration `0064`, bắt buộc gọi `ensureMarketplaceSchema(db)` và truy vấn lại một lần để không bao giờ trả rỗng sản phẩm gian hàng.
+
 ### ISSUE-358: Bẫy Lặp Chặn/Mở Chat Bào Điểm Buyer, Khóa SePay Admin Lặp Phạt Theo Timestamp, TOCTOU Pair Cap & Thiếu `sellers.reputation_updated_at` Trên Cold DB (01/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 517)**:
   1. *Vòng lặp `block -> unblock -> block` trong chat (`CHAT_BLOCKED_BY_SELLER`)*: Trước đây chỉ kiểm khóa theo `blockCount` hoặc từng lần gọi `blockConversation`, nên Seller có thể bấm Chặn → Mở khóa phòng → Chặn lại liên tiếp để trừ `-3` điểm Buyer không giới hạn. Bắt buộc dùng cửa sổ cặp âm **`CHAT_BLOCK_COOLDOWN_DAYS = 30`** trong `applyTrustScoreChange` (tối đa 1 lần `-3`/30 ngày/cặp) và bỏ qua trừ điểm khi phòng đã `BLOCKED`.

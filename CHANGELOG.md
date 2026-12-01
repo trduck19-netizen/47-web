@@ -7,6 +7,27 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-12-01]
 
+### 518. Tích Hợp 6 Mẫu Giao Diện Lễ Hội Thế Giới + `auto_holiday` (Opt-in Chủ Gian Hàng, Khung Thẻ Ngoài Sàn & Lịch Bật/Tắt Toàn Sàn Admin) — Migration `0064` (01/12/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Thực hiện kế hoạch đã duyệt ([`ke_hoach_them_6_mau_le_hoi_the_gioi.md`](file:///C:/Users/farm2/.gemini/antigravity/brain/c58a85f1-825d-41a8-9289-bc4c2394c6f8/ke_hoach_them_6_mau_le_hoi_the_gioi.md)): đưa **6 mẫu giao diện Lễ Hội Thế Giới** (`lunar_tet`, `christmas_winter`, `black_friday`, `halloween_night`, `valentine_love`, `new_year_gala`) và chế độ tự đổi theo lịch **`auto_holiday`** vào sàn chính thức theo 3 nguyên tắc: (1) Sàn Tổng (`/`) giữ nguyên bố cục, chỉ đổi **khung viền & huy hiệu nổi bật trên thẻ sản phẩm** của shop bật lễ hội; (2) Mặc định TẮT — chỉ bật khi chủ gian hàng chủ động opt-in (`holiday_opt_in = 1`); (3) Admin có bảng bật/tắt toàn bộ và hẹn khung thời gian tự động Bật → Tắt trong `/admin#/marketplace`.
+- **Giải pháp áp dụng (Solution)**:
+  1. *CSDL `0064` & Cổng kiểm soát Admin (`d1_service.ts`, `verify-and-apply-d1-migrations.mjs`, `marketplace_service.ts`, `seller-config.ts`, `storefrontThemes.ts`)*:
+     - Thêm Migration `0064_storefront_holiday_themes_v1` bổ sung `holiday_opt_in INTEGER NOT NULL DEFAULT 0`, `holiday_fx_enabled INTEGER NOT NULL DEFAULT 1`, `holiday_preset TEXT NOT NULL DEFAULT ''` trên `sellers`.
+     - Mở rộng `wcg_marketplace_config_v1` & `PUT /api/admin/seller-config` (`holiday_themes_enabled`, `holiday_schedule_mode` `'always' | 'scheduled' | 'off'`, `holiday_active_from`, `holiday_active_until`, `holiday_allowed_presets`) kèm hàm dùng chung `evaluateAdminHolidayGate` & `resolveEffectiveStorefrontPresetId`. Khi Admin tắt hoặc ngoài lịch, giữ nguyên cấu hình Seller đã lưu trong DB và trả về Brand preset fallback (`sellers.banner_preset`).
+  2. *API Đồng Bộ Sàn ↔ Shop & Seller Studio (`seller/index.ts`, `stores/[slug]/index.ts`, `sync-lite.ts`, `products/index.ts`, `SellerCenterView.tsx`, `SellerStorefrontStudio.tsx`)*:
+     - Gắn `effective_banner_preset`, `holiday_opt_in`, `holiday_fx_enabled`, `holiday_active` vào `GET/PUT /api/seller` & `GET /api/stores/:slug`; bổ sung `seller_banner_preset` (đã qua Admin Gate + Seller Opt-in) vào `loadAllStoreProductsD1` (`/api/sync-lite` & `/api/products`).
+     - Nâng cấp `SellerStorefrontStudio.tsx` với 2 nhóm chọn (6 Brand + 6 Lễ hội + `auto_holiday`), công tắc opt-in & FX, cảnh báo trạng thái Admin và khung xem trước kép (Thẻ ngoài Sàn Tổng `/` + Hero `/gian-hang`).
+  3. *Giao Diện Admin, Sàn Tổng, Gian Hàng SVG/CSS & Song Ngữ (`SellerModerationModule.tsx`, `StorefrontHolidayFx.tsx`, `index.css`, `PublicStoreView.tsx`, `UniversalMallView.tsx`, `vi.json`, `en.json`)*:
+     - Thêm thẻ Quản Lý Giao Diện Lễ Hội Toàn Sàn (kèm `datetime-local`, nút `Mở 7 ngày từ lúc này` / `Xóa mốc giờ` và trạng thái trực tiếp) trong `SellerModerationModule.tsx`.
+     - Xây dựng `StorefrontHolidayFx.tsx` (`<HolidayEmblemSvg />` & `<HolidayParticlesLayer />`, 0 KB ảnh ngoài) và keyframe compositor-only trong `@media (prefers-reduced-motion: no-preference)` của `src/index.css`, tích hợp vào Hero/Cards `PublicStoreView.tsx` (kèm nút **Tạm dừng / Bật hiệu ứng** chuẩn WCAG) và viền thẻ + huy hiệu trên lưới Flash Sale / Sản phẩm `UniversalMallView.tsx`. Đồng bộ 100% `holidayThemes.*` trong `vi.json` & `en.json`.
+- **Kiểm thử & Đo lường thực tế (đo từ `docs/*.log`)**:
+  - `npm test` (`docs/test_full_check.log`, `21.325` B LF): **`exit 0` — 14/14 suite PASS** (`test:seller-portal 47/47 PASSED`, `test:e2e-wrangler-trust` 17/17 PASS tại [`docs/trust_visual_check.log`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/docs/trust_visual_check.log) `909` B LF gồm test opt-in, Admin off fallback, và Admin scheduled auto-enable).
+  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.584` B LF): **`46/46 PASSED`** (`0` chuỗi cứng).
+  - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B LF): **`TOTAL_VIOLATIONS=0`, `RULE10_DONE`**.
+  - `npm run build` (`docs/build_success.log`, `22.140` B LF) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B LF): Pre `5/5` + Post `4/4 PASS` (`AdminApp 571.29 KB`, `dist/_worker.js 7.38 MB`, `dist/ 69.96 MB`).
+  - `tsc` (`docs/tsc_full_check.log`, `239.956` B LF): tổng **`1.652` lỗi TS** (`0` lỗi mới).
+  - Kiểm thử trực quan trình duyệt trên `http://127.0.0.1:8796` (`1366×768`, VI & EN): Admin Cấu Hình hẹn lịch `7 ngày`/`Luôn mở` & song ngữ EN; Seller Studio mặc định TẮT → bật `lunar_tet` + Live Preview + reload giữ nguyên; Sàn Tổng (`/` & `/en/`) giữ nguyên bố cục, thẻ SP Tết có khung viền & badge `TẾT VIP`; Gian Hàng (`/gian-hang/tet-vis-shop-17961` & `/en/...`) Hero lồng đèn, nút Pause/Play, Voucher `LIXI88` (`overflowPx = 0`, `0` ảnh vỡ, `0` lỗi JS console).
+
 ### 517. Khắc Phục Vòng Lặp Bào Điểm Chặn Chat, Idempotent Khóa SePay Admin, Migration D1 `0063` Chủ Động & 5 Vá Cứng Hệ Thống Uy Tín 2 Chiều (01/12/2026)
 - **Bối cảnh & Yêu cầu**:
   - Xử lý triệt để toàn bộ vấn đề còn tồn đọng sau rà soát commit `ab621ec` ([`ke_hoach_khac_phuc_uy_tin_sau_ab621ec.md`](file:///C:/Users/farm2/.gemini/antigravity/brain/c58a85f1-825d-41a8-9289-bc4c2394c6f8/ke_hoach_khac_phuc_uy_tin_sau_ab621ec.md)): (High) chặn vòng lặp `block -> unblock -> block` bào điểm Buyer trong chat; (High) khóa SePay bởi Admin idempotent tuyệt đối tránh phạt `-15` nhiều lần; (Medium) script migration D1 `0063` chủ động trước khi deploy; và (Low) 5 điểm cứng hóa (ngưỡng `10.000` tùy chỉnh được trong Admin cho Đơn/Đánh giá & Daily Billing + fail-closed khi thiếu đơn, trần cặp 30 ngày nguyên tử 1 câu SQL, log thất bại hook uy tín có cấu trúc, chống tự đẩy điểm qua đối chiếu sở hữu/subaccount thực tế trong DB, và thống nhất biên điều chỉnh tay `[-50, 50]`).
@@ -368,17 +389,5 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   - `npm run test:e2e-wrangler` (`docs/e2e_wrangler_10_images.log`): **`26/26 PASS`** (26 dòng `^PASS |`) trên Wrangler local Worker + SQLite D1.
   - `npm run check:i18n` (`docs/i18n_full_check.log`): **`35/35 PASSED`** (`0` chuỗi cứng); `tsc` (`docs/tsc_full_check.log`): `tsconfig.homepage.json` `exit=0` (`183` dòng), `tsconfig.json` `exit=2` tổng **`1.663` lỗi** (giảm `-1` nhờ vá `TS2741`, `TS6133=455`).
   - `npm run build` (`docs/build_success.log`: `Injected Build ID: 055cc0a` theo hash cha; live `X-Build-Id: 0fe1469`) & `npm run check:lean` (`docs/lean_guard_check_success.log`): Pre `5/5` + Post `4/4 PASS`.
-
-### 498. Tạm Tắt Cloudflare Turnstile Qua Cờ Môi Trường Để Phục Vụ Bot Kiểm Thử Toàn Diện — Commit `055cc0a` (28/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Theo yêu cầu trực tiếp từ chủ sở hữu (kèm ảnh chụp modal Đăng Ký bị chặn Turnstile): tạm thời tắt Cloudflare Turnstile để bot có thể tự động kiểm thử luồng đăng ký / đăng nhập, và dễ dàng bật lại khi chủ sở hữu yêu cầu.
-- **Nguyên nhân gốc rễ (Root Cause)**:
-  - `isTurnstileCheckEnabled()` trong `functions/services/turnstile_service.ts` luôn trả `true` trên production mà không đọc biến `TURNSTILE_ENABLED`/`REGISTER_TURNSTILE_ENABLED`; `functions/api/auth/register.ts` gọi `verifyTurnstileRequest()` vô điều kiện; đồng thời `AuthModal.tsx` khởi tạo `isRegisterTurnstileEnabled = Boolean(turnstileSiteKey)` và nhánh `.catch()` bật lại Turnstile khi có lỗi tải config.
-- **Giải pháp áp dụng (Solution)**:
-  1. `functions/services/turnstile_service.ts` & `functions/api/auth/turnstile-config.ts`: Cho phép `isTurnstileCheckEnabled(env)` kiểm tra cờ `REGISTER_TURNSTILE_ENABLED ?? TURNSTILE_ENABLED` (`'true' | '1' | 'on'`, mặc định `false` khi chưa bật) đồng nhất với `ADMIN_TURNSTILE_ENABLED` và `GUEST_TURNSTILE_ENABLED`; trả thêm `registerEnabled` trong `/api/auth/turnstile-config`.
-  2. `functions/api/auth/register.ts`: Chỉ gọi `verifyTurnstileRequest` khi `isTurnstileCheckEnabled(env)` trả `true`.
-  3. `src/components/AuthModal.tsx`, `src/admin/components/AdminLoginGuard.tsx`, `src/components/TurnstileWidget.tsx`: Khởi tạo `isRegisterTurnstileEnabled = false`, đọc từ `/api/auth/turnstile-config` và giữ nguyên trạng thái tắt (`false`) ở nhánh fallback `.catch()`. Khi cần bật lại chỉ cần thiết lập `TURNSTILE_ENABLED=true`, `GUEST_TURNSTILE_ENABLED=true`, `ADMIN_TURNSTILE_ENABLED=true` trên Cloudflare Pages.
-- **Kiểm thử & Đo lường thực tế**:
-  - `npm test` (`docs/test_full_check.log`): **`342/342 PASS`**, `npm run check:i18n` (`docs/i18n_full_check.log`): **`35/35 PASSED`**, `npm run build` & `check:lean`: Pre `5/5` + Post `4/4 PASS`, `tsc -p tsconfig.homepage.json --noEmit` exit `0`.
 
 ## [2026-11-26]

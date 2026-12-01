@@ -1,4 +1,4 @@
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-01T08:16:32.505Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-01T10:55:18.407Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -12,4 +12,8 @@ PASS | sepay_lock_idempotent_flags
 PASS | sepay_lock_2x_penalizes_once_75_to_60
 PASS | admin_trust_adjust_rejects_delta_60
 PASS | admin_config_saves_custom_trust_thresholds
+PASS | holiday_theme_defaults_off_until_seller_opts_in
+PASS | holiday_theme_activates_after_seller_opt_in
+PASS | admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in
+PASS | admin_scheduled_window_re_enables_seller_holiday_automatically
 SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED

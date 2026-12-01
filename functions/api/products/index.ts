@@ -1,5 +1,11 @@
 import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth, hasScope } from '../../services/mission_service';
-import { ensureSchemaUpgrades } from '../../services/d1_service';
+import { ensureMarketplaceSchema, ensureSchemaUpgrades } from '../../services/d1_service';
+import {
+  evaluateAdminHolidayGate,
+  getMarketplaceConfig,
+  resolveEffectiveStorefrontPresetId,
+} from '../../services/marketplace_service';
+import { isHolidayPresetId } from '../../../src/components/seller/storefrontThemes';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -149,6 +155,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         const sTotal = Number(sCountRow?.total || 0);
 
         if (sTotal > 0) {
+          await ensureMarketplaceSchema(env.DB);
+          const mConfig = await getMarketplaceConfig(env.DB);
+          const adminHolidayGate = evaluateAdminHolidayGate(mConfig);
           const { results: sResults } = await env.DB.prepare(`
             SELECT 
               sp.id, sp.name AS title, sp.id AS slug, sp.game_slug, 'all' AS industry_id, 'all' AS category_id,
@@ -163,9 +172,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               sp.weight_grams,
               sp.warehouse_address,
               sp.warranty_hours,
+              sp.seller_id,
+              s.slug AS seller_slug,
               s.name AS seller_name,
               s.name AS brand_name,
               s.name AS brand,
+              COALESCE(s.banner_preset, 'aurora_indigo') AS _s_banner_preset,
+              COALESCE(s.holiday_opt_in, 0) AS _s_holiday_opt_in,
+              COALESCE(s.holiday_fx_enabled, 1) AS _s_holiday_fx_enabled,
+              COALESCE(s.holiday_preset, '') AS _s_holiday_preset,
               sp.warehouse_address AS origin,
               5.0 AS rating_avg, 10 AS rating_count, COALESCE(sc_agg.sold_codes, 0) AS sold_count,
               1 AS is_active,
@@ -192,11 +207,27 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               rawSpCover === '/game_icons/physical-default.webp'
                 ? '/game_icons/physical-default.webp?v=2'
                 : rawSpCover;
+            const {
+              _s_banner_preset,
+              _s_holiday_opt_in,
+              _s_holiday_fx_enabled,
+              _s_holiday_preset,
+              ...cleanSp
+            } = sp;
+            const optIn = Number(_s_holiday_opt_in || 0) === 1;
+            const effPreset = resolveEffectiveStorefrontPresetId({
+              bannerPreset: optIn ? _s_holiday_preset || _s_banner_preset : _s_banner_preset,
+              holidayOptIn: optIn,
+              fallbackBrandPreset: _s_banner_preset,
+              adminGate: adminHolidayGate,
+            });
             return {
-              ...sp,
+              ...cleanSp,
               thumbnail_url: spCover,
               cover_image_url: spCover,
               game_icon_url: spCover,
+              seller_banner_preset: isHolidayPresetId(effPreset) ? effPreset : '',
+              seller_holiday_fx_enabled: _s_holiday_fx_enabled === undefined ? true : Number(_s_holiday_fx_enabled) !== 0,
               images: [spCover].filter(Boolean),
               product_images: [spCover].filter(Boolean),
               specifications: {},

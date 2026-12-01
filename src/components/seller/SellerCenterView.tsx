@@ -112,6 +112,9 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     hasBootstrap ? initialBootstrap?.portalConfig : undefined
   );
   const [stats, setStats] = useState<any>(() => (hasBootstrap ? initialBootstrap?.stats || null : null));
+  const [holidayAdminGate, setHolidayAdminGate] = useState<any>(() =>
+    hasBootstrap ? (initialBootstrap as any)?.holidayAdminGate || null : null
+  );
   const [internalActiveTab, setInternalActiveTab] = useState<SellerPortalTabId>('dashboard');
   const activeTab: SellerPortalTabId = portalMode && controlledTab ? controlledTab : internalActiveTab;
   const setActiveTab = useCallback(
@@ -250,6 +253,9 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       if (data.success) {
         if (data.portal_config) {
           setPortalConfigState(data.portal_config);
+        }
+        if (data.holiday_admin_gate) {
+          setHolidayAdminGate(data.holiday_admin_gate);
         }
         if (data.has_seller) {
           setSellerData(data.seller);
@@ -2705,9 +2711,11 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             <SellerStorefrontStudio
               seller={sellerData}
               sepayOnline={Boolean(sepaySummary?.is_enabled && !sepaySummary?.admin_locked)}
+              holidayAdminGate={holidayAdminGate}
               getHeaders={getHeaders}
-              onUpdated={(updatedSeller) => {
+              onUpdated={(updatedSeller, nextGate) => {
                 setSellerData(updatedSeller);
+                if (nextGate) setHolidayAdminGate(nextGate);
                 setSuccessMsg(t('sellerStoreStudio.saveSuccess'));
               }}
             />

@@ -33,6 +33,8 @@ import {
   ListChecks,
   Layers,
   MessageSquare,
+  Pause,
+  Play,
 } from 'lucide-react';
 import { dispatchOpenChatIntent } from '../../hooks/useAdaptiveMessaging';
 import QRCode from 'qrcode';
@@ -47,7 +49,8 @@ import {
   type ProductSpecItem,
   type ProductVariantItem,
 } from '../../config/sellerIndustries';
-import { getStorefrontBannerPreset } from './storefrontThemes';
+import { getStorefrontBannerPreset, isHolidayPresetId } from './storefrontThemes';
+import { HolidayEmblemSvg, HolidayParticlesLayer } from './StorefrontHolidayFx';
 
 interface PublicStoreViewProps {
   slug: string;
@@ -115,8 +118,9 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     ratings: [],
   });
 
-  // Saved Shop Voucher Code
+  // Saved Shop Voucher Code & Holiday FX pause control
   const [savedVoucherCode, setSavedVoucherCode] = useState<string>('');
+  const [holidayFxPaused, setHolidayFxPaused] = useState<boolean>(false);
 
   // Interactive 10-Image Product Detail & Checkout <dialog> Modal State
   const productDialogRef = useRef<HTMLDialogElement>(null);
@@ -602,7 +606,10 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     );
   }
 
-  const bannerPreset = getStorefrontBannerPreset(store.banner_preset);
+  const resolvedBannerId = store.effective_banner_preset || store.banner_preset;
+  const bannerPreset = getStorefrontBannerPreset(resolvedBannerId);
+  const isHolidayStore = isHolidayPresetId(bannerPreset.id);
+  const holidayFxActive = isHolidayStore && store.holiday_fx_enabled !== false && !holidayFxPaused;
   const joinedLabel = store.created_at
     ? new Date(store.created_at).toLocaleDateString(isEn ? 'en-US' : 'vi-VN', {
         month: 'short',
@@ -625,10 +632,15 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       {/* ====================================================================
           1. FLAGSHIP STOREFRONT HERO, TRUST BAR & SHOP VOUCHERS STRIP
          ==================================================================== */}
-      <section className="rounded-3xl overflow-hidden bg-card border border-border shadow-md">
+      <section
+        className={`rounded-3xl overflow-hidden bg-card border shadow-md ${
+          isHolidayStore ? bannerPreset.shelfCardClass : 'border-border'
+        }`}
+      >
         {/* Hero Banner Stage */}
         <div className={`relative bg-gradient-to-r ${bannerPreset.gradientClass} text-white overflow-hidden`}>
           <div className="absolute inset-0 pointer-events-none" style={{ backgroundImage: bannerPreset.meshOverlay }} />
+          {isHolidayStore && <HolidayParticlesLayer presetId={bannerPreset.id} paused={!holidayFxActive} />}
           {store.cover_url && (
             <img
               src={store.cover_url}
@@ -663,7 +675,11 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border backdrop-blur-sm inline-flex items-center gap-1 ${bannerPreset.pillClass}`}>
                     <Award className="w-3 h-3" />
-                    {store.status === 'ACTIVE' ? t('publicStore.badgeOfficial') : t('publicStore.badgePartner')}
+                    {isHolidayStore
+                      ? `${bannerPreset.tagText} · ${isEn ? bannerPreset.labelEn : bannerPreset.labelVi}`
+                      : store.status === 'ACTIVE'
+                      ? t('publicStore.badgeOfficial')
+                      : t('publicStore.badgePartner')}
                   </span>
                   {store.sepay_qr_available && (
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/25 text-emerald-100 border border-emerald-300/40 backdrop-blur-sm inline-flex items-center gap-1">
@@ -699,8 +715,23 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
               </div>
             </div>
 
-            {/* Store Share & Quick Actions */}
-            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {/* Store Share, Festival Emblem & Quick Actions */}
+            <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+              {isHolidayStore && (
+                <HolidayEmblemSvg presetId={bannerPreset.id} size="sm" className="hidden sm:block mr-1" />
+              )}
+              {isHolidayStore && store.holiday_fx_enabled !== false && (
+                <button
+                  type="button"
+                  onClick={() => setHolidayFxPaused((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-black/30 hover:bg-black/45 backdrop-blur-md border border-white/25 text-white text-xs font-bold transition cursor-pointer"
+                >
+                  {holidayFxPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                  <span>
+                    {holidayFxPaused ? t('holidayThemes.storefront.playFx') : t('holidayThemes.storefront.pauseFx')}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -1100,7 +1131,11 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                     return (
                       <article
                         key={p.id}
-                        className="group rounded-2xl bg-background border border-border hover:border-primary/50 hover:shadow-lg transition-all overflow-hidden flex flex-col justify-between"
+                        className={`group rounded-2xl bg-background border hover:shadow-lg transition-all overflow-hidden flex flex-col justify-between ${
+                          isHolidayStore
+                            ? bannerPreset.shelfCardClass
+                            : 'border-border hover:border-primary/50'
+                        }`}
                       >
                         <div>
                           {/* Card Media Stage (Click opens 10-Photo Detail Modal) */}

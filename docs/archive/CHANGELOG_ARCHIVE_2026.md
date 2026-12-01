@@ -1,4 +1,16 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 497)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 498)
+
+### 498. Tạm Tắt Cloudflare Turnstile Qua Cờ Môi Trường Để Phục Vụ Bot Kiểm Thử Toàn Diện — Commit `055cc0a` (28/11/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Theo yêu cầu trực tiếp từ chủ sở hữu (kèm ảnh chụp modal Đăng Ký bị chặn Turnstile): tạm thời tắt Cloudflare Turnstile để bot có thể tự động kiểm thử luồng đăng ký / đăng nhập, và dễ dàng bật lại khi chủ sở hữu yêu cầu.
+- **Nguyên nhân gốc rễ (Root Cause)**:
+  - `isTurnstileCheckEnabled()` trong `functions/services/turnstile_service.ts` luôn trả `true` trên production mà không đọc biến `TURNSTILE_ENABLED`/`REGISTER_TURNSTILE_ENABLED`; `functions/api/auth/register.ts` gọi `verifyTurnstileRequest()` vô điều kiện; đồng thời `AuthModal.tsx` khởi tạo `isRegisterTurnstileEnabled = Boolean(turnstileSiteKey)` và nhánh `.catch()` bật lại Turnstile khi có lỗi tải config.
+- **Giải pháp áp dụng (Solution)**:
+  1. `functions/services/turnstile_service.ts` & `functions/api/auth/turnstile-config.ts`: Cho phép `isTurnstileCheckEnabled(env)` kiểm tra cờ `REGISTER_TURNSTILE_ENABLED ?? TURNSTILE_ENABLED` (`'true' | '1' | 'on'`, mặc định `false` khi chưa bật) đồng nhất với `ADMIN_TURNSTILE_ENABLED` và `GUEST_TURNSTILE_ENABLED`; trả thêm `registerEnabled` trong `/api/auth/turnstile-config`.
+  2. `functions/api/auth/register.ts`: Chỉ gọi `verifyTurnstileRequest` khi `isTurnstileCheckEnabled(env)` trả `true`.
+  3. `src/components/AuthModal.tsx`, `src/admin/components/AdminLoginGuard.tsx`, `src/components/TurnstileWidget.tsx`: Khởi tạo `isRegisterTurnstileEnabled = false`, đọc từ `/api/auth/turnstile-config` và giữ nguyên trạng thái tắt (`false`) ở nhánh fallback `.catch()`. Khi cần bật lại chỉ cần thiết lập `TURNSTILE_ENABLED=true`, `GUEST_TURNSTILE_ENABLED=true`, `ADMIN_TURNSTILE_ENABLED=true` trên Cloudflare Pages.
+- **Kiểm thử & Đo lường thực tế**:
+  - `npm test` (`docs/test_full_check.log`): **`342/342 PASS`**, `npm run check:i18n` (`docs/i18n_full_check.log`): **`35/35 PASSED`**, `npm run build` & `check:lean`: Pre `5/5` + Post `4/4 PASS`, `tsc -p tsconfig.homepage.json --noEmit` exit `0`.
 
 ### 497. Tinh Gọn Giao Diện Toàn Sàn, Chuyển Đổi Seller Center Đa Ngành (Không Ràng Buộc Game), Kho Ảnh Sản Phẩm Tối Đa 10 Ảnh CDN WebP, Voucher Riêng Shop & Bộ Sưu Tập Danh Mục — Chuỗi commit `8f237d8` → `e147eaa` → `d68c338` (28/11/2026)
 - **Bối cảnh & Yêu cầu**:
