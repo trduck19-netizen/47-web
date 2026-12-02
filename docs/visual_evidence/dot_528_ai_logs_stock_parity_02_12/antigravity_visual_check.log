@@ -1,0 +1,30 @@
+[ANTIGRAVITY VISUAL CHECK LOG - DOT 528 / AI LOGS APPROVED+REJECTED, ADMIN ROLE SCOPE, STOCK PARITY & CHAT ID SCRUB]
+Timestamp: 2026-12-02T16:31:59Z
+Commit / X-Build-Id: 3aa788a
+Environments Checked:
+- https://universal-mall-shop.pages.dev/seller?cb=3aa788a#/products (X-Build-Id: 3aa788a)
+- https://admin-universal-mall.pages.dev/admin?cb=3aa788a#/marketplace (X-Build-Id: 3aa788a)
+Viewport: 1366x768 Desktop
+Browser Subagent: 434550bb-44b3-4e47-a0a0-3252e08dbe24
+
+Step-by-Step Live Trace & Measurements:
+1. shot_01_seller_stock_20_active_pass_reject.webp (34.2 KB) — Seller shop sel_1796228758172_hbeaz (ACTIVE):
+   - Product A (__TEST_VERIFY__ AI Mod Telegram 528, id=sprod_1796228879397_a3f3e, fulfillment=MANUAL_SERVICE, stock=20, desc="Liên hệ Telegram @test528"):
+     POST /api/seller/products -> HTTP 201 | status: REJECTED (previous=new), ai_rule_flags=["OFF_PLATFORM_LURE"] | UI shows "Từ Chối" + "Kho: 20".
+   - Product B (__TEST_VERIFY__ AI Mod Clean 528, id=sprod_1796228905319_hh5w3, fulfillment=MANUAL_SERVICE, stock=20, desc="Giftcode sạch giao tự động qua sàn"):
+     POST /api/seller/products -> HTTP 201 | status: APPROVED (previous=new) | UI shows "Đã Duyệt" + "Kho: 20".
+
+2. shot_02_admin_ai_logs_approved_rejected_stock_20.webp (63.8 KB) — Admin Account usr_1796228757515_ngdq (role=ADMIN):
+   - GET /api/admin/seller-products -> HTTP 200 | GET /api/admin/ai/logs?module=PRODUCT_MOD&limit=50 -> HTTP 200 (0x 403!).
+   - Clicked "Làm mới" -> both GET /api/admin/seller-products & GET /api/admin/ai/logs returned HTTP 200.
+   - Admin Products Table Stock Parity:
+     * sprod_1796228879397_a3f3e (__TEST_VERIFY__ AI Mod Telegram 528): "Bị từ chối" + "Kho: 20 | Đã bán: 0"
+     * sprod_1796228905319_hh5w3 (__TEST_VERIFY__ AI Mod Clean 528): "Đã duyệt" + "Kho: 20 | Đã bán: 0"
+   - Nhật Ký AI Table (4 rows total shown; 2 new Layer 1 rows from this test):
+     * rule_engine | sprod_1796228905319_hh5w3 | APPROVED · 100/100 | "Đạt kiểm duyệt chính sách Tầng 1 (Rule Engine) — tự động duyệt cho gian hàng ACTIVE." | 23:28:25 2/12/2026
+     * rule_engine | sprod_1796228879397_a3f3e | REJECTED · 0/100 | "Mô tả hoặc tên sản phẩm chứa dấu hiệu lôi kéo giao dịch ngoài sàn (Telegram/Zalo/Facebook/Messenger)." | 23:27:59 2/12/2026
+   - Layout at 1366x768: html/body width=1269.6px <= 1366px, main width=1013.6px, AI table=938.4px, products table=964.0px (0px horizontal overflow; 0 Admin app JS errors).
+
+Post-Verify Cleanup Proof (Rule 7):
+- D1 f1c32d22-9ad3-41a7-93a4-e9025240c6b2 verified clean: members=0, sellers=0, products=0, aiLogs=0.
+- Live GET https://universal-mall-shop.pages.dev/api/sync-lite?nocache=1: TEST_HITS=0.
