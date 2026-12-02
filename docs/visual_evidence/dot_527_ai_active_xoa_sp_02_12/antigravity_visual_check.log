@@ -1,0 +1,37 @@
+[ANTIGRAVITY VISUAL CHECK LOG - DOT 527 / HOTFIX KODA AI ACTIVE + DELETE MODAL + ADMIN COUNTS]
+Timestamp: 2026-12-02T15:45:00Z
+Live Commits Verified: a2b4d08 (Seller ACTIVE Rule Engine + Admin Counts + Delete In-App Modal) -> 2acca54 (Rose-600 Delete Confirm Button Contrast)
+Environments Verified (X-Build-Id confirmed matching on Edge):
+- https://universal-mall-shop.pages.dev/seller#/products (X-Build-Id: a2b4d08, re-verified Delete Modal on 2acca54)
+- https://admin-universal-mall.pages.dev/admin#/marketplace (X-Build-Id: a2b4d08)
+Viewport: 1366x768 Desktop
+Browser Subagent: acb44674-3f2d-4029-8469-ec47ec0ad0f8
+
+Step-by-Step Live Trace & Measurements:
+1. shot_01_seller_active_rule_engine_reject.webp (33.7 KB) — Test Shop sel_1796225503863_sh5km (ACTIVE):
+   - Create Telegram product (__TEST_VERIFY__ AI Mod Telegram 527, id=sprod_1796225713880_gix2n, desc="Liên hệ Telegram @test123 để mua"):
+     POST /api/seller/products -> HTTP 201, status=REJECTED (previous=new), ai_rule_flags=["OFF_PLATFORM_LURE"], row badge="Từ Chối" + reject reason rendered.
+   - Create Clean product (__TEST_VERIFY__ AI Mod Clean 527, id=sprod_1796225754232_fcy44, desc="Giftcode số hợp lệ giao tự động qua sàn"):
+     POST /api/seller/products -> HTTP 201, status=APPROVED immediately, row badge="Đã Duyệt".
+   - Edit Clean product sprod_1796225754232_fcy44 adding Facebook/Messenger (desc="Nhắn Messenger fb.com/testshop để mua"):
+     PUT /api/seller/products/sprod_1796225754232_fcy44 -> HTTP 200, previous=APPROVED -> final=REJECTED, ai_rule_flags=["OFF_PLATFORM_LURE"], row badge flipped to "Từ Chối".
+   - Layout at 1366x768: bodyBox.width=1269.6px, tableBox.width=988px (0px horizontal overflow).
+
+2. shot_02_seller_delete_confirm_modal_2acca54.webp (10.5 KB) — Re-verified on Commit 2acca54:
+   - Created ephemeral product __TEST_VERIFY__ Modal Contrast (id=sprod_1796226232052_up101, HTTP 201, status=APPROVED).
+   - Clicked "Xóa" -> in-app modal [role="dialog"] ("Xác nhận xóa sản phẩm") opened; "Xóa sản phẩm" button class bg-rose-600 text-white rendered crisp solid red (boundingBox 134.76x32 at x=699.24, y=458.05), bodyBox.width=1269.6px <= 1366px (0px horizontal overflow).
+   - Clicked "Xóa sản phẩm" -> DELETE /api/seller/products/sprod_1796226232052_up101 -> HTTP 200 ("Đã xóa sản phẩm thành công."), removed cleanly from table.
+   - (Earlier on a2b4d08: both sprod_1796225713880_gix2n & sprod_1796225754232_fcy44 were also deleted via UI Xóa -> HTTP 200.)
+
+3. shot_03_admin_products_all_and_ai_logs.webp (59.0 KB) — Admin Marketplace Moderation (VI, default filter):
+   - Opened tab "Sản Phẩm (13)" without touching filter dropdown:
+     Default filter="" -> options: "Tất cả (13)", "Chờ Duyệt (0)", "Đã Duyệt (13)", "Bị Từ Chối (0)". Real products rendered immediately.
+   - Clicked "Nhật Ký AI (2)": table-fixed w-full (width=938.4px inside main=1013.6px, productsTable=964px, body=1269.6px <= 1366px, 0px horizontal overflow).
+   - Both rule_engine REJECTED rows observed (AI log rows = 2):
+     * rule_engine | sprod_1796225754232_fcy44 | REJECTED · 0/100
+     * rule_engine | sprod_1796225713880_gix2n | REJECTED · 0/100
+
+Post-Verify Cleanup Proof (Rule 7):
+- Orphan Shop 02 test products from Koda check soft-deleted in D1: sprod_1796221736735_e5zj6 ("Test AI Mod Telegram") & sprod_1796221917652_4jhtt ("Test AI Mod Clean 526").
+- Ephemeral Dot 527 verification rows wiped from D1: members=0, sellers=0, activeTestProducts=0, ephemeralAiLogs=0.
+- Live GET https://universal-mall-shop.pages.dev/api/sync-lite?nocache=1: TEST_HITS=0.
