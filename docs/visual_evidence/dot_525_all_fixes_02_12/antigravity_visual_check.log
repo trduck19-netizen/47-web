@@ -1,0 +1,51 @@
+[ANTIGRAVITY VISUAL CHECK LOG - DOT 525]
+Commits: 6db48f5 -> d6339d2
+Date (UTC+7): 2026-12-02 19:59 - 20:34
+Viewport: 1366x768 Desktop Chromium (Real Headless/Subagent Session 1b1a07e4-bc3f-4632-aeca-b76974c89b0b)
+Environments:
+  - Client & Seller Storefront: https://universal-mall-shop.pages.dev (X-Build-Id: d6339d2)
+  - Admin Portal: https://admin-universal-mall.pages.dev (X-Build-Id: d6339d2)
+
+[STEP 1 - Item 3: Storefront "Mua Ngay" Modal Check (No Fake Sandbox Top-Up)]
+- Authenticated ephemeral Buyer: __test_verify_buyer_1796216177318@example.com (balance: 0 Core).
+- Opened product "__TEST_VERIFY__ MoMo 1000d 7318" (1.000d) checkout dialog ("Xác Nhận Đặt Hàng & Thanh Toán").
+- Asserted fake client button "Nạp Nhanh 1.000.000₫ Vào Ví Test" is ABSENT from DOM (fakeBtnCount: 0, modalHasFakeText: false).
+- Verified Core Wallet panel shows insufficient balance accurately ("Số Dư Ví Không Đủ — Cần 1.000 Core, ví hiện có 0 Core. Còn thiếu 1.000 Core.") and CTA "Thiếu 1.000 Core • Nạp Tiền Ngay".
+- Verified server endpoint /api/seller-orders/multi + /pay-core with 0 Core balance returns HTTP 400 {"success":false,"error":"Số dư ví không đủ. Bạn có 0 Core, cần 1.000 Core (còn thiếu 1.000 Core)."} (no misleading "Sản phẩm không tồn tại" error).
+- Evidence: 01_item3_checkout_no_fake_topup.webp (26.2 KB)
+
+[STEP 2 - Item 1: Buyer Cart Multi-Order & MoMo gateway-init Live Edge Diagnosis]
+- Added "__TEST_VERIFY__ MoMo 1000d 7318" (1.000d) to Cart Drawer, switched to "Chuyển Khoản VietQR".
+- POST /api/seller-orders/multi -> HTTP 200 (Parent Order: CGM-P-600771-N75 / id spord_1796216600771_jxd61, Child Order: ORD-QR-S-600771-2XA).
+- Confirmed "Thanh Toán Ví MoMo Shop" button enabled (isDisabledBeforeClick: false). Clicked button.
+- Observed live POST /api/seller-orders/multi/spord_1796216600771_jxd61/gateway-init -> HTTP 502 with exact upstream diagnostics:
+  {"success":false,"code":"MOMO_GATEWAY_UNAVAILABLE","result_code":403,"gateway_diagnostics":{"httpStatus":403,"server":"cloudflare","cfRay":"a63a88b3beb58a4c-HKG","bodySnippet":"403 Forbidden 403 Forbidden nginx"},"fallback_methods":["CORE","QR_SEPAY"],"order_ref":"SHP-QR-630253-EA5EFD"}
+- Cross-check from Vietnam ISP egress (same MOMO Sandbox payload + Accept/User-Agent headers): returned HTTP 200 {"resultCode":0,"payUrl":"https://test-payment.momo.vn/v2/gateway/pay?..."}. Confirmed root cause: MoMo Sandbox nginx/WAF blocks Cloudflare Edge POP HKG egress IPs with 403 Forbidden before application layer.
+- No fake IPN simulated.
+- Evidence: 02_item1_cart_momo_gateway_init_403_diag.webp (41.6 KB)
+
+[STEP 3 - Item 5: Seller SePay Rotate Key Modal & Seller MoMo Exception Tab]
+- Authenticated ephemeral Seller: __test_verify_seller_1796216177318@example.com on https://universal-mall-shop.pages.dev/seller#/sepay.
+- Verified SePay key prefix rendered (wcg_shp_whk_f49e••••••••••••4cd4) and "Xoay khóa mới" button clickable.
+- Clicked "Xoay khóa mới" -> In-app modal dialog ("Xác Nhận Xoay Khóa Webhook SePay") opened cleanly cleanly (htmlBox.width 1269.6 <= 1366, 0px overflow). Clicked "Hủy" -> key prefix remained unchanged.
+- Inspected "Ví MoMo Business" tab: status "Đang bật (MoMo Direct)", 0 orders/0d; no exception transactions (REFUND_REQUIRED / "CẦN HOÀN TIỀN" not triggered because gateway-init failed upstream with 403).
+- Evidence: 03_item5_sepay_rotate_modal_open_cancel.webp (39.2 KB)
+
+[STEP 4 - Item 2: Admin Reset Password (405 Fixed -> HTTP 200 + Live Login)]
+- Authenticated ephemeral Admin: __test_verify_admin_1796216177318@example.com on https://admin-universal-mall.pages.dev/admin#/members.
+- Filtered __test_verify_buyer_1796216177318@example.com, clicked "Pass", submitted new password ResetTest#999999.
+- Observed POST /api/admin/members/usr_1796216181610_7916/reset-password -> HTTP 200 {"success":true,"message":"Đã đổi mật khẩu cho tài khoản __TEST_VERIFY__ buyer thành công bằng chuẩn PBKDF2."} and toast confirmation.
+- Signed out and logged in on https://universal-mall-shop.pages.dev as __test_verify_buyer_1796216177318@example.com using ResetTest#999999 -> POST /api/auth/login HTTP 200 OK.
+- Evidence: 04_item2_admin_reset_password_200.webp (32.4 KB)
+
+[STEP 5 - Item 4: Admin "Đơn Hàng Code" Visible & Searchable Pending CGM-P-* Orders (d6339d2)]
+- Loaded https://admin-universal-mall.pages.dev/admin#/orders (GET /api/sync -> HTTP 200 OK).
+- Verified 46 total orders rendered cleanly (htmlBox.width 1269.6 <= 1366, tableBox.width 964, 0px overflow).
+- Verified pending order ORD-QR-S-600771-2XA / CGM-P-600771-N75 (1.000đ VietQR · "Chờ QR") and historical CGM-P-085247-IMY, CGM-P-788137-B9T, CGM-P-748246-QHA ("Đã hủy" after 15m TTL) appear at top of table.
+- Tested search filter "CGM-P-600771-N75" -> returned exact 1 matching row.
+- Console check: 0 unexpected app errors (1 pre-existing sync-bridge inline-style CSP message on cross-origin bridge iframe).
+- Evidence: 05_item4_admin_orders_cgm_p_visible.webp (53.5 KB)
+
+[STEP 6 - Ephemeral Cleanup Verification (Rule 7)]
+- Deleted all __TEST_VERIFY__ / __test_verify_ records from members, sellers, seller_products, seller_codes, seller_momo_config, seller_momo_payment_sessions, seller_momo_transactions, seller_sepay_configs, seller_orders, seller_parent_orders, store_products, seller_product_digital_configs, system_settings JSON snapshots, and security_logs, then bumped catalog_epoch.
+- Confirmed 0 remaining test rows in D1 and GET /api/sync-lite?nocache=1 LIVE_SYNC_LITE_HAS_TEST_VERIFY=false.
