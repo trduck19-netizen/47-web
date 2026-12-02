@@ -1207,7 +1207,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       // Query authoritative inventory, orders, transactions, members directly from Cloudflare D1
       if (env.DB) {
         try {
-          const [d1InvRes, d1OrdRes, d1TxRes, d1Members, d1SepayRes] = await Promise.all([
+          const [d1InvRes, d1OrdRes, d1SellerOrdRes, d1TxRes, d1Members, d1SepayRes] = await Promise.all([
             env.DB.prepare("SELECT * FROM inventory_codes ORDER BY created_at DESC LIMIT 5000").all().catch((e: any) => {
               console.warn('[Sync D1 Inv Err]', e?.message);
               return { results: [] as any[] };
@@ -1223,6 +1223,21 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             `).all().catch(async (e: any) => {
               console.warn('[Sync D1 Orders Join Err, fallback simple SELECT *]', e?.message);
               return env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 500").all().catch(() => ({ results: [] as any[] }));
+            }),
+            env.DB.prepare(`
+              SELECT
+                so.*,
+                spo.parent_order_code,
+                COALESCE(m.display_name, m.username, so.buyer_name, so.buyer_email) as resolved_buyer_name
+              FROM seller_orders so
+              LEFT JOIN seller_parent_orders spo ON so.parent_order_id = spo.id
+              LEFT JOIN members m ON so.buyer_member_id = m.id
+              WHERE so.deleted_at IS NULL
+              ORDER BY so.created_at DESC
+              LIMIT 500
+            `).all().catch((e: any) => {
+              console.warn('[Sync D1 Seller Orders Err]', e?.message);
+              return { results: [] as any[] };
             }),
             env.DB.prepare("SELECT * FROM wallet_transactions ORDER BY created_at DESC LIMIT 500").all().catch((e: any) => {
               console.warn('[Sync D1 Tx Err]', e?.message);
@@ -1302,6 +1317,76 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 variantName: o.variant_name || o.variantName || '',
               };
             });
+            responsePayload.orders.push(
+              ...((d1SellerOrdRes?.results || []).map((so: any) => {
+                const rawStatus = String(so.status || 'PENDING_PAYMENT').toUpperCase();
+                const isPhys = String(so.product_type || '').toLowerCase() === 'physical';
+                const isQrOrMomoChannel =
+                  so.payment_channel === 'DIRECT_SEPAY' ||
+                  so.payment_channel === 'DIRECT_MOMO' ||
+                  so.payment_method === 'QR_SEPAY' ||
+                  so.payment_method === 'MOMO_DIRECT' ||
+                  rawStatus === 'PENDING_PAYMENT';
+                const mappedStatus =
+                  rawStatus === 'PENDING_PAYMENT'
+                    ? 'PENDING'
+                    : rawStatus === 'EXPIRED' || rawStatus === 'CANCELLED'
+                      ? 'CANCELLED'
+                      : rawStatus === 'REFUNDED'
+                        ? 'REFUNDED'
+                        : isPhys && rawStatus === 'PAID'
+                          ? (so.tracking_code ? 'SHIPPING' : 'PROCESSING')
+                          : 'COMPLETED';
+                const mappedPaymentStatus =
+                  rawStatus === 'PENDING_PAYMENT'
+                    ? 'PENDING_PAYMENT'
+                    : rawStatus === 'EXPIRED' || rawStatus === 'CANCELLED'
+                      ? 'EXPIRED'
+                      : rawStatus === 'REFUNDED'
+                        ? 'REFUNDED'
+                        : 'PAID';
+                const codeArr = so.delivered_code ? [String(so.delivered_code)] : [];
+                return {
+                  id: String(so.id),
+                  orderCode: String(so.order_code || so.parent_order_code || so.id),
+                  parentOrderCode: so.parent_order_code ? String(so.parent_order_code) : undefined,
+                  orderSource: 'MARKETPLACE',
+                  memberId: String(so.buyer_member_id || ''),
+                  buyerName: String(so.resolved_buyer_name || so.buyer_name || so.buyer_email || 'Khách hàng'),
+                  buyerEmail: String(so.buyer_email || ''),
+                  productId: String(so.product_id || ''),
+                  productTitle: String(so.product_name || ''),
+                  quantity: 1,
+                  unitPrice: Number(so.price_core) || 0,
+                  amount: Number(so.price_core) || 0,
+                  paymentMethod: isQrOrMomoChannel ? 'VIETQR' : 'WALLET',
+                  payment_method: String(so.payment_method || 'CORE').toLowerCase(),
+                  payment_status: mappedPaymentStatus,
+                  expires_at: so.expires_at || null,
+                  paid_at: rawStatus === 'PAID' || rawStatus === 'COMPLETED' ? (so.updated_at || so.created_at) : null,
+                  sepay_transaction_id: so.sepay_transaction_id || null,
+                  deliveredCodes: codeArr,
+                  status: mappedStatus,
+                  createdAt: so.created_at || new Date().toISOString(),
+                  orderType: isPhys ? 'PHYSICAL' : 'DIGITAL',
+                  shippingName: '',
+                  shippingPhone: '',
+                  shippingAddress: so.shipping_address || '',
+                  shippingNote: so.fulfillment_note || '',
+                  carrier: so.shipping_carrier || '',
+                  carrierName: so.shipping_carrier || '',
+                  trackingCode: so.tracking_code || '',
+                  estimatedDelivery: '',
+                  shippingFee: 0,
+                  voucherCode: [so.platform_voucher_code, so.voucher_code].filter(Boolean).join(', '),
+                  voucherDiscount: (Number(so.discount_core) || 0) + (Number(so.platform_discount_core) || 0),
+                  variantName: '',
+                };
+              }))
+            );
+            responsePayload.orders.sort(
+              (a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+            );
             const savedOrdersRaw = d1Settings['wcg_admin_orders_v4'];
             if (savedOrdersRaw) {
               try {

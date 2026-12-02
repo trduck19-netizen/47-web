@@ -211,6 +211,7 @@ import * as adminMembersIndexApi from './api/admin/members/index';
 import * as adminMembersIdApi from './api/admin/members/[id]';
 import * as adminMembersBanApi from './api/admin/members/[id]/ban';
 import * as adminMembersUnbanApi from './api/admin/members/[id]/unban';
+import * as adminMembersResetPasswordApi from './api/admin/members/[id]/reset-password';
 
 import * as adminWalletsTransactionsApi from './api/admin/wallets/transactions';
 import * as adminWalletsMemberIdApi from './api/admin/wallets/[memberId]';
@@ -1674,6 +1675,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         } else if (pathname.endsWith('/unban')) {
           if (method === 'OPTIONS') return await adminMembersUnbanApi.onRequestOptions();
           if (method === 'POST') return await adminMembersUnbanApi.onRequestPost(context);
+          return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
+        } else if (pathname.endsWith('/reset-password')) {
+          if (method === 'OPTIONS') return await adminMembersResetPasswordApi.onRequestOptions(context as any);
+          if (method === 'POST') return await adminMembersResetPasswordApi.onRequestPost(context);
           return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
         } else {
           // /api/admin/members/:id

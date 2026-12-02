@@ -10,6 +10,12 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-364: Bẫy Thiếu Route Worker `reset-password` (`405`), Nút Nạp Ví Ảo Client-Only & `OrdersModule` Bỏ Quên `seller_orders` (02/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 525)**:
+  1. *Pages Function không tự hoạt động nếu `functions/_worker.ts` chưa import & match*: Dù `functions/api/admin/members/[id]/reset-password.ts` tồn tại, dự án dùng `_worker.ts` điều phối tập trung nên mọi file API mới hoặc route lồng nhau bắt buộc phải được import và gắn điều kiện trước khối `else` tổng quát (`/:id`).
+  2. *Không dùng nút nạp thử chỉ sửa `localStorage` và luôn tách route checkout `sprod_*`*: Tuyệt đối không giữ nút sửa `wallet_balance` chỉ ở client; mọi thao tác ví Core với sản phẩm gian hàng (`isSellerProduct`) phải gọi `/api/seller-orders/multi` + `/pay-core` để D1 là nguồn chân lý duy nhất.
+  3. *Kiểm tra cả `seller_orders` khi hợp nhất đơn cho Admin*: Khi toàn bộ giao dịch hiện tại đi qua gian hàng (`seller_orders` / `seller_parent_orders`), `/api/sync` phải gộp cả `orders` cũ lẫn `seller_orders` thay vì chỉ đọc bảng `orders` trống.
+
 ### ISSUE-363: Bẫy 3 Nhánh Sync Không Chắn Tuyến `/seller`, Thiếu `MOMO_DIRECT` Ở Modal "Mua Ngay" (`ProductCheckoutModal`) & Cờ SW Cache `v12` (02/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 524)**:
   1. *Chặn tuyến `/seller` ở MỌI điểm kích hoạt sync/balance*: Ngoài `setupSyncListeners()`, cả `BroadcastChannel('pine_data_sync')`, `checkUserDepositStatus()` trong `dataService.ts` và `subscribeCrossTabEvents()` trong `App.tsx` đều có thể kích hoạt `syncWithCloudflareKV()` / `refreshCurrentUserBalance()` nếu không kiểm tra `isSellerPortalRoute()` + kiểm tra `logoutEpoch`/`sessionGeneration`/`expectedUserId`. Thêm vào đó, `<AuthModal onSuccess>` không được phát đè `WALLET_UPDATED` ngay sau khi `saveSession()` đã phát `AUTH_UPDATED`, và `GET /api/auth/me` bắt buộc trả `Cache-Control: no-store, no-cache, must-revalidate, private`.

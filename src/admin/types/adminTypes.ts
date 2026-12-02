@@ -173,6 +173,8 @@ export interface InventoryItem {
 export interface AdminOrderRecord {
   id: string;
   orderCode: string;
+  parentOrderCode?: string;
+  orderSource?: string;
   buyerName: string;
   buyerEmail: string;
   buyerPhone?: string;

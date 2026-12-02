@@ -787,6 +787,35 @@ async function run() {
   });
   check('createMomoPaymentSession signs valid HMAC-SHA256 & returns payUrl', mockSessionOk.success && Boolean(mockSessionOk.payUrl), true);
 
+  const mockSession403 = await createMomoPaymentSession({
+    cfg: momoCfgRow,
+    secretKeyMaster: MASTER_KEY,
+    orderId: 'SHPMM_403_1',
+    amountVnd: 1000,
+    orderInfo: 'HTTP 403 HTML diagnostic test',
+    redirectUrl: 'https://example.com/ret',
+    ipnUrl: 'https://example.com/ipn',
+    fetchImpl: (async (_url: any, init: any) => {
+      const hdrs = init?.headers || {};
+      if (!hdrs.Accept || !hdrs['User-Agent']) {
+        return new Response('Missing standard headers', { status: 400 });
+      }
+      return new Response('<html><head><title>403 Forbidden</title></head><body><h1>403 Forbidden</h1><center>nginx</center></body></html>', {
+        status: 403,
+        headers: { Server: 'nginx', 'Content-Type': 'text/html' },
+      });
+    }) as any,
+  });
+  check(
+    'createMomoPaymentSession sends Accept/User-Agent and captures HTTP 403 HTML diagnostics',
+    !mockSession403.success &&
+      mockSession403.resultCode === 403 &&
+      mockSession403.upstreamDiagnostics?.httpStatus === 403 &&
+      mockSession403.upstreamDiagnostics?.server === 'nginx' &&
+      Boolean(mockSession403.upstreamDiagnostics?.bodySnippet?.includes('403 Forbidden')),
+    true
+  );
+
   const mockSessionFail = await createMomoPaymentSession({
     cfg: momoCfgRow,
     secretKeyMaster: MASTER_KEY,
@@ -1433,6 +1462,28 @@ async function run() {
       authMeSrc.includes('no-store') &&
       appSrc.includes('isSellerPortalPathname(window.location.pathname.toLowerCase())') &&
       portalAppSrc.includes('timeout(15000)'),
+    true
+  );
+
+  const workerSrc = fs.readFileSync(path.join(process.cwd(), 'functions', '_worker.ts'), 'utf8');
+  const syncSrc = fs.readFileSync(path.join(process.cwd(), 'functions', 'api', 'sync.ts'), 'utf8');
+  check(
+    'functions/_worker.ts imports and routes /api/admin/members/:id/reset-password',
+    workerSrc.includes("import * as adminMembersResetPasswordApi from './api/admin/members/[id]/reset-password'") &&
+      workerSrc.includes("pathname.endsWith('/reset-password')") &&
+      workerSrc.includes('adminMembersResetPasswordApi.onRequestPost(context)'),
+    true
+  );
+  check(
+    'ProductCheckoutModal removes fake client sandboxTopupBtn & routes isSellerProduct wallet to /api/seller-orders/multi + pay-core',
+    !checkoutModalSrc.includes('sandboxTopupBtn') &&
+      checkoutModalSrc.includes('executeSellerWalletCheckout') &&
+      checkoutModalSrc.includes('pay-core'),
+    true
+  );
+  check(
+    'functions/api/sync.ts includes seller_orders JOIN seller_parent_orders in responsePayload.orders',
+    syncSrc.includes('FROM seller_orders so') && syncSrc.includes('LEFT JOIN seller_parent_orders spo'),
     true
   );
 

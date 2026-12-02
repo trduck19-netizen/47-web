@@ -1335,7 +1335,106 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       const trackingCode = isPhysical ? shippingService.generateTrackingCode(selectedCarrier, shippingAddress) : '';
       const expectedProductPrice = Math.max(0, totalPrice - voucherStacking.productDiscount);
 
-      const orderPromise = dataService.createOrder(effectiveTargetId, safeQty, activeKey, {
+      const executeSellerWalletCheckout = async (): Promise<{
+        success: boolean;
+        order?: OrderRecord;
+        message?: string;
+        newBalance?: number;
+      }> => {
+        const token =
+          user.session_token ||
+          (typeof localStorage !== 'undefined' ? localStorage.getItem('pine_auth_token') || '' : '');
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          'Idempotency-Key': activeKey,
+        };
+        const orderRes = await fetch('/api/seller-orders/multi', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            items: [
+              {
+                product_id: effectiveTargetId,
+                quantity: safeQty,
+                variant_id: selectedPackage?.id,
+                variant_name: selectedPackage?.name,
+              },
+            ],
+            voucher_code: selectedShopVoucher?.code || undefined,
+            platform_voucher_code: selectedPlatformVoucher?.code || undefined,
+            payment_preference: 'CORE',
+          }),
+          signal: AbortSignal.timeout(15000),
+        });
+        const orderData: any = await orderRes.json().catch(() => ({}));
+        if (!orderRes.ok || !orderData?.success || !orderData?.parent_order?.id) {
+          return {
+            success: false,
+            message: orderData?.error || orderData?.message || t('checkoutModal.toastOrderGenericFailed'),
+          };
+        }
+
+        const payRes = await fetch(
+          `/api/seller-orders/multi/${encodeURIComponent(orderData.parent_order.id)}/pay-core`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            signal: AbortSignal.timeout(15000),
+          }
+        );
+        const payData: any = await payRes.json().catch(() => ({}));
+        if (!payRes.ok || !payData?.success) {
+          dataService.refreshCurrentUserBalance().catch(() => {});
+          return {
+            success: false,
+            message: payData?.error || payData?.message || t('checkoutModal.toastOrderGenericFailed'),
+          };
+        }
+
+        const childOrders: any[] = Array.isArray(payData.child_orders) ? payData.child_orders : [];
+        const deliveredCodes: string[] = childOrders.map((c: any) => c?.delivered_code).filter(Boolean);
+        return {
+          success: true,
+          newBalance: typeof payData.new_balance === 'number' ? payData.new_balance : undefined,
+          order: {
+            id:
+              childOrders[0]?.order_code ||
+              orderData.parent_order.parent_order_code ||
+              orderData.parent_order.id,
+            product_id: effectiveTargetId,
+            product_title: effectiveTitle,
+            game_name: (liveProduct as any)?.game_name || 'Universal Mall',
+            amount: Number(payData.total_paid ?? finalGrandTotal),
+            quantity: safeQty,
+            unit_price: safeQty > 0 ? Math.round(totalPrice / safeQty) : effectiveRegularPrice,
+            code_content:
+              deliveredCodes[0] || (isPhysical ? t('checkoutModal.successPackingStatus') : ''),
+            code_items: deliveredCodes,
+            status: isPhysical ? 'pending' : 'completed',
+            created_at: new Date().toISOString(),
+            payment_method: 'wallet',
+            order_type: isPhysical ? 'physical' : 'digital',
+            shipping_name: isPhysical ? shippingName.trim() : undefined,
+            shipping_phone: isPhysical ? shippingPhone.trim() : undefined,
+            shipping_address: isPhysical ? shippingAddress.trim() : undefined,
+            shipping_note: isPhysical ? shippingNote.trim() : undefined,
+            variant_id: selectedPackage?.id,
+            variant_name: selectedPackage?.name,
+            voucher_code: [selectedPlatformVoucher?.code, selectedShopVoucher?.code]
+              .filter(Boolean)
+              .join(', '),
+            voucher_discount: voucherStacking.productDiscount,
+          },
+        };
+      };
+
+      const orderPromise = isSellerProduct
+        ? executeSellerWalletCheckout()
+        : dataService.createOrder(effectiveTargetId, safeQty, activeKey, {
         expectedPrice: expectedProductPrice,
         orderType: isPhysical ? 'physical' : 'digital',
         paymentMethod: 'wallet',
@@ -3233,34 +3332,6 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                 <p className="text-[10px] text-center text-slate-500 dark:text-muted-foreground">
                   {t('shopeePhysical.placeOrderNote')}
                 </p>
-              )}
-
-              {!isBalanceEnough && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const activeUser = currentUser || (typeof window !== 'undefined' ? dataService.getCurrentUser() : null);
-                    if (activeUser) {
-                      const bonus = 1000000;
-                      const updated: UserProfile = { ...activeUser, wallet_balance: (Number(activeUser.wallet_balance) || 0) + bonus };
-                      dataService.saveCurrentUser(updated);
-                      if (onUpdateUser) onUpdateUser(updated);
-                      if (typeof window !== 'undefined') {
-                        window.dispatchEvent(new CustomEvent('pine_user_updated', { detail: updated }));
-                        window.dispatchEvent(new CustomEvent('pine_wallet_updated', { detail: { newBalance: updated.wallet_balance } }));
-                      }
-                      onShowToast(
-                        t('checkoutModal.sandboxTopupToastTitle'),
-                        t('checkoutModal.sandboxTopupToastDesc'),
-                        'success'
-                      );
-                    }
-                  }}
-                  className="w-full py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/10 dark:hover:bg-amber-500/20 text-amber-800 dark:text-amber-400 border border-amber-300/70 dark:border-amber-500/30 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                  <span>{t('checkoutModal.sandboxTopupBtn')}</span>
-                </button>
               )}
                 </>
               )}

@@ -289,7 +289,7 @@ export async function refundMomoTransaction(params: {
   try {
     const res = await fetchImpl(getMomoRefundEndpoint(cfg.environment), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildMomoHttpHeaders(),
       body: JSON.stringify({
         partnerCode: cfg.partner_code.trim(),
         orderId,
@@ -302,13 +302,15 @@ export async function refundMomoTransaction(params: {
       }),
       signal: AbortSignal.timeout(12000),
     });
-    const data: any = await res.json().catch(() => ({}));
+    const { data, diagnostics } = await parseMomoApiResponse(res);
     if (!res.ok || Number(data.resultCode) !== 0) {
       return {
         success: false,
         requestId,
         resultCode: Number(data.resultCode ?? res.status),
-        message: data.message || `MoMo từ chối hoàn tiền (HTTP ${res.status}).`,
+        message:
+          data.message ||
+          `MoMo từ chối hoàn tiền (HTTP ${res.status}${diagnostics.server ? ` · ${diagnostics.server}` : ''}).`,
       };
     }
     return {
@@ -325,6 +327,54 @@ export async function refundMomoTransaction(params: {
       message: `Lỗi kết nối API hoàn tiền MoMo: ${err?.message || 'Timeout'}`,
     };
   }
+}
+
+export interface MomoUpstreamDiagnostics {
+  httpStatus: number;
+  server?: string;
+  cfRay?: string;
+  bodySnippet?: string;
+}
+
+export function buildMomoHttpHeaders(): Record<string, string> {
+  return {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    'User-Agent': 'UniversalMall-Gateway/1.0 (+https://universal-mall-shop.pages.dev)',
+  };
+}
+
+export async function parseMomoApiResponse(res: Response): Promise<{
+  data: any;
+  diagnostics: MomoUpstreamDiagnostics;
+}> {
+  const rawText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+  let data: any = {};
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      data = {};
+    }
+  } else if (typeof res.json === 'function') {
+    data = await res.json().catch(() => ({}));
+  }
+
+  const serverHeader = typeof res.headers?.get === 'function' ? (res.headers.get('server') || '') : '';
+  const cfRay = typeof res.headers?.get === 'function' ? (res.headers.get('cf-ray') || '') : '';
+  const snippet = rawText
+    ? rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220)
+    : '';
+
+  return {
+    data,
+    diagnostics: {
+      httpStatus: res.status,
+      ...(serverHeader ? { server: serverHeader } : {}),
+      ...(cfRay ? { cfRay } : {}),
+      ...(!data.message && snippet ? { bodySnippet: snippet } : {}),
+    },
+  };
 }
 
 export async function createMomoPaymentSession(params: {
@@ -345,6 +395,7 @@ export async function createMomoPaymentSession(params: {
   requestId?: string;
   resultCode?: number;
   message?: string;
+  upstreamDiagnostics?: MomoUpstreamDiagnostics;
 }> {
   const { cfg, secretKeyMaster, orderId, amountVnd, orderInfo, redirectUrl, ipnUrl, fetchImpl = fetch } = params;
   if (!cfg.access_key_encrypted || !cfg.secret_key_encrypted || !cfg.partner_code) {
@@ -401,17 +452,20 @@ export async function createMomoPaymentSession(params: {
   try {
     const res = await fetchImpl(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildMomoHttpHeaders(),
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(12000),
     });
-    const data: any = await res.json().catch(() => ({}));
+    const { data, diagnostics } = await parseMomoApiResponse(res);
     if (!res.ok || Number(data.resultCode) !== 0 || !data.payUrl) {
       return {
         success: false,
         requestId,
         resultCode: Number(data.resultCode ?? res.status),
-        message: data.message || `MoMo từ chối khởi tạo giao dịch (HTTP ${res.status}).`,
+        message:
+          data.message ||
+          `MoMo từ chối khởi tạo giao dịch (HTTP ${res.status}${diagnostics.server ? ` · ${diagnostics.server}` : ''}).`,
+        upstreamDiagnostics: diagnostics,
       };
     }
     return {

@@ -3,8 +3,10 @@ import { SellerGatewayConfigError, decryptGatewaySecret } from '../../../service
 import {
   SellerMomoConfigRow,
   buildMomoCreateRawSignature,
+  buildMomoHttpHeaders,
   ensureSellerMomoSchema,
   hmacSha256Hex,
+  parseMomoApiResponse,
 } from '../../../services/seller_momo_service';
 
 interface Env {
@@ -102,18 +104,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       };
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildMomoHttpHeaders(),
         body: JSON.stringify(pingPayload),
         signal: AbortSignal.timeout(10000),
       });
-      const resData: any = await res.json().catch(() => ({}));
+      const { data: resData, diagnostics } = await parseMomoApiResponse(res);
       liveResultCode = Number(resData.resultCode ?? res.status);
       if (!res.ok || liveResultCode !== 0) {
         return new Response(
           JSON.stringify({
             success: false,
             resultCode: liveResultCode,
-            error: resData.message || `MoMo từ chối kết nối thử (HTTP ${res.status}).`,
+            upstream_diagnostics: diagnostics,
+            error:
+              resData.message ||
+              `MoMo từ chối kết nối thử (HTTP ${res.status}${diagnostics.server ? ` · ${diagnostics.server}` : ''}).`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );

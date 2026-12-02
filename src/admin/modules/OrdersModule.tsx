@@ -269,7 +269,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               )}
             </div>
             <p className="text-[10px] text-slate-400 truncate" title={item.id}>
-              {formatDateTime(item.createdAt)}
+              {(item as any).parentOrderCode ? `${(item as any).parentOrderCode} · ` : ''}{formatDateTime(item.createdAt)}
             </p>
           </div>
         );
@@ -420,7 +420,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               </button>
             )}
 
-            {(item.status === 'COMPLETED' || item.status === 'DELIVERED') && (
+            {(item.status === 'COMPLETED' || item.status === 'DELIVERED') && !String(item.id).startsWith('sord_') && (
               <button
                 onClick={() => setRefundingOrder(item)}
                 title={isEn ? 'Refund order' : 'Hoàn tiền đơn hàng'}
@@ -471,7 +471,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         keyExtractor={(item) => item.id}
         isLoading={isLoading}
         searchPlaceholder={isEn ? 'Search order code, customer name, phone, address, product...' : 'Tìm mã đơn, tên, SĐT, địa chỉ giao hàng, sản phẩm...'}
-        searchKeys={['orderCode', 'buyerName', 'buyerEmail', 'shippingName', 'shippingPhone', 'shippingAddress', 'productTitle', 'trackingCode']}
+        searchKeys={['orderCode', 'parentOrderCode', 'buyerName', 'buyerEmail', 'shippingName', 'shippingPhone', 'shippingAddress', 'productTitle', 'trackingCode']}
         onRefresh={handleManualRefresh}
         onExportCsv={handleExportCsv}
         actions={

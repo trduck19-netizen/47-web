@@ -1,0 +1,63 @@
+
+> universal-commerce-platform@1.0.0 test:momo-p1
+> tsx scripts/tests/test_seller_momo_phase1.ts
+
+--- Running MoMo Business Phase 1 Test Suite (0066_seller_momo_v1) ---
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+PASS | Migration 0066 registered in d1_service.ts
+PASS | seller_momo_config DDL present in d1_service.ts
+PASS | seller_momo_transactions DDL present in d1_service.ts
+PASS | Migration 0066 registered in verify-and-apply-d1-migrations.mjs
+PASS | Rule 10.2 Fail-Closed throws HTTP 500 when master key missing
+PASS | Rule 10.2 Fail-Closed throws HTTP 500 when master key < 16 chars
+PASS | Encrypted credential uses enc_gw_v1 prefix
+PASS | Decrypted secret matches original
+PASS | Masked prefix hides middle characters
+PASS | MoMo create canonical signature preserves alphabetical parameter order
+PASS | PUT /api/seller/momo saves active config (HTTP 200)
+PASS | GET /api/seller/momo never exposes raw accessKey or secretKey
+PASS | GET /api/seller/momo returns masked config without secrets
+PASS | POST /api/seller/momo/test-connection verifies AES+HMAC
+PASS | POST /api/seller/momo/rotate-key returns 1-time secret and stores SHA-256 hash
+PASS | D1 stores SHA-256 hash instead of plaintext webhook_secret
+PASS | createMomoPaymentSession signs valid HMAC-SHA256 & returns payUrl
+PASS | createMomoPaymentSession sends Accept/User-Agent and captures HTTP 403 HTML diagnostics
+PASS | createMomoPaymentSession returns graceful fallback error on timeout
+PASS | gateway-init rejects Platform Voucher orders with fallback CORE
+PASS | IPN underpaid amount flags UNDERPAID & keeps order pending
+PASS | Valid IPN settles order COMPLETED & computes 1.5% gateway_fee_vnd (1500)
+PASS | 0s Digital code delivered & code marked SOLD
+PASS | Parent order rolled up to PAID with gateway_fee_core
+PASS | Zero Platform Custody: seller platform wallet balance unchanged (0 Core minted)
+PASS | Duplicate gateway_trans_id returns DUPLICATE_IDEMPOTENT
+PASS | Expired order triggers EXPIRED_PAYMENT & releases reserved code
+PASS | 10 invalid HMAC failures within 1h triggers HTTP 429 + Retry-After: 3600
+PASS | Admin GET /api/admin/seller-momo succeeds & masks secrets
+PASS | Admin emergency lock blocks webhook with HTTP 403
+PASS | Locked MoMo gateway rejects webhook with 403
+PASS | Rule 8: SELLER_GATEWAYS_MANAGE scope granted cleanly
+PASS | Rule 8: SELLER_SEPAY_MANAGE retains backward compatibility
+PASS | Rule 8: ApiKeysModule registers SELLER_GATEWAYS_MANAGE
+PASS | Rule 9: SellerMomoPanel & AdminMomoGatewayPanel use table-fixed w-full
+PASS | Rule 12: sellerMomo & adminSellerMomo keys 100% symmetrical VI <-> EN
+PASS | GET /api/seller/momo/transactions returns 3 recorded IPN logs
+PASS | A2: createMomoPaymentSession fails closed when amount < 1000
+PASS | A3.1: gateway-init reuses active 15m pay_url without creating duplicate MoMo session
+PASS | A3.2: Concurrent duplicate IPNs settle once & avoid double fee/volume counting
+PASS | A3.1: Second payment on paid order marks DUPLICATE_PAYMENT + REFUND_REQUIRED + security log
+PASS | A3.1: Admin 1-Click MoMo Refund calls /v2/gateway/api/refund & sets REFUNDED
+PASS | Seller 1-Click MoMo Refund succeeds, sets REFUNDED_BY_SELLER, blocks repeat 409 & foreign 404
+PASS | Migration 0067 registered in d1_service.ts
+PASS | App.tsx contains zero legacy admin-code-game-shop / WEB CODE GAME / isLegacyCodeGamePopup
+PASS | SellerSepayManager.tsx uses zero native window.confirm / window.prompt
+PASS | SellerMomoPanel.tsx displays REFUND_REQUIRED badge & 1-Click refund button
+PASS | dataService.ts clears account-scoped caches & avoids re-persisting inside getCurrentUser()
+PASS | Mua ngay (ProductCheckoutModal & PublicStoreView) supports MoMo Direct & disabled <1000d hint
+PASS | d1_service.ts & sync-lite.ts propagate seller_momo_available
+PASS | public/_headers & public/sync-bridge.html contain zero legacy codegame.shop / web-code-game origins
+PASS | A1 hardening: BroadcastChannel + checkUserDepositStatus + App cross-tab guard /seller & SellerPortalApp uses AbortSignal.timeout(15000)
+PASS | functions/_worker.ts imports and routes /api/admin/members/:id/reset-password
+PASS | ProductCheckoutModal removes fake client sandboxTopupBtn & routes isSellerProduct wallet to /api/seller-orders/multi + pay-core
+PASS | functions/api/sync.ts includes seller_orders JOIN seller_parent_orders in responsePayload.orders
+
+SUMMARY: 55/55 checks passed.

@@ -282,6 +282,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           code: 'MOMO_GATEWAY_UNAVAILABLE',
           error: session.message || 'Cổng MoMo hiện không phản hồi. Bạn có thể chuyển sang Ví Core hoặc QR SePay.',
           result_code: session.resultCode,
+          gateway_diagnostics: session.upstreamDiagnostics || undefined,
           fallback_methods: fallbackMethods,
           order_ref: groupRef,
         }),
