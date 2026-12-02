@@ -1,3 +1,7 @@
+
+> universal-commerce-platform@1.0.0 test:ai-dot2
+> tsx scripts/tests/test_ai_dot2_automation.ts
+
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 PASS | Migration 0068_ai_automation_v1 registered in d1_service.ts
 PASS | Migration 0068_ai_automation_v1 registered in verify-and-apply-d1-migrations.mjs
@@ -20,5 +24,13 @@ PASS | AI CSKH auto-replies when confidence >= 75% and clears admin unread badge
 PASS | AI CSKH escalates dispute/refund intent to human Admin without lowering unread count
 PASS | AI CSKH yields (SKIPPED) when human Admin replied within 10 minutes
 PASS | saveAiAutomationConfig persists clamped thresholds cleanly
+PASS | Rule Engine blocks Facebook / FB / Messenger off-platform lure
+PASS | Rule Engine catches standalone Telegram keyword in product title
+PASS | recordDeterministicRejectIfNeeded writes REJECTED row into ai_automation_logs synchronously
+PASS | AI CSKH escalation surfaces explicit TG_UNCONFIGURED status when Telegram bot token/chat_id missing
+PASS | POST & PUT /api/seller/products enforce Layer 1 Rule Engine before initial APPROVED
+PASS | telegram_service.ts contains zero hardcoded DEFAULT_OWNER_CHAT_ID
+PASS | SellerCenterView replaces window.confirm on product delete with in-app pendingDeleteProduct modal
+PASS | SellerModerationModule defaults product filter to All and renders backend status counts
 
-SUMMARY: 21/21 checks passed.
+SUMMARY: 29/29 checks passed.

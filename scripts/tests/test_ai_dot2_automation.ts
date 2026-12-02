@@ -12,6 +12,7 @@ import {
   generateSupportAiSuggestion,
   handleSupportChatAi,
   hasGeminiKeyConfigured,
+  recordDeterministicRejectIfNeeded,
   runDeterministicProductRules,
   saveAiAutomationConfig,
 } from '../../functions/services/gemini_ai_service';
@@ -464,6 +465,80 @@ async function run() {
   // 6. Save config clamping
   const savedCfg = await saveAiAutomationConfig(db, { product_auto_approve_score: 90, product_auto_reject_score: 20 }, 'TestAdmin');
   check('saveAiAutomationConfig persists clamped thresholds cleanly', savedCfg.product_auto_approve_score === 90 && savedCfg.product_auto_reject_score === 20, true);
+
+  // 7. Layer 1 Facebook / FB / Messenger off-platform lure + ACTIVE product pre-check guard + Telegram transparency + Seller UI fixes
+  const fbRule = runDeterministicProductRules({
+    name: 'Thẻ Garena VIP',
+    description: 'Nhắn Messenger m.me/shopabc hoặc ib fb giá ưu đãi',
+    priceCore: 50000,
+    productType: 'digital',
+  });
+  check('Rule Engine blocks Facebook / FB / Messenger off-platform lure', fbRule.hardReject && fbRule.flags.includes('OFF_PLATFORM_LURE'), true);
+
+  const tgTitleRule = runDeterministicProductRules({
+    name: 'Test AI Mod Telegram',
+    description: 'Giftcode dùng thử bình thường',
+    priceCore: 99,
+    productType: 'digital',
+  });
+  check('Rule Engine catches standalone Telegram keyword in product title', tgTitleRule.hardReject && tgTitleRule.flags.includes('OFF_PLATFORM_LURE'), true);
+
+  const preLogCountBefore = db.state.aiLogs.length;
+  const activeGuardRes = await recordDeterministicRejectIfNeeded({
+    db,
+    productId: 'sprod_active_tg_test',
+    sellerId: 'sel_active_1',
+    name: 'Test AI Mod Telegram',
+    description: 'Liên hệ Telegram @test123 để mua',
+    priceCore: 99,
+    productType: 'digital',
+  });
+  check(
+    'recordDeterministicRejectIfNeeded writes REJECTED row into ai_automation_logs synchronously',
+    activeGuardRes.rejected === true &&
+      db.state.aiLogs.length === preLogCountBefore + 1 &&
+      db.state.aiLogs[db.state.aiLogs.length - 1].target_id === 'sprod_active_tg_test' &&
+      db.state.aiLogs[db.state.aiLogs.length - 1].decision === 'REJECTED',
+    true
+  );
+
+  check(
+    'AI CSKH escalation surfaces explicit TG_UNCONFIGURED status when Telegram bot token/chat_id missing',
+    (escRes as any).telegram_sent === false && String((escRes as any).telegram_status || '').includes('TG_UNCONFIGURED'),
+    true
+  );
+
+  const sellerIndexSrc = fs.readFileSync(path.join(process.cwd(), 'functions/api/seller/products/index.ts'), 'utf8');
+  const sellerPutSrc = fs.readFileSync(path.join(process.cwd(), 'functions/api/seller/products/[id].ts'), 'utf8');
+  const tgSvcSrc = fs.readFileSync(path.join(process.cwd(), 'functions/services/telegram_service.ts'), 'utf8');
+  const sellerCenterSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/seller/SellerCenterView.tsx'), 'utf8');
+  const sellerModFilterSrc = fs.readFileSync(path.join(process.cwd(), 'src/admin/modules/SellerModerationModule.tsx'), 'utf8');
+
+  check(
+    'POST & PUT /api/seller/products enforce Layer 1 Rule Engine before initial APPROVED',
+    sellerIndexSrc.includes('runDeterministicProductRules') &&
+      sellerIndexSrc.includes('recordDeterministicRejectIfNeeded') &&
+      sellerPutSrc.includes('runDeterministicProductRules') &&
+      sellerPutSrc.includes('recordDeterministicRejectIfNeeded'),
+    true
+  );
+  check(
+    'telegram_service.ts contains zero hardcoded DEFAULT_OWNER_CHAT_ID',
+    !tgSvcSrc.includes('DEFAULT_OWNER_CHAT_ID') && !tgSvcSrc.includes('7791142901'),
+    true
+  );
+  check(
+    'SellerCenterView replaces window.confirm on product delete with in-app pendingDeleteProduct modal',
+    !sellerCenterSrc.includes("window.confirm(t('sellerCenter.confirmDeleteProduct'") &&
+      sellerCenterSrc.includes('pendingDeleteProduct') &&
+      sellerCenterSrc.includes('confirmDeleteProduct'),
+    true
+  );
+  check(
+    'SellerModerationModule defaults product filter to All and renders backend status counts',
+    sellerModFilterSrc.includes("useState<string>('')") && sellerModFilterSrc.includes('productStatusCounts.pending_review'),
+    true
+  );
 
   let failed = 0;
   for (const r of results) {

@@ -3,7 +3,7 @@ import { getMarketplaceConfig } from '../../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { bumpCatalogEpoch } from '../../../services/cache_service';
 import { validateProductBillingConfig } from '../../../services/billing_service';
-import { evaluateSellerProductWithAi } from '../../../services/gemini_ai_service';
+import { evaluateSellerProductWithAi, recordDeterministicRejectIfNeeded, runDeterministicProductRules } from '../../../services/gemini_ai_service';
 import fallbackGamesData from '../../../data/compact_games_fallback.json';
 import {
   getSellerIndustryById,
@@ -322,7 +322,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const variantsJsonStr = cleanVariants.length > 0 ? JSON.stringify(cleanVariants) : null;
     const imagesJsonStr = JSON.stringify(finalImages);
 
-    const initialStatus = sellerRow.status === 'ACTIVE' ? 'APPROVED' : 'PENDING_REVIEW';
+    const preRuleOutcome = runDeterministicProductRules({
+      name: prodName,
+      description: body.description ? String(body.description).trim() : null,
+      priceCore,
+      productType,
+    });
+    const initialRejectReason = preRuleOutcome.hardReject
+      ? `${preRuleOutcome.reasonVi || 'Vi phạm chính sách kiểm duyệt nội dung sàn.'} (${preRuleOutcome.reasonEn || 'Violated marketplace listing policy.'})`
+      : null;
+    const initialStatus = preRuleOutcome.hardReject
+      ? 'REJECTED'
+      : sellerRow.status === 'ACTIVE'
+        ? 'APPROVED'
+        : 'PENDING_REVIEW';
     const prodId = `sprod_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
 
@@ -344,8 +357,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           delivery_type, low_stock_threshold, product_type, stock_quantity,
           weight_grams, warehouse_address,
           billing_mode, billing_interval_hours, billing_unit_price_core, billing_deposit_core, billing_grace_minutes,
-          status, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          status, reject_reason, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .bind(
         prodId,
@@ -382,6 +395,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         billingCfg.values.billing_deposit_core,
         billingCfg.values.billing_grace_minutes,
         initialStatus,
+        initialRejectReason,
         nowIso,
         nowIso
       )
@@ -462,7 +476,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await bumpCatalogEpoch(env.DB).catch(() => {});
 
-    if (initialStatus === 'PENDING_REVIEW') {
+    if (preRuleOutcome.hardReject) {
+      await recordDeterministicRejectIfNeeded({
+        db: env.DB,
+        productId: prodId,
+        sellerId: sellerRow.id,
+        name: prodName,
+        description: body.description ? String(body.description).trim() : null,
+        priceCore,
+        productType,
+      }).catch((e) => console.warn('[SellerProducts Rule Engine Log warning]', e?.message));
+    } else if (initialStatus === 'PENDING_REVIEW') {
       const aiTask = evaluateSellerProductWithAi({
         env: env as any,
         productId: prodId,
@@ -477,9 +501,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message:
-          initialStatus === 'APPROVED'
-            ? 'Đã đăng sản phẩm thành công lên gian hàng!'
-            : 'Sản phẩm đã tạo và đang chờ Quản trị viên duyệt trước khi công khai.',
+          initialStatus === 'REJECTED'
+            ? `Sản phẩm bị hệ thống AI Rule Engine tự động từ chối: ${preRuleOutcome.reasonVi || 'Vi phạm chính sách kiểm duyệt.'}`
+            : initialStatus === 'APPROVED'
+              ? 'Đã đăng sản phẩm thành công lên gian hàng!'
+              : 'Sản phẩm đã tạo và đang chờ Quản trị viên duyệt trước khi công khai.',
         product_id: prodId,
         product: {
           id: prodId,
@@ -498,8 +524,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           price_core: priceCore,
           stock_quantity: stockQuantityParsed,
           status: initialStatus,
+          reject_reason: initialRejectReason,
         },
         status: initialStatus,
+        reject_reason: initialRejectReason,
+        ai_rule_flags: preRuleOutcome.flags,
       }),
       { status: 201, headers: CORS_HEADERS }
     );

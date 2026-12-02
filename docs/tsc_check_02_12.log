@@ -1140,84 +1140,84 @@ src/components/seller/SellerCenterView.tsx(39,3): error TS6133: 'Lock' is declar
 src/components/seller/SellerCenterView.tsx(52,10): error TS2305: Module '"../../types/game"' has no exported member 'Game'.
 src/components/seller/SellerCenterView.tsx(92,3): error TS6133: 'games' is declared but its value is never read.
 src/components/seller/SellerCenterView.tsx(93,3): error TS6133: 'onNavigateHome' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(207,30): error TS6133: 'setRegBankAccountName' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(930,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(933,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(939,52): error TS6133: 'keyName' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(940,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(948,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(951,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(954,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(958,52): error TS6133: 'keyName' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(959,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(970,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(973,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(977,50): error TS6133: 'appName' is declared but its value is never read.
-src/components/seller/SellerCenterView.tsx(978,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(986,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(989,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(992,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1229,17): error TS2322: Type '(silent?: boolean) => Promise<void>' is not assignable to type 'MouseEventHandler<HTMLButtonElement>'.
+src/components/seller/SellerCenterView.tsx(208,30): error TS6133: 'setRegBankAccountName' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(936,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(939,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(945,52): error TS6133: 'keyName' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(946,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(954,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(957,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(960,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(964,52): error TS6133: 'keyName' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(965,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(976,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(979,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(983,50): error TS6133: 'appName' is declared but its value is never read.
+src/components/seller/SellerCenterView.tsx(984,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(992,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(995,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(998,53): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(1235,17): error TS2322: Type '(silent?: boolean) => Promise<void>' is not assignable to type 'MouseEventHandler<HTMLButtonElement>'.
   Types of parameters 'silent' and 'event' are incompatible.
     Type 'MouseEvent<HTMLButtonElement, MouseEvent>' is not assignable to type 'boolean | undefined'.
-src/components/seller/SellerCenterView.tsx(1495,86): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(1999,83): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2816,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2819,45): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2827,45): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2835,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2840,38): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2844,44): error TS2345: Argument of type '"No API keys yet. Click \"Create Key\" to issue your first key." | "Chưa có khóa API nào. Bấm \"Tạo Khóa Mới\" để cấp khóa đầu tiên."' is not assignable to parameter of type 'Record<string, any> | undefined'.
+src/components/seller/SellerCenterView.tsx(1501,86): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2013,83): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2830,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2833,45): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2841,45): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2849,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2854,38): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2858,44): error TS2345: Argument of type '"No API keys yet. Click \"Create Key\" to issue your first key." | "Chưa có khóa API nào. Bấm \"Tạo Khóa Mới\" để cấp khóa đầu tiên."' is not assignable to parameter of type 'Record<string, any> | undefined'.
   Type 'string' is not assignable to type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2851,93): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2852,95): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2853,94): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2854,96): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2855,97): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2856,105): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2857,107): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2858,107): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2877,80): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2878,89): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2879,93): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2880,61): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2887,125): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2895,64): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2899,65): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2908,69): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2912,63): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2916,69): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2920,63): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2925,65): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2941,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2944,57): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2949,38): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2953,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2967,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2975,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2979,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2993,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(2997,47): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3001,94): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3018,61): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3028,62): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3446,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3456,52): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3463,70): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3470,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3477,70): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3478,79): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3479,83): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3480,79): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3490,49): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3497,56): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3497,109): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3512,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3517,57): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3521,82): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3541,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3546,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3559,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2865,93): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2866,95): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2867,94): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2868,96): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2869,97): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2870,105): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2871,107): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2872,107): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2891,80): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2892,89): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2893,93): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2894,61): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2901,125): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2909,64): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2913,65): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2922,69): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2926,63): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2930,69): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2934,63): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2939,65): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2955,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2958,57): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2963,38): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2967,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2981,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2989,58): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(2993,59): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3007,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3011,47): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3015,94): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3032,61): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3042,62): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3522,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3532,52): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3539,70): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3546,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3553,70): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3554,79): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3555,83): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3556,79): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3566,49): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3573,56): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3573,109): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3588,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3593,57): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3597,82): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3617,50): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3622,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
+src/components/seller/SellerCenterView.tsx(3635,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
 src/components/ShareModal.tsx(83,9): error TS6133: 'success' is declared but its value is never read.
 src/components/shipping/ShippingTrackingModal.tsx(12,3): error TS6133: 'CheckCircle2' is declared but its value is never read.
 src/components/shipping/ShippingTrackingModal.tsx(16,3): error TS6133: 'ExternalLink' is declared but its value is never read.

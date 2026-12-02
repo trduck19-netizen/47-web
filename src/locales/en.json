@@ -2665,7 +2665,10 @@
     "updateProductSuccess": "Product updated successfully!",
     "updateProductFailed": "Failed to update product.",
     "deleteProductBtn": "Delete",
+    "deleteProductTitle": "Confirm Product Deletion",
     "confirmDeleteProduct": "Are you sure you want to delete product \"{name}\"? Any linked reseller listings for this item will also be automatically hidden.",
+    "confirmDeleteProductAction": "Delete Product",
+    "cancelDeleteProductBtn": "Cancel",
     "deleteProductSuccess": "Product deleted successfully.",
     "deleteProductFailed": "Failed to delete product."
   },

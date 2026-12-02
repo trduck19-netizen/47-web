@@ -2665,7 +2665,10 @@
     "updateProductSuccess": "Đã cập nhật sản phẩm thành công!",
     "updateProductFailed": "Cập nhật sản phẩm thất bại.",
     "deleteProductBtn": "Xóa",
+    "deleteProductTitle": "Xác nhận xóa sản phẩm",
     "confirmDeleteProduct": "Bạn có chắc chắn muốn xóa sản phẩm \"{name}\"? Các sản phẩm bán lại liên shop từ sản phẩm này cũng sẽ tự động tạm ẩn.",
+    "confirmDeleteProductAction": "Xóa sản phẩm",
+    "cancelDeleteProductBtn": "Hủy",
     "deleteProductSuccess": "Đã xóa sản phẩm thành công.",
     "deleteProductFailed": "Xóa sản phẩm thất bại."
   },

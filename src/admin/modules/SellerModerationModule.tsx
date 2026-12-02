@@ -86,7 +86,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
 
   // Products State
   const [products, setProducts] = useState<any[]>([]);
-  const [productStatusFilter, setProductStatusFilter] = useState<string>('PENDING_REVIEW');
+  const [productStatusFilter, setProductStatusFilter] = useState<string>('');
+  const [productStatusCounts, setProductStatusCounts] = useState<{
+    total: number;
+    pending_review: number;
+    approved: number;
+    rejected: number;
+  }>({ total: 0, pending_review: 0, approved: 0, rejected: 0 });
   const [rejectingProduct, setRejectingProduct] = useState<any>(null);
   const [prodRejectReason, setProdRejectReason] = useState<string>('');
 
@@ -209,7 +215,23 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       const res = await fetch(url, { headers: getAdminHeaders() });
       const data = await res.json();
       if (data.success) {
-        setProducts(data.products || []);
+        const list = data.products || [];
+        setProducts(list);
+        if (data.counts && typeof data.counts === 'object') {
+          setProductStatusCounts({
+            total: Number(data.counts.total || 0),
+            pending_review: Number(data.counts.pending_review || 0),
+            approved: Number(data.counts.approved || 0),
+            rejected: Number(data.counts.rejected || 0),
+          });
+        } else if (!productStatusFilter) {
+          setProductStatusCounts({
+            total: list.length,
+            pending_review: list.filter((p: any) => p.status === 'PENDING_REVIEW').length,
+            approved: list.filter((p: any) => p.status === 'APPROVED').length,
+            rejected: list.filter((p: any) => p.status === 'REJECTED').length,
+          });
+        }
       } else {
         showToast('Lỗi', data.error || 'Không thể tải danh sách sản phẩm', 'error');
       }
@@ -328,7 +350,27 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   };
 
   useEffect(() => {
-    if (activeTab === 'sellers') fetchSellers();
+    if (activeTab === 'sellers') {
+      fetchSellers();
+      if (productStatusCounts.total === 0 && products.length === 0) {
+        fetch('/api/admin/seller-products?limit=30', { headers: getAdminHeaders() })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d?.success) {
+              setProducts(d.products || []);
+              if (d.counts) {
+                setProductStatusCounts({
+                  total: Number(d.counts.total || 0),
+                  pending_review: Number(d.counts.pending_review || 0),
+                  approved: Number(d.counts.approved || 0),
+                  rejected: Number(d.counts.rejected || 0),
+                });
+              }
+            }
+          })
+          .catch(() => {});
+      }
+    }
     else if (activeTab === 'products') {
       fetchProducts();
       fetchAiModData();
@@ -917,7 +959,9 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               activeTab === 'products' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            {isEn ? `Products (${products.length})` : `Sản Phẩm (${products.length})`}
+            {isEn
+              ? `Products (${productStatusCounts.total || products.length})`
+              : `Sản Phẩm (${productStatusCounts.total || products.length})`}
           </button>
           <button
             onClick={() => setActiveTab('ratings')}
@@ -1294,10 +1338,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                 onChange={(e) => setProductStatusFilter(e.target.value)}
                 className="px-2.5 py-1.5 rounded-xl border border-border bg-card text-xs font-semibold focus:outline-none focus:border-primary"
               >
-                <option value="">{isEn ? `All (${products.length})` : `Tất cả (${products.length})`}</option>
-                <option value="PENDING_REVIEW">{isEn ? 'Pending Review (PENDING_REVIEW)' : 'Chờ Duyệt (PENDING_REVIEW)'}</option>
-                <option value="APPROVED">{isEn ? 'Approved (APPROVED)' : 'Đã Duyệt (APPROVED)'}</option>
-                <option value="REJECTED">{isEn ? 'Rejected (REJECTED)' : 'Bị Từ Chối (REJECTED)'}</option>
+                <option value="">{isEn ? `All (${productStatusCounts.total || products.length})` : `Tất cả (${productStatusCounts.total || products.length})`}</option>
+                <option value="PENDING_REVIEW">{isEn ? `Pending Review (${productStatusCounts.pending_review})` : `Chờ Duyệt (${productStatusCounts.pending_review})`}</option>
+                <option value="APPROVED">{isEn ? `Approved (${productStatusCounts.approved})` : `Đã Duyệt (${productStatusCounts.approved})`}</option>
+                <option value="REJECTED">{isEn ? `Rejected (${productStatusCounts.rejected})` : `Bị Từ Chối (${productStatusCounts.rejected})`}</option>
               </select>
             </div>
             <button
@@ -1363,7 +1407,18 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                       <td className="p-3">
                         {p.status === 'PENDING_REVIEW' && <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 font-bold text-[10px] border border-amber-500/20">{isEn ? 'Pending Review' : 'Chờ duyệt'}</span>}
                         {p.status === 'APPROVED' && <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold text-[10px] border border-emerald-500/20">{isEn ? 'Approved' : 'Đã duyệt'}</span>}
-                        {p.status === 'REJECTED' && <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-bold text-[10px] border border-destructive/20">{isEn ? 'Rejected' : 'Bị từ chối'}</span>}
+                        {p.status === 'REJECTED' && (
+                          <div className="space-y-1">
+                            <span className="inline-block px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-bold text-[10px] border border-destructive/20">
+                              {isEn ? 'Rejected' : 'Bị từ chối'}
+                            </span>
+                            {p.reject_reason && (
+                              <p className="text-[10px] text-destructive/90 truncate max-w-[140px]" title={p.reject_reason}>
+                                {p.reject_reason}
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="p-3 text-right">
                         <div className="flex items-center justify-end gap-1.5">

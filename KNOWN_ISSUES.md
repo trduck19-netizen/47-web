@@ -10,6 +10,13 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-366: Bẫy Bỏ Sót Rule Engine Ở Shop `ACTIVE`, `window.confirm` Hủy Xóa Sản Phẩm & Lọc `PENDING_REVIEW` Làm Tab Admin Hiện `(0)` (02/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 527)**:
+  1. *Tách riêng luồng Fast-Path `ACTIVE` và Layer 1 Safety*: Shop `ACTIVE` không đi qua Tầng 2 giữ tay (`PENDING_REVIEW`), nhưng Tầng 1 Deterministic Rule Engine (`runDeterministicProductRules`) BẮT BUỘC phải chạy đồng bộ trên MỌI thao tác `POST`/`PUT` sản phẩm (cả `ACTIVE` lẫn `TRIAL`) để chặn ngay từ khóa lôi kéo ngoài sàn (Telegram/Zalo/Facebook/FB/Messenger), phishing, lừa đảo và ghi `ai_automation_logs` tức thì.
+  2. *Cấm dùng `window.confirm` ở luồng Seller (`ISSUE-361` lặp lại)*: Trình duyệt tự động/Headless Chrome âm thầm hủy `window.confirm` -> nút Xóa bấm 5 lần vẫn im lặng. Phải dùng `<dialog>`/`fixed` modal React trong ứng dụng (`pendingDeleteProduct`).
+  3. *Bộ đếm `<option>` dùng độ dài danh sách đã lọc*: Khi `productStatusFilter` mặc định `'PENDING_REVIEW'` và sàn có 0 sản phẩm chờ duyệt, render `Tất cả (${products.length})` gây hiểu nhầm nghiêm trọng thành `Tất cả (0)`. Phải mặc định `''` (Tất cả) và dùng `counts` tổng hợp từ SQL backend.
+  4. *Không hardcode Chat ID cá nhân trong `telegram_service.ts`*: Chỉ đọc từ `env.TELEGRAM_CHAT_ID` / D1 và ghi trạng thái `[TG_UNCONFIGURED]` rõ ràng vào log leo thang thay vì fail-silent.
+
 ### ISSUE-365: Khóa Cột `chat_messages` (`sender_member_id`/`sender_display_name`) & Thứ Tự Match `/api/admin/messages/:id/ai-draft` Trong `_worker.ts` (02/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 526)**:
   1. *Tên cột bảng `chat_messages` (Migration `0059`)*: D1 lưu người gửi ở `sender_member_id` và `sender_display_name` (KHÔNG phải `sender_id`/`sender_name`). Nhờ test tích hợp mock `test_ai_dot2_automation.ts` mà phát hiện sớm 2 câu `SELECT` nhầm tên cột trước khi deploy.

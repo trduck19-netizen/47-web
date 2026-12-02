@@ -8,7 +8,7 @@
 import { ensureMarketplaceSchema, getSettingD1, logAdminAudit, setSettingD1 } from './d1_service';
 import { bumpCatalogEpoch } from './cache_service';
 import { getConversationWithParties, sendChatMessage } from './messaging_service';
-import { sendTelegramMessage } from './telegram_service';
+import { sendTelegramMessageDetailed } from './telegram_service';
 
 export const AI_AUTOMATION_CONFIG_KEY = 'wcg_ai_automation_config_v1';
 export const AI_CSKH_ACTOR_ID = 'ai_cskh_bot';
@@ -332,9 +332,9 @@ export async function callGeminiStructuredJson<T = Record<string, any>>(params: 
 const PROHIBITED_PRODUCT_PATTERNS: Array<{ flag: string; regex: RegExp; reasonVi: string; reasonEn: string }> = [
   {
     flag: 'OFF_PLATFORM_LURE',
-    regex: /(?:t\.me\/|telegram\.me|zalo\.me|inbox\s*zalo|chuy[eể]n\s*kho[aả]n\s*ngo[aà]i|kh[oô]ng\s*qua\s*s[aà]n|giao\s*d[iị]ch\s*ri[eê]ng)/i,
-    reasonVi: 'Mô tả hoặc tên sản phẩm chứa dấu hiệu lôi kéo giao dịch ngoài sàn (Telegram/Zalo).',
-    reasonEn: 'Listing contains off-platform contact or external payment solicitation.',
+    regex: /(?:t\.me\/|telegram\.me|\btelegram\b|zalo\.me|inbox\s*zalo|\b(?:ib|inbox|li[eê]n\s*h[eệ]|nh[aắ]n|lh|chat)\s*(?:zalo|fb|facebook|messenger|tele|tg)\b|\bzalo\b\s*[:\d@]|facebook\.com\/|fb\.com\/|m\.me\/|\bfacebook\b|\bmessenger\b|chuy[eể]n\s*kho[aả]n\s*ngo[aà]i|kh[oô]ng\s*qua\s*s[aà]n|giao\s*d[iị]ch\s*ri[eê]ng)/i,
+    reasonVi: 'Mô tả hoặc tên sản phẩm chứa dấu hiệu lôi kéo giao dịch ngoài sàn (Telegram/Zalo/Facebook/Messenger).',
+    reasonEn: 'Listing contains off-platform contact or external payment solicitation (Telegram/Zalo/Facebook/Messenger).',
   },
   {
     flag: 'PHISHING_CREDENTIAL',
@@ -403,6 +403,63 @@ export function runDeterministicProductRules(input: {
     penaltyScore,
     hardReject,
     ...(reasonVi ? { reasonVi, reasonEn } : {}),
+  };
+}
+
+export async function recordDeterministicRejectIfNeeded(params: {
+  db: D1Database;
+  productId: string;
+  sellerId: string;
+  name: string;
+  description?: string | null;
+  priceCore: number;
+  productType?: string | null;
+}): Promise<{
+  rejected: boolean;
+  score: number;
+  flags: string[];
+  reasonVi?: string;
+  reasonEn?: string;
+  rejectReasonCombined?: string;
+}> {
+  const outcome = runDeterministicProductRules({
+    name: params.name,
+    description: params.description,
+    priceCore: params.priceCore,
+    productType: params.productType,
+  });
+  if (!outcome.hardReject) {
+    return { rejected: false, score: 100, flags: outcome.flags };
+  }
+  const score = Math.round(Math.max(0, 20 - outcome.penaltyScore / 3));
+  const reasonVi = outcome.reasonVi || 'Vi phạm chính sách kiểm duyệt nội dung sàn.';
+  const reasonEn = outcome.reasonEn || 'Violated marketplace listing policy.';
+  await logAiAutomationDecision(params.db, {
+    module: 'PRODUCT_MOD',
+    targetId: params.productId,
+    actorId: params.sellerId,
+    model: 'rule_engine',
+    score,
+    decision: 'REJECTED',
+    escalated: false,
+    summaryVi: reasonVi,
+    summaryEn: reasonEn,
+    policyFlags: outcome.flags,
+    latencyMs: 1,
+  });
+  await logAdminAudit(params.db, {
+    actorName: 'AI Moderator (Rule Engine)',
+    action: 'AI_REJECT_SELLER_PRODUCT',
+    targetId: params.productId,
+    details: { product_name: params.name, seller_id: params.sellerId, safety_score: score, policy_flags: outcome.flags },
+  }).catch(() => {});
+  return {
+    rejected: true,
+    score,
+    flags: outcome.flags,
+    reasonVi,
+    reasonEn,
+    rejectReasonCombined: `${reasonVi} (${reasonEn})`,
   };
 }
 
@@ -1005,6 +1062,28 @@ export async function handleSupportChatAi(params: {
     return { action: 'AUTO_REPLIED', evaluation: evalRes };
   }
 
+  let telegramSent = false;
+  let telegramStatus = cfg.telegram_escalate_enabled ? 'NOT_ATTEMPTED' : 'DISABLED';
+
+  if (cfg.telegram_escalate_enabled) {
+    const label = conv.channel_type === 'SELLER_ADMIN' ? `Shop ${conv.seller_name || conv.seller_id}` : `Khách ${conv.buyer_name || conv.buyer_member_id}`;
+    const tgRes = await sendTelegramMessageDetailed(
+      env as any,
+      `🤖 <b>AI CSKH Chuyển Admin Xử Lý</b>\n• Kênh: <code>${conv.channel_type}</code> (${label})\n• Phòng: <code>${conversationId}</code>\n• Độ tin cậy AI: <b>${evalRes.confidence}%</b> | Ý định: <code>${evalRes.intent}</code>\n• Lý do: ${evalRes.escalation_reason || 'Cần nhân sự xác minh trực tiếp'}`
+    );
+    telegramSent = tgRes.ok;
+    if (tgRes.ok) {
+      telegramStatus = 'TG_SENT';
+    } else if (tgRes.unconfigured) {
+      telegramStatus = `TG_UNCONFIGURED (${tgRes.error || 'Chưa cấu hình Bot Token/Chat ID'})`;
+    } else {
+      telegramStatus = `TG_FAILED (${tgRes.error || 'Lỗi gửi Telegram'})`;
+    }
+  }
+
+  const baseReason = evalRes.escalation_reason || evalRes.intent || 'ESCALATED';
+  const summaryWithTg = cfg.telegram_escalate_enabled ? `${baseReason} [${telegramStatus}]` : baseReason;
+
   // Leo thang về Telegram Admin nếu bật (không gửi câu trả lời tự động mập mờ cho khách)
   await logAiAutomationDecision(env.DB, {
     module: 'CSKH',
@@ -1014,18 +1093,10 @@ export async function handleSupportChatAi(params: {
     score: evalRes.confidence,
     decision: 'ESCALATED',
     escalated: true,
-    summaryVi: evalRes.escalation_reason || evalRes.intent,
-    summaryEn: evalRes.escalation_reason || evalRes.intent,
+    summaryVi: summaryWithTg,
+    summaryEn: summaryWithTg,
     latencyMs: evalRes.latency_ms,
   });
 
-  if (cfg.telegram_escalate_enabled) {
-    const label = conv.channel_type === 'SELLER_ADMIN' ? `Shop ${conv.seller_name || conv.seller_id}` : `Khách ${conv.buyer_name || conv.buyer_member_id}`;
-    await sendTelegramMessage(
-      env as any,
-      `🤖 <b>AI CSKH Chuyển Admin Xử Lý</b>\n• Kênh: <code>${conv.channel_type}</code> (${label})\n• Phòng: <code>${conversationId}</code>\n• Độ tin cậy AI: <b>${evalRes.confidence}%</b> | Ý định: <code>${evalRes.intent}</code>\n• Lý do: ${evalRes.escalation_reason || 'Cần nhân sự xác minh trực tiếp'}`
-    ).catch(() => {});
-  }
-
-  return { action: 'ESCALATED', evaluation: evalRes };
+  return { action: 'ESCALATED', evaluation: evalRes, telegram_sent: telegramSent, telegram_status: telegramStatus } as any;
 }

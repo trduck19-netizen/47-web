@@ -1,7 +1,8 @@
-[D1-MIGRATE-VERIFY] UTC=2026-12-02T08:33:37Z | Database=47webdanganh (f1c32d22-9ad3-41a7-93a4-e9025240c6b2) | Account=9e6387498b4b3426ea4bd7656ff5142d
-LOCAL_WRANGLER_CLI_STATUS=HTTP_403_CODE_7403 (shell CLOUDFLARE_API_TOKEN scoped to Pages only; fallback check via Cloudflare MCP D1 API)
-CLOUDFLARE_MCP_D1_QUERY=SUCCESS (served_by=v3-prod, region=APAC, colo=HKG)
-SCHEMA_MIGRATIONS_COUNT=67
-VERIFIED_TABLES=schema_migrations,seller_momo_config,seller_momo_payment_sessions,seller_momo_transactions
-SELLER_MOMO_TRANSACTIONS_COLUMNS=15 (id,order_id,parent_order_id,shop_id,buyer_member_id,amount_vnd,gateway_trans_id,request_id,pay_type,gateway_fee_vnd,status,exception_code,raw_payload_hash,seller_resolution_note,created_at)
-STATUS=VERIFIED_CLEAN_67_OF_67
+[D1-MIGRATE-VERIFY] UTC=2026-12-02T15:27:50Z | Database=47webdanganh (f1c32d22-9ad3-41a7-93a4-e9025240c6b2) | Account=9e6387498b4b3426ea4bd7656ff5142d
+LOCAL_WRANGLER_CLI_STATUS=HTTP_403_CODE_7403 (shell CLOUDFLARE_API_TOKEN scoped to Pages only; verified directly via Cloudflare MCP D1 API)
+CLOUDFLARE_MCP_D1_QUERY=SUCCESS
+SCHEMA_MIGRATIONS_COUNT=68
+MIGRATION_0068_ROW={"id":"0068_ai_automation_v1","executed_at":"2026-12-02 14:04:50"}
+AI_AUTOMATION_LOGS_COLUMNS=13 (id:TEXT,module:TEXT,target_id:TEXT,actor_id:TEXT,model:TEXT,score:INTEGER,decision:TEXT,escalated:INTEGER,summary_vi:TEXT,summary_en:TEXT,policy_flags:TEXT,latency_ms:INTEGER,created_at:TEXT)
+AI_AUTOMATION_LOGS_INDEXES=sqlite_autoindex_ai_automation_logs_1,idx_ai_logs_module_created,idx_ai_logs_target
+STATUS=VERIFIED_CLEAN_68_OF_68

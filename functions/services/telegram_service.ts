@@ -794,20 +794,18 @@ export interface TelegramEnv {
   DB?: D1Database;
 }
 
-const DEFAULT_OWNER_CHAT_ID = '7791142901';
-
 async function getTelegramCredentials(env: TelegramEnv): Promise<{ botToken: string; chatId: string }> {
   let botToken = (env.TELEGRAM_BOT_TOKEN || '').trim();
-  let chatId = (env.TELEGRAM_CHAT_ID || '').trim() || DEFAULT_OWNER_CHAT_ID;
+  let chatId = (env.TELEGRAM_CHAT_ID || '').trim();
 
-  if (!botToken && env.DB) {
+  if ((!botToken || !chatId) && env.DB) {
     try {
       const stmt = env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_news_schedule_config_v1' LIMIT 1");
       const row: any = await stmt.first();
       if (row?.value) {
         const cfg = typeof row.value === 'string' ? JSON.parse(row.value) : row.value;
-        if (cfg?.telegramBotToken) botToken = String(cfg.telegramBotToken).trim();
-        if (cfg?.telegramChatId) chatId = String(cfg.telegramChatId).trim() || chatId;
+        if (!botToken && cfg?.telegramBotToken) botToken = String(cfg.telegramBotToken).trim();
+        if (!chatId && cfg?.telegramChatId) chatId = String(cfg.telegramChatId).trim();
       }
     } catch (e: any) {
       console.warn('[TelegramService] Cannot load config from D1:', e?.message);
@@ -817,11 +815,17 @@ async function getTelegramCredentials(env: TelegramEnv): Promise<{ botToken: str
   return { botToken, chatId };
 }
 
-export async function sendTelegramMessage(env: TelegramEnv, message: string): Promise<boolean> {
+export async function sendTelegramMessageDetailed(
+  env: TelegramEnv,
+  message: string
+): Promise<{ ok: boolean; unconfigured?: boolean; error?: string }> {
   try {
     const { botToken, chatId } = await getTelegramCredentials(env);
     if (!botToken || !chatId) {
-      return false;
+      const missing = [!botToken ? 'TELEGRAM_BOT_TOKEN' : '', !chatId ? 'TELEGRAM_CHAT_ID' : '']
+        .filter(Boolean)
+        .join(', ');
+      return { ok: false, unconfigured: true, error: `Missing ${missing}` };
     }
 
     const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
@@ -835,11 +839,19 @@ export async function sendTelegramMessage(env: TelegramEnv, message: string): Pr
       }),
     });
 
-    return res.ok;
+    if (!res.ok) {
+      return { ok: false, error: `HTTP ${res.status}` };
+    }
+    return { ok: true };
   } catch (err: any) {
     console.warn('[TelegramService] Failed to send telegram message:', err?.message);
-    return false;
+    return { ok: false, error: err?.message || 'Telegram request failed' };
   }
+}
+
+export async function sendTelegramMessage(env: TelegramEnv, message: string): Promise<boolean> {
+  const res = await sendTelegramMessageDetailed(env, message);
+  return res.ok;
 }
 
 export async function sendOutOfStockAlert(

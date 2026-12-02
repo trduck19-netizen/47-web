@@ -916,7 +916,7 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
                             setModeratingMsgId(msg.id);
                             setModerateReason('');
                           }}
-                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center gap-0.5 text-rose-500 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer transition"
+                          className="opacity-50 group-hover:opacity-100 focus:opacity-100 inline-flex items-center gap-0.5 text-rose-500 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer transition"
                           title={t('messaging.moderateHideBtn')}
                           aria-label={t('messaging.moderateHideBtn')}
                         >

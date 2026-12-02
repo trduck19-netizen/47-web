@@ -7,6 +7,28 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-12-02]
 
+### 527. Vá Kiểm Duyệt AI Tầng 1 Cho Gian Hàng `ACTIVE` (Tạo & Sửa), Mở Rộng Từ Khóa Facebook/FB/Messenger, Thay Hộp Thoại Xóa Trong App (`SellerCenterView`), Gỡ Chat ID Hardcode (`telegram_service.ts`) & Mặc Định Lọc "Tất Cả" Trong Duyệt Sản Phẩm Admin (02/12/2026)
+- **Bối cảnh & Nguyên nhân gốc rễ (Root Cause — từ kiểm chứng Koda sau bản `83b7337`)**:
+  1. `functions/api/seller/products/index.ts` chỉ gọi `evaluateSellerProductWithAi` khi `initialStatus === 'PENDING_REVIEW'`, trong khi shop `ACTIVE` nhận thẳng `initialStatus = 'APPROVED'` — khiến sản phẩm chứa từ khóa Telegram/Zalo hoặc lừa đảo của shop `ACTIVE` lên thẳng Flash Sale mà không qua Rule Engine và không ghi vào `ai_automation_logs`; `PUT /api/seller/products/:id` cũng chưa chạy Tầng 1.
+  2. Regex `OFF_PLATFORM_LURE` trong `gemini_ai_service.ts` mới có Telegram/Zalo, thiếu `facebook`/`fb`/`messenger`/`m.me/`.
+  3. Nút **Xóa** sản phẩm trong `SellerCenterView.tsx` dùng `window.confirm(...)` — trình duyệt/tác nhân tự động tự hủy hộp thoại native (`false`), gây triệu chứng bấm không phản hồi.
+  4. `SellerModerationModule.tsx` đặt mặc định `productStatusFilter = 'PENDING_REVIEW'` và hiển thị `Tất cả (${products.length})`, làm tab Sản Phẩm luôn hiện `Tất cả (0)` khi sàn chỉ có sản phẩm `APPROVED`.
+  5. `functions/services/telegram_service.ts` chứa `DEFAULT_OWNER_CHAT_ID` hardcode và trả `false` lặng lẽ khi thiếu bot token/chat ID.
+- **Giải pháp áp dụng (Solution)**:
+  1. *Tầng 1 Rule Engine đồng bộ cho mọi shop `ACTIVE` & `TRIAL` (`gemini_ai_service.ts`, `seller/products/index.ts`, `[id].ts`, `SellerProductEditorModal.tsx`, `SellerCenterView.tsx`)*:
+     - Bổ sung `facebook`, `fb`, `messenger`, `m.me/`, `fb.com/`, `\btelegram\b`, `\bzalo\b` vào `OFF_PLATFORM_LURE`.
+     - Chạy `runDeterministicProductRules` đồng bộ ngay trong cả `POST` và `PUT /api/seller/products`: nếu vi phạm -> ép `status = 'REJECTED'`, lưu `reject_reason`, vô hiệu hóa link affiliate và ghi log ngay vào `ai_automation_logs` (`model = 'rule_engine'`) + `admin_audit_logs` kể cả khi chưa gắn `GEMINI_API_KEY`.
+     - Với sản phẩm sạch: shop `ACTIVE` tiếp tục duyệt nhanh `APPROVED` ngay (Tầng 2 Gemini không chạy giữ tay); shop `TRIAL` (hoặc sản phẩm `REJECTED` được sửa sạch lại) vào `PENDING_REVIEW` và chạy Tầng 2 Gemini qua `waitUntil`.
+  2. *Hộp thoại xác nhận Xóa trong ứng dụng (`SellerCenterView.tsx`, `vi.json`, `en.json`)*: Thay `window.confirm` bằng modal `pendingDeleteProduct` song ngữ VI/EN và hiển thị `reject_reason` ngay dưới badge `Từ Chối`.
+  3. *Sửa bộ lọc & đếm trạng thái Duyệt Sản Phẩm Admin (`functions/api/admin/seller-products/index.ts`, `SellerModerationModule.tsx`)*: API trả kèm `counts` (`total`, `pending_review`, `approved`, `rejected`) + sắp xếp `PENDING_REVIEW` lên đầu; UI mặc định lọc `''` (Tất cả) để hiện toàn bộ sản phẩm thật ngay khi mở tab.
+  4. *Gỡ `DEFAULT_OWNER_CHAT_ID` & minh bạch trạng thái Telegram (`telegram_service.ts`, `gemini_ai_service.ts`)*: Loại bỏ hoàn toàn chat ID cá nhân hardcode, chỉ đọc `env.TELEGRAM_CHAT_ID` hoặc D1; `sendTelegramMessageDetailed` trả lý do `TG_UNCONFIGURED`/`TG_FAILED` ghi trực tiếp vào log leo thang `CSKH`.
+- **Kiểm chứng cục bộ (Verification)**:
+  - `npm run test:ai-dot2` (`docs/test_ai_dot2_02_12.log`): **`29/29 checks passed`**.
+  - `npm run test:momo-p1` (`docs/test_momo_p1_02_12.log`): **`55/55 checks passed`**.
+  - `npm run check:i18n` (`docs/check_i18n_02_12.log`): **`48/48` file PASS, `0` chuỗi cứng**; `npm run check:rule10` (`docs/check_rule10_02_12.log`): **`TOTAL_VIOLATIONS=0`**.
+  - `npx tsc --noEmit` (`docs/tsc_check_02_12.log`): **`0` lỗi mới** trên các file đã sửa.
+  - Xác nhận Migration `0068_ai_automation_v1` (`docs/d1_migration_verify.log`): **`68/68` migrations** (`executed_at: 2026-12-02 14:04:50`), bảng `ai_automation_logs` có 13 cột & 3 index trên D1 production.
+
 ### 526. Triển Khai Đợt 2 — Hệ Thống AI CSKH 24/7 (Kèm Copilot & Leo Thang Telegram) & AI Tự Duyệt Sản Phẩm Gian Hàng 2 Tầng (`GEMINI_API_KEY` + Rule Engine) (02/12/2026)
 - **Bối cảnh & Yêu cầu**:
   - Hiện thực hóa kế hoạch Đợt 2 tự động hóa Admin giảm thao tác thủ công: (1) AI CSKH tự động trả lời hội thoại `BUYER_ADMIN` / `SELLER_ADMIN` dựa trên ngữ cảnh đơn hàng/ví D1 thật, có Copilot gợi ý trong `MessagesModule` và chuyển Admin + báo Telegram khi độ tin cậy thấp hoặc dính hoàn tiền/tranh chấp; (2) AI Tự Duyệt Sản Phẩm 2 tầng (Rule Engine chặn từ khóa lừa đảo/lôi kéo ngoài sàn + Gemini JSON Risk Scoring) tự động `APPROVED` / `REJECTED` hoặc giữ `PENDING_REVIEW`, kèm trang cấu hình & nhật ký AI trong `SellerModerationModule`.

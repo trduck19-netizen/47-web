@@ -52,7 +52,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       binds.push(statusFilter);
     }
 
-    query += ` ORDER BY sp.created_at DESC LIMIT ? OFFSET ?`;
+    query += ` ORDER BY CASE sp.status WHEN 'PENDING_REVIEW' THEN 0 WHEN 'REJECTED' THEN 1 ELSE 2 END, sp.created_at DESC LIMIT ? OFFSET ?`;
     binds.push(limit, offset);
 
     const prodsResult = await env.DB.prepare(query).bind(...binds).all<any>();
@@ -63,12 +63,33 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       countQuery += ` AND status = ?`;
       countBinds.push(statusFilter);
     }
-    const countResult = await env.DB.prepare(countQuery).bind(...countBinds).first<{ total: number }>();
+    const [countResult, groupedCountsRes] = await Promise.all([
+      env.DB.prepare(countQuery).bind(...countBinds).first<{ total: number }>(),
+      env.DB
+        .prepare("SELECT status, COUNT(*) as c FROM seller_products WHERE deleted_at IS NULL GROUP BY status")
+        .all<{ status: string; c: number }>()
+        .catch(() => ({ results: [] as Array<{ status: string; c: number }> })),
+    ]);
+
+    const statusCounts = {
+      total: 0,
+      pending_review: 0,
+      approved: 0,
+      rejected: 0,
+    };
+    for (const row of groupedCountsRes?.results || []) {
+      const cnt = Number(row.c || 0);
+      statusCounts.total += cnt;
+      if (row.status === 'PENDING_REVIEW') statusCounts.pending_review += cnt;
+      else if (row.status === 'APPROVED') statusCounts.approved += cnt;
+      else if (row.status === 'REJECTED') statusCounts.rejected += cnt;
+    }
 
     return new Response(
       JSON.stringify({
         success: true,
         products: prodsResult.results || [],
+        counts: statusCounts,
         pagination: {
           page,
           limit,

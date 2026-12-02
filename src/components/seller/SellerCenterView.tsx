@@ -154,6 +154,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [showAddProductModal, setShowAddProductModal] = useState<boolean>(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
+  const [pendingDeleteProduct, setPendingDeleteProduct] = useState<any | null>(null);
   const [productSearch, setProductSearch] = useState<string>('');
   const [productStatusFilter, setProductStatusFilter] = useState<'ALL' | 'SELLING' | 'PAUSED' | 'OUT_OF_STOCK'>('ALL');
   const [productCollectionFilter, setProductCollectionFilter] = useState<string>('');
@@ -705,11 +706,15 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   };
 
   // Handle Soft-Delete Product (#71c: DELETE /api/seller/products/:id)
-  const handleDeleteProduct = async (product: any) => {
+  const handleDeleteProduct = (product: any) => {
     if (!product?.id) return;
-    if (!window.confirm(t('sellerCenter.confirmDeleteProduct', { name: product.name }))) {
-      return;
-    }
+    setErrorMsg('');
+    setPendingDeleteProduct(product);
+  };
+
+  const confirmDeleteProduct = async () => {
+    const product = pendingDeleteProduct;
+    if (!product?.id) return;
     setDeletingProductId(product.id);
     setErrorMsg('');
     try {
@@ -719,12 +724,13 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
+        setPendingDeleteProduct(null);
         setSuccessMsg(t('sellerCenter.deleteProductSuccess'));
         if (selectedProductId === product.id) {
           setSelectedProductId('');
         }
         fetchProducts();
-        fetchSellerInfo();
+        fetchSellerInfo(true);
       } else {
         setErrorMsg(
           isEn
@@ -1934,6 +1940,14 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                             }`}>
                               {p.status === 'APPROVED' ? (isEn ? 'Approved' : 'Đã Duyệt') : p.status === 'PENDING_REVIEW' ? (isEn ? 'Pending' : 'Chờ Duyệt') : (isEn ? 'Rejected' : 'Từ Chối')}
                             </span>
+                            {p.status === 'REJECTED' && p.reject_reason && (
+                              <span
+                                className="text-[10px] text-destructive max-w-[140px] truncate"
+                                title={p.reject_reason}
+                              >
+                                {p.reject_reason}
+                              </span>
+                            )}
                             {isPaused && (
                               <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-500/15 text-slate-500">
                                 {t('sellerProductEditor.pausedBadge')}
@@ -3085,12 +3099,74 @@ const data = await res.json();`}
           setShowAddProductModal(false);
           setEditingProduct(null);
         }}
-        onSaved={(msg) => {
-          setSuccessMsg(msg);
+        onSaved={(msg, savedStatus) => {
+          if (savedStatus === 'REJECTED') {
+            setSuccessMsg('');
+            setErrorMsg(msg);
+          } else {
+            setErrorMsg('');
+            setSuccessMsg(msg);
+          }
           fetchProducts();
-          fetchSellerInfo();
+          fetchSellerInfo(true);
         }}
       />
+
+      {/* Modal: Xác Nhận Xóa Sản Phẩm (In-app Dialog thay cho window.confirm) */}
+      {pendingDeleteProduct && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="seller-delete-product-title"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="bg-card border border-destructive/40 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 id="seller-delete-product-title" className="text-base font-bold text-destructive flex items-center gap-2">
+                <Trash2 className="w-5 h-5 shrink-0" />
+                <span>{t('sellerCenter.deleteProductTitle')}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPendingDeleteProduct(null)}
+                disabled={deletingProductId === pendingDeleteProduct.id}
+                className="p-1 rounded-lg hover:bg-muted text-muted-foreground cursor-pointer"
+                aria-label={t('common.close')}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-foreground leading-relaxed bg-muted/50 p-3.5 rounded-xl border border-border">
+              {t('sellerCenter.confirmDeleteProduct', { name: pendingDeleteProduct.name || '' })}
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteProduct(null)}
+                disabled={deletingProductId === pendingDeleteProduct.id}
+                className="px-4 py-2 rounded-xl border border-border hover:bg-muted text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {t('sellerCenter.cancelDeleteProductBtn')}
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteProduct}
+                disabled={deletingProductId === pendingDeleteProduct.id}
+                className="px-4 py-2 rounded-xl bg-destructive text-white text-xs font-bold shadow-sm hover:opacity-90 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>
+                  {deletingProductId === pendingDeleteProduct.id
+                    ? t('common.loading')
+                    : t('sellerCenter.confirmDeleteProductAction')}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal: Cập Nhật Mã Vận Đơn / Bàn Giao Dịch Vụ Thủ Công */}
       {fulfillingOrder && (

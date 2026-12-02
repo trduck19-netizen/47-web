@@ -4,7 +4,7 @@ import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { syncAffiliatePriceAndStock } from '../../../services/seller_affiliate_service';
 import { bumpCatalogEpoch } from '../../../services/cache_service';
 import { validateProductBillingConfig } from '../../../services/billing_service';
-import { evaluateSellerProductWithAi } from '../../../services/gemini_ai_service';
+import { evaluateSellerProductWithAi, recordDeterministicRejectIfNeeded, runDeterministicProductRules } from '../../../services/gemini_ai_service';
 import {
   getSellerIndustryById,
   parseSafeJsonArray,
@@ -254,6 +254,25 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const effectiveName = body.name?.trim() || product.name;
+    const effectiveDescription = body.description !== undefined ? body.description?.trim() : product.description;
+    const editRuleOutcome = runDeterministicProductRules({
+      name: effectiveName,
+      description: effectiveDescription,
+      priceCore: newPrice,
+      productType: resolvedProductType,
+    });
+    let nextRejectReason: string | null = product.reject_reason ?? null;
+    if (editRuleOutcome.hardReject) {
+      newStatus = 'REJECTED';
+      nextRejectReason = `${editRuleOutcome.reasonVi || 'Vi phạm chính sách kiểm duyệt nội dung sàn.'} (${editRuleOutcome.reasonEn || 'Violated marketplace listing policy.'})`;
+    } else if (product.status === 'REJECTED') {
+      newStatus = 'PENDING_REVIEW';
+      nextRejectReason = null;
+    } else if (newStatus !== 'REJECTED') {
+      nextRejectReason = null;
+    }
+
     await env.DB
       .prepare(`
         UPDATE seller_products
@@ -288,6 +307,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             billing_deposit_core = ?,
             billing_grace_minutes = ?,
             status = ?,
+            reject_reason = ?,
             updated_at = ?
         WHERE id = ?
       `)
@@ -327,6 +347,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         billingCfg.values.billing_deposit_core,
         billingCfg.values.billing_grace_minutes,
         newStatus,
+        nextRejectReason,
         nowIso,
         productId
       )
@@ -414,13 +435,25 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     ) {
       await syncAffiliatePriceAndStock(env.DB, productId, 'STOCK_CHANGE', { newStock: parsedStockQty });
     }
-    if (nextPaused !== Number(product.is_paused || 0)) {
-      await syncAffiliatePriceAndStock(env.DB, productId, 'STATUS_CHANGE', { isDisabled: nextPaused === 1 });
+    if (newStatus === 'REJECTED' || nextPaused !== Number(product.is_paused || 0)) {
+      await syncAffiliatePriceAndStock(env.DB, productId, 'STATUS_CHANGE', {
+        isDisabled: newStatus === 'REJECTED' || nextPaused === 1,
+      });
     }
 
     await bumpCatalogEpoch(env.DB).catch(() => {});
 
-    if (newStatus === 'PENDING_REVIEW') {
+    if (editRuleOutcome.hardReject) {
+      await recordDeterministicRejectIfNeeded({
+        db: env.DB,
+        productId,
+        sellerId,
+        name: effectiveName,
+        description: effectiveDescription,
+        priceCore: newPrice,
+        productType: resolvedProductType,
+      }).catch((e) => console.warn('[SellerProducts Edit Rule Engine Log warning]', e?.message));
+    } else if (newStatus === 'PENDING_REVIEW') {
       const aiTask = evaluateSellerProductWithAi({
         env: env as any,
         productId,
@@ -434,8 +467,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã lưu cập nhật sản phẩm thành công!',
+        message:
+          newStatus === 'REJECTED'
+            ? `Cập nhật đã bị hệ thống AI Rule Engine từ chối: ${editRuleOutcome.reasonVi || 'Vi phạm chính sách kiểm duyệt.'}`
+            : 'Đã lưu cập nhật sản phẩm thành công!',
         status: newStatus,
+        reject_reason: nextRejectReason,
+        ai_rule_flags: editRuleOutcome.flags,
         ...(parsedStockQty !== undefined ? { stock_quantity: parsedStockQty } : {}),
       }),
       { status: 200, headers: CORS_HEADERS }

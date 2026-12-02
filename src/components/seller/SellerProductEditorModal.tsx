@@ -31,7 +31,7 @@ interface SellerProductEditorModalProps {
   shopCategories: string[];
   getHeaders: () => Record<string, string>;
   onClose: () => void;
-  onSaved: (message: string) => void;
+  onSaved: (message: string, savedStatus?: string) => void;
 }
 
 type FulfillmentModeUi = 'SHIPPING' | 'AUTO_VAULT' | 'MANUAL_SERVICE' | 'WEBHOOK';
@@ -318,7 +318,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       const data: any = await res.json().catch(() => ({}));
 
       if (res.ok && data?.success) {
-        onSaved(data.message || t('sellerProductEditor.saveSuccess'));
+        onSaved(data.message || t('sellerProductEditor.saveSuccess'), data.status || data.product?.status);
         onClose();
       } else {
         setErrorMsg(data?.error || t('sellerProductEditor.saveFailed'));
