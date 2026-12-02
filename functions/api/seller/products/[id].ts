@@ -4,6 +4,7 @@ import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { syncAffiliatePriceAndStock } from '../../../services/seller_affiliate_service';
 import { bumpCatalogEpoch } from '../../../services/cache_service';
 import { validateProductBillingConfig } from '../../../services/billing_service';
+import { evaluateSellerProductWithAi } from '../../../services/gemini_ai_service';
 import {
   getSellerIndustryById,
   parseSafeJsonArray,
@@ -418,6 +419,17 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
 
     await bumpCatalogEpoch(env.DB).catch(() => {});
+
+    if (newStatus === 'PENDING_REVIEW') {
+      const aiTask = evaluateSellerProductWithAi({
+        env: env as any,
+        productId,
+        applyDecision: true,
+      }).catch((e) => console.warn('[SellerProducts Edit AI Auto-Mod warning]', e?.message));
+      if (typeof (context as any)?.waitUntil === 'function') {
+        (context as any).waitUntil(aiTask);
+      }
+    }
 
     return new Response(
       JSON.stringify({

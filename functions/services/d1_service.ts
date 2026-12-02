@@ -4873,6 +4873,37 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0067_seller_momo_sessions_and_refund_v1 error]', err?.message);
   }
 
+  // Migration 0068: Bảng nhật ký & cấu hình AI Tự Động Hóa (CSKH 24/7 + Tự Duyệt Sản Phẩm - 0068_ai_automation_v1)
+  try {
+    if (!appliedMigSet.has('0068_ai_automation_v1')) {
+      const mig68Stmts = [
+        `CREATE TABLE IF NOT EXISTS ai_automation_logs (
+          id TEXT PRIMARY KEY,
+          module TEXT NOT NULL,
+          target_id TEXT NOT NULL,
+          actor_id TEXT DEFAULT NULL,
+          model TEXT NOT NULL DEFAULT 'rule_engine',
+          score INTEGER NOT NULL DEFAULT 0,
+          decision TEXT NOT NULL,
+          escalated INTEGER NOT NULL DEFAULT 0,
+          summary_vi TEXT DEFAULT NULL,
+          summary_en TEXT DEFAULT NULL,
+          policy_flags TEXT DEFAULT NULL,
+          latency_ms INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        'CREATE INDEX IF NOT EXISTS idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);',
+        'CREATE INDEX IF NOT EXISTS idx_ai_logs_target ON ai_automation_logs(target_id, created_at DESC);',
+      ];
+      for (const sql of mig68Stmts) {
+        await db.prepare(sql).run().catch(() => {});
+      }
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0068_ai_automation_v1');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0068_ai_automation_v1 error]', err?.message);
+  }
+
   if (
     appliedMigSet.has('core_subschemas_v1') &&
     appliedMigSet.has('0054_seller_storefront_branding_v1') &&

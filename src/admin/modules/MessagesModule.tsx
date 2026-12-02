@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bot,
   Loader2,
   Lock,
   MessageSquare,
@@ -9,6 +10,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Store,
   User,
 } from 'lucide-react';
@@ -98,6 +100,14 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
   const [showPermsPopover, setShowPermsPopover] = useState<boolean>(false);
   const permsWrapRef = useRef<HTMLDivElement>(null);
 
+  // AI CSKH 24/7 & Copilot State
+  const [aiCskhEnabled, setAiCskhEnabled] = useState<boolean>(true);
+  const [aiMinConfidence, setAiMinConfidence] = useState<number>(75);
+  const [geminiConfigured, setGeminiConfigured] = useState<boolean>(false);
+  const [savingAiConfig, setSavingAiConfig] = useState<boolean>(false);
+  const [draftingAi, setDraftingAi] = useState<boolean>(false);
+  const [externalDraft, setExternalDraft] = useState<{ nonce: number; text: string } | null>(null);
+
   useEffect(() => {
     if (!showPermsPopover) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -134,6 +144,79 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
   useEffect(() => {
     fetchOversightSetting();
   }, [fetchOversightSetting]);
+
+  const fetchAiConfig = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/ai/config', {
+        method: 'GET',
+        headers: getAdminHeaders(),
+        cache: 'no-store',
+      });
+      const data: any = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        setGeminiConfigured(Boolean(data.gemini_configured));
+        if (data.config) {
+          setAiCskhEnabled(Boolean(data.config.ai_cskh_enabled));
+          setAiMinConfidence(Number(data.config.cskh_min_confidence ?? 75));
+        }
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    fetchAiConfig();
+  }, [fetchAiConfig]);
+
+  const handleToggleAiCskh = async (patch: { ai_cskh_enabled?: boolean; cskh_min_confidence?: number }) => {
+    if (savingAiConfig) return;
+    setSavingAiConfig(true);
+    try {
+      const res = await fetch('/api/admin/ai/config', {
+        method: 'PUT',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(patch),
+      });
+      const data: any = await res.json().catch(() => null);
+      if (res.ok && data?.success && data.config) {
+        setAiCskhEnabled(Boolean(data.config.ai_cskh_enabled));
+        setAiMinConfidence(Number(data.config.cskh_min_confidence ?? 75));
+        onShowToast?.('success', t('aiAutomation.configSaved'));
+      } else {
+        onShowToast?.('error', data?.error || t('aiAutomation.configSaveError'));
+      }
+    } catch {
+      onShowToast?.('error', t('aiAutomation.configSaveError'));
+    } finally {
+      setSavingAiConfig(false);
+    }
+  };
+
+  const handleRequestAiDraft = async () => {
+    if (!activeConv || draftingAi) return;
+    setDraftingAi(true);
+    try {
+      const res = await fetch(`/api/admin/messages/${encodeURIComponent(activeConv.id)}/ai-draft`, {
+        method: 'POST',
+        headers: getAdminHeaders(),
+      });
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data?.success || !data.reply) {
+        onShowToast?.('error', data?.error || t('aiAutomation.cskhDraftError'));
+        return;
+      }
+      setExternalDraft({ nonce: Date.now(), text: String(data.reply) });
+      onShowToast?.(
+        data.gemini_configured ? 'success' : 'info',
+        data.gemini_configured
+          ? t('aiAutomation.cskhDraftReady', { score: Number(data.confidence || 0), intent: String(data.intent || 'OTHER') })
+          : t('aiAutomation.cskhDraftFallback')
+      );
+    } catch {
+      onShowToast?.('error', t('aiAutomation.cskhDraftError'));
+    } finally {
+      setDraftingAi(false);
+    }
+  };
 
   const fetchConversations = useCallback(async () => {
     setLoadingList(true);
@@ -420,6 +503,50 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
         </div>
       </div>
 
+      {/* Slim AI CSKH 24/7 Control Bar — Rule 9 & Rule 12 */}
+      <div className="px-3.5 py-1.5 rounded-xl bg-violet-50/80 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800/60 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <Bot className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+          <span className="font-bold text-violet-900 dark:text-violet-200">{t('aiAutomation.cskhBarTitle')}</span>
+          <span
+            title={geminiConfigured ? t('aiAutomation.keyConfigured') : t('aiAutomation.keyMissingHint')}
+            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+              geminiConfigured
+                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                : 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30'
+            }`}
+          >
+            {geminiConfigured ? t('aiAutomation.keyConfigured') : t('aiAutomation.keyMissing')}
+          </span>
+        </div>
+        <div className="flex items-center gap-3 shrink-0">
+          <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+            <input
+              type="checkbox"
+              checked={aiCskhEnabled}
+              disabled={savingAiConfig}
+              onChange={(e) => handleToggleAiCskh({ ai_cskh_enabled: e.target.checked })}
+              className="h-3.5 w-3.5 rounded accent-violet-600 cursor-pointer"
+            />
+            <span>{t('aiAutomation.cskhAutoToggle')}</span>
+          </label>
+          <div className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300">
+            <span>{t('aiAutomation.cskhConfidenceLabel')}</span>
+            <select
+              value={aiMinConfidence}
+              disabled={savingAiConfig}
+              onChange={(e) => handleToggleAiCskh({ cskh_min_confidence: Number(e.target.value) })}
+              className="px-1.5 py-0.5 rounded-lg border border-violet-300 dark:border-violet-700 bg-white dark:bg-slate-900 text-[11px] font-bold"
+            >
+              <option value={65}>65%</option>
+              <option value={75}>75%</option>
+              <option value={85}>85%</option>
+              <option value={90}>90%</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
       {/* Slim Owner Oversight Active Banner */}
       {oversightConfig.enabled && capabilities.canViewAllBuyerSeller && (
         <div className="px-3.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 flex items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200 shrink-0">
@@ -676,6 +803,21 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
             showContextToggle={Boolean(activeConv)}
             contextPanelOpen={showContextPanel}
             onToggleContextPanel={() => setShowContextPanel((v) => !v)}
+            externalDraft={externalDraft}
+            composerExtraActions={
+              activeConv && !effectiveThreadReadOnly ? (
+                <button
+                  type="button"
+                  onClick={handleRequestAiDraft}
+                  disabled={draftingAi}
+                  title={t('aiAutomation.cskhDraftBtn')}
+                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-violet-50 hover:bg-violet-100 dark:bg-violet-500/15 dark:hover:bg-violet-500/25 border border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-violet-300 text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0 transition"
+                >
+                  {draftingAi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  <span className="hidden xl:inline">{draftingAi ? t('aiAutomation.cskhDraftLoading') : t('aiAutomation.cskhDraftBtn')}</span>
+                </button>
+              ) : undefined
+            }
           />
         </div>
 

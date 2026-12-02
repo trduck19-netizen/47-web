@@ -7,6 +7,24 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-12-02]
 
+### 526. Triển Khai Đợt 2 — Hệ Thống AI CSKH 24/7 (Kèm Copilot & Leo Thang Telegram) & AI Tự Duyệt Sản Phẩm Gian Hàng 2 Tầng (`GEMINI_API_KEY` + Rule Engine) (02/12/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Hiện thực hóa kế hoạch Đợt 2 tự động hóa Admin giảm thao tác thủ công: (1) AI CSKH tự động trả lời hội thoại `BUYER_ADMIN` / `SELLER_ADMIN` dựa trên ngữ cảnh đơn hàng/ví D1 thật, có Copilot gợi ý trong `MessagesModule` và chuyển Admin + báo Telegram khi độ tin cậy thấp hoặc dính hoàn tiền/tranh chấp; (2) AI Tự Duyệt Sản Phẩm 2 tầng (Rule Engine chặn từ khóa lừa đảo/lôi kéo ngoài sàn + Gemini JSON Risk Scoring) tự động `APPROVED` / `REJECTED` hoặc giữ `PENDING_REVIEW`, kèm trang cấu hình & nhật ký AI trong `SellerModerationModule`.
+- **Giải pháp áp dụng (Solution)**:
+  1. *Hạ tầng AI & CSDL (`functions/services/gemini_ai_service.ts`, `functions/services/d1_service.ts`, `scripts/verify-and-apply-d1-migrations.mjs`)*:
+     - Đăng ký Migration `0068_ai_automation_v1` tạo bảng `ai_automation_logs` và cấu hình runtime `wcg_ai_automation_config_v1` (`system_settings`).
+     - Bọc lời gọi Gemini `generateContent` (`GEMINI_MODEL` mặc định `gemini-2.5-flash` -> fallback `gemini-2.0-flash`, timeout `10s`, `responseMimeType: 'application/json'`), chỉ đọc `GEMINI_API_KEY`/`AI_API_KEY` từ Cloudflare Secrets (`Rule 10`), hoạt động an toàn ở chế độ dự phòng khi chưa gắn secret.
+  2. *AI CSKH 24/7 & Copilot (`functions/api/messages/_router.ts`, `functions/api/admin/messages/[id]/ai-draft.ts`, `src/admin/modules/MessagesModule.tsx`, `src/components/chat/ChatThreadPane.tsx`)*:
+     - Tự động đánh giá tin nhắn khách/shop qua `context.waitUntil` (nhường quyền nếu nhân sự Admin vừa nhắn trong 10 phút gần nhất); auto-reply gắn nhãn `[AI Trợ Lý]` và hạ `admin_unread_count = 0` khi `confidence >= threshold` và không phải ca tranh chấp/hoàn tiền; leo thang qua `sendTelegramMessage` khi cần người duyệt.
+     - Bổ sung thanh bật/tắt AI CSKH & nút **"AI Soạn Trả Lời"** trong `MessagesModule` (chuẩn `Rule 12` VI/EN).
+  3. *AI Tự Duyệt Sản Phẩm & Phân Quyền (`functions/api/seller/products/*`, `functions/api/admin/seller-products/*`, `functions/api/admin/ai/*`, `functions/_worker.ts`, `SellerModerationModule.tsx`, `mission_service.ts`, `ApiKeysModule.tsx`)*:
+     - Tự chấm sản phẩm khi rơi vào `PENDING_REVIEW` cùng 2 endpoint Admin: `POST /api/admin/seller-products/:id/ai-review` và `POST /api/admin/seller-products/ai-scan-pending`.
+     - Bổ sung card AI Tự Duyệt, nút `AI Chấm` từng dòng, nút `AI Quét Hàng Chờ` và bảng `Nhật Ký Quyết Định AI` chuẩn `Rule 9` (`table-fixed w-full`); đăng ký scope `AI_AUTOMATION_MANAGE` chuẩn `Rule 8`.
+- **Kiểm chứng cục bộ (Verification)**:
+  - `npm run test:ai-dot2` (`docs/test_ai_dot2_02_12.log`): **`21/21 checks passed`** (mock Gemini + unconfigured key fallback + Rule 8/9/10/12 checks).
+  - `npm run check:i18n` (`docs/check_i18n_02_12.log`): **`48/48` file PASS, `0` chuỗi cứng**; `npm run check:rule10` (`docs/check_rule10_02_12.log`): **`TOTAL_VIOLATIONS=0`**.
+  - `npx tsc --noEmit` (`docs/tsc_check_success.log`): **`TS=1640`** baseline (`0` lỗi mới).
+
 ### 525. Sửa Endpoint Đặt Lại Mật Khẩu Admin (`405`), Xóa Nút Nạp Ví Giả & Vá Thanh Toán Ví Core Gian Hàng (`ProductCheckoutModal`), Hợp Nhất `seller_orders` Vào "Đơn Hàng Code" (`sync.ts`/`OrdersModule`), & Chẩn Đoán Upstream `HTTP 403` MoMo Sandbox (02/12/2026)
 - **Bối cảnh & Yêu cầu**:
   - Sau kiểm thử thực tế bản `c11a968`, phát hiện 4 vấn đề cần xử lý trước khi nghiệm thu E2E: (1) `POST /api/admin/members/:id/reset-password` trả `405 Method not allowed`; (2) nút `sandboxTopupBtn` (`"🧪 [Thử Nghiệm Sandbox] Nạp Nhanh 1.000.000₫ Vào Ví Test"`) chỉ cộng tiền ảo trên `localStorage` trong khi D1 vẫn là `0 Core`, và bấm Mua Ngay trên sản phẩm gian hàng (`sprod_*`) gọi nhầm `/api/orders/create` gây lỗi sai `"Sản phẩm không tồn tại hoặc đã ngừng kinh doanh."`; (3) tab Admin "Đơn Hàng Code" (`OrdersModule.tsx`) hiển thị `0` đơn dù DB đã có đơn `CGM-P-*` chờ thanh toán; (4) `gateway-init` MoMo `test-payment.momo.vn` từ Cloudflare Edge trả về HTML `HTTP 403` nhưng chưa ghi nhận chi tiết upstream server/body.

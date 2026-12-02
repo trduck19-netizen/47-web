@@ -117,6 +117,7 @@ export type ApiKeyScope =
   | 'ADMIN_SELLER_VOUCHERS_MANAGE'
   | 'MESSAGES_MANAGE'
   | 'MESSAGES_OVERSIGHT'
+  | 'AI_AUTOMATION_MANAGE'
   | 'SYNC_FULL' 
   | 'API_KEYS_FULL'
   | 'HISTORY_FULL'
@@ -136,6 +137,17 @@ export interface ScopeOption {
 }
 
 export const ALL_API_SCOPES: ScopeOption[] = [
+  {
+    id: 'AI_AUTOMATION_MANAGE',
+    name: 'AI Tự Động Hóa (CSKH 24/7 & Tự Duyệt Sản Phẩm Gemini)',
+    category: 'Sàn TMĐT',
+    description: 'Cấu hình AI CSKH 24/7, gọi AI soạn nháp trả lời (/api/admin/messages/:id/ai-draft), chạy AI tự duyệt sản phẩm (/api/admin/seller-products/:id/ai-review, /ai-scan-pending), và xem nhật ký quyết định (/api/admin/ai/*).',
+    color: 'violet',
+    badgeBg: 'bg-violet-500/10',
+    badgeText: 'text-violet-500',
+    badgeBorder: 'border-violet-500/20',
+    icon: Sparkles,
+  },
   {
     id: 'MESSAGES_OVERSIGHT',
     name: 'Giám Sát Tin Nhắn Toàn Sàn (Chủ Web Oversight)',

@@ -1,0 +1,24 @@
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+PASS | epoch_excluded_for_chat_routes | actual=true | expected=true
+PASS | rule8_messages_manage_and_oversight_scopes_registered | actual=true | expected=true
+PASS | buyer_unread_summary_200_no_store | actual=true | expected=true
+PASS | anti_self_chat_rejected_400 | actual=true | expected=true
+PASS | open_conv_server_uuid_and_no_duplicate | actual=true | expected=true
+PASS | send_msg_uses_server_identity_and_d1_product_card | actual=true | expected=true
+PASS | idempotent_client_msg_id_deduplicated | actual=true | expected=true
+PASS | concurrent_2_msgs_last_id_and_120_preview_and_unread_map | actual=true | expected=true
+PASS | idor_and_seller_subrole_rbac_enforced | actual=true | expected=true
+PASS | delta_after_id_and_mark_read_resets_only_caller_unread | actual=true | expected=true
+PASS | conversation_context_returns_orders_products_and_enforces_idor | actual=true | expected=true
+PASS | admin_channels_unread_map_and_scope_guard | actual=true | expected=true
+PASS | admin_dispute_audit_read_only_rules | actual=true | expected=true
+PASS | block_enforced_by_buyer_and_admin | actual=true | expected=true
+PASS | room_rate_limit_11th_returns_429_with_retry_after | actual=true | expected=true
+PASS | message_rate_limit_21st_returns_429_with_retry_after | actual=true | expected=true
+PASS | oversight_default_off_and_super_admin_only_toggle | actual=true | expected=true
+PASS | oversight_super_admin_controls_view_block_unblock_moderate_no_write | actual=true | expected=true
+PASS | oversight_custom_admin_perms_disable_and_security_audit_logs | actual=true | expected=true
+PASS | product_card_metadata_seller_slug_and_api_fallback_resolver | actual=true | expected=true
+PASS | blocker_party_can_unblock_own_lock_while_other_party_and_admin_locks_denied | actual=true | expected=true
+
+Summary: 21/21 PASS

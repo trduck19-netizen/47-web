@@ -1,0 +1,23 @@
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-02T14:03:33.283Z | Base: http://127.0.0.1:8791
+PASS | initialized_isolated_local_sqlite_d1
+PASS | wrangler_pages_dev_ready
+PASS | ssr_messages_vi_en_200
+PASS | ssr_messages_localized_titles
+PASS | register_e2e_buyer
+PASS | register_e2e_seller
+PASS | post_api_seller_201
+PASS | cold_db_unread_summary_200
+PASS | buyer_opens_shop_conversation
+PASS | buyer_sends_message
+PASS | seller_receives_unread_conversation
+PASS | seller_replies_message
+PASS | buyer_fetches_conversation_context_200
+PASS | seller_fetches_conversation_context_200
+PASS | buyer_polls_after_id_receives_reply
+PASS | buyer_marks_conversation_read
+PASS | buyer_unread_summary_reset_to_0
+PASS | buyer_opens_admin_support_chat
+PASS | admin_sees_buyer_support_thread
+PASS | admin_replies_to_buyer_support
+
+Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)

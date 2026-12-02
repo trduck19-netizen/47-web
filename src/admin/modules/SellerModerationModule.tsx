@@ -36,6 +36,9 @@ import {
   AlertTriangle,
   Send,
   Star,
+  Bot,
+  Sparkles,
+  Loader2,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -137,6 +140,17 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     HOLIDAY_BANNER_PRESETS.map((p) => p.id as HolidayBannerPresetId)
   );
   const [savingConfig, setSavingConfig] = useState<boolean>(false);
+
+  // AI Auto Product Moderation State
+  const [aiProductModEnabled, setAiProductModEnabled] = useState<boolean>(true);
+  const [aiApproveScore, setAiApproveScore] = useState<number>(88);
+  const [aiRejectScore, setAiRejectScore] = useState<number>(25);
+  const [aiGeminiConfigured, setAiGeminiConfigured] = useState<boolean>(false);
+  const [savingAiMod, setSavingAiMod] = useState<boolean>(false);
+  const [scanningPendingAi, setScanningPendingAi] = useState<boolean>(false);
+  const [aiReviewingProdId, setAiReviewingProdId] = useState<string | null>(null);
+  const [showAiModLogs, setShowAiModLogs] = useState<boolean>(false);
+  const [aiModLogs, setAiModLogs] = useState<any[]>([]);
 
   const isoToDatetimeLocal = (isoStr: string): string => {
     if (!isoStr) return '';
@@ -315,7 +329,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
 
   useEffect(() => {
     if (activeTab === 'sellers') fetchSellers();
-    else if (activeTab === 'products') fetchProducts();
+    else if (activeTab === 'products') {
+      fetchProducts();
+      fetchAiModData();
+    }
     else if (activeTab === 'ratings') fetchRatings();
     else if (activeTab === 'disputes') fetchDisputes();
     else if (activeTab === 'ledger') fetchFinance();
@@ -527,6 +544,120 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       }
     } catch {
       showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+    }
+  };
+
+  const fetchAiModData = async () => {
+    try {
+      const [cfgRes, logsRes] = await Promise.all([
+        fetch('/api/admin/ai/config', { headers: getAdminHeaders(), cache: 'no-store' }),
+        fetch('/api/admin/ai/logs?module=PRODUCT_MOD&limit=25', { headers: getAdminHeaders(), cache: 'no-store' }),
+      ]);
+      const cfgData = await cfgRes.json().catch(() => null);
+      if (cfgRes.ok && cfgData?.success) {
+        setAiGeminiConfigured(Boolean(cfgData.gemini_configured));
+        if (cfgData.config) {
+          setAiProductModEnabled(Boolean(cfgData.config.ai_product_mod_enabled));
+          setAiApproveScore(Number(cfgData.config.product_auto_approve_score ?? 88));
+          setAiRejectScore(Number(cfgData.config.product_auto_reject_score ?? 25));
+        }
+      }
+      const logsData = await logsRes.json().catch(() => null);
+      if (logsRes.ok && logsData?.success && Array.isArray(logsData.logs)) {
+        setAiModLogs(logsData.logs);
+      }
+    } catch {}
+  };
+
+  const handleUpdateAiModConfig = async (patch: {
+    ai_product_mod_enabled?: boolean;
+    product_auto_approve_score?: number;
+    product_auto_reject_score?: number;
+  }) => {
+    setSavingAiMod(true);
+    try {
+      const res = await fetch('/api/admin/ai/config', {
+        method: 'PUT',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(patch),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data.config) {
+        setAiProductModEnabled(Boolean(data.config.ai_product_mod_enabled));
+        setAiApproveScore(Number(data.config.product_auto_approve_score ?? 88));
+        setAiRejectScore(Number(data.config.product_auto_reject_score ?? 25));
+        showToast(t('aiAutomation.modCardTitle'), t('aiAutomation.configSaved'), 'success');
+      } else {
+        showToast(t('aiAutomation.modCardTitle'), data?.error || t('aiAutomation.configSaveError'), 'error');
+      }
+    } catch {
+      showToast(t('aiAutomation.modCardTitle'), t('aiAutomation.configSaveError'), 'error');
+    } finally {
+      setSavingAiMod(false);
+    }
+  };
+
+  const handleAiReviewProduct = async (id: string) => {
+    setAiReviewingProdId(id);
+    try {
+      const res = await fetch(`/api/admin/seller-products/${encodeURIComponent(id)}/ai-review`, {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ apply_decision: true }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data.result) {
+        const r = data.result;
+        showToast(
+          t('aiAutomation.modCardTitle'),
+          t('aiAutomation.modRowDone', {
+            score: r.safety_score,
+            status: r.final_status,
+            reason: isEn ? r.reason_en : r.reason_vi,
+          }),
+          r.final_status === 'REJECTED' ? 'error' : 'success'
+        );
+        fetchProducts();
+        fetchAiModData();
+      } else {
+        showToast(t('aiAutomation.modCardTitle'), data?.error || t('aiAutomation.configSaveError'), 'error');
+      }
+    } catch {
+      showToast(t('aiAutomation.modCardTitle'), t('aiAutomation.configSaveError'), 'error');
+    } finally {
+      setAiReviewingProdId(null);
+    }
+  };
+
+  const handleAiScanPendingProducts = async () => {
+    setScanningPendingAi(true);
+    try {
+      const res = await fetch('/api/admin/seller-products/ai-scan-pending', {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ limit: 15 }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        showToast(
+          t('aiAutomation.modCardTitle'),
+          t('aiAutomation.modScanDone', {
+            scanned: Number(data.scanned || 0),
+            approved: Number(data.approved || 0),
+            rejected: Number(data.rejected || 0),
+            manual: Number(data.manual || 0),
+          }),
+          'success'
+        );
+        fetchProducts();
+        fetchAiModData();
+      } else {
+        showToast(t('aiAutomation.modCardTitle'), data?.error || t('aiAutomation.configSaveError'), 'error');
+      }
+    } catch {
+      showToast(t('aiAutomation.modCardTitle'), t('aiAutomation.configSaveError'), 'error');
+    } finally {
+      setScanningPendingAi(false);
     }
   };
 
@@ -1052,6 +1183,109 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       {/* Tab 2: Sản Phẩm (Quy tắc 9: 100% table-fixed w-full) */}
       {activeTab === 'products' && (
         <div className="space-y-3">
+          {/* AI Tự Duyệt Sản Phẩm Control Card */}
+          <div className="p-3 rounded-2xl bg-violet-50/70 dark:bg-violet-950/25 border border-violet-200 dark:border-violet-800/50 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Bot className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+                <span className="font-bold text-xs text-violet-950 dark:text-violet-100">{t('aiAutomation.modCardTitle')}</span>
+                <span
+                  title={aiGeminiConfigured ? t('aiAutomation.keyConfigured') : t('aiAutomation.keyMissingHint')}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                    aiGeminiConfigured
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                      : 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30'
+                  }`}
+                >
+                  {aiGeminiConfigured ? t('aiAutomation.keyConfigured') : t('aiAutomation.keyMissing')}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={aiProductModEnabled}
+                    disabled={savingAiMod}
+                    onChange={(e) => handleUpdateAiModConfig({ ai_product_mod_enabled: e.target.checked })}
+                    className="h-3.5 w-3.5 rounded accent-violet-600 cursor-pointer"
+                  />
+                  <span>{t('aiAutomation.modAutoToggle')}</span>
+                </label>
+
+                <span className="text-[11px] text-muted-foreground font-mono">
+                  {t('aiAutomation.modApproveThreshold')} {aiApproveScore} · {t('aiAutomation.modRejectThreshold')} {aiRejectScore}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={handleAiScanPendingProducts}
+                  disabled={scanningPendingAi}
+                  className="px-2.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {scanningPendingAi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  <span>{scanningPendingAi ? t('aiAutomation.modScanning') : t('aiAutomation.modScanBtn')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !showAiModLogs;
+                    setShowAiModLogs(next);
+                    if (next) fetchAiModData();
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl border border-violet-300 dark:border-violet-700 bg-white dark:bg-card hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span>{t('aiAutomation.modLogsBtn')} ({aiModLogs.length})</span>
+                </button>
+              </div>
+            </div>
+
+            {showAiModLogs && (
+              <div className="bg-card border border-border rounded-xl overflow-hidden">
+                <div className="px-3 py-2 border-b border-border bg-muted/30 text-[11px] font-bold text-foreground">
+                  {t('aiAutomation.modLogsTitle')}
+                </div>
+                <table className="table-fixed w-full text-xs text-left">
+                  <thead className="bg-muted/40 border-b border-border text-[10px] uppercase text-muted-foreground font-bold">
+                    <tr>
+                      <th style={{ width: '14%' }} className="p-2">{t('aiAutomation.colModule')}</th>
+                      <th style={{ width: '20%' }} className="p-2">{t('aiAutomation.colTarget')}</th>
+                      <th style={{ width: '18%' }} className="p-2">{t('aiAutomation.colDecision')}</th>
+                      <th style={{ width: '32%' }} className="p-2">{t('aiAutomation.colSummary')}</th>
+                      <th style={{ width: '16%' }} className="p-2 text-right">{t('aiAutomation.colTime')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {aiModLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="p-4 text-center text-muted-foreground">
+                          {t('aiAutomation.modLogsEmpty')}
+                        </td>
+                      </tr>
+                    ) : (
+                      aiModLogs.slice(0, 10).map((log) => (
+                        <tr key={log.id} className="hover:bg-muted/20">
+                          <td className="p-2 truncate font-mono text-[11px]">{log.model}</td>
+                          <td className="p-2 truncate font-mono text-[11px]" title={log.target_id}>{log.target_id}</td>
+                          <td className="p-2 truncate font-bold text-[11px]">
+                            {log.decision} · {log.score}/100
+                          </td>
+                          <td className="p-2 truncate text-[11px]" title={isEn ? log.summary_en : log.summary_vi}>
+                            {isEn ? log.summary_en || log.summary_vi : log.summary_vi || log.summary_en}
+                          </td>
+                          <td className="p-2 text-right truncate text-[10px] text-muted-foreground font-mono">
+                            {log.created_at ? new Date(log.created_at).toLocaleString(isEn ? 'en-US' : 'vi-VN') : ''}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2 text-xs">
               <label className="font-semibold text-muted-foreground">{isEn ? 'Filter Status:' : 'Lọc Trạng Thái:'}</label>
@@ -1135,6 +1369,14 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                         <div className="flex items-center justify-end gap-1.5">
                           {p.status === 'PENDING_REVIEW' && (
                             <>
+                              <button
+                                onClick={() => handleAiReviewProduct(p.id)}
+                                disabled={aiReviewingProdId === p.id}
+                                className="px-2 py-1 rounded-lg bg-violet-600 text-white font-bold hover:bg-violet-700 cursor-pointer disabled:opacity-50"
+                                title={t('aiAutomation.modRowBtn')}
+                              >
+                                {aiReviewingProdId === p.id ? '...' : t('aiAutomation.modRowBtn')}
+                              </button>
                               <button
                                 onClick={() => handleApproveProduct(p.id)}
                                 className="px-2 py-1 rounded-lg bg-emerald-500 text-white font-bold hover:bg-emerald-600 cursor-pointer"

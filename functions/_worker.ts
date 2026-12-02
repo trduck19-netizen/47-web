@@ -157,6 +157,11 @@ import * as adminSellersUnsuspendApi from './api/admin/sellers/[id]/unsuspend';
 import * as adminSellerProductsIndexApi from './api/admin/seller-products/index';
 import * as adminSellerProductsApproveApi from './api/admin/seller-products/[id]/approve';
 import * as adminSellerProductsRejectApi from './api/admin/seller-products/[id]/reject';
+import * as adminSellerProductsAiReviewApi from './api/admin/seller-products/[id]/ai-review';
+import * as adminSellerProductsAiScanApi from './api/admin/seller-products/ai-scan-pending';
+import * as adminAiConfigApi from './api/admin/ai/config';
+import * as adminAiLogsApi from './api/admin/ai/logs';
+import * as adminMessagesAiDraftApi from './api/admin/messages/[id]/ai-draft';
 import * as adminSellerConfigApi from './api/admin/seller-config';
 
 // Marketplace Phase 2 (11/11/2026): Multi-store Orders, 3-tier Ledger, Reconciliation, Withdrawals
@@ -2728,6 +2733,33 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return new Response('Method Not Allowed', { status: 405 });
       }
 
+      if (pathname === '/api/admin/seller-products/ai-scan-pending') {
+        if (method === 'OPTIONS') return await adminSellerProductsAiScanApi.onRequestOptions(context as any);
+        if (method === 'POST') return await adminSellerProductsAiScanApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      const matchAdminProdAiReview = pathname.match(/^\/api\/admin\/seller-products\/([^/]+)\/ai-review$/);
+      if (matchAdminProdAiReview) {
+        context.params = { ...(context.params || {}), id: matchAdminProdAiReview[1] };
+        if (method === 'OPTIONS') return await adminSellerProductsAiReviewApi.onRequestOptions(context as any);
+        if (method === 'POST') return await adminSellerProductsAiReviewApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/ai/config') {
+        if (method === 'OPTIONS') return await adminAiConfigApi.onRequestOptions(context as any);
+        if (method === 'GET') return await adminAiConfigApi.onRequestGet(context);
+        if (method === 'PUT') return await adminAiConfigApi.onRequestPut(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/ai/logs') {
+        if (method === 'OPTIONS') return await adminAiLogsApi.onRequestOptions(context as any);
+        if (method === 'GET') return await adminAiLogsApi.onRequestGet(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
       if (pathname === '/api/admin/seller-config') {
         if (method === 'OPTIONS') return await adminSellerConfigApi.onRequestOptions();
         if (method === 'GET') return await adminSellerConfigApi.onRequestGet(context);
@@ -2910,6 +2942,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           .split('/')
           .filter(Boolean);
         return await adminSellerMomoApi.handleAdminSellerMomoRequest(context as any, segs);
+      }
+
+      const matchAdminMsgAiDraft = pathname.match(/^\/api\/admin\/messages\/([^/]+)\/ai-draft$/);
+      if (matchAdminMsgAiDraft) {
+        context.params = { ...(context.params || {}), id: matchAdminMsgAiDraft[1] };
+        if (method === 'OPTIONS') return await adminMessagesAiDraftApi.onRequestOptions(context as any);
+        if (method === 'POST') return await adminMessagesAiDraftApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
       }
 
       // Dynamic Platform Messaging Center (/api/messages/*, /api/seller/messages/*, /api/admin/messages/*)

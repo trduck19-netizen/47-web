@@ -10,6 +10,12 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-365: Khóa Cột `chat_messages` (`sender_member_id`/`sender_display_name`) & Thứ Tự Match `/api/admin/messages/:id/ai-draft` Trong `_worker.ts` (02/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 526)**:
+  1. *Tên cột bảng `chat_messages` (Migration `0059`)*: D1 lưu người gửi ở `sender_member_id` và `sender_display_name` (KHÔNG phải `sender_id`/`sender_name`). Nhờ test tích hợp mock `test_ai_dot2_automation.ts` mà phát hiện sớm 2 câu `SELECT` nhầm tên cột trước khi deploy.
+  2. *Thứ tự prefix route trong `functions/_worker.ts`*: Khối `/api/admin/messages/*` gọi `pathname.startsWith('/api/admin/messages/')` nên mọi endpoint mở rộng như `/api/admin/messages/:id/ai-draft` BẮT BUỘC phải đặt **phía trước** khối router `messagesRouter`.
+  3. *Dự phòng an toàn khi thiếu `GEMINI_API_KEY`*: Trong môi trường chưa gắn secret `GEMINI_API_KEY`, hệ thống AI phải trả trạng thái `gemini_configured: false` kèm mẫu dự phòng an toàn (Rule Engine + giữ nguyên `PENDING_REVIEW` / leo thang Admin), tuyệt đối không làm hỏng luồng chat hay duyệt tay.
+
 ### ISSUE-364: Bẫy Thiếu Route Worker `reset-password` (`405`), Nút Nạp Ví Ảo Client-Only & `OrdersModule` Bỏ Quên `seller_orders` (02/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 525)**:
   1. *Pages Function không tự hoạt động nếu `functions/_worker.ts` chưa import & match*: Dù `functions/api/admin/members/[id]/reset-password.ts` tồn tại, dự án dùng `_worker.ts` điều phối tập trung nên mọi file API mới hoặc route lồng nhau bắt buộc phải được import và gắn điều kiện trước khối `else` tổng quát (`/:id`).

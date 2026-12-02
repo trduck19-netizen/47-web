@@ -73,6 +73,8 @@ export interface ChatThreadPaneProps {
   showContextToggle?: boolean;
   contextPanelOpen?: boolean;
   onToggleContextPanel?: () => void;
+  composerExtraActions?: React.ReactNode;
+  externalDraft?: { nonce: number; text: string } | null;
 }
 
 const COMPACT_EMOJIS = [
@@ -160,6 +162,8 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
   showContextToggle = false,
   contextPanelOpen = false,
   onToggleContextPanel,
+  composerExtraActions,
+  externalDraft = null,
 }) => {
   const { t, language } = useLanguage();
   const [draft, setDraft] = useState<string>('');
@@ -191,6 +195,13 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
       onUnblockConversation &&
       (viewerRole === 'ADMIN' || conversation?.blocked_by_role === viewerRole)
   );
+
+  useEffect(() => {
+    if (externalDraft && typeof externalDraft.text === 'string' && externalDraft.text.trim()) {
+      setDraft(externalDraft.text);
+      window.requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }));
+    }
+  }, [externalDraft?.nonce]);
 
   // Reset form state khi chuyển phòng chat & auto-focus trên Desktop
   useEffect(() => {
@@ -1191,6 +1202,8 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
             >
               <Smile className="w-4 h-4" />
             </button>
+
+            {composerExtraActions}
 
             <div className="flex-1 min-w-0 relative">
               <textarea

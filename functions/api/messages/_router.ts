@@ -25,6 +25,7 @@ import {
   unblockConversation,
   updateMessagingOversightConfig,
 } from '../../services/messaging_service';
+import { handleSupportChatAi } from '../../services/gemini_ai_service';
 
 export type PortalMessagingRole = 'BUYER' | 'SELLER' | 'ADMIN';
 
@@ -35,6 +36,11 @@ interface Env {
   PINE_API_KEY?: string;
   MUSE_API_KEY?: string;
   ADMIN_SYNC_SECRET?: string;
+  GEMINI_API_KEY?: string;
+  AI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_CHAT_ID?: string;
 }
 
 async function resolveActor(
@@ -151,10 +157,10 @@ async function resolveActor(
 
 export async function handlePortalMessagingRequest(
   portalRole: PortalMessagingRole,
-  context: { request: Request; env: Env },
+  context: { request: Request; env: Env; waitUntil?: (p: Promise<any>) => void },
   segments: string[]
 ): Promise<Response> {
-  const { request, env } = context;
+  const { request, env, waitUntil } = context;
   const method = request.method.toUpperCase();
 
   if (method === 'OPTIONS') {
@@ -274,6 +280,22 @@ export async function handlePortalMessagingRequest(
           outcome.status === 429 && outcome.retry_after ? { 'Retry-After': String(outcome.retry_after) } : undefined
         );
       }
+      if (
+        (actor.role === 'BUYER' || actor.role === 'SELLER') &&
+        mode === 'ADMIN' &&
+        (body.initial_message || body.initialMessage) &&
+        (outcome.data as any)?.conversation?.id
+      ) {
+        const aiTask = handleSupportChatAi({
+          env: env as any,
+          conversationId: String((outcome.data as any).conversation.id),
+          triggerRole: actor.role,
+          triggerMessageId: (outcome.data as any)?.message?.id,
+        }).catch((e) => console.warn('[AI CSKH initial trigger warning]', e?.message));
+        if (typeof waitUntil === 'function') {
+          waitUntil(aiTask);
+        }
+      }
       return jsonNoStore({ success: true, ...outcome.data }, outcome.status);
     }
 
@@ -309,6 +331,22 @@ export async function handlePortalMessagingRequest(
               outcome.status,
               outcome.status === 429 && outcome.retry_after ? { 'Retry-After': String(outcome.retry_after) } : undefined
             );
+          }
+          const convRow: any = (outcome.data as any)?.conversation;
+          if (
+            (actor.role === 'BUYER' || actor.role === 'SELLER') &&
+            convRow &&
+            (convRow.channel_type === 'BUYER_ADMIN' || convRow.channel_type === 'SELLER_ADMIN')
+          ) {
+            const aiTask = handleSupportChatAi({
+              env: env as any,
+              conversationId,
+              triggerRole: actor.role,
+              triggerMessageId: (outcome.data as any)?.message?.id,
+            }).catch((e) => console.warn('[AI CSKH message trigger warning]', e?.message));
+            if (typeof waitUntil === 'function') {
+              waitUntil(aiTask);
+            }
           }
           return jsonNoStore({ success: true, ...outcome.data }, outcome.status);
         }
