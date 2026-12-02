@@ -219,11 +219,14 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     }
     const ctrl = new AbortController();
     bootstrapAbortRef.current = ctrl;
-    let didTimeout = false;
-    const timeoutId = setTimeout(() => {
-      didTimeout = true;
-      ctrl.abort('timeout');
-    }, 15000);
+    const timeoutSignal =
+      typeof AbortSignal !== 'undefined' && typeof (AbortSignal as any).timeout === 'function'
+        ? (AbortSignal as any).timeout(15000)
+        : undefined;
+    const combinedSignal =
+      timeoutSignal && typeof (AbortSignal as any).any === 'function'
+        ? (AbortSignal as any).any([ctrl.signal, timeoutSignal])
+        : ctrl.signal;
 
     if (!silent) {
       setSellerSnapshot((prev) => ({
@@ -268,10 +271,10 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
       const res = await fetch('/api/seller', {
         headers: reqHeaders,
         cache: 'no-store',
-        signal: ctrl.signal,
+        signal: combinedSignal,
       });
       const data: any = await res.json().catch(() => ({}));
-      if (ctrl.signal.aborted && !didTimeout) return;
+      if (ctrl.signal.aborted && !timeoutSignal?.aborted) return;
 
       if (res.ok && data?.success) {
         const nextPortalCfg: SellerPortalConfigData | undefined = data.portal_config
@@ -344,15 +347,14 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
         );
       }
     } catch (err: any) {
-      if (err?.name === 'AbortError' && !didTimeout) return;
+      const timedOut = Boolean(timeoutSignal?.aborted || err?.name === 'TimeoutError');
+      if (ctrl.signal.aborted && !timedOut) return;
       setSellerSnapshot((prev) => ({ ...prev, loading: false }));
       setBootstrapError(
-        didTimeout
+        timedOut
           ? (isEn ? 'Network timeout while loading Seller Portal. Please retry.' : 'Kết nối quá thời gian khi tải Kênh Người Bán. Vui lòng thử lại.')
           : (isEn ? 'Unable to load Seller Portal right now. Please retry.' : 'Không thể tải Kênh Người Bán lúc này. Vui lòng thử lại.')
       );
-    } finally {
-      clearTimeout(timeoutId);
     }
   }, [currentUserId, currentUser?.session_token, isEn]);
 

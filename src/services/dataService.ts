@@ -274,6 +274,13 @@ class DataService {
     }, 250);
   }
 
+  private isSellerPortalRoute(): boolean {
+    return (
+      typeof window !== 'undefined' &&
+      /^\/(?:en|vi)?\/?(?:seller|ban-hang|seller-center)(?:\/|$)/i.test(window.location.pathname)
+    );
+  }
+
   private setupSyncListeners(): void {
     if (typeof window === 'undefined') return;
 
@@ -284,9 +291,7 @@ class DataService {
       }
     } catch {}
 
-    const isSellerPortalRoute = () =>
-      typeof window !== 'undefined' &&
-      /^\/(?:en|vi)?\/?(?:seller|ban-hang|seller-center)(?:\/|$)/i.test(window.location.pathname);
+    const isSellerPortalRoute = () => this.isSellerPortalRoute();
 
     if (!isSellerPortalRoute()) {
       // Gentle deferred background sync so initial paint and /api/games load in <100ms
@@ -361,6 +366,7 @@ class DataService {
           }
 
           if (type.includes('content') || type.includes('branding')) {
+            if (isSellerPortalRoute()) return;
             this.syncWithCloudflareKV().then(() => {
               this.reload();
               window.dispatchEvent(new CustomEvent('pine_admin_content_updated'));
@@ -3925,7 +3931,16 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         localStorage.setItem(this.USER_KEY, userStr);
       } catch {
         // Evict heavy non-auth catalog/news caches on QuotaExceededError and retry once
-        ['pine_admin_free_codes_v5', 'pine_news_articles_v1', 'pine_admin_games_v5', 'pine_admin_giveaways_v4'].forEach((k) => {
+        [
+          'pine_admin_free_codes_v5',
+          'pine_news_articles_v1',
+          'pine_admin_games_v5',
+          'pine_admin_giveaways_v4',
+          'pine_admin_store_products_v4',
+          'pine_admin_utilities_v4',
+          'pine_admin_members_v4',
+          'pine_admin_orders_v4',
+        ].forEach((k) => {
           try { localStorage.removeItem(k); } catch {}
         });
         localStorage.setItem(this.USER_KEY, userStr);
@@ -3974,7 +3989,11 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       [
         this.USER_KEY,
         'pine_persistent_account',
+        'pine_current_user',
+        'wcg_user',
+        'wcg_auth_user',
         'pine_auth_token',
+        'wcg_auth_token',
         'pine_remember_login',
         'pine_user_wishlist_local',
         'pine_admin_sync_key',
@@ -3987,7 +4006,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         try { localStorage.removeItem(k); } catch {}
       });
 
-      [this.USER_KEY, 'pine_auth_token', 'pine_admin_sync_key'].forEach((k) => {
+      [this.USER_KEY, 'pine_current_user', 'wcg_user', 'wcg_auth_user', 'pine_auth_token', 'wcg_auth_token', 'pine_admin_sync_key'].forEach((k) => {
         try { sessionStorage.removeItem(k); } catch {}
       });
 
@@ -4639,10 +4658,24 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
 
   // Check if a deposit has been confirmed by SePay for the current user
   async checkUserDepositStatus(userId: string): Promise<{ confirmed: boolean; transaction?: any; newBalance?: number }> {
+    if (this.isSellerPortalRoute()) {
+      return { confirmed: false };
+    }
+    const startEpoch = this.logoutEpoch;
+    const startGen = this.sessionGeneration;
     await this.syncWithCloudflareKV();
     const cleanUserId = (userId || '').trim();
     const normUserId = cleanUserId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
     const currentUser = this.getCurrentUser();
+    if (
+      !currentUser ||
+      startEpoch !== this.logoutEpoch ||
+      startGen !== this.sessionGeneration ||
+      (cleanUserId && currentUser.id !== cleanUserId)
+    ) {
+      return { confirmed: false };
+    }
+    const expectedUserId = currentUser.id;
     const cleanEmail = (currentUser?.email || '').trim().toLowerCase();
 
     try {
@@ -4687,7 +4720,11 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
               const txTime = parseTxTime(latestTx.createdAt);
               // Only treat as newly confirmed top-up if the deposit was made within the last 15 minutes
               const isRecent = txTime > 0 && (Date.now() - txTime) < 15 * 60 * 1000;
-              if (isRecent && !isNaN(latestTxBal) && latestTxBal > currentBal) {
+              const stillSame =
+                startEpoch === this.logoutEpoch &&
+                startGen === this.sessionGeneration &&
+                this.getCurrentUser()?.id === expectedUserId;
+              if (isRecent && stillSame && !isNaN(latestTxBal) && latestTxBal > currentBal) {
                 currentUser.wallet_balance = latestTxBal;
                 this.saveCurrentUser(currentUser);
                 this.notifyListeners();
@@ -4696,7 +4733,11 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
             } else if (!isNaN(latestTxBal) && currentUser.wallet_balance !== latestTxBal) {
               const txTime = parseTxTime(latestTx.createdAt);
               const isRecent = txTime > 0 && (Date.now() - txTime) < 15 * 60 * 1000;
-              if (isRecent) {
+              const stillSame =
+                startEpoch === this.logoutEpoch &&
+                startGen === this.sessionGeneration &&
+                this.getCurrentUser()?.id === expectedUserId;
+              if (isRecent && stillSame) {
                 currentUser.wallet_balance = latestTxBal;
                 this.saveCurrentUser(currentUser);
                 this.notifyListeners();
@@ -4778,6 +4819,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
 
     try {
       const res = await fetch(endpoint, {
+        cache: 'no-store',
         headers: {
           'Authorization': `Bearer ${token}`,
           'Cache-Control': 'no-cache, no-store',

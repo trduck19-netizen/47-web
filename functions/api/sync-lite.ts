@@ -414,6 +414,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                   p.seller_holiday_fx_enabled === undefined ? true : Boolean(p.seller_holiday_fx_enabled),
                 is_affiliate: Boolean(p.is_affiliate),
                 seller_qr_available: Boolean(p.seller_qr_available),
+                seller_momo_available: Boolean(p.seller_momo_available),
                 billing_mode: p.billing_mode || 'ONE_TIME',
                 ...(p.billing_mode && p.billing_mode !== 'ONE_TIME'
                   ? {

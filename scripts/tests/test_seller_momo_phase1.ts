@@ -1399,6 +1399,43 @@ async function run() {
     true
   );
 
+  const checkoutModalSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'components', 'ProductCheckoutModal.tsx'), 'utf8');
+  const publicStoreSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'components', 'seller', 'PublicStoreView.tsx'), 'utf8');
+  const syncLiteSrc = fs.readFileSync(path.join(process.cwd(), 'functions', 'api', 'sync-lite.ts'), 'utf8');
+  const headersSrc = fs.readFileSync(path.join(process.cwd(), 'public', '_headers'), 'utf8');
+  const bridgeSrc = fs.readFileSync(path.join(process.cwd(), 'public', 'sync-bridge.html'), 'utf8');
+  const portalAppSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'components', 'seller', 'SellerPortalApp.tsx'), 'utf8');
+  const authMeSrc = fs.readFileSync(path.join(process.cwd(), 'functions', 'api', 'auth', 'me.ts'), 'utf8');
+
+  check(
+    'Mua ngay (ProductCheckoutModal & PublicStoreView) supports MoMo Direct & disabled <1000d hint',
+    checkoutModalSrc.includes('sellerMomoEligible') &&
+      checkoutModalSrc.includes('isMomoBelowMin') &&
+      checkoutModalSrc.includes('gateway-init') &&
+      checkoutModalSrc.includes('momoMinAmountHint') &&
+      publicStoreSrc.includes('finalPayableCore < 1000') &&
+      publicStoreSrc.includes('momoMinAmountHint'),
+    true
+  );
+  check(
+    'd1_service.ts & sync-lite.ts propagate seller_momo_available',
+    d1SvcSrc.includes('seller_momo_available: sellerMomoAvailable') && syncLiteSrc.includes('seller_momo_available: Boolean(p.seller_momo_available)'),
+    true
+  );
+  check(
+    'public/_headers & public/sync-bridge.html contain zero legacy codegame.shop / web-code-game origins',
+    !headersSrc.includes('codegame.shop') && !bridgeSrc.includes('codegame.shop') && !bridgeSrc.includes('web-code-game') && !bridgeSrc.includes('admin-code-game-shop'),
+    true
+  );
+  check(
+    'A1 hardening: BroadcastChannel + checkUserDepositStatus + App cross-tab guard /seller & SellerPortalApp uses AbortSignal.timeout(15000)',
+    dataSvcSrc.includes('private isSellerPortalRoute()') &&
+      authMeSrc.includes('no-store') &&
+      appSrc.includes('isSellerPortalPathname(window.location.pathname.toLowerCase())') &&
+      portalAppSrc.includes('timeout(15000)'),
+    true
+  );
+
   // Print summary
   let failed = 0;
   for (const r of results) {

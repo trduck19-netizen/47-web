@@ -6650,6 +6650,16 @@ export async function loadAllStoreProductsD1(
         WHERE ssc.is_enabled = 1
       `).all().catch(() => null);
 
+    const momoConfigsPromise = db.prepare(`
+        SELECT smc.seller_id, smc.is_active, smc.admin_locked, smc.partner_code,
+               smc.access_key_encrypted, smc.secret_key_encrypted,
+               COALESCE(m.balance, 0) AS owner_core_balance
+        FROM seller_momo_config smc
+        LEFT JOIN sellers s ON s.id = smc.seller_id
+        LEFT JOIN members m ON m.id = s.owner_member_id
+        WHERE smc.is_active = 1
+      `).all().catch(() => null);
+
     const mConfigSettingPromise = db
       .prepare("SELECT value FROM system_settings WHERE key = 'wcg_marketplace_config_v1' LIMIT 1")
       .first<{ value: string }>()
@@ -6661,11 +6671,12 @@ export async function loadAllStoreProductsD1(
         WHERE resell_enabled = 1 AND deleted_at IS NULL
       `).all().catch(() => null);
 
-    let [metaSetting, legacyRes, sellerRes, sepayConfigsRes, mConfigRow, origAffRes] = await Promise.all([
+    let [metaSetting, legacyRes, sellerRes, sepayConfigsRes, momoConfigsRes, mConfigRow, origAffRes] = await Promise.all([
       metaPromise,
       legacyPromise,
       sellerPromise,
       sepayConfigsPromise,
+      momoConfigsPromise,
       mConfigSettingPromise,
       origAffProductsPromise,
     ]);
@@ -6723,6 +6734,7 @@ export async function loadAllStoreProductsD1(
     }
     let directSepayGlobalEnabled = true;
     let directSepayDebtLimitCore = 500000;
+    let directMomoGlobalEnabled = true;
     let parsedMConfig: any = null;
     try {
       if (mConfigRow?.value) {
@@ -6734,6 +6746,9 @@ export async function loadAllStoreProductsD1(
         if (parsedCfg?.direct_sepay_debt_limit_core !== undefined && Number.isFinite(Number(parsedCfg.direct_sepay_debt_limit_core))) {
           directSepayDebtLimitCore = Math.max(0, Number(parsedCfg.direct_sepay_debt_limit_core));
         }
+        if (typeof parsedCfg?.direct_momo_global_enabled === 'boolean') {
+          directMomoGlobalEnabled = parsedCfg.direct_momo_global_enabled;
+        }
       }
     } catch {}
     const adminHolidayGate = evaluateAdminHolidayGate(parsedMConfig);
@@ -6741,6 +6756,10 @@ export async function loadAllStoreProductsD1(
     const sepayMap = new Map<string, any>();
     for (const row of ((sepayConfigsRes as any)?.results || [])) {
       if (row?.seller_id) sepayMap.set(String(row.seller_id), row);
+    }
+    const momoMap = new Map<string, any>();
+    for (const row of ((momoConfigsRes as any)?.results || [])) {
+      if (row?.seller_id) momoMap.set(String(row.seller_id), row);
     }
     const origAffMap = new Map<string, any>();
     for (const row of ((origAffRes as any)?.results || [])) {
@@ -6767,6 +6786,7 @@ export async function loadAllStoreProductsD1(
     });
     const sellerProductsList: any[] = ((sellerRes && (sellerRes as any).results) || []).map((sp: any) => {
       const cfg = sepayMap.get(String(sp.seller_id || ''));
+      const mCfg = momoMap.get(String(sp.seller_id || ''));
       const baseQrOk = Boolean(
         directSepayGlobalEnabled &&
         cfg &&
@@ -6777,16 +6797,30 @@ export async function loadAllStoreProductsD1(
         String(cfg.account_number || '').trim() &&
         (directSepayDebtLimitCore <= 0 || Number(cfg.fee_debt_core || 0) < directSepayDebtLimitCore)
       );
+      const baseMomoOk = Boolean(
+        directMomoGlobalEnabled &&
+        mCfg &&
+        Number(mCfg.is_active) === 1 &&
+        Number(mCfg.admin_locked) !== 1 &&
+        String(mCfg.partner_code || '').trim() &&
+        mCfg.access_key_encrypted &&
+        mCfg.secret_key_encrypted
+      );
       let sellerQrAvailable = baseQrOk;
-      if (sellerQrAvailable && Number(sp.is_affiliate || 0) === 1 && sp.origin_product_id) {
+      let sellerMomoAvailable = baseMomoOk;
+      if ((sellerQrAvailable || sellerMomoAvailable) && Number(sp.is_affiliate || 0) === 1 && sp.origin_product_id) {
         const orig = origAffMap.get(String(sp.origin_product_id));
         const basePrice = Number(orig?.price_core || sp.price_core || 0);
         const discPct = Math.min(90, Math.max(0, Number(orig?.resell_discount_pct || 0)));
         const commPct = Math.min(90, Math.max(0, Number(orig?.resell_commission_pct || 0)));
         const wholesaleNeeded = Math.max(0, Math.round(basePrice * (1 - discPct / 100) * (1 - commPct / 100)));
-        const ownerBal = Number(cfg?.owner_core_balance || 0);
-        if (ownerBal < wholesaleNeeded) {
+        const qrOwnerBal = Number(cfg?.owner_core_balance || 0);
+        const momoOwnerBal = Number(mCfg?.owner_core_balance || 0);
+        if (sellerQrAvailable && qrOwnerBal < wholesaleNeeded) {
           sellerQrAvailable = false;
+        }
+        if (sellerMomoAvailable && momoOwnerBal < wholesaleNeeded) {
+          sellerMomoAvailable = false;
         }
       }
       const {
@@ -6839,6 +6873,7 @@ export async function loadAllStoreProductsD1(
         variants: parsedVariants,
         is_affiliate: Number(sp.is_affiliate || 0) === 1,
         seller_qr_available: sellerQrAvailable,
+        seller_momo_available: sellerMomoAvailable,
         seller_banner_preset: sellerHolidayBannerPreset,
         seller_holiday_fx_enabled: _s_holiday_fx_enabled === undefined ? true : Number(_s_holiday_fx_enabled) !== 0,
         billing_mode: sp.billing_mode || 'ONE_TIME',

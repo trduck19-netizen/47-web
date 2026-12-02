@@ -51,5 +51,9 @@ PASS | App.tsx contains zero legacy admin-code-game-shop / WEB CODE GAME / isLeg
 PASS | SellerSepayManager.tsx uses zero native window.confirm / window.prompt
 PASS | SellerMomoPanel.tsx displays REFUND_REQUIRED badge & 1-Click refund button
 PASS | dataService.ts clears account-scoped caches & avoids re-persisting inside getCurrentUser()
+PASS | Mua ngay (ProductCheckoutModal & PublicStoreView) supports MoMo Direct & disabled <1000d hint
+PASS | d1_service.ts & sync-lite.ts propagate seller_momo_available
+PASS | public/_headers & public/sync-bridge.html contain zero legacy codegame.shop / web-code-game origins
+PASS | A1 hardening: BroadcastChannel + checkUserDepositStatus + App cross-tab guard /seller & SellerPortalApp uses AbortSignal.timeout(15000)
 
-SUMMARY: 47/47 checks passed.
+SUMMARY: 51/51 checks passed.

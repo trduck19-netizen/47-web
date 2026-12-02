@@ -409,6 +409,8 @@ export const App: React.FC = () => {
           (prev as any).balance !== (usr as any).balance ||
           prev.id !== usr.id ||
           prev.role !== usr.role ||
+          prev.email !== usr.email ||
+          prev.username !== usr.username ||
           prev.displayName !== usr.displayName ||
           prev.avatar_url !== usr.avatar_url ||
           prev.session_token !== usr.session_token
@@ -457,9 +459,13 @@ export const App: React.FC = () => {
         } else if (ev.type === 'AUTH_UPDATED') {
           setCurrentUser(null);
         }
+        if (typeof window !== 'undefined' && isSellerPortalPathname(window.location.pathname.toLowerCase())) {
+          return;
+        }
+        const expectedId = syncedLocalUser?.id;
         dataService.refreshCurrentUserBalance().then(() => {
           const fresh = dataService.getCurrentUser();
-          if (fresh) {
+          if (fresh && (!expectedId || fresh.id === expectedId)) {
             handleUpdateUser(fresh, { broadcast: false });
           }
         }).catch(() => {});
@@ -1374,7 +1380,7 @@ export const App: React.FC = () => {
             isOpen={isAuthModalOpen}
             onClose={() => setIsAuthModalOpen(false)}
             onSuccess={(u: UserProfile) => {
-              handleUpdateUser(u, { broadcast: true });
+              handleUpdateUser(u, { broadcast: false });
             }}
             onShowToast={showToast}
           />
@@ -1693,7 +1699,7 @@ export const App: React.FC = () => {
           isOpen={isAuthModalOpen}
           onClose={() => setIsAuthModalOpen(false)}
           onSuccess={(u: UserProfile) => {
-            handleUpdateUser(u, { broadcast: true });
+            handleUpdateUser(u, { broadcast: false });
           }}
           onShowToast={showToast}
         />

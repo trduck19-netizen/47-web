@@ -4048,6 +4048,7 @@
     "cancelBtn": "Hủy",
     "momoMinAmountHint": "MoMo yêu cầu tối thiểu 1.000đ — vui lòng chọn Ví Core cho đơn dưới 1.000đ.",
     "payWithShopMomoBtn": "Thanh Toán Ví MoMo Shop",
+    "tabLabel": "Ví MoMo Shop",
     "momoCreatingBtn": "Đang mở MoMo...",
     "momoReadyTitle": "Phiên thanh toán MoMo đã sẵn sàng",
     "momoOpenPayBtn": "Mở Trang Thanh Toán MoMo",

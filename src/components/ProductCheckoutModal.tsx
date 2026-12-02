@@ -30,6 +30,7 @@ import {
   Package,
   Ticket,
   ChevronRight,
+  Smartphone,
 } from 'lucide-react';
 import { addressService, type UserAddress } from '../services/addressService';
 import confetti from 'canvas-confetti';
@@ -134,7 +135,18 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
 
   const [sepayConfig] = useState(() => dataService.getSePayConfig());
   const minQrAmount = Number(sepayConfig?.minQrAmount || 2000);
-  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'vietqr'>('wallet');
+  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'vietqr' | 'momo'>('wallet');
+  const [momoFallbackEnabled, setMomoFallbackEnabled] = useState<boolean>(false);
+  const [creatingMomo, setCreatingMomo] = useState<boolean>(false);
+  const [momoSession, setMomoSession] = useState<{
+    parentId: string;
+    orderRef: string;
+    amount: number;
+    payUrl: string;
+    qrCodeUrl?: string | null;
+    fallbackMethods?: string[];
+  } | null>(null);
+  const [momoErrorMsg, setMomoErrorMsg] = useState<string>('');
 
   // --- TRƯỜNG ĐA NGÀNH: HÀNG VẬT LÝ & GIAO HÀNG TOÀN QUỐC ---
   const isPhysical = Boolean(product?.product_type === 'physical' || liveProduct?.product_type === 'physical');
@@ -767,11 +779,36 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   }, []);
 
   const isSellerProduct = Boolean((liveProduct as any)?.seller_id || (product as any)?.seller_id);
+  const sellerSlugForLookup = String((liveProduct as any)?.seller_slug || (product as any)?.seller_slug || '').trim();
+  const sellerIdForLookup = String((liveProduct as any)?.seller_id || (product as any)?.seller_id || '').trim();
+  const explicitMomoAvail = (liveProduct as any)?.seller_momo_available ?? (product as any)?.seller_momo_available;
   const sellerQrEligible = isSellerProduct
     ? Boolean((liveProduct as any)?.seller_qr_available ?? (product as any)?.seller_qr_available)
     : true;
+  const sellerMomoEligible = isSellerProduct
+    ? (explicitMomoAvail !== undefined ? Boolean(explicitMomoAvail) : momoFallbackEnabled)
+    : false;
   const isQrAvailable = isPriceValid && (totalPrice >= minQrAmount) && sellerQrEligible;
+  const momoPayableAmount = isPhysical ? finalGrandTotal : Math.max(0, totalPrice - voucherStacking.productDiscount);
+  const isMomoBelowMin = !isPriceValid || momoPayableAmount < 1000;
   const [verifyingSellerQr, setVerifyingSellerQr] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!isSellerProduct || explicitMomoAvail !== undefined || !sellerSlugForLookup) return;
+    let active = true;
+    fetch(`/api/stores/${encodeURIComponent(sellerSlugForLookup)}`, { signal: AbortSignal.timeout(8000) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: any) => {
+        if (!active || !d?.store) return;
+        if (Boolean(d.store.momo_available || d.store.available_gateways?.momo)) {
+          setMomoFallbackEnabled(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isSellerProduct, explicitMomoAvail, sellerSlugForLookup]);
 
   useEffect(() => {
     if (!isQrAvailable && paymentMethod === 'vietqr') {
@@ -779,10 +816,14 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
       if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
       setQrStatus('idle');
+    } else if ((!sellerMomoEligible || isMomoBelowMin) && paymentMethod === 'momo') {
+      setPaymentMethod('wallet');
+      setMomoSession(null);
+      setMomoErrorMsg('');
     } else if (paymentMethod === 'vietqr' && qrStatus === 'error') {
       setQrStatus('idle');
     }
-  }, [isQrAvailable, paymentMethod]);
+  }, [isQrAvailable, sellerMomoEligible, isMomoBelowMin, paymentMethod]);
 
   const handleCopyQrField = (text: string, fieldName: string) => {
     navigator.clipboard.writeText(text);
@@ -851,7 +892,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
               status: 'completed',
               created_at: new Date().toISOString(),
               createdAt: new Date().toISOString(),
-              payment_method: 'vietqr',
+              payment_method: paymentMethod === 'momo' ? 'momo_direct' : 'vietqr',
             } as any);
           } else if (pStatus === 'EXPIRED' || pStatus === 'CANCELLED') {
             clearInterval(pollTimerRef.current);
@@ -908,6 +949,97 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         }
       } catch {}
     }, 2500);
+  };
+
+  const handleCreateMomoOrder = async () => {
+    if (!user) {
+      if (onOpenAuth) onOpenAuth();
+      onShowToast(t('checkoutModal.toastLoginRequiredTitle'), t('checkoutModal.toastLoginRequiredDesc'), 'info');
+      return;
+    }
+    if (maxStock <= 0) {
+      onShowToast(t('checkoutModal.toastOutOfStockTitle'), t('checkoutModal.toastOutOfStockDesc'), 'error');
+      return;
+    }
+    if (isMomoBelowMin) {
+      setMomoErrorMsg(t('sellerMomo.momoMinAmountHint'));
+      return;
+    }
+    if (selectedPlatformVoucher?.code) {
+      setMomoErrorMsg(t('sellerMomo.platformVoucherBlockedNote'));
+      return;
+    }
+    setCreatingMomo(true);
+    setMomoErrorMsg('');
+    try {
+      const token = user.session_token || localStorage.getItem('pine_auth_token') || '';
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        'Idempotency-Key': idempotencyKey,
+      };
+      const orderRes = await fetch('/api/seller-orders/multi', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          items: [
+            {
+              product_id: effectiveTargetId,
+              quantity: safeQty,
+              variant_id: selectedPackage?.id,
+              variant_name: selectedPackage?.name,
+            },
+          ],
+          voucher_code: selectedShopVoucher?.code || undefined,
+          payment_preference: 'MOMO',
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const orderData = await orderRes.json().catch(() => ({}));
+      if (!orderRes.ok || !orderData.success || !orderData?.parent_order?.id) {
+        setMomoErrorMsg(orderData.error || t('sellerMomo.connectionError'));
+        return;
+      }
+      const targetSellerId =
+        sellerIdForLookup ||
+        String(orderData?.shop_groups?.[0]?.seller_id || '').trim();
+      const initRes = await fetch(
+        `/api/seller-orders/multi/${encodeURIComponent(orderData.parent_order.id)}/gateway-init`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            gateway: 'MOMO',
+            seller_id: targetSellerId,
+            redirect_url: `${window.location.origin}/?gateway_return=momo&order_id=${encodeURIComponent(
+              orderData.parent_order.id
+            )}&seller_id=${encodeURIComponent(targetSellerId)}`,
+          }),
+          signal: AbortSignal.timeout(15000),
+        }
+      );
+      const initData = await initRes.json().catch(() => ({}));
+      if (!initRes.ok || !initData.success || !initData.pay_url) {
+        setMomoErrorMsg(initData.error || t('sellerMomo.momoFallbackHint'));
+        return;
+      }
+      const expiresAtMs = orderData.parent_order?.expires_at
+        ? new Date(orderData.parent_order.expires_at).getTime()
+        : Date.now() + 15 * 60 * 1000;
+      setMomoSession({
+        parentId: orderData.parent_order.id,
+        orderRef: initData.order_ref,
+        amount: Number(initData.amount_vnd || orderData.parent_order.total_amount || momoPayableAmount),
+        payUrl: initData.pay_url,
+        qrCodeUrl: initData.qr_code_url || null,
+        fallbackMethods: Array.isArray(initData.fallback_methods) ? initData.fallback_methods : ['CORE'],
+      });
+      startQrPolling(orderData.parent_order.id, expiresAtMs, true);
+    } catch {
+      setMomoErrorMsg(t('sellerMomo.connectionError'));
+    } finally {
+      setCreatingMomo(false);
+    }
   };
 
   const handleCreateQrOrder = async () => {
@@ -2306,19 +2438,19 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
               </button>
 
               {/* Payment Method Selector */}
-              {isSellerProduct && !sellerQrEligible && (
+              {isSellerProduct && !sellerQrEligible && !sellerMomoEligible && (
                 <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{t('checkoutModal.sellerCoreOnlyNote')}</span>
                 </div>
               )}
 
-              {isQrAvailable && (
+              {(isQrAvailable || sellerMomoEligible) && (
                 <fieldset className="space-y-1.5">
                   <legend className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">
                     {t('shopeePhysical.paymentMethodLegend')}
                   </legend>
-                  <div className="grid grid-cols-2 gap-2 p-1 bg-muted/50 border border-border/80 rounded-2xl">
+                  <div className={`grid ${isQrAvailable && sellerMomoEligible ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2'} gap-2 p-1 bg-muted/50 border border-border/80 rounded-2xl`}>
                     <button
                       type="button"
                       aria-pressed={paymentMethod === 'wallet'}
@@ -2332,20 +2464,46 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                       <Wallet className="w-4 h-4 text-[#ee4d2d] shrink-0" />
                       <span className="truncate">{t('shopeePhysical.paymentWalletLabel')} ({formatOrderMoney(userBalance)})</span>
                     </button>
-                    <button
-                      type="button"
-                      aria-pressed={paymentMethod === 'vietqr'}
-                      onClick={() => setPaymentMethod('vietqr')}
-                      className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 font-bold text-xs transition-all cursor-pointer ${
-                        paymentMethod === 'vietqr'
-                          ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm font-black'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      <QrCode className={`w-4 h-4 shrink-0 ${paymentMethod === 'vietqr' ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`} />
-                      <span className="truncate">{t('shopeePhysical.paymentVietqrLabel')} ({formatCurrency(finalGrandTotal)})</span>
-                    </button>
+                    {isQrAvailable && (
+                      <button
+                        type="button"
+                        aria-pressed={paymentMethod === 'vietqr'}
+                        onClick={() => setPaymentMethod('vietqr')}
+                        className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 font-bold text-xs transition-all cursor-pointer ${
+                          paymentMethod === 'vietqr'
+                            ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm font-black'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        <QrCode className={`w-4 h-4 shrink-0 ${paymentMethod === 'vietqr' ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`} />
+                        <span className="truncate">{t('shopeePhysical.paymentVietqrLabel')} ({formatCurrency(finalGrandTotal)})</span>
+                      </button>
+                    )}
+                    {sellerMomoEligible && (
+                      <button
+                        type="button"
+                        disabled={isMomoBelowMin}
+                        aria-pressed={paymentMethod === 'momo'}
+                        onClick={() => setPaymentMethod('momo')}
+                        title={isMomoBelowMin ? t('sellerMomo.momoMinAmountHint') : t('sellerMomo.payWithShopMomoBtn')}
+                        className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 font-bold text-xs transition-all ${
+                          isMomoBelowMin
+                            ? 'bg-slate-200/70 dark:bg-muted/60 text-slate-400 dark:text-muted-foreground opacity-75 cursor-not-allowed'
+                            : paymentMethod === 'momo'
+                              ? 'bg-gradient-to-r from-fuchsia-600 to-pink-600 text-white shadow-sm font-black cursor-pointer'
+                              : 'text-muted-foreground hover:text-foreground cursor-pointer'
+                        }`}
+                      >
+                        <Smartphone className={`w-4 h-4 shrink-0 ${isMomoBelowMin ? 'text-slate-400' : paymentMethod === 'momo' ? 'text-white' : 'text-fuchsia-600 dark:text-fuchsia-400'}`} />
+                        <span className="truncate">{t('sellerMomo.tabLabel')} ({formatCurrency(momoPayableAmount)})</span>
+                      </button>
+                    )}
                   </div>
+                  {sellerMomoEligible && isMomoBelowMin && (
+                    <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium px-1">
+                      {t('sellerMomo.momoMinAmountHint')}
+                    </p>
+                  )}
                 </fieldset>
               )}
 
@@ -2762,6 +2920,102 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                       )}
                       <span>{isPhysical ? t('shopeePhysical.nationwideShip') : t('checkoutModal.instantDelivery')}</span>
                     </div>
+                  </div>
+                </div>
+              ) : paymentMethod === 'momo' ? (
+                <div className="space-y-3.5">
+                  <div className="p-4 rounded-2xl bg-card border border-fuchsia-200 dark:border-fuchsia-500/30 space-y-3 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className="p-2 rounded-xl bg-fuchsia-50 dark:bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-400">
+                          <Smartphone className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <span className="text-xs font-bold text-foreground block">{t('sellerMomo.payWithShopMomoBtn')}</span>
+                          <span className="text-[11px] text-muted-foreground">{t('sellerMomo.momoWaitIpnHint')}</span>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">{t('checkoutModal.paymentAmountRow')}</span>
+                        <span className="text-sm font-black font-mono text-fuchsia-700 dark:text-fuchsia-400">
+                          {formatCurrency(momoPayableAmount)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {selectedPlatformVoucher?.code && (
+                      <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-[11px] text-amber-800 dark:text-amber-300 font-semibold">
+                        {t('sellerMomo.platformVoucherBlockedNote')}
+                      </div>
+                    )}
+
+                    {momoErrorMsg && (
+                      <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-[11px] text-rose-700 dark:text-rose-300 font-semibold">
+                        {momoErrorMsg}
+                      </div>
+                    )}
+
+                    {momoSession ? (
+                      <div className="p-3.5 rounded-xl bg-fuchsia-50 dark:bg-fuchsia-500/10 border border-fuchsia-200 dark:border-fuchsia-500/30 space-y-2.5 text-center">
+                        <div className="text-xs font-extrabold text-fuchsia-800 dark:text-fuchsia-300 flex items-center justify-center gap-1.5">
+                          <Smartphone className="w-4 h-4" />
+                          <span>{t('sellerMomo.momoReadyTitle')}</span>
+                        </div>
+                        <div className="text-xs bg-background p-2.5 rounded-lg border border-border flex justify-between">
+                          <span className="text-muted-foreground font-mono">{momoSession.orderRef}</span>
+                          <strong className="font-mono text-fuchsia-600 dark:text-fuchsia-400">
+                            {momoSession.amount.toLocaleString()}đ
+                          </strong>
+                        </div>
+                        <a
+                          href={momoSession.payUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>{t('sellerMomo.momoOpenPayBtn')}</span>
+                        </a>
+                        <div className="text-[11px] text-fuchsia-700 dark:text-fuchsia-300 font-semibold flex items-center justify-center gap-1.5">
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          <span>{t('sellerMomo.momoWaitIpnHint')}</span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-center gap-2 pt-1 border-t border-fuchsia-200/70 dark:border-fuchsia-500/20">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMomoSession(null);
+                              setPaymentMethod('wallet');
+                            }}
+                            className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-bold cursor-pointer"
+                          >
+                            {t('sellerMomo.fallbackCoreBtn')}
+                          </button>
+                          {isQrAvailable && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMomoSession(null);
+                                setPaymentMethod('vietqr');
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                            >
+                              {t('sellerMomo.fallbackSepayBtn')}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleCreateMomoOrder}
+                        disabled={creatingMomo || maxStock <= 0 || isMomoBelowMin}
+                        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-pink-600 hover:opacity-95 text-white font-black text-sm transition-all cursor-pointer shadow-lg shadow-fuchsia-500/20 flex items-center justify-center gap-2 disabled:opacity-50"
+                      >
+                        <Smartphone className="w-4 h-4" />
+                        <span>{creatingMomo ? t('sellerMomo.momoCreatingBtn') : t('sellerMomo.payWithShopMomoBtn')}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               ) : (

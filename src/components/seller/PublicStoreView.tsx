@@ -2175,17 +2175,33 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                             </button>
                           )}
                           {(store?.momo_available || store?.available_gateways?.momo) && selectedProduct.has_stock && (
-                            <button
-                              type="button"
-                              disabled={creatingMomo}
-                              onClick={handleCreateDirectMomo}
-                              className="w-full py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                            >
-                              <Smartphone className="w-4 h-4" />
-                              <span>
-                                {creatingMomo ? t('sellerMomo.momoCreatingBtn') : t('sellerMomo.payWithShopMomoBtn')}
-                              </span>
-                            </button>
+                            finalPayableCore < 1000 ? (
+                              <div className="space-y-1">
+                                <button
+                                  type="button"
+                                  disabled
+                                  className="w-full py-2.5 rounded-xl bg-slate-200 dark:bg-muted text-slate-500 dark:text-muted-foreground font-bold flex items-center justify-center gap-1.5 opacity-75 cursor-not-allowed"
+                                >
+                                  <Smartphone className="w-4 h-4" />
+                                  <span>{t('sellerMomo.payWithShopMomoBtn')}</span>
+                                </button>
+                                <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium text-center">
+                                  {t('sellerMomo.momoMinAmountHint')}
+                                </p>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={creatingMomo}
+                                onClick={handleCreateDirectMomo}
+                                className="w-full py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                              >
+                                <Smartphone className="w-4 h-4" />
+                                <span>
+                                  {creatingMomo ? t('sellerMomo.momoCreatingBtn') : t('sellerMomo.payWithShopMomoBtn')}
+                                </span>
+                              </button>
+                            )
                           )}
                         </>
                       )}

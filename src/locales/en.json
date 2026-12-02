@@ -4048,6 +4048,7 @@
     "cancelBtn": "Cancel",
     "momoMinAmountHint": "MoMo requires at least 1,000đ — please choose Core Wallet for smaller orders.",
     "payWithShopMomoBtn": "Pay via Store MoMo Wallet",
+    "tabLabel": "Store MoMo",
     "momoCreatingBtn": "Starting MoMo...",
     "momoReadyTitle": "MoMo Payment Session Ready",
     "momoOpenPayBtn": "Open MoMo Payment Page",

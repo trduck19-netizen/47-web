@@ -10,6 +10,12 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-363: Bẫy 3 Nhánh Sync Không Chắn Tuyến `/seller`, Thiếu `MOMO_DIRECT` Ở Modal "Mua Ngay" (`ProductCheckoutModal`) & Cờ SW Cache `v12` (02/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 524)**:
+  1. *Chặn tuyến `/seller` ở MỌI điểm kích hoạt sync/balance*: Ngoài `setupSyncListeners()`, cả `BroadcastChannel('pine_data_sync')`, `checkUserDepositStatus()` trong `dataService.ts` và `subscribeCrossTabEvents()` trong `App.tsx` đều có thể kích hoạt `syncWithCloudflareKV()` / `refreshCurrentUserBalance()` nếu không kiểm tra `isSellerPortalRoute()` + kiểm tra `logoutEpoch`/`sessionGeneration`/`expectedUserId`. Thêm vào đó, `<AuthModal onSuccess>` không được phát đè `WALLET_UPDATED` ngay sau khi `saveSession()` đã phát `AUTH_UPDATED`, và `GET /api/auth/me` bắt buộc trả `Cache-Control: no-store, no-cache, must-revalidate, private`.
+  2. *Đồng bộ kênh thanh toán MoMo cho cả "Mua ngay" lẫn "Giỏ hàng"*: Khi thêm cổng thanh toán mới cho gian hàng (`MOMO_DIRECT`), bắt buộc gắn cờ khả dụng (`seller_momo_available`) từ D1 (`loadAllStoreProductsD1`) qua `/api/sync-lite` vào cả **hai** luồng checkout: `CartDrawerModal`/`PublicStoreView` VÀ `ProductCheckoutModal` (kèm hiển thị nút bị vô hiệu + gợi ý tối thiểu `1.000đ` khi đơn `< 1.000đ`, tránh hiện nhầm thông báo "chỉ hỗ trợ Ví Core").
+  3. *Đồng bộ tên cache SW trong test*: Khi tăng `CACHE_NAME` ở `public/sw.js` (`pine-mall-pwa-v13`) để trình duyệt cũ xả cache JS, đồng thời cập nhật assertion ở `test_seller_portal_standalone.ts`.
+
 ### ISSUE-362: Bẫy Chung `try/catch` 3 Tầng Storage A1, Ghi Ngược Trong `getCurrentUser()`, Sync Mall Chặn `/seller`, Thiếu CSP `worker-src blob:` & Build Bẩn Lệch `X-Build-Id` (02/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 523)**:
   1. *Cô lập từng tầng lưu trữ khi ghi/xóa phiên (`dataService.ts`)*: Đặt `localStorage`, `sessionStorage` và `document.cookie` trong cùng 1 `try/catch` khiến lỗi `QuotaExceededError` ở `localStorage` làm rớt luôn phần ghi `sessionStorage` và `cookie` phía sau — F5 lập tức phục hồi nhầm tài khoản cũ. Luôn bọc riêng `try/catch` từng tầng, bỏ bản sao thừa `pine_persistent_account`, tự dọn cache nặng khi gặp `QuotaExceededError` và xóa cả cache theo tài khoản (`pine_orders`, `pine_claimed_giveaways`, `pine_admin_*`, `pine_my_mission_rewards_v1`) khi đổi phiên/đăng xuất. Cấm tuyệt đối gọi hàm ghi lại storage bên trong hàm đọc `getCurrentUser()`.

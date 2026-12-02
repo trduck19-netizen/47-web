@@ -493,13 +493,17 @@ PASS | App.tsx contains zero legacy admin-code-game-shop / WEB CODE GAME / isLeg
 PASS | SellerSepayManager.tsx uses zero native window.confirm / window.prompt
 PASS | SellerMomoPanel.tsx displays REFUND_REQUIRED badge & 1-Click refund button
 PASS | dataService.ts clears account-scoped caches & avoids re-persisting inside getCurrentUser()
+PASS | Mua ngay (ProductCheckoutModal & PublicStoreView) supports MoMo Direct & disabled <1000d hint
+PASS | d1_service.ts & sync-lite.ts propagate seller_momo_available
+PASS | public/_headers & public/sync-bridge.html contain zero legacy codegame.shop / web-code-game origins
+PASS | A1 hardening: BroadcastChannel + checkUserDepositStatus + App cross-tab guard /seller & SellerPortalApp uses AbortSignal.timeout(15000)
 
-SUMMARY: 47/47 checks passed.
+SUMMARY: 51/51 checks passed.
 
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-02T08:27:45.468Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-02T09:19:13.838Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -526,7 +530,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-02T08:28:01.547Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-02T09:19:28.473Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
