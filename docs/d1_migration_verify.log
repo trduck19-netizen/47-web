@@ -1,5 +1,7 @@
-[D1-MIGRATE-VERIFY] Mode=REMOTE_CLOUDFLARE_MCP UTC=2026-12-02T06:54:52Z
-Database=47webdanganh (f1c32d22-9ad3-41a7-93a4-e9025240c6b2) served_by=v3-prod (APAC/HKG)
-PASS | seller_momo_payment_sessions=true
-PASS | idx_smps_expires=true
-PASS | schema_migrations total=67 has_0067=1
+[D1-MIGRATE-VERIFY] UTC=2026-12-02T08:33:37Z | Database=47webdanganh (f1c32d22-9ad3-41a7-93a4-e9025240c6b2) | Account=9e6387498b4b3426ea4bd7656ff5142d
+LOCAL_WRANGLER_CLI_STATUS=HTTP_403_CODE_7403 (shell CLOUDFLARE_API_TOKEN scoped to Pages only; fallback check via Cloudflare MCP D1 API)
+CLOUDFLARE_MCP_D1_QUERY=SUCCESS (served_by=v3-prod, region=APAC, colo=HKG)
+SCHEMA_MIGRATIONS_COUNT=67
+VERIFIED_TABLES=schema_migrations,seller_momo_config,seller_momo_payment_sessions,seller_momo_transactions
+SELLER_MOMO_TRANSACTIONS_COLUMNS=15 (id,order_id,parent_order_id,shop_id,buyer_member_id,amount_vnd,gateway_trans_id,request_id,pay_type,gateway_fee_vnd,status,exception_code,raw_payload_hash,seller_resolution_note,created_at)
+STATUS=VERIFIED_CLEAN_67_OF_67
