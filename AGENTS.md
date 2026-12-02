@@ -26,7 +26,7 @@ Trước mỗi lần chỉnh sửa bất kỳ file nào trong dự án, tác nh�
 - Cập nhật tài liệu: Ghi nhận đầy đủ vào `CHANGELOG.md` và `KNOWN_ISSUES.md`.
 
 ### 🚀 6. TỰ ĐỘNG TRIỂN KHAI KHI KIỂM THỬ THÀNH CÔNG 100% (MỆNH LỆNH CHỦ SỞ HỮU)
-- Từ nay về sau, bất cứ khi nào tác nhân kiểm thử và build báo thành công 100%: **BẮT BUỘC TỰ ĐỘNG** chạy `npm run deploy:all` (triển khai đồng thời Web Khách `web-code-game` và Web Quản trị `admin-code-game-shop`) và `git push origin main` (đồng bộ GitHub), sau đó báo cáo kết quả và URL môi trường trực tiếp cho người dùng mà không cần dừng lại hỏi trước.
+- Từ nay về sau, bất cứ khi nào tác nhân kiểm thử và build báo thành công 100%: **BẮT BUỘC TỰ ĐỘNG** chạy `npm run deploy:all` (triển khai đồng thời Web Khách `universal-mall-shop` và Web Quản trị `admin-universal-mall`), cập nhật file báo cáo đợt phát hành (`docs/bao_cao_<slug>_<dd_mm>.md`) và `git push origin main` (đồng bộ GitHub), sau đó báo cáo kết quả và URL môi trường trực tiếp cho người dùng mà không cần dừng lại hỏi trước.
 
 ### 🧹 7. NGUYÊN TẮC TẠO DỮ LIỆU THỬ CÓ KIỂM SOÁT & XÓA SẠCH NGAY SAU KIỂM CHỨNG (EPHEMERAL TEST DATA & ZERO RESIDUAL ARTIFACTS)
 - **Được phép tạo dữ liệu thử tạm thời để kiểm chứng**: Khi cần xác minh end-to-end các luồng nghiệp vụ hoặc giao diện (trên môi trường cục bộ lẫn production khi có quyền/phiên kiểm thử hợp lệ), tác nhân **được phép** tạo sản phẩm, mã code, đơn hàng, thuê bao, cảnh báo hoặc khóa thử gắn tiền tố nhận diện rõ ràng (ví dụ: `__TEST_VERIFY__`, `test_verify_`).
@@ -152,6 +152,10 @@ Trước mỗi lần chỉnh sửa bất kỳ file nào trong dự án, tác nh�
 - **5. Chốt Chặn 5: Đo Lường Thực Tế Trên Dữ Liệu Live (Ground Truth Inspection)**:
   - Báo cáo và kiểm chứng hồi quy **BẮT BUỘC** phải đo lường trực tiếp trên cấu trúc dữ liệu JSON thực tế trả về từ live API (ví dụ: đếm đúng số khóa JSON thực tế của response), không suy đoán dựa trên định nghĩa schema lý thuyết ban đầu.
   - Không sử dụng các header HTTP không ổn định giữa các CDN POP (như `Last-Modified`) làm bằng chứng hồi quy cố định.
+
+### 📄 18. NGUYÊN TẮC BẮT BUỘC CẬP NHẬT & PUSH FILE BÁO CÁO ĐI KÈM MỖI ĐỢT UP BẢN (MANDATORY DEPLOYMENT REPORT IN GIT)
+- Sau mỗi lần triển khai bản cập nhật (`npm run deploy` / `npm run deploy:admin` / `npm run deploy:all`), tác nhân **BẮT BUỘC TỰ ĐỘNG** tạo mới hoặc cập nhật file báo cáo chuẩn tại `docs/bao_cao_<slug>_<dd_mm>.md` (ghi đủ Root Cause, File đã sửa, Test & Visual Evidence trích trực tiếp từ `docs/*.log`, Commit ID, URL môi trường live, và Cách khôi phục).
+- **BẮT BUỘC** `git add`, `git commit` và `git push origin main` file báo cáo đó cùng đợt (hoặc ngay sau khi có commit SHA/kết quả deploy thực tế) mà không chờ người dùng nhắc lại, đồng thời tuân thủ Rule 10 (0 secret/token).
 
 
 

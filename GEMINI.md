@@ -26,7 +26,7 @@ Trước mỗi lần chỉnh sửa bất kỳ file nào trong dự án, AI Agent
 - Cập nhật tài liệu: Ghi nhận đầy đủ vào `CHANGELOG.md` và `KNOWN_ISSUES.md`.
 
 ### 🚀 6. TỰ ĐỘNG TRIỂN KHAI KHI KIỂM THỬ THÀNH CÔNG 100% (MỆNH LỆNH CHỦ SỞ HỮU)
-- Từ nay về sau, bất cứ khi nào tác nhân kiểm thử và build báo thành công 100%: **BẮT BUỘC TỰ ĐỘNG** chạy `npm run deploy:all` (triển khai đồng thời Web Khách `web-code-game` và Web Quản trị `admin-code-game-shop`) và `git push origin main` (đồng bộ GitHub), sau đó báo cáo kết quả và URL môi trường trực tiếp cho người dùng mà không cần dừng lại hỏi trước.
+- Từ nay về sau, bất cứ khi nào tác nhân kiểm thử và build báo thành công 100%: **BẮT BUỘC TỰ ĐỘNG** chạy `npm run deploy:all` (triển khai đồng thời Web Khách `universal-mall-shop` và Web Quản trị `admin-universal-mall`), cập nhật file báo cáo đợt phát hành (`docs/bao_cao_<slug>_<dd_mm>.md`) và `git push origin main` (đồng bộ GitHub), sau đó báo cáo kết quả và URL môi trường trực tiếp cho người dùng mà không cần dừng lại hỏi trước.
 
 ### 🧹 7. NGUYÊN TẮC TẠO DỮ LIỆU THỬ CÓ KIỂM SOÁT & XÓA SẠCH NGAY SAU KIỂM CHỨNG (EPHEMERAL TEST DATA & ZERO RESIDUAL ARTIFACTS)
 - **Được phép tạo dữ liệu thử tạm thời để kiểm chứng**: Khi cần xác minh end-to-end các luồng nghiệp vụ hoặc giao diện (trên môi trường cục bộ lẫn production khi có quyền/phiên kiểm thử hợp lệ), tác nhân **được phép** tạo sản phẩm, mã code, đơn hàng, thuê bao, cảnh báo hoặc khóa thử gắn tiền tố nhận diện rõ ràng (ví dụ: `__TEST_VERIFY__`, `test_verify_`).
@@ -158,5 +158,9 @@ Trước mỗi lần chỉnh sửa bất kỳ file nào trong dự án, AI Agent
 ### 📸 17. NGUYÊN TẮC COMMIT ẢNH CHỤP KIỂM CHỨNG & LOG TỪ MÁY ANTIGRAVITY VÀO REPO (MANDATORY REPO ARCHIVE OF VISUAL EVIDENCE & ANTI LOGS)
 - Bất cứ khi nào báo cáo có thực hiện kiểm thử trực quan kèm ảnh chụp từ máy Antigravity (`browser` subagent): **BẮT BUỘC** xuất và commit đồng thời **ảnh chụp màn hình kiểm chứng** (đã nén chuẩn **WebP** nhẹ `<= 350 KB`/ảnh) cùng **file `.log` trích xuất kết quả từ máy Antigravity** vào thư mục `docs/visual_evidence/<commit_hoac_ngay_slug>/` trong repository để người dùng kiểm tra trực tiếp.
 - Chỉ lưu bằng chứng trực quan dưới `docs/visual_evidence/` (tuyệt đối không bỏ vào `public/` hoặc `src/` để không làm phình gói phân phối `dist/`), đồng thời luôn rà soát tuân thủ **Rule 10** (không để lộ secret/token thật trong ảnh chụp hoặc file `.log`).
+
+### 📄 18. NGUYÊN TẮC BẮT BUỘC CẬP NHẬT & PUSH FILE BÁO CÁO ĐI KÈM MỖI ĐỢT UP BẢN (MANDATORY DEPLOYMENT REPORT IN GIT)
+- Sau mỗi lần triển khai bản cập nhật (`npm run deploy` / `npm run deploy:admin` / `npm run deploy:all`), tác nhân **BẮT BUỘC TỰ ĐỘNG** tạo mới hoặc cập nhật file báo cáo chuẩn tại `docs/bao_cao_<slug>_<dd_mm>.md` (ghi đủ Root Cause, File đã sửa, Test & Visual Evidence trích trực tiếp từ `docs/*.log`, Commit ID, URL môi trường live, và Cách khôi phục).
+- **BẮT BUỘC** `git add`, `git commit` và `git push origin main` file báo cáo đó cùng đợt (hoặc ngay sau khi có commit SHA/kết quả deploy thực tế) mà không chờ người dùng nhắc lại, đồng thời tuân thủ Rule 10 (0 secret/token).
 
 
