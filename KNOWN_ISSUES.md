@@ -10,6 +10,13 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-361: Bẫy `AbortError` Nuốt `loading: false` Trên `/seller`, Tràn Cookie `pine_auth_user` > 4 KB, Claim IPN Không Nguyên Tử & Nhầm `settledCount === 0` Với `anyManualCode` (02/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 522)**:
+  1. *`SellerPortalApp.tsx` thoát sớm khi `ctrl.abort()` hết giờ 10s*: Nhánh `catch` kiểm tra `if (err?.name === 'AbortError') return;` mà không phân biệt abort do timeout với abort do unmount/chuyển tab, khiến `sellerSnapshot.loading` kẹt `true` vĩnh viễn. Luôn dùng cờ `didTimeout` riêng để hạ `loading = false` và hiển thị `bootstrapError` + nút Thử Lại.
+  2. *Cookie `pine_auth_user` chứa mảng `orderHistory`/`transactions` vượt giới hạn 4096 bytes*: Khi vượt ngưỡng cookie, trình duyệt bỏ qua bản ghi cookie mới khi đổi tài khoản, dễ giữ phiên tài khoản cũ. Luôn chỉ lưu payload rút gọn (< 1 KB) trong `pine_auth_user` (`buildCompactCookieUser`), đồng thời xóa nguyên tử 3 tầng lưu trữ trước khi ghi `saveSession`, gắn `sessionGeneration` chặn `refreshCurrentUserBalance()` ghi đè ngược, và theo dõi `session_token` trong `App.tsx`.
+  3. *Atomic claim `processMomoIpnWebhook` & phân biệt `anyManualCode`*: Kiểm tra idempotency bằng `SELECT` trước khi tất toán dễ bị race khi 2 IPN trùng tới cùng lúc — phải `INSERT OR IGNORE ... VALUES (..., 'PROCESSING', ...)` ăn theo `UNIQUE INDEX idx_smt_gateway_trans_id` trước tiên. Khi `outcome.settledCount === 0`, CHỈ đánh dấu `DUPLICATE_PAYMENT`/`REFUND_REQUIRED` khi `!outcome.anyManualCode` (vì đơn chờ cấp mã thủ công `anyManualCode = true` cũng có `settledCount = 0` dù khách đã thanh toán hợp lệ).
+  4. *Tránh dùng `window.prompt`/`window.confirm` ở panel Admin/Seller*: Hộp thoại native hay bị auto-dismiss trên trình duyệt tự động; luôn dùng `<dialog>`/`fixed` modal song ngữ trong ứng dụng.
+
 ### ISSUE-360: Bẫy `tsconfig.homepage.json` Chỉ Quét 4 File Gây Lọt Lỗi Import Icon `Zap` & Lệch Cột `orders` Khi Khởi Tạo Từ `schema.sql` (01/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 519)**:
   1. *Phạm vi hẹp của `tsconfig.homepage.json`*: File này chỉ `include` 4 tệp cấu hình trang chủ; không kiểm tra `UniversalMallView.tsx`, `VouchersModule.tsx` hay `ShopeeCouponModal.tsx`. Khi thêm icon `<Zap />` vào `UniversalMallView.tsx`, `tsconfig.homepage.json` báo exit `0` nhưng trình duyệt văng `ReferenceError: Zap is not defined`. **Khắc phục:** Sau mọi chỉnh sửa frontend, luôn chạy kèm `npx tsc --noEmit` kiểm tra lỗi trong đúng các file đã sửa VÀ kiểm thử trình duyệt thật trước khi báo cáo.

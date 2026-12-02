@@ -89,6 +89,20 @@ export async function ensureSellerMomoSchema(db: D1Database): Promise<void> {
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_smt_gateway_trans_id ON seller_momo_transactions(gateway_trans_id);',
     'CREATE INDEX IF NOT EXISTS idx_smt_shop_time ON seller_momo_transactions(shop_id, created_at DESC);',
     'CREATE INDEX IF NOT EXISTS idx_smt_order ON seller_momo_transactions(order_id);',
+    `CREATE TABLE IF NOT EXISTS seller_momo_payment_sessions (
+      session_key TEXT PRIMARY KEY,
+      parent_order_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      order_ref TEXT NOT NULL,
+      amount_vnd INTEGER NOT NULL DEFAULT 0,
+      pay_url TEXT NOT NULL,
+      qr_code_url TEXT DEFAULT NULL,
+      deeplink TEXT DEFAULT NULL,
+      request_id TEXT DEFAULT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`,
+    'CREATE INDEX IF NOT EXISTS idx_smps_expires ON seller_momo_payment_sessions(expires_at);',
   ];
   for (const sql of ddlStmts) {
     await db.prepare(sql).run().catch(() => {});
@@ -205,6 +219,114 @@ export function getMomoApiEndpoint(environment?: string): string {
     : 'https://test-payment.momo.vn/v2/gateway/api/create';
 }
 
+export function getMomoRefundEndpoint(environment?: string): string {
+  return String(environment || 'sandbox').toLowerCase() === 'production'
+    ? 'https://payment.momo.vn/v2/gateway/api/refund'
+    : 'https://test-payment.momo.vn/v2/gateway/api/refund';
+}
+
+export function buildMomoRefundRawSignature(p: {
+  accessKey: string;
+  amount: number;
+  description: string;
+  orderId: string;
+  partnerCode: string;
+  requestId: string;
+  transId: string | number;
+}): string {
+  return [
+    `accessKey=${p.accessKey}`,
+    `amount=${p.amount}`,
+    `description=${p.description}`,
+    `orderId=${p.orderId}`,
+    `partnerCode=${p.partnerCode}`,
+    `requestId=${p.requestId}`,
+    `transId=${p.transId}`,
+  ].join('&');
+}
+
+export async function refundMomoTransaction(params: {
+  cfg: SellerMomoConfigRow;
+  secretKeyMaster?: string;
+  orderId: string;
+  transId: string | number;
+  amountVnd: number;
+  description?: string;
+  fetchImpl?: typeof fetch;
+}): Promise<{
+  success: boolean;
+  requestId: string;
+  resultCode?: number;
+  refundTransId?: string;
+  message: string;
+}> {
+  const { cfg, secretKeyMaster, orderId, transId, amountVnd, description = 'Hoan tien giao dich trung lap', fetchImpl = fetch } = params;
+  if (!cfg.access_key_encrypted || !cfg.secret_key_encrypted || !cfg.partner_code) {
+    throw new SellerGatewayConfigError('MOMO_NOT_CONFIGURED', 'Gian hàng chưa cấu hình đầy đủ thông số MoMo Merchant.', 400);
+  }
+  const amount = Math.round(Number(amountVnd) || 0);
+  if (amount < 1000) {
+    throw new SellerGatewayConfigError('MOMO_MIN_AMOUNT', 'Số tiền hoàn MoMo tối thiểu 1.000đ.', 400);
+  }
+
+  const accessKey = await decryptGatewaySecret(cfg.access_key_encrypted, secretKeyMaster);
+  const secretKey = await decryptGatewaySecret(cfg.secret_key_encrypted, secretKeyMaster);
+  const requestId = `MMRF-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+  const cleanDesc = String(description || 'Hoan tien giao dich trung lap').slice(0, 120);
+  const numericTransId = /^\d+$/.test(String(transId).trim()) ? Number(String(transId).trim()) : String(transId).trim();
+
+  const rawSignature = buildMomoRefundRawSignature({
+    accessKey,
+    amount,
+    description: cleanDesc,
+    orderId,
+    partnerCode: cfg.partner_code.trim(),
+    requestId,
+    transId: numericTransId,
+  });
+  const signature = await hmacSha256Hex(rawSignature, secretKey);
+
+  try {
+    const res = await fetchImpl(getMomoRefundEndpoint(cfg.environment), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        partnerCode: cfg.partner_code.trim(),
+        orderId,
+        requestId,
+        amount,
+        transId: numericTransId,
+        lang: 'vi',
+        description: cleanDesc,
+        signature,
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+    const data: any = await res.json().catch(() => ({}));
+    if (!res.ok || Number(data.resultCode) !== 0) {
+      return {
+        success: false,
+        requestId,
+        resultCode: Number(data.resultCode ?? res.status),
+        message: data.message || `MoMo từ chối hoàn tiền (HTTP ${res.status}).`,
+      };
+    }
+    return {
+      success: true,
+      requestId,
+      resultCode: 0,
+      refundTransId: data.transId ? String(data.transId) : undefined,
+      message: data.message || 'Đã hoàn tiền qua MoMo thành công.',
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      requestId,
+      message: `Lỗi kết nối API hoàn tiền MoMo: ${err?.message || 'Timeout'}`,
+    };
+  }
+}
+
 export async function createMomoPaymentSession(params: {
   cfg: SellerMomoConfigRow;
   secretKeyMaster?: string;
@@ -229,10 +351,18 @@ export async function createMomoPaymentSession(params: {
     throw new SellerGatewayConfigError('MOMO_NOT_CONFIGURED', 'Gian hàng chưa cấu hình đầy đủ thông số MoMo Merchant.', 400);
   }
 
+  const rawAmountNum = Number(amountVnd);
+  if (!Number.isFinite(rawAmountNum) || Math.round(rawAmountNum) < 1000) {
+    throw new SellerGatewayConfigError(
+      'MOMO_MIN_AMOUNT',
+      'MoMo yêu cầu giá trị giao dịch tối thiểu 1.000đ. Vui lòng chọn Ví Core cho đơn giá trị nhỏ.',
+      400
+    );
+  }
+  const amount = Math.round(rawAmountNum);
+
   const accessKey = await decryptGatewaySecret(cfg.access_key_encrypted, secretKeyMaster);
   const secretKey = await decryptGatewaySecret(cfg.secret_key_encrypted, secretKeyMaster);
-
-  const amount = Math.max(1000, Math.round(Number(amountVnd) || 0));
   const requestId = `MM-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
   const requestType = 'captureWallet';
   const extraData = params.extraData || '';
@@ -367,47 +497,56 @@ export async function processMomoIpnWebhook(params: {
   const amount = Math.round(Number(payload.amount || 0));
   const rawPayloadHash = await hashSecretSha256(rawBodyText || JSON.stringify(payload));
 
-  // 1. Idempotency check on global UNIQUE gateway_trans_id
-  const existingTx = await db
-    .prepare('SELECT id, status, gateway_fee_vnd FROM seller_momo_transactions WHERE gateway_trans_id = ? LIMIT 1')
-    .bind(gatewayTransId)
-    .first<{ id: string; status: string; gateway_fee_vnd?: number }>();
+  // 1. Atomic claim on global UNIQUE gateway_trans_id so concurrent duplicate IPNs never double-settle or double-count fees
+  const claimedTxId = `smmtx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const claimRes: any = await db
+    .prepare(`
+      INSERT OR IGNORE INTO seller_momo_transactions (
+        id, order_id, parent_order_id, shop_id, buyer_member_id, amount_vnd,
+        gateway_trans_id, request_id, pay_type, gateway_fee_vnd,
+        status, exception_code, raw_payload_hash, seller_resolution_note, created_at
+      ) VALUES (?, ?, NULL, ?, NULL, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+    `)
+    .bind(
+      claimedTxId,
+      orderRef || null,
+      sellerId,
+      amount,
+      gatewayTransId,
+      requestId,
+      payType,
+      resultCode === 0 ? 'PROCESSING' : 'FAILED',
+      resultCode === 0 ? null : `MOMO_RC_${resultCode}`,
+      rawPayloadHash,
+      resultCode === 0 ? null : `MoMo trả resultCode=${resultCode}: ${String(payload.message || '')}`,
+      nowIso
+    )
+    .run();
 
-  if (existingTx && existingTx.status === 'SUCCESS') {
+  const claimWon = Number(claimRes?.meta?.changes ?? claimRes?.changes ?? 0) > 0;
+  if (!claimWon) {
+    const existingTx = await db
+      .prepare('SELECT id, status, gateway_fee_vnd FROM seller_momo_transactions WHERE gateway_trans_id = ? LIMIT 1')
+      .bind(gatewayTransId)
+      .first<{ id: string; status: string; gateway_fee_vnd?: number }>();
+    if (resultCode !== 0 && existingTx && existingTx.status === 'FAILED') {
+      return {
+        status: 'GATEWAY_FAILED',
+        message: `Thanh toán MoMo chưa thành công (resultCode=${resultCode}).`,
+        gatewayTransId,
+        gatewayFeeVnd: 0,
+      };
+    }
     return {
       status: 'DUPLICATE_IDEMPOTENT',
       message: `Giao dịch MoMo ${gatewayTransId} đã được xử lý trước đó.`,
       gatewayTransId,
-      gatewayFeeVnd: Number(existingTx.gateway_fee_vnd || 0),
+      gatewayFeeVnd: Number(existingTx?.gateway_fee_vnd || 0),
     };
   }
 
-  // 2. Reject failed / cancelled MoMo resultCode cleanly
+  // 2. Reject failed / cancelled MoMo resultCode cleanly (row already inserted above as FAILED)
   if (resultCode !== 0) {
-    const txId = existingTx?.id || `smmtx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    await db
-      .prepare(`
-        INSERT OR IGNORE INTO seller_momo_transactions (
-          id, order_id, shop_id, amount_vnd, gateway_trans_id, request_id, pay_type,
-          gateway_fee_vnd, status, exception_code, raw_payload_hash, seller_resolution_note, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'FAILED', ?, ?, ?, ?)
-      `)
-      .bind(
-        txId,
-        orderRef || null,
-        sellerId,
-        amount,
-        gatewayTransId,
-        requestId,
-        payType,
-        `MOMO_RC_${resultCode}`,
-        rawPayloadHash,
-        `MoMo trả resultCode=${resultCode}: ${String(payload.message || '')}`,
-        nowIso
-      )
-      .run()
-      .catch(() => {});
-
     return {
       status: 'GATEWAY_FAILED',
       message: `Thanh toán MoMo chưa thành công (resultCode=${resultCode}).`,
@@ -441,31 +580,30 @@ export async function processMomoIpnWebhook(params: {
     feeVnd?: number;
     note?: string | null;
   }) => {
-    const txId = existingTx?.id || `smmtx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     await db
       .prepare(`
-        INSERT OR REPLACE INTO seller_momo_transactions (
-          id, order_id, parent_order_id, shop_id, buyer_member_id, amount_vnd,
-          gateway_trans_id, request_id, pay_type, gateway_fee_vnd,
-          status, exception_code, raw_payload_hash, seller_resolution_note, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        UPDATE seller_momo_transactions
+        SET order_id = ?,
+            parent_order_id = ?,
+            buyer_member_id = ?,
+            gateway_fee_vnd = ?,
+            status = ?,
+            exception_code = ?,
+            raw_payload_hash = ?,
+            seller_resolution_note = ?
+        WHERE id = ? AND shop_id = ?
       `)
       .bind(
-        txId,
         p.orderId || null,
         p.parentOrderId || null,
-        sellerId,
         p.buyerMemberId || null,
-        amount,
-        gatewayTransId,
-        requestId,
-        payType,
         Math.max(0, Math.round(Number(p.feeVnd || 0))),
         p.status,
         p.exceptionCode || null,
         rawPayloadHash,
         p.note || null,
-        nowIso
+        claimedTxId,
+        sellerId
       )
       .run();
   };
@@ -488,19 +626,47 @@ export async function processMomoIpnWebhook(params: {
   const parentOrderId = primaryOrder.parent_order_id || null;
   const buyerId = primaryOrder.buyer_member_id || null;
 
+  const logDuplicateRefundRequired = async (noteText: string) => {
+    const logId = `sec_mmdup_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    await db
+      .prepare(`
+        INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, target_user, severity, ip_address, details, created_at)
+        VALUES (?, 'momo-ipn', 'system@pine-mall.internal', 'MOMO_DUPLICATE_PAYMENT_REFUND_REQUIRED', ?, ?, 'WARN', 'momo-webhook', ?, datetime('now'))
+      `)
+      .bind(
+        logId,
+        claimedTxId,
+        buyerId || sellerId,
+        JSON.stringify({
+          tx_id: claimedTxId,
+          gateway_trans_id: gatewayTransId,
+          request_id: requestId,
+          order_ref: orderRef,
+          parent_order_id: parentOrderId,
+          seller_id: sellerId,
+          amount_vnd: amount,
+          note: noteText,
+        })
+      )
+      .run()
+      .catch(() => {});
+  };
+
   // 4. Already paid check (after previous delivery)
   if (matchedOrders.every((o) => ['PAID', 'COMPLETED', 'DELIVERED', 'PROCESSING'].includes(String(o.status || '')))) {
+    const dupNote = `CẦN HOÀN TIỀN — Đơn đã hoàn tất trước khi nhận IPN MoMo ${gatewayTransId} (${amount.toLocaleString('vi-VN')}đ).`;
     await recordMomoTx({
       status: 'DUPLICATE_PAYMENT',
-      exceptionCode: 'DUPLICATE_PAYMENT',
+      exceptionCode: 'REFUND_REQUIRED',
       parentOrderId,
       orderId: primaryOrder.id,
       buyerMemberId: buyerId,
-      note: `Đơn đã hoàn tất trước khi nhận IPN MoMo ${gatewayTransId}.`,
+      note: dupNote,
     });
+    await logDuplicateRefundRequired(dupNote);
     return {
       status: 'DUPLICATE_PAYMENT',
-      message: 'Đơn hàng đã thanh toán trước đó.',
+      message: 'Đơn hàng đã thanh toán trước đó (đã ghi nhận cần hoàn tiền).',
       gatewayTransId,
       gatewayFeeVnd: 0,
       matchedOrderIds: matchedOrders.map((o) => o.id),
@@ -575,6 +741,28 @@ export async function processMomoIpnWebhook(params: {
     actorTag: 'direct_momo_affiliate',
   });
 
+  if (outcome.settledCount === 0 && !outcome.anyManualCode) {
+    const raceDupNote = `CẦN HOÀN TIỀN — Đơn đã được tất toán bởi luồng khác trước khi IPN MoMo ${gatewayTransId} (${amount.toLocaleString('vi-VN')}đ) hoàn tất.`;
+    await recordMomoTx({
+      status: 'DUPLICATE_PAYMENT',
+      exceptionCode: 'REFUND_REQUIRED',
+      parentOrderId,
+      orderId: primaryOrder.id,
+      buyerMemberId: buyerId,
+      feeVnd: 0,
+      note: raceDupNote,
+    });
+    await logDuplicateRefundRequired(raceDupNote);
+    return {
+      status: 'DUPLICATE_PAYMENT',
+      message: 'Đơn hàng đã được quyết toán trước đó, không cộng trùng phí.',
+      gatewayTransId,
+      gatewayFeeVnd: 0,
+      matchedOrderIds: pendingOrders.map((o) => o.id),
+    };
+  }
+
+  const countedOrders = outcome.anyManualCode ? pendingOrders.length : outcome.settledCount;
   await db
     .prepare(`
       UPDATE seller_momo_config
@@ -585,13 +773,13 @@ export async function processMomoIpnWebhook(params: {
           updated_at = ?
       WHERE seller_id = ?
     `)
-    .bind(pendingOrders.length, requiredAmount, gatewayFeeVnd, nowIso, nowIso, sellerId)
+    .bind(countedOrders, requiredAmount, gatewayFeeVnd, nowIso, nowIso, sellerId)
     .run()
     .catch(() => {});
 
   const note = outcome.anyManualCode
     ? `MoMo nhận đủ ${amount.toLocaleString('vi-VN')}đ (phí cổng: ${gatewayFeeVnd.toLocaleString('vi-VN')}đ) — chờ cấp mã thủ công.`
-    : `MoMo thành công ${amount.toLocaleString('vi-VN')}đ (${pendingOrders.length} đơn, phí cổng shop chịu: ${gatewayFeeVnd.toLocaleString('vi-VN')}đ).`;
+    : `MoMo thành công ${amount.toLocaleString('vi-VN')}đ (${countedOrders} đơn, phí cổng shop chịu: ${gatewayFeeVnd.toLocaleString('vi-VN')}đ).`;
 
   await recordMomoTx({
     status: outcome.anyManualCode ? 'PENDING_MANUAL_CODE' : 'SUCCESS',

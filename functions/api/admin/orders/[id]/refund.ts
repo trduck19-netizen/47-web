@@ -120,7 +120,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           `).bind(
             txId,
             member.id,
-            member.email || order.buyer_email || `${member.id}@webcodegame.vn`,
+            member.email || order.buyer_email || `${member.id}@member.pine-mall.internal`,
             refundAmount,
             balBefore,
             balAfter,

@@ -26,6 +26,12 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
   const [loading, setLoading] = useState(true);
   const [savingPolicy, setSavingPolicy] = useState(false);
   const [lockingId, setLockingId] = useState<string | null>(null);
+  const [lockModalRow, setLockModalRow] = useState<any | null>(null);
+  const [lockReasonInput, setLockReasonInput] = useState('');
+
+  const [txActionModal, setTxActionModal] = useState<{ tx: any; mode: 'refund' | 'resolve' } | null>(null);
+  const [txActionNote, setTxActionNote] = useState('');
+  const [processingTxId, setProcessingTxId] = useState<string | null>(null);
 
   const [globalEnabled, setGlobalEnabled] = useState(true);
   const [feePct, setFeePct] = useState<number>(1.5);
@@ -36,7 +42,11 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
   const fetchOverview = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/seller-momo', { headers: getAdminHeaders() });
+      const res = await fetch('/api/admin/seller-momo', {
+        headers: getAdminHeaders(),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
+      });
       const data = await res.json();
       if (data.success) {
         setGlobalEnabled(data.policy?.direct_momo_global_enabled !== false);
@@ -69,6 +79,7 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
           direct_momo_global_enabled: globalEnabled,
           momo_estimated_fee_pct: feePct,
         }),
+        signal: AbortSignal.timeout(15000),
       });
       const data = await res.json();
       if (data.success) {
@@ -84,19 +95,17 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
     }
   };
 
-  const handleToggleLock = async (row: any) => {
+  const handleOpenLockModal = (row: any) => {
+    setLockModalRow(row);
+    setLockReasonInput('');
+  };
+
+  const handleConfirmToggleLock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lockModalRow) return;
+    const row = lockModalRow;
     const nextLocked = Number(row.admin_locked || 0) !== 1;
-    let reason = '';
-    if (nextLocked) {
-      const input = window.prompt(
-        t('adminSellerMomo.lockReasonPrompt', { shop: row.seller_name || row.seller_id }),
-        ''
-      );
-      if (input === null) return;
-      reason = input.trim();
-    } else if (!window.confirm(t('adminSellerMomo.unlockConfirm', { shop: row.seller_name || row.seller_id }))) {
-      return;
-    }
+    const reason = nextLocked ? lockReasonInput.trim() : '';
 
     setLockingId(row.seller_id);
     try {
@@ -104,6 +113,7 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
         method: 'POST',
         headers: getAdminHeaders(),
         body: JSON.stringify({ locked: nextLocked, reason }),
+        signal: AbortSignal.timeout(15000),
       });
       const data = await res.json();
       if (data.success) {
@@ -112,6 +122,8 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
           data.message,
           'success'
         );
+        setLockModalRow(null);
+        setLockReasonInput('');
         fetchOverview();
       } else {
         onShowToast?.(t('adminSellerSepay.lockErrorTitle'), data.error, 'error');
@@ -120,6 +132,42 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
       onShowToast?.(t('adminSellerSepay.lockErrorTitle'), t('adminSellerSepay.connectionError'), 'error');
     } finally {
       setLockingId(null);
+    }
+  };
+
+  const handleConfirmTxAction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!txActionModal) return;
+    const { tx, mode } = txActionModal;
+    setProcessingTxId(tx.id);
+    try {
+      const endpoint =
+        mode === 'refund'
+          ? `/api/admin/seller-momo/transactions/${encodeURIComponent(tx.id)}/refund`
+          : `/api/admin/seller-momo/transactions/${encodeURIComponent(tx.id)}/resolve`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ note: txActionNote.trim() }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const data = await res.json();
+      if (data.success) {
+        onShowToast?.(
+          mode === 'refund' ? t('adminSellerMomo.refundSuccessTitle') : t('adminSellerMomo.unlockedSuccessTitle'),
+          data.message,
+          'success'
+        );
+        setTxActionModal(null);
+        setTxActionNote('');
+        fetchOverview();
+      } else {
+        onShowToast?.(t('adminSellerMomo.refundErrorTitle'), data.error, 'error');
+      }
+    } catch {
+      onShowToast?.(t('adminSellerMomo.refundErrorTitle'), t('adminSellerSepay.connectionError'), 'error');
+    } finally {
+      setProcessingTxId(null);
     }
   };
 
@@ -309,7 +357,7 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
                     <button
                       type="button"
                       disabled={lockingId === row.seller_id}
-                      onClick={() => handleToggleLock(row)}
+                      onClick={() => handleOpenLockModal(row)}
                       className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 ${
                         Number(row.admin_locked) === 1
                           ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
@@ -377,13 +425,39 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
                   <td className="py-2.5 pr-2 align-top">
                     <span
                       className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold truncate max-w-full ${
-                        tx.status === 'SUCCESS' || tx.status === 'RESOLVED_REFUNDED_BANK'
+                        tx.status === 'SUCCESS' || tx.status === 'RESOLVED_REFUNDED_BANK' || tx.status === 'REFUNDED' || tx.status === 'RESOLVED'
                           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                          : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                          : tx.status === 'DUPLICATE_PAYMENT' || tx.exception_code === 'REFUND_REQUIRED'
+                            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                            : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
                       }`}
                     >
-                      {tx.status}
+                      {tx.exception_code === 'REFUND_REQUIRED' ? t('adminSellerMomo.refundRequiredBadge') : tx.status}
                     </span>
+                    {['DUPLICATE_PAYMENT', 'EXPIRED_PAYMENT', 'UNDERPAID', 'AMOUNT_MISMATCH', 'UNMATCHED'].includes(String(tx.status || '')) && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTxActionModal({ tx, mode: 'refund' });
+                            setTxActionNote('');
+                          }}
+                          className="px-1.5 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold cursor-pointer"
+                        >
+                          {t('adminSellerMomo.refundOneClickBtn')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTxActionModal({ tx, mode: 'resolve' });
+                            setTxActionNote('');
+                          }}
+                          className="px-1.5 py-0.5 rounded border border-border bg-background hover:bg-muted text-foreground text-[10px] font-semibold cursor-pointer"
+                        >
+                          {t('adminSellerMomo.markResolvedBtn')}
+                        </button>
+                      </div>
+                    )}
                   </td>
                   <td className="py-2.5 align-top text-right text-[10px] text-muted-foreground font-mono">
                     {tx.created_at ? new Date(tx.created_at).toLocaleString() : '—'}
@@ -394,6 +468,124 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
           </tbody>
         </table>
       </div>
+
+      {/* Modal: Lock / Unlock Store MoMo Gateway */}
+      {lockModalRow && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleConfirmToggleLock}
+            className="w-full max-w-md rounded-2xl bg-card border border-border p-5 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center gap-2 text-sm font-extrabold text-foreground">
+              {Number(lockModalRow.admin_locked || 0) === 1 ? (
+                <Unlock className="w-4 h-4 text-emerald-500" />
+              ) : (
+                <Lock className="w-4 h-4 text-destructive" />
+              )}
+              <span>
+                {Number(lockModalRow.admin_locked || 0) === 1
+                  ? t('adminSellerMomo.unlockModalTitle')
+                  : t('adminSellerMomo.lockModalTitle')}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {Number(lockModalRow.admin_locked || 0) === 1
+                ? t('adminSellerMomo.unlockConfirm', { shop: lockModalRow.seller_name || lockModalRow.seller_id })
+                : t('adminSellerMomo.lockReasonPrompt', { shop: lockModalRow.seller_name || lockModalRow.seller_id })}
+            </p>
+            {Number(lockModalRow.admin_locked || 0) !== 1 && (
+              <input
+                type="text"
+                value={lockReasonInput}
+                onChange={(e) => setLockReasonInput(e.target.value)}
+                placeholder={t('adminSellerMomo.reasonPlaceholder')}
+                className="w-full px-3 py-2 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:border-fuchsia-500"
+                autoFocus
+              />
+            )}
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setLockModalRow(null)}
+                className="px-3.5 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted cursor-pointer"
+              >
+                {t('adminSellerMomo.cancelBtn')}
+              </button>
+              <button
+                type="submit"
+                disabled={lockingId === lockModalRow.seller_id}
+                className={`px-4 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50 cursor-pointer ${
+                  Number(lockModalRow.admin_locked || 0) === 1
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-destructive hover:bg-destructive/90'
+                }`}
+              >
+                {Number(lockModalRow.admin_locked || 0) === 1
+                  ? t('adminSellerMomo.confirmUnlockBtn')
+                  : t('adminSellerMomo.confirmLockBtn')}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal: 1-Click MoMo Refund / Manual Resolve */}
+      {txActionModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleConfirmTxAction}
+            className="w-full max-w-md rounded-2xl bg-card border border-border p-5 shadow-2xl space-y-4"
+          >
+            <h4 className="text-sm font-extrabold text-foreground">
+              {txActionModal.mode === 'refund'
+                ? t('adminSellerMomo.refundModalTitle')
+                : t('adminSellerMomo.resolveModalTitle')}
+            </h4>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {t('adminSellerMomo.refundModalDesc', {
+                amount: Number(txActionModal.tx.amount_vnd || 0).toLocaleString(),
+                transId: txActionModal.tx.gateway_trans_id,
+              })}
+            </p>
+            <input
+              type="text"
+              value={txActionNote}
+              onChange={(e) => setTxActionNote(e.target.value)}
+              placeholder={t('adminSellerMomo.resolveNotePlaceholder')}
+              className="w-full px-3 py-2 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:border-fuchsia-500"
+              autoFocus
+            />
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setTxActionModal(null)}
+                className="px-3.5 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted cursor-pointer"
+              >
+                {t('adminSellerMomo.cancelBtn')}
+              </button>
+              <button
+                type="submit"
+                disabled={processingTxId === txActionModal.tx.id}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+              >
+                {processingTxId === txActionModal.tx.id
+                  ? t('adminSellerMomo.refundingBtn')
+                  : txActionModal.mode === 'refund'
+                    ? t('adminSellerMomo.refundOneClickBtn')
+                    : t('adminSellerMomo.markResolvedBtn')}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

@@ -576,25 +576,11 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
     if (onBackToClient) {
       onBackToClient();
     } else {
-      const isTestAdmin = typeof window !== 'undefined' && window.location.hostname.includes('admin-test-code-game-shop');
-      if (isTestAdmin) {
-        const target = isEn ? 'https://universal-mall-shop.pages.dev/en/' : 'https://universal-mall-shop.pages.dev/';
-        const newWin = window.open(target, '_blank');
-        if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
-          window.location.href = target;
-        }
-        return;
-      }
-      const isUniversalMall = typeof window !== 'undefined' && (window.location.hostname.includes('admin-universal-mall') || window.location.hostname.includes('universal-mall'));
-      if (isUniversalMall) {
-        const target = isEn ? 'https://universal-mall-shop.pages.dev/en/' : 'https://universal-mall-shop.pages.dev/';
-        const newWin = window.open(target, '_blank');
-        if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
-          window.location.href = target;
-        }
-        return;
-      }
-      const isDedicatedAdmin = typeof window !== 'undefined' && window.location.hostname.includes('admin-universal-mall') || hostname.includes('admin-universal-mall') || hostname.includes('admin-universal-mall') || hostname.includes('admin-universal-mall') || hostname.includes('admin-code-game-shop');
+      const isDedicatedAdmin =
+        typeof window !== 'undefined' &&
+        (window.location.hostname.includes('admin-universal-mall') ||
+          window.location.hostname.includes('universal-mall') ||
+          window.location.hostname.startsWith('admin.'));
       if (isDedicatedAdmin) {
         const clientOrigin = (import.meta.env.VITE_SITE_URL || 'https://universal-mall-shop.pages.dev').replace(/\/$/, '');
         const target = isEn ? `${clientOrigin}/en/` : `${clientOrigin}/`;

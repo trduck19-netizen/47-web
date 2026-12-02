@@ -98,10 +98,16 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
   const [loadingTx, setLoadingTx] = useState<boolean>(false);
   const [resolvingTxId, setResolvingTxId] = useState<string | null>(null);
 
-  const fetchConfig = useCallback(async () => {
-    setLoading(true);
+  const fetchConfig = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) {
+      setLoading(true);
+    }
     try {
-      const res = await fetch('/api/seller/sepay', { headers: getHeadersRef.current(), cache: 'no-store' });
+      const res = await fetch('/api/seller/sepay', {
+        headers: getHeadersRef.current(),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
+      });
       const data = await res.json();
       if (data.success && data.config) {
         setConfig(data.config);
@@ -116,7 +122,9 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
     } catch {
       setErrorMsg(t('sellerSepay.connectionError'));
     } finally {
-      setLoading(false);
+      if (!opts?.silent) {
+        setLoading(false);
+      }
     }
   }, [t]);
 
@@ -126,6 +134,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
       const res = await fetch(`/api/seller/sepay/transactions?filter=${filter}&limit=50`, {
         headers: getHeadersRef.current(),
         cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
       });
       const data = await res.json();
       if (data.success) {
@@ -171,6 +180,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
         method: 'PUT',
         headers: getHeadersRef.current(),
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(15000),
       });
       const data = await res.json();
       if (data.success) {
@@ -200,12 +210,13 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
       const res = await fetch('/api/seller/sepay/rotate-key', {
         method: 'POST',
         headers: getHeadersRef.current(),
+        signal: AbortSignal.timeout(15000),
       });
       const data = await res.json();
       if (data.success && data.one_time_webhook_key) {
         setOneTimeKey(data.one_time_webhook_key);
         setSuccessMsg(t('sellerSepay.rotateKeySuccess'));
-        fetchConfig();
+        fetchConfig({ silent: true });
       } else {
         setErrorMsg(data.error || t('sellerSepay.rotateKeyError'));
       }
@@ -225,12 +236,13 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
         method: 'POST',
         headers: getHeadersRef.current(),
         body: JSON.stringify(apiTokenInput.trim() ? { api_token: apiTokenInput.trim() } : {}),
+        signal: AbortSignal.timeout(15000),
       });
       const data = await res.json();
       if (data.success) {
         setDetectedAccounts(data.accounts || []);
         setSuccessMsg(t('sellerSepay.testConnSuccess', { count: (data.accounts || []).length }));
-        fetchConfig();
+        fetchConfig({ silent: true });
       } else {
         setErrorMsg(data.error || t('sellerSepay.testConnError'));
       }
@@ -380,6 +392,29 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
         <div className="p-8 text-center text-muted-foreground flex items-center justify-center gap-2 text-xs">
           <RefreshCw className="w-4 h-4 animate-spin" />
           <span>{t('sellerSepay.loading')}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!loading && !config && errorMsg) {
+    return (
+      <div className="space-y-5">
+        {gatewayTabsBar}
+        <div className="p-6 rounded-2xl bg-card border border-destructive/30 text-center space-y-3">
+          <p className="text-xs font-bold text-destructive">{errorMsg}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setErrorMsg('');
+              fetchConfig();
+              fetchTransactions(txFilter);
+            }}
+            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>{t('sellerMomo.retryLoadBtn')}</span>
+          </button>
         </div>
       </div>
     );

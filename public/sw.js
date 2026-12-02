@@ -1,4 +1,4 @@
-const CACHE_NAME = 'codegame-pwa-v11';
+const CACHE_NAME = 'pine-mall-pwa-v12';
 const isValidImageResponse = (res) => {
   if (!res || res.status !== 200) return false;
   const ct = (res.headers.get('content-type') || '').toLowerCase();

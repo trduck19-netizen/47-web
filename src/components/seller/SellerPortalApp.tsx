@@ -215,22 +215,49 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     }
 
     if (bootstrapAbortRef.current) {
-      bootstrapAbortRef.current.abort();
+      bootstrapAbortRef.current.abort('superseded');
     }
     const ctrl = new AbortController();
     bootstrapAbortRef.current = ctrl;
-    const timeoutId = setTimeout(() => ctrl.abort(), 10000);
+    let didTimeout = false;
+    const timeoutId = setTimeout(() => {
+      didTimeout = true;
+      ctrl.abort('timeout');
+    }, 10000);
 
     if (!silent) {
-      setSellerSnapshot((prev) => ({ ...prev, loading: true }));
+      setSellerSnapshot((prev) => ({
+        ...prev,
+        loading: true,
+        ...(prev.seller && prev.seller.owner_member_id && prev.seller.owner_member_id !== currentUserId
+          ? { hasSeller: false, seller: null, stats: null, sepaySummary: null }
+          : {}),
+      }));
     }
     setBootstrapError('');
 
     try {
       const token = getAuthTokenSafe(currentUser?.session_token);
+      if (!token) {
+        setSellerSnapshot({
+          loading: false,
+          hasSeller: false,
+          seller: null,
+          subRole: 'OWNER',
+          stats: null,
+          unresolvedDisputeCount: 0,
+          sepaySummary: null,
+        });
+        setBootstrapError(
+          isEn
+            ? 'Your login session has expired. Please sign in again.'
+            : 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+        );
+        return;
+      }
       const reqHeaders: Record<string, string> = {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        Authorization: `Bearer ${token}`,
       };
       const isAffiliateTarget =
         activeTab === 'affiliate' ||
@@ -240,10 +267,11 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
       }
       const res = await fetch('/api/seller', {
         headers: reqHeaders,
+        cache: 'no-store',
         signal: ctrl.signal,
       });
       const data: any = await res.json().catch(() => ({}));
-      if (ctrl.signal.aborted) return;
+      if (ctrl.signal.aborted && !didTimeout) return;
 
       if (res.ok && data?.success) {
         const nextPortalCfg: SellerPortalConfigData | undefined = data.portal_config
@@ -316,10 +344,12 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
         );
       }
     } catch (err: any) {
-      if (err?.name === 'AbortError') return;
+      if (err?.name === 'AbortError' && !didTimeout) return;
       setSellerSnapshot((prev) => ({ ...prev, loading: false }));
       setBootstrapError(
-        isEn ? 'Network timeout while loading Seller Portal.' : 'Kết nối quá thời gian khi tải Kênh Người Bán.'
+        didTimeout
+          ? (isEn ? 'Network timeout while loading Seller Portal. Please retry.' : 'Kết nối quá thời gian khi tải Kênh Người Bán. Vui lòng thử lại.')
+          : (isEn ? 'Unable to load Seller Portal right now. Please retry.' : 'Không thể tải Kênh Người Bán lúc này. Vui lòng thử lại.')
       );
     } finally {
       clearTimeout(timeoutId);
@@ -330,7 +360,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     fetchPortalBootstrap(false);
     return () => {
       if (bootstrapAbortRef.current) {
-        bootstrapAbortRef.current.abort();
+        bootstrapAbortRef.current.abort('unmount');
       }
     };
   }, [currentUserId, currentUser?.session_token, bootstrapVersion]);

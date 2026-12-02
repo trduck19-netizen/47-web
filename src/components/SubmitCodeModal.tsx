@@ -49,7 +49,7 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
       codeValue,
       rewards,
       submitterName || 'Game thủ Cộng đồng',
-      submitterEmail || 'user@webcodegame.vn'
+      submitterEmail || 'member@member.pine-mall.internal'
     );
     setIsSubmitting(false);
 

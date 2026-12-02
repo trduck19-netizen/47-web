@@ -341,7 +341,7 @@ async function main() {
   const swSrc = fs.readFileSync(path.resolve(root, 'public/sw.js'), 'utf8');
   check(
     'sw_v11_drops_stale_root_and_logo_png_precache',
-    swSrc.includes("const CACHE_NAME = 'codegame-pwa-v11'") && !swSrc.includes("'/logo.png'") && !swSrc.includes("'/',"),
+    swSrc.includes("const CACHE_NAME = 'pine-mall-pwa-v12'") && !swSrc.includes("'/logo.png'") && !swSrc.includes("'/',"),
     true
   );
 

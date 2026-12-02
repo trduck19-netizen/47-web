@@ -213,6 +213,12 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
 
   // Add Codes Input
   const [rawCodesText, setRawCodesText] = useState<string>('');
+  const parsedCodesPreview = useMemo(() => {
+    return rawCodesText
+      .split(/[\r\n,]+/)
+      .map((c) => c.trim())
+      .filter((c) => c.length > 0);
+  }, [rawCodesText]);
 
   const getAuthToken = useCallback(() => {
     try {
@@ -244,11 +250,13 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   }, [getAuthToken]);
 
   // Fetch Seller Info
-  const fetchSellerInfo = async () => {
-    setLoading(true);
+  const fetchSellerInfo = async (silent: boolean = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     setErrorMsg('');
     try {
-      const res = await fetch('/api/seller', { headers: getHeaders() });
+      const res = await fetch('/api/seller', { headers: getHeaders(), cache: 'no-store', signal: AbortSignal.timeout(15000) });
       const data = await res.json();
       if (data.success) {
         if (data.portal_config) {
@@ -280,14 +288,24 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     } catch {
       setErrorMsg(isEn ? 'Cannot connect to server.' : 'Lỗi kết nối máy chủ.');
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   };
+
+  const fetchSellerInfoSilent = useCallback(() => {
+    fetchSellerInfo(true);
+  }, [currentUserId]);
 
   const bootstrappedRef = React.useRef<boolean>(hasBootstrap);
 
   useEffect(() => {
     if (!currentUserId) {
+      setSellerData(null);
+      setProducts([]);
+      setOrders([]);
+      setSepaySummary(null);
       setLoading(false);
       return;
     }
@@ -298,7 +316,11 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       }
       return;
     }
-    fetchSellerInfo();
+    setSellerData(null);
+    setProducts([]);
+    setOrders([]);
+    setSepaySummary(null);
+    fetchSellerInfo(false);
   }, [currentUserId]);
 
   // Đồng bộ snapshot trạng thái gian hàng lên SellerPortalApp (CHỈ phát khi đã xong loading để tuyệt đối không gây vòng lặp remount!)
@@ -3023,7 +3045,7 @@ const data = await res.json();`}
       {activeTab === 'sepay' && (
         <SellerSepayManager
           getHeaders={getHeaders}
-          onRefreshSeller={fetchSellerInfo}
+          onRefreshSeller={fetchSellerInfoSilent}
         />
       )}
 
@@ -3198,8 +3220,42 @@ const data = await res.json();`}
                 value={rawCodesText}
                 onChange={(e) => setRawCodesText(e.target.value)}
                 placeholder="CODE123&#10;GIFTCODE456&#10;VIP999"
-                className="w-full font-mono px-3.5 py-2.5 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
+                className="w-full font-mono px-3.5 py-2.5 rounded-xl border border-border bg-background focus:outline-none focus:border-primary whitespace-pre overflow-x-auto"
               />
+
+              <div className="p-3 rounded-xl bg-muted/40 border border-border space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-foreground">
+                    {isEn
+                      ? `System will deposit ${parsedCodesPreview.length} code(s)`
+                      : `Hệ thống sẽ nạp ${parsedCodesPreview.length} mã`}
+                  </span>
+                  {parsedCodesPreview.length > 0 && (
+                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                      {isEn
+                        ? `${new Set(parsedCodesPreview).size} unique`
+                        : `${new Set(parsedCodesPreview).size} mã không trùng`}
+                    </span>
+                  )}
+                </div>
+                {parsedCodesPreview.length > 0 && (
+                  <div className="max-h-24 overflow-y-auto flex flex-wrap gap-1.5">
+                    {parsedCodesPreview.slice(0, 30).map((codeItem, idx) => (
+                      <span
+                        key={`${idx}_${codeItem}`}
+                        className="px-2 py-0.5 rounded bg-background border border-border font-mono text-[11px] text-foreground"
+                      >
+                        {idx + 1}. {codeItem}
+                      </span>
+                    ))}
+                    {parsedCodesPreview.length > 30 && (
+                      <span className="text-[11px] text-muted-foreground self-center">
+                        +{parsedCodesPreview.length - 30} ...
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
 
               <div className="flex justify-end gap-2 pt-2">
                 <button

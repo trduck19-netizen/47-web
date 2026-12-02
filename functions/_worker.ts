@@ -4560,9 +4560,9 @@ async function renderSeoHtml(
           "height": 512
         },
         "sameAs": [
-          brand.telegramUrl || "https://t.me/webcodegame_vn",
+          ...(brand.telegramUrl ? [brand.telegramUrl] : []),
           "https://zalo.me/g/qdtlmj2tebfa0baraedg",
-          brand.zaloUrl || "https://zalo.me/0386767888"
+          ...(brand.zaloUrl ? [brand.zaloUrl] : [])
         ],
         "contactPoint": {
           "@type": "ContactPoint",

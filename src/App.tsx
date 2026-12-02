@@ -153,7 +153,7 @@ export const App: React.FC = () => {
       const hash = window.location.hash.toLowerCase();
       const path = window.location.pathname.toLowerCase();
 
-      const isAdminDomain = host.includes('admin-universal-mall') || host.includes('admin-code-game-shop') || host.includes('admin-test-code-game-shop') || host.startsWith('admin.');
+      const isAdminDomain = host.includes('admin-universal-mall') || host.startsWith('admin.');
       const isAdminPath = path.startsWith('/admin') || path.startsWith('/en/admin');
       // Kiểm tra đường dẫn Cổng Người Bán TRƯỚC isAdminHash để /seller#/dashboard, /seller#/orders, /seller#/sepay không va chạm AdminApp!
       const isSellerPath = !isAdminDomain && isSellerPortalPathname(path);
@@ -447,6 +447,12 @@ export const App: React.FC = () => {
         return;
       }
       if (ev.type === 'AUTH_UPDATED' || ev.type === 'WALLET_UPDATED') {
+        const syncedLocalUser = dataService.getCurrentUser();
+        if (syncedLocalUser) {
+          handleUpdateUser(syncedLocalUser, { broadcast: false });
+        } else if (ev.type === 'AUTH_UPDATED') {
+          setCurrentUser(null);
+        }
         dataService.refreshCurrentUserBalance().then(() => {
           const fresh = dataService.getCurrentUser();
           if (fresh) {
@@ -943,7 +949,7 @@ export const App: React.FC = () => {
       const popIsEn = path === '/en' || path.startsWith('/en/') || localStorage.getItem('pine_language') === 'en';
 
       // 0. Dedicated Seller Portal or Admin domain/route
-      const isAdminDomain = host.includes('admin-universal-mall') || host.includes('admin-code-game-shop') || host.includes('admin-test-code-game-shop') || host.startsWith('admin.');
+      const isAdminDomain = host.includes('admin-universal-mall') || host.startsWith('admin.');
       const isAdminPath = path.startsWith('/admin') || path.startsWith('/en/admin');
       if (!isAdminDomain && isSellerPortalPathname(path)) {
         setCurrentTab('seller');
@@ -1100,7 +1106,9 @@ export const App: React.FC = () => {
             prev.wallet_balance !== u.wallet_balance ||
             prev.id !== u.id ||
             prev.role !== u.role ||
-            prev.displayName !== u.displayName
+            prev.displayName !== u.displayName ||
+            prev.email !== u.email ||
+            prev.session_token !== u.session_token
           ) {
             return u;
           }
@@ -1399,16 +1407,7 @@ export const App: React.FC = () => {
               }
               return;
             }
-            if (host.includes('admin-test-code-game-shop')) {
-              const target = isEn ? 'https://universal-mall-shop.pages.dev/en/' : 'https://universal-mall-shop.pages.dev/';
-              const newWin = window.open(target, '_blank');
-              if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
-                window.location.href = target;
-              }
-              return;
-            }
-            const isDedicatedAdmin = host.includes('admin-code-game-shop');
-            if (isDedicatedAdmin) {
+            if (host.includes('admin-universal-mall') || host.startsWith('admin.')) {
               const target = isEn ? 'https://universal-mall-shop.pages.dev/en/' : 'https://universal-mall-shop.pages.dev/';
               const newWin = window.open(target, '_blank');
               if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
@@ -1689,7 +1688,10 @@ export const App: React.FC = () => {
         <AuthModal
           isOpen={isAuthModalOpen}
           onClose={() => setIsAuthModalOpen(false)}
-          onSuccess={handleUpdateUser}
+          onSuccess={(u: UserProfile) => {
+            handleUpdateUser(u, { broadcast: true });
+            broadcastCrossTabEvent('AUTH_UPDATED');
+          }}
           onShowToast={showToast}
         />
 

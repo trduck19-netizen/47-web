@@ -30,6 +30,8 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
   const [loading, setLoading] = useState<boolean>(true);
   const [savingPolicy, setSavingPolicy] = useState<boolean>(false);
   const [lockingId, setLockingId] = useState<string | null>(null);
+  const [lockModalRow, setLockModalRow] = useState<any | null>(null);
+  const [lockReasonInput, setLockReasonInput] = useState<string>('');
   const [activeGateway, setActiveGateway] = useState<'sepay' | 'momo'>('sepay');
   const [activeSubTab, setActiveSubTab] = useState<'gateways' | 'transactions' | 'billing_subs' | 'billing_alerts'>('gateways');
   const [txFilter, setTxFilter] = useState<'all' | 'exceptions' | 'success'>('all');
@@ -57,6 +59,7 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
       const res = await fetch(`/api/admin/seller-sepay?tx_filter=${filter}&limit=60`, {
         headers: getAdminHeaders(),
         cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
       });
       const data = await res.json();
       if (data.success) {
@@ -94,6 +97,7 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
           direct_sepay_fee_pct: Math.min(50, Math.max(0, Number(feePct) || 0)),
           direct_sepay_debt_limit_core: Math.max(0, Math.round(Number(debtLimit) || 0)),
         }),
+        signal: AbortSignal.timeout(15000),
       });
       const data = await res.json();
       if (data.success) {
@@ -109,16 +113,17 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
     }
   };
 
-  const handleToggleLock = async (row: any) => {
+  const handleToggleLock = (row: any) => {
+    setLockModalRow(row);
+    setLockReasonInput('');
+  };
+
+  const handleConfirmToggleLock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lockModalRow) return;
+    const row = lockModalRow;
     const nextLocked = Number(row.admin_locked) !== 1;
-    let reason = '';
-    if (nextLocked) {
-      const promptVal = window.prompt(t('adminSellerSepay.lockReasonPrompt', { shop: row.seller_name || row.seller_id }), '');
-      if (promptVal === null) return;
-      reason = promptVal.trim();
-    } else {
-      if (!window.confirm(t('adminSellerSepay.unlockConfirm', { shop: row.seller_name || row.seller_id }))) return;
-    }
+    const reason = nextLocked ? lockReasonInput.trim() : '';
 
     setLockingId(row.seller_id);
     try {
@@ -126,6 +131,7 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
         method: 'POST',
         headers: getAdminHeaders(),
         body: JSON.stringify({ locked: nextLocked, reason }),
+        signal: AbortSignal.timeout(15000),
       });
       const data = await res.json();
       if (data.success) {
@@ -134,6 +140,8 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
           data.message,
           'success'
         );
+        setLockModalRow(null);
+        setLockReasonInput('');
         fetchOverview(txFilter);
       } else {
         onShowToast?.(t('adminSellerSepay.lockErrorTitle'), data.error || t('adminSellerSepay.connectionError'), 'error');
@@ -571,6 +579,69 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
             onShowToast={onShowToast}
           />
         </Suspense>
+      )}
+
+      {lockModalRow && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleConfirmToggleLock}
+            className="w-full max-w-md rounded-2xl bg-card border border-border p-5 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center gap-2 text-sm font-extrabold text-foreground">
+              {Number(lockModalRow.admin_locked) === 1 ? (
+                <Unlock className="w-4 h-4 text-emerald-500" />
+              ) : (
+                <Lock className="w-4 h-4 text-destructive" />
+              )}
+              <span>
+                {Number(lockModalRow.admin_locked) === 1
+                  ? t('adminSellerSepay.unlockModalTitle')
+                  : t('adminSellerSepay.lockModalTitle')}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {Number(lockModalRow.admin_locked) === 1
+                ? t('adminSellerSepay.unlockConfirm', { shop: lockModalRow.seller_name || lockModalRow.seller_id })
+                : t('adminSellerSepay.lockReasonPrompt', { shop: lockModalRow.seller_name || lockModalRow.seller_id })}
+            </p>
+            {Number(lockModalRow.admin_locked) !== 1 && (
+              <input
+                type="text"
+                value={lockReasonInput}
+                onChange={(e) => setLockReasonInput(e.target.value)}
+                placeholder={t('adminSellerSepay.reasonPlaceholder')}
+                className="w-full px-3 py-2 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:border-primary"
+                autoFocus
+              />
+            )}
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setLockModalRow(null)}
+                className="px-3.5 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted cursor-pointer"
+              >
+                {t('adminSellerSepay.cancelBtn')}
+              </button>
+              <button
+                type="submit"
+                disabled={lockingId === lockModalRow.seller_id}
+                className={`px-4 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50 cursor-pointer ${
+                  Number(lockModalRow.admin_locked) === 1
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-destructive hover:bg-destructive/90'
+                }`}
+              >
+                {Number(lockModalRow.admin_locked) === 1
+                  ? t('adminSellerSepay.confirmUnlockBtn')
+                  : t('adminSellerSepay.confirmLockBtn')}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

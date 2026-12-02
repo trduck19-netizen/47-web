@@ -397,7 +397,7 @@ export async function settleDirectGatewayOrders(
     }
   }
 
-  if (parentOrderId) {
+  if (parentOrderId && settledCount > 0) {
     const siblingsRes = await db
       .prepare('SELECT status FROM seller_orders WHERE parent_order_id = ? AND deleted_at IS NULL')
       .bind(parentOrderId)

@@ -195,7 +195,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     `).bind(
       txId,
       member.id,
-      member.email || `${member.id}@webcodegame.vn`,
+      member.email || `${member.id}@member.pine-mall.internal`,
       amount,
       balanceBefore,
       balanceAfter,

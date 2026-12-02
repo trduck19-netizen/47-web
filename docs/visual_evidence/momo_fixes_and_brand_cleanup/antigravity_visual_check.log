@@ -1,0 +1,36 @@
+[ANTIGRAVITY VISUAL & E2E VERIFICATION LOG]
+Date_UTC=2026-12-02T06:51:30Z
+Environment=Isolated Local Wrangler Pages Dev (http://127.0.0.1:8797) + Temp SQLite D1 (cleaned)
+Viewport=1366x768
+
+1. A1 Session Repro (Buyer -> Logout -> Seller -> /seller#/sepay -> /tai-khoan):
+   - Buyer verify_buyer01@example.com logged in on /tai-khoan -> logged out cleanly via Profile modal.
+   - Seller verify_seller01@example.com logged in on /tai-khoan -> navigated directly to /seller#/sepay.
+   - PASS: Seller Portal loaded MoMo Verify Shop cleanly (hasMoMoVerifyShop=true, hasVerifyBuyer01=false, hasExpiredError=false, overflowPx=0, brokenImages=0, consoleErrors=0).
+   - Returned to /tai-khoan: Seller session remained active.
+   - Evidence: 01_a1_seller_sepay_after_switch.webp (59.54 KB)
+
+2. A4 MoMo Seller Config In-Place Save:
+   - Switched to MoMo Business tab on /seller#/sepay, clicked "Lưu Cấu Hình MoMo".
+   - PASS: POST /api/seller/momo HTTP 200, success toast/banner displayed, form stayed visible in-place without skeleton remount (overflowPx=0, consoleErrors=0).
+   - Evidence: 02_a4_seller_momo_inplace_save.webp (45.21 KB)
+
+3. A6 Multiline Codes Paste Preview & Deposit:
+   - Opened /seller#/codes -> "Nạp Thêm Mã Vào Kho" modal -> pasted 3 lines (PASTE-LINE-01, PASTE-LINE-02, PASTE-LINE-03).
+   - PASS: Live preview displayed "Hệ thống sẽ nạp 3 mã" + 3 code chips; submit returned HTTP 201 and added 3 distinct encrypted codes (overflowPx=0, consoleErrors=0).
+   - Evidence: 03_a6_paste_3_codes_preview.webp (11.85 KB)
+
+4. A5 Cart 200 Core Threshold + 1.000đ MoMo Sandbox E2E:
+   - 200 Core order (CGM-P-806905-O96): "Thanh Toán Ví MoMo Shop" immediately DISABLED with hint "MoMo yêu cầu tối thiểu 1.000đ — vui lòng chọn Ví Core cho đơn dưới 1.000đ." (no API call, no yellow warning flicker).
+   - Evidence: 04_a5_cart_200_disabled.webp (36.23 KB)
+   - 1.000 Core order (CGM-P-251754-ZCX): clicked "Thanh Toán Ví MoMo Shop" -> POST /api/seller-orders/multi/.../gateway-init HTTP 200 -> "Phiên thanh toán MoMo đã sẵn sàng" + "Mở Trang Thanh Toán MoMo" pointing to https://test-payment.momo.vn/v2/gateway/pay?... (overflowPx=0, consoleErrors=0).
+   - API Sandbox + IPN verification: gateway-init #2 returned reused=true (same pay_url); concurrent IPN #1 & #2 returned ["COMPLETED", "DUPLICATE_IDEMPOTENT"]; order transitioned to PAID and delivered code PASTE-LINE-02 in 0s.
+   - Evidence: 05_a5_cart_1000_momo_payurl_ready.webp (38.82 KB)
+
+5. Admin In-App Lock Modal, 1-Click Refund UI, B1 Telegram & Bilingual EN:
+   - /admin -> Cổng TT Gian Hàng -> MoMo Gian Hàng: tx 90011223344 displayed "CẦN HOÀN TIỀN" badge and "Hoàn MoMo 1-Click" button.
+   - Clicked "Khóa khẩn cấp" -> in-app dialog modal ("Khóa Khẩn Cấp Cổng MoMo", nativeDialog=false) opened, locked shop -> opened in-app unlock modal -> restored active state cleanly (overflowPx=0, consoleErrors=0).
+   - Evidence: 06_admin_momo_lock_modal_and_refund.webp (29.44 KB)
+   - /telegram: 0 links or text referencing t.me/webcodegame_vn (overflowPx=0, consoleErrors=0).
+   - /en/ & /en/seller#/sepay (MoMo Business tab): 0 Vietnamese UI leaks, overflowPx=0, consoleErrors=0.
+   - Evidence: 07_en_seller_momo_bilingual.webp (17.32 KB)

@@ -251,7 +251,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           if (unauthCount >= 3) {
             await logAdminAudit(env.DB, {
               actorName: 'SePay Webhook',
-              actorEmail: 'system@codegame.shop',
+              actorEmail: 'system@pine-mall.internal',
               action: 'SEPAY_UNAUTHORIZED_ALERT',
               targetId: 'sepay_config',
               details: `Phát hiện ${unauthCount} giao dịch SePay liên tiếp bị từ chối xác thực (UNAUTHORIZED) trong 1 giờ qua. Cần kiểm tra khóa API SePay trên máy chủ.`,
@@ -982,7 +982,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       `).bind(
         txId,
         matchedMember.id,
-        matchedMember.email || `${matchedMember.id}@webcodegame.vn`,
+        matchedMember.email || `${matchedMember.id}@member.pine-mall.internal`,
         creditedCore,
         balanceBefore,
         balanceAfter,

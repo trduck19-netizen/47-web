@@ -131,6 +131,7 @@ class DataService {
   private codesFallbackLoadingPromise: Promise<void> | null = null;
   private codesFallbackLoaded: boolean = false;
   private logoutEpoch: number = 0;
+  private sessionGeneration: number = 0;
 
   // Local storage keys
   private readonly BOOKMARKS_KEY = 'pine_bookmarks';
@@ -3862,6 +3863,21 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     };
   }
 
+  private buildCompactCookieUser(user: UserProfile): Record<string, any> {
+    return {
+      id: user.id,
+      username: user.username || '',
+      displayName: user.displayName || user.username || '',
+      email: user.email || '',
+      phone: user.phone || '',
+      role: user.role || 'user',
+      wallet_balance: Number(user.wallet_balance || 0),
+      avatar_url:
+        user.avatar_url && String(user.avatar_url).length <= 240 ? user.avatar_url : '',
+      email_verified: Boolean(user.email_verified),
+    };
+  }
+
   // Multi-tier storage persistence for authenticated user sessions
   public persistUserMultiTier(user: UserProfile): void {
     if (typeof window === 'undefined' || !user || !user.id) return;
@@ -3870,6 +3886,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     } catch {}
     try {
       const userStr = JSON.stringify(user);
+      const compactStr = JSON.stringify(this.buildCompactCookieUser(user));
       localStorage.setItem(this.USER_KEY, userStr);
       localStorage.setItem('pine_persistent_account', userStr);
       sessionStorage.setItem(this.USER_KEY, userStr);
@@ -3883,10 +3900,10 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         sessionStorage.setItem('pine_auth_token', token);
       }
 
-      // Set 365-day persistent cookie to survive browser restarts, mobile memory purges, and WebViews
+      // Set 365-day persistent cookie (compact payload < 1KB so browser never silently keeps stale previous-account cookie)
       if (typeof document !== 'undefined') {
         const expires = new Date(Date.now() + 365 * 864e5).toUTCString();
-        document.cookie = `pine_auth_user=${encodeURIComponent(userStr)}; expires=${expires}; path=/; SameSite=Lax`;
+        document.cookie = `pine_auth_user=${encodeURIComponent(compactStr)}; expires=${expires}; path=/; SameSite=Lax`;
         if (token) {
           document.cookie = `pine_auth_token=${encodeURIComponent(token)}; expires=${expires}; path=/; SameSite=Lax`;
         }
@@ -3896,6 +3913,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
 
   public clearUserMultiTier(): void {
     this.logoutEpoch += 1;
+    this.sessionGeneration += 1;
     if (typeof window === 'undefined') return;
     try {
       localStorage.setItem('pine_explicit_logout', '1');
@@ -3997,6 +4015,15 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       if (typeof localStorage !== 'undefined' && localStorage.getItem('pine_explicit_logout') === '1') {
         return;
       }
+      try {
+        const existingRaw = typeof localStorage !== 'undefined' ? localStorage.getItem(this.USER_KEY) : null;
+        if (existingRaw) {
+          const existingParsed = JSON.parse(existingRaw);
+          if (existingParsed?.id && existingParsed.id !== user.id) {
+            this.sessionGeneration += 1;
+          }
+        }
+      } catch {}
       if (!user.session_token && typeof localStorage !== 'undefined') {
         let savedToken =
           localStorage.getItem('pine_auth_token') ||
@@ -4053,7 +4080,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           members.unshift({
             id: user.id,
             displayName: user.displayName || user.username,
-            email: user.email || `${user.username}@webcodegame.vn`,
+            email: user.email || `${user.username}@member.pine-mall.internal`,
             phone: user.phone || '',
             role: user.role === 'admin' ? 'ADMIN' : user.role === 'VIP' ? 'VIP' : 'MEMBER',
             balance: user.wallet_balance || 0,
@@ -4659,11 +4686,13 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
   // Refresh current user's balance from Cloudflare Edge and local transactions
   async refreshCurrentUserBalance(): Promise<number> {
     const startEpoch = this.logoutEpoch;
+    const startGen = this.sessionGeneration;
     if (typeof localStorage !== 'undefined' && localStorage.getItem('pine_explicit_logout') === '1') {
       return 0;
     }
     const user = this.getCurrentUser();
     if (!user || !user.id) return 0;
+    const startUserId = user.id;
 
     // 1. Cloudflare Edge / KV live query via /api/auth/me (only for authenticated registered members).
     // FIX: Always call /api/auth/me first for registered users — local cache may be stale after
@@ -4678,7 +4707,6 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       return user.wallet_balance || 0;
     }
 
-    const isLocalhost = typeof window !== 'undefined' && (window.location.origin.includes('localhost') || window.location.origin.includes('127.0.0.1'));
     const endpoint = '/api/auth/me';
 
     try {
@@ -4689,7 +4717,11 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           'X-Member-Id': user.id || '',
           'X-Member-Email': user.email || '',
         },
+        signal: AbortSignal.timeout(12000),
       });
+      if (startEpoch !== this.logoutEpoch || startGen !== this.sessionGeneration || this.getCurrentUser()?.id !== startUserId) {
+        return 0;
+      }
       if (res.status === 403) {
         // Account banned
         this.clearUserMultiTier();
@@ -4716,8 +4748,14 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
             (user.username && data.user.username?.toLowerCase() === user.username?.toLowerCase()));
 
         if (matchesUser) {
-          // Chống race condition: nếu người dùng đã bấm đăng xuất trong lúc /api/auth/me đang chờ phản hồi -> không hồi sinh phiên!
-          if (startEpoch !== this.logoutEpoch || !this.getCurrentUser()) {
+          // Chống race condition: nếu người dùng đã bấm đăng xuất hoặc đổi sang tài khoản khác trong lúc /api/auth/me đang chờ -> bỏ qua!
+          const latestUser = this.getCurrentUser();
+          if (
+            startEpoch !== this.logoutEpoch ||
+            startGen !== this.sessionGeneration ||
+            !latestUser ||
+            latestUser.id !== startUserId
+          ) {
             return 0;
           }
           if (data.token) {
@@ -4854,8 +4892,16 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
             }
 
             if (changed) {
-              this.saveCurrentUser(user);
-              this.notifyListeners();
+              const finalActive = this.getCurrentUser();
+              if (
+                startEpoch === this.logoutEpoch &&
+                startGen === this.sessionGeneration &&
+                finalActive &&
+                finalActive.id === startUserId
+              ) {
+                this.saveCurrentUser(user);
+                this.notifyListeners();
+              }
             }
             return updatedBal;
           }

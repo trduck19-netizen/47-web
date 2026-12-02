@@ -207,6 +207,38 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const nowIso = new Date().toISOString();
+    const sessionKey = `${parentOrder.id}:${sellerId}`;
+    const existingSession = await env.DB.prepare(`
+      SELECT order_ref, amount_vnd, pay_url, qr_code_url, deeplink, request_id, expires_at
+      FROM seller_momo_payment_sessions
+      WHERE session_key = ? AND amount_vnd = ? AND expires_at > ?
+      LIMIT 1
+    `)
+      .bind(sessionKey, totalAmountVnd, nowIso)
+      .first<any>()
+      .catch(() => null);
+
+    if (existingSession?.pay_url) {
+      return new Response(
+        JSON.stringify({
+          success: true,
+          reused: true,
+          gateway: 'MOMO',
+          seller_id: sellerId,
+          order_ref: existingSession.order_ref,
+          parent_order_id: parentOrder.id,
+          amount_vnd: totalAmountVnd,
+          pay_url: existingSession.pay_url,
+          qr_code_url: existingSession.qr_code_url || null,
+          deeplink: existingSession.deeplink || null,
+          request_id: existingSession.request_id || null,
+          fallback_methods: fallbackMethods,
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    }
+
     const groupRef = String(
       pendingChildren.find((c: any) => c.shop_qr_group_code)?.shop_qr_group_code ||
         generateShopQrGroupCode(Date.now())
@@ -214,7 +246,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .trim()
       .toUpperCase();
 
-    const nowIso = new Date().toISOString();
     await env.DB.prepare(`
       UPDATE seller_orders
       SET shop_qr_group_code = ?,
@@ -258,9 +289,47 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const minOrderExpiryMs = pendingChildren
+      .map((c: any) => (c.expires_at ? Date.parse(String(c.expires_at)) : NaN))
+      .filter((ms: number) => Number.isFinite(ms) && ms > Date.now())
+      .reduce((min: number, cur: number) => Math.min(min, cur), Date.now() + 15 * 60 * 1000);
+    const sessionExpiresIso = new Date(minOrderExpiryMs).toISOString();
+
+    await env.DB.prepare(`
+      INSERT INTO seller_momo_payment_sessions (
+        session_key, parent_order_id, seller_id, order_ref, amount_vnd,
+        pay_url, qr_code_url, deeplink, request_id, expires_at, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(session_key) DO UPDATE SET
+        order_ref = excluded.order_ref,
+        amount_vnd = excluded.amount_vnd,
+        pay_url = excluded.pay_url,
+        qr_code_url = excluded.qr_code_url,
+        deeplink = excluded.deeplink,
+        request_id = excluded.request_id,
+        expires_at = excluded.expires_at,
+        created_at = excluded.created_at
+    `)
+      .bind(
+        sessionKey,
+        parentOrder.id,
+        sellerId,
+        groupRef,
+        totalAmountVnd,
+        session.payUrl,
+        session.qrCodeUrl || null,
+        session.deeplink || null,
+        session.requestId || null,
+        sessionExpiresIso,
+        nowIso
+      )
+      .run()
+      .catch(() => {});
+
     return new Response(
       JSON.stringify({
         success: true,
+        reused: false,
         gateway: 'MOMO',
         seller_id: sellerId,
         order_ref: groupRef,

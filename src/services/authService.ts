@@ -7,6 +7,7 @@ import {
 } from '../utils/cryptoUtils';
 import { dataService } from './dataService';
 import { growthService } from './growthService';
+import { broadcastCrossTabEvent } from '../utils/crossTabSync';
 
 export interface RegisterPayload {
   username: string;
@@ -434,6 +435,17 @@ class AuthService {
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.removeItem('pine_explicit_logout');
+        localStorage.removeItem('pine_user');
+        localStorage.removeItem('pine_persistent_account');
+        localStorage.removeItem(this.TOKEN_KEY);
+      }
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem('pine_user');
+        sessionStorage.removeItem(this.TOKEN_KEY);
+      }
+      if (typeof document !== 'undefined') {
+        document.cookie = `${this.TOKEN_KEY}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax`;
+        document.cookie = 'pine_auth_user=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax';
       }
     } catch {}
     if (user && token) {
@@ -442,7 +454,7 @@ class AuthService {
     if (token) {
       localStorage.setItem(this.TOKEN_KEY, token);
       sessionStorage.setItem(this.TOKEN_KEY, token);
-      localStorage.setItem(this.REMEMBER_KEY, 'true');
+      localStorage.setItem(this.REMEMBER_KEY, remember ? 'true' : 'false');
       try {
         const expires = new Date(Date.now() + 365 * 864e5).toUTCString();
         document.cookie = `${this.TOKEN_KEY}=${encodeURIComponent(token)}; expires=${expires}; path=/; SameSite=Lax`;
@@ -451,6 +463,7 @@ class AuthService {
     dataService.saveCurrentUser(user);
     if (typeof window !== 'undefined' && token) {
       window.dispatchEvent(new CustomEvent('pine_auth_state_changed', { detail: { loggedIn: true } }));
+      broadcastCrossTabEvent('AUTH_UPDATED');
     }
   }
 
@@ -544,6 +557,7 @@ class AuthService {
       // BẮT BUỘC phát sự kiện SAU KHI đã xóa toàn bộ token để listener kiểm tra getAuthToken() === '' và reset sạch wishlist
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('pine_auth_state_changed', { detail: { loggedIn: false } }));
+        broadcastCrossTabEvent('AUTH_LOGOUT');
       }
     } catch {}
   }

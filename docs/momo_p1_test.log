@@ -40,5 +40,11 @@ PASS | Rule 8: ApiKeysModule registers SELLER_GATEWAYS_MANAGE
 PASS | Rule 9: SellerMomoPanel & AdminMomoGatewayPanel use table-fixed w-full
 PASS | Rule 12: sellerMomo & adminSellerMomo keys 100% symmetrical VI <-> EN
 PASS | GET /api/seller/momo/transactions returns 3 recorded IPN logs
+PASS | A2: createMomoPaymentSession fails closed when amount < 1000
+PASS | A3.1: gateway-init reuses active 15m pay_url without creating duplicate MoMo session
+PASS | A3.2: Concurrent duplicate IPNs settle once & avoid double fee/volume counting
+PASS | A3.1: Second payment on paid order marks DUPLICATE_PAYMENT + REFUND_REQUIRED + security log
+PASS | A3.1: Admin 1-Click MoMo Refund calls /v2/gateway/api/refund & sets REFUNDED
+PASS | Migration 0067 registered in d1_service.ts
 
-SUMMARY: 36/36 checks passed.
+SUMMARY: 42/42 checks passed.

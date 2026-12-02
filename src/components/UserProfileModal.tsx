@@ -1330,15 +1330,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     </p>
                   </div>
                 </div>
-                <a
-                  href="https://t.me/webcodegame_vn"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#229ED9] hover:bg-[#1f8ec4] text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md active:scale-95 shrink-0"
-                >
-                  <span>Tham Gia Kênh</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
+                {getActiveBrandIdentity().telegramUrl && !/webcodegame_vn/i.test(getActiveBrandIdentity().telegramUrl) && (
+                  <a
+                    href={getActiveBrandIdentity().telegramUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#229ED9] hover:bg-[#1f8ec4] text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md active:scale-95 shrink-0"
+                  >
+                    <span>Tham Gia Kênh</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
               </div>
 
               {/* 2. Bot Thông Báo Cá Nhân & Quản Lý Game Theo Dõi */}

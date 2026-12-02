@@ -91,22 +91,24 @@ export const MallSupportModal: React.FC<MallSupportModalProps> = ({
                 {t('messaging.liveSupportDesc')}
               </div>
             </button>
-            <a
-              href={brand.telegramUrl || 'https://t.me/webcodegame_vn'}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-950/20 hover:bg-blue-100/50 dark:hover:bg-blue-900/30 transition flex flex-col items-center text-center group cursor-pointer"
-            >
-              <div className="w-10 h-10 rounded-full bg-blue-500 text-white flex items-center justify-center mb-2 shadow-sm group-hover:scale-105 transition">
-                <Send className="w-5 h-5" />
-              </div>
-              <div className="font-bold text-blue-900 dark:text-blue-300 text-xs">
-                {t('mall.supportModal.telegramTitle')}
-              </div>
-              <div className="text-[11px] text-blue-700 dark:text-blue-400 mt-0.5">
-                {t('mall.supportModal.telegramDesc')}
-              </div>
-            </a>
+            {brand.telegramUrl && !/webcodegame_vn/i.test(brand.telegramUrl) && (
+              <a
+                href={brand.telegramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-950/20 hover:bg-blue-100/50 dark:hover:bg-blue-900/30 transition flex flex-col items-center text-center group cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-full bg-blue-500 text-white flex items-center justify-center mb-2 shadow-sm group-hover:scale-105 transition">
+                  <Send className="w-5 h-5" />
+                </div>
+                <div className="font-bold text-blue-900 dark:text-blue-300 text-xs">
+                  {t('mall.supportModal.telegramTitle')}
+                </div>
+                <div className="text-[11px] text-blue-700 dark:text-blue-400 mt-0.5">
+                  {t('mall.supportModal.telegramDesc')}
+                </div>
+              </a>
+            )}
 
             <button
               type="button"

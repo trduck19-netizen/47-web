@@ -50,9 +50,9 @@ export const DEFAULT_BRAND_IDENTITY: BrandIdentityConfig = {
   copyrightHolder: 'Pine Universal Mall',
   logoUrl: '/logo.webp',
   faviconUrl: '/logo.webp',
-  supportHotline: '0987.654.321',
-  supportEmail: 'hotro@webcodegame.vn',
-  telegramUrl: 'https://t.me/webcodegame_vn',
+  supportHotline: '0386.767.888',
+  supportEmail: '',
+  telegramUrl: '',
   zaloUrl: 'https://zalo.me/0386767888',
   themeAccent: 'orange',
   currencyMode: 'VND',
@@ -161,11 +161,13 @@ export function normalizeBrandIdentityClient(
       : base.faviconUrl || logoUrl || DEFAULT_BRAND_IDENTITY.faviconUrl;
 
   const supportHotline = sanitizeText(src.supportHotline, 32) || base.supportHotline || DEFAULT_BRAND_IDENTITY.supportHotline;
-  const supportEmail = sanitizeText(src.supportEmail, 80) || base.supportEmail || DEFAULT_BRAND_IDENTITY.supportEmail;
-  const telegramUrl =
+  const rawEmail = sanitizeText(src.supportEmail, 80) || base.supportEmail || DEFAULT_BRAND_IDENTITY.supportEmail;
+  const supportEmail = /webcodegame|codegame\.(shop|store)/i.test(rawEmail) ? '' : rawEmail;
+  const rawTelegram =
     typeof src.telegramUrl === 'string'
       ? src.telegramUrl.trim()
       : base.telegramUrl || DEFAULT_BRAND_IDENTITY.telegramUrl;
+  const telegramUrl = /webcodegame_vn/i.test(rawTelegram) ? '' : rawTelegram;
   const zaloUrl =
     typeof src.zaloUrl === 'string'
       ? src.zaloUrl.trim()

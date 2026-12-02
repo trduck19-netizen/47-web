@@ -61,6 +61,7 @@ function createMomoMockDb() {
     members: any[];
     sellers: any[];
     momoConfigs: SellerMomoConfigRow[];
+    momoSessions: any[];
     sepayConfigs: any[];
     momoTxs: any[];
     orders: any[];
@@ -69,6 +70,7 @@ function createMomoMockDb() {
     ledger: any[];
     trustLogs: any[];
     audit: any[];
+    securityLogs: any[];
     apiKeys: any[];
   } = {
     settings: new Map([
@@ -84,6 +86,7 @@ function createMomoMockDb() {
     members: [],
     sellers: [],
     momoConfigs: [],
+    momoSessions: [],
     sepayConfigs: [],
     momoTxs: [],
     orders: [],
@@ -92,6 +95,7 @@ function createMomoMockDb() {
     ledger: [],
     trustLogs: [],
     audit: [],
+    securityLogs: [],
     apiKeys: [],
   };
 
@@ -118,6 +122,15 @@ function createMomoMockDb() {
       }
       if (u.includes('FROM SELLER_MOMO_TRANSACTIONS WHERE ID = ? AND SHOP_ID = ?')) {
         const row = state.momoTxs.find((t) => t.id === boundArgs[0] && t.shop_id === boundArgs[1]);
+        return row ? { ...row } : null;
+      }
+      if (u.includes('FROM SELLER_MOMO_TRANSACTIONS WHERE ID = ?')) {
+        const row = state.momoTxs.find((t) => t.id === boundArgs[0]);
+        return row ? { ...row } : null;
+      }
+      if (u.includes('FROM SELLER_MOMO_PAYMENT_SESSIONS WHERE SESSION_KEY = ?')) {
+        const [sk, amt, nowIso] = boundArgs;
+        const row = state.momoSessions.find((x) => x.session_key === sk && x.amount_vnd === amt && x.expires_at > nowIso);
         return row ? { ...row } : null;
       }
       if (u.includes('FROM SELLER_MOMO_CONFIG') && u.includes('TOTAL_CONFIGURED')) {
@@ -422,51 +435,66 @@ function createMomoMockDb() {
           cfg.updated_at = boundArgs[0];
           changes = 1;
         }
+      } else if (u.startsWith('INSERT INTO SELLER_MOMO_PAYMENT_SESSIONS')) {
+        const [session_key, parent_order_id, seller_id, order_ref, amount_vnd, pay_url, qr_code_url, deeplink, request_id, expires_at, created_at] = boundArgs;
+        const idx = state.momoSessions.findIndex((x) => x.session_key === session_key);
+        const row = { session_key, parent_order_id, seller_id, order_ref, amount_vnd, pay_url, qr_code_url, deeplink, request_id, expires_at, created_at };
+        if (idx >= 0) state.momoSessions[idx] = row;
+        else state.momoSessions.push(row);
+        changes = 1;
       } else if (u.startsWith('INSERT') && u.includes('INTO SELLER_MOMO_TRANSACTIONS')) {
-        const [id, orderId, parentOrderId, shopId, buyerId, amt, txId, reqId, payType, feeVnd, status, exCode, rawHash, note, createdAt] =
-          boundArgs.length === 15
-            ? boundArgs
-            : [
-                boundArgs[0],
-                boundArgs[1],
-                null,
-                boundArgs[2],
-                null,
-                boundArgs[3],
-                boundArgs[4],
-                boundArgs[5],
-                boundArgs[6],
-                0,
-                'FAILED',
-                boundArgs[7],
-                boundArgs[8],
-                boundArgs[9],
-                boundArgs[10],
-              ];
-        const idx = state.momoTxs.findIndex((t) => t.id === id || t.gateway_trans_id === txId);
-        const row = {
-          id,
-          order_id: orderId,
-          parent_order_id: parentOrderId,
-          shop_id: shopId,
-          buyer_member_id: buyerId,
-          amount_vnd: amt,
-          gateway_trans_id: txId,
-          request_id: reqId,
-          pay_type: payType,
-          gateway_fee_vnd: feeVnd,
-          status,
-          exception_code: exCode,
-          raw_payload_hash: rawHash,
-          seller_resolution_note: note,
-          created_at: createdAt,
-        };
+        let row: any;
+        if (boundArgs.length === 15) {
+          const [id, orderId, parentOrderId, shopId, buyerId, amt, txId, reqId, payType, feeVnd, status, exCode, rawHash, note, createdAt] = boundArgs;
+          row = { id, order_id: orderId, parent_order_id: parentOrderId, shop_id: shopId, buyer_member_id: buyerId, amount_vnd: amt, gateway_trans_id: txId, request_id: reqId, pay_type: payType, gateway_fee_vnd: feeVnd, status, exception_code: exCode, raw_payload_hash: rawHash, seller_resolution_note: note, created_at: createdAt };
+        } else if (boundArgs.length === 12) {
+          const [id, orderId, shopId, amt, txId, reqId, payType, status, exCode, rawHash, note, createdAt] = boundArgs;
+          row = { id, order_id: orderId, parent_order_id: null, shop_id: shopId, buyer_member_id: null, amount_vnd: amt, gateway_trans_id: txId, request_id: reqId, pay_type: payType, gateway_fee_vnd: 0, status, exception_code: exCode, raw_payload_hash: rawHash, seller_resolution_note: note, created_at: createdAt };
+        } else {
+          const [id, orderId, shopId, amt, txId, reqId, payType, exCode, rawHash, note, createdAt] = boundArgs;
+          row = { id, order_id: orderId, parent_order_id: null, shop_id: shopId, buyer_member_id: null, amount_vnd: amt, gateway_trans_id: txId, request_id: reqId, pay_type: payType, gateway_fee_vnd: 0, status: 'FAILED', exception_code: exCode, raw_payload_hash: rawHash, seller_resolution_note: note, created_at: createdAt };
+        }
+        const idx = state.momoTxs.findIndex((t) => t.id === row.id || t.gateway_trans_id === row.gateway_trans_id);
         if (idx >= 0) {
-          if (u.includes('OR REPLACE')) state.momoTxs[idx] = row;
+          if (u.includes('OR REPLACE')) {
+            state.momoTxs[idx] = row;
+            changes = 1;
+          }
         } else {
           state.momoTxs.push(row);
+          changes = 1;
         }
-        changes = 1;
+      } else if (u.startsWith('UPDATE SELLER_MOMO_TRANSACTIONS SET ORDER_ID = ?')) {
+        const [orderId, parentOrderId, buyerId, feeVnd, status, exCode, rawHash, note, id, shopId] = boundArgs;
+        const row = state.momoTxs.find((t) => t.id === id && t.shop_id === shopId);
+        if (row) {
+          row.order_id = orderId;
+          row.parent_order_id = parentOrderId;
+          row.buyer_member_id = buyerId;
+          row.gateway_fee_vnd = feeVnd;
+          row.status = status;
+          row.exception_code = exCode;
+          row.raw_payload_hash = rawHash;
+          row.seller_resolution_note = note;
+          changes = 1;
+        }
+      } else if (u.startsWith("UPDATE SELLER_MOMO_TRANSACTIONS SET STATUS = 'REFUNDED'")) {
+        const [note, id] = boundArgs;
+        const row = state.momoTxs.find((t) => t.id === id);
+        if (row) {
+          row.status = 'REFUNDED';
+          row.exception_code = 'REFUNDED_BY_ADMIN';
+          row.seller_resolution_note = note;
+          changes = 1;
+        }
+      } else if (u.startsWith("UPDATE SELLER_MOMO_TRANSACTIONS SET STATUS = 'RESOLVED'")) {
+        const [note, id] = boundArgs;
+        const row = state.momoTxs.find((t) => t.id === id);
+        if (row) {
+          row.status = 'RESOLVED';
+          row.seller_resolution_note = note;
+          changes = 1;
+        }
       } else if (u.startsWith('UPDATE SELLER_ORDERS SET SHOP_QR_GROUP_CODE = ?')) {
         const [grpRef, nowIso, pId, sId] = boundArgs;
         for (const o of state.orders) {
@@ -553,6 +581,9 @@ function createMomoMockDb() {
         }
       } else if (u.startsWith('INSERT INTO ADMIN_AUDIT_LOGS')) {
         state.audit.push(boundArgs);
+        changes = 1;
+      } else if (u.startsWith('INSERT INTO SECURITY_LOGS')) {
+        state.securityLogs.push(boundArgs);
         changes = 1;
       } else if (u.startsWith('INSERT INTO SELLER_MOMO_TRANSACTIONS')) {
         changes = 1;
@@ -1064,6 +1095,216 @@ async function run() {
   } as any);
   const sTxJson: any = await sTxRes.json();
   check('GET /api/seller/momo/transactions returns 3 recorded IPN logs', sTxRes.status === 200 && Array.isArray(sTxJson.transactions) && sTxJson.transactions.length >= 3, true);
+
+  // 10. New A2 & A3 Tests: Fail-closed <1000, Idempotent gateway-init, Concurrent IPN Claim, Duplicate Payment + Admin Refund
+  let minAmtErrCode = '';
+  try {
+    await createMomoPaymentSession({
+      cfg: db.state.momoConfigs[0],
+      secretKeyMaster: env.MARKETPLACE_CODE_KEY,
+      orderId: 'TEST_MIN_200',
+      amountVnd: 200,
+      orderInfo: 'Test under minimum',
+      redirectUrl: 'https://example.com',
+      ipnUrl: 'https://example.com/ipn',
+    });
+  } catch (e: any) {
+    minAmtErrCode = e?.code || '';
+  }
+  check('A2: createMomoPaymentSession fails closed when amount < 1000', minAmtErrCode, 'MOMO_MIN_AMOUNT');
+
+  // Unlock shop for A3 tests & create a fresh pending parent order
+  db.state.momoConfigs[0].admin_locked = 0;
+  db.state.momoConfigs[0].is_active = 1;
+  db.state.momoConfigs[0].unauth_fail_count_1h = 0;
+  db.state.momoConfigs[0].unauth_fail_window_started_at = null;
+  const volBefore = Number(db.state.momoConfigs[0].total_volume_vnd || 0);
+  const feeBefore = Number(db.state.momoConfigs[0].total_fee_vnd || 0);
+  const ordersBefore = Number(db.state.momoConfigs[0].total_orders || 0);
+
+  db.state.parentOrders.push({
+    id: 'spo_idem_01',
+    parent_order_code: 'CGM-P-IDEM01',
+    buyer_member_id: buyerMemberId,
+    total_amount: 20000,
+    status: 'PENDING_PAYMENT',
+    platform_voucher_code: null,
+    gateway_fee_core: 0,
+    expires_at: new Date(Date.now() + 900_000).toISOString(),
+  });
+  db.state.orders.push({
+    id: 'sord_idem_01',
+    order_code: 'ORD-IDEM-01',
+    parent_order_id: 'spo_idem_01',
+    seller_id: sellerId,
+    buyer_member_id: buyerMemberId,
+    product_id: 'prod_01',
+    product_name: 'Giftcode 20k',
+    product_type: 'digital',
+    code_id: 'code_idem_01',
+    price_core: 20000,
+    status: 'PENDING_PAYMENT',
+    shop_qr_group_code: 'GRP_IDEM_01',
+    expires_at: new Date(Date.now() + 900_000).toISOString(),
+    deleted_at: null,
+  });
+  db.state.codes.push({ id: 'code_idem_01', seller_id: sellerId, product_id: 'prod_01', code_encrypted: await encryptCode('CODE-IDEM-01', env.MARKETPLACE_CODE_KEY), status: 'RESERVED', order_id: 'sord_idem_01' });
+
+  // Mock global fetch for gateway-init and MoMo refund
+  const origFetch = globalThis.fetch;
+  let momoCreateCallCount = 0;
+  let momoRefundCallCount = 0;
+  (globalThis as any).fetch = async (url: string, init?: any) => {
+    const uStr = String(url);
+    if (uStr.includes('/v2/gateway/api/create')) {
+      momoCreateCallCount++;
+      return new Response(JSON.stringify({ resultCode: 0, payUrl: 'https://test-payment.momo.vn/pay/SESSION_IDEM_1', message: 'OK' }), { status: 200 });
+    }
+    if (uStr.includes('/v2/gateway/api/refund')) {
+      momoRefundCallCount++;
+      return new Response(JSON.stringify({ resultCode: 0, transId: 99887766, message: 'Refund OK' }), { status: 200 });
+    }
+    return origFetch(url as any, init);
+  };
+
+  try {
+    const gwRes1 = await gatewayInitApi.onRequestPost({
+      params: { id: 'spo_idem_01' },
+      request: new Request('https://example.com/api/seller-orders/multi/spo_idem_01/gateway-init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}` },
+        body: JSON.stringify({ seller_id: sellerId, gateway: 'MOMO' }),
+      }),
+      env: env as any,
+    } as any);
+    const gwJson1: any = await gwRes1.json();
+    const gwRes2 = await gatewayInitApi.onRequestPost({
+      params: { id: 'spo_idem_01' },
+      request: new Request('https://example.com/api/seller-orders/multi/spo_idem_01/gateway-init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}` },
+        body: JSON.stringify({ seller_id: sellerId, gateway: 'MOMO' }),
+      }),
+      env: env as any,
+    } as any);
+    const gwJson2: any = await gwRes2.json();
+    check(
+      'A3.1: gateway-init reuses active 15m pay_url without creating duplicate MoMo session',
+      gwRes1.status === 200 && gwRes2.status === 200 && gwJson2.reused === true && gwJson1.pay_url === gwJson2.pay_url && momoCreateCallCount === 1,
+      true
+    );
+
+    // Concurrent duplicate IPNs with same transId
+    const concTransId = 777000111;
+    const concPayload: any = {
+      partnerCode: SAMPLE_PARTNER,
+      orderId: 'GRP_IDEM_01',
+      requestId: 'REQ_CONC_1',
+      amount: 20000,
+      orderInfo: 'Test concurrent IPN',
+      orderType: 'momo_wallet',
+      transId: concTransId,
+      resultCode: 0,
+      message: 'Successful.',
+      payType: 'qr',
+      responseTime: Date.now(),
+      extraData: '',
+    };
+    concPayload.signature = await hmacSha256Hex(
+      buildMomoIpnRawSignature({ accessKey: SAMPLE_ACCESS, ...concPayload }),
+      SAMPLE_SECRET
+    );
+    const [cRes1, cRes2] = await Promise.all([
+      sellerMomoWebhookApi.onRequestPost({
+        params: { sellerId },
+        request: new Request(`https://example.com/api/webhooks/momo/seller/${sellerId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(concPayload),
+        }),
+        env,
+      } as any),
+      sellerMomoWebhookApi.onRequestPost({
+        params: { sellerId },
+        request: new Request(`https://example.com/api/webhooks/momo/seller/${sellerId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(concPayload),
+        }),
+        env,
+      } as any),
+    ]);
+    const cJson1: any = await cRes1.json();
+    const cJson2: any = await cRes2.json();
+    const statuses = [cJson1.status, cJson2.status].sort();
+    check(
+      'A3.2: Concurrent duplicate IPNs settle once & avoid double fee/volume counting',
+      {
+        statuses,
+        ordersDelta: Number(db.state.momoConfigs[0].total_orders) - ordersBefore,
+        volDelta: Number(db.state.momoConfigs[0].total_volume_vnd) - volBefore,
+        feeDelta: Number(db.state.momoConfigs[0].total_fee_vnd) - feeBefore,
+      },
+      {
+        statuses: ['COMPLETED', 'DUPLICATE_IDEMPOTENT'],
+        ordersDelta: 1,
+        volDelta: 20000,
+        feeDelta: 300,
+      }
+    );
+
+    // Duplicate payment with DIFFERENT transId on already-paid order -> REFUND_REQUIRED + Admin 1-Click Refund
+    const dupPayPayload: any = {
+      ...concPayload,
+      requestId: 'REQ_DUP_2',
+      transId: 777000222,
+    };
+    dupPayPayload.signature = await hmacSha256Hex(
+      buildMomoIpnRawSignature({ accessKey: SAMPLE_ACCESS, ...dupPayPayload }),
+      SAMPLE_SECRET
+    );
+    const dupPayRes = await sellerMomoWebhookApi.onRequestPost({
+      params: { sellerId },
+      request: new Request(`https://example.com/api/webhooks/momo/seller/${sellerId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dupPayPayload),
+      }),
+      env,
+    } as any);
+    const dupPayJson: any = await dupPayRes.json();
+    const dupTxRow = db.state.momoTxs.find((t) => t.gateway_trans_id === '777000222');
+    check(
+      'A3.1: Second payment on paid order marks DUPLICATE_PAYMENT + REFUND_REQUIRED + security log',
+      dupPayJson.status === 'DUPLICATE_PAYMENT' &&
+        dupTxRow?.exception_code === 'REFUND_REQUIRED' &&
+        db.state.securityLogs.some((l) => JSON.stringify(l).includes('777000222')),
+      true
+    );
+
+    const adminRefundRes = dupTxRow
+      ? await handleAdminSellerMomoRequest(
+          {
+            request: new Request(`https://example.com/api/admin/seller-momo/transactions/${dupTxRow.id}/refund`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-API-Key': adminKeyRaw },
+              body: JSON.stringify({ note: 'Auto refund test dup payment' }),
+            }),
+            env: env as any,
+          },
+          ['transactions', dupTxRow.id, 'refund']
+        )
+      : { status: 0 };
+    check(
+      'A3.1: Admin 1-Click MoMo Refund calls /v2/gateway/api/refund & sets REFUNDED',
+      adminRefundRes.status === 200 && momoRefundCallCount === 1 && dupTxRow?.status === 'REFUNDED',
+      true
+    );
+  } finally {
+    (globalThis as any).fetch = origFetch;
+  }
+
+  check('Migration 0067 registered in d1_service.ts', d1SvcSrc.includes("'0067_seller_momo_sessions_and_refund_v1'"), true);
 
   // Print summary
   let failed = 0;

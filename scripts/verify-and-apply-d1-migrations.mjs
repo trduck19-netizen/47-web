@@ -284,7 +284,21 @@ function main() {
   statementsToApply.push(
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_smt_gateway_trans_id ON seller_momo_transactions(gateway_trans_id);',
     'CREATE INDEX IF NOT EXISTS idx_smt_shop_time ON seller_momo_transactions(shop_id, created_at DESC);',
-    'CREATE INDEX IF NOT EXISTS idx_smt_order ON seller_momo_transactions(order_id);'
+    'CREATE INDEX IF NOT EXISTS idx_smt_order ON seller_momo_transactions(order_id);',
+    `CREATE TABLE IF NOT EXISTS seller_momo_payment_sessions (
+      session_key TEXT PRIMARY KEY,
+      parent_order_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      order_ref TEXT NOT NULL,
+      amount_vnd INTEGER NOT NULL DEFAULT 0,
+      pay_url TEXT NOT NULL,
+      qr_code_url TEXT DEFAULT NULL,
+      deeplink TEXT DEFAULT NULL,
+      request_id TEXT DEFAULT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`,
+    'CREATE INDEX IF NOT EXISTS idx_smps_expires ON seller_momo_payment_sessions(expires_at);'
   );
   if (tableSet.has('seller_orders')) {
     if (!soCols.has('gateway_fee_core')) statementsToApply.push('ALTER TABLE seller_orders ADD COLUMN gateway_fee_core INTEGER NOT NULL DEFAULT 0;');
@@ -310,6 +324,7 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0064_storefront_holiday_themes_v1');`);
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0065_digital_voucher_ecosystem_v1');`);
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0066_seller_momo_v1');`);
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0067_seller_momo_sessions_and_refund_v1');`);
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (immune to CLI quoting limits)

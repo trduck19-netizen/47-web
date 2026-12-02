@@ -160,10 +160,10 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   const [footerBadge1Visible, setFooterBadge1Visible] = useState(true);
   const [footerBadge2Text, setFooterBadge2Text] = useState('24/7 Realtime Sync');
   const [footerBadge2Visible, setFooterBadge2Visible] = useState(true);
-  const [telegramUrl, setTelegramUrl] = useState('https://t.me/webcodegame_vn');
+  const [telegramUrl, setTelegramUrl] = useState('');
   const [zaloUrl, setZaloUrl] = useState('https://zalo.me/0386767888');
   const [hotline, setHotline] = useState('0386.767.888');
-  const [supportEmail, setSupportEmail] = useState('hotro@webcodegame.vn');
+  const [supportEmail, setSupportEmail] = useState('');
 
   // ==========================================
   // 7. LEGAL & POLICIES (ĐIỀU KHOẢN & BẢO MẬT)
@@ -361,10 +361,12 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         if (footer.extraData.badge1Visible !== undefined) setFooterBadge1Visible(Boolean(footer.extraData.badge1Visible));
         if (footer.extraData.badge2Text !== undefined) setFooterBadge2Text(footer.extraData.badge2Text);
         if (footer.extraData.badge2Visible !== undefined) setFooterBadge2Visible(Boolean(footer.extraData.badge2Visible));
-        setTelegramUrl(footer.extraData.telegram || 'https://t.me/webcodegame_vn');
+        const rawTg = String(footer.extraData.telegram || '').trim();
+        setTelegramUrl(/webcodegame_vn/i.test(rawTg) ? '' : rawTg);
         setZaloUrl(footer.extraData.zalo || 'https://zalo.me/0386767888');
         setHotline(footer.extraData.hotline || '0386.767.888');
-        setSupportEmail(footer.extraData.email || 'hotro@webcodegame.vn');
+        const rawMail = String(footer.extraData.email || '').trim();
+        setSupportEmail(/webcodegame|codegame\.(shop|store)/i.test(rawMail) ? '' : rawMail);
       }
     } else {
       setFooterText(
@@ -1850,7 +1852,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     type="text"
                     value={telegramUrl}
                     onChange={(e) => setTelegramUrl(e.target.value)}
-                    placeholder="https://t.me/webcodegame_vn"
+                    placeholder="https://t.me/pine_universal_mall"
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white font-mono"
                   />
                 </div>
@@ -1892,7 +1894,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                     type="text"
                     value={supportEmail}
                     onChange={(e) => setSupportEmail(e.target.value)}
-                    placeholder="hotro@webcodegame.vn"
+                    placeholder="support@pine-mall.internal"
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white font-mono"
                   />
                 </div>

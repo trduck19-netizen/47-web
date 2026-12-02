@@ -632,8 +632,8 @@ export async function getEffectiveTelegramConfig(env: any): Promise<TelegramConf
   }
 
   let effectiveGroupLink = (env?.TELEGRAM_GROUP_LINK || dbConfig.group_link || '').trim();
-  if (!effectiveGroupLink || effectiveGroupLink.toLowerCase().includes('bot')) {
-    effectiveGroupLink = 'https://t.me/webcodegame_vn';
+  if (effectiveGroupLink.toLowerCase().includes('bot') || /webcodegame_vn/i.test(effectiveGroupLink)) {
+    effectiveGroupLink = '';
   }
 
   return {

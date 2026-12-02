@@ -56,9 +56,9 @@ export const DEFAULT_BRAND_IDENTITY: BrandIdentityConfig = {
   copyrightHolder: 'Pine Universal Mall',
   logoUrl: '/logo.webp',
   faviconUrl: '/logo.webp',
-  supportHotline: '0987.654.321',
-  supportEmail: 'hotro@webcodegame.vn',
-  telegramUrl: 'https://t.me/webcodegame_vn',
+  supportHotline: '0386.767.888',
+  supportEmail: '',
+  telegramUrl: '',
   zaloUrl: 'https://zalo.me/0386767888',
   themeAccent: 'orange',
   currencyMode: 'VND',
@@ -189,10 +189,12 @@ export function normalizeBrandIdentity(
   const faviconUrl = sanitizeAssetUrl(src.faviconUrl, base.faviconUrl || logoUrl || DEFAULT_BRAND_IDENTITY.faviconUrl);
 
   const supportHotline = sanitizeText(src.supportHotline, 32) || base.supportHotline || DEFAULT_BRAND_IDENTITY.supportHotline;
-  const supportEmail = sanitizeText(src.supportEmail, 80) || base.supportEmail || DEFAULT_BRAND_IDENTITY.supportEmail;
-  const telegramUrl = src.telegramUrl !== undefined
+  const rawEmail = sanitizeText(src.supportEmail, 80) || base.supportEmail || DEFAULT_BRAND_IDENTITY.supportEmail;
+  const supportEmail = /webcodegame|codegame\.(shop|store)/i.test(rawEmail) ? '' : rawEmail;
+  const rawTelegram = src.telegramUrl !== undefined
     ? sanitizeLinkUrl(src.telegramUrl, base.telegramUrl)
     : (base.telegramUrl || DEFAULT_BRAND_IDENTITY.telegramUrl);
+  const telegramUrl = /webcodegame_vn/i.test(rawTelegram) ? '' : rawTelegram;
   const zaloUrl = src.zaloUrl !== undefined
     ? sanitizeLinkUrl(src.zaloUrl, base.zaloUrl)
     : (base.zaloUrl || DEFAULT_BRAND_IDENTITY.zaloUrl);

@@ -879,9 +879,14 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                       const canUseMomo =
                                         Boolean(grp.momo_allowed) && !activeParentOrder?.platform_voucher_code;
                                       const hasSepayQr = Boolean(grp.qr_allowed && grp.qr_payload);
+                                      const groupAmountVnd = Math.round(Number(grp.total_amount || 0));
+                                      const isBelowMomoMin = groupAmountVnd < 1000;
                                       const momoSession = momoSessions[grp.seller_id];
 
                                       if (!hasSepayQr && !canUseMomo) {
+                                        if (isSubmitting || grp.momo_allowed === undefined) {
+                                          return null;
+                                        }
                                         return (
                                           <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-xs space-y-1.5">
                                             <div className="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5">
@@ -996,6 +1001,20 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                                   >
                                                     {t('sellerMomo.fallbackCoreBtn')}
                                                   </button>
+                                                </div>
+                                              ) : isBelowMomoMin ? (
+                                                <div className="space-y-1.5">
+                                                  <button
+                                                    type="button"
+                                                    disabled
+                                                    className="w-full py-2.5 rounded-lg bg-slate-200 dark:bg-muted text-slate-500 dark:text-muted-foreground text-xs font-extrabold flex items-center justify-center gap-1.5 opacity-75 cursor-not-allowed"
+                                                  >
+                                                    <Smartphone className="w-4 h-4" />
+                                                    <span>{t('sellerMomo.payWithShopMomoBtn')}</span>
+                                                  </button>
+                                                  <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium text-center">
+                                                    {t('sellerMomo.momoMinAmountHint')}
+                                                  </p>
                                                 </div>
                                               ) : (
                                                 <button

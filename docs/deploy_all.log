@@ -1,0 +1,40 @@
+
+ ⛅️ wrangler 4.163.0 (update available 4.170.0)
+───────────────────────────────────────────────
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mWarning: Your working directory is a git repo and has uncommitted changes[0m
+
+  To silence this warning, pass in --commit-dirty=true
+
+
+Uploading... (2461/2545)
+Uploading... (2489/2545)
+Uploading... (2517/2545)
+Uploading... (2545/2545)
+✨ Success! Uploaded 84 files (2461 already uploaded) (4.51 sec)
+
+✨ Uploading _headers
+✨ Compiled Worker successfully
+✨ Uploading Worker bundle
+✨ Uploading _routes.json
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://7cd4079f.universal-mall-shop.pages.dev
+
+ ⛅️ wrangler 4.163.0 (update available 4.170.0)
+───────────────────────────────────────────────
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mWarning: Your working directory is a git repo and has uncommitted changes[0m
+
+  To silence this warning, pass in --commit-dirty=true
+
+
+Uploading... (2461/2545)
+Uploading... (2489/2545)
+Uploading... (2517/2545)
+Uploading... (2545/2545)
+✨ Success! Uploaded 84 files (2461 already uploaded) (6.06 sec)
+
+✨ Uploading _headers
+✨ Compiled Worker successfully
+✨ Uploading Worker bundle
+✨ Uploading _routes.json
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://22b52b8f.admin-universal-mall.pages.dev

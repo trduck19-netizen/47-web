@@ -4845,6 +4845,34 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0066_seller_momo_v1 error]', err?.message);
   }
 
+  // Migration 0067: Lưu phiên MoMo 15 phút lũy đẳng & hỗ trợ đối soát hoàn tiền (0067_seller_momo_sessions_and_refund_v1)
+  try {
+    if (!appliedMigSet.has('0067_seller_momo_sessions_and_refund_v1')) {
+      const mig67Stmts = [
+        `CREATE TABLE IF NOT EXISTS seller_momo_payment_sessions (
+          session_key TEXT PRIMARY KEY,
+          parent_order_id TEXT NOT NULL,
+          seller_id TEXT NOT NULL,
+          order_ref TEXT NOT NULL,
+          amount_vnd INTEGER NOT NULL DEFAULT 0,
+          pay_url TEXT NOT NULL,
+          qr_code_url TEXT DEFAULT NULL,
+          deeplink TEXT DEFAULT NULL,
+          request_id TEXT DEFAULT NULL,
+          expires_at TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        'CREATE INDEX IF NOT EXISTS idx_smps_expires ON seller_momo_payment_sessions(expires_at);',
+      ];
+      for (const sql of mig67Stmts) {
+        await db.prepare(sql).run().catch(() => {});
+      }
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0067_seller_momo_sessions_and_refund_v1');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0067_seller_momo_sessions_and_refund_v1 error]', err?.message);
+  }
+
   if (
     appliedMigSet.has('core_subschemas_v1') &&
     appliedMigSet.has('0054_seller_storefront_branding_v1') &&
@@ -6428,7 +6456,7 @@ export async function syncMembersToD1(db: D1Database, members: any[]): Promise<v
           m.username || m.displayName || m.id,
           displayName,
           fullName,
-          m.email || `${m.id}@webcodegame.vn`,
+          m.email || `${m.id}@member.pine-mall.internal`,
           m.phone || '',
           role,
           balance,
@@ -8321,7 +8349,7 @@ export async function checkAndExpireOrdersD1(
 
       db.prepare(`
         INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, target_user, severity, ip_address, details, created_at)
-        VALUES (?, 'system', 'system@codegame.shop', 'ORDER_QR_EXPIRED', ?, ?, 'INFO', 'cloudflare-edge', ?, datetime('now'))
+        VALUES (?, 'system', 'system@pine-mall.internal', 'ORDER_QR_EXPIRED', ?, ?, 'INFO', 'cloudflare-edge', ?, datetime('now'))
       `).bind(logId, oId, oId, logDetails)
       .run()
       .catch((e) => console.warn('[Log ORDER_QR_EXPIRED non-blocking error]', e));
@@ -8659,7 +8687,7 @@ export async function recordSepayExceptionD1(db: D1Database, params: {
     const logId = 'sec_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
     await db.prepare(`
       INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, target_user, severity, ip_address, details, created_at)
-      VALUES (?, 'sepay-webhook', 'sepay@codegame.shop', ?, ?, ?, 'WARN', 'sepay-webhook', ?, datetime('now'))
+      VALUES (?, 'sepay-webhook', 'sepay@pine-mall.internal', ?, ?, ?, 'WARN', 'sepay-webhook', ?, datetime('now'))
     `).bind(logId, action, orderId || memberId || 'SEPAY', orderId || memberId || 'SEPAY', JSON.stringify({ transactionId, amount, content, orderId, note })).run().catch(() => {});
   } catch (e) {
     console.warn('[recordSepayExceptionD1 error]', e);

@@ -482,13 +482,19 @@ PASS | Rule 8: ApiKeysModule registers SELLER_GATEWAYS_MANAGE
 PASS | Rule 9: SellerMomoPanel & AdminMomoGatewayPanel use table-fixed w-full
 PASS | Rule 12: sellerMomo & adminSellerMomo keys 100% symmetrical VI <-> EN
 PASS | GET /api/seller/momo/transactions returns 3 recorded IPN logs
+PASS | A2: createMomoPaymentSession fails closed when amount < 1000
+PASS | A3.1: gateway-init reuses active 15m pay_url without creating duplicate MoMo session
+PASS | A3.2: Concurrent duplicate IPNs settle once & avoid double fee/volume counting
+PASS | A3.1: Second payment on paid order marks DUPLICATE_PAYMENT + REFUND_REQUIRED + security log
+PASS | A3.1: Admin 1-Click MoMo Refund calls /v2/gateway/api/refund & sets REFUNDED
+PASS | Migration 0067 registered in d1_service.ts
 
-SUMMARY: 36/36 checks passed.
+SUMMARY: 42/42 checks passed.
 
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-01T16:19:34.173Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-02T06:33:31.607Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -515,7 +521,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-01T16:20:11.576Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-02T06:33:49.317Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready

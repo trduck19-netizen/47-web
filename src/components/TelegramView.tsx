@@ -91,7 +91,9 @@ export const TelegramView: React.FC<TelegramViewProps> = ({
   };
 
   const { brand } = useBrand();
-  const groupUrl = config.group_link || brand.telegramUrl || 'https://t.me/webcodegame_vn';
+  const groupUrl = [config.group_link, brand.telegramUrl]
+    .map((u) => String(u || '').trim())
+    .find((u) => Boolean(u) && !/webcodegame_vn/i.test(u)) || '';
   const botUrl = config.bot_username ? `https://t.me/${config.bot_username}` : null;
 
   return (
@@ -116,16 +118,18 @@ export const TelegramView: React.FC<TelegramViewProps> = ({
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mt-8">
-            <a
-              href={groupUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-slate-950 font-black text-sm transition-all shadow-lg shadow-sky-500/25 hover:scale-[1.02] active:scale-[0.98]"
-            >
-              <Users className="w-5 h-5 text-slate-950" />
-              <span>Tham Gia Nhóm Telegram</span>
-              <ExternalLink className="w-4 h-4" />
-            </a>
+            {groupUrl && (
+              <a
+                href={groupUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-slate-950 font-black text-sm transition-all shadow-lg shadow-sky-500/25 hover:scale-[1.02] active:scale-[0.98]"
+              >
+                <Users className="w-5 h-5 text-slate-950" />
+                <span>Tham Gia Nhóm Telegram</span>
+                <ExternalLink className="w-4 h-4" />
+              </a>
+            )}
 
             <button
               onClick={handleLinkBot}
