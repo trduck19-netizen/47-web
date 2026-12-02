@@ -1,0 +1,34 @@
+[ANTIGRAVITY VISUAL CHECK LOG - DOT 526 / DOT 2 AI AUTOMATION]
+Timestamp: 2026-12-02T14:21:00Z
+Commit / X-Build-Id: 83b7337
+Environments Checked:
+- https://admin-universal-mall.pages.dev/admin#/messages
+- https://admin-universal-mall.pages.dev/admin#/marketplace
+- https://admin-universal-mall.pages.dev/en/admin#/marketplace
+Viewport: 1366x768 Desktop
+Browser Engine: Built-in Chrome Webview Subagent (17e28030-b2ab-437e-aee9-102948cf24a2)
+
+Screenshots Verified (WebP <= 350 KB):
+1. shot_01_messages_ai_copilot_vi.webp (48.3 KB)
+   - View: Admin MessagesModule (VI) at 1366x768, X-Build-Id: 83b7337
+   - Measurements: html/body rendered width 1269.6px <= 1366px (0px horizontal overflow), AI Copilot compact icon button 33.6x33.6px, composer textarea 146.4x92px
+   - API check: POST /api/admin/messages/d0c29a6e-b815-42c5-a664-3e088c482def/ai-draft -> HTTP 200 (safe unconfigured fallback draft populated)
+
+2. shot_02_moderation_ai_scan_logs_vi.webp (63.1 KB)
+   - View: Admin SellerModerationModule -> San Pham (VI) at 1366x768
+   - Measurements: logs table (table-fixed w-full) 938.4px inside main 1013.6px, html/body 1269.6px <= 1366px (0px horizontal overflow)
+   - API checks:
+     * POST /api/admin/seller-products/ai-scan-pending -> HTTP 200 (scanned 2, rejected 1 rule_engine OFF_PLATFORM_LURE, manual 1 unconfigured hold)
+     * POST /api/admin/seller-products/sprod_1796220519172_wf9ji/ai-review -> HTTP 200
+     * GET /api/admin/ai/logs?module=PRODUCT_MOD&limit=25 -> HTTP 200 (3 rows rendered)
+
+3. shot_03_moderation_ai_scan_logs_en.webp (59.7 KB)
+   - View: Admin SellerModerationModule -> Products (EN) at 1366x768
+   - Measurements: html/body 1269.6px <= 1366px, logs table 938.4px, products table 964px (0px horizontal overflow)
+   - Bilingual check: All AI card titles, badges, threshold hints, buttons, and log table headers rendered in English without residual Vietnamese UI strings in verified panel.
+
+Network & Cleanup Proof:
+- All 47 observed /api/* requests returned HTTP 200; 0 Admin Portal runtime JS errors.
+- Ephemeral Rule 7 cleanup executed on D1 f1c32d22-9ad3-41a7-93a4-e9025240c6b2:
+  members=0, sellers=0, seller_products=0, chat_conversations=0, chat_messages=0, ai_automation_logs=0
+- Live GET https://universal-mall-shop.pages.dev/api/sync-lite?nocache=1: TEST_HITS=0.
