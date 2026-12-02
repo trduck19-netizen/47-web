@@ -1259,7 +1259,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               i && i.sku && !deletedStoreSet.has(i.sku) && !deletedUtilSet.has(i.sku)
             );
           }
-          if (d1OrdRes && d1OrdRes.results && d1OrdRes.results.length > 0) {
+          if ((d1OrdRes?.results?.length ?? 0) > 0 || (d1SellerOrdRes?.results?.length ?? 0) > 0) {
             const invMap = new Map<string, string[]>();
             if (d1InvRes && d1InvRes.results) {
               for (const inv of d1InvRes.results) {
@@ -1272,7 +1272,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 }
               }
             }
-            responsePayload.orders = d1OrdRes.results.map((o: any) => {
+            responsePayload.orders = (d1OrdRes?.results || []).map((o: any) => {
               let delCodes: string[] = [];
               try {
                 delCodes = typeof o.delivered_codes === 'string' ? JSON.parse(o.delivered_codes) : (Array.isArray(o.delivered_codes) ? o.delivered_codes : []);

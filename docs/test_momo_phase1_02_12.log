@@ -1,7 +1,3 @@
-
-> universal-commerce-platform@1.0.0 test:momo-p1
-> tsx scripts/tests/test_seller_momo_phase1.ts
-
 --- Running MoMo Business Phase 1 Test Suite (0066_seller_momo_v1) ---
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 PASS | Migration 0066 registered in d1_service.ts
@@ -58,6 +54,6 @@ PASS | public/_headers & public/sync-bridge.html contain zero legacy codegame.sh
 PASS | A1 hardening: BroadcastChannel + checkUserDepositStatus + App cross-tab guard /seller & SellerPortalApp uses AbortSignal.timeout(15000)
 PASS | functions/_worker.ts imports and routes /api/admin/members/:id/reset-password
 PASS | ProductCheckoutModal removes fake client sandboxTopupBtn & routes isSellerProduct wallet to /api/seller-orders/multi + pay-core
-PASS | functions/api/sync.ts includes seller_orders JOIN seller_parent_orders in responsePayload.orders
+PASS | functions/api/sync.ts includes seller_orders JOIN seller_parent_orders even when legacy orders table is empty
 
 SUMMARY: 55/55 checks passed.

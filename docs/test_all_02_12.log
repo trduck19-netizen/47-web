@@ -500,14 +500,14 @@ PASS | public/_headers & public/sync-bridge.html contain zero legacy codegame.sh
 PASS | A1 hardening: BroadcastChannel + checkUserDepositStatus + App cross-tab guard /seller & SellerPortalApp uses AbortSignal.timeout(15000)
 PASS | functions/_worker.ts imports and routes /api/admin/members/:id/reset-password
 PASS | ProductCheckoutModal removes fake client sandboxTopupBtn & routes isSellerProduct wallet to /api/seller-orders/multi + pay-core
-PASS | functions/api/sync.ts includes seller_orders JOIN seller_parent_orders in responsePayload.orders
+PASS | functions/api/sync.ts includes seller_orders JOIN seller_parent_orders even when legacy orders table is empty
 
 SUMMARY: 55/55 checks passed.
 
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-02T12:48:18.307Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-02T13:13:45.106Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -534,22 +534,6 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-02T12:48:33.985Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-02T13:14:01.439Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
-PASS | wrangler_pages_dev_ready
-PASS | register_3_test_accounts
-PASS | seller_created_at_75
-PASS | ssr_storefront_vi_en_200
-PASS | chat_conv_opened
-PASS | first_block_drops_70_to_67_standard
-PASS | reblock_loop_preserves_67_no_double_penalty
-PASS | sepay_lock_idempotent_flags
-PASS | sepay_lock_2x_penalizes_once_75_to_60
-PASS | admin_trust_adjust_rejects_delta_60
-PASS | admin_config_saves_custom_trust_thresholds
-PASS | holiday_theme_defaults_off_until_seller_opts_in
-PASS | holiday_theme_activates_after_seller_opt_in
-PASS | admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in
-PASS | admin_scheduled_window_re_enables_seller_holiday_automatically
-SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
