@@ -324,3 +324,23 @@ export function sanitizeProductVariants(raw: unknown, defaultPriceCore: number):
   }
   return out;
 }
+
+/**
+ * Resolve displayed stock count consistently between Seller Center and Admin Moderation:
+ * - Physical SHIPPING & Digital MANUAL_SERVICE products read `stock_quantity`.
+ * - Digital AUTO_VAULT / WEBHOOK products read vault inventory `in_stock_count`.
+ */
+export function resolveSellerProductStockCount(product: {
+  fulfillment_mode?: string | null;
+  product_type?: string | null;
+  stock_quantity?: number | null;
+  in_stock_count?: number | null;
+}): number {
+  const fMode = String(
+    product?.fulfillment_mode || (String(product?.product_type || '').toLowerCase() === 'physical' ? 'SHIPPING' : 'AUTO_VAULT')
+  ).toUpperCase();
+  const usesDirectQty = fMode === 'SHIPPING' || fMode === 'MANUAL_SERVICE';
+  return usesDirectQty
+    ? Math.max(0, Number(product?.stock_quantity ?? 0))
+    : Math.max(0, Number(product?.in_stock_count ?? 0));
+}

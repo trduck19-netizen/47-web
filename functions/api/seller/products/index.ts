@@ -3,7 +3,12 @@ import { getMarketplaceConfig } from '../../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { bumpCatalogEpoch } from '../../../services/cache_service';
 import { validateProductBillingConfig } from '../../../services/billing_service';
-import { evaluateSellerProductWithAi, recordDeterministicRejectIfNeeded, runDeterministicProductRules } from '../../../services/gemini_ai_service';
+import {
+  evaluateSellerProductWithAi,
+  recordDeterministicRejectIfNeeded,
+  recordLayer1ProductPassForActiveShop,
+  runDeterministicProductRules,
+} from '../../../services/gemini_ai_service';
 import fallbackGamesData from '../../../data/compact_games_fallback.json';
 import {
   getSellerIndustryById,
@@ -486,6 +491,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         priceCore,
         productType,
       }).catch((e) => console.warn('[SellerProducts Rule Engine Log warning]', e?.message));
+    } else if (initialStatus === 'APPROVED') {
+      await recordLayer1ProductPassForActiveShop({
+        db: env.DB,
+        productId: prodId,
+        sellerId: sellerRow.id,
+        name: prodName,
+        isEdit: false,
+      }).catch((e) => console.warn('[SellerProducts Rule Engine Pass Log warning]', e?.message));
     } else if (initialStatus === 'PENDING_REVIEW') {
       const aiTask = evaluateSellerProductWithAi({
         env: env as any,

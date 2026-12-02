@@ -10,6 +10,12 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-367: Bẫy Thiếu `AI_AUTOMATION_MANAGE` Cho `ADMIN`, Nút "Làm Mới" Quên Reload Nhật Ký AI & Lệch Tồn Kho `stock_quantity` Trên Admin (02/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 528)**:
+  1. *Scope `ADMIN` vs `SUPER_ADMIN`*: Khi thêm endpoint mới trong module Admin vận hành thường nhật (`MessagesModule` / `SellerModerationModule`), bắt buộc kiểm tra `ADMIN_DEFAULT_OPERATIONAL_SCOPES` trong `mission_service.ts` để tài khoản role `'ADMIN'` không bị `403` âm thầm trong `try/catch {}`.
+  2. *Reload đủ phụ thuộc trên nút Làm mới*: Mọi tab có nhiều card dữ liệu (`products` + `aiModLogs`) phải tải lại đồng bộ cả 2 trong nút Refresh và hiện toast lỗi khi HTTP `!res.ok`.
+  3. *Đồng bộ công thức tồn kho qua 1 helper (`resolveSellerProductStockCount`)*: Sản phẩm `SHIPPING`/`MANUAL_SERVICE` đọc `stock_quantity`, chỉ `AUTO_VAULT`/`WEBHOOK` đọc `in_stock_count` — cấm tính khác nhau giữa Seller và Admin.
+
 ### ISSUE-366: Bẫy Bỏ Sót Rule Engine Ở Shop `ACTIVE`, `window.confirm` Hủy Xóa Sản Phẩm & Lọc `PENDING_REVIEW` Làm Tab Admin Hiện `(0)` (02/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 527)**:
   1. *Tách riêng luồng Fast-Path `ACTIVE` và Layer 1 Safety*: Shop `ACTIVE` không đi qua Tầng 2 giữ tay (`PENDING_REVIEW`), nhưng Tầng 1 Deterministic Rule Engine (`runDeterministicProductRules`) BẮT BUỘC phải chạy đồng bộ trên MỌI thao tác `POST`/`PUT` sản phẩm (cả `ACTIVE` lẫn `TRIAL`) để chặn ngay từ khóa lôi kéo ngoài sàn (Telegram/Zalo/Facebook/FB/Messenger), phishing, lừa đảo và ghi `ai_automation_logs` tức thì.

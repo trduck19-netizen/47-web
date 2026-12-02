@@ -7,6 +7,18 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-12-02]
 
+### 528. Ghi Đủ Quyết Định Layer 1 (`APPROVED` & `REJECTED`) Vào `ai_automation_logs`, Mở Quyền `AI_AUTOMATION_MANAGE` Cho Role `ADMIN`, Đồng Bộ `Nhật Ký AI` Khi Bấm "Làm Mới", Đồng Bộ Hiển Thị Tồn Kho Seller–Admin & Tẩy Giá Trị Chat ID Khỏi Tài Liệu (02/12/2026)
+- **Nguyên nhân gốc rễ (Root Cause — từ kiểm chứng Koda sau bản `2acca54`)**:
+  1. `ADMIN_DEFAULT_OPERATIONAL_SCOPES` trong `functions/services/mission_service.ts` thiếu `'AI_AUTOMATION_MANAGE'`, làm tài khoản `ADMIN` (khác `SUPER_ADMIN`) gặp `HTTP 403` bị nuốt lặng lẽ tại `SellerModerationModule.fetchAiModData()`, đồng thời nút **Làm mới** ở `SellerModerationModule.tsx` chỉ gọi `fetchProducts()` mà bỏ qua `fetchAiModData()` -> gây tình trạng `Nhật Ký AI (0)`. Ngoài ra sản phẩm sạch của shop `ACTIVE` vượt Tầng 1 (`APPROVED`) trước đó chưa ghi dòng `APPROVED` vào `ai_automation_logs`.
+  2. `SellerModerationModule.tsx` luôn hiển thị `p.in_stock_count` (số mã kho `seller_codes`), trong khi sản phẩm `SHIPPING` hoặc `MANUAL_SERVICE` lưu tồn kho tại `p.stock_quantity` (khiến Seller Center hiện `Kho: 20` còn Admin hiện `Kho: 0`).
+  3. Giá trị số chat ID Telegram cũ vẫn xuất hiện trong `docs/bao_cao_dot_527_ai_active_xoa_sp_02_12.md`, `TelegramModule.tsx` (placeholder) và `test_ai_dot2_automation.ts`.
+- **Giải pháp áp dụng (Solution)**:
+  1. Bổ sung `'AI_AUTOMATION_MANAGE'` vào `ADMIN_DEFAULT_OPERATIONAL_SCOPES` (`mission_service.ts`); cập nhật `fetchAiModData()` tải 50 bản ghi, báo lỗi rõ nếu API từ chối, và gắn gọi `fetchAiModData()` trực tiếp vào nút **Làm mới**.
+  2. Thêm `recordLayer1ProductPassForActiveShop()` (`gemini_ai_service.ts`) gọi đồng bộ trong `POST` & `PUT /api/seller/products` khi shop `ACTIVE` đạt kiểm duyệt Tầng 1 (`APPROVED`, `100/100`), bảo đảm cả `REJECTED` lẫn `APPROVED` đều ghi đầy đủ vào `Nhật Ký AI`.
+  3. Tách helper dùng chung `resolveSellerProductStockCount()` (`src/config/sellerIndustries.ts`) cho cả `SellerCenterView.tsx` và `SellerModerationModule.tsx` để khớp 100% số tồn kho giữa gian hàng và Admin.
+  4. Xóa sạch giá trị số chat ID cũ khỏi báo cáo Đợt 527, `TelegramModule.tsx` và `test_ai_dot2_automation.ts`.
+- **Kiểm chứng cục bộ**: `npm run test:ai-dot2` (`32/32 PASS`), `npm run test:momo-p1` (`55/55 PASS`), `npm run check:i18n` (`48/48 PASS`), `npm run check:rule10` (`TOTAL_VIOLATIONS=0`), `0` lỗi TypeScript mới.
+
 ### 527. Vá Kiểm Duyệt AI Tầng 1 Cho Gian Hàng `ACTIVE` (Tạo & Sửa), Mở Rộng Từ Khóa Facebook/FB/Messenger, Thay Hộp Thoại Xóa Trong App (`SellerCenterView`), Gỡ Chat ID Hardcode (`telegram_service.ts`) & Mặc Định Lọc "Tất Cả" Trong Duyệt Sản Phẩm Admin (02/12/2026)
 - **Bối cảnh & Nguyên nhân gốc rễ (Root Cause — từ kiểm chứng Koda sau bản `83b7337`)**:
   1. `functions/api/seller/products/index.ts` chỉ gọi `evaluateSellerProductWithAi` khi `initialStatus === 'PENDING_REVIEW'`, trong khi shop `ACTIVE` nhận thẳng `initialStatus = 'APPROVED'` — khiến sản phẩm chứa từ khóa Telegram/Zalo hoặc lừa đảo của shop `ACTIVE` lên thẳng Flash Sale mà không qua Rule Engine và không ghi vào `ai_automation_logs`; `PUT /api/seller/products/:id` cũng chưa chạy Tầng 1.

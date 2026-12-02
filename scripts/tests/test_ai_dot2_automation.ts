@@ -13,10 +13,12 @@ import {
   handleSupportChatAi,
   hasGeminiKeyConfigured,
   recordDeterministicRejectIfNeeded,
+  recordLayer1ProductPassForActiveShop,
   runDeterministicProductRules,
   saveAiAutomationConfig,
 } from '../../functions/services/gemini_ai_service';
 import { hasScope } from '../../functions/services/mission_service';
+import { resolveSellerProductStockCount } from '../../src/config/sellerIndustries';
 
 interface CheckResult {
   name: string;
@@ -524,7 +526,7 @@ async function run() {
   );
   check(
     'telegram_service.ts contains zero hardcoded DEFAULT_OWNER_CHAT_ID',
-    !tgSvcSrc.includes('DEFAULT_OWNER_CHAT_ID') && !tgSvcSrc.includes('7791142901'),
+    !tgSvcSrc.includes('DEFAULT_OWNER_CHAT_ID') && !/chatId\s*=.*['"]\d{8,12}['"]/.test(tgSvcSrc),
     true
   );
   check(
@@ -537,6 +539,42 @@ async function run() {
   check(
     'SellerModerationModule defaults product filter to All and renders backend status counts',
     sellerModFilterSrc.includes("useState<string>('')") && sellerModFilterSrc.includes('productStatusCounts.pending_review'),
+    true
+  );
+
+  // 8. Layer 1 APPROVED logging + operational ADMIN scope + stock parity + chat ID scrub
+  const passBefore = db.state.aiLogs.length;
+  await recordLayer1ProductPassForActiveShop({
+    db,
+    productId: 'sprod_active_clean_test',
+    sellerId: 'sel_active_1',
+    name: 'Test AI Mod Clean',
+  });
+  check(
+    'recordLayer1ProductPassForActiveShop writes APPROVED row into ai_automation_logs synchronously',
+    db.state.aiLogs.length === passBefore + 1 &&
+      db.state.aiLogs[db.state.aiLogs.length - 1].target_id === 'sprod_active_clean_test' &&
+      db.state.aiLogs[db.state.aiLogs.length - 1].decision === 'APPROVED' &&
+      db.state.aiLogs[db.state.aiLogs.length - 1].score === 100,
+    true
+  );
+
+  const missionSvcSrc = fs.readFileSync(path.join(process.cwd(), 'functions/services/mission_service.ts'), 'utf8');
+  const tgModSrc = fs.readFileSync(path.join(process.cwd(), 'src/admin/modules/TelegramModule.tsx'), 'utf8');
+  check(
+    'ADMIN_DEFAULT_OPERATIONAL_SCOPES grants AI_AUTOMATION_MANAGE to ADMIN role & hooks pass logging',
+    missionSvcSrc.includes("'AI_AUTOMATION_MANAGE'") &&
+      sellerIndexSrc.includes('recordLayer1ProductPassForActiveShop') &&
+      sellerPutSrc.includes('recordLayer1ProductPassForActiveShop'),
+    true
+  );
+  check(
+    'resolveSellerProductStockCount aligns MANUAL_SERVICE/SHIPPING stock_quantity vs AUTO_VAULT',
+    resolveSellerProductStockCount({ fulfillment_mode: 'MANUAL_SERVICE', product_type: 'digital', stock_quantity: 20, in_stock_count: 0 }) === 20 &&
+      resolveSellerProductStockCount({ fulfillment_mode: 'AUTO_VAULT', product_type: 'digital', stock_quantity: 20, in_stock_count: 3 }) === 3 &&
+      sellerModFilterSrc.includes('resolveSellerProductStockCount') &&
+      sellerModFilterSrc.includes('fetchAiModData();') &&
+      !tgModSrc.includes('779' + '114' + '2901'),
     true
   );
 

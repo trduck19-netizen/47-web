@@ -1,5 +1,6 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { getClientTrustTier } from '../../utils/trustTier';
+import { resolveSellerProductStockCount } from '../../config/sellerIndustries';
 import {
   HOLIDAY_BANNER_PRESETS,
   HolidayBannerPresetId,
@@ -157,6 +158,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const [aiReviewingProdId, setAiReviewingProdId] = useState<string | null>(null);
   const [showAiModLogs, setShowAiModLogs] = useState<boolean>(false);
   const [aiModLogs, setAiModLogs] = useState<any[]>([]);
+  const [aiModLogsTotal, setAiModLogsTotal] = useState<number>(0);
 
   const isoToDatetimeLocal = (isoStr: string): string => {
     if (!isoStr) return '';
@@ -593,7 +595,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     try {
       const [cfgRes, logsRes] = await Promise.all([
         fetch('/api/admin/ai/config', { headers: getAdminHeaders(), cache: 'no-store' }),
-        fetch('/api/admin/ai/logs?module=PRODUCT_MOD&limit=25', { headers: getAdminHeaders(), cache: 'no-store' }),
+        fetch('/api/admin/ai/logs?module=PRODUCT_MOD&limit=50', { headers: getAdminHeaders(), cache: 'no-store' }),
       ]);
       const cfgData = await cfgRes.json().catch(() => null);
       if (cfgRes.ok && cfgData?.success) {
@@ -607,6 +609,14 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       const logsData = await logsRes.json().catch(() => null);
       if (logsRes.ok && logsData?.success && Array.isArray(logsData.logs)) {
         setAiModLogs(logsData.logs);
+        const modTotal = logsData.summary
+          ? Number(logsData.summary.prodApproved || 0) +
+            Number(logsData.summary.prodRejected || 0) +
+            Number(logsData.summary.prodManual || 0)
+          : logsData.logs.length;
+        setAiModLogsTotal(modTotal);
+      } else if (!logsRes.ok) {
+        showToast(t('aiAutomation.modCardTitle'), logsData?.error || `HTTP ${logsRes.status}`, 'error');
       }
     } catch {}
   };
@@ -1280,7 +1290,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                   }}
                   className="px-2.5 py-1.5 rounded-xl border border-violet-300 dark:border-violet-700 bg-white dark:bg-card hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <span>{t('aiAutomation.modLogsBtn')} ({aiModLogs.length})</span>
+                  <span>{t('aiAutomation.modLogsBtn')} ({aiModLogsTotal || aiModLogs.length})</span>
                 </button>
               </div>
             </div>
@@ -1308,7 +1318,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                         </td>
                       </tr>
                     ) : (
-                      aiModLogs.slice(0, 10).map((log) => (
+                      aiModLogs.slice(0, 25).map((log) => (
                         <tr key={log.id} className="hover:bg-muted/20">
                           <td className="p-2 truncate font-mono text-[11px]">{log.model}</td>
                           <td className="p-2 truncate font-mono text-[11px]" title={log.target_id}>{log.target_id}</td>
@@ -1345,7 +1355,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               </select>
             </div>
             <button
-              onClick={fetchProducts}
+              onClick={() => {
+                fetchProducts();
+                fetchAiModData();
+              }}
               className="px-3 py-1.5 rounded-xl border border-border hover:bg-muted/50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> {t?.glossary?.refresh || (isEn ? 'Refresh' : 'Làm mới')}
@@ -1402,7 +1415,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                       </td>
                       <td className="p-3">
                         <div className="font-bold text-primary">{p.price_core?.toLocaleString(isEn ? 'en-US' : 'vi-VN')} Core</div>
-                        <div className="text-[10px] text-muted-foreground">{isEn ? 'Stock:' : 'Kho:'} <span className="text-emerald-500 font-bold">{p.in_stock_count || 0}</span> | {isEn ? 'Sold:' : 'Đã bán:'} {p.sold_count || 0}</div>
+                        <div className="text-[10px] text-muted-foreground">{isEn ? 'Stock:' : 'Kho:'} <span className="text-emerald-500 font-bold">{resolveSellerProductStockCount(p)}</span> | {isEn ? 'Sold:' : 'Đã bán:'} {p.sold_count || 0}</div>
                       </td>
                       <td className="p-3">
                         {p.status === 'PENDING_REVIEW' && <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 font-bold text-[10px] border border-amber-500/20">{isEn ? 'Pending Review' : 'Chờ duyệt'}</span>}

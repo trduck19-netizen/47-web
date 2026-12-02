@@ -463,6 +463,34 @@ export async function recordDeterministicRejectIfNeeded(params: {
   };
 }
 
+export async function recordLayer1ProductPassForActiveShop(params: {
+  db: D1Database;
+  productId: string;
+  sellerId: string;
+  name: string;
+  isEdit?: boolean;
+}): Promise<string> {
+  const summaryVi = params.isEdit
+    ? 'Cập nhật đạt kiểm duyệt chính sách Tầng 1 (Rule Engine) — duyệt cho gian hàng ACTIVE.'
+    : 'Đạt kiểm duyệt chính sách Tầng 1 (Rule Engine) — tự động duyệt cho gian hàng ACTIVE.';
+  const summaryEn = params.isEdit
+    ? 'Update passed Layer 1 policy check (Rule Engine) — approved for ACTIVE store.'
+    : 'Passed Layer 1 policy check (Rule Engine) — fast-approved for ACTIVE store.';
+  return logAiAutomationDecision(params.db, {
+    module: 'PRODUCT_MOD',
+    targetId: params.productId,
+    actorId: params.sellerId,
+    model: 'rule_engine',
+    score: 100,
+    decision: 'APPROVED',
+    escalated: false,
+    summaryVi,
+    summaryEn,
+    policyFlags: [],
+    latencyMs: 1,
+  });
+}
+
 export interface ProductAiReviewResult {
   product_id: string;
   previous_status: string;

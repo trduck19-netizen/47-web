@@ -50,7 +50,7 @@ import { getActiveBrandIdentity } from '../../utils/brandRuntime';
 import { formatCore } from '../../utils/textUtils';
 import { resolveProductCoverImage, PHYSICAL_DEFAULT_IMAGE_URL } from '../../utils/safeImageUrl';
 import { Game } from '../../types/game';
-import { parseSafeJsonArray } from '../../config/sellerIndustries';
+import { parseSafeJsonArray, resolveSellerProductStockCount } from '../../config/sellerIndustries';
 import { SellerAffiliateManager, ResellSettingsModal } from './SellerAffiliateManager';
 import { SellerSepayManager } from './SellerSepayManager';
 import { SellerStorefrontStudio } from './SellerStorefrontStudio';
@@ -1833,10 +1833,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                     const fMode = String(
                       p.fulfillment_mode || (String(p.product_type).toLowerCase() === 'physical' ? 'SHIPPING' : 'AUTO_VAULT')
                     ).toUpperCase();
-                    const usesDirectQty = fMode === 'SHIPPING' || fMode === 'MANUAL_SERVICE';
-                    const displayStock = usesDirectQty
-                      ? Math.max(0, Number(p.stock_quantity ?? 0))
-                      : Math.max(0, Number(p.in_stock_count ?? 0));
+                    const displayStock = resolveSellerProductStockCount(p);
                     const isPaused = Number(p.is_paused || 0) === 1;
                     const isFeatured = Number(p.is_featured || 0) === 1;
 

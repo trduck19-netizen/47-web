@@ -545,7 +545,7 @@ export const TelegramModule: React.FC = () => {
               type="text"
               value={adminChatId}
               onChange={(e) => setAdminChatId(e.target.value)}
-              placeholder="Ví dụ: 7791142901"
+              placeholder="Ví dụ: 123456789"
               className="w-full px-3.5 py-2.5 rounded-xl bg-muted/40 border border-border text-foreground font-mono text-xs focus:outline-none focus:border-[#229ED9]"
             />
             <p className="text-[11px] text-muted-foreground">

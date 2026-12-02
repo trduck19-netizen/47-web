@@ -32,5 +32,8 @@ PASS | POST & PUT /api/seller/products enforce Layer 1 Rule Engine before initia
 PASS | telegram_service.ts contains zero hardcoded DEFAULT_OWNER_CHAT_ID
 PASS | SellerCenterView replaces window.confirm on product delete with in-app pendingDeleteProduct modal
 PASS | SellerModerationModule defaults product filter to All and renders backend status counts
+PASS | recordLayer1ProductPassForActiveShop writes APPROVED row into ai_automation_logs synchronously
+PASS | ADMIN_DEFAULT_OPERATIONAL_SCOPES grants AI_AUTOMATION_MANAGE to ADMIN role & hooks pass logging
+PASS | resolveSellerProductStockCount aligns MANUAL_SERVICE/SHIPPING stock_quantity vs AUTO_VAULT
 
-SUMMARY: 29/29 checks passed.
+SUMMARY: 32/32 checks passed.

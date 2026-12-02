@@ -4,7 +4,12 @@ import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { syncAffiliatePriceAndStock } from '../../../services/seller_affiliate_service';
 import { bumpCatalogEpoch } from '../../../services/cache_service';
 import { validateProductBillingConfig } from '../../../services/billing_service';
-import { evaluateSellerProductWithAi, recordDeterministicRejectIfNeeded, runDeterministicProductRules } from '../../../services/gemini_ai_service';
+import {
+  evaluateSellerProductWithAi,
+  recordDeterministicRejectIfNeeded,
+  recordLayer1ProductPassForActiveShop,
+  runDeterministicProductRules,
+} from '../../../services/gemini_ai_service';
 import {
   getSellerIndustryById,
   parseSafeJsonArray,
@@ -453,6 +458,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         priceCore: newPrice,
         productType: resolvedProductType,
       }).catch((e) => console.warn('[SellerProducts Edit Rule Engine Log warning]', e?.message));
+    } else if (newStatus === 'APPROVED') {
+      await recordLayer1ProductPassForActiveShop({
+        db: env.DB,
+        productId,
+        sellerId,
+        name: effectiveName,
+        isEdit: true,
+      }).catch((e) => console.warn('[SellerProducts Edit Rule Engine Pass Log warning]', e?.message));
     } else if (newStatus === 'PENDING_REVIEW') {
       const aiTask = evaluateSellerProductWithAi({
         env: env as any,
