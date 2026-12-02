@@ -3120,9 +3120,9 @@ const data = await res.json();`}
           aria-labelledby="seller-delete-product-title"
           className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="bg-card border border-destructive/40 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+          <div className="bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-500/40 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 id="seller-delete-product-title" className="text-base font-bold text-destructive flex items-center gap-2">
+              <h3 id="seller-delete-product-title" className="text-base font-bold text-rose-600 dark:text-rose-400 flex items-center gap-2">
                 <Trash2 className="w-5 h-5 shrink-0" />
                 <span>{t('sellerCenter.deleteProductTitle')}</span>
               </h3>
@@ -3130,14 +3130,14 @@ const data = await res.json();`}
                 type="button"
                 onClick={() => setPendingDeleteProduct(null)}
                 disabled={deletingProductId === pendingDeleteProduct.id}
-                className="p-1 rounded-lg hover:bg-muted text-muted-foreground cursor-pointer"
+                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer"
                 aria-label={t('common.close')}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs text-foreground leading-relaxed bg-muted/50 p-3.5 rounded-xl border border-border">
+            <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700">
               {t('sellerCenter.confirmDeleteProduct', { name: pendingDeleteProduct.name || '' })}
             </p>
 
@@ -3146,7 +3146,7 @@ const data = await res.json();`}
                 type="button"
                 onClick={() => setPendingDeleteProduct(null)}
                 disabled={deletingProductId === pendingDeleteProduct.id}
-                className="px-4 py-2 rounded-xl border border-border hover:bg-muted text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 {t('sellerCenter.cancelDeleteProductBtn')}
               </button>
@@ -3154,7 +3154,7 @@ const data = await res.json();`}
                 type="button"
                 onClick={confirmDeleteProduct}
                 disabled={deletingProductId === pendingDeleteProduct.id}
-                className="px-4 py-2 rounded-xl bg-destructive text-white text-xs font-bold shadow-sm hover:opacity-90 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>
