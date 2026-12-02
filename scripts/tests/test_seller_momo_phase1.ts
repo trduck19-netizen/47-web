@@ -479,11 +479,11 @@ function createMomoMockDb() {
           changes = 1;
         }
       } else if (u.startsWith("UPDATE SELLER_MOMO_TRANSACTIONS SET STATUS = 'REFUNDED'")) {
-        const [note, id] = boundArgs;
-        const row = state.momoTxs.find((t) => t.id === id);
+        const [note, id, shopId] = boundArgs;
+        const row = state.momoTxs.find((t) => t.id === id && (!shopId || t.shop_id === shopId));
         if (row) {
           row.status = 'REFUNDED';
-          row.exception_code = 'REFUNDED_BY_ADMIN';
+          row.exception_code = u.includes('REFUNDED_BY_SELLER') ? 'REFUNDED_BY_SELLER' : 'REFUNDED_BY_ADMIN';
           row.seller_resolution_note = note;
           changes = 1;
         }
@@ -1300,11 +1300,104 @@ async function run() {
       adminRefundRes.status === 200 && momoRefundCallCount === 1 && dupTxRow?.status === 'REFUNDED',
       true
     );
+
+    // 10b. Seller Owner 1-Click MoMo Refund (/api/seller/momo/transactions/:txId/refund)
+    const sellerDupTxId = 'smt_seller_refund_test_1';
+    db.state.momoTxs.push({
+      id: sellerDupTxId,
+      order_id: 'ORD-SELLER-DUP-1',
+      parent_order_id: 'spord_seller_dup_1',
+      shop_id: sellerId,
+      buyer_member_id: buyerMemberId,
+      amount_vnd: 15000,
+      gateway_trans_id: '777000333',
+      request_id: 'REQ_SELLER_DUP_1',
+      pay_type: 'qr',
+      gateway_fee_vnd: 0,
+      status: 'DUPLICATE_PAYMENT',
+      exception_code: 'REFUND_REQUIRED',
+      raw_payload_hash: 'h_seller_dup',
+      seller_resolution_note: 'Duplicate payment awaiting seller refund',
+      created_at: new Date().toISOString(),
+    });
+
+    const sellerRefundRes = await sellerMomoTxApi.handleRefundSellerMomoTx(
+      {
+        request: new Request(`https://example.com/api/seller/momo/transactions/${sellerDupTxId}/refund`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` },
+          body: JSON.stringify({ note: 'Seller self-refund duplicate test' }),
+        }),
+        env: env as any,
+      },
+      sellerDupTxId
+    );
+    const sellerDupRow = db.state.momoTxs.find((t) => t.id === sellerDupTxId);
+    const sellerRefundAgainRes = await sellerMomoTxApi.handleRefundSellerMomoTx(
+      {
+        request: new Request(`https://example.com/api/seller/momo/transactions/${sellerDupTxId}/refund`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` },
+          body: JSON.stringify({ note: 'Duplicate refund attempt' }),
+        }),
+        env: env as any,
+      },
+      sellerDupTxId
+    );
+    const sellerRefundWrongTxRes = await sellerMomoTxApi.handleRefundSellerMomoTx(
+      {
+        request: new Request('https://example.com/api/seller/momo/transactions/nonexistent_tx/refund', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` },
+          body: JSON.stringify({ note: 'Wrong shop tx' }),
+        }),
+        env: env as any,
+      },
+      'nonexistent_tx'
+    );
+    check(
+      'Seller 1-Click MoMo Refund succeeds, sets REFUNDED_BY_SELLER, blocks repeat 409 & foreign 404',
+      sellerRefundRes.status === 200 &&
+        momoRefundCallCount === 2 &&
+        sellerDupRow?.status === 'REFUNDED' &&
+        sellerDupRow?.exception_code === 'REFUNDED_BY_SELLER' &&
+        sellerRefundAgainRes.status === 409 &&
+        sellerRefundWrongTxRes.status === 404,
+      true
+    );
   } finally {
     (globalThis as any).fetch = origFetch;
   }
 
   check('Migration 0067 registered in d1_service.ts', d1SvcSrc.includes("'0067_seller_momo_sessions_and_refund_v1'"), true);
+
+  const appSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8');
+  const sepayMgrSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'components', 'seller', 'SellerSepayManager.tsx'), 'utf8');
+  const dataSvcSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'services', 'dataService.ts'), 'utf8');
+  check(
+    'App.tsx contains zero legacy admin-code-game-shop / WEB CODE GAME / isLegacyCodeGamePopup',
+    !appSrc.includes('admin-code-game-shop') &&
+      !appSrc.includes('admin-test-code-game-shop') &&
+      !appSrc.includes("'WEB CODE GAME'") &&
+      !appSrc.includes('isLegacyCodeGamePopup'),
+    true
+  );
+  check(
+    'SellerSepayManager.tsx uses zero native window.confirm / window.prompt',
+    !sepayMgrSrc.includes('window.confirm') && !sepayMgrSrc.includes('window.prompt'),
+    true
+  );
+  check(
+    'SellerMomoPanel.tsx displays REFUND_REQUIRED badge & 1-Click refund button',
+    sellerMomoUi.includes('refundRequiredBadge') && sellerMomoUi.includes('refundOneClickBtn'),
+    true
+  );
+  check(
+    'dataService.ts clears account-scoped caches & avoids re-persisting inside getCurrentUser()',
+    dataSvcSrc.includes('expireAuthCookies') &&
+      !dataSvcSrc.slice(dataSvcSrc.indexOf('getCurrentUser()'), dataSvcSrc.indexOf('saveCurrentUser(')).includes('this.persistUserMultiTier'),
+    true
+  );
 
   // Print summary
   let failed = 0;

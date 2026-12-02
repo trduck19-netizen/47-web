@@ -443,10 +443,14 @@ export const App: React.FC = () => {
     window.addEventListener('pine_user_updated', handleUserUpdate);
     const unsubscribeCrossTab = subscribeCrossTabEvents((ev) => {
       if (ev.type === 'AUTH_LOGOUT') {
+        dataService.clearUserMultiTier({ keepExplicitLogout: true });
         setCurrentUser(null);
         return;
       }
       if (ev.type === 'AUTH_UPDATED' || ev.type === 'WALLET_UPDATED') {
+        if (ev.type === 'AUTH_UPDATED') {
+          dataService.bumpSessionGeneration();
+        }
         const syncedLocalUser = dataService.getCurrentUser();
         if (syncedLocalUser) {
           handleUpdateUser(syncedLocalUser, { broadcast: false });
@@ -515,7 +519,7 @@ export const App: React.FC = () => {
         const urlParams = new URLSearchParams(window.location.search);
 
         // 1. If on dedicated admin domain -> ALWAYS remain in admin app
-        if (host.includes('admin-universal-mall') || host.includes('admin-code-game-shop') || host.includes('admin-test-code-game-shop') || host.startsWith('admin.')) {
+        if (host.includes('admin-universal-mall') || host.startsWith('admin.')) {
           setCurrentTab('admin');
           return;
         }
@@ -1124,6 +1128,9 @@ export const App: React.FC = () => {
   useEffect(() => {
     const syncUser = () => {
       if (document.visibilityState !== 'visible') return;
+      if (typeof window !== 'undefined' && isSellerPortalPathname(window.location.pathname.toLowerCase())) {
+        return;
+      }
       dataService.refreshCurrentUserBalance().then(() => {
         const u = dataService.getCurrentUser();
         setCurrentUser((prev) => {
@@ -1131,7 +1138,14 @@ export const App: React.FC = () => {
           if (!prev && u) return u;
           if (prev && !u) return null;
           if (prev && u) {
-            if (prev.wallet_balance !== u.wallet_balance || prev.id !== u.id || prev.role !== u.role) {
+            if (
+              prev.wallet_balance !== u.wallet_balance ||
+              prev.id !== u.id ||
+              prev.role !== u.role ||
+              prev.email !== u.email ||
+              prev.displayName !== u.displayName ||
+              prev.session_token !== u.session_token
+            ) {
               return u;
             }
             return prev;
@@ -1174,11 +1188,7 @@ export const App: React.FC = () => {
       link.href = branding.avatarUrl;
     }
     if (currentTab === 'mall' && mallSubView === 'home') {
-      const rawTitle = branding.siteTitle?.trim();
-      const cleanTitle =
-        rawTitle && rawTitle.toUpperCase() !== 'WEB CODE GAME' && rawTitle.toUpperCase() !== 'WEB CODE'
-          ? rawTitle
-          : 'Universal Mall';
+      const cleanTitle = branding.siteTitle?.trim() || 'Universal Mall';
       document.title = t('mall.pageTitles.brandSuffix', { brand: cleanTitle });
     }
   }, [branding.avatarUrl, branding.siteTitle, language, currentTab, mallSubView, t]);
@@ -1365,7 +1375,6 @@ export const App: React.FC = () => {
             onClose={() => setIsAuthModalOpen(false)}
             onSuccess={(u: UserProfile) => {
               handleUpdateUser(u, { broadcast: true });
-              broadcastCrossTabEvent('AUTH_UPDATED');
             }}
             onShowToast={showToast}
           />
@@ -1459,11 +1468,6 @@ export const App: React.FC = () => {
       ? `(${unreadMessagesCount}) ${activeSeoTitle}`
       : activeSeoTitle;
   const isMessagesAppShell = currentTab === 'mall' && mallSubView === 'messages';
-
-  const floatingAnnouncementCfg = dataService.getFloatingNotificationConfig();
-  const isLegacyCodeGamePopup = /codegame\.shop|#game-catalog|giftcode vip/i.test(
-    `${floatingAnnouncementCfg?.title || ''} ${floatingAnnouncementCfg?.ctaLink || ''} ${floatingAnnouncementCfg?.message || ''}`
-  );
 
   return (
     <div
@@ -1690,7 +1694,6 @@ export const App: React.FC = () => {
           onClose={() => setIsAuthModalOpen(false)}
           onSuccess={(u: UserProfile) => {
             handleUpdateUser(u, { broadcast: true });
-            broadcastCrossTabEvent('AUTH_UPDATED');
           }}
           onShowToast={showToast}
         />
@@ -1838,8 +1841,8 @@ export const App: React.FC = () => {
             onExploreClick={handleExploreOrSubmitSearch}
           />
 
-          {/* Floating Announcement: restricted strictly to home / (never blocking /store or sub-routes) and suppresses legacy CodeGame.Shop modal */}
-          {currentTab === 'mall' && mallSubView === 'home' && !isLegacyCodeGamePopup && (
+          {/* Floating Announcement: restricted strictly to home / (never blocking /store or sub-routes) */}
+          {currentTab === 'mall' && mallSubView === 'home' && (
             <FloatingAnnouncement onNavigateTab={(tab) => handleSelectMallView(mapLegacyTabToMallSubView(tab))} />
           )}
         </Suspense>

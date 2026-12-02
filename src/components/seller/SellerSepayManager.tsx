@@ -97,6 +97,12 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
   });
   const [loadingTx, setLoadingTx] = useState<boolean>(false);
   const [resolvingTxId, setResolvingTxId] = useState<string | null>(null);
+  const [dialogState, setDialogState] = useState<{
+    kind: 'rotate_key' | 'clear_token' | 'pay_debt' | 'resolve_tx';
+    tx?: any;
+    action?: 'DELIVER_ORDER' | 'MARK_BANK_REFUNDED';
+  } | null>(null);
+  const [dialogNote, setDialogNote] = useState<string>('');
 
   const fetchConfig = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) {
@@ -201,8 +207,12 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
     }
   };
 
-  const handleRotateKey = async () => {
-    if (!window.confirm(t('sellerSepay.rotateKeyConfirm'))) return;
+  const handleRotateKey = () => {
+    setDialogNote('');
+    setDialogState({ kind: 'rotate_key' });
+  };
+
+  const executeRotateKey = async () => {
     setRotating(true);
     setErrorMsg('');
     setSuccessMsg('');
@@ -216,6 +226,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
       if (data.success && data.one_time_webhook_key) {
         setOneTimeKey(data.one_time_webhook_key);
         setSuccessMsg(t('sellerSepay.rotateKeySuccess'));
+        setDialogState(null);
         fetchConfig({ silent: true });
       } else {
         setErrorMsg(data.error || t('sellerSepay.rotateKeyError'));
@@ -253,8 +264,12 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
     }
   };
 
-  const handleClearApiToken = async () => {
-    if (!window.confirm(t('sellerSepay.clearTokenConfirm'))) return;
+  const handleClearApiToken = () => {
+    setDialogNote('');
+    setDialogState({ kind: 'clear_token' });
+  };
+
+  const executeClearApiToken = async () => {
     setSaving(true);
     setErrorMsg('');
     try {
@@ -262,11 +277,13 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
         method: 'PUT',
         headers: getHeadersRef.current(),
         body: JSON.stringify({ clear_api_token: true }),
+        signal: AbortSignal.timeout(15000),
       });
       const data = await res.json();
       if (data.success) {
         setConfig(data.config);
         setSuccessMsg(t('sellerSepay.clearTokenSuccess'));
+        setDialogState(null);
       } else {
         setErrorMsg(data.error || t('sellerSepay.saveError'));
       }
@@ -277,8 +294,12 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
     }
   };
 
-  const handlePayDebt = async () => {
-    if (!window.confirm(t('sellerSepay.payDebtConfirm', { amount: Number(config?.fee_debt_core || 0).toLocaleString() }))) return;
+  const handlePayDebt = () => {
+    setDialogNote('');
+    setDialogState({ kind: 'pay_debt' });
+  };
+
+  const executePayDebt = async () => {
     setPayingDebt(true);
     setErrorMsg('');
     setSuccessMsg('');
@@ -287,11 +308,13 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
         method: 'POST',
         headers: getHeadersRef.current(),
         body: JSON.stringify({}),
+        signal: AbortSignal.timeout(15000),
       });
       const data = await res.json();
       if (data.success) {
         setSuccessMsg(t('sellerSepay.payDebtSuccess'));
-        fetchConfig();
+        setDialogState(null);
+        fetchConfig({ silent: true });
         onRefreshSeller?.();
       } else {
         setErrorMsg(data.error || t('sellerSepay.payDebtError'));
@@ -303,12 +326,12 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
     }
   };
 
-  const handleResolveTx = async (tx: any, action: 'DELIVER_ORDER' | 'MARK_BANK_REFUNDED') => {
-    const note = window.prompt(
-      action === 'DELIVER_ORDER' ? t('sellerSepay.resolveDeliverPrompt') : t('sellerSepay.resolveRefundPrompt'),
-      ''
-    );
-    if (note === null) return;
+  const handleResolveTx = (tx: any, action: 'DELIVER_ORDER' | 'MARK_BANK_REFUNDED') => {
+    setDialogNote('');
+    setDialogState({ kind: 'resolve_tx', tx, action });
+  };
+
+  const executeResolveTx = async (tx: any, action: 'DELIVER_ORDER' | 'MARK_BANK_REFUNDED', note: string) => {
     setResolvingTxId(tx.id);
     setErrorMsg('');
     setSuccessMsg('');
@@ -321,10 +344,13 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
           order_id: tx.matched_order_id || undefined,
           note: note.trim(),
         }),
+        signal: AbortSignal.timeout(15000),
       });
       const data = await res.json();
       if (data.success) {
         setSuccessMsg(action === 'DELIVER_ORDER' ? t('sellerSepay.resolveDeliverOk') : t('sellerSepay.resolveRefundOk'));
+        setDialogState(null);
+        setDialogNote('');
         fetchTransactions(txFilter);
       } else {
         setErrorMsg(data.error || t('sellerSepay.resolveError'));
@@ -333,6 +359,17 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
       setErrorMsg(t('sellerSepay.connectionError'));
     } finally {
       setResolvingTxId(null);
+    }
+  };
+
+  const handleConfirmDialog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dialogState) return;
+    if (dialogState.kind === 'rotate_key') return await executeRotateKey();
+    if (dialogState.kind === 'clear_token') return await executeClearApiToken();
+    if (dialogState.kind === 'pay_debt') return await executePayDebt();
+    if (dialogState.kind === 'resolve_tx' && dialogState.tx && dialogState.action) {
+      return await executeResolveTx(dialogState.tx, dialogState.action, dialogNote);
     }
   };
 
@@ -926,6 +963,66 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
           </tbody>
         </table>
       </div>
+
+      {dialogState && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleConfirmDialog}
+            className="w-full max-w-md rounded-2xl bg-card border border-border p-5 shadow-2xl space-y-4"
+          >
+            <h4 className="text-sm font-extrabold text-foreground">
+              {dialogState.kind === 'rotate_key'
+                ? t('sellerSepay.rotateKeyModalTitle')
+                : dialogState.kind === 'clear_token'
+                  ? t('sellerSepay.clearTokenModalTitle')
+                  : dialogState.kind === 'pay_debt'
+                    ? t('sellerSepay.payDebtModalTitle')
+                    : t('sellerSepay.resolveModalTitle')}
+            </h4>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {dialogState.kind === 'rotate_key'
+                ? t('sellerSepay.rotateKeyConfirm')
+                : dialogState.kind === 'clear_token'
+                  ? t('sellerSepay.clearTokenConfirm')
+                  : dialogState.kind === 'pay_debt'
+                    ? t('sellerSepay.payDebtConfirm', { amount: Number(config?.fee_debt_core || 0).toLocaleString() })
+                    : dialogState.action === 'DELIVER_ORDER'
+                      ? t('sellerSepay.resolveDeliverPrompt')
+                      : t('sellerSepay.resolveRefundPrompt')}
+            </p>
+            {dialogState.kind === 'resolve_tx' && (
+              <input
+                type="text"
+                value={dialogNote}
+                onChange={(e) => setDialogNote(e.target.value)}
+                placeholder={t('sellerSepay.resolveNotePlaceholder')}
+                className="w-full px-3 py-2 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:border-primary"
+                autoFocus
+              />
+            )}
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setDialogState(null)}
+                className="px-3.5 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted cursor-pointer"
+              >
+                {t('sellerSepay.cancelBtn')}
+              </button>
+              <button
+                type="submit"
+                disabled={rotating || saving || payingDebt || Boolean(resolvingTxId)}
+                className="px-4 py-2 rounded-xl bg-primary hover:opacity-95 text-primary-foreground text-xs font-bold disabled:opacity-50 cursor-pointer"
+              >
+                {t('sellerSepay.confirmBtn')}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

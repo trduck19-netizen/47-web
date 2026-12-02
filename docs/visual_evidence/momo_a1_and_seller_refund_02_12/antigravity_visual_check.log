@@ -1,0 +1,19 @@
+=== CHROMIUM E2E & MOMO SANDBOX VERIFICATION (2026-12-02) ===
+Target Origin: http://127.0.0.1:8798
+Viewport: 1366x768 | overflowPx: 0 | consoleErrors: 0 | brokenImages: 0 | nativeDialogTriggered: false
+Signed MoMo IPN HTTP: 200 | body: {"success":true,"resultCode":0,"status":"COMPLETED","message":"MoMo thành công 1.000đ (1 đơn, phí cổng shop chịu: 15đ).","gateway_trans_id":"909017962001","gateway_fee_vnd":15,"matched_order_ids":["sord_1796199598350_0_ev2f"]}
+Seller MoMo Tx Completed Row: null
+Buyer Order Snapshot: null
+Seller 1-Click Refund Synthetic Sandbox Probe (smt_vis_dup_01, fake transId 90011223344): HTTP 502 | body={"success":false,"error":"Request rejected due to conflicted transaction process.","result_code":43,"request_id":"MMRF-1796199829826-LACS7"}
+
+WebP Visual Evidence (8 files, all <= 350 KB):
+- 01_a1_seller_after_switch_reload.webp (27.2 KB, q=85) <- step_20_shot_1.png
+- 02_sepay_rotate_key_modal.webp (37.5 KB, q=85) <- step_20_shot_3.png
+- 03_seller_momo_refund_required_badge.webp (57.71 KB, q=85) <- step_22_shot_1.png
+- 04_seller_momo_1click_refund_modal.webp (45.98 KB, q=85) <- step_22_shot_2.png
+- 05_a6_codes_paste_preview.webp (12 KB, q=85) <- step_24_shot_1.png
+- 06_buyer_1k_momo_sandbox_ready.webp (32.21 KB, q=85) <- step_49_shot_1_buyer_1k_momo_sandbox_ready.png
+- 07_en_seller_momo_bilingual.webp (44.51 KB, q=85) <- step_28_shot_1.png
+- 08_a1_buyer_reverse_switch_reload.webp (43.92 KB, q=85) <- step_32_shot_1.png
+Multi-Order IPN Poll Check (/api/seller-orders/multi/spord_1796199598350_flyyj): parent.status=PAID, payment_channel=DIRECT_MOMO, gateway_fee_core=15, child_orders[0].status=PAID, child_orders[0].delivered_code=MOMO-SANDBOX-001, pending_manual_code=false
+Seller MoMo Ledger (/api/seller/momo/transactions): id=smmtx_1796199829711_cxjgk, order_id=sord_1796199598350_0_ev2f, status=SUCCESS, gateway_trans_id=909017962001, amount_vnd=1000, gateway_fee_vnd=15

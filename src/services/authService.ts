@@ -432,32 +432,29 @@ class AuthService {
 
   // Session Management
   saveSession(user: UserProfile, token: string, remember: boolean = true): void {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.removeItem('pine_explicit_logout');
-        localStorage.removeItem('pine_user');
-        localStorage.removeItem('pine_persistent_account');
-        localStorage.removeItem(this.TOKEN_KEY);
-      }
-      if (typeof sessionStorage !== 'undefined') {
-        sessionStorage.removeItem('pine_user');
-        sessionStorage.removeItem(this.TOKEN_KEY);
-      }
-      if (typeof document !== 'undefined') {
-        document.cookie = `${this.TOKEN_KEY}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax`;
-        document.cookie = 'pine_auth_user=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax';
-      }
-    } catch {}
+    // Wipe previous account's session + account-scoped caches cleanly BEFORE saving the new session
+    dataService.clearUserMultiTier({ keepExplicitLogout: false });
     if (user && token) {
       user.session_token = token;
     }
     if (token) {
-      localStorage.setItem(this.TOKEN_KEY, token);
-      sessionStorage.setItem(this.TOKEN_KEY, token);
-      localStorage.setItem(this.REMEMBER_KEY, remember ? 'true' : 'false');
       try {
-        const expires = new Date(Date.now() + 365 * 864e5).toUTCString();
-        document.cookie = `${this.TOKEN_KEY}=${encodeURIComponent(token)}; expires=${expires}; path=/; SameSite=Lax`;
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem('pine_explicit_logout');
+          localStorage.setItem(this.TOKEN_KEY, token);
+          localStorage.setItem(this.REMEMBER_KEY, remember ? 'true' : 'false');
+        }
+      } catch {}
+      try {
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem(this.TOKEN_KEY, token);
+        }
+      } catch {}
+      try {
+        if (typeof document !== 'undefined') {
+          const expires = new Date(Date.now() + 365 * 864e5).toUTCString();
+          document.cookie = `${this.TOKEN_KEY}=${encodeURIComponent(token)}; expires=${expires}; path=/; SameSite=Lax`;
+        }
       } catch {}
     }
     dataService.saveCurrentUser(user);

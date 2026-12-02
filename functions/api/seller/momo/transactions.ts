@@ -1,9 +1,15 @@
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
-import { ensureSellerMomoSchema } from '../../../services/seller_momo_service';
+import { SellerGatewayConfigError } from '../../../services/seller_gateway_shared';
+import {
+  SellerMomoConfigRow,
+  ensureSellerMomoSchema,
+  refundMomoTransaction,
+} from '../../../services/seller_momo_service';
 
 interface Env {
   DB: D1Database;
   JWT_SECRET?: string;
+  MARKETPLACE_CODE_KEY?: string;
 }
 
 const CORS_HEADERS = {
@@ -40,7 +46,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     if (filter === 'exceptions') {
       whereExtra = "AND status IN ('UNDERPAID', 'AMOUNT_MISMATCH', 'EXPIRED_PAYMENT', 'DUPLICATE_PAYMENT', 'UNMATCHED', 'PENDING_MANUAL_CODE', 'FAILED')";
     } else if (filter === 'success') {
-      whereExtra = "AND status IN ('SUCCESS', 'RESOLVED_DELIVERED', 'RESOLVED_REFUNDED_BANK')";
+      whereExtra = "AND status IN ('SUCCESS', 'RESOLVED_DELIVERED', 'RESOLVED_REFUNDED_BANK', 'REFUNDED')";
     }
 
     const [rowsRes, summaryRow] = await Promise.all([
@@ -132,6 +138,139 @@ export const handleResolveSellerMomoTx = async (
   } catch (err: any) {
     return new Response(
       JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý ngoại lệ MoMo.' }),
+      { status: 500, headers: CORS_HEADERS }
+    );
+  }
+};
+
+/**
+ * POST /api/seller/momo/transactions/:txId/refund
+ * Chủ gian hàng hoàn tiền MoMo 1-Click qua API v2 (/v2/gateway/api/refund) cho giao dịch trùng / ngoại lệ thuộc shop của mình.
+ */
+export const handleRefundSellerMomoTx = async (
+  context: { request: Request; env: Env },
+  txId: string
+): Promise<Response> => {
+  const { request, env } = context;
+  try {
+    await ensureSellerMomoSchema(env.DB);
+    const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
+    if (!storeAuth.authorized || !storeAuth.seller) {
+      return new Response(
+        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được hoàn tiền MoMo trực tiếp.' }),
+        { status: storeAuth.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
+    const txRow = await env.DB.prepare(
+      'SELECT * FROM seller_momo_transactions WHERE id = ? AND shop_id = ? LIMIT 1'
+    )
+      .bind(txId, storeAuth.seller.id)
+      .first<any>();
+    if (!txRow) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Không tìm thấy giao dịch MoMo thuộc gian hàng của bạn.' }),
+        { status: 404, headers: CORS_HEADERS }
+      );
+    }
+    if (txRow.status === 'REFUNDED') {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Giao dịch này đã được hoàn tiền trước đó.' }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+    if (!['DUPLICATE_PAYMENT', 'EXPIRED_PAYMENT', 'UNDERPAID', 'AMOUNT_MISMATCH', 'UNMATCHED'].includes(String(txRow.status || ''))) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Chỉ hỗ trợ hoàn tiền MoMo cho giao dịch ngoại lệ / thanh toán trùng.' }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const cfg = await env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
+      .bind(storeAuth.seller.id)
+      .first<SellerMomoConfigRow>();
+    if (!cfg) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Không tìm thấy cấu hình MoMo của gian hàng.' }),
+        { status: 404, headers: CORS_HEADERS }
+      );
+    }
+
+    const body = (await request.json().catch(() => ({}))) as any;
+    const note = String(body.note || '').trim().slice(0, 300) || 'Chủ shop hoàn tiền giao dịch MoMo trùng lặp / ngoại lệ';
+    const refundOrderId = String(txRow.order_id || txRow.parent_order_id || txRow.gateway_trans_id || txRow.id);
+
+    const refundRes = await refundMomoTransaction({
+      cfg,
+      secretKeyMaster: env.MARKETPLACE_CODE_KEY,
+      orderId: refundOrderId,
+      transId: txRow.gateway_trans_id,
+      amountVnd: Number(txRow.amount_vnd || 0),
+      description: note,
+    });
+
+    if (!refundRes.success) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: refundRes.message,
+          result_code: refundRes.resultCode,
+          request_id: refundRes.requestId,
+        }),
+        { status: 502, headers: CORS_HEADERS }
+      );
+    }
+
+    const resolvedNote = `${note} (MoMo Refund req=${refundRes.requestId}${refundRes.refundTransId ? `, refundTransId=${refundRes.refundTransId}` : ''})`;
+    await env.DB.prepare(`
+      UPDATE seller_momo_transactions
+      SET status = 'REFUNDED',
+          exception_code = 'REFUNDED_BY_SELLER',
+          seller_resolution_note = ?
+      WHERE id = ? AND shop_id = ?
+    `)
+      .bind(resolvedNote, txRow.id, storeAuth.seller.id)
+      .run();
+
+    const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    await env.DB.prepare(`
+      INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
+      VALUES (?, ?, 'system@pine-mall.internal', 'SELLER_MOMO_TRANSACTION_REFUNDED', ?, ?, 'INFO', ?, datetime('now'))
+    `)
+      .bind(
+        logId,
+        storeAuth.seller.name || storeAuth.seller.id,
+        txRow.id,
+        request.headers.get('cf-connecting-ip') || '127.0.0.1',
+        JSON.stringify({
+          shop_id: storeAuth.seller.id,
+          gateway_trans_id: txRow.gateway_trans_id,
+          amount_vnd: txRow.amount_vnd,
+          refund_request_id: refundRes.requestId,
+          refund_trans_id: refundRes.refundTransId || null,
+        })
+      )
+      .run()
+      .catch(() => {});
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        message: `Đã hoàn tiền MoMo ${Number(txRow.amount_vnd || 0).toLocaleString('vi-VN')}đ cho giao dịch ${txRow.gateway_trans_id}.`,
+        refund_request_id: refundRes.requestId,
+        refund_trans_id: refundRes.refundTransId || null,
+      }),
+      { status: 200, headers: CORS_HEADERS }
+    );
+  } catch (err: any) {
+    if (err instanceof SellerGatewayConfigError) {
+      return new Response(
+        JSON.stringify({ success: false, code: err.code, error: err.message }),
+        { status: err.httpStatus || 500, headers: CORS_HEADERS }
+      );
+    }
+    return new Response(
+      JSON.stringify({ success: false, error: err?.message || 'Lỗi hoàn tiền MoMo gian hàng.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -48,7 +48,7 @@ export const SellerMomoPanel: React.FC<SellerMomoPanelProps> = ({ getHeaders, on
   const [txFilter, setTxFilter] = useState<'all' | 'exceptions' | 'success'>('all');
   const [transactions, setTransactions] = useState<any[]>([]);
   const [resolvingTxId, setResolvingTxId] = useState<string | null>(null);
-  const [refundModalTx, setRefundModalTx] = useState<any | null>(null);
+  const [txActionModal, setTxActionModal] = useState<{ tx: any; mode: 'refund' | 'resolve' } | null>(null);
   const [refundNote, setRefundNote] = useState('');
 
   const fetchConfig = useCallback(async (opts?: { silent?: boolean }) => {
@@ -204,18 +204,24 @@ export const SellerMomoPanel: React.FC<SellerMomoPanelProps> = ({ getHeaders, on
     }
   };
 
-  const handleOpenRefundModal = (tx: any) => {
-    setRefundModalTx(tx);
+  const handleOpenTxModal = (tx: any, mode: 'refund' | 'resolve') => {
+    setTxActionModal({ tx, mode });
     setRefundNote('');
   };
 
-  const handleConfirmMarkRefunded = async (e: React.FormEvent) => {
+  const handleConfirmTxModal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!refundModalTx) return;
-    setResolvingTxId(refundModalTx.id);
+    if (!txActionModal) return;
+    const { tx, mode } = txActionModal;
+    setResolvingTxId(tx.id);
     setErrorMsg('');
+    setSuccessMsg('');
     try {
-      const res = await fetch(`/api/seller/momo/transactions/${encodeURIComponent(refundModalTx.id)}/resolve`, {
+      const endpoint =
+        mode === 'refund'
+          ? `/api/seller/momo/transactions/${encodeURIComponent(tx.id)}/refund`
+          : `/api/seller/momo/transactions/${encodeURIComponent(tx.id)}/resolve`;
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: getHeadersRef.current(),
         body: JSON.stringify({ note: refundNote.trim() }),
@@ -223,8 +229,9 @@ export const SellerMomoPanel: React.FC<SellerMomoPanelProps> = ({ getHeaders, on
       });
       const data = await res.json();
       if (data.success) {
-        setRefundModalTx(null);
+        setTxActionModal(null);
         setRefundNote('');
+        setSuccessMsg(data.message || (mode === 'refund' ? t('sellerMomo.refundOneClickSuccess') : t('sellerMomo.saveOk')));
         fetchTransactions(txFilter);
       } else {
         setErrorMsg(data.error || t('sellerMomo.connectionError'));
@@ -601,25 +608,39 @@ export const SellerMomoPanel: React.FC<SellerMomoPanelProps> = ({ getHeaders, on
                   <td className="py-2.5 pr-2 align-top">
                     <span
                       className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold truncate max-w-full ${
-                        tx.status === 'SUCCESS' || tx.status === 'RESOLVED_REFUNDED_BANK'
+                        tx.status === 'SUCCESS' || tx.status === 'RESOLVED_REFUNDED_BANK' || tx.status === 'REFUNDED' || tx.status === 'RESOLVED_DELIVERED'
                           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                          : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                          : tx.status === 'DUPLICATE_PAYMENT' || tx.exception_code === 'REFUND_REQUIRED'
+                            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                            : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
                       }`}
-                      title={tx.status}
+                      title={tx.exception_code === 'REFUND_REQUIRED' ? t('sellerMomo.refundRequiredBadge') : tx.status}
                     >
-                      {tx.status}
+                      {tx.exception_code === 'REFUND_REQUIRED' ? t('sellerMomo.refundRequiredBadge') : tx.status}
                     </span>
                   </td>
                   <td className="py-2.5 align-top text-right">
                     {isException(tx.status) ? (
-                      <button
-                        type="button"
-                        disabled={resolvingTxId === tx.id}
-                        onClick={() => handleOpenRefundModal(tx)}
-                        className="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white text-[10px] font-bold cursor-pointer disabled:opacity-50"
-                      >
-                        {t('sellerMomo.markRefundedBtn')}
-                      </button>
+                      <div className="flex flex-col items-end gap-1">
+                        {['DUPLICATE_PAYMENT', 'EXPIRED_PAYMENT', 'UNDERPAID', 'AMOUNT_MISMATCH', 'UNMATCHED'].includes(String(tx.status || '')) && (
+                          <button
+                            type="button"
+                            disabled={resolvingTxId === tx.id}
+                            onClick={() => handleOpenTxModal(tx, 'refund')}
+                            className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            {t('sellerMomo.refundOneClickBtn')}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={resolvingTxId === tx.id}
+                          onClick={() => handleOpenTxModal(tx, 'resolve')}
+                          className="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white text-[10px] font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          {t('sellerMomo.markResolvedBtn')}
+                        </button>
+                      </div>
                     ) : (
                       <span className="text-[10px] text-muted-foreground">—</span>
                     )}
@@ -631,19 +652,32 @@ export const SellerMomoPanel: React.FC<SellerMomoPanelProps> = ({ getHeaders, on
         </table>
       </div>
 
-      {refundModalTx && (
+      {txActionModal && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
         >
           <form
-            onSubmit={handleConfirmMarkRefunded}
+            onSubmit={handleConfirmTxModal}
             className="w-full max-w-md rounded-2xl bg-card border border-border p-5 shadow-2xl space-y-4"
           >
-            <h4 className="text-sm font-extrabold text-foreground">{t('sellerMomo.refundModalTitle')}</h4>
-            <p className="text-xs text-muted-foreground">
-              {t('sellerMomo.refundPrompt')} <span className="font-mono font-bold text-foreground">{refundModalTx.gateway_trans_id}</span>
+            <h4 className="text-sm font-extrabold text-foreground">
+              {txActionModal.mode === 'refund'
+                ? t('sellerMomo.refundOneClickTitle')
+                : t('sellerMomo.refundModalTitle')}
+            </h4>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {txActionModal.mode === 'refund'
+                ? t('sellerMomo.refundOneClickDesc', {
+                    amount: Number(txActionModal.tx.amount_vnd || 0).toLocaleString(),
+                    transId: txActionModal.tx.gateway_trans_id,
+                  })
+                : (
+                  <>
+                    {t('sellerMomo.refundPrompt')} <span className="font-mono font-bold text-foreground">{txActionModal.tx.gateway_trans_id}</span>
+                  </>
+                )}
             </p>
             <input
               type="text"
@@ -656,17 +690,25 @@ export const SellerMomoPanel: React.FC<SellerMomoPanelProps> = ({ getHeaders, on
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setRefundModalTx(null)}
+                onClick={() => setTxActionModal(null)}
                 className="px-3.5 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted cursor-pointer"
               >
                 {t('sellerMomo.cancelBtn')}
               </button>
               <button
                 type="submit"
-                disabled={resolvingTxId === refundModalTx.id}
-                className="px-4 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                disabled={resolvingTxId === txActionModal.tx.id}
+                className={`px-4 py-2 rounded-xl text-white text-xs font-bold disabled:opacity-50 cursor-pointer ${
+                  txActionModal.mode === 'refund'
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-fuchsia-600 hover:bg-fuchsia-700'
+                }`}
               >
-                {t('sellerMomo.confirmBtn')}
+                {resolvingTxId === txActionModal.tx.id && txActionModal.mode === 'refund'
+                  ? t('sellerMomo.refundingBtn')
+                  : txActionModal.mode === 'refund'
+                    ? t('sellerMomo.refundOneClickBtn')
+                    : t('sellerMomo.confirmBtn')}
               </button>
             </div>
           </form>

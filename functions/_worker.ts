@@ -2879,10 +2879,17 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return new Response('Method Not Allowed', { status: 405 });
       }
 
+      const matchSellerMomoRefund = pathname.match(/^\/api\/seller\/momo\/transactions\/([^/]+)\/refund$/);
+      if (matchSellerMomoRefund) {
+        if (method === 'OPTIONS') return await sellerMomoTxApi.onRequestOptions(context);
+        if (method === 'POST') return await sellerMomoTxApi.handleRefundSellerMomoTx(context as any, decodeURIComponent(matchSellerMomoRefund[1]));
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
       const matchSellerMomoResolve = pathname.match(/^\/api\/seller\/momo\/transactions\/([^/]+)\/resolve$/);
       if (matchSellerMomoResolve) {
         if (method === 'OPTIONS') return await sellerMomoTxApi.onRequestOptions(context);
-        if (method === 'POST') return await sellerMomoTxApi.handleResolveSellerMomoTx(context as any, matchSellerMomoResolve[1]);
+        if (method === 'POST') return await sellerMomoTxApi.handleResolveSellerMomoTx(context as any, decodeURIComponent(matchSellerMomoResolve[1]));
         return new Response('Method Not Allowed', { status: 405 });
       }
 

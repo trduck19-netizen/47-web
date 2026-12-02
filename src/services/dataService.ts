@@ -284,22 +284,28 @@ class DataService {
       }
     } catch {}
 
-    // Gentle deferred background sync so initial paint and /api/games load in <100ms
-    setTimeout(() => {
-      this.syncWithCloudflareKV();
-    }, 1200);
-    this.refreshCurrentUserBalance();
+    const isSellerPortalRoute = () =>
+      typeof window !== 'undefined' &&
+      /^\/(?:en|vi)?\/?(?:seller|ban-hang|seller-center)(?:\/|$)/i.test(window.location.pathname);
+
+    if (!isSellerPortalRoute()) {
+      // Gentle deferred background sync so initial paint and /api/games load in <100ms
+      setTimeout(() => {
+        if (!isSellerPortalRoute()) this.syncWithCloudflareKV();
+      }, 1200);
+      this.refreshCurrentUserBalance();
+    }
 
     // Sync when returning to tab
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && !isSellerPortalRoute()) {
         this.syncWithCloudflareKV();
       }
     });
 
     // Periodic gentle background sync for live marketing events & stats when tab is visible
     setInterval(() => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && !isSellerPortalRoute()) {
         this.syncWithCloudflareKV();
       }
     }, 45000);
@@ -3878,52 +3884,112 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     };
   }
 
-  // Multi-tier storage persistence for authenticated user sessions
+  public bumpSessionGeneration(): void {
+    this.sessionGeneration += 1;
+  }
+
+  private expireAuthCookies(): void {
+    if (typeof document === 'undefined') return;
+    const cookieNames = ['pine_auth_user', 'pine_auth_token'];
+    const currentPath =
+      typeof window !== 'undefined' && window.location?.pathname ? window.location.pathname : '/';
+    const pathCandidates = Array.from(new Set(['/', currentPath, '/tai-khoan', '/en/tai-khoan', '/seller', '/en/seller']));
+    const host = typeof window !== 'undefined' && window.location?.hostname ? window.location.hostname : '';
+    const domainSuffixes = host && host.includes('.') ? ['', `; domain=${host}`, `; domain=.${host}`] : [''];
+
+    for (const name of cookieNames) {
+      for (const p of pathCandidates) {
+        for (const d of domainSuffixes) {
+          try {
+            document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=${p}${d}; SameSite=Lax`;
+            document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=${p}${d}`;
+          } catch {}
+        }
+      }
+    }
+  }
+
+  // Multi-tier storage persistence for authenticated user sessions (isolated per tier so QuotaExceeded on 1 tier never skips others)
   public persistUserMultiTier(user: UserProfile): void {
     if (typeof window === 'undefined' || !user || !user.id) return;
     try {
       if (localStorage.getItem('pine_explicit_logout') === '1') return;
     } catch {}
+
+    const userStr = JSON.stringify(user);
+    const compactStr = JSON.stringify(this.buildCompactCookieUser(user));
+
     try {
-      const userStr = JSON.stringify(user);
-      const compactStr = JSON.stringify(this.buildCompactCookieUser(user));
-      localStorage.setItem(this.USER_KEY, userStr);
-      localStorage.setItem('pine_persistent_account', userStr);
-      sessionStorage.setItem(this.USER_KEY, userStr);
-
-      const token =
-        user.session_token ||
-        localStorage.getItem('pine_auth_token') ||
-        sessionStorage.getItem('pine_auth_token');
-      if (token) {
-        localStorage.setItem('pine_auth_token', token);
-        sessionStorage.setItem('pine_auth_token', token);
+      localStorage.removeItem('pine_persistent_account');
+      try {
+        localStorage.setItem(this.USER_KEY, userStr);
+      } catch {
+        // Evict heavy non-auth catalog/news caches on QuotaExceededError and retry once
+        ['pine_admin_free_codes_v5', 'pine_news_articles_v1', 'pine_admin_games_v5', 'pine_admin_giveaways_v4'].forEach((k) => {
+          try { localStorage.removeItem(k); } catch {}
+        });
+        localStorage.setItem(this.USER_KEY, userStr);
       }
+    } catch {}
 
-      // Set 365-day persistent cookie (compact payload < 1KB so browser never silently keeps stale previous-account cookie)
-      if (typeof document !== 'undefined') {
+    try {
+      sessionStorage.setItem(this.USER_KEY, userStr);
+    } catch {}
+
+    let token: string | null = user.session_token || null;
+    if (!token) {
+      try { token = localStorage.getItem('pine_auth_token'); } catch {}
+    }
+    if (!token) {
+      try { token = sessionStorage.getItem('pine_auth_token'); } catch {}
+    }
+    if (token) {
+      try { localStorage.setItem('pine_auth_token', token); } catch {}
+      try { sessionStorage.setItem('pine_auth_token', token); } catch {}
+    }
+
+    // Set 365-day persistent cookie (compact payload < 1KB so browser never silently keeps stale previous-account cookie)
+    if (typeof document !== 'undefined') {
+      try {
         const expires = new Date(Date.now() + 365 * 864e5).toUTCString();
         document.cookie = `pine_auth_user=${encodeURIComponent(compactStr)}; expires=${expires}; path=/; SameSite=Lax`;
         if (token) {
           document.cookie = `pine_auth_token=${encodeURIComponent(token)}; expires=${expires}; path=/; SameSite=Lax`;
         }
-      }
-    } catch {}
+      } catch {}
+    }
   }
 
-  public clearUserMultiTier(): void {
+  public clearUserMultiTier(options?: { keepExplicitLogout?: boolean }): void {
     this.logoutEpoch += 1;
     this.sessionGeneration += 1;
     if (typeof window === 'undefined') return;
+    const setExplicitLogout = options?.keepExplicitLogout !== false;
     try {
-      localStorage.setItem('pine_explicit_logout', '1');
-      localStorage.removeItem(this.USER_KEY);
-      localStorage.removeItem('pine_persistent_account');
-      localStorage.removeItem('pine_auth_token');
-      localStorage.removeItem('pine_remember_login');
-      localStorage.removeItem('pine_user_wishlist_local');
-      sessionStorage.removeItem(this.USER_KEY);
-      sessionStorage.removeItem('pine_auth_token');
+      if (setExplicitLogout) {
+        localStorage.setItem('pine_explicit_logout', '1');
+      } else {
+        localStorage.removeItem('pine_explicit_logout');
+      }
+      [
+        this.USER_KEY,
+        'pine_persistent_account',
+        'pine_auth_token',
+        'pine_remember_login',
+        'pine_user_wishlist_local',
+        'pine_admin_sync_key',
+        this.ORDERS_KEY,
+        this.CLAIMED_CODES_KEY,
+        this.MISSION_REWARDS_KEY,
+        'pine_admin_transactions_v4',
+        'pine_admin_private_codes_v4',
+      ].forEach((k) => {
+        try { localStorage.removeItem(k); } catch {}
+      });
+
+      [this.USER_KEY, 'pine_auth_token', 'pine_admin_sync_key'].forEach((k) => {
+        try { sessionStorage.removeItem(k); } catch {}
+      });
 
       // Xóa session_token / sessionToken khỏi bản ghi thành viên trong pine_admin_members_v4
       const membersRaw = localStorage.getItem('pine_admin_members_v4');
@@ -3943,10 +4009,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         } catch {}
       }
 
-      if (typeof document !== 'undefined') {
-        document.cookie = 'pine_auth_user=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax';
-        document.cookie = 'pine_auth_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax';
-      }
+      this.expireAuthCookies();
     } catch {}
   }
 
@@ -3978,18 +4041,24 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       // SỬA 1: Kiểm tra còn token không — tính cả user.session_token lẫn pine_auth_token ở 3 chỗ lưu trữ
       const isGuest = user.id.startsWith('guest_') || user.role === 'guest';
       if (!isGuest) {
-        let hasToken = Boolean(user.session_token);
-        if (!hasToken && typeof localStorage !== 'undefined') {
-          hasToken = Boolean(localStorage.getItem('pine_auth_token'));
+        let storageToken = '';
+        if (typeof localStorage !== 'undefined') {
+          storageToken = localStorage.getItem('pine_auth_token') || '';
         }
-        if (!hasToken && typeof sessionStorage !== 'undefined') {
-          hasToken = Boolean(sessionStorage.getItem('pine_auth_token'));
+        if (!storageToken && typeof sessionStorage !== 'undefined') {
+          storageToken = sessionStorage.getItem('pine_auth_token') || '';
         }
-        if (!hasToken && typeof document !== 'undefined') {
-          hasToken = /(?:^|;\s*)pine_auth_token=([^;]+)/.test(document.cookie);
+        if (!storageToken && typeof document !== 'undefined') {
+          const m = document.cookie.match(/(?:^|;\s*)pine_auth_token=([^;]+)/);
+          if (m) {
+            try { storageToken = decodeURIComponent(m[1]); } catch {}
+          }
         }
-        if (!hasToken) {
+        if (!storageToken && !user.session_token) {
           return null;
+        }
+        if (storageToken && !user.session_token) {
+          user.session_token = storageToken;
         }
       }
 
@@ -3997,13 +4066,11 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       if (typeof localStorage !== 'undefined' && !localStorage.getItem(resetFlag)) {
         if (user && user.wallet_balance !== 0) {
           user.wallet_balance = 0;
-          localStorage.setItem(this.USER_KEY, JSON.stringify(user));
+          try { localStorage.setItem(this.USER_KEY, JSON.stringify(user)); } catch {}
         }
-        localStorage.setItem(resetFlag, 'true');
+        try { localStorage.setItem(resetFlag, 'true'); } catch {}
       }
 
-      // Auto-heal all storage tiers so they remain in sync
-      this.persistUserMultiTier(user);
       return user;
     } catch {
       return null;
@@ -4020,7 +4087,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         if (existingRaw) {
           const existingParsed = JSON.parse(existingRaw);
           if (existingParsed?.id && existingParsed.id !== user.id) {
-            this.sessionGeneration += 1;
+            this.clearUserMultiTier({ keepExplicitLogout: false });
           }
         }
       } catch {}

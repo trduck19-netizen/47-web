@@ -10,6 +10,13 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-362: Bẫy Chung `try/catch` 3 Tầng Storage A1, Ghi Ngược Trong `getCurrentUser()`, Sync Mall Chặn `/seller`, Thiếu CSP `worker-src blob:` & Build Bẩn Lệch `X-Build-Id` (02/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 523)**:
+  1. *Cô lập từng tầng lưu trữ khi ghi/xóa phiên (`dataService.ts`)*: Đặt `localStorage`, `sessionStorage` và `document.cookie` trong cùng 1 `try/catch` khiến lỗi `QuotaExceededError` ở `localStorage` làm rớt luôn phần ghi `sessionStorage` và `cookie` phía sau — F5 lập tức phục hồi nhầm tài khoản cũ. Luôn bọc riêng `try/catch` từng tầng, bỏ bản sao thừa `pine_persistent_account`, tự dọn cache nặng khi gặp `QuotaExceededError` và xóa cả cache theo tài khoản (`pine_orders`, `pine_claimed_giveaways`, `pine_admin_*`, `pine_my_mission_rewards_v1`) khi đổi phiên/đăng xuất. Cấm tuyệt đối gọi hàm ghi lại storage bên trong hàm đọc `getCurrentUser()`.
+  2. *Chặn đồng bộ Mall chạy đè trên Seller Portal (`/seller`)*: `syncWithCloudflareKV()` và `refreshCurrentUserBalance()` không được chạy khi `pathname` thuộc `/seller` hoặc `/en/seller`, tránh tranh chấp kết nối và ghi đè trạng thái với `/api/seller/me`.
+  3. *Bắt buộc `worker-src 'self' blob:` trong `public/_headers`*: `canvas-confetti` mặc định bật `useWorker: true` (tạo Web Worker từ `blob:`). Nếu CSP không khai báo `worker-src`, Chrome fallback về `script-src` và chặn `blob:` kèm ConsoleError ngay sau khi đăng nhập thành công.
+  4. *Clean Git Build (`--require-clean`)*: Mọi lệnh deploy `deploy`, `deploy:admin`, `deploy:all` phải chạy `build -- --require-clean` sau khi commit sạch toàn bộ mã nguồn + evidence/logs để `X-Build-Id` trên Edge phản ánh chính xác commit SHA thực.
+
 ### ISSUE-361: Bẫy `AbortError` Nuốt `loading: false` Trên `/seller`, Tràn Cookie `pine_auth_user` > 4 KB, Claim IPN Không Nguyên Tử & Nhầm `settledCount === 0` Với `anyManualCode` (02/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 522)**:
   1. *`SellerPortalApp.tsx` thoát sớm khi `ctrl.abort()` hết giờ 10s*: Nhánh `catch` kiểm tra `if (err?.name === 'AbortError') return;` mà không phân biệt abort do timeout với abort do unmount/chuyển tab, khiến `sellerSnapshot.loading` kẹt `true` vĩnh viễn. Luôn dùng cờ `didTimeout` riêng để hạ `loading = false` và hiển thị `bootstrapError` + nút Thử Lại.

@@ -428,10 +428,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   // Đồng bộ số dư Core thực tế từ Cloudflare D1 khi mở trang tài khoản
   useEffect(() => {
     if (isOpen && currentUser?.id) {
+      const expectedUserId = currentUser.id;
       dataService.refreshCurrentUserBalance().then(() => {
         const freshUser = dataService.getCurrentUser();
-        if (freshUser) {
-          onUpdateUser(freshUser);
+        if (freshUser && freshUser.id === expectedUserId) {
+          onUpdateUser?.(freshUser);
         }
       }).catch(() => {});
     }

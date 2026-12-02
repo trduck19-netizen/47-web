@@ -45,6 +45,11 @@ PASS | A3.1: gateway-init reuses active 15m pay_url without creating duplicate M
 PASS | A3.2: Concurrent duplicate IPNs settle once & avoid double fee/volume counting
 PASS | A3.1: Second payment on paid order marks DUPLICATE_PAYMENT + REFUND_REQUIRED + security log
 PASS | A3.1: Admin 1-Click MoMo Refund calls /v2/gateway/api/refund & sets REFUNDED
+PASS | Seller 1-Click MoMo Refund succeeds, sets REFUNDED_BY_SELLER, blocks repeat 409 & foreign 404
 PASS | Migration 0067 registered in d1_service.ts
+PASS | App.tsx contains zero legacy admin-code-game-shop / WEB CODE GAME / isLegacyCodeGamePopup
+PASS | SellerSepayManager.tsx uses zero native window.confirm / window.prompt
+PASS | SellerMomoPanel.tsx displays REFUND_REQUIRED badge & 1-Click refund button
+PASS | dataService.ts clears account-scoped caches & avoids re-persisting inside getCurrentUser()
 
-SUMMARY: 42/42 checks passed.
+SUMMARY: 47/47 checks passed.

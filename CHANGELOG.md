@@ -7,6 +7,35 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-12-02]
 
+### 523. Vá Triệt Để Chuyển Đổi Tài Khoản A1 Hai Chiều & `/seller` Timeout, Dọn Sạch 4 Nhánh Thương Hiệu Cũ (`App.tsx`), Đổi 4 Hộp Thoại SePay Sang Modal, Mở Hoàn Tiền MoMo 1-Click Cho Chủ Shop & Ép Clean Build (`--require-clean`) + Fix CSP `worker-src` (02/12/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Sau Đợt 522, kiểm tra sâu phát hiện: (1) lưu nguyên tử 3 tầng trong `persistUserMultiTier()` dùng 1 `try/catch` chung nên lỗi `QuotaExceededError` ở `localStorage` bỏ qua ghi `sessionStorage`/`cookie` dẫn tới F5 giữ nhầm tài khoản cũ, cùng với `getCurrentUser()` ghi ngược storage và luồng sync ngầm `/api/sync-lite` chạy thừa trên `/seller`; (2) còn 4 nhánh/hằng số cũ `admin-code-game-shop` / `WEB CODE GAME` / `isLegacyCodeGamePopup` trong `src/App.tsx`; (3) 4 `window.confirm`/`window.prompt` ở `SellerSepayManager.tsx`; (4) Chủ shop chưa có badge `CẦN HOÀN TIỀN` & nút `Hoàn MoMo 1-Click` ở `SellerMomoPanel.tsx`; (5) build deploy không khóa cây Git sạch; và (6) kiểm thử Chromium phát hiện `canvas-confetti` bị CSP chặn `blob:` Web Worker do thiếu `worker-src 'self' blob:`.
+- **Nguyên nhân gốc rễ (Root Cause)**:
+  - `dataService.ts` đặt `localStorage`/`sessionStorage`/`cookie` chung một `try/catch`, lại lưu thêm bản sao `pine_persistent_account`, gọi `persistUserMultiTier()` bên trong `getCurrentUser()`, và không dọn cache gắn với tài khoản (`pine_orders`, `pine_claimed_giveaways`, `pine_admin_*`, `pine_my_mission_rewards_v1`) khi đổi phiên.
+  - `public/_headers` thiếu directive `worker-src 'self' blob:`, khiến Chrome rơi về `script-src` và chặn Web Worker nội bộ của `canvas-confetti` mỗi khi đăng nhập/thao tác thưởng.
+- **Giải pháp áp dụng (Solution)**:
+  1. *A1 Nguyên tử hai chiều & hết nghẽn `/seller` (`dataService.ts`, `authService.ts`, `App.tsx`, `UserProfileModal.tsx`, `SellerPortalApp.tsx`, `SellerCenterView.tsx`)*:
+     - Cô lập `try/catch` riêng từng tầng lưu trữ trong `persistUserMultiTier()`, bỏ ghi trùng `pine_persistent_account`, tự xả cache nặng không thiết yếu khi gặp `QuotaExceededError`; thêm `expireAuthCookies()`, `bumpSessionGeneration()` và xóa toàn bộ cache gắn tài khoản khi đăng xuất/đổi phiên.
+     - Bỏ gọi `persistUserMultiTier()` trong `getCurrentUser()`; bỏ chạy `syncWithCloudflareKV()` / `refreshCurrentUserBalance()` trên route Seller Portal (`/seller`), tránh xung đột với `/api/seller/me`; chặn callback cũ trong `UserProfileModal` bằng `freshUser.id === expectedUserId`; bỏ phát `AUTH_UPDATED` trùng trong `App.tsx`; tăng timeout bootstrap `SellerPortalApp.tsx` từ `10s` lên `15s` và gắn `AbortSignal.timeout(15000)` + `cache: 'no-store'` cho 7 fetch dữ liệu chính trong `SellerCenterView.tsx`.
+  2. *Dọn `App.tsx` & 4 Hộp Thoại SePay (`src/App.tsx`, `src/components/seller/SellerSepayManager.tsx`, `vi.json`, `en.json`)*:
+     - Xóa sạch `admin-code-game-shop`, `admin-test-code-game-shop`, nhánh lọc `'WEB CODE GAME'` / `'WEB CODE'` và `isLegacyCodeGamePopup` trong `src/App.tsx`.
+     - Thay toàn bộ 4 `window.confirm` / `window.prompt` ở `SellerSepayManager.tsx` (xoay khóa, gỡ token, thanh toán công nợ, đánh dấu đã hoàn) bằng hộp thoại `<form role="dialog">` trong ứng dụng song ngữ VI/EN kèm `AbortSignal.timeout(15000)`.
+  3. *Chủ Shop Hoàn MoMo 1-Click & Badge `CẦN HOÀN TIỀN` (`functions/api/seller/momo/transactions.ts`, `functions/_worker.ts`, `SellerMomoPanel.tsx`)*:
+     - Thêm endpoint `POST /api/seller/momo/transactions/:txId/refund` (`handleRefundSellerMomoTx`, quyền `OWNER`), gọi `refundMomoTransaction` API v2, cập nhật `status = 'REFUNDED'`, `exception_code = 'REFUNDED_BY_SELLER'` và ghi `SELLER_MOMO_TRANSACTION_REFUNDED` vào `security_logs`; cập nhật bộ lọc `success` bao gồm `'REFUNDED'`.
+     - Hiển thị badge `CẦN HOÀN TIỀN` / `REFUND REQUIRED` và nút `Hoàn MoMo 1-Click` / `1-Click MoMo Refund` mở modal 2 chế độ (`refund` | `resolve`) trong `SellerMomoPanel.tsx`.
+  4. *Build Sạch & Fix CSP Web Worker (`scripts/build.cjs`, `package.json`, `public/_headers`)*:
+     - Thêm cờ `--require-clean` / `STRICT_CLEAN_BUILD=1` trong `scripts/build.cjs` và gắn `-- --require-clean` cho `deploy`, `deploy:admin`, `deploy:all` trong `package.json` để đảm bảo `X-Build-Id` khớp commit Git sạch.
+     - Bổ sung `worker-src 'self' blob:` vào `public/_headers` xóa triệt để lỗi console CSP `canvas-confetti`.
+- **Kiểm chứng thực tế (Verification)**:
+  - `npm run test:momo-p1` (`docs/momo_p1_test.log`): **`47/47 checks passed`**.
+  - `npm run test:e2e-wrangler-messages`: **`14/14 PASS`** (khi chạy cùng `npm test`: exit `0` toàn bộ suites trong `docs/test_full_check.log`).
+  - `npm run check:i18n` (`docs/i18n_full_check.log`): **`48/48` file PASS, 0 chuỗi cứng**; `npm run check:rule10` (`docs/rule10_scan.log`): **`TOTAL_VIOLATIONS=0`**.
+  - `npm run build` & `npm run check:lean` (`docs/lean_guard_check_success.log`): **`9 PASS, 0 WARNINGS, 0 FAILURES`** (`AdminApp 570.58 KB`, `dist/_worker.js 7.61 MB`, `dist/ 70.33 MB`).
+  - `npx tsc --noEmit` (`docs/tsc_full_check.log`): `TOTAL_TS_ERRORS=1640` baseline (`SellerPortalApp.tsx=0`, `SellerSepayManager.tsx=0`, `SellerMomoPanel.tsx=0`, `functions/api/seller/momo/transactions.ts=0`).
+  - Chromium thực (`1366x768`, `http://127.0.0.1:8798`, 8 ảnh WebP <= `57.71 KB` + IPN `200 OK` giao `MOMO-SANDBOX-001` 0 giây): `overflowPx=0`, `consoleErrors=0`, `nativeDialogTriggered=false`, `docs/visual_evidence/momo_a1_and_seller_refund_02_12/antigravity_visual_check.log`.
+
+## [2026-12-02]
+
 ### 522. Vá Toàn Diện Lỗi Phiên Seller/MoMo (`A1–A6`), Nâng Cấp Modal Khóa/Hoàn Tiền 1-Click & Dọn Dấu Vết Thương Hiệu Cũ (`B1–B4`, Migration `0067`) (02/12/2026)
 - **Bối cảnh & Yêu cầu**:
   - Xử lý trọn bộ báo cáo lỗi Đợt 1 MoMo (`A1–A6`), nâng cấp hộp thoại `window.prompt` ở Admin Lock sang modal trong ứng dụng và dọn các tồn dư thương hiệu cũ `"CodeGame Shop"` / `webcodegame` (`B1–B4`) theo kế hoạch đã duyệt (`ke_hoach_sua_loi_momo_va_don_thuong_hieu_cu.md`).

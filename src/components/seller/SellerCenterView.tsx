@@ -399,7 +399,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const fetchProducts = async () => {
     setLoadingProducts(true);
     try {
-      const res = await fetch('/api/seller/products', { headers: getHeaders() });
+      const res = await fetch('/api/seller/products', { headers: getHeaders(), cache: 'no-store', signal: AbortSignal.timeout(15000) });
       const data = await res.json();
       if (data.success) {
         setProducts(data.products || []);
@@ -416,7 +416,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     if (!productId) return;
     setLoadingCodes(true);
     try {
-      const res = await fetch(`/api/seller/products/${productId}/codes?limit=100`, { headers: getHeaders() });
+      const res = await fetch(`/api/seller/products/${productId}/codes?limit=100`, { headers: getHeaders(), cache: 'no-store', signal: AbortSignal.timeout(15000) });
       const data = await res.json();
       if (data.success) {
         setCodes(data.codes || []);
@@ -430,7 +430,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     setLoadingOrders(true);
     try {
       const url = orderFilter ? `/api/seller/orders?status=${orderFilter}` : '/api/seller/orders';
-      const res = await fetch(url, { headers: getHeaders() });
+      const res = await fetch(url, { headers: getHeaders(), cache: 'no-store', signal: AbortSignal.timeout(15000) });
       const data = await res.json();
       if (data.success) {
         setOrders(data.orders || []);
@@ -442,7 +442,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   // Fetch Subaccounts
   const fetchSubaccounts = async () => {
     try {
-      const res = await fetch('/api/seller/subaccounts', { headers: getHeaders() });
+      const res = await fetch('/api/seller/subaccounts', { headers: getHeaders(), cache: 'no-store', signal: AbortSignal.timeout(15000) });
       const data = await res.json();
       if (data.success) {
         setSubaccounts(data.subaccounts || []);
@@ -454,7 +454,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const fetchApiKeys = async () => {
     setLoadingApiKeys(true);
     try {
-      const res = await fetch('/api/seller/api-keys', { headers: getHeaders() });
+      const res = await fetch('/api/seller/api-keys', { headers: getHeaders(), cache: 'no-store', signal: AbortSignal.timeout(15000) });
       const data = await res.json();
       if (data.success) {
         setApiKeys(data.keys || []);
@@ -469,7 +469,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const fetchApps = async () => {
     setLoadingApps(true);
     try {
-      const res = await fetch('/api/seller/apps', { headers: getHeaders() });
+      const res = await fetch('/api/seller/apps', { headers: getHeaders(), cache: 'no-store', signal: AbortSignal.timeout(15000) });
       const data = await res.json();
       if (data.success) {
         setThirdPartyApps(data.authorizations || []);
@@ -486,8 +486,8 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     setLoadingFinance(true);
     try {
       const [resFin, resWdr] = await Promise.all([
-        fetch('/api/seller/finance', { headers: getHeaders() }),
-        fetch('/api/seller/finance/withdrawals', { headers: getHeaders() }),
+        fetch('/api/seller/finance', { headers: getHeaders(), cache: 'no-store', signal: AbortSignal.timeout(15000) }),
+        fetch('/api/seller/finance/withdrawals', { headers: getHeaders(), cache: 'no-store', signal: AbortSignal.timeout(15000) }),
       ]);
       const dataFin = await resFin.json();
       const dataWdr = await resWdr.json();

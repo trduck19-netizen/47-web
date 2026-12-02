@@ -223,7 +223,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     const timeoutId = setTimeout(() => {
       didTimeout = true;
       ctrl.abort('timeout');
-    }, 10000);
+    }, 15000);
 
     if (!silent) {
       setSellerSnapshot((prev) => ({

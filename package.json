@@ -31,9 +31,9 @@
     "test": "npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust",
     "build": "node scripts/build.cjs",
     "preview": "vite preview",
-    "deploy": "npm run build && npm run d1:migrate-verify && wrangler pages deploy dist --project-name=universal-mall-shop --branch=main",
-    "deploy:admin": "npm run build && npm run d1:migrate-verify && wrangler pages deploy dist --project-name=admin-universal-mall --branch=main",
-    "deploy:all": "npm run build && npm run d1:migrate-verify && wrangler pages deploy dist --project-name=universal-mall-shop --branch=main && wrangler pages deploy dist --project-name=admin-universal-mall --branch=main"
+    "deploy": "npm run build -- --require-clean && npm run d1:migrate-verify && wrangler pages deploy dist --project-name=universal-mall-shop --branch=main",
+    "deploy:admin": "npm run build -- --require-clean && npm run d1:migrate-verify && wrangler pages deploy dist --project-name=admin-universal-mall --branch=main",
+    "deploy:all": "npm run build -- --require-clean && npm run d1:migrate-verify && wrangler pages deploy dist --project-name=universal-mall-shop --branch=main && wrangler pages deploy dist --project-name=admin-universal-mall --branch=main"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.3",

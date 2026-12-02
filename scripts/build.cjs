@@ -41,9 +41,23 @@ if (!commitHash) {
 }
 if (!commitHash) commitHash = 'unknown';
 
+const requireClean =
+  process.env.STRICT_CLEAN_BUILD === '1' || process.argv.includes('--require-clean');
+
 try {
-  const isDirty = execSync('git status --porcelain').toString().trim().length > 0;
-  if (isDirty) {
+  const dirtyLines = execSync('git status --porcelain')
+    .toString()
+    .trim()
+    .split(/\r?\n/)
+    .filter(Boolean);
+  if (dirtyLines.length > 0) {
+    if (requireClean) {
+      console.error(
+        `❌ [Build Error] Working tree is dirty (${dirtyLines.length} uncommitted entries). Commit code first so X-Build-Id matches HEAD (${commitHash})!\n` +
+          dirtyLines.slice(0, 15).join('\n')
+      );
+      process.exit(1);
+    }
     console.warn(`⚠️ [Build Warning] Git working tree has uncommitted changes! Active HEAD is ${commitHash}. If this is a release build, commit first before deploying.`);
   }
 } catch {}

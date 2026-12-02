@@ -121,19 +121,19 @@ functions/_worker.ts(2784,71): error TS2554: Expected 1 arguments, but got 0.
 functions/_worker.ts(2793,70): error TS2554: Expected 1 arguments, but got 0.
 functions/_worker.ts(2799,73): error TS2554: Expected 1 arguments, but got 0.
 functions/_worker.ts(2805,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2947,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2953,81): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2962,87): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2968,84): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2978,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2986,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2994,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3002,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3657,37): error TS2304: Cannot find name 'xml'.
-functions/_worker.ts(3657,44): error TS2304: Cannot find name 'xml'.
-functions/_worker.ts(3659,45): error TS2304: Cannot find name 'xml'.
-functions/_worker.ts(3705,26): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
-functions/_worker.ts(3996,24): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
+functions/_worker.ts(2954,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2960,81): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2969,87): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2975,84): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2985,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2993,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3001,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3009,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3664,37): error TS2304: Cannot find name 'xml'.
+functions/_worker.ts(3664,44): error TS2304: Cannot find name 'xml'.
+functions/_worker.ts(3666,45): error TS2304: Cannot find name 'xml'.
+functions/_worker.ts(3712,26): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
+functions/_worker.ts(4003,24): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
 functions/api/admin/audit-log.ts(63,11): error TS6133: 'bindings' is declared but its value is never read.
 functions/api/admin/automation/status.ts(63,16): error TS6133: 'readSystemSettingJson' is declared but its value is never read.
 functions/api/admin/free-codes/index.ts(163,11): error TS6133: 'isHot' is declared but its value is never read.
@@ -931,29 +931,29 @@ src/admin/services/adminDataService.ts(4115,51): error TS2367: This comparison a
 src/admin/services/adminDataService.ts(4124,11): error TS2322: Type '"HOLD"' is not assignable to type '"AVAILABLE" | "SOLD" | "RESERVED"'.
 src/admin/services/adminDataService.ts(4584,42): error TS6133: 'forceReset' is declared but its value is never read.
 src/admin/services/adminDataService.ts(5522,18): error TS2551: Property 'saveGame' does not exist on type 'AdminDataService'. Did you mean 'saveGames'?
-src/App.tsx(1323,29): error TS2339: Property 'image_url' does not exist on type 'UtilityProduct'.
-src/App.tsx(1323,50): error TS2339: Property 'icon' does not exist on type 'UtilityProduct'.
-src/App.tsx(1527,33): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(1532,34): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(1532,40): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
-src/App.tsx(1600,24): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(1600,30): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
-src/App.tsx(1600,35): error TS7006: Parameter 'qty' implicitly has an 'any' type.
-src/App.tsx(1635,23): error TS7006: Parameter '_slug' implicitly has an 'any' type.
-src/App.tsx(1635,30): error TS7006: Parameter 'code' implicitly has an 'any' type.
-src/App.tsx(1646,30): error TS7006: Parameter 'id' implicitly has an 'any' type.
-src/App.tsx(1647,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(1671,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(1763,35): error TS7006: Parameter 'initialTab' implicitly has an 'any' type.
-src/App.tsx(1767,31): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(1787,32): error TS7006: Parameter 'id' implicitly has an 'any' type.
-src/App.tsx(1787,36): error TS7006: Parameter 'type' implicitly has an 'any' type.
-src/App.tsx(1813,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(1814,28): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(1827,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(1829,31): error TS7006: Parameter 'utilityId' implicitly has an 'any' type.
-src/App.tsx(1833,32): error TS7006: Parameter 'giveawayId' implicitly has an 'any' type.
-src/App.tsx(1843,51): error TS7006: Parameter 'tab' implicitly has an 'any' type.
+src/App.tsx(1333,29): error TS2339: Property 'image_url' does not exist on type 'UtilityProduct'.
+src/App.tsx(1333,50): error TS2339: Property 'icon' does not exist on type 'UtilityProduct'.
+src/App.tsx(1531,33): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(1536,34): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(1536,40): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
+src/App.tsx(1604,24): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(1604,30): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
+src/App.tsx(1604,35): error TS7006: Parameter 'qty' implicitly has an 'any' type.
+src/App.tsx(1639,23): error TS7006: Parameter '_slug' implicitly has an 'any' type.
+src/App.tsx(1639,30): error TS7006: Parameter 'code' implicitly has an 'any' type.
+src/App.tsx(1650,30): error TS7006: Parameter 'id' implicitly has an 'any' type.
+src/App.tsx(1651,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(1675,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(1766,35): error TS7006: Parameter 'initialTab' implicitly has an 'any' type.
+src/App.tsx(1770,31): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(1790,32): error TS7006: Parameter 'id' implicitly has an 'any' type.
+src/App.tsx(1790,36): error TS7006: Parameter 'type' implicitly has an 'any' type.
+src/App.tsx(1816,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(1817,28): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(1830,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(1832,31): error TS7006: Parameter 'utilityId' implicitly has an 'any' type.
+src/App.tsx(1836,32): error TS7006: Parameter 'giveawayId' implicitly has an 'any' type.
+src/App.tsx(1846,51): error TS7006: Parameter 'tab' implicitly has an 'any' type.
 src/components/AllUpcomingGamesModal.tsx(120,56): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
 src/components/AllUpcomingGamesModal.tsx(282,82): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
 src/components/AuthModal.tsx(64,40): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
@@ -1284,16 +1284,15 @@ src/components/UserProfileModal.tsx(165,14): error TS2367: This comparison appea
 src/components/UserProfileModal.tsx(165,44): error TS2367: This comparison appears to be unintentional because the types 'MissionRewardType' and '"WALLET_CORE"' have no overlap.
 src/components/UserProfileModal.tsx(168,42): error TS2367: This comparison appears to be unintentional because the types '"WALLET_BALANCE"' and '"GIFTCODE"' have no overlap.
 src/components/UserProfileModal.tsx(322,11): error TS2353: Object literal may only specify known properties, and 'link_url' does not exist in type '{ token: string; bot_username: string; expires_in: number; deep_link: string; } | ((prevState: { token: string; bot_username: string; expires_in: number; deep_link: string; } | null) => { ...; } | null)'.
-src/components/UserProfileModal.tsx(434,11): error TS2722: Cannot invoke an object which is possibly 'undefined'.
-src/components/UserProfileModal.tsx(487,9): error TS2722: Cannot invoke an object which is possibly 'undefined'.
-src/components/UserProfileModal.tsx(1248,38): error TS2367: This comparison appears to be unintentional because the types 'MissionRewardType' and '"WALLET"' have no overlap.
-src/components/UserProfileModal.tsx(1248,68): error TS2367: This comparison appears to be unintentional because the types 'MissionRewardType' and '"WALLET_CORE"' have no overlap.
-src/components/UserProfileModal.tsx(1260,47): error TS2339: Property 'reward_amount' does not exist on type 'Mission'.
-src/components/UserProfileModal.tsx(1269,36): error TS2339: Property 'category' does not exist on type 'Mission'.
-src/components/UserProfileModal.tsx(1287,68): error TS2339: Property 'max_participants' does not exist on type 'Mission'.
-src/components/UserProfileModal.tsx(1509,78): error TS2339: Property 'link_url' does not exist on type '{ token: string; bot_username: string; expires_in: number; deep_link: string; }'.
-src/components/UserProfileModal.tsx(1698,44): error TS2339: Property 'is_expired' does not exist on type 'GiftCode'.
-src/components/UserProfileModal.tsx(1699,46): error TS2339: Property 'date' does not exist on type 'GiftCode'.
+src/components/UserProfileModal.tsx(488,9): error TS2722: Cannot invoke an object which is possibly 'undefined'.
+src/components/UserProfileModal.tsx(1249,38): error TS2367: This comparison appears to be unintentional because the types 'MissionRewardType' and '"WALLET"' have no overlap.
+src/components/UserProfileModal.tsx(1249,68): error TS2367: This comparison appears to be unintentional because the types 'MissionRewardType' and '"WALLET_CORE"' have no overlap.
+src/components/UserProfileModal.tsx(1261,47): error TS2339: Property 'reward_amount' does not exist on type 'Mission'.
+src/components/UserProfileModal.tsx(1270,36): error TS2339: Property 'category' does not exist on type 'Mission'.
+src/components/UserProfileModal.tsx(1288,68): error TS2339: Property 'max_participants' does not exist on type 'Mission'.
+src/components/UserProfileModal.tsx(1510,78): error TS2339: Property 'link_url' does not exist on type '{ token: string; bot_username: string; expires_in: number; deep_link: string; }'.
+src/components/UserProfileModal.tsx(1699,44): error TS2339: Property 'is_expired' does not exist on type 'GiftCode'.
+src/components/UserProfileModal.tsx(1700,46): error TS2339: Property 'date' does not exist on type 'GiftCode'.
 src/components/UserWalletModal.tsx(16,3): error TS6133: 'Plus' is declared but its value is never read.
 src/components/UserWalletModal.tsx(196,9): error TS6133: 'rawUserId' is declared but its value is never read.
 src/components/UserWalletModal.tsx(634,86): error TS2322: Type '{ className: string; title: string; }' is not assignable to type 'IntrinsicAttributes & Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>'.
@@ -1671,42 +1670,42 @@ src/services/crossOriginSync.ts(12,40): error TS2339: Property 'env' does not ex
 src/services/dataService.ts(15,3): error TS6196: 'ProductCategoryItem' is declared but never used.
 src/services/dataService.ts(21,38): error TS6133: 'INDUSTRY_PRESETS' is declared but its value is never read.
 src/services/dataService.ts(26,25): error TS6133: 'parseExpirationDate' is declared but its value is never read.
-src/services/dataService.ts(1903,66): error TS2353: Object literal may only specify known properties, and 'description' does not exist in type 'GiftCode'.
-src/services/dataService.ts(1941,85): error TS2339: Property 'is_partial_preview' does not exist on type 'GameItem'.
-src/services/dataService.ts(2070,7): error TS2353: Object literal may only specify known properties, and 'is_full_detail' does not exist in type 'GameItem'.
-src/services/dataService.ts(2455,9): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'number' have no overlap.
-src/services/dataService.ts(2456,9): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'string' have no overlap.
-src/services/dataService.ts(2459,12): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
-src/services/dataService.ts(2460,12): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
-src/services/dataService.ts(2461,12): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
-src/services/dataService.ts(2489,21): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
-src/services/dataService.ts(2489,53): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
-src/services/dataService.ts(2506,23): error TS2339: Property 'created_at' does not exist on type '{ title: string; rewards: string; is_active: boolean; status: string; min_account_age_days: number; max_per_user: number; max_per_ip: number; cooldown_hours: number; cooldown_minutes: number; ... 43 more ...; claim_history?: { ...; }[] | undefined; }'.
-src/services/dataService.ts(2506,47): error TS2339: Property 'created_at' does not exist on type '{ title: string; rewards: string; is_active: boolean; status: string; min_account_age_days: number; max_per_user: number; max_per_ip: number; cooldown_hours: number; cooldown_minutes: number; ... 43 more ...; claim_history?: { ...; }[] | undefined; }'.
-src/services/dataService.ts(2507,23): error TS2339: Property 'created_at' does not exist on type '{ title: string; rewards: string; is_active: boolean; status: string; min_account_age_days: number; max_per_user: number; max_per_ip: number; cooldown_hours: number; cooldown_minutes: number; ... 43 more ...; claim_history?: { ...; }[] | undefined; }'.
-src/services/dataService.ts(2507,47): error TS2339: Property 'created_at' does not exist on type '{ title: string; rewards: string; is_active: boolean; status: string; min_account_age_days: number; max_per_user: number; max_per_ip: number; cooldown_hours: number; cooldown_minutes: number; ... 43 more ...; claim_history?: { ...; }[] | undefined; }'.
-src/services/dataService.ts(2533,50): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
-src/services/dataService.ts(2533,81): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
-src/services/dataService.ts(2533,113): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
-src/services/dataService.ts(2603,9): error TS2353: Object literal may only specify known properties, and 'alreadyClaimed' does not exist in type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/services/dataService.ts(2660,13): error TS2353: Object literal may only specify known properties, and 'errorCode' does not exist in type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/services/dataService.ts(2754,30): error TS2304: Cannot find name 'ClaimedCodeRecord'.
-src/services/dataService.ts(2784,13): error TS2353: Object literal may only specify known properties, and 'isNewCode' does not exist in type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/services/dataService.ts(2814,13): error TS2353: Object literal may only specify known properties, and 'errorCode' does not exist in type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/services/dataService.ts(2849,22): error TS2304: Cannot find name 'ClaimedCodeRecord'.
-src/services/dataService.ts(2852,19): error TS2304: Cannot find name 'ClaimedCodeRecord'.
-src/services/dataService.ts(2856,27): error TS2304: Cannot find name 'ClaimedCodeRecord'.
-src/services/dataService.ts(3107,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; game_icon_url: string; cover_image_url: string; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; product_images?: string[] | undefined; ... 49 more ...; resell_map_price?: number | undefined; }'.
-src/services/dataService.ts(3107,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; game_icon_url: string; cover_image_url: string; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; product_images?: string[] | undefined; ... 49 more ...; resell_map_price?: number | undefined; }'.
-src/services/dataService.ts(3108,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; game_icon_url: string; cover_image_url: string; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; product_images?: string[] | undefined; ... 49 more ...; resell_map_price?: number | undefined; }'.
-src/services/dataService.ts(3108,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; game_icon_url: string; cover_image_url: string; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; product_images?: string[] | undefined; ... 49 more ...; resell_map_price?: number | undefined; }'.
-src/services/dataService.ts(3294,76): error TS2339: Property 'stock' does not exist on type 'ProductVariantItem'.
-src/services/dataService.ts(3392,14): error TS2339: Property 'saveRemoteData' does not exist on type 'DataService'.
-src/services/dataService.ts(3559,38): error TS2339: Property 'orderCode' does not exist on type 'OrderRecord'.
-src/services/dataService.ts(3632,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
-src/services/dataService.ts(3632,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
-src/services/dataService.ts(3633,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
-src/services/dataService.ts(3633,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
+src/services/dataService.ts(1909,66): error TS2353: Object literal may only specify known properties, and 'description' does not exist in type 'GiftCode'.
+src/services/dataService.ts(1947,85): error TS2339: Property 'is_partial_preview' does not exist on type 'GameItem'.
+src/services/dataService.ts(2076,7): error TS2353: Object literal may only specify known properties, and 'is_full_detail' does not exist in type 'GameItem'.
+src/services/dataService.ts(2461,9): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'number' have no overlap.
+src/services/dataService.ts(2462,9): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'string' have no overlap.
+src/services/dataService.ts(2465,12): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
+src/services/dataService.ts(2466,12): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
+src/services/dataService.ts(2467,12): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
+src/services/dataService.ts(2495,21): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
+src/services/dataService.ts(2495,53): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
+src/services/dataService.ts(2512,23): error TS2339: Property 'created_at' does not exist on type '{ title: string; rewards: string; is_active: boolean; status: string; min_account_age_days: number; max_per_user: number; max_per_ip: number; cooldown_hours: number; cooldown_minutes: number; ... 43 more ...; claim_history?: { ...; }[] | undefined; }'.
+src/services/dataService.ts(2512,47): error TS2339: Property 'created_at' does not exist on type '{ title: string; rewards: string; is_active: boolean; status: string; min_account_age_days: number; max_per_user: number; max_per_ip: number; cooldown_hours: number; cooldown_minutes: number; ... 43 more ...; claim_history?: { ...; }[] | undefined; }'.
+src/services/dataService.ts(2513,23): error TS2339: Property 'created_at' does not exist on type '{ title: string; rewards: string; is_active: boolean; status: string; min_account_age_days: number; max_per_user: number; max_per_ip: number; cooldown_hours: number; cooldown_minutes: number; ... 43 more ...; claim_history?: { ...; }[] | undefined; }'.
+src/services/dataService.ts(2513,47): error TS2339: Property 'created_at' does not exist on type '{ title: string; rewards: string; is_active: boolean; status: string; min_account_age_days: number; max_per_user: number; max_per_ip: number; cooldown_hours: number; cooldown_minutes: number; ... 43 more ...; claim_history?: { ...; }[] | undefined; }'.
+src/services/dataService.ts(2539,50): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
+src/services/dataService.ts(2539,81): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
+src/services/dataService.ts(2539,113): error TS2339: Property 'status' does not exist on type 'GiveawayCampaign'.
+src/services/dataService.ts(2609,9): error TS2353: Object literal may only specify known properties, and 'alreadyClaimed' does not exist in type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
+src/services/dataService.ts(2666,13): error TS2353: Object literal may only specify known properties, and 'errorCode' does not exist in type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
+src/services/dataService.ts(2760,30): error TS2304: Cannot find name 'ClaimedCodeRecord'.
+src/services/dataService.ts(2790,13): error TS2353: Object literal may only specify known properties, and 'isNewCode' does not exist in type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
+src/services/dataService.ts(2820,13): error TS2353: Object literal may only specify known properties, and 'errorCode' does not exist in type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
+src/services/dataService.ts(2855,22): error TS2304: Cannot find name 'ClaimedCodeRecord'.
+src/services/dataService.ts(2858,19): error TS2304: Cannot find name 'ClaimedCodeRecord'.
+src/services/dataService.ts(2862,27): error TS2304: Cannot find name 'ClaimedCodeRecord'.
+src/services/dataService.ts(3113,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; game_icon_url: string; cover_image_url: string; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; product_images?: string[] | undefined; ... 49 more ...; resell_map_price?: number | undefined; }'.
+src/services/dataService.ts(3113,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; game_icon_url: string; cover_image_url: string; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; product_images?: string[] | undefined; ... 49 more ...; resell_map_price?: number | undefined; }'.
+src/services/dataService.ts(3114,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; game_icon_url: string; cover_image_url: string; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; product_images?: string[] | undefined; ... 49 more ...; resell_map_price?: number | undefined; }'.
+src/services/dataService.ts(3114,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; game_icon_url: string; cover_image_url: string; id: string; sku?: string | undefined; title: string; game_slug: string; game_name: string; product_images?: string[] | undefined; ... 49 more ...; resell_map_price?: number | undefined; }'.
+src/services/dataService.ts(3300,76): error TS2339: Property 'stock' does not exist on type 'ProductVariantItem'.
+src/services/dataService.ts(3398,14): error TS2339: Property 'saveRemoteData' does not exist on type 'DataService'.
+src/services/dataService.ts(3565,38): error TS2339: Property 'orderCode' does not exist on type 'OrderRecord'.
+src/services/dataService.ts(3638,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
+src/services/dataService.ts(3638,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
+src/services/dataService.ts(3639,23): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
+src/services/dataService.ts(3639,47): error TS2339: Property 'created_at' does not exist on type '{ stock_quantity: number; id: string; sku?: string | undefined; title: string; category: string; category_label?: string | undefined; icon_url?: string | undefined; cover_image_url?: string | undefined; ... 31 more ...; first_purchase_max_price?: number | ... 1 more ... | undefined; }'.
 src/services/gameEventService.ts(1,30): error TS6196: 'GameEventStatus' is declared but never used.
 src/services/growthService.ts(6,3): error TS6196: 'MilestoneTier' is declared but never used.
 src/services/growthService.ts(232,9): error TS2322: Type 'GrowthConfig | null' is not assignable to type 'GrowthConfig'.
