@@ -811,10 +811,11 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
                   onClick={handleRequestAiDraft}
                   disabled={draftingAi}
                   title={t('aiAutomation.cskhDraftBtn')}
-                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-violet-50 hover:bg-violet-100 dark:bg-violet-500/15 dark:hover:bg-violet-500/25 border border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-violet-300 text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0 transition"
+                  aria-label={t('aiAutomation.cskhDraftBtn')}
+                  className="inline-flex items-center gap-1 p-2 2xl:px-2.5 rounded-xl bg-violet-50 hover:bg-violet-100 dark:bg-violet-500/15 dark:hover:bg-violet-500/25 border border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-violet-300 text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0 transition"
                 >
-                  {draftingAi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                  <span className="hidden xl:inline">{draftingAi ? t('aiAutomation.cskhDraftLoading') : t('aiAutomation.cskhDraftBtn')}</span>
+                  {draftingAi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                  <span className="hidden 2xl:inline">{draftingAi ? t('aiAutomation.cskhDraftLoading') : t('aiAutomation.cskhDraftBtn')}</span>
                 </button>
               ) : undefined
             }

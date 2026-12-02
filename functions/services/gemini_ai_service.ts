@@ -437,7 +437,7 @@ export async function evaluateSellerProductWithAi(params: {
 
   const prod = await env.DB
     .prepare(`
-      SELECT sp.*, s.name as seller_name, s.status as seller_status, s.trust_score as seller_trust_score
+      SELECT sp.*, s.name as seller_name, s.status as seller_status, s.reputation_score as seller_reputation_score
       FROM seller_products sp
       JOIN sellers s ON sp.seller_id = s.id
       WHERE sp.id = ? AND sp.deleted_at IS NULL
@@ -540,7 +540,7 @@ BẮT BUỘC trả JSON chuẩn:
     warranty_hours: Number(prod.warranty_hours || 24),
     description: String(prod.description || '').slice(0, 600),
     seller_status: prod.seller_status,
-    seller_trust_score: Number(prod.seller_trust_score ?? 75),
+    seller_reputation_score: Number(prod.seller_reputation_score ?? 75),
     pre_check_flags: flags,
   });
 
@@ -762,7 +762,7 @@ async function buildSupportAiContext(db: D1Database, conv: any): Promise<Record<
 
   if (conv.channel_type === 'SELLER_ADMIN' && conv.seller_id) {
     const [sellerRow, sepayRow, momoRow, pendingProdRow] = await Promise.all([
-      db.prepare('SELECT id, name, slug, status, trust_score, available_balance_core, pending_balance_core FROM sellers WHERE id = ? LIMIT 1')
+      db.prepare('SELECT id, name, slug, status, reputation_score, available_balance_core, pending_balance_core FROM sellers WHERE id = ? LIMIT 1')
         .bind(conv.seller_id)
         .first<any>()
         .catch(() => null),
@@ -784,7 +784,7 @@ async function buildSupportAiContext(db: D1Database, conv: any): Promise<Record<
         name: sellerRow.name,
         slug: sellerRow.slug,
         status: sellerRow.status,
-        trust_score: Number(sellerRow.trust_score ?? 75),
+        reputation_score: Number(sellerRow.reputation_score ?? 75),
         available_balance_core: Number(sellerRow.available_balance_core || 0),
         pending_balance_core: Number(sellerRow.pending_balance_core || 0),
         pending_products_count: Number(pendingProdRow?.c || 0),

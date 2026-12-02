@@ -15,6 +15,7 @@
   1. *Tên cột bảng `chat_messages` (Migration `0059`)*: D1 lưu người gửi ở `sender_member_id` và `sender_display_name` (KHÔNG phải `sender_id`/`sender_name`). Nhờ test tích hợp mock `test_ai_dot2_automation.ts` mà phát hiện sớm 2 câu `SELECT` nhầm tên cột trước khi deploy.
   2. *Thứ tự prefix route trong `functions/_worker.ts`*: Khối `/api/admin/messages/*` gọi `pathname.startsWith('/api/admin/messages/')` nên mọi endpoint mở rộng như `/api/admin/messages/:id/ai-draft` BẮT BUỘC phải đặt **phía trước** khối router `messagesRouter`.
   3. *Dự phòng an toàn khi thiếu `GEMINI_API_KEY`*: Trong môi trường chưa gắn secret `GEMINI_API_KEY`, hệ thống AI phải trả trạng thái `gemini_configured: false` kèm mẫu dự phòng an toàn (Rule Engine + giữ nguyên `PENDING_REVIEW` / leo thang Admin), tuyệt đối không làm hỏng luồng chat hay duyệt tay.
+  4. *Bảng `sellers` dùng `reputation_score`, KHÔNG phải `trust_score`*: Trên D1 thực tế, `members` mới có cột `trust_score`, còn bảng `sellers` lưu uy tín ở `reputation_score` (`sellerCols` đã đối soát bằng `PRAGMA table_info(sellers)`). Truy vấn nhầm `s.trust_score` khiến `POST /api/admin/seller-products/ai-scan-pending` lỗi `HTTP 500 SQLITE_ERROR` và phải đồng bộ mock test chặt theo schema thật.
 
 ### ISSUE-364: Bẫy Thiếu Route Worker `reset-password` (`405`), Nút Nạp Ví Ảo Client-Only & `OrdersModule` Bỏ Quên `seller_orders` (02/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 525)**:

@@ -111,10 +111,13 @@ function createMockAiD1() {
         return v !== undefined ? { value: v } : null;
       }
       if (/FROM seller_products sp JOIN sellers s ON sp\.seller_id = s\.id WHERE sp\.id = \?/i.test(q)) {
+        if (/\bs\.trust_score\b/i.test(q)) {
+          throw new Error('D1_ERROR: no such column: s.trust_score: SQLITE_ERROR');
+        }
         const prod = state.products.get(String(bound[0]));
         if (!prod) return null;
-        const seller = state.sellers.get(prod.seller_id) || { name: 'Test Shop', status: 'TRIAL', trust_score: 75 };
-        return { ...prod, seller_name: seller.name, seller_status: seller.status, seller_trust_score: seller.trust_score };
+        const seller = state.sellers.get(prod.seller_id) || { name: 'Test Shop', status: 'TRIAL', reputation_score: 75 };
+        return { ...prod, seller_name: seller.name, seller_status: seller.status, seller_reputation_score: seller.reputation_score ?? 75 };
       }
       if (/SELECT COUNT\(\*\) as c FROM seller_products/i.test(q)) {
         let count = 0;

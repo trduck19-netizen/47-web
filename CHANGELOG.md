@@ -20,10 +20,14 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   3. *AI Tự Duyệt Sản Phẩm & Phân Quyền (`functions/api/seller/products/*`, `functions/api/admin/seller-products/*`, `functions/api/admin/ai/*`, `functions/_worker.ts`, `SellerModerationModule.tsx`, `mission_service.ts`, `ApiKeysModule.tsx`)*:
      - Tự chấm sản phẩm khi rơi vào `PENDING_REVIEW` cùng 2 endpoint Admin: `POST /api/admin/seller-products/:id/ai-review` và `POST /api/admin/seller-products/ai-scan-pending`.
      - Bổ sung card AI Tự Duyệt, nút `AI Chấm` từng dòng, nút `AI Quét Hàng Chờ` và bảng `Nhật Ký Quyết Định AI` chuẩn `Rule 9` (`table-fixed w-full`); đăng ký scope `AI_AUTOMATION_MANAGE` chuẩn `Rule 8`.
+  4. *Hotfix schema cột bảng `sellers` trên D1 thực tế & tối ưu khung soạn `1366×768` (`gemini_ai_service.ts`, `MessagesModule.tsx`, `test_ai_dot2_automation.ts`)*:
+     - Đổi truy vấn `s.trust_score` -> `s.reputation_score` trên bảng `sellers` trong `evaluateSellerProductWithAi()` và `buildSupportAiContext()` (khắc phục triệt để `HTTP 500 D1_ERROR: no such column: s.trust_score` trên `POST /api/admin/seller-products/ai-scan-pending`).
+     - Thu gọn nút `AI Soạn Trả Lời` thành dạng icon gọn dưới `2xl` (`hidden 2xl:inline`, giữ `title` + `aria-label`) giúp ô nhập phản hồi không bị chèn hẹp ở `1366×768` khi mở panel ngữ cảnh.
 - **Kiểm chứng cục bộ (Verification)**:
-  - `npm run test:ai-dot2` (`docs/test_ai_dot2_02_12.log`): **`21/21 checks passed`** (mock Gemini + unconfigured key fallback + Rule 8/9/10/12 checks).
+  - `npx tsx scripts/tests/test_ai_dot2_automation.ts` (`docs/test_ai_dot2_02_12.log`): **`21/21 checks passed`** (mock Gemini + strict `s.trust_score` schema guard + unconfigured key fallback + Rule 8/9/10/12).
+  - `npm run test:momo-p1` (`docs/test_momo_p1_02_12.log`): **`55/55 checks passed`**.
   - `npm run check:i18n` (`docs/check_i18n_02_12.log`): **`48/48` file PASS, `0` chuỗi cứng**; `npm run check:rule10` (`docs/check_rule10_02_12.log`): **`TOTAL_VIOLATIONS=0`**.
-  - `npx tsc --noEmit` (`docs/tsc_check_success.log`): **`TS=1640`** baseline (`0` lỗi mới).
+  - `npx tsc --noEmit` (`docs/tsc_check_02_12.log`): **0 lỗi mới** trên toàn bộ các file đã sửa.
 
 ### 525. Sửa Endpoint Đặt Lại Mật Khẩu Admin (`405`), Xóa Nút Nạp Ví Giả & Vá Thanh Toán Ví Core Gian Hàng (`ProductCheckoutModal`), Hợp Nhất `seller_orders` Vào "Đơn Hàng Code" (`sync.ts`/`OrdersModule`), & Chẩn Đoán Upstream `HTTP 403` MoMo Sandbox (02/12/2026)
 - **Bối cảnh & Yêu cầu**:
