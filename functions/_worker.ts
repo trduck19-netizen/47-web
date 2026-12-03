@@ -169,6 +169,9 @@ import * as adminScamRiskBackfillApi from './api/admin/scam-risk/backfill';
 import * as adminScamRiskLogsApi from './api/admin/scam-risk/logs';
 import * as adminScamRiskSyncQueueApi from './api/admin/scam-risk/sync-queue';
 import * as marketplaceShopRiskApi from './api/marketplace/shop-risk';
+import * as sellerScamRiskIndexApi from './api/seller/scam-risk/index';
+import * as sellerScamRiskRefreshApi from './api/seller/scam-risk/refresh';
+import * as sellerScamRiskAppealApi from './api/seller/scam-risk/appeal';
 import * as adminMessagesAiDraftApi from './api/admin/messages/[id]/ai-draft';
 import * as adminSellerConfigApi from './api/admin/seller-config';
 
@@ -2816,6 +2819,24 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       if (pathname === '/api/marketplace/shop-risk') {
         if (method === 'OPTIONS') return await marketplaceShopRiskApi.onRequestOptions(context as any);
         if (method === 'GET') return await marketplaceShopRiskApi.onRequestGet(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/seller/scam-risk') {
+        if (method === 'OPTIONS') return await sellerScamRiskIndexApi.onRequestOptions(context as any);
+        if (method === 'GET') return await sellerScamRiskIndexApi.onRequestGet(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/seller/scam-risk/refresh') {
+        if (method === 'OPTIONS') return await sellerScamRiskRefreshApi.onRequestOptions(context as any);
+        if (method === 'POST') return await sellerScamRiskRefreshApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/seller/scam-risk/appeal') {
+        if (method === 'OPTIONS') return await sellerScamRiskAppealApi.onRequestOptions(context as any);
+        if (method === 'POST') return await sellerScamRiskAppealApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
 

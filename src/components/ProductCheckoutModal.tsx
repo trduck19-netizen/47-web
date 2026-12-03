@@ -779,9 +779,15 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     };
   }, []);
 
-  const isSellerProduct = Boolean((liveProduct as any)?.seller_id || (product as any)?.seller_id);
+  const sellerIdForLookup = String(
+    (liveProduct as any)?.seller_id ||
+      (product as any)?.seller_id ||
+      (liveProduct as any)?.sellerId ||
+      (product as any)?.sellerId ||
+      ''
+  ).trim();
+  const isSellerProduct = Boolean(sellerIdForLookup && sellerIdForLookup !== 'admin_store');
   const sellerSlugForLookup = String((liveProduct as any)?.seller_slug || (product as any)?.seller_slug || '').trim();
-  const sellerIdForLookup = String((liveProduct as any)?.seller_id || (product as any)?.seller_id || '').trim();
   const explicitMomoAvail = (liveProduct as any)?.seller_momo_available ?? (product as any)?.seller_momo_available;
   const sellerQrEligible = isSellerProduct
     ? Boolean((liveProduct as any)?.seller_qr_available ?? (product as any)?.seller_qr_available)
@@ -794,6 +800,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   const isMomoBelowMin = !isPriceValid || momoPayableAmount < 1000;
   const [verifyingSellerQr, setVerifyingSellerQr] = useState<boolean>(false);
   const [shopRisk, setShopRisk] = useState<ClientShopRiskSummary | null>(null);
+  const [isRiskChecking, setIsRiskChecking] = useState<boolean>(false);
   const [riskAckChecked, setRiskAckChecked] = useState<boolean>(false);
 
   const isRiskBlocked = Boolean(
@@ -802,24 +809,35 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   const isRiskHighUnacked = Boolean(
     isSellerProduct && shopRisk && shopRisk.risk_tier === 'HIGH' && !riskAckChecked
   );
-  const isRiskGateClosed = isRiskBlocked || isRiskHighUnacked;
+  const isRiskGateClosed = isRiskChecking || isRiskBlocked || isRiskHighUnacked;
 
   useEffect(() => {
     setRiskAckChecked(false);
     if (!isSellerProduct || !sellerIdForLookup) {
       setShopRisk(null);
+      setIsRiskChecking(false);
       return;
     }
     let active = true;
+    setIsRiskChecking(true);
     fetch(`/api/marketplace/shop-risk?seller_ids=${encodeURIComponent(sellerIdForLookup)}`, {
       signal: AbortSignal.timeout(8000),
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: any) => {
-        if (!active || !d?.success || !d?.risks) return;
-        setShopRisk(d.risks[sellerIdForLookup] || null);
+        if (!active) return;
+        if (d?.success && d?.risks) {
+          setShopRisk(d.risks[sellerIdForLookup] || null);
+        } else {
+          setShopRisk(null);
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setShopRisk(null);
+      })
+      .finally(() => {
+        if (active) setIsRiskChecking(false);
+      });
     return () => {
       active = false;
     };
@@ -2600,13 +2618,12 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
               </button>
 
               {/* Shop Risk Warning / Blocking Banner */}
-              {isSellerProduct && shopRisk && (
+              {isSellerProduct && shopRisk && shopRisk.risk_tier !== 'SAFE' && (
                 <ShopRiskBanner
                   risk={shopRisk}
                   shopName={(liveProduct as any)?.seller_name || (product as any)?.seller_name}
                   checked={riskAckChecked}
                   onToggleChecked={setRiskAckChecked}
-                  showSafeBadge
                 />
               )}
 
@@ -3372,7 +3389,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
               <button
                 type="button"
                 onClick={!isBalanceEnough ? handleOpenTopup : handlePayWithWallet}
-                disabled={isProcessing || maxStock <= 0 || !isPriceValid || isRiskBlocked || (isBalanceEnough && isRiskHighUnacked)}
+                disabled={isProcessing || maxStock <= 0 || !isPriceValid || isRiskChecking || isRiskBlocked || (isBalanceEnough && isRiskHighUnacked)}
                 className={`w-full min-h-[48px] py-3.5 rounded-xl font-display font-bold text-sm transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 ${
                   !isBalanceEnough
                     ? 'bg-gradient-to-r from-amber-500 via-amber-600 to-orange-500 hover:opacity-95 text-slate-950 font-black shadow-sm'

@@ -1005,7 +1005,6 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
               risk={store.risk_summary}
               shopName={store.name}
               compact
-              showSafeBadge={false}
             />
           )}
           {store.pinned_notice && (
@@ -2088,13 +2087,12 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                       </div>
                     </div>
 
-                    {store.risk_summary && (
+                    {store.risk_summary && store.risk_summary.risk_tier !== 'SAFE' && (
                       <ShopRiskBanner
                         risk={store.risk_summary}
                         shopName={store.name}
                         checked={riskAckChecked}
                         onToggleChecked={setRiskAckChecked}
-                        showSafeBadge
                       />
                     )}
 

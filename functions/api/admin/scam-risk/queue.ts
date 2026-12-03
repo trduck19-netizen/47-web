@@ -40,19 +40,24 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const limit = Math.min(Math.max(Number(url.searchParams.get('limit') || 100), 1), 200);
 
     const queueSql =
-      statusFilter !== 'ALL' && ['PENDING', 'CLEARED', 'CONFIRMED', 'BLOCKED'].includes(statusFilter)
+      statusFilter !== 'ALL' && ['PENDING', 'APPEALED', 'CLEARED', 'CONFIRMED', 'BLOCKED'].includes(statusFilter)
         ? `
           SELECT q.*, s.name as seller_name, s.slug as seller_slug, s.status as seller_status,
                  COALESCE(s.fraud_banned, 0) as fraud_banned,
                  sra.risk_score as current_risk_score, sra.risk_tier as current_risk_tier,
                  COALESCE(sra.internal_ban_flag, 0) as current_internal_ban_flag,
                  sra.hard_block_reason as current_hard_block_reason,
-                 sra.matched_signals_json as current_matched_signals_json
+                 sra.matched_signals_json as current_matched_signals_json,
+                 apl.id as appeal_id, apl.status as appeal_status, apl.reason as appeal_reason,
+                 apl.evidence_url as appeal_evidence_url, apl.sla_deadline_at as appeal_sla_deadline_at,
+                 apl.created_at as appeal_created_at
           FROM risk_review_queue q
           LEFT JOIN sellers s ON q.seller_id = s.id
           LEFT JOIN shop_risk_assessments sra ON q.seller_id = sra.seller_id
+          LEFT JOIN shop_risk_appeals apl ON apl.seller_id = q.seller_id
+            AND apl.id = (SELECT a2.id FROM shop_risk_appeals a2 WHERE a2.seller_id = q.seller_id ORDER BY datetime(a2.created_at) DESC LIMIT 1)
           WHERE q.status = ?
-          ORDER BY CASE WHEN q.status = 'PENDING' THEN 0 ELSE 1 END, q.created_at DESC
+          ORDER BY CASE WHEN q.status = 'APPEALED' THEN 0 WHEN q.status = 'PENDING' THEN 1 ELSE 2 END, q.created_at DESC
           LIMIT ?
         `
         : `
@@ -61,16 +66,21 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                  sra.risk_score as current_risk_score, sra.risk_tier as current_risk_tier,
                  COALESCE(sra.internal_ban_flag, 0) as current_internal_ban_flag,
                  sra.hard_block_reason as current_hard_block_reason,
-                 sra.matched_signals_json as current_matched_signals_json
+                 sra.matched_signals_json as current_matched_signals_json,
+                 apl.id as appeal_id, apl.status as appeal_status, apl.reason as appeal_reason,
+                 apl.evidence_url as appeal_evidence_url, apl.sla_deadline_at as appeal_sla_deadline_at,
+                 apl.created_at as appeal_created_at
           FROM risk_review_queue q
           LEFT JOIN sellers s ON q.seller_id = s.id
           LEFT JOIN shop_risk_assessments sra ON q.seller_id = sra.seller_id
-          ORDER BY CASE WHEN q.status = 'PENDING' THEN 0 ELSE 1 END, q.created_at DESC
+          LEFT JOIN shop_risk_appeals apl ON apl.seller_id = q.seller_id
+            AND apl.id = (SELECT a2.id FROM shop_risk_appeals a2 WHERE a2.seller_id = q.seller_id ORDER BY datetime(a2.created_at) DESC LIMIT 1)
+          ORDER BY CASE WHEN q.status = 'APPEALED' THEN 0 WHEN q.status = 'PENDING' THEN 1 ELSE 2 END, q.created_at DESC
           LIMIT ?
         `;
 
     const queuePromise =
-      statusFilter !== 'ALL' && ['PENDING', 'CLEARED', 'CONFIRMED', 'BLOCKED'].includes(statusFilter)
+      statusFilter !== 'ALL' && ['PENDING', 'APPEALED', 'CLEARED', 'CONFIRMED', 'BLOCKED'].includes(statusFilter)
         ? env.DB.prepare(queueSql).bind(statusFilter, limit).all<any>()
         : env.DB.prepare(queueSql).bind(limit).all<any>();
 
@@ -136,9 +146,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const action = String(body?.action || '').trim().toUpperCase();
     const note = body?.note !== undefined ? String(body.note) : undefined;
 
-    if (!queueId || !['CLEARED', 'CONFIRMED', 'BLOCKED'].includes(action)) {
+    if (!queueId || !['CLEARED', 'CONFIRMED', 'BLOCKED', 'APPEAL_APPROVE', 'APPEAL_REJECT'].includes(action)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu queue_id hoặc action không hợp lệ (CLEARED | CONFIRMED | BLOCKED).' }),
+        JSON.stringify({ success: false, error: 'Thiếu queue_id hoặc action không hợp lệ (CLEARED | CONFIRMED | BLOCKED | APPEAL_APPROVE | APPEAL_REJECT).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -146,7 +156,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const res = await resolveReviewQueueItem({
       db: env.DB,
       queueId,
-      action: action as 'CLEARED' | 'CONFIRMED' | 'BLOCKED',
+      action: action as 'CLEARED' | 'CONFIRMED' | 'BLOCKED' | 'APPEAL_APPROVE' | 'APPEAL_REJECT',
       note,
       adminId: auth.adminId || null,
       adminName: auth.adminName || 'Admin',

@@ -140,6 +140,14 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [disputeReplacementCode, setDisputeReplacementCode] = useState<string>('');
   const [isSubmittingDisputeResp, setIsSubmittingDisputeResp] = useState<boolean>(false);
 
+  // Store Scam Risk Status, 1/24h Self-Refresh & Appeal (§6 Đợt 2)
+  const [sellerRiskSummary, setSellerRiskSummary] = useState<any>(null);
+  const [loadingSellerRisk, setLoadingSellerRisk] = useState<boolean>(false);
+  const [refreshingSellerRisk, setRefreshingSellerRisk] = useState<boolean>(false);
+  const [appealReason, setAppealReason] = useState<string>('');
+  const [appealEvidenceUrl, setAppealEvidenceUrl] = useState<string>('');
+  const [submittingAppeal, setSubmittingAppeal] = useState<boolean>(false);
+
   // Finance & Withdraw State (Giai đoạn 2)
   const [financeData, setFinanceData] = useState<any>(null);
   const [loadingFinance, setLoadingFinance] = useState<boolean>(false);
@@ -250,6 +258,86 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     };
   }, [getAuthToken]);
 
+  const fetchSellerRiskSummary = async () => {
+    setLoadingSellerRisk(true);
+    try {
+      const res = await fetch('/api/seller/scam-risk', { headers: getHeaders(), cache: 'no-store' });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        setSellerRiskSummary(data);
+      }
+    } catch {
+    } finally {
+      setLoadingSellerRisk(false);
+    }
+  };
+
+  const handleRefreshSellerRisk = async () => {
+    setRefreshingSellerRisk(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      const res = await fetch('/api/seller/scam-risk/refresh', {
+        method: 'POST',
+        headers: getHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setErrorMsg(data?.error || t('scamRisk.errorGeneric'));
+        return;
+      }
+      setSellerRiskSummary(data);
+      setSuccessMsg(
+        t('scamRisk.sellerRiskRefreshSuccess', {
+          tier: String(data.risk_tier || 'SAFE'),
+          score: String(data.risk_score ?? 0),
+        })
+      );
+    } catch {
+      setErrorMsg(t('scamRisk.errorGeneric'));
+    } finally {
+      setRefreshingSellerRisk(false);
+    }
+  };
+
+  const handleSubmitSellerAppeal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (appealReason.trim().length < 10) {
+      setErrorMsg(t('scamRisk.sellerRiskAppealReasonLabel'));
+      return;
+    }
+    setSubmittingAppeal(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      const res = await fetch('/api/seller/scam-risk/appeal', {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          reason: appealReason.trim(),
+          evidence_url: appealEvidenceUrl.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setErrorMsg(data?.error || t('scamRisk.errorGeneric'));
+        return;
+      }
+      if (data.summary) setSellerRiskSummary(data.summary);
+      setAppealReason('');
+      setAppealEvidenceUrl('');
+      setSuccessMsg(
+        t('scamRisk.sellerRiskAppealSuccess', {
+          deadline: data.sla_deadline_at ? new Date(data.sla_deadline_at).toLocaleString() : 'SLA 3d',
+        })
+      );
+    } catch {
+      setErrorMsg(t('scamRisk.errorGeneric'));
+    } finally {
+      setSubmittingAppeal(false);
+    }
+  };
+
   // Fetch Seller Info
   const fetchSellerInfo = async (silent: boolean = false) => {
     if (!silent) {
@@ -273,6 +361,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           setStats(data.stats);
           setSepaySummary(data.sepay_summary || null);
           fetchDisputes();
+          void fetchSellerRiskSummary();
         } else {
           setSellerData(null);
           setSubRole('OWNER');
@@ -307,6 +396,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       setProducts([]);
       setOrders([]);
       setSepaySummary(null);
+      setSellerRiskSummary(null);
       setLoading(false);
       return;
     }
@@ -314,6 +404,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       bootstrappedRef.current = false;
       if (sellerData) {
         fetchDisputes();
+        void fetchSellerRiskSummary();
       }
       return;
     }
@@ -321,6 +412,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     setProducts([]);
     setOrders([]);
     setSepaySummary(null);
+    setSellerRiskSummary(null);
     fetchSellerInfo(false);
   }, [currentUserId]);
 
@@ -1654,6 +1746,105 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Store Safety & Scam Risk Panel (Refresh 1/24h & Appeal SLA 3d) */}
+          <div
+            data-testid="seller-scam-risk-panel"
+            className="p-4 sm:p-5 rounded-2xl bg-card border border-border shadow-xs space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-foreground flex items-center gap-2 flex-wrap">
+                  <ShieldAlert className="w-4 h-4 text-primary shrink-0" />
+                  <span>{t('scamRisk.sellerRiskTitle')}</span>
+                  {sellerRiskSummary && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${
+                        sellerRiskSummary.risk_tier === 'BLOCKED'
+                          ? 'bg-rose-500/15 text-rose-500 border-rose-500/30'
+                          : sellerRiskSummary.risk_tier === 'HIGH'
+                            ? 'bg-orange-500/15 text-orange-500 border-orange-500/30'
+                            : sellerRiskSummary.risk_tier === 'CAUTION'
+                              ? 'bg-amber-500/15 text-amber-500 border-amber-500/30'
+                              : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                      }`}
+                    >
+                      {sellerRiskSummary.risk_tier} · {sellerRiskSummary.risk_tier === 'BLOCKED' ? 100 : `${sellerRiskSummary.risk_score}/99`}
+                    </span>
+                  )}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {t('scamRisk.sellerRiskSubtitle')}
+                </p>
+              </div>
+              {subRole === 'OWNER' && (
+                <button
+                  type="button"
+                  data-testid="seller-risk-refresh-btn"
+                  disabled={loadingSellerRisk || refreshingSellerRisk || (sellerRiskSummary && !sellerRiskSummary.can_refresh_now)}
+                  onClick={() => void handleRefreshSellerRisk()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary/40 bg-primary/10 hover:bg-primary/15 text-primary text-xs font-bold transition disabled:opacity-50 cursor-pointer shrink-0"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${refreshingSellerRisk ? 'animate-spin' : ''}`} />
+                  <span>
+                    {refreshingSellerRisk
+                      ? t('scamRisk.sellerRiskRefreshing')
+                      : sellerRiskSummary && !sellerRiskSummary.can_refresh_now && sellerRiskSummary.next_refresh_at
+                        ? t('scamRisk.sellerRiskRefreshCooldown', { time: new Date(sellerRiskSummary.next_refresh_at).toLocaleString() })
+                        : t('scamRisk.sellerRiskRefreshBtn')}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {sellerRiskSummary && (
+              <div className="text-xs text-muted-foreground">
+                {sellerRiskSummary.signal_count > 0
+                  ? t('scamRisk.sellerRiskSignalsNote', { count: String(sellerRiskSummary.signal_count) })
+                  : t('scamRisk.sellerRiskCleanNote')}
+              </div>
+            )}
+
+            {sellerRiskSummary?.latest_appeal && (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 font-semibold">
+                {t('scamRisk.sellerRiskAppealStatusBanner', {
+                  status: String(sellerRiskSummary.latest_appeal.status || 'APPEALED'),
+                  deadline: sellerRiskSummary.latest_appeal.sla_deadline_at
+                    ? new Date(sellerRiskSummary.latest_appeal.sla_deadline_at).toLocaleString()
+                    : '—',
+                })}
+              </div>
+            )}
+
+            {subRole === 'OWNER' && sellerRiskSummary?.can_appeal && (
+              <form onSubmit={(e) => void handleSubmitSellerAppeal(e)} className="pt-2 border-t border-border space-y-2.5">
+                <div className="text-xs font-bold text-foreground">{t('scamRisk.sellerRiskAppealTitle')}</div>
+                <textarea
+                  rows={2}
+                  value={appealReason}
+                  onChange={(e) => setAppealReason(e.target.value)}
+                  placeholder={t('scamRisk.sellerRiskAppealReasonPlaceholder')}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
+                />
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="url"
+                    value={appealEvidenceUrl}
+                    onChange={(e) => setAppealEvidenceUrl(e.target.value)}
+                    placeholder={t('scamRisk.sellerRiskAppealEvidenceLabel')}
+                    className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
+                  />
+                  <button
+                    type="submit"
+                    disabled={submittingAppeal || appealReason.trim().length < 10}
+                    className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-neutral-950 text-xs font-extrabold disabled:opacity-50 cursor-pointer shrink-0"
+                  >
+                    {submittingAppeal ? t('scamRisk.sellerRiskAppealSubmitting') : t('scamRisk.sellerRiskAppealSubmitBtn')}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
 
           {/* Warnings & Alerts */}

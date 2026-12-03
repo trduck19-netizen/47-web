@@ -93,6 +93,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string>('');
   const [shopRisks, setShopRisks] = useState<Record<string, ClientShopRiskSummary>>({});
+  const [isLoadingRisks, setIsLoadingRisks] = useState<boolean>(false);
   const [riskAckBySeller, setRiskAckBySeller] = useState<Record<string, boolean>>({});
   const [activeParentOrder, setActiveParentOrder] = useState<any | null>(null);
   const [activeChildOrders, setActiveChildOrders] = useState<any[]>([]);
@@ -324,6 +325,15 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     syncCartState();
   };
 
+  const handleRemoveStoreItems = (sellerId: string) => {
+    const grp = groupedStores.find((g) => g.sellerId === sellerId);
+    if (!grp) return;
+    for (const item of grp.items) {
+      cartService.removeFromCart(item.productId, item.variantId);
+    }
+    syncCartState();
+  };
+
   const handleClearCart = () => {
     if (window.confirm(t('cart.clearAllConfirm'))) {
       cartService.clearCart();
@@ -352,11 +362,76 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     return h;
   };
 
+  const groupedSellerKey = useMemo(
+    () => groupedStores.map((g) => g.sellerId).filter((s) => s && s !== 'unknown').sort().join(','),
+    [groupedStores]
+  );
+
+  useEffect(() => {
+    if (!isOpen || !groupedSellerKey) {
+      if (!groupedSellerKey) setShopRisks({});
+      setIsLoadingRisks(false);
+      return;
+    }
+    let active = true;
+    setIsLoadingRisks(true);
+    fetch(`/api/marketplace/shop-risk?seller_ids=${encodeURIComponent(groupedSellerKey)}`, {
+      signal: AbortSignal.timeout(8000),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: any) => {
+        if (!active || !d?.success || !d?.risks) return;
+        setShopRisks(d.risks);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setIsLoadingRisks(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, groupedSellerKey]);
+
+  const blockedSellerIdSet = useMemo(() => {
+    const s = new Set<string>();
+    for (const st of groupedStores) {
+      const r = shopRisks[st.sellerId];
+      if (r && (r.hard_blocked || r.risk_tier === 'BLOCKED')) {
+        s.add(st.sellerId);
+      }
+    }
+    return s;
+  }, [groupedStores, shopRisks]);
+
+  const eligibleStores = useMemo(
+    () => groupedStores.filter((st) => !blockedSellerIdSet.has(st.sellerId)),
+    [groupedStores, blockedSellerIdSet]
+  );
+
+  const eligibleItems = useMemo(
+    () => cartItems.filter((item) => !blockedSellerIdSet.has(item.sellerId || 'unknown')),
+    [cartItems, blockedSellerIdSet]
+  );
+
+  const eligibleItemCount = useMemo(
+    () => eligibleItems.reduce((sum, item) => sum + Math.max(1, Number(item.quantity) || 1), 0),
+    [eligibleItems]
+  );
+
+  const eligibleTotalCore = useMemo(
+    () =>
+      eligibleItems.reduce(
+        (sum, item) => sum + (Number(item.priceCore) || 0) * Math.max(1, Number(item.quantity) || 1),
+        0
+      ),
+    [eligibleItems]
+  );
+
   const voucherSummary = useMemo(() => {
     const shopDiscountBySeller: Record<string, number> = {};
     let totalShopDiscount = 0;
 
-    for (const store of groupedStores) {
+    for (const store of eligibleStores) {
       const codeUpper = String(selectedShopVouchers[store.sellerId] || '').toUpperCase().trim();
       if (!codeUpper) continue;
       const list = shopVouchersBySeller[store.sellerId] || [];
@@ -380,80 +455,48 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
     let platformDiscount = 0;
     const platUpper = selectedPlatformCode.trim().toUpperCase();
-    const hasAnyShopCode = Object.values(selectedShopVouchers).some((v) => String(v || '').trim().length > 0);
+    const hasAnyShopCode = eligibleStores.some((st) => String(selectedShopVouchers[st.sellerId] || '').trim().length > 0);
     if (checkoutChannel === 'CORE' && platUpper && (!hasAnyShopCode || allowPlatformShopStacking)) {
       const matchedPlat = platformVouchersList.find((v) => v.code.toUpperCase() === platUpper);
-      if (matchedPlat && totalCore >= Number(matchedPlat.minOrderValue || 0)) {
+      if (matchedPlat && eligibleTotalCore >= Number(matchedPlat.minOrderValue || 0)) {
         let pd = 0;
         if (matchedPlat.discountType === 'percent') {
-          pd = Math.round((totalCore * Number(matchedPlat.discountValue || 0)) / 100);
+          pd = Math.round((eligibleTotalCore * Number(matchedPlat.discountValue || 0)) / 100);
           if (matchedPlat.maxDiscount && matchedPlat.maxDiscount > 0) pd = Math.min(pd, matchedPlat.maxDiscount);
         } else {
           pd = Number(matchedPlat.discountValue || 0);
         }
-        const remainingAfterShop = Math.max(1, totalCore - totalShopDiscount);
+        const remainingAfterShop = Math.max(1, eligibleTotalCore - totalShopDiscount);
         platformDiscount = Math.max(0, Math.min(pd, Math.max(0, remainingAfterShop - 1)));
       }
     }
 
-    const netTotal = cartItems.length > 0 ? Math.max(1, totalCore - totalShopDiscount - platformDiscount) : 0;
+    const netTotal = eligibleItems.length > 0 ? Math.max(1, eligibleTotalCore - totalShopDiscount - platformDiscount) : 0;
     return { shopDiscountBySeller, totalShopDiscount, platformDiscount, netTotal };
   }, [
-    groupedStores,
+    eligibleStores,
     selectedShopVouchers,
     shopVouchersBySeller,
     checkoutChannel,
     selectedPlatformCode,
     allowPlatformShopStacking,
     platformVouchersList,
-    totalCore,
-    cartItems.length,
+    eligibleTotalCore,
+    eligibleItems.length,
   ]);
 
-  const groupedSellerKey = useMemo(
-    () => groupedStores.map((g) => g.sellerId).filter((s) => s && s !== 'unknown').sort().join(','),
-    [groupedStores]
-  );
-
-  useEffect(() => {
-    if (!isOpen || !groupedSellerKey) {
-      if (!groupedSellerKey) setShopRisks({});
-      return;
-    }
-    let active = true;
-    fetch(`/api/marketplace/shop-risk?seller_ids=${encodeURIComponent(groupedSellerKey)}`, {
-      signal: AbortSignal.timeout(8000),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: any) => {
-        if (!active || !d?.success || !d?.risks) return;
-        setShopRisks(d.risks);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [isOpen, groupedSellerKey]);
-
-  const hasBlockedShopInCart = useMemo(
-    () =>
-      groupedStores.some((st) => {
-        const r = shopRisks[st.sellerId];
-        return Boolean(r && (r.hard_blocked || r.risk_tier === 'BLOCKED'));
-      }),
-    [groupedStores, shopRisks]
-  );
+  const hasBlockedShopInCart = blockedSellerIdSet.size > 0;
 
   const hasUnackedHighShopInCart = useMemo(
     () =>
-      groupedStores.some((st) => {
+      eligibleStores.some((st) => {
         const r = shopRisks[st.sellerId];
         return Boolean(r && r.risk_tier === 'HIGH' && !riskAckBySeller[st.sellerId]);
       }),
-    [groupedStores, shopRisks, riskAckBySeller]
+    [eligibleStores, shopRisks, riskAckBySeller]
   );
 
-  // 1. Submit Multi-Order to create parent + child orders
+  // 1. Submit Multi-Order to create parent + child orders (strictly excluding BLOCKED shops)
   const handleCreateOrder = async () => {
     if (!currentUser) {
       onOpenLogin();
@@ -461,8 +504,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     }
 
     if (cartItems.length === 0) return;
-    if (hasBlockedShopInCart) {
-      setCheckoutError(t('shopRisk.cartBlockedNotice'));
+    if (eligibleItems.length === 0) {
+      setCheckoutError(t('cart.noEligibleItemsLeft'));
       return;
     }
     if (hasUnackedHighShopInCart) {
@@ -477,12 +520,12 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     const timeoutId = setTimeout(() => controller.abort(), 15000);
 
     try {
-      const itemsPayload = cartItems.map((i) => ({
+      const itemsPayload = eligibleItems.map((i) => ({
         product_id: i.productId,
         quantity: Math.max(1, Number(i.quantity) || 1),
       }));
       const shopVouchersPayload: Record<string, string> = {};
-      for (const store of groupedStores) {
+      for (const store of eligibleStores) {
         const c = String(selectedShopVouchers[store.sellerId] || '').toUpperCase().trim();
         if (c) shopVouchersPayload[store.sellerId] = c;
       }
@@ -498,7 +541,9 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
               ? selectedPlatformCode.trim().toUpperCase()
               : undefined,
           payment_preference: checkoutChannel,
-          risk_acknowledged_seller_ids: Object.keys(riskAckBySeller).filter((sid) => riskAckBySeller[sid]),
+          risk_acknowledged_seller_ids: Object.keys(riskAckBySeller).filter(
+            (sid) => riskAckBySeller[sid] && !blockedSellerIdSet.has(sid)
+          ),
         }),
         signal: controller.signal,
       });
@@ -528,8 +573,11 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       setMomoSessions({});
       setPaymentMode(checkoutChannel === 'QR' && hasAnyQrGroup ? 'QR' : 'CORE');
       setSecondsLeft(data.parent_order.seconds_left || 900);
-      // Clear cart once order is confirmed
-      cartService.clearCart();
+      // Remove only checked-out eligible items (keeping any excluded blocked items unless user deletes them)
+      for (const item of eligibleItems) {
+        cartService.removeFromCart(item.productId, item.variantId);
+      }
+      syncCartState();
     } catch (err: any) {
       if (err?.name === 'AbortError') {
         setCheckoutError(t('cart.errors.createOrderTimeout'));
@@ -1380,19 +1428,33 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                   )}
 
                   {/* Grouped by Seller (Shopee Mall Store Card Style) */}
-                  {groupedStores.map((store) => (
+                  {groupedStores.map((store) => {
+                    const storeRisk = shopRisks[store.sellerId];
+                    const isStoreBlocked = blockedSellerIdSet.has(store.sellerId);
+                    return (
                     <div
                       key={store.sellerId}
-                      className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs"
+                      data-testid={`cart-store-card-${store.sellerId}`}
+                      data-store-blocked={isStoreBlocked ? 'true' : 'false'}
+                      className={`rounded-xl bg-white dark:bg-slate-900 border overflow-hidden shadow-xs ${
+                        isStoreBlocked
+                          ? 'border-rose-300 dark:border-rose-500/40 bg-rose-50/20 dark:bg-rose-950/15'
+                          : 'border-slate-200 dark:border-slate-800'
+                      }`}
                     >
                       {/* Store Header */}
-                      <div className="px-3.5 py-2.5 bg-slate-50/90 dark:bg-slate-800/70 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
+                      <div className="px-3.5 py-2.5 bg-slate-50/90 dark:bg-slate-800/70 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="bg-[#d0011b] text-white text-[9px] font-bold px-1.5 py-0.5 rounded-xs shrink-0 leading-none">
                             {t('shopeePhysical.mallBadge')}
                           </span>
                           <Store className="w-3.5 h-3.5 text-[#ee4d2d] shrink-0" aria-hidden="true" />
                           <span className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">{store.sellerName}</span>
+                          {isStoreBlocked && (
+                            <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-bold shrink-0">
+                              {t('cart.excludedFromCheckoutBadge')}
+                            </span>
+                          )}
                           {store.sellerSlug && onNavigateStore && (
                             <button
                               type="button"
@@ -1407,28 +1469,40 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                           )}
                         </div>
 
-                        <span className="text-xs font-bold text-[#ee4d2d] shrink-0">
-                          {store.subtotal.toLocaleString()} Core
-                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {isStoreBlocked && (
+                            <button
+                              type="button"
+                              data-testid={`remove-blocked-shop-${store.sellerId}`}
+                              onClick={() => handleRemoveStoreItems(store.sellerId)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" aria-hidden="true" />
+                              <span>{t('cart.removeBlockedShopBtn')}</span>
+                            </button>
+                          )}
+                          <span className={`text-xs font-bold shrink-0 ${isStoreBlocked ? 'text-slate-400 line-through' : 'text-[#ee4d2d]'}`}>
+                            {store.subtotal.toLocaleString()} Core
+                          </span>
+                        </div>
                       </div>
 
-                      {shopRisks[store.sellerId] && shopRisks[store.sellerId].risk_tier !== 'SAFE' && (
+                      {storeRisk && storeRisk.risk_tier !== 'SAFE' && (
                         <div className="px-3 pt-2.5">
                           <ShopRiskBanner
-                            risk={shopRisks[store.sellerId]}
+                            risk={storeRisk}
                             shopName={store.sellerName}
                             checked={Boolean(riskAckBySeller[store.sellerId])}
                             onToggleChecked={(checked) =>
                               setRiskAckBySeller((prev) => ({ ...prev, [store.sellerId]: checked }))
                             }
                             compact
-                            showSafeBadge={false}
                           />
                         </div>
                       )}
 
                       {/* Items List */}
-                      <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                      <div className={`divide-y divide-slate-100 dark:divide-slate-800 ${isStoreBlocked ? 'opacity-55' : ''}`}>
                         {store.items.map((item) => {
                           const cleanCover = sanitizeImageUrl(item.coverUrl);
                           const safeItemImg = cleanCover && !cleanCover.includes('test-game.webp')
@@ -1494,12 +1568,13 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                 <div className="inline-flex items-center border border-slate-300 dark:border-slate-700 rounded-md overflow-hidden bg-white dark:bg-slate-800">
                                   <button
                                     type="button"
+                                    disabled={isStoreBlocked}
                                     onClick={() => {
                                       const newQty = (item.quantity || 1) - 1;
                                       cartService.updateQuantity(item.productId, newQty, item.variantId);
                                       syncCartState();
                                     }}
-                                    className="w-6 h-6 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
+                                    className="w-6 h-6 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                     title={t('checkoutModal.decreaseQtyAria')}
                                     aria-label={t('checkoutModal.decreaseQtyAria')}
                                   >
@@ -1510,12 +1585,13 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                   </span>
                                   <button
                                     type="button"
+                                    disabled={isStoreBlocked}
                                     onClick={() => {
                                       const newQty = (item.quantity || 1) + 1;
                                       cartService.updateQuantity(item.productId, newQty, item.variantId);
                                       syncCartState();
                                     }}
-                                    className="w-6 h-6 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
+                                    className="w-6 h-6 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                     title={t('checkoutModal.increaseQtyAria')}
                                     aria-label={t('checkoutModal.increaseQtyAria')}
                                   >
@@ -1539,7 +1615,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                       </div>
 
                       {/* Gợi Ý Mua Kèm Hàng Số Cùng Gian Hàng (Cross-sell) */}
-                      {crossSellMap[store.sellerId] && crossSellMap[store.sellerId].length > 0 && (
+                      {!isStoreBlocked && crossSellMap[store.sellerId] && crossSellMap[store.sellerId].length > 0 && (
                         <div className="p-3 bg-orange-50/50 dark:bg-slate-800/40 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
                           <div className="text-[11px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                             <span aria-hidden="true">✨</span>
@@ -1566,6 +1642,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                       )}
 
                       {/* Shop-Specific Voucher Picker inside Store Group */}
+                      {!isStoreBlocked && (
                       <div className="p-3 bg-indigo-50/40 dark:bg-indigo-950/20 border-t border-slate-200/80 dark:border-slate-800 space-y-1.5 text-[11px]">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
@@ -1630,8 +1707,10 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                           )}
                         </div>
                       </div>
+                      )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </>
@@ -1749,8 +1828,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
             <div className="space-y-1 text-xs">
               <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-                <span>{t('cart.grossSubtotalLabel', { count: totalItemCount })}</span>
-                <span className="font-mono font-semibold">{totalCore.toLocaleString()} Core</span>
+                <span>{t('cart.grossSubtotalLabel', { count: eligibleItemCount })}</span>
+                <span className="font-mono font-semibold">{eligibleTotalCore.toLocaleString()} Core</span>
               </div>
               {voucherSummary.totalShopDiscount > 0 && (
                 <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
@@ -1786,15 +1865,26 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
               </div>
             )}
 
-            {(hasBlockedShopInCart || hasUnackedHighShopInCart) && (
-              <div className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                {hasBlockedShopInCart ? t('shopRisk.cartBlockedNotice') : t('shopRisk.highAckRequiredHint')}
+            {hasBlockedShopInCart && (
+              <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 space-y-0.5">
+                <div>{t('shopRisk.cartBlockedNotice')}</div>
+                <div>
+                  {eligibleItemCount > 0
+                    ? t('cart.checkoutEligibleOnlyHint', { count: eligibleItemCount })
+                    : t('cart.noEligibleItemsLeft')}
+                </div>
+              </div>
+            )}
+
+            {hasUnackedHighShopInCart && eligibleItemCount > 0 && (
+              <div className="text-[11px] font-semibold text-orange-600 dark:text-orange-400">
+                {t('shopRisk.highAckRequiredHint')}
               </div>
             )}
 
             <button
               type="button"
-              disabled={isSubmitting || isSyncingCart || hasBlockedShopInCart || hasUnackedHighShopInCart}
+              disabled={isSubmitting || isSyncingCart || isLoadingRisks || eligibleItemCount === 0 || hasUnackedHighShopInCart}
               onClick={handleCreateOrder}
               className="w-full py-3 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white text-xs sm:text-sm font-bold shadow-md shadow-orange-500/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >

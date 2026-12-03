@@ -380,10 +380,15 @@ function createMockDb(seed?: Partial<MockState>) {
           delivery_type, low_stock_threshold, resolvedProductType, parsedStockQty,
           parsedWeight, cleanWarehouse,
           billing_mode, billing_interval_hours, billing_unit_price_core, billing_deposit_core, billing_grace_minutes,
-          newStatus, nowIso, productId,
+          newStatus,
         ] = args;
+        const nowIso = args[args.length - 2];
+        const productId = args[args.length - 1];
         const p = state.products.get(productId);
         if (!p) return { rows: [], changes: 0 };
+        if (sql.includes('reject_reason = ?')) {
+          p.reject_reason = args[31];
+        }
         if (name !== null) p.name = name;
         p.industry_id = nextIndustryId;
         p.category_name = nextCategoryName;

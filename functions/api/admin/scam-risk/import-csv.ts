@@ -39,6 +39,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const reqUrl = new URL(request.url);
     let autoQueue = reqUrl.searchParams.get('auto_queue') !== '0';
+    let fullSnapshotSync = reqUrl.searchParams.get('full_snapshot_sync') === '1';
     let csvText = '';
     const contentType = request.headers.get('content-type') || '';
     if (contentType.includes('multipart/form-data')) {
@@ -53,12 +54,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       if (String(form.get('auto_queue') || '') === '0' || String(form.get('auto_queue') || '') === 'false') {
         autoQueue = false;
       }
+      if (String(form.get('full_snapshot_sync') || '') === '1' || String(form.get('full_snapshot_sync') || '') === 'true') {
+        fullSnapshotSync = true;
+      }
     } else if (contentType.includes('text/csv') || contentType.includes('text/plain')) {
       csvText = await request.text();
     } else {
       const body = (await request.json().catch(() => ({}))) as any;
       csvText = String(body?.csv_text || body?.csv || '');
       if (body?.auto_queue === false) autoQueue = false;
+      if (body?.full_snapshot_sync === true) fullSnapshotSync = true;
     }
 
     const summary = await importScamCsvBatch({
@@ -67,27 +72,39 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       csvText,
       actorId: auth.adminId || null,
       actorName: auth.adminName || 'Admin',
+      fullSnapshotSync,
     });
 
     let queueDispatch: { queued: boolean; mode: string } = { queued: false, mode: 'skipped' };
-    if (autoQueue && summary.imported + summary.updated > 0) {
-      queueDispatch = await enqueueScamRiskJob(env, {
-        type: 'RECOMPUTE_AFTER_CSV',
-        sourceKey: 'CSV_IMPORT_SYNC',
-        cursor: null,
-        limit: 50,
-        actorId: auth.adminId || null,
-        actorName: auth.adminName || 'Admin',
-      });
+    let queueBatchesDispatched = 0;
+    if (autoQueue && summary.affected_hashes.length > 0) {
+      for (let i = 0; i < summary.affected_hashes.length; i += 200) {
+        const hashChunk = summary.affected_hashes.slice(i, i + 200);
+        const dispatchRes = await enqueueScamRiskJob(env, {
+          type: 'RECOMPUTE_AFTER_CSV',
+          sourceKey: 'CSV_IMPORT_SYNC',
+          affectedHashes: hashChunk,
+          syncRunId: summary.sync_run_id,
+          actorId: auth.adminId || null,
+          actorName: auth.adminName || 'Admin',
+        });
+        if (dispatchRes.queued) {
+          queueBatchesDispatched += 1;
+          queueDispatch = dispatchRes;
+        }
+      }
     }
 
+    const { affected_hashes: _omitHashes, ...publicSummary } = summary;
     return new Response(
       JSON.stringify({
         success: true,
         pepper_salt_configured: isPepperSaltConfigured(env),
         queue_dispatched: queueDispatch.queued,
         queue_mode: queueDispatch.mode,
-        ...summary,
+        queue_batches_dispatched: queueBatchesDispatched,
+        affected_hashes_count: summary.affected_hashes.length,
+        ...publicSummary,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

@@ -840,20 +840,41 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   }, [azGroupedGames]);
 
   // Add store product to cart
-  const handleAddProductToCart = (prod: StoreProduct, e: React.MouseEvent) => {
+  const handleAddProductToCart = async (prod: StoreProduct, e: React.MouseEvent) => {
     e.stopPropagation();
     if ((prod.stock_quantity ?? 0) <= 0) {
       onShowToast(t('mall.toasts.outOfStock', { title: prod.title }), 'warning');
       return;
     }
 
+    const realSellerId = String((prod as any).seller_id || (prod as any).sellerId || '').trim();
+    if (realSellerId && realSellerId !== 'admin_store') {
+      try {
+        const res = await fetch(`/api/marketplace/shop-risk?seller_ids=${encodeURIComponent(realSellerId)}`, {
+          signal: AbortSignal.timeout(6000),
+        });
+        if (res.ok) {
+          const data: any = await res.json().catch(() => null);
+          const risk = data?.risks?.[realSellerId];
+          if (risk && (risk.hard_blocked || risk.risk_tier === 'BLOCKED')) {
+            onShowToast(t('shopRisk.blockedTitle', { shop: (prod as any).seller_name || prod.brand || shopBrand.name }), t('shopRisk.blockedGenericDesc'), 'error');
+            return;
+          }
+          if (risk && risk.risk_tier === 'HIGH' && onSelectProduct) {
+            onSelectProduct(prod);
+            return;
+          }
+        }
+      } catch {}
+    }
+
     const result = cartService.addToCart({
       productId: prod.id,
       productName: prod.title,
       priceCore: prod.current_price,
-      sellerId: 'admin_store',
-      sellerName: shopBrand.name,
-      sellerSlug: 'universal-mall',
+      sellerId: realSellerId || 'admin_store',
+      sellerName: (prod as any).seller_name || prod.brand || shopBrand.name,
+      sellerSlug: (prod as any).seller_slug || 'universal-mall',
       gameSlug: prod.game_slug,
       gameName: prod.game_name,
       coverUrl: resolveSafeCardImage(prod)

@@ -1,4 +1,5 @@
 import {
+  computePepperFingerprint,
   isPepperSaltConfigured,
   processScamRiskQueueBatch,
   runScheduledScamSync,
@@ -14,11 +15,13 @@ export default {
   async fetch(request: Request, env: ScamSyncWorkerEnv): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/health') {
+      const pepperFingerprint = await computePepperFingerprint(env);
       return new Response(
         JSON.stringify({
           ok: true,
           service: env.WORKER_SERVICE || 'scam-risk-queue-consumer',
           pepper_configured: isPepperSaltConfigured(env),
+          pepper_fingerprint: pepperFingerprint,
           queue_producer_bound: Boolean(env.SCAM_SYNC_QUEUE),
         }),
         {

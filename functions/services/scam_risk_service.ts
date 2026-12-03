@@ -82,6 +82,8 @@ export type ScamSyncQueueMessage =
       sourceKey?: string;
       cursor?: string | null;
       limit?: number;
+      affectedHashes?: string[];
+      syncRunId?: string | null;
       actorId?: string | null;
       actorName?: string | null;
       runId?: string | null;
@@ -92,15 +94,27 @@ export type ScamSyncQueueMessage =
 export class ScamRiskConfigError extends Error {
   httpStatus: number;
   code: string;
-  constructor(message: string, httpStatus = 500, code = 'SCAM_RISK_ERROR') {
+  meta?: Record<string, any>;
+  constructor(message: string, httpStatus = 500, code = 'SCAM_RISK_ERROR', meta?: Record<string, any>) {
     super(message);
     this.httpStatus = httpStatus;
     this.code = code;
+    this.meta = meta;
   }
 }
 
 export function isPepperSaltConfigured(env?: Partial<ScamRiskEnv> | null): boolean {
   return String(env?.PEPPER_SALT || '').trim().length >= 16;
+}
+
+export async function computePepperFingerprint(env?: Partial<ScamRiskEnv> | null): Promise<string | null> {
+  const salt = String(env?.PEPPER_SALT || '').trim();
+  if (salt.length < 16) return null;
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`fp_v1|${salt}`));
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, 8);
 }
 
 export function requirePepperSalt(env?: Partial<ScamRiskEnv> | null): string {
@@ -352,11 +366,64 @@ export async function ensureScamRiskTables(db: D1Database): Promise<void> {
         official_name TEXT NOT NULL
       );`,
       'CREATE INDEX IF NOT EXISTS idx_bam_bin ON bank_alias_map(bank_bin);',
+      `CREATE TABLE IF NOT EXISTS shop_risk_appeals (
+        id TEXT PRIMARY KEY,
+        seller_id TEXT NOT NULL,
+        queue_id TEXT DEFAULT NULL,
+        risk_tier_snapshot TEXT NOT NULL,
+        risk_score_snapshot INTEGER NOT NULL DEFAULT 0,
+        reason TEXT NOT NULL,
+        evidence_url TEXT DEFAULT NULL,
+        status TEXT NOT NULL DEFAULT 'APPEALED',
+        sla_deadline_at TEXT NOT NULL,
+        admin_id TEXT DEFAULT NULL,
+        admin_name TEXT DEFAULT NULL,
+        admin_note TEXT DEFAULT NULL,
+        resolved_at TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );`,
+      'CREATE INDEX IF NOT EXISTS idx_sra_appeals_seller ON shop_risk_appeals(seller_id, created_at DESC);',
+      'CREATE INDEX IF NOT EXISTS idx_sra_appeals_status ON shop_risk_appeals(status, sla_deadline_at ASC);',
     ];
     for (const sql of ddl) {
       await db.prepare(sql).run().catch(() => {});
     }
     await db.prepare('ALTER TABLE sellers ADD COLUMN fraud_banned INTEGER NOT NULL DEFAULT 0;').run().catch(() => {});
+  }
+
+  // Ensure Migration 0071 schema additions on pre-existing D1 / SQLite instances
+  await db
+    .prepare(`
+      CREATE TABLE IF NOT EXISTS shop_risk_appeals (
+        id TEXT PRIMARY KEY,
+        seller_id TEXT NOT NULL,
+        queue_id TEXT DEFAULT NULL,
+        risk_tier_snapshot TEXT NOT NULL,
+        risk_score_snapshot INTEGER NOT NULL DEFAULT 0,
+        reason TEXT NOT NULL,
+        evidence_url TEXT DEFAULT NULL,
+        status TEXT NOT NULL DEFAULT 'APPEALED',
+        sla_deadline_at TEXT NOT NULL,
+        admin_id TEXT DEFAULT NULL,
+        admin_name TEXT DEFAULT NULL,
+        admin_note TEXT DEFAULT NULL,
+        resolved_at TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+    `)
+    .run()
+    .catch(() => {});
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_sra_appeals_seller ON shop_risk_appeals(seller_id, created_at DESC);').run().catch(() => {});
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_sra_appeals_status ON shop_risk_appeals(status, sla_deadline_at ASC);').run().catch(() => {});
+  const sraColsRes = await db
+    .prepare('PRAGMA table_info(shop_risk_assessments)')
+    .all<{ name: string }>()
+    .catch(() => ({ results: [] as Array<{ name: string }> }));
+  const sraColSet = new Set((sraColsRes?.results || []).map((c) => String(c.name || '')));
+  if (sraColSet.size > 0 && !sraColSet.has('last_seller_refresh_at')) {
+    await db.prepare('ALTER TABLE shop_risk_assessments ADD COLUMN last_seller_refresh_at TEXT DEFAULT NULL;').run().catch(() => {});
   }
 
   const aliasCount = await db
@@ -892,10 +959,10 @@ export async function assessShopRisk(params: {
       }
     }
 
-    // Kiểm tra tín hiệu cộng đồng / nguồn chính thống chỉ trên định danh is_active = 1
+    // Kiểm tra tín hiệu cộng đồng / nguồn chính thống chỉ trên định danh is_active = 1 và chưa bị EXPIRED
     const [reportsRes, overridesRes] = await Promise.all([
       params.db
-        .prepare('SELECT * FROM scam_identifier_reports WHERE id_hash = ? AND id_type = ?')
+        .prepare("SELECT * FROM scam_identifier_reports WHERE id_hash = ? AND id_type = ? AND COALESCE(status, 'REPORTED') != 'EXPIRED'")
         .bind(idHash, idType)
         .all<any>()
         .catch(() => ({ results: [] as any[] })),
@@ -1006,8 +1073,8 @@ export async function assessShopRisk(params: {
     internalScore += (disputeCount - cfg.internal_min_dispute_trigger + 1) * cfg.internal_dispute_weight;
   }
 
-  // CHẶN TRẦN 99 cho tổng điểm cộng đồng + nội bộ; BLOCKED CHỈ bật bởi 2 cờ cứng
-  const riskScore = Math.min(Math.max(0, communityScore + internalScore), 99);
+  // CHẶN TRẦN 99 cho tổng điểm cộng đồng + nội bộ; BLOCKED CHỈ bật bởi 2 cờ cứng (khi BLOCKED => 100 theo schema v1.4)
+  const cappedCompositeScore = Math.min(Math.max(0, communityScore + internalScore), 99);
   const hardReasons: string[] = [];
   if (officialFlag) hardReasons.push('OFFICIAL_SOURCE');
   if (internalBanFlag) hardReasons.push('INTERNAL_BAN_LINK');
@@ -1016,11 +1083,12 @@ export async function assessShopRisk(params: {
   let riskTier: RiskTier = 'SAFE';
   if (officialFlag || internalBanFlag) {
     riskTier = 'BLOCKED';
-  } else if (riskScore >= cfg.high_threshold) {
+  } else if (cappedCompositeScore >= cfg.high_threshold) {
     riskTier = 'HIGH';
-  } else if (riskScore >= cfg.caution_threshold) {
+  } else if (cappedCompositeScore >= cfg.caution_threshold) {
     riskTier = 'CAUTION';
   }
+  const riskScore = riskTier === 'BLOCKED' ? 100 : cappedCompositeScore;
 
   await params.db
     .prepare(`
@@ -1251,6 +1319,7 @@ export async function syncSellerPaymentIdentifiersAndAssess(params: {
   bankName?: string | null;
   bankAccount?: string | null;
   contactPhone?: string | null;
+  contactEmail?: string | null;
   linkSource: string;
   actorId?: string | null;
   actorName?: string | null;
@@ -1299,6 +1368,27 @@ export async function syncSellerPaymentIdentifiersAndAssess(params: {
     });
   }
 
+  let emailToLink = String(params.contactEmail || '').trim();
+  if (!emailToLink) {
+    const ownerRow = await params.db
+      .prepare('SELECT m.email FROM sellers s LEFT JOIN members m ON s.owner_member_id = m.id WHERE s.id = ? LIMIT 1')
+      .bind(params.sellerId)
+      .first<{ email: string | null }>()
+      .catch(() => null);
+    emailToLink = String(ownerRow?.email || '').trim();
+  }
+  if (emailToLink && emailToLink.includes('@')) {
+    await linkShopIdentifier({
+      db: params.db,
+      pepperSalt,
+      sellerId: params.sellerId,
+      idType: 'EMAIL',
+      rawValue: emailToLink,
+      linkSource: params.linkSource,
+      nowIso,
+    });
+  }
+
   const assessment = await assessShopRisk({
     db: params.db,
     sellerId: params.sellerId,
@@ -1341,10 +1431,50 @@ function parseCsvLine(line: string): string[] {
 export interface CsvImportSummary {
   imported: number;
   updated: number;
+  expired_count: number;
   skipped_missing_bank: number;
   invalid_rows: number;
   total_rows_processed: number;
+  sync_run_id: string;
+  affected_hashes: string[];
   errors_sample: string[];
+}
+
+export async function markAbsentSignalsExpiredForSources(params: {
+  db: D1Database;
+  sources: string[];
+  syncRunId: string;
+  nowIso?: string;
+}): Promise<{ expiredCount: number; expiredHashes: string[] }> {
+  const ts = params.nowIso || new Date().toISOString();
+  const cleanSources = Array.from(
+    new Set((params.sources || []).map((s) => String(s || '').trim().toUpperCase()).filter(Boolean))
+  );
+  if (cleanSources.length === 0) return { expiredCount: 0, expiredHashes: [] };
+
+  const placeholders = cleanSources.map(() => '?').join(',');
+  const staleRows = await params.db
+    .prepare(
+      `SELECT id, id_hash FROM scam_identifier_reports WHERE UPPER(source) IN (${placeholders}) AND COALESCE(last_sync_run_id, '') != ? AND COALESCE(status, 'REPORTED') != 'EXPIRED'`
+    )
+    .bind(...cleanSources, params.syncRunId)
+    .all<{ id: string; id_hash: string }>()
+    .catch(() => ({ results: [] as Array<{ id: string; id_hash: string }> }));
+
+  const rows = staleRows?.results || [];
+  if (rows.length === 0) return { expiredCount: 0, expiredHashes: [] };
+
+  await params.db
+    .prepare(
+      `UPDATE scam_identifier_reports SET status = 'EXPIRED', updated_at = ? WHERE UPPER(source) IN (${placeholders}) AND COALESCE(last_sync_run_id, '') != ? AND COALESCE(status, 'REPORTED') != 'EXPIRED'`
+    )
+    .bind(ts, ...cleanSources, params.syncRunId)
+    .run();
+
+  return {
+    expiredCount: rows.length,
+    expiredHashes: Array.from(new Set(rows.map((r) => String(r.id_hash || '')).filter(Boolean))),
+  };
 }
 
 export async function importScamCsvBatch(params: {
@@ -1353,6 +1483,8 @@ export async function importScamCsvBatch(params: {
   csvText: string;
   actorId?: string | null;
   actorName?: string | null;
+  fullSnapshotSync?: boolean;
+  syncRunId?: string | null;
 }): Promise<CsvImportSummary> {
   await ensureScamRiskTables(params.db);
   const pepperSalt = requirePepperSalt(params.env);
@@ -1494,6 +1626,7 @@ export async function importScamCsvBatch(params: {
   }
 
   // Upsert in batches of 500 via db.batch()
+  const syncRunId = params.syncRunId || `csv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   for (let i = 0; i < rowsToWrite.length; i += 500) {
     const batchSlice = rowsToWrite.slice(i, i + 500);
     if (batchSlice.length === 0) continue;
@@ -1504,8 +1637,8 @@ export async function importScamCsvBatch(params: {
             INSERT INTO scam_identifier_reports (
               id, id_hash, id_type, source, raw_preview, bank_bin,
               report_count, severity, is_official, hash_version, last_reported_at,
-              first_seen_at, status, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'REPORTED', ?, ?)
+              first_seen_at, last_synced_at, last_sync_run_id, status, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, 'REPORTED', ?, ?)
             ON CONFLICT(id_hash, id_type, source) DO UPDATE SET
               report_count = MAX(scam_identifier_reports.report_count, excluded.report_count),
               severity = CASE WHEN excluded.is_official = 1 THEN 'OFFICIAL' ELSE 'COMMUNITY' END,
@@ -1513,6 +1646,9 @@ export async function importScamCsvBatch(params: {
               raw_preview = COALESCE(excluded.raw_preview, scam_identifier_reports.raw_preview),
               bank_bin = COALESCE(excluded.bank_bin, scam_identifier_reports.bank_bin),
               first_seen_at = COALESCE(scam_identifier_reports.first_seen_at, excluded.first_seen_at),
+              last_synced_at = excluded.last_synced_at,
+              last_sync_run_id = excluded.last_sync_run_id,
+              status = 'REPORTED',
               last_reported_at = CASE
                 WHEN excluded.last_reported_at > scam_identifier_reports.last_reported_at THEN excluded.last_reported_at
                 ELSE scam_identifier_reports.last_reported_at
@@ -1532,14 +1668,30 @@ export async function importScamCsvBatch(params: {
             r.last_reported_at,
             nowIso,
             nowIso,
+            syncRunId,
+            nowIso,
             nowIso
           )
       )
     );
   }
 
+  let expiredCount = 0;
+  let expiredHashes: string[] = [];
+  if (params.fullSnapshotSync && rowsToWrite.length > 0) {
+    const expRes = await markAbsentSignalsExpiredForSources({
+      db: params.db,
+      sources: rowsToWrite.map((r) => r.source),
+      syncRunId,
+      nowIso,
+    });
+    expiredCount = expRes.expiredCount;
+    expiredHashes = expRes.expiredHashes;
+  }
+
   const imported = Math.max(0, rowsToWrite.length - existingMatches);
   const updated = existingMatches;
+  const affectedHashes = Array.from(new Set([...rowsToWrite.map((r) => r.id_hash), ...expiredHashes]));
 
   await markCronSyncIdle(params.db, 'CSV_MANUAL', rowsToWrite.length, nowIso);
   await recordRiskDecisionLog(params.db, {
@@ -1547,9 +1699,12 @@ export async function importScamCsvBatch(params: {
     actorName: params.actorName,
     eventType: 'CSV_IMPORT',
     details: {
+      sync_run_id: syncRunId,
       total_rows: dataLines.length,
       imported,
       updated,
+      expired_count: expiredCount,
+      affected_hashes_count: affectedHashes.length,
       skipped_missing_bank: skippedMissingBank,
       invalid_rows: invalidRows,
     },
@@ -1558,9 +1713,12 @@ export async function importScamCsvBatch(params: {
   return {
     imported,
     updated,
+    expired_count: expiredCount,
     skipped_missing_bank: skippedMissingBank,
     invalid_rows: invalidRows,
     total_rows_processed: dataLines.length,
+    sync_run_id: syncRunId,
+    affected_hashes: affectedHashes,
     errors_sample: errorsSample,
   };
 }
@@ -1592,7 +1750,7 @@ export async function lookupIdentifierRisk(params: {
 
   const [reportsRes, linksRes, overridesRes] = await Promise.all([
     params.db
-      .prepare('SELECT id, id_type, source, raw_preview, bank_bin, report_count, severity, is_official, last_reported_at, updated_at FROM scam_identifier_reports WHERE id_hash = ? AND id_type = ? ORDER BY report_count DESC')
+      .prepare('SELECT id, id_type, source, raw_preview, bank_bin, report_count, severity, is_official, status, last_reported_at, last_synced_at, last_sync_run_id, updated_at FROM scam_identifier_reports WHERE id_hash = ? AND id_type = ? ORDER BY report_count DESC')
       .bind(idHash, norm.idType)
       .all<any>(),
     params.db
@@ -1643,7 +1801,7 @@ export async function lookupIdentifierRisk(params: {
 export async function resolveReviewQueueItem(params: {
   db: D1Database;
   queueId: string;
-  action: 'CLEARED' | 'CONFIRMED' | 'BLOCKED';
+  action: 'CLEARED' | 'CONFIRMED' | 'BLOCKED' | 'APPEAL_APPROVE' | 'APPEAL_REJECT';
   note?: string;
   adminId?: string | null;
   adminName?: string | null;
@@ -1658,7 +1816,13 @@ export async function resolveReviewQueueItem(params: {
   }
 
   const nowIso = new Date().toISOString();
-  const action = params.action;
+  const rawAction = params.action;
+  const effectiveAction: 'CLEARED' | 'CONFIRMED' | 'BLOCKED' =
+    rawAction === 'APPEAL_APPROVE'
+      ? 'CLEARED'
+      : rawAction === 'APPEAL_REJECT'
+        ? 'CONFIRMED'
+        : rawAction;
   const noteClean = String(params.note || '').trim().slice(0, 300) || null;
 
   const [sellerState, currentAssessment] = await Promise.all([
@@ -1674,8 +1838,8 @@ export async function resolveReviewQueueItem(params: {
       .catch(() => null),
   ]);
 
-  // Mục 2(a): Khóa CLEARED trên Backend (HTTP 409) nếu shop đang mang lệnh cấm fraud_ban hoặc INTERNAL_BAN_LINK
-  if (action === 'CLEARED') {
+  // Mục 2(a): Khóa CLEARED / APPEAL_APPROVE trên Backend (HTTP 409) nếu shop đang mang lệnh cấm fraud_ban hoặc INTERNAL_BAN_LINK
+  if (effectiveAction === 'CLEARED') {
     const hasInternalBan =
       Number(sellerState?.fraud_banned || 0) === 1 ||
       Number(currentAssessment?.internal_ban_flag || 0) === 1 ||
@@ -1697,10 +1861,10 @@ export async function resolveReviewQueueItem(params: {
       SET status = ?, reviewer_id = ?, reviewer_name = ?, review_note = ?, reviewed_at = ?, updated_at = ?
       WHERE id = ?
     `)
-    .bind(action, params.adminId || null, params.adminName || 'Admin', noteClean, nowIso, nowIso, qItem.id)
+    .bind(effectiveAction, params.adminId || null, params.adminName || 'Admin', noteClean, nowIso, nowIso, qItem.id)
     .run();
 
-  if (action === 'CLEARED') {
+  if (effectiveAction === 'CLEARED') {
     const activeLinks = await params.db
       .prepare('SELECT DISTINCT id_hash, id_type FROM shop_identifier_links WHERE seller_id = ? AND is_active = 1')
       .bind(qItem.seller_id)
@@ -1749,16 +1913,29 @@ export async function resolveReviewQueueItem(params: {
         )
         .run();
     }
-  } else if (action === 'BLOCKED') {
+  } else if (effectiveAction === 'BLOCKED') {
     await params.db
       .prepare("UPDATE sellers SET status = 'SUSPENDED', fraud_banned = 1, reject_reason = COALESCE(?, reject_reason, 'Khóa vĩnh viễn vì lừa đảo'), updated_at = ? WHERE id = ?")
       .bind(noteClean || 'Khóa vĩnh viễn do vi phạm rủi ro lừa đảo', nowIso, qItem.seller_id)
       .run();
   }
 
+  if (rawAction === 'APPEAL_APPROVE' || rawAction === 'APPEAL_REJECT' || qItem.status === 'APPEALED') {
+    const nextAppealStatus = effectiveAction === 'CLEARED' ? 'APPROVED_CLEARED' : 'REJECTED_UPHELD';
+    await params.db
+      .prepare(`
+        UPDATE shop_risk_appeals
+        SET status = ?, admin_id = ?, admin_name = ?, admin_note = COALESCE(?, admin_note), resolved_at = ?, updated_at = ?
+        WHERE seller_id = ? AND status = 'APPEALED'
+      `)
+      .bind(nextAppealStatus, params.adminId || null, params.adminName || 'Admin', noteClean, nowIso, nowIso, qItem.seller_id)
+      .run()
+      .catch(() => {});
+  }
+
   // Mục 2(b) & 2(c): Tính điểm thực tế TRƯỚC, KHÔNG tạo queue lặp, và ghi log đúng tier/score thực tế SAU xử lý!
   const cross =
-    action === 'BLOCKED'
+    effectiveAction === 'BLOCKED'
       ? await reassessCrossLinkedShopsForSeller({
           db: params.db,
           sellerId: qItem.seller_id,
@@ -1784,7 +1961,15 @@ export async function resolveReviewQueueItem(params: {
 
   const assessment = cross.primary;
   const eventType =
-    action === 'CLEARED' ? 'ADMIN_CLEARED' : action === 'BLOCKED' ? 'INTERNAL_BAN_TRIGGERED' : 'ADMIN_CONFIRMED';
+    rawAction === 'APPEAL_APPROVE'
+      ? 'ADMIN_APPEAL_APPROVED'
+      : rawAction === 'APPEAL_REJECT'
+        ? 'ADMIN_APPEAL_REJECTED'
+        : effectiveAction === 'CLEARED'
+          ? 'ADMIN_CLEARED'
+          : effectiveAction === 'BLOCKED'
+            ? 'INTERNAL_BAN_TRIGGERED'
+            : 'ADMIN_CONFIRMED';
 
   await recordRiskDecisionLog(params.db, {
     sellerId: qItem.seller_id,
@@ -1799,7 +1984,8 @@ export async function resolveReviewQueueItem(params: {
     hardBlockReason: assessment.hard_block_reason,
     details: {
       queue_id: qItem.id,
-      action,
+      action: rawAction,
+      effective_action: effectiveAction,
       note: noteClean,
       cross_linked_reassessed: cross.cross_linked_count,
     },
@@ -1807,7 +1993,7 @@ export async function resolveReviewQueueItem(params: {
 
   await logAdminAudit(params.db, {
     actorName: params.adminName || 'Admin',
-    action: `SCAM_RISK_QUEUE_${action}`,
+    action: `SCAM_RISK_QUEUE_${rawAction}`,
     targetId: qItem.seller_id,
     details: {
       queue_id: qItem.id,
@@ -1841,12 +2027,24 @@ export async function runShopRiskBackfillBatch(params: {
 
   const sellersRes = await (cursor
     ? params.db
-        .prepare('SELECT id, bank_name, bank_account, contact_phone FROM sellers WHERE deleted_at IS NULL AND id > ? ORDER BY id ASC LIMIT ?')
+        .prepare(`
+          SELECT s.id, s.bank_name, s.bank_account, s.contact_phone, m.email as owner_email
+          FROM sellers s
+          LEFT JOIN members m ON s.owner_member_id = m.id
+          WHERE s.deleted_at IS NULL AND s.id > ?
+          ORDER BY s.id ASC LIMIT ?
+        `)
         .bind(cursor, batchLimit + 1)
     : params.db
-        .prepare('SELECT id, bank_name, bank_account, contact_phone FROM sellers WHERE deleted_at IS NULL ORDER BY id ASC LIMIT ?')
+        .prepare(`
+          SELECT s.id, s.bank_name, s.bank_account, s.contact_phone, m.email as owner_email
+          FROM sellers s
+          LEFT JOIN members m ON s.owner_member_id = m.id
+          WHERE s.deleted_at IS NULL
+          ORDER BY s.id ASC LIMIT ?
+        `)
         .bind(batchLimit + 1)
-  ).all<{ id: string; bank_name: string | null; bank_account: string | null; contact_phone: string | null }>();
+  ).all<{ id: string; bank_name: string | null; bank_account: string | null; contact_phone: string | null; owner_email: string | null }>();
 
   const rows = sellersRes?.results || [];
   const hasMore = rows.length > batchLimit;
@@ -1878,6 +2076,17 @@ export async function runShopRiskBackfillBatch(params: {
         nowIso,
       });
     }
+    if (s.owner_email && s.owner_email.trim().includes('@')) {
+      await linkShopIdentifier({
+        db: params.db,
+        pepperSalt,
+        sellerId: s.id,
+        idType: 'EMAIL',
+        rawValue: s.owner_email,
+        linkSource: 'BACKFILL',
+        nowIso,
+      });
+    }
     await assessShopRisk({
       db: params.db,
       sellerId: s.id,
@@ -1901,11 +2110,11 @@ export async function runShopRiskBackfillBatch(params: {
       .first<{ assessed: number }>(),
     params.db
       .prepare(`
-        SELECT COALESCE(sra.risk_tier, 'SAFE') as tier, COUNT(*) as c
+        SELECT sra.risk_tier as tier, COUNT(*) as c
         FROM sellers s
-        LEFT JOIN shop_risk_assessments sra ON s.id = sra.seller_id
+        INNER JOIN shop_risk_assessments sra ON s.id = sra.seller_id
         WHERE s.deleted_at IS NULL
-        GROUP BY COALESCE(sra.risk_tier, 'SAFE')
+        GROUP BY sra.risk_tier
       `)
       .all<{ tier: string; c: number }>(),
   ]);
@@ -2151,7 +2360,7 @@ export async function getPublicShopRiskSummaries(
     result[sid] = {
       seller_id: sid,
       risk_tier: effectiveTier,
-      risk_score: effectiveTier === 'SAFE' && !cfg.enabled ? 0 : rawScore,
+      risk_score: effectiveTier === 'SAFE' && !cfg.enabled ? 0 : (hardBlocked ? 100 : rawScore),
       hard_blocked: hardBlocked,
       requires_acknowledgement: effectiveTier === 'HIGH',
       caution_advisory: effectiveTier === 'CAUTION',
@@ -2262,27 +2471,49 @@ export function buildOrderRiskAckStatements(params: {
   const stmts: D1PreparedStatement[] = [];
   for (const ord of params.orders) {
     const risk = params.risksBySeller[ord.sellerId];
-    if (!risk || (risk.risk_tier !== 'HIGH' && risk.risk_tier !== 'CAUTION')) continue;
-    const ackId = `ora_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    stmts.push(
-      params.db
-        .prepare(`
-          INSERT INTO order_risk_acknowledgements (
-            id, order_id, parent_order_id, buyer_member_id, seller_id, risk_tier, risk_score, acknowledged_at, ip_hash
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `)
-        .bind(
-          ackId,
-          ord.orderId,
-          ord.parentOrderId || null,
-          params.buyerMemberId,
-          ord.sellerId,
-          risk.risk_tier,
-          risk.risk_score,
-          ts,
-          params.ipHash || null
-        )
-    );
+    if (!risk) continue;
+    if (risk.risk_tier === 'HIGH') {
+      const ackId = `ora_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      stmts.push(
+        params.db
+          .prepare(`
+            INSERT INTO order_risk_acknowledgements (
+              id, order_id, parent_order_id, buyer_member_id, seller_id, risk_tier, risk_score, acknowledged_at, ip_hash
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `)
+          .bind(
+            ackId,
+            ord.orderId,
+            ord.parentOrderId || null,
+            params.buyerMemberId,
+            ord.sellerId,
+            risk.risk_tier,
+            risk.risk_score,
+            ts,
+            params.ipHash || null
+          )
+      );
+    } else if (risk.risk_tier === 'CAUTION') {
+      const logId = `rlog_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      stmts.push(
+        params.db
+          .prepare(`
+            INSERT INTO risk_decision_logs (
+              id, seller_id, actor_id, actor_name, event_type,
+              previous_tier, new_tier, previous_score, new_score, hard_block_reason, details_json, created_at
+            ) VALUES (?, ?, ?, 'BUYER_CHECKOUT', 'CAUTION_BANNER_SHOWN', 'CAUTION', 'CAUTION', ?, ?, NULL, ?, ?)
+          `)
+          .bind(
+            logId,
+            ord.sellerId,
+            params.buyerMemberId,
+            risk.risk_score,
+            risk.risk_score,
+            JSON.stringify({ order_id: ord.orderId, parent_order_id: ord.parentOrderId || null, signal_count: risk.signal_count }),
+            ts
+          )
+      );
+    }
   }
   return stmts;
 }
@@ -2352,6 +2583,64 @@ export async function processScamRiskQueueBatch(
           });
         }
         processed += 1;
+        msg.ack();
+        acked += 1;
+        continue;
+      }
+
+      if (body.type === 'RECOMPUTE_AFTER_CSV' && Array.isArray(body.affectedHashes) && body.affectedHashes.length > 0) {
+        const sourceKey = body.sourceKey || 'CSV_IMPORT_SYNC';
+        const runId = body.runId || `qcsv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const startedMs = Date.now();
+        await markCronSyncRunning(env.DB, sourceKey, null, nowIso, runId);
+
+        const hashes = Array.from(new Set(body.affectedHashes.map((h) => String(h || '').trim()).filter(Boolean)));
+        const sellerSet = new Set<string>();
+        for (let i = 0; i < hashes.length; i += 80) {
+          const chunk = hashes.slice(i, i + 80);
+          if (chunk.length === 0) continue;
+          const placeholders = chunk.map(() => '?').join(',');
+          const matchedSellers = await env.DB
+            .prepare(`SELECT DISTINCT seller_id FROM shop_identifier_links WHERE id_hash IN (${placeholders}) AND is_active = 1`)
+            .bind(...chunk)
+            .all<{ seller_id: string }>()
+            .catch(() => ({ results: [] as Array<{ seller_id: string }> }));
+          for (const row of matchedSellers?.results || []) {
+            if (row?.seller_id) sellerSet.add(String(row.seller_id));
+          }
+        }
+
+        const affectedSellerIds = Array.from(sellerSet);
+        for (const sellerId of affectedSellerIds) {
+          await assessShopRisk({
+            db: env.DB,
+            sellerId,
+            computedBy: 'CF_QUEUE_CSV_RESCORE',
+            actorId: body.actorId || null,
+            actorName: body.actorName || 'CF_QUEUE_CONSUMER',
+            nowIso: new Date().toISOString(),
+            holdShopIfBlocked: true,
+          });
+          processed += 1;
+        }
+
+        const elapsedMs = Date.now() - startedMs;
+        await markCronSyncIdle(env.DB, sourceKey, affectedSellerIds.length, new Date().toISOString());
+        await recordRiskDecisionLog(env.DB, {
+          actorId: body.actorId || null,
+          actorName: body.actorName || 'CF_QUEUE_CONSUMER',
+          eventType: 'QUEUE_CSV_RESCORE',
+          details: {
+            source_key: sourceKey,
+            run_id: runId,
+            sync_run_id: body.syncRunId || null,
+            hashes_count: hashes.length,
+            affected_sellers_count: affectedSellerIds.length,
+            affected_seller_ids: affectedSellerIds.slice(0, 20),
+            elapsed_ms: elapsedMs,
+          },
+        });
+
         msg.ack();
         acked += 1;
         continue;
@@ -2500,4 +2789,314 @@ export async function runScheduledScamSync(
     await markCronSyncError(env.DB, sourceKey, err?.message || 'Scheduled sync error', nowIso);
     return { skipped: false, reason: err?.message || 'ERROR', run_id: runId };
   }
+}
+
+// ==================== ĐỢT 2 MỞ RỘNG: SELLER SELF-REFRESH (1/24H) & APPEAL (SLA 3 BUSINESS DAYS) ====================
+
+export const SELLER_REFRESH_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+export function addBusinessDaysIso(startIso: string, businessDays = 3): string {
+  const baseMs = Date.parse(startIso);
+  const dt = new Date(Number.isFinite(baseMs) ? baseMs : Date.now());
+  let remaining = Math.max(1, Math.round(businessDays));
+  while (remaining > 0) {
+    dt.setUTCDate(dt.getUTCDate() + 1);
+    const day = dt.getUTCDay();
+    if (day !== 0 && day !== 6) {
+      remaining -= 1;
+    }
+  }
+  return dt.toISOString();
+}
+
+export async function getSellerRiskPortalSummary(params: {
+  db: D1Database;
+  sellerId: string;
+}) {
+  await ensureScamRiskTables(params.db);
+  const [sellerRow, assessmentRow, latestAppeal, queueRow] = await Promise.all([
+    params.db
+      .prepare('SELECT id, name, slug, status, fraud_banned, bank_name, bank_account, contact_phone FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1')
+      .bind(params.sellerId)
+      .first<any>()
+      .catch(() => null),
+    params.db
+      .prepare('SELECT * FROM shop_risk_assessments WHERE seller_id = ? LIMIT 1')
+      .bind(params.sellerId)
+      .first<any>()
+      .catch(() => null),
+    params.db
+      .prepare('SELECT * FROM shop_risk_appeals WHERE seller_id = ? ORDER BY datetime(created_at) DESC, rowid DESC LIMIT 1')
+      .bind(params.sellerId)
+      .first<any>()
+      .catch(() => null),
+    params.db
+      .prepare("SELECT id, status, review_note, updated_at FROM risk_review_queue WHERE seller_id = ? ORDER BY datetime(created_at) DESC, rowid DESC LIMIT 1")
+      .bind(params.sellerId)
+      .first<any>()
+      .catch(() => null),
+  ]);
+
+  if (!sellerRow) {
+    throw new ScamRiskConfigError('Không tìm thấy gian hàng.', 404, 'SELLER_NOT_FOUND');
+  }
+
+  let matchedSignals: Array<{ id_type: string; source: string; report_count: number; masked_value: string }> = [];
+  if (assessmentRow?.matched_signals_json) {
+    try {
+      const parsed = JSON.parse(String(assessmentRow.matched_signals_json));
+      if (Array.isArray(parsed)) {
+        matchedSignals = parsed.map((s: any) => ({
+          id_type: String(s?.id_type || ''),
+          source: String(s?.source || ''),
+          report_count: Number(s?.report_count || 1),
+          masked_value: String(s?.masked_value || '••••'),
+        }));
+      }
+    } catch {}
+  }
+
+  const lastRefreshAt = assessmentRow?.last_seller_refresh_at ? String(assessmentRow.last_seller_refresh_at) : null;
+  const lastRefreshMs = lastRefreshAt ? Date.parse(lastRefreshAt) : NaN;
+  const nextRefreshMs = Number.isFinite(lastRefreshMs) ? lastRefreshMs + SELLER_REFRESH_COOLDOWN_MS : 0;
+  const nowMs = Date.now();
+  const canRefreshNow = !lastRefreshAt || !Number.isFinite(lastRefreshMs) || nowMs >= nextRefreshMs;
+  const nextRefreshAt = canRefreshNow ? null : new Date(nextRefreshMs).toISOString();
+
+  const effectiveTier: RiskTier =
+    Number(sellerRow.fraud_banned || 0) === 1
+      ? 'BLOCKED'
+      : ((String(assessmentRow?.risk_tier || 'SAFE').toUpperCase() as RiskTier) || 'SAFE');
+  const effectiveScore = effectiveTier === 'BLOCKED' ? 100 : Number(assessmentRow?.risk_score || 0);
+
+  return {
+    seller_id: sellerRow.id,
+    risk_tier: effectiveTier,
+    risk_score: effectiveScore,
+    hard_block_reason: assessmentRow?.hard_block_reason || null,
+    computed_by: assessmentRow?.computed_by || null,
+    assessed_at: assessmentRow?.assessed_at || null,
+    signal_count: matchedSignals.length,
+    signals_masked: matchedSignals,
+    last_refresh_at: lastRefreshAt,
+    next_refresh_at: nextRefreshAt,
+    can_refresh_now: canRefreshNow,
+    latest_queue: queueRow || null,
+    latest_appeal: latestAppeal || null,
+    can_appeal:
+      effectiveTier !== 'SAFE' && (!latestAppeal || String(latestAppeal.status || '') !== 'APPEALED'),
+  };
+}
+
+export async function refreshSellerRiskWithCooldown(params: {
+  db: D1Database;
+  env: Partial<ScamRiskEnv>;
+  sellerId: string;
+  actorId?: string | null;
+  actorName?: string | null;
+  nowIso?: string;
+}) {
+  await ensureScamRiskTables(params.db);
+  const nowIso = params.nowIso || new Date().toISOString();
+  const nowMs = Date.parse(nowIso) || Date.now();
+
+  const [sellerRow, assessmentRow] = await Promise.all([
+    params.db
+      .prepare(`
+        SELECT s.id, s.name, s.bank_name, s.bank_account, s.contact_phone, m.email as owner_email
+        FROM sellers s
+        LEFT JOIN members m ON s.owner_member_id = m.id
+        WHERE s.id = ? AND s.deleted_at IS NULL
+        LIMIT 1
+      `)
+      .bind(params.sellerId)
+      .first<any>(),
+    params.db
+      .prepare('SELECT last_seller_refresh_at FROM shop_risk_assessments WHERE seller_id = ? LIMIT 1')
+      .bind(params.sellerId)
+      .first<{ last_seller_refresh_at: string | null }>()
+      .catch(() => null),
+  ]);
+
+  if (!sellerRow) {
+    throw new ScamRiskConfigError('Không tìm thấy gian hàng.', 404, 'SELLER_NOT_FOUND');
+  }
+
+  const lastAt = assessmentRow?.last_seller_refresh_at ? Date.parse(assessmentRow.last_seller_refresh_at) : NaN;
+  if (Number.isFinite(lastAt) && nowMs - lastAt < SELLER_REFRESH_COOLDOWN_MS) {
+    const nextAllowedAt = new Date(lastAt + SELLER_REFRESH_COOLDOWN_MS).toISOString();
+    const remainingSeconds = Math.max(1, Math.ceil((lastAt + SELLER_REFRESH_COOLDOWN_MS - nowMs) / 1000));
+    throw new ScamRiskConfigError(
+      'Mỗi gian hàng chỉ được bấm kiểm tra lại tối đa 1 lần trong 24 giờ.',
+      429,
+      'SELLER_REFRESH_RATE_LIMITED',
+      { next_allowed_at: nextAllowedAt, remaining_seconds: remainingSeconds }
+    );
+  }
+
+  const syncRes = await syncSellerPaymentIdentifiersAndAssess({
+    db: params.db,
+    env: params.env,
+    sellerId: sellerRow.id,
+    bankName: sellerRow.bank_name || null,
+    bankAccount: sellerRow.bank_account || null,
+    contactPhone: sellerRow.contact_phone || null,
+    contactEmail: sellerRow.owner_email || null,
+    linkSource: 'SELLER_SELF_REFRESH',
+    actorId: params.actorId || null,
+    actorName: params.actorName || sellerRow.name || 'Seller',
+  });
+
+  if (!syncRes.ok) {
+    throw new ScamRiskConfigError(
+      'Hệ thống chưa cấu hình PEPPER_SALT để kiểm tra lại rủi ro.',
+      500,
+      syncRes.skipped_reason || 'PEPPER_SALT_NOT_CONFIGURED'
+    );
+  }
+
+  await params.db
+    .prepare('UPDATE shop_risk_assessments SET last_seller_refresh_at = ?, updated_at = ? WHERE seller_id = ?')
+    .bind(nowIso, nowIso, sellerRow.id)
+    .run();
+
+  await recordRiskDecisionLog(params.db, {
+    sellerId: sellerRow.id,
+    actorId: params.actorId || null,
+    actorName: params.actorName || sellerRow.name || 'Seller',
+    eventType: 'SELLER_SELF_REFRESH',
+    newTier: syncRes.assessment?.risk_tier || 'SAFE',
+    newScore: syncRes.assessment?.risk_score ?? 0,
+    details: { refreshed_at: nowIso },
+  });
+
+  return getSellerRiskPortalSummary({ db: params.db, sellerId: sellerRow.id });
+}
+
+export async function submitSellerRiskAppeal(params: {
+  db: D1Database;
+  sellerId: string;
+  actorId?: string | null;
+  actorName?: string | null;
+  reason: string;
+  evidenceUrl?: string | null;
+  nowIso?: string;
+}) {
+  await ensureScamRiskTables(params.db);
+  const nowIso = params.nowIso || new Date().toISOString();
+  const cleanReason = String(params.reason || '').trim().slice(0, 1000);
+  if (cleanReason.length < 10) {
+    throw new ScamRiskConfigError('Vui lòng mô tả lý do khiếu nại tối thiểu 10 ký tự.', 400, 'APPEAL_REASON_TOO_SHORT');
+  }
+
+  let cleanEvidenceUrl: string | null = null;
+  if (params.evidenceUrl && String(params.evidenceUrl).trim()) {
+    const rawUrl = String(params.evidenceUrl).trim().slice(0, 400);
+    if (!/^https?:\/\//i.test(rawUrl)) {
+      throw new ScamRiskConfigError('Link bằng chứng phải bắt đầu bằng https:// hoặc http://.', 400, 'INVALID_EVIDENCE_URL');
+    }
+    cleanEvidenceUrl = rawUrl;
+  }
+
+  const [assessment, activeAppeal, openQueue] = await Promise.all([
+    params.db
+      .prepare('SELECT risk_tier, risk_score, hard_block_reason FROM shop_risk_assessments WHERE seller_id = ? LIMIT 1')
+      .bind(params.sellerId)
+      .first<any>()
+      .catch(() => null),
+    params.db
+      .prepare("SELECT id FROM shop_risk_appeals WHERE seller_id = ? AND status = 'APPEALED' LIMIT 1")
+      .bind(params.sellerId)
+      .first<any>()
+      .catch(() => null),
+    params.db
+      .prepare("SELECT id, status FROM risk_review_queue WHERE seller_id = ? ORDER BY datetime(created_at) DESC LIMIT 1")
+      .bind(params.sellerId)
+      .first<any>()
+      .catch(() => null),
+  ]);
+
+  const tier = String(assessment?.risk_tier || 'SAFE').toUpperCase() as RiskTier;
+  if (tier === 'SAFE') {
+    throw new ScamRiskConfigError('Gian hàng đang ở trạng thái SAFE, không cần gửi khiếu nại.', 400, 'APPEAL_NOT_REQUIRED_FOR_SAFE');
+  }
+  if (activeAppeal?.id) {
+    throw new ScamRiskConfigError('Gian hàng đã có khiếu nại APPEALED đang chờ Admin xử lý.', 409, 'APPEAL_ALREADY_PENDING');
+  }
+
+  const slaDeadlineAt = addBusinessDaysIso(nowIso, 3);
+  let queueId = openQueue?.id ? String(openQueue.id) : '';
+  if (queueId) {
+    await params.db
+      .prepare("UPDATE risk_review_queue SET status = 'APPEALED', review_note = ?, updated_at = ? WHERE id = ?")
+      .bind(cleanReason.slice(0, 280), nowIso, queueId)
+      .run();
+  } else {
+    queueId = `rrq_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    await params.db
+      .prepare(`
+        INSERT INTO risk_review_queue (
+          id, seller_id, risk_tier, risk_score, hard_block_reason, trigger_source,
+          status, review_note, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, 'SELLER_APPEAL', 'APPEALED', ?, ?, ?)
+      `)
+      .bind(
+        queueId,
+        params.sellerId,
+        tier,
+        Number(assessment?.risk_score || 0),
+        assessment?.hard_block_reason || null,
+        cleanReason.slice(0, 280),
+        nowIso,
+        nowIso
+      )
+      .run();
+  }
+
+  const appealId = `apl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  await params.db
+    .prepare(`
+      INSERT INTO shop_risk_appeals (
+        id, seller_id, queue_id, risk_tier_snapshot, risk_score_snapshot,
+        reason, evidence_url, status, sla_deadline_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'APPEALED', ?, ?, ?)
+    `)
+    .bind(
+      appealId,
+      params.sellerId,
+      queueId,
+      tier,
+      Number(assessment?.risk_score || 0),
+      cleanReason,
+      cleanEvidenceUrl,
+      slaDeadlineAt,
+      nowIso,
+      nowIso
+    )
+    .run();
+
+  await recordRiskDecisionLog(params.db, {
+    sellerId: params.sellerId,
+    actorId: params.actorId || null,
+    actorName: params.actorName || 'Seller',
+    eventType: 'SELLER_APPEAL_SUBMITTED',
+    previousTier: tier,
+    newTier: tier,
+    previousScore: Number(assessment?.risk_score || 0),
+    newScore: Number(assessment?.risk_score || 0),
+    details: {
+      appeal_id: appealId,
+      queue_id: queueId,
+      sla_deadline_at: slaDeadlineAt,
+      has_evidence_url: Boolean(cleanEvidenceUrl),
+    },
+  });
+
+  const summary = await getSellerRiskPortalSummary({ db: params.db, sellerId: params.sellerId });
+  return {
+    appeal_id: appealId,
+    queue_id: queueId,
+    sla_deadline_at: slaDeadlineAt,
+    summary,
+  };
 }

@@ -121,6 +121,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       WHERE id = ?
     `).bind(finalPasswordHash, finalSalt, member.id).run();
 
+    const authPepperFingerprint = Array.from(
+      new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`pw_fp|${pepper}`)))
+    )
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+      .slice(0, 8);
+
     await logAdminAudit(env.DB, {
       actorName: auth.adminName || 'Admin',
       action: 'ADMIN_RESET_MEMBER_PASSWORD',
@@ -130,12 +137,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         memberId: member.id,
         username: member.username,
         algorithm: 'PBKDF2-SHA256-100K',
+        auth_pepper_fingerprint: authPepperFingerprint,
       },
     });
 
     return new Response(
       JSON.stringify({
         success: true,
+        auth_pepper_fingerprint: authPepperFingerprint,
         message: `Đã đổi mật khẩu cho tài khoản ${member.display_name || member.username} thành công bằng chuẩn PBKDF2.`,
       }),
       { status: 200, headers: CORS_HEADERS }

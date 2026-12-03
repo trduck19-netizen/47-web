@@ -1,5 +1,6 @@
 import { verifyAdminAuth } from '../../../services/mission_service';
 import {
+  computePepperFingerprint,
   ensureScamRiskTables,
   getScamRiskConfig,
   isPepperSaltConfigured,
@@ -12,6 +13,7 @@ import {
 interface Env {
   DB: D1Database;
   PEPPER_SALT?: string;
+  PASSWORD_PEPPER?: string;
   ADMIN_SYNC_SECRET?: string;
   PINE_API_KEY?: string;
   MUSE_API_KEY?: string;
@@ -51,11 +53,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         env.DB.prepare('SELECT COUNT(*) as c FROM scam_identifier_reports').first<{ c: number }>(),
         env.DB
           .prepare(`
-            SELECT COALESCE(sra.risk_tier, 'SAFE') as tier, COUNT(*) as c
+            SELECT sra.risk_tier as tier, COUNT(*) as c
             FROM sellers s
-            LEFT JOIN shop_risk_assessments sra ON s.id = sra.seller_id
+            INNER JOIN shop_risk_assessments sra ON s.id = sra.seller_id
             WHERE s.deleted_at IS NULL
-            GROUP BY COALESCE(sra.risk_tier, 'SAFE')
+            GROUP BY sra.risk_tier
           `)
           .all<{ tier: string; c: number }>(),
         env.DB.prepare('SELECT source_key, last_cursor, last_run_at, last_success_at, last_cycle_date, status, items_processed, updated_at FROM scam_sync_state ORDER BY source_key ASC').all<any>(),
@@ -66,17 +68,31 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       const k = String(r.tier || 'SAFE').toUpperCase() as RiskTier;
       if (k in tierBreakdown) tierBreakdown[k] += Number(r.c || 0);
     }
+    const totalActiveShops = Number(activeSellersRes?.c || 0);
+    const assessedShops = Number(assessedRes?.c || 0);
+    const pepperFingerprint = await computePepperFingerprint(env);
+    const rawPwPepper = String(env.PASSWORD_PEPPER || '').trim();
+    const authPepperFingerprint =
+      rawPwPepper.length >= 8
+        ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`pw_fp|${rawPwPepper}`))))
+            .map((b) => b.toString(16).padStart(2, '0'))
+            .join('')
+            .slice(0, 8)
+        : null;
 
     return new Response(
       JSON.stringify({
         success: true,
         config,
         pepper_salt_configured: isPepperSaltConfigured(env),
+        pepper_fingerprint: pepperFingerprint,
+        auth_pepper_fingerprint: authPepperFingerprint,
         bank_aliases_count: Number(bankAliasCount?.c || 0),
         sync_states: syncStatesRes?.results || [],
         stats: {
-          total_active_shops: Number(activeSellersRes?.c || 0),
-          assessed_shops: Number(assessedRes?.c || 0),
+          total_active_shops: totalActiveShops,
+          assessed_shops: assessedShops,
+          unassessed_shops: Math.max(0, totalActiveShops - assessedShops),
           open_queue_count: Number(queueRes?.c || 0),
           reports_count: Number(reportsRes?.c || 0),
           tier_breakdown: tierBreakdown,

@@ -9,6 +9,12 @@ import { ensureMarketplaceSchema, getSettingD1, logAdminAudit, setSettingD1 } fr
 import { bumpCatalogEpoch } from './cache_service';
 import { getConversationWithParties, sendChatMessage } from './messaging_service';
 import { sendTelegramMessageDetailed } from './telegram_service';
+import {
+  hashNormalizedIdentifier,
+  isPepperSaltConfigured,
+  normalizeScamIdentifier,
+  requirePepperSalt,
+} from './scam_risk_service';
 
 export const AI_AUTOMATION_CONFIG_KEY = 'wcg_ai_automation_config_v1';
 export const AI_CSKH_ACTOR_ID = 'ai_cskh_bot';
@@ -457,6 +463,190 @@ export async function recordDeterministicRejectIfNeeded(params: {
     rejected: true,
     score,
     flags: outcome.flags,
+    reasonVi,
+    reasonEn,
+    rejectReasonCombined: `${reasonVi} (${reasonEn})`,
+  };
+}
+
+export interface ExtractedListingIdentifiers {
+  phones: string[];
+  bankAccounts: Array<{ accountNumber: string; bankHint: string | null }>;
+}
+
+const BANK_KEYWORDS_FOR_LISTING: Array<{ regex: RegExp; alias: string }> = [
+  { regex: /\b(vietcombank|vcb)\b/i, alias: 'VCB' },
+  { regex: /\b(techcombank|tcb)\b/i, alias: 'Techcombank' },
+  { regex: /\b(mbbank|mb\s*bank|ngan hang quan doi)\b/i, alias: 'MBBank' },
+  { regex: /\b(vietinbank|icb|ctg)\b/i, alias: 'VietinBank' },
+  { regex: /\b(bidv)\b/i, alias: 'BIDV' },
+  { regex: /\b(acb)\b/i, alias: 'ACB' },
+  { regex: /\b(vpbank)\b/i, alias: 'VPBank' },
+  { regex: /\b(tpbank)\b/i, alias: 'TPBank' },
+  { regex: /\b(sacombank)\b/i, alias: 'Sacombank' },
+  { regex: /\b(agribank)\b/i, alias: 'Agribank' },
+  { regex: /\b(vib)\b/i, alias: 'VIB' },
+  { regex: /\b(msb)\b/i, alias: 'MSB' },
+  { regex: /\b(ocb)\b/i, alias: 'OCB' },
+  { regex: /\b(hdbank)\b/i, alias: 'HDBank' },
+  { regex: /\b(shb)\b/i, alias: 'SHB' },
+];
+
+const FALLBACK_POPULAR_BANK_BINS = ['VCB', 'Techcombank', 'MBBank', 'BIDV', 'VietinBank', 'ACB', 'VPBank', 'TPBank'];
+
+export function extractPaymentIdentifiersFromText(rawText: string): ExtractedListingIdentifiers {
+  const text = String(rawText || '');
+  const phonesSet = new Set<string>();
+  const phoneRegex = /(?:\+?84|0)[\s.-]*[35789](?:[\s.-]*\d){8}\b/g;
+  for (const m of text.matchAll(phoneRegex)) {
+    const cleanDigits = m[0].replace(/\D+/g, '');
+    if (cleanDigits.length >= 9 && cleanDigits.length <= 12) {
+      phonesSet.add(cleanDigits);
+    }
+  }
+
+  const bankHints = BANK_KEYWORDS_FOR_LISTING.filter((b) => b.regex.test(text)).map((b) => b.alias);
+  const hasExplicitStkKeyword = /\b(stk|so\s*tai\s*khoan|số\s*tài\s*khoản|chuyen\s*khoan|chuyển\s*khoản|bank|vietqr|ngan\s*hang|ngân\s*hàng)\b/i.test(
+    text
+  );
+
+  const bankAccounts: Array<{ accountNumber: string; bankHint: string | null }> = [];
+  const seenAccKeys = new Set<string>();
+
+  if (bankHints.length > 0 || hasExplicitStkKeyword) {
+    const numRegex = /\b\d[\d\s.-]{5,22}\d\b/g;
+    for (const m of text.matchAll(numRegex)) {
+      const digits = m[0].replace(/\D+/g, '');
+      if (digits.length < 6 || digits.length > 19) continue;
+      // Tránh bắt nhầm số điện thoại 10 số bắt đầu bằng 03/05/07/08/09 nếu không có prefix riêng STK
+      if (/^(?:0|84)[35789]\d{8}$/.test(digits)) continue;
+
+      const idx = m.index ?? 0;
+      const nearby = text.slice(Math.max(0, idx - 45), Math.min(text.length, idx + m[0].length + 35));
+      const nearbyBank = BANK_KEYWORDS_FOR_LISTING.find((b) => b.regex.test(nearby))?.alias || null;
+
+      if (nearbyBank) {
+        const k = `${nearbyBank}|${digits}`;
+        if (!seenAccKeys.has(k)) {
+          seenAccKeys.add(k);
+          bankAccounts.push({ accountNumber: digits, bankHint: nearbyBank });
+        }
+      } else if (bankHints.length > 0) {
+        for (const h of bankHints.slice(0, 3)) {
+          const k = `${h}|${digits}`;
+          if (!seenAccKeys.has(k)) {
+            seenAccKeys.add(k);
+            bankAccounts.push({ accountNumber: digits, bankHint: h });
+          }
+        }
+      } else if (hasExplicitStkKeyword && digits.length >= 8) {
+        for (const h of FALLBACK_POPULAR_BANK_BINS) {
+          const k = `${h}|${digits}`;
+          if (!seenAccKeys.has(k)) {
+            seenAccKeys.add(k);
+            bankAccounts.push({ accountNumber: digits, bankHint: h });
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    phones: Array.from(phonesSet).slice(0, 10),
+    bankAccounts: bankAccounts.slice(0, 20),
+  };
+}
+
+export async function checkProductTextAgainstScamReports(params: {
+  db: D1Database;
+  env?: { PEPPER_SALT?: string } | null;
+  productId?: string;
+  sellerId?: string;
+  name: string;
+  description?: string | null;
+}): Promise<{
+  matched: boolean;
+  checkedCount: number;
+  flags: string[];
+  matchedTypes: string[];
+  reasonVi?: string;
+  reasonEn?: string;
+  rejectReasonCombined?: string;
+}> {
+  if (!isPepperSaltConfigured(params.env)) {
+    return { matched: false, checkedCount: 0, flags: [], matchedTypes: [] };
+  }
+  const extracted = extractPaymentIdentifiersFromText(`${params.name || ''}\n${params.description || ''}`);
+  if (extracted.phones.length === 0 && extracted.bankAccounts.length === 0) {
+    return { matched: false, checkedCount: 0, flags: [], matchedTypes: [] };
+  }
+
+  const pepperSalt = requirePepperSalt(params.env);
+  const candidateHashes = new Set<string>();
+
+  for (const ph of extracted.phones) {
+    const norm = await normalizeScamIdentifier({ db: params.db, idType: 'PHONE', rawValue: ph });
+    if (norm.ok) {
+      candidateHashes.add(await hashNormalizedIdentifier(norm.normalizedValue, pepperSalt));
+    }
+  }
+  for (const ba of extracted.bankAccounts) {
+    if (!ba.bankHint) continue;
+    const norm = await normalizeScamIdentifier({
+      db: params.db,
+      idType: 'BANK_ACCOUNT',
+      rawValue: ba.accountNumber,
+      bankName: ba.bankHint,
+    });
+    if (norm.ok) {
+      candidateHashes.add(await hashNormalizedIdentifier(norm.normalizedValue, pepperSalt));
+    }
+  }
+
+  const hashes = Array.from(candidateHashes);
+  if (hashes.length === 0) {
+    return { matched: false, checkedCount: 0, flags: [], matchedTypes: [] };
+  }
+
+  const placeholders = hashes.map(() => '?').join(',');
+  const matchedRows = await params.db
+    .prepare(
+      `SELECT id_type, source, is_official FROM scam_identifier_reports WHERE id_hash IN (${placeholders}) AND COALESCE(status, 'REPORTED') != 'EXPIRED' LIMIT 10`
+    )
+    .bind(...hashes)
+    .all<{ id_type: string; source: string; is_official: number }>()
+    .catch(() => ({ results: [] as Array<{ id_type: string; source: string; is_official: number }> }));
+
+  const rows = matchedRows?.results || [];
+  if (rows.length === 0) {
+    return { matched: false, checkedCount: hashes.length, flags: [], matchedTypes: [] };
+  }
+
+  const matchedTypes = Array.from(new Set(rows.map((r) => String(r.id_type || '').toUpperCase()).filter(Boolean)));
+  const reasonVi = `Phát hiện SĐT/STK trong nội dung sản phẩm trùng với danh sách cảnh báo lừa đảo (${matchedTypes.join(', ')}).`;
+  const reasonEn = `Detected phone/bank account in listing text matching scam risk alert signals (${matchedTypes.join(', ')}).`;
+
+  if (params.productId && params.sellerId) {
+    await logAiAutomationDecision(params.db, {
+      module: 'PRODUCT_MOD',
+      targetId: params.productId,
+      actorId: params.sellerId,
+      model: 'rule_engine',
+      score: 0,
+      decision: 'REJECTED',
+      escalated: true,
+      summaryVi: reasonVi,
+      summaryEn: reasonEn,
+      policyFlags: ['SCAM_IDENTIFIER_MATCH_IN_LISTING', ...matchedTypes],
+      latencyMs: 2,
+    }).catch(() => {});
+  }
+
+  return {
+    matched: true,
+    checkedCount: hashes.length,
+    flags: ['SCAM_IDENTIFIER_MATCH_IN_LISTING', ...matchedTypes],
+    matchedTypes,
     reasonVi,
     reasonEn,
     rejectReasonCombined: `${reasonVi} (${reasonEn})`,

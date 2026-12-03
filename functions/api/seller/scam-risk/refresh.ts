@@ -1,0 +1,64 @@
+import { ensureMarketplaceSchema } from '../../../services/d1_service';
+import { verifyStoreApiAccess } from '../../../services/store_api_service';
+import { refreshSellerRiskWithCooldown, ScamRiskConfigError } from '../../../services/scam_risk_service';
+
+interface Env {
+  DB: D1Database;
+  PEPPER_SALT?: string;
+}
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Content-Type': 'application/json; charset=utf-8',
+};
+
+export const onRequestOptions: PagesFunction = async () =>
+  new Response(null, { status: 204, headers: CORS_HEADERS });
+
+export const onRequestPost: PagesFunction<Env> = async (context) => {
+  const { request, env } = context;
+  try {
+    await ensureMarketplaceSchema(env.DB);
+    const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
+    if (!storeAuth.authorized || !storeAuth.seller) {
+      return new Response(
+        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được kiểm tra lại rủi ro.' }),
+        { status: storeAuth.status || 401, headers: CORS_HEADERS }
+      );
+    }
+
+    const res = await refreshSellerRiskWithCooldown({
+      db: env.DB,
+      env,
+      sellerId: storeAuth.seller.id,
+      actorId: storeAuth.seller.owner_member_id || null,
+      actorName: storeAuth.seller.name || 'Seller',
+    });
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        ...res,
+      }),
+      { status: 200, headers: CORS_HEADERS }
+    );
+  } catch (err: any) {
+    if (err instanceof ScamRiskConfigError) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: err.message,
+          code: err.code,
+          ...(err.meta || {}),
+        }),
+        { status: err.httpStatus, headers: CORS_HEADERS }
+      );
+    }
+    return new Response(
+      JSON.stringify({ success: false, error: err?.message || 'Lỗi kiểm tra lại rủi ro gian hàng.' }),
+      { status: 500, headers: CORS_HEADERS }
+    );
+  }
+};

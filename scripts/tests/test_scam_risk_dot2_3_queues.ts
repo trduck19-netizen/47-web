@@ -12,18 +12,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
+  addBusinessDaysIso,
   buildOrderRiskAckStatements,
   computeClientIpHash,
   enforceBuyerCheckoutRiskGate,
   enqueueScamRiskJob,
   getPublicShopRiskSummaries,
+  getSellerRiskPortalSummary,
+  hashNormalizedIdentifier,
   importScamCsvBatch,
   processScamRiskQueueBatch,
+  refreshSellerRiskWithCooldown,
   resetScamRiskSchemaCacheForTests,
+  resolveReviewQueueItem,
   runScheduledScamSync,
+  runShopRiskBackfillBatch,
+  ScamRiskConfigError,
+  submitSellerRiskAppeal,
   syncSellerPaymentIdentifiersAndAssess,
   type ScamSyncQueueMessage,
 } from '../../functions/services/scam_risk_service';
+import {
+  checkProductTextAgainstScamReports,
+  extractPaymentIdentifiersFromText,
+} from '../../functions/services/gemini_ai_service';
 import scamSyncWorker from '../../workers/scam-sync-worker';
 
 const TEST_PEPPER = 'synthetic_unit_test_pepper_salt_not_a_real_secret_32ch';
@@ -31,6 +43,12 @@ const TEST_PEPPER = 'synthetic_unit_test_pepper_salt_not_a_real_secret_32ch';
 function createSqliteD1Adapter(): { db: D1Database; raw: DatabaseSync } {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS members (
+      id TEXT PRIMARY KEY,
+      email TEXT,
+      username TEXT,
+      status TEXT DEFAULT 'ACTIVE'
+    );
     CREATE TABLE IF NOT EXISTS system_settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL,
@@ -84,8 +102,10 @@ function createSqliteD1Adapter(): { db: D1Database; raw: DatabaseSync } {
 
   const mig0069 = fs.readFileSync(path.resolve(process.cwd(), 'functions/migrations/0069_scam_risk_v1.sql'), 'utf8');
   const mig0070 = fs.readFileSync(path.resolve(process.cwd(), 'functions/migrations/0070_scam_risk_dot2_prep.sql'), 'utf8');
+  const mig0071 = fs.readFileSync(path.resolve(process.cwd(), 'functions/migrations/0071_scam_risk_dot2_appeals_and_sync.sql'), 'utf8');
   sqlite.exec(mig0069);
   sqlite.exec(mig0070);
+  sqlite.exec(mig0071);
 
   const buildBound = (sql: string, args: any[]) => ({
     async first<T = any>(): Promise<T | null> {
@@ -256,6 +276,7 @@ async function runTests() {
   assert.equal(summaries.seller_high.risk_tier, 'HIGH');
   assert.equal(summaries.seller_high.risk_score, 80);
   assert.equal(summaries.seller_blocked.risk_tier, 'BLOCKED');
+  assert.equal(summaries.seller_blocked.risk_score, 100, 'BLOCKED shop summary must report risk_score 100');
   assert.equal(summaries.seller_blocked.hard_blocked, true);
 
   // 2. Enforce Buyer Checkout Gate: BLOCKED (403 even with ack!), HIGH (400 -> 200), CAUTION (200)
@@ -302,13 +323,18 @@ async function runTests() {
     ipHash,
     nowIso,
   });
-  assert.equal(ackStmts.length, 2, 'Should record risk acknowledgement rows for CAUTION + HIGH shops');
+  assert.equal(ackStmts.length, 2, 'Should emit 1 HIGH acknowledgement statement + 1 CAUTION_BANNER_SHOWN log statement');
   await db.batch(ackStmts);
 
   const oraCount = raw.prepare('SELECT COUNT(*) as c FROM order_risk_acknowledgements').get() as any;
-  assert.equal(oraCount.c, 2, 'order_risk_acknowledgements should contain 2 rows');
+  assert.equal(oraCount.c, 1, 'order_risk_acknowledgements MUST record HIGH risk only (1 row)');
+  const cautionLogs = raw
+    .prepare("SELECT COUNT(*) as c FROM risk_decision_logs WHERE event_type = 'CAUTION_BANNER_SHOWN' AND seller_id = 'seller_caution'")
+    .get() as any;
+  assert.equal(cautionLogs.c, 1, 'CAUTION checkout must record CAUTION_BANNER_SHOWN in risk_decision_logs');
 
-  // 4. Test RECOMPUTE_AFTER_CSV Queue Consumer + Cron early exit IDLE guard
+  // 4. Test Deterministic RECOMPUTE_AFTER_CSV via affectedHashes + Cron early exit IDLE guard
+  const affectedPhoneHash = await hashNormalizedIdentifier('900003003', TEST_PEPPER);
   const batchAcked: string[] = [];
   const batchResult = await processScamRiskQueueBatch(
     {
@@ -319,9 +345,9 @@ async function runTests() {
           attempts: 1,
           body: {
             type: 'RECOMPUTE_AFTER_CSV',
-            sourceKey: 'QUEUE_RECOMPUTE',
-            cursor: null,
-            limit: 50,
+            sourceKey: 'CSV_IMPORT_SYNC',
+            affectedHashes: [affectedPhoneHash],
+            syncRunId: 'qrun_test_1',
             runId: 'qrun_test_1',
             depth: 0,
           },
@@ -332,13 +358,140 @@ async function runTests() {
     },
     envBase
   );
-  assert.equal(batchResult.processed, 4);
+  assert.equal(batchResult.processed, 1, 'Deterministic RECOMPUTE_AFTER_CSV must only recompute the 1 affected shop');
   assert.equal(batchAcked.length, 1);
   const queueStateRow = raw
-    .prepare("SELECT status, current_run_id, items_processed FROM scam_sync_state WHERE source_key = 'QUEUE_RECOMPUTE'")
+    .prepare("SELECT status, current_run_id, items_processed FROM scam_sync_state WHERE source_key = 'CSV_IMPORT_SYNC'")
     .get() as any;
   assert.equal(queueStateRow.status, 'IDLE');
   assert.equal(queueStateRow.current_run_id, null);
+
+  // 5. Layer 1 AI Text Extraction & Scam Match
+  const extracted = extractPaymentIdentifiersFromText(
+    'Ban tai khoan VIP, chuyen khoan TCB 9900003003 hoac lien he 0900 003 003 de mua ngay'
+  );
+  assert.ok(extracted.phones.includes('0900003003'));
+  assert.ok(extracted.bankAccounts.some((b) => b.accountNumber === '9900003003' && b.bankHint === 'Techcombank'));
+  const aiTextCheck = await checkProductTextAgainstScamReports({
+    db,
+    env: envBase,
+    productId: 'prod_scam_test',
+    sellerId: 'seller_safe',
+    name: 'Goi Nap Gia Re',
+    description: 'Lien he Zalo 0900003003 hoac STK TCB 9900003003',
+  });
+  assert.equal(aiTextCheck.matched, true, 'Layer 1 AI moderation MUST reject listing containing scammer phone/bank');
+  assert.ok(aiTextCheck.flags.some((f) => f.startsWith('SCAM_IDENTIFIER_MATCH_')));
+
+  // 6. Seller Self-Refresh (1/24h cooldown) + Appeal (APPEALED + 3-business-day SLA) + Admin Appeal Approve/Reject + Email linking
+  raw.exec("INSERT INTO members (id, email, username) VALUES ('m_caution', 'caution-owner@example.com', 'caution_owner')");
+  await syncSellerPaymentIdentifiersAndAssess({
+    db,
+    env: envBase,
+    sellerId: 'seller_caution',
+    bankName: 'VCB',
+    bankAccount: '9900002002',
+    contactPhone: '0900002002',
+    contactEmail: 'caution-owner@example.com',
+    linkSource: 'SELLER_PROFILE',
+  });
+  const emailLinkCnt = raw
+    .prepare("SELECT COUNT(*) as c FROM shop_identifier_links WHERE seller_id = 'seller_caution' AND id_type = 'EMAIL' AND is_active = 1")
+    .get() as any;
+  assert.equal(emailLinkCnt.c, 1, 'Owner email must be linked in shop_identifier_links');
+
+  const refresh1 = await refreshSellerRiskWithCooldown({
+    db,
+    env: envBase,
+    sellerId: 'seller_caution',
+    actorId: 'm_caution',
+    actorName: 'Caution Owner',
+    nowIso,
+  });
+  assert.equal(refresh1.can_refresh_now, false);
+  let got429 = false;
+  try {
+    await refreshSellerRiskWithCooldown({
+      db,
+      env: envBase,
+      sellerId: 'seller_caution',
+      actorId: 'm_caution',
+      actorName: 'Caution Owner',
+      nowIso: new Date(Date.parse(nowIso) + 60_000).toISOString(),
+    });
+  } catch (err: any) {
+    got429 = err instanceof ScamRiskConfigError && err.httpStatus === 429 && err.code === 'SELLER_REFRESH_RATE_LIMITED';
+  }
+  assert.equal(got429, true, 'Second seller refresh within 24h must fail with HTTP 429');
+
+  const appealRes = await submitSellerRiskAppeal({
+    db,
+    sellerId: 'seller_high',
+    actorId: 'm_high',
+    actorName: 'High Owner',
+    reason: 'Chung toi da xac minh hoa don doi soat hop le va khong giao dich ben ngoai.',
+    evidenceUrl: 'https://example.com/evidence/high-appeal-01',
+    nowIso,
+  });
+  assert.equal(appealRes.sla_deadline_at, addBusinessDaysIso(nowIso, 3));
+  assert.equal(appealRes.summary.latest_appeal?.status, 'APPEALED');
+
+  await resolveReviewQueueItem({
+    db,
+    queueId: appealRes.queue_id,
+    action: 'APPEAL_REJECT',
+    note: 'Bang chung chua du',
+    adminName: 'qa_admin',
+    nowIso,
+  });
+  const afterRejectPortal = await getSellerRiskPortalSummary({ db, sellerId: 'seller_high' });
+  assert.equal(afterRejectPortal.latest_appeal?.status, 'REJECTED_UPHELD');
+
+  const appealApproveRes = await submitSellerRiskAppeal({
+    db,
+    sellerId: 'seller_high',
+    actorId: 'm_high',
+    actorName: 'High Owner',
+    reason: 'Bo sung sao ke ngan hang va xac nhan don vi van chuyen hop le.',
+    evidenceUrl: 'https://example.com/evidence/high-appeal-02',
+    nowIso,
+  });
+  await resolveReviewQueueItem({
+    db,
+    queueId: appealApproveRes.queue_id,
+    action: 'APPEAL_APPROVE',
+    note: 'Da xac minh chung tu hop le',
+    adminName: 'qa_admin',
+    nowIso,
+  });
+  const afterApprovePortal = await getSellerRiskPortalSummary({ db, sellerId: 'seller_high' });
+  assert.equal(afterApprovePortal.latest_appeal?.status, 'APPROVED_CLEARED');
+  assert.equal(afterApprovePortal.risk_tier, 'SAFE');
+
+  // 7. Full Snapshot Sync -> EXPIRED lifecycle & unassessed_shops KPI parity
+  const snapshotRes = await importScamCsvBatch({
+    db,
+    env: envBase,
+    csvText: `id_type,raw_value,bank_name,source,report_count,last_reported_at\nPHONE,0900999888,,COMMUNITY_A,1,${nowIso}`,
+    actorName: 'SnapshotTest',
+    fullSnapshotSync: true,
+  });
+  assert.ok(snapshotRes.expired_count >= 2, 'fullSnapshotSync must mark absent records in COMMUNITY_A as EXPIRED');
+  const expiredRows = raw
+    .prepare("SELECT COUNT(*) as c FROM scam_identifier_reports WHERE source = 'COMMUNITY_A' AND status = 'EXPIRED'")
+    .get() as any;
+  assert.ok(expiredRows.c >= 2);
+
+  // Backfill KPI parity check: add 1 unassessed shop
+  raw.exec(`INSERT INTO sellers (id, owner_member_id, name, slug, status, fraud_banned, created_at, updated_at) VALUES ('seller_unassessed', 'm_un', 'Unassessed', 'unassessed', 'ACTIVE', 0, '${nowIso}', '${nowIso}')`);
+  const bfSummary = await runShopRiskBackfillBatch({ db, env: envBase, limit: 1, cursor: 'zzz_none' });
+  const kpiBfSum =
+    Number(bfSummary.tier_breakdown.SAFE || 0) +
+    Number(bfSummary.tier_breakdown.CAUTION || 0) +
+    Number(bfSummary.tier_breakdown.HIGH || 0) +
+    Number(bfSummary.tier_breakdown.BLOCKED || 0);
+  assert.equal(kpiBfSum, bfSummary.assessed_total, 'backfill tier_breakdown sum MUST equal assessed_total');
+  assert.equal(bfSummary.total_active_shops - bfSummary.assessed_total, 1, 'unassessed_shops count must equal total_active - assessed');
 
   // Scheduled cron first run (inline) -> IDLE; second run same UTC day -> skipped early!
   const cronRun1 = await runScheduledScamSync(envBase, { nowIso });
@@ -354,14 +507,27 @@ async function runTests() {
   assert.equal(healthJson.ok, true);
   assert.equal(healthJson.pepper_configured, true);
   assert.equal(healthJson.queue_producer_bound, true);
+  assert.ok(typeof healthJson.pepper_fingerprint === 'string' && healthJson.pepper_fingerprint.length === 8);
 
-  // Check VI & EN localization parity for new keys
+  // Check VI & EN localization parity + exact v1.4 HIGH label + zero SAFE banner keys + Homepage/Cart structural guards
   const viJson = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/locales/vi.json'), 'utf8'));
   const enJson = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/locales/en.json'), 'utf8'));
   assert.deepEqual(Object.keys(viJson.shopRisk).sort(), Object.keys(enJson.shopRisk).sort());
   assert.deepEqual(Object.keys(viJson.scamRisk).sort(), Object.keys(enJson.scamRisk).sort());
+  assert.deepEqual(Object.keys(viJson.cart).sort(), Object.keys(enJson.cart).sort());
+  assert.equal(viJson.shopRisk.highAckLabel, 'Tôi đã hiểu rủi ro');
+  assert.equal(enJson.shopRisk.highAckLabel, 'I have read this HIGH risk warning and acknowledge the risk before proceeding');
+  assert.equal(viJson.shopRisk.safeBannerDesc, undefined);
+  assert.equal(viJson.shopRisk.tierSafeBadge, undefined);
 
-  console.log('ALL ĐỢT 2–3 BUYER RISK & CLOUDFLARE QUEUES TESTS PASSED');
+  const bannerSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/ShopRiskBanner.tsx'), 'utf8');
+  assert.ok(!bannerSrc.includes('showSafeBadge'), 'ShopRiskBanner must not render SAFE pill');
+  const detailSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/ProductDetailModal.tsx'), 'utf8');
+  assert.ok(detailSrc.includes('/api/marketplace/shop-risk') && detailSrc.includes('ShopRiskBanner'));
+  const cartSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/cart/CartDrawerModal.tsx'), 'utf8');
+  assert.ok(cartSrc.includes('blockedSellerIdSet') && cartSrc.includes('eligibleStores'));
+
+  console.log('ALL ĐỢT 2–3 BUYER RISK, AI TEXT, APPEAL, SYNC & CLOUDFLARE QUEUES TESTS PASSED');
 }
 
 runTests().catch((err) => {

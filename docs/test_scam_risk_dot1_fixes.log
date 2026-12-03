@@ -1,0 +1,11 @@
+✅ [PASS 1] 1. Migration 0070 schema + PEPPER_SALT fail-closed + non-blocking skip
+✅ [PASS 2] 2. bank_alias_map >= 300 aliases & normalizers + hash determinism
+✅ [PASS 3] 3. Mandatory §5 v1.4 Formula 4 Cases (20 SAFE, 40 CAUTION, 60 CAUTION, 40 CAUTION)
+✅ [PASS 4] 4. CSV Official Allowlist (NCSC/VNEID ONLY; ignores CSV is_official column) + Decay + Cap 99
+✅ [PASS 5] 5. Mục 2 & 3: INTERNAL_BAN_LINK + CLEARED HTTP 409 Lock + No Loop + 2-Way Unsuspend Cross-Reassess
+✅ [PASS 6] 6. Mục 2(b)&(c): CLEARED on HIGH community shop updates log accurately + zero loop queue
+[Migration 0044] Rebuild seller_disputes thành công: 3 -> 3 dòng.
+[Heal member balance error] no such column: balance
+✅ [PASS 7] 7. Config v2 D1 migration safety, Cron IDLE guard & Rules 8/9/10/12 structural check
+
+🎉 ALL 7/7 SCAM RISK DOT 1 (v1.4 AUDIT FIXES) CHECKS PASSED!

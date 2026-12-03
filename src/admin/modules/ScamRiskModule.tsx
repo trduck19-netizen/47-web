@@ -66,6 +66,7 @@ const TIER_STYLES: Record<RiskTier, string> = {
 
 const QUEUE_STATUS_STYLES: Record<string, string> = {
   PENDING: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+  APPEALED: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
   CLEARED: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
   CONFIRMED: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
   BLOCKED: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
@@ -124,6 +125,7 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
   const [stats, setStats] = useState({
     total_active_shops: 0,
     assessed_shops: 0,
+    unassessed_shops: 0,
     open_queue_count: 0,
     reports_count: 0,
     tier_breakdown: { SAFE: 0, CAUTION: 0, HIGH: 0, BLOCKED: 0 } as Record<RiskTier, number>,
@@ -144,6 +146,7 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
   const [dispatchingQueue, setDispatchingQueue] = useState<boolean>(false);
 
   const [csvText, setCsvText] = useState<string>('');
+  const [fullSnapshotSync, setFullSnapshotSync] = useState<boolean>(false);
   const [importingCsv, setImportingCsv] = useState<boolean>(false);
   const [csvResult, setCsvResult] = useState<any>(null);
 
@@ -191,6 +194,11 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
             setStats({
               total_active_shops: Number(cfgJson.stats.total_active_shops || 0),
               assessed_shops: Number(cfgJson.stats.assessed_shops || 0),
+              unassessed_shops: Number(
+                cfgJson.stats.unassessed_shops !== undefined
+                  ? cfgJson.stats.unassessed_shops
+                  : Math.max(0, Number(cfgJson.stats.total_active_shops || 0) - Number(cfgJson.stats.assessed_shops || 0))
+              ),
               open_queue_count: Number(cfgJson.stats.open_queue_count || 0),
               reports_count: Number(cfgJson.stats.reports_count || 0),
               tier_breakdown: cfgJson.stats.tier_breakdown || { SAFE: 0, CAUTION: 0, HIGH: 0, BLOCKED: 0 },
@@ -250,6 +258,9 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
         'success'
       );
       await loadAllData(true);
+      if (json.dispatch_mode === 'cloudflare_queue') {
+        setTimeout(() => void loadAllData(true), 4500);
+      }
     } catch (err: any) {
       notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
     } finally {
@@ -291,7 +302,10 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
     }
   };
 
-  const handleResolveQueue = async (queueId: string, action: 'CLEARED' | 'CONFIRMED' | 'BLOCKED') => {
+  const handleResolveQueue = async (
+    queueId: string,
+    action: 'CLEARED' | 'CONFIRMED' | 'BLOCKED' | 'APPEAL_APPROVE' | 'APPEAL_REJECT'
+  ) => {
     setResolvingId(`${queueId}:${action}`);
     try {
       const res = await fetch('/api/admin/scam-risk/queue', {
@@ -341,7 +355,7 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
       const res = await fetch('/api/admin/scam-risk/import-csv', {
         method: 'POST',
         headers: getAdminHeaders(),
-        body: JSON.stringify({ csv_text: csvText }),
+        body: JSON.stringify({ csv_text: csvText, full_snapshot_sync: fullSnapshotSync }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success) {
@@ -359,6 +373,9 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
         'success'
       );
       await loadAllData(true);
+      if (json.queue_dispatched) {
+        setTimeout(() => void loadAllData(true), 4500);
+      }
     } catch (err: any) {
       notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
     } finally {
@@ -462,8 +479,13 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-3.5">
           <div className="text-xs text-neutral-400 font-medium">{t('scamRisk.kpiAssessed')}</div>
-          <div className="mt-1 text-xl font-black text-white">
-            {stats.assessed_shops} / {stats.total_active_shops}
+          <div className="mt-1 text-xl font-black text-white flex items-center gap-2 flex-wrap">
+            <span>{stats.assessed_shops} / {stats.total_active_shops}</span>
+            {stats.unassessed_shops > 0 && (
+              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
+                {t('scamRisk.kpiUnassessedBadge', { count: String(stats.unassessed_shops) })}
+              </span>
+            )}
           </div>
           <div className="mt-1 text-[11px] text-neutral-500">
             {t('scamRisk.kpiAssessedSub', {
@@ -666,7 +688,7 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                     {t('scamRisk.queueTitle')}
                   </h3>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {(['ALL', 'PENDING', 'CLEARED', 'CONFIRMED', 'BLOCKED'] as const).map((st) => (
+                    {(['ALL', 'PENDING', 'APPEALED', 'CLEARED', 'CONFIRMED', 'BLOCKED'] as const).map((st) => (
                       <button
                         key={st}
                         type="button"
@@ -746,9 +768,51 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                                 <div className="text-[11px] text-neutral-400 truncate mt-0.5" title={q.review_note || ''}>
                                   snap:{q.report_count_snapshot ?? 0} · {formatDateCompact(q.created_at)}
                                 </div>
+                                {q.appeal_reason && (
+                                  <div className="text-[11px] text-indigo-300 mt-1 space-y-0.5">
+                                    <div className="truncate" title={q.appeal_reason}>
+                                      {t('scamRisk.appealReasonPrefix')} {q.appeal_reason}
+                                    </div>
+                                    {q.appeal_sla_deadline_at && (
+                                      <div className="text-[10px] text-amber-300 truncate">
+                                        {t('scamRisk.appealSlaDeadline', { time: formatDateCompact(q.appeal_sla_deadline_at) })}
+                                      </div>
+                                    )}
+                                    {q.appeal_evidence_url && (
+                                      <a
+                                        href={q.appeal_evidence_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="text-[10px] text-sky-400 underline inline-block"
+                                      >
+                                        {t('scamRisk.appealEvidenceLink')}
+                                      </a>
+                                    )}
+                                  </div>
+                                )}
                               </td>
                               <td className="px-3 py-2.5 align-top text-right">
                                 <div className="inline-flex flex-wrap justify-end gap-1">
+                                  {qStatus === 'APPEALED' && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled={resolvingId !== null || clearDisabled}
+                                        onClick={() => void handleResolveQueue(q.id, 'APPEAL_APPROVE')}
+                                        className="px-2 py-1 rounded text-[11px] font-semibold bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
+                                      >
+                                        {t('scamRisk.btnApproveAppeal')}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={resolvingId !== null}
+                                        onClick={() => void handleResolveQueue(q.id, 'APPEAL_REJECT')}
+                                        className="px-2 py-1 rounded text-[11px] font-semibold bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/30 disabled:opacity-50"
+                                      >
+                                        {t('scamRisk.btnRejectAppeal')}
+                                      </button>
+                                    </>
+                                  )}
                                   <button
                                     type="button"
                                     disabled={resolvingId !== null || clearDisabled}
@@ -825,7 +889,9 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                               </td>
                               <td className="px-3 py-2.5">
                                 <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold border ${TIER_STYLES[tier] || TIER_STYLES.SAFE}`}>
-                                  {tier} · {a.risk_score}/99
+                                  {tier === 'BLOCKED' || Number(a.risk_score) >= 100
+                                    ? `${tier} · 100`
+                                    : `${tier} · ${a.risk_score}/99`}
                                 </span>
                                 <div className="text-[11px] text-neutral-400 truncate mt-0.5">
                                   C:{a.community_score ?? 0} / I:{a.internal_score ?? 0}
@@ -892,7 +958,16 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                 className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-3 text-xs font-mono text-neutral-200 placeholder:text-neutral-600"
               />
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="inline-flex items-center gap-2 text-xs text-neutral-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={fullSnapshotSync}
+                    onChange={(e) => setFullSnapshotSync(e.target.checked)}
+                    className="rounded accent-emerald-500"
+                  />
+                  <span>{t('scamRisk.csvFullSnapshotLabel')}</span>
+                </label>
                 <button
                   type="button"
                   onClick={() => void handleImportCsv()}
@@ -907,7 +982,7 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
               {csvResult && (
                 <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-3 space-y-2">
                   <div className="text-xs font-bold text-white">{t('scamRisk.csvSummaryTitle')}</div>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
                     <div className="bg-neutral-900 rounded p-2">
                       <div className="text-neutral-400">{t('scamRisk.csvStatTotal')}</div>
                       <div className="font-bold text-white">{csvResult.total_rows_processed ?? 0}</div>
@@ -921,6 +996,10 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                       <div className="font-bold text-sky-300">{csvResult.updated ?? 0}</div>
                     </div>
                     <div className="bg-neutral-900 rounded p-2">
+                      <div className="text-indigo-400">{t('scamRisk.csvStatExpired')}</div>
+                      <div className="font-bold text-indigo-300">{csvResult.expired_count ?? 0}</div>
+                    </div>
+                    <div className="bg-neutral-900 rounded p-2">
                       <div className="text-amber-400">{t('scamRisk.csvStatSkippedBank')}</div>
                       <div className="font-bold text-amber-300">{csvResult.skipped_missing_bank ?? 0}</div>
                     </div>
@@ -929,6 +1008,14 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                       <div className="font-bold text-rose-300">{csvResult.invalid_rows ?? 0}</div>
                     </div>
                   </div>
+                  {csvResult.queue_dispatched && (
+                    <div className="text-[11px] text-emerald-400 font-medium">
+                      {t('scamRisk.csvQueueDispatchedNote', {
+                        batches: String(csvResult.queue_batches_dispatched ?? 1),
+                        hashes: String(csvResult.affected_hashes_count ?? 0),
+                      })}
+                    </div>
+                  )}
                   {Array.isArray(csvResult.errors_sample) && csvResult.errors_sample.length > 0 && (
                     <div className="text-[11px] text-amber-300 space-y-0.5">
                       <div className="font-semibold">{t('scamRisk.csvErrorsLabel')}</div>
@@ -1180,6 +1267,14 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                     className="rounded accent-emerald-500"
                   />
                 </label>
+              </div>
+
+              <div className="bg-sky-500/10 border border-sky-500/25 rounded-lg p-3 text-xs text-sky-200 leading-relaxed">
+                {t('scamRisk.configFormulaSummary', {
+                  w12: String(config.community_tier_1_2_weight),
+                  w3: String(config.community_tier_3_plus_weight),
+                  multi: String(config.community_multi_source_bonus),
+                })}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 bg-amber-500/10 border border-amber-500/25 rounded-lg p-3">

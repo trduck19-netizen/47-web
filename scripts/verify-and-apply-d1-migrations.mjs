@@ -67,6 +67,10 @@ function main() {
       PRAGMA table_info(seller_orders);
       PRAGMA table_info(seller_parent_orders);
       SELECT MAX(CASE WHEN id = '0065_digital_voucher_ecosystem_v1' THEN 1 ELSE 0 END) AS has_0065 FROM schema_migrations;
+      PRAGMA table_info(scam_identifier_reports);
+      PRAGMA table_info(scam_sync_state);
+      PRAGMA table_info(risk_admin_overrides);
+      PRAGMA table_info(shop_risk_assessments);
     `,
   });
 
@@ -83,6 +87,10 @@ function main() {
   const soCols = new Set((inspectRes[7]?.results || []).map((r) => String(r.name || '')));
   const spoCols = new Set((inspectRes[8]?.results || []).map((r) => String(r.name || '')));
   const alreadyHas0065 = Number(inspectRes[9]?.results?.[0]?.has_0065 || 0) === 1;
+  const sirCols = new Set((inspectRes[10]?.results || []).map((r) => String(r.name || '')));
+  const sssCols = new Set((inspectRes[11]?.results || []).map((r) => String(r.name || '')));
+  const raoCols = new Set((inspectRes[12]?.results || []).map((r) => String(r.name || '')));
+  const sraCols = new Set((inspectRes[13]?.results || []).map((r) => String(r.name || '')));
   const statementsToApply = [];
 
   if (!memberCols.has('trust_score')) {
@@ -328,6 +336,10 @@ function main() {
       is_official INTEGER NOT NULL DEFAULT 0,
       hash_version INTEGER NOT NULL DEFAULT 1,
       last_reported_at TEXT NOT NULL,
+      first_seen_at TEXT DEFAULT NULL,
+      last_synced_at TEXT DEFAULT NULL,
+      last_sync_run_id TEXT DEFAULT NULL,
+      status TEXT NOT NULL DEFAULT 'REPORTED',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE(id_hash, id_type, source)
@@ -361,13 +373,14 @@ function main() {
       computed_by TEXT NOT NULL DEFAULT 'REALTIME',
       hash_version INTEGER NOT NULL DEFAULT 1,
       assessed_at TEXT NOT NULL DEFAULT (datetime('now')),
+      last_seller_refresh_at TEXT DEFAULT NULL,
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );`,
     `CREATE TABLE IF NOT EXISTS risk_admin_overrides (
-      id TEXT PRIMARY KEY,
-      seller_id TEXT NOT NULL DEFAULT '*',
+      shop_id TEXT NOT NULL DEFAULT '*',
       id_hash TEXT NOT NULL,
       id_type TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT '*',
       action TEXT NOT NULL DEFAULT 'CLEARED',
       cleared_report_count INTEGER NOT NULL DEFAULT 0,
       note TEXT DEFAULT NULL,
@@ -375,7 +388,7 @@ function main() {
       admin_name TEXT DEFAULT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      UNIQUE(seller_id, id_hash, id_type)
+      PRIMARY KEY (shop_id, id_hash, source)
     );`,
     `CREATE TABLE IF NOT EXISTS risk_review_queue (
       id TEXT PRIMARY KEY,
@@ -429,6 +442,7 @@ function main() {
       last_cycle_date TEXT DEFAULT NULL,
       items_processed INTEGER NOT NULL DEFAULT 0,
       last_error TEXT DEFAULT NULL,
+      current_run_id TEXT DEFAULT NULL,
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );`,
     `CREATE TABLE IF NOT EXISTS bank_alias_map (
@@ -437,8 +451,59 @@ function main() {
       bank_code TEXT NOT NULL,
       short_name TEXT NOT NULL,
       official_name TEXT NOT NULL
-    );`
+    );`,
+    `CREATE TABLE IF NOT EXISTS shop_risk_appeals (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      queue_id TEXT DEFAULT NULL,
+      risk_tier_snapshot TEXT NOT NULL,
+      risk_score_snapshot INTEGER NOT NULL DEFAULT 0,
+      reason TEXT NOT NULL,
+      evidence_url TEXT DEFAULT NULL,
+      status TEXT NOT NULL DEFAULT 'APPEALED',
+      sla_deadline_at TEXT NOT NULL,
+      admin_id TEXT DEFAULT NULL,
+      admin_name TEXT DEFAULT NULL,
+      admin_note TEXT DEFAULT NULL,
+      resolved_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`,
+    'CREATE INDEX IF NOT EXISTS idx_sra_appeals_seller ON shop_risk_appeals(seller_id, created_at DESC);',
+    'CREATE INDEX IF NOT EXISTS idx_sra_appeals_status ON shop_risk_appeals(status, sla_deadline_at ASC);'
   );
+  if (tableSet.has('scam_identifier_reports')) {
+    if (!sirCols.has('first_seen_at')) statementsToApply.push('ALTER TABLE scam_identifier_reports ADD COLUMN first_seen_at TEXT DEFAULT NULL;');
+    if (!sirCols.has('last_synced_at')) statementsToApply.push('ALTER TABLE scam_identifier_reports ADD COLUMN last_synced_at TEXT DEFAULT NULL;');
+    if (!sirCols.has('last_sync_run_id')) statementsToApply.push('ALTER TABLE scam_identifier_reports ADD COLUMN last_sync_run_id TEXT DEFAULT NULL;');
+    if (!sirCols.has('status')) statementsToApply.push("ALTER TABLE scam_identifier_reports ADD COLUMN status TEXT NOT NULL DEFAULT 'REPORTED';");
+  }
+  if (tableSet.has('scam_sync_state') && !sssCols.has('current_run_id')) {
+    statementsToApply.push('ALTER TABLE scam_sync_state ADD COLUMN current_run_id TEXT DEFAULT NULL;');
+  }
+  if (tableSet.has('shop_risk_assessments') && !sraCols.has('last_seller_refresh_at')) {
+    statementsToApply.push('ALTER TABLE shop_risk_assessments ADD COLUMN last_seller_refresh_at TEXT DEFAULT NULL;');
+  }
+  if (tableSet.has('risk_admin_overrides') && (!raoCols.has('shop_id') || !raoCols.has('source'))) {
+    statementsToApply.push(
+      'DROP TABLE IF EXISTS risk_admin_overrides;',
+      `CREATE TABLE IF NOT EXISTS risk_admin_overrides (
+        shop_id TEXT NOT NULL DEFAULT '*',
+        id_hash TEXT NOT NULL,
+        id_type TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT '*',
+        action TEXT NOT NULL DEFAULT 'CLEARED',
+        cleared_report_count INTEGER NOT NULL DEFAULT 0,
+        note TEXT DEFAULT NULL,
+        admin_id TEXT DEFAULT NULL,
+        admin_name TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (shop_id, id_hash, source)
+      );`,
+      'CREATE INDEX IF NOT EXISTS idx_rao_hash_type ON risk_admin_overrides(id_hash, id_type, action);'
+    );
+  }
   if (tableSet.has('seller_orders')) {
     if (!soCols.has('gateway_fee_core')) statementsToApply.push('ALTER TABLE seller_orders ADD COLUMN gateway_fee_core INTEGER NOT NULL DEFAULT 0;');
     if (!soCols.has('gateway_trans_id')) statementsToApply.push('ALTER TABLE seller_orders ADD COLUMN gateway_trans_id TEXT DEFAULT NULL;');
@@ -467,6 +532,7 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0068_ai_automation_v1');`);
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0069_scam_risk_v1');`);
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0070_scam_risk_dot2_prep');`);
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0071_scam_risk_dot2_appeals_and_sync');`);
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (immune to CLI quoting limits)
@@ -494,13 +560,16 @@ function main() {
         MAX(CASE WHEN id = '0065_digital_voucher_ecosystem_v1' THEN 1 ELSE 0 END) AS has_0065,
         MAX(CASE WHEN id = '0066_seller_momo_v1' THEN 1 ELSE 0 END) AS has_0066,
         MAX(CASE WHEN id = '0069_scam_risk_v1' THEN 1 ELSE 0 END) AS has_0069,
-        MAX(CASE WHEN id = '0070_scam_risk_dot2_prep' THEN 1 ELSE 0 END) AS has_0070
+        MAX(CASE WHEN id = '0070_scam_risk_dot2_prep' THEN 1 ELSE 0 END) AS has_0070,
+        MAX(CASE WHEN id = '0071_scam_risk_dot2_appeals_and_sync' THEN 1 ELSE 0 END) AS has_0071
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
       PRAGMA table_info(scam_identifier_reports);
       PRAGMA table_info(scam_sync_state);
       PRAGMA table_info(risk_admin_overrides);
+      PRAGMA table_info(shop_risk_assessments);
+      SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'shop_risk_appeals';
     `,
   });
 
@@ -517,11 +586,14 @@ function main() {
   const has0066 = Number(verifyRes[6]?.results?.[0]?.has_0066 || 0) === 1;
   const has0069 = Number(verifyRes[6]?.results?.[0]?.has_0069 || 0) === 1;
   const has0070 = Number(verifyRes[6]?.results?.[0]?.has_0070 || 0) === 1;
+  const has0071 = Number(verifyRes[6]?.results?.[0]?.has_0071 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
   const postSssCols = new Set((verifyRes[10]?.results || []).map((r) => String(r.name || '')));
   const postRaoCols = new Set((verifyRes[11]?.results || []).map((r) => String(r.name || '')));
+  const postSraCols = new Set((verifyRes[12]?.results || []).map((r) => String(r.name || '')));
+  const hasAppealsTable = (verifyRes[13]?.results || []).length === 1;
 
   const hasMemberTrustScore = postMemberCols.has('trust_score');
   const hasMemberTrustUpdatedAt = postMemberCols.has('trust_updated_at');
@@ -543,13 +615,15 @@ function main() {
     postRaoCols.has('shop_id') &&
     postRaoCols.has('source');
 
+  const hasDot2AppealsCols = hasAppealsTable && postSraCols.has('last_seller_refresh_at');
+
   log(`PASS | members.trust_score=${hasMemberTrustScore} members.trust_updated_at=${hasMemberTrustUpdatedAt}`);
   log(`PASS | sellers.reputation_updated_at=${hasSellerRepUpdatedAt} sellers.holiday_cols=${hasSellerHolidayCols}`);
   log(`PASS | trust_score_logs=${hasTrustLogsTable} platform_voucher_ledger=${hasPlatformLedger} seller_voucher_redemptions=${hasSellerRedemptions}`);
   log(`PASS | seller_momo_config=${hasSellerMomoConfig} seller_momo_transactions=${hasSellerMomoTx}`);
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
-  log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} has_0069=${has0069} has_0070=${has0070}`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070}`);
+  log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
 
   if (
     !hasMemberTrustScore ||
@@ -563,9 +637,10 @@ function main() {
     !hasSellerMomoTx ||
     !hasSvModerationCols ||
     !hasDot2PrepCols ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070))
+    !hasDot2AppealsCols ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0070 columns/table/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0071 columns/table/record missing.');
   }
 
   if (logOutArg) {

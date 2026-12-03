@@ -51,6 +51,7 @@ import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { useLanguage } from '../context/LanguageContext';
 import { PackageShareModal } from './PackageShareModal';
 import { ProductReviewsSection } from './ProductReviewsSection';
+import { ShopRiskBanner, type ClientShopRiskSummary } from './ShopRiskBanner';
 
 export interface ProductDetailModalProps {
   product: StoreProduct | UtilityProduct | null;
@@ -98,6 +99,46 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [isZoomed, setIsZoomed] = useState(false);
   const [isDescExpanded, setIsDescExpanded] = useState(false);
   const [quantity, setQuantity] = useState(1);
+  const sellerIdForRisk = String((product as any)?.seller_id || (product as any)?.sellerId || '').trim();
+  const isSellerStoreProduct = Boolean(sellerIdForRisk && sellerIdForRisk !== 'admin_store');
+  const [shopRisk, setShopRisk] = useState<ClientShopRiskSummary | null>(null);
+  const [isRiskChecking, setIsRiskChecking] = useState<boolean>(false);
+  const [riskAckChecked, setRiskAckChecked] = useState<boolean>(false);
+
+  useEffect(() => {
+    setRiskAckChecked(false);
+    if (!isSellerStoreProduct || !sellerIdForRisk) {
+      setShopRisk(null);
+      setIsRiskChecking(false);
+      return;
+    }
+    let active = true;
+    setIsRiskChecking(true);
+    fetch(`/api/marketplace/shop-risk?seller_ids=${encodeURIComponent(sellerIdForRisk)}`, {
+      signal: AbortSignal.timeout(8000),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: any) => {
+        if (!active) return;
+        setShopRisk(d?.success && d?.risks ? (d.risks[sellerIdForRisk] || null) : null);
+      })
+      .catch(() => {
+        if (active) setShopRisk(null);
+      })
+      .finally(() => {
+        if (active) setIsRiskChecking(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isSellerStoreProduct, sellerIdForRisk, product?.id]);
+
+  const isRiskBlocked = Boolean(
+    isSellerStoreProduct && shopRisk && (shopRisk.hard_blocked || shopRisk.risk_tier === 'BLOCKED')
+  );
+  const isRiskHighUnacked = Boolean(
+    isSellerStoreProduct && shopRisk && shopRisk.risk_tier === 'HIGH' && !riskAckChecked
+  );
   const [packageToShare, setPackageToShare] = useState<ProductPackageVariant | null>(null);
   const [offerData, setOfferData] = useState<{
     campaign?: { enabled: boolean; offer_price: number };
@@ -483,6 +524,16 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isRiskBlocked) {
+      if (onShowToast) {
+        onShowToast(
+          t('shopRisk.blockedTitle', { shop: (product as any).seller_name || (product as any).brand || t('shopRisk.defaultShopLabel') }),
+          t('shopRisk.blockedGenericDesc'),
+          'error'
+        );
+      }
+      return;
+    }
     if (isOutOfStock) {
       if (onShowToast) onShowToast(t('productDetailModal.outOfStockToast'), t('productDetailModal.outOfStockProductDesc'), 'error');
       return;
@@ -494,7 +545,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       productId: product.id,
       productName: product.title,
       priceCore: displayCurrentPrice,
-      sellerId: (product as any).seller_id || 'admin_store',
+      sellerId: sellerIdForRisk || 'admin_store',
       sellerName: sellerDisplayName,
       sellerSlug: (product as any).seller_slug || (sellerDisplayName ? sellerDisplayName.toLowerCase().replace(/\s+/g, '-') : 'universal-mall'),
       gameSlug: (product as any).game_slug,
@@ -1277,16 +1328,29 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </div>
                   )}
 
+                  {/* Shop Risk Warning / Blocking Banner */}
+                  {isSellerStoreProduct && shopRisk && shopRisk.risk_tier !== 'SAFE' && (
+                    <ShopRiskBanner
+                      risk={shopRisk}
+                      shopName={(product as any).store_name || (product as any).seller_name || (product as any).brand}
+                      checked={riskAckChecked}
+                      onToggleChecked={setRiskAckChecked}
+                      compact
+                    />
+                  )}
+
                   {/* Shopee Sticky CTA Row: Add to Cart (outlined #ee4d2d) + Buy Now (solid #ee4d2d) + Wishlist */}
                   <div className="pt-0.5 space-y-1.5">
                     {!currentUser ? (
                       <button
                         type="button"
+                        disabled={isRiskChecking || isRiskBlocked}
                         onClick={() => {
+                          if (isRiskBlocked) return;
                           onClose();
                           if (onOpenAuth) onOpenAuth();
                         }}
-                        className="w-full min-h-[44px] h-[46px] py-2.5 px-4 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-95"
+                        className="w-full min-h-[44px] h-[46px] py-2.5 px-4 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
                       >
                         <LogIn className="w-4 h-4" aria-hidden="true" />
                         <span>
@@ -1299,7 +1363,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          disabled={isOutOfStock}
+                          disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
                           onClick={handleAddToCart}
                           className="flex-1 px-3 min-h-[44px] h-[46px] rounded-lg font-bold text-xs sm:text-sm border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                           title={t('productDetailModal.addToCartTitle')}
@@ -1309,8 +1373,24 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         </button>
                         <button
                           type="button"
-                          disabled={isOutOfStock}
+                          disabled={isOutOfStock || isRiskChecking || isRiskBlocked || isRiskHighUnacked}
                           onClick={() => {
+                            if (isRiskBlocked) {
+                              if (onShowToast) {
+                                onShowToast(
+                                  t('shopRisk.blockedTitle', { shop: (product as any).seller_name || t('shopRisk.defaultShopLabel') }),
+                                  t('shopRisk.blockedGenericDesc'),
+                                  'error'
+                                );
+                              }
+                              return;
+                            }
+                            if (isRiskHighUnacked) {
+                              if (onShowToast) {
+                                onShowToast(t('shopRisk.highTitle', { shop: (product as any).seller_name || t('shopRisk.defaultShopLabel') }), t('shopRisk.highAckRequiredHint'), 'info');
+                              }
+                              return;
+                            }
                             if (isOutOfStock) {
                               if (onShowToast) onShowToast(t('productDetailModal.outOfStockToast'), t('productDetailModal.outOfStockToastDesc'), 'error');
                               return;
@@ -1338,8 +1418,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               finalSafeQty
                             );
                           }}
-                          className={`flex-1 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer ${
-                            !isOutOfStock
+                          className={`flex-1 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                            !isOutOfStock && !isRiskBlocked && !isRiskHighUnacked
                               ? isSelectedEscalating
                                 ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-slate-950 font-black'
                                 : 'bg-[#ee4d2d] hover:bg-[#d73211] text-white'

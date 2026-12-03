@@ -48,6 +48,12 @@ function createSqliteD1Adapter(): { db: D1Database; raw: DatabaseSync } {
 
   // Base tables matching D1 production schema (including full seller_disputes columns so Migration 0044 never errors in harness)
   sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS members (
+      id TEXT PRIMARY KEY,
+      email TEXT,
+      username TEXT,
+      status TEXT DEFAULT 'ACTIVE'
+    );
     CREATE TABLE IF NOT EXISTS schema_migrations (
       id TEXT PRIMARY KEY,
       executed_at TEXT DEFAULT (datetime('now'))
@@ -109,8 +115,10 @@ function createSqliteD1Adapter(): { db: D1Database; raw: DatabaseSync } {
 
   const mig0069 = fs.readFileSync(path.resolve(process.cwd(), 'functions/migrations/0069_scam_risk_v1.sql'), 'utf8');
   const mig0070 = fs.readFileSync(path.resolve(process.cwd(), 'functions/migrations/0070_scam_risk_dot2_prep.sql'), 'utf8');
+  const mig0071 = fs.readFileSync(path.resolve(process.cwd(), 'functions/migrations/0071_scam_risk_dot2_appeals_and_sync.sql'), 'utf8');
   sqlite.exec(mig0069);
   sqlite.exec(mig0070);
+  sqlite.exec(mig0071);
 
   const buildBound = (sql: string, args: any[]) => ({
     async first<T = any>(): Promise<T | null> {

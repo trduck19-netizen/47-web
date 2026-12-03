@@ -5,6 +5,7 @@ import { syncAffiliatePriceAndStock } from '../../../services/seller_affiliate_s
 import { bumpCatalogEpoch } from '../../../services/cache_service';
 import { validateProductBillingConfig } from '../../../services/billing_service';
 import {
+  checkProductTextAgainstScamReports,
   evaluateSellerProductWithAi,
   recordDeterministicRejectIfNeeded,
   recordLayer1ProductPassForActiveShop,
@@ -22,6 +23,7 @@ interface Env {
   DB: D1Database;
   JWT_SECRET?: string;
   ADMIN_SYNC_SECRET?: string;
+  PEPPER_SALT?: string;
 }
 
 const CORS_HEADERS = {
@@ -267,10 +269,24 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       priceCore: newPrice,
       productType: resolvedProductType,
     });
+    const editScamMatch = !editRuleOutcome.hardReject
+      ? await checkProductTextAgainstScamReports({
+          db: env.DB,
+          env,
+          productId,
+          sellerId,
+          name: effectiveName,
+          description: effectiveDescription,
+        }).catch(() => ({ matched: false, checkedCount: 0, flags: [], matchedTypes: [] as string[], reasonVi: undefined, rejectReasonCombined: undefined }))
+      : { matched: false, checkedCount: 0, flags: [], matchedTypes: [] as string[], reasonVi: undefined, rejectReasonCombined: undefined };
+
     let nextRejectReason: string | null = product.reject_reason ?? null;
     if (editRuleOutcome.hardReject) {
       newStatus = 'REJECTED';
       nextRejectReason = `${editRuleOutcome.reasonVi || 'Vi phạm chính sách kiểm duyệt nội dung sàn.'} (${editRuleOutcome.reasonEn || 'Violated marketplace listing policy.'})`;
+    } else if (editScamMatch.matched) {
+      newStatus = 'REJECTED';
+      nextRejectReason = editScamMatch.rejectReasonCombined || 'Nội dung sản phẩm trùng tín hiệu cảnh báo lừa đảo.';
     } else if (product.status === 'REJECTED') {
       newStatus = 'PENDING_REVIEW';
       nextRejectReason = null;
@@ -458,6 +474,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         priceCore: newPrice,
         productType: resolvedProductType,
       }).catch((e) => console.warn('[SellerProducts Edit Rule Engine Log warning]', e?.message));
+    } else if (editScamMatch.matched) {
+      // Đã ghi ai_automation_logs trong checkProductTextAgainstScamReports
     } else if (newStatus === 'APPROVED') {
       await recordLayer1ProductPassForActiveShop({
         db: env.DB,
@@ -482,7 +500,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         success: true,
         message:
           newStatus === 'REJECTED'
-            ? `Cập nhật đã bị hệ thống AI Rule Engine từ chối: ${editRuleOutcome.reasonVi || 'Vi phạm chính sách kiểm duyệt.'}`
+            ? `Cập nhật đã bị hệ thống AI Rule Engine từ chối: ${editRuleOutcome.reasonVi || editScamMatch.reasonVi || 'Vi phạm chính sách kiểm duyệt.'}`
             : 'Đã lưu cập nhật sản phẩm thành công!',
         status: newStatus,
         reject_reason: nextRejectReason,

@@ -152,6 +152,7 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
                      discount_percent,
                      COALESCE(cover_image_url, game_icon_url, '') as cover_url,
                      sold_count,
+                     seller_id,
                      COALESCE((SELECT AVG(pr.rating) FROM product_reviews pr WHERE pr.product_id = store_products.id AND pr.status = 'approved'), 5) as avg_rating
               FROM store_products
               WHERE ${whereClause}${ratingWhere}
@@ -172,6 +173,7 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
             discountPercent: r.discount_percent || 0,
             productType: 'digital' as const,
             coverUrl: r.cover_url || undefined,
+            sellerId: r.seller_id || undefined,
             soldCount: r.sold_count || 0,
             rating: Number(Number(r.avg_rating ?? 5).toFixed(1)),
             itemType: 'product' as const,
@@ -186,6 +188,7 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
                      discount_percent,
                      COALESCE(cover_image_url, game_icon_url, '') as cover_url,
                      sold_count,
+                     seller_id,
                      COALESCE((SELECT AVG(pr.rating) FROM product_reviews pr WHERE pr.product_id = store_products.id AND pr.status = 'approved'), 5) as avg_rating
               FROM store_products
               WHERE ${baseWhere}${ratingWhere}
@@ -213,6 +216,7 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
             discountPercent: r.discount_percent || 0,
             productType: 'digital' as const,
             coverUrl: r.cover_url || undefined,
+            sellerId: r.seller_id || undefined,
             soldCount: r.sold_count || 0,
             rating: Number(Number(r.avg_rating ?? 5).toFixed(1)),
             itemType: 'product' as const,

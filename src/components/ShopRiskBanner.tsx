@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
 export type ClientShopRiskTier = 'SAFE' | 'CAUTION' | 'HIGH' | 'BLOCKED';
@@ -24,7 +24,6 @@ interface ShopRiskBannerProps {
   checked?: boolean;
   onToggleChecked?: (checked: boolean) => void;
   compact?: boolean;
-  showSafeBadge?: boolean;
   className?: string;
 }
 
@@ -34,7 +33,6 @@ export const ShopRiskBanner: React.FC<ShopRiskBannerProps> = ({
   checked = false,
   onToggleChecked,
   compact = false,
-  showSafeBadge = false,
   className = '',
 }) => {
   const { t } = useLanguage();
@@ -50,22 +48,7 @@ export const ShopRiskBanner: React.FC<ShopRiskBannerProps> = ({
           : 'SAFE';
 
   if (tier === 'SAFE') {
-    if (!showSafeBadge) return null;
-    return (
-      <div
-        data-testid="shop-risk-banner"
-        data-risk-tier="SAFE"
-        className={`rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/90 dark:bg-emerald-500/10 px-3 py-2 flex items-center justify-between gap-2 text-xs text-emerald-800 dark:text-emerald-300 ${className}`}
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-          <span className="font-semibold truncate">{t('shopRisk.safeBannerDesc')}</span>
-        </div>
-        <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black shrink-0 uppercase tracking-wide">
-          {t('shopRisk.tierSafeBadge')}
-        </span>
-      </div>
-    );
+    return null;
   }
 
   const resolvedShop = shopName || t('shopRisk.defaultShopLabel');
@@ -97,7 +80,7 @@ export const ShopRiskBanner: React.FC<ShopRiskBannerProps> = ({
             </div>
           </div>
           <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black shrink-0 uppercase">
-            BLOCKED · {risk.risk_score}/99
+            BLOCKED · {Number(risk.risk_score) >= 100 || risk.hard_blocked ? 100 : risk.risk_score}
           </span>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { bumpCatalogEpoch } from '../../../services/cache_service';
 import { validateProductBillingConfig } from '../../../services/billing_service';
 import {
+  checkProductTextAgainstScamReports,
   evaluateSellerProductWithAi,
   recordDeterministicRejectIfNeeded,
   recordLayer1ProductPassForActiveShop,
@@ -22,6 +23,7 @@ interface Env {
   DB: D1Database;
   JWT_SECRET?: string;
   ADMIN_SYNC_SECRET?: string;
+  PEPPER_SALT?: string;
 }
 
 const CORS_HEADERS = {
@@ -327,22 +329,38 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const variantsJsonStr = cleanVariants.length > 0 ? JSON.stringify(cleanVariants) : null;
     const imagesJsonStr = JSON.stringify(finalImages);
 
+    const prodId = `sprod_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const nowIso = new Date().toISOString();
+    const cleanDesc = body.description ? String(body.description).trim() : null;
+
     const preRuleOutcome = runDeterministicProductRules({
       name: prodName,
-      description: body.description ? String(body.description).trim() : null,
+      description: cleanDesc,
       priceCore,
       productType,
     });
+    const scamTextMatch = !preRuleOutcome.hardReject
+      ? await checkProductTextAgainstScamReports({
+          db: env.DB,
+          env,
+          productId: prodId,
+          sellerId: sellerRow.id,
+          name: prodName,
+          description: cleanDesc,
+        }).catch(() => ({ matched: false, checkedCount: 0, flags: [], matchedTypes: [] as string[], reasonVi: undefined, rejectReasonCombined: undefined }))
+      : { matched: false, checkedCount: 0, flags: [], matchedTypes: [] as string[], reasonVi: undefined, rejectReasonCombined: undefined };
+
+    const layer1Rejected = preRuleOutcome.hardReject || scamTextMatch.matched;
     const initialRejectReason = preRuleOutcome.hardReject
       ? `${preRuleOutcome.reasonVi || 'Vi phạm chính sách kiểm duyệt nội dung sàn.'} (${preRuleOutcome.reasonEn || 'Violated marketplace listing policy.'})`
-      : null;
-    const initialStatus = preRuleOutcome.hardReject
+      : scamTextMatch.matched
+        ? (scamTextMatch.rejectReasonCombined || 'Nội dung sản phẩm trùng tín hiệu cảnh báo lừa đảo.')
+        : null;
+    const initialStatus = layer1Rejected
       ? 'REJECTED'
       : sellerRow.status === 'ACTIVE'
         ? 'APPROVED'
         : 'PENDING_REVIEW';
-    const prodId = `sprod_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const nowIso = new Date().toISOString();
 
     const billingCfg = await validateProductBillingConfig(env.DB, sellerRow.id, body, priceCore);
     if (!billingCfg.ok || !billingCfg.values) {
@@ -491,6 +509,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         priceCore,
         productType,
       }).catch((e) => console.warn('[SellerProducts Rule Engine Log warning]', e?.message));
+    } else if (scamTextMatch.matched) {
+      // Đã ghi ai_automation_logs trong checkProductTextAgainstScamReports
     } else if (initialStatus === 'APPROVED') {
       await recordLayer1ProductPassForActiveShop({
         db: env.DB,
@@ -515,7 +535,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         success: true,
         message:
           initialStatus === 'REJECTED'
-            ? `Sản phẩm bị hệ thống AI Rule Engine tự động từ chối: ${preRuleOutcome.reasonVi || 'Vi phạm chính sách kiểm duyệt.'}`
+            ? `Sản phẩm bị hệ thống AI Rule Engine tự động từ chối: ${preRuleOutcome.reasonVi || scamTextMatch.reasonVi || 'Vi phạm chính sách kiểm duyệt.'}`
             : initialStatus === 'APPROVED'
               ? 'Đã đăng sản phẩm thành công lên gian hàng!'
               : 'Sản phẩm đã tạo và đang chờ Quản trị viên duyệt trước khi công khai.',

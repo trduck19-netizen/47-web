@@ -1,5 +1,6 @@
 import { verifyAdminAuth } from '../../../services/mission_service';
 import {
+  computePepperFingerprint,
   enqueueScamRiskJob,
   ensureScamRiskTables,
   getUtcDateKey,
@@ -50,11 +51,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         .all<any>(),
       env.DB
         .prepare(`
-          SELECT COALESCE(sra.risk_tier, 'SAFE') as tier, COUNT(*) as c
+          SELECT sra.risk_tier as tier, COUNT(*) as c
           FROM sellers s
-          LEFT JOIN shop_risk_assessments sra ON s.id = sra.seller_id
+          INNER JOIN shop_risk_assessments sra ON s.id = sra.seller_id
           WHERE s.deleted_at IS NULL
-          GROUP BY COALESCE(sra.risk_tier, 'SAFE')
+          GROUP BY sra.risk_tier
         `)
         .all<{ tier: string; c: number }>(),
       env.DB
@@ -69,6 +70,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       const k = String(r.tier || 'SAFE').toUpperCase() as RiskTier;
       if (k in tierBreakdown) tierBreakdown[k] += Number(r.c || 0);
     }
+    const pepperFingerprint = await computePepperFingerprint(env);
 
     return new Response(
       JSON.stringify({
@@ -76,6 +78,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         queue_bound: Boolean(env.SCAM_SYNC_QUEUE && typeof env.SCAM_SYNC_QUEUE.send === 'function'),
         queue_name: 'scam-risk-sync-queue',
         pepper_salt_configured: isPepperSaltConfigured(env),
+        pepper_fingerprint: pepperFingerprint,
         sync_states: syncStatesRes?.results || [],
         tier_breakdown: tierBreakdown,
         recent_logs: recentQueueLogsRes?.results || [],
