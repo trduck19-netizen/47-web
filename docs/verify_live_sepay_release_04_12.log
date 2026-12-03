@@ -1,0 +1,15 @@
+2026-12-03T18:16:30.2983388Z Production read-only smoke checks
+{"url":"https://admin-universal-mall.pages.dev/","http":302,"build":"0b8b512"}
+{"url":"https://universal-mall-shop.pages.dev/en/","http":200,"build":"0b8b512","lang":"vi"}
+Expected values to be strictly equal:
+
+'vi' !== 'en'
+
+{"url":"https://universal-mall-shop.pages.dev/","http":200,"build":"0b8b512","lang":"vi"}
+exit=1
+2026-12-03T18:17:59.7078678Z HTTP versions and live shop-risk JSON
+{"url":"https://universal-mall-shop.pages.dev/","http":200,"build":"0b8b512"}
+{"url":"https://universal-mall-shop.pages.dev/en/","http":200,"build":"0b8b512"}
+{"url":"https://admin-universal-mall.pages.dev/","http":302,"build":"0b8b512"}
+{"route":"/api/marketplace/shop-risk","http":200,"build":"0b8b512","ok":true,"sellerMatched":true,"responseFields":2,"riskFields":11}
+exit=0

@@ -1,8 +1,8 @@
-[D1-MIGRATE-VERIFY] UTC=2026-12-03T09:15:05Z | Database=47webdanganh (f1c32d22-9ad3-41a7-93a4-e9025240c6b2) | Account=9e6387498b4b3426ea4bd7656ff5142d
-LOCAL_WRANGLER_CLI_STATUS=HTTP_403_CODE_7403 (CLI token lacks D1 Direct Query permission and fails closed cleanly; verified & applied directly via Cloudflare MCP D1 API)
-CLOUDFLARE_MCP_D1_QUERY=SUCCESS
-SCHEMA_MIGRATIONS_COUNT=70
-MIGRATION_CHAIN=0067_seller_momo_sessions_and_refund_v1 -> 0068_ai_automation_v1 -> 0069_scam_risk_v1 -> 0070_scam_risk_dot2_prep
-VERIFIED_0070_CHANGES=scam_identifier_reports(first_seen_at,last_synced_at,last_sync_run_id,status='REPORTED'), scam_sync_state(current_run_id), risk_admin_overrides(PK=(shop_id,id_hash,source))
-SQL_FILES=functions/migrations/0069_scam_risk_v1.sql, functions/migrations/0070_scam_risk_dot2_prep.sql
-STATUS=VERIFIED_CLEAN_70_OF_70
+[D1-MIGRATE-VERIFY] Mode=REMOTE UTC=2026-12-03T18:14:32.574Z
+PASS | members.trust_score=true members.trust_updated_at=true
+PASS | sellers.reputation_updated_at=true sellers.holiday_cols=true
+PASS | trust_score_logs=true platform_voucher_ledger=true seller_voucher_redemptions=true
+PASS | seller_momo_config=true seller_momo_transactions=true
+PASS | seller_vouchers.0065_cols=true
+PASS | scam_risk_dot2_prep_cols=true dot2_appeals=true has_0069=true has_0070=true has_0071=true
+PASS | schema_migrations total=71 has_0063=true has_0064=true has_0065=true has_0066=true has_0069=true has_0070=true has_0071=true
