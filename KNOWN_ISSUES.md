@@ -10,6 +10,13 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-370: Kiến Trúc Tách Pages Producer vs Worker Consumer Cho Cloudflare Queues, Hai Luồng Checkout `/api/seller-orders` vs `/multi` & Ràng Buộc `UNIQUE(owner_member_id)` Trên `sellers` (03/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 531)**:
+  1. *Cloudflare Pages chỉ hỗ trợ Queue Producer, Consumer + Cron bắt buộc chạy Worker riêng*: Pages Functions (`wrangler.toml`) gắn được `[[queues.producers]]` (`SCAM_SYNC_QUEUE`), còn `queue(batch, env)` và `scheduled(event, env, ctx)` bắt buộc deploy qua `wrangler.queue.toml` + `workers/scam-sync-worker.ts` kèm đủ binding `DB` và secret `PEPPER_SALT`.
+  2. *Khóa checkout ở CẢ HAI endpoint*: `PublicStoreView` thanh toán ví Core gọi `POST /api/seller-orders` (`index.ts`), còn Mua Ngay / Giỏ hàng / QR / MoMo gọi `POST /api/seller-orders/multi` (`multi.ts`). Nếu chỉ chặn ở `multi.ts` sẽ hở cổng đơn lẻ; phải dùng chung `enforceBuyerCheckoutRiskGate` + `buildOrderRiskAckStatements` cho cả 2.
+  3. *Tuyến đường Gian hàng công khai là `/gian-hang/:slug` (và `/en/gian-hang/:slug`)*: Tuyến `/store` mở danh mục đa ngành chung, không phải gian hàng đơn lẻ.
+  4. *Bảng `sellers` ràng buộc `UNIQUE(owner_member_id)`*: Khi tạo dữ liệu thử E2E nhiều gian hàng (`CAUTION`/`HIGH`/`BLOCKED`), mỗi gian hàng bắt buộc gắn 1 `owner_member_id` riêng biệt để `INSERT OR REPLACE` không ghi đè lẫn nhau.
+
 ### ISSUE-369: Bẫy `window.confirm` Ở Nút `Suspend`/`Unsuspend` (`SellerModerationModule`), Vòng Lặp Queue Khi Clear `INTERNAL_BAN_LINK` & Config Cũ Trong `system_settings` Đè Mặc Định Mới (03/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 530)**:
   1. *Không bao giờ dùng `window.confirm()` trong bảng Admin + kiểm đúng endpoint `:id/unsuspend`*: Nút `Unsuspend` từng dùng chung hàm gọi `/suspend`, khiến Unsuspend luôn thất bại âm thầm. Phải dùng Modal React in-app và phân biệt rõ `/suspend` (`fraud_ban`) vs `/unsuspend` (`clear_fraud_ban = true`), đồng thời kích hoạt tính lại điểm chéo qua `shop_identifier_links`.
