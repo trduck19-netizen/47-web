@@ -139,6 +139,10 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
   const [backfilling, setBackfilling] = useState<boolean>(false);
   const [backfillSummary, setBackfillSummary] = useState<any>(null);
 
+  const [queueBound, setQueueBound] = useState<boolean>(false);
+  const [syncStates, setSyncStates] = useState<any[]>([]);
+  const [dispatchingQueue, setDispatchingQueue] = useState<boolean>(false);
+
   const [csvText, setCsvText] = useState<string>('');
   const [importingCsv, setImportingCsv] = useState<boolean>(false);
   const [csvResult, setCsvResult] = useState<any>(null);
@@ -166,15 +170,17 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
       else setLoading(true);
       try {
         const headers = getAdminHeaders();
-        const [cfgRes, queueRes, logsRes] = await Promise.all([
+        const [cfgRes, queueRes, logsRes, syncQRes] = await Promise.all([
           fetch('/api/admin/scam-risk/config', { headers }),
           fetch(`/api/admin/scam-risk/queue?status=${encodeURIComponent(queueFilter)}&limit=100`, { headers }),
           fetch(`/api/admin/scam-risk/logs?event_type=${encodeURIComponent(logEventFilter)}&limit=100`, { headers }),
+          fetch('/api/admin/scam-risk/sync-queue', { headers }),
         ]);
-        const [cfgJson, queueJson, logsJson] = await Promise.all([
+        const [cfgJson, queueJson, logsJson, syncQJson] = await Promise.all([
           cfgRes.json().catch(() => ({})),
           queueRes.json().catch(() => ({})),
           logsRes.json().catch(() => ({})),
+          syncQRes.json().catch(() => ({})),
         ]);
 
         if (cfgJson?.success) {
@@ -201,6 +207,12 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
         if (logsJson?.success) {
           setLogs(Array.isArray(logsJson.logs) ? logsJson.logs : []);
         }
+        if (syncQJson?.success) {
+          setQueueBound(Boolean(syncQJson.queue_bound));
+          setSyncStates(Array.isArray(syncQJson.sync_states) ? syncQJson.sync_states : []);
+        } else if (Array.isArray(cfgJson?.sync_states)) {
+          setSyncStates(cfgJson.sync_states);
+        }
       } catch (err: any) {
         notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
       } finally {
@@ -214,6 +226,36 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
   useEffect(() => {
     void loadAllData(false);
   }, [loadAllData]);
+
+  const handleDispatchQueueSync = async () => {
+    setDispatchingQueue(true);
+    try {
+      const res = await fetch('/api/admin/scam-risk/sync-queue', {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({
+          mode: 'recompute_all',
+          limit: backfillLimit,
+          run_inline_if_unbound: true,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        notify('Error', json?.error || t('scamRisk.errorGeneric'), 'error');
+        return;
+      }
+      notify(
+        'OK',
+        t('scamRisk.queueDispatchedToast', { runId: String(json.run_id || 'ok') }),
+        'success'
+      );
+      await loadAllData(true);
+    } catch (err: any) {
+      notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
+    } finally {
+      setDispatchingQueue(false);
+    }
+  };
 
   const handleRunBackfill = async (runAll: boolean) => {
     setBackfilling(true);
@@ -554,6 +596,66 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                     {t('scamRisk.backfillRunAll')}
                   </button>
                 </div>
+              </div>
+
+              {/* Cloudflare Queues & Scheduled Cron Status */}
+              <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
+                      <RefreshCw className="w-4 h-4 text-indigo-400 shrink-0" />
+                      <span>{t('scamRisk.queueSyncTitle')}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          queueBound
+                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                            : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                        }`}
+                      >
+                        {queueBound ? t('scamRisk.queueBoundOk') : t('scamRisk.queueBoundLocal')}
+                      </span>
+                    </div>
+                    <p className="text-xs text-neutral-400 mt-0.5">{t('scamRisk.queueSyncDesc')}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleDispatchQueueSync()}
+                    disabled={dispatchingQueue || !pepperConfigured}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50 shrink-0"
+                  >
+                    {dispatchingQueue ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                    {dispatchingQueue ? t('scamRisk.queueDispatching') : t('scamRisk.queueDispatchBtn')}
+                  </button>
+                </div>
+
+                {syncStates.length === 0 ? (
+                  <div className="text-xs text-neutral-500">{t('scamRisk.queueStateEmpty')}</div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                    {syncStates.map((st: any) => (
+                      <div key={st.source_key} className="rounded-lg border border-neutral-800 bg-neutral-950/70 p-2.5 text-xs space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono font-bold text-white truncate">{st.source_key}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                              st.status === 'IDLE'
+                                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                                : st.status === 'ERROR'
+                                  ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                                  : 'bg-sky-500/15 text-sky-400 border-sky-500/30'
+                            }`}
+                          >
+                            {st.status}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-neutral-400 flex items-center justify-between gap-2">
+                          <span>{t('scamRisk.queueProcessedStat', { count: String(st.items_processed ?? 0) })}</span>
+                          <span>{t('scamRisk.queueLastSuccess', { time: formatDateCompact(st.last_success_at || st.updated_at) })}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Risk Review Queue (Rule 9 table-fixed w-full) */}

@@ -4266,6 +4266,32 @@
     "colLogActor": "Shop & Actor",
     "colLogTransition": "Score & Tier Change",
     "colLogDetails": "Details",
-    "errorGeneric": "Request to Scam Risk API failed."
+    "errorGeneric": "Request to Scam Risk API failed.",
+    "queueSyncTitle": "Cloudflare Queues & Scheduled Sync",
+    "queueSyncDesc": "Asynchronous scoring via dedicated Queue Consumer Worker & Cron early-exit IDLE guard.",
+    "queueBoundOk": "SCAM_SYNC_QUEUE: Worker Connected",
+    "queueBoundLocal": "SCAM_SYNC_QUEUE: Inline Fallback",
+    "queueDispatchBtn": "Dispatch Queue Recompute",
+    "queueDispatching": "Dispatching...",
+    "queueDispatchedToast": "Dispatched recompute job to Cloudflare Queue (Run ID: {runId}).",
+    "queueStateEmpty": "No Queue / Cron sync state recorded yet.",
+    "queueProcessedStat": "Processed: {count}",
+    "queueLastSuccess": "Last success: {time}"
+  },
+  "shopRisk": {
+    "defaultShopLabel": "This store",
+    "tierSafeBadge": "SAFE",
+    "safeBannerDesc": "Verified Safe — No scam warning signals detected.",
+    "cautionTitle": "Safety advisory for {shop}",
+    "cautionDesc": "{count} independent risk signal(s) detected. Keep all payments and chats inside the platform for 100% Escrow protection.",
+    "highTitle": "High Scam Risk Warning — {shop}",
+    "highDesc": "{count} matched high-risk signal(s). Never transfer off-platform and review carefully before confirming payment.",
+    "highAckLabel": "I have read this HIGH risk warning and acknowledge the risk before proceeding with this order.",
+    "highAckRequiredHint": "Please tick the HIGH risk acknowledgement checkbox above to enable checkout.",
+    "blockedTitle": "Transactions Blocked for {shop}",
+    "blockedOfficialDesc": "Matched official fraud advisory records (NCSC / VNeID) or hard buyer-protection block.",
+    "blockedInternalDesc": "Payment link matches an account permanently suspended for fraud on the platform.",
+    "blockedGenericDesc": "Orders from this store are suspended to protect buyers.",
+    "cartBlockedNotice": "Your cart contains a BLOCKED store. Remove its items to proceed with checkout."
   }
 }

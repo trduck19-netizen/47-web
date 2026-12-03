@@ -167,6 +167,8 @@ import * as adminScamRiskLookupApi from './api/admin/scam-risk/lookup';
 import * as adminScamRiskQueueApi from './api/admin/scam-risk/queue';
 import * as adminScamRiskBackfillApi from './api/admin/scam-risk/backfill';
 import * as adminScamRiskLogsApi from './api/admin/scam-risk/logs';
+import * as adminScamRiskSyncQueueApi from './api/admin/scam-risk/sync-queue';
+import * as marketplaceShopRiskApi from './api/marketplace/shop-risk';
 import * as adminMessagesAiDraftApi from './api/admin/messages/[id]/ai-draft';
 import * as adminSellerConfigApi from './api/admin/seller-config';
 
@@ -2801,6 +2803,19 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       if (pathname === '/api/admin/scam-risk/logs') {
         if (method === 'OPTIONS') return await adminScamRiskLogsApi.onRequestOptions(context as any);
         if (method === 'GET') return await adminScamRiskLogsApi.onRequestGet(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/scam-risk/sync-queue') {
+        if (method === 'OPTIONS') return await adminScamRiskSyncQueueApi.onRequestOptions(context as any);
+        if (method === 'GET') return await adminScamRiskSyncQueueApi.onRequestGet(context);
+        if (method === 'POST') return await adminScamRiskSyncQueueApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/marketplace/shop-risk') {
+        if (method === 'OPTIONS') return await marketplaceShopRiskApi.onRequestOptions(context as any);
+        if (method === 'GET') return await marketplaceShopRiskApi.onRequestGet(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
 

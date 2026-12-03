@@ -1,9 +1,16 @@
 import { verifyAdminAuth } from '../../../services/mission_service';
-import { importScamCsvBatch, isPepperSaltConfigured, ScamRiskConfigError } from '../../../services/scam_risk_service';
+import {
+  enqueueScamRiskJob,
+  importScamCsvBatch,
+  isPepperSaltConfigured,
+  ScamRiskConfigError,
+  ScamSyncQueueMessage,
+} from '../../../services/scam_risk_service';
 
 interface Env {
   DB: D1Database;
   PEPPER_SALT?: string;
+  SCAM_SYNC_QUEUE?: Queue<ScamSyncQueueMessage>;
   ADMIN_SYNC_SECRET?: string;
   PINE_API_KEY?: string;
   MUSE_API_KEY?: string;
@@ -30,6 +37,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const reqUrl = new URL(request.url);
+    let autoQueue = reqUrl.searchParams.get('auto_queue') !== '0';
     let csvText = '';
     const contentType = request.headers.get('content-type') || '';
     if (contentType.includes('multipart/form-data')) {
@@ -41,11 +50,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       } else if (typeof textField === 'string') {
         csvText = textField;
       }
+      if (String(form.get('auto_queue') || '') === '0' || String(form.get('auto_queue') || '') === 'false') {
+        autoQueue = false;
+      }
     } else if (contentType.includes('text/csv') || contentType.includes('text/plain')) {
       csvText = await request.text();
     } else {
       const body = (await request.json().catch(() => ({}))) as any;
       csvText = String(body?.csv_text || body?.csv || '');
+      if (body?.auto_queue === false) autoQueue = false;
     }
 
     const summary = await importScamCsvBatch({
@@ -56,10 +69,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       actorName: auth.adminName || 'Admin',
     });
 
+    let queueDispatch: { queued: boolean; mode: string } = { queued: false, mode: 'skipped' };
+    if (autoQueue && summary.imported + summary.updated > 0) {
+      queueDispatch = await enqueueScamRiskJob(env, {
+        type: 'RECOMPUTE_AFTER_CSV',
+        sourceKey: 'CSV_IMPORT_SYNC',
+        cursor: null,
+        limit: 50,
+        actorId: auth.adminId || null,
+        actorName: auth.adminName || 'Admin',
+      });
+    }
+
     return new Response(
       JSON.stringify({
         success: true,
         pepper_salt_configured: isPepperSaltConfigured(env),
+        queue_dispatched: queueDispatch.queued,
+        queue_mode: queueDispatch.mode,
         ...summary,
       }),
       { status: 200, headers: CORS_HEADERS }

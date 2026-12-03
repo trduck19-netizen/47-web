@@ -12,13 +12,14 @@ import {
   normalizePaymentPrefix,
 } from '../../../services/seller_sepay_service';
 import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
-import { syncSellerPaymentIdentifiersAndAssess } from '../../../services/scam_risk_service';
+import { enqueueScamRiskJob, syncSellerPaymentIdentifiersAndAssess } from '../../../services/scam_risk_service';
 
 interface Env {
   DB: D1Database;
   JWT_SECRET?: string;
   MARKETPLACE_CODE_KEY?: string;
   PEPPER_SALT?: string;
+  SCAM_SYNC_QUEUE?: Queue<any>;
 }
 
 const CORS_HEADERS = {
@@ -266,6 +267,19 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       actorId: seller.owner_member_id,
       actorName: seller.name,
     }).catch(() => null);
+
+    if (typeof context.waitUntil === 'function') {
+      context.waitUntil(
+        enqueueScamRiskJob(env as any, {
+          type: 'REASSESS_SELLER',
+          sellerId: seller.id,
+          includeCrossLinked: true,
+          computedBy: 'CF_QUEUE_SELLER_SEPAY',
+          actorId: seller.owner_member_id || null,
+          actorName: seller.name || null,
+        })
+      );
+    }
 
     const updated = await env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
       .bind(seller.id)

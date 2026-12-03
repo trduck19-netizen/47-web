@@ -1,6 +1,6 @@
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
-import { reassessCrossLinkedShopsForSeller } from '../../../../services/scam_risk_service';
+import { enqueueScamRiskJob, reassessCrossLinkedShopsForSeller } from '../../../../services/scam_risk_service';
 
 interface Env {
   DB: D1Database;
@@ -8,6 +8,7 @@ interface Env {
   PINE_API_KEY?: string;
   MUSE_API_KEY?: string;
   PEPPER_SALT?: string;
+  SCAM_SYNC_QUEUE?: Queue<any>;
 }
 
 const CORS_HEADERS = {
@@ -69,6 +70,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       actorName: auth.adminName || 'Admin',
       nowIso,
     }).catch(() => null);
+
+    if (typeof context.waitUntil === 'function') {
+      context.waitUntil(
+        enqueueScamRiskJob(env as any, {
+          type: 'REASSESS_SELLER',
+          sellerId,
+          includeCrossLinked: true,
+          computedBy: 'CF_QUEUE_ADMIN_SUSPEND',
+          actorId: auth.adminId || null,
+          actorName: auth.adminName || 'Admin',
+        })
+      );
+    }
 
     await logAdminAudit(env.DB, {
       actorName: auth.adminName || 'Admin',

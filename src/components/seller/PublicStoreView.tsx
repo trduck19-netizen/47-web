@@ -54,6 +54,7 @@ import {
 } from '../../config/sellerIndustries';
 import { getStorefrontBannerPreset, isHolidayPresetId } from './storefrontThemes';
 import { HolidayEmblemSvg, HolidayParticlesLayer } from './StorefrontHolidayFx';
+import { ShopRiskBanner } from '../ShopRiskBanner';
 
 interface PublicStoreViewProps {
   slug: string;
@@ -151,6 +152,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     fallbackMethods?: string[];
   } | null>(null);
   const [creatingMomo, setCreatingMomo] = useState<boolean>(false);
+  const [riskAckChecked, setRiskAckChecked] = useState<boolean>(false);
 
   const getAuthToken = () => {
     try {
@@ -198,6 +200,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     setDirectQrOrder(null);
     setDirectQrImg('');
     setDirectMomoSession(null);
+    setRiskAckChecked(false);
     voucherService
       .fetchVouchersFromApi({ activeOnly: true })
       .then((list) => setPlatformVouchersList(list.filter((v) => v.isActive)))
@@ -212,6 +215,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     setDirectQrOrder(null);
     setDirectQrImg('');
     setDirectMomoSession(null);
+    setRiskAckChecked(false);
   };
 
   // Poll Direct SePay VietQR & Direct MoMo order status
@@ -527,12 +531,28 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     setTimeout(() => setCartToast(null), 3000);
   };
 
+  const isStoreRiskBlocked = Boolean(
+    store?.risk_summary && (store.risk_summary.hard_blocked || store.risk_summary.risk_tier === 'BLOCKED')
+  );
+  const isStoreRiskHighUnacked = Boolean(
+    store?.risk_summary && store.risk_summary.risk_tier === 'HIGH' && !riskAckChecked
+  );
+  const isStoreRiskGateClosed = isStoreRiskBlocked || isStoreRiskHighUnacked;
+
   const handleCreateDirectQr = async () => {
     if (!currentUser) {
       onOpenLogin();
       return;
     }
     if (!selectedProduct) return;
+    if (isStoreRiskBlocked) {
+      setPurchaseError(t('shopRisk.blockedGenericDesc'));
+      return;
+    }
+    if (isStoreRiskHighUnacked) {
+      setPurchaseError(t('shopRisk.highAckRequiredHint'));
+      return;
+    }
     setCreatingQr(true);
     setPurchaseError('');
     try {
@@ -550,6 +570,8 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           ],
           voucher_code: voucherInput.trim().toUpperCase() || undefined,
           payment_preference: 'QR',
+          acknowledge_high_risk: riskAckChecked,
+          risk_acknowledged_seller_ids: riskAckChecked && store?.id ? [store.id] : [],
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -585,6 +607,14 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       setPurchaseError(t('sellerMomo.platformVoucherBlockedNote'));
       return;
     }
+    if (isStoreRiskBlocked) {
+      setPurchaseError(t('shopRisk.blockedGenericDesc'));
+      return;
+    }
+    if (isStoreRiskHighUnacked) {
+      setPurchaseError(t('shopRisk.highAckRequiredHint'));
+      return;
+    }
     setCreatingMomo(true);
     setPurchaseError('');
     try {
@@ -602,6 +632,8 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           ],
           voucher_code: voucherInput.trim().toUpperCase() || undefined,
           payment_preference: 'MOMO',
+          acknowledge_high_risk: riskAckChecked,
+          risk_acknowledged_seller_ids: riskAckChecked && store?.id ? [store.id] : [],
         }),
       });
       const orderData = await orderRes.json().catch(() => ({}));
@@ -651,6 +683,14 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       return;
     }
     if (!selectedProduct) return;
+    if (isStoreRiskBlocked) {
+      setPurchaseError(t('shopRisk.blockedGenericDesc'));
+      return;
+    }
+    if (isStoreRiskHighUnacked) {
+      setPurchaseError(t('shopRisk.highAckRequiredHint'));
+      return;
+    }
 
     setPurchasing(true);
     setPurchaseError('');
@@ -665,6 +705,8 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           buyer_note: buyerNote.trim() || undefined,
           voucher_code: voucherInput.trim().toUpperCase() || undefined,
           platform_voucher_code: platformVoucherInput.trim().toUpperCase() || undefined,
+          acknowledge_high_risk: riskAckChecked,
+          risk_acknowledged_seller_ids: riskAckChecked && store?.id ? [store.id] : [],
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -956,8 +998,16 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           </div>
         </div>
 
-        {/* Pinned Notice + 3-Pillar Buyer Protection + Shop Vouchers Strip */}
+        {/* Pinned Notice + Shop Risk Warning Banner + 3-Pillar Buyer Protection + Shop Vouchers Strip */}
         <div className="p-4 sm:px-6 space-y-3.5 bg-card">
+          {store.risk_summary && store.risk_summary.risk_tier !== 'SAFE' && (
+            <ShopRiskBanner
+              risk={store.risk_summary}
+              shopName={store.name}
+              compact
+              showSafeBadge={false}
+            />
+          )}
           {store.pinned_notice && (
             <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-start gap-2.5">
               <Megaphone className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
@@ -2038,6 +2088,16 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                       </div>
                     </div>
 
+                    {store.risk_summary && (
+                      <ShopRiskBanner
+                        risk={store.risk_summary}
+                        shopName={store.name}
+                        checked={riskAckChecked}
+                        onToggleChecked={setRiskAckChecked}
+                        showSafeBadge
+                      />
+                    )}
+
                     {purchaseError && (
                       <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
                         <AlertCircle className="w-4 h-4 shrink-0" />
@@ -2049,7 +2109,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                     <div className="space-y-2 pt-1">
                       <button
                         type="button"
-                        disabled={!selectedProduct.has_stock || isVacation}
+                        disabled={!selectedProduct.has_stock || isVacation || isStoreRiskBlocked}
                         onClick={() => handleAddToCart(selectedProduct, activeVariantObj)}
                         className="w-full py-2.5 rounded-xl border border-primary/40 bg-primary/10 hover:bg-primary/15 text-primary font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
                       >
@@ -2151,7 +2211,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         <>
                           <button
                             type="button"
-                            disabled={purchasing || !selectedProduct.has_stock || isVacation}
+                            disabled={purchasing || !selectedProduct.has_stock || isVacation || isStoreRiskGateClosed}
                             onClick={handlePurchase}
                             className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-extrabold shadow-md shadow-primary/20 disabled:opacity-50 cursor-pointer"
                           >
@@ -2164,7 +2224,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                           {store?.sepay_qr_available && selectedProduct.has_stock && (
                             <button
                               type="button"
-                              disabled={creatingQr}
+                              disabled={creatingQr || isStoreRiskGateClosed}
                               onClick={handleCreateDirectQr}
                               className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                             >
@@ -2192,7 +2252,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                             ) : (
                               <button
                                 type="button"
-                                disabled={creatingMomo}
+                                disabled={creatingMomo || isStoreRiskGateClosed}
                                 onClick={handleCreateDirectMomo}
                                 className="w-full py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                               >

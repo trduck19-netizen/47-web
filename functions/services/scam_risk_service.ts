@@ -62,7 +62,32 @@ export const DEFAULT_SCAM_RISK_CONFIG: ScamRiskConfig = {
 export interface ScamRiskEnv {
   DB: D1Database;
   PEPPER_SALT?: string;
+  SCAM_SYNC_QUEUE?: Queue<ScamSyncQueueMessage>;
+  JWT_SECRET?: string;
 }
+
+export type ScamSyncQueueMessage =
+  | {
+      type: 'REASSESS_SELLER';
+      sellerId: string;
+      includeCrossLinked?: boolean;
+      computedBy?: string;
+      actorId?: string | null;
+      actorName?: string | null;
+      runId?: string | null;
+      queuedAt?: string;
+    }
+  | {
+      type: 'REASSESS_BACKFILL_BATCH' | 'RECOMPUTE_AFTER_CSV';
+      sourceKey?: string;
+      cursor?: string | null;
+      limit?: number;
+      actorId?: string | null;
+      actorName?: string | null;
+      runId?: string | null;
+      depth?: number;
+      queuedAt?: string;
+    };
 
 export class ScamRiskConfigError extends Error {
   httpStatus: number;
@@ -1931,23 +1956,25 @@ export async function markCronSyncRunning(
   db: D1Database,
   sourceKey: string,
   cursor: string | null,
-  nowIso?: string
+  nowIso?: string,
+  currentRunId?: string | null
 ): Promise<void> {
   const ts = nowIso || new Date().toISOString();
   const todayKey = getUtcDateKey(ts);
   await db
     .prepare(`
       INSERT INTO scam_sync_state (
-        source_key, status, last_cursor, last_run_at, last_cycle_date, updated_at
-      ) VALUES (?, 'RUNNING', ?, ?, ?, ?)
+        source_key, status, last_cursor, last_run_at, last_cycle_date, current_run_id, updated_at
+      ) VALUES (?, 'RUNNING', ?, ?, ?, ?, ?)
       ON CONFLICT(source_key) DO UPDATE SET
         status = 'RUNNING',
         last_cursor = excluded.last_cursor,
         last_run_at = excluded.last_run_at,
         last_cycle_date = excluded.last_cycle_date,
+        current_run_id = COALESCE(excluded.current_run_id, scam_sync_state.current_run_id),
         updated_at = excluded.updated_at
     `)
-    .bind(sourceKey, cursor, ts, todayKey, ts)
+    .bind(sourceKey, cursor, ts, todayKey, currentRunId || null, ts)
     .run()
     .catch(() => {});
 }
@@ -1963,8 +1990,8 @@ export async function markCronSyncIdle(
   await db
     .prepare(`
       INSERT INTO scam_sync_state (
-        source_key, status, last_cursor, last_run_at, last_success_at, last_cycle_date, items_processed, last_error, updated_at
-      ) VALUES (?, 'IDLE', NULL, ?, ?, ?, ?, NULL, ?)
+        source_key, status, last_cursor, last_run_at, last_success_at, last_cycle_date, items_processed, last_error, current_run_id, updated_at
+      ) VALUES (?, 'IDLE', NULL, ?, ?, ?, ?, NULL, NULL, ?)
       ON CONFLICT(source_key) DO UPDATE SET
         status = 'IDLE',
         last_cursor = NULL,
@@ -1973,9 +2000,504 @@ export async function markCronSyncIdle(
         last_cycle_date = excluded.last_cycle_date,
         items_processed = scam_sync_state.items_processed + excluded.items_processed,
         last_error = NULL,
+        current_run_id = NULL,
         updated_at = excluded.updated_at
     `)
     .bind(sourceKey, ts, ts, todayKey, Math.max(0, Math.round(itemsProcessed)), ts)
     .run()
     .catch(() => {});
+}
+
+export async function markCronSyncError(
+  db: D1Database,
+  sourceKey: string,
+  errorMessage: string,
+  nowIso?: string
+): Promise<void> {
+  const ts = nowIso || new Date().toISOString();
+  const todayKey = getUtcDateKey(ts);
+  const safeErr = String(errorMessage || 'Unknown error').slice(0, 400);
+  await db
+    .prepare(`
+      INSERT INTO scam_sync_state (
+        source_key, status, last_run_at, last_cycle_date, last_error, updated_at
+      ) VALUES (?, 'ERROR', ?, ?, ?, ?)
+      ON CONFLICT(source_key) DO UPDATE SET
+        status = 'ERROR',
+        last_run_at = excluded.last_run_at,
+        last_cycle_date = excluded.last_cycle_date,
+        last_error = excluded.last_error,
+        updated_at = excluded.updated_at
+    `)
+    .bind(sourceKey, ts, todayKey, safeErr, ts)
+    .run()
+    .catch(() => {});
+}
+
+// ==================== ĐỢT 2–3: SANITIZED BUYER RISK EXPOSURE & CHECKOUT GATE ====================
+
+export interface PublicShopRiskSummary {
+  seller_id: string;
+  risk_tier: RiskTier;
+  risk_score: number;
+  hard_blocked: boolean;
+  requires_acknowledgement: boolean;
+  caution_advisory: boolean;
+  signal_count: number;
+  signal_types: ScamIdType[];
+  has_official_flag: boolean;
+  has_internal_ban_link: boolean;
+  updated_at: string | null;
+}
+
+function buildDefaultSafeSummary(sellerId: string): PublicShopRiskSummary {
+  return {
+    seller_id: sellerId,
+    risk_tier: 'SAFE',
+    risk_score: 0,
+    hard_blocked: false,
+    requires_acknowledgement: false,
+    caution_advisory: false,
+    signal_count: 0,
+    signal_types: [],
+    has_official_flag: false,
+    has_internal_ban_link: false,
+    updated_at: null,
+  };
+}
+
+/**
+ * Truy xuất tóm tắt rủi ro gian hàng đã làm sạch 100% cho người mua / storefront / checkout.
+ * TUYỆT ĐỐI KHÔNG trả về STK thô, SĐT thô, masked_value, evidence_url, nội dung tố cáo hay id_hash.
+ */
+export async function getPublicShopRiskSummaries(
+  db: D1Database,
+  rawSellerIds: string[]
+): Promise<Record<string, PublicShopRiskSummary>> {
+  const sellerIds = Array.from(
+    new Set(
+      (rawSellerIds || [])
+        .map((s) => String(s || '').trim())
+        .filter(Boolean)
+    )
+  ).slice(0, 50);
+
+  const result: Record<string, PublicShopRiskSummary> = {};
+  if (sellerIds.length === 0) return result;
+  for (const id of sellerIds) {
+    result[id] = buildDefaultSafeSummary(id);
+  }
+
+  await ensureScamRiskTables(db);
+  const cfg = await getScamRiskConfig(db);
+
+  const placeholders = sellerIds.map(() => '?').join(',');
+  const rowsRes = await db
+    .prepare(`
+      SELECT
+        s.id AS seller_id,
+        COALESCE(s.fraud_banned, 0) AS fraud_banned,
+        s.status AS seller_status,
+        sra.risk_score,
+        sra.risk_tier,
+        sra.official_flag,
+        sra.internal_ban_flag,
+        sra.matched_signals_json,
+        sra.assessed_at,
+        sra.updated_at
+      FROM sellers s
+      LEFT JOIN shop_risk_assessments sra ON s.id = sra.seller_id
+      WHERE s.id IN (${placeholders}) AND s.deleted_at IS NULL
+    `)
+    .bind(...sellerIds)
+    .all<any>()
+    .catch(() => ({ results: [] as any[] }));
+
+  for (const row of rowsRes?.results || []) {
+    const sid = String(row.seller_id || '').trim();
+    if (!sid) continue;
+
+    const fraudBanned = Number(row.fraud_banned || 0) === 1;
+    const officialFlag = Number(row.official_flag || 0) === 1;
+    const internalBanFlag = Number(row.internal_ban_flag || 0) === 1;
+    const rawTier = String(row.risk_tier || 'SAFE').toUpperCase() as RiskTier;
+    const rawScore = Math.max(0, Math.min(99, Math.round(Number(row.risk_score || 0))));
+
+    let effectiveTier: RiskTier = rawTier;
+    if (!cfg.enabled && !fraudBanned) {
+      effectiveTier = 'SAFE';
+    } else if (fraudBanned || rawTier === 'BLOCKED' || officialFlag || internalBanFlag) {
+      effectiveTier = 'BLOCKED';
+    }
+
+    const signalTypesSet = new Set<ScamIdType>();
+    let signalCount = 0;
+    if (effectiveTier !== 'SAFE' && row.matched_signals_json) {
+      try {
+        const parsed = JSON.parse(String(row.matched_signals_json));
+        if (Array.isArray(parsed)) {
+          signalCount = parsed.length;
+          for (const sig of parsed) {
+            const tp = String(sig?.id_type || '').toUpperCase() as ScamIdType;
+            if (ALLOWED_SCAM_ID_TYPES.includes(tp)) {
+              signalTypesSet.add(tp);
+            }
+          }
+        }
+      } catch {}
+    }
+
+    const hardBlocked = effectiveTier === 'BLOCKED';
+    result[sid] = {
+      seller_id: sid,
+      risk_tier: effectiveTier,
+      risk_score: effectiveTier === 'SAFE' && !cfg.enabled ? 0 : rawScore,
+      hard_blocked: hardBlocked,
+      requires_acknowledgement: effectiveTier === 'HIGH',
+      caution_advisory: effectiveTier === 'CAUTION',
+      signal_count: signalCount,
+      signal_types: Array.from(signalTypesSet),
+      has_official_flag: officialFlag,
+      has_internal_ban_link: internalBanFlag || fraudBanned,
+      updated_at: row.updated_at || row.assessed_at || null,
+    };
+  }
+
+  return result;
+}
+
+export async function computeClientIpHash(request: Request, env?: Partial<ScamRiskEnv> | null): Promise<string | null> {
+  try {
+    const rawIp =
+      request.headers.get('CF-Connecting-IP') ||
+      request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
+      '';
+    if (!rawIp) return null;
+    const salt = String(env?.PEPPER_SALT || env?.JWT_SECRET || 'um_ip_hash_salt');
+    const bytes = new TextEncoder().encode(`${rawIp}|${salt}`);
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return null;
+  }
+}
+
+export async function enforceBuyerCheckoutRiskGate(params: {
+  db: D1Database;
+  sellerIds: string[];
+  acknowledgedSellerIds?: string[];
+  acknowledgeHighRisk?: boolean;
+}): Promise<{
+  allowed: boolean;
+  httpStatus?: number;
+  code?: string;
+  error?: string;
+  blocked_seller_ids?: string[];
+  requires_ack_seller_ids?: string[];
+  risksBySeller: Record<string, PublicShopRiskSummary>;
+}> {
+  const uniqueSellers = Array.from(
+    new Set((params.sellerIds || []).map((s) => String(s || '').trim()).filter(Boolean))
+  );
+  const risksBySeller = await getPublicShopRiskSummaries(params.db, uniqueSellers);
+
+  const blockedSellerIds: string[] = [];
+  const highSellerIds: string[] = [];
+
+  for (const sid of uniqueSellers) {
+    const r = risksBySeller[sid];
+    if (!r) continue;
+    if (r.hard_blocked || r.risk_tier === 'BLOCKED') {
+      blockedSellerIds.push(sid);
+    } else if (r.risk_tier === 'HIGH') {
+      highSellerIds.push(sid);
+    }
+  }
+
+  if (blockedSellerIds.length > 0) {
+    return {
+      allowed: false,
+      httpStatus: 403,
+      code: 'SCAM_RISK_BLOCKED',
+      error:
+        'Giao dịch bị chặn tự động: Gian hàng nằm trong danh sách cảnh báo rủi ro nghiêm trọng (BLOCKED) để bảo vệ người mua.',
+      blocked_seller_ids: blockedSellerIds,
+      risksBySeller,
+    };
+  }
+
+  if (highSellerIds.length > 0 && !params.acknowledgeHighRisk) {
+    const ackSet = new Set(
+      (params.acknowledgedSellerIds || []).map((s) => String(s || '').trim()).filter(Boolean)
+    );
+    const missingAck = highSellerIds.filter((sid) => !ackSet.has(sid));
+    if (missingAck.length > 0) {
+      return {
+        allowed: false,
+        httpStatus: 400,
+        code: 'RISK_ACKNOWLEDGEMENT_REQUIRED',
+        error:
+          'Gian hàng có cảnh báo rủi ro mức CAO (HIGH). Vui lòng đọc kỹ cảnh báo và tick xác nhận tiếp tục trước khi đặt hàng.',
+        requires_ack_seller_ids: missingAck,
+        risksBySeller,
+      };
+    }
+  }
+
+  return {
+    allowed: true,
+    risksBySeller,
+  };
+}
+
+export function buildOrderRiskAckStatements(params: {
+  db: D1Database;
+  buyerMemberId: string;
+  orders: Array<{ orderId: string; parentOrderId?: string | null; sellerId: string }>;
+  risksBySeller: Record<string, PublicShopRiskSummary>;
+  ipHash?: string | null;
+  nowIso?: string;
+}): D1PreparedStatement[] {
+  const ts = params.nowIso || new Date().toISOString();
+  const stmts: D1PreparedStatement[] = [];
+  for (const ord of params.orders) {
+    const risk = params.risksBySeller[ord.sellerId];
+    if (!risk || (risk.risk_tier !== 'HIGH' && risk.risk_tier !== 'CAUTION')) continue;
+    const ackId = `ora_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    stmts.push(
+      params.db
+        .prepare(`
+          INSERT INTO order_risk_acknowledgements (
+            id, order_id, parent_order_id, buyer_member_id, seller_id, risk_tier, risk_score, acknowledged_at, ip_hash
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `)
+        .bind(
+          ackId,
+          ord.orderId,
+          ord.parentOrderId || null,
+          params.buyerMemberId,
+          ord.sellerId,
+          risk.risk_tier,
+          risk.risk_score,
+          ts,
+          params.ipHash || null
+        )
+    );
+  }
+  return stmts;
+}
+
+// ==================== ĐỢT 2–3: CLOUDFLARE QUEUES PRODUCER, CONSUMER & CRON ====================
+
+export async function enqueueScamRiskJob(
+  env: Partial<ScamRiskEnv> | null | undefined,
+  message: ScamSyncQueueMessage
+): Promise<{ queued: boolean; mode: 'cloudflare_queue' | 'unbound_local'; error?: string }> {
+  if (!env?.SCAM_SYNC_QUEUE || typeof env.SCAM_SYNC_QUEUE.send !== 'function') {
+    return { queued: false, mode: 'unbound_local' };
+  }
+  try {
+    await env.SCAM_SYNC_QUEUE.send({
+      ...message,
+      queuedAt: message.queuedAt || new Date().toISOString(),
+    });
+    return { queued: true, mode: 'cloudflare_queue' };
+  } catch (err: any) {
+    return {
+      queued: false,
+      mode: 'unbound_local',
+      error: err?.message || 'Queue send failed',
+    };
+  }
+}
+
+export async function processScamRiskQueueBatch(
+  batch: Pick<MessageBatch<ScamSyncQueueMessage>, 'messages'>,
+  env: ScamRiskEnv
+): Promise<{ processed: number; retried: number; acked: number }> {
+  await ensureScamRiskTables(env.DB);
+  let processed = 0;
+  let retried = 0;
+  let acked = 0;
+
+  for (const msg of batch.messages || []) {
+    const body = msg?.body;
+    const nowIso = new Date().toISOString();
+    try {
+      if (!body || !body.type) {
+        msg.ack();
+        acked += 1;
+        continue;
+      }
+
+      if (body.type === 'REASSESS_SELLER' && body.sellerId) {
+        if (body.includeCrossLinked) {
+          await reassessCrossLinkedShopsForSeller({
+            db: env.DB,
+            sellerId: body.sellerId,
+            computedBy: body.computedBy || 'CF_QUEUE',
+            actorId: body.actorId || null,
+            actorName: body.actorName || 'CF_QUEUE_CONSUMER',
+            nowIso,
+          });
+        } else {
+          await assessShopRisk({
+            db: env.DB,
+            sellerId: body.sellerId,
+            computedBy: body.computedBy || 'CF_QUEUE',
+            actorId: body.actorId || null,
+            actorName: body.actorName || 'CF_QUEUE_CONSUMER',
+            nowIso,
+            holdShopIfBlocked: true,
+          });
+        }
+        processed += 1;
+        msg.ack();
+        acked += 1;
+        continue;
+      }
+
+      if (body.type === 'REASSESS_BACKFILL_BATCH' || body.type === 'RECOMPUTE_AFTER_CSV') {
+        const sourceKey = body.sourceKey || 'QUEUE_RECOMPUTE';
+        const runId = body.runId || `qrun_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const depth = Number(body.depth || 0);
+        await markCronSyncRunning(env.DB, sourceKey, body.cursor || null, nowIso, runId);
+
+        const batchRes = await runShopRiskBackfillBatch({
+          db: env.DB,
+          env,
+          cursor: body.cursor || null,
+          limit: body.limit || 50,
+          actorId: body.actorId || null,
+          actorName: body.actorName || 'CF_QUEUE_CONSUMER',
+        });
+
+        processed += batchRes.processed;
+
+        if (batchRes.has_more && batchRes.next_cursor && depth < 25) {
+          const chained = await enqueueScamRiskJob(env, {
+            type: 'REASSESS_BACKFILL_BATCH',
+            sourceKey,
+            cursor: batchRes.next_cursor,
+            limit: body.limit || 50,
+            actorId: body.actorId || null,
+            actorName: body.actorName || 'CF_QUEUE_CONSUMER',
+            runId,
+            depth: depth + 1,
+          });
+          if (!chained.queued) {
+            await markCronSyncIdle(env.DB, sourceKey, batchRes.processed, new Date().toISOString());
+          }
+        } else {
+          await markCronSyncIdle(env.DB, sourceKey, batchRes.processed, new Date().toISOString());
+        }
+
+        await recordRiskDecisionLog(env.DB, {
+          actorId: body.actorId || null,
+          actorName: body.actorName || 'CF_QUEUE_CONSUMER',
+          eventType: 'QUEUE_SYNC_BATCH',
+          details: {
+            source_key: sourceKey,
+            run_id: runId,
+            processed: batchRes.processed,
+            has_more: batchRes.has_more,
+            depth,
+            assessed_total: batchRes.assessed_total,
+          },
+        });
+
+        msg.ack();
+        acked += 1;
+        continue;
+      }
+
+      msg.ack();
+      acked += 1;
+    } catch (err: any) {
+      if (err instanceof ScamRiskConfigError) {
+        await markCronSyncError(env.DB, 'QUEUE_RECOMPUTE', err.message, nowIso);
+        msg.ack();
+        acked += 1;
+      } else {
+        await markCronSyncError(env.DB, 'QUEUE_RECOMPUTE', err?.message || 'Queue processing error', nowIso);
+        msg.retry({ delaySeconds: 30 });
+        retried += 1;
+      }
+    }
+  }
+
+  return { processed, retried, acked };
+}
+
+export async function runScheduledScamSync(
+  env: ScamRiskEnv,
+  opts?: { cronExpr?: string; sourceKey?: string; nowIso?: string; force?: boolean }
+): Promise<{
+  skipped: boolean;
+  reason?: string;
+  mode?: 'cloudflare_queue' | 'inline_batch';
+  processed?: number;
+  run_id?: string;
+}> {
+  const sourceKey = opts?.sourceKey || 'CRON_DAILY_SYNC';
+  const nowIso = opts?.nowIso || new Date().toISOString();
+  await ensureScamRiskTables(env.DB);
+
+  if (!opts?.force) {
+    const early = await checkCronSyncEarlyExit(env.DB, sourceKey, nowIso);
+    if (early.shouldSkip) {
+      return { skipped: true, reason: 'IDLE_ALREADY_SYNCED_TODAY' };
+    }
+  }
+
+  const runId = `cron_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  await markCronSyncRunning(env.DB, sourceKey, null, nowIso, runId);
+
+  try {
+    if (!isPepperSaltConfigured(env)) {
+      await markCronSyncError(env.DB, sourceKey, 'PEPPER_SALT chưa được cấu hình trên Worker.', nowIso);
+      return { skipped: true, reason: 'PEPPER_SALT_MISSING', run_id: runId };
+    }
+
+    const qRes = await enqueueScamRiskJob(env, {
+      type: 'REASSESS_BACKFILL_BATCH',
+      sourceKey,
+      cursor: null,
+      limit: 50,
+      actorName: 'CF_CRON_TRIGGER',
+      runId,
+      depth: 0,
+    });
+
+    if (qRes.queued) {
+      await recordRiskDecisionLog(env.DB, {
+        actorName: 'CF_CRON_TRIGGER',
+        eventType: 'CRON_QUEUE_DISPATCHED',
+        details: { cron: opts?.cronExpr || 'scheduled', source_key: sourceKey, run_id: runId },
+      });
+      return { skipped: false, mode: 'cloudflare_queue', run_id: runId };
+    }
+
+    let cursor: string | null = null;
+    let totalProcessed = 0;
+    let guard = 0;
+    do {
+      const step = await runShopRiskBackfillBatch({
+        db: env.DB,
+        env,
+        cursor,
+        limit: 50,
+        actorName: 'CF_CRON_TRIGGER',
+      });
+      totalProcessed += step.processed;
+      cursor = step.has_more ? step.next_cursor : null;
+      guard += 1;
+    } while (cursor && guard < 25);
+
+    await markCronSyncIdle(env.DB, sourceKey, totalProcessed, new Date().toISOString());
+    return { skipped: false, mode: 'inline_batch', processed: totalProcessed, run_id: runId };
+  } catch (err: any) {
+    await markCronSyncError(env.DB, sourceKey, err?.message || 'Scheduled sync error', nowIso);
+    return { skipped: false, reason: err?.message || 'ERROR', run_id: runId };
+  }
 }

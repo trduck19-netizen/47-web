@@ -10,6 +10,11 @@ import {
 } from '../../services/billing_service';
 import { evaluatePostpaidTrustEligibility, POSTPAID_MIN_TRUST_SCORE } from '../../services/trust_service';
 import {
+  buildOrderRiskAckStatements,
+  computeClientIpHash,
+  enforceBuyerCheckoutRiskGate,
+} from '../../services/scam_risk_service';
+import {
   getVoucherPolicy,
   validateSellerVoucherForItems,
   claimSellerVoucherSlot,
@@ -24,6 +29,7 @@ interface Env {
   JWT_SECRET?: string;
   ADMIN_SYNC_SECRET?: string;
   MARKETPLACE_CODE_KEY?: string;
+  PEPPER_SALT?: string;
 }
 
 const CORS_HEADERS = {
@@ -108,6 +114,32 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 400, headers: CORS_HEADERS }
       );
     }
+
+    // Kiểm tra cảnh báo rủi ro lừa đảo gian hàng (Đợt 2–3: BLOCKED 403, HIGH yêu cầu xác nhận 400)
+    const acknowledgedSellerIds = Array.isArray(body?.risk_acknowledged_seller_ids)
+      ? body.risk_acknowledged_seller_ids.map((s: any) => String(s || '').trim()).filter(Boolean)
+      : [];
+    const acknowledgeHighRisk = Boolean(body?.acknowledge_high_risk || body?.acknowledged_high_risk);
+    const riskGate = await enforceBuyerCheckoutRiskGate({
+      db: env.DB,
+      sellerIds: [product.seller_id],
+      acknowledgedSellerIds,
+      acknowledgeHighRisk,
+    });
+    if (!riskGate.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: riskGate.error,
+          code: riskGate.code,
+          blocked_seller_ids: riskGate.blocked_seller_ids || [],
+          requires_ack_seller_ids: riskGate.requires_ack_seller_ids || [],
+          risks: riskGate.risksBySeller,
+        }),
+        { status: riskGate.httpStatus || 403, headers: CORS_HEADERS }
+      );
+    }
+    const clientIpHash = await computeClientIpHash(request, env as any);
 
     if (normalizeProductBillingMode(product.billing_mode) !== 'ONE_TIME') {
       if (normalizeProductBillingMode(product.billing_mode) === 'POSTPAID_DAILY') {
@@ -621,6 +653,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         platformDiscountCore
       )
     );
+
+    const riskAckStatements = buildOrderRiskAckStatements({
+      db: env.DB,
+      buyerMemberId: String(buyer.id),
+      orders: [{ orderId, parentOrderId: null, sellerId: product.seller_id }],
+      risksBySeller: riskGate.risksBySeller,
+      ipHash: clientIpHash,
+      nowIso,
+    });
+    if (riskAckStatements.length > 0) {
+      finalizeStatements.push(...riskAckStatements);
+    }
 
     try {
       await env.DB.batch(finalizeStatements);

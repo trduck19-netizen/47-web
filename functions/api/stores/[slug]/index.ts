@@ -7,6 +7,7 @@ import {
 import { ensureSellerSepaySchema, evaluateSellerQrEligibility, SellerSepayConfigRow } from '../../../services/seller_sepay_service';
 import { ensureSellerMomoSchema, evaluateSellerMomoEligibility, SellerMomoConfigRow } from '../../../services/seller_momo_service';
 import { getTrustTierInfo, SELLER_INITIAL_REPUTATION } from '../../../services/trust_service';
+import { getPublicShopRiskSummaries } from '../../../services/scam_risk_service';
 import { getVoucherPolicy } from '../../../services/voucher_helper';
 import { isHolidayPresetId } from '../../../../src/components/seller/storefrontThemes';
 
@@ -150,6 +151,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       adminGate: adminHolidayGate,
     });
     const isHolidayActive = isHolidayPresetId(effectiveBannerPreset);
+    const riskSummaryMap = await getPublicShopRiskSummaries(env.DB, [seller.id]).catch(() => ({}));
+    const storeRiskSummary = (riskSummaryMap as Record<string, any>)[seller.id] || null;
 
     return new Response(
       JSON.stringify({
@@ -184,6 +187,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               : SELLER_INITIAL_REPUTATION,
             SELLER_INITIAL_REPUTATION
           ).tier,
+          risk_summary: storeRiskSummary,
           is_vacation: Boolean(seller.is_vacation),
           total_products: Number(totalProdCount?.count || 0),
           completed_orders_count: Number(completedOrdersCount?.count || 0),

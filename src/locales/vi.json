@@ -4266,6 +4266,32 @@
     "colLogActor": "Gian Hàng & Tác Nhân",
     "colLogTransition": "Điểm & Phân Tầng",
     "colLogDetails": "Chi Tiết",
-    "errorGeneric": "Đã xảy ra lỗi khi gọi API Cảnh báo lừa đảo."
+    "errorGeneric": "Đã xảy ra lỗi khi gọi API Cảnh báo lừa đảo.",
+    "queueSyncTitle": "Cloudflare Queues & Đồng Bộ Định Kỳ",
+    "queueSyncDesc": "Tác vụ chấm điểm bất đồng bộ qua Worker Consumer + Cron tự động bảo vệ tài nguyên D1.",
+    "queueBoundOk": "SCAM_SYNC_QUEUE: Đã kết nối Worker",
+    "queueBoundLocal": "SCAM_SYNC_QUEUE: Fallback nội bộ",
+    "queueDispatchBtn": "Đẩy Queue Chấm Lại Toàn Sàn",
+    "queueDispatching": "Đang đẩy Queue...",
+    "queueDispatchedToast": "Đã gửi lệnh đồng bộ vào Cloudflare Queue (Run ID: {runId}).",
+    "queueStateEmpty": "Chưa có bản ghi trạng thái đồng bộ Queue / Cron nào.",
+    "queueProcessedStat": "Đã xử lý: {count}",
+    "queueLastSuccess": "Thành công gần nhất: {time}"
+  },
+  "shopRisk": {
+    "defaultShopLabel": "Gian hàng này",
+    "tierSafeBadge": "AN TOÀN",
+    "safeBannerDesc": "Gian hàng an toàn — Không ghi nhận cảnh báo lừa đảo.",
+    "cautionTitle": "Lưu ý an toàn với {shop}",
+    "cautionDesc": "Hệ thống ghi nhận {count} tín hiệu cần lưu ý từ nguồn độc lập. Khuyến nghị thanh toán & trao đổi 100% qua sàn để được bảo vệ Escrow.",
+    "highTitle": "Cảnh báo rủi ro cao từ {shop}",
+    "highDesc": "Phát hiện {count} tín hiệu rủi ro trùng khớp. Tuyệt đối không giao dịch ngoài sàn và cân nhắc kỹ trước khi thanh toán.",
+    "highAckLabel": "Tôi đã đọc cảnh báo rủi ro mức CAO và đồng ý tự chịu trách nhiệm nếu tiếp tục đặt đơn.",
+    "highAckRequiredHint": "Vui lòng tick xác nhận đã đọc cảnh báo rủi ro mức CAO để mở khóa nút đặt hàng.",
+    "blockedTitle": "Đã khóa giao dịch tại {shop}",
+    "blockedOfficialDesc": "Gian hàng trùng khớp dữ liệu cảnh báo chính thức (NCSC / VNeID) hoặc lệnh chặn bảo vệ người mua.",
+    "blockedInternalDesc": "Gian hàng có liên kết trực tiếp với tài khoản vi phạm đã bị khóa vĩnh viễn trên sàn.",
+    "blockedGenericDesc": "Hệ thống tạm dừng nhận đơn hàng từ gian hàng này để bảo vệ an toàn cho người mua.",
+    "cartBlockedNotice": "Giỏ hàng có gian hàng đang bị KHÓA giao dịch (BLOCKED). Vui lòng xóa sản phẩm của gian hàng này để tiếp tục."
   }
 }

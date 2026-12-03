@@ -62,6 +62,7 @@ const IN_SCOPE_UI_FILES = [
   'src/admin/modules/AdminMomoGatewayPanel.tsx',
   'src/components/seller/SellerMomoPanel.tsx',
   'src/admin/components/AdminTrustDrawer.tsx',
+  'src/components/ShopRiskBanner.tsx',
 ];
 
 // Danh mục toàn bộ các thư mục giao diện UI (khi chạy ở chế độ audit toàn sàn --all)

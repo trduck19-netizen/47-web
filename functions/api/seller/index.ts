@@ -8,7 +8,7 @@ import {
 import { verifyStoreApiAccess } from '../../services/store_api_service';
 import { bumpCatalogEpoch } from '../../services/cache_service';
 import { SELLER_INITIAL_REPUTATION } from '../../services/trust_service';
-import { syncSellerPaymentIdentifiersAndAssess } from '../../services/scam_risk_service';
+import { enqueueScamRiskJob, syncSellerPaymentIdentifiersAndAssess } from '../../services/scam_risk_service';
 import {
   BRAND_PRESET_IDS,
   isHolidayOrAutoPresetId,
@@ -402,6 +402,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       actorName: member.username || member.email,
     }).catch(() => null);
 
+    if (typeof context.waitUntil === 'function') {
+      context.waitUntil(
+        enqueueScamRiskJob(env as any, {
+          type: 'REASSESS_SELLER',
+          sellerId,
+          includeCrossLinked: true,
+          computedBy: 'CF_QUEUE_SELLER_REGISTER',
+          actorId: member.id,
+          actorName: member.username || member.email,
+        })
+      );
+    }
+
     return new Response(
       JSON.stringify({
         success: true,
@@ -598,6 +611,19 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           actorName: seller.name || null,
         }).catch(() => null)
       : null;
+
+    if (shouldResyncRisk && typeof context.waitUntil === 'function') {
+      context.waitUntil(
+        enqueueScamRiskJob(env as any, {
+          type: 'REASSESS_SELLER',
+          sellerId: seller.id,
+          includeCrossLinked: true,
+          computedBy: 'CF_QUEUE_SELLER_PROFILE',
+          actorId: seller.owner_member_id || null,
+          actorName: seller.name || null,
+        })
+      );
+    }
 
     await bumpCatalogEpoch(env.DB).catch(() => {});
 

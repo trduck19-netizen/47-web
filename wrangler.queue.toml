@@ -1,0 +1,24 @@
+name = "scam-risk-queue-consumer"
+main = "workers/scam-sync-worker.ts"
+compatibility_date = "2024-09-23"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "47webdanganh"
+database_id = "f1c32d22-9ad3-41a7-93a4-e9025240c6b2"
+
+[[queues.producers]]
+queue = "scam-risk-sync-queue"
+binding = "SCAM_SYNC_QUEUE"
+
+[[queues.consumers]]
+queue = "scam-risk-sync-queue"
+max_batch_size = 10
+max_batch_timeout = 5
+max_retries = 3
+
+[triggers]
+crons = ["0 */6 * * *"]
+
+[vars]
+WORKER_SERVICE = "scam-risk-queue-consumer"

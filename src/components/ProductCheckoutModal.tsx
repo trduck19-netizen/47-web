@@ -59,6 +59,7 @@ import {
 } from '../services/voucherService';
 import { ShippingTrackingModal } from './shipping/ShippingTrackingModal';
 import { ShopeeCouponModal } from './voucher/ShopeeCouponModal';
+import { ShopRiskBanner, type ClientShopRiskSummary } from './ShopRiskBanner';
 
 interface ProductCheckoutModalProps {
   product: StoreProduct | any | null;
@@ -792,6 +793,37 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   const momoPayableAmount = isPhysical ? finalGrandTotal : Math.max(0, totalPrice - voucherStacking.productDiscount);
   const isMomoBelowMin = !isPriceValid || momoPayableAmount < 1000;
   const [verifyingSellerQr, setVerifyingSellerQr] = useState<boolean>(false);
+  const [shopRisk, setShopRisk] = useState<ClientShopRiskSummary | null>(null);
+  const [riskAckChecked, setRiskAckChecked] = useState<boolean>(false);
+
+  const isRiskBlocked = Boolean(
+    isSellerProduct && shopRisk && (shopRisk.hard_blocked || shopRisk.risk_tier === 'BLOCKED')
+  );
+  const isRiskHighUnacked = Boolean(
+    isSellerProduct && shopRisk && shopRisk.risk_tier === 'HIGH' && !riskAckChecked
+  );
+  const isRiskGateClosed = isRiskBlocked || isRiskHighUnacked;
+
+  useEffect(() => {
+    setRiskAckChecked(false);
+    if (!isSellerProduct || !sellerIdForLookup) {
+      setShopRisk(null);
+      return;
+    }
+    let active = true;
+    fetch(`/api/marketplace/shop-risk?seller_ids=${encodeURIComponent(sellerIdForLookup)}`, {
+      signal: AbortSignal.timeout(8000),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: any) => {
+        if (!active || !d?.success || !d?.risks) return;
+        setShopRisk(d.risks[sellerIdForLookup] || null);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isSellerProduct, sellerIdForLookup]);
 
   useEffect(() => {
     if (!isSellerProduct || explicitMomoAvail !== undefined || !sellerSlugForLookup) return;
@@ -969,6 +1001,14 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       setMomoErrorMsg(t('sellerMomo.platformVoucherBlockedNote'));
       return;
     }
+    if (isRiskBlocked) {
+      setMomoErrorMsg(t('shopRisk.blockedGenericDesc'));
+      return;
+    }
+    if (isRiskHighUnacked) {
+      setMomoErrorMsg(t('shopRisk.highAckRequiredHint'));
+      return;
+    }
     setCreatingMomo(true);
     setMomoErrorMsg('');
     try {
@@ -992,6 +1032,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           ],
           voucher_code: selectedShopVoucher?.code || undefined,
           payment_preference: 'MOMO',
+          acknowledge_high_risk: riskAckChecked,
+          risk_acknowledged_seller_ids: riskAckChecked && sellerIdForLookup ? [sellerIdForLookup] : [],
         }),
         signal: AbortSignal.timeout(15000),
       });
@@ -1156,6 +1198,14 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       const token = user.session_token || localStorage.getItem('pine_auth_token') || '';
 
       if (isSellerProduct) {
+        if (isRiskBlocked) {
+          onShowToast(t('checkoutModal.toastQrCreateErrorTitle'), t('shopRisk.blockedGenericDesc'), 'error');
+          return;
+        }
+        if (isRiskHighUnacked) {
+          onShowToast(t('checkoutModal.toastQrCreateErrorTitle'), t('shopRisk.highAckRequiredHint'), 'error');
+          return;
+        }
         const res = await fetch('/api/seller-orders/multi', {
           method: 'POST',
           headers: {
@@ -1165,6 +1215,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           },
           body: JSON.stringify({
             items: [{ product_id: effectiveTargetId, quantity: safeQty }],
+            acknowledge_high_risk: riskAckChecked,
+            risk_acknowledged_seller_ids: riskAckChecked && sellerIdForLookup ? [sellerIdForLookup] : [],
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -1307,6 +1359,15 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       return;
     }
 
+    if (isRiskBlocked) {
+      onShowToast(t('checkoutModal.toastFailedTitle'), t('shopRisk.blockedGenericDesc'), 'error');
+      return;
+    }
+    if (isRiskHighUnacked) {
+      onShowToast(t('checkoutModal.toastFailedTitle'), t('shopRisk.highAckRequiredHint'), 'info');
+      return;
+    }
+
     // Kiểm tra thông tin giao nhận nếu là hàng vật lý
     if (isPhysical) {
       if (!shippingName.trim()) {
@@ -1364,6 +1425,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
             voucher_code: selectedShopVoucher?.code || undefined,
             platform_voucher_code: selectedPlatformVoucher?.code || undefined,
             payment_preference: 'CORE',
+            acknowledge_high_risk: riskAckChecked,
+            risk_acknowledged_seller_ids: riskAckChecked && sellerIdForLookup ? [sellerIdForLookup] : [],
           }),
           signal: AbortSignal.timeout(15000),
         });
@@ -2536,6 +2599,17 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                 </div>
               </button>
 
+              {/* Shop Risk Warning / Blocking Banner */}
+              {isSellerProduct && shopRisk && (
+                <ShopRiskBanner
+                  risk={shopRisk}
+                  shopName={(liveProduct as any)?.seller_name || (product as any)?.seller_name}
+                  checked={riskAckChecked}
+                  onToggleChecked={setRiskAckChecked}
+                  showSafeBadge
+                />
+              )}
+
               {/* Payment Method Selector */}
               {isSellerProduct && !sellerQrEligible && !sellerMomoEligible && (
                 <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-2">
@@ -2667,8 +2741,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                       <button
                         type="button"
                         onClick={handleCreateQrOrder}
-                        disabled={maxStock <= 0 || !isPriceValid}
-                        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:opacity-95 text-slate-950 font-black text-sm transition-all cursor-pointer shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2"
+                        disabled={maxStock <= 0 || !isPriceValid || isRiskGateClosed}
+                        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:opacity-95 text-slate-950 font-black text-sm transition-all cursor-pointer disabled:opacity-50 shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2"
                       >
                         <QrCode className="w-4 h-4" />
                         <span>{t('checkoutModal.createVietqrBtn', { amount: formatCurrency(isPhysical ? finalGrandTotal : totalPrice) })}</span>
@@ -3108,7 +3182,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                       <button
                         type="button"
                         onClick={handleCreateMomoOrder}
-                        disabled={creatingMomo || maxStock <= 0 || isMomoBelowMin}
+                        disabled={creatingMomo || maxStock <= 0 || isMomoBelowMin || isRiskGateClosed}
                         className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-pink-600 hover:opacity-95 text-white font-black text-sm transition-all cursor-pointer shadow-lg shadow-fuchsia-500/20 flex items-center justify-center gap-2 disabled:opacity-50"
                       >
                         <Smartphone className="w-4 h-4" />
@@ -3288,11 +3362,17 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                 </div>
               </div>
 
+              {isRiskHighUnacked && isBalanceEnough && (
+                <p className="text-[11px] font-semibold text-orange-600 dark:text-orange-400 text-center">
+                  {t('shopRisk.highAckRequiredHint')}
+                </p>
+              )}
+
               {/* Action Button */}
               <button
                 type="button"
                 onClick={!isBalanceEnough ? handleOpenTopup : handlePayWithWallet}
-                disabled={isProcessing || maxStock <= 0 || !isPriceValid}
+                disabled={isProcessing || maxStock <= 0 || !isPriceValid || isRiskBlocked || (isBalanceEnough && isRiskHighUnacked)}
                 className={`w-full min-h-[48px] py-3.5 rounded-xl font-display font-bold text-sm transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 ${
                   !isBalanceEnough
                     ? 'bg-gradient-to-r from-amber-500 via-amber-600 to-orange-500 hover:opacity-95 text-slate-950 font-black shadow-sm'

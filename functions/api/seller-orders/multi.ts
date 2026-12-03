@@ -18,6 +18,11 @@ import {
 } from '../../services/seller_momo_service';
 import { evaluatePostpaidTrustEligibility, POSTPAID_MIN_TRUST_SCORE } from '../../services/trust_service';
 import {
+  buildOrderRiskAckStatements,
+  computeClientIpHash,
+  enforceBuyerCheckoutRiskGate,
+} from '../../services/scam_risk_service';
+import {
   getVoucherPolicy,
   validateSellerVoucherForItems,
   claimSellerVoucherSlot,
@@ -30,6 +35,7 @@ interface Env {
   SEPAY_API_KEY?: string;
   ADMIN_SYNC_SECRET?: string;
   JWT_SECRET?: string;
+  PEPPER_SALT?: string;
 }
 
 const CORS_HEADERS = {
@@ -498,6 +504,32 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    // 3a. Kiểm tra cảnh báo rủi ro lừa đảo gian hàng (Đợt 2–3: BLOCKED chặn 403, HIGH bắt buộc xác nhận 400 -> lưu audit)
+    const acknowledgedSellerIds = Array.isArray(body?.risk_acknowledged_seller_ids)
+      ? body.risk_acknowledged_seller_ids.map((s: any) => String(s || '').trim()).filter(Boolean)
+      : [];
+    const acknowledgeHighRisk = Boolean(body?.acknowledge_high_risk || body?.acknowledged_high_risk);
+    const riskGate = await enforceBuyerCheckoutRiskGate({
+      db: env.DB,
+      sellerIds: Array.from(new Set(childOrdersToInsert.map((co) => co.seller_id))),
+      acknowledgedSellerIds,
+      acknowledgeHighRisk,
+    });
+    if (!riskGate.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: riskGate.error,
+          code: riskGate.code,
+          blocked_seller_ids: riskGate.blocked_seller_ids || [],
+          requires_ack_seller_ids: riskGate.requires_ack_seller_ids || [],
+          risks: riskGate.risksBySeller,
+        }),
+        { status: riskGate.httpStatus || 403, headers: CORS_HEADERS }
+      );
+    }
+    const clientIpHash = await computeClientIpHash(request, env as any);
+
     // 3b. Áp dụng Mã Gian Hàng (Shop) riêng theo từng shop & Mã Sàn (chỉ Ví Core)
     const shopVouchersInput = new Map<string, string>();
     for (const [k, v] of Object.entries(rawShopVouchers)) {
@@ -957,6 +989,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           co.platform_discount_core || 0
         )
       );
+    }
+
+    const riskAckStatements = buildOrderRiskAckStatements({
+      db: env.DB,
+      buyerMemberId: String(buyer.id),
+      orders: childOrdersToInsert.map((co) => ({
+        orderId: co.id,
+        parentOrderId,
+        sellerId: co.seller_id,
+      })),
+      risksBySeller: riskGate.risksBySeller,
+      ipHash: clientIpHash,
+      nowIso,
+    });
+    if (riskAckStatements.length > 0) {
+      batchStatements.push(...riskAckStatements);
     }
 
     try {

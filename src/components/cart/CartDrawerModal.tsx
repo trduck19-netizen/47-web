@@ -29,6 +29,7 @@ import type { UserProfile } from '../../types/game';
 import { useLanguage } from '../../context/LanguageContext';
 import { PHYSICAL_DEFAULT_IMAGE_URL, sanitizeImageUrl } from '../../utils/safeImageUrl';
 import QRCode from 'qrcode';
+import { ShopRiskBanner, type ClientShopRiskSummary } from '../ShopRiskBanner';
 
 interface CartDrawerModalProps {
   isOpen: boolean;
@@ -91,6 +92,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   // Checkout states
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string>('');
+  const [shopRisks, setShopRisks] = useState<Record<string, ClientShopRiskSummary>>({});
+  const [riskAckBySeller, setRiskAckBySeller] = useState<Record<string, boolean>>({});
   const [activeParentOrder, setActiveParentOrder] = useState<any | null>(null);
   const [activeChildOrders, setActiveChildOrders] = useState<any[]>([]);
   const [activeShopGroups, setActiveShopGroups] = useState<any[]>([]);
@@ -407,6 +410,49 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     cartItems.length,
   ]);
 
+  const groupedSellerKey = useMemo(
+    () => groupedStores.map((g) => g.sellerId).filter((s) => s && s !== 'unknown').sort().join(','),
+    [groupedStores]
+  );
+
+  useEffect(() => {
+    if (!isOpen || !groupedSellerKey) {
+      if (!groupedSellerKey) setShopRisks({});
+      return;
+    }
+    let active = true;
+    fetch(`/api/marketplace/shop-risk?seller_ids=${encodeURIComponent(groupedSellerKey)}`, {
+      signal: AbortSignal.timeout(8000),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: any) => {
+        if (!active || !d?.success || !d?.risks) return;
+        setShopRisks(d.risks);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isOpen, groupedSellerKey]);
+
+  const hasBlockedShopInCart = useMemo(
+    () =>
+      groupedStores.some((st) => {
+        const r = shopRisks[st.sellerId];
+        return Boolean(r && (r.hard_blocked || r.risk_tier === 'BLOCKED'));
+      }),
+    [groupedStores, shopRisks]
+  );
+
+  const hasUnackedHighShopInCart = useMemo(
+    () =>
+      groupedStores.some((st) => {
+        const r = shopRisks[st.sellerId];
+        return Boolean(r && r.risk_tier === 'HIGH' && !riskAckBySeller[st.sellerId]);
+      }),
+    [groupedStores, shopRisks, riskAckBySeller]
+  );
+
   // 1. Submit Multi-Order to create parent + child orders
   const handleCreateOrder = async () => {
     if (!currentUser) {
@@ -415,6 +461,14 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     }
 
     if (cartItems.length === 0) return;
+    if (hasBlockedShopInCart) {
+      setCheckoutError(t('shopRisk.cartBlockedNotice'));
+      return;
+    }
+    if (hasUnackedHighShopInCart) {
+      setCheckoutError(t('shopRisk.highAckRequiredHint'));
+      return;
+    }
 
     setIsSubmitting(true);
     setCheckoutError('');
@@ -444,6 +498,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
               ? selectedPlatformCode.trim().toUpperCase()
               : undefined,
           payment_preference: checkoutChannel,
+          risk_acknowledged_seller_ids: Object.keys(riskAckBySeller).filter((sid) => riskAckBySeller[sid]),
         }),
         signal: controller.signal,
       });
@@ -1357,6 +1412,21 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                         </span>
                       </div>
 
+                      {shopRisks[store.sellerId] && shopRisks[store.sellerId].risk_tier !== 'SAFE' && (
+                        <div className="px-3 pt-2.5">
+                          <ShopRiskBanner
+                            risk={shopRisks[store.sellerId]}
+                            shopName={store.sellerName}
+                            checked={Boolean(riskAckBySeller[store.sellerId])}
+                            onToggleChecked={(checked) =>
+                              setRiskAckBySeller((prev) => ({ ...prev, [store.sellerId]: checked }))
+                            }
+                            compact
+                            showSafeBadge={false}
+                          />
+                        </div>
+                      )}
+
                       {/* Items List */}
                       <div className="divide-y divide-slate-100 dark:divide-slate-800">
                         {store.items.map((item) => {
@@ -1716,9 +1786,15 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
               </div>
             )}
 
+            {(hasBlockedShopInCart || hasUnackedHighShopInCart) && (
+              <div className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                {hasBlockedShopInCart ? t('shopRisk.cartBlockedNotice') : t('shopRisk.highAckRequiredHint')}
+              </div>
+            )}
+
             <button
               type="button"
-              disabled={isSubmitting || isSyncingCart}
+              disabled={isSubmitting || isSyncingCart || hasBlockedShopInCart || hasUnackedHighShopInCart}
               onClick={handleCreateOrder}
               className="w-full py-3 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white text-xs sm:text-sm font-bold shadow-md shadow-orange-500/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >

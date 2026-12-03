@@ -47,5 +47,33 @@ type PagesFunction<Env = unknown, Params extends string = any, Data extends Reco
 ) => Response | Promise<Response>;
 
 
+interface Queue<Body = unknown> {
+  send(message: Body, options?: { contentType?: string; delaySeconds?: number }): Promise<void>;
+  sendBatch(messages: Iterable<{ body: Body; contentType?: string; delaySeconds?: number }>): Promise<void>;
+}
+
+interface Message<Body = unknown> {
+  readonly id: string;
+  readonly timestamp: Date;
+  readonly body: Body;
+  readonly attempts: number;
+  ack(): void;
+  retry(options?: { delaySeconds?: number }): void;
+}
+
+interface MessageBatch<Body = unknown> {
+  readonly queue: string;
+  readonly messages: readonly Message<Body>[];
+  ackAll(): void;
+  retryAll(options?: { delaySeconds?: number }): void;
+}
+
+interface ScheduledEvent {
+  readonly cron: string;
+  readonly type: string;
+  readonly scheduledTime: number;
+  noRetry(): void;
+}
+
 declare const __BUILD_ID__: string;
 declare const __BUILD_TIME__: string;
