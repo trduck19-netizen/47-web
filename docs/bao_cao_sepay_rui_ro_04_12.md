@@ -1,6 +1,6 @@
 # Báo cáo sửa luồng SePay và kiểm tra rủi ro mua hàng
 
-Ngày 04/12/2026. Commit mã nguồn `178253c84df6ca163eeeb39e1bbd2834cf982888`.
+Ngày 04/12/2026. Commit sửa SePay và rủi ro `178253c84df6ca163eeeb39e1bbd2834cf982888`. Bản chạy Pages `0b8b512b3863c2e8a2a6254c91bd0c4d11871b5a`.
 
 ## Nguyên nhân và cách sửa
 
@@ -19,13 +19,14 @@ Ngày 04/12/2026. Commit mã nguồn `178253c84df6ca163eeeb39e1bbd2834cf982888`.
 - Kiểm thử tự động qua các khâu thanh toán, webhook đồng thời, chặn xác nhận trước khi giao, giỏ hàng, phân quyền rủi ro và song ngữ. Lần chạy tổng hợp dừng ở bài tích hợp do giới hạn quyền ghi thư mục Wrangler. Hai bài tích hợp chạy lại trên D1 cục bộ đều đạt. [Bộ kiểm thử tổng hợp](https://raw.githubusercontent.com/trduck19-netizen/47-web/178253c84df6ca163eeeb39e1bbd2834cf982888/docs/test_sepay_risk_04_12.log) · [Kiểm thử tích hợp chạy lại](https://raw.githubusercontent.com/trduck19-netizen/47-web/178253c84df6ca163eeeb39e1bbd2834cf982888/docs/test_sepay_e2e_04_12.log)
 - Kiểm tra hồi quy liên shop, voucher, chuỗi giao diện và bí mật trong mã đã đạt. [Log hồi quy](https://raw.githubusercontent.com/trduck19-netizen/47-web/178253c84df6ca163eeeb39e1bbd2834cf982888/docs/test_sepay_regression_04_12.log)
 - TypeScript trang chủ đạt. Kiểm tra toàn dự án trả mã 2, với số lỗi theo từng tệp khớp bản trước. [Log TypeScript](https://raw.githubusercontent.com/trduck19-netizen/47-web/178253c84df6ca163eeeb39e1bbd2834cf982888/docs/tsc_full_check.log) · [Bản đối chiếu](https://raw.githubusercontent.com/trduck19-netizen/47-web/8487e94ba85969f7f97090ab7e00ba4577222fe9/docs/tsc_check_fixes.log)
-- Kiểm chứng giao diện giới hạn ở tự động hoá cục bộ. Ảnh trạng thái thử lại trên production và giao dịch SePay thật chưa có vì bản mới bị chặn trước khi triển khai.
+- Kiểm thử bổ sung xác nhận Wrangler vẫn chặn mã thoát lỗi, xử lý được dòng tiến độ khi nhập tệp và yêu cầu JSON hợp lệ cho các truy vấn schema. [Kiểm tra đầu ra Wrangler](https://raw.githubusercontent.com/trduck19-netizen/47-web/0b8b512b3863c2e8a2a6254c91bd0c4d11871b5a/docs/test_d1_file_output_04_12.log) · [Tích hợp D1 cục bộ](https://raw.githubusercontent.com/trduck19-netizen/47-web/0b8b512b3863c2e8a2a6254c91bd0c4d11871b5a/docs/test_d1_deploy_gate_04_12.log)
 
-## Blocked
+## Triển khai production
 
-- Build sạch của `178253c` thành công. Wrangler trên Node 24 dừng ở bước D1 với lỗi `UV_HANDLE_CLOSING`. Lần chạy lại bằng Node 22 nhận mã Cloudflare `7403` từ API D1. Cần xác thực Wrangler bằng thông tin có quyền truy cập đúng tài khoản Cloudflare và cơ sở dữ liệu D1 của dự án. [Log triển khai](https://raw.githubusercontent.com/trduck19-netizen/47-web/41fdae8ee72673e87cfec488697364e95b8a032b/docs/deploy_sepay_risk_04_12.log)
-- Web khách ở Việt/Anh và web quản trị đều trả mã bản chạy `8487e94`. [Web khách](https://universal-mall-shop.pages.dev/) · [Web quản trị](https://admin-universal-mall.pages.dev/) · [Log kiểm tra bản đang chạy](https://raw.githubusercontent.com/trduck19-netizen/47-web/41fdae8ee72673e87cfec488697364e95b8a032b/docs/verify_live_sepay_04_12.log)
+- Lần đầu Wrangler bị từ chối quyền D1. Sau khi chủ tài khoản duyệt phiên đăng nhập Wrangler, D1 đọc được. Wrangler sau đó in dòng tiến độ trước JSON vào lần chạy tệp SQL, gây lỗi phân tích đầu ra. Sửa `scripts/verify-and-apply-d1-migrations.mjs` để dùng mã thoát cho lần chạy tệp, với truy vấn kiểm tra schema riêng vẫn yêu cầu JSON. [Log lần đầu](https://raw.githubusercontent.com/trduck19-netizen/47-web/41fdae8ee72673e87cfec488697364e95b8a032b/docs/deploy_sepay_risk_04_12.log)
+- Build, đối chiếu phiên bản schema D1 và triển khai hai dự án Pages thành công. [Build](https://raw.githubusercontent.com/trduck19-netizen/47-web/0cbb6c1f396152d11a6a76b3e1580b3c227642df/docs/build_success.log) · [Kiểm tra D1](https://raw.githubusercontent.com/trduck19-netizen/47-web/0cbb6c1f396152d11a6a76b3e1580b3c227642df/docs/d1_migration_verify.log) · [Log triển khai](https://raw.githubusercontent.com/trduck19-netizen/47-web/0cbb6c1f396152d11a6a76b3e1580b3c227642df/docs/deploy_sepay_risk_live_04_12.log)
+- Web khách ở `/` và `/en/`, cùng web quản trị đều trả `X-Build-Id: 0b8b512`. API công khai trả `HTTP 200` và đúng gian hàng được chọn từ dữ liệu thật. HTML ban đầu của `/en/` có `lang=vi`. Sau khi tải, trang tiếng Anh có `lang=en` và hiển thị các nhãn tiếng Anh đã đối chiếu. Phạm vi production là kiểm tra chỉ đọc, chưa chạy giao dịch SePay thật. [Web khách](https://universal-mall-shop.pages.dev/) · [Web quản trị](https://admin-universal-mall.pages.dev/) · [Log production](https://raw.githubusercontent.com/trduck19-netizen/47-web/0cbb6c1f396152d11a6a76b3e1580b3c227642df/docs/verify_live_sepay_release_04_12.log)
 
 ## Khôi phục
 
-Đảo bản sửa trong Git bằng `git revert 178253c84df6ca163eeeb39e1bbd2834cf982888` nếu cần. Sau khi bản sửa được triển khai, sự cố nghiêm trọng có thể được xử lý bằng cách đưa từng dự án Pages về lần triển khai production `8487e94`. [Hướng dẫn khôi phục Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/rollbacks/)
+Đảo bản sửa trong Git bằng `git revert 178253c84df6ca163eeeb39e1bbd2834cf982888` nếu cần. Nếu cần khôi phục production, có thể xử lý bằng cách đưa từng dự án Pages về lần triển khai production `8487e94`. [Hướng dẫn khôi phục Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/rollbacks/)
