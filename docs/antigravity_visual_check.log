@@ -1,0 +1,15 @@
+[ANTIGRAVITY VISUAL CHECK LOG - 2026-12-03]
+Target Builds:
+- universal-mall-shop.pages.dev: X-Build-Id: fef4aaa (X-Build-Time: 2026-12-03T15:50:17.561Z)
+- admin-universal-mall.pages.dev: X-Build-Id: fef4aaa (X-Build-Time: 2026-12-03T15:50:17.561Z)
+- scam-risk-queue-consumer.synqpe.workers.dev/health: {"ok":true,"pepper_configured":true,"pepper_fingerprint":"598598ed","queue_producer_bound":true}
+Viewport: 1366x768 (WebView Browser Subagent 43d71804-2adb-4034-99af-93ff2e81472c)
+Visited Origins (BROWSER_HOST_FACTS): https://universal-mall-shop.pages.dev, https://admin-universal-mall.pages.dev
+Blocked Origins: none
+
+Checks Verified:
+1. PASS | Safe Shop Storefront & ProductDetailModal (/gian-hang/test-verify-safe-512252) -> Zero SAFE green banner/pill (alert_count=0) -> 01_safe_product_modal_zero_banner.webp (27.14 KB)
+2. PASS | High Risk ProductDetailModal (/gian-hang/test-verify-high-512252) -> HIGH · 80/99 banner, exact checkbox "Tôi đã hiểu rủi ro", Buy Now disabled while unchecked -> 02_high_product_modal_warning.webp (30.48 KB)
+3. PASS | Multi-Shop CartDrawerModal ([BLOCKED + SAFE]) -> BLOCKED shop dimmed/excluded with "Đã khóa — Không thanh toán", BLOCKED · 100 badge, disabled qty buttons, and inline remove button "Xóa món shop bị khóa"; SAFE shop stays active & checkout-ready (15.000 Core) -> 03_cart_drawer_blocked_plus_safe.webp (45.49 KB)
+4. PASS | Seller Center (/seller) -> Scam Risk portal card renders HIGH · 80/99, "Kiểm Tra Lại" button, APPEALED badge + 3-business-day SLA -> 04_seller_center_refresh_appeal_sla.webp (41.78 KB)
+5. PASS | Admin Scam Risk Queue & Config (admin-universal-mall.pages.dev) -> APPEALED filter row + SLA due + Approve/Reject Appeal buttons, BLOCKED · 100 badge, 20/40/+20 formula box, 1366x768 zero horizontal overflow (table right edge 1314.4px <= 1366px) -> 05_admin_queue_appealed_sla_actions.webp (48.47 KB), 06_admin_kpi_breakdown.webp (49.68 KB), 07_admin_assessments_blocked_100.webp (53.69 KB), 08_admin_config_formula_20_40_20.webp (49.68 KB)

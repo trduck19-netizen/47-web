@@ -10,6 +10,14 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-371: Lệch `PEPPER_SALT` Giữa Pages Và Queue Worker Gây Chập Chờn Link & Rớt Điểm, Hở Cổng Mua Nhanh Trang Chủ & Bẫy Tie-Break/Cold Migration `0071` (03/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 532)**:
+  1. *Bắt buộc đồng nhất `PEPPER_SALT` giữa Pages (`universal-mall-shop`, `admin-universal-mall`) và Worker (`scam-risk-queue-consumer`)*: Lệch secret khiến mỗi lần `RECOMPUTE_AFTER_CSV` trên Worker băm ra `id_hash` khác và `unlink` toàn bộ link do Pages tạo, sau đó `Backfill` trên Pages băm lại gây dao động điểm (`80 -> 0 -> 80`). Phải luôn kiểm tra `pepper_fingerprint` trên `/health` khớp 100% `/api/admin/scam-risk/config` và tuyệt đối **không tái băm/unlink** `shop_identifier_links` trong `RECOMPUTE_AFTER_CSV` (truy vấn thẳng `id_hash IN (...)`).
+  2. *Khóa đủ 3 điểm vào Web Khách (`ProductDetailModal`, `UniversalMallView.handleAddProductToCart`, `search_service`)*: Phải truyền đủ `seller_id` trong kết quả tìm kiếm và giỏ hàng nhanh Trang Chủ (cấm fallback cứng `'admin_store'`), đồng thời dùng cờ `isRiskChecking` chặn double-click trước khi fetch `/api/marketplace/shop-risk` hoàn tất.
+  3. *Giỏ hàng đa shop cách ly theo từng `seller_id`*: Không để 1 shop `BLOCKED` khóa toàn bộ nút thanh toán các shop `SAFE`/`HIGH` hợp lệ; chỉ vô hiệu hóa thẻ shop `BLOCKED`, loại khỏi tổng tiền/checkout và cung cấp nút xóa nhanh toàn bộ món của shop đó.
+  4. *Tie-break `rowid DESC` & Cold D1 Verifier*: Mọi truy vấn `ORDER BY datetime(created_at) DESC LIMIT 1` (như `shop_risk_appeals`) phải thêm `, rowid DESC` để tránh lấy nhầm bản ghi cũ khi cùng timestamp; đồng thời `scripts/verify-and-apply-d1-migrations.mjs` phải tạo đủ cột `0070`/`0071` ngay trong `CREATE TABLE` và nhánh `ALTER TABLE` khi kiểm thử D1 lạnh (`e2e_wrangler_trust_visual.mjs`).
+  5. *`order_risk_acknowledgements` chỉ ghi `HIGH`, `BLOCKED` chuẩn điểm `100`*: Không ghi `CAUTION` vào bảng miễn trừ (ghi `CAUTION_BANNER_SHOWN` vào `risk_decision_logs`), và không hiển thị banner/pill `SAFE` trên giao diện khách theo v1.4.
+
 ### ISSUE-370: Kiến Trúc Tách Pages Producer vs Worker Consumer Cho Cloudflare Queues, Hai Luồng Checkout `/api/seller-orders` vs `/multi` & Ràng Buộc `UNIQUE(owner_member_id)` Trên `sellers` (03/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 531)**:
   1. *Cloudflare Pages chỉ hỗ trợ Queue Producer, Consumer + Cron bắt buộc chạy Worker riêng*: Pages Functions (`wrangler.toml`) gắn được `[[queues.producers]]` (`SCAM_SYNC_QUEUE`), còn `queue(batch, env)` và `scheduled(event, env, ctx)` bắt buộc deploy qua `wrangler.queue.toml` + `workers/scam-sync-worker.ts` kèm đủ binding `DB` và secret `PEPPER_SALT`.

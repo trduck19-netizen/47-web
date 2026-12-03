@@ -1,0 +1,47 @@
+
+ ⛅️ wrangler 4.163.0 (update available 4.170.0)
+───────────────────────────────────────────────
+Total Upload: 226.18 KiB / gzip: 45.34 KiB
+Your Worker has access to the following bindings:
+Binding                                               Resource                  
+env.SCAM_SYNC_QUEUE (inherited)                       Queue                     
+env.DB (47webdanganh)                                 D1 Database               
+env.WORKER_SERVICE ("scam-risk-queue-consumer")       Environment Variable      
+
+Uploaded scam-risk-queue-consumer (3.69 sec)
+Deployed scam-risk-queue-consumer triggers (2.85 sec)
+  https://scam-risk-queue-consumer.synqpe.workers.dev
+  schedule: 0 */6 * * *
+  Producer for scam-risk-sync-queue
+  Consumer for scam-risk-sync-queue
+Current Version ID: c8d3434c-0ed6-4b6a-a869-07bc90e2505c
+
+ ⛅️ wrangler 4.163.0 (update available 4.170.0)
+───────────────────────────────────────────────
+Uploading... (2479/2547)
+Uploading... (2502/2547)
+Uploading... (2525/2547)
+Uploading... (2547/2547)
+✨ Success! Uploaded 68 files (2479 already uploaded) (3.36 sec)
+
+✨ Uploading _headers
+✨ Compiled Worker successfully
+✨ Uploading Worker bundle
+✨ Uploading _routes.json
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://c82f4f40.universal-mall-shop.pages.dev
+
+ ⛅️ wrangler 4.163.0 (update available 4.170.0)
+───────────────────────────────────────────────
+Uploading... (2479/2547)
+Uploading... (2502/2547)
+Uploading... (2525/2547)
+Uploading... (2547/2547)
+✨ Success! Uploaded 68 files (2479 already uploaded) (3.04 sec)
+
+✨ Uploading _headers
+✨ Compiled Worker successfully
+✨ Uploading Worker bundle
+✨ Uploading _routes.json
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://5a22d8cc.admin-universal-mall.pages.dev
