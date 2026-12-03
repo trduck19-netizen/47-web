@@ -118,6 +118,7 @@ export type ApiKeyScope =
   | 'MESSAGES_MANAGE'
   | 'MESSAGES_OVERSIGHT'
   | 'AI_AUTOMATION_MANAGE'
+  | 'SCAM_RISK_MANAGE'
   | 'SYNC_FULL' 
   | 'API_KEYS_FULL'
   | 'HISTORY_FULL'
@@ -137,6 +138,17 @@ export interface ScopeOption {
 }
 
 export const ALL_API_SCOPES: ScopeOption[] = [
+  {
+    id: 'SCAM_RISK_MANAGE',
+    name: 'Cảnh Báo Lừa Đảo (Chấm Điểm Rủi Ro & Import CSV)',
+    category: 'Sàn TMĐT',
+    description: 'Quản lý cấu hình ngưỡng rủi ro lừa đảo (/api/admin/scam-risk/config), import CSV hàng loạt (/import-csv), tra cứu định danh băm (/lookup), duyệt queue (/queue), chạy backfill (/backfill), và xem nhật ký (/logs).',
+    color: 'amber',
+    badgeBg: 'bg-amber-500/10',
+    badgeText: 'text-amber-500',
+    badgeBorder: 'border-amber-500/20',
+    icon: ShieldAlert,
+  },
   {
     id: 'AI_AUTOMATION_MANAGE',
     name: 'AI Tự Động Hóa (CSKH 24/7 & Tự Duyệt Sản Phẩm Gemini)',

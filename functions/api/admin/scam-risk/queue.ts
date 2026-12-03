@@ -1,0 +1,162 @@
+import { verifyAdminAuth } from '../../../services/mission_service';
+import {
+  ensureScamRiskTables,
+  resolveReviewQueueItem,
+  ScamRiskConfigError,
+} from '../../../services/scam_risk_service';
+
+interface Env {
+  DB: D1Database;
+  PEPPER_SALT?: string;
+  ADMIN_SYNC_SECRET?: string;
+  PINE_API_KEY?: string;
+  MUSE_API_KEY?: string;
+}
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key',
+  'Content-Type': 'application/json; charset=utf-8',
+};
+
+export const onRequestOptions: PagesFunction = async () =>
+  new Response(null, { status: 204, headers: CORS_HEADERS });
+
+export const onRequestGet: PagesFunction<Env> = async (context) => {
+  const { request, env } = context;
+  try {
+    const auth = await verifyAdminAuth(request, env as any, 'SCAM_RISK_MANAGE');
+    if (!auth.authorized) {
+      return new Response(
+        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (SCAM_RISK_MANAGE).' }),
+        { status: auth.statusCode || 401, headers: CORS_HEADERS }
+      );
+    }
+
+    await ensureScamRiskTables(env.DB);
+    const url = new URL(request.url);
+    const statusFilter = String(url.searchParams.get('status') || 'ALL').trim().toUpperCase();
+    const limit = Math.min(Math.max(Number(url.searchParams.get('limit') || 100), 1), 200);
+
+    const queueSql =
+      statusFilter !== 'ALL' && ['PENDING', 'CLEARED', 'CONFIRMED', 'BLOCKED'].includes(statusFilter)
+        ? `
+          SELECT q.*, s.name as seller_name, s.slug as seller_slug, s.status as seller_status,
+                 COALESCE(s.fraud_banned, 0) as fraud_banned,
+                 sra.risk_score as current_risk_score, sra.risk_tier as current_risk_tier,
+                 sra.hard_block_reason as current_hard_block_reason,
+                 sra.matched_signals_json as current_matched_signals_json
+          FROM risk_review_queue q
+          LEFT JOIN sellers s ON q.seller_id = s.id
+          LEFT JOIN shop_risk_assessments sra ON q.seller_id = sra.seller_id
+          WHERE q.status = ?
+          ORDER BY CASE WHEN q.status = 'PENDING' THEN 0 ELSE 1 END, q.created_at DESC
+          LIMIT ?
+        `
+        : `
+          SELECT q.*, s.name as seller_name, s.slug as seller_slug, s.status as seller_status,
+                 COALESCE(s.fraud_banned, 0) as fraud_banned,
+                 sra.risk_score as current_risk_score, sra.risk_tier as current_risk_tier,
+                 sra.hard_block_reason as current_hard_block_reason,
+                 sra.matched_signals_json as current_matched_signals_json
+          FROM risk_review_queue q
+          LEFT JOIN sellers s ON q.seller_id = s.id
+          LEFT JOIN shop_risk_assessments sra ON q.seller_id = sra.seller_id
+          ORDER BY CASE WHEN q.status = 'PENDING' THEN 0 ELSE 1 END, q.created_at DESC
+          LIMIT ?
+        `;
+
+    const queuePromise =
+      statusFilter !== 'ALL' && ['PENDING', 'CLEARED', 'CONFIRMED', 'BLOCKED'].includes(statusFilter)
+        ? env.DB.prepare(queueSql).bind(statusFilter, limit).all<any>()
+        : env.DB.prepare(queueSql).bind(limit).all<any>();
+
+    const assessmentsPromise = env.DB
+      .prepare(`
+        SELECT sra.seller_id, sra.risk_score, sra.risk_tier, sra.community_score, sra.internal_score,
+               sra.official_flag, sra.internal_ban_flag, sra.hard_block_reason, sra.matched_signals_json,
+               sra.computed_by, sra.assessed_at, sra.updated_at,
+               s.name as seller_name, s.slug as seller_slug, s.status as seller_status,
+               COALESCE(s.fraud_banned, 0) as fraud_banned
+        FROM shop_risk_assessments sra
+        JOIN sellers s ON sra.seller_id = s.id
+        WHERE s.deleted_at IS NULL
+        ORDER BY
+          CASE sra.risk_tier WHEN 'BLOCKED' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'CAUTION' THEN 2 ELSE 3 END,
+          sra.risk_score DESC,
+          sra.updated_at DESC
+        LIMIT 100
+      `)
+      .all<any>();
+
+    const [queueRes, assessmentsRes] = await Promise.all([queuePromise, assessmentsPromise]);
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        items: queueRes?.results || [],
+        assessments: assessmentsRes?.results || [],
+      }),
+      { status: 200, headers: CORS_HEADERS }
+    );
+  } catch (err: any) {
+    return new Response(
+      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải hàng chờ xem xét rủi ro.' }),
+      { status: 500, headers: CORS_HEADERS }
+    );
+  }
+};
+
+export const onRequestPost: PagesFunction<Env> = async (context) => {
+  const { request, env } = context;
+  try {
+    const auth = await verifyAdminAuth(request, env as any, 'SCAM_RISK_MANAGE');
+    if (!auth.authorized) {
+      return new Response(
+        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (SCAM_RISK_MANAGE).' }),
+        { status: auth.statusCode || 401, headers: CORS_HEADERS }
+      );
+    }
+
+    const body = (await request.json().catch(() => ({}))) as any;
+    const queueId = String(body?.queue_id || '').trim();
+    const action = String(body?.action || '').trim().toUpperCase();
+    const note = body?.note !== undefined ? String(body.note) : undefined;
+
+    if (!queueId || !['CLEARED', 'CONFIRMED', 'BLOCKED'].includes(action)) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Thiếu queue_id hoặc action không hợp lệ (CLEARED | CONFIRMED | BLOCKED).' }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const res = await resolveReviewQueueItem({
+      db: env.DB,
+      queueId,
+      action: action as 'CLEARED' | 'CONFIRMED' | 'BLOCKED',
+      note,
+      adminId: auth.adminId || null,
+      adminName: auth.adminName || 'Admin',
+    });
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        ...res,
+      }),
+      { status: 200, headers: CORS_HEADERS }
+    );
+  } catch (err: any) {
+    if (err instanceof ScamRiskConfigError) {
+      return new Response(
+        JSON.stringify({ success: false, error: err.message, code: err.code }),
+        { status: err.httpStatus, headers: CORS_HEADERS }
+      );
+    }
+    return new Response(
+      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý hàng chờ xem xét.' }),
+      { status: 500, headers: CORS_HEADERS }
+    );
+  }
+};

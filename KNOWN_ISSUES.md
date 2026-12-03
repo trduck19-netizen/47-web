@@ -10,6 +10,13 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-368: Bẫy Schema `scam_sync_state.source_key`, Đặt Tên Trường Config Decay & Ngưỡng Queue Trên `HIGH/BLOCKED` (03/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 529)**:
+  1. *Tên cột bảng `scam_sync_state` (`source_key`)*: Migration `0069` định nghĩa khóa chính là `source_key`, không phải `source_name`; truy vấn sai cột ở `config.ts` đã được bắt sớm qua kiểm tra chéo với `scam_risk_service.ts` trước khi deploy.
+  2. *Khớp 1-1 tên khóa `ScamRiskConfig` giữa Backend và UI*: `scam_risk_service.ts` dùng `decay_half_months`, `decay_zero_months`, `internal_ban_link_enabled`, `community_base_weight=25`, `community_per_report_weight=12`. `ScamRiskModule.tsx` ban đầu đặt `decay_half_life_months` khiến form không lưu được mốc decay nếu không đồng bộ 1-1 từ type service.
+  3. *Quy tắc đẩy `risk_review_queue` vs `INTERNAL_BAN_LINK`*: Chỉ `HIGH`/`BLOCKED` tự vào `risk_review_queue` (`CAUTION` cảnh báo nhẹ, không làm nghẽn hàng chờ Admin); báo cáo cộng đồng chỉ tính trên link `is_active = 1` trong khi `INTERNAL_BAN_LINK` bắt buộc quét toàn bộ lịch sử `is_active IN (0, 1)` của các shop `fraud_banned = 1`.
+  4. *Lệnh kiểm tra TypeScript & SQLite mock schema*: `system_settings` dùng cột `(key, value)` (không phải `setting_key/setting_value`), luôn kiểm thử trên schema giống D1 thật.
+
 ### ISSUE-367: Bẫy Thiếu `AI_AUTOMATION_MANAGE` Cho `ADMIN`, Nút "Làm Mới" Quên Reload Nhật Ký AI & Lệch Tồn Kho `stock_quantity` Trên Admin (02/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 528)**:
   1. *Scope `ADMIN` vs `SUPER_ADMIN`*: Khi thêm endpoint mới trong module Admin vận hành thường nhật (`MessagesModule` / `SellerModerationModule`), bắt buộc kiểm tra `ADMIN_DEFAULT_OPERATIONAL_SCOPES` trong `mission_service.ts` để tài khoản role `'ADMIN'` không bị `403` âm thầm trong `try/catch {}`.

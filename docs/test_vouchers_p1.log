@@ -1,0 +1,27 @@
+
+> universal-commerce-platform@1.0.0 test:vouchers-p1
+> tsx scripts/tests/test_platform_vouchers_phase1.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Heal order error] table orders has no column named product_id
+PASS | 0065_migration_recorded | actual=true | expected=true
+PASS | legacy_presets_soft_disabled | actual=[0,0] | expected=[0,0]
+PASS | grandfather_active_seller_voucher_approved | actual="APPROVED" | expected="APPROVED"
+PASS | grandfather_paused_seller_voucher_kept_pending | actual="PENDING" | expected="PENDING"
+PASS | public_vouchers_initially_empty_no_legacy | actual=0 | expected=0
+PASS | reject_legacy_ship_voucher_creation | actual=400 | expected=400
+PASS | create_platform_voucher_d1_status | actual=201 | expected=201
+PASS | create_platform_voucher_d1_code | actual="DIGI20K" | expected="DIGI20K"
+PASS | update_platform_voucher_d1 | actual=[200,25000] | expected=[200,25000]
+PASS | verify_fails_below_min_gross | actual=false | expected=false
+PASS | verify_digital_only_blocks_physical | actual=false | expected=false
+PASS | verify_passes_at_exact_min_gross | actual=[true,25000] | expected=[true,25000]
+PASS | claim_slot_1_succeeds | actual=true | expected=true
+PASS | claim_slot_2_blocked_by_per_user_limit | actual=false | expected=false
+PASS | db_unique_index_blocks_slot_race | actual=true | expected=true
+PASS | platform_voucher_ledger_recorded | actual=[true,"DIGI20K",25000] | expected=[true,"DIGI20K",25000]
+PASS | referenced_voucher_soft_deleted | actual=[true,0] | expected=[true,0]
+PASS | unreferenced_voucher_hard_deleted | actual=false | expected=false
+PASS | frontend_two_tier_stacking_math | actual=[10000,20000,70000] | expected=[10000,20000,70000]
+
+SUMMARY: 19/19 checks passed.

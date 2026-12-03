@@ -66,6 +66,7 @@ export type AdminModuleTab =
   | 'telegram'
   | 'orders'
   | 'marketplace'
+  | 'scam-risk'
   | 'intershop-affiliate'
   | 'seller-sepay'
   | 'messages'
@@ -283,6 +284,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: Store,
           badge: t('adminSidebarStrict.k27'),
           badgeColor: 'bg-emerald-500 text-neutral-950 font-bold',
+        },
+        {
+          id: 'scam-risk',
+          label: t('scamRisk.menuLabel'),
+          icon: ShieldAlert,
+          badge: 'RADAR',
+          badgeColor: 'bg-amber-500 text-neutral-950 font-bold',
         },
         {
           id: 'intershop-affiliate',

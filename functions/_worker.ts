@@ -161,6 +161,12 @@ import * as adminSellerProductsAiReviewApi from './api/admin/seller-products/[id
 import * as adminSellerProductsAiScanApi from './api/admin/seller-products/ai-scan-pending';
 import * as adminAiConfigApi from './api/admin/ai/config';
 import * as adminAiLogsApi from './api/admin/ai/logs';
+import * as adminScamRiskConfigApi from './api/admin/scam-risk/config';
+import * as adminScamRiskImportCsvApi from './api/admin/scam-risk/import-csv';
+import * as adminScamRiskLookupApi from './api/admin/scam-risk/lookup';
+import * as adminScamRiskQueueApi from './api/admin/scam-risk/queue';
+import * as adminScamRiskBackfillApi from './api/admin/scam-risk/backfill';
+import * as adminScamRiskLogsApi from './api/admin/scam-risk/logs';
 import * as adminMessagesAiDraftApi from './api/admin/messages/[id]/ai-draft';
 import * as adminSellerConfigApi from './api/admin/seller-config';
 
@@ -2757,6 +2763,44 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       if (pathname === '/api/admin/ai/logs') {
         if (method === 'OPTIONS') return await adminAiLogsApi.onRequestOptions(context as any);
         if (method === 'GET') return await adminAiLogsApi.onRequestGet(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/scam-risk/config') {
+        if (method === 'OPTIONS') return await adminScamRiskConfigApi.onRequestOptions(context as any);
+        if (method === 'GET') return await adminScamRiskConfigApi.onRequestGet(context);
+        if (method === 'PUT') return await adminScamRiskConfigApi.onRequestPut(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/scam-risk/import-csv') {
+        if (method === 'OPTIONS') return await adminScamRiskImportCsvApi.onRequestOptions(context as any);
+        if (method === 'POST') return await adminScamRiskImportCsvApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/scam-risk/lookup') {
+        if (method === 'OPTIONS') return await adminScamRiskLookupApi.onRequestOptions(context as any);
+        if (method === 'POST') return await adminScamRiskLookupApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/scam-risk/queue') {
+        if (method === 'OPTIONS') return await adminScamRiskQueueApi.onRequestOptions(context as any);
+        if (method === 'GET') return await adminScamRiskQueueApi.onRequestGet(context);
+        if (method === 'POST') return await adminScamRiskQueueApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/scam-risk/backfill') {
+        if (method === 'OPTIONS') return await adminScamRiskBackfillApi.onRequestOptions(context as any);
+        if (method === 'POST') return await adminScamRiskBackfillApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/scam-risk/logs') {
+        if (method === 'OPTIONS') return await adminScamRiskLogsApi.onRequestOptions(context as any);
+        if (method === 'GET') return await adminScamRiskLogsApi.onRequestGet(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
 

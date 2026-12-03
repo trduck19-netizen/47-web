@@ -8,6 +8,7 @@ import {
 import { verifyStoreApiAccess } from '../../services/store_api_service';
 import { bumpCatalogEpoch } from '../../services/cache_service';
 import { SELLER_INITIAL_REPUTATION } from '../../services/trust_service';
+import { syncSellerPaymentIdentifiersAndAssess } from '../../services/scam_risk_service';
 import {
   BRAND_PRESET_IDS,
   isHolidayOrAutoPresetId,
@@ -37,6 +38,7 @@ interface Env {
   DB: D1Database;
   JWT_SECRET?: string;
   ADMIN_SYNC_SECRET?: string;
+  PEPPER_SALT?: string;
 }
 
 const CORS_HEADERS = {
@@ -388,11 +390,33 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       details: { name: name.trim(), slug: cleanSlug },
     });
 
+    const riskSync = await syncSellerPaymentIdentifiersAndAssess({
+      db: env.DB,
+      env: env as any,
+      sellerId,
+      bankName: bank_name?.trim() || null,
+      bankAccount: bank_account?.trim() || null,
+      contactPhone: contact_phone?.trim() || null,
+      linkSource: 'SELLER_REGISTER',
+      actorId: member.id,
+      actorName: member.username || member.email,
+    }).catch(() => null);
+
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Hồ sơ mở gian hàng đã được gửi và đang chờ duyệt.',
+        message: riskSync?.assessment?.held_pending
+          ? 'Hồ sơ gian hàng đã gửi và được tạm giữ để rà soát an toàn thanh toán.'
+          : 'Hồ sơ mở gian hàng đã được gửi và đang chờ duyệt.',
         seller_id: sellerId,
+        scam_risk: riskSync?.assessment
+          ? {
+              risk_score: riskSync.assessment.risk_score,
+              risk_tier: riskSync.assessment.risk_tier,
+              hard_block_reason: riskSync.assessment.hard_block_reason,
+              held_pending: riskSync.assessment.held_pending,
+            }
+          : null,
       }),
       { status: 201, headers: CORS_HEADERS }
     );
@@ -429,6 +453,9 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       avatar_url,
       cover_url,
       contact_phone,
+      bank_name,
+      bank_account,
+      bank_account_name,
       banner_preset,
       holiday_preset,
       holiday_opt_in,
@@ -506,6 +533,9 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             avatar_url = CASE WHEN ? IS NOT NULL THEN ? ELSE avatar_url END,
             cover_url = CASE WHEN ? IS NOT NULL THEN ? ELSE cover_url END,
             contact_phone = COALESCE(?, contact_phone),
+            bank_name = COALESCE(?, bank_name),
+            bank_account = COALESCE(?, bank_account),
+            bank_account_name = COALESCE(?, bank_account_name),
             banner_preset = COALESCE(?, banner_preset),
             holiday_preset = COALESCE(?, holiday_preset),
             holiday_opt_in = COALESCE(?, holiday_opt_in),
@@ -525,7 +555,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         cleanAvatar !== undefined ? (cleanAvatar || null) : null,
         cleanCover !== undefined ? cleanCover : null,
         cleanCover !== undefined ? (cleanCover || null) : null,
-        contact_phone !== undefined ? String(contact_phone || '').slice(0, 40) : null,
+        contact_phone !== undefined ? String(contact_phone || '').trim().slice(0, 40) : null,
+        bank_name !== undefined && String(bank_name || '').trim() ? String(bank_name).trim().slice(0, 80) : null,
+        bank_account !== undefined && String(bank_account || '').trim() ? String(bank_account).trim().slice(0, 50) : null,
+        bank_account_name !== undefined && String(bank_account_name || '').trim() ? String(bank_account_name).trim().slice(0, 100) : null,
         cleanBrandBannerPreset,
         cleanHolidayPreset,
         cleanHolidayOptIn,
@@ -537,6 +570,34 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         seller.id
       )
       .run();
+
+    const shouldResyncRisk =
+      (contact_phone !== undefined && String(contact_phone || '').trim().length > 0) ||
+      (bank_account !== undefined && String(bank_account || '').trim().length > 0) ||
+      (bank_name !== undefined && String(bank_name || '').trim().length > 0);
+
+    const riskSync = shouldResyncRisk
+      ? await syncSellerPaymentIdentifiersAndAssess({
+          db: env.DB,
+          env: env as any,
+          sellerId: seller.id,
+          bankName:
+            bank_name !== undefined && String(bank_name || '').trim()
+              ? String(bank_name).trim()
+              : seller.bank_name || null,
+          bankAccount:
+            bank_account !== undefined && String(bank_account || '').trim()
+              ? String(bank_account).trim()
+              : undefined,
+          contactPhone:
+            contact_phone !== undefined && String(contact_phone || '').trim()
+              ? String(contact_phone).trim()
+              : undefined,
+          linkSource: 'SELLER_PROFILE_UPDATE',
+          actorId: seller.owner_member_id || null,
+          actorName: seller.name || null,
+        }).catch(() => null)
+      : null;
 
     await bumpCatalogEpoch(env.DB).catch(() => {});
 
@@ -566,9 +627,19 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã cập nhật thông tin và giao diện gian hàng thành công.',
+        message: riskSync?.assessment?.held_pending
+          ? 'Đã cập nhật thông tin nhưng gian hàng tạm chuyển Chờ duyệt để kiểm tra an toàn thanh toán.'
+          : 'Đã cập nhật thông tin và giao diện gian hàng thành công.',
         seller: enrichedUpdatedSeller,
         holiday_admin_gate: holidayAdminGate,
+        scam_risk: riskSync?.assessment
+          ? {
+              risk_score: riskSync.assessment.risk_score,
+              risk_tier: riskSync.assessment.risk_tier,
+              hard_block_reason: riskSync.assessment.hard_block_reason,
+              held_pending: riskSync.assessment.held_pending,
+            }
+          : null,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

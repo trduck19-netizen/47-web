@@ -1,0 +1,1163 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Database,
+  FileSpreadsheet,
+  History,
+  KeyRound,
+  Loader2,
+  Lock,
+  RefreshCw,
+  Search,
+  Settings2,
+  ShieldAlert,
+  ShieldCheck,
+  Upload,
+} from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
+
+interface ScamRiskModuleProps {
+  onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
+}
+
+type RiskTier = 'SAFE' | 'CAUTION' | 'HIGH' | 'BLOCKED';
+type SubTab = 'overview' | 'csv' | 'lookup' | 'config' | 'logs';
+
+interface ScamRiskConfigState {
+  enabled: boolean;
+  caution_threshold: number;
+  high_threshold: number;
+  community_base_weight: number;
+  community_per_report_weight: number;
+  internal_ban_link_enabled: boolean;
+  internal_dispute_weight: number;
+  internal_min_dispute_trigger: number;
+  decay_half_months: number;
+  decay_zero_months: number;
+  updated_at?: string | null;
+  updated_by?: string | null;
+}
+
+const DEFAULT_CONFIG: ScamRiskConfigState = {
+  enabled: true,
+  caution_threshold: 30,
+  high_threshold: 70,
+  community_base_weight: 25,
+  community_per_report_weight: 12,
+  internal_ban_link_enabled: true,
+  internal_dispute_weight: 15,
+  internal_min_dispute_trigger: 2,
+  decay_half_months: 12,
+  decay_zero_months: 24,
+};
+
+const TIER_STYLES: Record<RiskTier, string> = {
+  SAFE: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+  CAUTION: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+  HIGH: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
+  BLOCKED: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+};
+
+const QUEUE_STATUS_STYLES: Record<string, string> = {
+  PENDING: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+  CLEARED: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+  CONFIRMED: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
+  BLOCKED: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+};
+
+const SYNTHETIC_SAMPLE_CSV = [
+  'id_type,raw_value,bank_name,source,report_count,last_reported_at',
+  `BANK_ACCOUNT,999000001,VCB,COMMUNITY_CSV,1,${new Date().toISOString()}`,
+  `BANK_ACCOUNT,999000002,Techcombank,COMMUNITY_CSV,5,${new Date().toISOString()}`,
+  `PHONE,0900000001,,OFFICIAL_SOURCE,2,${new Date().toISOString()}`,
+  `BANK_ACCOUNT,999000003,,COMMUNITY_CSV,1,${new Date().toISOString()}`,
+].join('\n');
+
+function getAdminHeaders(): Record<string, string> {
+  const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
+  const syncKey = localStorage.getItem('pine_admin_sync_key') || sessionStorage.getItem('pine_admin_sync_key') || '';
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (syncKey) {
+    headers['X-Sync-Key'] = syncKey;
+    headers['x-admin-sync-key'] = syncKey;
+  }
+  return headers;
+}
+
+function formatDateCompact(iso?: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString(undefined, {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function safeParseJson<T = any>(raw: unknown, fallback: T): T {
+  if (typeof raw !== 'string' || !raw.trim()) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) => {
+  const { t } = useLanguage();
+  const [subTab, setSubTab] = useState<SubTab>('overview');
+  const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+
+  const [pepperConfigured, setPepperConfigured] = useState<boolean>(false);
+  const [bankAliasesCount, setBankAliasesCount] = useState<number>(0);
+  const [config, setConfig] = useState<ScamRiskConfigState>(DEFAULT_CONFIG);
+  const [stats, setStats] = useState({
+    total_active_shops: 0,
+    assessed_shops: 0,
+    open_queue_count: 0,
+    reports_count: 0,
+    tier_breakdown: { SAFE: 0, CAUTION: 0, HIGH: 0, BLOCKED: 0 } as Record<RiskTier, number>,
+  });
+
+  const [queueFilter, setQueueFilter] = useState<string>('ALL');
+  const [queueItems, setQueueItems] = useState<any[]>([]);
+  const [assessments, setAssessments] = useState<any[]>([]);
+  const [reviewNote, setReviewNote] = useState<string>('');
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+
+  const [backfillLimit, setBackfillLimit] = useState<number>(50);
+  const [backfilling, setBackfilling] = useState<boolean>(false);
+  const [backfillSummary, setBackfillSummary] = useState<any>(null);
+
+  const [csvText, setCsvText] = useState<string>('');
+  const [importingCsv, setImportingCsv] = useState<boolean>(false);
+  const [csvResult, setCsvResult] = useState<any>(null);
+
+  const [lookupType, setLookupType] = useState<string>('BANK_ACCOUNT');
+  const [lookupBank, setLookupBank] = useState<string>('VCB');
+  const [lookupValue, setLookupValue] = useState<string>('');
+  const [lookingUp, setLookingUp] = useState<boolean>(false);
+  const [lookupResult, setLookupResult] = useState<any>(null);
+
+  const [savingConfig, setSavingConfig] = useState<boolean>(false);
+  const [logs, setLogs] = useState<any[]>([]);
+  const [logEventFilter, setLogEventFilter] = useState<string>('ALL');
+
+  const notify = useCallback(
+    (title: string, message?: string, type: 'success' | 'error' | 'info' = 'info') => {
+      if (onShowToast) onShowToast(title, message, type);
+    },
+    [onShowToast]
+  );
+
+  const loadAllData = useCallback(
+    async (silent = false) => {
+      if (silent) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const headers = getAdminHeaders();
+        const [cfgRes, queueRes, logsRes] = await Promise.all([
+          fetch('/api/admin/scam-risk/config', { headers }),
+          fetch(`/api/admin/scam-risk/queue?status=${encodeURIComponent(queueFilter)}&limit=100`, { headers }),
+          fetch(`/api/admin/scam-risk/logs?event_type=${encodeURIComponent(logEventFilter)}&limit=100`, { headers }),
+        ]);
+        const [cfgJson, queueJson, logsJson] = await Promise.all([
+          cfgRes.json().catch(() => ({})),
+          queueRes.json().catch(() => ({})),
+          logsRes.json().catch(() => ({})),
+        ]);
+
+        if (cfgJson?.success) {
+          setPepperConfigured(Boolean(cfgJson.pepper_salt_configured));
+          setBankAliasesCount(Number(cfgJson.bank_aliases_count || 0));
+          if (cfgJson.config) setConfig({ ...DEFAULT_CONFIG, ...cfgJson.config });
+          if (cfgJson.stats) {
+            setStats({
+              total_active_shops: Number(cfgJson.stats.total_active_shops || 0),
+              assessed_shops: Number(cfgJson.stats.assessed_shops || 0),
+              open_queue_count: Number(cfgJson.stats.open_queue_count || 0),
+              reports_count: Number(cfgJson.stats.reports_count || 0),
+              tier_breakdown: cfgJson.stats.tier_breakdown || { SAFE: 0, CAUTION: 0, HIGH: 0, BLOCKED: 0 },
+            });
+          }
+        } else if (cfgJson?.error) {
+          notify('Error', String(cfgJson.error), 'error');
+        }
+
+        if (queueJson?.success) {
+          setQueueItems(Array.isArray(queueJson.items) ? queueJson.items : []);
+          setAssessments(Array.isArray(queueJson.assessments) ? queueJson.assessments : []);
+        }
+        if (logsJson?.success) {
+          setLogs(Array.isArray(logsJson.logs) ? logsJson.logs : []);
+        }
+      } catch (err: any) {
+        notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [logEventFilter, notify, queueFilter, t]
+  );
+
+  useEffect(() => {
+    void loadAllData(false);
+  }, [loadAllData]);
+
+  const handleRunBackfill = async (runAll: boolean) => {
+    setBackfilling(true);
+    try {
+      const res = await fetch('/api/admin/scam-risk/backfill', {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({
+          limit: backfillLimit,
+          cursor: !runAll && backfillSummary?.has_more ? backfillSummary.next_cursor : null,
+          run_all: runAll,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        notify('Error', json?.error || t('scamRisk.errorGeneric'), 'error');
+        return;
+      }
+      setBackfillSummary(json);
+      notify(
+        'OK',
+        t('scamRisk.backfillDoneToast', {
+          assessed: String(json.assessed_total ?? 0),
+          total: String(json.total_active_shops ?? 0),
+        }),
+        'success'
+      );
+      await loadAllData(true);
+    } catch (err: any) {
+      notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
+    } finally {
+      setBackfilling(false);
+    }
+  };
+
+  const handleResolveQueue = async (queueId: string, action: 'CLEARED' | 'CONFIRMED' | 'BLOCKED') => {
+    setResolvingId(`${queueId}:${action}`);
+    try {
+      const res = await fetch('/api/admin/scam-risk/queue', {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({
+          queue_id: queueId,
+          action,
+          note: reviewNote.trim() || undefined,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        notify('Error', json?.error || t('scamRisk.errorGeneric'), 'error');
+        return;
+      }
+      setReviewNote('');
+      notify(
+        'OK',
+        t('scamRisk.queueResolvedToast', {
+          action,
+          score: String(json.assessment?.risk_score ?? 0),
+          tier: String(json.assessment?.risk_tier || 'SAFE'),
+        }),
+        'success'
+      );
+      await loadAllData(true);
+    } catch (err: any) {
+      notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
+    } finally {
+      setResolvingId(null);
+    }
+  };
+
+  const handleCsvFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setCsvText(text);
+    e.target.value = '';
+  };
+
+  const handleImportCsv = async () => {
+    if (!csvText.trim()) return;
+    setImportingCsv(true);
+    try {
+      const res = await fetch('/api/admin/scam-risk/import-csv', {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ csv_text: csvText }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        notify('Error', json?.error || t('scamRisk.errorGeneric'), 'error');
+        return;
+      }
+      setCsvResult(json);
+      notify(
+        'OK',
+        t('scamRisk.csvSuccessToast', {
+          imported: String(json.imported ?? 0),
+          updated: String(json.updated ?? 0),
+          skipped: String(json.skipped_missing_bank ?? 0),
+        }),
+        'success'
+      );
+      await loadAllData(true);
+    } catch (err: any) {
+      notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
+    } finally {
+      setImportingCsv(false);
+    }
+  };
+
+  const handleLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lookupValue.trim()) return;
+    setLookingUp(true);
+    try {
+      const res = await fetch('/api/admin/scam-risk/lookup', {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({
+          id_type: lookupType,
+          raw_value: lookupValue.trim(),
+          bank_name: lookupType === 'BANK_ACCOUNT' ? lookupBank.trim() : undefined,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        notify('Error', json?.error || t('scamRisk.errorGeneric'), 'error');
+        return;
+      }
+      setLookupResult(json.result || null);
+    } catch (err: any) {
+      notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
+    } finally {
+      setLookingUp(false);
+    }
+  };
+
+  const handleSaveConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingConfig(true);
+    try {
+      const res = await fetch('/api/admin/scam-risk/config', {
+        method: 'PUT',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(config),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        notify('Error', json?.error || t('scamRisk.errorGeneric'), 'error');
+        return;
+      }
+      if (json.config) setConfig({ ...DEFAULT_CONFIG, ...json.config });
+      notify('OK', t('scamRisk.configSavedToast'), 'success');
+      await loadAllData(true);
+    } catch (err: any) {
+      notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4 w-full min-w-0">
+      {/* Header */}
+      <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+            <ShieldAlert className="w-5 h-5 text-amber-400" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-white truncate">{t('scamRisk.title')}</h2>
+            <p className="text-xs text-neutral-400 line-clamp-2">{t('scamRisk.subtitle')}</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+              pepperConfigured
+                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+            }`}
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+            {pepperConfigured ? t('scamRisk.pepperConfigured') : t('scamRisk.pepperMissing')}
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-300 border border-neutral-700">
+            <Database className="w-3.5 h-3.5 text-sky-400" />
+            {t('scamRisk.bankAliasesBadge', { count: String(bankAliasesCount) })}
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadAllData(true)}
+            disabled={refreshing || loading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 text-white border border-neutral-700 transition disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            {t('scamRisk.refreshBtn')}
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-3.5">
+          <div className="text-xs text-neutral-400 font-medium">{t('scamRisk.kpiAssessed')}</div>
+          <div className="mt-1 text-xl font-black text-white">
+            {stats.assessed_shops} / {stats.total_active_shops}
+          </div>
+          <div className="mt-1 text-[11px] text-neutral-500">
+            {t('scamRisk.kpiAssessedSub', {
+              assessed: String(stats.assessed_shops),
+              total: String(stats.total_active_shops),
+            })}
+          </div>
+        </div>
+
+        <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-3.5">
+          <div className="text-xs text-neutral-400 font-medium">{t('scamRisk.kpiBreakdown')}</div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {(['SAFE', 'CAUTION', 'HIGH', 'BLOCKED'] as RiskTier[]).map((tier) => (
+              <span
+                key={tier}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold border ${TIER_STYLES[tier]}`}
+              >
+                {tier}: {stats.tier_breakdown[tier] ?? 0}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-3.5">
+          <div className="text-xs text-neutral-400 font-medium">{t('scamRisk.kpiQueue')}</div>
+          <div className="mt-1 text-xl font-black text-amber-400">{stats.open_queue_count}</div>
+          <div className="mt-1 text-[11px] text-neutral-500">
+            {t('scamRisk.kpiQueueSub', { count: String(stats.open_queue_count) })}
+          </div>
+        </div>
+
+        <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-3.5">
+          <div className="text-xs text-neutral-400 font-medium">{t('scamRisk.kpiReports')}</div>
+          <div className="mt-1 text-xl font-black text-sky-400">{stats.reports_count}</div>
+          <div className="mt-1 text-[11px] text-neutral-500">{t('scamRisk.kpiReportsSub')}</div>
+        </div>
+      </div>
+
+      {/* Sub-tabs */}
+      <div className="flex flex-wrap gap-2 bg-neutral-900/70 border border-neutral-800 rounded-xl p-2">
+        {(
+          [
+            { id: 'overview', label: t('scamRisk.tabOverview'), icon: ShieldCheck },
+            { id: 'csv', label: t('scamRisk.tabCsv'), icon: FileSpreadsheet },
+            { id: 'lookup', label: t('scamRisk.tabLookup'), icon: Search },
+            { id: 'config', label: t('scamRisk.tabConfig'), icon: Settings2 },
+            { id: 'logs', label: t('scamRisk.tabLogs'), icon: History },
+          ] as Array<{ id: SubTab; label: string; icon: any }>
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = subTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSubTab(tab.id)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                active
+                  ? 'bg-emerald-500 text-neutral-950 shadow'
+                  : 'bg-neutral-800/80 text-neutral-300 hover:bg-neutral-800'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {loading ? (
+        <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-10 flex items-center justify-center gap-2 text-neutral-400 text-sm">
+          <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+          {t('scamRisk.loading')}
+        </div>
+      ) : (
+        <>
+          {/* TAB 1: OVERVIEW (BACKFILL + QUEUE + SHOP ASSESSMENTS) */}
+          {subTab === 'overview' && (
+            <div className="space-y-4">
+              {/* Backfill Bar */}
+              <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-bold text-white flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span className="truncate">{t('scamRisk.backfillTitle')}</span>
+                  </div>
+                  <p className="text-xs text-neutral-400 mt-0.5">{t('scamRisk.backfillDesc')}</p>
+                  {backfillSummary && (
+                    <p className="text-xs text-emerald-400 mt-1.5 font-medium">
+                      {t('scamRisk.backfillResult', {
+                        processed: String(backfillSummary.processed_in_call ?? backfillSummary.processed ?? 0),
+                        batches: String(backfillSummary.batches ?? 1),
+                        assessed: String(backfillSummary.assessed_total ?? 0),
+                        total: String(backfillSummary.total_active_shops ?? 0),
+                        cursor: backfillSummary.next_cursor || t('scamRisk.cursorNone'),
+                      })}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <label className="text-xs text-neutral-400 flex items-center gap-1.5">
+                    {t('scamRisk.backfillLimitLabel')}
+                    <select
+                      value={backfillLimit}
+                      onChange={(e) => setBackfillLimit(Number(e.target.value))}
+                      className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-1 text-xs text-white"
+                    >
+                      <option value={50}>50</option>
+                      <option value={75}>75</option>
+                      <option value={100}>100</option>
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => void handleRunBackfill(false)}
+                    disabled={backfilling || !pepperConfigured}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white disabled:opacity-50"
+                  >
+                    {backfilling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5" />}
+                    {backfilling ? t('scamRisk.backfillRunning') : t('scamRisk.backfillRunBatch')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleRunBackfill(true)}
+                    disabled={backfilling || !pepperConfigured}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-neutral-950 disabled:opacity-50"
+                  >
+                    {backfilling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                    {t('scamRisk.backfillRunAll')}
+                  </button>
+                </div>
+              </div>
+
+              {/* Risk Review Queue (Rule 9 table-fixed w-full) */}
+              <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-400" />
+                    {t('scamRisk.queueTitle')}
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(['ALL', 'PENDING', 'CLEARED', 'CONFIRMED', 'BLOCKED'] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setQueueFilter(st)}
+                        className={`px-2.5 py-1 rounded text-[11px] font-semibold border transition ${
+                          queueFilter === st
+                            ? 'bg-amber-500 text-neutral-950 border-amber-400'
+                            : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:bg-neutral-800'
+                        }`}
+                      >
+                        {st === 'ALL' ? t('scamRisk.queueFilterAll') : st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <input
+                  type="text"
+                  value={reviewNote}
+                  onChange={(e) => setReviewNote(e.target.value)}
+                  placeholder={t('scamRisk.queueNotePlaceholder')}
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-neutral-500"
+                />
+
+                {queueItems.length === 0 ? (
+                  <div className="text-xs text-neutral-500 py-4 text-center">{t('scamRisk.queueEmpty')}</div>
+                ) : (
+                  <div className="w-full overflow-hidden rounded-lg border border-neutral-800">
+                    <table className="table-fixed w-full text-left border-collapse">
+                      <thead className="bg-neutral-950 text-[11px] uppercase text-neutral-400">
+                        <tr>
+                          <th className="w-[26%] px-3 py-2">{t('scamRisk.colQueueShop')}</th>
+                          <th className="w-[22%] px-3 py-2">{t('scamRisk.colQueueRisk')}</th>
+                          <th className="w-[22%] px-3 py-2">{t('scamRisk.colQueueStatus')}</th>
+                          <th className="w-[30%] px-3 py-2 text-right">{t('scamRisk.colQueueActions')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-neutral-800 text-xs">
+                        {queueItems.map((q) => {
+                          const tier = (q.current_risk_tier || q.risk_tier || 'SAFE') as RiskTier;
+                          const qStatus = String(q.status || 'PENDING').toUpperCase();
+                          return (
+                            <tr key={q.id} className="hover:bg-neutral-800/40">
+                              <td className="px-3 py-2.5 align-top">
+                                <div className="font-semibold text-white truncate" title={q.seller_name || q.seller_id}>
+                                  {q.seller_name || q.seller_id}
+                                </div>
+                                <div className="text-[11px] text-neutral-400 truncate" title={q.seller_slug || q.seller_id}>
+                                  {q.seller_slug || q.seller_id} · {q.seller_status || '—'}
+                                </div>
+                              </td>
+                              <td className="px-3 py-2.5 align-top">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${TIER_STYLES[tier] || TIER_STYLES.SAFE}`}>
+                                    {tier} ({q.current_risk_score ?? q.risk_score ?? 0})
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-rose-300 truncate mt-0.5" title={q.current_hard_block_reason || q.hard_block_reason || ''}>
+                                  {q.current_hard_block_reason || q.hard_block_reason || t('scamRisk.noHardBlock')}
+                                </div>
+                              </td>
+                              <td className="px-3 py-2.5 align-top">
+                                <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold border ${QUEUE_STATUS_STYLES[qStatus] || QUEUE_STATUS_STYLES.PENDING}`}>
+                                  {qStatus}
+                                </span>
+                                <div className="text-[11px] text-neutral-400 truncate mt-0.5" title={q.review_note || ''}>
+                                  snap:{q.report_count_snapshot ?? 0} · {formatDateCompact(q.created_at)}
+                                </div>
+                              </td>
+                              <td className="px-3 py-2.5 align-top text-right">
+                                <div className="inline-flex flex-wrap justify-end gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={resolvingId !== null}
+                                    onClick={() => void handleResolveQueue(q.id, 'CLEARED')}
+                                    className="px-2 py-1 rounded text-[11px] font-semibold bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 disabled:opacity-50"
+                                  >
+                                    {t('scamRisk.btnClear')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={resolvingId !== null}
+                                    onClick={() => void handleResolveQueue(q.id, 'CONFIRMED')}
+                                    className="px-2 py-1 rounded text-[11px] font-semibold bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/30 disabled:opacity-50"
+                                  >
+                                    {t('scamRisk.btnConfirm')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={resolvingId !== null}
+                                    onClick={() => void handleResolveQueue(q.id, 'BLOCKED')}
+                                    className="px-2 py-1 rounded text-[11px] font-semibold bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-500/30 disabled:opacity-50"
+                                  >
+                                    {t('scamRisk.btnBlock')}
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Current Shop Assessments (Rule 9 table-fixed w-full) */}
+              <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  {t('scamRisk.assessmentsTitle')}
+                </h3>
+                {assessments.length === 0 ? (
+                  <div className="text-xs text-neutral-500 py-4 text-center">{t('scamRisk.assessmentsEmpty')}</div>
+                ) : (
+                  <div className="w-full overflow-hidden rounded-lg border border-neutral-800">
+                    <table className="table-fixed w-full text-left border-collapse">
+                      <thead className="bg-neutral-950 text-[11px] uppercase text-neutral-400">
+                        <tr>
+                          <th className="w-[28%] px-3 py-2">{t('scamRisk.colShopName')}</th>
+                          <th className="w-[22%] px-3 py-2">{t('scamRisk.colShopScore')}</th>
+                          <th className="w-[30%] px-3 py-2">{t('scamRisk.colShopSignals')}</th>
+                          <th className="w-[20%] px-3 py-2">{t('scamRisk.colShopUpdated')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-neutral-800 text-xs">
+                        {assessments.map((a) => {
+                          const tier = (a.risk_tier || 'SAFE') as RiskTier;
+                          const signals = safeParseJson<any[]>(a.matched_signals_json, []);
+                          const signalSummary =
+                            signals.length > 0
+                              ? signals.map((s) => `${s.id_type} (${s.masked_value}) x${s.report_count ?? 1}`).join(', ')
+                              : t('scamRisk.noSignals');
+                          return (
+                            <tr key={a.seller_id} className="hover:bg-neutral-800/40">
+                              <td className="px-3 py-2.5">
+                                <div className="font-semibold text-white truncate" title={a.seller_name}>
+                                  {a.seller_name}
+                                </div>
+                                <div className="text-[11px] text-neutral-400 truncate">
+                                  {a.seller_slug} · {a.seller_status}
+                                  {Number(a.fraud_banned) === 1 ? ' · FRAUD_BAN' : ''}
+                                </div>
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold border ${TIER_STYLES[tier] || TIER_STYLES.SAFE}`}>
+                                  {tier} · {a.risk_score}/99
+                                </span>
+                                <div className="text-[11px] text-neutral-400 truncate mt-0.5">
+                                  C:{a.community_score ?? 0} / I:{a.internal_score ?? 0}
+                                </div>
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <div className="text-neutral-200 truncate" title={signalSummary}>
+                                  {signalSummary}
+                                </div>
+                                {a.hard_block_reason && (
+                                  <div className="text-[11px] text-rose-400 font-semibold truncate" title={a.hard_block_reason}>
+                                    {a.hard_block_reason}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <div className="text-neutral-300 truncate">{a.computed_by || '—'}</div>
+                                <div className="text-[11px] text-neutral-500 truncate">{formatDateCompact(a.updated_at)}</div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: CSV IMPORT */}
+          {subTab === 'csv' && (
+            <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <FileSpreadsheet className="w-4 h-4 text-sky-400" />
+                  {t('scamRisk.csvTitle')}
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCsvText(SYNTHETIC_SAMPLE_CSV)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700"
+                  >
+                    {t('scamRisk.csvLoadSample')}
+                  </button>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 text-white border border-neutral-700 cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    {t('scamRisk.csvUploadFile')}
+                    <input type="file" accept=".csv,text/csv,text/plain" className="hidden" onChange={handleCsvFileUpload} />
+                  </label>
+                </div>
+              </div>
+
+              <div className="text-xs text-neutral-400 bg-neutral-950 border border-neutral-800 rounded-lg p-3">
+                {t('scamRisk.csvFormatHint')}
+              </div>
+
+              <textarea
+                rows={8}
+                value={csvText}
+                onChange={(e) => setCsvText(e.target.value)}
+                placeholder={t('scamRisk.csvPlaceholder')}
+                className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-3 text-xs font-mono text-neutral-200 placeholder:text-neutral-600"
+              />
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => void handleImportCsv()}
+                  disabled={importingCsv || !csvText.trim() || !pepperConfigured}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-neutral-950 disabled:opacity-50"
+                >
+                  {importingCsv ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                  {importingCsv ? t('scamRisk.csvImporting') : t('scamRisk.csvSubmitBtn')}
+                </button>
+              </div>
+
+              {csvResult && (
+                <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-3 space-y-2">
+                  <div className="text-xs font-bold text-white">{t('scamRisk.csvSummaryTitle')}</div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                    <div className="bg-neutral-900 rounded p-2">
+                      <div className="text-neutral-400">{t('scamRisk.csvStatTotal')}</div>
+                      <div className="font-bold text-white">{csvResult.total_rows_processed ?? 0}</div>
+                    </div>
+                    <div className="bg-neutral-900 rounded p-2">
+                      <div className="text-emerald-400">{t('scamRisk.csvStatImported')}</div>
+                      <div className="font-bold text-emerald-300">{csvResult.imported ?? 0}</div>
+                    </div>
+                    <div className="bg-neutral-900 rounded p-2">
+                      <div className="text-sky-400">{t('scamRisk.csvStatUpdated')}</div>
+                      <div className="font-bold text-sky-300">{csvResult.updated ?? 0}</div>
+                    </div>
+                    <div className="bg-neutral-900 rounded p-2">
+                      <div className="text-amber-400">{t('scamRisk.csvStatSkippedBank')}</div>
+                      <div className="font-bold text-amber-300">{csvResult.skipped_missing_bank ?? 0}</div>
+                    </div>
+                    <div className="bg-neutral-900 rounded p-2">
+                      <div className="text-rose-400">{t('scamRisk.csvStatInvalid')}</div>
+                      <div className="font-bold text-rose-300">{csvResult.invalid_rows ?? 0}</div>
+                    </div>
+                  </div>
+                  {Array.isArray(csvResult.errors_sample) && csvResult.errors_sample.length > 0 && (
+                    <div className="text-[11px] text-amber-300 space-y-0.5">
+                      <div className="font-semibold">{t('scamRisk.csvErrorsLabel')}</div>
+                      {csvResult.errors_sample.map((msg: string, idx: number) => (
+                        <div key={idx} className="truncate font-mono">
+                          • {msg}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: MANUAL LOOKUP */}
+          {subTab === 'lookup' && (
+            <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Search className="w-4 h-4 text-sky-400" />
+                  {t('scamRisk.lookupTitle')}
+                </h3>
+                <p className="text-xs text-neutral-400 mt-0.5">{t('scamRisk.lookupDesc')}</p>
+              </div>
+
+              <form onSubmit={handleLookup} className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
+                <div className="md:col-span-3">
+                  <label className="block text-[11px] text-neutral-400 mb-1">{t('scamRisk.lookupTypeLabel')}</label>
+                  <select
+                    value={lookupType}
+                    onChange={(e) => setLookupType(e.target.value)}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-2 text-xs text-white"
+                  >
+                    <option value="BANK_ACCOUNT">BANK_ACCOUNT</option>
+                    <option value="PHONE">PHONE</option>
+                    <option value="FACEBOOK">FACEBOOK</option>
+                    <option value="TIKTOK">TIKTOK</option>
+                    <option value="DOMAIN">DOMAIN</option>
+                    <option value="EMAIL">EMAIL</option>
+                  </select>
+                </div>
+
+                {lookupType === 'BANK_ACCOUNT' && (
+                  <div className="md:col-span-3">
+                    <label className="block text-[11px] text-neutral-400 mb-1">{t('scamRisk.lookupBankLabel')}</label>
+                    <input
+                      type="text"
+                      value={lookupBank}
+                      onChange={(e) => setLookupBank(e.target.value)}
+                      placeholder={t('scamRisk.lookupBankPlaceholder')}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                )}
+
+                <div className={lookupType === 'BANK_ACCOUNT' ? 'md:col-span-4' : 'md:col-span-7'}>
+                  <label className="block text-[11px] text-neutral-400 mb-1">{t('scamRisk.lookupValueLabel')}</label>
+                  <input
+                    type="text"
+                    value={lookupValue}
+                    onChange={(e) => setLookupValue(e.target.value)}
+                    placeholder={t('scamRisk.lookupValuePlaceholder')}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-2 text-xs text-white"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <button
+                    type="submit"
+                    disabled={lookingUp || !lookupValue.trim() || !pepperConfigured}
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-neutral-950 disabled:opacity-50"
+                  >
+                    {lookingUp ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+                    {lookingUp ? t('scamRisk.lookupLoading') : t('scamRisk.lookupBtn')}
+                  </button>
+                </div>
+              </form>
+
+              {lookupResult && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2 bg-neutral-950 border border-neutral-800 rounded-lg p-3 text-xs">
+                    <div>
+                      <span className="text-neutral-400">{t('scamRisk.lookupMaskedLabel')}: </span>
+                      <span className="font-mono text-white font-semibold">{lookupResult.masked_value}</span>
+                    </div>
+                    <div>
+                      <span className="text-neutral-400">{t('scamRisk.lookupBinLabel')}: </span>
+                      <span className="font-mono text-sky-400">{lookupResult.bank_bin || '—'}</span>
+                    </div>
+                    <div className="truncate" title={lookupResult.id_hash}>
+                      <span className="text-neutral-400">
+                        {t('scamRisk.lookupHashLabel', { v: String(lookupResult.hash_version ?? 1) })}:{' '}
+                      </span>
+                      <span className="font-mono text-emerald-400">{String(lookupResult.id_hash || '').slice(0, 20)}...</span>
+                    </div>
+                  </div>
+
+                  {/* Reports Table */}
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold text-white">
+                      {t('scamRisk.lookupReportsTitle', { count: String((lookupResult.reports || []).length) })}
+                    </h4>
+                    {(lookupResult.reports || []).length === 0 ? (
+                      <div className="text-xs text-neutral-500">{t('scamRisk.lookupReportsEmpty')}</div>
+                    ) : (
+                      <div className="w-full overflow-hidden rounded-lg border border-neutral-800">
+                        <table className="table-fixed w-full text-left border-collapse">
+                          <thead className="bg-neutral-950 text-[11px] uppercase text-neutral-400">
+                            <tr>
+                              <th className="w-[45%] px-3 py-2">{t('scamRisk.colReportSource')}</th>
+                              <th className="w-[25%] px-3 py-2">{t('scamRisk.colReportCount')}</th>
+                              <th className="w-[30%] px-3 py-2">{t('scamRisk.colReportLast')}</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-neutral-800 text-xs">
+                            {(lookupResult.reports || []).map((r: any) => (
+                              <tr key={r.id}>
+                                <td className="px-3 py-2 truncate">
+                                  <span className="font-semibold text-white">{r.source}</span> ·{' '}
+                                  <span className={Number(r.is_official) === 1 ? 'text-rose-400 font-bold' : 'text-amber-300'}>
+                                    {r.severity}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-2 font-bold text-white">{r.report_count}</td>
+                                <td className="px-3 py-2 text-neutral-400 truncate">{formatDateCompact(r.last_reported_at)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Linked Shops History Table */}
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold text-white">
+                      {t('scamRisk.lookupLinksTitle', { count: String((lookupResult.linked_shops || []).length) })}
+                    </h4>
+                    {(lookupResult.linked_shops || []).length === 0 ? (
+                      <div className="text-xs text-neutral-500">{t('scamRisk.lookupLinksEmpty')}</div>
+                    ) : (
+                      <div className="w-full overflow-hidden rounded-lg border border-neutral-800">
+                        <table className="table-fixed w-full text-left border-collapse">
+                          <thead className="bg-neutral-950 text-[11px] uppercase text-neutral-400">
+                            <tr>
+                              <th className="w-[30%] px-3 py-2">{t('scamRisk.colLinkShop')}</th>
+                              <th className="w-[25%] px-3 py-2">{t('scamRisk.colLinkState')}</th>
+                              <th className="w-[25%] px-3 py-2">{t('scamRisk.colLinkRisk')}</th>
+                              <th className="w-[20%] px-3 py-2">{t('scamRisk.colLinkTime')}</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-neutral-800 text-xs">
+                            {(lookupResult.linked_shops || []).map((l: any) => {
+                              const active = Number(l.is_active) === 1;
+                              const tier = (l.risk_tier || 'SAFE') as RiskTier;
+                              return (
+                                <tr key={l.id}>
+                                  <td className="px-3 py-2 truncate">
+                                    <div className="font-semibold text-white truncate" title={l.seller_name}>
+                                      {l.seller_name}
+                                    </div>
+                                    <div className="text-[11px] text-neutral-400 truncate">
+                                      {l.seller_status}
+                                      {Number(l.fraud_banned) === 1 ? ` · ${t('scamRisk.fraudBannedBadge')}` : ''}
+                                    </div>
+                                  </td>
+                                  <td className="px-3 py-2 truncate">
+                                    <span
+                                      className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                                        active
+                                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                          : 'bg-neutral-800 text-neutral-400 border-neutral-700'
+                                      }`}
+                                    >
+                                      {active ? t('scamRisk.linkActive') : t('scamRisk.linkUnlinked')}
+                                    </span>
+                                  </td>
+                                  <td className="px-3 py-2 truncate">
+                                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${TIER_STYLES[tier] || TIER_STYLES.SAFE}`}>
+                                      {tier} ({l.risk_score ?? 0})
+                                    </span>
+                                  </td>
+                                  <td className="px-3 py-2 text-neutral-400 truncate">
+                                    {formatDateCompact(l.linked_at)}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 4: CONFIG */}
+          {subTab === 'config' && (
+            <form onSubmit={handleSaveConfig} className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Settings2 className="w-4 h-4 text-emerald-400" />
+                  {t('scamRisk.configTitle')}
+                </h3>
+                <label className="inline-flex items-center gap-2 text-xs text-white font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={config.enabled}
+                    onChange={(e) => setConfig((prev) => ({ ...prev, enabled: e.target.checked }))}
+                    className="rounded accent-emerald-500"
+                  />
+                  {t('scamRisk.configEnabledLabel')}
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                {(
+                  [
+                    ['caution_threshold', t('scamRisk.configCautionLabel')],
+                    ['high_threshold', t('scamRisk.configHighLabel')],
+                    ['community_base_weight', t('scamRisk.configBaseWeightLabel')],
+                    ['community_per_report_weight', t('scamRisk.configPerReportLabel')],
+                    ['internal_dispute_weight', t('scamRisk.configDisputeWeightLabel')],
+                    ['internal_min_dispute_trigger', t('scamRisk.configMinDisputeLabel')],
+                    ['decay_half_months', t('scamRisk.configHalfDecayLabel')],
+                    ['decay_zero_months', t('scamRisk.configZeroDecayLabel')],
+                  ] as Array<[keyof ScamRiskConfigState, string]>
+                ).map(([field, label]) => (
+                  <label key={field} className="block bg-neutral-950 border border-neutral-800 rounded-lg p-3">
+                    <span className="block text-neutral-400 mb-1.5">{label}</span>
+                    <input
+                      type="number"
+                      value={Number(config[field] ?? 0)}
+                      onChange={(e) => setConfig((prev) => ({ ...prev, [field]: Number(e.target.value) }))}
+                      className="w-full bg-neutral-900 border border-neutral-700 rounded px-2.5 py-1.5 text-white font-mono"
+                    />
+                  </label>
+                ))}
+                <label className="flex items-center justify-between bg-neutral-950 border border-neutral-800 rounded-lg p-3 cursor-pointer">
+                  <span className="text-neutral-300 font-medium pr-2">{t('scamRisk.configQueueMinLabel')}</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(config.internal_ban_link_enabled)}
+                    onChange={(e) => setConfig((prev) => ({ ...prev, internal_ban_link_enabled: e.target.checked }))}
+                    className="rounded accent-emerald-500"
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-amber-500/10 border border-amber-500/25 rounded-lg p-3">
+                <div className="text-xs text-amber-200 flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>{t('scamRisk.configCapNote')}</span>
+                </div>
+                <button
+                  type="submit"
+                  disabled={savingConfig}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-neutral-950 disabled:opacity-50 shrink-0"
+                >
+                  {savingConfig ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                  {savingConfig ? t('scamRisk.configSaving') : t('scamRisk.configSaveBtn')}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* TAB 5: LOGS */}
+          {subTab === 'logs' && (
+            <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <History className="w-4 h-4 text-sky-400" />
+                  {t('scamRisk.logsTitle')}
+                </h3>
+                <select
+                  value={logEventFilter}
+                  onChange={(e) => setLogEventFilter(e.target.value)}
+                  className="bg-neutral-950 border border-neutral-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                >
+                  <option value="ALL">ALL</option>
+                  <option value="SCORE_COMPUTED">SCORE_COMPUTED</option>
+                  <option value="BACKFILL">BACKFILL</option>
+                  <option value="CSV_IMPORT">CSV_IMPORT</option>
+                  <option value="LOOKUP">LOOKUP</option>
+                  <option value="OVERRIDE_CLEARED">OVERRIDE_CLEARED</option>
+                  <option value="OVERRIDE_CONFIRMED">OVERRIDE_CONFIRMED</option>
+                  <option value="OVERRIDE_BLOCKED">OVERRIDE_BLOCKED</option>
+                  <option value="CONFIG_UPDATED">CONFIG_UPDATED</option>
+                </select>
+              </div>
+
+              {logs.length === 0 ? (
+                <div className="text-xs text-neutral-500 py-4 text-center">{t('scamRisk.logsEmpty')}</div>
+              ) : (
+                <div className="w-full overflow-hidden rounded-lg border border-neutral-800">
+                  <table className="table-fixed w-full text-left border-collapse">
+                    <thead className="bg-neutral-950 text-[11px] uppercase text-neutral-400">
+                      <tr>
+                        <th className="w-[24%] px-3 py-2">{t('scamRisk.colLogEvent')}</th>
+                        <th className="w-[24%] px-3 py-2">{t('scamRisk.colLogActor')}</th>
+                        <th className="w-[22%] px-3 py-2">{t('scamRisk.colLogTransition')}</th>
+                        <th className="w-[30%] px-3 py-2">{t('scamRisk.colLogDetails')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-neutral-800 text-xs">
+                      {logs.map((log) => (
+                        <tr key={log.id} className="hover:bg-neutral-800/40">
+                          <td className="px-3 py-2">
+                            <div className="font-semibold text-white truncate" title={log.event_type}>
+                              {log.event_type}
+                            </div>
+                            <div className="text-[11px] text-neutral-400 truncate">{formatDateCompact(log.created_at)}</div>
+                          </td>
+                          <td className="px-3 py-2">
+                            <div className="text-neutral-200 truncate" title={log.seller_name || log.seller_id || 'System'}>
+                              {log.seller_name || log.seller_id || 'System'}
+                            </div>
+                            <div className="text-[11px] text-neutral-400 truncate">{log.actor_name || '—'}</div>
+                          </td>
+                          <td className="px-3 py-2 truncate">
+                            {log.new_tier ? (
+                              <span className="font-mono text-emerald-300">
+                                {log.previous_tier || '—'}({log.previous_score ?? '-'}) → {log.new_tier}({log.new_score ?? '-'})
+                              </span>
+                            ) : (
+                              <span className="text-neutral-500">—</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2">
+                            <div className="text-[11px] font-mono text-neutral-400 truncate" title={log.details_json || ''}>
+                              {log.hard_block_reason ? `[${log.hard_block_reason}] ` : ''}
+                              {log.details_json || '{}'}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+};

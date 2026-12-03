@@ -45,6 +45,7 @@ const VouchersModule = React.lazy(() => import('./modules/VouchersModule').then(
 const HomepageSectionsModule = React.lazy(() => import('./modules/HomepageSectionsModule').then((m) => ({ default: m.HomepageSectionsModule })));
 const AutomationCenterModule = React.lazy(() => import('./modules/AutomationCenterModule').then((m) => ({ default: m.AutomationCenterModule })));
 const SupplierConnectorsModule = React.lazy(() => import('./modules/SupplierConnectorsModule').then((m) => ({ default: m.SupplierConnectorsModule })));
+const ScamRiskModule = React.lazy(() => import('./modules/ScamRiskModule').then((m) => ({ default: m.ScamRiskModule })));
 import { MarketingNotificationToast } from '../components/MarketingNotificationToast';
 import { LanguageProvider, useLanguage } from '../context/LanguageContext';
 import { BrandProvider, useBrand } from '../context/BrandContext';
@@ -90,6 +91,7 @@ const tabTitlesVi: Record<AdminModuleTab, string> = {
   'event-scheduler': 'Lịch Sự Kiện Đếm Ngược',
   orders: 'Quản Lý Đơn Hàng & Vận Chuyển',
   marketplace: 'Sàn TMĐT & Gian Hàng Người Bán',
+  'scam-risk': 'Cảnh Báo Lừa Đảo & Chấm Điểm Rủi Ro',
   'intershop-affiliate': 'Liên Kết Gian Hàng Nội Bộ',
   'seller-sepay': 'Cổng Thanh Toán Gian Hàng',
   messages: 'Trung Tâm Nhắn Tin & CSKH',
@@ -129,6 +131,7 @@ const tabTitlesEn: Record<AdminModuleTab, string> = {
   'event-scheduler': 'Event Countdown Scheduler',
   orders: 'Orders & Fulfillment',
   marketplace: 'E-Commerce Marketplace',
+  'scam-risk': 'Scam Risk Radar & Scoring',
   'intershop-affiliate': 'Inter-Shop Affiliate',
   'seller-sepay': 'Store Payment Gateways',
   messages: 'Live Messaging & Customer Support',
@@ -178,6 +181,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
       'event-scheduler',
       'orders',
       'marketplace',
+      'scam-risk',
       'intershop-affiliate',
       'seller-sepay',
       'messages',
@@ -478,6 +482,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
         'event-scheduler',
         'orders',
       'marketplace',
+      'scam-risk',
       'intershop-affiliate',
       'seller-sepay',
       'messages',
@@ -742,6 +747,10 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
 
         {currentTab === 'marketplace' && (
           <SellerModerationModule onShowToast={showToast} />
+        )}
+
+        {currentTab === 'scam-risk' && (
+          <ScamRiskModule onShowToast={showToast} />
         )}
 
         {currentTab === 'platform-leads' && (

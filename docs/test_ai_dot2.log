@@ -1,0 +1,39 @@
+
+> universal-commerce-platform@1.0.0 test:ai-dot2
+> tsx scripts/tests/test_ai_dot2_automation.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+PASS | Migration 0068_ai_automation_v1 registered in d1_service.ts
+PASS | Migration 0068_ai_automation_v1 registered in verify-and-apply-d1-migrations.mjs
+PASS | Rule 8: AI_AUTOMATION_MANAGE granted in mission_service.hasScope()
+PASS | Rule 8: AI_AUTOMATION_MANAGE registered in ApiKeysModule.tsx
+PASS | Rule 9: SellerModerationModule AI logs table uses table-fixed w-full
+PASS | MessagesModule exposes AI CSKH 24/7 bar & Copilot draft button
+PASS | Rule 12: aiAutomation locale keys 100% symmetrical VI <-> EN
+PASS | hasGeminiKeyConfigured false when env empty
+PASS | hasGeminiKeyConfigured true when GEMINI_API_KEY set
+PASS | Rule Engine blocks off-platform Telegram/Zalo lure
+PASS | Rule Engine blocks prohibited hacking/malware keywords
+PASS | Rule Engine blocks invalid price <= 0
+PASS | Rule Engine passes clean product listing
+PASS | Unconfigured GEMINI_API_KEY holds clean product in PENDING_REVIEW safely
+PASS | Mock Gemini safety_score 95 auto-approves product to APPROVED
+PASS | Mock Gemini score 62 keeps borderline product in PENDING_REVIEW
+PASS | Unconfigured GEMINI_API_KEY still generates safe order-grounded fallback draft
+PASS | AI CSKH auto-replies when confidence >= 75% and clears admin unread badge
+PASS | AI CSKH escalates dispute/refund intent to human Admin without lowering unread count
+PASS | AI CSKH yields (SKIPPED) when human Admin replied within 10 minutes
+PASS | saveAiAutomationConfig persists clamped thresholds cleanly
+PASS | Rule Engine blocks Facebook / FB / Messenger off-platform lure
+PASS | Rule Engine catches standalone Telegram keyword in product title
+PASS | recordDeterministicRejectIfNeeded writes REJECTED row into ai_automation_logs synchronously
+PASS | AI CSKH escalation surfaces explicit TG_UNCONFIGURED status when Telegram bot token/chat_id missing
+PASS | POST & PUT /api/seller/products enforce Layer 1 Rule Engine before initial APPROVED
+PASS | telegram_service.ts contains zero hardcoded DEFAULT_OWNER_CHAT_ID
+PASS | SellerCenterView replaces window.confirm on product delete with in-app pendingDeleteProduct modal
+PASS | SellerModerationModule defaults product filter to All and renders backend status counts
+PASS | recordLayer1ProductPassForActiveShop writes APPROVED row into ai_automation_logs synchronously
+PASS | ADMIN_DEFAULT_OPERATIONAL_SCOPES grants AI_AUTOMATION_MANAGE to ADMIN role & hooks pass logging
+PASS | resolveSellerProductStockCount aligns MANUAL_SERVICE/SHIPPING stock_quantity vs AUTO_VAULT
+
+SUMMARY: 32/32 checks passed.

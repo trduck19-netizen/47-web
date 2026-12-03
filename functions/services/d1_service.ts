@@ -12,6 +12,7 @@ import {
  * Implements atomic batch operations, strict constraint validations, and schema management.
  */
 import canonicalBackupState from '../data/compact_canonical_state.json';
+import { buildOfficialBankAliasRows } from '../data/vietqr_banks_official';
 
 export interface D1PurchaseParams {
   orderId: string;
@@ -4902,6 +4903,171 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     }
   } catch (err: any) {
     console.warn('[Migration 0068_ai_automation_v1 error]', err?.message);
+  }
+
+  // Migration 0069: Hệ thống cảnh báo lừa đảo & Risk Scoring Đợt 1 (0069_scam_risk_v1)
+  try {
+    if (!appliedMigSet.has('0069_scam_risk_v1')) {
+      const mig69Stmts = [
+        `CREATE TABLE IF NOT EXISTS scam_identifier_reports (
+          id TEXT PRIMARY KEY,
+          id_hash TEXT NOT NULL,
+          id_type TEXT NOT NULL,
+          source TEXT NOT NULL,
+          raw_preview TEXT DEFAULT NULL,
+          bank_bin TEXT DEFAULT NULL,
+          report_count INTEGER NOT NULL DEFAULT 1,
+          severity TEXT NOT NULL DEFAULT 'COMMUNITY',
+          is_official INTEGER NOT NULL DEFAULT 0,
+          hash_version INTEGER NOT NULL DEFAULT 1,
+          last_reported_at TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE(id_hash, id_type, source)
+        );`,
+        'CREATE INDEX IF NOT EXISTS idx_sir_hash_type ON scam_identifier_reports(id_hash, id_type);',
+        'CREATE INDEX IF NOT EXISTS idx_sir_source_reported ON scam_identifier_reports(source, last_reported_at DESC);',
+        `CREATE TABLE IF NOT EXISTS shop_identifier_links (
+          id TEXT PRIMARY KEY,
+          seller_id TEXT NOT NULL,
+          id_hash TEXT NOT NULL,
+          id_type TEXT NOT NULL,
+          bank_bin TEXT DEFAULT NULL,
+          masked_value TEXT DEFAULT NULL,
+          link_source TEXT NOT NULL DEFAULT 'SELLER_PROFILE',
+          hash_version INTEGER NOT NULL DEFAULT 1,
+          is_active INTEGER NOT NULL DEFAULT 1,
+          linked_at TEXT NOT NULL DEFAULT (datetime('now')),
+          unlinked_at TEXT DEFAULT NULL
+        );`,
+        'CREATE INDEX IF NOT EXISTS idx_sil_seller_active ON shop_identifier_links(seller_id, is_active);',
+        'CREATE INDEX IF NOT EXISTS idx_sil_hash_active ON shop_identifier_links(id_hash, id_type, is_active);',
+        `CREATE TABLE IF NOT EXISTS shop_risk_assessments (
+          seller_id TEXT PRIMARY KEY,
+          risk_score INTEGER NOT NULL DEFAULT 0,
+          risk_tier TEXT NOT NULL DEFAULT 'SAFE',
+          community_score INTEGER NOT NULL DEFAULT 0,
+          internal_score INTEGER NOT NULL DEFAULT 0,
+          official_flag INTEGER NOT NULL DEFAULT 0,
+          internal_ban_flag INTEGER NOT NULL DEFAULT 0,
+          hard_block_reason TEXT DEFAULT NULL,
+          matched_signals_json TEXT DEFAULT NULL,
+          computed_by TEXT NOT NULL DEFAULT 'REALTIME',
+          hash_version INTEGER NOT NULL DEFAULT 1,
+          assessed_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        'CREATE INDEX IF NOT EXISTS idx_sra_tier_assessed ON shop_risk_assessments(risk_tier, assessed_at DESC);',
+        `CREATE TABLE IF NOT EXISTS risk_admin_overrides (
+          id TEXT PRIMARY KEY,
+          seller_id TEXT NOT NULL DEFAULT '*',
+          id_hash TEXT NOT NULL,
+          id_type TEXT NOT NULL,
+          action TEXT NOT NULL DEFAULT 'CLEARED',
+          cleared_report_count INTEGER NOT NULL DEFAULT 0,
+          note TEXT DEFAULT NULL,
+          admin_id TEXT DEFAULT NULL,
+          admin_name TEXT DEFAULT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE(seller_id, id_hash, id_type)
+        );`,
+        'CREATE INDEX IF NOT EXISTS idx_rao_hash_type ON risk_admin_overrides(id_hash, id_type, action);',
+        `CREATE TABLE IF NOT EXISTS risk_review_queue (
+          id TEXT PRIMARY KEY,
+          seller_id TEXT NOT NULL,
+          risk_tier TEXT NOT NULL,
+          risk_score INTEGER NOT NULL DEFAULT 0,
+          hard_block_reason TEXT DEFAULT NULL,
+          trigger_source TEXT NOT NULL DEFAULT 'REALTIME',
+          id_hash TEXT DEFAULT NULL,
+          id_type TEXT DEFAULT NULL,
+          report_count_snapshot INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'PENDING',
+          reviewer_id TEXT DEFAULT NULL,
+          reviewer_name TEXT DEFAULT NULL,
+          review_note TEXT DEFAULT NULL,
+          reviewed_at TEXT DEFAULT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        'CREATE INDEX IF NOT EXISTS idx_rrq_status_created ON risk_review_queue(status, created_at DESC);',
+        'CREATE INDEX IF NOT EXISTS idx_rrq_seller_status ON risk_review_queue(seller_id, status);',
+        `CREATE TABLE IF NOT EXISTS order_risk_acknowledgements (
+          id TEXT PRIMARY KEY,
+          order_id TEXT DEFAULT NULL,
+          parent_order_id TEXT DEFAULT NULL,
+          buyer_member_id TEXT NOT NULL,
+          seller_id TEXT NOT NULL,
+          risk_tier TEXT NOT NULL,
+          risk_score INTEGER NOT NULL DEFAULT 0,
+          acknowledged_at TEXT NOT NULL DEFAULT (datetime('now')),
+          ip_hash TEXT DEFAULT NULL
+        );`,
+        'CREATE INDEX IF NOT EXISTS idx_ora_buyer_seller ON order_risk_acknowledgements(buyer_member_id, seller_id, acknowledged_at DESC);',
+        `CREATE TABLE IF NOT EXISTS risk_decision_logs (
+          id TEXT PRIMARY KEY,
+          seller_id TEXT DEFAULT NULL,
+          actor_id TEXT DEFAULT NULL,
+          actor_name TEXT DEFAULT NULL,
+          event_type TEXT NOT NULL,
+          previous_tier TEXT DEFAULT NULL,
+          new_tier TEXT DEFAULT NULL,
+          previous_score INTEGER DEFAULT NULL,
+          new_score INTEGER DEFAULT NULL,
+          hard_block_reason TEXT DEFAULT NULL,
+          details_json TEXT DEFAULT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        'CREATE INDEX IF NOT EXISTS idx_rdl_seller_created ON risk_decision_logs(seller_id, created_at DESC);',
+        'CREATE INDEX IF NOT EXISTS idx_rdl_event_created ON risk_decision_logs(event_type, created_at DESC);',
+        `CREATE TABLE IF NOT EXISTS scam_sync_state (
+          source_key TEXT PRIMARY KEY,
+          status TEXT NOT NULL DEFAULT 'IDLE',
+          last_cursor TEXT DEFAULT NULL,
+          last_run_at TEXT DEFAULT NULL,
+          last_success_at TEXT DEFAULT NULL,
+          last_cycle_date TEXT DEFAULT NULL,
+          items_processed INTEGER NOT NULL DEFAULT 0,
+          last_error TEXT DEFAULT NULL,
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );`,
+        `CREATE TABLE IF NOT EXISTS bank_alias_map (
+          alias TEXT PRIMARY KEY,
+          bank_bin TEXT NOT NULL,
+          bank_code TEXT NOT NULL,
+          short_name TEXT NOT NULL,
+          official_name TEXT NOT NULL
+        );`,
+        'CREATE INDEX IF NOT EXISTS idx_bam_bin ON bank_alias_map(bank_bin);',
+      ];
+      for (const sql of mig69Stmts) {
+        await db.prepare(sql).run().catch(() => {});
+      }
+      await db.prepare('ALTER TABLE sellers ADD COLUMN fraud_banned INTEGER NOT NULL DEFAULT 0;').run().catch(() => {});
+
+      const bankAliases = buildOfficialBankAliasRows();
+      const chunkSize = 100;
+      for (let i = 0; i < bankAliases.length; i += chunkSize) {
+        const slice = bankAliases.slice(i, i + chunkSize);
+        if (typeof db.batch === 'function') {
+          await db
+            .batch(
+              slice.map((row) =>
+                db
+                  .prepare(
+                    'INSERT OR IGNORE INTO bank_alias_map (alias, bank_bin, bank_code, short_name, official_name) VALUES (?, ?, ?, ?, ?)'
+                  )
+                  .bind(row.alias, row.bank_bin, row.bank_code, row.short_name, row.official_name)
+              )
+            )
+            .catch(() => {});
+        }
+      }
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0069_scam_risk_v1');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0069_scam_risk_v1 error]', err?.message);
   }
 
   if (

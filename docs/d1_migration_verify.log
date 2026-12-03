@@ -1,8 +1,8 @@
-[D1-MIGRATE-VERIFY] UTC=2026-12-02T15:27:50Z | Database=47webdanganh (f1c32d22-9ad3-41a7-93a4-e9025240c6b2) | Account=9e6387498b4b3426ea4bd7656ff5142d
+[D1-MIGRATE-VERIFY] UTC=2026-12-03T07:46:16Z | Database=47webdanganh (f1c32d22-9ad3-41a7-93a4-e9025240c6b2) | Account=9e6387498b4b3426ea4bd7656ff5142d
 LOCAL_WRANGLER_CLI_STATUS=HTTP_403_CODE_7403 (shell CLOUDFLARE_API_TOKEN scoped to Pages only; verified directly via Cloudflare MCP D1 API)
 CLOUDFLARE_MCP_D1_QUERY=SUCCESS
-SCHEMA_MIGRATIONS_COUNT=68
-MIGRATION_0068_ROW={"id":"0068_ai_automation_v1","executed_at":"2026-12-02 14:04:50"}
-AI_AUTOMATION_LOGS_COLUMNS=13 (id:TEXT,module:TEXT,target_id:TEXT,actor_id:TEXT,model:TEXT,score:INTEGER,decision:TEXT,escalated:INTEGER,summary_vi:TEXT,summary_en:TEXT,policy_flags:TEXT,latency_ms:INTEGER,created_at:TEXT)
-AI_AUTOMATION_LOGS_INDEXES=sqlite_autoindex_ai_automation_logs_1,idx_ai_logs_module_created,idx_ai_logs_target
-STATUS=VERIFIED_CLEAN_68_OF_68
+SCHEMA_MIGRATIONS_COUNT=69
+MIGRATION_CHAIN=0067_seller_momo_sessions_and_refund_v1 (2026-12-02 06:54:52) -> 0068_ai_automation_v1 (2026-12-02 14:04:50) -> 0069_scam_risk_v1 (2026-12-03 07:46:16)
+VERIFIED_SCAM_RISK_TABLES=scam_identifier_reports,shop_identifier_links,shop_risk_assessments,risk_admin_overrides,risk_review_queue,order_risk_acknowledgements,risk_decision_logs,scam_sync_state,bank_alias_map
+SQL_FILE=functions/migrations/0069_scam_risk_v1.sql (8 core tables + bank_alias_map seeded with 329 official NAPAS/VietQR aliases across 76 banks)
+STATUS=VERIFIED_CLEAN_69_OF_69

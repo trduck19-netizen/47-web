@@ -12,11 +12,13 @@ import {
   normalizePaymentPrefix,
 } from '../../../services/seller_sepay_service';
 import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
+import { syncSellerPaymentIdentifiersAndAssess } from '../../../services/scam_risk_service';
 
 interface Env {
   DB: D1Database;
   JWT_SECRET?: string;
   MARKETPLACE_CODE_KEY?: string;
+  PEPPER_SALT?: string;
 }
 
 const CORS_HEADERS = {
@@ -254,6 +256,17 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     await invalidateCatalogEdgeCache(context as any, request, env as any).catch(() => {});
 
+    const riskSync = await syncSellerPaymentIdentifiersAndAssess({
+      db: env.DB,
+      env: env as any,
+      sellerId: seller.id,
+      bankName,
+      bankAccount: accountNumber,
+      linkSource: 'SELLER_SEPAY',
+      actorId: seller.owner_member_id,
+      actorName: seller.name,
+    }).catch(() => null);
+
     const updated = await env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
       .bind(seller.id)
       .first<SellerSepayConfigRow>();
@@ -268,9 +281,19 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã lưu cấu hình Cổng SePay riêng cho gian hàng thành công.',
+        message: riskSync?.assessment?.held_pending
+          ? 'Đã lưu SePay nhưng gian hàng tạm chuyển Chờ duyệt để kiểm tra an toàn STK.'
+          : 'Đã lưu cấu hình Cổng SePay riêng cho gian hàng thành công.',
         config: buildSafeConfigPayload(seller, updated || null, origin, mConfig, Number(ownerRow?.balance || 0), 0),
         ...(oneTimeWebhookKey ? { one_time_webhook_key: oneTimeWebhookKey } : {}),
+        scam_risk: riskSync?.assessment
+          ? {
+              risk_score: riskSync.assessment.risk_score,
+              risk_tier: riskSync.assessment.risk_tier,
+              hard_block_reason: riskSync.assessment.hard_block_reason,
+              held_pending: riskSync.assessment.held_pending,
+            }
+          : null,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

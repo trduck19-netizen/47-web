@@ -1,11 +1,13 @@
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
+import { assessShopRisk } from '../../../../services/scam_risk_service';
 
 interface Env {
   DB: D1Database;
   ADMIN_SYNC_SECRET?: string;
   PINE_API_KEY?: string;
   MUSE_API_KEY?: string;
+  PEPPER_SALT?: string;
 }
 
 const CORS_HEADERS = {
@@ -45,24 +47,47 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const body: any = await request.json().catch(() => ({}));
+    const fraudBan = body?.fraud_ban === true || Number(body?.fraud_ban) === 1;
+    const banReason = typeof body?.reason === 'string' && body.reason.trim() ? body.reason.trim().slice(0, 300) : null;
+
     const nowIso = new Date().toISOString();
     await env.DB
-      .prepare("UPDATE sellers SET status = 'SUSPENDED', updated_at = ? WHERE id = ?")
-      .bind(nowIso, sellerId)
+      .prepare(
+        fraudBan
+          ? "UPDATE sellers SET status = 'SUSPENDED', fraud_banned = 1, reject_reason = COALESCE(?, reject_reason), updated_at = ? WHERE id = ?"
+          : "UPDATE sellers SET status = 'SUSPENDED', updated_at = ? WHERE id = ?"
+      )
+      .bind(...(fraudBan ? [banReason, nowIso, sellerId] : [nowIso, sellerId]))
       .run();
+
+    const riskAssessment = fraudBan
+      ? await assessShopRisk({
+          db: env.DB,
+          sellerId,
+          computedBy: 'ADMIN_FRAUD_BAN',
+          actorId: auth.adminId || null,
+          actorName: auth.adminName || 'Admin',
+          nowIso,
+        }).catch(() => null)
+      : null;
 
     await logAdminAudit(env.DB, {
       actorName: auth.adminName || 'Admin',
-      action: 'ADMIN_SUSPEND_SELLER',
+      action: fraudBan ? 'ADMIN_FRAUD_BAN_SELLER' : 'ADMIN_SUSPEND_SELLER',
       targetId: sellerId,
-      details: { seller_name: seller.name },
+      details: { seller_name: seller.name, fraud_ban: fraudBan, reason: banReason },
     });
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã khóa gian hàng "${seller.name}".`,
+        message: fraudBan
+          ? `Đã khóa vĩnh viễn gian hàng "${seller.name}" (fraud_banned=1).`
+          : `Đã khóa gian hàng "${seller.name}".`,
         status: 'SUSPENDED',
+        fraud_banned: fraudBan ? 1 : Number(seller.fraud_banned || 0),
+        scam_risk: riskAssessment,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

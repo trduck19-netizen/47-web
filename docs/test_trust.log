@@ -1,0 +1,73 @@
+
+> universal-commerce-platform@1.0.0 test:trust
+> tsx scripts/tests/test_trust_reputation.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Heal order error] table orders has no column named product_id
+PASS: Migration 0063 creates trust_score_logs table
+PASS: Default member trust_score is 70
+PASS: POST /api/seller returns 201 for new seller
+PASS: New seller starts with reputation_score = 75
+PASS: Existing active seller retains score 80
+PASS: resolveTrustScore preserves exact 0 score
+PASS: getClientTrustTier classifies 0 as HIGH_RISK
+PASS: clampTrustScore clamps [0..100]
+PASS: GET /api/stores/:slug preserves 0 reputation_score
+PASS: GET /api/stores/:slug returns HIGH_RISK tier for 0
+PASS: Micro order (< 10,000 Core) skipped by anti-gaming guard
+PASS: Pair cap boost #1 succeeds
+PASS: Pair cap boost #2 succeeds
+PASS: Pair cap boost #3 succeeds
+PASS: Duplicate idempotencyKey blocked cleanly
+PASS: 4th positive boost within 30d blocked by pair cap
+PASS: confirmReceivedAndRelease succeeds
+PASS: Escrow release increments seller score from 83 to 84
+PASS: Escrow release increments buyer2 score from 70 to 71
+PASS: Moderating 5-star rating APPROVED returns 200
+PASS: Seller score bumped 84 -> 85 after 5-star review
+PASS: Moderating 1-star rating APPROVED returns 200
+PASS: Seller score dropped 85 -> 82 after 1-star review
+PASS: Dispute REFUND returns 200
+PASS: Dispute REFUND + no seller_response penalizes seller -9 (82 -> 73)
+PASS: Dispute REJECT returns 200
+PASS: Dispute REJECT penalizes buyer2 -5 (71 -> 66)
+PASS: Chat context exposes buyer partner_trust score 66 to seller
+PASS: Chat context exposes seller partner_trust score 73 to buyer
+PASS: Seller block conversation returns ok
+PASS: Seller blocking chat reduces buyer2 trust -3 (66 -> 63)
+PASS: Blocking while already BLOCKED is no-op and keeps buyer2 at 63
+PASS: Seller unblock succeeds before re-block loop check
+PASS: Re-block in 30d loop skips penalty and preserves buyer2 trust at 63
+PASS: Super Admin moderateHideMessage returns ok
+PASS: Moderated message reduces buyer2 trust -8 (63 -> 55)
+PASS: evaluatePostpaidTrustEligibility denies buyer2 at score 55
+PASS: POST /api/seller-orders blocks POSTPAID_DAILY when trust < 60 with 403
+PASS: Blocked response code is POSTPAID_TRUST_THRESHOLD_REQUIRED
+PASS: Buyer1 at 70 passes trust gate and reaches SePay check (status 400, not 403)
+PASS: Overdue billing sweep penalizes buyer1 -12 (70 -> 58)
+PASS: Admin Direct SePay lock returns 200
+PASS: Direct SePay admin lock penalizes seller -15 (73 -> 58)
+PASS: Duplicate Admin Direct SePay lock skips -15 penalty
+PASS: Unauthenticated GET /api/admin/trust fails closed 401
+PASS: Standard ADMIN GET /api/admin/trust?entity_type=SELLER allowed (200)
+PASS: Admin Trust GET returns entity summary score 58
+PASS: Standard ADMIN without TRUST_MANAGE blocked from POST /api/admin/trust/adjust (403)
+PASS: SUPER_ADMIN POST /api/admin/trust/adjust succeeds (200)
+PASS: Seller score adjusted 58 -> 70
+PASS: hasScope grants TRUST_MANAGE only to TRUST_MANAGE/ADMIN_FULL
+PASS: ApiKeysModule registers TRUST_MANAGE in ALL_API_SCOPES (Rule 8)
+PASS: _worker.ts registers /api/admin/trust & /api/admin/trust/adjust
+PASS: POSTPAID_MIN_TRUST_SCORE matches 60
+PASS: ADMIN_ADJUST delta unified to [-50, 50]
+PASS: POST /api/admin/trust/adjust rejects delta 60 with 400 matching [-50, 50]
+PASS: Owner cannot boost own shop (SELF_DEALING_BLOCKED)
+PASS: Owner cannot boost own member score via own shop (SELF_DEALING_BLOCKED)
+PASS: Rating with non-existent order fails closed (score unchanged)
+PASS: Parallel 5 boosts capped atomically at 3 (no TOCTOU)
+PASS: Marketplace config defaults trust thresholds to 10000
+PASS: Daily billing 5,000 VND < default 10,000 VND does NOT add trust point
+PASS: PUT /api/admin/seller-config updates trust_daily_billing_min_vnd = 4000
+PASS: After Admin lowers daily billing threshold to 4,000, 5,000 VND renewal earns +1 trust
+PASS: Tier boundaries accurate
+
+SUMMARY: 65/65 checks passed.
