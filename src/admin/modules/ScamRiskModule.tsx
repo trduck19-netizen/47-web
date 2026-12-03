@@ -27,10 +27,12 @@ type SubTab = 'overview' | 'csv' | 'lookup' | 'config' | 'logs';
 
 interface ScamRiskConfigState {
   enabled: boolean;
+  schema_formula_version?: number;
   caution_threshold: number;
   high_threshold: number;
-  community_base_weight: number;
-  community_per_report_weight: number;
+  community_tier_1_2_weight: number;
+  community_tier_3_plus_weight: number;
+  community_multi_source_bonus: number;
   internal_ban_link_enabled: boolean;
   internal_dispute_weight: number;
   internal_min_dispute_trigger: number;
@@ -42,10 +44,12 @@ interface ScamRiskConfigState {
 
 const DEFAULT_CONFIG: ScamRiskConfigState = {
   enabled: true,
+  schema_formula_version: 2,
   caution_threshold: 30,
   high_threshold: 70,
-  community_base_weight: 25,
-  community_per_report_weight: 12,
+  community_tier_1_2_weight: 20,
+  community_tier_3_plus_weight: 40,
+  community_multi_source_bonus: 20,
   internal_ban_link_enabled: true,
   internal_dispute_weight: 15,
   internal_min_dispute_trigger: 2,
@@ -69,9 +73,9 @@ const QUEUE_STATUS_STYLES: Record<string, string> = {
 
 const SYNTHETIC_SAMPLE_CSV = [
   'id_type,raw_value,bank_name,source,report_count,last_reported_at',
-  `BANK_ACCOUNT,999000001,VCB,COMMUNITY_CSV,1,${new Date().toISOString()}`,
-  `BANK_ACCOUNT,999000002,Techcombank,COMMUNITY_CSV,5,${new Date().toISOString()}`,
-  `PHONE,0900000001,,OFFICIAL_SOURCE,2,${new Date().toISOString()}`,
+  `BANK_ACCOUNT,999000001,VCB,COMMUNITY_CSV,2,${new Date().toISOString()}`,
+  `BANK_ACCOUNT,999000002,Techcombank,COMMUNITY_SOURCE_A,1,${new Date().toISOString()}`,
+  `BANK_ACCOUNT,999000002,Techcombank,COMMUNITY_SOURCE_B,2,${new Date().toISOString()}`,
   `BANK_ACCOUNT,999000003,,COMMUNITY_CSV,1,${new Date().toISOString()}`,
 ].join('\n');
 
@@ -602,6 +606,12 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                         {queueItems.map((q) => {
                           const tier = (q.current_risk_tier || q.risk_tier || 'SAFE') as RiskTier;
                           const qStatus = String(q.status || 'PENDING').toUpperCase();
+                          const hardReason = String(q.current_hard_block_reason || q.hard_block_reason || '');
+                          const clearDisabled =
+                            Boolean(q.clear_disabled) ||
+                            Number(q.fraud_banned || 0) === 1 ||
+                            Number(q.current_internal_ban_flag || 0) === 1 ||
+                            hardReason.includes('INTERNAL_BAN_LINK');
                           return (
                             <tr key={q.id} className="hover:bg-neutral-800/40">
                               <td className="px-3 py-2.5 align-top">
@@ -618,9 +628,14 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                                     {tier} ({q.current_risk_score ?? q.risk_score ?? 0})
                                   </span>
                                 </div>
-                                <div className="text-[11px] text-rose-300 truncate mt-0.5" title={q.current_hard_block_reason || q.hard_block_reason || ''}>
-                                  {q.current_hard_block_reason || q.hard_block_reason || t('scamRisk.noHardBlock')}
+                                <div className="text-[11px] text-rose-300 truncate mt-0.5" title={hardReason}>
+                                  {hardReason || t('scamRisk.noHardBlock')}
                                 </div>
+                                {clearDisabled && (
+                                  <div className="text-[10px] text-amber-300 truncate mt-0.5" title={t('scamRisk.clearLockedHint')}>
+                                    {t('scamRisk.clearLockedHint')}
+                                  </div>
+                                )}
                               </td>
                               <td className="px-3 py-2.5 align-top">
                                 <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold border ${QUEUE_STATUS_STYLES[qStatus] || QUEUE_STATUS_STYLES.PENDING}`}>
@@ -634,9 +649,10 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                                 <div className="inline-flex flex-wrap justify-end gap-1">
                                   <button
                                     type="button"
-                                    disabled={resolvingId !== null}
+                                    disabled={resolvingId !== null || clearDisabled}
+                                    title={clearDisabled ? t('scamRisk.clearLockedHint') : t('scamRisk.btnClear')}
                                     onClick={() => void handleResolveQueue(q.id, 'CLEARED')}
-                                    className="px-2 py-1 rounded text-[11px] font-semibold bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 disabled:opacity-50"
+                                    className="px-2 py-1 rounded text-[11px] font-semibold bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
                                   >
                                     {t('scamRisk.btnClear')}
                                   </button>
@@ -1034,8 +1050,9 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                   [
                     ['caution_threshold', t('scamRisk.configCautionLabel')],
                     ['high_threshold', t('scamRisk.configHighLabel')],
-                    ['community_base_weight', t('scamRisk.configBaseWeightLabel')],
-                    ['community_per_report_weight', t('scamRisk.configPerReportLabel')],
+                    ['community_tier_1_2_weight', t('scamRisk.configTier12Label')],
+                    ['community_tier_3_plus_weight', t('scamRisk.configTier3PlusLabel')],
+                    ['community_multi_source_bonus', t('scamRisk.configMultiSourceLabel')],
                     ['internal_dispute_weight', t('scamRisk.configDisputeWeightLabel')],
                     ['internal_min_dispute_trigger', t('scamRisk.configMinDisputeLabel')],
                     ['decay_half_months', t('scamRisk.configHalfDecayLabel')],

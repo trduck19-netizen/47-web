@@ -10,6 +10,12 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-369: Bẫy `window.confirm` Ở Nút `Suspend`/`Unsuspend` (`SellerModerationModule`), Vòng Lặp Queue Khi Clear `INTERNAL_BAN_LINK` & Config Cũ Trong `system_settings` Đè Mặc Định Mới (03/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 530)**:
+  1. *Không bao giờ dùng `window.confirm()` trong bảng Admin + kiểm đúng endpoint `:id/unsuspend`*: Nút `Unsuspend` từng dùng chung hàm gọi `/suspend`, khiến Unsuspend luôn thất bại âm thầm. Phải dùng Modal React in-app và phân biệt rõ `/suspend` (`fraud_ban`) vs `/unsuspend` (`clear_fraud_ban = true`), đồng thời kích hoạt tính lại điểm chéo qua `shop_identifier_links`.
+  2. *Cấm clear thẳng `BLOCKED` do `INTERNAL_BAN_LINK`*: Nếu chưa gỡ `fraud_banned = 0`, mọi lệnh `CLEARED` phải bị chặn ở cả UI lẫn backend (`HTTP 409`); đồng thời luôn tính lại `assessShopRisk` TRƯỚC khi ghi `risk_decision_logs` để tier trong log khớp 100% UI.
+  3. *Bảo vệ công thức mới khỏi JSON config phiên bản cũ trong D1*: Luôn gắn `schema_formula_version` cho JSON settings trong `system_settings` để khi nâng cấp thuật toán chấm điểm (`§5 v1.4: 20/40/+20`), config JSON cũ (nếu có) không ghi đè trọng số mới.
+
 ### ISSUE-368: Bẫy Schema `scam_sync_state.source_key`, Đặt Tên Trường Config Decay & Ngưỡng Queue Trên `HIGH/BLOCKED` (03/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 529)**:
   1. *Tên cột bảng `scam_sync_state` (`source_key`)*: Migration `0069` định nghĩa khóa chính là `source_key`, không phải `source_name`; truy vấn sai cột ở `config.ts` đã được bắt sớm qua kiểm tra chéo với `scam_risk_service.ts` trước khi deploy.

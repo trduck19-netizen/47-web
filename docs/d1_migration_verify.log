@@ -1,8 +1,8 @@
-[D1-MIGRATE-VERIFY] UTC=2026-12-03T07:46:16Z | Database=47webdanganh (f1c32d22-9ad3-41a7-93a4-e9025240c6b2) | Account=9e6387498b4b3426ea4bd7656ff5142d
-LOCAL_WRANGLER_CLI_STATUS=HTTP_403_CODE_7403 (shell CLOUDFLARE_API_TOKEN scoped to Pages only; verified directly via Cloudflare MCP D1 API)
+[D1-MIGRATE-VERIFY] UTC=2026-12-03T09:15:05Z | Database=47webdanganh (f1c32d22-9ad3-41a7-93a4-e9025240c6b2) | Account=9e6387498b4b3426ea4bd7656ff5142d
+LOCAL_WRANGLER_CLI_STATUS=HTTP_403_CODE_7403 (CLI token lacks D1 Direct Query permission and fails closed cleanly; verified & applied directly via Cloudflare MCP D1 API)
 CLOUDFLARE_MCP_D1_QUERY=SUCCESS
-SCHEMA_MIGRATIONS_COUNT=69
-MIGRATION_CHAIN=0067_seller_momo_sessions_and_refund_v1 (2026-12-02 06:54:52) -> 0068_ai_automation_v1 (2026-12-02 14:04:50) -> 0069_scam_risk_v1 (2026-12-03 07:46:16)
-VERIFIED_SCAM_RISK_TABLES=scam_identifier_reports,shop_identifier_links,shop_risk_assessments,risk_admin_overrides,risk_review_queue,order_risk_acknowledgements,risk_decision_logs,scam_sync_state,bank_alias_map
-SQL_FILE=functions/migrations/0069_scam_risk_v1.sql (8 core tables + bank_alias_map seeded with 329 official NAPAS/VietQR aliases across 76 banks)
-STATUS=VERIFIED_CLEAN_69_OF_69
+SCHEMA_MIGRATIONS_COUNT=70
+MIGRATION_CHAIN=0067_seller_momo_sessions_and_refund_v1 -> 0068_ai_automation_v1 -> 0069_scam_risk_v1 -> 0070_scam_risk_dot2_prep
+VERIFIED_0070_CHANGES=scam_identifier_reports(first_seen_at,last_synced_at,last_sync_run_id,status='REPORTED'), scam_sync_state(current_run_id), risk_admin_overrides(PK=(shop_id,id_hash,source))
+SQL_FILES=functions/migrations/0069_scam_risk_v1.sql, functions/migrations/0070_scam_risk_dot2_prep.sql
+STATUS=VERIFIED_CLEAN_70_OF_70

@@ -1,11 +1,13 @@
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
+import { reassessCrossLinkedShopsForSeller } from '../../../../services/scam_risk_service';
 
 interface Env {
   DB: D1Database;
   ADMIN_SYNC_SECRET?: string;
   PINE_API_KEY?: string;
   MUSE_API_KEY?: string;
+  PEPPER_SALT?: string;
 }
 
 const CORS_HEADERS = {
@@ -45,25 +47,50 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const newStatus = 'TRIAL'; // Trả về TRIAL an toàn
+    const body: any = await request.json().catch(() => ({}));
+    const clearFraudBan = body?.clear_fraud_ban !== false;
+    const requestedStatus = String(body?.target_status || '').trim().toUpperCase();
+    const newStatus = requestedStatus === 'ACTIVE' ? 'ACTIVE' : 'TRIAL';
     const nowIso = new Date().toISOString();
+
     await env.DB
-      .prepare("UPDATE sellers SET status = ?, updated_at = ? WHERE id = ?")
+      .prepare(
+        clearFraudBan
+          ? 'UPDATE sellers SET status = ?, fraud_banned = 0, reject_reason = NULL, request_info_note = NULL, updated_at = ? WHERE id = ?'
+          : 'UPDATE sellers SET status = ?, updated_at = ? WHERE id = ?'
+      )
       .bind(newStatus, nowIso, sellerId)
       .run();
+
+    const riskCross = await reassessCrossLinkedShopsForSeller({
+      db: env.DB,
+      sellerId,
+      computedBy: 'ADMIN_UNSUSPEND',
+      actorId: auth.adminId || null,
+      actorName: auth.adminName || 'Admin',
+      nowIso,
+    }).catch(() => null);
 
     await logAdminAudit(env.DB, {
       actorName: auth.adminName || 'Admin',
       action: 'ADMIN_UNSUSPEND_SELLER',
       targetId: sellerId,
-      details: { seller_name: seller.name, new_status: newStatus },
+      details: {
+        seller_name: seller.name,
+        new_status: newStatus,
+        clear_fraud_ban: clearFraudBan,
+        cross_linked_reassessed: riskCross?.cross_linked_count || 0,
+      },
     });
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã mở khóa gian hàng "${seller.name}".`,
+        message: `Đã mở khóa gian hàng "${seller.name}" (gỡ fraud_ban) và tính lại điểm cho ${riskCross?.cross_linked_count || 0} shop liên kết.`,
         status: newStatus,
+        fraud_banned: clearFraudBan ? 0 : Number(seller.fraud_banned || 0),
+        scam_risk: riskCross?.primary || null,
+        cross_linked_reassessed: riskCross?.cross_linked_count || 0,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

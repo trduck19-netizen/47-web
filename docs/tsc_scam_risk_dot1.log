@@ -395,21 +395,21 @@ functions/data/compact_seed_news.ts(219,5): error TS2353: Object literal may onl
 functions/data/compact_seed_news.ts(253,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(286,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
 functions/data/compact_seed_news.ts(319,5): error TS2353: Object literal may only specify known properties, and '"excerpt"' does not exist in type 'NewsArticle'.
-functions/services/d1_service.ts(5972,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
+functions/services/d1_service.ts(6038,7): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any>'.
   Property 'success' is missing in type '{ results: any[]; }' but required in type 'D1Result<any>'.
-functions/services/d1_service.ts(7325,19): error TS2339: Property 'forEach' does not exist on type 'never'.
-functions/services/d1_service.ts(7403,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
-functions/services/d1_service.ts(7478,24): error TS2304: Cannot find name 'clm'.
-functions/services/d1_service.ts(7479,22): error TS2304: Cannot find name 'tot'.
-functions/services/d1_service.ts(7480,26): error TS2304: Cannot find name 'coverUrl'.
-functions/services/d1_service.ts(7481,24): error TS2304: Cannot find name 'iconUrl'.
-functions/services/d1_service.ts(7482,22): error TS2304: Cannot find name 'desc'.
-functions/services/d1_service.ts(7483,18): error TS2304: Cannot find name 'rew'.
-functions/services/d1_service.ts(7484,21): error TS2304: Cannot find name 'startTime'.
-functions/services/d1_service.ts(7485,19): error TS2304: Cannot find name 'endTime'.
-functions/services/d1_service.ts(7989,3): error TS6133: 'db' is declared but its value is never read.
-functions/services/d1_service.ts(7990,3): error TS6133: 'aggregates' is declared but its value is never read.
-functions/services/d1_service.ts(7991,3): error TS6133: 'events' is declared but its value is never read.
+functions/services/d1_service.ts(7391,19): error TS2339: Property 'forEach' does not exist on type 'never'.
+functions/services/d1_service.ts(7469,23): error TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
+functions/services/d1_service.ts(7544,24): error TS2304: Cannot find name 'clm'.
+functions/services/d1_service.ts(7545,22): error TS2304: Cannot find name 'tot'.
+functions/services/d1_service.ts(7546,26): error TS2304: Cannot find name 'coverUrl'.
+functions/services/d1_service.ts(7547,24): error TS2304: Cannot find name 'iconUrl'.
+functions/services/d1_service.ts(7548,22): error TS2304: Cannot find name 'desc'.
+functions/services/d1_service.ts(7549,18): error TS2304: Cannot find name 'rew'.
+functions/services/d1_service.ts(7550,21): error TS2304: Cannot find name 'startTime'.
+functions/services/d1_service.ts(7551,19): error TS2304: Cannot find name 'endTime'.
+functions/services/d1_service.ts(8055,3): error TS6133: 'db' is declared but its value is never read.
+functions/services/d1_service.ts(8056,3): error TS6133: 'aggregates' is declared but its value is never read.
+functions/services/d1_service.ts(8057,3): error TS6133: 'events' is declared but its value is never read.
 functions/services/giveaway_simulation_service.ts(1,28): error TS2307: Cannot find module '@cloudflare/workers-types' or its corresponding type declarations.
 functions/services/giveaway_simulation_service.ts(265,112): error TS7006: Parameter 'e' implicitly has an 'any' type.
 functions/services/google_auth_service.ts(6,29): error TS6133: 'getSigningSecret' is declared but its value is never read.
@@ -840,8 +840,6 @@ src/admin/modules/SellerModerationModule.tsx(18,3): error TS6133: 'CheckCircle2'
 src/admin/modules/SellerModerationModule.tsx(20,3): error TS6133: 'XCircle' is declared but its value is never read.
 src/admin/modules/SellerModerationModule.tsx(21,3): error TS6133: 'Search' is declared but its value is never read.
 src/admin/modules/SellerModerationModule.tsx(22,3): error TS6133: 'Filter' is declared but its value is never read.
-src/admin/modules/SellerModerationModule.tsx(24,3): error TS6133: 'Lock' is declared but its value is never read.
-src/admin/modules/SellerModerationModule.tsx(25,3): error TS6133: 'Unlock' is declared but its value is never read.
 src/admin/modules/SellerModerationModule.tsx(27,3): error TS6133: 'Check' is declared but its value is never read.
 src/admin/modules/SellerModerationModule.tsx(29,3): error TS6133: 'Eye' is declared but its value is never read.
 src/admin/modules/SellerModerationModule.tsx(30,3): error TS6133: 'SlidersHorizontal' is declared but its value is never read.

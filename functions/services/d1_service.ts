@@ -5070,6 +5070,72 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0069_scam_risk_v1 error]', err?.message);
   }
 
+  // Migration 0070: Chuẩn bị Đợt 2 (scam_identifier_reports, scam_sync_state, risk_admin_overrides composite PK)
+  try {
+    if (!appliedMigSet.has('0070_scam_risk_dot2_prep')) {
+      const [sirInfo, sssInfo, raoInfo] = await Promise.all([
+        db.prepare('PRAGMA table_info(scam_identifier_reports)').all<{ name: string }>().catch(() => ({ results: [] })),
+        db.prepare('PRAGMA table_info(scam_sync_state)').all<{ name: string }>().catch(() => ({ results: [] })),
+        db.prepare('PRAGMA table_info(risk_admin_overrides)').all<{ name: string }>().catch(() => ({ results: [] })),
+      ]);
+      const sirCols = new Set((sirInfo?.results || []).map((c) => String(c.name || '')));
+      const sssCols = new Set((sssInfo?.results || []).map((c) => String(c.name || '')));
+      const raoCols = new Set((raoInfo?.results || []).map((c) => String(c.name || '')));
+
+      if (sirCols.size > 0) {
+        if (!sirCols.has('first_seen_at')) {
+          await db.prepare('ALTER TABLE scam_identifier_reports ADD COLUMN first_seen_at TEXT DEFAULT NULL;').run().catch(() => {});
+        }
+        if (!sirCols.has('last_synced_at')) {
+          await db.prepare('ALTER TABLE scam_identifier_reports ADD COLUMN last_synced_at TEXT DEFAULT NULL;').run().catch(() => {});
+        }
+        if (!sirCols.has('last_sync_run_id')) {
+          await db.prepare('ALTER TABLE scam_identifier_reports ADD COLUMN last_sync_run_id TEXT DEFAULT NULL;').run().catch(() => {});
+        }
+        if (!sirCols.has('status')) {
+          await db.prepare("ALTER TABLE scam_identifier_reports ADD COLUMN status TEXT NOT NULL DEFAULT 'REPORTED';").run().catch(() => {});
+        }
+      }
+
+      if (sssCols.size > 0 && !sssCols.has('current_run_id')) {
+        await db.prepare('ALTER TABLE scam_sync_state ADD COLUMN current_run_id TEXT DEFAULT NULL;').run().catch(() => {});
+      }
+
+      if (raoCols.size > 0 && (!raoCols.has('shop_id') || !raoCols.has('source'))) {
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS risk_admin_overrides_v2 (
+            shop_id TEXT NOT NULL DEFAULT '*',
+            id_hash TEXT NOT NULL,
+            id_type TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT '*',
+            action TEXT NOT NULL DEFAULT 'CLEARED',
+            cleared_report_count INTEGER NOT NULL DEFAULT 0,
+            note TEXT DEFAULT NULL,
+            admin_id TEXT DEFAULT NULL,
+            admin_name TEXT DEFAULT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+            PRIMARY KEY (shop_id, id_hash, source)
+          );
+        `).run();
+        await db.prepare(`
+          INSERT OR IGNORE INTO risk_admin_overrides_v2 (
+            shop_id, id_hash, id_type, source, action, cleared_report_count, note, admin_id, admin_name, created_at, updated_at
+          )
+          SELECT COALESCE(seller_id, '*'), id_hash, id_type, '*', action, cleared_report_count, note, admin_id, admin_name, created_at, updated_at
+          FROM risk_admin_overrides;
+        `).run().catch(() => {});
+        await db.prepare('DROP TABLE IF EXISTS risk_admin_overrides;').run();
+        await db.prepare('ALTER TABLE risk_admin_overrides_v2 RENAME TO risk_admin_overrides;').run();
+        await db.prepare('CREATE INDEX IF NOT EXISTS idx_rao_hash_type ON risk_admin_overrides(id_hash, id_type, action);').run().catch(() => {});
+      }
+
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0070_scam_risk_dot2_prep');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0070_scam_risk_dot2_prep error]', err?.message);
+  }
+
   if (
     appliedMigSet.has('core_subschemas_v1') &&
     appliedMigSet.has('0054_seller_storefront_branding_v1') &&

@@ -1,6 +1,6 @@
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
-import { assessShopRisk } from '../../../../services/scam_risk_service';
+import { reassessCrossLinkedShopsForSeller } from '../../../../services/scam_risk_service';
 
 interface Env {
   DB: D1Database;
@@ -61,33 +61,37 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .bind(...(fraudBan ? [banReason, nowIso, sellerId] : [nowIso, sellerId]))
       .run();
 
-    const riskAssessment = fraudBan
-      ? await assessShopRisk({
-          db: env.DB,
-          sellerId,
-          computedBy: 'ADMIN_FRAUD_BAN',
-          actorId: auth.adminId || null,
-          actorName: auth.adminName || 'Admin',
-          nowIso,
-        }).catch(() => null)
-      : null;
+    const riskCross = await reassessCrossLinkedShopsForSeller({
+      db: env.DB,
+      sellerId,
+      computedBy: fraudBan ? 'ADMIN_FRAUD_BAN' : 'ADMIN_SUSPEND',
+      actorId: auth.adminId || null,
+      actorName: auth.adminName || 'Admin',
+      nowIso,
+    }).catch(() => null);
 
     await logAdminAudit(env.DB, {
       actorName: auth.adminName || 'Admin',
       action: fraudBan ? 'ADMIN_FRAUD_BAN_SELLER' : 'ADMIN_SUSPEND_SELLER',
       targetId: sellerId,
-      details: { seller_name: seller.name, fraud_ban: fraudBan, reason: banReason },
+      details: {
+        seller_name: seller.name,
+        fraud_ban: fraudBan,
+        reason: banReason,
+        cross_linked_reassessed: riskCross?.cross_linked_count || 0,
+      },
     });
 
     return new Response(
       JSON.stringify({
         success: true,
         message: fraudBan
-          ? `Đã khóa vĩnh viễn gian hàng "${seller.name}" (fraud_banned=1).`
+          ? `Đã khóa vĩnh viễn gian hàng "${seller.name}" (fraud_banned=1) và tính lại ${riskCross?.cross_linked_count || 0} shop liên kết.`
           : `Đã khóa gian hàng "${seller.name}".`,
         status: 'SUSPENDED',
         fraud_banned: fraudBan ? 1 : Number(seller.fraud_banned || 0),
-        scam_risk: riskAssessment,
+        scam_risk: riskCross?.primary || null,
+        cross_linked_reassessed: riskCross?.cross_linked_count || 0,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

@@ -45,6 +45,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           SELECT q.*, s.name as seller_name, s.slug as seller_slug, s.status as seller_status,
                  COALESCE(s.fraud_banned, 0) as fraud_banned,
                  sra.risk_score as current_risk_score, sra.risk_tier as current_risk_tier,
+                 COALESCE(sra.internal_ban_flag, 0) as current_internal_ban_flag,
                  sra.hard_block_reason as current_hard_block_reason,
                  sra.matched_signals_json as current_matched_signals_json
           FROM risk_review_queue q
@@ -58,6 +59,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           SELECT q.*, s.name as seller_name, s.slug as seller_slug, s.status as seller_status,
                  COALESCE(s.fraud_banned, 0) as fraud_banned,
                  sra.risk_score as current_risk_score, sra.risk_tier as current_risk_tier,
+                 COALESCE(sra.internal_ban_flag, 0) as current_internal_ban_flag,
                  sra.hard_block_reason as current_hard_block_reason,
                  sra.matched_signals_json as current_matched_signals_json
           FROM risk_review_queue q
@@ -91,11 +93,21 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .all<any>();
 
     const [queueRes, assessmentsRes] = await Promise.all([queuePromise, assessmentsPromise]);
+    const items = (queueRes?.results || []).map((q: any) => {
+      const hasInternalBan =
+        Number(q.fraud_banned || 0) === 1 ||
+        Number(q.current_internal_ban_flag || 0) === 1 ||
+        String(q.current_hard_block_reason || q.hard_block_reason || '').includes('INTERNAL_BAN_LINK');
+      return {
+        ...q,
+        clear_disabled: hasInternalBan,
+      };
+    });
 
     return new Response(
       JSON.stringify({
         success: true,
-        items: queueRes?.results || [],
+        items,
         assessments: assessmentsRes?.results || [],
       }),
       { status: 200, headers: CORS_HEADERS }

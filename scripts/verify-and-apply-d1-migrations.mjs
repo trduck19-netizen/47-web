@@ -466,6 +466,7 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0067_seller_momo_sessions_and_refund_v1');`);
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0068_ai_automation_v1');`);
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0069_scam_risk_v1');`);
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0070_scam_risk_dot2_prep');`);
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (immune to CLI quoting limits)
@@ -491,10 +492,15 @@ function main() {
         MAX(CASE WHEN id = '0063_trust_reputation_system_v1' THEN 1 ELSE 0 END) AS has_0063,
         MAX(CASE WHEN id = '0064_storefront_holiday_themes_v1' THEN 1 ELSE 0 END) AS has_0064,
         MAX(CASE WHEN id = '0065_digital_voucher_ecosystem_v1' THEN 1 ELSE 0 END) AS has_0065,
-        MAX(CASE WHEN id = '0066_seller_momo_v1' THEN 1 ELSE 0 END) AS has_0066
+        MAX(CASE WHEN id = '0066_seller_momo_v1' THEN 1 ELSE 0 END) AS has_0066,
+        MAX(CASE WHEN id = '0069_scam_risk_v1' THEN 1 ELSE 0 END) AS has_0069,
+        MAX(CASE WHEN id = '0070_scam_risk_dot2_prep' THEN 1 ELSE 0 END) AS has_0070
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
+      PRAGMA table_info(scam_identifier_reports);
+      PRAGMA table_info(scam_sync_state);
+      PRAGMA table_info(risk_admin_overrides);
     `,
   });
 
@@ -509,8 +515,13 @@ function main() {
   const has0064 = Number(verifyRes[6]?.results?.[0]?.has_0064 || 0) === 1;
   const has0065 = Number(verifyRes[6]?.results?.[0]?.has_0065 || 0) === 1;
   const has0066 = Number(verifyRes[6]?.results?.[0]?.has_0066 || 0) === 1;
+  const has0069 = Number(verifyRes[6]?.results?.[0]?.has_0069 || 0) === 1;
+  const has0070 = Number(verifyRes[6]?.results?.[0]?.has_0070 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
+  const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
+  const postSssCols = new Set((verifyRes[10]?.results || []).map((r) => String(r.name || '')));
+  const postRaoCols = new Set((verifyRes[11]?.results || []).map((r) => String(r.name || '')));
 
   const hasMemberTrustScore = postMemberCols.has('trust_score');
   const hasMemberTrustUpdatedAt = postMemberCols.has('trust_updated_at');
@@ -523,13 +534,22 @@ function main() {
   const hasSvModerationCols =
     !tableSet.has('seller_vouchers') ||
     (postSvCols.has('admin_status') && postSvCols.has('per_user_limit') && postSvCols.has('is_public'));
+  const hasDot2PrepCols =
+    postSirCols.has('first_seen_at') &&
+    postSirCols.has('last_synced_at') &&
+    postSirCols.has('last_sync_run_id') &&
+    postSirCols.has('status') &&
+    postSssCols.has('current_run_id') &&
+    postRaoCols.has('shop_id') &&
+    postRaoCols.has('source');
 
   log(`PASS | members.trust_score=${hasMemberTrustScore} members.trust_updated_at=${hasMemberTrustUpdatedAt}`);
   log(`PASS | sellers.reputation_updated_at=${hasSellerRepUpdatedAt} sellers.holiday_cols=${hasSellerHolidayCols}`);
   log(`PASS | trust_score_logs=${hasTrustLogsTable} platform_voucher_ledger=${hasPlatformLedger} seller_voucher_redemptions=${hasSellerRedemptions}`);
   log(`PASS | seller_momo_config=${hasSellerMomoConfig} seller_momo_transactions=${hasSellerMomoTx}`);
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066}`);
+  log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} has_0069=${has0069} has_0070=${has0070}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070}`);
 
   if (
     !hasMemberTrustScore ||
@@ -542,9 +562,10 @@ function main() {
     !hasSellerMomoConfig ||
     !hasSellerMomoTx ||
     !hasSvModerationCols ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066))
+    !hasDot2PrepCols ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0066 columns/table/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0070 columns/table/record missing.');
   }
 
   if (logOutArg) {

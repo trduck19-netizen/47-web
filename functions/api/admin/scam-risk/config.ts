@@ -113,8 +113,9 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       details: {
         caution_threshold: config.caution_threshold,
         high_threshold: config.high_threshold,
-        community_base_weight: config.community_base_weight,
-        community_per_report_weight: config.community_per_report_weight,
+        community_tier_1_2_weight: config.community_tier_1_2_weight,
+        community_tier_3_plus_weight: config.community_tier_3_plus_weight,
+        community_multi_source_bonus: config.community_multi_source_bonus,
         enabled: config.enabled,
       },
     }).catch(() => {});

@@ -23,12 +23,16 @@ export const ALLOWED_SCAM_ID_TYPES: readonly ScamIdType[] = [
   'EMAIL',
 ] as const;
 
+export const OFFICIAL_SCAM_SOURCE_ALLOWLIST = new Set<string>(['NCSC', 'VNEID']);
+
 export interface ScamRiskConfig {
   enabled: boolean;
+  schema_formula_version: number;
   caution_threshold: number;
   high_threshold: number;
-  community_base_weight: number;
-  community_per_report_weight: number;
+  community_tier_1_2_weight: number;
+  community_tier_3_plus_weight: number;
+  community_multi_source_bonus: number;
   internal_ban_link_enabled: boolean;
   internal_dispute_weight: number;
   internal_min_dispute_trigger: number;
@@ -40,10 +44,12 @@ export interface ScamRiskConfig {
 
 export const DEFAULT_SCAM_RISK_CONFIG: ScamRiskConfig = {
   enabled: true,
+  schema_formula_version: 2,
   caution_threshold: 30,
   high_threshold: 70,
-  community_base_weight: 25,
-  community_per_report_weight: 12,
+  community_tier_1_2_weight: 20,
+  community_tier_3_plus_weight: 40,
+  community_multi_source_bonus: 20,
   internal_ban_link_enabled: true,
   internal_dispute_weight: 15,
   internal_min_dispute_trigger: 2,
@@ -91,10 +97,12 @@ function clampInt(raw: unknown, fallback: number, min: number, max: number): num
 }
 
 export async function getScamRiskConfig(db: D1Database): Promise<ScamRiskConfig> {
-  const stored = await getSettingD1<Partial<ScamRiskConfig>>(db, SCAM_RISK_CONFIG_KEY, DEFAULT_SCAM_RISK_CONFIG, true).catch(
-    () => DEFAULT_SCAM_RISK_CONFIG
+  const stored = await getSettingD1<Record<string, any>>(db, SCAM_RISK_CONFIG_KEY, DEFAULT_SCAM_RISK_CONFIG as any, true).catch(
+    () => DEFAULT_SCAM_RISK_CONFIG as any
   );
   const s = stored && typeof stored === 'object' ? stored : {};
+  // Nếu D1 còn lưu cấu hình công thức cũ Đợt 1 (chưa có schema_formula_version === 2), không để đè trọng số §5 v1.4 (20/40/+20)
+  const isV2 = Number(s.schema_formula_version || 0) >= 2;
   const caution = clampInt(s.caution_threshold, DEFAULT_SCAM_RISK_CONFIG.caution_threshold, 10, 69);
   const high = clampInt(s.high_threshold, DEFAULT_SCAM_RISK_CONFIG.high_threshold, caution + 10, 99);
   const decayHalf = clampInt(s.decay_half_months, DEFAULT_SCAM_RISK_CONFIG.decay_half_months, 3, 36);
@@ -102,10 +110,18 @@ export async function getScamRiskConfig(db: D1Database): Promise<ScamRiskConfig>
 
   return {
     enabled: s.enabled !== undefined ? Boolean(s.enabled) : DEFAULT_SCAM_RISK_CONFIG.enabled,
+    schema_formula_version: 2,
     caution_threshold: caution,
     high_threshold: high,
-    community_base_weight: clampInt(s.community_base_weight, DEFAULT_SCAM_RISK_CONFIG.community_base_weight, 5, 80),
-    community_per_report_weight: clampInt(s.community_per_report_weight, DEFAULT_SCAM_RISK_CONFIG.community_per_report_weight, 1, 40),
+    community_tier_1_2_weight: isV2
+      ? clampInt(s.community_tier_1_2_weight, DEFAULT_SCAM_RISK_CONFIG.community_tier_1_2_weight, 5, 60)
+      : DEFAULT_SCAM_RISK_CONFIG.community_tier_1_2_weight,
+    community_tier_3_plus_weight: isV2
+      ? clampInt(s.community_tier_3_plus_weight, DEFAULT_SCAM_RISK_CONFIG.community_tier_3_plus_weight, 10, 80)
+      : DEFAULT_SCAM_RISK_CONFIG.community_tier_3_plus_weight,
+    community_multi_source_bonus: isV2
+      ? clampInt(s.community_multi_source_bonus, DEFAULT_SCAM_RISK_CONFIG.community_multi_source_bonus, 0, 40)
+      : DEFAULT_SCAM_RISK_CONFIG.community_multi_source_bonus,
     internal_ban_link_enabled:
       s.internal_ban_link_enabled !== undefined
         ? Boolean(s.internal_ban_link_enabled)
@@ -137,10 +153,12 @@ export async function saveScamRiskConfig(
 
   const next: ScamRiskConfig = {
     enabled: patch.enabled !== undefined ? Boolean(patch.enabled) : cur.enabled,
+    schema_formula_version: 2,
     caution_threshold: caution,
     high_threshold: high,
-    community_base_weight: clampInt(patch.community_base_weight, cur.community_base_weight, 5, 80),
-    community_per_report_weight: clampInt(patch.community_per_report_weight, cur.community_per_report_weight, 1, 40),
+    community_tier_1_2_weight: clampInt(patch.community_tier_1_2_weight, cur.community_tier_1_2_weight, 5, 60),
+    community_tier_3_plus_weight: clampInt(patch.community_tier_3_plus_weight, cur.community_tier_3_plus_weight, 10, 80),
+    community_multi_source_bonus: clampInt(patch.community_multi_source_bonus, cur.community_multi_source_bonus, 0, 40),
     internal_ban_link_enabled:
       patch.internal_ban_link_enabled !== undefined ? Boolean(patch.internal_ban_link_enabled) : cur.internal_ban_link_enabled,
     internal_dispute_weight: clampInt(patch.internal_dispute_weight, cur.internal_dispute_weight, 0, 50),
@@ -185,6 +203,10 @@ export async function ensureScamRiskTables(db: D1Database): Promise<void> {
         is_official INTEGER NOT NULL DEFAULT 0,
         hash_version INTEGER NOT NULL DEFAULT 1,
         last_reported_at TEXT NOT NULL,
+        first_seen_at TEXT DEFAULT NULL,
+        last_synced_at TEXT DEFAULT NULL,
+        last_sync_run_id TEXT DEFAULT NULL,
+        status TEXT NOT NULL DEFAULT 'REPORTED',
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         UNIQUE(id_hash, id_type, source)
@@ -223,10 +245,10 @@ export async function ensureScamRiskTables(db: D1Database): Promise<void> {
       );`,
       'CREATE INDEX IF NOT EXISTS idx_sra_tier_assessed ON shop_risk_assessments(risk_tier, assessed_at DESC);',
       `CREATE TABLE IF NOT EXISTS risk_admin_overrides (
-        id TEXT PRIMARY KEY,
-        seller_id TEXT NOT NULL DEFAULT '*',
+        shop_id TEXT NOT NULL DEFAULT '*',
         id_hash TEXT NOT NULL,
         id_type TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT '*',
         action TEXT NOT NULL DEFAULT 'CLEARED',
         cleared_report_count INTEGER NOT NULL DEFAULT 0,
         note TEXT DEFAULT NULL,
@@ -234,7 +256,7 @@ export async function ensureScamRiskTables(db: D1Database): Promise<void> {
         admin_name TEXT DEFAULT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-        UNIQUE(seller_id, id_hash, id_type)
+        PRIMARY KEY (shop_id, id_hash, source)
       );`,
       'CREATE INDEX IF NOT EXISTS idx_rao_hash_type ON risk_admin_overrides(id_hash, id_type, action);',
       `CREATE TABLE IF NOT EXISTS risk_review_queue (
@@ -294,6 +316,7 @@ export async function ensureScamRiskTables(db: D1Database): Promise<void> {
         last_cycle_date TEXT DEFAULT NULL,
         items_processed INTEGER NOT NULL DEFAULT 0,
         last_error TEXT DEFAULT NULL,
+        current_run_id TEXT DEFAULT NULL,
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
       );`,
       `CREATE TABLE IF NOT EXISTS bank_alias_map (
@@ -763,6 +786,8 @@ export async function assessShopRisk(params: {
   actorName?: string | null;
   nowIso?: string;
   holdShopIfBlocked?: boolean;
+  skipDecisionLog?: boolean;
+  skipQueueCreation?: boolean;
 }): Promise<ShopRiskAssessmentResult> {
   await ensureScamRiskTables(params.db);
   const cfg = await getScamRiskConfig(params.db);
@@ -843,7 +868,7 @@ export async function assessShopRisk(params: {
     }
 
     // Kiểm tra tín hiệu cộng đồng / nguồn chính thống chỉ trên định danh is_active = 1
-    const [reportsRes, overrideRow] = await Promise.all([
+    const [reportsRes, overridesRes] = await Promise.all([
       params.db
         .prepare('SELECT * FROM scam_identifier_reports WHERE id_hash = ? AND id_type = ?')
         .bind(idHash, idType)
@@ -851,22 +876,52 @@ export async function assessShopRisk(params: {
         .catch(() => ({ results: [] as any[] })),
       params.db
         .prepare(`
-          SELECT MAX(cleared_report_count) as max_cleared
+          SELECT shop_id, source, cleared_report_count
           FROM risk_admin_overrides
-          WHERE (seller_id = ? OR seller_id = '*') AND id_hash = ? AND id_type = ? AND action = 'CLEARED'
+          WHERE (shop_id = ? OR shop_id = '*') AND id_hash = ? AND id_type = ? AND action = 'CLEARED'
         `)
         .bind(params.sellerId, idHash, idType)
-        .first<{ max_cleared: number | null }>()
-        .catch(() => null),
+        .all<{ shop_id: string; source: string; cleared_report_count: number }>()
+        .catch(() => ({ results: [] as Array<{ shop_id: string; source: string; cleared_report_count: number }> })),
     ]);
 
-    const reports = reportsRes?.results || [];
-    if (reports.length === 0) continue;
+    const rawReports = reportsRes?.results || [];
+    if (rawReports.length === 0) continue;
+
+    const overrides = overridesRes?.results || [];
+    let wildcardClearedMax: number | null = null;
+    const clearedBySource = new Map<string, number>();
+    for (const ov of overrides) {
+      const ovSrc = String(ov.source || '*').trim().toUpperCase();
+      const cnt = Number(ov.cleared_report_count || 0);
+      if (ovSrc === '*') {
+        wildcardClearedMax = wildcardClearedMax === null ? cnt : Math.max(wildcardClearedMax, cnt);
+      } else {
+        const prev = clearedBySource.get(ovSrc);
+        clearedBySource.set(ovSrc, prev === undefined ? cnt : Math.max(prev, cnt));
+      }
+    }
+
+    // Lọc các nguồn chưa bị Admin CLEARED theo từng source riêng (hoặc wildcard '*')
+    const activeReportsForHash: any[] = [];
+    for (const rep of rawReports) {
+      const srcKey = String(rep.source || 'CSV_MANUAL').trim().toUpperCase();
+      const repCount = Math.max(1, Number(rep.report_count || 1));
+      const srcCleared = clearedBySource.get(srcKey);
+      if (srcCleared !== undefined && repCount <= srcCleared) {
+        continue;
+      }
+      activeReportsForHash.push(rep);
+    }
+    if (activeReportsForHash.length === 0) continue;
 
     let totalReportsForHash = 0;
     let latestReportedAt = '';
     let hasOfficialRow = false;
-    for (const rep of reports) {
+    const distinctSourceSet = new Set<string>();
+    for (const rep of activeReportsForHash) {
+      const srcKey = String(rep.source || 'CSV_MANUAL').trim().toUpperCase();
+      if (srcKey) distinctSourceSet.add(srcKey);
       totalReportsForHash += Math.max(1, Number(rep.report_count || 1));
       if (Number(rep.is_official || 0) === 1 || String(rep.severity || '').toUpperCase() === 'OFFICIAL') {
         hasOfficialRow = true;
@@ -876,29 +931,34 @@ export async function assessShopRisk(params: {
       }
     }
 
-    // Tôn trọng risk_admin_overrides: bỏ qua tín hiệu nếu report_count <= cleared_report_count
-    const clearedSnap = overrideRow?.max_cleared;
-    if (clearedSnap !== null && clearedSnap !== undefined && totalReportsForHash <= Number(clearedSnap)) {
+    // Tôn trọng wildcard risk_admin_overrides (shop_id, id_hash, '*'): bỏ qua nếu tổng report <= cleared_report_count
+    if (wildcardClearedMax !== null && totalReportsForHash <= wildcardClearedMax) {
       continue;
     }
 
     const effectiveReports =
-      clearedSnap !== null && clearedSnap !== undefined ? Math.max(1, totalReportsForHash - Number(clearedSnap)) : totalReportsForHash;
+      wildcardClearedMax !== null ? Math.max(1, totalReportsForHash - wildcardClearedMax) : totalReportsForHash;
 
     if (hasOfficialRow) {
       officialFlag = true;
     }
 
+    // Công thức §5 v1.4 (tổng hợp theo từng identifier id_hash):
+    // - Nhóm 1–2 báo cáo = 20 điểm; >= 3 báo cáo = 40 điểm
+    // - Xuất hiện trên >= 2 nguồn độc lập = +20 điểm (tối đa 60 điểm/identifier trước suy giảm)
+    const baseWeight =
+      effectiveReports >= 3 ? cfg.community_tier_3_plus_weight : cfg.community_tier_1_2_weight;
+    const multiSourceBonus = distinctSourceSet.size >= 2 ? cfg.community_multi_source_bonus : 0;
     const ageMonths = computeAgeMonths(latestReportedAt, nowMs);
     const decayMultiplier = computeDecayMultiplier(ageMonths, cfg);
-    const rawLinkScore = cfg.community_base_weight + Math.max(0, effectiveReports - 1) * cfg.community_per_report_weight;
-    const scoreContrib = Math.round(rawLinkScore * decayMultiplier);
+    const rawIdentifierScore = baseWeight + multiSourceBonus;
+    const scoreContrib = Math.round(rawIdentifierScore * decayMultiplier);
     communityScore += scoreContrib;
 
     matchedSignals.push({
       id_type: idType,
       masked_value: maskedValue,
-      source: reports.map((r: any) => r.source).join(','),
+      source: Array.from(distinctSourceSet).join(','),
       severity: hasOfficialRow ? 'OFFICIAL' : 'COMMUNITY',
       report_count: totalReportsForHash,
       decay_multiplier: decayMultiplier,
@@ -988,7 +1048,8 @@ export async function assessShopRisk(params: {
   }
 
   // Đẩy vào risk_review_queue khi rơi vào HIGH hoặc BLOCKED nếu chưa có hàng chờ PENDING
-  if (riskTier === 'HIGH' || riskTier === 'BLOCKED') {
+  // Quy tắc 2(c): Chống sinh queue item lặp khi vừa ADMIN_OVERRIDE hoặc snapshot tương đương đã được xử lý trước đó
+  if ((riskTier === 'HIGH' || riskTier === 'BLOCKED') && !params.skipQueueCreation && computedBy !== 'ADMIN_OVERRIDE') {
     const openQueue = await params.db
       .prepare("SELECT id FROM risk_review_queue WHERE seller_id = ? AND status = 'PENDING' LIMIT 1")
       .bind(params.sellerId)
@@ -998,42 +1059,75 @@ export async function assessShopRisk(params: {
     const firstLink = activeLinks[0] || null;
     const totalSnapReports = matchedSignals.reduce((acc, s) => acc + Number(s.report_count || 0), 0);
 
-    if (!openQueue) {
-      const qId = `rrq_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      await params.db
-        .prepare(`
-          INSERT INTO risk_review_queue (
-            id, seller_id, risk_tier, risk_score, hard_block_reason, trigger_source,
-            id_hash, id_type, report_count_snapshot, status, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
-        `)
-        .bind(
-          qId,
-          params.sellerId,
-          riskTier,
-          riskScore,
-          hardBlockReason,
-          computedBy,
-          firstLink?.id_hash || null,
-          firstLink?.id_type || null,
-          totalSnapReports,
-          nowIso,
-          nowIso
-        )
-        .run()
-        .catch(() => {});
-    } else {
+    if (openQueue) {
       await params.db
         .prepare('UPDATE risk_review_queue SET risk_tier = ?, risk_score = ?, hard_block_reason = ?, report_count_snapshot = ?, updated_at = ? WHERE id = ?')
         .bind(riskTier, riskScore, hardBlockReason, totalSnapReports, nowIso, openQueue.id)
         .run()
         .catch(() => {});
+    } else {
+      const latestQueue = await params.db
+        .prepare('SELECT id, status, risk_tier, hard_block_reason, report_count_snapshot FROM risk_review_queue WHERE seller_id = ? ORDER BY created_at DESC, updated_at DESC LIMIT 1')
+        .bind(params.sellerId)
+        .first<{ id: string; status: string; risk_tier: string; hard_block_reason: string | null; report_count_snapshot: number }>()
+        .catch(() => null);
+
+      const sameResolvedSnapshot =
+        latestQueue &&
+        latestQueue.status !== 'PENDING' &&
+        latestQueue.risk_tier === riskTier &&
+        String(latestQueue.hard_block_reason || '') === String(hardBlockReason || '') &&
+        totalSnapReports <= Number(latestQueue.report_count_snapshot || 0);
+
+      if (!sameResolvedSnapshot) {
+        const qId = `rrq_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        await params.db
+          .prepare(`
+            INSERT INTO risk_review_queue (
+              id, seller_id, risk_tier, risk_score, hard_block_reason, trigger_source,
+              id_hash, id_type, report_count_snapshot, status, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
+          `)
+          .bind(
+            qId,
+            params.sellerId,
+            riskTier,
+            riskScore,
+            hardBlockReason,
+            computedBy,
+            firstLink?.id_hash || null,
+            firstLink?.id_type || null,
+            totalSnapReports,
+            nowIso,
+            nowIso
+          )
+          .run()
+          .catch(() => {});
+      }
     }
+  } else if (riskTier === 'SAFE' || riskTier === 'CAUTION') {
+    // Nếu shop thoát khỏi HIGH/BLOCKED (vd: vừa được Unsuspend gỡ fraud_ban), tự động chốt queue PENDING INTERNAL_BAN_LINK cũ
+    await params.db
+      .prepare(`
+        UPDATE risk_review_queue
+        SET status = 'CLEARED',
+            risk_tier = ?,
+            risk_score = ?,
+            hard_block_reason = NULL,
+            reviewer_name = COALESCE(reviewer_name, ?),
+            review_note = COALESCE(review_note, 'Tự động gỡ hàng chờ sau khi cập nhật trạng thái an toàn'),
+            reviewed_at = COALESCE(reviewed_at, ?),
+            updated_at = ?
+        WHERE seller_id = ? AND status = 'PENDING'
+      `)
+      .bind(riskTier, riskScore, params.actorName || computedBy, nowIso, nowIso, params.sellerId)
+      .run()
+      .catch(() => {});
   }
 
   const prevTier = prevAssessment?.risk_tier || null;
   const prevScore = prevAssessment?.risk_score !== undefined ? Number(prevAssessment.risk_score) : null;
-  if (computedBy !== 'BACKFILL' || prevTier !== riskTier || prevScore !== riskScore) {
+  if (!params.skipDecisionLog && (computedBy !== 'BACKFILL' || prevTier !== riskTier || prevScore !== riskScore)) {
     await recordRiskDecisionLog(params.db, {
       sellerId: params.sellerId,
       actorId: params.actorId || null,
@@ -1064,6 +1158,64 @@ export async function assessShopRisk(params: {
     matched_signals: matchedSignals,
     computed_by: computedBy,
     held_pending: heldPending,
+  };
+}
+
+export async function reassessCrossLinkedShopsForSeller(params: {
+  db: D1Database;
+  sellerId: string;
+  computedBy: string;
+  actorId?: string | null;
+  actorName?: string | null;
+  nowIso?: string;
+}): Promise<{
+  primary: ShopRiskAssessmentResult;
+  cross_linked_count: number;
+  cross_linked_results: ShopRiskAssessmentResult[];
+}> {
+  const nowIso = params.nowIso || new Date().toISOString();
+  const primary = await assessShopRisk({
+    db: params.db,
+    sellerId: params.sellerId,
+    computedBy: params.computedBy,
+    actorId: params.actorId,
+    actorName: params.actorName,
+    nowIso,
+  });
+
+  // Quét toàn bộ shop liên kết chéo qua shop_identifier_links (cả is_active IN (0, 1))
+  const linkedRes = await params.db
+    .prepare(`
+      SELECT DISTINCT sil2.seller_id
+      FROM shop_identifier_links sil1
+      JOIN shop_identifier_links sil2
+        ON sil1.id_hash = sil2.id_hash AND sil1.id_type = sil2.id_type
+      JOIN sellers s2 ON sil2.seller_id = s2.id
+      WHERE sil1.seller_id = ? AND sil2.seller_id != ? AND s2.deleted_at IS NULL
+    `)
+    .bind(params.sellerId, params.sellerId)
+    .all<{ seller_id: string }>()
+    .catch(() => ({ results: [] as Array<{ seller_id: string }> }));
+
+  const crossResults: ShopRiskAssessmentResult[] = [];
+  for (const row of linkedRes?.results || []) {
+    if (!row?.seller_id) continue;
+    const assessed = await assessShopRisk({
+      db: params.db,
+      sellerId: row.seller_id,
+      computedBy: params.computedBy,
+      actorId: params.actorId,
+      actorName: params.actorName,
+      nowIso,
+      holdShopIfBlocked: true,
+    });
+    crossResults.push(assessed);
+  }
+
+  return {
+    primary,
+    cross_linked_count: crossResults.length,
+    cross_linked_results: crossResults,
   };
 }
 
@@ -1266,7 +1418,8 @@ export async function importScamCsvBatch(params: {
     }
 
     const idHash = await hashNormalizedIdentifier(norm.normalizedValue, pepperSalt);
-    const isOfficial = source === 'OFFICIAL' || source === 'OFFICIAL_SOURCE' || source === 'CHONGLUADAO_OFFICIAL' ? 1 : 0;
+    // Mục 6: Bỏ qua hoàn toàn cột is_official từ file CSV; chỉ cấp OFFICIAL theo allowlist nguồn chính thức đã kiểm duyệt (NCSC, VNEID)
+    const isOfficial = OFFICIAL_SCAM_SOURCE_ALLOWLIST.has(source) ? 1 : 0;
     const key = `${idHash}|${norm.idType}|${source}`;
     const existing = dedupedByKey.get(key);
     if (existing) {
@@ -1325,14 +1478,16 @@ export async function importScamCsvBatch(params: {
           .prepare(`
             INSERT INTO scam_identifier_reports (
               id, id_hash, id_type, source, raw_preview, bank_bin,
-              report_count, severity, is_official, hash_version, last_reported_at, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+              report_count, severity, is_official, hash_version, last_reported_at,
+              first_seen_at, status, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'REPORTED', ?, ?)
             ON CONFLICT(id_hash, id_type, source) DO UPDATE SET
               report_count = MAX(scam_identifier_reports.report_count, excluded.report_count),
-              severity = CASE WHEN excluded.is_official = 1 THEN 'OFFICIAL' ELSE scam_identifier_reports.severity END,
-              is_official = MAX(scam_identifier_reports.is_official, excluded.is_official),
+              severity = CASE WHEN excluded.is_official = 1 THEN 'OFFICIAL' ELSE 'COMMUNITY' END,
+              is_official = excluded.is_official,
               raw_preview = COALESCE(excluded.raw_preview, scam_identifier_reports.raw_preview),
               bank_bin = COALESCE(excluded.bank_bin, scam_identifier_reports.bank_bin),
+              first_seen_at = COALESCE(scam_identifier_reports.first_seen_at, excluded.first_seen_at),
               last_reported_at = CASE
                 WHEN excluded.last_reported_at > scam_identifier_reports.last_reported_at THEN excluded.last_reported_at
                 ELSE scam_identifier_reports.last_reported_at
@@ -1350,6 +1505,7 @@ export async function importScamCsvBatch(params: {
             r.severity,
             r.is_official,
             r.last_reported_at,
+            nowIso,
             nowIso,
             nowIso
           )
@@ -1428,7 +1584,7 @@ export async function lookupIdentifierRisk(params: {
       .bind(idHash, norm.idType)
       .all<any>(),
     params.db
-      .prepare('SELECT id, seller_id, action, cleared_report_count, note, admin_name, updated_at FROM risk_admin_overrides WHERE id_hash = ? AND id_type = ? ORDER BY updated_at DESC')
+      .prepare('SELECT shop_id, source, action, cleared_report_count, note, admin_name, updated_at FROM risk_admin_overrides WHERE id_hash = ? AND id_type = ? ORDER BY updated_at DESC')
       .bind(idHash, norm.idType)
       .all<any>(),
   ]);
@@ -1480,6 +1636,36 @@ export async function resolveReviewQueueItem(params: {
   const action = params.action;
   const noteClean = String(params.note || '').trim().slice(0, 300) || null;
 
+  const [sellerState, currentAssessment] = await Promise.all([
+    params.db
+      .prepare('SELECT id, status, fraud_banned FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1')
+      .bind(qItem.seller_id)
+      .first<{ id: string; status: string; fraud_banned: number }>()
+      .catch(() => null),
+    params.db
+      .prepare('SELECT risk_tier, risk_score, internal_ban_flag, hard_block_reason FROM shop_risk_assessments WHERE seller_id = ? LIMIT 1')
+      .bind(qItem.seller_id)
+      .first<{ risk_tier: string; risk_score: number; internal_ban_flag: number; hard_block_reason: string | null }>()
+      .catch(() => null),
+  ]);
+
+  // Mục 2(a): Khóa CLEARED trên Backend (HTTP 409) nếu shop đang mang lệnh cấm fraud_ban hoặc INTERNAL_BAN_LINK
+  if (action === 'CLEARED') {
+    const hasInternalBan =
+      Number(sellerState?.fraud_banned || 0) === 1 ||
+      Number(currentAssessment?.internal_ban_flag || 0) === 1 ||
+      String(currentAssessment?.hard_block_reason || '').includes('INTERNAL_BAN_LINK') ||
+      String(qItem.hard_block_reason || '').includes('INTERNAL_BAN_LINK');
+
+    if (hasInternalBan) {
+      throw new ScamRiskConfigError(
+        'Gian hàng đang bị khóa/liên kết cờ INTERNAL_BAN_LINK — cần gỡ lệnh cấm (fraud_ban) trước khi xóa cờ.',
+        409,
+        'CANNOT_CLEAR_INTERNAL_BAN_LINK'
+      );
+    }
+  }
+
   await params.db
     .prepare(`
       UPDATE risk_review_queue
@@ -1490,7 +1676,6 @@ export async function resolveReviewQueueItem(params: {
     .run();
 
   if (action === 'CLEARED') {
-    // Ghi nhận CLEARED cho mọi định danh đang active có báo cáo của shop (và target id_hash nếu có)
     const activeLinks = await params.db
       .prepare('SELECT DISTINCT id_hash, id_type FROM shop_identifier_links WHERE seller_id = ? AND is_active = 1')
       .bind(qItem.seller_id)
@@ -1513,13 +1698,12 @@ export async function resolveReviewQueueItem(params: {
         .catch(() => ({ total_reports: 0 }));
 
       const clearedCount = Math.max(Number(repSum?.total_reports || 0), Number(qItem.report_count_snapshot || 0));
-      const ovId = `rao_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       await params.db
         .prepare(`
           INSERT INTO risk_admin_overrides (
-            id, seller_id, id_hash, id_type, action, cleared_report_count, note, admin_id, admin_name, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, 'CLEARED', ?, ?, ?, ?, ?, ?)
-          ON CONFLICT(seller_id, id_hash, id_type) DO UPDATE SET
+            shop_id, id_hash, id_type, source, action, cleared_report_count, note, admin_id, admin_name, created_at, updated_at
+          ) VALUES (?, ?, ?, '*', 'CLEARED', ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(shop_id, id_hash, source) DO UPDATE SET
             action = 'CLEARED',
             cleared_report_count = MAX(risk_admin_overrides.cleared_report_count, excluded.cleared_report_count),
             note = COALESCE(excluded.note, risk_admin_overrides.note),
@@ -1528,7 +1712,6 @@ export async function resolveReviewQueueItem(params: {
             updated_at = excluded.updated_at
         `)
         .bind(
-          ovId,
           qItem.seller_id,
           target.id_hash,
           target.id_type,
@@ -1541,59 +1724,73 @@ export async function resolveReviewQueueItem(params: {
         )
         .run();
     }
-
-    await recordRiskDecisionLog(params.db, {
-      sellerId: qItem.seller_id,
-      actorId: params.adminId,
-      actorName: params.adminName,
-      eventType: 'ADMIN_CLEARED',
-      previousTier: qItem.risk_tier,
-      newTier: 'SAFE',
-      details: { queue_id: qItem.id, note: noteClean, cleared_identifiers: targets.size },
-    });
   } else if (action === 'BLOCKED') {
     await params.db
       .prepare("UPDATE sellers SET status = 'SUSPENDED', fraud_banned = 1, reject_reason = COALESCE(?, reject_reason, 'Khóa vĩnh viễn vì lừa đảo'), updated_at = ? WHERE id = ?")
       .bind(noteClean || 'Khóa vĩnh viễn do vi phạm rủi ro lừa đảo', nowIso, qItem.seller_id)
       .run();
-
-    await recordRiskDecisionLog(params.db, {
-      sellerId: qItem.seller_id,
-      actorId: params.adminId,
-      actorName: params.adminName,
-      eventType: 'INTERNAL_BAN_TRIGGERED',
-      previousTier: qItem.risk_tier,
-      newTier: 'BLOCKED',
-      hardBlockReason: 'INTERNAL_BAN_LINK',
-      details: { queue_id: qItem.id, note: noteClean },
-    });
-  } else {
-    await recordRiskDecisionLog(params.db, {
-      sellerId: qItem.seller_id,
-      actorId: params.adminId,
-      actorName: params.adminName,
-      eventType: 'ADMIN_CONFIRMED',
-      previousTier: qItem.risk_tier,
-      newTier: qItem.risk_tier,
-      details: { queue_id: qItem.id, note: noteClean },
-    });
   }
+
+  // Mục 2(b) & 2(c): Tính điểm thực tế TRƯỚC, KHÔNG tạo queue lặp, và ghi log đúng tier/score thực tế SAU xử lý!
+  const cross =
+    action === 'BLOCKED'
+      ? await reassessCrossLinkedShopsForSeller({
+          db: params.db,
+          sellerId: qItem.seller_id,
+          computedBy: 'ADMIN_OVERRIDE',
+          actorId: params.adminId,
+          actorName: params.adminName,
+          nowIso,
+        })
+      : {
+          primary: await assessShopRisk({
+            db: params.db,
+            sellerId: qItem.seller_id,
+            computedBy: 'ADMIN_OVERRIDE',
+            actorId: params.adminId,
+            actorName: params.adminName,
+            nowIso,
+            skipDecisionLog: true,
+            skipQueueCreation: true,
+          }),
+          cross_linked_count: 0,
+          cross_linked_results: [],
+        };
+
+  const assessment = cross.primary;
+  const eventType =
+    action === 'CLEARED' ? 'ADMIN_CLEARED' : action === 'BLOCKED' ? 'INTERNAL_BAN_TRIGGERED' : 'ADMIN_CONFIRMED';
+
+  await recordRiskDecisionLog(params.db, {
+    sellerId: qItem.seller_id,
+    actorId: params.adminId,
+    actorName: params.adminName,
+    eventType,
+    previousTier: currentAssessment?.risk_tier || qItem.risk_tier,
+    newTier: assessment.risk_tier,
+    previousScore:
+      currentAssessment?.risk_score !== undefined ? Number(currentAssessment.risk_score) : Number(qItem.risk_score || 0),
+    newScore: assessment.risk_score,
+    hardBlockReason: assessment.hard_block_reason,
+    details: {
+      queue_id: qItem.id,
+      action,
+      note: noteClean,
+      cross_linked_reassessed: cross.cross_linked_count,
+    },
+  });
 
   await logAdminAudit(params.db, {
     actorName: params.adminName || 'Admin',
     action: `SCAM_RISK_QUEUE_${action}`,
     targetId: qItem.seller_id,
-    details: { queue_id: qItem.id, note: noteClean },
+    details: {
+      queue_id: qItem.id,
+      note: noteClean,
+      actual_tier: assessment.risk_tier,
+      actual_score: assessment.risk_score,
+    },
   }).catch(() => {});
-
-  const assessment = await assessShopRisk({
-    db: params.db,
-    sellerId: qItem.seller_id,
-    computedBy: 'ADMIN_OVERRIDE',
-    actorId: params.adminId,
-    actorName: params.adminName,
-    nowIso,
-  });
 
   const updatedQueue = await params.db.prepare('SELECT * FROM risk_review_queue WHERE id = ? LIMIT 1').bind(qItem.id).first<any>();
   return { queue: updatedQueue || qItem, assessment };

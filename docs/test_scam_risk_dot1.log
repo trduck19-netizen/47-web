@@ -2,29 +2,13 @@
 > universal-commerce-platform@1.0.0 test:scam-risk
 > tsx scripts/tests/test_scam_risk_dot1.ts
 
-✅ [PASS 1] 1. PEPPER_SALT fail-closed validation & non-blocking register hook skip
-✅ [PASS 2] 2. bank_alias_map seeded cleanly with >= 300 VietQR/NAPAS aliases
-✅ [PASS 3] 3. Identifier normalizers (BANK BIN, PHONE +84/0, FB tracking strip, TIKTOK, DOMAIN, EMAIL)
-✅ [PASS 4] 4. SHA-256 + PEPPER_SALT determinism & isolation across different salts
-✅ [PASS 5] 5. Time decay curve (12m -> 50%, 24m -> 0%)
-✅ [PASS 6] 6. CSV batch import stats, masked preview, and zero raw STK retention
-✅ [PASS 7] 7. Risk scoring cap at 99 (no false BLOCKED without hard flag) + OFFICIAL_SOURCE BLOCKED + HOLD
-✅ [PASS 8] 8. CRITICAL: INTERNAL_BAN_LINK catches is_active=0 historical STK while community reports obey is_active=1
-✅ [PASS 9] 9. Admin override CLEARED snapshot suppresses existing reports until new reports exceed snapshot
-✅ [PASS 10] 10. Batched cursor backfill reconciles 100% of active shops + Cron IDLE guard early exit
-[Migration 0044 schema fixes error] Error: no such column: order_id
-    at Object.run (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_scam_risk_dot1.ts:98:27)
-    at <anonymous> (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:2948:12)
-    at async ensureSchemaUpgrades (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:5092:27)
-    at async setSettingD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:5921:5)
-    at async saveScamRiskConfig (C:\4 Antigravity all\47 web da nganh\functions\services\scam_risk_service.ts:154:3)
-    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_scam_risk_dot1.ts:501:19)
-    at async check (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_scam_risk_dot1.ts:151:5)
-    at async runTests (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_scam_risk_dot1.ts:500:3) {
-  code: 'ERR_SQLITE_ERROR',
-  errcode: 1,
-  errstr: 'SQL logic error'
-}
-✅ [PASS 11] 11. Config thresholds update + Rules 8/9/10/12 structural compliance
+✅ [PASS 1] 1. Migration 0070 schema + PEPPER_SALT fail-closed + non-blocking skip
+✅ [PASS 2] 2. bank_alias_map >= 300 aliases & normalizers + hash determinism
+✅ [PASS 3] 3. Mandatory §5 v1.4 Formula 4 Cases (20 SAFE, 40 CAUTION, 60 CAUTION, 40 CAUTION)
+✅ [PASS 4] 4. CSV Official Allowlist (NCSC/VNEID ONLY; ignores CSV is_official column) + Decay + Cap 99
+✅ [PASS 5] 5. Mục 2 & 3: INTERNAL_BAN_LINK + CLEARED HTTP 409 Lock + No Loop + 2-Way Unsuspend Cross-Reassess
+✅ [PASS 6] 6. Mục 2(b)&(c): CLEARED on HIGH community shop updates log accurately + zero loop queue
+[Migration 0044] Rebuild seller_disputes thành công: 3 -> 3 dòng.
+✅ [PASS 7] 7. Config v2 D1 migration safety, Cron IDLE guard & Rules 8/9/10/12 structural check
 
-🎉 ALL 11/11 SCAM RISK DOT 1 UNIT & INTEGRATION CHECKS PASSED!
+🎉 ALL 7/7 SCAM RISK DOT 1 (v1.4 AUDIT FIXES) CHECKS PASSED!

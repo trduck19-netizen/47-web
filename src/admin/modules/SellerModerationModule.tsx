@@ -160,6 +160,12 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const [aiModLogs, setAiModLogs] = useState<any[]>([]);
   const [aiModLogsTotal, setAiModLogsTotal] = useState<number>(0);
 
+  // Suspend / Unsuspend In-App Modal State (replaces native confirm() + separates /suspend vs /unsuspend endpoints)
+  const [pendingSuspendTarget, setPendingSuspendTarget] = useState<{ seller: any; isSuspending: boolean } | null>(null);
+  const [suspendFraudBan, setSuspendFraudBan] = useState<boolean>(true);
+  const [suspendReason, setSuspendReason] = useState<string>('');
+  const [submittingSuspend, setSubmittingSuspend] = useState<boolean>(false);
+
   const isoToDatetimeLocal = (isoStr: string): string => {
     if (!isoStr) return '';
     const d = new Date(isoStr);
@@ -569,25 +575,47 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     }
   };
 
-  const handleToggleSuspendSeller = async (id: string, currentStatus: string) => {
-    const isSuspending = currentStatus !== 'SUSPENDED';
-    const action = isSuspending ? 'Tạm khóa' : 'Mở khóa';
-    if (!confirm(`Bạn có chắc chắn muốn ${action} gian hàng này không?`)) return;
+  const handleToggleSuspendSeller = (sellerObjOrId: any, currentStatus?: string) => {
+    const sellerObj =
+      typeof sellerObjOrId === 'object' && sellerObjOrId !== null
+        ? sellerObjOrId
+        : sellers.find((row) => row.id === sellerObjOrId) || { id: sellerObjOrId, name: sellerObjOrId, status: currentStatus };
+    const statusVal = String(sellerObj.status || currentStatus || '');
+    const isSuspending = statusVal !== 'SUSPENDED';
+    setSuspendFraudBan(isSuspending ? true : false);
+    setSuspendReason('');
+    setPendingSuspendTarget({ seller: sellerObj, isSuspending });
+  };
+
+  const executeSuspendOrUnsuspend = async () => {
+    if (!pendingSuspendTarget || submittingSuspend) return;
+    const { seller, isSuspending } = pendingSuspendTarget;
+    setSubmittingSuspend(true);
     try {
-      const res = await fetch(`/api/admin/sellers/${id}/suspend`, {
+      const endpoint = isSuspending
+        ? `/api/admin/sellers/${seller.id}/suspend`
+        : `/api/admin/sellers/${seller.id}/unsuspend`;
+      const payload = isSuspending
+        ? { fraud_ban: suspendFraudBan, reason: suspendReason.trim() || undefined }
+        : { clear_fraud_ban: true, reason: suspendReason.trim() || undefined };
+
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: getAdminHeaders(),
-        body: JSON.stringify({ suspend: isSuspending }),
+        body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (data.success) {
-        showToast('Thành công', data.message, 'success');
-        fetchSellers();
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.success) {
+        showToast(isEn ? 'Success' : 'Thành công', data.message, 'success');
+        setPendingSuspendTarget(null);
+        await fetchSellers();
       } else {
-        showToast('Lỗi', data.error || 'Thao tác thất bại', 'error');
+        showToast(isEn ? 'Error' : 'Lỗi', data?.error || (isEn ? 'Action failed' : 'Thao tác thất bại'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(isEn ? 'Error' : 'Lỗi', isEn ? 'Cannot connect to server' : 'Không thể kết nối đến máy chủ', 'error');
+    } finally {
+      setSubmittingSuspend(false);
     }
   };
 
@@ -1191,7 +1219,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                                 {isEn ? 'Promote to ACTIVE' : 'Lên ACTIVE'}
                               </button>
                               <button
-                                onClick={() => handleToggleSuspendSeller(s.id, s.status)}
+                                type="button"
+                                onClick={() => handleToggleSuspendSeller(s, s.status)}
                                 className="px-2 py-1 rounded-lg border border-destructive/30 text-destructive font-bold hover:bg-destructive/10 cursor-pointer"
                               >
                                 {isEn ? 'Suspend' : 'Tạm khóa'}
@@ -1200,7 +1229,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                           )}
                           {s.status === 'ACTIVE' && (
                             <button
-                              onClick={() => handleToggleSuspendSeller(s.id, s.status)}
+                              type="button"
+                              onClick={() => handleToggleSuspendSeller(s, s.status)}
                               className="px-2 py-1 rounded-lg border border-destructive/30 text-destructive font-bold hover:bg-destructive/10 cursor-pointer"
                             >
                               {isEn ? 'Suspend' : 'Tạm khóa'}
@@ -1208,7 +1238,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                           )}
                           {s.status === 'SUSPENDED' && (
                             <button
-                              onClick={() => handleToggleSuspendSeller(s.id, s.status)}
+                              type="button"
+                              onClick={() => handleToggleSuspendSeller(s, s.status)}
                               className="px-2 py-1 rounded-lg border border-emerald-500/30 text-emerald-500 font-bold hover:bg-emerald-500/10 cursor-pointer"
                             >
                               {isEn ? 'Unsuspend' : 'Mở khóa'}
@@ -3316,6 +3347,104 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           />
         )}
       </Suspense>
+
+      {pendingSuspendTarget && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-card border border-border rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {pendingSuspendTarget.isSuspending ? (
+                  <Lock className="w-5 h-5 text-destructive shrink-0" />
+                ) : (
+                  <Unlock className="w-5 h-5 text-emerald-500 shrink-0" />
+                )}
+                <h3 className="text-sm font-bold text-foreground">
+                  {pendingSuspendTarget.isSuspending
+                    ? isEn
+                      ? `Suspend Shop "${pendingSuspendTarget.seller.name}"`
+                      : `Tạm Khóa Gian Hàng "${pendingSuspendTarget.seller.name}"`
+                    : isEn
+                    ? `Unsuspend Shop "${pendingSuspendTarget.seller.name}"`
+                    : `Mở Khóa Gian Hàng "${pendingSuspendTarget.seller.name}"`}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingSuspendTarget(null)}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {pendingSuspendTarget.isSuspending ? (
+              <div className="space-y-3 text-xs">
+                <label className="flex items-start gap-2.5 p-3 rounded-xl bg-destructive/10 border border-destructive/25 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={suspendFraudBan}
+                    onChange={(e) => setSuspendFraudBan(e.target.checked)}
+                    className="mt-0.5 rounded accent-destructive"
+                  />
+                  <span className="text-foreground leading-relaxed">
+                    {isEn
+                      ? 'Mark as permanent fraud ban (fraud_ban = 1) and flag cross-linked shops via INTERNAL_BAN_LINK.'
+                      : 'Khóa do vi phạm / lừa đảo (fraud_ban = 1) và bật cảnh báo chéo INTERNAL_BAN_LINK cho toàn bộ shop trùng định danh.'}
+                  </span>
+                </label>
+                <div>
+                  <label className="block font-semibold text-muted-foreground mb-1">
+                    {isEn ? 'Reason (optional)' : 'Lý do (tùy chọn)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={suspendReason}
+                    onChange={(e) => setSuspendReason(e.target.value)}
+                    placeholder={isEn ? 'Enter moderation reason...' : 'Nhập lý do khóa gian hàng...'}
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-background text-xs text-foreground"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="text-xs text-muted-foreground bg-emerald-500/10 border border-emerald-500/25 rounded-xl p-3">
+                {isEn
+                  ? 'Unsuspending restores the shop to TRIAL, clears fraud_ban = 0, and automatically recalculates scam risk across all cross-linked shops.'
+                  : 'Mở khóa sẽ khôi phục gian hàng về TRIAL, gỡ lệnh cấm fraud_ban = 0, và tự động tính lại điểm rủi ro cho toàn bộ shop liên kết chéo.'}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={submittingSuspend}
+                onClick={() => setPendingSuspendTarget(null)}
+                className="px-4 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted"
+              >
+                {isEn ? 'Cancel' : 'Hủy'}
+              </button>
+              <button
+                type="button"
+                disabled={submittingSuspend}
+                onClick={() => void executeSuspendOrUnsuspend()}
+                className={`px-4 py-2 rounded-xl text-xs font-bold text-white inline-flex items-center gap-1.5 disabled:opacity-50 ${
+                  pendingSuspendTarget.isSuspending
+                    ? 'bg-destructive hover:opacity-90'
+                    : 'bg-emerald-600 hover:bg-emerald-500'
+                }`}
+              >
+                {submittingSuspend && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {pendingSuspendTarget.isSuspending
+                  ? isEn
+                    ? 'Confirm Suspend'
+                    : 'Xác Nhận Khóa'
+                  : isEn
+                  ? 'Confirm Unsuspend'
+                  : 'Xác Nhận Mở Khóa'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

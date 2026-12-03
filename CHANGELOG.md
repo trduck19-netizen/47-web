@@ -7,6 +7,18 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-12-03]
 
+### 530. Vá Đợt 1 — Chuẩn Hóa Trọng Số §5 v1.4 (`20/40/+20`), Khóa `CLEARED` `HTTP 409` Cho `INTERNAL_BAN_LINK`, Sửa Nút `Suspend`/`Unsuspend` + Tính Điểm Liên Kết Chéo, Cứng Hóa CSV Allowlist (`NCSC`/`VNEID`) & Migration `0070` Chuẩn Bị Đợt 2 (03/12/2026)
+- **Nguyên nhân gốc rễ (từ kiểm chứng Koda sau bản `b09f8de`)**:
+  1. `assessShopRisk` trước đó cộng `25 + 12*(n-1)` theo từng báo cáo thay vì gom theo từng identifier `id_hash` chuẩn §5 v1.4 (`1–2` = 20đ, `>= 3` = 40đ, `>= 2` nguồn độc lập +20đ, tối đa 60đ/identifier, trần 99).
+  2. `resolveReviewQueueItem` ghi sẵn `newTier: 'SAFE'` trước khi `assessShopRisk` chạy lại và không chặn `CLEARED` khi shop còn `INTERNAL_BAN_LINK`/`fraud_ban`, đồng thời `assessShopRisk` sinh queue `PENDING` mới lặp vô tận.
+  3. `SellerModerationModule.tsx` dùng `if (!confirm(...))` (bị popup blocker/automation hủy im lặng) VÀ gọi nhầm `/api/admin/sellers/:id/suspend` cho cả nút `Unsuspend`; backend `suspend.ts`/`unsuspend.ts` chưa nối mạch tính lại điểm các shop liên kết chéo qua `shop_identifier_links`.
+  4. `importScamCsvBatch` từng coi `'OFFICIAL'` / `'OFFICIAL_SOURCE'` là chính thức mà chưa siết allowlist `NCSC`/`VNEID`; harness test thiếu đủ cột `seller_disputes` làm log xuất hiện lỗi giả Migration `0044`.
+- **Giải pháp áp dụng (Solution)**:
+  1. *Công thức §5 v1.4 & D1 Migration `0070`*: Chuyển `scam_risk_service.ts` + `ScamRiskModule.tsx` + `vi.json`/`en.json` sang `community_tier_1_2_weight = 20`, `community_tier_3_plus_weight = 40`, `community_multi_source_bonus = 20` (`schema_formula_version: 2` chặn config cũ trong D1 đè defaults mới). Áp dụng [`functions/migrations/0070_scam_risk_dot2_prep.sql`](functions/migrations/0070_scam_risk_dot2_prep.sql) (`70/70` verified) bổ sung cột chuẩn bị Đợt 2 và tái tạo sạch `risk_admin_overrides` với `PRIMARY KEY (shop_id, id_hash, source)`.
+  2. *Khóa `CLEARED` & Chống lặp Queue*: Chặn `CLEARED` bằng `HTTP 409` (`CANNOT_CLEAR_INTERNAL_BAN_LINK`) và vô hiệu hóa nút trên UI kèm gợi ý song ngữ khi còn `fraud_ban` / `INTERNAL_BAN_LINK`; ghi log `ADMIN_CLEARED` SAU `assessShopRisk` với đúng tier/score thực tế; chặn tạo queue `PENDING` lặp cho cùng snapshot đã xử lý.
+  3. *Sửa `Suspend`/`Unsuspend` & Tính Điểm Chéo*: Thay `window.confirm` trong [`SellerModerationModule.tsx`](src/admin/modules/SellerModerationModule.tsx) bằng Modal React xác nhận `fraud_ban`, gọi đúng `POST /api/admin/sellers/:id/unsuspend`, và gắn `reassessCrossLinkedShopsForSeller` vào cả [`suspend.ts`](functions/api/admin/sellers/[id]/suspend.ts) lẫn [`unsuspend.ts`](functions/api/admin/sellers/[id]/unsuspend.ts).
+  4. *Cứng hóa CSV & Test*: Allowlist `NCSC`/`VNEID` (bỏ qua hoàn toàn cột `is_official` trong CSV); bổ sung đủ 4 ca §5 v1.4 và dọn sạch harness `seller_disputes` trong [`test_scam_risk_dot1.ts`](scripts/tests/test_scam_risk_dot1.ts).
+
 ### 529. Triển Khai Đợt 1 — Hệ Thống Cảnh Báo Lừa Đảo Khi Mua Hàng (Migration `0069_scam_risk_v1`, Chuẩn Hóa & Băm `PEPPER_SALT`, Chấm Điểm Rủi Ro & Admin `ScamRiskModule`) (03/12/2026)
 - **Mục tiêu & Phạm vi (Đợt 1 ONLY — Chưa triển khai banner mua hàng Đợt 2–3 & Cloudflare Queues)**:
   1. Dựng hoàn chỉnh 9 bảng/cột CSDL cho hệ thống cảnh báo lừa đảo trên Cloudflare D1 mà không lưu STK/SĐT thô hay `evidence_url` cộng đồng.
