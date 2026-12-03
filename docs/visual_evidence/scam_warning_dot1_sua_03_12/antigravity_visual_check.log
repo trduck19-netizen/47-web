@@ -1,0 +1,28 @@
+# Antigravity Visual & Layout Trace Log — Bản Sửa Đợt 1 Cảnh Báo Lừa Đảo (03/12/2026)
+- Environment: https://admin-universal-mall.pages.dev (X-Build-Id: 4240b8b)
+- Viewport: 1366x768 (Desktop Chromium, sidebar width 256px)
+- Ephemeral Admin Account (deleted cleanly in Rule 7 cleanup): TEST-admin-fix-0312 (test_admin_fix_0312@example.com, SUPER_ADMIN)
+
+## Step-by-Step Browser Trace (1366x768)
+1. Marketplace Suspend (#marketplace, VI):
+   - Clicked "Tạm khóa" on TEST-Shop-BanSrc-Fix (TRIAL) -> In-app React confirmation modal opened cleanly (nativeDialogOpened: false, zero window.confirm).
+   - Kept fraud_ban=true checked, clicked "Xác Nhận Khóa" -> POST /api/admin/sellers/TEST-sel-bansrc-fix/suspend -> HTTP 200.
+   - Toast: "Đã khóa vĩnh viễn gian hàng \"TEST-Shop-BanSrc-Fix\" (fraud_banned=1) và tính lại 1 shop liên kết." | Row updated to SUSPENDED.
+   - Layout width: body=1269.6px <= 1366px, table=964px inside main=1013.6px (0px overflow).
+2. Scam Risk Clear Lock & §5 v1.4 Check (#scam-risk, VI):
+   - Tier breakdown: SAFE: 14, CAUTION: 1 (TEST-Shop-Case2-Fix score 60/99), HIGH: 0, BLOCKED: 2 (TEST-Shop-BanSrc-Fix & cross-linked TEST-Shop-Cross-Fix via INTERNAL_BAN_LINK).
+   - Queue table (width 930.4px): both "Gỡ Cảnh Báo" buttons disabled=true with hint & title "Cần gỡ lệnh cấm (fraud_ban) trước khi xóa cờ".
+   - Direct Edge API check POST /api/admin/scam-risk/queue (CLEARED on TEST-Shop-Cross-Fix): HTTP 409 Conflict (CANNOT_CLEAR_INTERNAL_BAN_LINK).
+3. Marketplace Unsuspend (#marketplace, VI):
+   - Clicked "Mở khóa" on TEST-Shop-BanSrc-Fix (SUSPENDED) -> In-app React Unsuspend modal opened cleanly -> Clicked "Xác Nhận Mở Khóa" -> POST /api/admin/sellers/TEST-sel-bansrc-fix/unsuspend -> HTTP 200.
+   - Toast: "Đã mở khóa gian hàng \"TEST-Shop-BanSrc-Fix\" (gỡ fraud_ban) và tính lại điểm cho 1 shop liên kết." | Row returned to TRIAL.
+4. Scam Risk Auto-Recovery & EN Config Check (#scam-risk, VI -> EN):
+   - BLOCKED dropped from 2 -> 0; PENDING queue dropped from 2 -> 0; TEST-Shop-BanSrc-Fix and TEST-Shop-Cross-Fix automatically recovered to SAFE (0/99, computed_by=ADMIN_UNSUSPEND, queue=CLEARED).
+   - Opened "Ngưỡng & Trọng Số" / "Thresholds & Weights": inputs verified as 20 (1–2 reports), 40 (>= 3 reports), 20 (>= 2 sources bonus).
+   - Switched to EN (/en/admin#/scam-risk): html=1269.6px <= 1366px, main.x=256 (0px horizontal shift on mouse.wheel(500, 0)), 0 HTTP 500s, 0 admin-origin console errors.
+
+## Evidence Screenshots (WebP <= 350 KB)
+- docs/visual_evidence/scam_warning_dot1_sua_03_12/01_marketplace_suspend_modal_result_1366x768.webp (59.6 KB)
+- docs/visual_evidence/scam_warning_dot1_sua_03_12/02_scam_risk_clear_locked_v14_1366x768.webp (58.6 KB)
+- docs/visual_evidence/scam_warning_dot1_sua_03_12/03_marketplace_unsuspend_success_1366x768.webp (58.3 KB)
+- docs/visual_evidence/scam_warning_dot1_sua_03_12/04_scam_risk_unbanned_en_1366x768.webp (44.1 KB)
