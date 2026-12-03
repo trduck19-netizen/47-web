@@ -1,0 +1,4 @@
+PASS: successful file import may include progress before JSON
+PASS: failed file import still stops the deployment
+PASS: schema queries still require valid JSON
+exit=0

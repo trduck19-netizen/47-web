@@ -7,6 +7,10 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-12-04]
 
+### Khôi phục bước xác minh D1 khi triển khai
+
+- Wrangler có thể in tiến độ trước JSON khi nhận tệp SQL. Trình triển khai kiểm tra mã thoát của lần chạy tệp và tiếp tục đối chiếu schema bằng truy vấn riêng.
+
 ### Sửa xác nhận thanh toán SePay và trạng thái kiểm tra rủi ro
 
 - **Nguyên nhân:** Khi giao mã tự động thất bại, đơn SePay vẫn ở trạng thái chờ thanh toán. Giao dịch trùng có thể cùng vượt qua bước đọc trạng thái trước khi thống kê được cập nhật. Giao diện mua hàng bỏ chặn khi yêu cầu kiểm tra rủi ro thất bại.

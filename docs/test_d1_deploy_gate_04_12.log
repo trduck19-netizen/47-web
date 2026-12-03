@@ -1,0 +1,25 @@
+2026-12-03T18:13:22.9020221Z npm run test:e2e-wrangler-trust
+
+> universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
+> node scripts/tests/e2e_wrangler_trust_visual.mjs
+
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-03T18:13:23.457Z Base=http://127.0.0.1:8794
+PASS | initialized_isolated_local_d1_pre_0063
+PASS | proactive_d1_migration_0063_applied_and_verified
+PASS | wrangler_pages_dev_ready
+PASS | register_3_test_accounts
+PASS | seller_created_at_75
+PASS | ssr_storefront_vi_en_200
+PASS | chat_conv_opened
+PASS | first_block_drops_70_to_67_standard
+PASS | reblock_loop_preserves_67_no_double_penalty
+PASS | sepay_lock_idempotent_flags
+PASS | sepay_lock_2x_penalizes_once_75_to_60
+PASS | admin_trust_adjust_rejects_delta_60
+PASS | admin_config_saves_custom_trust_thresholds
+PASS | holiday_theme_defaults_off_until_seller_opts_in
+PASS | holiday_theme_activates_after_seller_opt_in
+PASS | admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in
+PASS | admin_scheduled_window_re_enables_seller_holiday_automatically
+SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
+exit=0

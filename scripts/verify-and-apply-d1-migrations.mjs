@@ -40,6 +40,9 @@ function executeD1Batch({ sql, filePath }) {
   if (res.status !== 0) {
     throw new Error(`D1 execute failed: ${res.stderr || res.stdout}`);
   }
+  // File imports can emit progress lines even with --json. The caller verifies the schema separately.
+  if (filePath) return;
+
   const stdout = String(res.stdout || '').trim();
   const parsed = JSON.parse(stdout);
   return Array.isArray(parsed) ? parsed : [parsed];

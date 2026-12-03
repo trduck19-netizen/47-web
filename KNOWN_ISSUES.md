@@ -10,6 +10,10 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### Tiến độ nhập tệp D1 xuất hiện trong đầu ra Wrangler
+
+- Wrangler có thể in dòng tiến độ ngay cả khi bật `--json` cho `d1 execute --file`. Giữ kiểm tra mã thoát cho lệnh nhập tệp và đọc JSON ở truy vấn kiểm tra schema riêng.
+
 ### Direct SePay: đã thanh toán nhưng chờ giao mã và thông báo gửi đồng thời (04/12/2026)
 
 - Khi nhận đủ tiền, trạng thái thanh toán và trạng thái giao mã phải được theo dõi riêng. Đơn chờ giao mã giữ kho đã đặt trước, không được hết hạn hay xác nhận hoàn tất.
