@@ -8721,6 +8721,8 @@ export async function checkAndExpireSellerOrdersD1(
     LEFT JOIN seller_products sp ON sp.id = so.product_id
     LEFT JOIN sellers s ON s.id = so.seller_id
     WHERE so.status = 'PENDING_PAYMENT'
+      AND NOT (COALESCE(so.pending_manual_code, 0) = 1
+        AND so.payment_channel IS 'DIRECT_SEPAY' AND so.sepay_transaction_id IS NOT NULL)
       AND (datetime(so.expires_at) <= datetime('now') OR so.expires_at <= ?)
   `;
   const binds: any[] = [nowIso];
@@ -8738,6 +8740,11 @@ export async function checkAndExpireSellerOrdersD1(
         UPDATE seller_parent_orders
         SET status = 'EXPIRED', updated_at = datetime('now')
         WHERE (id = ? OR parent_order_code = ?) AND status = 'PENDING_PAYMENT' AND (datetime(expires_at) <= datetime('now') OR expires_at <= ?)
+          AND NOT EXISTS (
+            SELECT 1 FROM seller_orders
+            WHERE parent_order_id = seller_parent_orders.id AND COALESCE(pending_manual_code, 0) = 1
+              AND payment_channel = 'DIRECT_SEPAY' AND sepay_transaction_id IS NOT NULL
+          )
       `).bind(targetOrderId, targetOrderId, nowIso).run().catch(() => {});
     }
     return 0;
@@ -8754,6 +8761,8 @@ export async function checkAndExpireSellerOrdersD1(
         UPDATE seller_orders
         SET status = 'EXPIRED', updated_at = datetime('now')
         WHERE id = ? AND status = 'PENDING_PAYMENT'
+          AND NOT (COALESCE(pending_manual_code, 0) = 1
+            AND payment_channel IS 'DIRECT_SEPAY' AND sepay_transaction_id IS NOT NULL)
       `).bind(oId);
 
       // 2. Trả mã RESERVED về lại IN_STOCK
@@ -8761,6 +8770,7 @@ export async function checkAndExpireSellerOrdersD1(
         UPDATE seller_codes
         SET status = 'IN_STOCK', order_id = NULL, updated_at = datetime('now')
         WHERE order_id = ? AND status = 'RESERVED'
+          AND EXISTS (SELECT 1 FROM seller_orders WHERE id = seller_codes.order_id AND status = 'EXPIRED')
       `).bind(oId);
 
       const expBatch: any[] = await db.batch([stmtOrder, stmtCodes]);

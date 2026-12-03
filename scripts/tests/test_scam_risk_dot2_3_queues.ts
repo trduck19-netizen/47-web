@@ -523,7 +523,9 @@ async function runTests() {
   const bannerSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/ShopRiskBanner.tsx'), 'utf8');
   assert.ok(!bannerSrc.includes('showSafeBadge'), 'ShopRiskBanner must not render SAFE pill');
   const detailSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/ProductDetailModal.tsx'), 'utf8');
-  assert.ok(detailSrc.includes('/api/marketplace/shop-risk') && detailSrc.includes('ShopRiskBanner'));
+  const shopRiskCheckSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/hooks/useShopRiskCheck.ts'), 'utf8');
+  assert.ok(shopRiskCheckSrc.includes('/api/marketplace/shop-risk'));
+  assert.ok(detailSrc.includes('useShopRiskCheck') && detailSrc.includes('ShopRiskBanner') && detailSrc.includes('ShopRiskRetry'));
   const cartSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/cart/CartDrawerModal.tsx'), 'utf8');
   assert.ok(cartSrc.includes('blockedSellerIdSet') && cartSrc.includes('eligibleStores'));
 

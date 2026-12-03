@@ -10,6 +10,12 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### Direct SePay: đã thanh toán nhưng chờ giao mã và thông báo gửi đồng thời (04/12/2026)
+
+- Khi nhận đủ tiền, trạng thái thanh toán và trạng thái giao mã phải được theo dõi riêng. Đơn chờ giao mã giữ kho đã đặt trước, không được hết hạn hay xác nhận hoàn tất.
+- Kiểm tra giao dịch đã xử lý ở đầu hàm chỉ giúp trả về sớm. Ràng buộc cơ sở dữ liệu phải chặn cập nhật trùng trong cùng giao dịch với bản ghi SePay, đơn hàng và thống kê.
+- Kết quả kiểm tra rủi ro bị thiếu hoặc lỗi mạng phải khóa thao tác mua và cho phép thử lại. Ca hồi quy cần bao gồm lỗi từ cơ sở dữ liệu và dữ liệu thiếu gian hàng trong phản hồi.
+
 ### ISSUE-371: Lệch `PEPPER_SALT` Giữa Pages Và Queue Worker Gây Chập Chờn Link & Rớt Điểm, Hở Cổng Mua Nhanh Trang Chủ & Bẫy Tie-Break/Cold Migration `0071` (03/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 532)**:
   1. *Bắt buộc đồng nhất `PEPPER_SALT` giữa Pages (`universal-mall-shop`, `admin-universal-mall`) và Worker (`scam-risk-queue-consumer`)*: Lệch secret khiến mỗi lần `RECOMPUTE_AFTER_CSV` trên Worker băm ra `id_hash` khác và `unlink` toàn bộ link do Pages tạo, sau đó `Backfill` trên Pages băm lại gây dao động điểm (`80 -> 0 -> 80`). Phải luôn kiểm tra `pepper_fingerprint` trên `/health` khớp 100% `/api/admin/scam-risk/config` và tuyệt đối **không tái băm/unlink** `shop_identifier_links` trong `RECOMPUTE_AFTER_CSV` (truy vấn thẳng `id_hash IN (...)`).

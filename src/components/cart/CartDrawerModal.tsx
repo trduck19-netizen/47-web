@@ -29,7 +29,8 @@ import type { UserProfile } from '../../types/game';
 import { useLanguage } from '../../context/LanguageContext';
 import { PHYSICAL_DEFAULT_IMAGE_URL, sanitizeImageUrl } from '../../utils/safeImageUrl';
 import QRCode from 'qrcode';
-import { ShopRiskBanner, type ClientShopRiskSummary } from '../ShopRiskBanner';
+import { ShopRiskBanner, ShopRiskRetry } from '../ShopRiskBanner';
+import { useShopRiskCheck } from '../../hooks/useShopRiskCheck';
 
 interface CartDrawerModalProps {
   isOpen: boolean;
@@ -92,8 +93,6 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   // Checkout states
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string>('');
-  const [shopRisks, setShopRisks] = useState<Record<string, ClientShopRiskSummary>>({});
-  const [isLoadingRisks, setIsLoadingRisks] = useState<boolean>(false);
   const [riskAckBySeller, setRiskAckBySeller] = useState<Record<string, boolean>>({});
   const [activeParentOrder, setActiveParentOrder] = useState<any | null>(null);
   const [activeChildOrders, setActiveChildOrders] = useState<any[]>([]);
@@ -367,30 +366,13 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     [groupedStores]
   );
 
+  const { risks: shopRisks, checking, failed: riskCheckFailed, retry: retryRiskCheck } =
+    useShopRiskCheck(isOpen ? groupedSellerKey : '');
+  const isLoadingRisks = checking || riskCheckFailed;
+
   useEffect(() => {
-    if (!isOpen || !groupedSellerKey) {
-      if (!groupedSellerKey) setShopRisks({});
-      setIsLoadingRisks(false);
-      return;
-    }
-    let active = true;
-    setIsLoadingRisks(true);
-    fetch(`/api/marketplace/shop-risk?seller_ids=${encodeURIComponent(groupedSellerKey)}`, {
-      signal: AbortSignal.timeout(8000),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: any) => {
-        if (!active || !d?.success || !d?.risks) return;
-        setShopRisks(d.risks);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setIsLoadingRisks(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isOpen, groupedSellerKey]);
+    if (isLoadingRisks) setRiskAckBySeller({});
+  }, [isLoadingRisks]);
 
   const blockedSellerIdSet = useMemo(() => {
     const s = new Set<string>();
@@ -503,7 +485,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       return;
     }
 
-    if (cartItems.length === 0) return;
+    if (cartItems.length === 0 || isLoadingRisks) return;
     if (eligibleItems.length === 0) {
       setCheckoutError(t('cart.noEligibleItemsLeft'));
       return;
@@ -1876,6 +1858,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
               </div>
             )}
 
+            {riskCheckFailed && <ShopRiskRetry onRetry={retryRiskCheck} />}
             {hasUnackedHighShopInCart && eligibleItemCount > 0 && (
               <div className="text-[11px] font-semibold text-orange-600 dark:text-orange-400">
                 {t('shopRisk.highAckRequiredHint')}

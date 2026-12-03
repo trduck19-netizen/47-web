@@ -59,7 +59,8 @@ import {
 } from '../services/voucherService';
 import { ShippingTrackingModal } from './shipping/ShippingTrackingModal';
 import { ShopeeCouponModal } from './voucher/ShopeeCouponModal';
-import { ShopRiskBanner, type ClientShopRiskSummary } from './ShopRiskBanner';
+import { ShopRiskBanner, ShopRiskRetry } from './ShopRiskBanner';
+import { useShopRiskCheck } from '../hooks/useShopRiskCheck';
 
 interface ProductCheckoutModalProps {
   product: StoreProduct | any | null;
@@ -799,8 +800,11 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   const momoPayableAmount = isPhysical ? finalGrandTotal : Math.max(0, totalPrice - voucherStacking.productDiscount);
   const isMomoBelowMin = !isPriceValid || momoPayableAmount < 1000;
   const [verifyingSellerQr, setVerifyingSellerQr] = useState<boolean>(false);
-  const [shopRisk, setShopRisk] = useState<ClientShopRiskSummary | null>(null);
-  const [isRiskChecking, setIsRiskChecking] = useState<boolean>(false);
+  const { risks, checking, failed: riskCheckFailed, retry: retryRiskCheck } = useShopRiskCheck(
+    isSellerProduct ? sellerIdForLookup : ''
+  );
+  const shopRisk = risks[sellerIdForLookup];
+  const isRiskChecking = checking || riskCheckFailed;
   const [riskAckChecked, setRiskAckChecked] = useState<boolean>(false);
 
   const isRiskBlocked = Boolean(
@@ -813,35 +817,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
 
   useEffect(() => {
     setRiskAckChecked(false);
-    if (!isSellerProduct || !sellerIdForLookup) {
-      setShopRisk(null);
-      setIsRiskChecking(false);
-      return;
-    }
-    let active = true;
-    setIsRiskChecking(true);
-    fetch(`/api/marketplace/shop-risk?seller_ids=${encodeURIComponent(sellerIdForLookup)}`, {
-      signal: AbortSignal.timeout(8000),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: any) => {
-        if (!active) return;
-        if (d?.success && d?.risks) {
-          setShopRisk(d.risks[sellerIdForLookup] || null);
-        } else {
-          setShopRisk(null);
-        }
-      })
-      .catch(() => {
-        if (active) setShopRisk(null);
-      })
-      .finally(() => {
-        if (active) setIsRiskChecking(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isSellerProduct, sellerIdForLookup]);
+  }, [sellerIdForLookup, shopRisk?.updated_at]);
 
   useEffect(() => {
     if (!isSellerProduct || explicitMomoAvail !== undefined || !sellerSlugForLookup) return;
@@ -1019,6 +995,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       setMomoErrorMsg(t('sellerMomo.platformVoucherBlockedNote'));
       return;
     }
+    if (isRiskChecking) return;
     if (isRiskBlocked) {
       setMomoErrorMsg(t('shopRisk.blockedGenericDesc'));
       return;
@@ -1211,6 +1188,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       }
     }
 
+    if (isRiskChecking) return;
     setQrStatus('creating');
     try {
       const token = user.session_token || localStorage.getItem('pine_auth_token') || '';
@@ -1377,6 +1355,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       return;
     }
 
+    if (isRiskChecking) return;
     if (isRiskBlocked) {
       onShowToast(t('checkoutModal.toastFailedTitle'), t('shopRisk.blockedGenericDesc'), 'error');
       return;
@@ -2618,6 +2597,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
               </button>
 
               {/* Shop Risk Warning / Blocking Banner */}
+              {riskCheckFailed && <ShopRiskRetry onRetry={retryRiskCheck} />}
               {isSellerProduct && shopRisk && shopRisk.risk_tier !== 'SAFE' && (
                 <ShopRiskBanner
                   risk={shopRisk}

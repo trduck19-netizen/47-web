@@ -27,6 +27,18 @@ interface ShopRiskBannerProps {
   className?: string;
 }
 
+export function ShopRiskRetry({ onRetry }: { onRetry: () => void }) {
+  const { t } = useLanguage();
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+      <span>{t('shopRisk.riskCheckFailed')}</span>
+      <button type="button" className="font-semibold underline" onClick={onRetry}>
+        {t('shopRisk.retryRiskCheck')}
+      </button>
+    </div>
+  );
+}
+
 export const ShopRiskBanner: React.FC<ShopRiskBannerProps> = ({
   risk,
   shopName,

@@ -4322,6 +4322,8 @@
     "blockedInternalDesc": "Payment link matches an account permanently suspended for fraud on the platform.",
     "blockedGenericDesc": "Orders from this store are suspended to protect buyers.",
     "checkingRiskHint": "Checking store safety status...",
+    "riskCheckFailed": "We couldn't check store safety. Try again to continue.",
+    "retryRiskCheck": "Try again",
     "cartBlockedNotice": "Items from BLOCKED stores are disabled and excluded from checkout. Other eligible items can still be purchased normally."
   }
 }

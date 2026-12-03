@@ -91,6 +91,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     let settledAny = false;
+    let waitingForCode = false;
     let checkedSellers = 0;
     const details: any[] = [];
 
@@ -129,7 +130,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           source: 'api_poll',
         });
         details.push(settle);
-        if (settle.status === 'COMPLETED' || settle.status === 'DUPLICATE_IDEMPOTENT') {
+        if (settle.status === 'PENDING_MANUAL_CODE') waitingForCode = true;
+        if (settle.status === 'COMPLETED' || settle.status === 'DUPLICATE_IDEMPOTENT' || waitingForCode) {
           settledAny = true;
         }
       }
@@ -140,7 +142,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         success: true,
         matched: settledAny,
         checked_sellers: checkedSellers,
-        message: settledAny
+        message: waitingForCode
+          ? 'Đã xác nhận chuyển khoản. Đơn hàng đang chờ giao mã.'
+          : settledAny
           ? 'Đã tìm thấy giao dịch chuyển khoản và hoàn tất giao đơn!'
           : checkedSellers === 0
             ? 'Hệ thống đang tự động lắng nghe Webhook từ SePay (chủ shop chưa bật API Token đối soát chủ động).'

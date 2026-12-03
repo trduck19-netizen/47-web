@@ -176,6 +176,10 @@ export async function confirmReceivedAndRelease(
       return { success: false, message: 'Đơn hàng này đã được giải ngân hoàn tất trước đó.' };
     }
 
+    if (isSellerOrderTable && order.payment_channel === 'DIRECT_SEPAY' && Number(order.pending_manual_code) === 1) {
+      return { success: false, message: 'Đơn hàng đã thanh toán và đang chờ giao mã.' };
+    }
+
     if (order.escrow_status === 'DISPUTED' || order.status === 'REPORTED' || order.status === 'DISPUTED') {
       return { success: false, message: 'Đơn hàng đang có khiếu nại chưa giải quyết. Vui lòng chờ Quản trị viên xử lý.' };
     }
@@ -201,6 +205,7 @@ export async function confirmReceivedAndRelease(
           WHERE id = ?
             AND status != 'COMPLETED'
             AND released_at IS NULL
+            AND NOT (payment_channel IS 'DIRECT_SEPAY' AND COALESCE(pending_manual_code, 0) = 1)
         `)
         .bind(nowIso, nowIso, order.id)
         .run();
@@ -505,6 +510,7 @@ export async function autoReleaseDueEscrow(
       .prepare(`
         SELECT id FROM seller_orders
         WHERE status = 'PAID'
+          AND NOT (payment_channel IS 'DIRECT_SEPAY' AND COALESCE(pending_manual_code, 0) = 1)
           AND hold_until IS NOT NULL
           AND datetime(hold_until) <= datetime('now')
           AND released_at IS NULL

@@ -5,6 +5,13 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ---
 
+## [2026-12-04]
+
+### Sửa xác nhận thanh toán SePay và trạng thái kiểm tra rủi ro
+
+- **Nguyên nhân:** Khi giao mã tự động thất bại, đơn SePay vẫn ở trạng thái chờ thanh toán. Giao dịch trùng có thể cùng vượt qua bước đọc trạng thái trước khi thống kê được cập nhật. Giao diện mua hàng bỏ chặn khi yêu cầu kiểm tra rủi ro thất bại.
+- **Khắc phục:** Ghi nhận đơn đã trả tiền và chờ giao mã, giữ mã đã bảo lưu và chặn hết hạn hoặc giải ngân sớm. Ghi kết quả SePay, cập nhật đơn, kho và thống kê trong cùng một giao dịch D1. Hiển thị trạng thái lỗi và nút thử lại trong chi tiết sản phẩm, thanh toán và giỏ hàng.
+
 ## [2026-12-03]
 
 ### 532. Sửa Toàn Diện Kiểm Toán Đợt 2–3 Cảnh Báo Lừa Đảo (Đồng Bộ `PEPPER_SALT` Worker/Pages & Queue Tất Định, Khóa Mua Hàng Trang Chủ/Tìm Kiếm/Giỏ Đa Shop, Gỡ Banner `SAFE`, Chuẩn Điểm `BLOCKED · 100`, Seller Tự Kiểm Tra/Khiếu Nại `APPEALED` SLA 3 Ngày, AI Quét SĐT/STK Lớp 1, Đồng Bộ `EXPIRED` & Dọn Sạch Rule 7) (03/12/2026)

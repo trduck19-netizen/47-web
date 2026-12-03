@@ -1,0 +1,133 @@
+Local regression checks
+2026-12-03T17:11:57.5829348Z npm run test:intershop
+
+> universal-commerce-platform@1.0.0 test:intershop
+> tsx scripts/tests/test_intershop_affiliate.ts
+
+
+[Inter-Shop Affiliate Mảnh 1 Test Suite]
+  PASS: 1. DEFAULT_MARKETPLACE_CONFIG enables inter-shop affiliate & requires Admin approval by default
+  PASS: 2. PUT /api/admin/seller-config updates affiliate params freely & preserves false/0 values
+  PASS: 3. calculate3WaySplit uses dynamic Admin digital/physical fee rates & sums 100% to sellingPrice
+  PASS: 4. syncAffiliatePriceAndStock handles RESELL_PARAM_CHANGE (MAP update + ANTI_LOSS_PAUSED + recovery)
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+  PASS: 5. PUT /api/seller/products/:id/resell recognizes lowercase "physical" & uses dynamic Admin fee
+  PASS: 6. Partnership approval enforces PENDING_ADMIN when affiliate_require_admin_approval=true (default)
+  PASS: 7. POST /api/seller-orders blocks ANTI_LOSS_PAUSED & fulfills both digital and physical inter-shop orders with dynamic fees
+  PASS: 8. Concurrent stock race (2 buyers, stock=1) & mid-flight wallet race rollback in seller-orders/index.ts
+  PASS: 9. multi.ts fails with 409 & rolls back prior item on stock no-op + checkAndExpireSellerOrdersD1 restores origin stock
+  PASS: 10. Official POST/PUT /api/seller/products writes stock_quantity -> fulfills physical inter-shop order (1 -> 0) & blocks 2nd buyer
+  PASS: 11. escrow_service handles uppercase PHYSICAL without shipping_address with 2% default & dynamic Admin fee
+  PASS: 12. approve.ts rejects REJECTED, REVOKED, SUSPENDED & PENDING_ADMIN (no resurrection)
+  PASS: 13. Admin GET /api/admin/affiliate (selective projection & KPI) & PATCH PENDING_ADMIN -> APPROVED (issues wcg_shop_ key + affiliate_enabled guard)
+  PASS: 14. Admin SUSPENDED/REVOKED cascades listings with ADMIN_SUSPENDED/PARTNERSHIP_REVOKED & APPROVED restores only matching partnership
+  PASS: 15. Admin POST /api/admin/affiliate/partnerships & PATCH /api/admin/affiliate/listings/:id
+  PASS: 16. Seller Self-Service Webhooks: tenant isolation (403 cross-shop), SSRF, fail-closed, events mapping & webhookId test
+  PASS: 17. GET /api/seller/affiliate/orders: 3-way payout breakdown, full escrow_status mapping & zero code/email leakage
+  PASS: 18. Rule 8 hasScope(INTERSHOP_AFFILIATE_MANAGE) & PA1 shouldBumpCatalogEpoch for Mảnh 2 routes
+  PASS: 19. Mảnh 4 E2E 2-shop full lifecycle: request -> PENDING_ADMIN -> Admin APPROVED -> 1-time rawKey -> catalog -> assign -> PUT edit -> webhook -> checkout -> 3-way orders & partners seller_orders revenue
+  PASS: 20. Rule 12 Dictionary Symmetry for sellerAffiliate, intershopAffiliate, sellerCenter & apiKeys (vi.json == en.json)
+  PASS: 21. Regression guard (#61): functions/api/seller/affiliate/partners/index.ts queries FROM seller_orders (never FROM orders)
+
+[Inter-Shop Affiliate Mảnh 1+2+4 Summary] Passed: 21, Failed: 0
+exit=0
+2026-12-03T17:12:01.3839758Z npm run test:vouchers-p2
+
+> universal-commerce-platform@1.0.0 test:vouchers-p2
+> tsx scripts/tests/test_shop_vouchers_phase2.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Heal order error] table orders has no column named product_id
+[PASS] 1a. Hidden code <6 chars rejected
+[PASS] 1b. Hidden code blacklist FREE100 rejected
+[PASS] 1c. Hidden code <slug><digits> rejected
+[PASS] 1d. Strong hidden code accepted
+[PASS] 2a. POST /api/seller/vouchers succeeds (201)
+[PASS] 2b. New shop voucher forces admin_status = PENDING
+[PASS] 2c. Public /api/vouchers excludes PENDING shop voucher
+[PASS] 2d. Public /api/stores/alpha-shop excludes PENDING voucher
+[PASS] 2e. Checkout rejects PENDING shop voucher with HTTP 400
+[PASS] 3a. Admin GET pending_count is 1
+[PASS] 3b. Admin APPROVE_AND_FEATURE returns APPROVED + featured=1
+[PASS] 3c. Public /api/vouchers now exposes APPROVED ALPHA10K
+[PASS] 4a. Toggle is_active=0 preserves APPROVED
+[PASS] 4b. Core edit resets admin_status to PENDING & clears featured
+[PASS] 5. Seller cannot self-enable REJECTED voucher
+[PASS] 6a. Future Flash Drop is blocked before starts_at
+[PASS] 6b. Combo min_qty=2 blocks qty=1 and passes qty=2
+[PASS] 6c. Hidden voucher is excluded from public APIs but redeemable by exact code
+[PASS] 7a. Single Core stacked order succeeds (201)
+[PASS] 7b. Single Core accounting: buyer paid 73,000 (500k->427k), seller held 88,000, ledger recorded 15,000
+[PASS] 7c. per_user_limit=1 blocks 2nd redemption by same buyer
+[PASS] 7d. first_shop_order_only blocks returning buyer mem_b1
+[PASS] 8a. Direct SePay QR rejects platform_voucher_code (HTTP 400)
+[PASS] 8b. Direct SePay QR with Shop Voucher succeeds (88,000 amount)
+[PASS] 8c. Expiry of PENDING_PAYMENT releases shop voucher slot
+[PASS] 8d. Multi-shop Core checkout creates stacked parent total 128,000
+[PASS] 8e. Multi-shop pay-core settles exact 128,000 Core (500k->372k)
+[PASS] 9. Trust awards on gross=11,000 (>=10k) and skips on gross=9,000 (<10k)
+[PASS] 10a. Admin Policy PUT saves custom thresholds
+[PASS] 10b. Admin DELETE on redeemed voucher performs soft-suspend
+
+Phase 2 Shop Vouchers Summary: 30/30 passed
+exit=0
+2026-12-03T17:12:03.8290079Z npm run check:i18n
+
+> universal-commerce-platform@1.0.0 check:i18n
+> node scripts/check-hardcoded-i18n.cjs
+
+🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động chuỗi tiếng Việt ghi cứng...
+   Timestamp: 2026-12-03T17:12:04.813Z — Batch: Dot 20 Trang Chu (24/11/2026)
+   [PHẠM VI ĐA NGÔN NGỮ CHUẨN] Đang quét 50 file giao diện cốt lõi (Web Khách & Bảng Quản Trị)...
+   [DANH SÁCH FILE QUÉT]: src/App.tsx, src/components/FloatingAnnouncement.tsx, src/components/MarketingNotificationToast.tsx, src/components/mall/UniversalMallView.tsx, src/components/seller/SellerCenterView.tsx, src/admin/AdminApp.tsx, src/admin/components/AdminSidebar.tsx, src/admin/components/AdminTopbar.tsx, src/admin/components/MultiLineAnalyticsChart.tsx, src/admin/components/RecentBalanceChangesWidget.tsx, src/admin/components/ui/DataTable.tsx, src/admin/modules/DashboardModule.tsx, src/admin/modules/OrdersModule.tsx, src/admin/modules/MembersModule.tsx, src/admin/modules/HomepageSectionsModule.tsx, src/components/ProductDetailModal.tsx, src/components/ProductCheckoutModal.tsx, src/components/PackageShareModal.tsx, src/components/ProductReviewsSection.tsx, src/components/AuthModal.tsx, src/admin/modules/SupplierConnectorsModule.tsx, src/admin/modules/InterShopAffiliateModule.tsx, src/admin/modules/SellerSepayGatewayModule.tsx, src/admin/modules/BrandIdentityModule.tsx, src/components/seller/SellerAffiliateManager.tsx, src/components/seller/SellerSepayManager.tsx, src/components/seller/SellerPortalApp.tsx, src/components/seller/SellerPortalSidebar.tsx, src/components/seller/SellerPortalTopbar.tsx, src/components/seller/SellerOnboardingLanding.tsx, src/components/seller/PublicStoreView.tsx, src/components/seller/SellerStorefrontStudio.tsx, src/components/seller/SellerProductGalleryUploader.tsx, src/components/seller/SellerProductEditorModal.tsx, src/components/seller/SellerVouchersManager.tsx, src/components/cart/CartDrawerModal.tsx, src/components/chat/ChatThreadPane.tsx, src/components/chat/ChatSettingsPopover.tsx, src/components/chat/ConversationContextPanel.tsx, src/components/chat/MessagesCenterView.tsx, src/components/chat/QuickChatWidget.tsx, src/components/seller/SellerMessagesTab.tsx, src/components/seller/SellerDailyBillingManager.tsx, src/admin/modules/MessagesModule.tsx, src/admin/modules/AdminDailyBillingSubPanel.tsx, src/admin/modules/ScamRiskModule.tsx, src/admin/modules/AdminMomoGatewayPanel.tsx, src/components/seller/SellerMomoPanel.tsx, src/admin/components/AdminTrustDrawer.tsx, src/components/ShopRiskBanner.tsx
+✅ [I18N SCANNER PASSED] Đã quét sạch 50 file giao diện.
+   🎉 0 chuỗi tiếng Việt ghi cứng ngoài từ điển! Sẵn sàng cho quy trình build & deploy.
+
+exit=0
+2026-12-03T17:12:05.0069992Z npm run check:lean
+
+> universal-commerce-platform@1.0.0 check:lean
+> node scripts/check-lean-budgets.cjs
+
+================================================================================
+🛡️  LEAN GUARD SCANNER — HỆ THỐNG GIÁM SÁT NGÂN SÁCH KÍCH THƯỚC DỰ ÁN
+   Chế độ kiểm tra: [ALL] | Thư mục gốc: C:\4 Antigravity all\47 web da nganh
+================================================================================
+
+🔍 [STAGE: PRE-BUILD] Đang quét tài nguyên Media & Dữ liệu tĩnh...
+   📁 Kho ảnh Game Icons: 2386 files, dung lượng: 28.42 MB
+   ✅ [Check 1 PASS] Kho ảnh game_icons đạt chuẩn ngân sách (< 32.00 MB).
+   ✅ [Check 2 PASS] Không có ảnh trùng lặp phần mở rộng (Zero extension collisions).
+   ✅ [Check 3 PASS] 100% icon game đạt chuẩn dung lượng (<= 200 KB).
+   ✅ [Check 4 PASS] Tất cả 2417 ảnh trong public/ đều nằm trong ngân sách cho phép.
+   ✅ [Check 5 PASS] Không có tệp dữ liệu tĩnh nặng trái phép trong src/data/.
+
+🔍 [STAGE: POST-BUILD] Đang quét đầu ra Vite & Cloudflare Edge Worker bundle...
+   ✅ [Check 6.1 PASS] Chunk AdminApp (571.41 KB) duy trì mức tối ưu (< 600 KB).
+   ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).
+   ⚡ Edge Worker Bundle (dist/_worker.js): 7.88 MB
+   ✅ [Check 7 PASS] Edge Worker Bundle (7.88 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
+   📦 Tổng dung lượng thư mục phân phối dist/: 70.72 MB
+   ✅ [Check 8 PASS] Thư mục dist/ (70.72 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
+
+--------------------------------------------------------------------------------
+📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
+   - Bài kiểm tra đạt (PASS): 9
+   - Cảnh báo (WARNINGS):   0
+   - Vi phạm chặn (FAILURES): 0
+
+🎉 [LEAN GUARD PASSED] Toàn bộ ngân sách kích thước hệ thống đạt chuẩn 100%!
+================================================================================
+exit=0
+2026-12-03T17:12:06.3655092Z npm run check:rule10
+
+> universal-commerce-platform@1.0.0 check:rule10
+> node scripts/check-rule10-secrets.cjs
+
+Rule 10 Security Scan UTC=2026-12-03T17:12:07.297Z
+wcg_[a-z]+_[0-9a-f]{32} -> 0 matches
+[0-9]{8,10}:[A-Za-z0-9_-]{35} -> 0 matches
+BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY -> 0 matches
+TOTAL_VIOLATIONS=0
+RULE10_DONE
+exit=0

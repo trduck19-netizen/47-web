@@ -2319,8 +2319,7 @@ export async function getPublicShopRiskSummaries(
       WHERE s.id IN (${placeholders}) AND s.deleted_at IS NULL
     `)
     .bind(...sellerIds)
-    .all<any>()
-    .catch(() => ({ results: [] as any[] }));
+    .all<any>();
 
   for (const row of rowsRes?.results || []) {
     const sid = String(row.seller_id || '').trim();

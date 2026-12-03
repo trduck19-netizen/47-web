@@ -223,7 +223,7 @@ function createDirectSepayMockDb() {
         }
         return { success: true, meta: { changes: 1 } };
       }
-      if (u.includes('INSERT OR REPLACE INTO SELLER_SEPAY_TRANSACTIONS')) {
+      if (/^INSERT (?:OR (?:REPLACE|IGNORE) )?INTO SELLER_SEPAY_TRANSACTIONS/.test(u)) {
         const row: any = {
           id: boundArgs[0],
           seller_id: boundArgs[1],
@@ -248,6 +248,14 @@ function createDirectSepayMockDb() {
           row.created_at = boundArgs[8];
         }
         const idx = state.sepayTxs.findIndex((x) => x.seller_id === row.seller_id && x.sepay_tx_id === row.sepay_tx_id);
+        const terminal = idx >= 0 && ['SUCCESS', 'PENDING_MANUAL_CODE', 'RESOLVED_DELIVERED', 'RESOLVED_REFUNDED_BANK']
+          .includes(state.sepayTxs[idx].status);
+        if (terminal && u.includes('STATUS = CASE WHEN SELLER_SEPAY_TRANSACTIONS.STATUS')) {
+          throw new Error('NOT NULL constraint failed: seller_sepay_transactions.status');
+        }
+        if ((idx >= 0 && u.startsWith('INSERT OR IGNORE')) || (terminal && u.includes('ON CONFLICT'))) {
+          return { success: true, meta: { changes: 0 } };
+        }
         if (idx >= 0) state.sepayTxs[idx] = row;
         else state.sepayTxs.push(row);
         return { success: true, meta: { changes: 1 } };
@@ -306,6 +314,9 @@ function createDirectSepayMockDb() {
         const id = boundArgs[boundArgs.length - 1];
         const ord = state.orders.find((o) => o.id === id);
         if (!ord) return { success: true, meta: { changes: 0 } };
+        if (u.includes("CASE WHEN STATUS = 'PENDING_PAYMENT'") && ord.status !== 'PENDING_PAYMENT') {
+          throw new Error('NOT NULL constraint failed: seller_orders.status');
+        }
         if (u.includes("WHERE ID = ? AND STATUS = 'PENDING_PAYMENT'") && ord.status !== 'PENDING_PAYMENT') {
           return { success: true, meta: { changes: 0 } };
         }
@@ -315,7 +326,13 @@ function createDirectSepayMockDb() {
           ord.released_at = boundArgs[0];
           return { success: true, meta: { changes: 1 } };
         }
-        if (u.includes("SET STATUS = 'PAID'") && u.includes('DELIVERED_CODE = ?')) {
+        if (u.includes('PENDING_MANUAL_CODE = 1') && u.includes("THEN 'PAID' END")) {
+          ord.status = 'PAID';
+          ord.sepay_transaction_id = boundArgs[0];
+          ord.pending_manual_code = 1;
+          return { success: true, meta: { changes: 1 } };
+        }
+        if (u.includes('DELIVERED_CODE = ?') && (u.includes("SET STATUS = 'PAID'") || u.includes("THEN 'PAID' END"))) {
           ord.status = 'PAID';
           ord.code_id = boundArgs[0] || ord.code_id;
           ord.delivered_code = boundArgs[1];
@@ -348,7 +365,10 @@ function createDirectSepayMockDb() {
         const id = boundArgs[boundArgs.length - 1];
         const p = state.parentOrders.find((x) => x.id === id);
         if (p) {
-          p.status = boundArgs[0];
+          p.status = u.includes('SET STATUS = CASE WHEN EXISTS')
+            ? state.orders.some((order) => order.parent_order_id === id &&
+                !['PAID', 'COMPLETED', 'DELIVERED', 'PROCESSING'].includes(order.status)) ? 'PARTIALLY_PAID' : 'PAID'
+            : boundArgs[0];
           return { success: true, meta: { changes: 1 } };
         }
         return { success: true, meta: { changes: 0 } };
@@ -593,6 +613,44 @@ async function main() {
   } as any);
   const dupJson: any = await dupRes.json();
   check('webhook_idempotent_duplicate_ignored', dupJson.status, 'DUPLICATE_IDEMPOTENT');
+
+  const manualOrder = {
+    ...state.orders[0],
+    id: 'test_verify_manual_order',
+    order_code: 'ORD-QR-S-888',
+    shop_qr_group_code: 'SHP-QR-888111-AABBCC',
+    parent_order_id: null,
+    code_id: 'test_verify_reserved_code',
+    delivered_code: null,
+    status: 'PENDING_PAYMENT',
+  };
+  state.orders.push(manualOrder);
+  state.codes.push({
+    id: manualOrder.code_id, status: 'RESERVED', order_id: manualOrder.id,
+    code_encrypted: 'invalid ciphertext',
+  });
+  const transfer = {
+    sellerId: 'sel_a', sepayTxId: 'test_verify_same_transfer', gateway: 'TEST',
+    accountNumber: '0900000001', amount: manualOrder.price_core,
+    content: manualOrder.shop_qr_group_code, source: 'webhook' as const,
+  };
+  const initialVolume = state.sepayConfigs[0].total_direct_volume_vnd;
+  const initialOrderCount = state.sepayConfigs[0].total_direct_orders;
+  const simultaneous = await Promise.all([
+    settleDirectSepayTransfer(db, {}, state.sepayConfigs[0], transfer),
+    settleDirectSepayTransfer(db, {}, state.sepayConfigs[0], transfer),
+  ]);
+  check('concurrent_webhooks_settle_once', simultaneous.map((result) => result.status).sort(),
+    ['DUPLICATE_IDEMPOTENT', 'PENDING_MANUAL_CODE']);
+  check('manual_delivery_paid_and_stock_reserved',
+    [manualOrder.status, manualOrder.pending_manual_code, state.codes.at(-1)?.status],
+    ['PAID', 1, 'RESERVED']);
+  const earlyRelease = await confirmReceivedAndRelease(db, manualOrder.id, 'mem_buyer_1');
+  check('manual_delivery_blocks_release', [earlyRelease.success, manualOrder.status], [false, 'PAID']);
+  check('concurrent_webhooks_count_transfer_once',
+    [state.sepayConfigs[0].total_direct_orders - initialOrderCount,
+      state.sepayConfigs[0].total_direct_volume_vnd - initialVolume],
+    [1, manualOrder.price_core]);
 
   // =========================================================================
   // PART 5: Affiliate DIRECT_SEPAY Wholesale Payout (Backed by Shop A Core) + Release Isolation

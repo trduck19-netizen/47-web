@@ -4316,6 +4316,8 @@
     "highTitle": "Cảnh báo rủi ro cao — {shop}",
     "highDesc": "Phát hiện {count} tín hiệu cảnh báo rủi ro cao. Không chuyển tiền hay giao dịch ngoài sàn; vui lòng kiểm tra kỹ trước khi đặt đơn.",
     "highAckLabel": "Tôi đã hiểu rủi ro",
+    "riskCheckFailed": "Chưa kiểm tra được mức độ an toàn của gian hàng. Hãy thử lại để tiếp tục.",
+    "retryRiskCheck": "Thử lại",
     "highAckRequiredHint": "Vui lòng tick \"Tôi đã hiểu rủi ro\" ở cảnh báo mức CAO để mở khóa nút đặt hàng.",
     "blockedTitle": "Đã khóa giao dịch tại {shop}",
     "blockedOfficialDesc": "Gian hàng trùng khớp dữ liệu cảnh báo chính thức (NCSC / VNeID) hoặc lệnh chặn bảo vệ người mua.",

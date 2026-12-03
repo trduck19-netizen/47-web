@@ -51,7 +51,8 @@ import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { useLanguage } from '../context/LanguageContext';
 import { PackageShareModal } from './PackageShareModal';
 import { ProductReviewsSection } from './ProductReviewsSection';
-import { ShopRiskBanner, type ClientShopRiskSummary } from './ShopRiskBanner';
+import { ShopRiskBanner, ShopRiskRetry } from './ShopRiskBanner';
+import { useShopRiskCheck } from '../hooks/useShopRiskCheck';
 
 export interface ProductDetailModalProps {
   product: StoreProduct | UtilityProduct | null;
@@ -101,37 +102,16 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [quantity, setQuantity] = useState(1);
   const sellerIdForRisk = String((product as any)?.seller_id || (product as any)?.sellerId || '').trim();
   const isSellerStoreProduct = Boolean(sellerIdForRisk && sellerIdForRisk !== 'admin_store');
-  const [shopRisk, setShopRisk] = useState<ClientShopRiskSummary | null>(null);
-  const [isRiskChecking, setIsRiskChecking] = useState<boolean>(false);
+  const { risks, checking, failed: riskCheckFailed, retry: retryRiskCheck } = useShopRiskCheck(
+    isSellerStoreProduct ? sellerIdForRisk : ''
+  );
+  const shopRisk = risks[sellerIdForRisk];
+  const isRiskChecking = checking || riskCheckFailed;
   const [riskAckChecked, setRiskAckChecked] = useState<boolean>(false);
 
   useEffect(() => {
     setRiskAckChecked(false);
-    if (!isSellerStoreProduct || !sellerIdForRisk) {
-      setShopRisk(null);
-      setIsRiskChecking(false);
-      return;
-    }
-    let active = true;
-    setIsRiskChecking(true);
-    fetch(`/api/marketplace/shop-risk?seller_ids=${encodeURIComponent(sellerIdForRisk)}`, {
-      signal: AbortSignal.timeout(8000),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: any) => {
-        if (!active) return;
-        setShopRisk(d?.success && d?.risks ? (d.risks[sellerIdForRisk] || null) : null);
-      })
-      .catch(() => {
-        if (active) setShopRisk(null);
-      })
-      .finally(() => {
-        if (active) setIsRiskChecking(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isSellerStoreProduct, sellerIdForRisk, product?.id]);
+  }, [sellerIdForRisk, product?.id, shopRisk?.updated_at]);
 
   const isRiskBlocked = Boolean(
     isSellerStoreProduct && shopRisk && (shopRisk.hard_blocked || shopRisk.risk_tier === 'BLOCKED')
@@ -524,6 +504,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isRiskChecking) return;
     if (isRiskBlocked) {
       if (onShowToast) {
         onShowToast(
@@ -1329,6 +1310,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   )}
 
                   {/* Shop Risk Warning / Blocking Banner */}
+                  {riskCheckFailed && <ShopRiskRetry onRetry={retryRiskCheck} />}
                   {isSellerStoreProduct && shopRisk && shopRisk.risk_tier !== 'SAFE' && (
                     <ShopRiskBanner
                       risk={shopRisk}

@@ -480,19 +480,22 @@ export async function settleDirectSepayTransfer(
   const { sellerId, sepayTxId, gateway, accountNumber, amount, content } = input;
   const nowIso = new Date().toISOString();
 
-  // 1. Idempotency check
-  const existingTx = await db
+  const terminalStatuses = ['SUCCESS', 'PENDING_MANUAL_CODE', 'RESOLVED_DELIVERED', 'RESOLVED_REFUNDED_BANK'];
+  const terminalStatusSql = terminalStatuses.map((status) => "'" + status + "'").join(', ');
+  const findExistingTx = () => db
     .prepare('SELECT id, status FROM seller_sepay_transactions WHERE seller_id = ? AND sepay_tx_id = ? LIMIT 1')
     .bind(sellerId, sepayTxId)
     .first<{ id: string; status: string }>();
 
-  if (existingTx && (existingTx.status === 'SUCCESS' || existingTx.status === 'RESOLVED_DELIVERED')) {
-    return {
-      success: true,
-      status: 'DUPLICATE_IDEMPOTENT',
-      message: `Giao dịch ${sepayTxId} đã được xử lý trước đó cho gian hàng ${sellerId}.`,
-      sepayTxId,
-    };
+  const duplicateResult = (): DirectSepaySettleResult => ({
+    success: true,
+    status: 'DUPLICATE_IDEMPOTENT',
+    message: `Giao dịch ${sepayTxId} đã được xử lý trước đó cho gian hàng ${sellerId}.`,
+    sepayTxId,
+  });
+  const existingTx = await findExistingTx();
+  if (existingTx && terminalStatuses.includes(existingTx.status)) {
+    return duplicateResult();
   }
 
   // 2. Verify incoming bank account matches seller's configured account when provided
@@ -502,7 +505,7 @@ export async function settleDirectSepayTransfer(
     const txRowId = existingTx?.id || `ssptx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     await db
       .prepare(`
-        INSERT OR REPLACE INTO seller_sepay_transactions (
+        INSERT OR IGNORE INTO seller_sepay_transactions (
           id, seller_id, sepay_tx_id, gateway, account_number, amount_in, transaction_content,
           status, exception_code, seller_resolution_note, created_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, 'UNMATCHED', 'ACCOUNT_MISMATCH', ?, ?)
@@ -624,7 +627,7 @@ export async function settleDirectSepayTransfer(
     }
   }
 
-  const recordSellerTx = async (p: {
+  const prepareSellerTx = (p: {
     status: string;
     exceptionCode?: string | null;
     parentOrderId?: string | null;
@@ -632,15 +635,25 @@ export async function settleDirectSepayTransfer(
     buyerMemberId?: string | null;
     feeChargedCore?: number;
     note?: string | null;
-  }) => {
+  }, settling = false) => {
     const txRowId = existingTx?.id || `ssptx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    await db
+    return db
       .prepare(`
-        INSERT OR REPLACE INTO seller_sepay_transactions (
+        INSERT INTO seller_sepay_transactions (
           id, seller_id, sepay_tx_id, gateway, account_number, amount_in, transaction_content,
           matched_parent_order_id, matched_order_id, buyer_member_id,
           status, exception_code, fee_charged_core, seller_resolution_note, created_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (seller_id, sepay_tx_id) DO UPDATE SET
+          matched_parent_order_id = excluded.matched_parent_order_id,
+          matched_order_id = excluded.matched_order_id,
+          buyer_member_id = excluded.buyer_member_id,
+          status = ${settling ? `CASE WHEN seller_sepay_transactions.status NOT IN (${terminalStatusSql})
+            THEN excluded.status END` : 'excluded.status'},
+          exception_code = excluded.exception_code,
+          fee_charged_core = excluded.fee_charged_core,
+          seller_resolution_note = excluded.seller_resolution_note
+        ${settling ? '' : `WHERE seller_sepay_transactions.status NOT IN (${terminalStatusSql})`}
       `)
       .bind(
         txRowId,
@@ -658,9 +671,9 @@ export async function settleDirectSepayTransfer(
         p.feeChargedCore || 0,
         p.note || null,
         nowIso
-      )
-      .run();
+      );
   };
+  const recordSellerTx = (p: Parameters<typeof prepareSellerTx>[0]) => prepareSellerTx(p).run();
 
   if (matchedOrders.length === 0) {
     await recordSellerTx({
@@ -758,6 +771,8 @@ export async function settleDirectSepayTransfer(
   const excessAmount = isOverpaid ? amount - requiredAmount : 0;
 
   let anyManualCode = false;
+  let firstManualOrderId: string | undefined;
+  const settlementStatements: D1PreparedStatement[] = [];
   const deliveredCodes: Array<{ orderId: string; orderCode: string; deliveredCode: string | null; productType: string }> = [];
 
   for (let i = 0; i < pendingOrders.length; i++) {
@@ -772,20 +787,20 @@ export async function settleDirectSepayTransfer(
 
     if (isPhysical) {
       const holdUntil = new Date(Date.now() + 168 * 3600 * 1000).toISOString();
-      await db
+      settlementStatements.push(db
         .prepare(`
           UPDATE seller_orders
-          SET status = 'PROCESSING',
+          SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PROCESSING' END,
               payment_method = 'QR_SEPAY',
               payment_channel = 'DIRECT_SEPAY',
               sepay_transaction_id = ?,
               direct_fee_core = ?,
               hold_until = ?,
               updated_at = ?
-          WHERE id = ? AND status = 'PENDING_PAYMENT'
+          WHERE id = ?
         `)
         .bind(sepayTxId, orderFeeCore, holdUntil, nowIso, co.id)
-        .run();
+      );
 
       deliveredCodes.push({
         orderId: co.id,
@@ -821,10 +836,10 @@ export async function settleDirectSepayTransfer(
       if (isManualService) {
         const holdHours = Number(co.warranty_hours) || 48;
         const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
-        await db
+        settlementStatements.push(db
           .prepare(`
             UPDATE seller_orders
-            SET status = 'PAID',
+            SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PAID' END,
                 delivered_code = NULL,
                 sepay_transaction_id = ?,
                 payment_method = 'QR_SEPAY',
@@ -833,10 +848,10 @@ export async function settleDirectSepayTransfer(
                 pending_manual_code = 0,
                 hold_until = ?,
                 updated_at = ?
-            WHERE id = ? AND status = 'PENDING_PAYMENT'
+            WHERE id = ?
           `)
           .bind(sepayTxId, orderFeeCore, holdUntil, nowIso, co.id)
-          .run();
+        );
         deliveredCodes.push({
           orderId: co.id,
           orderCode: co.order_code,
@@ -858,10 +873,12 @@ export async function settleDirectSepayTransfer(
 
         if (keyMissingOrFailed) {
           anyManualCode = true;
-          await db
+          firstManualOrderId ??= co.id;
+          settlementStatements.push(db
             .prepare(`
               UPDATE seller_orders
-              SET sepay_transaction_id = ?,
+              SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PAID' END,
+                  sepay_transaction_id = ?,
                   payment_method = 'QR_SEPAY',
                   payment_channel = 'DIRECT_SEPAY',
                   direct_fee_core = ?,
@@ -870,15 +887,15 @@ export async function settleDirectSepayTransfer(
               WHERE id = ?
             `)
             .bind(sepayTxId, orderFeeCore, nowIso, co.id)
-            .run();
+          );
         } else {
           const holdHours = Number(co.warranty_hours) || 48;
           const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
-          const stmts: any[] = [
+          settlementStatements.push(
             db
               .prepare(`
                 UPDATE seller_orders
-                SET status = 'PAID',
+                 SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PAID' END,
                     code_id = ?,
                     delivered_code = ?,
                     sepay_transaction_id = ?,
@@ -887,7 +904,7 @@ export async function settleDirectSepayTransfer(
                     direct_fee_core = ?,
                     hold_until = ?,
                     updated_at = ?
-                WHERE id = ? AND status = 'PENDING_PAYMENT'
+                 WHERE id = ?
               `)
               .bind(
                 reservedCode?.id || co.code_id,
@@ -898,9 +915,9 @@ export async function settleDirectSepayTransfer(
                 nowIso,
                 co.id
               ),
-          ];
+          );
           if (reservedCode?.id) {
-            stmts.push(
+            settlementStatements.push(
               db
                 .prepare(`
                   UPDATE seller_codes
@@ -910,7 +927,6 @@ export async function settleDirectSepayTransfer(
                 .bind(co.id, nowIso, nowIso, reservedCode.id)
             );
           }
-          await db.batch(stmts);
           deliveredCodes.push({
             orderId: co.id,
             orderCode: co.order_code,
@@ -921,6 +937,57 @@ export async function settleDirectSepayTransfer(
       }
     }
 
+  }
+
+  settlementStatements.push(db.prepare(`
+    UPDATE seller_sepay_configs
+    SET fee_debt_core = fee_debt_core + ?,
+        total_direct_orders = total_direct_orders + ?,
+        total_direct_volume_vnd = total_direct_volume_vnd + ?,
+        last_webhook_at = ?, updated_at = ?
+    WHERE seller_id = ?
+  `).bind(totalFeeCore, pendingOrders.length, requiredAmount, nowIso, nowIso, sellerId));
+
+  if (parentOrderId) {
+    settlementStatements.push(db.prepare(`
+      UPDATE seller_parent_orders
+      SET status = CASE WHEN EXISTS (
+        SELECT 1 FROM seller_orders
+        WHERE parent_order_id = seller_parent_orders.id AND deleted_at IS NULL
+          AND status NOT IN ('PAID', 'COMPLETED', 'DELIVERED', 'PROCESSING')
+      ) THEN 'PARTIALLY_PAID' ELSE 'PAID' END, updated_at = ?
+      WHERE id = ?
+    `).bind(nowIso, parentOrderId));
+  }
+
+  const finalNote = anyManualCode
+    ? `Đã nhận ${amount.toLocaleString('vi-VN')}đ — chờ giao mã thủ công.`
+    : isOverpaid
+      ? `Thành công (+thừa ${excessAmount.toLocaleString('vi-VN')}đ so với ${requiredAmount.toLocaleString('vi-VN')}đ). Chủ shop chủ động xử lý tiền thừa nếu có.`
+      : `Đã nhận đủ ${amount.toLocaleString('vi-VN')}đ qua SePay riêng của gian hàng (${pendingOrders.length} đơn, phí Sàn: ${totalFeeCore} Core).`;
+
+  // The NOT NULL status constraints abort the whole batch if another writer won the
+  // transfer or changed an order after the initial read.
+  try {
+    await db.batch([
+      prepareSellerTx({
+        status: anyManualCode ? 'PENDING_MANUAL_CODE' : 'SUCCESS',
+        exceptionCode: anyManualCode ? 'PAID_WAITING_MANUAL_CODE' : isOverpaid ? 'OVERPAID' : null,
+        parentOrderId,
+        orderId: firstManualOrderId || primaryOrder.id,
+        buyerMemberId: buyerId,
+        feeChargedCore: totalFeeCore,
+        note: finalNote,
+      }, true),
+      ...settlementStatements,
+    ]);
+  } catch (error) {
+    const settled = await findExistingTx();
+    if (settled && terminalStatuses.includes(settled.status)) return duplicateResult();
+    throw error;
+  }
+
+  for (const co of pendingOrders) {
     // Auto-enroll daily/cycle subscription if product uses PREPAID_CYCLE / POSTPAID_DAILY
     try {
       const { enrollPaidOrderIntoDailyBillingIfApplicable } = await import('./billing_service');
@@ -957,54 +1024,6 @@ export async function settleDirectSepayTransfer(
       }).catch(() => {});
     }
   }
-
-  // 9. Update seller_sepay_configs counters & optional postpaid fee debt (default 0)
-  await db
-    .prepare(`
-      UPDATE seller_sepay_configs
-      SET fee_debt_core = fee_debt_core + ?,
-          total_direct_orders = total_direct_orders + ?,
-          total_direct_volume_vnd = total_direct_volume_vnd + ?,
-          last_webhook_at = ?,
-          updated_at = ?
-      WHERE seller_id = ?
-    `)
-    .bind(totalFeeCore, pendingOrders.length, requiredAmount, nowIso, nowIso, sellerId)
-    .run()
-    .catch(() => {});
-
-  // 10. Update parent order status if linked
-  if (parentOrderId) {
-    const siblingsRes = await db
-      .prepare('SELECT status FROM seller_orders WHERE parent_order_id = ? AND deleted_at IS NULL')
-      .bind(parentOrderId)
-      .all<{ status: string }>();
-    const siblings = siblingsRes?.results || [];
-    const allPaid =
-      siblings.length > 0 &&
-      siblings.every((s) => ['PAID', 'COMPLETED', 'DELIVERED', 'PROCESSING'].includes(s.status));
-    await db
-      .prepare('UPDATE seller_parent_orders SET status = ?, updated_at = ? WHERE id = ?')
-      .bind(allPaid ? 'PAID' : 'PARTIALLY_PAID', nowIso, parentOrderId)
-      .run()
-      .catch(() => {});
-  }
-
-  const finalNote = anyManualCode
-    ? `Đã nhận ${amount.toLocaleString('vi-VN')}đ — chờ giao mã thủ công do chưa nạp MARKETPLACE_CODE_KEY.`
-    : isOverpaid
-      ? `Thành công (+thừa ${excessAmount.toLocaleString('vi-VN')}đ so với ${requiredAmount.toLocaleString('vi-VN')}đ). Chủ shop chủ động xử lý tiền thừa nếu có.`
-      : `Đã nhận đủ ${amount.toLocaleString('vi-VN')}đ qua SePay riêng của gian hàng (${pendingOrders.length} đơn, phí Sàn: ${totalFeeCore} Core).`;
-
-  await recordSellerTx({
-    status: anyManualCode ? 'PENDING_MANUAL_CODE' : 'SUCCESS',
-    exceptionCode: anyManualCode ? 'PAID_WAITING_MANUAL_CODE' : isOverpaid ? 'OVERPAID' : null,
-    parentOrderId,
-    orderId: primaryOrder.id,
-    buyerMemberId: buyerId,
-    feeChargedCore: totalFeeCore,
-    note: finalNote,
-  });
 
   return {
     success: true,
