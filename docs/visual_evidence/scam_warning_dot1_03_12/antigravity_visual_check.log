@@ -1,0 +1,24 @@
+# Antigravity Visual & Layout Trace Log — Dot 1 Scam Warning System (03/12/2026)
+- Environment: https://admin-universal-mall.pages.dev (X-Build-Id: b09f8de)
+- Viewport: 1366x768 (Desktop Chromium, sidebar expanded)
+- Test User (ephemeral TEST-, deleted after test): test_scam_admin_1796285222520@example.com (SUPER_ADMIN)
+
+## Measurements (Rule 9 Single-Screen Fit)
+- VI (/admin#/scam-risk): html/body width = 1269.6px <= 1366px | main = 1013.6px | Queue table = 930.4px <= 932px | Assessments table = 930.4px <= 932px | Decision Logs table = 930.4px <= 932px (0px horizontal overflow)
+- EN (/en/admin#/scam-risk): html/body width = 1269.6px <= 1366px | main = 1013.6px | Queue table = 930.4px <= 932px | Assessments table = 930.4px <= 932px (0px horizontal overflow)
+
+## Functional Checks Verified in Chrome
+1. Config header status: PEPPER_SALT Active ("Đã kích hoạt"), 329 official VietQR/NAPAS bank aliases, 19/19 active shops assessed (14 real SAFE + 5 synthetic TEST shops).
+2. Tier Breakdown initial: SAFE: 15, CAUTION: 1 (TEST-Shop-Caution score 37), HIGH: 1 (TEST-Shop-High score 73), BLOCKED: 2 (TEST-Shop-BanSrc & TEST-Shop-Blocked via INTERNAL_BAN_LINK).
+3. Queue Override Action: Clicked CLEARED ("Gỡ Cảnh Báo") on TEST-Shop-High -> HTTP 200 -> Queue status updated to CLEARED, risk score dropped to SAFE (0), breakdown updated to SAFE: 16, HIGH: 0.
+4. Hashed Lookup ("Tra Cứu Định Danh Băm"): Looked up BANK_ACCOUNT 999000904 + MBBank -> HTTP 200 -> returned BIN 970422, masked 970422:••••0904, SHA-256 hash v1, and BOTH links: TEST-Shop-Blocked (is_active=1 ACTIVE) + TEST-Shop-BanSrc (is_active=0 Unlinked History, FRAUD BANNED).
+5. Bulk CSV Import ("Import CSV Hàng Loạt"): Loaded synthetic sample CSV -> HTTP 200 -> Total: 4, Imported: 3, Updated: 0, Skipped (missing bank): 1, Invalid: 0.
+6. Bilingual Switch (/en/admin#/scam-risk): UI headers, KPIs, buttons, and table columns switched to English cleanly.
+7. Console / API Errors: 0 HTTP 500s across /api/admin/scam-risk/*; 0 module console errors (1 pre-existing CSP inline-style log from sync-bridge).
+
+## Evidence Screenshots (WebP <= 350 KB)
+- docs/visual_evidence/scam_warning_dot1_03_12/01_scam_risk_overview_vi_1366x768.webp (58.6 KB)
+- docs/visual_evidence/scam_warning_dot1_03_12/02_scam_risk_cleared_override_vi_1366x768.webp (57.5 KB)
+- docs/visual_evidence/scam_warning_dot1_03_12/03_scam_risk_lookup_internal_ban_link_vi_1366x768.webp (43.9 KB)
+- docs/visual_evidence/scam_warning_dot1_03_12/03b_scam_risk_lookup_results_1366x768.webp (51.4 KB - CSV import toast + Thresholds & Weights config)
+- docs/visual_evidence/scam_warning_dot1_03_12/04_scam_risk_overview_en_1366x768.webp (54.4 KB)
