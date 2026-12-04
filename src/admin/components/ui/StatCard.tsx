@@ -130,7 +130,10 @@ export const StatCard: React.FC<StatCardProps> = ({
           )}
 
           {displaySubtext && (
-            <span className="font-medium text-slate-500 dark:text-slate-400 line-clamp-1 text-right ml-auto">
+            <span
+              className="font-medium text-slate-500 dark:text-slate-400 break-words leading-snug text-right ml-auto"
+              title={typeof displaySubtext === 'string' ? displaySubtext : undefined}
+            >
               {displaySubtext}
             </span>
           )}
