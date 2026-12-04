@@ -14,6 +14,7 @@ export type ScamerApiScope =
   | 'REPORTS_INGEST'
   | 'ADMIN_MODERATION'
   | 'ADMIN_SYNC'
+  | 'SOURCES_MANAGE'
   | 'ADMIN_SETTINGS'
   | 'ADMIN_FULL';
 
@@ -59,10 +60,18 @@ export const ALL_SCAMER_API_SCOPES: readonly ScamerScopeDef[] = [
   },
   {
     scope: 'ADMIN_SYNC',
-    labelVi: 'Điều khiển đồng bộ 4 nguồn',
+    labelVi: 'Điều khiển đồng bộ đa nguồn',
     labelEn: 'Multi-Source Sync Control',
-    descriptionVi: 'Kích hoạt đồng bộ connector 4 nguồn, xem lịch sử chạy và import hàng loạt.',
-    descriptionEn: 'Trigger 4-source connectors, inspect sync logs, and run batch imports.',
+    descriptionVi: 'Kích hoạt đồng bộ connector các nguồn, xem lịch sử chạy và import hàng loạt.',
+    descriptionEn: 'Trigger source connectors, inspect sync logs, and run batch imports.',
+    privileged: true,
+  },
+  {
+    scope: 'SOURCES_MANAGE',
+    labelVi: 'Tạo & cấu hình nguồn quét mới',
+    labelEn: 'Dynamic Crawl Sources Management',
+    descriptionVi: 'Tự nhận diện cấu trúc, quét thử, tạo mới, sửa và xóa các nguồn quét động.',
+    descriptionEn: 'Auto-detect structure, preview, create, edit, and delete dynamic crawl sources.',
     privileged: true,
   },
   {

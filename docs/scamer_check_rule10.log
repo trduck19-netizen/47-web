@@ -2,7 +2,7 @@
 > scamer-platform@1.0.0 check:rule10
 > node scripts/check-rule10-secrets.cjs
 
-Scamer Rule 10 Scan UTC=2026-12-04T06:10:30.059Z files=77
+Scamer Rule 10 Scan UTC=2026-12-04T07:41:31.180Z files=80
   scamer_live_key -> 0 matches
   wcg_live_key -> 0 matches
   telegram_token -> 0 matches

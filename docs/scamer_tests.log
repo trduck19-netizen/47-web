@@ -77,19 +77,33 @@
 > scamer-platform@1.0.0 test:connectors
 > tsx scripts/tests/test_connectors_and_import.ts
 
-=== Suite 4: 4-Source Connectors, Robots/Content-Signals, WAF Backoff & Batch Import ===
+=== Suite 4: Dynamic Multi-Source Crawler, 6 Adapters, Verification Split, Masked Hints & Smart Paste ===
   PASS [1] robots.txt allows /canh-bao and blocks /quan-tri
   PASS [2] Content-Signal ai-input=no is respected
   PASS [3] admin.vn listing links parsed cleanly
-  PASS [4] admin.vn detail HTML extracts bank account, bank name, phone & loss amount
-  PASS [5] adminvietnam.vn parser creates search-index citation record
-  PASS [6] checkscam.com.vn parser extracts public card
-  PASS [7] CHECKSCAM_VN strictly stays IMPORT_ONLY
-  PASS [8] Connector halts gracefully with WAF_BLOCKED on HTTP 403
-  PASS [9] Batch import dry-run previews normalized identifiers without mutating DB
-  PASS [10] Batch import inserts once and deduplicates repeat import
-  PASS [11] Vietnamese currency parser handles triệu/k/formatted VND accurately
-=== Suite 4 PASSED (11/11) ===
+  PASS [4] admin.vn detail HTML extracts .button-copy STK, paren phone, game category & loss amount
+  PASS [5] ADMIN_VN Dual-Track crawls Page 1 + 2 historical pages and advances cursor to 4
+  PASS [6] adminvietnam.vn JSON bootstrap parser extracts reports cleanly
+  PASS [7] External GDV sync tags origin_type=EXTERNAL_SOURCE strictly separate from internal fund
+  PASS [8] adminvietnam.vn HTML fallback preserved
+  PASS [9] checkscam.com.vn inline card fallback preserved
+  PASS [10] checkscam.com.vn strictly separates SOURCE_VERIFIED (APPROVED) vs SOURCE_UNVERIFIED (PENDING)
+  PASS [11] CHECKSCAM_COM_VN sync ingests verified case to public and unverified case to Moderation Queue
+  PASS [12] Lookup surfaces masked_hints ONLY for approved/verified records, hiding unverified queue items
+  PASS [13] Approving SOURCE_UNVERIFIED report promotes its masked_hint to public
+  PASS [14] External warnings sync saves strictly as DRAFT in CMS
+  PASS [15] CHECKSCAM_VN strictly stays IMPORT_ONLY
+  PASS [16] Connector halts gracefully with WAF_BLOCKED on HTTP 403
+  PASS [17] Auto-Detect blocks non-HTTPS / loopback SSRF URLs
+  PASS [18] Auto-Detect discovers WP_REST_API automatically
+  PASS [19] Draft Preview extracts 3-item preview with 0 DB writes
+  PASS [20] Custom WP_REST_API source created and synced into scamer-db
+  PASS [21] Delete Mode 1 archives custom source while preserving approved reports
+  PASS [22] Delete Mode 2 purges source reports and cleans up identifier score
+  PASS [23] Smart Paste separates 10-digit 09x bank accounts from SĐT and extracts multi-post scam reports accurately
+  PASS [24] Smart Paste & Batch Import dry-run, insert, and deduplicate cleanly
+  PASS [25] Vietnamese currency parser handles tỷ/triệu/k/formatted VND accurately
+=== Suite 4 PASSED (25/25) ===
 
 > scamer-platform@1.0.0 test:bot-keys
 > tsx scripts/tests/test_telegram_and_api_keys.ts

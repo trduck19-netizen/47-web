@@ -43,6 +43,7 @@ export interface UpsertTrustedAdminInput {
   bioEn?: string | null;
   sourceKey?: string;
   sourceUrl?: string | null;
+  originType?: 'INTERNAL_FUND' | 'EXTERNAL_SOURCE';
   status?: 'ACTIVE' | 'PAUSED' | 'REVOKED';
   expiresAt?: string | null;
   identifiers: Array<{
@@ -55,7 +56,14 @@ export interface UpsertTrustedAdminInput {
 
 export async function listPublicTrustedAdmins(
   db: D1Database,
-  opts: { category?: string; search?: string; page?: number; limit?: number; includeAllStatus?: boolean } = {}
+  opts: {
+    category?: string;
+    originType?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+    includeAllStatus?: boolean;
+  } = {}
 ) {
   const limit = Math.max(1, Math.min(60, Number(opts.limit || 24)));
   const page = Math.max(1, Number(opts.page || 1));
@@ -69,6 +77,10 @@ export async function listPublicTrustedAdmins(
   if (opts.category && ALLOWED_GDV_CATEGORIES.has(opts.category)) {
     where.push('service_category = ?');
     binds.push(opts.category);
+  }
+  if (opts.originType === 'INTERNAL_FUND' || opts.originType === 'EXTERNAL_SOURCE') {
+    where.push('origin_type = ?');
+    binds.push(opts.originType);
   }
   if (opts.search && opts.search.trim()) {
     const q = `%${opts.search.trim()}%`;
@@ -85,10 +97,10 @@ export async function listPublicTrustedAdmins(
   const rows = await db
     .prepare(
       `SELECT id, gdv_code, slug, display_name, avatar_url, service_category, tier,
-              insurance_fund_vnd, bio_vi, bio_en, source_key, source_url, status, verified_at, expires_at
+              insurance_fund_vnd, bio_vi, bio_en, source_key, source_url, origin_type, status, verified_at, expires_at
        FROM scamer_trusted_admins
        ${whereSql}
-       ORDER BY insurance_fund_vnd DESC, datetime(verified_at) DESC
+       ORDER BY CASE WHEN origin_type = 'INTERNAL_FUND' THEN 0 ELSE 1 END, insurance_fund_vnd DESC, datetime(verified_at) DESC
        LIMIT ? OFFSET ?`
     )
     .bind(...binds, limit, offset)
@@ -137,7 +149,7 @@ export async function getPublicTrustedAdminDetail(db: D1Database, slugOrCode: st
   const row = await db
     .prepare(
       `SELECT id, gdv_code, slug, display_name, avatar_url, service_category, tier,
-              insurance_fund_vnd, bio_vi, bio_en, source_key, source_url, status, verified_at, expires_at
+              insurance_fund_vnd, bio_vi, bio_en, source_key, source_url, origin_type, status, verified_at, expires_at
        FROM scamer_trusted_admins
        WHERE slug = ? OR gdv_code = ? OR id = ?`
     )
@@ -195,6 +207,11 @@ export async function upsertTrustedAdmin(
   let gdvCode = input.gdvCode ? String(input.gdvCode).trim().toUpperCase() : '';
   let slug = '';
 
+  const originType =
+    input.originType === 'EXTERNAL_SOURCE' || (input.sourceKey && input.sourceKey !== 'SCAMER_FUND')
+      ? 'EXTERNAL_SOURCE'
+      : 'INTERNAL_FUND';
+
   if (id) {
     const existing = await env.DB.prepare('SELECT id, gdv_code, slug FROM scamer_trusted_admins WHERE id = ?')
       .bind(id)
@@ -205,7 +222,7 @@ export async function upsertTrustedAdmin(
     await env.DB.prepare(
       `UPDATE scamer_trusted_admins
        SET display_name = ?, avatar_url = ?, service_category = ?, tier = ?, insurance_fund_vnd = ?,
-           bio_vi = ?, bio_en = ?, source_key = ?, source_url = ?, status = ?, expires_at = ?, updated_at = datetime('now')
+           bio_vi = ?, bio_en = ?, source_key = ?, source_url = ?, origin_type = ?, status = ?, expires_at = ?, updated_at = datetime('now')
        WHERE id = ?`
     )
       .bind(
@@ -218,6 +235,7 @@ export async function upsertTrustedAdmin(
         input.bioEn || null,
         input.sourceKey || 'SCAMER_FUND',
         input.sourceUrl || null,
+        originType,
         status,
         input.expiresAt || null,
         id
@@ -230,8 +248,8 @@ export async function upsertTrustedAdmin(
     await env.DB.prepare(
       `INSERT INTO scamer_trusted_admins (
          id, gdv_code, slug, display_name, avatar_url, service_category, tier, insurance_fund_vnd,
-         bio_vi, bio_en, source_key, source_url, status, verified_at, expires_at, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, datetime('now'), datetime('now'))`
+         bio_vi, bio_en, source_key, source_url, origin_type, status, verified_at, expires_at, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, datetime('now'), datetime('now'))`
     )
       .bind(
         id,
@@ -246,6 +264,7 @@ export async function upsertTrustedAdmin(
         input.bioEn || null,
         input.sourceKey || 'SCAMER_FUND',
         input.sourceUrl || null,
+        originType,
         status,
         input.expiresAt || null
       )

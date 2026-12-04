@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Check, X, EyeOff, Trash2, Plus, RefreshCw } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { apiFetch } from '../../utils/apiClient';
+import { getSourceDisplayName } from '../../utils/sourceLabel';
 import { NativeModalDialog } from '../../components/shared/ConfirmDialog';
 
 interface ModerationProps {
@@ -18,8 +19,10 @@ export const ModerationQueueModule: React.FC<ModerationProps> = ({
   const { t, language } = useLanguage();
   const [statusFilter, setStatusFilter] = useState(defaultStatus);
   const [sourceFilter, setSourceFilter] = useState('');
+  const [verifFilter, setVerifFilter] = useState('');
   const [search, setSearch] = useState('');
   const [items, setItems] = useState<any[]>([]);
+  const [sources, setSources] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [pendingAction, setPendingAction] = useState<{ report: any; decision: string } | null>(null);
   const [actionNote, setActionNote] = useState('');
@@ -41,6 +44,7 @@ export const ModerationQueueModule: React.FC<ModerationProps> = ({
     const qs = new URLSearchParams({ limit: '25' });
     if (statusFilter) qs.set('status', statusFilter);
     if (sourceFilter) qs.set('source', sourceFilter);
+    if (verifFilter) qs.set('verification', verifFilter);
     if (search.trim()) qs.set('q', search.trim());
     apiFetch(`/api/admin/reports?${qs.toString()}`, { adminAuth: true })
       .then((res) => {
@@ -48,11 +52,19 @@ export const ModerationQueueModule: React.FC<ModerationProps> = ({
       })
       .catch((err) => onToast(t('common.error'), err?.message, 'error'))
       .finally(() => setLoading(false));
-  }, [statusFilter, sourceFilter, search, onToast, t]);
+  }, [statusFilter, sourceFilter, verifFilter, search, onToast, t]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    apiFetch('/api/admin/sources', { adminAuth: true })
+      .then((res) => {
+        if (res?.ok) setSources(res.sources || []);
+      })
+      .catch(() => {});
+  }, []);
 
   const confirmDecision = async () => {
     if (!pendingAction) return;
@@ -120,19 +132,32 @@ export const ModerationQueueModule: React.FC<ModerationProps> = ({
             <option value="HIDDEN">HIDDEN</option>
           </select>
           <select
+            aria-label={t('admin.moderation.verifAll')}
+            value={verifFilter}
+            onChange={(e) => setVerifFilter(e.target.value)}
+            className="h-9 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+          >
+            <option value="">{t('admin.moderation.verifAll')}</option>
+            <option value="COMMUNITY_SUBMITTED">{t('admin.moderation.verifCommunity')}</option>
+            <option value="SOURCE_UNVERIFIED">{t('admin.moderation.verifSourceUnverified')}</option>
+            <option value="SOURCE_VERIFIED">{t('admin.moderation.verifSourceVerified')}</option>
+            <option value="ADMIN_VERIFIED">{t('admin.moderation.verifAdminVerified')}</option>
+          </select>
+          <select
             aria-label={t('reports.filterSource')}
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value)}
             className="h-9 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs dark:border-slate-700 dark:bg-slate-800"
           >
             <option value="">{t('common.all')}</option>
-            {['ADMIN_VN', 'ADMINVIETNAM_VN', 'CHECKSCAM_COM_VN', 'CHECKSCAM_VN', 'SCAMER_COMMUNITY', 'OFFICIAL_IMPORT'].map(
-              (s) => (
-                <option key={s} value={s}>
-                  {t(`sources.${s}`)}
-                </option>
-              )
-            )}
+            {(sources.length > 0
+              ? sources.map((s) => s.source_key)
+              : ['ADMIN_VN', 'ADMINVIETNAM_VN', 'CHECKSCAM_COM_VN', 'CHECKSCAM_VN', 'SCAMER_COMMUNITY', 'OFFICIAL_IMPORT']
+            ).map((s) => (
+              <option key={s} value={s}>
+                {getSourceDisplayName(s, sources, language, t)}
+              </option>
+            ))}
           </select>
           <input
             type="search"
@@ -199,9 +224,9 @@ export const ModerationQueueModule: React.FC<ModerationProps> = ({
                       </div>
                     </td>
                     <td className="px-3 py-2.5">
-                      {(rep.identifiers || []).slice(0, 2).map((idf: any) => (
+                      {(rep.identifiers || []).slice(0, 2).map((idf: any, idx: number) => (
                         <div
-                          key={idf.id}
+                          key={idf.id || idx}
                           className="truncate font-mono text-[11px] font-semibold text-red-700 dark:text-red-300"
                           title={idf.display_value}
                         >
@@ -210,7 +235,9 @@ export const ModerationQueueModule: React.FC<ModerationProps> = ({
                       ))}
                     </td>
                     <td className="px-3 py-2.5">
-                      <div className="truncate font-semibold">{t(`sources.${rep.source_key}`)}</div>
+                      <div className="truncate font-semibold" title={getSourceDisplayName(rep.source_key, sources, language, t)}>
+                        {getSourceDisplayName(rep.source_key, sources, language, t)}
+                      </div>
                       <div className="truncate text-[11px] text-red-600">{fmtMoney(rep.amount_vnd)}</div>
                     </td>
                     <td className="px-3 py-2.5">
@@ -225,6 +252,11 @@ export const ModerationQueueModule: React.FC<ModerationProps> = ({
                       >
                         {rep.status}
                       </span>
+                      {rep.source_verification === 'SOURCE_UNVERIFIED' && (
+                        <div className="mt-0.5 truncate text-[9px] font-bold text-purple-600 dark:text-purple-300" title={t('admin.moderation.verifSourceUnverified')}>
+                          {t('admin.moderation.verifSourceUnverified')}
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex flex-wrap gap-1">
@@ -328,8 +360,11 @@ export const ModerationQueueModule: React.FC<ModerationProps> = ({
             <div>
               <label htmlFor="cr-src" className="mb-1 block font-semibold">{t('reports.filterSource')}</label>
               <select id="cr-src" value={newSource} onChange={(e) => setNewSource(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-slate-50 px-2 dark:border-slate-700 dark:bg-slate-800">
-                {['CHECKSCAM_VN', 'CHECKSCAM_COM_VN', 'ADMIN_VN', 'ADMINVIETNAM_VN', 'SCAMER_COMMUNITY', 'OFFICIAL_IMPORT'].map((s) => (
-                  <option key={s} value={s}>{t(`sources.${s}`)}</option>
+                {(sources.length > 0
+                  ? sources.map((s) => s.source_key)
+                  : ['CHECKSCAM_VN', 'CHECKSCAM_COM_VN', 'ADMIN_VN', 'ADMINVIETNAM_VN', 'SCAMER_COMMUNITY', 'OFFICIAL_IMPORT']
+                ).map((s) => (
+                  <option key={s} value={s}>{getSourceDisplayName(s, sources, language, t)}</option>
                 ))}
               </select>
             </div>

@@ -7,6 +7,21 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ## [2026-12-04]
 
+### 535. Nâng Cấp Động Cơ Quét Đa Nguồn Thực Tế & Hệ Thống Tạo Nguồn Quét Động 6 Adapter Trong Admin Cho **Scamer** (`apps/scamer/`, Migration `0003`) (04/12/2026)
+- **Mục tiêu & 6 quyết định kiến trúc đã triển khai (`/grill-me`)**:
+  1. **`admin.vn` Dual-Track 97 Trang + Backfill Lô**: Mỗi chu kỳ Cron 4 giờ vừa quét Trang 1 (bài mới) vừa tự động lùi `last_cursor` (`2..97`, xoay vòng về `2`), bổ sung nút **Backfill (`Lô cũ`)** trong Admin và đọc chính xác `.button-copy[data-value]` + SĐT trong ngoặc tên chủ TK (đã đồng bộ thật `20` hồ sơ công khai, con trỏ lên `Trang 4`).
+  2. **`adminvietnam.vn` JSON Bootstrap API + GDV Nguồn Ngoài**: Chuyển từ vỏ HTML sang JSON API công khai `/api/content.php?action=bootstrap` và đồng bộ GDV từ `/api/gdv.php?action=list` gắn `origin_type = 'EXTERNAL_SOURCE'` (đã đồng bộ thật `1` GDV `AVN-1000` tách tab riêng trên `/quy-bao-hiem`, không trộn chung Quỹ nội bộ).
+  3. **`checkscam.com.vn` Phân Tách Rõ `SOURCE_VERIFIED` vs `SOURCE_UNVERIFIED` + `scamer_masked_hints` + Cẩm Nang `DRAFT`**: Quét `/canh-bao` & `/ho-so/SC-*`; bài `Đã kiểm duyệt` lên `APPROVED` + `SOURCE_VERIFIED` (`6` hồ sơ thật) và lưu số che sao (`VPBank 901*****868`, `MSB 800*****255`...) vào `scamer_masked_hints` (`is_public = 1`) để hiện gợi ý trùng đầu–cuối khi tra cứu; bài `Chờ duyệt` (`1` hồ sơ `SC-2026-000058`) vào riêng Hàng đợi duyệt Admin với nhãn **`Chờ xác minh (Nguồn ngoài)`** (`is_public = 0`); đồng bộ `6` bài `/cam-nang/*` vào CMS ở trạng thái **`DRAFT`**.
+  4. **`checkscam.vn` & Nguồn Bật WAF 403**: Giữ nghiêm nguyên tắc không vượt tường lửa/CAPTCHA, bổ sung **Ô Dán Nhanh Thông Minh (`Smart Paste`)** tự tách đa bài phốt / bảng TSV Excel thành bản xem trước có cấu trúc + nút **`Dò mở` (`Probe`)**.
+  5. **Tạo, Tự Nhận Diện, Quét Thử & Xóa Nguồn Quét Động 2 Chế Độ Trong Admin (`SourceSyncImportModule.tsx`)**: Modal `<dialog>` 2 tầng (Cơ bản + Nâng cao) hỗ trợ 6 adapter (`WP_REST_API`, `RSS_ATOM`, `SITEMAP_HTML`, `HTML_LIST_DETAIL`, `JSON_API`, `IMPORT_ONLY`), nút **Tự nhận diện cấu trúc**, **Quét thử 3 bài (0 ghi DB)**, hộp thoại xóa 2 chế độ (lưu trữ giữ hồ sơ đã duyệt vs xóa kèm tính lại điểm rủi ro), và bổ sung scope Rule 8 **`SOURCES_MANAGE`**.
+- **Lỗi bắt được qua kiểm thử tự động & kiểm chứng trình duyệt**:
+  1. Bẫy biên từ Unicode `\b` trong JS Regex khiến `parseVietnameseAmountVnd('1,5 tỷ')` và `'11.161.000đ'` không khớp cuối chuỗi do `ỷ`/`đ` là ký tự non-ASCII → sửa bằng negative lookahead `(?![a-zA-ZÀ-ỹ0-9])`.
+  2. Khi STK ngân hàng dài 10 chữ số bắt đầu bằng `09...` (`STK MBBank: 0999888777` đi kèm `SĐT: 0900111222`), regex SĐT không nhãn từng bắt trùng `0999888777` trước → bổ sung tập `capturedBankNumbers` loại trừ STK 10 số khỏi nhánh SĐT không nhãn.
+- **Kiểm chứng & Bằng chứng trong repo**:
+  - Migration `0003`: [`docs/scamer_d1_migration_0003_verify.log`](docs/scamer_d1_migration_0003_verify.log) (`migrations=3/3`, `tables=19`, `bank_aliases=329`).
+  - Quality & Tests: `check:rule10` (`TOTAL_VIOLATIONS=0`, `80` files), `check:i18n` (`28/28 PASSED`), `tsc --noEmit` (`exit 0`), `npm test` ([`docs/scamer_tests.log`](docs/scamer_tests.log), **5/5 suite — `86/86` checks PASS**), `npm run build` ([`docs/scamer_build.log`](docs/scamer_build.log), `ScamerAdminApp 14.96 kB`, `_worker.js 0.25 MB`, `dist/ 0.83 MB`).
+  - Visual E2E (`1366×768` VI & EN): 11 ảnh WebP (`15.76–50.03 KB`) tại [`docs/visual_evidence/scamer_crawler_v2_04_12/`](docs/visual_evidence/scamer_crawler_v2_04_12/) (`overflowPx=0`, `tableOverflowCount=0`, `consoleErrors=0`), dọn sạch Rule 7 (`0` bản ghi thử tồn dư); báo cáo tại [`docs/bao_cao_nguon_quet_dong_scamer_04_12.md`](docs/bao_cao_nguon_quet_dong_scamer_04_12.md).
+
 ### 534. Triển Khai Độc Lập Nền Tảng Tổng Hợp & Tra Cứu Lừa Đảo **Scamer** (`apps/scamer/` — `scamer.pages.dev`, `admin-scamer.pages.dev`, D1 `scamer-db`, Cron `scamer-sync-worker`) (04/12/2026)
 - **Mục tiêu & Phạm vi**:
   - Xây dựng hệ thống độc lập trong [`apps/scamer/`](apps/scamer/) (0 byte ảnh hưởng tới bundle `universal-mall-shop` / `admin-universal-mall`), triển khai thành 2 dự án Cloudflare Pages mới ([`https://scamer.pages.dev/`](https://scamer.pages.dev/) & [`https://admin-scamer.pages.dev/`](https://admin-scamer.pages.dev/)), CSDL Cloudflare D1 riêng hoàn toàn (`scamer-db`, UUID `2342ca5b-80ba-4135-aa8e-7381def909fa`, 18 bảng + 329 alias NAPAS/VietQR) và Cron Worker định kỳ [`scamer-sync-worker.synqpe.workers.dev`](https://scamer-sync-worker.synqpe.workers.dev/health) (`0 */4 * * *`).
@@ -324,136 +339,3 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   - `npm run build` (`docs/build_success.log`, `22.140` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **`9` PASS, `0` warnings, `0` failures** (`AdminApp 571.29 KB`, `dist/_worker.js 7.41 MB`, `dist/ 70.00 MB`).
   - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B): **`TOTAL_VIOLATIONS=0`, `RULE10_DONE`**.
   - Kiểm thử trực quan trình duyệt trên `http://127.0.0.1:8798` (`1366×768`, VI & EN): Admin tạo `TESTDIGI25` -> reload giữ nguyên từ D1 -> Web Khách mở Tab 1 mặc định thấy `TESTDIGI25` (`0` mã Freeship) -> xóa sạch `TESTDIGI25` qua UI (`overflowPx = 0`, `0` ảnh vỡ, `0` lỗi JS console); bằng chứng `5` ảnh WebP (`131.4 KB` tổng) & log máy Antigravity (`28.948` B) lưu tại `docs/visual_evidence/voucher_phase1/`.
-
-### 518. Tích Hợp 6 Mẫu Giao Diện Lễ Hội Thế Giới + `auto_holiday` (Opt-in Chủ Gian Hàng, Khung Thẻ Ngoài Sàn & Lịch Bật/Tắt Toàn Sàn Admin) — Migration `0064` (01/12/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Thực hiện kế hoạch đã duyệt ([`ke_hoach_them_6_mau_le_hoi_the_gioi.md`](file:///C:/Users/farm2/.gemini/antigravity/brain/c58a85f1-825d-41a8-9289-bc4c2394c6f8/ke_hoach_them_6_mau_le_hoi_the_gioi.md)): đưa **6 mẫu giao diện Lễ Hội Thế Giới** (`lunar_tet`, `christmas_winter`, `black_friday`, `halloween_night`, `valentine_love`, `new_year_gala`) và chế độ tự đổi theo lịch **`auto_holiday`** vào sàn chính thức theo 3 nguyên tắc: (1) Sàn Tổng (`/`) giữ nguyên bố cục, chỉ đổi **khung viền & huy hiệu nổi bật trên thẻ sản phẩm** của shop bật lễ hội; (2) Mặc định TẮT — chỉ bật khi chủ gian hàng chủ động opt-in (`holiday_opt_in = 1`); (3) Admin có bảng bật/tắt toàn bộ và hẹn khung thời gian tự động Bật → Tắt trong `/admin#/marketplace`.
-- **Giải pháp áp dụng (Solution)**:
-  1. *CSDL `0064` & Cổng kiểm soát Admin (`d1_service.ts`, `verify-and-apply-d1-migrations.mjs`, `marketplace_service.ts`, `seller-config.ts`, `storefrontThemes.ts`)*:
-     - Thêm Migration `0064_storefront_holiday_themes_v1` bổ sung `holiday_opt_in INTEGER NOT NULL DEFAULT 0`, `holiday_fx_enabled INTEGER NOT NULL DEFAULT 1`, `holiday_preset TEXT NOT NULL DEFAULT ''` trên `sellers`.
-     - Mở rộng `wcg_marketplace_config_v1` & `PUT /api/admin/seller-config` (`holiday_themes_enabled`, `holiday_schedule_mode` `'always' | 'scheduled' | 'off'`, `holiday_active_from`, `holiday_active_until`, `holiday_allowed_presets`) kèm hàm dùng chung `evaluateAdminHolidayGate` & `resolveEffectiveStorefrontPresetId`. Khi Admin tắt hoặc ngoài lịch, giữ nguyên cấu hình Seller đã lưu trong DB và trả về Brand preset fallback (`sellers.banner_preset`).
-  2. *API Đồng Bộ Sàn ↔ Shop & Seller Studio (`seller/index.ts`, `stores/[slug]/index.ts`, `sync-lite.ts`, `products/index.ts`, `SellerCenterView.tsx`, `SellerStorefrontStudio.tsx`)*:
-     - Gắn `effective_banner_preset`, `holiday_opt_in`, `holiday_fx_enabled`, `holiday_active` vào `GET/PUT /api/seller` & `GET /api/stores/:slug`; bổ sung `seller_banner_preset` (đã qua Admin Gate + Seller Opt-in) vào `loadAllStoreProductsD1` (`/api/sync-lite` & `/api/products`).
-     - Nâng cấp `SellerStorefrontStudio.tsx` với 2 nhóm chọn (6 Brand + 6 Lễ hội + `auto_holiday`), công tắc opt-in & FX, cảnh báo trạng thái Admin và khung xem trước kép (Thẻ ngoài Sàn Tổng `/` + Hero `/gian-hang`).
-  3. *Giao Diện Admin, Sàn Tổng, Gian Hàng SVG/CSS & Song Ngữ (`SellerModerationModule.tsx`, `StorefrontHolidayFx.tsx`, `index.css`, `PublicStoreView.tsx`, `UniversalMallView.tsx`, `vi.json`, `en.json`)*:
-     - Thêm thẻ Quản Lý Giao Diện Lễ Hội Toàn Sàn (kèm `datetime-local`, nút `Mở 7 ngày từ lúc này` / `Xóa mốc giờ` và trạng thái trực tiếp) trong `SellerModerationModule.tsx`.
-     - Xây dựng `StorefrontHolidayFx.tsx` (`<HolidayEmblemSvg />` & `<HolidayParticlesLayer />`, 0 KB ảnh ngoài) và keyframe compositor-only trong `@media (prefers-reduced-motion: no-preference)` của `src/index.css`, tích hợp vào Hero/Cards `PublicStoreView.tsx` (kèm nút **Tạm dừng / Bật hiệu ứng** chuẩn WCAG) và viền thẻ + huy hiệu trên lưới Flash Sale / Sản phẩm `UniversalMallView.tsx`. Đồng bộ 100% `holidayThemes.*` trong `vi.json` & `en.json`.
-- **Kiểm thử & Đo lường thực tế (đo từ `docs/*.log`)**:
-  - `npm test` (`docs/test_full_check.log`, `21.325` B LF): **`exit 0` — 14/14 suite PASS** (`test:seller-portal 47/47 PASSED`, `test:e2e-wrangler-trust` 17/17 PASS tại [`docs/trust_visual_check.log`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/docs/trust_visual_check.log) `909` B LF gồm test opt-in, Admin off fallback, và Admin scheduled auto-enable).
-  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.584` B LF): **`46/46 PASSED`** (`0` chuỗi cứng).
-  - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B LF): **`TOTAL_VIOLATIONS=0`, `RULE10_DONE`**.
-  - `npm run build` (`docs/build_success.log`, `22.140` B LF) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B LF): Pre `5/5` + Post `4/4 PASS` (`AdminApp 571.29 KB`, `dist/_worker.js 7.38 MB`, `dist/ 69.96 MB`).
-  - `tsc` (`docs/tsc_full_check.log`, `239.956` B LF): tổng **`1.652` lỗi TS** (`0` lỗi mới).
-  - Kiểm thử trực quan trình duyệt trên `http://127.0.0.1:8796` (`1366×768`, VI & EN): Admin Cấu Hình hẹn lịch `7 ngày`/`Luôn mở` & song ngữ EN; Seller Studio mặc định TẮT → bật `lunar_tet` + Live Preview + reload giữ nguyên; Sàn Tổng (`/` & `/en/`) giữ nguyên bố cục, thẻ SP Tết có khung viền & badge `TẾT VIP`; Gian Hàng (`/gian-hang/tet-vis-shop-17961` & `/en/...`) Hero lồng đèn, nút Pause/Play, Voucher `LIXI88` (`overflowPx = 0`, `0` ảnh vỡ, `0` lỗi JS console).
-
-### 517. Khắc Phục Vòng Lặp Bào Điểm Chặn Chat, Idempotent Khóa SePay Admin, Migration D1 `0063` Chủ Động & 5 Vá Cứng Hệ Thống Uy Tín 2 Chiều (01/12/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Xử lý triệt để toàn bộ vấn đề còn tồn đọng sau rà soát commit `ab621ec` ([`ke_hoach_khac_phuc_uy_tin_sau_ab621ec.md`](file:///C:/Users/farm2/.gemini/antigravity/brain/c58a85f1-825d-41a8-9289-bc4c2394c6f8/ke_hoach_khac_phuc_uy_tin_sau_ab621ec.md)): (High) chặn vòng lặp `block -> unblock -> block` bào điểm Buyer trong chat; (High) khóa SePay bởi Admin idempotent tuyệt đối tránh phạt `-15` nhiều lần; (Medium) script migration D1 `0063` chủ động trước khi deploy; và (Low) 5 điểm cứng hóa (ngưỡng `10.000` tùy chỉnh được trong Admin cho Đơn/Đánh giá & Daily Billing + fail-closed khi thiếu đơn, trần cặp 30 ngày nguyên tử 1 câu SQL, log thất bại hook uy tín có cấu trúc, chống tự đẩy điểm qua đối chiếu sở hữu/subaccount thực tế trong DB, và thống nhất biên điều chỉnh tay `[-50, 50]`).
-- **Giải pháp áp dụng (Solution)**:
-  1. *Chặn vòng lặp `CHAT_BLOCKED_BY_SELLER` & SePay Admin Lock idempotent (`trust_service.ts`, `messaging_service.ts`, `seller-sepay/index.ts`)*:
-     - `applyTrustScoreChange` hỗ trợ `pairWindowLimit` nguyên tử qua 1 câu `INSERT OR IGNORE INTO trust_score_logs (...) SELECT ... WHERE (SELECT COUNT(*) ...) < ?` (đọc điểm DB trực tiếp và cập nhật tương đối `MAX(0, MIN(100, COALESCE(..., ?) + ?))`), áp dụng cửa sổ **`CHAT_BLOCK_COOLDOWN_DAYS = 30`** tối đa 1 lần phạt `-3` mỗi 30 ngày cho mỗi cặp `(buyer, seller)` và không chạy phạt khi phòng đã ở trạng thái `BLOCKED` (trả `trust_penalty_skipped`).
-     - `POST /api/admin/seller-sepay/:sellerId/lock` thực hiện cập nhật có điều kiện `SET admin_locked = ?, ... WHERE seller_id = ? AND COALESCE(admin_locked, 0) = 0`, dùng `idempotencyKey = sepay_admin_locked:${targetSellerId}:lock_${lockSeq}` (bỏ timestamp `Date.now()`), chỉ phạt `-15` đúng 1 lần khi chuyển `0 -> 1` và ghi `ADMIN_SELLER_SEPAY_LOCK_DUPLICATE_SKIPPED` nếu đã khóa sẵn.
-  2. *Migration `0063` chủ động & Tự phục hồi D1 (`d1_service.ts`, `trust_service.ts`, `scripts/verify-and-apply-d1-migrations.mjs`, `package.json`)*:
-     - Bổ sung `reputation_updated_at TEXT NOT NULL DEFAULT ''` vào `CREATE TABLE IF NOT EXISTS sellers` gốc và kiểm tra/tự bù cột này trong `ensureTrustSchemaReady`.
-     - Tạo `scripts/verify-and-apply-d1-migrations.mjs` (`npm run d1:migrate-verify`, gom DDL theo batch ít gọi CLI, hỗ trợ `--local`/`--remote`/`--log=`) và gắn tự động vào `deploy*` + bộ `test:e2e-wrangler-trust`.
-  3. *5 điểm cứng hóa & Cấu hình ngưỡng trong Admin Song ngữ VI/EN (`marketplace_service.ts`, `seller-config.ts`, `moderate.ts`, `billing_service.ts`, `escrow_service.ts`, `resolve.ts`, `test-connection.ts`, `trust.ts`, `AdminTrustDrawer.tsx`, `SellerModerationModule.tsx`, `vi.json`, `en.json`)*:
-     - Thêm `trust_min_order_core` (`10000`) & `trust_daily_billing_min_vnd` (`10000`) có thể chỉnh qua `PUT /api/admin/seller-config` và UI tab Cấu Hình / Configuration của `SellerModerationModule.tsx` (100% song ngữ VI/EN qua `trust.adminConfig.*`). `moderate.ts` fail-closed nếu thiếu đơn hàng (`seller_orders`/`orders`); `billing_service.ts` đọc ngưỡng động và chỉ cộng `+1` từ kỳ #2 nếu `expected >= minBillingVnd`.
-     - Bổ sung `isSelfDealingPair()` (kiểm `sellers.owner_member_id` & `seller_subaccounts` hoạt động), bắt buộc `amountCore` dạng số, thay `.catch(() => {})` ở toàn bộ hook uy tín bằng `logTrustHookFailure()`, và thống nhất biên điều chỉnh tay **`[-50, 50]`** (`ADMIN_ADJUST_MIN_DELTA` / `ADMIN_ADJUST_MAX_DELTA`, gợi ý `trust.admin.deltaRangeHint`).
-- **Kiểm thử & Đo lường thực tế (đo từ `docs/*.log`)**:
-  - `npm test` (`docs/test_full_check.log`, `21.076` B LF): **`exit 0` — 14/14 suite PASS** (`test:trust 65/65 PASS`, `test:seller-sepay` exit `0`, `test:messaging 21/21 PASS`, `test:daily-billing 27/27 PASS`, `test:e2e-wrangler-messages 14/14 PASS`, `test:e2e-wrangler-trust` — `ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED`, `docs/trust_visual_check.log`, `660` B LF).
-  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.584` B LF): **`46/46 PASSED`** (`0` chuỗi tiếng Việt ghi cứng ngoài từ điển).
-  - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B LF): **`TOTAL_VIOLATIONS=0`, `RULE10_DONE`**.
-  - `npm run build` (`docs/build_success.log`, `22.009` B LF) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B LF): Pre `5/5` + Post `4/4 PASS` (`AdminApp 571.25 KB`, `dist/_worker.js 7.34 MB`, `dist/ 69.88 MB`).
-  - `tsc` (`docs/tsc_full_check.log`, `254.527` B LF): tổng **`1.652` lỗi TS** (`0` lỗi mới).
-  - Kiểm thử trực quan trình duyệt trên `http://127.0.0.1:8795` (`1366×768`, VI & EN): Admin Cấu Hình đổi/reload/khôi phục ngưỡng `5000`/`10000` (`200`), `AdminTrustDrawer` hiển thị `min="-50" max="50"` + tăng `75 -> 85`, và Seller `/seller#/messages` + `/en/seller#/messages` thực hiện **Chặn → Mở khóa phòng → Chặn lại** giữ nguyên **`67/100 · Tiêu Chuẩn / Standard`** (`overflowPx <= 0`, `0` ảnh vỡ, `0` lỗi JS console nghiêm trọng).
-
-### 516. Xây Dựng Hệ Thống Điểm Uy Tín 2 Chiều Gian Hàng & Người Mua (Event-Driven Trust & Reputation System, Migration `0063`, `TRUST_MANAGE`, Gate `POSTPAID_DAILY` & UI Song Ngữ VI/EN) (01/12/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Triển khai theo kế hoạch đã duyệt ([`ke_hoach_he_thong_uy_tin_2_chieu_shop_va_nguoi_mua.md`](file:///C:/Users/farm2/.gemini/antigravity/brain/c58a85f1-825d-41a8-9289-bc4c2394c6f8/ke_hoach_he_thong_uy_tin_2_chieu_shop_va_nguoi_mua.md)): biến chỉ số `reputation_score` (`0–100`) của Gian hàng thành động cơ tính điểm thời gian thực theo sự kiện, đồng thời mở rộng Điểm Uy Tín Người Mua (`members.trust_score`, mặc định `70`) với chốt chặn `POSTPAID_DAILY >= 60`, chống cày điểm ảo (`>= 10.000 Core`, trần `<= 3` lần cộng/30 ngày mỗi cặp), phân quyền đặc biệt `TRUST_MANAGE` (chỉ `SUPER_ADMIN` / `OWNER_MASTER` / API Key được cấp), và vá lỗi `|| 100` biến điểm `0` thành `100` trên UI.
-- **Giải pháp áp dụng (Solution)**:
-  1. *CSDL & Động cơ lõi (`functions/services/d1_service.ts`, `functions/services/trust_service.ts`)*:
-     - Thêm Migration `0063_trust_reputation_system_v1` (`members.trust_score DEFAULT 70`, `members.trust_updated_at`, `sellers.reputation_updated_at`, bảng `trust_score_logs` kèm `idempotency_key UNIQUE` & các index truy vấn lịch sử/trần 30 ngày).
-     - Xây dựng `trust_service.ts` (`applyTrustScoreChange` idempotent & clamp `[0..100]`, `applyPairCappedPositiveTrust` với ngưỡng `10.000 Core` & trần `3` lần/30 ngày, `evaluatePostpaidTrustEligibility`, `getPartnerTrustSummary`, `getAdminTrustOverview`, `adminAdjustTrustScore`).
-  2. *Gắn sự kiện nghiệp vụ & Chốt chặn (`seller/index.ts`, `escrow_service.ts`, `seller-ratings/[id]/moderate.ts`, `seller-disputes/[id]/resolve.ts`, `messaging_service.ts`, `billing_service.ts`, `seller-orders/index.ts`, `seller-orders/multi.ts`, `seller/sepay/test-connection.ts`, `admin/seller-sepay/index.ts`)*:
-     - Shop đăng ký mới khởi tạo `75` điểm (giữ nguyên điểm shop cũ), xác minh Direct SePay `+3`, khóa khẩn cấp SePay `-15`, giải ngân Escrow hoàn tất `+1` cho cả Shop & Khách, duyệt đánh giá `4–5⭐` `+1` / `1–2⭐` `-3`, xử thua khiếu nại `REFUND` (`-6` + `-3` nếu thiếu phản hồi), `REPLACE` (`-2`), `REJECT` (`-5` cho Khách), chặn chat bởi Shop (`-3`), ẩn tin nhắn vi phạm (`-8`), gia hạn đúng hạn từ kỳ #2 (`+1`), quá hạn cắt dịch vụ (`-12`), và chặn `HTTP 403 POSTPAID_TRUST_THRESHOLD_REQUIRED` khi mua `POSTPAID_DAILY` nếu Khách `< 60` điểm hoặc còn nợ `OVERDUE_CUT_REQUIRED`.
-  3. *API Quản trị, Rule 8 & Giao diện Song ngữ (`functions/api/admin/trust.ts`, `_worker.ts`, `mission_service.ts`, `ApiKeysModule.tsx`, `auth/me.ts`, `stores/[slug]/index.ts`, `trustTier.ts`, `PublicStoreView.tsx`, `SellerCenterView.tsx`, `SellerStorefrontStudio.tsx`, `UserProfileModal.tsx`, `useAdaptiveMessaging.ts`, `ConversationContextPanel.tsx`, `AdminTrustDrawer.tsx`, `SellerModerationModule.tsx`, `MembersModule.tsx`, `vi.json`, `en.json`)*:
-     - Tạo `GET /api/admin/trust` & `POST /api/admin/trust/adjust`, đăng ký `TRUST_MANAGE` vào `ALL_API_SCOPES` (Rule 8) và `hasScope` (giữ tùy chọn A không đưa vào `ADMIN_DEFAULT_OPERATIONAL_SCOPES`), trả `trust_score`/`reputation_tier` ở `/api/auth/me`, `/api/stores/:slug`, và `partner_trust` ở ngữ cảnh phòng chat.
-     - Vá toàn bộ `|| 100` → `?? 75` / `resolveTrustScore`, hiển thị hạng uy tín (`Kim Cương` → `Rủi Ro Cao`) và tạo `AdminTrustDrawer.tsx` tải lười (`React.lazy`) trên Admin Gian Hàng & Thành Viên.
-- **Kiểm thử & Đo lường thực tế (đo từ `docs/*.log`)**:
-  - `npm test` (`docs/test_full_check.log`, `19.316` B LF): **`exit 0` — 13/13 suite PASS** (`test:trust 51/51 PASS`, `test:messaging 21/21 PASS`, `test:daily-billing 27/27 PASS`, `test:e2e-wrangler-messages 14/14 PASS`).
-  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.584` B LF): **`46/46 PASSED`** (đã bổ sung `AdminTrustDrawer.tsx`, `0` chuỗi ghi cứng).
-  - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B LF): **`TOTAL_VIOLATIONS=0`, `RULE10_DONE`**.
-  - `docs/tsc_full_check.log` (`254.527` B LF — `homepage_exit=0` + `TOTAL_TS_ERRORS=1652`, **`0` lỗi mới**).
-  - `npm run build` (`docs/build_success.log`, `22.009` B LF) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B LF): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.25 KB`, `dist/_worker.js 7.33 MB`, `dist/ 69.87 MB`).
-  - **Kiểm thử trực quan trình duyệt (`1366×768` trên Wrangler D1 cục bộ `http://127.0.0.1:8793`, VI & EN)**:
-    - Đã xác minh toàn bộ 5 bề mặt (`/gian-hang/visual-trust-shop` `75 -> 80/100`, `/gian-hang/zero-risk-shop` giữ nguyên `0/100 · Rủi Ro Cao / High Risk`, `UserProfileModal` `70/100 · Tiêu Chuẩn · Đủ chuẩn trả sau`, `/seller` `75/100`, `/seller#/messages` `Hồ Sơ Uy Tín Đối Tác`, và `/admin` `AdminTrustDrawer` `+5` cập nhật live `75 -> 80`); `overflowPx = 0`, `0` ảnh vỡ, `0` lỗi console JS.
-    - Chính phiên kiểm trực quan này đã bắt được lệch ngưỡng `getTrustTierInfo` (`>= 70` vs `>= 75`, khiến `70/100` ở khung chat hiển thị `Tin Cậy` thay vì `Tiêu Chuẩn`), đã vá đồng bộ về `[90, 75, 60, 40]` trong `trust_service.ts`, bổ sung kiểm thử biên vào `test_trust_reputation.ts`, xác nhận lại trực quan cả VI/EN (`70/100 · Tiêu Chuẩn` / `Standard`), và bổ sung **Mục 16** vào `GEMINI.md` yêu cầu kiểm thử trực quan bắt buộc trước khi báo cáo.
-
-## [2026-11-30]
-
-### 515. Bổ Sung Nút Mở Khóa Phòng Chat Cho Bên Đã Khóa & Bảo Vệ Phân Quyền Mở Khóa (`messaging_service.ts`, `ChatThreadPane.tsx`, `MessagesCenterView.tsx`, `SellerMessagesTab.tsx`, `QuickChatWidget.tsx`, VI/EN) (30/11/2026)
-- **Nguyên nhân gốc rễ (Root Cause)**:
-  - Người mua (`/messages`, `QuickChatWidget`) và Gian hàng (`/seller#/messages`) đã có nút Chặn/Khóa hội thoại (`POST /api/messages/conversations/:id/block`), nhưng sau khi khóa lại không có nút Mở khóa và không thể tự mở lại do 3 điểm: (1) `unblockConversation` trong `messaging_service.ts` chặn `403 ADMIN_REQUIRED` cho mọi non-Admin; (2) `ChatThreadPane.tsx` chỉ hiện nút `<Unlock />` khi `viewerRole === 'ADMIN'` và thanh thông báo khóa bên dưới không có nút Mở khóa; (3) `MessagesCenterView.tsx`, `SellerMessagesTab.tsx`, `QuickChatWidget.tsx` chưa truyền prop `onUnblockConversation={thread.unblockThread}`.
-- **Giải pháp áp dụng (Solution)**:
-  1. *Backend phân quyền an toàn (`functions/services/messaging_service.ts`)*:
-     - Ghi thêm `blocked_by_id` khi khóa phòng; mở rộng `unblockConversation` cho phép bên `BUYER`/`SELLER` **đã trực tiếp khóa phòng** (`conv.blocked_by_role === actor.role` sau `assertConversationAccess`) tự mở khóa lại (`200`, `status = 'OPEN'`).
-     - Chặn cứng `HTTP 403`: `ADMIN_LOCK_CANNOT_BE_SELF_UNBLOCKED` nếu phòng do Quản trị viên khóa (`blocked_by_role === 'ADMIN'`), và `ONLY_BLOCKER_CAN_UNBLOCK` nếu đối phương tìm cách mở khóa hộ; Admin có quyền `canBlockUnblock` vẫn mở khóa được mọi phòng kèm Security Audit Log.
-  2. *Giao diện 3 cổng & Song ngữ VI/EN (`ChatThreadPane.tsx`, `MessagesCenterView.tsx`, `SellerMessagesTab.tsx`, `QuickChatWidget.tsx`, `vi.json`, `en.json`)*:
-     - Truyền `onUnblockConversation={thread.unblockThread}` trên cả 3 cổng Buyer/Widget/Seller.
-     - Hiện nút **Mở khóa phòng** (`Unlock`) ở cả thanh tiêu đề lẫn **nút xanh nổi bật ngay trong khung thông báo khóa phía dưới** khi `canViewerUnblock` hợp lệ; khi bị Admin hoặc đối phương khóa thì hiển thị đúng thông báo giải thích song ngữ (`messaging.blockedByAdminNotice`, `messaging.blockedByPartnerNotice`).
-  3. *Kiểm thử hồi quy (`scripts/tests/test_messaging_platform.ts`)*: Thêm Test #21 kiểm tra đủ 6 kịch bản khóa/mở khóa (`BUYER`, `SELLER`, `ADMIN` khóa & kiểm tra prop UI 4 tệp).
-- **Kiểm thử & Đo lường thực tế (đo từ `docs/*.log`)**:
-  - `npm test` (`docs/test_full_check.log`, `16.261` B): **`exit 0` — 12/12 suite PASS** (`test:messaging 21/21 PASS`, `test:daily-billing 27/27 PASS`, `test:e2e-wrangler-messages 14/14 PASS`).
-  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.541` B): **`45/45 PASSED`**.
-  - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B): **`TOTAL_VIOLATIONS=0`, `RULE10_DONE`**.
-  - `docs/tsc_full_check.log` (`254.683` B LF — `homepage_exit=0` + `full_tsc_exit=2`): tổng `1.652` lỗi cũ (**`0` lỗi mới**).
-  - `npm run build` (`docs/build_success.log`, `21.702` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `dist/_worker.js 7.30 MB`, `dist/ 69.81 MB`).
-
-### 514. Vá Nốt 4 Nhóm Sau #513 (HTTP `403` Cho 3 Route AI/Upload Homepage, Script Rule 10 Độc Lập `.git`, Migration `0062` `members.admin_scopes` + Parse JSON Fail-Closed, Khóa Lock 2 Chiều Global↔Scoped & Đính Chính Số Call Site `#513`) (30/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Khắc phục triệt để 4 nhóm nhỏ còn lại sau kiểm toán `#513` (`d894874`), giữ lựa chọn **(1)** của Chủ web (duy trì allowlist 22 scope vận hành cho `ADMIN` thường + mở cơ chế cấp riêng qua `members.admin_scopes` + chặn `403` các scope đặc quyền/mới). Đợt này **không thêm chuỗi UI mới**.
-- **Giải pháp áp dụng (Solution)**:
-  1. *Nhóm 1 (`functions/api/admin/homepage-sections/ai-generate-image.ts`, `ai-suggest.ts`, `upload-image.ts`)*:
-     - Đổi `{ status: 401 }` sang `{ status: auth.statusCode || 401 }` tại 3 nhánh `!auth.authorized` (lệch scope/JWT `ADMIN` thường trả `403`, thiếu token vẫn trả `401`).
-  2. *Nhóm 2 (`scripts/check-rule10-secrets.cjs`)*:
-     - Viết lại thuần Node.js `fs` (bỏ `git grep`, bỏ qua `.git/`, `node_modules/`, `dist/`, `.wrangler/`), quét cả file untracked và chạy độc lập ngoài thư mục `.git` (đã xác minh `exit 0` trong thư mục sao chép không có `.git` và bắt `UNTRACKED_LEAK_EXIT=1` khi có file untracked vi phạm).
-  3. *Nhóm 3 (`functions/services/d1_service.ts`, `functions/services/mission_service.ts`)*:
-     - Bổ sung cột `admin_scopes TEXT NOT NULL DEFAULT ''` vào `members` và Migration `0062_member_admin_scopes_v1` (chạy lazy an toàn trong `ensureSchemaUpgrades`).
-     - Thêm `parseMemberAdminScopes` và siết `parseScopes` để chuỗi JSON sai định dạng / không phải mảng chuỗi fail-closed trả `[]` (`403`, không fallback tách chuỗi).
-  4. *Nhóm 4 (`functions/services/billing_service.ts`, `CHANGELOG.md`)*:
-     - Loại bỏ race `TOCTOU` giữa `global_billing_sweep` và scoped sweep: scoped sweep lấy lock `lockKey` trước rồi mới kiểm tra lại `global_billing_sweep` (nếu global đang giữ thì release `lockKey` ngay trong `finally` và trả `skippedBecauseLocked: true`), đồng thời global sweep chủ động bỏ qua các `seller_id`/`buyer_member_id` đang có lock scoped còn hiệu lực.
-     - Đính chính `"155 call site"` → `"149 call site"` ở `#513`.
-- **Kiểm thử & Đo lường thực tế (đo từ `docs/*.log`)**:
-  - `npm test` (`docs/test_full_check.log`, `16.148` B): **`exit 0` — 12/12 suite PASS** (`test:daily-billing 27/27 PASS` [+3 nhóm test `#25–#27`], `messaging 20/20`, `e2e-wrangler-messages 14/14`).
-  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.541` B): **`45/45 PASSED`**.
-  - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B): **`TOTAL_VIOLATIONS=0`, `RULE10_DONE`** (chạy sạch cả trong repo và thư mục không `.git`).
-  - `docs/tsc_full_check.log` (`254.683` B LF — `homepage_exit=0` + `full_tsc_exit=2`): tổng `1.652` lỗi cũ (**`0` lỗi mới**).
-  - `npm run build` (`docs/build_success.log`, `21.702` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `dist/_worker.js 7.29 MB`, `dist/ 69.81 MB`).
-
-## [2026-11-29]
-
-### 513. Khắc Phục 4 Nhóm Còn Lại Sau Kiểm Toán Billing SePay (`verifyAdminAuth` Scope Gate `403`, Máy Trạng Thái Thuê Bao & `ack-cut`, Lock Cho Scoped Sweep, Script Rule 10 & Đính Chính Số Log `#507–#510`) (29/11/2026)
-- **Bối cảnh & Yêu cầu**:
-  - Xử lý 4 nhóm còn lại sau kiểm toán 4 bản billing ngày 29/11/2026 (`4655439` → `cb3d07a` → `c1cee24` → `8c22d62`):
-    - **Nhóm 1:** `verifyAdminAuth` bước 3 gán `scope: 'FULL'` cho mọi JWT `ADMIN` thường dù không có quyền `SELLER_SEPAY_MANAGE`, và route trả `401` thay vì `403` cho API Key/Admin JWT thiếu scope.
-    - **Nhóm 2:** `adminSetBillingSubscriptionStatus` chưa chặn `CANCELLED` (trạng thái cuối) và nhánh resume về `ACTIVE` chưa xóa `shop_cut_acknowledged_at`; `acknowledgeShopCut` (#126) chưa kiểm `status === 'OVERDUE_CUT_REQUIRED'`; UI Admin/Seller chưa ẩn đúng nút thao tác.
-    - **Nhóm 3:** `evaluateAndSweepBillingState` chỉ lấy lock D1 khi `isGlobalSweep`, khiến các lần quét có `scope` (`sellerId`/`buyerMemberId`) chạy song song có nguy cơ phát trùng cảnh báo.
-    - **Nhóm 4 (Docs & Script):** `docs/rule10_scan.log` chỉ còn `RULE10_DONE` (`12` B) không có script sinh log trong repo, và `#507–#510` vẫn ghi `241.211` B (CRLF) thay vì `239.404` B (blob LF thật).
-- **Giải pháp áp dụng (Solution)**:
-  1. *Nhóm 1 — Phân quyền scope trong `verifyAdminAuth` (`functions/services/mission_service.ts`, `functions/api/admin/seller-sepay/index.ts`, `settings/index.ts`, `security-logs/index.ts`, `audit-log.ts`, `automation/*`, `homepage-sections.ts`)*:
-     - Bổ sung `ADMIN_DEFAULT_OPERATIONAL_SCOPES` (danh sách an toàn cho Admin vận hành qua 149 call site đã rà soát) và từ chối **`statusCode: 403`** cho JWT `ADMIN` thường (chưa có grant riêng) khi chạm các scope đặc quyền (`SELLER_SEPAY_MANAGE`, `API_KEYS_FULL`, `SYSTEM_SETTINGS_FULL`, `SYSTEM_SETTINGS_UPDATE`, `AUTOMATION_CENTER_FULL`, `SECURITY_LOGS_FULL`, `ADMIN_FULL`, hoặc scope mới ngoài allowlist) cũng như API Key hợp lệ thiếu scope. `SUPER_ADMIN` JWT, Master Secret và API Key đủ scope vẫn qua bình thường.
-  2. *Nhóm 2 — Máy trạng thái thuê bao & UI (`functions/services/billing_service.ts`, `functions/api/admin/seller-sepay/index.ts`, `functions/api/seller/billing/index.ts`, `AdminDailyBillingSubPanel.tsx`, `SellerDailyBillingManager.tsx`)*:
-     - Chặn `HTTP 409` (`ALREADY_CANCELLED` / `INVALID_STATUS_TRANSITION`) mọi chuyển đổi rời khỏi `CANCELLED` hoặc sai chuyển tiếp; chỉ cho `PAUSED → ACTIVE` (và `ACTIVE | EXPIRING_SOON | OVERDUE_CUT_REQUIRED | SHOP_CONFIRMED_CUT → PAUSED | CANCELLED`), đặt `shop_cut_acknowledged_at = NULL` khi Admin mở lại `ACTIVE`.
-     - Ràng buộc `acknowledgeShopCut` chỉ chấp nhận `status === 'OVERDUE_CUT_REQUIRED'` (`HTTP 409` cho trạng thái khác); cập nhật Admin UI không hiện nút Mở lại/Tạm dừng trên `CANCELLED` và Seller UI chỉ hiện nút `Xác nhận đã cắt` khi `status === 'OVERDUE_CUT_REQUIRED'`.
-     - Đợt này **không thêm chuỗi UI mới** (dùng khóa VI/EN hiện có).
-  3. *Nhóm 3 — Lock cho scoped sweep (`functions/services/billing_service.ts`)*:
-     - Mở rộng lock D1 `billing_sweep_locks` cho mọi sweep theo từng key riêng (`seller_billing_sweep:<sellerId>`, `buyer_billing_sweep:<buyerMemberId>`, `scoped_billing_sweep:<sellerId>:<buyerMemberId>`) đồng thời nhường nếu `global_billing_sweep` đang chạy; lần gọi chồng chéo trả `skippedBecauseLocked: true` và không phát trùng cảnh báo.
-  4. *Nhóm 4 — Script Rule 10 & Đính chính `CHANGELOG.md` (`scripts/check-rule10-secrets.cjs`, `package.json`, `docs/rule10_scan.log`, `CHANGELOG.md` #507–#510)*:
-     - Tạo `scripts/check-rule10-secrets.cjs` (`npm run check:rule10`) chạy 3 pattern Rule 10 sinh log kiểm chứng vào `docs/rule10_scan.log` (`304` B); đính chính kích thước blob LF `239.404` B cho `#507–#510`.
-- **Kiểm thử & Đo lường thực tế (đo đúng từ `docs/*.log`)**:
-  - `npm test` (`docs/test_full_check.log`, `15.166` B): **`exit 0` (12/12 suite PASS: `daily-billing 24/24 PASS` [+3 nhóm test mới cho Nhóm 1–3], `messaging 20/20 PASS`, `e2e-wrangler-messages 14/14 PASS`)**.
-  - `npm run check:i18n` (`docs/i18n_full_check.log`, `2.541` B): **`45/45 PASSED`**.
-  - `docs/tsc_full_check.log` (`254.687` B LF — `homepage_exit=0` + `full_tsc_exit=2`): tổng **`1.652` lỗi** (**`0` lỗi mới** trên toàn bộ tệp tạo/sửa).
-  - `npm run build` (`docs/build_success.log`, `21.702` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `dist/_worker.js 7.29 MB`, `dist/ 69.81 MB`).
-  - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B): **`TOTAL_VIOLATIONS=0` (`RULE10_DONE`)**.
-  - *(Chưa deploy / chưa `git push` theo đúng chỉ thị của Chủ web.)*

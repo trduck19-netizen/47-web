@@ -1,0 +1,9 @@
+[scamer-d1] Starting migration check (--remote) UTC=2026-12-04T06:58:52.937Z
+[scamer-d1] Skipping already-applied 0001_scamer_core_v1.sql (--remote)
+[scamer-d1] Skipping already-applied 0002_seed_vietqr_banks.sql (--remote)
+[scamer-d1] Applying 0003_dynamic_crawl_sources.sql (--remote)...
+[scamer-d1] Applied 0003_dynamic_crawl_sources.sql OK (1434 bytes output)
+[scamer-d1] VERIFIED: migrations=3/3, tables=19, bank_aliases=329
+  - 0001_scamer_core_v1 (2026-12-04 05:30:06)
+  - 0002_seed_vietqr_banks (2026-12-04 05:30:11)
+  - 0003_dynamic_crawl_sources (2026-12-04 06:59:02)

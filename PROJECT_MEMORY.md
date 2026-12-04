@@ -257,8 +257,13 @@
   - **Trang Công Khai**: `https://scamer.pages.dev/` (Cloudflare Pages Project: `scamer`)
   - **Cổng Quản Trị**: `https://admin-scamer.pages.dev/` (Cloudflare Pages Project: `admin-scamer`, 10 module lazy-loaded chuẩn Rule 9 & Rule 12)
   - **Cron Sync Worker**: `https://scamer-sync-worker.synqpe.workers.dev/health` (`wrangler.sync.toml`, lịch `0 */4 * * *`)
-  - **CSDL Cloudflare D1 Riêng**: `scamer-db` (UUID: `2342ca5b-80ba-4135-aa8e-7381def909fa`, 18 bảng + 329 alias NAPAS/VietQR, binding `DB`)
-- **Đồng bộ bảo mật & Chính sách PII**:
+  - **CSDL Cloudflare D1 Riêng**: `scamer-db` (UUID: `2342ca5b-80ba-4135-aa8e-7381def909fa`, 19 bảng qua 3 migrations + 329 alias NAPAS/VietQR, binding `DB`)
+- **Đồng bộ bảo mật, Chính sách PII & Động cơ Nguồn Quét Động (6 Adapter)**:
   - 5 secret tách biệt mục đích (`PEPPER_SALT`, `PASSWORD_PEPPER`, `JWT_SECRET`, `ADMIN_API_KEY`, `CRON_SECRET`) đồng bộ fingerprint (`e2558c30`) giữa `scamer`, `admin-scamer`, và `scamer-sync-worker`.
   - Chế độ PII mặc định `MASKED_LIST_EXACT_MATCH` (che một phần ngoài danh sách, đối chiếu chính xác qua `SHA-256(normalized + PEPPER_SALT)`, có công tắc `FULL_PUBLIC` trong Admin); `reporter_contact` luôn bí mật tuyệt đối.
-  - 4 nguồn tổng hợp: `admin.vn` (`AUTO_HTML`), `adminvietnam.vn` (`AUTO_HTML`, tôn trọng Content Signals), `checkscam.com.vn` (`AUTO_SITEMAP`, dừng an toàn khi gặp 403/429), `checkscam.vn` (`IMPORT_ONLY` — không vượt Cloudflare WAF 403).
+  - **4 nguồn tích hợp sẵn + Nguồn Quét Động không cần sửa code** (phân quyền API `SOURCES_MANAGE` + `ADMIN_SYNC`):
+    - `ADMIN_VN` (`BUILTIN_ADMIN_VN`): Dual-Track quét Trang 1 + lùi `last_cursor` qua 97 trang lịch sử + Backfill lô + đồng bộ GDV `/trusted` & bài nháp.
+    - `ADMINVIETNAM_VN` (`BUILTIN_ADMINVIETNAM`): Đọc JSON API `/api/content.php?action=bootstrap` + đồng bộ GDV `/api/gdv.php?action=list` gắn `origin_type = 'EXTERNAL_SOURCE'` (tách biệt Quỹ nội bộ).
+    - `CHECKSCAM_COM_VN` (`BUILTIN_CHECKSCAM_COM_VN`): Quét `/ho-so/SC-*`, tách rạch ròi `SOURCE_VERIFIED` (`APPROVED` + gợi ý khớp đầu–cuối `scamer_masked_hints`) với `SOURCE_UNVERIFIED` (`PENDING` vào Hàng đợi duyệt nguồn ngoài) + đồng bộ Cẩm nang sang `DRAFT`.
+    - `CHECKSCAM_VN` (`IMPORT_ONLY`): Không vượt Cloudflare WAF 403; hỗ trợ nạp nhanh qua **Smart Paste Extractor**, CSV/TSV/JSON và nút **Probe (`Dò mở`)**.
+    - Nguồn tùy chỉnh Admin tự tạo: Hỗ trợ `WP_REST_API`, `RSS_ATOM`, `SITEMAP_HTML`, `HTML_LIST_DETAIL`, `JSON_API`, `IMPORT_ONLY` kèm Tự nhận diện cấu trúc, Quét thử 3 bài (0 ghi DB) và Xóa 2 chế độ.

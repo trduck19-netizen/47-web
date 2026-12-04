@@ -30,7 +30,7 @@ export async function listPublicWarnings(
   const rows = await db
     .prepare(
       `SELECT id, slug, category, title_vi, title_en, summary_vi, summary_en,
-              content_vi, content_en, is_pinned_banner, status, view_count, published_at, updated_at
+              content_vi, content_en, source_key, source_url, is_pinned_banner, status, view_count, published_at, updated_at
        FROM scamer_warnings
        ${whereSql}
        ORDER BY is_pinned_banner DESC, datetime(published_at) DESC, rowid DESC

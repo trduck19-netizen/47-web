@@ -14,6 +14,7 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
 import { apiFetch } from '../../utils/apiClient';
+import { getSourceDisplayName } from '../../utils/sourceLabel';
 
 interface LookupPageProps {
   initialQuery?: string;
@@ -36,6 +37,7 @@ export const LookupPage: React.FC<LookupPageProps> = ({
   const [error, setError] = useState('');
 
   const banks = bootstrap?.banks || [];
+  const sources = bootstrap?.sources || [];
 
   const runLookup = async (qVal: string, bVal?: string, tVal?: string) => {
     const clean = qVal.trim();
@@ -157,7 +159,7 @@ export const LookupPage: React.FC<LookupPageProps> = ({
                 ) : (
                   (result.summary?.sources || []).map((sk: string) => (
                     <span key={sk} className="rounded bg-black/10 px-1.5 py-0.5 font-semibold dark:bg-white/15">
-                      {t(`sources.${sk}`)}
+                      {getSourceDisplayName(sk, sources, language, t)}
                     </span>
                   ))
                 )}
@@ -171,9 +173,22 @@ export const LookupPage: React.FC<LookupPageProps> = ({
           <div className="rounded-2xl border border-emerald-300 bg-white p-6 shadow-sm dark:border-emerald-800 dark:bg-slate-900">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                  {result.trusted_gdv.gdv_code} • {t(`gdvTiers.${result.trusted_gdv.tier}`)}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    {result.trusted_gdv.gdv_code} • {t(`gdvTiers.${result.trusted_gdv.tier}`)}
+                  </span>
+                  <span
+                    className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
+                      result.trusted_gdv.origin_type === 'EXTERNAL_SOURCE'
+                        ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'
+                        : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                    }`}
+                  >
+                    {result.trusted_gdv.origin_type === 'EXTERNAL_SOURCE'
+                      ? `${t('lookup.gdvExternalBadge')}: ${getSourceDisplayName(result.trusted_gdv.source_key, sources, language, t)}`
+                      : t('lookup.gdvInternalBadge')}
+                  </span>
+                </div>
                 <h3 className="mt-2 text-lg font-extrabold">{result.trusted_gdv.display_name}</h3>
               </div>
               <div className="text-right">
@@ -247,7 +262,7 @@ export const LookupPage: React.FC<LookupPageProps> = ({
                       {t(`categories.${rep.category}`)}
                     </span>
                     <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                      {t(`sources.${rep.source_key}`)}
+                      {getSourceDisplayName(rep.source_key, sources, language, t)}
                     </span>
                   </div>
                   <span className="text-slate-400">{rep.reported_at}</span>
@@ -266,6 +281,53 @@ export const LookupPage: React.FC<LookupPageProps> = ({
                 </div>
               </article>
             ))}
+          </div>
+        )}
+
+        {/* Prefix–Suffix Masked Hints from Verified Partner Sources (e.g. checkscam.com.vn) */}
+        {(result.masked_hints || []).length > 0 && (
+          <div className="rounded-2xl border-2 border-amber-300 bg-amber-50/70 p-5 shadow-sm dark:border-amber-800 dark:bg-amber-950/30">
+            <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
+              <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
+              <h3 className="text-base font-extrabold">{t('lookup.maskedHintsTitle')}</h3>
+            </div>
+            <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">{t('lookup.maskedHintsDesc')}</p>
+            <div className="mt-3 space-y-2.5">
+              {result.masked_hints.map((mh: any) => (
+                <div
+                  key={mh.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3.5 text-xs dark:border-amber-800/60 dark:bg-slate-900"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded bg-amber-100 px-2 py-0.5 font-mono font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                        {mh.masked_display}
+                      </span>
+                      <span className="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        {getSourceDisplayName(mh.source_key, sources, language, t)}
+                      </span>
+                      {mh.amount_vnd > 0 && (
+                        <span className="font-bold text-red-600 dark:text-red-400">
+                          {formatMoney(mh.amount_vnd)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-semibold text-slate-900 dark:text-white">{mh.report_title}</div>
+                  </div>
+                  {mh.source_url && (
+                    <a
+                      href={mh.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white hover:bg-amber-700"
+                    >
+                      <span>{t('reports.viewOriginalSource')}</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

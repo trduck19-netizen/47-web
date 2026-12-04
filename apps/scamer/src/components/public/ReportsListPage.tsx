@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Eye, Filter, ExternalLink } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 import { apiFetch } from '../../utils/apiClient';
+import { getSourceDisplayName } from '../../utils/sourceLabel';
 
 interface ReportsListPageProps {
   onNavigate: (path: string) => void;
@@ -9,6 +11,8 @@ interface ReportsListPageProps {
 
 export const ReportsListPage: React.FC<ReportsListPageProps> = ({ onNavigate }) => {
   const { t, language } = useLanguage();
+  const { bootstrap } = useBrand();
+  const sources = bootstrap?.sources || [];
   const [source, setSource] = useState('');
   const [category, setCategory] = useState('');
   const [sort, setSort] = useState<'latest' | 'views' | 'amount'>('latest');
@@ -74,13 +78,14 @@ export const ReportsListPage: React.FC<ReportsListPageProps> = ({ onNavigate }) 
             className="h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm dark:border-slate-700 dark:bg-slate-800"
           >
             <option value="">{t('common.all')}</option>
-            {['ADMIN_VN', 'ADMINVIETNAM_VN', 'CHECKSCAM_COM_VN', 'CHECKSCAM_VN', 'SCAMER_COMMUNITY', 'OFFICIAL_IMPORT'].map(
-              (s) => (
-                <option key={s} value={s}>
-                  {t(`sources.${s}`)}
-                </option>
-              )
-            )}
+            {(sources.length > 0
+              ? sources.filter((s: any) => !s.is_archived).map((s: any) => s.source_key)
+              : ['ADMIN_VN', 'ADMINVIETNAM_VN', 'CHECKSCAM_COM_VN', 'CHECKSCAM_VN', 'SCAMER_COMMUNITY', 'OFFICIAL_IMPORT']
+            ).map((s: string) => (
+              <option key={s} value={s}>
+                {getSourceDisplayName(s, sources, language, t)}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -149,7 +154,7 @@ export const ReportsListPage: React.FC<ReportsListPageProps> = ({ onNavigate }) 
                     {t(`categories.${rep.category}`)}
                   </span>
                   <span className="rounded-md bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
-                    {t(`sources.${rep.source_key}`)}
+                    {getSourceDisplayName(rep.source_key, sources, language, t)}
                   </span>
                   <span className="font-mono text-slate-400">{rep.tracking_code}</span>
                 </div>
@@ -165,9 +170,9 @@ export const ReportsListPage: React.FC<ReportsListPageProps> = ({ onNavigate }) 
               <p className="mt-1 text-sm text-slate-600 line-clamp-2 dark:text-slate-400">{rep.summary}</p>
 
               <div className="mt-3 flex flex-wrap gap-2">
-                {(rep.identifiers || []).map((idf: any) => (
+                {(rep.identifiers || []).map((idf: any, idx: number) => (
                   <span
-                    key={idf.id}
+                    key={idf.id || idx}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50/70 px-2.5 py-1 text-xs dark:border-red-900/60 dark:bg-red-950/40"
                   >
                     <span className="font-semibold text-slate-500 dark:text-slate-400">

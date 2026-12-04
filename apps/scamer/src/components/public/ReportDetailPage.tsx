@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ExternalLink, Eye, ShieldAlert, Scale, Send, Image as ImageIcon } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 import { apiFetch } from '../../utils/apiClient';
+import { getSourceDisplayName } from '../../utils/sourceLabel';
 import { NativeModalDialog } from '../shared/ConfirmDialog';
 
 interface ReportDetailPageProps {
@@ -12,6 +14,8 @@ interface ReportDetailPageProps {
 
 export const ReportDetailPage: React.FC<ReportDetailPageProps> = ({ slug, onNavigate, onToast }) => {
   const { t, language } = useLanguage();
+  const { bootstrap } = useBrand();
+  const sources = bootstrap?.sources || [];
   const [report, setReport] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -122,7 +126,7 @@ export const ReportDetailPage: React.FC<ReportDetailPageProps> = ({ slug, onNavi
               {t(`categories.${report.category}`)}
             </span>
             <span className="rounded-md bg-blue-50 px-2.5 py-1 font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
-              {t(`sources.${report.source_key}`)}
+              {getSourceDisplayName(report.source_key, sources, language, t)}
             </span>
             <span className="font-mono text-slate-400">{report.tracking_code}</span>
           </div>
@@ -158,11 +162,11 @@ export const ReportDetailPage: React.FC<ReportDetailPageProps> = ({ slug, onNavi
                   rel="noopener noreferrer nofollow"
                   className="inline-flex items-center gap-1 text-blue-600 hover:underline dark:text-blue-400"
                 >
-                  <span>{t(`sources.${report.source_key}`)}</span>
+                  <span>{getSourceDisplayName(report.source_key, sources, language, t)}</span>
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               ) : (
-                t(`sources.${report.source_key}`)
+                getSourceDisplayName(report.source_key, sources, language, t)
               )}
             </div>
           </div>
@@ -170,9 +174,9 @@ export const ReportDetailPage: React.FC<ReportDetailPageProps> = ({ slug, onNavi
 
         {/* Reported Identifiers */}
         <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
-          {(report.identifiers || []).map((idf: any) => (
+          {(report.identifiers || []).map((idf: any, idx: number) => (
             <div
-              key={idf.id}
+              key={idf.id || idx}
               className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800"
             >
               <div>

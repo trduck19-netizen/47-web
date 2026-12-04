@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldCheck, AlertTriangle, Search, ArrowLeft, Copy } from 'lucide-react';
+import { ShieldCheck, AlertTriangle, Search, ArrowLeft, Copy, ExternalLink } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 import { apiFetch } from '../../utils/apiClient';
+import { getSourceDisplayName } from '../../utils/sourceLabel';
 
 interface TrustedAdminsPageProps {
   detailSlug?: string;
@@ -15,7 +17,10 @@ export const TrustedAdminsPage: React.FC<TrustedAdminsPageProps> = ({
   onToast,
 }) => {
   const { t, language } = useLanguage();
+  const { bootstrap } = useBrand();
+  const sources = bootstrap?.sources || [];
   const [category, setCategory] = useState('');
+  const [originFilter, setOriginFilter] = useState('');
   const [search, setSearch] = useState('');
   const [items, setItems] = useState<any[]>([]);
   const [detail, setDetail] = useState<any>(null);
@@ -38,6 +43,7 @@ export const TrustedAdminsPage: React.FC<TrustedAdminsPageProps> = ({
     } else {
       const qs = new URLSearchParams();
       if (category) qs.set('category', category);
+      if (originFilter) qs.set('origin', originFilter);
       if (search.trim()) qs.set('q', search.trim());
       apiFetch(`/api/gdv?${qs.toString()}`)
         .then((res) => {
@@ -51,7 +57,7 @@ export const TrustedAdminsPage: React.FC<TrustedAdminsPageProps> = ({
     return () => {
       active = false;
     };
-  }, [detailSlug, category, search]);
+  }, [detailSlug, category, originFilter, search]);
 
   const formatMoney = (v: number) =>
     `${Number(v || 0).toLocaleString(language === 'en' ? 'en-US' : 'vi-VN')} ${t('common.vnd')}`;
@@ -161,6 +167,28 @@ export const TrustedAdminsPage: React.FC<TrustedAdminsPageProps> = ({
         <span>{t('gdv.warningBanner')}</span>
       </div>
 
+      {/* Origin Separation Tabs (Internal Fund vs External Source GDVs) */}
+      <div className="mt-5 flex flex-wrap gap-2">
+        {[
+          { key: '', label: t('gdv.originAll') },
+          { key: 'INTERNAL_FUND', label: t('gdv.originInternal') },
+          { key: 'EXTERNAL_SOURCE', label: t('gdv.originExternal') },
+        ].map((og) => (
+          <button
+            key={og.key || 'ALL'}
+            type="button"
+            onClick={() => setOriginFilter(og.key)}
+            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold ${
+              originFilter === og.key
+                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+            }`}
+          >
+            {og.label}
+          </button>
+        ))}
+      </div>
+
       {/* Category Pills + Search */}
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-1.5">
@@ -220,7 +248,13 @@ export const TrustedAdminsPage: React.FC<TrustedAdminsPageProps> = ({
                   {t(`gdvTiers.${g.tier}`)}
                 </span>
               </div>
-              <h2 className="mt-3 text-base font-extrabold">{g.display_name}</h2>
+              {g.origin_type === 'EXTERNAL_SOURCE' && (
+                <div className="mt-2 inline-flex items-center gap-1 rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
+                  <span>{t('gdv.externalSourceBadge')}: {getSourceDisplayName(g.source_key, sources, language, t)}</span>
+                  {g.source_url && <ExternalLink className="h-3 w-3" />}
+                </div>
+              )}
+              <h2 className="mt-2.5 text-base font-extrabold">{g.display_name}</h2>
               <div className="mt-0.5 text-xs text-slate-500">{t(`gdvCategories.${g.service_category}`)}</div>
               <div className="mt-3 space-y-1">
                 {(g.official_identifiers || []).slice(0, 2).map((oi: any, idx: number) => (

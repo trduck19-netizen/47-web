@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { getSourceDisplayName } from '../../utils/sourceLabel';
 
 interface HomePageProps {
   onSearch: (query: string, bank?: string) => void;
@@ -56,7 +57,13 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
   const formatMoney = (v: number) =>
     v > 0 ? `${Number(v).toLocaleString(language === 'en' ? 'en-US' : 'vi-VN')} ${t('common.vnd')}` : '—';
 
-  const sourceTabs = ['ALL', 'ADMIN_VN', 'ADMINVIETNAM_VN', 'CHECKSCAM_COM_VN', 'CHECKSCAM_VN', 'SCAMER_COMMUNITY'];
+  const activeSources = sources.filter((s: any) => !s.is_archived);
+  const sourceTabs = [
+    'ALL',
+    ...(activeSources.length > 0
+      ? activeSources.map((s: any) => s.source_key)
+      : ['ADMIN_VN', 'ADMINVIETNAM_VN', 'CHECKSCAM_COM_VN', 'CHECKSCAM_VN', 'SCAMER_COMMUNITY']),
+  ];
 
   return (
     <div>
@@ -190,7 +197,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
             {t('home.sourcesBarTitle')}
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            {sources.slice(0, 5).map((src) => (
+            {activeSources.slice(0, 8).map((src) => (
               <span
                 key={src.source_key}
                 className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
@@ -204,7 +211,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
                         : 'bg-red-500'
                   }`}
                 />
-                <span>{t(`sources.${src.source_key}`)}</span>
+                <span>{getSourceDisplayName(src.source_key, sources, language, t)}</span>
                 <span className="text-[11px] text-slate-400">({src.total_imported || 0})</span>
               </span>
             ))}
@@ -249,7 +256,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
                       : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
                   }`}
                 >
-                  {key === 'ALL' ? t('common.all') : t(`sources.${key}`)}
+                  {key === 'ALL' ? t('common.all') : getSourceDisplayName(key, sources, language, t)}
                 </button>
               ))}
             </div>
@@ -272,7 +279,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
                           {t(`categories.${rep.category}`)}
                         </span>
                         <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                          {t(`sources.${rep.source_key}`)}
+                          {getSourceDisplayName(rep.source_key, sources, language, t)}
                         </span>
                       </div>
                       <span className="flex items-center gap-1 text-slate-400">
@@ -284,9 +291,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
                       {rep.title}
                     </h3>
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {(rep.identifiers || []).slice(0, 3).map((idf: any) => (
+                      {(rep.identifiers || []).slice(0, 3).map((idf: any, idx: number) => (
                         <span
-                          key={idf.id}
+                          key={idf.id || idx}
                           className="inline-flex items-center gap-1 rounded-lg border border-red-200/80 bg-red-50/60 px-2 py-0.5 font-mono text-xs font-semibold text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
                         >
                           <span>{idf.value}</span>

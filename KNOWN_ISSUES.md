@@ -10,6 +10,12 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-373: Scamer Crawler v2 — Bẫy Biên Từ `\b` Với Ký Tự Tiếng Việt (`tỷ`, `đ`), Bẫy Trùng STK 10 Số Đầu `09` Với SĐT & Tính Idempotent Của `ALTER TABLE` Trong Script D1 Migration (04/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 535)**:
+  1. *Cấm dùng `\b` sau từ tiếng Việt có dấu trong JS Regex*: Trong JavaScript, `\b` chỉ tính `[A-Za-z0-9_]` là ký tự từ, nên `ỷ` (`tỷ`), `ệ`/`u` hoặc `đ` (`11.161.000đ`) đứng cuối chuỗi sẽ làm `\b` thất bại âm thầm. Phải luôn dùng `(?![a-zA-ZÀ-ỹ0-9])`.
+  2. *Loại trừ STK 10 số đầu `09` khỏi nhánh quét SĐT tự do*: Nhiều ngân hàng Việt Nam (MBBank, ViettelMoney, MoMo...) dùng STK 10 số trùng định dạng `09xxxxxxxx`. Phải ghi nhận `capturedBankNumbers` trước và bỏ qua trong vòng lặp SĐT không nhãn (trừ khi có tiền tố tường minh `SĐT:` / `Phone:`).
+  3. *Kiểm tra `schema_migrations` trước khi chạy tệp `.sql` có `ALTER TABLE`*: SQLite/D1 không có `ADD COLUMN IF NOT EXISTS`; `apply-d1-migrations.mjs` bắt buộc đọc `SELECT id FROM schema_migrations` để bỏ qua các tệp migration đã áp dụng trên `--remote`.
+
 ### ISSUE-372: Scamer (`apps/scamer/`) — Bẫy `PENDING` Bị Gán Nhầm `CLEARED` Khi Chưa Duyệt & Phân Tích Số Tiền Viết Tắt `"triệu"` / `"k"` Trên `admin.vn` (04/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 534)**:
   1. *Phân tách `PENDING` (0 đơn duyệt) khỏi `CLEARED` (giải oan thủ công của Admin)*: Khi người dùng gửi đơn cộng đồng ở trạng thái `PENDING`, `recomputeIdentifierMetrics` trước đó đặt `risk_status = 'CLEARED'` cho mọi định danh có `reportCount === 0`; sau đó khi Admin bấm `APPROVED`, điều kiện giữ nguyên `CLEARED` đã khóa định danh ở mức `0`. Bắt buộc gán `risk_status = 'PENDING'` khi `reportCount === 0` và chỉ giữ cứng `CLEARED` khi có cờ `cleared_note` giải oan tường minh từ Admin/Dispute.

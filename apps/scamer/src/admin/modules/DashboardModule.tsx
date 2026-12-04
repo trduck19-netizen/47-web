@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { RefreshCw, ShieldAlert, ClipboardCheck, Database, Scale, ShieldCheck, Activity } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { apiFetch } from '../../utils/apiClient';
+import { getSourceDisplayName } from '../../utils/sourceLabel';
 import type { ScamerAdminTab } from '../ScamerAdminApp';
 
 export const DashboardModule: React.FC<{ onSelectTab: (tab: ScamerAdminTab) => void }> = ({ onSelectTab }) => {
@@ -84,12 +85,14 @@ export const DashboardModule: React.FC<{ onSelectTab: (tab: ScamerAdminTab) => v
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {sources.map((s: any) => (
+              {sources.map((s: any) => {
+                const sLabel = getSourceDisplayName(s.source_key, sources, language, t);
+                return (
                 <tr key={s.source_key}>
-                  <td className="truncate px-3 py-2.5 font-bold" title={t(`sources.${s.source_key}`)}>
-                    {t(`sources.${s.source_key}`)}
+                  <td className="truncate px-3 py-2.5 font-bold" title={sLabel}>
+                    {sLabel}
                   </td>
-                  <td className="truncate px-3 py-2.5 font-mono text-[11px]">{s.sync_mode}</td>
+                  <td className="truncate px-3 py-2.5 font-mono text-[11px]">{s.adapter_type || s.sync_mode}</td>
                   <td className="truncate px-3 py-2.5">
                     <span
                       className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -104,11 +107,12 @@ export const DashboardModule: React.FC<{ onSelectTab: (tab: ScamerAdminTab) => v
                     </span>
                   </td>
                   <td className="px-3 py-2.5 font-bold tabular-nums">{fmt(s.total_imported)}</td>
-                  <td className="truncate px-3 py-2.5 text-slate-500" title={s.last_run_at || ''}>
-                    {s.last_run_at || '—'}
-                  </td>
-                </tr>
-              ))}
+                    <td className="truncate px-3 py-2 text-slate-500" title={s.last_run_at || ''}>
+                      {s.last_run_at || '—'}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

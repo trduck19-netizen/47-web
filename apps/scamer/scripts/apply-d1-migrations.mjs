@@ -47,7 +47,33 @@ function main() {
     .filter((f) => f.endsWith('.sql'))
     .sort();
 
+  // Discover already-applied migration IDs so ALTER TABLE migrations stay 100% idempotent
+  const appliedIds = new Set();
+  try {
+    const existingRaw = runWrangler([
+      'd1',
+      'execute',
+      DB_NAME,
+      modeFlag,
+      '--yes',
+      '--json',
+      '--command=SELECT id FROM schema_migrations;',
+    ]);
+    const eStart = existingRaw.indexOf('[');
+    const eParsed = JSON.parse(eStart >= 0 ? existingRaw.slice(eStart) : existingRaw);
+    for (const r of eParsed?.[0]?.results || []) {
+      if (r?.id) appliedIds.add(String(r.id));
+    }
+  } catch {
+    // First-time cold database before 0001 creates schema_migrations
+  }
+
   for (const file of files) {
+    const migId = file.replace(/\.sql$/i, '');
+    if (appliedIds.has(migId)) {
+      log(`[scamer-d1] Skipping already-applied ${file} (${modeFlag})`);
+      continue;
+    }
     const abs = path.join(MIGRATIONS_DIR, file);
     log(`[scamer-d1] Applying ${file} (${modeFlag})...`);
     const out = runWrangler(['d1', 'execute', DB_NAME, modeFlag, '--yes', `--file=${abs}`]);

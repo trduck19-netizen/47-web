@@ -63,7 +63,20 @@ import {
   isTelegramConfigured,
   verifyTelegramWebhookSecret,
 } from './services/telegram_bot_service';
-import { runAllEnabledConnectors, runSourceSync } from './services/connectors/registry';
+import {
+  deleteCustomSource,
+  previewDraftSourceConfig,
+  probeSourceAvailability,
+  runAllEnabledConnectors,
+  runSourceSync,
+  syncExternalDraftWarnings,
+  syncExternalGdvsFromSource,
+  upsertCrawlSource,
+} from './services/connectors/registry';
+import {
+  autoDetectSourceConfig,
+  parseSmartPasteText,
+} from './services/connectors/generic_extractors';
 
 function getBuildId(): string {
   return typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'dev';
@@ -116,8 +129,9 @@ async function handlePublicBootstrap(env: ScamerEnv): Promise<Response> {
          (SELECT COALESCE(SUM(total_lookups), 0) FROM scamer_lookup_stats) AS total_lookups`
     ).first<any>(),
     env.DB.prepare(
-      `SELECT source_key, display_name, base_url, sync_mode, last_status, last_success_at, total_imported
-       FROM scamer_sources ORDER BY source_key ASC`
+      `SELECT source_key, display_name, display_name_en, base_url, adapter_type, sync_mode,
+              is_builtin, is_archived, last_status, last_success_at, total_imported
+       FROM scamer_sources ORDER BY is_builtin DESC, source_key ASC`
     ).all<any>(),
     env.DB.prepare(
       `SELECT id, id_type, bank_bin, bank_short_name, display_value, masked_value,
@@ -363,9 +377,10 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
     }
 
     // 5. Public Trusted GDV / Insurance Fund
-    if (pathname === '/api/gdv' && method === 'GET') {
+    if ((pathname === '/api/gdv' || pathname === '/api/trusted-admins') && method === 'GET') {
       const data = await listPublicTrustedAdmins(env.DB, {
         category: url.searchParams.get('category') || undefined,
+        originType: url.searchParams.get('origin') || undefined,
         search: url.searchParams.get('q') || undefined,
         page: Number(url.searchParams.get('page') || 1),
         limit: Number(url.searchParams.get('limit') || 24),
@@ -723,7 +738,7 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
            FROM scamer_lookup_stats
            ORDER BY stat_date DESC LIMIT 30`
         ).all<any>(),
-        env.DB.prepare('SELECT * FROM scamer_sources ORDER BY source_key ASC').all<any>(),
+        env.DB.prepare('SELECT * FROM scamer_sources WHERE is_archived = 0 ORDER BY is_builtin DESC, source_key ASC').all<any>(),
         env.DB.prepare(
           `SELECT * FROM scamer_sync_runs ORDER BY datetime(started_at) DESC, rowid DESC LIMIT 12`
         ).all<any>(),
@@ -745,6 +760,7 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
       if (!gate.ok) return gate.response;
       const status = url.searchParams.get('status') || '';
       const source = url.searchParams.get('source') || '';
+      const verification = url.searchParams.get('verification') || '';
       const q = (url.searchParams.get('q') || '').trim();
       const page = Math.max(1, Number(url.searchParams.get('page') || 1));
       const limit = Math.max(1, Math.min(50, Number(url.searchParams.get('limit') || 20)));
@@ -760,6 +776,10 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
         where.push('r.source_key = ?');
         binds.push(source);
       }
+      if (verification) {
+        where.push('r.source_verification = ?');
+        binds.push(verification);
+      }
       if (q) {
         where.push('(r.title LIKE ? OR r.tracking_code LIKE ? OR r.accused_name LIKE ?)');
         binds.push(`%${q}%`, `%${q}%`, `%${q}%`);
@@ -769,7 +789,7 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
       const [countRow, rows] = await Promise.all([
         env.DB.prepare(`SELECT COUNT(*) AS cnt FROM scamer_reports r ${whereSql}`).bind(...binds).first<{ cnt: number }>(),
         env.DB.prepare(
-          `SELECT r.id, r.tracking_code, r.slug, r.source_key, r.source_url, r.category,
+          `SELECT r.id, r.tracking_code, r.slug, r.source_key, r.source_url, r.source_verification, r.category,
                   r.title, r.accused_name, r.amount_vnd, r.incident_date, r.description,
                   r.status, r.reporter_name, r.reporter_contact, r.moderator_name, r.moderator_note,
                   r.view_count, r.reported_at, r.created_at
@@ -784,15 +804,22 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
       const items = rows.results || [];
       const ids = items.map((x) => x.id);
       const idMap = new Map<string, any[]>();
+      const hintMap = new Map<string, any[]>();
       const imgMap = new Map<string, any[]>();
       if (ids.length > 0) {
         const ph = ids.map(() => '?').join(',');
-        const [lRows, iRows] = await Promise.all([
+        const [lRows, hRows, iRows] = await Promise.all([
           env.DB.prepare(
             `SELECT ri.report_id, i.id, i.id_type, i.bank_short_name, i.display_value, i.masked_value, i.risk_status, i.report_count, i.source_count
              FROM scamer_report_identifiers ri
              INNER JOIN scamer_identifiers i ON i.id = ri.identifier_id
              WHERE ri.report_id IN (${ph})`
+          )
+            .bind(...ids)
+            .all<any>(),
+          env.DB.prepare(
+            `SELECT report_id, id_type, bank_short_name, masked_display
+             FROM scamer_masked_hints WHERE report_id IN (${ph})`
           )
             .bind(...ids)
             .all<any>(),
@@ -807,6 +834,11 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
           list.push(l);
           idMap.set(l.report_id, list);
         }
+        for (const h of hRows.results || []) {
+          const list = hintMap.get(h.report_id) || [];
+          list.push({ id_type: h.id_type, bank_short_name: h.bank_short_name, display_value: h.masked_display, is_hint: true });
+          hintMap.set(h.report_id, list);
+        }
         for (const im of iRows.results || []) {
           const list = imgMap.get(im.report_id) || [];
           list.push({ ...im, url: `/api/admin/evidence/${im.id}` });
@@ -819,11 +851,16 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
         page,
         limit,
         total: Number(countRow?.cnt || 0),
-        items: items.map((r) => ({
-          ...r,
-          identifiers: idMap.get(r.id) || [],
-          evidence_images: imgMap.get(r.id) || [],
-        })),
+        items: items.map((r) => {
+          const exact = idMap.get(r.id) || [];
+          const hints = hintMap.get(r.id) || [];
+          return {
+            ...r,
+            identifiers: exact.length > 0 ? exact : hints,
+            masked_hints: hints,
+            evidence_images: imgMap.get(r.id) || [],
+          };
+        }),
       });
     }
 
@@ -987,6 +1024,7 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
       if (!gate.ok) return gate.response;
       const data = await listPublicTrustedAdmins(env.DB, {
         category: url.searchParams.get('category') || undefined,
+        originType: url.searchParams.get('origin') || undefined,
         search: url.searchParams.get('q') || undefined,
         page: Number(url.searchParams.get('page') || 1),
         limit: Number(url.searchParams.get('limit') || 30),
@@ -1075,62 +1113,174 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
       return jsonResp(res, res.ok ? 200 : 404);
     }
 
-    // --- Admin Source Sync & Batch Import ---
+    // --- Admin Dynamic Source Crawler, Sync & Batch/Smart-Paste Import ---
     if (pathname === '/api/admin/sources' && method === 'GET') {
       const gate = await requireAdmin(request, env, 'ADMIN_SYNC');
       if (!gate.ok) return gate.response;
       const [sources, runs] = await Promise.all([
-        env.DB.prepare('SELECT * FROM scamer_sources ORDER BY source_key ASC').all<any>(),
+        env.DB.prepare('SELECT * FROM scamer_sources WHERE is_archived = 0 ORDER BY is_builtin DESC, source_key ASC').all<any>(),
         env.DB.prepare('SELECT * FROM scamer_sync_runs ORDER BY datetime(started_at) DESC, rowid DESC LIMIT 30').all<any>(),
       ]);
       return jsonResp({ ok: true, sources: sources.results || [], runs: runs.results || [] });
     }
 
+    if (pathname === '/api/admin/sources/detect' && method === 'POST') {
+      const gate = await requireAdmin(request, env, 'SOURCES_MANAGE');
+      if (!gate.ok) return gate.response;
+      const body = await readJsonBody(request);
+      if (!body?.baseUrl) return jsonResp({ ok: false, error: 'BASE_URL_REQUIRED' }, 400);
+      const detected = await autoDetectSourceConfig(String(body.baseUrl));
+      return jsonResp(detected, detected.ok ? 200 : 400);
+    }
+
+    if (pathname === '/api/admin/sources/preview' && method === 'POST') {
+      const gate = await requireAdmin(request, env, 'SOURCES_MANAGE');
+      if (!gate.ok) return gate.response;
+      const body = await readJsonBody(request);
+      if (!body?.baseUrl || !body?.adapterType) {
+        return jsonResp({ ok: false, error: 'BASE_URL_AND_ADAPTER_REQUIRED' }, 400);
+      }
+      const preview = await previewDraftSourceConfig({
+        sourceKey: body.sourceKey,
+        baseUrl: String(body.baseUrl),
+        listUrl: body.listUrl ? String(body.listUrl) : undefined,
+        adapterType: body.adapterType,
+        config: body.config || {},
+      });
+      return jsonResp(preview);
+    }
+
+    if (pathname === '/api/admin/sources/sync-all' && method === 'POST') {
+      const gate = await requireAdmin(request, env, 'ADMIN_SYNC');
+      if (!gate.ok) return gate.response;
+      const summary = await runAllEnabledConnectors(env, {
+        triggerType: 'ADMIN_MANUAL',
+        actorName: gate.auth.actorName || 'Admin',
+      });
+      return jsonResp({ ok: true, summary });
+    }
+
+    if (pathname === '/api/admin/sources' && method === 'POST') {
+      const gate = await requireAdmin(request, env, 'SOURCES_MANAGE');
+      if (!gate.ok) return gate.response;
+      const body = await readJsonBody(request);
+      if (!body?.sourceKey || !body?.baseUrl) {
+        return jsonResp({ ok: false, error: 'SOURCE_KEY_AND_BASE_URL_REQUIRED' }, 400);
+      }
+      const res = await upsertCrawlSource(
+        env,
+        { ...body, isCreate: true },
+        { actorId: gate.auth.actorId, actorName: gate.auth.actorName || 'Admin', clientIp }
+      );
+      return jsonResp(res, res.ok ? 201 : 400);
+    }
+
     if (pathname.startsWith('/api/admin/sources/') && pathname.endsWith('/sync') && method === 'POST') {
       const gate = await requireAdmin(request, env, 'ADMIN_SYNC');
       if (!gate.ok) return gate.response;
-      const sourceKey = decodeURIComponent(pathname.slice('/api/admin/sources/'.length, -'/sync'.length)).toUpperCase() as ReportSourceKey;
+      const sourceKey = decodeURIComponent(pathname.slice('/api/admin/sources/'.length, -'/sync'.length)).toUpperCase();
       const body = await readJsonBody(request);
+      const syncAction = String(body?.mode || 'NORMAL').toUpperCase();
+
+      if (syncAction === 'GDV') {
+        const gRes = await syncExternalGdvsFromSource(env, sourceKey, {
+          actorId: gate.auth.actorId,
+          actorName: gate.auth.actorName || 'Admin',
+          clientIp,
+        });
+        return jsonResp(gRes, gRes.ok ? 200 : 400);
+      }
+
+      if (syncAction === 'WARNINGS') {
+        const wRes = await syncExternalDraftWarnings(env, sourceKey);
+        return jsonResp(wRes, wRes.ok ? 200 : 400);
+      }
+
       const res = await runSourceSync(env, sourceKey, {
         triggerType: 'ADMIN_MANUAL',
         actorName: gate.auth.actorName || 'Admin',
         dryRun: Boolean(body?.dryRun),
+        mode: syncAction === 'BACKFILL' ? 'BACKFILL' : 'NORMAL',
       });
       await writeAuditLog(env.DB, {
         actorId: gate.auth.actorId,
         actorName: gate.auth.actorName || 'Admin',
-        action: 'SOURCE_SYNC_TRIGGERED',
+        action: syncAction === 'BACKFILL' ? 'SOURCE_BACKFILL_TRIGGERED' : 'SOURCE_SYNC_TRIGGERED',
         entityType: 'source',
         entityId: sourceKey,
-        details: { status: res.status, fetched: res.fetched, inserted: res.inserted, dryRun: Boolean(body?.dryRun) },
+        details: { status: res.status, fetched: res.fetched, inserted: res.inserted, dryRun: Boolean(body?.dryRun), mode: syncAction },
         clientIp,
       });
       return jsonResp(res);
     }
 
-    if (pathname.startsWith('/api/admin/sources/') && method === 'PATCH') {
+    if (pathname.startsWith('/api/admin/sources/') && pathname.endsWith('/probe') && method === 'POST') {
       const gate = await requireAdmin(request, env, 'ADMIN_SYNC');
+      if (!gate.ok) return gate.response;
+      const sourceKey = decodeURIComponent(pathname.slice('/api/admin/sources/'.length, -'/probe'.length)).toUpperCase();
+      const pRes = await probeSourceAvailability(env, sourceKey);
+      return jsonResp(pRes, pRes.ok ? 200 : 404);
+    }
+
+    if (pathname.startsWith('/api/admin/sources/') && (method === 'PUT' || method === 'PATCH')) {
+      const gate = await requireAdmin(request, env, 'SOURCES_MANAGE');
       if (!gate.ok) return gate.response;
       const sourceKey = decodeURIComponent(pathname.slice('/api/admin/sources/'.length)).toUpperCase();
       const body = await readJsonBody(request);
       const cur = await env.DB.prepare('SELECT * FROM scamer_sources WHERE source_key = ?').bind(sourceKey).first<any>();
       if (!cur) return jsonResp({ ok: false, error: 'SOURCE_NOT_FOUND' }, 404);
-      const nextMode =
-        sourceKey === 'CHECKSCAM_VN'
-          ? 'IMPORT_ONLY' // Hard guard: never switch WAF-protected checkscam.vn to automated scrape
-          : ['AUTO_HTML', 'AUTO_SITEMAP', 'IMPORT_ONLY'].includes(body?.sync_mode)
-            ? body.sync_mode
-            : cur.sync_mode;
-      const enabled = body?.enabled !== undefined ? (body.enabled ? 1 : 0) : cur.enabled;
-      const rateLimitMs = Math.max(1500, Math.min(30000, Number(body?.rate_limit_ms || cur.rate_limit_ms || 2000)));
-      const maxItems = Math.max(1, Math.min(30, Number(body?.max_items_per_run || cur.max_items_per_run || 20)));
 
-      await env.DB.prepare(
-        `UPDATE scamer_sources SET sync_mode = ?, enabled = ?, rate_limit_ms = ?, max_items_per_run = ?, updated_at = datetime('now') WHERE source_key = ?`
-      )
-        .bind(nextMode, enabled, rateLimitMs, maxItems, sourceKey)
-        .run();
-      return jsonResp({ ok: true, source_key: sourceKey, sync_mode: nextMode, enabled: Boolean(enabled) });
+      let curConfig = {};
+      try {
+        curConfig = JSON.parse(cur.connector_config_json || '{}');
+      } catch {
+        curConfig = {};
+      }
+
+      const res = await upsertCrawlSource(
+        env,
+        {
+          isCreate: false,
+          sourceKey,
+          displayName: body?.displayName ?? cur.display_name,
+          displayNameEn: body?.displayNameEn ?? cur.display_name_en,
+          baseUrl: body?.baseUrl ?? cur.base_url,
+          listUrl: body?.listUrl ?? cur.list_url ?? cur.base_url,
+          adapterType: body?.adapterType ?? cur.adapter_type,
+          enabled: body?.enabled !== undefined ? Boolean(body.enabled) : Number(cur.enabled) === 1,
+          rateLimitMs: body?.rateLimitMs ?? body?.rate_limit_ms ?? cur.rate_limit_ms,
+          maxItemsPerRun: body?.maxItemsPerRun ?? body?.max_items_per_run ?? cur.max_items_per_run,
+          resetCursor: Boolean(body?.resetCursor),
+          notes: body?.notes ?? cur.notes,
+          config: body?.config ? { ...curConfig, ...body.config } : curConfig,
+        },
+        { actorId: gate.auth.actorId, actorName: gate.auth.actorName || 'Admin', clientIp }
+      );
+      return jsonResp(res, res.ok ? 200 : 400);
+    }
+
+    if (pathname.startsWith('/api/admin/sources/') && method === 'DELETE') {
+      const gate = await requireAdmin(request, env, 'SOURCES_MANAGE');
+      if (!gate.ok) return gate.response;
+      const sourceKey = decodeURIComponent(pathname.slice('/api/admin/sources/'.length)).toUpperCase();
+      const body = await readJsonBody(request);
+      const purgeReports = url.searchParams.get('purgeReports') === '1' || Boolean(body?.purgeReports);
+      const res = await deleteCustomSource(env, sourceKey, purgeReports, {
+        actorId: gate.auth.actorId,
+        actorName: gate.auth.actorName || 'Admin',
+        clientIp,
+      });
+      return jsonResp(res, res.ok ? 200 : 400);
+    }
+
+    if (pathname === '/api/admin/import/smart-parse' && method === 'POST') {
+      const gate = await requireAdmin(request, env, 'ADMIN_SYNC');
+      if (!gate.ok) return gate.response;
+      const body = await readJsonBody(request);
+      const rawText = String(body?.rawText || '').trim();
+      if (!rawText) return jsonResp({ ok: false, error: 'RAW_TEXT_REQUIRED' }, 400);
+      const rows = parseSmartPasteText(rawText, String(body?.sourceKey || 'CHECKSCAM_VN'));
+      return jsonResp({ ok: true, count: rows.length, rows });
     }
 
     if (pathname === '/api/admin/import' && method === 'POST') {
@@ -1142,9 +1292,15 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
       }
       const res = await batchImportReports(env, body.rows, {
         defaultSourceKey: (body.sourceKey || 'CHECKSCAM_VN') as ReportSourceKey,
-        triggerType: body.format === 'JSON' ? 'JSON_IMPORT' : 'CSV_IMPORT',
+        triggerType:
+          body.format === 'SMART_PASTE'
+            ? 'SMART_PASTE'
+            : body.format === 'JSON'
+              ? 'JSON_IMPORT'
+              : 'CSV_IMPORT',
         actorName: gate.auth.actorName || 'Admin',
         dryRun: Boolean(body.dryRun),
+        defaultStatus: body.defaultStatus === 'PENDING' ? 'PENDING' : 'APPROVED',
       });
       return jsonResp(res, res.ok ? 200 : 400);
     }

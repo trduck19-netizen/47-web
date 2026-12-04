@@ -15,14 +15,15 @@ import {
 } from './normalizer_service';
 import { getDisplayPiiMode } from './settings_service';
 import { writeAuditLog } from './audit_service';
+import type { MaskedHintInput } from './connectors/generic_extractors';
 
-export type ReportSourceKey =
-  | 'ADMIN_VN'
-  | 'ADMINVIETNAM_VN'
-  | 'CHECKSCAM_COM_VN'
-  | 'CHECKSCAM_VN'
-  | 'SCAMER_COMMUNITY'
-  | 'OFFICIAL_IMPORT';
+export type ReportSourceKey = string;
+
+export type SourceVerificationTier =
+  | 'SOURCE_VERIFIED'
+  | 'SOURCE_UNVERIFIED'
+  | 'COMMUNITY_SUBMITTED'
+  | 'ADMIN_VERIFIED';
 
 export type ReportCategory =
   | 'BANK_SCAM'
@@ -40,6 +41,15 @@ export const ALLOWED_REPORT_SOURCES = new Set<string>([
   'SCAMER_COMMUNITY',
   'OFFICIAL_IMPORT',
 ]);
+
+export function isValidSourceKey(input: unknown): boolean {
+  return /^[A-Z0-9_]{3,40}$/.test(String(input || '').trim().toUpperCase());
+}
+
+export function sanitizeSourceKey(input: unknown, fallback = 'SCAMER_COMMUNITY'): string {
+  const clean = String(input || '').trim().toUpperCase();
+  return isValidSourceKey(clean) ? clean : fallback;
+}
 
 export const ALLOWED_REPORT_CATEGORIES = new Set<string>([
   'BANK_SCAM',
@@ -68,10 +78,12 @@ export interface UpsertReportInput {
   incidentDate?: string | null;
   description: string;
   status?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEED_MORE_INFO' | 'HIDDEN';
+  sourceVerification?: SourceVerificationTier;
   reporterName?: string | null;
   reporterContact?: string | null;
   reportedAt?: string | null;
   identifiers: IncomingIdentifierInput[];
+  maskedHints?: MaskedHintInput[];
   evidenceImages?: Array<{ mimeType: string; base64: string; caption?: string }>;
 }
 
@@ -186,9 +198,7 @@ export async function upsertNormalizedReport(
   action: 'INSERTED' | 'DEDUP_UPDATED';
   linkedIdentifierIds: string[];
 }> {
-  const sourceKey: ReportSourceKey = ALLOWED_REPORT_SOURCES.has(input.sourceKey)
-    ? input.sourceKey
-    : 'SCAMER_COMMUNITY';
+  const sourceKey: ReportSourceKey = sanitizeSourceKey(input.sourceKey, 'SCAMER_COMMUNITY');
   const category: ReportCategory = ALLOWED_REPORT_CATEGORIES.has(String(input.category || ''))
     ? (input.category as ReportCategory)
     : 'BANK_SCAM';
@@ -198,10 +208,11 @@ export async function upsertNormalizedReport(
     throw new Error('Title and description are required.');
   }
 
-  // Normalize & hash all valid identifiers first (Fail-Closed if PEPPER_SALT missing)
+  // Normalize & hash all valid unmasked identifiers first (Fail-Closed if PEPPER_SALT missing)
   const hashedList = [];
   const seenHashes = new Set<string>();
   for (const item of input.identifiers || []) {
+    if (/\*/.test(String(item.value || ''))) continue;
     const hashed = await normalizeAndHashIdentifier(env, item.value, item.idType || null, item.bankHint || null);
     if (!hashed) continue;
     const dedupKey = `${hashed.idType}:${hashed.idHash}`;
@@ -210,9 +221,9 @@ export async function upsertNormalizedReport(
     hashedList.push({ ...hashed, isPrimary: Boolean(item.isPrimary) });
   }
 
-  // Also link accused name as secondary NAME_ALIAS if provided and not yet included
+  // Also link accused name as secondary NAME_ALIAS only if unmasked
   const accusedName = String(input.accusedName || '').trim().slice(0, 120) || null;
-  if (accusedName) {
+  if (accusedName && !/\*/.test(accusedName)) {
     const nameHashed = await normalizeAndHashIdentifier(env, accusedName, 'NAME_ALIAS', null);
     if (nameHashed) {
       const k = `${nameHashed.idType}:${nameHashed.idHash}`;
@@ -223,16 +234,27 @@ export async function upsertNormalizedReport(
     }
   }
 
-  if (hashedList.length === 0) {
+  const validMaskedHints = (input.maskedHints || []).filter(
+    (h) => h && h.prefixVal && h.suffixVal && h.maskedDisplay
+  );
+
+  if (hashedList.length === 0 && validMaskedHints.length === 0) {
     throw new Error('At least one valid identifier (bank account, phone, website, social, crypto, email) is required.');
   }
-  if (!hashedList.some((x) => x.isPrimary)) {
+  if (hashedList.length > 0 && !hashedList.some((x) => x.isPrimary)) {
     hashedList[0].isPrimary = true;
   }
 
-  const accusedMasked = accusedName ? maskAccusedName(accusedName) : null;
+  const accusedMasked = accusedName ? (/\*/.test(accusedName) ? accusedName : maskAccusedName(accusedName)) : null;
   const amountVnd = Math.max(0, Math.round(Number(input.amountVnd || 0)));
   const status = input.status || 'APPROVED';
+  const sourceVerification: SourceVerificationTier =
+    input.sourceVerification ||
+    (sourceKey === 'SCAMER_COMMUNITY'
+      ? 'COMMUNITY_SUBMITTED'
+      : status === 'APPROVED'
+        ? 'SOURCE_VERIFIED'
+        : 'SOURCE_UNVERIFIED');
   const reportedAt = input.reportedAt || new Date().toISOString().replace('T', ' ').slice(0, 19);
   const sourceExternalId = input.sourceExternalId ? String(input.sourceExternalId).trim().slice(0, 180) : null;
 
@@ -240,28 +262,50 @@ export async function upsertNormalizedReport(
   let reportId: string;
   let trackingCode: string;
   let slug: string;
+  let finalStatus: string = status;
   let action: 'INSERTED' | 'DEDUP_UPDATED' = 'INSERTED';
 
   if (sourceExternalId) {
     const existing = await env.DB.prepare(
-      'SELECT id, tracking_code, slug FROM scamer_reports WHERE source_key = ? AND source_external_id = ?'
+      'SELECT id, tracking_code, slug, status, source_verification FROM scamer_reports WHERE source_key = ? AND source_external_id = ?'
     )
       .bind(sourceKey, sourceExternalId)
-      .first<{ id: string; tracking_code: string; slug: string }>();
+      .first<{ id: string; tracking_code: string; slug: string; status: string; source_verification: string }>();
 
     if (existing) {
       reportId = existing.id;
       trackingCode = existing.tracking_code;
       slug = existing.slug;
       action = 'DEDUP_UPDATED';
+      // Promote SOURCE_UNVERIFIED -> SOURCE_VERIFIED if upstream source has now verified it
+      const promoteApproved =
+        existing.status === 'PENDING' &&
+        existing.source_verification === 'SOURCE_UNVERIFIED' &&
+        status === 'APPROVED' &&
+        sourceVerification === 'SOURCE_VERIFIED';
+      finalStatus = promoteApproved ? 'APPROVED' : existing.status;
+      const nextVerif = promoteApproved ? 'SOURCE_VERIFIED' : existing.source_verification || sourceVerification;
+
       await env.DB.prepare(
         `UPDATE scamer_reports
          SET title = ?, accused_name = COALESCE(?, accused_name), accused_name_masked = COALESCE(?, accused_name_masked),
              amount_vnd = CASE WHEN ? > 0 THEN ? ELSE amount_vnd END,
-             description = ?, source_url = COALESCE(?, source_url), updated_at = datetime('now')
+             description = ?, source_url = COALESCE(?, source_url),
+             status = ?, source_verification = ?, updated_at = datetime('now')
          WHERE id = ?`
       )
-        .bind(title, accusedName, accusedMasked, amountVnd, amountVnd, description, input.sourceUrl || null, reportId)
+        .bind(
+          title,
+          accusedName,
+          accusedMasked,
+          amountVnd,
+          amountVnd,
+          description,
+          input.sourceUrl || null,
+          finalStatus,
+          nextVerif,
+          reportId
+        )
         .run();
     } else {
       reportId = `rpt_${randomHex(10)}`;
@@ -271,8 +315,8 @@ export async function upsertNormalizedReport(
         `INSERT INTO scamer_reports (
            id, tracking_code, slug, source_key, source_external_id, source_url, category,
            title, accused_name, accused_name_masked, amount_vnd, incident_date, description,
-           status, reporter_name, reporter_contact, reported_at, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
+           status, source_verification, reporter_name, reporter_contact, reported_at, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
       )
         .bind(
           reportId,
@@ -289,6 +333,7 @@ export async function upsertNormalizedReport(
           input.incidentDate || null,
           description,
           status,
+          sourceVerification,
           input.reporterName ? String(input.reporterName).trim().slice(0, 100) : null,
           input.reporterContact ? String(input.reporterContact).trim().slice(0, 180) : null,
           reportedAt
@@ -303,8 +348,8 @@ export async function upsertNormalizedReport(
       `INSERT INTO scamer_reports (
          id, tracking_code, slug, source_key, source_external_id, source_url, category,
          title, accused_name, accused_name_masked, amount_vnd, incident_date, description,
-         status, reporter_name, reporter_contact, reported_at, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
+         status, source_verification, reporter_name, reporter_contact, reported_at, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
     )
       .bind(
         reportId,
@@ -320,6 +365,7 @@ export async function upsertNormalizedReport(
         input.incidentDate || null,
         description,
         status,
+        sourceVerification,
         input.reporterName ? String(input.reporterName).trim().slice(0, 100) : null,
         input.reporterContact ? String(input.reporterContact).trim().slice(0, 180) : null,
         reportedAt
@@ -374,6 +420,40 @@ export async function upsertNormalizedReport(
 
     linkedIdentifierIds.push(identifierId);
     await recomputeIdentifierMetrics(env.DB, identifierId);
+  }
+
+  // Store masked identifier hints (e.g. VPBank 901*****868 from checkscam.com.vn)
+  if (validMaskedHints.length > 0) {
+    const isPublicHint = finalStatus === 'APPROVED' ? 1 : 0;
+    for (const h of validMaskedHints.slice(0, 12)) {
+      await env.DB.prepare(
+        `INSERT INTO scamer_masked_hints (
+           id, report_id, source_key, source_url, id_type, bank_short_name,
+           prefix_val, suffix_val, masked_display, accused_hint, amount_vnd,
+           source_verification, is_public, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+         ON CONFLICT(report_id, id_type, masked_display) DO UPDATE SET
+           is_public = excluded.is_public,
+           source_verification = excluded.source_verification,
+           amount_vnd = CASE WHEN excluded.amount_vnd > 0 THEN excluded.amount_vnd ELSE amount_vnd END`
+      )
+        .bind(
+          `mhn_${randomHex(10)}`,
+          reportId,
+          sourceKey,
+          input.sourceUrl || null,
+          h.idType,
+          h.bankShortName || null,
+          h.prefixVal,
+          h.suffixVal,
+          h.maskedDisplay,
+          h.accusedHint || accusedMasked || null,
+          amountVnd,
+          sourceVerification,
+          isPublicHint
+        )
+        .run();
+    }
   }
 
   // Store optional evidence images (strict MIME & <= 350 KB WebP Lean Guard)
@@ -461,9 +541,9 @@ export async function listPublicReports(
 
   const where: string[] = ["r.status = 'APPROVED'"];
   const binds: any[] = [];
-  if (opts.source && ALLOWED_REPORT_SOURCES.has(opts.source)) {
+  if (opts.source && isValidSourceKey(opts.source)) {
     where.push('r.source_key = ?');
-    binds.push(opts.source);
+    binds.push(opts.source.trim().toUpperCase());
   }
   if (opts.category && ALLOWED_REPORT_CATEGORIES.has(opts.category)) {
     where.push('r.category = ?');
@@ -488,7 +568,7 @@ export async function listPublicReports(
       `SELECT r.id, r.tracking_code, r.slug, r.source_key, r.source_url, r.category,
               r.title, r.accused_name, r.accused_name_masked, r.amount_vnd,
               r.incident_date, substr(r.description, 1, 220) AS summary,
-              r.view_count, r.reported_at
+              r.source_verification, r.view_count, r.reported_at
        FROM scamer_reports r
        ${whereSql}
        ${orderSql}
@@ -500,23 +580,39 @@ export async function listPublicReports(
   const reports = rows.results || [];
   const reportIds = reports.map((r) => r.id);
   const idMap = new Map<string, any[]>();
+  const hintMap = new Map<string, any[]>();
   if (reportIds.length > 0) {
     const placeholders = reportIds.map(() => '?').join(',');
-    const linked = await db
-      .prepare(
-        `SELECT ri.report_id, ri.is_primary, i.id, i.id_type, i.bank_bin, i.bank_short_name,
-                i.display_value, i.masked_value, i.risk_status, i.risk_score, i.report_count, i.source_count, i.sources_json
-         FROM scamer_report_identifiers ri
-         INNER JOIN scamer_identifiers i ON i.id = ri.identifier_id
-         WHERE ri.report_id IN (${placeholders})
-         ORDER BY ri.is_primary DESC, i.id_type ASC`
-      )
-      .bind(...reportIds)
-      .all<any>();
+    const [linked, hints] = await Promise.all([
+      db
+        .prepare(
+          `SELECT ri.report_id, ri.is_primary, i.id, i.id_type, i.bank_bin, i.bank_short_name,
+                  i.display_value, i.masked_value, i.risk_status, i.risk_score, i.report_count, i.source_count, i.sources_json
+           FROM scamer_report_identifiers ri
+           INNER JOIN scamer_identifiers i ON i.id = ri.identifier_id
+           WHERE ri.report_id IN (${placeholders})
+           ORDER BY ri.is_primary DESC, i.id_type ASC`
+        )
+        .bind(...reportIds)
+        .all<any>(),
+      db
+        .prepare(
+          `SELECT report_id, id_type, bank_short_name, masked_display
+           FROM scamer_masked_hints
+           WHERE report_id IN (${placeholders}) AND is_public = 1`
+        )
+        .bind(...reportIds)
+        .all<any>(),
+    ]);
     for (const row of linked.results || []) {
       const list = idMap.get(row.report_id) || [];
       list.push(formatIdentifierForPublic(row, piiMode, false));
       idMap.set(row.report_id, list);
+    }
+    for (const h of hints.results || []) {
+      const list = hintMap.get(h.report_id) || [];
+      list.push({ id_type: h.id_type, bank_short_name: h.bank_short_name, value: h.masked_display, is_masked: true, is_hint: true });
+      hintMap.set(h.report_id, list);
     }
   }
 
@@ -525,22 +621,28 @@ export async function listPublicReports(
     page,
     limit,
     total: Number(countRow?.cnt || 0),
-    items: reports.map((r) => ({
-      id: r.id,
-      tracking_code: r.tracking_code,
-      slug: r.slug,
-      source_key: r.source_key,
-      source_url: r.source_url,
-      category: r.category,
-      title: r.title,
-      accused_name: piiMode === 'FULL_PUBLIC' ? r.accused_name : r.accused_name_masked || r.accused_name,
-      amount_vnd: Number(r.amount_vnd || 0),
-      incident_date: r.incident_date,
-      summary: r.summary,
-      view_count: Number(r.view_count || 0),
-      reported_at: r.reported_at,
-      identifiers: idMap.get(r.id) || [],
-    })),
+    items: reports.map((r) => {
+      const exactIds = idMap.get(r.id) || [];
+      const fallbackHints = hintMap.get(r.id) || [];
+      return {
+        id: r.id,
+        tracking_code: r.tracking_code,
+        slug: r.slug,
+        source_key: r.source_key,
+        source_url: r.source_url,
+        source_verification: r.source_verification || 'SOURCE_VERIFIED',
+        category: r.category,
+        title: r.title,
+        accused_name: piiMode === 'FULL_PUBLIC' ? r.accused_name : r.accused_name_masked || r.accused_name,
+        amount_vnd: Number(r.amount_vnd || 0),
+        incident_date: r.incident_date,
+        summary: r.summary,
+        view_count: Number(r.view_count || 0),
+        reported_at: r.reported_at,
+        identifiers: exactIds.length > 0 ? exactIds : fallbackHints,
+        masked_hints: fallbackHints,
+      };
+    }),
   };
 }
 
@@ -548,7 +650,7 @@ export async function getPublicReportDetail(db: D1Database, slugOrId: string) {
   const piiMode = await getDisplayPiiMode(db);
   const row = await db
     .prepare(
-      `SELECT id, tracking_code, slug, source_key, source_url, category,
+      `SELECT id, tracking_code, slug, source_key, source_url, source_verification, category,
               title, accused_name, accused_name_masked, amount_vnd,
               incident_date, description, view_count, reported_at, created_at
        FROM scamer_reports
@@ -565,28 +667,47 @@ export async function getPublicReportDetail(db: D1Database, slugOrId: string) {
     .run()
     .catch(() => {});
 
-  const linked = await db
-    .prepare(
-      `SELECT ri.is_primary, i.id, i.id_type, i.bank_bin, i.bank_short_name,
-              i.display_value, i.masked_value, i.risk_status, i.risk_score,
-              i.report_count, i.source_count, i.sources_json, i.total_loss_vnd, i.last_reported_at
-       FROM scamer_report_identifiers ri
-       INNER JOIN scamer_identifiers i ON i.id = ri.identifier_id
-       WHERE ri.report_id = ?
-       ORDER BY ri.is_primary DESC, i.id_type ASC`
-    )
-    .bind(row.id)
-    .all<any>();
+  const [linked, hints, images] = await Promise.all([
+    db
+      .prepare(
+        `SELECT ri.is_primary, i.id, i.id_type, i.bank_bin, i.bank_short_name,
+                i.display_value, i.masked_value, i.risk_status, i.risk_score,
+                i.report_count, i.source_count, i.sources_json, i.total_loss_vnd, i.last_reported_at
+         FROM scamer_report_identifiers ri
+         INNER JOIN scamer_identifiers i ON i.id = ri.identifier_id
+         WHERE ri.report_id = ?
+         ORDER BY ri.is_primary DESC, i.id_type ASC`
+      )
+      .bind(row.id)
+      .all<any>(),
+    db
+      .prepare(
+        `SELECT id, id_type, bank_short_name, masked_display
+         FROM scamer_masked_hints
+         WHERE report_id = ? AND is_public = 1`
+      )
+      .bind(row.id)
+      .all<any>(),
+    db
+      .prepare(
+        `SELECT id, mime_type, size_bytes, caption, sort_order
+         FROM scamer_evidence_images
+         WHERE report_id = ?
+         ORDER BY sort_order ASC`
+      )
+      .bind(row.id)
+      .all<any>(),
+  ]);
 
-  const images = await db
-    .prepare(
-      `SELECT id, mime_type, size_bytes, caption, sort_order
-       FROM scamer_evidence_images
-       WHERE report_id = ?
-       ORDER BY sort_order ASC`
-    )
-    .bind(row.id)
-    .all<any>();
+  const exactIds = (linked.results || []).map((i) => formatIdentifierForPublic(i, piiMode, false));
+  const hintItems = (hints.results || []).map((h) => ({
+    id: h.id,
+    id_type: h.id_type,
+    bank_short_name: h.bank_short_name || null,
+    value: h.masked_display,
+    is_masked: true,
+    is_hint: true,
+  }));
 
   return {
     pii_mode: piiMode,
@@ -596,6 +717,7 @@ export async function getPublicReportDetail(db: D1Database, slugOrId: string) {
       slug: row.slug,
       source_key: row.source_key,
       source_url: row.source_url,
+      source_verification: row.source_verification || 'SOURCE_VERIFIED',
       category: row.category,
       title: row.title,
       accused_name: piiMode === 'FULL_PUBLIC' ? row.accused_name : row.accused_name_masked || row.accused_name,
@@ -604,7 +726,8 @@ export async function getPublicReportDetail(db: D1Database, slugOrId: string) {
       description: row.description,
       view_count: Number(row.view_count || 0) + 1,
       reported_at: row.reported_at,
-      identifiers: (linked.results || []).map((i) => formatIdentifierForPublic(i, piiMode, false)),
+      identifiers: exactIds.length > 0 ? exactIds : hintItems,
+      masked_hints: hintItems,
       evidence_images: (images.results || []).map((img) => ({
         id: img.id,
         url: `/api/evidence/${img.id}`,
@@ -632,13 +755,25 @@ export async function moderateReport(
     return { ok: false, error: 'REPORT_NOT_FOUND' };
   }
 
+  const nextVerif =
+    decision === 'APPROVED' &&
+    (existing.source_verification === 'SOURCE_UNVERIFIED' || existing.source_verification === 'COMMUNITY_SUBMITTED')
+      ? 'ADMIN_VERIFIED'
+      : existing.source_verification || 'SOURCE_VERIFIED';
+
   await db
     .prepare(
       `UPDATE scamer_reports
-       SET status = ?, moderator_id = ?, moderator_name = ?, moderator_note = ?, updated_at = datetime('now')
+       SET status = ?, source_verification = ?, moderator_id = ?, moderator_name = ?, moderator_note = ?, updated_at = datetime('now')
        WHERE id = ?`
     )
-    .bind(decision, actor.actorId || null, actor.actorName, note || null, reportId)
+    .bind(decision, nextVerif, actor.actorId || null, actor.actorName, note || null, reportId)
+    .run();
+
+  // Keep masked hints visibility strictly synchronized with report status
+  await db
+    .prepare('UPDATE scamer_masked_hints SET is_public = ?, source_verification = ? WHERE report_id = ?')
+    .bind(decision === 'APPROVED' ? 1 : 0, nextVerif, reportId)
     .run();
 
   // Recompute all identifiers attached to this report
@@ -689,9 +824,10 @@ export async function batchImportReports(
   }>,
   opts: {
     defaultSourceKey: ReportSourceKey;
-    triggerType: 'CSV_IMPORT' | 'JSON_IMPORT' | 'API_PUSH' | 'CRON' | 'ADMIN_MANUAL';
+    triggerType: 'CSV_IMPORT' | 'JSON_IMPORT' | 'SMART_PASTE' | 'API_PUSH' | 'CRON' | 'ADMIN_MANUAL';
     actorName: string;
     dryRun?: boolean;
+    defaultStatus?: 'APPROVED' | 'PENDING';
   }
 ) {
   const MAX_BATCH = 5000;
@@ -700,13 +836,15 @@ export async function batchImportReports(
   }
   const sliced = rows.slice(0, MAX_BATCH);
   const runId = `run_${randomHex(10)}`;
+  const cleanDefaultSource = sanitizeSourceKey(opts.defaultSourceKey, 'CHECKSCAM_VN');
+  const rowStatus = opts.defaultStatus === 'PENDING' ? 'PENDING' : 'APPROVED';
 
   if (!opts.dryRun) {
     await env.DB.prepare(
       `INSERT INTO scamer_sync_runs (id, source_key, trigger_type, status, fetched_count, actor_name, started_at)
        VALUES (?, ?, ?, 'RUNNING', ?, ?, datetime('now'))`
     )
-      .bind(runId, opts.defaultSourceKey, opts.triggerType, sliced.length, opts.actorName)
+      .bind(runId, cleanDefaultSource, opts.triggerType, sliced.length, opts.actorName)
       .run();
   }
 
@@ -718,10 +856,9 @@ export async function batchImportReports(
 
   for (let idx = 0; idx < sliced.length; idx++) {
     const r = sliced[idx];
-    const sourceKey: ReportSourceKey =
-      r.sourceKey && ALLOWED_REPORT_SOURCES.has(r.sourceKey.toUpperCase())
-        ? (r.sourceKey.toUpperCase() as ReportSourceKey)
-        : opts.defaultSourceKey;
+    const sourceKey: ReportSourceKey = r.sourceKey
+      ? sanitizeSourceKey(r.sourceKey, cleanDefaultSource)
+      : cleanDefaultSource;
 
     const identifiers: IncomingIdentifierInput[] = [];
     if (r.bankAccount) identifiers.push({ idType: 'BANK_ACCOUNT', value: r.bankAccount, bankHint: r.bankName, isPrimary: true });
@@ -774,7 +911,8 @@ export async function batchImportReports(
         amountVnd: r.amountVnd || 0,
         incidentDate: r.incidentDate || null,
         description: fallbackDesc,
-        status: 'APPROVED',
+        status: rowStatus,
+        sourceVerification: rowStatus === 'APPROVED' ? 'ADMIN_VERIFIED' : 'SOURCE_UNVERIFIED',
         identifiers,
       });
       if (res.action === 'INSERTED') inserted++;

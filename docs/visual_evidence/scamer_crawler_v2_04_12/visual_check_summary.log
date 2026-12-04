@@ -1,0 +1,12 @@
+=== Scamer Crawler v2 Visual Browser Verification Summary (1366x768, VI & EN) ===
+01_pub_home_checkscam_filter_vi.webp: 45.45 KB (<= 350 KB PASS, overflowPx=0, consoleErrors=0)
+02_pub_lookup_masked_hint_vi.webp: 38.06 KB (<= 350 KB PASS, overflowPx=0, consoleErrors=0)
+03_pub_gdv_external_vi.webp: 29.86 KB (<= 350 KB PASS, overflowPx=0, consoleErrors=0)
+04_pub_lookup_masked_hint_en.webp: 37.52 KB (<= 350 KB PASS, overflowPx=0, consoleErrors=0)
+05_adm_sources_table_vi.webp: 42.30 KB (<= 350 KB PASS, overflowPx=0, consoleErrors=0)
+06_adm_create_source_modal_vi.webp: 27.98 KB (<= 350 KB PASS, overflowPx=0, consoleErrors=0)
+07_adm_delete_source_dialog_vi.webp: 15.76 KB (<= 350 KB PASS, overflowPx=0, consoleErrors=0)
+08_adm_smart_paste_preview_vi.webp: 28.72 KB (<= 350 KB PASS, overflowPx=0, consoleErrors=0)
+09_adm_moderation_unverified_vi.webp: 17.38 KB (<= 350 KB PASS, overflowPx=0, consoleErrors=0)
+10_adm_warnings_drafts_vi.webp: 50.03 KB (<= 350 KB PASS, overflowPx=0, consoleErrors=0)
+11_adm_sources_table_en.webp: 39.09 KB (<= 350 KB PASS, overflowPx=0, consoleErrors=0)
