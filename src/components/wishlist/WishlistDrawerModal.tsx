@@ -109,10 +109,10 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
   return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex justify-end pt-20 sm:pt-24 bg-black/60 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex justify-end pt-20 sm:pt-[174px] bg-black/60 backdrop-blur-sm animate-fade-in"
     >
       <div
-        className="w-full max-w-md bg-card border-l border-border h-full flex flex-col shadow-2xl animate-slide-left"
+        className="w-full max-w-md bg-card border-l border-border h-full max-h-[calc(100vh-5rem)] sm:max-h-[calc(100vh-174px)] flex flex-col shadow-2xl animate-slide-left"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

@@ -355,10 +355,10 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
       aria-modal="true"
       aria-label="Trung Tâm Thông Báo Code & Nhận Tin"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 pt-24 sm:pt-28 bg-black/80 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-50 flex items-start sm:items-start justify-center p-3 sm:p-4 pt-20 sm:pt-[180px] bg-black/80 backdrop-blur-md animate-fade-in"
     >
       <div
-        className="relative w-full max-w-4xl bg-card border border-border/80 rounded-2xl sm:rounded-3xl shadow-cyber-card overflow-hidden flex flex-col max-h-[calc(100vh-7.5rem)]"
+        className="relative w-full max-w-4xl bg-card border border-border/80 rounded-2xl sm:rounded-3xl shadow-cyber-card overflow-hidden flex flex-col max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-192px)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ============================================================== */}

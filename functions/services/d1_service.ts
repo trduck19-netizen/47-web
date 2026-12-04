@@ -1496,6 +1496,82 @@ export async function runMigration0073PurgeUnverifiedSepayAndOrphanCarts(db: D1D
     } catch {}
   }
 
+  const staleTestTitleRe =
+    /muse e2e|test idempotency|test store api|test holiday badge|test momo|\[test\]|__test_verify__|đăng bởi ai app/i;
+
+  // Scrub deleted/test storeProducts from wcg_admin_store_products_v4 & wcg_master_state_v4
+  try {
+    const validIdsRes = await db
+      .prepare(
+        "SELECT id FROM store_products WHERE id != 'sp_test_1' UNION SELECT id FROM seller_products WHERE deleted_at IS NULL AND status = 'APPROVED'"
+      )
+      .all<{ id: string }>()
+      .catch(() => null);
+    if (validIdsRes && Array.isArray(validIdsRes.results)) {
+      const validIds = new Set(validIdsRes.results.map((r) => String(r.id || '')).filter(Boolean));
+      const storeSettingRow = await db
+        .prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_store_products_v4' LIMIT 1")
+        .first<{ value: string }>()
+        .catch(() => null);
+      if (storeSettingRow?.value) {
+        try {
+          const parsed = JSON.parse(storeSettingRow.value);
+          if (Array.isArray(parsed)) {
+            const cleaned = parsed.filter(
+              (item: any) =>
+                item &&
+                item.id &&
+                item.id !== 'sp_test_1' &&
+                validIds.has(String(item.id)) &&
+                !staleTestTitleRe.test(String(item.title || item.name || ''))
+            );
+            if (cleaned.length !== parsed.length) {
+              await db
+                .prepare(
+                  "INSERT INTO system_settings (key, value, updated_at) VALUES ('wcg_admin_store_products_v4', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')"
+                )
+                .bind(JSON.stringify(cleaned))
+                .run()
+                .catch(() => {});
+              invalidateSettingMemoryCache('wcg_admin_store_products_v4');
+            }
+          }
+        } catch {}
+      }
+
+      const latestMasterRow = await db
+        .prepare("SELECT value FROM system_settings WHERE key = 'wcg_master_state_v4' LIMIT 1")
+        .first<{ value: string }>()
+        .catch(() => null);
+      if (latestMasterRow?.value) {
+        try {
+          const mObj = JSON.parse(latestMasterRow.value);
+          if (mObj && typeof mObj === 'object' && Array.isArray(mObj.storeProducts)) {
+            const cleanedMp = mObj.storeProducts.filter(
+              (item: any) =>
+                item &&
+                item.id &&
+                item.id !== 'sp_test_1' &&
+                validIds.has(String(item.id)) &&
+                !staleTestTitleRe.test(String(item.title || item.name || ''))
+            );
+            if (cleanedMp.length !== mObj.storeProducts.length) {
+              mObj.storeProducts = cleanedMp;
+              await db
+                .prepare(
+                  "INSERT INTO system_settings (key, value, updated_at) VALUES ('wcg_master_state_v4', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')"
+                )
+                .bind(JSON.stringify(mObj))
+                .run()
+                .catch(() => {});
+              invalidateSettingMemoryCache('wcg_master_state_v4');
+            }
+          }
+        } catch {}
+      }
+    }
+  } catch {}
+
   // (b) Delete orphan test rows from cart_items
   await db
     .prepare(
@@ -3215,23 +3291,6 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         status TEXT NOT NULL DEFAULT 'COMPLETED',
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
-    `).run().catch(() => {});
-  } catch {}
-  try {
-    await db.prepare(`
-      INSERT OR IGNORE INTO store_products (id, title, game_slug, game_name, original_price, discount_percent, current_price, stock_quantity, is_active)
-      VALUES ('sp_test_1', 'Gói Nạp Test Idempotency', 'test-game', 'Test Game', 100000, 50, 50000, 10, 1);
-    `).run().catch(() => {});
-  } catch {}
-  try {
-    await db.prepare(`
-      INSERT OR IGNORE INTO inventory_codes (id, product_id, code_content, status)
-      VALUES
-        ('inv_test_1', 'sp_test_1', 'CODE_TEST_AAA_111', 'AVAILABLE'),
-        ('inv_test_2', 'sp_test_1', 'CODE_TEST_BBB_222', 'AVAILABLE'),
-        ('inv_test_3', 'sp_test_1', 'CODE_TEST_CCC_333', 'AVAILABLE'),
-        ('inv_test_4', 'sp_test_1', 'CODE_TEST_DDD_444', 'AVAILABLE'),
-        ('inv_test_5', 'sp_test_1', 'CODE_TEST_EEE_555', 'AVAILABLE');
     `).run().catch(() => {});
   } catch {}
   try {

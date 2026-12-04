@@ -529,10 +529,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-40 flex items-start sm:items-center justify-center p-3 sm:p-4 pt-24 sm:pt-28 bg-black/80 backdrop-blur-md overflow-y-auto animate-fade-in"
+      className="fixed inset-0 z-40 flex items-start sm:items-start justify-center p-3 sm:p-4 pt-20 sm:pt-[180px] bg-black/80 backdrop-blur-md overflow-y-auto animate-fade-in"
     >
       <div
-        className="relative w-full max-w-2xl bg-card border border-border/90 rounded-3xl overflow-hidden shadow-2xl animate-scale-in my-auto max-h-[calc(100vh-7.5rem)] flex flex-col"
+        className="relative w-full max-w-2xl bg-card border border-border/90 rounded-3xl overflow-hidden shadow-2xl animate-scale-in my-0 max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-192px)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Ambient Top Glow */}

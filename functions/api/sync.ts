@@ -592,7 +592,20 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           });
         }
 
-        rawStoreProducts = (spList || []).filter((p: any) => p && p.id && (authorized || p.is_active !== 0) && !deletedStoreSet.has(p.id)).map((p: any) => {
+        const STALE_TEST_STORE_PRODUCT_RE =
+          /muse e2e|test idempotency|test store api|test holiday badge|test momo|\[test\]|__test_verify__|đăng bởi ai app/i;
+
+        rawStoreProducts = (spList || [])
+          .filter(
+            (p: any) =>
+              p &&
+              p.id &&
+              p.id !== 'sp_test_1' &&
+              (authorized || p.is_active !== 0) &&
+              !deletedStoreSet.has(p.id) &&
+              !STALE_TEST_STORE_PRODUCT_RE.test(String(p.title || p.name || ''))
+          )
+          .map((p: any) => {
           const meta = savedStoreMap.get(p.id);
           if (!meta) return p;
           const finalStock = p.stock_quantity !== undefined
@@ -621,17 +634,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             warranty_text: p.warranty_text || meta.warranty_text || '',
           };
         });
-
-        // Ensure newly created store products in settings that may not yet be in table query are also included
-        if (Array.isArray(savedStoreProductsRaw)) {
-          const existingIds = new Set(rawStoreProducts.map((p: any) => p.id));
-          for (const sp of savedStoreProductsRaw) {
-            if (sp && sp.id && !existingIds.has(sp.id) && !deletedStoreSet.has(sp.id) && sp.is_active !== false) {
-              rawStoreProducts.push(sp);
-              existingIds.add(sp.id);
-            }
-          }
-        }
 
         // Mặc định ưu tiên hàng còn lên trên đầu
         rawStoreProducts.sort((a: any, b: any) => {

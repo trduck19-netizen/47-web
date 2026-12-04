@@ -142,10 +142,10 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-3 sm:p-4 pt-24 sm:pt-28 bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in"
+      className="fixed inset-0 z-[60] flex items-start sm:items-start justify-center p-3 sm:p-4 pt-20 sm:pt-[180px] bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in"
     >
       <div
-        className="w-full max-w-md max-h-[calc(100vh-7.5rem)] overflow-y-auto bg-card border border-border/90 rounded-3xl p-4 sm:p-6 shadow-2xl animate-scale-in"
+        className="w-full max-w-md max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-192px)] overflow-y-auto bg-card border border-border/90 rounded-3xl p-4 sm:p-6 shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}

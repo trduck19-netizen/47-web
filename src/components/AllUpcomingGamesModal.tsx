@@ -193,11 +193,11 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/85 backdrop-blur-md p-2.5 sm:p-5 pt-24 sm:pt-28 overflow-y-auto animate-fade-in"
+      className="fixed inset-0 z-50 flex items-start sm:items-start justify-center bg-black/85 backdrop-blur-md p-2.5 sm:p-5 pt-20 sm:pt-[180px] overflow-y-auto animate-fade-in"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-4xl bg-card border border-cyan-500/30 rounded-2xl shadow-2xl flex flex-col max-h-[calc(100vh-7.5rem)] overflow-hidden my-auto animate-scale-in"
+        className="relative w-full max-w-4xl bg-card border border-cyan-500/30 rounded-2xl shadow-2xl flex flex-col max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-192px)] overflow-hidden my-0 animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header: Tinh giản, mỏng nhẹ trên Mobile */}

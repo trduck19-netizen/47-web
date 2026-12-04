@@ -674,10 +674,11 @@ async function runTests() {
     const syncBridgeBlock = syncBridgeBlockMatch ? syncBridgeBlockMatch[1] : '';
 
     check(
-      "§4(d5) public/_headers has a SINGLE /sync-bridge* rule with '! X-Frame-Options' and \"style-src 'self'\"",
+      "§4(d5) public/_headers has a SINGLE /sync-bridge* rule with '! X-Frame-Options', '! Content-Security-Policy', and \"style-src 'self'\"",
       syncBridgePathHeaders.length === 1 &&
         syncBridgePathHeaders[0] === '/sync-bridge*' &&
         syncBridgeBlock.includes('! X-Frame-Options') &&
+        syncBridgeBlock.includes('! Content-Security-Policy') &&
         syncBridgeBlock.includes("style-src 'self';") &&
         syncBridgeBlock.includes("default-src 'self';")
     );

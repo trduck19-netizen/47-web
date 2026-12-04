@@ -9,6 +9,7 @@
 
 /sync-bridge*
   ! X-Frame-Options
+  ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'; frame-ancestors 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev http://localhost:* http://127.0.0.1:*;
   Access-Control-Allow-Origin: *
 

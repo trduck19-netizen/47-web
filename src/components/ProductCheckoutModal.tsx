@@ -1696,13 +1696,13 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       )}
       <div
         onClick={onClose}
-        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 sm:pt-28 bg-black/75 backdrop-blur-sm overflow-hidden animate-fade-in"
+        className="fixed inset-0 z-50 flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-[180px] bg-black/75 backdrop-blur-sm overflow-hidden animate-fade-in"
       >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="checkout-modal-title"
-        className="relative w-full max-w-lg bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[88dvh] sm:h-auto max-h-[88dvh] sm:max-h-[calc(100vh-7.5rem)]"
+        className="relative w-full max-w-lg bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[88dvh] sm:h-auto max-h-[88dvh] sm:max-h-[calc(100vh-192px)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -3410,7 +3410,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
 
     {/* Slippage Protection Dialog (Chống tăng giá bất ngờ khi có người mua trước) */}
     {priceEscalatedDialog && (
-      <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 pt-24 sm:pt-28 bg-black/80 backdrop-blur-sm animate-fade-in">
+      <div className="fixed inset-0 z-[60] flex items-start justify-center p-4 pt-20 sm:pt-[180px] bg-black/80 backdrop-blur-sm animate-fade-in">
         <div
           role="alertdialog"
           aria-modal="true"

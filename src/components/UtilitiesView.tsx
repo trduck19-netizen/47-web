@@ -989,9 +989,14 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
               subText="Hệ thống đang kiểm tra ví & xuất mã tiện ích từ kho bảo mật Cloudflare D1..."
             />
           )}
-          <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in">
           <div
-            className="relative w-full max-w-lg bg-card border-t sm:border border-border/90 rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[88dvh] sm:h-auto max-h-[88dvh] sm:max-h-[88vh]"
+            onClick={() => {
+              if (!isProcessing) setCheckoutUtility(null);
+            }}
+            className="fixed inset-0 z-50 flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-[180px] bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in"
+          >
+          <div
+            className="relative w-full max-w-lg bg-card border-t sm:border border-border/90 rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[88dvh] sm:h-auto max-h-[88dvh] sm:max-h-[calc(100vh-192px)]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header - Fixed at top */}

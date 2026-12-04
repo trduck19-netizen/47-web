@@ -573,13 +573,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 sm:pt-28 bg-black/75 backdrop-blur-sm overflow-hidden animate-fade-in"
+      className="fixed inset-0 z-50 flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-[180px] bg-black/75 backdrop-blur-sm overflow-hidden animate-fade-in"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="product-detail-modal-title"
-        className="relative w-full max-w-5xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[90dvh] sm:h-auto max-h-[90dvh] sm:max-h-[calc(100vh-7.5rem)]"
+        className="relative w-full max-w-5xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[90dvh] sm:h-auto max-h-[90dvh] sm:max-h-[calc(100vh-192px)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Bar Header */}
@@ -1794,7 +1794,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         {/* Modal Image Zoom Lightbox */}
         {isZoomed && (
           <div
-            className="fixed inset-0 z-[65] bg-black/95 flex items-center justify-center p-4 pt-24 sm:pt-28 animate-fade-in"
+            className="fixed inset-0 z-[65] bg-black/95 flex items-start justify-center p-4 pt-20 sm:pt-[180px] animate-fade-in"
             onClick={() => setIsZoomed(false)}
           >
             <button

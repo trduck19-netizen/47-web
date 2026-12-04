@@ -38,10 +38,10 @@ export const BookmarkDrawer: React.FC<BookmarkDrawerProps> = ({
   return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex justify-end pt-20 sm:pt-24 bg-black/70 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex justify-end pt-20 sm:pt-[174px] bg-black/70 backdrop-blur-sm animate-fade-in"
     >
       <div
-        className="w-full max-w-md h-full bg-card border-l border-border flex flex-col shadow-2xl animate-scale-in"
+        className="w-full max-w-md h-full max-h-[calc(100vh-5rem)] sm:max-h-[calc(100vh-174px)] bg-card border-l border-border flex flex-col shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

@@ -21,11 +21,11 @@ export const MallGuaranteeModal: React.FC<MallGuaranteeModalProps> = ({ isOpen, 
       aria-modal="true"
       aria-labelledby="mall-guarantee-title"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 pt-24 sm:pt-28 bg-black/60 backdrop-blur-sm overscroll-contain animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-start sm:items-start justify-center p-4 pt-20 sm:pt-[180px] bg-black/60 backdrop-blur-sm overscroll-contain animate-in fade-in duration-200"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-lg max-h-[calc(100vh-7.5rem)] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden overscroll-contain"
+        className="relative w-full max-w-lg max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-192px)] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden overscroll-contain"
       >
         {/* Header */}
         <div className="bg-gradient-to-r from-[#ee4d2d] via-[#f53d2d] to-[#ff7337] text-white p-5 flex items-center justify-between">
@@ -54,7 +54,7 @@ export const MallGuaranteeModal: React.FC<MallGuaranteeModalProps> = ({ isOpen, 
         </div>
 
         {/* Content */}
-        <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto overscroll-contain text-sm text-slate-700 dark:text-slate-300">
+        <div className="p-5 space-y-4 flex-1 min-h-0 overflow-y-auto overscroll-contain text-sm text-slate-700 dark:text-slate-300">
           <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex items-start gap-3">
             <Clock className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
             <div>

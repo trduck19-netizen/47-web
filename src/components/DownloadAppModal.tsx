@@ -96,11 +96,11 @@ export const DownloadAppModal: React.FC<DownloadAppModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 pt-24 sm:pt-28 bg-black/80 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-50 flex items-start sm:items-start justify-center p-3 sm:p-4 pt-20 sm:pt-[180px] bg-black/80 backdrop-blur-md animate-fade-in"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-lg bg-card/95 border border-border/90 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[calc(100vh-7.5rem)] animate-scale-in"
+        className="relative w-full max-w-lg bg-card/95 border border-border/90 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-192px)] animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Glow Header Banner */}

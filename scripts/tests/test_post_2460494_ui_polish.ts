@@ -157,12 +157,12 @@ check('EmailSubscriptionModal wires useModalEscape above early return with backd
 
   assert.match(
     src,
-    /onClick=\{onClose\}[\s\S]{0,200}fixed inset-0 z-(?:40|50)\b[^"]*pt-24 sm:pt-28/,
-    'EmailSubscriptionModal outer backdrop must bind onClick={onClose}, z-40/z-50 (< z-[70]), and pt-24 sm:pt-28'
+    /onClick=\{onClose\}[\s\S]{0,200}fixed inset-0 z-(?:40|50)\b[^"]*pt-20 sm:pt-\[180px\]/,
+    'EmailSubscriptionModal outer backdrop must bind onClick={onClose}, z-40/z-50 (< z-[70]), and pt-20 sm:pt-[180px]'
   );
   assert.ok(
-    src.includes('max-h-[calc(100vh-7.5rem)]'),
-    'EmailSubscriptionModal dialog card must constrain height with max-h-[calc(100vh-7.5rem)]'
+    src.includes('sm:max-h-[calc(100vh-192px)]'),
+    'EmailSubscriptionModal dialog card must constrain height with sm:max-h-[calc(100vh-192px)]'
   );
 });
 
@@ -266,9 +266,15 @@ check('All 21 owned storefront modals call useModalEscape above early returns & 
     );
   }
 
-  // Verify §0 B12 SWR prefetch preserved in CartDrawerModal.tsx
+  // Verify §0 B12 SWR prefetch preserved in CartDrawerModal.tsx + UserWalletModal z-50 & sm:pt-[180px]
   const cartSrc = readRepoFile('src/components/cart/CartDrawerModal.tsx');
   assert.ok(cartSrc.includes('prefetchShopRisk('), 'CartDrawerModal.tsx must preserve B12 prefetchShopRisk');
+  assert.ok(cartSrc.includes('sm:pt-[174px]'), 'CartDrawerModal.tsx must clear 173px sticky header with sm:pt-[174px]');
+  const walletSrc = readRepoFile('src/components/UserWalletModal.tsx');
+  assert.ok(
+    walletSrc.includes('fixed inset-0 z-50') && walletSrc.includes('sm:pt-[180px]') && walletSrc.includes('onClick={onClose}'),
+    'UserWalletModal.tsx must use z-50 (< z-[70]), sm:pt-[180px], and outer onClick={onClose}'
+  );
 });
 
 // ---------------------------------------------------------------------------

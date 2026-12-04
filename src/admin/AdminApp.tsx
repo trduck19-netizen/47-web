@@ -603,14 +603,23 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   const handleLogout = () => {
     clearAdminFlags();
     setIsAuthenticated(false);
-    showToast('Đăng xuất thành công', 'Phiên làm việc quản trị đã kết thúc.', 'info');
+    showToast(
+      t?.common?.logoutSuccessTitle || 'Signed Out',
+      t?.common?.logoutSuccessMsg || 'Admin session has ended.',
+      'info'
+    );
   };
 
   const handleLoginSuccess = async (user: AdminUser) => {
     setCurrentUser(user);
     setIsAuthenticated(true);
     localStorage.setItem('pine_admin_authenticated', 'true');
-    showToast('Xác thực thành công', `Chào mừng ${user.displayName} đến với Admin Console.`, 'success');
+    const welcomeTemplate = t?.common?.authSuccessMsg || 'Welcome {name} to Admin Console.';
+    showToast(
+      t?.common?.authSuccessTitle || 'Authentication Successful',
+      welcomeTemplate.replace('{name}', user.displayName),
+      'success'
+    );
 
     // Asynchronously refresh session in background without blocking console access
     verifyAdminSession().catch(() => {});

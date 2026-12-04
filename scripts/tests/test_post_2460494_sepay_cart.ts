@@ -914,6 +914,14 @@ async function runSuite() {
       'UserWalletModal has no hardcoded 10004681879 fallback',
       !walletSrc.includes("|| '10004681879'")
     );
+    const syncSrc = fs.readFileSync(path.resolve(process.cwd(), 'functions/api/sync.ts'), 'utf8');
+    const d1SvcSrc = fs.readFileSync(path.resolve(process.cwd(), 'functions/services/d1_service.ts'), 'utf8');
+    check(
+      'GET /api/sync does NOT resurrect deleted storeProducts from savedStoreProductsRaw & d1_service does NOT seed sp_test_1',
+      !syncSrc.includes('rawStoreProducts.push(sp)') &&
+        syncSrc.includes('STALE_TEST_STORE_PRODUCT_RE') &&
+        !d1SvcSrc.includes("VALUES ('sp_test_1'")
+    );
   }
 
   console.log(`\n🎉 ALL ${passed} CHECKS PASSED IN test_post_2460494_sepay_cart.ts!`);

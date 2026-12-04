@@ -723,11 +723,11 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-end sm:items-stretch sm:justify-end p-0 sm:pt-24 animate-fade-in"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-end sm:items-stretch sm:justify-end p-0 sm:pt-[174px] animate-fade-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-slate-900 border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-none sm:rounded-l-2xl w-full sm:max-w-lg max-h-[92dvh] sm:max-h-full sm:h-full flex flex-col shadow-2xl overflow-hidden animate-in fade-in duration-200"
+        className="bg-white dark:bg-slate-900 border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-none sm:rounded-l-2xl w-full sm:max-w-lg max-h-[92dvh] sm:max-h-[calc(100vh-174px)] sm:h-[calc(100vh-174px)] flex flex-col shadow-2xl overflow-hidden animate-in fade-in duration-200"
         role="dialog"
         aria-modal="true"
         aria-labelledby="cart-drawer-title"
