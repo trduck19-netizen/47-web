@@ -1,0 +1,8 @@
+name = "scamer"
+compatibility_date = "2024-09-23"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "scamer-db"
+database_id = "2342ca5b-80ba-4135-aa8e-7381def909fa"

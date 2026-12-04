@@ -247,3 +247,18 @@
 3. **Lệnh Kiểm Tra Tự Động Toàn Hệ Thống**:
    - Chạy: `node scripts/mall-test-vault.cjs`
    - Kiểm tra đồng thời tình trạng kết nối, HTTP status, Build ID và CF-Ray của Client Portal, Admin Portal, Public Products API và Affiliate API.
+
+---
+
+## 10. HỆ THỐNG ĐỘC LẬP TỔNG HỢP & TRA CỨU LỪA ĐẢO SCAMER (`apps/scamer/`)
+
+- **Kiến trúc tách biệt hoàn toàn**: Đặt trong thư mục `apps/scamer/` (không ghép vào bundle `universal-mall-shop` / `admin-universal-mall` và tách riêng 100% CSDL).
+- **Hạ tầng Cloudflare Live**:
+  - **Trang Công Khai**: `https://scamer.pages.dev/` (Cloudflare Pages Project: `scamer`)
+  - **Cổng Quản Trị**: `https://admin-scamer.pages.dev/` (Cloudflare Pages Project: `admin-scamer`, 10 module lazy-loaded chuẩn Rule 9 & Rule 12)
+  - **Cron Sync Worker**: `https://scamer-sync-worker.synqpe.workers.dev/health` (`wrangler.sync.toml`, lịch `0 */4 * * *`)
+  - **CSDL Cloudflare D1 Riêng**: `scamer-db` (UUID: `2342ca5b-80ba-4135-aa8e-7381def909fa`, 18 bảng + 329 alias NAPAS/VietQR, binding `DB`)
+- **Đồng bộ bảo mật & Chính sách PII**:
+  - 5 secret tách biệt mục đích (`PEPPER_SALT`, `PASSWORD_PEPPER`, `JWT_SECRET`, `ADMIN_API_KEY`, `CRON_SECRET`) đồng bộ fingerprint (`e2558c30`) giữa `scamer`, `admin-scamer`, và `scamer-sync-worker`.
+  - Chế độ PII mặc định `MASKED_LIST_EXACT_MATCH` (che một phần ngoài danh sách, đối chiếu chính xác qua `SHA-256(normalized + PEPPER_SALT)`, có công tắc `FULL_PUBLIC` trong Admin); `reporter_contact` luôn bí mật tuyệt đối.
+  - 4 nguồn tổng hợp: `admin.vn` (`AUTO_HTML`), `adminvietnam.vn` (`AUTO_HTML`, tôn trọng Content Signals), `checkscam.com.vn` (`AUTO_SITEMAP`, dừng an toàn khi gặp 403/429), `checkscam.vn` (`IMPORT_ONLY` — không vượt Cloudflare WAF 403).

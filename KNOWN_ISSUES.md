@@ -10,6 +10,12 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-372: Scamer (`apps/scamer/`) — Bẫy `PENDING` Bị Gán Nhầm `CLEARED` Khi Chưa Duyệt & Phân Tích Số Tiền Viết Tắt `"triệu"` / `"k"` Trên `admin.vn` (04/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 534)**:
+  1. *Phân tách `PENDING` (0 đơn duyệt) khỏi `CLEARED` (giải oan thủ công của Admin)*: Khi người dùng gửi đơn cộng đồng ở trạng thái `PENDING`, `recomputeIdentifierMetrics` trước đó đặt `risk_status = 'CLEARED'` cho mọi định danh có `reportCount === 0`; sau đó khi Admin bấm `APPROVED`, điều kiện giữ nguyên `CLEARED` đã khóa định danh ở mức `0`. Bắt buộc gán `risk_status = 'PENDING'` khi `reportCount === 0` và chỉ giữ cứng `CLEARED` khi có cờ `cleared_note` giải oan tường minh từ Admin/Dispute.
+  2. *Phân tích tiền tệ tiếng Việt & lọc SĐT che sao trên nguồn HTML (`admin.vn`)*: Không dùng `.replace(/[^\d]/g, '')` trần vì `"2 triệu"` bị biến thành `2 VNĐ` và `"300k"` thành `300 VNĐ`; phải dùng `parseVietnameseAmountVnd` và bỏ qua giá trị chứa `*` (`090500****`) hoặc trường `"Người tố cáo"`.
+  3. *Quyền OAuth vs `CLOUDFLARE_API_TOKEN` cho D1 & Pages mới*: Trên máy cục bộ, `CLOUDFLARE_API_TOKEN` trong env chỉ cấp quyền Workers/Pages giới hạn; dùng Wrangler OAuth (`delete env.CLOUDFLARE_API_TOKEN`) để tạo/migrate D1 `scamer-db` & tạo Pages project mới, và dùng token mặc định cho `wrangler deploy -c wrangler.sync.toml` + `secret bulk`.
+
 ### Tiến độ nhập tệp D1 xuất hiện trong đầu ra Wrangler
 
 - Wrangler có thể in dòng tiến độ ngay cả khi bật `--json` cho `d1 execute --file`. Giữ kiểm tra mã thoát cho lệnh nhập tệp và đọc JSON ở truy vấn kiểm tra schema riêng.

@@ -1,0 +1,6 @@
+
+> scamer-platform@1.0.0 check:i18n
+> node scripts/check-hardcoded-i18n.cjs
+
+[scamer-i18n] Scanned 28 TSX/JSX files + locale symmetry.
+[scamer-i18n] PASSED (28/28 files clean, 0 hardcoded Vietnamese strings).

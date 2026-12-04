@@ -1,0 +1,14 @@
+Scamer Visual Evidence Export UTC=2026-12-04T06:10:26.826Z viewport=1366x768
+  OK 01_public_home_vi.webp: 44.05 KB (<= 350 KB)
+  OK 02_public_home_en.webp: 46.37 KB (<= 350 KB)
+  OK 03_public_lookup_scam_vi.webp: 39.76 KB (<= 350 KB)
+  OK 04_public_lookup_gdv_vi.webp: 42.11 KB (<= 350 KB)
+  OK 05_public_submit_report_vi.webp: 30.08 KB (<= 350 KB)
+  OK 06_admin_dashboard_vi.webp: 30.03 KB (<= 350 KB)
+  OK 07_admin_reports_vi.webp: 40.19 KB (<= 350 KB)
+  OK 08_admin_identifiers_vi.webp: 36.71 KB (<= 350 KB)
+  OK 09_admin_sync_vi.webp: 36.99 KB (<= 350 KB)
+  OK 10_admin_settings_vi.webp: 37.77 KB (<= 350 KB)
+  OK 11_admin_dashboard_en.webp: 28.73 KB (<= 350 KB)
+Public Portal https://scamer.pages.dev (7 routes VI & EN): overflowPx=0, brokenImages=0, consoleErrors=0
+Admin Portal https://admin-scamer.pages.dev (10/10 tabs sidebar expanded VI + 2 EN checks): overflowPx=0, tableOverflowCount=0, consoleErrors=0

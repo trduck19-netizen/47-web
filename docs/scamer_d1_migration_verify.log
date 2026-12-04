@@ -1,0 +1,8 @@
+[scamer-d1] Starting migration check (--remote) UTC=2026-12-04T05:30:01.395Z
+[scamer-d1] Applying 0001_scamer_core_v1.sql (--remote)...
+[scamer-d1] Applied 0001_scamer_core_v1.sql OK (1435 bytes output)
+[scamer-d1] Applying 0002_seed_vietqr_banks.sql (--remote)...
+[scamer-d1] Applied 0002_seed_vietqr_banks.sql OK (1436 bytes output)
+[scamer-d1] VERIFIED: migrations=2/2, tables=18, bank_aliases=329
+  - 0001_scamer_core_v1 (2026-12-04 05:30:06)
+  - 0002_seed_vietqr_banks (2026-12-04 05:30:11)

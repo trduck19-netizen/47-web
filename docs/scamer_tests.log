@@ -1,0 +1,106 @@
+
+> scamer-platform@1.0.0 test
+> npm run test:normalizer && npm run test:lookup && npm run test:security && npm run test:connectors && npm run test:bot-keys
+
+
+> scamer-platform@1.0.0 test:normalizer
+> tsx scripts/tests/test_normalizer_and_dedup.ts
+
+=== Suite 1: Normalizer (10 Types + VietQR + PII Masking) & 4-Source Deduplication ===
+  PASS [1] Bank account resolves Techcombank BIN 970407
+  PASS [2] Combined "MB 09876543210" auto-detects MBBank
+  PASS [3] Phone +84 and 09x normalize identically
+  PASS [4] Website normalizes host and keeps phishing domain visible
+  PASS [5] Facebook strips mobile prefix & fbclid
+  PASS [6] Telegram URL normalizes to tg:@lowercase
+  PASS [7] TikTok normalizes handle
+  PASS [8] Zalo link normalizes to zalo:phone
+  PASS [9] EVM crypto wallet detected & lowercased
+  PASS [10] Email lowercased
+  PASS [11] Phone masks middle digits
+  PASS [12] Bank account masks middle digits while keeping bank name
+  PASS [13] Accused full name masks middle token
+  PASS [14] EMVCo VietQR TLV parser extracts BIN 970422, account, amount & memo
+  PASS [15] Hashing fails closed (HTTP 503) when PEPPER_SALT < 16 chars
+  PASS [16] Duplicate source_external_id updates idempotently
+  PASS [17] 3 reports across 3 sources deduplicate into 1 unified HIGH-risk identifier (loss=4,000,000)
+=== Suite 1 PASSED (17/17) ===
+
+> scamer-platform@1.0.0 test:lookup
+> tsx scripts/tests/test_lookup_pii_and_gdv.ts
+
+=== Suite 2: Lookup Engine, PII Masking Modes, Linked Graph, GDV & Disputes ===
+  PASS [1] Default PII mode is MASKED_LIST_EXACT_MATCH
+  PASS [2] Public list masks accused name
+  PASS [3] Public list NEVER exposes reporter_contact
+  PASS [4] Public list masks bank account
+  PASS [5] Public list keeps phishing website visible
+  PASS [6] Bank-agnostic lookup matches VCB account via account_number_hash
+  PASS [7] Linked Identifiers Graph returns co-occurring phone (masked) & website
+  PASS [8] FULL_PUBLIC reveals accused full name
+  PASS [9] FULL_PUBLIC reveals phone number
+  PASS [10] FULL_PUBLIC still hides private reporter_contact
+  PASS [11] Lookup verifies active Insured GDV (Real Admin) with 100M VND fund
+  PASS [12] Dispute resolved as UPHELD_REMOVED
+  PASS [13] Upheld dispute clears identifier verdict to CLEARED
+  PASS [14] PENDING unapproved community report returns NO_RECORD before approval
+  PASS [15] After Admin APPROVED, community report transitions cleanly from PENDING to CAUTION (score=30)
+=== Suite 2 PASSED (15/15) ===
+
+> scamer-platform@1.0.0 test:security
+> tsx scripts/tests/test_auth_security_ssrf.ts
+
+=== Suite 3: Auth PBKDF2/JWT, Session Revocation, Dual-Axis Rate Limit & SSRF Defense ===
+  PASS [1] PBKDF2 uses 100,000 iterations format
+  PASS [2] PBKDF2 verifies correct password
+  PASS [3] PBKDF2 rejects wrong password
+  PASS [4] Bootstrap succeeds once with valid X-Admin-Key
+  PASS [5] Second bootstrap attempt blocked with HTTP 409
+  PASS [6] Admin login issues valid HMAC-SHA256 JWT
+  PASS [7] GET /api/admin/auth/me validates JWT against D1
+  PASS [8] Password change succeeds
+  PASS [9] Old JWT immediately revoked (HTTP 401) after password change
+  PASS [10] Missing JWT_SECRET fails closed with HTTP 503
+  PASS [11] Dual-Axis rate limit locks 4th attempt with HTTP 429
+  PASS [12] Counter resets cleanly after lock/window expiry
+  PASS [13] Rate limit fails closed (HTTP 503) on DB error
+  PASS [14] SSRF blocks plain HTTP
+  PASS [15] SSRF blocks 127.0.0.1
+  PASS [16] SSRF blocks AWS/Cloud metadata IP
+  PASS [17] SSRF blocks 10.0.0.0/8 private IP
+  PASS [18] SSRF blocks 192.168.0.0/16 private IP
+  PASS [19] SSRF allows valid allowlisted HTTPS host
+  PASS [20] Manual redirect validator blocks redirect hop to 169.254.169.254
+  PASS [21] Streaming guard cancels & rejects payload > 1 MB (HTTP 413)
+=== Suite 3 PASSED (21/21) ===
+
+> scamer-platform@1.0.0 test:connectors
+> tsx scripts/tests/test_connectors_and_import.ts
+
+=== Suite 4: 4-Source Connectors, Robots/Content-Signals, WAF Backoff & Batch Import ===
+  PASS [1] robots.txt allows /canh-bao and blocks /quan-tri
+  PASS [2] Content-Signal ai-input=no is respected
+  PASS [3] admin.vn listing links parsed cleanly
+  PASS [4] admin.vn detail HTML extracts bank account, bank name, phone & loss amount
+  PASS [5] adminvietnam.vn parser creates search-index citation record
+  PASS [6] checkscam.com.vn parser extracts public card
+  PASS [7] CHECKSCAM_VN strictly stays IMPORT_ONLY
+  PASS [8] Connector halts gracefully with WAF_BLOCKED on HTTP 403
+  PASS [9] Batch import dry-run previews normalized identifiers without mutating DB
+  PASS [10] Batch import inserts once and deduplicates repeat import
+  PASS [11] Vietnamese currency parser handles triệu/k/formatted VND accurately
+=== Suite 4 PASSED (11/11) ===
+
+> scamer-platform@1.0.0 test:bot-keys
+> tsx scripts/tests/test_telegram_and_api_keys.ts
+
+=== Suite 5: Telegram Bot Check Webhook & Scoped SHA-256 API Keys (Rule 8 & Rule 10) ===
+  PASS [1] Rejects invalid Telegram webhook secret
+  PASS [2] Accepts matching Telegram webhook secret
+  PASS [3] Telegram /check warns about scam phone with loss amount
+  PASS [4] Telegram /check confirms verified GDV-777 Insurance Fund
+  PASS [5] API key stored as SHA-256 hash only with masked prefix
+  PASS [6] Valid API key verifies cleanly
+  PASS [7] LOOKUP_READ API key can call GET /api/v1/lookup (200)
+  PASS [8] LOOKUP_READ API key is blocked (403) from POST /api/v1/ingest
+=== Suite 5 PASSED (8/8) ===

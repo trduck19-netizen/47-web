@@ -1,0 +1,49 @@
+{
+  "name": "scamer-platform",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check:i18n": "node scripts/check-hardcoded-i18n.cjs",
+    "check:lean": "node scripts/check-lean-budgets.cjs",
+    "check:rule10": "node scripts/check-rule10-secrets.cjs",
+    "typecheck": "tsc --noEmit",
+    "test:normalizer": "tsx scripts/tests/test_normalizer_and_dedup.ts",
+    "test:lookup": "tsx scripts/tests/test_lookup_pii_and_gdv.ts",
+    "test:security": "tsx scripts/tests/test_auth_security_ssrf.ts",
+    "test:connectors": "tsx scripts/tests/test_connectors_and_import.ts",
+    "test:bot-keys": "tsx scripts/tests/test_telegram_and_api_keys.ts",
+    "test": "npm run test:normalizer && npm run test:lookup && npm run test:security && npm run test:connectors && npm run test:bot-keys",
+    "d1:migrate:local": "node scripts/apply-d1-migrations.mjs --local",
+    "d1:migrate:remote": "node scripts/apply-d1-migrations.mjs --remote",
+    "build": "node scripts/build.cjs",
+    "preview": "vite preview",
+    "deploy:public": "npm run build && wrangler pages deploy dist --project-name=scamer --branch=main",
+    "deploy:admin": "npm run build && wrangler pages deploy dist --project-name=admin-scamer --branch=main",
+    "deploy:worker": "wrangler deploy -c wrangler.sync.toml",
+    "deploy:all": "npm run build && npm run d1:migrate:remote && wrangler pages deploy dist --project-name=scamer --branch=main && wrangler pages deploy dist --project-name=admin-scamer --branch=main && wrangler deploy -c wrangler.sync.toml"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "jsqr": "^1.4.0",
+    "lucide-react": "^1.16.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwind-merge": "^3.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.8.1",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.3",
+    "autoprefixer": "^10.4.20",
+    "esbuild": "^0.24.0",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.14",
+    "tsx": "^4.23.15",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10",
+    "wrangler": "^4.141.0"
+  }
+}
