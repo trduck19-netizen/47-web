@@ -576,6 +576,10 @@ html.light .custom-scrollbar, .light .custom-scrollbar {
         color-scheme: light;
         background-color: #FFFFFF !important;
       }
+      html.dark {
+        color-scheme: dark;
+        background-color: #0B0D19 !important;
+      }
       body {
         background-color: var(--color-background) !important;
         color: var(--color-foreground) !important;
@@ -588,6 +592,10 @@ html.light .custom-scrollbar, .light .custom-scrollbar {
       html.light body, body.light {
         background-color: #FFFFFF !important;
         color: #0F172A !important;
+      }
+      html.dark body, body.dark {
+        background-color: #0B0D19 !important;
+        color: #F8FAFC !important;
       }
       html.light .wallpaper-layer,
       .light .wallpaper-layer,
@@ -777,6 +785,14 @@ html.light .custom-scrollbar, .light .custom-scrollbar {
       html.dark #app-preloader {
         background: #0B0D19 !important;
       }
+      #app-preloader.preloader-hide {
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+      #app-preloader-letters {
+        display: flex;
+        gap: 4px;
+      }
       .loader-wrapper {
         position: relative;
         display: flex;
@@ -839,6 +855,18 @@ html.light .custom-scrollbar, .light .custom-scrollbar {
       html.dark .loader-letter {
         color: #ffffff;
       }
+      .loader-delay-0 { animation-delay: 0s; }
+      .loader-delay-1 { animation-delay: 0.08s; }
+      .loader-delay-2 { animation-delay: 0.16s; }
+      .loader-delay-3 { animation-delay: 0.24s; }
+      .loader-delay-4 { animation-delay: 0.32s; }
+      .loader-delay-5 { animation-delay: 0.4s; }
+      .loader-delay-6 { animation-delay: 0.48s; }
+      .loader-delay-7 { animation-delay: 0.56s; }
+      .loader-delay-8 { animation-delay: 0.64s; }
+      .loader-delay-9 { animation-delay: 0.72s; }
+      .loader-delay-10 { animation-delay: 0.8s; }
+      .loader-delay-11 { animation-delay: 0.88s; }
       @keyframes loader-letter-anim {
         0%, 100% { opacity: 0.4; transform: translateY(0); }
         20% { opacity: 1; transform: scale(1.15); }

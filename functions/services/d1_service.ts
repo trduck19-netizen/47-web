@@ -1406,6 +1406,128 @@ export interface SchemaTiming {
 
 export let lastSchemaTiming: SchemaTiming = { migSelectMs: 0, ddlMs: 0, cacheHit: false };
 
+export function resetSchemaUpgradesCacheForTest(): void {
+  schemaUpgradesDone = false;
+  schemaUpgradesPromise = null;
+}
+
+export async function runMigration0073PurgeUnverifiedSepayAndOrphanCarts(db: D1Database): Promise<void> {
+  const disconnectedSepay = {
+    bankName: '',
+    accountNumber: '',
+    bankAccount: '',
+    accountHolder: '',
+    apiKey: '',
+    paymentPrefix: 'UM',
+    qrTemplate: 'compact2',
+    isActive: false,
+    isConnected: false,
+    hasApiKey: false,
+    webhookSecretSet: false,
+    autoConfirm: true,
+    minQrAmount: 2000,
+    qrOrderExpiryMinutes: 15,
+    autoCreditCoreRatio: 1,
+    webhookUrl: 'https://universal-mall-shop.pages.dev/api/webhooks/sepay',
+  };
+
+  const hasUnverifiedSepayMarker = (rawVal: unknown): boolean => {
+    if (!rawVal) return false;
+    const s = typeof rawVal === 'string' ? rawVal : JSON.stringify(rawVal);
+    return (
+      s.includes('10004681879') ||
+      s.toUpperCase().includes('SEPAY_KEY_MUSE_ACTIVE') ||
+      s.includes('0987654321') ||
+      s.includes('0900000001')
+    );
+  };
+
+  // (a) Clean system_settings SePay keys & master state if tainted by unverified/test credentials
+  const settingsRes = await db
+    .prepare(
+      "SELECT key, value FROM system_settings WHERE key IN ('wcg_admin_sepay_v4', 'wcg_admin_sepay_private_v1', 'wcg_sepay_config_v1', 'wcg_master_state_v4')"
+    )
+    .all<{ key: string; value: string }>()
+    .catch(() => ({ results: [] as { key: string; value: string }[] }));
+
+  const rowsMap = new Map<string, string>();
+  for (const r of settingsRes?.results || []) {
+    if (r?.key) rowsMap.set(String(r.key), String(r.value ?? ''));
+  }
+
+  const sepayTainted =
+    hasUnverifiedSepayMarker(rowsMap.get('wcg_admin_sepay_v4')) ||
+    hasUnverifiedSepayMarker(rowsMap.get('wcg_admin_sepay_private_v1')) ||
+    hasUnverifiedSepayMarker(rowsMap.get('wcg_sepay_config_v1'));
+
+  if (sepayTainted) {
+    await db
+      .prepare("DELETE FROM system_settings WHERE key IN ('wcg_admin_sepay_private_v1', 'wcg_sepay_config_v1')")
+      .run()
+      .catch(() => {});
+    const disconnectedJson = JSON.stringify(disconnectedSepay);
+    await db
+      .prepare(
+        "INSERT INTO system_settings (key, value, updated_at) VALUES ('wcg_admin_sepay_v4', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')"
+      )
+      .bind(disconnectedJson)
+      .run()
+      .catch(() => {});
+    invalidateSettingMemoryCache('wcg_admin_sepay_private_v1');
+    invalidateSettingMemoryCache('wcg_sepay_config_v1');
+    invalidateSettingMemoryCache('wcg_admin_sepay_v4');
+  }
+
+  const masterRaw = rowsMap.get('wcg_master_state_v4');
+  if (masterRaw && hasUnverifiedSepayMarker(masterRaw)) {
+    try {
+      const masterObj = JSON.parse(masterRaw);
+      if (masterObj && typeof masterObj === 'object' && hasUnverifiedSepayMarker(masterObj.sepay)) {
+        masterObj.sepay = { ...disconnectedSepay };
+        await db
+          .prepare(
+            "INSERT INTO system_settings (key, value, updated_at) VALUES ('wcg_master_state_v4', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')"
+          )
+          .bind(JSON.stringify(masterObj))
+          .run()
+          .catch(() => {});
+        invalidateSettingMemoryCache('wcg_master_state_v4');
+      }
+    } catch {}
+  }
+
+  // (b) Delete orphan test rows from cart_items
+  await db
+    .prepare(
+      `DELETE FROM cart_items
+       WHERE user_id NOT IN (SELECT id FROM members)
+          OR (
+            product_id NOT IN (SELECT id FROM seller_products)
+            AND product_id NOT IN (SELECT id FROM store_products)
+          )`
+    )
+    .run()
+    .catch(() => {});
+
+  // (c) Delete orphan test rows from seller_product_media & seller_sepay_configs
+  await db
+    .prepare(
+      "DELETE FROM seller_product_media WHERE product_id IS NOT NULL AND product_id != '' AND product_id NOT IN (SELECT id FROM seller_products)"
+    )
+    .run()
+    .catch(() => {});
+
+  await db
+    .prepare('DELETE FROM seller_sepay_configs WHERE seller_id NOT IN (SELECT id FROM sellers)')
+    .run()
+    .catch(() => {});
+
+  await db
+    .prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0073_purge_unverified_sepay_and_orphan_carts');")
+    .run()
+    .catch(() => {});
+}
+
 export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming> {
   if (schemaUpgradesDone) {
     const hitTiming: SchemaTiming = { migSelectMs: 0, ddlMs: 0, cacheHit: true };
@@ -2203,20 +2325,26 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           `).bind(id, indId, name, slug, icon, desc, sort).run().catch(() => {});
         }
 
-        // Configure Universal Mall SePay prefix and settings in system_settings
+        // Configure Universal Mall SePay prefix and disconnected empty defaults in system_settings
         const uniMallSepayConfig = JSON.stringify({
-          bankName: 'TPBank',
-          accountNumber: '10004681879',
-          bankAccount: 'UNIVERSAL MALL',
+          bankName: '',
+          accountNumber: '',
+          bankAccount: '',
+          accountHolder: '',
+          apiKey: '',
+          isConnected: false,
+          isActive: false,
+          hasApiKey: false,
           paymentPrefix: 'UM',
           minQrAmount: 2000,
           qrOrderExpiryMinutes: 15,
+          autoCreditCoreRatio: 1,
           webhookUrl: 'https://universal-mall-shop.pages.dev/api/webhooks/sepay',
         });
         await db.prepare(`
           INSERT INTO system_settings (key, value, updated_at)
           VALUES ('wcg_admin_sepay_v4', ?, datetime('now'))
-          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
+          ON CONFLICT(key) DO NOTHING
         `).bind(uniMallSepayConfig).run().catch(() => {});
 
         await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0029_seed_multi_industry_categories_v1');").run().catch(() => {});
@@ -5169,6 +5297,15 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     }
   } catch (err: any) {
     console.warn('[Migration 0071_scam_risk_dot2_appeals_and_sync error]', err?.message);
+  }
+
+  // Migration 0073: Purge unverified SePay credentials and orphan cart/media/seller_sepay rows
+  try {
+    if (!appliedMigSet.has('0073_purge_unverified_sepay_and_orphan_carts')) {
+      await runMigration0073PurgeUnverifiedSepayAndOrphanCarts(db);
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0073_purge_unverified_sepay_and_orphan_carts error]', err?.message);
   }
 
   if (

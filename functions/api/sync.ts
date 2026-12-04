@@ -39,6 +39,48 @@ import { DEFAULT_UPCOMING_GAMES as fallbackUpcomingGames } from '../../src/types
 import { DEFAULT_MARKETING_CONFIG } from '../../src/services/marketingService';
 import { computeSha256, hasScope } from '../services/mission_service';
 import canonicalBackupState from '../data/compact_canonical_state.json';
+import { isDummySepayApiKey, isUnverifiedSepayAccountNumber, DEFAULT_SEPAY_CONFIG } from './admin/sepay/config';
+
+function maskSepaySyncKey(token?: string | null): string {
+  const clean = String(token || '').trim();
+  if (!clean || isDummySepayApiKey(clean)) return '';
+  if (clean.length <= 8) return '••••••••';
+  return `${clean.slice(0, 4)}••••••••${clean.slice(-4)}`;
+}
+
+function buildSanitizedSepayPayload(raw: any, includeMaskedKey: boolean = false) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const rawAcc = String(src.accountNumber || '').trim();
+  const isUnverifiedAcc = isUnverifiedSepayAccountNumber(rawAcc);
+  const accountNumber = isUnverifiedAcc ? '' : rawAcc;
+  const bankName = isUnverifiedAcc ? '' : String(src.bankName || '').trim();
+  const holder = isUnverifiedAcc ? '' : String(src.bankAccount || src.accountHolder || '').trim();
+  const rawKey = String(src.apiKey || src.apiToken || '').trim();
+  const effectiveHasKey = Boolean((rawKey && !isDummySepayApiKey(rawKey)) || (rawKey.includes('••••') && src.hasApiKey === true));
+  const isComplete = Boolean(effectiveHasKey && bankName && accountNumber);
+
+  const base: any = {
+    bankName,
+    accountNumber,
+    bankAccount: holder,
+    accountHolder: holder,
+    paymentPrefix: String(src.paymentPrefix || 'UM').trim().toUpperCase() || 'UM',
+    autoCreditCoreRatio: Number(src.autoCreditCoreRatio) > 0 ? Number(src.autoCreditCoreRatio) : 1,
+    minQrAmount: Number(src.minQrAmount) > 0 ? Number(src.minQrAmount) : 2000,
+    qrOrderExpiryMinutes: Number(src.qrOrderExpiryMinutes) > 0 ? Number(src.qrOrderExpiryMinutes) : 15,
+    isConnected: Boolean(isComplete && src.isConnected),
+    isActive: Boolean(isComplete && (src.isActive ?? src.isConnected)),
+    hasApiKey: effectiveHasKey,
+  };
+
+  if (includeMaskedKey) {
+    base.webhookUrl = String(src.webhookUrl || DEFAULT_SEPAY_CONFIG.webhookUrl).trim();
+    base.webhookSecretSet = effectiveHasKey;
+    base.apiKey = rawKey && !isDummySepayApiKey(rawKey) ? maskSepaySyncKey(rawKey) : (rawKey.includes('••••') && effectiveHasKey ? rawKey : '');
+  }
+
+  return base;
+}
 
 interface Env {
   SYNC_SECRET?: string;
@@ -385,15 +427,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           if (diff !== 0) return diff;
           return String(b.id || '').localeCompare(String(a.id || ''));
         });
-      } else if (specificKey === 'wcg_admin_sepay_v4' && (!val || val.accountNumber === '0987654321')) {
-        val = {
-          bankName: 'TPBank',
-          accountNumber: '10004681879',
-          bankAccount: 'CODE GAME SHOP',
-          paymentPrefix: 'WCG',
-          autoCreditCoreRatio: 1,
-          isConnected: true,
-        };
+      } else if (specificKey === 'wcg_admin_sepay_v4') {
+        val = buildSanitizedSepayPayload(val, Boolean(authorized));
       } else if (specificKey === 'wcg_admin_free_codes_v5' || specificKey === 'wcg_admin_free_codes_v4') {
         const isFallbackActive = !Array.isArray(val) || val.length === 0;
         const candidate = isFallbackActive ? fallbackCodesData : val;
@@ -898,30 +933,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return timeB - timeA;
     });
 
-    const parsedSepay = d1Settings['wcg_admin_sepay_v4'] || safeParse(masterState.sepay);
-    const isDummyBank = !parsedSepay || !parsedSepay.accountNumber || parsedSepay.accountNumber === '0987654321' || !parsedSepay.bankName;
-    const sanitizedPayment = isDummyBank ? {
-      bankName: 'TPBank',
-      accountNumber: '10004681879',
-      bankAccount: 'CODE GAME SHOP',
-      paymentPrefix: 'WCG',
-      autoCreditCoreRatio: 1,
-      isConnected: true,
-    } : {
-      bankName: parsedSepay.bankName || 'TPBank',
-      accountNumber: parsedSepay.accountNumber || '10004681879',
-      bankAccount: parsedSepay.bankAccount || 'CODE GAME SHOP',
-      paymentPrefix: parsedSepay.paymentPrefix || 'WCG',
-      autoCreditCoreRatio: parsedSepay.autoCreditCoreRatio || 1,
-      isConnected: Boolean(parsedSepay.isConnected),
-    };
-
-    if (isDummyBank && env.DB) {
-      const existingInDb = await env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_v4' LIMIT 1").first<any>().catch(() => null);
-      if (!existingInDb) {
-        setSettingD1(env.DB, 'wcg_admin_sepay_v4', sanitizedPayment).catch(() => {});
-      }
-    }
+    const rawParsedSepay = d1Settings['wcg_admin_sepay_v4'] || safeParse(masterState.sepay) || {};
+    const sanitizedPayment = buildSanitizedSepayPayload(rawParsedSepay, false);
+    const parsedSepay = buildSanitizedSepayPayload(rawParsedSepay, true);
 
     // Load Real Marketing Events Hub
     const realEventsHub = await getRealEventsHub(env);
@@ -5865,23 +5879,82 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           currentMaster.content = merged;
         }
         if (body.sepay !== undefined || body.key === 'wcg_admin_sepay_v4' || body.key === 'pine_admin_sepay_v4') {
-          const incomingSepay = (body.sepay ?? body.data) || {};
-          const existingSepay = await getSettingD1<any>(env.DB, 'wcg_admin_sepay_v4', {});
-          const secureSepay = await getSettingD1<any>(env.DB, 'wcg_admin_sepay_private_v1', {});
+          const rawIncomingSepay = (body.sepay ?? body.data) || {};
+          const existingSepay = await getSettingD1<any>(env.DB, 'wcg_admin_sepay_v4', {}, true);
+          const secureSepay = await getSettingD1<any>(env.DB, 'wcg_admin_sepay_private_v1', {}, true);
 
-          // Bảo toàn apiKey nếu incoming payload không chứa key (do client snapshot chỉ nhận dữ liệu đã làm sạch)
-          if (!incomingSepay.apiKey && existingSepay?.apiKey) {
-            incomingSepay.apiKey = existingSepay.apiKey;
-          } else if (!incomingSepay.apiKey && secureSepay?.apiKey) {
-            incomingSepay.apiKey = secureSepay.apiKey;
+          const existingValidKey = [secureSepay?.apiKey, existingSepay?.apiKey]
+            .map((k) => String(k || '').trim())
+            .find((k) => k.length > 0 && !isDummySepayApiKey(k)) || '';
+
+          const clearRequested =
+            rawIncomingSepay.clearConfig === true || rawIncomingSepay.clearApiKey === true;
+          const rawIncomingKey = String(rawIncomingSepay.apiKey ?? rawIncomingSepay.apiToken ?? '').trim();
+
+          let effectiveSepayKey = '';
+          if (clearRequested) {
+            effectiveSepayKey = '';
+          } else if (!rawIncomingKey || rawIncomingKey.includes('••••')) {
+            effectiveSepayKey = existingValidKey;
+          } else if (isDummySepayApiKey(rawIncomingKey)) {
+            // Chặn triệt để khóa mẫu / giả mạo (SEPAY_KEY_MUSE_ACTIVE, CHANGE_ME, YOUR_API_KEY, placeholder, sample, dummy, test_key)
+            effectiveSepayKey = '';
+          } else {
+            effectiveSepayKey = rawIncomingKey;
           }
 
-          // Lưu riêng vào bảng bảo mật wcg_admin_sepay_private_v1 nếu có apiKey
-          if (incomingSepay.apiKey && typeof incomingSepay.apiKey === 'string' && incomingSepay.apiKey.trim().length > 0) {
-            await setSettingD1(env.DB, 'wcg_admin_sepay_private_v1', { apiKey: incomingSepay.apiKey.trim() });
+          const rawAcc = clearRequested ? '' : String(rawIncomingSepay.accountNumber ?? existingSepay?.accountNumber ?? '').trim();
+          const unverifiedAcc = rawAcc.length > 0 && isUnverifiedSepayAccountNumber(rawAcc);
+          const cleanAccountNumber = clearRequested || unverifiedAcc ? '' : rawAcc;
+          const cleanBankName =
+            clearRequested || unverifiedAcc
+              ? ''
+              : String(rawIncomingSepay.bankName ?? existingSepay?.bankName ?? '').trim();
+          const cleanHolder =
+            clearRequested || unverifiedAcc
+              ? ''
+              : String(
+                  rawIncomingSepay.bankAccount ??
+                    rawIncomingSepay.accountHolder ??
+                    existingSepay?.bankAccount ??
+                    ''
+                ).trim();
+
+          const isComplete = Boolean(effectiveSepayKey && cleanBankName && cleanAccountNumber);
+          const sanitizedIncomingSepay: any = {
+            ...DEFAULT_SEPAY_CONFIG,
+            ...(existingSepay && typeof existingSepay === 'object' ? existingSepay : {}),
+            ...(rawIncomingSepay && typeof rawIncomingSepay === 'object' ? rawIncomingSepay : {}),
+            bankName: cleanBankName,
+            accountNumber: cleanAccountNumber,
+            bankAccount: cleanHolder,
+            accountHolder: cleanHolder,
+            paymentPrefix: String(rawIncomingSepay.paymentPrefix ?? existingSepay?.paymentPrefix ?? 'UM').trim().toUpperCase() || 'UM',
+            isConnected: isComplete ? Boolean(rawIncomingSepay.isConnected ?? existingSepay?.isConnected ?? false) : false,
+            isActive: isComplete ? Boolean(rawIncomingSepay.isActive ?? rawIncomingSepay.isConnected ?? existingSepay?.isActive ?? false) : false,
+            hasApiKey: Boolean(effectiveSepayKey),
+            webhookSecretSet: Boolean(effectiveSepayKey),
+            apiKey: effectiveSepayKey,
+          };
+          delete sanitizedIncomingSepay.apiToken;
+          delete sanitizedIncomingSepay.clearConfig;
+          delete sanitizedIncomingSepay.clearApiKey;
+
+          if (effectiveSepayKey) {
+            await setSettingD1(env.DB, 'wcg_admin_sepay_private_v1', { apiKey: effectiveSepayKey });
+          } else {
+            await env.DB
+              .prepare("DELETE FROM system_settings WHERE key IN ('wcg_admin_sepay_private_v1', 'wcg_sepay_config_v1')")
+              .run()
+              .catch(() => {});
+            invalidateSettingMemoryCache('wcg_admin_sepay_private_v1');
+            invalidateSettingMemoryCache('wcg_sepay_config_v1');
           }
 
-          await setSettingD1(env.DB, 'wcg_admin_sepay_v4', incomingSepay);
+          await setSettingD1(env.DB, 'wcg_admin_sepay_v4', sanitizedIncomingSepay);
+          currentMaster.sepay = { ...sanitizedIncomingSepay, apiKey: '' };
+        } else if (currentMaster.sepay && typeof currentMaster.sepay === 'object') {
+          currentMaster.sepay = { ...buildSanitizedSepayPayload(currentMaster.sepay, false), apiKey: '' };
         }
         const incomingMarketing = body.marketingConfig !== undefined
           ? body.marketingConfig

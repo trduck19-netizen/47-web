@@ -1,4 +1,4 @@
-import { ensureSchemaUpgrades, getSettingD1, setSettingD1, logAdminAudit } from '../../../services/d1_service';
+import { ensureSchemaUpgrades, getSettingD1, setSettingD1, invalidateSettingMemoryCache, logAdminAudit } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
 
 interface Env {
@@ -16,15 +16,18 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key, x-admin-sync-key, X-Requested-With',
 };
 
-const DEFAULT_SEPAY_CONFIG = {
+export const DEFAULT_SEPAY_CONFIG = {
   bankName: '',
   accountNumber: '',
   bankAccount: '',
   accountHolder: '',
+  apiKey: '',
   paymentPrefix: 'UM',
   qrTemplate: 'compact2',
   isActive: false,
   isConnected: false,
+  hasApiKey: false,
+  webhookSecretSet: false,
   autoConfirm: true,
   minQrAmount: 2000,
   qrOrderExpiryMinutes: 15,
@@ -32,41 +35,83 @@ const DEFAULT_SEPAY_CONFIG = {
   webhookUrl: 'https://universal-mall-shop.pages.dev/api/webhooks/sepay',
 };
 
+export function isDummySepayApiKey(raw: unknown): boolean {
+  const k = String(raw ?? '').trim();
+  if (!k) return true;
+  if (k.includes('••••') || /\*{4,}/.test(k)) return true;
+  const u = k.toUpperCase();
+  return (
+    u === 'SEPAY_KEY_MUSE_ACTIVE' ||
+    u === 'CHANGE_ME' ||
+    u === 'YOUR_API_KEY' ||
+    u === 'YOUR_API_KEY_HERE' ||
+    u.includes('SEPAY_KEY_MUSE') ||
+    u.includes('CHANGE_ME') ||
+    u.includes('YOUR_API_KEY') ||
+    u.includes('PLACEHOLDER') ||
+    u.includes('SAMPLE') ||
+    u.includes('DUMMY') ||
+    u.includes('TEST_KEY')
+  );
+}
+
+export function isUnverifiedSepayAccountNumber(raw: unknown): boolean {
+  const acc = String(raw ?? '').trim();
+  if (!acc) return true;
+  return (
+    acc === '10004681879' ||
+    acc === '0987654321' ||
+    acc === '0900000001' ||
+    acc === '0000000000'
+  );
+}
+
 function maskToken(token?: string | null): string {
   const clean = String(token || '').trim();
-  if (!clean) return '';
+  if (!clean || isDummySepayApiKey(clean)) return '';
   if (clean.length <= 8) return '••••••••';
   return `${clean.slice(0, 4)}••••••••${clean.slice(-4)}`;
 }
 
 async function readUnifiedSepayConfig(db: D1Database, envApiKey?: string) {
   const [v4, priv, legacy] = await Promise.all([
-    getSettingD1<any>(db, 'wcg_admin_sepay_v4', null).catch(() => null),
-    getSettingD1<any>(db, 'wcg_admin_sepay_private_v1', null).catch(() => null),
-    getSettingD1<any>(db, 'wcg_sepay_config_v1', null).catch(() => null),
+    getSettingD1<any>(db, 'wcg_admin_sepay_v4', null, true).catch(() => null),
+    getSettingD1<any>(db, 'wcg_admin_sepay_private_v1', null, true).catch(() => null),
+    getSettingD1<any>(db, 'wcg_sepay_config_v1', null, true).catch(() => null),
   ]);
   const primary = v4 && typeof v4 === 'object' ? v4 : legacy && typeof legacy === 'object' ? legacy : {};
-  const rawKey = String(
-    (priv && typeof priv === 'object' ? priv.apiKey : '') ||
-      primary.apiKey ||
-      primary.apiToken ||
-      (legacy && typeof legacy === 'object' ? legacy.apiToken || legacy.apiKey : '') ||
-      envApiKey ||
-      ''
-  ).trim();
-  const holder = String(primary.bankAccount || primary.accountHolder || '').trim();
+  const candidates = [
+    priv && typeof priv === 'object' ? priv.apiKey : '',
+    primary.apiKey,
+    primary.apiToken,
+    legacy && typeof legacy === 'object' ? legacy.apiToken || legacy.apiKey : '',
+    envApiKey,
+  ];
+  const rawKey =
+    candidates
+      .map((c) => String(c || '').trim())
+      .find((c) => c.length > 0 && !isDummySepayApiKey(c)) || '';
+
+  const rawAccountNumber = String(primary.accountNumber || '').trim();
+  const isDummyAccount = isUnverifiedSepayAccountNumber(rawAccountNumber);
+  const accountNumber = isDummyAccount ? '' : rawAccountNumber;
+  const bankName = isDummyAccount ? '' : String(primary.bankName || '').trim();
+  const holder = isDummyAccount ? '' : String(primary.bankAccount || primary.accountHolder || '').trim();
+  const isConfigComplete = Boolean(rawKey && bankName && accountNumber);
+
   const merged = {
     ...DEFAULT_SEPAY_CONFIG,
     ...primary,
-    bankName: String(primary.bankName || '').trim(),
-    accountNumber: String(primary.accountNumber || '').trim(),
+    bankName,
+    accountNumber,
     bankAccount: holder,
     accountHolder: holder,
     paymentPrefix: String(primary.paymentPrefix || 'UM').trim().toUpperCase() || 'UM',
-    isConnected: Boolean(primary.isConnected ?? primary.isActive ?? false),
-    isActive: Boolean(primary.isActive ?? primary.isConnected ?? false),
+    isConnected: isConfigComplete ? Boolean(primary.isConnected ?? primary.isActive ?? false) : false,
+    isActive: isConfigComplete ? Boolean(primary.isActive ?? primary.isConnected ?? false) : false,
     webhookUrl: String(primary.webhookUrl || DEFAULT_SEPAY_CONFIG.webhookUrl).trim(),
-    hasApiKey: rawKey.length > 0 && !rawKey.includes('••••'),
+    webhookSecretSet: Boolean(rawKey),
+    hasApiKey: Boolean(rawKey),
   };
   return { merged, rawKey };
 }
@@ -158,34 +203,91 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const { merged: existing, rawKey: existingRawKey } = await readUnifiedSepayConfig(env.DB, env.SEPAY_API_KEY);
 
-    const incomingHolder = String(body.bankAccount ?? body.accountHolder ?? existing.bankAccount ?? '').trim();
+    const clearConfig = body.clearConfig === true;
+    const hasExplicitKeyField =
+      Object.prototype.hasOwnProperty.call(body, 'apiKey') ||
+      Object.prototype.hasOwnProperty.call(body, 'apiToken');
     const incomingKeyRaw = String(body.apiKey ?? body.apiToken ?? '').trim();
-    const effectiveRawKey =
-      !incomingKeyRaw || incomingKeyRaw.includes('••••') ? existingRawKey : incomingKeyRaw;
-    const keyChanged = Boolean(incomingKeyRaw && !incomingKeyRaw.includes('••••') && incomingKeyRaw !== existingRawKey);
+    const clearApiKey =
+      clearConfig ||
+      body.clearApiKey === true ||
+      (hasExplicitKeyField && incomingKeyRaw === '');
+
+    let effectiveRawKey = '';
+    if (clearApiKey) {
+      effectiveRawKey = '';
+    } else if (!hasExplicitKeyField) {
+      effectiveRawKey = existingRawKey;
+    } else if (incomingKeyRaw.includes('••••')) {
+      effectiveRawKey = existingRawKey;
+    } else if (isDummySepayApiKey(incomingKeyRaw)) {
+      effectiveRawKey = '';
+    } else {
+      effectiveRawKey = incomingKeyRaw;
+    }
+
+    const keyChanged = effectiveRawKey !== existingRawKey;
+
+    const candidateAccountNumber = clearConfig
+      ? ''
+      : String(body.accountNumber ?? existing.accountNumber ?? '').trim();
+    const hasUnverifiedIncomingAcc =
+      candidateAccountNumber.length > 0 && isUnverifiedSepayAccountNumber(candidateAccountNumber);
+    const resolvedAccountNumber =
+      clearConfig || hasUnverifiedIncomingAcc ? '' : candidateAccountNumber;
+    const resolvedBankName =
+      clearConfig || hasUnverifiedIncomingAcc
+        ? ''
+        : String(body.bankName ?? existing.bankName ?? '').trim();
+    const incomingHolder =
+      clearConfig || hasUnverifiedIncomingAcc
+        ? ''
+        : String(body.bankAccount ?? body.accountHolder ?? existing.bankAccount ?? '').trim();
+
+    const isConfigComplete = Boolean(effectiveRawKey && resolvedBankName && resolvedAccountNumber);
+    const requestedIsConnected =
+      body.isConnected !== undefined
+        ? Boolean(body.isConnected)
+        : keyChanged
+          ? false
+          : existing.isConnected;
+    const requestedIsActive =
+      body.isActive !== undefined
+        ? Boolean(body.isActive)
+        : body.isConnected !== undefined
+          ? Boolean(body.isConnected)
+          : existing.isActive;
 
     const updatedPublic = {
       ...existing,
       ...body,
-      bankName: String(body.bankName ?? existing.bankName ?? '').trim(),
-      accountNumber: String(body.accountNumber ?? existing.accountNumber ?? '').trim(),
+      bankName: resolvedBankName,
+      accountNumber: resolvedAccountNumber,
       bankAccount: incomingHolder,
       accountHolder: incomingHolder,
       paymentPrefix: String(body.paymentPrefix ?? existing.paymentPrefix ?? 'UM').trim().toUpperCase() || 'UM',
-      isConnected: body.isConnected !== undefined ? Boolean(body.isConnected) : keyChanged ? false : existing.isConnected,
-      isActive: body.isActive !== undefined ? Boolean(body.isActive) : body.isConnected !== undefined ? Boolean(body.isConnected) : existing.isActive,
+      isConnected: isConfigComplete ? requestedIsConnected : false,
+      isActive: isConfigComplete ? requestedIsActive : false,
       webhookUrl: String(body.webhookUrl ?? existing.webhookUrl ?? DEFAULT_SEPAY_CONFIG.webhookUrl).trim(),
       webhookSecretSet: Boolean(effectiveRawKey),
       hasApiKey: Boolean(effectiveRawKey),
       updatedAt: new Date().toISOString(),
     };
     delete (updatedPublic as any).apiToken;
+    delete (updatedPublic as any).clearConfig;
+    delete (updatedPublic as any).clearApiKey;
 
     // Lưu raw API Key vào bảng bảo mật riêng + đồng bộ vào wcg_admin_sepay_v4 SSOT duy nhất
     if (effectiveRawKey) {
       await setSettingD1(env.DB, 'wcg_admin_sepay_private_v1', { apiKey: effectiveRawKey });
       (updatedPublic as any).apiKey = effectiveRawKey;
     } else {
+      await env.DB
+        .prepare("DELETE FROM system_settings WHERE key IN ('wcg_admin_sepay_private_v1', 'wcg_sepay_config_v1')")
+        .run()
+        .catch(() => {});
+      invalidateSettingMemoryCache('wcg_admin_sepay_private_v1');
+      invalidateSettingMemoryCache('wcg_sepay_config_v1');
       (updatedPublic as any).apiKey = '';
     }
 

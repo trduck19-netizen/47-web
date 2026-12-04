@@ -18,6 +18,7 @@ import type { StoreProduct, ProductPackageVariant } from '../types/game';
 import { formatCore } from '../utils/textUtils';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage } from '../utils/safeImageUrl';
 import { useLanguage } from '../context/LanguageContext';
+import { useModalEscape } from '../hooks/useModalEscape';
 
 export interface PackageShareModalProps {
   isOpen: boolean;
@@ -48,6 +49,8 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
 }) => {
   const { t, formatCurrency } = useLanguage();
   const [copied, setCopied] = useState(false);
+
+  useModalEscape(Boolean(isOpen && packageItem), onClose);
 
   if (!isOpen || !packageItem || typeof document === 'undefined') return null;
 
@@ -186,10 +189,10 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
   return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[220] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in"
+      className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-3 sm:p-4 pt-24 sm:pt-28 bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in"
     >
       <div
-        className="w-full max-w-sm sm:max-w-md bg-card border border-border/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-2xl animate-scale-in space-y-3.5 max-h-[92vh] flex flex-col justify-between"
+        className="w-full max-w-sm sm:max-w-md bg-card border border-border/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-2xl animate-scale-in space-y-3.5 max-h-[calc(100vh-7.5rem)] overflow-y-auto flex flex-col justify-between"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Modal */}

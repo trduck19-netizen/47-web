@@ -4,6 +4,7 @@ import { X, Rocket, Bell, Check, ExternalLink, Gift, Search, Calendar, Sparkles,
 import type { UpcomingGame } from '../types/game';
 import { getUpcomingGameIconUrl, handleUpcomingImageError } from '../utils/upcomingGameIconUtils';
 import { calculateEffectiveOrder, calculateEffectiveSubscribers } from '../utils/upcomingGameGrowthUtils';
+import { useModalEscape } from '../hooks/useModalEscape';
 
 interface AllUpcomingGamesModalProps {
   isOpen: boolean;
@@ -97,15 +98,8 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
     return () => clearInterval(interval);
   }, [isOpen]);
 
-  // Close on ESC
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  // Close on ESC (LIFO stack)
+  useModalEscape(isOpen, onClose);
 
   if (!isOpen || typeof document === 'undefined') return null;
 
@@ -199,11 +193,11 @@ export const AllUpcomingGamesModal: React.FC<AllUpcomingGamesModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 backdrop-blur-md p-2.5 sm:p-5 overflow-y-auto animate-fade-in"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/85 backdrop-blur-md p-2.5 sm:p-5 pt-24 sm:pt-28 overflow-y-auto animate-fade-in"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-4xl bg-card border border-cyan-500/30 rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden my-auto animate-scale-in"
+        className="relative w-full max-w-4xl bg-card border border-cyan-500/30 rounded-2xl shadow-2xl flex flex-col max-h-[calc(100vh-7.5rem)] overflow-hidden my-auto animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header: Tinh giản, mỏng nhẹ trên Mobile */}

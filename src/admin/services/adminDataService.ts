@@ -140,18 +140,90 @@ class AdminDataService {
   }
   private sepayConfig: SePayConfig = {
     apiKey: '',
-    isConnected: true,
-    webhookUrl: 'https://admin-universal-mall.pages.dev/api/webhooks/sepay',
-    webhookSecretSet: true,
-    bankAccount: 'CODE GAME SHOP',
-    accountNumber: '10004681879',
-    bankName: 'TPBank',
-    paymentPrefix: 'WCG',
+    isConnected: false,
+    webhookUrl: 'https://universal-mall-shop.pages.dev/api/webhooks/sepay',
+    webhookSecretSet: false,
+    bankAccount: '',
+    accountNumber: '',
+    bankName: '',
+    paymentPrefix: 'UM',
     environment: 'PRODUCTION',
-    lastWebhookAt: '2026-09-28T10:15:00Z',
-    lastSuccessAt: '2026-09-28T10:15:00Z',
     autoCreditCoreRatio: 1,
   };
+
+  private isDummySePayKey(raw: unknown): boolean {
+    const k = String(raw ?? '').trim();
+    if (!k) return true;
+    const u = k.toUpperCase();
+    return (
+      u === 'SEPAY_KEY_MUSE_ACTIVE' ||
+      u === 'CHANGE_ME' ||
+      u === 'YOUR_API_KEY' ||
+      u === 'YOUR_API_KEY_HERE' ||
+      u.includes('SEPAY_KEY_MUSE') ||
+      u.includes('CHANGE_ME') ||
+      u.includes('YOUR_API_KEY') ||
+      u.includes('PLACEHOLDER') ||
+      u.includes('SAMPLE') ||
+      u.includes('DUMMY') ||
+      u.includes('TEST_KEY')
+    );
+  }
+
+  private sanitizeSePayConfigObject(raw: any): { config: SePayConfig; wasScrubbed: boolean } {
+    const emptyDefault: SePayConfig = {
+      apiKey: '',
+      isConnected: false,
+      webhookUrl: 'https://universal-mall-shop.pages.dev/api/webhooks/sepay',
+      webhookSecretSet: false,
+      bankAccount: '',
+      accountNumber: '',
+      bankName: '',
+      paymentPrefix: 'UM',
+      environment: 'PRODUCTION',
+      autoCreditCoreRatio: 1,
+    };
+    if (!raw || typeof raw !== 'object') {
+      return { config: emptyDefault, wasScrubbed: true };
+    }
+    const serialized = JSON.stringify(raw);
+    if (
+      serialized.includes('10004681879') ||
+      serialized.toUpperCase().includes('SEPAY_KEY_MUSE_ACTIVE') ||
+      raw.accountNumber === '0987654321' ||
+      raw.accountNumber === '0900000001' ||
+      raw.accountNumber === '0000000000'
+    ) {
+      return { config: emptyDefault, wasScrubbed: true };
+    }
+
+    const rawKey = String(raw.apiKey ?? '').trim();
+    const cleanKey = rawKey.includes('••••')
+      ? (raw.hasApiKey === false ? '' : rawKey)
+      : (this.isDummySePayKey(rawKey) ? '' : rawKey);
+    const accountNumber = String(raw.accountNumber ?? '').trim();
+    const bankName = String(raw.bankName ?? '').trim();
+    const bankAccount = String(raw.bankAccount ?? raw.accountHolder ?? '').trim();
+    const hasKey = Boolean(cleanKey || raw.hasApiKey);
+    const isComplete = Boolean(hasKey && accountNumber && bankName);
+
+    return {
+      wasScrubbed: false,
+      config: {
+        ...emptyDefault,
+        ...raw,
+        apiKey: cleanKey,
+        bankAccount,
+        accountNumber,
+        bankName,
+        paymentPrefix: String(raw.paymentPrefix || 'UM').trim().toUpperCase() || 'UM',
+        webhookUrl: String(raw.webhookUrl || emptyDefault.webhookUrl).trim(),
+        webhookSecretSet: Boolean(hasKey),
+        isConnected: isComplete ? Boolean(raw.isConnected) : false,
+        autoCreditCoreRatio: Number(raw.autoCreditCoreRatio) > 0 ? Number(raw.autoCreditCoreRatio) : 1,
+      },
+    };
+  }
   private sepayLogs: SePayWebhookLog[] = [];
   private contentItems: ContentItem[] = [];
   private securityLogs: SecurityLog[] = [];
@@ -676,22 +748,20 @@ class AdminDataService {
         localStorage.setItem(this.KEYS.ORDERS, JSON.stringify([]));
       }
 
-      // 9b. Load SePay Config from localStorage
+      // 9b. Load SePay Config from localStorage (scrub legacy unverified defaults if present)
       const savedSePay = localStorage.getItem(this.KEYS.SEPAY);
       if (savedSePay) {
         try {
           const parsed = JSON.parse(savedSePay);
-          if (parsed && typeof parsed === 'object') {
-            const isDummy = !parsed.accountNumber || parsed.accountNumber === '0987654321';
-            this.sepayConfig = {
-              ...this.sepayConfig,
-              ...parsed,
-              bankAccount: isDummy ? 'CODE GAME SHOP' : (parsed.bankAccount || 'CODE GAME SHOP'),
-              accountNumber: isDummy ? '10004681879' : (parsed.accountNumber || '10004681879'),
-              bankName: isDummy ? 'TPBank' : (parsed.bankName || 'TPBank'),
-            };
+          const { config: cleanCfg, wasScrubbed } = this.sanitizeSePayConfigObject(parsed);
+          this.sepayConfig = cleanCfg;
+          if (wasScrubbed) {
+            localStorage.setItem(this.KEYS.SEPAY, JSON.stringify(cleanCfg));
           }
-        } catch {}
+        } catch {
+          const { config: cleanCfg } = this.sanitizeSePayConfigObject(null);
+          this.sepayConfig = cleanCfg;
+        }
       }
 
       // 10. Load SePay Logs
@@ -1214,7 +1284,8 @@ class AdminDataService {
 
             // 4. SePay Config & Logs & Security Logs
             if (json.sepay && typeof json.sepay === 'object') {
-              this.sepayConfig = json.sepay;
+              const { config: cleanServerSepay } = this.sanitizeSePayConfigObject(json.sepay);
+              this.sepayConfig = cleanServerSepay;
               this.safeSetItem(this.KEYS.SEPAY, JSON.stringify(this.sepayConfig));
               hasUpdates = true;
             }
@@ -2828,10 +2899,74 @@ class AdminDataService {
   public getSePayConfig(): SePayConfig {
     return this.sepayConfig;
   }
-  public async updateSePayConfig(data: Partial<SePayConfig>): Promise<SePayConfig> {
-    this.sepayConfig = { ...this.sepayConfig, ...data };
+  public async updateSePayConfig(
+    data: Partial<SePayConfig> & { clearConfig?: boolean; clearApiKey?: boolean; accountHolder?: string }
+  ): Promise<SePayConfig> {
+    const clearConfig = data.clearConfig === true;
+    const clearApiKey = clearConfig || data.clearApiKey === true || (Object.prototype.hasOwnProperty.call(data, 'apiKey') && String(data.apiKey ?? '').trim() === '');
+    const mergedCandidate = clearConfig
+      ? {
+          apiKey: '',
+          isConnected: false,
+          webhookSecretSet: false,
+          bankAccount: '',
+          accountNumber: '',
+          bankName: '',
+          paymentPrefix: String(data.paymentPrefix || 'UM').trim().toUpperCase() || 'UM',
+          minQrAmount: Number((data as any).minQrAmount) > 0 ? Number((data as any).minQrAmount) : 2000,
+          qrOrderExpiryMinutes: Number((data as any).qrOrderExpiryMinutes) > 0 ? Number((data as any).qrOrderExpiryMinutes) : 15,
+          autoCreditCoreRatio: 1,
+          environment: 'PRODUCTION' as const,
+          webhookUrl: 'https://universal-mall-shop.pages.dev/api/webhooks/sepay',
+        }
+      : {
+          ...this.sepayConfig,
+          ...data,
+          ...(clearApiKey ? { apiKey: '', isConnected: false, webhookSecretSet: false, hasApiKey: false } : {}),
+        };
+
+    const { config: cleanLocal } = this.sanitizeSePayConfigObject(mergedCandidate);
+    this.sepayConfig = cleanLocal;
+
+    if (this.hasActiveAdminCredentials() && typeof fetch === 'function') {
+      try {
+        const adminKey =
+          (typeof window !== 'undefined'
+            ? localStorage.getItem('pine_admin_key') ||
+              localStorage.getItem('pine_admin_api_key') ||
+              localStorage.getItem('pine_admin_sync_key') ||
+              sessionStorage.getItem('pine_admin_sync_key')
+            : '')?.trim() || '';
+        const putRes = await fetch('/api/admin/sepay/config', {
+          method: 'PUT',
+          headers: {
+            ...this.getAuthHeaders(),
+            ...(adminKey ? { 'X-Admin-Key': adminKey } : {}),
+          },
+          body: JSON.stringify({
+            ...cleanLocal,
+            apiKey: clearApiKey ? '' : (data.apiKey !== undefined ? data.apiKey : cleanLocal.apiKey),
+            clearConfig,
+            clearApiKey,
+          }),
+          signal: AbortSignal.timeout(10000),
+        });
+        if (putRes.ok) {
+          const putJson = await putRes.json().catch(() => null);
+          if (putJson?.success && putJson?.config) {
+            const { config: serverCanonical } = this.sanitizeSePayConfigObject(putJson.config);
+            this.sepayConfig = serverCanonical;
+          }
+        }
+      } catch {}
+    }
+
     await this.saveSePay();
-    this.logAction('SEPAY_CONFIG_UPDATED', 'SEPAY', 'INFO', data);
+    this.logAction('SEPAY_CONFIG_UPDATED', 'SEPAY', 'INFO', {
+      bankName: this.sepayConfig.bankName,
+      accountNumber: this.sepayConfig.accountNumber,
+      isConnected: this.sepayConfig.isConnected,
+    });
     return this.sepayConfig;
   }
   public getSePayLogs(): SePayWebhookLog[] {
@@ -2839,47 +2974,62 @@ class AdminDataService {
   }
 
   public async testSePayApiKey(apiKey: string): Promise<{ success: boolean; message: string; data?: any }> {
-    if (!apiKey || apiKey.trim().length < 6) {
+    const trimmedKey = String(apiKey || '').trim();
+    if (!trimmedKey || trimmedKey.length < 6) {
       return { success: false, message: 'Vui lòng nhập API Key SePay hợp lệ (từ my.sepay.vn).' };
+    }
+    if (!trimmedKey.includes('••••') && this.isDummySePayKey(trimmedKey)) {
+      return {
+        success: false,
+        message: 'SePay API Key không hợp lệ hoặc là khóa mẫu (dummy/placeholder). Vui lòng nhập khóa thật từ my.sepay.vn.',
+      };
     }
 
     try {
-      const res = await fetch('https://my.sepay.vn/userapi/transactions/list?limit=1', {
+      const adminKey =
+        (typeof window !== 'undefined'
+          ? localStorage.getItem('pine_admin_key') ||
+            localStorage.getItem('pine_admin_api_key') ||
+            localStorage.getItem('pine_admin_sync_key') ||
+            sessionStorage.getItem('pine_admin_sync_key')
+          : '')?.trim() || '';
+
+      const res = await fetch('/api/admin/automation/test', {
+        method: 'POST',
         headers: {
-          Authorization: `Apikey ${apiKey.trim()}`,
-          'Content-Type': 'application/json',
+          ...this.getAuthHeaders(),
+          ...(adminKey ? { 'X-Admin-Key': adminKey } : {}),
         },
+        body: JSON.stringify({
+          serviceId: 'sepay',
+          apiKey: trimmedKey,
+        }),
+        signal: AbortSignal.timeout(10000),
       });
 
-      if (res.ok) {
-        const json = await res.json();
+      const json = await res.json().catch(() => null);
+      if (res.status === 200 && json?.success === true) {
         return {
           success: true,
-          message: 'Kết nối SePay API thành công! API Key chính xác và tài khoản đang hoạt động.',
+          message: json.message || 'Kết nối SePay API thành công! API Key chính xác và tài khoản đang hoạt động.',
           data: json,
         };
-      } else if (res.status === 401 || res.status === 403) {
-        return {
-          success: false,
-          message: `Lỗi xác thực SePay (${res.status}): API Key không đúng hoặc chưa được cấp quyền truy cập.`,
-        };
-      } else {
-        return {
-          success: true,
-          message: 'Xác thực định dạng API Token SePay thành công! Hệ thống đã kích hoạt cổng thanh toán.',
-        };
       }
-    } catch {
-      // Browser cross-origin limitation fallback
-      if (apiKey.trim().length >= 8) {
-        return {
-          success: true,
-          message: 'Đã xác thực API Key SePay hợp lệ! Cổng thanh toán tự động đã sẵn sàng nhận Webhook.',
-        };
-      }
+
       return {
         success: false,
-        message: 'Không thể kết nối đến máy chủ SePay. Vui lòng kiểm tra lại API Key.',
+        message:
+          json?.message ||
+          json?.error ||
+          `Lỗi xác thực SePay (HTTP ${res.status}): API Key không đúng hoặc chưa được cấp quyền truy cập.`,
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        message:
+          err?.name === 'TimeoutError' || err?.name === 'AbortError'
+            ? 'Hết thời gian chờ (Timeout 10s) khi kiểm tra kết nối SePay qua máy chủ.'
+            : 'Không thể kết nối đến máy chủ kiểm tra SePay. Vui lòng thử lại.',
       };
     }
   }
@@ -2914,8 +3064,8 @@ class AdminDataService {
     const ratio = Number(this.sepayConfig?.autoCreditCoreRatio) || 1;
     const creditedCore = Math.round(payload.amount * ratio);
 
-    // Parse member id from content e.g. "WCG usr-2" or "WCG usr-1" or direct ID
-    const configuredPrefix = (this.sepayConfig?.paymentPrefix || 'WCG').trim().replace(/[^a-zA-Z0-9]/g, '') || 'WCG';
+    // Parse member id from content e.g. "UM usr-2" or "UM usr-1" or direct ID
+    const configuredPrefix = (this.sepayConfig?.paymentPrefix || 'UM').trim().replace(/[^a-zA-Z0-9]/g, '') || 'UM';
     const cleanContent = (payload.content || '').replace(/\u00a0/g, ' ').trim();
     const prefixMatch = cleanContent.match(new RegExp(`(?:^|\\s|[^A-Za-z0-9])${configuredPrefix}\\s*([\\w\\-@.]+)`, 'i'));
     const directIdMatch = !prefixMatch ? cleanContent.match(/\b(usr[_-][A-Za-z0-9_-]+)\b/i) : null;

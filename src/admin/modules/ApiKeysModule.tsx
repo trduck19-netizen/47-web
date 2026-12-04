@@ -2862,7 +2862,7 @@ curl -X GET "https://universal-mall-shop.pages.dev/api/admin/sepay/config" \\
 curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/sepay/config" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
-  -d '{"accountNumber": "10004681879", "bankName": "TPBank", "accountHolder": "CODEGAME SHOP"}'`}
+  -d '{"accountNumber": "0000000000", "bankName": "MBBank", "accountHolder": "SAMPLE SHOP"}'`}
                 </pre>
               </div>
 

@@ -29,10 +29,9 @@ class CrossOriginSync {
       });
 
       const iframe = document.createElement('iframe');
-      iframe.style.display = 'none';
-      iframe.style.width = '0';
-      iframe.style.height = '0';
-      iframe.style.border = 'none';
+      iframe.hidden = true;
+      iframe.className = 'hidden w-0 h-0 border-0';
+      iframe.setAttribute('aria-hidden', 'true');
       iframe.src = `${this.targetOrigin}/sync-bridge.html`;
 
       iframe.onload = () => {

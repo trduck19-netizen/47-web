@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { pwaService } from '../services/pwaService';
 import { useBrand } from '../context/BrandContext';
+import { useModalEscape } from '../hooks/useModalEscape';
 import QRCode from 'qrcode';
 
 interface DownloadAppModalProps {
@@ -71,6 +72,8 @@ export const DownloadAppModal: React.FC<DownloadAppModalProps> = ({
     return unsub;
   }, [isOpen]);
 
+  useModalEscape(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const handleInstallPwa = async () => {
@@ -93,11 +96,11 @@ export const DownloadAppModal: React.FC<DownloadAppModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 pt-24 sm:pt-28 bg-black/80 backdrop-blur-md animate-fade-in"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-lg bg-card/95 border border-border/90 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] animate-scale-in"
+        className="relative w-full max-w-lg bg-card/95 border border-border/90 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[calc(100vh-7.5rem)] animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Glow Header Banner */}

@@ -433,17 +433,17 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       }`}
     >
       {/* Brand Header */}
-      <div className="flex h-16 items-center justify-between border-b border-slate-100 px-4 dark:border-slate-800">
+      <div className="flex min-h-16 py-2 items-center justify-between border-b border-slate-100 px-4 dark:border-slate-800">
         {!collapsed ? (
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white shadow-md shadow-indigo-500/20 overflow-hidden">
               <img src={brand.logoUrl || '/logo.webp'} alt={brand.brandName} className="w-full h-full object-cover" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white truncate" title={brand.brandName}>
+              <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white break-words leading-snug" title={brand.brandName}>
                 {brand.brandName}
               </h1>
-              <p className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 truncate">
+              <p className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 break-words leading-snug">
                 PRO PORTAL v2.5
               </p>
             </div>
@@ -516,9 +516,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 type="button"
                 onClick={() => toggleGroupCollapse(sIdx, hasActiveItem)}
                 aria-expanded={!isGroupCollapsed}
-                className="w-full px-3 py-1 flex items-center justify-between text-[10px] font-bold tracking-wider text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 uppercase rounded-lg transition cursor-pointer"
+                className="w-full px-3 py-1 flex items-center justify-between gap-1 text-[10px] font-bold tracking-wider text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 uppercase rounded-lg transition cursor-pointer"
               >
-                <span className="truncate">{section.title}</span>
+                <span className="break-words leading-snug text-left">{section.title}</span>
                 <span className="flex items-center gap-1 shrink-0">
                   {isGroupCollapsed && (
                     <span className="px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-[9px] text-slate-500 font-semibold">
@@ -562,7 +562,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                             isActive ? 'text-white' : 'text-slate-400 group-hover:text-indigo-500'
                           }`}
                         />
-                        {!collapsed && <span className="truncate">{item.label}</span>}
+                        {!collapsed && <span className="break-words leading-snug text-left">{item.label}</span>}
                       </div>
 
                       {(typeof item.badge === 'number' ? item.badge > 0 : Boolean(item.badge)) ? (
@@ -677,10 +677,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           />
           {!collapsed && (
             <div className="flex-1 min-w-0">
-              <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+              <p className="break-words leading-snug text-xs font-bold text-slate-900 dark:text-white">
                 {currentUser?.displayName || 'Admin Quản Trị'}
               </p>
-              <p className="truncate text-[10px] text-slate-400 capitalize">
+              <p className="break-words leading-snug text-[10px] text-slate-400 capitalize">
                 {currentUser?.role || 'Super Admin'}
               </p>
             </div>

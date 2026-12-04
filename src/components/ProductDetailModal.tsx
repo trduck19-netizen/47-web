@@ -48,6 +48,7 @@ import { offerService } from '../services/offerService';
 import { getProductPackages } from '../utils/productPackageUtils';
 import { GuideLinksBanner } from './GuideLinksBanner';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
+import { useModalEscape } from '../hooks/useModalEscape';
 import { useLanguage } from '../context/LanguageContext';
 import { PackageShareModal } from './PackageShareModal';
 import { ProductReviewsSection } from './ProductReviewsSection';
@@ -135,20 +136,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     return { offers: {} };
   });
   useLockBodyScroll(Boolean(product));
-  useEffect(() => {
-    if (!product) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (isZoomed) {
-          setIsZoomed(false);
-        } else {
-          onClose();
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [product, isZoomed, onClose]);
+  useModalEscape(Boolean(product), onClose);
+  useModalEscape(Boolean(product && isZoomed), () => setIsZoomed(false));
   const [, setTick] = useState(0);
 
   // Danh sách các gói tùy chọn
@@ -584,13 +573,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-sm overflow-hidden animate-fade-in"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 sm:pt-28 bg-black/75 backdrop-blur-sm overflow-hidden animate-fade-in"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="product-detail-modal-title"
-        className="relative w-full max-w-5xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[90dvh] sm:h-auto max-h-[90dvh] sm:max-h-[90vh]"
+        className="relative w-full max-w-5xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[90dvh] sm:h-auto max-h-[90dvh] sm:max-h-[calc(100vh-7.5rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Bar Header */}
@@ -1805,7 +1794,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         {/* Modal Image Zoom Lightbox */}
         {isZoomed && (
           <div
-            className="fixed inset-0 z-[200] bg-black/95 flex items-center justify-center p-4 animate-fade-in"
+            className="fixed inset-0 z-[65] bg-black/95 flex items-center justify-center p-4 pt-24 sm:pt-28 animate-fade-in"
             onClick={() => setIsZoomed(false)}
           >
             <button

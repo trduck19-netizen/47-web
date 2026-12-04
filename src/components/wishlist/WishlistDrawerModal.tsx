@@ -14,6 +14,7 @@ import { cartService } from '../../services/cartService';
 import type { UserProfile } from '../../types/game';
 import { formatCore } from '../../utils/textUtils';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface WishlistDrawerModalProps {
   isOpen: boolean;
@@ -72,6 +73,8 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
     };
   }, []);
 
+  useModalEscape(isOpen, onClose);
+
   if (!isOpen || typeof document === 'undefined') return null;
 
   const handleRemove = async (targetId: string, targetType: 'game' | 'product') => {
@@ -104,7 +107,10 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex justify-end bg-black/60 backdrop-blur-sm animate-fade-in">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex justify-end pt-20 sm:pt-24 bg-black/60 backdrop-blur-sm animate-fade-in"
+    >
       <div
         className="w-full max-w-md bg-card border-l border-border h-full flex flex-col shadow-2xl animate-slide-left"
         onClick={(e) => e.stopPropagation()}

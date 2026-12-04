@@ -17,6 +17,7 @@ import { authService } from '../services/authService';
 import { calculatePasswordStrength, isValidUsername, isValidEmail } from '../utils/cryptoUtils';
 import type { UserProfile } from '../types/game';
 import { useLanguage } from '../context/LanguageContext';
+import { useModalEscape } from '../hooks/useModalEscape';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -293,6 +294,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     };
   }, [isOpen, isRegisterTurnstileEnabled, isTurnstileLoaded, turnstileSiteKey, tab, isEn]);
 
+  useModalEscape(isOpen, onClose);
+
   if (!isOpen) return null;
 
   // Real-time password evaluation
@@ -490,9 +493,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   if (typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 sm:pt-28 bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in"
+    >
       <div
-        className="relative w-full max-w-md bg-card border-t sm:border border-border/90 rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl animate-scale-in flex flex-col max-h-[88dvh] sm:max-h-[88vh]"
+        className="relative w-full max-w-md bg-card border-t sm:border border-border/90 rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl animate-scale-in flex flex-col max-h-[88dvh] sm:max-h-[calc(100vh-7.5rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header - Fixed at top */}

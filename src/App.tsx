@@ -11,6 +11,7 @@ import type { MallSubView } from './components/mall/UniversalMallView';
 import { isSellerPortalPathname } from './components/seller/sellerPortalTheme';
 import { broadcastCrossTabEvent, subscribeCrossTabEvents } from './utils/crossTabSync';
 import { QuickChatIntent, useChatNotificationSettings, useUnreadSummaryPolling } from './hooks/useAdaptiveMessaging';
+import { useModalEscape } from './hooks/useModalEscape';
 
 // P4: Code Splitting & Lazy Loaded Views / Modals with auto-recovery on stale deployment chunks
 const QuickChatWidget = lazyWithRetry(() => import('./components/chat/QuickChatWidget'));
@@ -284,6 +285,69 @@ export const App: React.FC = () => {
   const [isQuickChatOpen, setIsQuickChatOpen] = useState(false);
   const [pendingQuickChatIntent, setPendingQuickChatIntent] = useState<QuickChatIntent | null>(null);
   const [initialMessageIntent, setInitialMessageIntent] = useState<QuickChatIntent | null>(null);
+
+  const handleCloseCartDrawer = useCallback(() => {
+    setIsCartOpen(false);
+    if (typeof window !== 'undefined') {
+      const cleanPath = stripLangPrefix(window.location.pathname).toLowerCase();
+      if (cleanPath === '/gio-hang' || cleanPath === '/cart') {
+        window.history.pushState(null, '', withLangPrefix('/', isEn));
+      }
+    }
+  }, [isEn]);
+
+  // Centralized LIFO Escape fallbacks (must stay unconditionally above seller/admin early returns!)
+  useModalEscape(Boolean(sharePayload), () => setSharePayload(null));
+  useModalEscape(Boolean(selectedProduct), () => {
+    setSelectedProduct(null);
+    setSelectedPackageIdParam(null);
+  });
+  useModalEscape(Boolean(checkoutProduct), () => {
+    setCheckoutProduct(null);
+    setCheckoutPackage(null);
+  });
+  useModalEscape(isSubmitModalOpen, () => setIsSubmitModalOpen(false));
+  useModalEscape(isBookmarkDrawerOpen, () => setIsBookmarkDrawerOpen(false));
+  useModalEscape(isAllUpcomingModalOpen, () => {
+    setIsAllUpcomingModalOpen(false);
+    setSelectedUpcomingSlug(null);
+  });
+  useModalEscape(isPlaygroundModalOpen, () => setIsPlaygroundModalOpen(false));
+  useModalEscape(isGrowthCenterOpen, () => setIsGrowthCenterOpen(false));
+  useModalEscape(isAuthModalOpen, () => setIsAuthModalOpen(false));
+  useModalEscape(isWalletModalOpen, () => setIsWalletModalOpen(false));
+  useModalEscape(isReceivedCodesOpen, () => setIsReceivedCodesOpen(false));
+  useModalEscape(isProfileModalOpen, () => setIsProfileModalOpen(false));
+  useModalEscape(isCartOpen, handleCloseCartDrawer);
+  useModalEscape(isWishlistOpen, () => setIsWishlistOpen(false));
+  useModalEscape(isDownloadModalOpen, () => setIsDownloadModalOpen(false));
+  useModalEscape(isEmailModalOpen, () => setIsEmailModalOpen(false));
+  useModalEscape(isQuickChatOpen, () => setIsQuickChatOpen(false));
+
+  // Auto-dismiss open storefront modals when user clicks or focuses the header Search bar
+  useEffect(() => {
+    const handleCloseStorefrontModals = () => {
+      setIsEmailModalOpen(false);
+      setIsDownloadModalOpen(false);
+      setIsAllUpcomingModalOpen(false);
+      setSelectedUpcomingSlug(null);
+      setIsPlaygroundModalOpen(false);
+      setIsGrowthCenterOpen(false);
+      setIsBookmarkDrawerOpen(false);
+      setIsSubmitModalOpen(false);
+      setSharePayload(null);
+      setIsWishlistOpen(false);
+      handleCloseCartDrawer();
+      setIsReceivedCodesOpen(false);
+      setIsProfileModalOpen(false);
+      setIsWalletModalOpen(false);
+      setIsAuthModalOpen(false);
+      setSelectedProduct(null);
+      setSelectedPackageIdParam(null);
+    };
+    window.addEventListener('wcg_close_storefront_modals', handleCloseStorefrontModals);
+    return () => window.removeEventListener('wcg_close_storefront_modals', handleCloseStorefrontModals);
+  }, [handleCloseCartDrawer]);
 
   const [chatSettings] = useChatNotificationSettings();
 
@@ -1511,8 +1575,8 @@ export const App: React.FC = () => {
         )}
       </div>
 
-      {/* Main App Content (relative z-10) */}
-      <div className={`relative z-10 flex-1 flex flex-col w-full max-w-full ${isMessagesAppShell ? 'min-h-0 overflow-hidden' : ''}`}>
+      {/* Main App Content (z-auto so shopee-sticky-header z-[70] participates in root stacking context) */}
+      <div className={`relative flex-1 flex flex-col w-full max-w-full ${isMessagesAppShell ? 'min-h-0 overflow-hidden' : ''}`}>
         {/* Dynamic SEO hreflang, canonical & Meta Title / Description */}
         <LanguageSeoHead title={finalSeoTitle} description={t('mall.pageTitles.homeMetaDesc')} />
 

@@ -36,6 +36,7 @@ import {
 } from '../../services/shippingService';
 import { ShippingTrackingModal } from '../../components/shipping/ShippingTrackingModal';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface OrdersModuleProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -79,6 +80,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
   const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
   const [trackingModalOrder, setTrackingModalOrder] = useState<ShippingOrderRecord | null>(null);
   const [selectedTrackingCode, setSelectedTrackingCode] = useState<string>('');
+
+  useModalEscape(isCarrierConfigOpen, () => setIsCarrierConfigOpen(false));
 
   const applyOrderFilters = React.useCallback(() => {
     const filterObj: any = {};
@@ -283,13 +286,14 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     {
       key: 'orderCode',
       header: isEn ? 'Order Code & Type' : 'Mã Đơn & Loại',
+      width: '18%',
       sortable: true,
       render: (item) => {
         const isPhys = item.orderType === 'PHYSICAL' || (item as any).order_type === 'physical' || Boolean(item.shippingAddress);
         return (
           <div className="font-mono text-xs space-y-1">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-bold text-indigo-600 dark:text-indigo-400">{item.orderCode}</span>
+              <span className="font-bold text-indigo-600 dark:text-indigo-400 break-words whitespace-normal leading-snug">{item.orderCode}</span>
               {isPhys ? (
                 <span className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.2 text-[9px] font-bold bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
                   <Truck className="w-2.5 h-2.5" /> {isEn ? 'Physical' : 'Vật Lý'}
@@ -300,7 +304,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 </span>
               )}
             </div>
-            <p className="text-[10px] text-slate-400 truncate" title={item.id}>
+            <p className="text-[10px] text-slate-400 break-words whitespace-normal leading-snug" title={item.id}>
               {(item as any).parentOrderCode ? `${(item as any).parentOrderCode} · ` : ''}{formatDateTime(item.createdAt)}
             </p>
           </div>
@@ -310,22 +314,23 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     {
       key: 'buyerName',
       header: isEn ? 'Customer & Destination' : 'Khách Hàng & Nơi Nhận',
+      width: '24%',
       render: (item) => {
         const isPhys = item.orderType === 'PHYSICAL' || (item as any).order_type === 'physical' || Boolean(item.shippingAddress);
         const displayName = item.shippingName || item.buyerName || item.buyerEmail || (isEn ? 'Customer' : 'Khách hàng');
         const displayPhone = item.shippingPhone || item.buyerPhone;
         return (
           <div className="text-xs space-y-0.5">
-            <p className="font-bold text-slate-800 dark:text-slate-200 truncate" title={displayName}>
+            <p className="font-bold text-slate-800 dark:text-slate-200 break-words whitespace-normal leading-snug" title={displayName}>
               {displayName} {displayPhone && <span className="font-normal font-mono text-[11px] text-slate-500">({displayPhone})</span>}
             </p>
             {isPhys && item.shippingAddress ? (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-1" title={item.shippingAddress}>
-                <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
-                <span className="truncate">{item.shippingAddress}</span>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 break-words whitespace-normal leading-snug flex items-start gap-1" title={item.shippingAddress}>
+                <MapPin className="w-3 h-3 mt-0.5 text-rose-500 shrink-0" />
+                <span className="break-words whitespace-normal leading-snug">{item.shippingAddress}</span>
               </p>
             ) : (
-              <p className="text-[11px] text-slate-400 truncate">{item.buyerEmail || '—'}</p>
+              <p className="text-[11px] text-slate-400 break-words whitespace-normal leading-snug">{item.buyerEmail || '—'}</p>
             )}
           </div>
         );
@@ -334,15 +339,16 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     {
       key: 'productTitle',
       header: isEn ? 'Product & Variant' : 'Sản Phẩm & Biến Thể',
+      width: '28%',
       render: (item) => {
         const isPhys = item.orderType === 'PHYSICAL' || (item as any).order_type === 'physical' || Boolean(item.shippingAddress);
         return (
           <div className="text-xs space-y-0.5">
-            <p className="font-semibold text-slate-800 dark:text-slate-200 truncate" title={item.productTitle}>
+            <p className="font-semibold text-slate-800 dark:text-slate-200 break-words whitespace-normal leading-snug" title={item.productTitle}>
               {item.productTitle}
             </p>
             {item.variantName && (
-              <p className="text-[10px] text-indigo-600 dark:text-indigo-400 font-medium truncate" title={item.variantName}>
+              <p className="text-[10px] text-indigo-600 dark:text-indigo-400 font-medium break-words whitespace-normal leading-snug" title={item.variantName}>
                 {isEn ? 'Variant' : 'Phân loại'}: {item.variantName}
               </p>
             )}
@@ -362,7 +368,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                   >
                     <Truck className="w-3 h-3 shrink-0" />
                     <span className="font-bold">{item.carrier || 'GHTK'}:</span>
-                    <span>{item.trackingCode}</span>
+                    <span className="break-all whitespace-normal">{item.trackingCode}</span>
                   </button>
                 </div>
               ) : (
@@ -382,6 +388,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     {
       key: 'amount',
       header: isEn ? 'Total Amount' : 'Tổng Tiền',
+      width: '14%',
       sortable: true,
       align: 'right',
       render: (item) => {
@@ -405,6 +412,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     {
       key: 'status',
       header: isEn ? 'Status & Actions' : 'Trạng Thái & Thao Tác',
+      width: '16%',
       align: 'right',
       render: (item) => {
         const pStatus = (item as any).payment_status || (item as any).paymentStatus;
@@ -724,12 +732,12 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                     viewingOrder.deliveredCodes.map((code, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3 font-mono text-xs dark:border-slate-700 dark:bg-slate-800"
+                        className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 font-mono text-xs dark:border-slate-700 dark:bg-slate-800"
                       >
-                        <span className="font-bold text-indigo-600 dark:text-indigo-400">{code}</span>
+                        <span className="font-bold text-indigo-600 dark:text-indigo-400 break-words whitespace-normal leading-snug min-w-0">{code}</span>
                         <button
                           onClick={() => handleCopy(code)}
-                          className="inline-flex items-center gap-1 text-slate-500 hover:text-indigo-600"
+                          className="inline-flex items-center gap-1 shrink-0 text-slate-500 hover:text-indigo-600"
                         >
                           {copiedKey === code ? (
                             <Check className="h-4 w-4 text-emerald-500" />
@@ -808,7 +816,10 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
       {/* Carrier API Configuration Modal */}
       {isCarrierConfigOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
+        <div
+          onClick={() => setIsCarrierConfigOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn"
+        >
           <div
             className="w-full max-w-lg bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
@@ -1068,7 +1079,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                     placeholder={isEn ? 'Shared secret for /api/webhooks/shipping/{carrier}...' : 'Chuỗi bí mật bảo vệ /api/webhooks/shipping/{carrier}...'}
                     className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 font-mono text-white outline-none focus:border-indigo-500"
                   />
-                  <p className="text-[10px] text-neutral-400 mt-1 font-mono truncate">
+                  <p className="text-[10px] text-neutral-400 mt-1 font-mono break-words whitespace-normal leading-snug">
                     Webhook: https://universal-mall-shop.pages.dev/api/webhooks/shipping/{'{ghtk|ghn|vtp}'}
                   </p>
                 </div>

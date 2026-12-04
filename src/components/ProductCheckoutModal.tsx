@@ -42,6 +42,7 @@ import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage } from '../utils/s
 import { offerService } from '../services/offerService';
 import { generateVietQrEmvCo } from '../utils/vietQrUtils';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
+import { useModalEscape } from '../hooks/useModalEscape';
 import { marketingService } from '../services/marketingService';
 import { useLanguage } from '../context/LanguageContext';
 import { formatCore } from '../utils/textUtils';
@@ -566,21 +567,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   }, [product?.id]);
 
   useLockBodyScroll(Boolean(product));
-
-  useEffect(() => {
-    if (!product) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (priceEscalatedDialog) {
-          setPriceEscalatedDialog(null);
-        } else {
-          onClose();
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [product, priceEscalatedDialog, onClose]);
+  useModalEscape(Boolean(product), onClose);
+  useModalEscape(Boolean(product && priceEscalatedDialog), () => setPriceEscalatedDialog(null));
 
   const [liveStock, setLiveStock] = useState<number | null>(null);
 
@@ -618,20 +606,18 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     }
   }, [realStock, selectedPackage, product]);
 
-  if (!product || !liveProduct) return null;
-
   const effectiveRegularPrice = selectedPackage?.raw_price ?? (
     selectedPackage?.isFirstPurchaseOffer
       ? (Number(selectedPackage.price) + Number(selectedPackage.discountAmount || 0))
-      : (selectedPackage?.price ?? liveProduct.current_price)
+      : (selectedPackage?.price ?? liveProduct?.current_price ?? 0)
   );
   const effectiveOriginalPrice = (typeof selectedPackage?.original_price === 'number' && selectedPackage.original_price > 0)
     ? selectedPackage.original_price
-    : (selectedPackage?.price ?? liveProduct.original_price);
-  const effectiveTitle = selectedPackage && selectedPackage.name && selectedPackage.name !== liveProduct.title
-    ? `${liveProduct.title} - ${selectedPackage.name}`
-    : liveProduct.title;
-  const effectiveTargetId = selectedPackage?.id || liveProduct.id;
+    : (selectedPackage?.price ?? liveProduct?.original_price ?? 0);
+  const effectiveTitle = selectedPackage && selectedPackage.name && selectedPackage.name !== liveProduct?.title
+    ? `${liveProduct?.title || ''} - ${selectedPackage.name}`
+    : (liveProduct?.title || '');
+  const effectiveTargetId = selectedPackage?.id || liveProduct?.id || '';
 
   const isEscalating = selectedPackage?.sale_mode === 'escalating'
     || Boolean(checkoutOffer?.escalating?.is_escalating)
@@ -850,6 +836,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       setQrStatus('idle');
     }
   }, [isQrAvailable, sellerMomoEligible, isMomoBelowMin, paymentMethod]);
+
+  if (!product || !liveProduct) return null;
 
   const handleCopyQrField = (text: string, fieldName: string) => {
     navigator.clipboard.writeText(text);
@@ -1708,13 +1696,13 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       )}
       <div
         onClick={onClose}
-        className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-sm overflow-hidden animate-fade-in"
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 sm:pt-28 bg-black/75 backdrop-blur-sm overflow-hidden animate-fade-in"
       >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="checkout-modal-title"
-        className="relative w-full max-w-lg bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[88dvh] sm:h-auto max-h-[88dvh] sm:max-h-[88vh]"
+        className="relative w-full max-w-lg bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[88dvh] sm:h-auto max-h-[88dvh] sm:max-h-[calc(100vh-7.5rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -3422,7 +3410,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
 
     {/* Slippage Protection Dialog (Chống tăng giá bất ngờ khi có người mua trước) */}
     {priceEscalatedDialog && (
-      <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
+      <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 pt-24 sm:pt-28 bg-black/80 backdrop-blur-sm animate-fade-in">
         <div
           role="alertdialog"
           aria-modal="true"

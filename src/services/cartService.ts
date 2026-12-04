@@ -35,6 +35,23 @@ export interface StoreCartGroup {
   subtotal: number;
 }
 
+const DELETED_TEST_CART_PATTERNS = [
+  'cartfix test product',
+  'gói test 10 ảnh muse e2e',
+  'goi test 10 anh muse e2e',
+  '[test] dot2fix product',
+  '__test_verify__',
+];
+
+export function isDeletedTestCartItem(item: any): boolean {
+  if (!item || typeof item !== 'object') return true;
+  const name = String(item.productName || item.product_name || item.title || '').trim().toLowerCase();
+  const pid = String(item.productId || item.product_id || '').trim().toLowerCase();
+  if (!pid) return true;
+  if (pid.startsWith('test_verify_') || pid.includes('__test_verify__')) return true;
+  return DELETED_TEST_CART_PATTERNS.some((pat) => name.includes(pat));
+}
+
 class CartService {
   private readonly STORAGE_KEY = 'pine_marketplace_cart_v1';
   private isSyncing = false;
@@ -53,7 +70,14 @@ class CartService {
       const raw = localStorage.getItem(this.STORAGE_KEY);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
+      if (!Array.isArray(parsed)) return [];
+      const cleaned = parsed.filter((item) => !isDeletedTestCartItem(item));
+      if (cleaned.length !== parsed.length) {
+        try {
+          localStorage.setItem(this.STORAGE_KEY, JSON.stringify(cleaned));
+        } catch {}
+      }
+      return cleaned;
     } catch {
       return [];
     }
@@ -62,15 +86,17 @@ class CartService {
   private saveCart(items: CartItem[]): void {
     if (typeof window === 'undefined') return;
     try {
-      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(items));
-      window.dispatchEvent(new CustomEvent('pine_cart_updated', { detail: { items, count: items.length } }));
+      const cleaned = Array.isArray(items) ? items.filter((item) => !isDeletedTestCartItem(item)) : [];
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(cleaned));
+      window.dispatchEvent(new CustomEvent('pine_cart_updated', { detail: { items: cleaned, count: cleaned.length } }));
     } catch (err) {
       console.error('[CartService save error]', err);
     }
   }
 
   /**
-   * Đồng bộ 2 chiều giỏ hàng với CSDL D1 khi đăng nhập hoặc khởi tạo
+   * Đồng bộ 2 chiều giỏ hàng với CSDL D1 khi đăng nhập hoặc khởi tạo.
+   * Thay thế toàn bộ mục giỏ hàng cục bộ đã bị xóa trên máy chủ và đồng bộ ảnh đại diện mới nhất.
    */
   public async syncWithServer(): Promise<CartItem[]> {
     if (typeof window === 'undefined') return this.getCart();
@@ -84,16 +110,49 @@ class CartService {
         method: 'POST',
         headers: this.getAuthHeader(),
         body: JSON.stringify({ items: localItems }),
+        signal: AbortSignal.timeout(10000),
       });
       if (res.ok) {
         const data = await res.json();
         if (data?.success && Array.isArray(data?.items)) {
-          this.saveCart(data.items);
-          return data.items;
+          const sanitized = data.items.filter((item: any) => !isDeletedTestCartItem(item));
+          this.saveCart(sanitized);
+          return sanitized;
         }
       }
     } catch (err) {
       console.warn('[CartService syncWithServer error]', err);
+    } finally {
+      this.isSyncing = false;
+    }
+    return this.getCart();
+  }
+
+  /**
+   * Làm mới giỏ hàng trực tiếp từ GET /api/cart (loại bỏ sản phẩm đã xóa, không cộng dồn số lượng)
+   */
+  public async refreshFromServer(): Promise<CartItem[]> {
+    if (typeof window === 'undefined') return this.getCart();
+    const token = localStorage.getItem('pine_auth_token');
+    if (!token || this.isSyncing) return this.getCart();
+
+    this.isSyncing = true;
+    try {
+      const res = await fetch('/api/cart', {
+        method: 'GET',
+        headers: this.getAuthHeader(),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.success && Array.isArray(data?.items)) {
+          const sanitized = data.items.filter((item: any) => !isDeletedTestCartItem(item));
+          this.saveCart(sanitized);
+          return sanitized;
+        }
+      }
+    } catch (err) {
+      console.warn('[CartService refreshFromServer error]', err);
     } finally {
       this.isSyncing = false;
     }

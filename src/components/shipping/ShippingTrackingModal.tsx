@@ -23,6 +23,7 @@ import {
 } from '../../services/shippingService';
 import { formatCurrency } from '../../utils/formatUtils';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface ShippingTrackingModalProps {
   isOpen: boolean;
@@ -120,6 +121,8 @@ export const ShippingTrackingModal: React.FC<ShippingTrackingModalProps> = ({
     setLoading(false);
   }, [isOpen, orderId, trackingCode, initialShippingOrder]);
 
+  useModalEscape(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const carrierInfo = shippingOrder ? CARRIERS[shippingOrder.carrier] || CARRIERS.GHTK : CARRIERS.GHTK;
@@ -136,9 +139,12 @@ export const ShippingTrackingModal: React.FC<ShippingTrackingModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-3 sm:p-4 pt-24 sm:pt-28 bg-black/70 backdrop-blur-sm animate-fadeIn"
+    >
       <div
-        className="relative w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        className="relative w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[calc(100vh-7.5rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Bar */}

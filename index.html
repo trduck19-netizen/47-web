@@ -55,21 +55,11 @@
         if (savedTheme === 'light') {
           document.documentElement.classList.remove('dark');
           document.documentElement.classList.add('light');
-          document.documentElement.style.backgroundColor = '#FFFFFF';
-          document.documentElement.style.colorScheme = 'light';
           if (metaCs) metaCs.setAttribute('content', 'light');
-          if (document.body) {
-            document.body.style.backgroundColor = '#FFFFFF';
-          }
         } else {
           document.documentElement.classList.add('dark');
           document.documentElement.classList.remove('light');
-          document.documentElement.style.backgroundColor = '#0B0D19';
-          document.documentElement.style.colorScheme = 'dark';
           if (metaCs) metaCs.setAttribute('content', 'dark');
-          if (document.body) {
-            document.body.style.backgroundColor = '#0B0D19';
-          }
         }
       })();
     </script>
@@ -192,16 +182,16 @@
           />
         </div>
       </div>
-      <div id="app-preloader-letters" style="display:flex;gap:4px;">
-        <span class="loader-letter" style="animation-delay:0s">P</span>
-        <span class="loader-letter" style="animation-delay:0.08s">I</span>
-        <span class="loader-letter" style="animation-delay:0.16s">N</span>
-        <span class="loader-letter" style="animation-delay:0.24s">E</span>
-        <span class="loader-letter" style="animation-delay:0.32s">&nbsp;</span>
-        <span class="loader-letter" style="animation-delay:0.4s">M</span>
-        <span class="loader-letter" style="animation-delay:0.48s">A</span>
-        <span class="loader-letter" style="animation-delay:0.56s">L</span>
-        <span class="loader-letter" style="animation-delay:0.64s">L</span>
+      <div id="app-preloader-letters">
+        <span class="loader-letter loader-delay-0">P</span>
+        <span class="loader-letter loader-delay-1">I</span>
+        <span class="loader-letter loader-delay-2">N</span>
+        <span class="loader-letter loader-delay-3">E</span>
+        <span class="loader-letter loader-delay-4">&nbsp;</span>
+        <span class="loader-letter loader-delay-5">M</span>
+        <span class="loader-letter loader-delay-6">A</span>
+        <span class="loader-letter loader-delay-7">L</span>
+        <span class="loader-letter loader-delay-8">L</span>
       </div>
     </div>
     <script>
@@ -220,8 +210,7 @@
               lettersEl.innerHTML = '';
               for (var i = 0; i < Math.min(label.length, 20); i++) {
                 var sp = document.createElement('span');
-                sp.className = 'loader-letter';
-                sp.style.animationDelay = ((i % 12) * 0.08) + 's';
+                sp.className = 'loader-letter loader-delay-' + (i % 12);
                 sp.textContent = label[i] === ' ' ? '\u00A0' : label[i];
                 lettersEl.appendChild(sp);
               }
@@ -234,23 +223,16 @@
     <div id="root"></div>
     <script>
       (function() {
-        var timer = setTimeout(function() {
+        function hidePreloader() {
           var p = document.getElementById('app-preloader');
           if (p) {
-            p.style.opacity = '0';
-            p.style.pointerEvents = 'none';
+            p.classList.add('preloader-hide');
             setTimeout(function() { if (p.parentNode) p.parentNode.removeChild(p); }, 360);
           }
-        }, 2200);
+        }
+        setTimeout(hidePreloader, 2200);
         window.addEventListener('load', function() {
-          setTimeout(function() {
-            var p = document.getElementById('app-preloader');
-            if (p) {
-              p.style.opacity = '0';
-              p.style.pointerEvents = 'none';
-              setTimeout(function() { if (p.parentNode) p.parentNode.removeChild(p); }, 360);
-            }
-          }, 600);
+          setTimeout(hidePreloader, 600);
         });
       })();
     </script>

@@ -1,6 +1,12 @@
 import { ensureSchemaUpgrades } from '../../services/d1_service';
 import { authenticateCaller, getSigningSecret } from '../../services/auth_service';
-import { getCartForUser, clearCart } from '../../services/cart_service';
+import {
+  getCartForUser,
+  clearCart,
+  ClientCartItem,
+  CartSummaryResult,
+  StoreCartGroup,
+} from '../../services/cart_service';
 
 interface Env {
   DB: D1Database;
@@ -13,6 +19,212 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'GET, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
+
+const DELETED_TEST_PATTERNS = [
+  'cartfix test product',
+  'gói test 10 ảnh muse e2e',
+  'goi test 10 anh muse e2e',
+  '[test] dot2fix product',
+  '__test_verify__',
+];
+
+export function isDeletedTestProductTitle(rawTitle?: string | null): boolean {
+  const s = String(rawTitle || '').trim().toLowerCase();
+  if (!s) return false;
+  return DELETED_TEST_PATTERNS.some((pat) => s.includes(pat));
+}
+
+interface LiveCatalogProductInfo {
+  id: string;
+  coverUrl: string;
+}
+
+async function loadLiveProductsMap(
+  db: D1Database,
+  productIds: string[]
+): Promise<Map<string, LiveCatalogProductInfo>> {
+  const liveMap = new Map<string, LiveCatalogProductInfo>();
+  if (productIds.length === 0) return liveMap;
+
+  const placeholders = productIds.map(() => '?').join(',');
+
+  const sellerProdsPromise = db
+    .prepare(
+      `SELECT id, name, cover_url, status, deleted_at FROM seller_products WHERE id IN (${placeholders})`
+    )
+    .bind(...productIds)
+    .all<any>()
+    .catch(() =>
+      db
+        .prepare(`SELECT id, name, cover_url, status FROM seller_products WHERE id IN (${placeholders})`)
+        .bind(...productIds)
+        .all<any>()
+        .catch(() => ({ results: [] as any[] }))
+    );
+
+  const storeProdsPromise = db
+    .prepare(
+      `SELECT id, title, cover_image_url, game_icon_url, is_active FROM store_products WHERE id IN (${placeholders})`
+    )
+    .bind(...productIds)
+    .all<any>()
+    .catch(() =>
+      db
+        .prepare(`SELECT id, title, cover_image_url FROM store_products WHERE id IN (${placeholders})`)
+        .bind(...productIds)
+        .all<any>()
+        .catch(() => ({ results: [] as any[] }))
+    );
+
+  const [sellerRes, storeRes] = await Promise.all([sellerProdsPromise, storeProdsPromise]);
+
+  for (const row of storeRes?.results || []) {
+    if (!row?.id) continue;
+    const isActive = row.is_active === undefined || row.is_active === null || Number(row.is_active) === 1;
+    if (!isActive || isDeletedTestProductTitle(row.title)) continue;
+    liveMap.set(String(row.id), {
+      id: String(row.id),
+      coverUrl: String(row.cover_image_url || row.game_icon_url || '').trim(),
+    });
+  }
+
+  for (const row of sellerRes?.results || []) {
+    if (!row?.id) continue;
+    const status = String(row.status || '').trim().toUpperCase();
+    const isDeleted = Boolean(row.deleted_at);
+    if (status !== 'APPROVED' || isDeleted || isDeletedTestProductTitle(row.name)) {
+      liveMap.delete(String(row.id));
+      continue;
+    }
+    liveMap.set(String(row.id), {
+      id: String(row.id),
+      coverUrl: String(row.cover_url || '').trim(),
+    });
+  }
+
+  return liveMap;
+}
+
+function rebuildCartGroups(items: ClientCartItem[]): StoreCartGroup[] {
+  const map = new Map<string, StoreCartGroup>();
+  for (const item of items) {
+    const sId = item.sellerId || 'official';
+    if (!map.has(sId)) {
+      map.set(sId, {
+        sellerId: sId,
+        sellerName: item.sellerName || 'Gian hàng',
+        sellerSlug: item.sellerSlug || sId,
+        sellerAvatar: item.sellerAvatar,
+        items: [],
+        subtotal: 0,
+      });
+    }
+    const grp = map.get(sId)!;
+    grp.items.push(item);
+    grp.subtotal += (item.priceCore || 0) * (item.quantity || 1);
+  }
+  return Array.from(map.values());
+}
+
+export async function filterLiveClientCartItems(
+  db: D1Database,
+  clientItems: ClientCartItem[]
+): Promise<ClientCartItem[]> {
+  if (!Array.isArray(clientItems) || clientItems.length === 0) return [];
+  const candidateIds = Array.from(
+    new Set(
+      clientItems
+        .map((c: any) => String(c?.productId || c?.product_id || '').trim())
+        .filter(Boolean)
+    )
+  );
+  if (candidateIds.length === 0) return [];
+
+  const liveMap = await loadLiveProductsMap(db, candidateIds);
+  const valid: ClientCartItem[] = [];
+  for (const raw of clientItems) {
+    const c: any = raw;
+    const pid = String(c?.productId || c?.product_id || '').trim();
+    const name = String(c?.productName || c?.product_name || c?.title || '').trim();
+    if (!pid || isDeletedTestProductTitle(name)) continue;
+    const liveInfo = liveMap.get(pid);
+    if (!liveInfo) continue;
+    valid.push({
+      ...raw,
+      productId: pid,
+      ...(liveInfo.coverUrl ? { coverUrl: liveInfo.coverUrl } : {}),
+    });
+  }
+  return valid;
+}
+
+export async function pruneAndHydrateCartSummary(
+  db: D1Database,
+  userId: string,
+  summary: CartSummaryResult
+): Promise<CartSummaryResult> {
+  const rawItems = Array.isArray(summary?.items) ? summary.items : [];
+  if (rawItems.length === 0) {
+    return { items: [], groups: [], totalCount: 0, subtotal: 0 };
+  }
+
+  const productIds = Array.from(
+    new Set(rawItems.map((i) => String(i.productId || '').trim()).filter(Boolean))
+  );
+  const liveMap = await loadLiveProductsMap(db, productIds);
+
+  const orphanProductIds = new Set<string>();
+  const validItems: ClientCartItem[] = [];
+  const coverUpdates: Array<{ productId: string; coverUrl: string }> = [];
+
+  for (const item of rawItems) {
+    const pid = String(item.productId || '').trim();
+    if (!pid || isDeletedTestProductTitle(item.productName) || !liveMap.has(pid)) {
+      if (pid) orphanProductIds.add(pid);
+      continue;
+    }
+    const liveInfo = liveMap.get(pid)!;
+    const nextCover = liveInfo.coverUrl || item.coverUrl || undefined;
+    if (liveInfo.coverUrl && liveInfo.coverUrl !== item.coverUrl) {
+      coverUpdates.push({ productId: pid, coverUrl: liveInfo.coverUrl });
+    }
+    validItems.push({
+      ...item,
+      coverUrl: nextCover,
+    });
+  }
+
+  if (orphanProductIds.size > 0) {
+    for (const orphanPid of orphanProductIds) {
+      await db
+        .prepare('DELETE FROM cart_items WHERE user_id = ? AND product_id = ?')
+        .bind(userId, orphanPid)
+        .run()
+        .catch(() => {});
+    }
+  }
+
+  if (coverUpdates.length > 0) {
+    for (const upd of coverUpdates) {
+      await db
+        .prepare('UPDATE cart_items SET cover_url = ? WHERE user_id = ? AND product_id = ?')
+        .bind(upd.coverUrl, userId, upd.productId)
+        .run()
+        .catch(() => {});
+    }
+  }
+
+  const groups = rebuildCartGroups(validItems);
+  const totalCount = validItems.reduce((sum, i) => sum + (i.quantity || 1), 0);
+  const subtotal = validItems.reduce((sum, i) => sum + (i.priceCore || 0) * (i.quantity || 1), 0);
+
+  return {
+    items: validItems,
+    groups,
+    totalCount,
+    subtotal,
+  };
+}
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -54,7 +266,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const summary = await getCartForUser(env.DB, authRes.member.id);
+    const rawSummary = await getCartForUser(env.DB, authRes.member.id);
+    const summary = await pruneAndHydrateCartSummary(env.DB, authRes.member.id, rawSummary);
 
     return new Response(JSON.stringify({ success: true, ...summary }), {
       status: 200,

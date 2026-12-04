@@ -24,6 +24,7 @@ import {
 import { notificationService } from '../../services/notificationService';
 import { dataService } from '../../services/dataService';
 import { getActiveBrandIdentity } from '../../utils/brandRuntime';
+import { useModalEscape } from '../../hooks/useModalEscape';
 import type { UserProfile, GameItem, UpcomingGame } from '../../types/game';
 
 interface EmailSubscriptionModalProps {
@@ -122,6 +123,8 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
       setHasExistingSub(false);
     }
   }, [isOpen, currentUser, targetGameSlug]);
+
+  useModalEscape(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -347,9 +350,15 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Trung Tâm Thông Báo Code & Nhận Tin"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 pt-24 sm:pt-28 bg-black/80 backdrop-blur-md animate-fade-in"
+    >
       <div
-        className="relative w-full max-w-4xl bg-card border border-border/80 rounded-2xl sm:rounded-3xl shadow-cyber-card overflow-hidden flex flex-col max-h-[92vh]"
+        className="relative w-full max-w-4xl bg-card border border-border/80 rounded-2xl sm:rounded-3xl shadow-cyber-card overflow-hidden flex flex-col max-h-[calc(100vh-7.5rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ============================================================== */}

@@ -1,6 +1,7 @@
 import { ensureSchemaUpgrades } from '../../services/d1_service';
 import { authenticateCaller, getSigningSecret } from '../../services/auth_service';
 import { syncCartForUser, ClientCartItem } from '../../services/cart_service';
+import { filterLiveClientCartItems, pruneAndHydrateCartSummary } from './index';
 
 interface Env {
   DB: D1Database;
@@ -62,7 +63,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const clientItems = Array.isArray(body.items) ? body.items : [];
-    const summary = await syncCartForUser(env.DB, authRes.member.id, clientItems);
+    const liveClientItems = await filterLiveClientCartItems(env.DB, clientItems);
+    const rawSummary = await syncCartForUser(env.DB, authRes.member.id, liveClientItems);
+    const summary = await pruneAndHydrateCartSummary(env.DB, authRes.member.id, rawSummary);
 
     return new Response(
       JSON.stringify({

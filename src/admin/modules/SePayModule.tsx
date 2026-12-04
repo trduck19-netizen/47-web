@@ -58,7 +58,7 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
   const [showApiKey, setShowApiKey] = useState(false);
   const [bankAccount, setBankAccount] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
-  const [bankName, setBankName] = useState('TPBank');
+  const [bankName, setBankName] = useState('');
   const [paymentPrefix, setPaymentPrefix] = useState('UM');
   const [minQrAmount, setMinQrAmount] = useState(2000);
   const [qrOrderExpiryMinutes, setQrOrderExpiryMinutes] = useState(15);
@@ -98,11 +98,15 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
     if (cfg) {
       setApiKey(cfg.apiKey || '');
       setBankAccount(cfg.bankAccount || '');
-      setAccountNumber(cfg.accountNumber && cfg.accountNumber !== '0987654321' ? cfg.accountNumber : '');
-      setBankName(cfg.bankName || 'TPBank');
+      setAccountNumber(
+        cfg.accountNumber && cfg.accountNumber !== '0987654321' && cfg.accountNumber !== '10004681879'
+          ? cfg.accountNumber
+          : ''
+      );
+      setBankName(cfg.bankName || '');
       setPaymentPrefix(cfg.paymentPrefix || 'UM');
-      setMinQrAmount(cfg.minQrAmount || 2000);
-      setQrOrderExpiryMinutes(cfg.qrOrderExpiryMinutes || 15);
+      setMinQrAmount((cfg as any).minQrAmount || 2000);
+      setQrOrderExpiryMinutes((cfg as any).qrOrderExpiryMinutes || 15);
     }
     const l = adminDataService.getSePayLogs();
     setLogs(l);
@@ -120,16 +124,32 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
   const handleSaveConfig = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!accountNumber.trim()) {
-      onShowToast('Thiếu Số Tài Khoản', 'Vui lòng nhập số tài khoản ngân hàng nhận tiền.', 'error');
-      return;
-    }
-    if (!bankAccount.trim()) {
-      onShowToast('Thiếu Tên Chủ Tài Khoản', 'Vui lòng nhập tên chủ tài khoản ngân hàng.', 'error');
-      return;
+    const isClearingAll = !apiKey.trim() && !accountNumber.trim() && !bankAccount.trim();
+    if (!isClearingAll) {
+      if (!bankName.trim()) {
+        onShowToast('Thiếu Ngân Hàng', 'Vui lòng chọn ngân hàng nhận tiền.', 'error');
+        return;
+      }
+      if (!accountNumber.trim()) {
+        onShowToast('Thiếu Số Tài Khoản', 'Vui lòng nhập số tài khoản ngân hàng nhận tiền.', 'error');
+        return;
+      }
+      if (!bankAccount.trim()) {
+        onShowToast('Thiếu Tên Chủ Tài Khoản', 'Vui lòng nhập tên chủ tài khoản ngân hàng.', 'error');
+        return;
+      }
     }
 
     // Bắt buộc xác thực bảo mật bước 2 (2FA) trước khi cho phép lưu cấu hình tài khoản
+    setIsStep2ConfigModalOpen(true);
+  };
+
+  const handleRequestDisconnect = () => {
+    setApiKey('');
+    setBankAccount('');
+    setAccountNumber('');
+    setBankName('');
+    setApiTestResult(null);
     setIsStep2ConfigModalOpen(true);
   };
 
@@ -138,21 +158,58 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
 
     try {
       const nextApiKey = apiKey.trim();
+      const nextAccountNumber = accountNumber.trim();
+      const nextBankAccount = bankAccount.trim();
+      const nextBankName = bankName.trim();
+      const isClearingAll = !nextApiKey && !nextAccountNumber && !nextBankAccount;
+
+      if (isClearingAll) {
+        const cleared = await adminDataService.updateSePayConfig({
+          clearConfig: true,
+          clearApiKey: true,
+          apiKey: '',
+          bankAccount: '',
+          accountNumber: '',
+          bankName: '',
+          paymentPrefix: paymentPrefix.trim() || 'UM',
+          minQrAmount: Number(minQrAmount) > 0 ? Number(minQrAmount) : 2000,
+          qrOrderExpiryMinutes: Number(qrOrderExpiryMinutes) > 0 ? Number(qrOrderExpiryMinutes) : 15,
+          isConnected: false,
+          webhookSecretSet: false,
+          autoCreditCoreRatio: 1,
+        } as any);
+        setConfig(cleared);
+        setApiTestResult(null);
+        setIsSavingConfig(false);
+        onShowToast(
+          'Đã Ngắt Kết Nối & Xóa Cấu Hình SePay',
+          'Cổng thanh toán SePay đã được đưa về trạng thái trống (ngắt kết nối) trên Cloudflare D1.',
+          'info'
+        );
+        return;
+      }
+
       const prevApiKey = (config?.apiKey || '').trim();
-      const nextIsConnected = nextApiKey === prevApiKey ? Boolean(config?.isConnected) : false;
+      const hasCompleteCredentials = Boolean(nextApiKey && nextBankName && nextAccountNumber && nextBankAccount);
+      const nextIsConnected = hasCompleteCredentials
+        ? nextApiKey === prevApiKey
+          ? Boolean(config?.isConnected || apiTestResult?.success)
+          : Boolean(apiTestResult?.success)
+        : false;
 
       const updated = await adminDataService.updateSePayConfig({
         apiKey: nextApiKey,
-        bankAccount: bankAccount.trim(),
-        accountNumber: accountNumber.trim(),
-        bankName: bankName,
+        clearApiKey: !nextApiKey,
+        bankAccount: nextBankAccount,
+        accountNumber: nextAccountNumber,
+        bankName: nextBankName,
         paymentPrefix: paymentPrefix.trim() || 'UM',
         minQrAmount: Number(minQrAmount) > 0 ? Number(minQrAmount) : 2000,
         qrOrderExpiryMinutes: Number(qrOrderExpiryMinutes) > 0 ? Number(qrOrderExpiryMinutes) : 15,
         isConnected: nextIsConnected,
-        webhookSecretSet: true,
+        webhookSecretSet: Boolean(nextApiKey),
         autoCreditCoreRatio: 1,
-      });
+      } as any);
 
       setConfig(updated);
       setIsSavingConfig(false);
@@ -181,16 +238,11 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
     setApiTestResult(result);
 
     if (result.success) {
-      onShowToast('Kết Nối SePay Thành Công!', result.message, 'success');
-      try {
-        const updated = await adminDataService.updateSePayConfig({
-          apiKey: apiKey.trim(),
-          isConnected: true,
-        });
-        setConfig(updated);
-      } catch {
-        setConfig((prev) => (prev ? { ...prev, isConnected: true } : null));
-      }
+      onShowToast(
+        'Kết Nối SePay Thành Công!',
+        `${result.message} Hãy bấm "Lưu Cấu Hình" để lưu và kích hoạt cổng.`,
+        'success'
+      );
     } else {
       onShowToast('Kiểm Tra Thất Bại', result.message, 'error');
     }
@@ -318,10 +370,10 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
     }
   };
 
-  const hasValidPreviewAccount = hasLoaded && accountNumber.trim().length >= 4;
+  const hasValidPreviewAccount = hasLoaded && Boolean(bankName.trim()) && accountNumber.trim().length >= 4;
   const previewQrData = buildVietQrUrl({
     accountNumber: accountNumber.trim(),
-    bankName: bankName || 'TPBank',
+    bankName: bankName || 'MBBank',
     amount: 50000,
     content: `${paymentPrefix || 'UM'} usr-1`,
     accountName: bankAccount,
@@ -447,8 +499,8 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
     ? `${baseWebhookUrl.split('?')[0]}?key=${encodeURIComponent(apiKey)}`
     : baseWebhookUrl;
 
-  // Banner chỉ được xanh khi đã lưu cấu hình (config.isConnected) hoặc đã test thành công (apiTestResult.success)
-  const isKeyEffective = Boolean(config?.isConnected || apiTestResult?.success);
+  // Banner chỉ được xanh khi đã lưu cấu hình hợp lệ đầy đủ trên máy chủ
+  const isKeyEffective = Boolean(config?.isConnected && config?.accountNumber && config?.bankName);
   const isInitialLoading = !hasLoaded && isLoading;
 
   return (
@@ -631,7 +683,6 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
               <div className="relative mt-1">
                 <input
                   type={showApiKey ? 'text' : 'password'}
-                  required
                   placeholder="Nhập SePay API Token (VD: SP-KEY-xxxxxxxxxxxxxx)"
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
@@ -657,10 +708,11 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
                   Ngân Hàng Nhận Tiền <span className="text-rose-500">*</span>
                 </label>
                 <select
-                  value={normalizeBank(bankName).code}
+                  value={bankName ? normalizeBank(bankName).code : ''}
                   onChange={(e) => setBankName(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
+                  <option value="">-- Chưa chọn ngân hàng --</option>
                   {SUPPORTED_BANKS.map((b) => (
                     <option key={b.code} value={b.code}>
                       {b.name}
@@ -675,8 +727,7 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
                 </label>
                 <input
                   type="text"
-                  required
-                  placeholder="VD: 0987654321"
+                  placeholder="Nhập số tài khoản nhận tiền"
                   value={accountNumber}
                   onChange={(e) => setAccountNumber(e.target.value)}
                   className="mt-1 w-full font-mono text-xs font-bold rounded-xl border border-slate-200 bg-white p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -691,8 +742,7 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
                 </label>
                 <input
                   type="text"
-                  required
-                  placeholder="VD: CONG TY TNHH WEB CODE GAME"
+                  placeholder="Nhập tên chủ tài khoản ngân hàng"
                   value={bankAccount}
                   onChange={(e) => setBankAccount(e.target.value)}
                   className="mt-1 w-full font-mono text-xs uppercase font-bold rounded-xl border border-slate-200 bg-white p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -706,7 +756,7 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
                 <input
                   type="text"
                   required
-                  placeholder="VD: WCG"
+                  placeholder="VD: UM"
                   value={paymentPrefix}
                   onChange={(e) => setPaymentPrefix(e.target.value.toUpperCase())}
                   className="mt-1 w-full font-mono text-xs uppercase font-bold rounded-xl border border-slate-200 bg-white p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -755,14 +805,24 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
                 <span>Mã hóa AES-256 & Xác thực bảo mật 2 bước (2FA)</span>
               </div>
 
-              <button
-                type="submit"
-                disabled={isSavingConfig}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50 transition-all active:scale-95"
-              >
-                <Save className="h-4 w-4" />
-                <span>{isSavingConfig ? 'Đang Lưu...' : 'Lưu Cấu Hình & Kích Hoạt Cổng'}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleRequestDisconnect}
+                  disabled={isSavingConfig}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
+                >
+                  <span>Xóa / Ngắt Kết Nối</span>
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingConfig}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50 transition-all active:scale-95"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>{isSavingConfig ? 'Đang Lưu...' : 'Lưu Cấu Hình & Kích Hoạt Cổng'}</span>
+                </button>
+              </div>
             </div>
           </form>
         </div>

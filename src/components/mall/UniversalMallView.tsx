@@ -27,6 +27,7 @@ import { getDefaultSubsectionsForParent } from '../../config/homepageSections';
 import { MallGuaranteeModal } from './MallGuaranteeModal';
 import { MallSupportModal } from './MallSupportModal';
 import { ShopeeCouponModal } from '../voucher/ShopeeCouponModal';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 // Subview components from codebase
 import { NewsView } from '../NewsView';
@@ -342,7 +343,31 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
 
+  useModalEscape(isGuaranteeOpen, () => setIsGuaranteeOpen(false));
+  useModalEscape(isSupportOpen, () => setIsSupportOpen(false));
+  useModalEscape(isCouponModalOpen, () => setIsCouponModalOpen(false));
+
+  const dismissOpenStorefrontModalsForSearch = () => {
+    setIsGuaranteeOpen(false);
+    setIsSupportOpen(false);
+    setIsCouponModalOpen(false);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('wcg_close_storefront_modals'));
+    }
+  };
+
+  useEffect(() => {
+    const onCloseModals = () => {
+      setIsGuaranteeOpen(false);
+      setIsSupportOpen(false);
+      setIsCouponModalOpen(false);
+    };
+    window.addEventListener('wcg_close_storefront_modals', onCloseModals);
+    return () => window.removeEventListener('wcg_close_storefront_modals', onCloseModals);
+  }, []);
+
   const handleHeroSearchSubmit = (overrideKeyword?: string) => {
+    dismissOpenStorefrontModalsForSearch();
     if (typeof overrideKeyword === 'string') {
       setSearchKeyword(overrideKeyword);
     }
@@ -2586,7 +2611,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
       {/* 2. STICKY HEADER CONTAINER (Ẩn trong chế độ App-Shell 1 khung /messages) */}
       {!isMessagesAppShell && (
-      <div className="sticky top-0 z-30 shopee-sticky-header">
+      <div className="sticky top-0 z-[70] shopee-sticky-header">
         <div className="shopee-sticky-inner shadow-md">
         {/* MAIN HEADER SHOPEE */}
         <div className={`bg-gradient-to-b ${currentAccent.headerGradient} text-white pt-2 pb-2.5 sm:pt-2.5 sm:pb-3 px-3 sm:px-4 transition-colors duration-300`}>
@@ -2621,7 +2646,11 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 type="text" 
                 value={searchKeyword}
                 onChange={(e) => setSearchKeyword(e.target.value)}
+                onClick={() => {
+                  dismissOpenStorefrontModalsForSearch();
+                }}
                 onFocus={() => {
+                  dismissOpenStorefrontModalsForSearch();
                   const total = liveSearchResults.products?.length || 0;
                   if (total > 0) setIsSearchDropdownOpen(true);
                 }}

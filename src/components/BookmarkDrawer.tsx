@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { X, Bookmark, Trash2, ChevronRight, Gift } from 'lucide-react';
 import type { GameItem } from '../types/game';
+import { useModalEscape } from '../hooks/useModalEscape';
 
 interface BookmarkDrawerProps {
   isOpen: boolean;
@@ -30,10 +31,15 @@ export const BookmarkDrawer: React.FC<BookmarkDrawerProps> = ({
     });
   }, [bookmarkedGames]);
 
+  useModalEscape(isOpen, onClose);
+
   if (!isOpen || typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex justify-end bg-black/70 backdrop-blur-sm animate-fade-in">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex justify-end pt-20 sm:pt-24 bg-black/70 backdrop-blur-sm animate-fade-in"
+    >
       <div
         className="w-full max-w-md h-full bg-card border-l border-border flex flex-col shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}

@@ -545,6 +545,33 @@ function main() {
     const initialAlterEnd = sellerSuspensionSql.indexOf(';') + 1;
     if (!sellerCols.has('suspended_from_status')) statementsToApply.push(sellerSuspensionSql.slice(0, initialAlterEnd));
     statementsToApply.push(sellerSuspensionSql.slice(initialAlterEnd));
+
+    // Migration 0073: Purge unverified platform SePay defaults & orphan test cart/media/seller_sepay rows
+    const emptySepayJson =
+      '{"bankName":"","accountNumber":"","bankAccount":"","accountHolder":"","apiKey":"","paymentPrefix":"UM","qrTemplate":"compact2","isActive":false,"isConnected":false,"hasApiKey":false,"webhookSecretSet":false,"autoConfirm":true,"minQrAmount":2000,"qrOrderExpiryMinutes":15,"autoCreditCoreRatio":1,"webhookUrl":"https://universal-mall-shop.pages.dev/api/webhooks/sepay"}';
+    if (tableSet.has('system_settings')) {
+      statementsToApply.push(
+        `DELETE FROM system_settings WHERE key IN ('wcg_admin_sepay_private_v1', 'wcg_sepay_config_v1') AND EXISTS (SELECT 1 FROM system_settings s2 WHERE s2.key IN ('wcg_admin_sepay_v4', 'wcg_admin_sepay_private_v1', 'wcg_sepay_config_v1') AND (s2.value LIKE '%10004681879%' OR UPPER(s2.value) LIKE '%SEPAY_KEY_MUSE_ACTIVE%' OR s2.value LIKE '%0987654321%' OR s2.value LIKE '%0900000001%'));`,
+        `UPDATE system_settings SET value = '${emptySepayJson}', updated_at = datetime('now') WHERE key = 'wcg_admin_sepay_v4' AND (value LIKE '%10004681879%' OR UPPER(value) LIKE '%SEPAY_KEY_MUSE_ACTIVE%' OR value LIKE '%0987654321%' OR value LIKE '%0900000001%');`,
+        `UPDATE system_settings SET value = json_set(value, '$.sepay', json('${emptySepayJson}')), updated_at = datetime('now') WHERE key = 'wcg_master_state_v4' AND json_valid(value) = 1 AND (COALESCE(json_extract(value, '$.sepay'), '') LIKE '%10004681879%' OR UPPER(COALESCE(json_extract(value, '$.sepay'), '')) LIKE '%SEPAY_KEY_MUSE_ACTIVE%');`
+      );
+    }
+    if (tableSet.has('cart_items') && tableSet.has('seller_products') && tableSet.has('store_products')) {
+      statementsToApply.push(
+        `DELETE FROM cart_items WHERE user_id NOT IN (SELECT id FROM members) OR (product_id NOT IN (SELECT id FROM seller_products) AND product_id NOT IN (SELECT id FROM store_products));`
+      );
+    }
+    if (tableSet.has('seller_product_media') && tableSet.has('seller_products')) {
+      statementsToApply.push(
+        `DELETE FROM seller_product_media WHERE product_id IS NOT NULL AND product_id != '' AND product_id NOT IN (SELECT id FROM seller_products);`
+      );
+    }
+    if (tableSet.has('seller_sepay_configs')) {
+      statementsToApply.push(
+        `DELETE FROM seller_sepay_configs WHERE seller_id NOT IN (SELECT id FROM sellers);`
+      );
+    }
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0073_purge_unverified_sepay_and_orphan_carts');`);
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (immune to CLI quoting limits)
@@ -574,7 +601,8 @@ function main() {
         MAX(CASE WHEN id = '0069_scam_risk_v1' THEN 1 ELSE 0 END) AS has_0069,
         MAX(CASE WHEN id = '0070_scam_risk_dot2_prep' THEN 1 ELSE 0 END) AS has_0070,
         MAX(CASE WHEN id = '0071_scam_risk_dot2_appeals_and_sync' THEN 1 ELSE 0 END) AS has_0071,
-        MAX(CASE WHEN id = '0072_seller_suspension_prior_status' THEN 1 ELSE 0 END) AS has_0072
+        MAX(CASE WHEN id = '0072_seller_suspension_prior_status' THEN 1 ELSE 0 END) AS has_0072,
+        MAX(CASE WHEN id = '0073_purge_unverified_sepay_and_orphan_carts' THEN 1 ELSE 0 END) AS has_0073
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -603,6 +631,7 @@ function main() {
   const has0070 = Number(verifyRes[6]?.results?.[0]?.has_0070 || 0) === 1;
   const has0071 = Number(verifyRes[6]?.results?.[0]?.has_0071 || 0) === 1;
   const has0072 = Number(verifyRes[6]?.results?.[0]?.has_0072 || 0) === 1;
+  const has0073 = Number(verifyRes[6]?.results?.[0]?.has_0073 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -642,8 +671,8 @@ function main() {
   log(`PASS | seller_momo_config=${hasSellerMomoConfig} seller_momo_transactions=${hasSellerMomoTx}`);
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
-  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072}`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072}`);
+  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073}`);
 
   if (
     !hasMemberTrustScore ||
@@ -659,13 +688,19 @@ function main() {
     !hasDot2PrepCols ||
     !hasDot2AppealsCols ||
     !hasSellerSuspensionState ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072))
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0072 columns/table/trigger/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0073 columns/table/trigger/record missing.');
   }
 
-  if (logOutArg) {
-    const outPath = path.resolve(ROOT_DIR, logOutArg.slice('--log='.length));
+  const resolvedLogTarget =
+    process.env.D1_MIGRATE_LOG_PATH !== undefined
+      ? process.env.D1_MIGRATE_LOG_PATH
+      : logOutArg
+        ? logOutArg.slice('--log='.length)
+        : '';
+  if (resolvedLogTarget) {
+    const outPath = path.resolve(ROOT_DIR, resolvedLogTarget);
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, `${lines.join('\n')}\n`, 'utf8');
   }

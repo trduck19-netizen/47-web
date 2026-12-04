@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, Send, Sparkles, AlertCircle } from 'lucide-react';
 import { dataService } from '../services/dataService';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
+import { useModalEscape } from '../hooks/useModalEscape';
 import type { GameItem } from '../types/game';
 
 interface SubmitCodeModalProps {
@@ -27,6 +28,7 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   useLockBodyScroll(isOpen);
+  useModalEscape(isOpen, onClose);
 
   if (!isOpen || typeof document === 'undefined') return null;
 
@@ -64,9 +66,12 @@ export const SubmitCodeModal: React.FC<SubmitCodeModalProps> = ({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 sm:pt-28 bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in"
+    >
       <div
-        className="relative w-full max-w-lg bg-card border-t sm:border border-border/90 rounded-t-[28px] sm:rounded-3xl p-4 sm:p-6 shadow-2xl animate-scale-in max-h-[88dvh] sm:max-h-[88vh] overflow-y-auto touch-pan-y pb-[max(env(safe-area-inset-bottom,0px),1.5rem)]"
+        className="relative w-full max-w-lg bg-card border-t sm:border border-border/90 rounded-t-[28px] sm:rounded-3xl p-4 sm:p-6 shadow-2xl animate-scale-in max-h-[88dvh] sm:max-h-[calc(100vh-7.5rem)] overflow-y-auto touch-pan-y pb-[max(env(safe-area-inset-bottom,0px),1.5rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile Sheet Indicator */}

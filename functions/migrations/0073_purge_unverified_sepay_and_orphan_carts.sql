@@ -1,0 +1,55 @@
+-- Migration 0073: Purge unverified/seeded platform SePay credentials & orphan test cart/media/seller_sepay rows
+DELETE FROM system_settings
+WHERE key IN ('wcg_admin_sepay_private_v1', 'wcg_sepay_config_v1')
+  AND EXISTS (
+    SELECT 1 FROM system_settings s2
+    WHERE s2.key IN ('wcg_admin_sepay_v4', 'wcg_admin_sepay_private_v1', 'wcg_sepay_config_v1')
+      AND (
+        s2.value LIKE '%10004681879%'
+        OR UPPER(s2.value) LIKE '%SEPAY_KEY_MUSE_ACTIVE%'
+        OR s2.value LIKE '%0987654321%'
+        OR s2.value LIKE '%0900000001%'
+      )
+  );
+
+UPDATE system_settings
+SET value = '{"bankName":"","accountNumber":"","bankAccount":"","accountHolder":"","apiKey":"","paymentPrefix":"UM","qrTemplate":"compact2","isActive":false,"isConnected":false,"hasApiKey":false,"webhookSecretSet":false,"autoConfirm":true,"minQrAmount":2000,"qrOrderExpiryMinutes":15,"autoCreditCoreRatio":1,"webhookUrl":"https://universal-mall-shop.pages.dev/api/webhooks/sepay"}',
+    updated_at = datetime('now')
+WHERE key = 'wcg_admin_sepay_v4'
+  AND (
+    value LIKE '%10004681879%'
+    OR UPPER(value) LIKE '%SEPAY_KEY_MUSE_ACTIVE%'
+    OR value LIKE '%0987654321%'
+    OR value LIKE '%0900000001%'
+  );
+
+UPDATE system_settings
+SET value = json_set(
+      value,
+      '$.sepay',
+      json('{"bankName":"","accountNumber":"","bankAccount":"","accountHolder":"","apiKey":"","paymentPrefix":"UM","qrTemplate":"compact2","isActive":false,"isConnected":false,"hasApiKey":false,"webhookSecretSet":false,"autoConfirm":true,"minQrAmount":2000,"qrOrderExpiryMinutes":15,"autoCreditCoreRatio":1,"webhookUrl":"https://universal-mall-shop.pages.dev/api/webhooks/sepay"}')
+    ),
+    updated_at = datetime('now')
+WHERE key = 'wcg_master_state_v4'
+  AND json_valid(value) = 1
+  AND (
+    COALESCE(json_extract(value, '$.sepay'), '') LIKE '%10004681879%'
+    OR UPPER(COALESCE(json_extract(value, '$.sepay'), '')) LIKE '%SEPAY_KEY_MUSE_ACTIVE%'
+  );
+
+DELETE FROM cart_items
+WHERE user_id NOT IN (SELECT id FROM members)
+   OR (
+     product_id NOT IN (SELECT id FROM seller_products)
+     AND product_id NOT IN (SELECT id FROM store_products)
+   );
+
+DELETE FROM seller_product_media
+WHERE product_id IS NOT NULL
+  AND product_id != ''
+  AND product_id NOT IN (SELECT id FROM seller_products);
+
+DELETE FROM seller_sepay_configs
+WHERE seller_id NOT IN (SELECT id FROM sellers);
+
+INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0073_purge_unverified_sepay_and_orphan_carts');

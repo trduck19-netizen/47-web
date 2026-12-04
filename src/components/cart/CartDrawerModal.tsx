@@ -31,6 +31,7 @@ import { PHYSICAL_DEFAULT_IMAGE_URL, sanitizeImageUrl } from '../../utils/safeIm
 import QRCode from 'qrcode';
 import { ShopRiskBanner, ShopRiskRetry } from '../ShopRiskBanner';
 import { prefetchShopRisk, useShopRiskCheck } from '../../hooks/useShopRiskCheck';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface CartDrawerModalProps {
   isOpen: boolean;
@@ -320,17 +321,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     return () => clearInterval(t);
   }, [activeParentOrder, secondsLeft]);
 
-  // Dismiss drawer on Esc key
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  // Dismiss drawer on Esc key (LIFO stack)
+  useModalEscape(isOpen, onClose);
 
   const handleRemoveItem = (prodId: string, variantId?: string) => {
     cartService.removeFromCart(prodId, variantId);
@@ -731,7 +723,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-xs flex items-end sm:items-stretch sm:justify-end p-0 animate-fade-in"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-end sm:items-stretch sm:justify-end p-0 sm:pt-24 animate-fade-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}

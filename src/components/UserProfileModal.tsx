@@ -53,6 +53,7 @@ import { LanguageSelector } from './LanguageSelector';
 import { useLanguage } from '../context/LanguageContext';
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
 import { getClientTrustTier } from '../utils/trustTier';
+import { useModalEscape } from '../hooks/useModalEscape';
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -438,6 +439,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     }
   }, [isOpen, currentUser?.id, onUpdateUser]);
 
+  useModalEscape(Boolean(isOpen && currentUser), onClose);
+
   if (!isOpen || !currentUser) return null;
 
   const userUid = currentUser.id ? `WCG-${currentUser.id.replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase()}` : 'WCG-MEMBER';
@@ -524,9 +527,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   if (typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md overflow-y-auto animate-fade-in">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-40 flex items-start sm:items-center justify-center p-3 sm:p-4 pt-24 sm:pt-28 bg-black/80 backdrop-blur-md overflow-y-auto animate-fade-in"
+    >
       <div
-        className="relative w-full max-w-2xl bg-card border border-border/90 rounded-3xl overflow-hidden shadow-2xl animate-scale-in my-auto max-h-[92vh] flex flex-col"
+        className="relative w-full max-w-2xl bg-card border border-border/90 rounded-3xl overflow-hidden shadow-2xl animate-scale-in my-auto max-h-[calc(100vh-7.5rem)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Ambient Top Glow */}

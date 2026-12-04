@@ -33,6 +33,7 @@ import type { ClaimedCodeRecord, OrderRecord } from '../types/game';
 import { formatCore, formatRelativeDate, formatFullDateTime } from '../utils/textUtils';
 import { GuideLinksBanner } from './GuideLinksBanner';
 import { useLanguage } from '../context/LanguageContext';
+import { useModalEscape } from '../hooks/useModalEscape';
 
 interface MyReceivedCodesModalProps {
   isOpen: boolean;
@@ -360,6 +361,11 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
     }
   }, [isOpen, lookupEmail]);
 
+  useModalEscape(isOpen, onClose);
+  useModalEscape(Boolean(isOpen && reportingOrder), () => setReportingOrder(null));
+  useModalEscape(Boolean(isOpen && ratingOrder), () => setRatingOrder(null));
+  useModalEscape(Boolean(isOpen && disputeOrder), () => setDisputeOrder(null));
+
   if (!isOpen || typeof document === 'undefined') return null;
 
   const handleLookup = (e: React.FormEvent) => {
@@ -386,9 +392,12 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 sm:pt-28 bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in"
+    >
       <div
-        className="relative w-full max-w-2xl bg-card border-t sm:border border-border/90 rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl animate-scale-in flex flex-col max-h-[88dvh] sm:max-h-[88vh]"
+        className="relative w-full max-w-2xl bg-card border-t sm:border border-border/90 rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl animate-scale-in flex flex-col max-h-[88dvh] sm:max-h-[calc(100vh-7.5rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header - Fixed at top */}

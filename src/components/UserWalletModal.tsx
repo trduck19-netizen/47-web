@@ -197,13 +197,22 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
   const cleanId = (user?.id || user?.username || 'member').trim();
 
   const memberCode = (user?.id || user?.username || '').trim();
-  const rawPrefix = (sepayConfig?.paymentPrefix || 'WCG').trim().replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-  const prefix = rawPrefix || 'WCG';
+  const rawPrefix = (sepayConfig?.paymentPrefix || 'UM').trim().replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  const prefix = rawPrefix || 'UM';
   const transferContent = `${prefix} ${memberCode}`;
 
-  const bankAccount = sepayConfig?.bankAccount || getActiveBrandIdentity().brandName.toUpperCase();
-  const accountNumber = sepayConfig?.accountNumber || '10004681879';
-  const rawBankName = sepayConfig?.bankName || 'TPBank';
+  const rawConfiguredAcc = (sepayConfig?.accountNumber || '').trim();
+  const accountNumber =
+    rawConfiguredAcc &&
+    rawConfiguredAcc !== '10004681879' &&
+    rawConfiguredAcc !== '0987654321' &&
+    rawConfiguredAcc !== '0900000001' &&
+    rawConfiguredAcc !== '0000000000'
+      ? rawConfiguredAcc
+      : '';
+  const rawBankName = accountNumber ? (sepayConfig?.bankName || '').trim() : '';
+  const bankAccount = accountNumber ? (sepayConfig?.bankAccount || getActiveBrandIdentity().brandName.toUpperCase()) : '';
+  const isPlatformSepayConfigured = Boolean(accountNumber && rawBankName);
 
   const qrData = React.useMemo(() => buildVietQrUrl({
     accountNumber,
@@ -213,12 +222,14 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
     accountName: bankAccount,
   }), [accountNumber, rawBankName, topupAmount, transferContent, bankAccount]);
 
-  const displayBankName = qrData.bankInfo.name;
+  const displayBankName = isPlatformSepayConfigured
+    ? qrData.bankInfo.name
+    : (isEn ? 'Not configured yet' : 'Chưa cấu hình');
 
   // Generate local Base64 VietQR data URL immediately for 0ms render & 100% adblocker immunity
   useEffect(() => {
     let isMounted = true;
-    if (isOpen && isValidAmount && !isBelowMin && accountNumber) {
+    if (isOpen && isValidAmount && !isBelowMin && isPlatformSepayConfigured) {
       generateVietQrDataUrl({
         accountNumber,
         bankName: rawBankName,
@@ -584,7 +595,12 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                     <div className="flex flex-col sm:flex-row items-center gap-3.5">
                       {/* Dynamic / Static VietQR Image Frame */}
                       <div className="w-36 h-36 sm:w-40 sm:h-40 bg-white rounded-xl p-2 shrink-0 shadow-sm flex items-center justify-center border border-slate-300 dark:border-border">
-                        {!isBelowMin ? (
+                        {!isPlatformSepayConfigured ? (
+                          <div className="text-center p-2 text-slate-500 text-[10.5px] font-medium flex flex-col items-center justify-center gap-1.5 h-full">
+                            <QrCode className="w-6 h-6 text-slate-400" />
+                            <span>{isEn ? 'Bank gateway awaiting setup' : 'Cổng ngân hàng đang chờ cấu hình'}</span>
+                          </div>
+                        ) : !isBelowMin ? (
                           qrDataUrl ? (
                             <img
                               src={qrDataUrl}
@@ -734,15 +750,19 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                         <div className="flex items-center justify-between bg-muted/40 p-2 rounded-xl border border-border">
                           <span className="text-muted-foreground text-[11px]">Số tài khoản:</span>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono font-bold text-foreground">{accountNumber}</span>
-                            <button
-                              type="button"
-                              onClick={() => handleCopy(accountNumber, 'acc')}
-                              className="text-primary-light hover:underline p-0.5 cursor-pointer"
-                              title="Sao chép STK"
-                            >
-                              {copiedKey === 'acc' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                            </button>
+                            <span className="font-mono font-bold text-foreground">
+                              {isPlatformSepayConfigured ? accountNumber : (isEn ? 'Not configured yet' : 'Chưa cấu hình')}
+                            </span>
+                            {isPlatformSepayConfigured && (
+                              <button
+                                type="button"
+                                onClick={() => handleCopy(accountNumber, 'acc')}
+                                className="text-primary-light hover:underline p-0.5 cursor-pointer"
+                                title="Sao chép STK"
+                              >
+                                {copiedKey === 'acc' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                              </button>
+                            )}
                           </div>
                         </div>
 

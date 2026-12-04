@@ -25,6 +25,7 @@ import { dataService } from '../services/dataService';
 import { optimizeImageUrl } from '../utils/imageCompressor';
 import { safeGameIconUrl, sanitizeImageUrl } from '../utils/safeImageUrl';
 import { useLanguage } from '../context/LanguageContext';
+import { useModalEscape } from '../hooks/useModalEscape';
 
 export interface NewsDetailModalProps {
   article: NewsArticle | null;
@@ -67,16 +68,8 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({
   const [activeHeadingId, setActiveHeadingId] = useState<string>('');
   const [readingProgress, setReadingProgress] = useState(0);
 
-  // Close on Escape key press
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  // Close on Escape key press (LIFO stack)
+  useModalEscape(Boolean(article), onClose);
 
   // Copy code handler with real tracking & feedback
   const handleCopyCode = (code: string) => {

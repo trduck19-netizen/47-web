@@ -16,6 +16,7 @@ import {
 } from '../../services/voucherService';
 import { formatCurrency } from '../../utils/formatUtils';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface ShopeeCouponModalProps {
   isOpen: boolean;
@@ -64,6 +65,8 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
         .catch(() => {});
     }
   }, [isOpen, initialPlatformVoucher, initialShopVoucher]);
+
+  useModalEscape(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -318,11 +321,11 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[150] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-3 sm:p-4 pt-24 sm:pt-28 bg-black/70 backdrop-blur-sm animate-fadeIn"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="relative w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[calc(100vh-7.5rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

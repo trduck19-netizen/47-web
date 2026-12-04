@@ -1,6 +1,7 @@
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
 import { pingConfiguredShippingCarriers, resolveShippingCredentials } from '../../../services/shipping_carrier_service';
+import { isDummySepayApiKey } from '../sepay/config';
 
 interface Env {
   DB: D1Database;
@@ -54,7 +55,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const authCheck = await verifyAdminAuth(request, env as any, 'AUTOMATION_CENTER_FULL');
+    const body: any = await request.json().catch(() => ({}));
+    const serviceId = String(body.serviceId || '').toLowerCase().trim();
+
+    let authCheck = await verifyAdminAuth(request, env as any, 'AUTOMATION_CENTER_FULL');
+    if (!authCheck.authorized && serviceId === 'sepay') {
+      const sepayAuthCheck = await verifyAdminAuth(request, env as any, 'WALLET_MANAGE');
+      if (sepayAuthCheck.authorized) {
+        authCheck = sepayAuthCheck;
+      }
+    }
     if (!authCheck.authorized) {
       return new Response(
         JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền quản trị Automation Center.' }),
@@ -63,9 +73,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     await ensureSchemaUpgrades(env.DB);
-
-    const body: any = await request.json().catch(() => ({}));
-    const serviceId = String(body.serviceId || '').toLowerCase().trim();
 
     if (!serviceId) {
       return new Response(
@@ -101,21 +108,42 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // 2. SePay Gateway Test
     if (serviceId === 'sepay') {
-      const cfg = await readSystemSettingJson(env.DB, 'wcg_admin_sepay_v4');
-      const key = String(cfg?.apiKey || cfg?.api_key || env.SEPAY_API_KEY || '').trim();
+      const rawBodyKey = body.apiKey !== undefined && body.apiKey !== null ? String(body.apiKey).trim() : '';
+      const hasUnmaskedBodyKey = rawBodyKey.length > 0 && !rawBodyKey.includes('••••');
 
-      if (!key) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            latencyMs: Date.now() - t0,
-            message: 'Chưa cấu hình SePay API Key trong hệ thống.',
-          }),
-          { status: 200, headers: CORS_HEADERS }
-        );
+      let key = '';
+      if (hasUnmaskedBodyKey) {
+        if (rawBodyKey.length < 6 || isDummySepayApiKey(rawBodyKey)) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              latencyMs: Date.now() - t0,
+              message: 'SePay API Key không hợp lệ hoặc là khóa mẫu (dummy/placeholder). Vui lòng nhập khóa thật từ my.sepay.vn.',
+            }),
+            { status: 200, headers: CORS_HEADERS }
+          );
+        }
+        key = rawBodyKey;
+      } else {
+        const [priv, cfg] = await Promise.all([
+          readSystemSettingJson(env.DB, 'wcg_admin_sepay_private_v1'),
+          readSystemSettingJson(env.DB, 'wcg_admin_sepay_v4'),
+        ]);
+        const savedCandidate = String(priv?.apiKey || cfg?.apiKey || cfg?.api_key || env.SEPAY_API_KEY || '').trim();
+        if (!savedCandidate || savedCandidate.length < 6 || isDummySepayApiKey(savedCandidate)) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              latencyMs: Date.now() - t0,
+              message: 'Chưa cấu hình SePay API Key hợp lệ trong hệ thống.',
+            }),
+            { status: 200, headers: CORS_HEADERS }
+          );
+        }
+        key = savedCandidate;
       }
 
-      // Ping SePay API với timeout 6 giây
+      // Ping SePay API với timeout 6 giây (chỉ kiểm tra, KHÔNG tự ý ghi đè system_settings['wcg_admin_sepay_v4'])
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6000);
       try {
@@ -126,14 +154,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         clearTimeout(timeoutId);
         const latencyMs = Math.max(1, Date.now() - t0);
 
-        if (pingRes.ok || pingRes.status === 200) {
-          // Ghi nhận cờ isConnected: true vào system_settings['wcg_admin_sepay_v4'] khi test thành công
-          try {
-            const nextCfg = { ...(cfg && typeof cfg === 'object' ? cfg : {}), apiKey: key, isConnected: true, is_connected: true };
-            await env.DB.prepare(
-              "INSERT INTO system_settings (key, value, updated_at) VALUES ('wcg_admin_sepay_v4', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at"
-            ).bind(JSON.stringify(nextCfg)).run();
-          } catch {}
+        if (pingRes.status === 200) {
           return new Response(
             JSON.stringify({
               success: true,

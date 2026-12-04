@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { ShieldCheck, X, CheckCircle, Clock, AlertTriangle, RefreshCw } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface MallGuaranteeModalProps {
   isOpen: boolean;
@@ -10,14 +11,7 @@ interface MallGuaranteeModalProps {
 export const MallGuaranteeModal: React.FC<MallGuaranteeModalProps> = ({ isOpen, onClose }) => {
   const { t } = useLanguage();
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  useModalEscape(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -27,11 +21,11 @@ export const MallGuaranteeModal: React.FC<MallGuaranteeModalProps> = ({ isOpen, 
       aria-modal="true"
       aria-labelledby="mall-guarantee-title"
       onClick={onClose}
-      className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overscroll-contain animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 pt-24 sm:pt-28 bg-black/60 backdrop-blur-sm overscroll-contain animate-in fade-in duration-200"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden overscroll-contain"
+        className="relative w-full max-w-lg max-h-[calc(100vh-7.5rem)] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden overscroll-contain"
       >
         {/* Header */}
         <div className="bg-gradient-to-r from-[#ee4d2d] via-[#f53d2d] to-[#ff7337] text-white p-5 flex items-center justify-between">

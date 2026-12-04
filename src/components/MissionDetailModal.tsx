@@ -19,6 +19,7 @@ import type { UserProfile } from '../types/game';
 import { missionService } from '../services/missionService';
 import { dataService } from '../services/dataService';
 import { marketingService } from '../services/marketingService';
+import { useModalEscape } from '../hooks/useModalEscape';
 
 interface MissionDetailModalProps {
   mission: Mission;
@@ -44,6 +45,8 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isCopiedCode, setIsCopiedCode] = useState(false);
   const [isResubmittingForm, setIsResubmittingForm] = useState(false);
+
+  useModalEscape(true, onClose);
 
   const submission = mission.user_submission;
   const isPending = submission?.status === 'PENDING';
@@ -126,9 +129,12 @@ export const MissionDetailModal: React.FC<MissionDetailModalProps> = ({
   const isFormBlocked = isQuotaExhausted || isUpcoming || isExpired;
 
   return (
-    <div className="fixed inset-0 z-[140] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-3 sm:p-4 pt-24 sm:pt-28 bg-black/80 backdrop-blur-md animate-fade-in"
+    >
       <div
-        className="relative w-full max-w-2xl bg-card border border-border/80 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="relative w-full max-w-2xl bg-card border border-border/80 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[calc(100vh-7.5rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

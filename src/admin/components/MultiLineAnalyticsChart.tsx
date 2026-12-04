@@ -575,13 +575,13 @@ export const MultiLineAnalyticsChart: React.FC = () => {
                 }`}
                 title={isEn ? `Toggle ${localizedLabel}` : `Bật/tắt đường ${config.label}`}
               >
-                <div className="flex items-center justify-between gap-1 mb-1">
-                  <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex items-start justify-between gap-1 mb-1">
+                  <div className="flex items-start gap-1.5 min-w-0">
                     <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0 shadow-sm"
+                      className="w-2.5 h-2.5 mt-0.5 rounded-full shrink-0 shadow-sm"
                       style={{ backgroundColor: isVisible ? config.color : '#94A3B8' }}
                     />
-                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 truncate">
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 break-words leading-tight">
                       {localizedLabel}
                     </span>
                   </div>
@@ -592,8 +592,8 @@ export const MultiLineAnalyticsChart: React.FC = () => {
                   )}
                 </div>
 
-                <div className="flex items-baseline justify-between mt-auto">
-                  <span className="text-xs font-mono font-extrabold truncate" style={{ color: isVisible ? config.color : '#94A3B8' }}>
+                <div className="flex items-baseline justify-between gap-1 flex-wrap mt-auto">
+                  <span className="text-xs font-mono font-extrabold break-words leading-tight" style={{ color: isVisible ? config.color : '#94A3B8' }}>
                     {formatMetricValue(config.key, totalVal, isEn)}
                   </span>
                   <span className="text-[9px] text-slate-400 uppercase font-sans">{isEn ? 'Total' : 'Tổng'}</span>

@@ -4628,15 +4628,31 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     try {
       const saved = localStorage.getItem('pine_admin_sepay_v4');
       if (saved) {
+        if (saved.includes('10004681879') || saved.toUpperCase().includes('SEPAY_KEY_MUSE_ACTIVE')) {
+          const scrubbed = {
+            apiKey: '',
+            bankAccount: '',
+            accountNumber: '',
+            bankName: '',
+            paymentPrefix: 'UM',
+            autoCreditCoreRatio: 1,
+            minQrAmount: 2000,
+            qrOrderExpiryMinutes: 15,
+            isConnected: false,
+          };
+          localStorage.setItem('pine_admin_sepay_v4', JSON.stringify(scrubbed));
+          return scrubbed;
+        }
         const parsed = JSON.parse(saved);
         if (parsed && typeof parsed === 'object') {
-          const isDummy = !parsed.accountNumber || parsed.accountNumber === '0987654321';
+          const acc = String(parsed.accountNumber || '').trim();
+          const isDummy = !acc || acc === '0987654321' || acc === '0900000001' || acc === '0000000000';
           return {
             apiKey: parsed.apiKey || '',
-            bankAccount: isDummy ? 'PINE UNIVERSAL MALL' : (parsed.bankAccount || 'PINE UNIVERSAL MALL'),
-            accountNumber: isDummy ? '10004681879' : (parsed.accountNumber || '10004681879'),
-            bankName: isDummy ? 'TPBank' : (parsed.bankName || 'TPBank'),
-            paymentPrefix: parsed.paymentPrefix || 'WCG',
+            bankAccount: isDummy ? '' : String(parsed.bankAccount || parsed.accountHolder || '').trim(),
+            accountNumber: isDummy ? '' : acc,
+            bankName: isDummy ? '' : String(parsed.bankName || '').trim(),
+            paymentPrefix: String(parsed.paymentPrefix || 'UM').trim().toUpperCase() || 'UM',
             autoCreditCoreRatio: parsed.autoCreditCoreRatio || 1,
             minQrAmount: Number(parsed.minQrAmount) > 0 ? Number(parsed.minQrAmount) : 2000,
             qrOrderExpiryMinutes: Number(parsed.qrOrderExpiryMinutes) > 0 ? Number(parsed.qrOrderExpiryMinutes) : 15,
@@ -4646,10 +4662,10 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     } catch {}
     return {
       apiKey: '',
-      bankAccount: 'PINE UNIVERSAL MALL',
-      accountNumber: '10004681879',
-      bankName: 'TPBank',
-      paymentPrefix: 'WCG',
+      bankAccount: '',
+      accountNumber: '',
+      bankName: '',
+      paymentPrefix: 'UM',
       autoCreditCoreRatio: 1,
       minQrAmount: 2000,
       qrOrderExpiryMinutes: 15,
