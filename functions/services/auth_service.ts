@@ -29,6 +29,16 @@ export async function verifyBcryptPassword(password: string, hash: string): Prom
   }
 }
 
+// A truncated configuration identifier for authenticated deployment diagnostics.
+export async function computeAuthPepperFingerprint(raw?: string): Promise<string | null> {
+  const pepper = String(raw || '').trim();
+  if (pepper.length < 8) return null;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`pw_fp|${pepper}`));
+  return Array.from(new Uint8Array(digest, 0, 4))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 export async function hashPasswordPBKDF2(
   password: string,
   salt: string,

@@ -1,3 +1,4 @@
+import { computeAuthPepperFingerprint } from '../../../services/auth_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
 import {
   computePepperFingerprint,
@@ -24,6 +25,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key',
   'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'private, no-store',
 };
 
 export const onRequestOptions: PagesFunction = async () =>
@@ -71,14 +73,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const totalActiveShops = Number(activeSellersRes?.c || 0);
     const assessedShops = Number(assessedRes?.c || 0);
     const pepperFingerprint = await computePepperFingerprint(env);
-    const rawPwPepper = String(env.PASSWORD_PEPPER || '').trim();
-    const authPepperFingerprint =
-      rawPwPepper.length >= 8
-        ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`pw_fp|${rawPwPepper}`))))
-            .map((b) => b.toString(16).padStart(2, '0'))
-            .join('')
-            .slice(0, 8)
-        : null;
+    const authPepperFingerprint = await computeAuthPepperFingerprint(env.PASSWORD_PEPPER);
 
     return new Response(
       JSON.stringify({

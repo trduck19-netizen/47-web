@@ -1,0 +1,13 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> universal-commerce-platform@1.0.0 test:cart-risk-browser
+> node scripts/tests/test_cart_risk_browser.mjs
+
+PASS vi: CAUTION/HIGH wording, high acknowledgement, blocked cart badge and safe subtotal, eligible checkout, blocked payment selector
+PASS en: CAUTION/HIGH wording, high acknowledgement, blocked cart badge and safe subtotal, eligible checkout, blocked payment selector
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+BROWSER_EXIT=0

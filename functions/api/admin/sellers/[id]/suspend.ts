@@ -53,11 +53,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const banReason = typeof body?.reason === 'string' && body.reason.trim() ? body.reason.trim().slice(0, 300) : null;
 
     const nowIso = new Date().toISOString();
+    // Capture the source state from the same row version as the suspension.
+    // Repeated suspensions must preserve the original state, not overwrite it.
+    const savePriorStatus = `suspended_from_status = CASE
+      WHEN status IN ('ACTIVE', 'TRIAL') THEN status
+      WHEN status = 'SUSPENDED' THEN suspended_from_status
+      ELSE NULL END`;
     await env.DB
       .prepare(
         fraudBan
-          ? "UPDATE sellers SET status = 'SUSPENDED', fraud_banned = 1, reject_reason = COALESCE(?, reject_reason), updated_at = ? WHERE id = ?"
-          : "UPDATE sellers SET status = 'SUSPENDED', updated_at = ? WHERE id = ?"
+          ? `UPDATE sellers SET ${savePriorStatus}, status = 'SUSPENDED', fraud_banned = 1, reject_reason = COALESCE(?, reject_reason), updated_at = ? WHERE id = ? AND deleted_at IS NULL`
+          : `UPDATE sellers SET ${savePriorStatus}, status = 'SUSPENDED', updated_at = ? WHERE id = ? AND deleted_at IS NULL`
       )
       .bind(...(fraudBan ? [banReason, nowIso, sellerId] : [nowIso, sellerId]))
       .run();

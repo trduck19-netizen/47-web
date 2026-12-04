@@ -21,6 +21,7 @@ import {
   getSellerRiskPortalSummary,
   hashNormalizedIdentifier,
   importScamCsvBatch,
+  normalizeScamIdentifier,
   processScamRiskQueueBatch,
   refreshSellerRiskWithCooldown,
   resetScamRiskSchemaCacheForTests,
@@ -382,6 +383,31 @@ async function runTests() {
   });
   assert.equal(aiTextCheck.matched, true, 'Layer 1 AI moderation MUST reject listing containing scammer phone/bank');
   assert.ok(aiTextCheck.flags.some((f) => f.startsWith('SCAM_IDENTIFIER_MATCH_')));
+
+  const splitPayment = extractPaymentIdentifiersFromText(
+    'Điện thoại: 055 000 0011\nSố tài khoản MBBank Test: 0770000010'
+  );
+  assert.deepEqual(splitPayment.phones, ['0550000011']);
+  assert.deepEqual(splitPayment.bankAccounts, [{ accountNumber: '0770000010', bankHint: 'MBBank' }]);
+  const labelOnOwnLine = extractPaymentIdentifiersFromText('Vui lòng kiểm tra\nSố tài khoản MBBank Test:\n0770000010');
+  assert.deepEqual(labelOnOwnLine.phones, []);
+  assert.deepEqual(labelOnOwnLine.bankAccounts, [{ accountNumber: '0770000010', bankHint: 'MBBank' }]);
+  const mbTestAlias = await normalizeScamIdentifier({
+    db,
+    idType: 'BANK_ACCOUNT',
+    rawValue: '0770000010',
+    bankName: 'MB Bank Test',
+  });
+  assert.ok(mbTestAlias.ok);
+  assert.equal(mbTestAlias.bankBin, '970422');
+  const unrelatedName = await normalizeScamIdentifier({
+    db,
+    idType: 'BANK_ACCOUNT',
+    rawValue: '0770000010',
+    bankName: 'Unrelated MBBank Text',
+  });
+  assert.equal(unrelatedName.ok, false);
+  console.log('PASS listing extraction separates phone and bank account; exact MBBank aliases only');
 
   // 6. Seller Self-Refresh (1/24h cooldown) + Appeal (APPEALED + 3-business-day SLA) + Admin Appeal Approve/Reject + Email linking
   raw.exec("INSERT INTO members (id, email, username) VALUES ('m_caution', 'caution-owner@example.com', 'caution_owner')");

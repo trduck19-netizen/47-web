@@ -455,6 +455,9 @@ function main() {
       short_name TEXT NOT NULL,
       official_name TEXT NOT NULL
     );`,
+    `INSERT OR IGNORE INTO bank_alias_map (alias, bank_bin, bank_code, short_name, official_name) VALUES
+      ('mbbanktest', '970422', 'MB', 'MBBank', 'Ngân hàng TMCP Quân đội'),
+      ('nganhangquandoitest', '970422', 'MB', 'MBBank', 'Ngân hàng TMCP Quân đội');`,
     `CREATE TABLE IF NOT EXISTS shop_risk_appeals (
       id TEXT PRIMARY KEY,
       seller_id TEXT NOT NULL,
@@ -536,6 +539,12 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0069_scam_risk_v1');`);
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0070_scam_risk_dot2_prep');`);
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0071_scam_risk_dot2_appeals_and_sync');`);
+    const sellerSuspensionSql = fs.readFileSync(
+      path.join(ROOT_DIR, 'functions/migrations/0072_seller_suspension_prior_status.sql'), 'utf8'
+    );
+    const initialAlterEnd = sellerSuspensionSql.indexOf(';') + 1;
+    if (!sellerCols.has('suspended_from_status')) statementsToApply.push(sellerSuspensionSql.slice(0, initialAlterEnd));
+    statementsToApply.push(sellerSuspensionSql.slice(initialAlterEnd));
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (immune to CLI quoting limits)
@@ -564,7 +573,8 @@ function main() {
         MAX(CASE WHEN id = '0066_seller_momo_v1' THEN 1 ELSE 0 END) AS has_0066,
         MAX(CASE WHEN id = '0069_scam_risk_v1' THEN 1 ELSE 0 END) AS has_0069,
         MAX(CASE WHEN id = '0070_scam_risk_dot2_prep' THEN 1 ELSE 0 END) AS has_0070,
-        MAX(CASE WHEN id = '0071_scam_risk_dot2_appeals_and_sync' THEN 1 ELSE 0 END) AS has_0071
+        MAX(CASE WHEN id = '0071_scam_risk_dot2_appeals_and_sync' THEN 1 ELSE 0 END) AS has_0071,
+        MAX(CASE WHEN id = '0072_seller_suspension_prior_status' THEN 1 ELSE 0 END) AS has_0072
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -573,6 +583,8 @@ function main() {
       PRAGMA table_info(risk_admin_overrides);
       PRAGMA table_info(shop_risk_assessments);
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'shop_risk_appeals';
+      SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'sellers'
+        AND name = 'trg_sellers_clear_suspension_prior_status';
     `,
   });
 
@@ -590,6 +602,7 @@ function main() {
   const has0069 = Number(verifyRes[6]?.results?.[0]?.has_0069 || 0) === 1;
   const has0070 = Number(verifyRes[6]?.results?.[0]?.has_0070 || 0) === 1;
   const has0071 = Number(verifyRes[6]?.results?.[0]?.has_0071 || 0) === 1;
+  const has0072 = Number(verifyRes[6]?.results?.[0]?.has_0072 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -597,6 +610,9 @@ function main() {
   const postRaoCols = new Set((verifyRes[11]?.results || []).map((r) => String(r.name || '')));
   const postSraCols = new Set((verifyRes[12]?.results || []).map((r) => String(r.name || '')));
   const hasAppealsTable = (verifyRes[13]?.results || []).length === 1;
+  const hasSellerSuspensionTrigger = (verifyRes[14]?.results || []).length === 1;
+  const hasSellerSuspensionState =
+    !tableSet.has('sellers') || (postSellerCols.has('suspended_from_status') && hasSellerSuspensionTrigger);
 
   const hasMemberTrustScore = postMemberCols.has('trust_score');
   const hasMemberTrustUpdatedAt = postMemberCols.has('trust_updated_at');
@@ -626,7 +642,8 @@ function main() {
   log(`PASS | seller_momo_config=${hasSellerMomoConfig} seller_momo_transactions=${hasSellerMomoTx}`);
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
+  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072}`);
 
   if (
     !hasMemberTrustScore ||
@@ -641,9 +658,10 @@ function main() {
     !hasSvModerationCols ||
     !hasDot2PrepCols ||
     !hasDot2AppealsCols ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071))
+    !hasSellerSuspensionState ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0071 columns/table/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0072 columns/table/trigger/record missing.');
   }
 
   if (logOutArg) {

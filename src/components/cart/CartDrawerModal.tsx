@@ -60,19 +60,27 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     [cartItems]
   );
 
-  const totalCore = useMemo(
-    () =>
-      cartItems.reduce(
-        (sum, item) => sum + (Number(item.priceCore) || 0) * Math.max(1, Number(item.quantity) || 1),
-        0
-      ),
+  const groupedSellerKey = useMemo(
+    () => [...new Set(cartItems.map((item) => String(item.sellerId || '').trim()).filter((id) => id && id !== 'unknown'))].sort().join(','),
     [cartItems]
+  );
+  const groupedProductKey = useMemo(
+    () => [...new Set(cartItems.map((item) => item.productId).filter(Boolean))].sort().join(','),
+    [cartItems]
+  );
+
+  const { risks: shopRisks, productSellers, checking, failed: riskCheckFailed, retry: retryRiskCheck } =
+    useShopRiskCheck(isOpen ? groupedSellerKey : '', isOpen ? groupedProductKey : '');
+  const isLoadingRisks = checking || riskCheckFailed;
+  const getSellerId = useCallback(
+    (item: CartItem) => productSellers[item.productId] || String(item.sellerId || '').trim() || 'unknown',
+    [productSellers]
   );
 
   const groupedStores = useMemo<StoreCartGroup[]>(() => {
     const map = new Map<string, StoreCartGroup>();
     for (const item of cartItems) {
-      const sId = item.sellerId || 'unknown';
+      const sId = getSellerId(item);
       if (!map.has(sId)) {
         map.set(sId, {
           sellerId: sId,
@@ -88,7 +96,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       group.subtotal += (Number(item.priceCore) || 0) * Math.max(1, Number(item.quantity) || 1);
     }
     return Array.from(map.values());
-  }, [cartItems, t]);
+  }, [cartItems, getSellerId, t]);
 
   // Checkout states
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -118,7 +126,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
   const pollingTimerRef = useRef<any>(null);
 
-  // Sync cart from service & events (single snapshot so count, groups & totalCore never diverge)
+  // Sync cart from service & events (single snapshot so count, groups and totals never diverge)
   const syncCartState = useCallback(() => {
     setCartItems(cartService.getCart());
   }, []);
@@ -317,8 +325,6 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
-
   const handleRemoveItem = (prodId: string, variantId?: string) => {
     cartService.removeFromCart(prodId, variantId);
     syncCartState();
@@ -361,18 +367,18 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     return h;
   };
 
-  const groupedSellerKey = useMemo(
-    () => groupedStores.map((g) => g.sellerId).filter((s) => s && s !== 'unknown').sort().join(','),
-    [groupedStores]
-  );
-
-  const { risks: shopRisks, checking, failed: riskCheckFailed, retry: retryRiskCheck } =
-    useShopRiskCheck(isOpen ? groupedSellerKey : '');
-  const isLoadingRisks = checking || riskCheckFailed;
-
   useEffect(() => {
     if (isLoadingRisks) setRiskAckBySeller({});
   }, [isLoadingRisks]);
+
+  useEffect(() => {
+    if (!isOpen || !groupedProductKey) return;
+    const onReturnToCart = () => {
+      if (document.visibilityState === 'visible') retryRiskCheck();
+    };
+    window.addEventListener('focus', onReturnToCart);
+    return () => window.removeEventListener('focus', onReturnToCart);
+  }, [isOpen, groupedProductKey, retryRiskCheck]);
 
   const blockedSellerIdSet = useMemo(() => {
     const s = new Set<string>();
@@ -391,8 +397,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   );
 
   const eligibleItems = useMemo(
-    () => cartItems.filter((item) => !blockedSellerIdSet.has(item.sellerId || 'unknown')),
-    [cartItems, blockedSellerIdSet]
+    () => cartItems.filter((item) => !blockedSellerIdSet.has(getSellerId(item))),
+    [cartItems, blockedSellerIdSet, getSellerId]
   );
 
   const eligibleItemCount = useMemo(
@@ -540,6 +546,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       }
 
       if (!res.ok || !data.success) {
+        // A seller can be blocked after the drawer's last check; refresh the split without resubmitting.
+        if (res.status === 400 || res.status === 403) retryRiskCheck();
         setCheckoutError(data.error || t('cart.errors.createMultiOrderFailed'));
         return;
       }
@@ -710,6 +718,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     const s = secs % 60;
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
+
+  if (!isOpen) return null;
 
   return createPortal(
     <div
@@ -1469,7 +1479,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                         </div>
                       </div>
 
-                      {storeRisk && storeRisk.risk_tier !== 'SAFE' && (
+                      {storeRisk && (isStoreBlocked || storeRisk.risk_tier !== 'SAFE') && (
                         <div className="px-3 pt-2.5">
                           <ShopRiskBanner
                             risk={storeRisk}
@@ -1811,7 +1821,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
             <div className="space-y-1 text-xs">
               <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
                 <span>{t('cart.grossSubtotalLabel', { count: eligibleItemCount })}</span>
-                <span className="font-mono font-semibold">{eligibleTotalCore.toLocaleString()} Core</span>
+                <span data-testid="cart-eligible-subtotal" className="font-mono font-semibold">{isLoadingRisks ? '—' : `${eligibleTotalCore.toLocaleString()} Core`}</span>
               </div>
               {voucherSummary.totalShopDiscount > 0 && (
                 <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
@@ -1831,7 +1841,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                 </span>
                 <div className="text-right">
                   <span className="font-mono text-lg font-extrabold text-[#ee4d2d]">
-                    {voucherSummary.netTotal.toLocaleString()} Core
+                    {isLoadingRisks ? '—' : `${voucherSummary.netTotal.toLocaleString()} Core`}
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-1">
                     ({t('cart.coreRateHint')})
@@ -1867,11 +1877,16 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
             <button
               type="button"
+              data-testid="cart-proceed-checkout"
               disabled={isSubmitting || isSyncingCart || isLoadingRisks || eligibleItemCount === 0 || hasUnackedHighShopInCart}
               onClick={handleCreateOrder}
               className="w-full py-3 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white text-xs sm:text-sm font-bold shadow-md shadow-orange-500/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
-              {isSyncingCart ? (
+              {checking ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" /> {t('shopRisk.checkingRiskHint')}
+                </>
+              ) : riskCheckFailed ? t('shopRisk.riskCheckFailed') : isSyncingCart ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" /> {t('cart.syncingCart')}
                 </>

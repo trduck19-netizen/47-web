@@ -318,10 +318,18 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       const data: any = await res.json().catch(() => ({}));
 
       if (res.ok && data?.success) {
-        onSaved(data.message || t('sellerProductEditor.saveSuccess'), data.status || data.product?.status);
+        const status = data.status || data.product?.status;
+        const isScamRejection = status === 'REJECTED' && Array.isArray(data.ai_rule_flags) &&
+          data.ai_rule_flags.includes('SCAM_IDENTIFIER_MATCH_IN_LISTING');
+        onSaved(
+          isScamRejection ? t('sellerProductEditor.scamScreeningRejected') : data.message || t('sellerProductEditor.saveSuccess'),
+          status
+        );
         onClose();
       } else {
-        setErrorMsg(data?.error || t('sellerProductEditor.saveFailed'));
+        setErrorMsg(data?.code === 'SCAM_SCREENING_UNAVAILABLE'
+          ? t('sellerProductEditor.scamScreeningUnavailable')
+          : data?.error || t('sellerProductEditor.saveFailed'));
       }
     } catch {
       setErrorMsg(t('sellerProductEditor.saveFailed'));

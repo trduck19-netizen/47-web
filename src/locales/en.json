@@ -3365,6 +3365,8 @@
     "publishProductBtn": "Publish Product Now",
     "saveSuccess": "Product saved successfully!",
     "saveFailed": "Failed to save product. Please verify your inputs.",
+    "scamScreeningUnavailable": "We could not complete the listing safety check. Please try again later.",
+    "scamScreeningRejected": "This product was not published because a phone number or bank account in the listing matches a scam report.",
     "orderStatusShipping": "In Transit (SHIPPING)",
     "orderStatusShippingShort": "Shipping",
     "buyerNotePrefix": "Buyer note",
@@ -4152,11 +4154,22 @@
     "colSummary": "AI Reason Summary",
     "colTime": "Timestamp"
   },
+  "sellerSuspension": {
+    "restored": "The shop was restored to {status}.",
+    "statusChanged": "The shop status has changed. Reopen the dialog to check the latest status.",
+    "unknownPriorStatus": "No prior status is recorded. Verify the previous status and choose it before unsuspending. This clears the fraud ban and recalculates risk for linked shops.",
+    "restoreStatus": "This restores the shop to {status}, clears the fraud ban, and recalculates risk for linked shops.",
+    "statusLabel": "Verified status to restore",
+    "selectStatus": "Select the previous status"
+  },
   "scamRisk": {
     "menuLabel": "Scam Risk Radar",
     "title": "Scam Warning & Shop Risk Scoring System",
     "subtitle": "Deterministic identifier normalization + SHA-256 PEPPER_SALT hashing, CSV community feed import, manual lookup, and shop payment link auditing.",
     "pepperConfigured": "PEPPER_SALT: Active",
+    "pepperDiagnosticsTitle": "Deployment configuration fingerprints",
+    "pepperDiagnosticsHint": "Current domain: {host}. Compare these fingerprints on the storefront and admin deployments while signed in as an administrator.",
+    "pepperFingerprintUnavailable": "Unavailable",
     "pepperMissing": "PEPPER_SALT: Missing",
     "bankAliasesBadge": "NAPAS Banks: {count} aliases",
     "refreshBtn": "Refresh",
@@ -4312,9 +4325,9 @@
   "shopRisk": {
     "defaultShopLabel": "This store",
     "cautionTitle": "Safety advisory for {shop}",
-    "cautionDesc": "{count} warning signal(s) detected. Keep all chats and payments inside the platform for 100% Escrow protection.",
+    "cautionDesc": "This shop has {count} scam reports in anti-fraud sources. Check the details carefully before paying.",
     "highTitle": "High Scam Risk Warning — {shop}",
-    "highDesc": "{count} high-risk signal(s) matched. Never pay off-platform and review carefully before placing this order.",
+    "highDesc": "High risk warning: This shop matches multiple scam reports. Proceed with payment only after checking the details carefully and making sure the transaction is safe.",
     "highAckLabel": "I have read this HIGH risk warning and acknowledge the risk before proceeding",
     "highAckRequiredHint": "Please tick the HIGH risk acknowledgement checkbox above to enable checkout.",
     "blockedTitle": "Transactions Blocked for {shop}",

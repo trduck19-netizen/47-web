@@ -277,14 +277,21 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           sellerId,
           name: effectiveName,
           description: effectiveDescription,
-        }).catch(() => ({ matched: false, checkedCount: 0, flags: [], matchedTypes: [] as string[], reasonVi: undefined, rejectReasonCombined: undefined }))
-      : { matched: false, checkedCount: 0, flags: [], matchedTypes: [] as string[], reasonVi: undefined, rejectReasonCombined: undefined };
+        })
+      : null;
+    if (editScamMatch?.unavailable) {
+      console.warn('[SellerProducts risk screening unavailable]', editScamMatch.unavailable);
+      return new Response(
+        JSON.stringify({ success: false, code: 'SCAM_SCREENING_UNAVAILABLE' }),
+        { status: 503, headers: CORS_HEADERS }
+      );
+    }
 
     let nextRejectReason: string | null = product.reject_reason ?? null;
     if (editRuleOutcome.hardReject) {
       newStatus = 'REJECTED';
       nextRejectReason = `${editRuleOutcome.reasonVi || 'Vi phạm chính sách kiểm duyệt nội dung sàn.'} (${editRuleOutcome.reasonEn || 'Violated marketplace listing policy.'})`;
-    } else if (editScamMatch.matched) {
+    } else if (editScamMatch?.matched) {
       newStatus = 'REJECTED';
       nextRejectReason = editScamMatch.rejectReasonCombined || 'Nội dung sản phẩm trùng tín hiệu cảnh báo lừa đảo.';
     } else if (product.status === 'REJECTED') {
@@ -474,7 +481,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         priceCore: newPrice,
         productType: resolvedProductType,
       }).catch((e) => console.warn('[SellerProducts Edit Rule Engine Log warning]', e?.message));
-    } else if (editScamMatch.matched) {
+    } else if (editScamMatch?.matched) {
       // Đã ghi ai_automation_logs trong checkProductTextAgainstScamReports
     } else if (newStatus === 'APPROVED') {
       await recordLayer1ProductPassForActiveShop({
@@ -500,11 +507,11 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         success: true,
         message:
           newStatus === 'REJECTED'
-            ? `Cập nhật đã bị hệ thống AI Rule Engine từ chối: ${editRuleOutcome.reasonVi || editScamMatch.reasonVi || 'Vi phạm chính sách kiểm duyệt.'}`
+            ? `Cập nhật đã bị hệ thống AI Rule Engine từ chối: ${editRuleOutcome.reasonVi || editScamMatch?.reasonVi || 'Vi phạm chính sách kiểm duyệt.'}`
             : 'Đã lưu cập nhật sản phẩm thành công!',
         status: newStatus,
         reject_reason: nextRejectReason,
-        ai_rule_flags: editRuleOutcome.flags,
+        ai_rule_flags: [...editRuleOutcome.flags, ...(editScamMatch?.flags || [])],
         ...(parsedStockQty !== undefined ? { stock_quantity: parsedStockQty } : {}),
       }),
       { status: 200, headers: CORS_HEADERS }

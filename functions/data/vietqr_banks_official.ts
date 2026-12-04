@@ -488,7 +488,7 @@ const EXTRA_TICKER_ALIASES_BY_BIN: Record<string, string[]> = {
   '970418': ['bidv', 'dautuvaphattrien'],
   '970405': ['agribank', 'vba', 'nongnghiep'],
   '970407': ['tcb', 'techcombank', 'kythuong'],
-  '970422': ['mb', 'mbbank', 'quandoi'],
+  '970422': ['mb', 'mbbank', 'quandoi', 'MBBank Test', 'Ngân hàng Quân đội Test'],
   '970423': ['tpb', 'tpbank', 'tienphong'],
   '970432': ['vpb', 'vpbank', 'thinhvuong'],
   '970416': ['acb', 'achau'],

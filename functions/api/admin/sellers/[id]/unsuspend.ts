@@ -51,17 +51,42 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body: any = await request.json().catch(() => ({}));
     const clearFraudBan = body?.clear_fraud_ban !== false;
     const requestedStatus = String(body?.target_status || '').trim().toUpperCase();
-    const newStatus = requestedStatus === 'ACTIVE' ? 'ACTIVE' : 'TRIAL';
+    if (seller.status !== 'SUSPENDED') {
+      return new Response(
+        JSON.stringify({ success: false, code: 'SELLER_NOT_SUSPENDED', error: 'Gian hàng không còn ở trạng thái tạm khóa.' }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+    const savedStatus = seller.suspended_from_status;
+    const hasSavedStatus = savedStatus === 'ACTIVE' || savedStatus === 'TRIAL';
+    const newStatus = hasSavedStatus ? savedStatus : requestedStatus;
+    if (newStatus !== 'ACTIVE' && newStatus !== 'TRIAL') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SELLER_RESTORE_STATUS_REQUIRED',
+          error: 'Không có trạng thái trước khi tạm khóa. Hãy xác minh và chọn ACTIVE hoặc TRIAL để tiếp tục.',
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
     const nowIso = new Date().toISOString();
 
-    await env.DB
+    const stillSameSuspension = "WHERE id = ? AND status = 'SUSPENDED' AND deleted_at IS NULL AND updated_at IS ? AND suspended_from_status IS ? AND fraud_banned IS ? RETURNING id";
+    const result = await env.DB
       .prepare(
         clearFraudBan
-          ? 'UPDATE sellers SET status = ?, fraud_banned = 0, reject_reason = NULL, request_info_note = NULL, updated_at = ? WHERE id = ?'
-          : 'UPDATE sellers SET status = ?, updated_at = ? WHERE id = ?'
+          ? `UPDATE sellers SET status = ?, fraud_banned = 0, reject_reason = NULL, request_info_note = NULL, updated_at = ? ${stillSameSuspension}`
+          : `UPDATE sellers SET status = ?, updated_at = ? ${stillSameSuspension}`
       )
-      .bind(newStatus, nowIso, sellerId)
-      .run();
+      .bind(newStatus, nowIso, sellerId, seller.updated_at, savedStatus, seller.fraud_banned)
+      .first<{ id: string }>();
+    if (!result?.id) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'SELLER_STATUS_CHANGED', error: 'Trạng thái gian hàng đã thay đổi. Hãy tải lại trước khi thử lại.' }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
 
     const riskCross = await reassessCrossLinkedShopsForSeller({
       db: env.DB,
@@ -92,6 +117,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       details: {
         seller_name: seller.name,
         new_status: newStatus,
+        restored_from_saved_status: hasSavedStatus,
         clear_fraud_ban: clearFraudBan,
         cross_linked_reassessed: riskCross?.cross_linked_count || 0,
       },
@@ -100,7 +126,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã mở khóa gian hàng "${seller.name}" (gỡ fraud_ban) và tính lại điểm cho ${riskCross?.cross_linked_count || 0} shop liên kết.`,
+        message: `Đã mở khóa gian hàng "${seller.name}" về ${newStatus}${clearFraudBan ? ' (gỡ fraud_ban)' : ''} và tính lại điểm cho ${riskCross?.cross_linked_count || 0} shop liên kết.`,
         status: newStatus,
         fraud_banned: clearFraudBan ? 0 : Number(seller.fraud_banned || 0),
         scam_risk: riskCross?.primary || null,
