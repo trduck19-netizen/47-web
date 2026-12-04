@@ -1,4 +1,26 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 520)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 522)
+
+### 522. Vá Toàn Diện Lỗi Phiên Seller/MoMo (`A1–A6`), Nâng Cấp Modal Khóa/Hoàn Tiền 1-Click & Dọn Dấu Vết Thương Hiệu Cũ (`B1–B4`, Migration `0067`) (02/12/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Xử lý trọn bộ báo cáo lỗi Đợt 1 MoMo (`A1–A6`), nâng cấp hộp thoại `window.prompt` ở Admin Lock sang modal trong ứng dụng và dọn các tồn dư thương hiệu cũ `"CodeGame Shop"` / `webcodegame` (`B1–B4`) theo kế hoạch đã duyệt (`ke_hoach_sua_loi_momo_va_don_thuong_hieu_cu.md`).
+- **Giải pháp áp dụng (Solution)**:
+  1. *A1 — Chống tụt phiên Seller về Buyer & Kẹt skeleton `/seller` (`dataService.ts`, `authService.ts`, `App.tsx`, `SellerPortalApp.tsx`, `SellerCenterView.tsx`)*:
+     - Sửa `SellerPortalApp.tsx:217-326`: tách lý do abort (`didTimeout`) để khi hết 10s không thoát sớm bỏ sót `loading: false`, hiển thị hộp lỗi + nút `Thử Lại`/`Đăng Nhập Lại` thay vì kẹt skeleton vô hạn.
+     - Thu gọn payload cookie `pine_auth_user` (`buildCompactCookieUser`, `< 1 KB`) chống tràn giới hạn 4096B giữ lại cookie cũ; `authService.saveSession()` xóa sạch cả 3 tầng (`localStorage`, `sessionStorage`, `cookie`) trước khi ghi phiên mới và phát đồng thời `AUTH_UPDATED`/`AUTH_LOGOUT`; `dataService` bổ sung `sessionGeneration` ngăn `refreshCurrentUserBalance()` in-flight ghi đè tài khoản mới; `App.tsx` đồng bộ `prev.session_token !== u.session_token`, phát `AUTH_UPDATED` ở `<AuthModal>` Mall, và `SellerCenterView` xóa cache shop cũ khi đổi `currentUserId`.
+  2. *A2–A3 — Fail-closed `< 1.000đ`, Lũy đẳng `gateway-init` 15 phút, Khóa IPN Nguyên Tử & Hoàn Tiền MoMo 1-Click (`seller_momo_service.ts`, `seller_gateway_shared.ts`, `gateway-init.ts`, `admin/seller-momo/index.ts`, `d1_service.ts`, `verify-and-apply-d1-migrations.mjs`)*:
+     - `createMomoPaymentSession` ném `SellerGatewayConfigError('MOMO_MIN_AMOUNT', ..., 400)` khi `amountVnd < 1000` (không nâng thành `1000`).
+     - Migration **`0067_seller_momo_sessions_and_refund_v1`** thêm bảng `seller_momo_payment_sessions` để `gateway-init` tái sử dụng `pay_url` còn hạn 15 phút (`reused: true`).
+     - `processMomoIpnWebhook` chiếm slot nguyên tử bằng `INSERT OR IGNORE ... VALUES (..., 'PROCESSING', ...)` dựa trên `UNIQUE INDEX idx_smt_gateway_trans_id`, chỉ cộng phí/doanh số khi `settledCount > 0` (hoặc chờ cấp mã thủ công `anyManualCode`); `DUPLICATE_PAYMENT` gắn `exception_code = 'REFUND_REQUIRED'` + log `security_logs` + API Admin `POST /transactions/:txId/refund` gọi MoMo v2 `/v2/gateway/api/refund` & `:txId/resolve`.
+  3. *A4–A6 & Modal Khóa/Mở Khóa Admin (`SellerMomoPanel.tsx`, `SellerSepayManager.tsx`, `AdminMomoGatewayPanel.tsx`, `SellerSepayGatewayModule.tsx`, `CartDrawerModal.tsx`, `SellerCenterView.tsx`, `vi.json`, `en.json`)*:
+     - Gắn `AbortSignal.timeout(15000)` cho toàn bộ fetch của 4 panel cổng thanh toán, thêm màn lỗi + nút `Thử lại`, lưu tại chỗ kèm `fetchSellerInfoSilent`.
+     - `CartDrawerModal`: vô hiệu hóa nút MoMo ngay khi tổng nhóm `< 1.000đ` kèm gợi ý tối thiểu `1.000đ` và loại bỏ nhấp nháy hộp vàng khi đang khởi tạo/chưa có `momo_allowed`.
+     - `SellerCenterView`: thêm bộ đếm live *"Hệ thống sẽ nạp N mã"* + danh sách chip xem trước theo chuẩn `/[\r\n,]+/` trong modal Nạp Mã Vào Kho.
+     - Đổi toàn bộ `window.prompt`/`window.confirm` ở `AdminMomoGatewayPanel`, `SellerSepayGatewayModule`, `SellerMomoPanel` sang modal dialog trong ứng dụng song ngữ VI/EN.
+  4. *B1–B4 — Dọn dấu vết thương hiệu cũ (`index.html`, `_worker.ts`, `brand_service.ts`, `brandRuntime.ts`, `telegram_service.ts`, `TelegramView.tsx`, `TelegramHomeBanner.tsx`, `MallSupportModal.tsx`, `UserProfileModal.tsx`, `ContentCMSModule.tsx`, `adminDataService.ts`, JSON backup, `d1_service.ts`, `sepay.ts`, `refund.ts`, `sepay-credit.ts`, `SubmitCodeModal.tsx`, `App.tsx`, `AdminApp.tsx`, `public/sw.js`)*:
+     - Gỡ fallback `https://t.me/webcodegame_vn` & `hotro@webcodegame.vn`; thay email nội bộ/log sang `@pine-mall.internal`/`@member.pine-mall.internal`; dọn nhánh domain `admin-code-game-shop` ở `App.tsx`/`AdminApp.tsx` và nâng `public/sw.js` lên `pine-mall-pwa-v12`.
+- **Kiểm thử & Đo lường thực tế (trích trực tiếp từ `docs/*.log`)**:
+  - `npm run test:momo-p1` (`docs/momo_p1_test.log`, `3.113` B): **`exit 0` — 42/42 checks passed**.
+  - `npm test` (`docs/test_full_check.log`, `28.397` B): **`exit 0` — 17/17 suite PASS**; `check:i18n` (`48/48 PASS`); `check:rule10` (`TOTAL_VIOLATIONS=0`); `check:lean` (`9/9 PASS`: `AdminApp 570.58 KB`, `dist/_worker.js 7.60 MB`, `dist/ 70.32 MB`); `npx tsc --noEmit` (`1.641` lỗi baseline).
 
 ### 520. Đợt 2 Hệ Thống Mã Giảm Giá 2 Tầng: Mã Shop `seller_vouchers`, Kiểm Duyệt Bắt Buộc Admin `PENDING -> APPROVED`, Seller Studio 5 Chế Độ Số, Tab 2 Kho Mã Web Khách & Gộp Mã Ví Core / Chỉ Mã Shop QR SePay (01/12/2026)
 - **Bối cảnh & Yêu cầu**:

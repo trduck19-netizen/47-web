@@ -1,0 +1,13 @@
+[LIVE-B4-AND-SEPAY-PROOF] Started UTC=2026-12-04T15:22:01.747Z
+EPHEMERAL_ADMIN_D1={"id":"usr_1796397727355_b7wn","role":"ADMIN","hlen":127,"prefix":"pbkdf2_sha256$100000$"}
+ADMIN_DOMAIN_LOGIN={"url":"https://admin-universal-mall.pages.dev/api/auth/login","status":200,"ms":401,"buildId":"8fb594a","cfRay":"a64bce2e79a67d31-HKG","success":true,"role":"admin","tokenPresent":true,"tokenLen":75}
+ADMIN_DOMAIN_ME={"url":"https://admin-universal-mall.pages.dev/api/auth/me","status":200,"ms":331,"buildId":"8fb594a","role":"admin"}
+SHOP_DOMAIN_LOGIN={"url":"https://universal-mall-shop.pages.dev/api/auth/login","status":200,"ms":335,"buildId":"8fb594a","cfRay":"a64bce32fe898696-HKG","success":true,"role":"admin","tokenPresent":true,"tokenLen":75}
+SHOP_DOMAIN_ME={"url":"https://universal-mall-shop.pages.dev/api/auth/me","status":200,"ms":98,"buildId":"8fb594a","role":"admin"}
+DUPLICATE_LOGIN_FAILED_COUNT=0
+LIVE_SEPAY_CONFIG_ADMIN_DOMAIN={"status":200,"buildId":"8fb594a","isConnected":false,"isActive":false,"bankName":"","accountNumber":"","accountHolder":"","hasApiKey":false,"apiKey":"","paymentPrefix":"UM"}
+LIVE_SEPAY_CONFIG_SHOP_DOMAIN={"status":200,"buildId":"8fb594a","isConnected":false,"isActive":false,"bankName":"","accountNumber":"","accountHolder":"","hasApiKey":false,"apiKey":"","paymentPrefix":"UM"}
+LIVE_SCAM_RISK_PRE_CA2={"configStatus":200,"pepper_salt_configured":true,"pepper_fingerprint":"598598ed","auth_pepper_fingerprint":"2d1de0d4","stats":{"total_active_shops":2,"assessed_shops":2,"unassessed_shops":0,"open_queue_count":0,"reports_count":0,"tier_breakdown":{"SAFE":2,"CAUTION":0,"HIGH":0,"BLOCKED":0}},"pendingQueueTotal":0}
+RESULT_B4_AND_SEPAY=ALL_PASSED
+FINALLY_POST_CLEANUP_COUNTS={"members":3,"sellers":2,"seller_products":2,"scam_identifier_reports":0,"risk_review_queue":0,"cart_items":0,"seller_sepay_configs":0,"residual_test_verify":0}
+[LIVE-B4-AND-SEPAY-PROOF] Finished UTC=2026-12-04T15:22:39.665Z

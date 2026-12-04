@@ -1,6 +1,8 @@
+TEST_SUITE_START_UTC=2026-12-04T15:17:12.521Z
+8fb594ab72c7beda522d824bd8363a0bab8ac73f
 
 > universal-commerce-platform@1.0.0 test
-> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
+> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:post-2460494-sepay-cart && npm run test:post-2460494-auth-csp && npm run test:post-2460494-ui-polish && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
 
 
 > universal-commerce-platform@1.0.0 test:icons
@@ -572,13 +574,13 @@ SUMMARY: 32/32 checks passed.
 > node --import tsx --test scripts/tests/test_admin_reset_password.ts
 
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (22.9977ms)
-  ✔ reports no successful write for an absent member (15.5187ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.4076ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.0052ms)
-  ✔ only authorized operators see no-store deployment fingerprints (12.2534ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (29.4185ms)
-✔ admin password reset and storefront login with shared configuration (134.7587ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (20.7726ms)
+  ✔ reports no successful write for an absent member (15.0957ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (14.8406ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (15.0525ms)
+  ✔ only authorized operators see no-store deployment fingerprints (8.7308ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (27.5025ms)
+✔ admin password reset and storefront login with shared configuration (122.3926ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -586,7 +588,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 372.9338
+ℹ duration_ms 309.7677
 
 > universal-commerce-platform@1.0.0 test:scam-risk
 > node --import tsx scripts/tests/test_scam_risk_dot1.ts
@@ -645,10 +647,82 @@ ALL SHOP RISK RETRY HOOK (C-B3) & SWR CACHE (B12) TESTS PASSED
 PASS: only approved, non-deleted catalog products map to their authoritative seller risk
 PASS: existing seller-only request retains its response shape and SAFE risk
 
+> universal-commerce-platform@1.0.0 test:post-2460494-sepay-cart
+> node --import tsx scripts/tests/test_post_2460494_sepay_cart.ts
+
+✅ PASS [1]: Migration 0073 records schema_migrations entry
+✅ PASS [2]: Migration 0073 deletes tainted wcg_admin_sepay_private_v1 & wcg_sepay_config_v1
+✅ PASS [3]: Migration 0073 resets wcg_admin_sepay_v4 to disconnected empty JSON with paymentPrefix UM
+✅ PASS [4]: Migration 0073 scrubs sepay inside wcg_master_state_v4
+✅ PASS [5]: Migration 0073 deletes orphan user & orphan product cart_items while keeping valid rows
+✅ PASS [6]: Migration 0073 deletes orphan seller_product_media while keeping valid media
+✅ PASS [7]: Migration 0073 deletes orphan seller_sepay_configs while keeping valid seller config
+✅ PASS [8]: Migration 0073 preserves legitimate owner SePay configuration
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+✅ PASS [9]: GET /api/admin/sepay/config defaults to empty & disconnected
+✅ PASS [10]: PUT /api/admin/sepay/config rejects SEPAY_KEY_MUSE_ACTIVE and forces isConnected=false
+✅ PASS [11]: PUT /api/admin/sepay/config forces isConnected=false when accountNumber is empty
+✅ PASS [12]: PUT /api/admin/sepay/config saves complete valid config and returns masked key
+✅ PASS [13]: PUT /api/admin/sepay/config with apiKey: "" clears key, deletes private/legacy rows, and forces isConnected=false
+✅ PASS [14]: POST /api/admin/automation/test rejects SEPAY_KEY_MUSE_ACTIVE with success=false
+✅ PASS [15]: POST /api/admin/automation/test accepts pre-save body.apiKey and does NOT mutate wcg_admin_sepay_v4
+✅ PASS [16]: POST /api/sync returns 200 when scrubbing fake client SePay payload
+✅ PASS [17]: GET /api/sync?key=wcg_admin_sepay_v4 returns clean disconnected SePay after fake sync attempt
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+✅ PASS [18]: GET /api/cart prunes deleted & rejected products from response
+✅ PASS [19]: GET /api/cart hydrates live cover_url & cover_image_url over stale 600x600 URLs
+✅ PASS [20]: GET /api/cart permanently deletes pruned rows from D1 cart_items
+✅ PASS [21]: cartService.getCart() immediately purges known deleted test pattern items from localStorage
+✅ PASS [22]: cartService.syncWithServer() drops server-pruned stale items and hydrates live cart items
+✅ PASS [23]: adminDataService.testSePayApiKey routes through /api/admin/automation/test with AbortSignal.timeout(10000)
+✅ PASS [24]: SePayModule preserves B7 isInitialLoading and does not auto-save inside handleTestApiKey
+✅ PASS [25]: ApiKeysModule uses 0000000000 sample instead of 10004681879
+✅ PASS [26]: UserWalletModal has no hardcoded 10004681879 fallback
+✅ PASS [27]: GET /api/sync does NOT resurrect deleted storeProducts from savedStoreProductsRaw & d1_service does NOT seed sp_test_1
+
+🎉 ALL 27 CHECKS PASSED IN test_post_2460494_sepay_cart.ts!
+
+> universal-commerce-platform@1.0.0 test:post-2460494-auth-csp
+> node --import tsx scripts/tests/test_post_2460494_auth_csp.ts
+
+[PASS] §8(a1) login.ts rejects 64-char SHA-256 hash WITH pepper -> HTTP 401
+[PASS] §8(a2) Peppered SHA-256 account is NOT auto-upgraded and gets no session_token
+[PASS] §8(a3) login.ts rejects 64-char SHA-256 hash WITHOUT pepper -> HTTP 401
+[PASS] §8(a4) Unpeppered SHA-256 account is NOT auto-upgraded and gets no session_token
+[PASS] §8(a5) login.ts contains zero computeHash / hashPasswordPBKDF2 / isLegacySha256Match references
+[PASS] §8(b1) login.ts accepts valid pbkdf2_sha256$100000$... with HTTP 200 and valid signed token
+[PASS] §3(c1) universal-mall-shop delegates ADMIN login to admin-universal-mall once with signed X-Internal-Auth-Hop-Proof
+[PASS] §3(c2) Delegated ADMIN login issues native JWT signed with universal-mall-shop JWT_SECRET (not peer secret)
+[PASS] §3(c3) admin-universal-mall delegates ADMIN login to universal-mall-shop and signs with admin JWT_SECRET
+[PASS] §3(c4) Wrong ADMIN password hops once, blocks peer recursion, and records exactly 1 LOGIN_FAILED & 1 attempt
+[PASS] §3(c5) Verified signed X-Internal-Auth-Hop: 1 blocks recursion (0 fetch calls) and writes 0 duplicate failure logs/attempts
+[PASS] §3(c6) Non-admin MEMBER failure never triggers cross-origin peer hop (0 fetch calls)
+[PASS] §3(c7) Spoofed/expired X-Internal-Auth-Hop: 1 blocks recursion (0 fetch), never returns 200, and increments ip_rate_limits + LOGIN_FAILED
+[PASS] §3(c8) Verified internal hop bypasses redundant peer Turnstile (200), whereas spoofed hop hits Turnstile gate (503)
+[PASS] §4(d1) index.html has 0 style= attributes, 0 <style> tags, and 0 .style.* assignments
+[PASS] §4(d2) public/sync-bridge.html has 0 style= attributes, 0 <style> tags, and 0 .style.* assignments
+[PASS] §4(d3) src/services/crossOriginSync.ts has 0 style= / .style.* and uses hidden + className + aria-hidden
+[PASS] §4(d4) src/index.css defines preloader-hide, #app-preloader-letters, and loader-delay-0..11 classes
+[PASS] §4(d5) public/_headers has a SINGLE /sync-bridge* rule with '! X-Frame-Options', '! Content-Security-Policy', and "style-src 'self'"
+
+ALL 19 AUTH & CSP REGRESSION CHECKS PASSED.
+
+> universal-commerce-platform@1.0.0 test:post-2460494-ui-polish
+> node --import tsx scripts/tests/test_post_2460494_ui_polish.ts
+
+=== Running post-2460494 UI Polish (§2 B1 & §5 B8) Verification Suite ===
+  PASS [1] useModalEscape LIFO stack closes ONLY topmost modal and cleans up listener
+  PASS [2] EmailSubscriptionModal wires useModalEscape above early return with backdrop dismiss & header clearance
+  PASS [3] UniversalMallView raises shopee-sticky-header to z-[70], dispatches search close event, and preserves B2
+  PASS [4] All 21 owned storefront modals call useModalEscape above early returns & keep overlays below z-[70]
+  PASS [5] AdminSidebar, MultiLineAnalyticsChart, and OrdersModule replace truncate with break-words & obey Rule 9
+
+ALL 5 UI POLISH VERIFICATION CHECKS PASSED!
+
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-04T13:57:40.525Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-04T15:17:35.308Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -675,7 +749,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-04T13:57:56.279Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-04T15:17:50.480Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -694,3 +768,6 @@ PASS | holiday_theme_activates_after_seller_opt_in
 PASS | admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in
 PASS | admin_scheduled_window_re_enables_seller_holiday_automatically
 SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
+PASS vi: CAUTION/HIGH wording, high acknowledgement, blocked cart badge and safe subtotal, eligible checkout, blocked payment selector
+PASS en: CAUTION/HIGH wording, high acknowledgement, blocked cart badge and safe subtotal, eligible checkout, blocked payment selector
+TEST_SUITE_END_UTC=2026-12-04T15:18:20.993Z

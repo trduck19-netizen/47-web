@@ -1,0 +1,9 @@
+[LIVE-CA2-PHONE-PROOF] Started UTC=2026-12-04T15:22:01.748Z
+STEP_A_CSV_IMPORT={"status":200,"buildId":"8fb594a","cfRay":"a64bce495cb6b46c-HKG","imported":1,"affected_hashes_count":1}
+STEP_B_CREATE_SHOP={"status":201,"buildId":"8fb594a","sellerId":"sel_1796397744482_0aypb"}
+STEP_C_CREATE_PRODUCT_RESPONSE={"httpStatus":201,"buildId":"8fb594a","cfRay":"a64bce94fcf08696-HKG","productId":"sprod_1796397750586_g0bn9","returnedStatus":"REJECTED","returnedRejectReason":"Phát hiện SĐT/STK trong nội dung sản phẩm trùng với danh sách cảnh báo lừa đảo (PHONE). (Detected phone/bank account in listing text matching scam risk alert signals (PHONE).)","aiRuleFlags":["SCAM_IDENTIFIER_MATCH_IN_LISTING","SCAM_IDENTIFIER_MATCH_PHONE"]}
+STEP_D_D1_PRODUCT_ROW={"id":"sprod_1796397750586_g0bn9","seller_id":"sel_1796397744482_0aypb","description":"SĐT: 09012041235","status":"REJECTED","reject_reason":"Phát hiện SĐT/STK trong nội dung sản phẩm trùng với danh sách cảnh báo lừa đảo (PHONE). (Detected phone/bank account in listing text matching scam risk alert signals (PHONE).)"}
+STEP_D_D1_AI_MOD_LOG={"target_id":"sprod_1796397750586_g0bn9","decision":"REJECTED","model":"rule_engine","policy_flags":"[\"SCAM_IDENTIFIER_MATCH_IN_LISTING\",\"SCAM_IDENTIFIER_MATCH_PHONE\"]","summary_vi":"Phát hiện SĐT/STK trong nội dung sản phẩm trùng với danh sách cảnh báo lừa đảo (PHONE).","summary_en":"Detected phone/bank account in listing text matching scam risk alert signals (PHONE)."}
+RESULT_CA2_PHONE=ALL_PASSED product_id=sprod_1796397750586_g0bn9
+FINALLY_POST_CLEANUP_COUNTS={"members":3,"sellers":2,"seller_products":2,"scam_identifier_reports":0,"risk_review_queue":0,"cart_items":0,"seller_sepay_configs":0,"residual_test_verify":0}
+[LIVE-CA2-PHONE-PROOF] Finished UTC=2026-12-04T15:22:39.666Z

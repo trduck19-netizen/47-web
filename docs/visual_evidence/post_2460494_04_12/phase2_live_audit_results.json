@@ -1,0 +1,331 @@
+{
+  "startedAtUtc": "2026-12-04T15:28:24.681Z",
+  "expectedBuildId": "8fb594a",
+  "endpoints": {
+    "shop_home_vi": {
+      "url": "https://universal-mall-shop.pages.dev/",
+      "status": 200,
+      "wallMs": 1357,
+      "buildId": "8fb594a",
+      "cfRay": "a64bd73f3982dd40-HKG",
+      "htmlLang": "vi"
+    },
+    "shop_home_en": {
+      "url": "https://universal-mall-shop.pages.dev/en/",
+      "status": 200,
+      "wallMs": 489,
+      "buildId": "8fb594a",
+      "cfRay": "a64bd744d921dd40-HKG",
+      "htmlLang": "en"
+    },
+    "shop_admin_en": {
+      "url": "https://universal-mall-shop.pages.dev/en/admin",
+      "status": 200,
+      "wallMs": 730,
+      "buildId": "8fb594a",
+      "cfRay": "a64bd749c891dd40-HKG",
+      "htmlLang": "vi"
+    },
+    "shop_health": {
+      "url": "https://universal-mall-shop.pages.dev/api/health",
+      "status": 200,
+      "wallMs": 365,
+      "buildId": "8fb594a",
+      "cfRay": "a64bd74c6c4fdd40-HKG",
+      "json": {
+        "ok": true,
+        "status": "healthy",
+        "service": "universal-mall-shop",
+        "build_id": "8fb594a",
+        "d1_ok": true,
+        "d1_ms": 6,
+        "timestamp": "2026-12-04T15:28:27.603Z"
+      }
+    },
+    "admin_portal": {
+      "url": "https://admin-universal-mall.pages.dev/admin",
+      "status": 200,
+      "wallMs": 1068,
+      "buildId": "8fb594a",
+      "cfRay": "a64bd74ecac802ca-HKG",
+      "htmlLang": "vi"
+    },
+    "admin_health": {
+      "url": "https://admin-universal-mall.pages.dev/api/health",
+      "status": 200,
+      "wallMs": 65,
+      "buildId": "8fb594a",
+      "cfRay": "a64bd7537dd002ca-HKG",
+      "json": {
+        "ok": true,
+        "status": "healthy",
+        "service": "admin-universal-mall",
+        "build_id": "8fb594a",
+        "d1_ok": true,
+        "d1_ms": 6,
+        "timestamp": "2026-12-04T15:28:28.748Z"
+      }
+    },
+    "shop_sync_sepay": {
+      "status": 200,
+      "buildId": "8fb594a",
+      "publicPayment": {
+        "bankName": "",
+        "accountNumber": "",
+        "bankAccount": "",
+        "accountHolder": "",
+        "paymentPrefix": "UM",
+        "autoCreditCoreRatio": 1,
+        "minQrAmount": 2000,
+        "qrOrderExpiryMinutes": 15,
+        "isConnected": false,
+        "isActive": false,
+        "hasApiKey": false
+      },
+      "storeProductsCount": 2,
+      "leakedStoreProductsCount": 0,
+      "contains10004681879": false,
+      "containsMuseDummy": false
+    }
+  },
+  "syncBridgeHeaders": {
+    "shop": {
+      "finalUrl": "https://universal-mall-shop.pages.dev/sync-bridge",
+      "status": 200,
+      "cspHeaderCount": 1,
+      "cspValues": [
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'; frame-ancestors 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev http://localhost:* http://127.0.0.1:*;"
+      ],
+      "xFrameOptionsCount": 0,
+      "hasInlineStyleInHtml": false
+    },
+    "admin": {
+      "finalUrl": "https://admin-universal-mall.pages.dev/sync-bridge",
+      "status": 200,
+      "cspHeaderCount": 1,
+      "cspValues": [
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'; frame-ancestors 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev http://localhost:* http://127.0.0.1:*;"
+      ],
+      "xFrameOptionsCount": 0,
+      "hasInlineStyleInHtml": false
+    }
+  },
+  "storefrontVi": {
+    "viewport": {
+      "w": 1366,
+      "h": 768
+    },
+    "scrollWidth": 1356,
+    "overflowPx": 0,
+    "htmlLang": "vi",
+    "headerZIndex": "70",
+    "searchPlaceholder": "Tìm sản phẩm, thương hiệu và deal hot trên Pine Universal Mall...",
+    "cspViolations": [],
+    "brokenImgs": [],
+    "has10004681879": false,
+    "notifModalMetrics": {
+      "dialogOpen": true,
+      "headerBottom": 173,
+      "searchBarBottom": 93,
+      "dialogCardTop": 185,
+      "searchCenter": {
+        "x": 737.265625,
+        "y": 75
+      },
+      "searchInputUncovered": true,
+      "searchButtonUncovered": true
+    },
+    "escapeClosedModal": true,
+    "searchClickAutoDismissedModal": {
+      "closed": true,
+      "searchFocused": true
+    },
+    "consoleErrors": [],
+    "pageExceptions": []
+  },
+  "storefrontEn": {
+    "htmlLang": "en",
+    "overflowPx": 0,
+    "cspViolations": [],
+    "enCartDrawerState": {
+      "storedAfterPurgeCount": 0,
+      "hasTestLeak": false,
+      "searchUncoveredWhileCartOpen": true,
+      "overflowPx": 0
+    },
+    "escapeClosedCartDrawer": true,
+    "consoleErrors": [],
+    "pageExceptions": []
+  },
+  "adminLoginCsp": {
+    "adminDomainLogin": {
+      "url": "https://admin-universal-mall.pages.dev/admin#/dashboard",
+      "htmlLang": "vi",
+      "overflowPx": 0,
+      "cspViolations": [],
+      "syncIframePresent": true,
+      "syncIframeHasInlineStyleAttr": false,
+      "inlineStyledCount": 2,
+      "cspConsoleErrors": [],
+      "consoleErrors": [],
+      "pageExceptions": [],
+      "httpErrors": []
+    },
+    "shopDomainEnAdminLogin": {
+      "url": "https://universal-mall-shop.pages.dev/en/admin#/dashboard",
+      "htmlLang": "en",
+      "overflowPx": 0,
+      "cspViolations": [],
+      "syncIframePresent": true,
+      "syncIframeHasInlineStyleAttr": false,
+      "inlineStyledCount": 1,
+      "cspConsoleErrors": [],
+      "consoleErrors": [],
+      "pageExceptions": [],
+      "httpErrors": []
+    }
+  },
+  "dualAdminAuthAndUi": {
+    "adminDomainLoginSuccess": true,
+    "shopDomainPeerHopLoginSuccess": true,
+    "sepayAdminState": {
+      "overflowPx": 0,
+      "bankSelectValue": "",
+      "formInputs": [
+        {
+          "placeholder": "Nhập SePay API Token (VD: SP-KEY-xxxxxxxxxxxxxx)",
+          "value": "",
+          "type": "password"
+        },
+        {
+          "placeholder": "Nhập số tài khoản nhận tiền",
+          "value": "",
+          "type": "text"
+        },
+        {
+          "placeholder": "Nhập tên chủ tài khoản ngân hàng",
+          "value": "",
+          "type": "text"
+        },
+        {
+          "placeholder": "VD: UM",
+          "value": "UM",
+          "type": "text"
+        },
+        {
+          "placeholder": "",
+          "value": "2000",
+          "type": "number"
+        },
+        {
+          "placeholder": "",
+          "value": "15",
+          "type": "number"
+        }
+      ],
+      "has10004681879": false,
+      "hasMuseDummy": false,
+      "hasCodeGameShop": false,
+      "showsDisconnectedBanner": true
+    },
+    "enDashboardB8State": {
+      "overflowPx": 0,
+      "sidebarBrandLabel": "Brand & Platform Name",
+      "sidebarBrandClass": "break-words leading-snug text-left",
+      "sidebarTruncateCount": 0,
+      "chartLegendLabel": "New Signups",
+      "chartLegendClass": "text-[11px] font-bold text-slate-700 dark:text-slate-200 break-words leading-tight"
+    },
+    "enOrdersState": {
+      "overflowPx": 0,
+      "tableClass": "w-full table-fixed text-left text-xs sm:text-sm text-slate-600 dark:text-slate-300",
+      "thCount": 5,
+      "ths": [
+        {
+          "text": "Order Code & Type",
+          "widthStyle": "18%"
+        },
+        {
+          "text": "Customer & Destination",
+          "widthStyle": "24%"
+        },
+        {
+          "text": "Product & Variant",
+          "widthStyle": "28%"
+        },
+        {
+          "text": "Total Amount",
+          "widthStyle": "14%"
+        },
+        {
+          "text": "Status & Actions",
+          "widthStyle": "16%"
+        }
+      ]
+    },
+    "walletModalState": {
+      "hasAwaitingSetupMsg": true,
+      "hasNotConfiguredYet": true,
+      "has10004681879": false,
+      "searchUncovered": true,
+      "overflowPx": 0
+    },
+    "walletClosedByEscape": true
+  },
+  "screenshots": [
+    {
+      "path": "C:/Users/farm2/.gemini/antigravity/brain/01e8c405-9c4c-473f-8e02-a3d0928aa058/01_vi_notif_modal_search_uncovered_1366.webp",
+      "bytes": 49414,
+      "kb": 48.26,
+      "caption": "Notification modal open below uncovered z-70 search bar"
+    },
+    {
+      "path": "C:/Users/farm2/.gemini/antigravity/brain/01e8c405-9c4c-473f-8e02-a3d0928aa058/02_en_cart_purged_clean_1366.webp",
+      "bytes": 46900,
+      "kb": 45.8,
+      "caption": "EN cart drawer purged test orphans below uncovered search"
+    },
+    {
+      "path": "C:/Users/farm2/.gemini/antigravity/brain/01e8c405-9c4c-473f-8e02-a3d0928aa058/03_en_admin_login_zero_csp_1366.webp",
+      "bytes": 22462,
+      "kb": 21.94,
+      "caption": "EN Admin login page with zero CSP console errors"
+    },
+    {
+      "path": "C:/Users/farm2/.gemini/antigravity/brain/01e8c405-9c4c-473f-8e02-a3d0928aa058/04_admin_sepay_disconnected_empty_1366.webp",
+      "bytes": 90540,
+      "kb": 88.42,
+      "caption": "Admin SePay module empty and disconnected with zero defaults"
+    },
+    {
+      "path": "C:/Users/farm2/.gemini/antigravity/brain/01e8c405-9c4c-473f-8e02-a3d0928aa058/05_en_admin_sidebar_chart_breakwords_1366.webp",
+      "bytes": 71072,
+      "kb": 69.41,
+      "caption": "EN Admin sidebar and chart legend unclipped at 1366x768"
+    },
+    {
+      "path": "C:/Users/farm2/.gemini/antigravity/brain/01e8c405-9c4c-473f-8e02-a3d0928aa058/06_en_admin_orders_single_screen_1366.webp",
+      "bytes": 49244,
+      "kb": 48.09,
+      "caption": "EN Admin Orders table-fixed layout fitting single 1366x768 screen"
+    },
+    {
+      "path": "C:/Users/farm2/.gemini/antigravity/brain/01e8c405-9c4c-473f-8e02-a3d0928aa058/07_en_wallet_awaiting_setup_1366.webp",
+      "bytes": 40920,
+      "kb": 39.96,
+      "caption": "Storefront Wallet modal awaiting bank setup with zero fake STK"
+    }
+  ],
+  "postCleanupD1GroundTruth": {
+    "members": 3,
+    "legacy_sha256_cnt": 0,
+    "sellers": 2,
+    "seller_products": 2,
+    "scam_identifier_reports": 0,
+    "risk_review_queue": 0,
+    "cart_items": 0,
+    "seller_sepay_configs": 0,
+    "residual_test_members": 0
+  },
+  "finishedAtUtc": "2026-12-04T15:29:07.812Z"
+}

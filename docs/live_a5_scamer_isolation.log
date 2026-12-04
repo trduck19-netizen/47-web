@@ -1,0 +1,45 @@
+[LIVE-A5-SCAMER-ISOLATION] Started UTC=2026-12-04T15:23:00.538Z expectedMallBuild=8fb594a
+CLOUDFLARE_PAGES_PROJECT_GIT_PROVIDER_CHECK:
+│ Project Name                           │ Project Domains                                                                │ Git Provider │ Last Modified │
+│ admin-universal-mall                   │ admin-universal-mall.pages.dev                                                 │ No           │ 2 minutes ago │
+│ universal-mall-shop                    │ universal-mall-shop.pages.dev                                                  │ No           │ 2 minutes ago │
+│ admin-scamer                           │ admin-scamer.pages.dev                                                         │ No           │ 6 hours ago   │
+│ scamer                                 │ scamer.pages.dev                                                               │ No           │ 6 hours ago   │
+│ universal-mall-preview                 │ universal-mall-preview.pages.dev                                               │ No           │ 2 weeks ago   │
+[STEP 1] Pushing CODE_SHA (8fb594ab72c7beda522d824bd8363a0bab8ac73f) to origin HEAD:main...
+PUSH_CODE_SHA_OK=8fb594ab72c7beda522d824bd8363a0bab8ac73f
+[STEP 2] Checking GitHub Actions runs on CODE_SHA (8fb594a)...
+  [Poll 1] GH Actions for 8fb594a: {"http":200,"accessible":true,"total_count":1,"runs":[{"id":47364237511,"name":"CI Test & Deploy Cloudflare Pages","status":"in_progress","conclusion":null,"event":"push","head_sha":"8fb594a","created_at":"2026-12-04T15:23:11Z"}]}
+  [Poll 2] GH Actions for 8fb594a: {"http":200,"accessible":true,"total_count":1,"runs":[{"id":47364237511,"name":"CI Test & Deploy Cloudflare Pages","status":"in_progress","conclusion":null,"event":"push","head_sha":"8fb594a","created_at":"2026-12-04T15:23:11Z"}]}
+  [Poll 3] GH Actions for 8fb594a: {"http":200,"accessible":true,"total_count":1,"runs":[{"id":47364237511,"name":"CI Test & Deploy Cloudflare Pages","status":"in_progress","conclusion":null,"event":"push","head_sha":"8fb594a","created_at":"2026-12-04T15:23:11Z"}]}
+  [Poll 4] GH Actions for 8fb594a: {"http":200,"accessible":true,"total_count":1,"runs":[{"id":47364237511,"name":"CI Test & Deploy Cloudflare Pages","status":"in_progress","conclusion":null,"event":"push","head_sha":"8fb594a","created_at":"2026-12-04T15:23:11Z"}]}
+  [Poll 5] GH Actions for 8fb594a: {"http":200,"accessible":true,"total_count":1,"runs":[{"id":47364237511,"name":"CI Test & Deploy Cloudflare Pages","status":"in_progress","conclusion":null,"event":"push","head_sha":"8fb594a","created_at":"2026-12-04T15:23:11Z"}]}
+  [Poll 6] GH Actions for 8fb594a: {"http":200,"accessible":true,"total_count":1,"runs":[{"id":47364237511,"name":"CI Test & Deploy Cloudflare Pages","status":"in_progress","conclusion":null,"event":"push","head_sha":"8fb594a","created_at":"2026-12-04T15:23:11Z"}]}
+  [Poll 7] GH Actions for 8fb594a: {"http":200,"accessible":true,"total_count":1,"runs":[{"id":47364237511,"name":"CI Test & Deploy Cloudflare Pages","status":"in_progress","conclusion":null,"event":"push","head_sha":"8fb594a","created_at":"2026-12-04T15:23:11Z"}]}
+  [Poll 8] GH Actions for 8fb594a: {"http":200,"accessible":true,"total_count":1,"runs":[{"id":47364237511,"name":"CI Test & Deploy Cloudflare Pages","status":"in_progress","conclusion":null,"event":"push","head_sha":"8fb594a","created_at":"2026-12-04T15:23:11Z"}]}
+  [Poll 9] GH Actions for 8fb594a: {"http":200,"accessible":true,"total_count":1,"runs":[{"id":47364237511,"name":"CI Test & Deploy Cloudflare Pages","status":"in_progress","conclusion":null,"event":"push","head_sha":"8fb594a","created_at":"2026-12-04T15:23:11Z"}]}
+  [Poll 10] GH Actions for 8fb594a: {"http":200,"accessible":true,"total_count":1,"runs":[{"id":47364237511,"name":"CI Test & Deploy Cloudflare Pages","status":"completed","conclusion":"success","event":"push","head_sha":"8fb594a","created_at":"2026-12-04T15:23:11Z"}]}
+BEFORE_SCAMER_COMMIT_MALL_LIVE={"shopBefore":{"http":200,"xBuildId":"8fb594a","bodyBuildId":"8fb594a","d1Ok":true,"cfRay":"a64bd34d6ff2dd5b-HKG"},"adminBefore":{"http":200,"xBuildId":"8fb594a","bodyBuildId":"8fb594a","d1Ok":true,"cfRay":"a64bd3551f05a0c5-HKG"}}
+BEFORE_SCAMER_COMMIT_DEPLOY_LIST_SHOP=
+  │ cdcae283-75ba-44f0-ab3e-c78eec532268 │ Production  │ main   │ 8fb594a │ https://cdcae283.universal-mall-shop.pages.dev │ 50 seconds ago │ https://dash.cloudflare.com/9e6387498b4b3426ea4bd7656ff5142d/pages/view/universal-mall-shop/cdcae283-75ba-44f0-ab3e-c78eec532268 │
+  │ 901dffbd-276e-4f0c-88c0-ecacbc9a4feb │ Production  │ main   │ 8fb594a │ https://901dffbd.universal-mall-shop.pages.dev │ 5 minutes ago  │ https://dash.cloudflare.com/9e6387498b4b3426ea4bd7656ff5142d/pages/view/universal-mall-shop/901dffbd-276e-4f0c-88c0-ecacbc9a4feb │
+  │ 947e8881-2500-4d06-a8d1-f1256085febb │ Production  │ main   │ a68f947 │ https://947e8881.universal-mall-shop.pages.dev │ 54 minutes ago │ https://dash.cloudflare.com/9e6387498b4b3426ea4bd7656ff5142d/pages/view/universal-mall-shop/947e8881-2500-4d06-a8d1-f1256085febb │
+BEFORE_SCAMER_COMMIT_DEPLOY_LIST_ADMIN=
+  │ 77ff2ce6-9eee-4f22-902a-f4d9093dd98c │ Production  │ main   │ 8fb594a │ https://77ff2ce6.admin-universal-mall.pages.dev │ 38 seconds ago │ https://dash.cloudflare.com/9e6387498b4b3426ea4bd7656ff5142d/pages/view/admin-universal-mall/77ff2ce6-9eee-4f22-902a-f4d9093dd98c │
+  │ 864bab5d-dba5-4173-9be1-d839cc9a6241 │ Production  │ main   │ 8fb594a │ https://864bab5d.admin-universal-mall.pages.dev │ 4 minutes ago  │ https://dash.cloudflare.com/9e6387498b4b3426ea4bd7656ff5142d/pages/view/admin-universal-mall/864bab5d-dba5-4173-9be1-d839cc9a6241 │
+  │ 4ada8911-e539-4152-8f59-e1785aa4f996 │ Production  │ main   │ a68f947 │ https://4ada8911.admin-universal-mall.pages.dev │ 53 minutes ago │ https://dash.cloudflare.com/9e6387498b4b3426ea4bd7656ff5142d/pages/view/admin-universal-mall/4ada8911-e539-4152-8f59-e1785aa4f996 │
+CREATED_SCAMER_ONLY_COMMIT=c1f977dab8d1be6928a4ee5ef8b895f268d05bbf (short=c1f977d)
+PUSHED_SCAMER_ONLY_COMMIT_AT_UTC=2026-12-04T15:25:53.581Z
+[STEP 4] Waiting 65 seconds to verify zero Mall CI/Pages redeploy trigger...
+AFTER_65S_GH_ACTIONS_FOR_SCAMER_SHA={"http":200,"accessible":true,"total_count":0,"runs":[]}
+AFTER_65S_MALL_LIVE={"shopAfter":{"http":200,"xBuildId":"8fb594a","bodyBuildId":"8fb594a","d1Ok":true,"cfRay":"a64bd525eb22dd5b-HKG"},"adminAfter":{"http":200,"xBuildId":"8fb594a","bodyBuildId":"8fb594a","d1Ok":true,"cfRay":"a64bd52c39e604dc-HKG"}}
+AFTER_65S_DEPLOY_LIST_SHOP=
+  │ cdcae283-75ba-44f0-ab3e-c78eec532268 │ Production  │ main   │ 8fb594a │ https://cdcae283.universal-mall-shop.pages.dev │ 2 minutes ago  │ https://dash.cloudflare.com/9e6387498b4b3426ea4bd7656ff5142d/pages/view/universal-mall-shop/cdcae283-75ba-44f0-ab3e-c78eec532268 │
+  │ 901dffbd-276e-4f0c-88c0-ecacbc9a4feb │ Production  │ main   │ 8fb594a │ https://901dffbd.universal-mall-shop.pages.dev │ 6 minutes ago  │ https://dash.cloudflare.com/9e6387498b4b3426ea4bd7656ff5142d/pages/view/universal-mall-shop/901dffbd-276e-4f0c-88c0-ecacbc9a4feb │
+  │ 947e8881-2500-4d06-a8d1-f1256085febb │ Production  │ main   │ a68f947 │ https://947e8881.universal-mall-shop.pages.dev │ 55 minutes ago │ https://dash.cloudflare.com/9e6387498b4b3426ea4bd7656ff5142d/pages/view/universal-mall-shop/947e8881-2500-4d06-a8d1-f1256085febb │
+AFTER_65S_DEPLOY_LIST_ADMIN=
+  │ 77ff2ce6-9eee-4f22-902a-f4d9093dd98c │ Production  │ main   │ 8fb594a │ https://77ff2ce6.admin-universal-mall.pages.dev │ 1 minute ago   │ https://dash.cloudflare.com/9e6387498b4b3426ea4bd7656ff5142d/pages/view/admin-universal-mall/77ff2ce6-9eee-4f22-902a-f4d9093dd98c │
+  │ 864bab5d-dba5-4173-9be1-d839cc9a6241 │ Production  │ main   │ 8fb594a │ https://864bab5d.admin-universal-mall.pages.dev │ 6 minutes ago  │ https://dash.cloudflare.com/9e6387498b4b3426ea4bd7656ff5142d/pages/view/admin-universal-mall/864bab5d-dba5-4173-9be1-d839cc9a6241 │
+  │ 4ada8911-e539-4152-8f59-e1785aa4f996 │ Production  │ main   │ a68f947 │ https://4ada8911.admin-universal-mall.pages.dev │ 55 minutes ago │ https://dash.cloudflare.com/9e6387498b4b3426ea4bd7656ff5142d/pages/view/admin-universal-mall/4ada8911-e539-4152-8f59-e1785aa4f996 │
+RESULT_A5_ISOLATION=PASSED mall_build_before=8fb594a scamer_commit=c1f977d mall_build_after=8fb594a
+[LIVE-A5-SCAMER-ISOLATION] Finished UTC=2026-12-04T15:27:08.101Z
