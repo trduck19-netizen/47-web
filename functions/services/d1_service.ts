@@ -13,6 +13,10 @@ import {
  */
 import canonicalBackupState from '../data/compact_canonical_state.json';
 import { buildOfficialBankAliasRows } from '../data/vietqr_banks_official';
+import {
+  MIGRATION_0073_ID,
+  buildMigration0073Statements,
+} from '../migrations/migration_0073_spec.mjs';
 
 export interface D1PurchaseParams {
   orderId: string;
@@ -1411,197 +1415,42 @@ export function resetSchemaUpgradesCacheForTest(): void {
   schemaUpgradesPromise = null;
 }
 
-export async function runMigration0073PurgeUnverifiedSepayAndOrphanCarts(db: D1Database): Promise<void> {
-  const disconnectedSepay = {
-    bankName: '',
-    accountNumber: '',
-    bankAccount: '',
-    accountHolder: '',
-    apiKey: '',
-    paymentPrefix: 'UM',
-    qrTemplate: 'compact2',
-    isActive: false,
-    isConnected: false,
-    hasApiKey: false,
-    webhookSecretSet: false,
-    autoConfirm: true,
-    minQrAmount: 2000,
-    qrOrderExpiryMinutes: 15,
-    autoCreditCoreRatio: 1,
-    webhookUrl: 'https://universal-mall-shop.pages.dev/api/webhooks/sepay',
-  };
+export async function runMigration0073PurgeUnverifiedSepayAndOrphanCarts(
+  db: D1Database
+): Promise<{ applied: boolean; statementsExecuted: number }> {
+  // 1. Idempotency check: skip completely if already stamped in schema_migrations
+  const existingMark = await db
+    .prepare('SELECT id FROM schema_migrations WHERE id = ? LIMIT 1')
+    .bind(MIGRATION_0073_ID)
+    .first<{ id: string }>();
 
-  const hasUnverifiedSepayMarker = (rawVal: unknown): boolean => {
-    if (!rawVal) return false;
-    const s = typeof rawVal === 'string' ? rawVal : JSON.stringify(rawVal);
-    return (
-      s.includes('10004681879') ||
-      s.toUpperCase().includes('SEPAY_KEY_MUSE_ACTIVE') ||
-      s.includes('0987654321') ||
-      s.includes('0900000001')
-    );
-  };
-
-  // (a) Clean system_settings SePay keys & master state if tainted by unverified/test credentials
-  const settingsRes = await db
-    .prepare(
-      "SELECT key, value FROM system_settings WHERE key IN ('wcg_admin_sepay_v4', 'wcg_admin_sepay_private_v1', 'wcg_sepay_config_v1', 'wcg_master_state_v4')"
-    )
-    .all<{ key: string; value: string }>()
-    .catch(() => ({ results: [] as { key: string; value: string }[] }));
-
-  const rowsMap = new Map<string, string>();
-  for (const r of settingsRes?.results || []) {
-    if (r?.key) rowsMap.set(String(r.key), String(r.value ?? ''));
+  if (existingMark?.id === MIGRATION_0073_ID) {
+    return { applied: false, statementsExecuted: 0 };
   }
 
-  const sepayTainted =
-    hasUnverifiedSepayMarker(rowsMap.get('wcg_admin_sepay_v4')) ||
-    hasUnverifiedSepayMarker(rowsMap.get('wcg_admin_sepay_private_v1')) ||
-    hasUnverifiedSepayMarker(rowsMap.get('wcg_sepay_config_v1'));
+  // 2. Discover existing tables so statements match the target DB schema cleanly
+  const tablesRes = await db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+    .all<{ name: string }>();
+  const tableSet = new Set<string>(
+    (tablesRes?.results || []).map((r) => String(r?.name || '')).filter(Boolean)
+  );
 
-  if (sepayTainted) {
-    await db
-      .prepare("DELETE FROM system_settings WHERE key IN ('wcg_admin_sepay_private_v1', 'wcg_sepay_config_v1')")
-      .run()
-      .catch(() => {});
-    const disconnectedJson = JSON.stringify(disconnectedSepay);
-    await db
-      .prepare(
-        "INSERT INTO system_settings (key, value, updated_at) VALUES ('wcg_admin_sepay_v4', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')"
-      )
-      .bind(disconnectedJson)
-      .run()
-      .catch(() => {});
-    invalidateSettingMemoryCache('wcg_admin_sepay_private_v1');
-    invalidateSettingMemoryCache('wcg_sepay_config_v1');
-    invalidateSettingMemoryCache('wcg_admin_sepay_v4');
-  }
+  // 3. Build single-source-of-truth SQL statements (ending with INSERT INTO schema_migrations)
+  const statements = buildMigration0073Statements(tableSet);
+  const preparedBatch = statements.map((sql) => db.prepare(sql));
 
-  const masterRaw = rowsMap.get('wcg_master_state_v4');
-  if (masterRaw && hasUnverifiedSepayMarker(masterRaw)) {
-    try {
-      const masterObj = JSON.parse(masterRaw);
-      if (masterObj && typeof masterObj === 'object' && hasUnverifiedSepayMarker(masterObj.sepay)) {
-        masterObj.sepay = { ...disconnectedSepay };
-        await db
-          .prepare(
-            "INSERT INTO system_settings (key, value, updated_at) VALUES ('wcg_master_state_v4', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')"
-          )
-          .bind(JSON.stringify(masterObj))
-          .run()
-          .catch(() => {});
-        invalidateSettingMemoryCache('wcg_master_state_v4');
-      }
-    } catch {}
-  }
+  // 4. Execute ALL mandatory writes + completion mark in ONE atomic D1 batch.
+  // ZERO error swallowing: if any statement fails, D1 rolls back the entire batch
+  // so `0073_purge_unverified_sepay_and_orphan_carts` is NOT marked as applied.
+  await db.batch(preparedBatch);
 
-  const staleTestTitleRe =
-    /muse e2e|test idempotency|test store api|test holiday badge|test momo|\[test\]|__test_verify__|đăng bởi ai app/i;
+  invalidateSettingMemoryCache('wcg_admin_sepay_private_v1');
+  invalidateSettingMemoryCache('wcg_sepay_config_v1');
+  invalidateSettingMemoryCache('wcg_admin_sepay_v4');
+  invalidateSettingMemoryCache('wcg_master_state_v4');
 
-  // Scrub deleted/test storeProducts from wcg_admin_store_products_v4 & wcg_master_state_v4
-  try {
-    const validIdsRes = await db
-      .prepare(
-        "SELECT id FROM store_products WHERE id != 'sp_test_1' UNION SELECT id FROM seller_products WHERE deleted_at IS NULL AND status = 'APPROVED'"
-      )
-      .all<{ id: string }>()
-      .catch(() => null);
-    if (validIdsRes && Array.isArray(validIdsRes.results)) {
-      const validIds = new Set(validIdsRes.results.map((r) => String(r.id || '')).filter(Boolean));
-      const storeSettingRow = await db
-        .prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_store_products_v4' LIMIT 1")
-        .first<{ value: string }>()
-        .catch(() => null);
-      if (storeSettingRow?.value) {
-        try {
-          const parsed = JSON.parse(storeSettingRow.value);
-          if (Array.isArray(parsed)) {
-            const cleaned = parsed.filter(
-              (item: any) =>
-                item &&
-                item.id &&
-                item.id !== 'sp_test_1' &&
-                validIds.has(String(item.id)) &&
-                !staleTestTitleRe.test(String(item.title || item.name || ''))
-            );
-            if (cleaned.length !== parsed.length) {
-              await db
-                .prepare(
-                  "INSERT INTO system_settings (key, value, updated_at) VALUES ('wcg_admin_store_products_v4', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')"
-                )
-                .bind(JSON.stringify(cleaned))
-                .run()
-                .catch(() => {});
-              invalidateSettingMemoryCache('wcg_admin_store_products_v4');
-            }
-          }
-        } catch {}
-      }
-
-      const latestMasterRow = await db
-        .prepare("SELECT value FROM system_settings WHERE key = 'wcg_master_state_v4' LIMIT 1")
-        .first<{ value: string }>()
-        .catch(() => null);
-      if (latestMasterRow?.value) {
-        try {
-          const mObj = JSON.parse(latestMasterRow.value);
-          if (mObj && typeof mObj === 'object' && Array.isArray(mObj.storeProducts)) {
-            const cleanedMp = mObj.storeProducts.filter(
-              (item: any) =>
-                item &&
-                item.id &&
-                item.id !== 'sp_test_1' &&
-                validIds.has(String(item.id)) &&
-                !staleTestTitleRe.test(String(item.title || item.name || ''))
-            );
-            if (cleanedMp.length !== mObj.storeProducts.length) {
-              mObj.storeProducts = cleanedMp;
-              await db
-                .prepare(
-                  "INSERT INTO system_settings (key, value, updated_at) VALUES ('wcg_master_state_v4', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')"
-                )
-                .bind(JSON.stringify(mObj))
-                .run()
-                .catch(() => {});
-              invalidateSettingMemoryCache('wcg_master_state_v4');
-            }
-          }
-        } catch {}
-      }
-    }
-  } catch {}
-
-  // (b) Delete orphan test rows from cart_items
-  await db
-    .prepare(
-      `DELETE FROM cart_items
-       WHERE user_id NOT IN (SELECT id FROM members)
-          OR (
-            product_id NOT IN (SELECT id FROM seller_products)
-            AND product_id NOT IN (SELECT id FROM store_products)
-          )`
-    )
-    .run()
-    .catch(() => {});
-
-  // (c) Delete orphan test rows from seller_product_media & seller_sepay_configs
-  await db
-    .prepare(
-      "DELETE FROM seller_product_media WHERE product_id IS NOT NULL AND product_id != '' AND product_id NOT IN (SELECT id FROM seller_products)"
-    )
-    .run()
-    .catch(() => {});
-
-  await db
-    .prepare('DELETE FROM seller_sepay_configs WHERE seller_id NOT IN (SELECT id FROM sellers)')
-    .run()
-    .catch(() => {});
-
-  await db
-    .prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0073_purge_unverified_sepay_and_orphan_carts');")
-    .run()
-    .catch(() => {});
+  return { applied: true, statementsExecuted: statements.length };
 }
 
 export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming> {

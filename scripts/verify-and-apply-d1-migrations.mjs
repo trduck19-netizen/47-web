@@ -9,9 +9,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import {
+  MIGRATION_0073_ID,
+  buildMigration0073Statements,
+} from '../functions/migrations/migration_0073_spec.mjs';
 
 const args = process.argv.slice(2);
 const isLocal = args.includes('--local');
+const isVerifyOnly = args.includes('--verify-only');
 const persistArg = args.find((a) => a.startsWith('--persist-to='));
 const logOutArg = args.find((a) => a.startsWith('--log='));
 const ROOT_DIR = process.cwd();
@@ -69,7 +74,10 @@ function main() {
       PRAGMA table_info(seller_vouchers);
       PRAGMA table_info(seller_orders);
       PRAGMA table_info(seller_parent_orders);
-      SELECT MAX(CASE WHEN id = '0065_digital_voucher_ecosystem_v1' THEN 1 ELSE 0 END) AS has_0065 FROM schema_migrations;
+      SELECT
+        MAX(CASE WHEN id = '0065_digital_voucher_ecosystem_v1' THEN 1 ELSE 0 END) AS has_0065,
+        MAX(CASE WHEN id = '${MIGRATION_0073_ID}' THEN 1 ELSE 0 END) AS has_0073
+      FROM schema_migrations;
       PRAGMA table_info(scam_identifier_reports);
       PRAGMA table_info(scam_sync_state);
       PRAGMA table_info(risk_admin_overrides);
@@ -90,6 +98,7 @@ function main() {
   const soCols = new Set((inspectRes[7]?.results || []).map((r) => String(r.name || '')));
   const spoCols = new Set((inspectRes[8]?.results || []).map((r) => String(r.name || '')));
   const alreadyHas0065 = Number(inspectRes[9]?.results?.[0]?.has_0065 || 0) === 1;
+  const alreadyHas0073 = Number(inspectRes[9]?.results?.[0]?.has_0073 || 0) === 1;
   const sirCols = new Set((inspectRes[10]?.results || []).map((r) => String(r.name || '')));
   const sssCols = new Set((inspectRes[11]?.results || []).map((r) => String(r.name || '')));
   const raoCols = new Set((inspectRes[12]?.results || []).map((r) => String(r.name || '')));
@@ -546,42 +555,26 @@ function main() {
     if (!sellerCols.has('suspended_from_status')) statementsToApply.push(sellerSuspensionSql.slice(0, initialAlterEnd));
     statementsToApply.push(sellerSuspensionSql.slice(initialAlterEnd));
 
-    // Migration 0073: Purge unverified platform SePay defaults & orphan test cart/media/seller_sepay rows
-    const emptySepayJson =
-      '{"bankName":"","accountNumber":"","bankAccount":"","accountHolder":"","apiKey":"","paymentPrefix":"UM","qrTemplate":"compact2","isActive":false,"isConnected":false,"hasApiKey":false,"webhookSecretSet":false,"autoConfirm":true,"minQrAmount":2000,"qrOrderExpiryMinutes":15,"autoCreditCoreRatio":1,"webhookUrl":"https://universal-mall-shop.pages.dev/api/webhooks/sepay"}';
-    if (tableSet.has('system_settings')) {
-      statementsToApply.push(
-        `DELETE FROM system_settings WHERE key IN ('wcg_admin_sepay_private_v1', 'wcg_sepay_config_v1') AND EXISTS (SELECT 1 FROM system_settings s2 WHERE s2.key IN ('wcg_admin_sepay_v4', 'wcg_admin_sepay_private_v1', 'wcg_sepay_config_v1') AND (s2.value LIKE '%10004681879%' OR UPPER(s2.value) LIKE '%SEPAY_KEY_MUSE_ACTIVE%' OR s2.value LIKE '%0987654321%' OR s2.value LIKE '%0900000001%'));`,
-        `UPDATE system_settings SET value = '${emptySepayJson}', updated_at = datetime('now') WHERE key = 'wcg_admin_sepay_v4' AND (value LIKE '%10004681879%' OR UPPER(value) LIKE '%SEPAY_KEY_MUSE_ACTIVE%' OR value LIKE '%0987654321%' OR value LIKE '%0900000001%');`,
-        `UPDATE system_settings SET value = json_set(value, '$.sepay', json('${emptySepayJson}')), updated_at = datetime('now') WHERE key = 'wcg_master_state_v4' AND json_valid(value) = 1 AND (COALESCE(json_extract(value, '$.sepay'), '') LIKE '%10004681879%' OR UPPER(COALESCE(json_extract(value, '$.sepay'), '')) LIKE '%SEPAY_KEY_MUSE_ACTIVE%');`
-      );
+    // Migration 0073 (A5): Single source of truth, one-time cleanup strictly gated by !alreadyHas0073
+    if (!alreadyHas0073) {
+      statementsToApply.push(...buildMigration0073Statements(tableSet));
     }
-    if (tableSet.has('cart_items') && tableSet.has('seller_products') && tableSet.has('store_products')) {
-      statementsToApply.push(
-        `DELETE FROM cart_items WHERE user_id NOT IN (SELECT id FROM members) OR (product_id NOT IN (SELECT id FROM seller_products) AND product_id NOT IN (SELECT id FROM store_products));`
-      );
-    }
-    if (tableSet.has('seller_product_media') && tableSet.has('seller_products')) {
-      statementsToApply.push(
-        `DELETE FROM seller_product_media WHERE product_id IS NOT NULL AND product_id != '' AND product_id NOT IN (SELECT id FROM seller_products);`
-      );
-    }
-    if (tableSet.has('seller_sepay_configs')) {
-      statementsToApply.push(
-        `DELETE FROM seller_sepay_configs WHERE seller_id NOT IN (SELECT id FROM sellers);`
-      );
-    }
-    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0073_purge_unverified_sepay_and_orphan_carts');`);
   }
 
-  // 2. Apply all missing DDL cleanly via temporary SQL file (immune to CLI quoting limits)
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-mig-apply-'));
-  try {
-    const sqlPath = path.join(tmpDir, 'apply_0065.sql');
-    fs.writeFileSync(sqlPath, `${statementsToApply.join('\n')}\n`, 'utf8');
-    executeD1Batch({ filePath: sqlPath });
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+  // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
+  if (!isVerifyOnly && statementsToApply.length > 0) {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-mig-apply-'));
+    try {
+      const sqlPath = path.join(tmpDir, 'apply_0065.sql');
+      fs.writeFileSync(sqlPath, `${statementsToApply.join('\n')}\n`, 'utf8');
+      executeD1Batch({ filePath: sqlPath });
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  } else {
+    log(
+      `INFO | Skipped apply step (verifyOnly=${isVerifyOnly}, statementsToApply=${statementsToApply.length}, alreadyHas0073=${alreadyHas0073})`
+    );
   }
 
   // 3. Verify post-migration state in a single D1 call

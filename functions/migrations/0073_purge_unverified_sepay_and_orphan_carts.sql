@@ -35,6 +35,8 @@ WHERE key = 'wcg_master_state_v4'
   AND (
     COALESCE(json_extract(value, '$.sepay'), '') LIKE '%10004681879%'
     OR UPPER(COALESCE(json_extract(value, '$.sepay'), '')) LIKE '%SEPAY_KEY_MUSE_ACTIVE%'
+    OR COALESCE(json_extract(value, '$.sepay'), '') LIKE '%0987654321%'
+    OR COALESCE(json_extract(value, '$.sepay'), '') LIKE '%0900000001%'
   );
 
 DELETE FROM cart_items

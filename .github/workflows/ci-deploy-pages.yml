@@ -81,14 +81,18 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - name: Validate Cloudflare Pages deployment secrets
+      - name: Validate Cloudflare Pages & D1 deployment secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID in GitHub Repository Secrets (Settings -> Secrets and variables -> Actions)."
             exit 1
+          fi
+          if [ -z "$CLOUDFLARE_D1_API_TOKEN" ]; then
+            echo "::warning::CLOUDFLARE_D1_API_TOKEN is not configured separately; falling back to CLOUDFLARE_API_TOKEN for D1 schema verification (requires Account -> D1 -> Edit permission)."
           fi
 
       - name: Checkout repository
@@ -102,6 +106,17 @@ jobs:
 
       - name: Install dependencies (pinned Wrangler CLI)
         run: npm ci --no-fund --no-audit
+
+      - name: Apply & Verify Shared D1 Schema (47webdanganh) BEFORE Pages uploads (A6)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN != '' && secrets.CLOUDFLARE_D1_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_MIGRATE_LOG_PATH: /tmp/d1_migration_verify.log
+        run: |
+          set -euo pipefail
+          echo "=== Step: D1 Migrate & Verify Gate (47webdanganh) ==="
+          npm run d1:migrate-verify
+          echo "PASS: Shared D1 schema verified before any Pages upload."
 
       - name: Download verified dist artifact
         uses: actions/download-artifact@v4
@@ -131,7 +146,7 @@ jobs:
             --commit-hash="${{ github.sha }}" \
             --commit-dirty=false
 
-      - name: Verify live X-Build-Id on both Pages sites
+      - name: Verify live X-Build-Id, HTML Security Headers & Read-Only APIs on both Pages sites
         env:
           EXPECTED_BUILD_ID: ${{ needs.test-and-build.outputs.build_id }}
         run: |
@@ -161,6 +176,44 @@ jobs:
             fi
           }
 
+          verify_html_headers() {
+            local url="$1"
+            local mode="$2"
+            local hdrs
+            hdrs=$(curl -fsSL -D - -o /dev/null --max-time 15 --connect-timeout 5 "$url" | tr -d '\r')
+            local csp_cnt xfo hsts coop
+            csp_cnt=$(printf '%s\n' "$hdrs" | awk 'tolower($1) == "content-security-policy:" { c++ } END { print c+0 }')
+            xfo=$(printf '%s\n' "$hdrs" | awk 'tolower($1) == "x-frame-options:" { v=$2 } END { print v }')
+            hsts=$(printf '%s\n' "$hdrs" | awk 'tolower($1) == "strict-transport-security:" { $1=""; sub(/^ /,""); v=$0 } END { print v }')
+            coop=$(printf '%s\n' "$hdrs" | awk 'tolower($1) == "cross-origin-opener-policy:" { v=$2 } END { print v }')
+            echo "[HTML Headers] ${url} | mode=${mode} | csp_cnt=${csp_cnt} | xfo=${xfo:-<none>} | hsts=${hsts:-<none>} | coop=${coop:-<none>}"
+            if [ "$csp_cnt" -ne 1 ]; then
+              echo "::error::Expected exactly 1 Content-Security-Policy header on ${url}, got ${csp_cnt}"
+              exit 1
+            fi
+            if [ "$mode" = "standard" ]; then
+              if [ "$xfo" != "DENY" ] || [ -z "$hsts" ] || [ -z "$coop" ]; then
+                echo "::error::Missing required standard HTML security headers on ${url}"
+                exit 1
+              fi
+            elif [ "$mode" = "bridge" ]; then
+              if [ -n "$xfo" ]; then
+                echo "::error::/sync-bridge must not emit X-Frame-Options (got ${xfo})"
+                exit 1
+              fi
+            fi
+          }
+
           verify_site "https://universal-mall-shop.pages.dev"
           verify_site "https://admin-universal-mall.pages.dev"
-          echo "PASS: X-Build-Id=${EXPECTED_BUILD_ID} verified on universal-mall-shop.pages.dev and admin-universal-mall.pages.dev."
+
+          verify_html_headers "https://universal-mall-shop.pages.dev/" "standard"
+          verify_html_headers "https://universal-mall-shop.pages.dev/en/" "standard"
+          verify_html_headers "https://admin-universal-mall.pages.dev/admin" "standard"
+          verify_html_headers "https://universal-mall-shop.pages.dev/sync-bridge" "bridge"
+
+          # Read-only API check: /api/news?status=DRAFT must never return DRAFT articles to public
+          draft_check=$(curl -fsSL --max-time 15 --connect-timeout 5 "https://universal-mall-shop.pages.dev/api/news?status=DRAFT&nocache=1")
+          node -e "const j=JSON.parse(process.argv[1]); const drafts=(j.articles||[]).filter(a=>a.status!=='PUBLISHED'); console.log('[News Read-Only Check] total=', j.total, 'non_published=', drafts.length); if(!j.success || drafts.length>0) process.exit(1);" "$draft_check"
+
+          echo "PASS: X-Build-Id=${EXPECTED_BUILD_ID}, HTML security headers, and read-only API checks verified on both domains."
