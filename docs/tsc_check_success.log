@@ -202,21 +202,24 @@ functions/api/api-keys/[id].ts(114,20): error TS2339: Property 'user' does not e
 functions/api/api-keys/index.ts(7,3): error TS6133: 'parseScopes' is declared but its value is never read.
 functions/api/api-keys/set-permissions.ts(85,30): error TS2304: Cannot find name 'computeSha256'.
 functions/api/auth/login.ts(296,11): error TS6133: 'isMemberAdmin' is declared but its value is never read.
-functions/api/auth/me.ts(135,9): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any> | { results: never[]; }'.
-  Type '{ results: any[]; }' is not assignable to type '{ results: never[]; }'.
-    Types of property 'results' are incompatible.
-      Type 'any[]' is not assignable to type 'never[]'.
-        Type 'any' is not assignable to type 'never'.
-functions/api/auth/me.ts(145,9): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any> | { results: never[]; }'.
-  Type '{ results: any[]; }' is not assignable to type '{ results: never[]; }'.
-    Types of property 'results' are incompatible.
-      Type 'any[]' is not assignable to type 'never[]'.
-        Type 'any' is not assignable to type 'never'.
-functions/api/auth/me.ts(166,9): error TS2345: Argument of type '{ results: any[]; }' is not assignable to parameter of type 'D1Result<any> | { results: never[]; }'.
-  Type '{ results: any[]; }' is not assignable to type '{ results: never[]; }'.
-    Types of property 'results' are incompatible.
-      Type 'any[]' is not assignable to type 'never[]'.
-        Type 'any' is not assignable to type 'never'.
+functions/api/auth/me.ts(129,9): error TS2345: Argument of type 'Promise<D1Result<any> | { results: any[]; }>' is not assignable to parameter of type 'Promise<{ results: any[]; }>'.
+  Type 'D1Result<any> | { results: any[]; }' is not assignable to type '{ results: any[]; }'.
+    Type 'D1Result<any>' is not assignable to type '{ results: any[]; }'.
+      Types of property 'results' are incompatible.
+        Type 'any[] | undefined' is not assignable to type 'any[]'.
+          Type 'undefined' is not assignable to type 'any[]'.
+functions/api/auth/me.ts(139,9): error TS2345: Argument of type 'Promise<D1Result<any> | { results: any[]; }>' is not assignable to parameter of type 'Promise<{ results: any[]; }>'.
+  Type 'D1Result<any> | { results: any[]; }' is not assignable to type '{ results: any[]; }'.
+    Type 'D1Result<any>' is not assignable to type '{ results: any[]; }'.
+      Types of property 'results' are incompatible.
+        Type 'any[] | undefined' is not assignable to type 'any[]'.
+          Type 'undefined' is not assignable to type 'any[]'.
+functions/api/auth/me.ts(149,9): error TS2345: Argument of type 'Promise<D1Result<any> | { results: any[]; }>' is not assignable to parameter of type 'Promise<{ results: any[]; }>'.
+  Type 'D1Result<any> | { results: any[]; }' is not assignable to type '{ results: any[]; }'.
+    Type 'D1Result<any>' is not assignable to type '{ results: any[]; }'.
+      Types of property 'results' are incompatible.
+        Type 'any[] | undefined' is not assignable to type 'any[]'.
+          Type 'undefined' is not assignable to type 'any[]'.
 functions/api/auth/register.ts(3,47): error TS6133: 'computeHash' is declared but its value is never read.
 functions/api/auth/reset-password.ts(2,39): error TS6133: 'computeHash' is declared but its value is never read.
 functions/api/crawler/ingest-codes.ts(1877,13): error TS6133: 'gameStatus' is declared but its value is never read.
@@ -1068,9 +1071,6 @@ src/components/mall/UniversalMallView.tsx(2246,71): error TS2339: Property 'revi
 src/components/mall/UniversalMallView.tsx(2249,74): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
 src/components/mall/UniversalMallView.tsx(2420,32): error TS2339: Property 'category' does not exist on type 'NewsArticle'.
 src/components/mall/UniversalMallView.tsx(2567,59): error TS2339: Property 'name' does not exist on type 'UserProfile'.
-src/components/mall/UniversalMallView.tsx(2695,29): error TS2304: Cannot find name 'normalizeVietnamese'.
-src/components/mall/UniversalMallView.tsx(2698,33): error TS2304: Cannot find name 'normalizeVietnamese'.
-src/components/mall/UniversalMallView.tsx(2708,32): error TS2304: Cannot find name 'normalizeVietnamese'.
 src/components/mall/UniversalMallView.tsx(3010,46): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "LAUNCHED" | "CANCELLED"' and '"RELEASED"' have no overlap.
 src/components/mall/UniversalMallView.tsx(3010,145): error TS2769: No overload matches this call.
   Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.

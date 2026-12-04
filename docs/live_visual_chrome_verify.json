@@ -1,0 +1,66 @@
+{
+  "timestamp": "2026-12-04T11:02:06.581Z",
+  "viewport": "1366x768",
+  "checks": {
+    "shop_vi": {
+      "url": "https://universal-mall-shop.pages.dev/",
+      "htmlLang": "vi",
+      "scrollW": 1356,
+      "innerW": 1366,
+      "overflowPx": 0,
+      "searchClickable": true,
+      "blockingModalCount": 0,
+      "visibleImages": 7,
+      "brokenImgs": [],
+      "leakedTestTerms": [],
+      "suggestionTexts": [
+        "Shadow Fight 4: Arena-VT…",
+        "Hiệp Khách Hành",
+        "Tất Cả (2 gói)"
+      ],
+      "b2_chip_click": {
+        "clicked": "Shadow Fight 4: Arena-VT…",
+        "hasZeroState": false,
+        "cardsVisible": 7
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedHttp": [],
+      "screenshot": {
+        "file": "01_shop_vi_home.webp",
+        "kb": 67.86
+      }
+    },
+    "shop_en": {
+      "url": "https://universal-mall-shop.pages.dev/en/",
+      "htmlLang": "en",
+      "title": "Pine Universal Mall - Official Multi-Industry E-Commerce Marketplace",
+      "scrollW": 1356,
+      "innerW": 1366,
+      "overflowPx": 0,
+      "visibleImages": 7,
+      "brokenImgs": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedHttp": [],
+      "screenshot": {
+        "file": "03_shop_en_home.webp",
+        "kb": 63.22
+      }
+    },
+    "admin_portal": {
+      "htmlLang": "vi",
+      "url": "https://admin-universal-mall.pages.dev/admin#/dashboard",
+      "scrollW": 1356,
+      "innerW": 1366,
+      "overflowPx": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedHttp": [],
+      "screenshot": {
+        "file": "04_admin_portal_clean.webp",
+        "kb": 21.02
+      }
+    }
+  }
+}

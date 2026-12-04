@@ -10,6 +10,14 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-375: Bão `500`/`404`/`401` Trên Edge (`cache_service.ts`, `adminDataService.init()`), Lỗi React #310 Đặt Hook Sau `return null` & Bẫy SWR Bỏ Qua Revalidate Rủi Ro (04/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 537)**:
+  1. *Không gọi `caches.default.delete` bằng URL tổng hợp `/__edge_cache_v/...` hoặc gửi `CDN-Cache-Control: no-store` qua Cache API*: Trên Cloudflare Edge, các URL synthetic kèm `no-store` hoặc xóa chéo tên miền gây ra hàng loạt lỗi `500`/`404` trên log analytics. Chỉ lưu cache có `Cache-Control: public, max-age=...` hợp lệ và invalidation bằng epoch key thay vì gọi xóa danh sách URL chéo domain.
+  2. *Cấm gọi `fetchFromCloudflareKV()` (`/api/sync`) ngay trong `adminDataService.init()` trước khi đăng nhập*: Việc gọi fetch lúc import module khiến trang Login Admin bắn bão `401` kèm `Authorization: Bearer ` rỗng tới nhiều domain. Luôn chặn bằng `hasActiveAdminCredentials()` và gom duy nhất endpoint cục bộ `/api/sync`.
+  3. *Quy tắc Hooks React (`FloatingAnnouncement.tsx`) — Tuyệt đối không đặt `useEffect` phía dưới `if (!isVisible) return null;`*: Khi `isVisible` đổi từ `false` sang `true` sau bộ hẹn giờ, số lượng hook thay đổi giữa 2 lần render sẽ kích hoạt **React Error #310** làm sập ErrorBoundary toàn trang. Mọi `useEffect` phải đặt trước nhánh `return` sớm.
+  4. *`useShopRiskCheck.ts` bắt buộc dùng SWR có tái xác thực thật (True Stale-While-Revalidate)*: Không dùng cache hit trả về sớm (`return`) mà bỏ qua request mạng, vì nếu gian hàng vừa chuyển trạng thái `CAUTION -> HIGH -> BLOCKED` hoặc API gặp lỗi `503` thì UI phải bắt được và kích hoạt fail-closed `ShopRiskRetry` thay vì giữ trạng thái cũ.
+  5. *Phân quyền OAuth vs `CLOUDFLARE_API_TOKEN` cho Cloudflare Queues & Pages*: Token CI trong môi trường cục bộ chỉ có quyền `queues:write` + `workers:write` (dùng cho `wrangler queues create` và `wrangler deploy -c wrangler.queue.toml`), trong khi Wrangler OAuth (gỡ tạm biến `CLOUDFLARE_API_TOKEN`) giữ quyền `d1:write` + `pages:write` cho D1 & `npm run deploy:all`.
+
 ### ISSUE-374: Scamer Full Crawl & AI OpenAPI — Bẫy Khung Sidebar `"Người tố cáo"` Trên `admin.vn`, Thứ Tự Route `/api/v1/openapi.json` Trước Cổng Bearer Auth & Điều Hướng Thẻ Che Sao `***` Trên Trang Chủ (04/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 536)**:
   1. *Cắt bỏ khung `scammer-information_sidebar` (`Người tố cáo`) trước khi bóc tách HTML `admin.vn`*: Trên trang chi tiết `admin.vn/scams/*.html`, khung sidebar bên phải của người gửi đơn cũng dùng thẻ `.information-item_title` với nhãn `Họ và tên:` và `Zalo liên hệ:`. Nếu không cắt `html.split(/scammer-information_sidebar|>\s*Người tố cáo\s*</i)[0]` trước khi quét, khi trường `Chủ TK:` của kẻ lừa đảo để trống thì bộ phân tích sẽ đọc nhầm tên/Zalo của người tố cáo.
