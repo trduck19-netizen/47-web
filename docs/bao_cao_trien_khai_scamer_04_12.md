@@ -48,7 +48,7 @@ Triển khai mới hoàn toàn hệ thống độc lập **Scamer** đặt trong
 | **Build & Lean Guard (`apps/scamer`)** | [`docs/scamer_build.log`](scamer_build.log) | `ScamerAdminApp 14.96 kB`, `dist/_worker.js 0.17 MB (176.6 kb)`, `dist/ 0.71 MB` (`PASSED`) |
 | **Hồi Quy Lean Guard Sàn Chính** | [`docs/root_lean_regression_after_scamer.log`](root_lean_regression_after_scamer.log) | `9/9 PASS`, `0` warnings, `0` bytes thêm vào `universal-mall-shop` |
 | **Kiểm Chứng Trực Quan Trình Duyệt (`1366×768`)** | [`docs/visual_evidence/scamer_launch_04_12/visual_check_summary.log`](visual_evidence/scamer_launch_04_12/visual_check_summary.log) + 11 ảnh WebP (`28.73–46.37 KB`) | Public (7 tuyến VI/EN) & Admin (10/10 module sidebar mở rộng VI + EN): `overflowPx=0`, `tableOverflowCount=0`, `brokenImages=0`, `consoleErrors=0` |
-| **Dọn Sạch Dữ Liệu Thử (Rule 7)** | Đối soát D1 live `scamer-db` | `test_reports=0`, `test_ids=0`, `test_gdv=0`, `test_admins=0` (giữ `8` hồ sơ thật đồng bộ từ `admin.vn`) |
+| **Đối Soát Live Production & Dọn Sạch Rule 7** | [`docs/scamer_live_verify.log`](scamer_live_verify.log) | `scamer.pages.dev` & `admin-scamer.pages.dev` đều trả `HTTP 200`, `X-Build-Id: 887960e`, `pepper_fingerprint: e2558c30` (khớp `scamer-sync-worker`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `has_test_verify_reports: false`, `has_test_verify_gdv: false`, `has_reporter_contact_leak: false` (`8` hồ sơ thật / `16` định danh sạch từ `admin.vn`) |
 
 ### Phạm Vi Chưa Kiểm Chứng Môi Trường Bên Thứ Ba (Minh Bạch Theo Quy Tắc)
 - **Bot Telegram live & Turnstile live**: Đã kiểm chứng toàn bộ logic Webhook secret, `/check`, `/gdv` qua unit test (`Suite 5: 8/8 PASS`) và cấu trúc Fail-Closed; chưa kết nối token Bot Telegram thật (`telegram_configured: false`) do chưa có `TELEGRAM_BOT_TOKEN` và `TURNSTILE_SECRET_KEY` riêng cho `scamer` (chủ sở hữu chỉ cần gắn secret qua Cloudflare Dashboard là hoạt động ngay).
@@ -58,9 +58,9 @@ Triển khai mới hoàn toàn hệ thống độc lập **Scamer** đặt trong
 
 ## 4. Thông Tin Phát Hành, Commit & Cách Khôi Phục
 
-- **Commit phát hành mã nguồn**: `PENDING_FINAL_COMMIT_SHA` *(cập nhật ngay sau khi commit & deploy khớp `X-Build-Id`)*
-- **Live `X-Build-Id` đối soát**: `PENDING_LIVE_VERIFY`
+- **Commit phát hành mã nguồn**: `887960e` (`887960ee261341300d2e378ad1c12fe9659eea1a`)
+- **Live `X-Build-Id` đối soát**: `887960e` (`build_time: 2026-12-04T06:14:20.421Z`, khớp 100% trên cả `scamer.pages.dev/api/health` và `admin-scamer.pages.dev/api/health`; bản deploy preview: `https://7206ca01.scamer.pages.dev`, `https://57388c94.admin-scamer.pages.dev`; `scamer-sync-worker` Version ID: `bbf6838e-79be-4e8e-8d6f-586eba70c826`)
 - **Tệp thông tin đăng nhập quản trị cục bộ (gitignored)**: `.scamer_admin_credentials.secret` trên máy chủ phát triển (không lưu trong Git theo Rule 10).
 - **Cách khôi phục (Rollback)**:
-  - Hoàn tác mã nguồn an toàn: `git revert <commit-sha>` và triển khai lại.
+  - Hoàn tác mã nguồn an toàn: `git revert 887960e` và triển khai lại.
   - Hệ thống `scamer` nằm tách biệt hoàn toàn trong `apps/scamer/` và D1 `scamer-db`, không ảnh hưởng tới `universal-mall-shop` hay `47webdanganh`.

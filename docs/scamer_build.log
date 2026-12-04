@@ -31,9 +31,9 @@ computing gzip size...
 [2mdist/[22m[36massets/jsqr-vendor-CUefSD8e.js             [39m[1m[2m130.64 kB[22m[1m[22m[2m │ gzip: 47.44 kB[22m
 [2mdist/[22m[36massets/index-WOGM8tJE.js                   [39m[1m[2m141.59 kB[22m[1m[22m[2m │ gzip: 36.78 kB[22m
 [2mdist/[22m[36massets/react-vendor-CAFUplbN.js            [39m[1m[2m141.96 kB[22m[1m[22m[2m │ gzip: 45.49 kB[22m
-[32m✓ built in 8.17s[39m
+[32m✓ built in 3.18s[39m
 ⚡ 2. Compiling Cloudflare Pages Edge Worker bundle (dist/_worker.js)...
-   🏷️ Injected Build ID: 261522a (2026-12-04T06:10:54.887Z)
+   🏷️ Injected Build ID: 887960e (2026-12-04T06:14:20.421Z)
 
   dist\_worker.js  176.6kb
 
