@@ -1,0 +1,296 @@
+2026-12-04T04:25:37.7215988Z Current runner version: '2.338.2'
+2026-12-04T04:25:37.7233879Z ##[group]Runner Image Provisioner
+2026-12-04T04:25:37.7234494Z Hosted Compute Agent
+2026-12-04T04:25:37.7234852Z Version: 20261111.635
+2026-12-04T04:25:37.7235327Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-04T04:25:37.7235779Z Build Date: 2026-11-11T01:49:01Z
+2026-12-04T04:25:37.7236172Z Worker ID: {37f078fa-522d-4c90-9030-5b3b35f02673}
+2026-12-04T04:25:37.7236629Z Region: centralus
+2026-12-04T04:25:37.7237020Z Cloud: Azure
+2026-12-04T04:25:37.7237695Z ##[endgroup]
+2026-12-04T04:25:37.7238662Z ##[group]Operating System
+2026-12-04T04:25:37.7239021Z Ubuntu
+2026-12-04T04:25:37.7239390Z 26.04.1
+2026-12-04T04:25:37.7239761Z LTS
+2026-12-04T04:25:37.7240100Z ##[endgroup]
+2026-12-04T04:25:37.7240581Z ##[group]Runner Image
+2026-12-04T04:25:37.7240941Z Image: ubuntu-26.04
+2026-12-04T04:25:37.7241447Z Version: 20261122.9.1
+2026-12-04T04:25:37.7242247Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261122.9/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-04T04:25:37.7243101Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261122.9
+2026-12-04T04:25:37.7243681Z ##[endgroup]
+2026-12-04T04:25:37.7244393Z ##[group]GITHUB_TOKEN Permissions
+2026-12-04T04:25:37.7245814Z Contents: read
+2026-12-04T04:25:37.7246199Z Metadata: read
+2026-12-04T04:25:37.7246525Z ##[endgroup]
+2026-12-04T04:25:37.7247901Z Secret source: Actions
+2026-12-04T04:25:37.7248478Z Cache mode: write
+2026-12-04T04:25:37.7248955Z Prepare workflow directory
+2026-12-04T04:25:37.7511477Z Prepare all required actions
+2026-12-04T04:25:37.7575492Z Getting action download info
+2026-12-04T04:25:38.0350293Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-04T04:25:38.1382000Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-04T04:25:38.3192780Z Download action repository 'actions/download-artifact@v4' (SHA:d3f86a106a0bac45b974a628896c90dbdf5c8093)
+2026-12-04T04:25:38.7176861Z Complete job name: Deploy Cloudflare Pages & Verify X-Build-Id
+2026-12-04T04:25:38.7656037Z ##[group]Run if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+2026-12-04T04:25:38.7656673Z [36;1mif [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then[0m
+2026-12-04T04:25:38.7657437Z [36;1m  echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID in GitHub Repository Secrets (Settings -> Secrets and variables -> Actions)."[0m
+2026-12-04T04:25:38.7658085Z [36;1m  exit 1[0m
+2026-12-04T04:25:38.7658331Z [36;1mfi[0m
+2026-12-04T04:25:38.7687522Z shell: /usr/bin/bash -e {0}
+2026-12-04T04:25:38.7687920Z env:
+2026-12-04T04:25:38.7688166Z   WRANGLER_SEND_METRICS: false
+2026-12-04T04:25:38.7688708Z   CLOUDFLARE_API_TOKEN: ***
+2026-12-04T04:25:38.7689055Z   CLOUDFLARE_ACCOUNT_ID: ***
+2026-12-04T04:25:38.7689333Z ##[endgroup]
+2026-12-04T04:25:38.7908813Z ##[group]Run actions/checkout@v4
+2026-12-04T04:25:38.7909153Z with:
+2026-12-04T04:25:38.7909448Z   repository: trduck19-netizen/47-web
+2026-12-04T04:25:38.7911870Z   token: ***
+2026-12-04T04:25:38.7912121Z   ssh-strict: true
+2026-12-04T04:25:38.7912382Z   ssh-user: git
+2026-12-04T04:25:38.7912646Z   persist-credentials: true
+2026-12-04T04:25:38.7912949Z   clean: true
+2026-12-04T04:25:38.7913212Z   sparse-checkout-cone-mode: true
+2026-12-04T04:25:38.7913509Z   fetch-depth: 1
+2026-12-04T04:25:38.7913761Z   fetch-tags: false
+2026-12-04T04:25:38.7914028Z   show-progress: true
+2026-12-04T04:25:38.7914288Z   lfs: false
+2026-12-04T04:25:38.7914533Z   submodules: false
+2026-12-04T04:25:38.7914792Z   set-safe-directory: true
+2026-12-04T04:25:38.7915089Z   allow-unsafe-pr-checkout: false
+2026-12-04T04:25:38.7915378Z env:
+2026-12-04T04:25:38.7915624Z   WRANGLER_SEND_METRICS: false
+2026-12-04T04:25:38.7915909Z ##[endgroup]
+2026-12-04T04:25:39.0151094Z Syncing repository: trduck19-netizen/47-web
+2026-12-04T04:25:39.0152704Z ##[group]Getting Git version info
+2026-12-04T04:25:39.0153091Z Working directory is '/home/runner/work/47-web/47-web'
+2026-12-04T04:25:39.0154237Z [command]/usr/bin/git version
+2026-12-04T04:25:39.0179880Z git version 2.56.1
+2026-12-04T04:25:39.0191987Z ##[endgroup]
+2026-12-04T04:25:39.0201600Z Temporarily overriding HOME='/home/runner/work/_temp/4592358a-7f51-4806-953e-19f9d8a9eb86' before making global git config changes
+2026-12-04T04:25:39.0203040Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-04T04:25:39.0205462Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/47-web/47-web
+2026-12-04T04:25:39.0272312Z Deleting the contents of '/home/runner/work/47-web/47-web'
+2026-12-04T04:25:39.0275039Z ##[group]Initializing the repository
+2026-12-04T04:25:39.0278514Z [command]/usr/bin/git init /home/runner/work/47-web/47-web
+2026-12-04T04:25:39.0367959Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-04T04:25:39.0368868Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-04T04:25:39.0369686Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-04T04:25:39.0370323Z hint: call:
+2026-12-04T04:25:39.0370788Z hint:
+2026-12-04T04:25:39.0371229Z hint: 	git config --global init.defaultBranch <name>
+2026-12-04T04:25:39.0371737Z hint:
+2026-12-04T04:25:39.0372226Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-04T04:25:39.0373016Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-04T04:25:39.0373684Z hint:
+2026-12-04T04:25:39.0374053Z hint: 	git branch -m <name>
+2026-12-04T04:25:39.0374473Z hint:
+2026-12-04T04:25:39.0375001Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-04T04:25:39.0386753Z Initialized empty Git repository in /home/runner/work/47-web/47-web/.git/
+2026-12-04T04:25:39.0402626Z [command]/usr/bin/git remote add origin https://github.com/trduck19-netizen/47-web
+2026-12-04T04:25:39.0463819Z ##[endgroup]
+2026-12-04T04:25:39.0464608Z ##[group]Disabling automatic garbage collection
+2026-12-04T04:25:39.0465234Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-04T04:25:39.0506700Z ##[endgroup]
+2026-12-04T04:25:39.0507401Z ##[group]Setting up auth
+2026-12-04T04:25:39.0512796Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-04T04:25:39.0559311Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-04T04:25:39.0985049Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-04T04:25:39.1017195Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-04T04:25:39.1253521Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-04T04:25:39.1285568Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-04T04:25:39.1509679Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-04T04:25:39.1543832Z ##[endgroup]
+2026-12-04T04:25:39.1544315Z ##[group]Fetching the repository
+2026-12-04T04:25:39.1549807Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +466affa2861bab14064aaf7531a3659d1d88d8a4:refs/remotes/origin/main
+2026-12-04T04:25:42.1128994Z From https://github.com/trduck19-netizen/47-web
+2026-12-04T04:25:42.1130757Z  * [new ref]         466affa2861bab14064aaf7531a3659d1d88d8a4 -> origin/main
+2026-12-04T04:25:42.1134349Z ##[endgroup]
+2026-12-04T04:25:42.1135510Z ##[group]Determining the checkout info
+2026-12-04T04:25:42.1136695Z ##[endgroup]
+2026-12-04T04:25:42.1137890Z [command]/usr/bin/git sparse-checkout disable
+2026-12-04T04:25:42.1185838Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-04T04:25:42.1213144Z ##[group]Checking out the ref
+2026-12-04T04:25:42.1216181Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-04T04:25:42.3633531Z Switched to a new branch 'main'
+2026-12-04T04:25:42.3636080Z branch 'main' set up to track 'origin/main'.
+2026-12-04T04:25:42.3669316Z ##[endgroup]
+2026-12-04T04:25:42.3713190Z [command]/usr/bin/git log -1 --format=%H
+2026-12-04T04:25:42.3733486Z 466affa2861bab14064aaf7531a3659d1d88d8a4
+2026-12-04T04:25:42.3892349Z ##[group]Run actions/setup-node@v4
+2026-12-04T04:25:42.3892563Z with:
+2026-12-04T04:25:42.3892704Z   node-version: 24
+2026-12-04T04:25:42.3892846Z   cache: npm
+2026-12-04T04:25:42.3892986Z   always-auth: false
+2026-12-04T04:25:42.3893138Z   check-latest: false
+2026-12-04T04:25:42.3894536Z   token: ***
+2026-12-04T04:25:42.3894680Z env:
+2026-12-04T04:25:42.3894821Z   WRANGLER_SEND_METRICS: false
+2026-12-04T04:25:42.3894999Z ##[endgroup]
+2026-12-04T04:25:42.4834732Z Found in cache @ /opt/hostedtoolcache/node/24.22.3/x64
+2026-12-04T04:25:42.4837734Z (node:2199) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-04T04:25:42.4838392Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-04T04:25:42.4839374Z ##[group]Environment details
+2026-12-04T04:25:42.7965075Z node: v24.22.3
+2026-12-04T04:25:42.7965391Z npm: 11.19.1
+2026-12-04T04:25:42.7965549Z yarn: 1.22.22
+2026-12-04T04:25:42.7966548Z ##[endgroup]
+2026-12-04T04:25:42.7979969Z [command]/opt/hostedtoolcache/node/24.22.3/x64/bin/npm config get cache
+2026-12-04T04:25:42.8774988Z /home/runner/.npm
+2026-12-04T04:25:43.0180622Z Cache hit for: node-cache-Linux-x64-npm-1ad1f002b8ebb766dbb96224c12be76ee841ce2452af8be10b7d7b16aec0287a
+2026-12-04T04:25:43.0249372Z (node:2199) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-04T04:25:43.9856795Z Received 97051047 of 97051047 (100.0%), 112.5 MBs/sec
+2026-12-04T04:25:43.9857188Z Cache Size: ~93 MB (97051047 B)
+2026-12-04T04:25:43.9955720Z [command]/usr/bin/tar -xf /home/runner/work/_temp/150167aa-8c6f-436b-9698-5a7cac57c5c6/cache.tzst -P -C /home/runner/work/47-web/47-web --use-compress-program unzstd
+2026-12-04T04:25:44.1244363Z Cache restored successfully
+2026-12-04T04:25:44.1287062Z Cache restored from key: node-cache-Linux-x64-npm-1ad1f002b8ebb766dbb96224c12be76ee841ce2452af8be10b7d7b16aec0287a
+2026-12-04T04:25:44.1501912Z ##[group]Run npm ci --no-fund --no-audit
+2026-12-04T04:25:44.1502158Z [36;1mnpm ci --no-fund --no-audit[0m
+2026-12-04T04:25:44.1551783Z shell: /usr/bin/bash -e {0}
+2026-12-04T04:25:44.1551959Z env:
+2026-12-04T04:25:44.1552101Z   WRANGLER_SEND_METRICS: false
+2026-12-04T04:25:44.1552264Z ##[endgroup]
+2026-12-04T04:25:48.7275786Z 
+2026-12-04T04:25:48.7283344Z added 295 packages in 5s
+2026-12-04T04:25:48.7287077Z npm warn install-scripts 4 packages have install scripts not yet covered by allowScripts:
+2026-12-04T04:25:48.7287734Z npm warn install-scripts   esbuild@0.21.5 (postinstall: node install.js)
+2026-12-04T04:25:48.7288253Z npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+2026-12-04T04:25:48.7288798Z npm warn install-scripts   workerd@1.20261116.1 (postinstall: node install.js)
+2026-12-04T04:25:48.7289359Z npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+2026-12-04T04:25:48.7289732Z npm warn install-scripts
+2026-12-04T04:25:48.7290357Z npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+2026-12-04T04:25:48.8076640Z ##[group]Run actions/download-artifact@v4
+2026-12-04T04:25:48.8076830Z with:
+2026-12-04T04:25:48.8076959Z   name: pages-dist-466affa
+2026-12-04T04:25:48.8077108Z   path: dist
+2026-12-04T04:25:48.8077386Z   merge-multiple: false
+2026-12-04T04:25:48.8077531Z   repository: trduck19-netizen/47-web
+2026-12-04T04:25:48.8077693Z   run-id: 47263676232
+2026-12-04T04:25:48.8077834Z env:
+2026-12-04T04:25:48.8077966Z   WRANGLER_SEND_METRICS: false
+2026-12-04T04:25:48.8078134Z ##[endgroup]
+2026-12-04T04:25:48.9063275Z Downloading single artifact
+2026-12-04T04:25:48.9195034Z (node:2311) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-04T04:25:48.9195618Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-04T04:25:49.1156253Z Preparing to download the following artifacts:
+2026-12-04T04:25:49.1157158Z - pages-dist-466affa (ID: 15806429664, Size: 38082991, Expected Digest: sha256:aeade973c73ae42a6addfe155356b327fb7078375232c179292444a3d21540b1)
+2026-12-04T04:25:49.3386810Z Redirecting to blob download url: https://productionresultssa1.blob.core.windows.net/actions-results/a2252d12-ab38-874d-8b62-aa346285a0f1/workflow-job-run-992de24a-69d7-5a31-8278-851e1b440a42/artifacts/290e813233bba13f7f1b78f24aafb8f6f7e5e332e1835da3163f28119f457465.zip
+2026-12-04T04:25:49.3387692Z Starting download of artifact to: /home/runner/work/47-web/47-web/dist
+2026-12-04T04:25:49.5093622Z (node:2311) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+2026-12-04T04:25:50.4683385Z SHA256 digest of downloaded artifact is aeade973c73ae42a6addfe155356b327fb7078375232c179292444a3d21540b1
+2026-12-04T04:25:50.4683922Z Artifact download completed successfully.
+2026-12-04T04:25:50.4684259Z Total of 1 artifact(s) downloaded
+2026-12-04T04:25:50.4687448Z Download artifact has finished successfully
+2026-12-04T04:25:50.4922021Z ##[group]Run npx wrangler pages deploy dist \
+2026-12-04T04:25:50.4922243Z [36;1mnpx wrangler pages deploy dist \[0m
+2026-12-04T04:25:50.4922433Z [36;1m  --project-name=universal-mall-shop \[0m
+2026-12-04T04:25:50.4922630Z [36;1m  --branch=main \[0m
+2026-12-04T04:25:50.4922829Z [36;1m  --commit-hash="466affa2861bab14064aaf7531a3659d1d88d8a4" \[0m
+2026-12-04T04:25:50.4923033Z [36;1m  --commit-dirty=false[0m
+2026-12-04T04:25:50.4951087Z shell: /usr/bin/bash -e {0}
+2026-12-04T04:25:50.4951235Z env:
+2026-12-04T04:25:50.4951357Z   WRANGLER_SEND_METRICS: false
+2026-12-04T04:25:50.4951720Z   CLOUDFLARE_API_TOKEN: ***
+2026-12-04T04:25:50.4951898Z   CLOUDFLARE_ACCOUNT_ID: ***
+2026-12-04T04:25:50.4952049Z ##[endgroup]
+2026-12-04T04:25:51.5442607Z 
+2026-12-04T04:25:51.5443495Z  ⛅️ wrangler 4.163.0
+2026-12-04T04:25:51.5443761Z ────────────────────
+2026-12-04T04:25:53.5589488Z Uploading... (2479/2547)
+2026-12-04T04:25:54.3088436Z Uploading... (2502/2547)
+2026-12-04T04:25:54.4968313Z Uploading... (2524/2547)
+2026-12-04T04:25:54.7803214Z Uploading... (2547/2547)
+2026-12-04T04:25:54.7804387Z ✨ Success! Uploaded 68 files (2479 already uploaded) (1.86 sec)
+2026-12-04T04:25:54.7804575Z 
+2026-12-04T04:25:55.3250519Z ✨ Uploading _headers
+2026-12-04T04:25:55.7889401Z ✨ Compiled Worker successfully
+2026-12-04T04:25:55.8321871Z ✨ Uploading Worker bundle
+2026-12-04T04:25:55.8338228Z ✨ Uploading _routes.json
+2026-12-04T04:25:57.2244581Z 🌎 Deploying...
+2026-12-04T04:26:05.6999559Z ✨ Deployment complete! Take a peek over at https://a2b57add.universal-mall-shop.pages.dev
+2026-12-04T04:26:05.7646970Z ##[group]Run npx wrangler pages deploy dist \
+2026-12-04T04:26:05.7647213Z [36;1mnpx wrangler pages deploy dist \[0m
+2026-12-04T04:26:05.7647409Z [36;1m  --project-name=admin-universal-mall \[0m
+2026-12-04T04:26:05.7647592Z [36;1m  --branch=main \[0m
+2026-12-04T04:26:05.7647789Z [36;1m  --commit-hash="466affa2861bab14064aaf7531a3659d1d88d8a4" \[0m
+2026-12-04T04:26:05.7648113Z [36;1m  --commit-dirty=false[0m
+2026-12-04T04:26:05.7674551Z shell: /usr/bin/bash -e {0}
+2026-12-04T04:26:05.7674697Z env:
+2026-12-04T04:26:05.7674823Z   WRANGLER_SEND_METRICS: false
+2026-12-04T04:26:05.7675157Z   CLOUDFLARE_API_TOKEN: ***
+2026-12-04T04:26:05.7675477Z   CLOUDFLARE_ACCOUNT_ID: ***
+2026-12-04T04:26:05.7675620Z ##[endgroup]
+2026-12-04T04:26:06.4865797Z 
+2026-12-04T04:26:06.4891754Z  ⛅️ wrangler 4.163.0 (update available 4.171.0)
+2026-12-04T04:26:06.4971883Z ───────────────────────────────────────────────
+2026-12-04T04:26:08.5751484Z Uploading... (2479/2547)
+2026-12-04T04:26:09.3239383Z Uploading... (2502/2547)
+2026-12-04T04:26:09.3770729Z Uploading... (2525/2547)
+2026-12-04T04:26:09.8183778Z Uploading... (2547/2547)
+2026-12-04T04:26:09.8189796Z ✨ Success! Uploaded 68 files (2479 already uploaded) (1.85 sec)
+2026-12-04T04:26:09.8190215Z 
+2026-12-04T04:26:10.5459445Z ✨ Uploading _headers
+2026-12-04T04:26:11.0281627Z ✨ Compiled Worker successfully
+2026-12-04T04:26:11.0613136Z ✨ Uploading Worker bundle
+2026-12-04T04:26:11.0618384Z ✨ Uploading _routes.json
+2026-12-04T04:26:12.7183653Z 🌎 Deploying...
+2026-12-04T04:26:16.4928677Z ✨ Deployment complete! Take a peek over at https://7c80f255.admin-universal-mall.pages.dev
+2026-12-04T04:26:16.5567676Z ##[group]Run set -euo pipefail
+2026-12-04T04:26:16.5567904Z [36;1mset -euo pipefail[0m
+2026-12-04T04:26:16.5568046Z [36;1m[0m
+2026-12-04T04:26:16.5568170Z [36;1mverify_site() {[0m
+2026-12-04T04:26:16.5568311Z [36;1m  local origin="$1"[0m
+2026-12-04T04:26:16.5568458Z [36;1m  local matched=0[0m
+2026-12-04T04:26:16.5568597Z [36;1m  local actual=""[0m
+2026-12-04T04:26:16.5568745Z [36;1m  local status_line=""[0m
+2026-12-04T04:26:16.5568893Z [36;1m[0m
+2026-12-04T04:26:16.5569024Z [36;1m  for attempt in 1 2 3 4 5 6; do[0m
+2026-12-04T04:26:16.5569412Z [36;1m    headers=$(curl -fsSL -D - -o /dev/null --max-time 15 --connect-timeout 5 "${origin}/api/brand?_ci_verify=${attempt}&_sha=${EXPECTED_BUILD_ID}") || headers=""[0m
+2026-12-04T04:26:16.5569882Z [36;1m    status_line=$(printf '%s\n' "$headers" | tr -d '\r' | awk '/^HTTP\//{s=$0} END{print s}')[0m
+2026-12-04T04:26:16.5570265Z [36;1m    actual=$(printf '%s\n' "$headers" | tr -d '\r' | awk 'tolower($1) == "x-build-id:" { v=$2 } END { print v }')[0m
+2026-12-04T04:26:16.5570900Z [36;1m    echo "[Attempt ${attempt}/6] ${origin}/api/brand | ${status_line:-<no-response>} | X-Build-Id=${actual:-<missing>} (expected=${EXPECTED_BUILD_ID})"[0m
+2026-12-04T04:26:16.5571270Z [36;1m    if [ "$actual" = "$EXPECTED_BUILD_ID" ]; then[0m
+2026-12-04T04:26:16.5571457Z [36;1m      matched=1[0m
+2026-12-04T04:26:16.5571601Z [36;1m      break[0m
+2026-12-04T04:26:16.5571732Z [36;1m    fi[0m
+2026-12-04T04:26:16.5571859Z [36;1m    sleep 5[0m
+2026-12-04T04:26:16.5571986Z [36;1m  done[0m
+2026-12-04T04:26:16.5572112Z [36;1m[0m
+2026-12-04T04:26:16.5572235Z [36;1m  if [ "$matched" -ne 1 ]; then[0m
+2026-12-04T04:26:16.5572589Z [36;1m    echo "::error::Live X-Build-Id verification failed for ${origin}: expected '${EXPECTED_BUILD_ID}', got '${actual:-<missing>}'."[0m
+2026-12-04T04:26:16.5572902Z [36;1m    exit 1[0m
+2026-12-04T04:26:16.5573032Z [36;1m  fi[0m
+2026-12-04T04:26:16.5573150Z [36;1m}[0m
+2026-12-04T04:26:16.5573266Z [36;1m[0m
+2026-12-04T04:26:16.5573459Z [36;1mverify_site "https://universal-mall-shop.pages.dev"[0m
+2026-12-04T04:26:16.5573714Z [36;1mverify_site "https://admin-universal-mall.pages.dev"[0m
+2026-12-04T04:26:16.5574098Z [36;1mecho "PASS: X-Build-Id=${EXPECTED_BUILD_ID} verified on universal-mall-shop.pages.dev and admin-universal-mall.pages.dev."[0m
+2026-12-04T04:26:16.5602011Z shell: /usr/bin/bash -e {0}
+2026-12-04T04:26:16.5602168Z env:
+2026-12-04T04:26:16.5602304Z   WRANGLER_SEND_METRICS: false
+2026-12-04T04:26:16.5602459Z   EXPECTED_BUILD_ID: 466affa
+2026-12-04T04:26:16.5602611Z ##[endgroup]
+2026-12-04T04:26:17.9340228Z [Attempt 1/6] https://universal-mall-shop.pages.dev/api/brand | HTTP/2 200  | X-Build-Id=466affa (expected=466affa)
+2026-12-04T04:26:19.2978704Z [Attempt 1/6] https://admin-universal-mall.pages.dev/api/brand | HTTP/2 200  | X-Build-Id=466affa (expected=466affa)
+2026-12-04T04:26:19.2979418Z PASS: X-Build-Id=466affa verified on universal-mall-shop.pages.dev and admin-universal-mall.pages.dev.
+2026-12-04T04:26:19.3823130Z Post job cleanup.
+2026-12-04T04:26:19.4601985Z (node:2452) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-04T04:26:19.4602740Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-04T04:26:19.4603801Z Cache hit occurred on the primary key node-cache-Linux-x64-npm-1ad1f002b8ebb766dbb96224c12be76ee841ce2452af8be10b7d7b16aec0287a, not saving cache.
+2026-12-04T04:26:19.4710801Z Post job cleanup.
+2026-12-04T04:26:19.5280264Z [command]/usr/bin/git version
+2026-12-04T04:26:19.5308026Z git version 2.56.1
+2026-12-04T04:26:19.5333485Z Temporarily overriding HOME='/home/runner/work/_temp/6a82f465-2587-4e9e-a00e-d440183eebd1' before making global git config changes
+2026-12-04T04:26:19.5334385Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-04T04:26:19.5337164Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/47-web/47-web
+2026-12-04T04:26:19.5372997Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-04T04:26:19.5403307Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-04T04:26:19.5674995Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-04T04:26:19.5701975Z http.https://github.com/.extraheader
+2026-12-04T04:26:19.5712203Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-04T04:26:19.5746386Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-04T04:26:19.6008741Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-04T04:26:19.6041274Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-04T04:26:19.6515792Z Cleaning up orphan processes
+2026-12-04T04:26:19.7001732Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/download-artifact@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

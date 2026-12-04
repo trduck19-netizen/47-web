@@ -1,0 +1,620 @@
+2026-12-04T04:03:52.2230510Z ##[group]Run npm test
+2026-12-04T04:03:52.2230779Z [36;1mnpm test[0m
+2026-12-04T04:03:52.2264701Z shell: /usr/bin/bash -e {0}
+2026-12-04T04:03:52.2264979Z env:
+2026-12-04T04:03:52.2265374Z   WRANGLER_SEND_METRICS: false
+2026-12-04T04:03:52.2265626Z ##[endgroup]
+2026-12-04T04:03:52.3284647Z 
+2026-12-04T04:03:52.3285285Z > universal-commerce-platform@1.0.0 test
+2026-12-04T04:03:52.3289889Z > npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
+2026-12-04T04:03:52.3293328Z 
+2026-12-04T04:03:52.4241812Z 
+2026-12-04T04:03:52.4242239Z > universal-commerce-platform@1.0.0 test:icons
+2026-12-04T04:03:52.4242912Z > tsx scripts/tests/test_icon_and_products_fixes.ts
+2026-12-04T04:03:52.4243159Z 
+2026-12-04T04:03:54.3132268Z [
+2026-12-04T04:03:54.3132672Z   {
+2026-12-04T04:03:54.3133165Z     "name": "sanitize_physical_default_adds_v2",
+2026-12-04T04:03:54.3133704Z     "pass": true,
+2026-12-04T04:03:54.3134227Z     "actual": "/game_icons/physical-default.webp?v=2",
+2026-12-04T04:03:54.3134911Z     "expected": "/game_icons/physical-default.webp?v=2"
+2026-12-04T04:03:54.3135433Z   },
+2026-12-04T04:03:54.3135717Z   {
+2026-12-04T04:03:54.3136136Z     "name": "sanitize_physical_default_v2_preserved",
+2026-12-04T04:03:54.3136448Z     "pass": true,
+2026-12-04T04:03:54.3136875Z     "actual": "/game_icons/physical-default.webp?v=2",
+2026-12-04T04:03:54.3137583Z     "expected": "/game_icons/physical-default.webp?v=2"
+2026-12-04T04:03:54.3138111Z   },
+2026-12-04T04:03:54.3138420Z   {
+2026-12-04T04:03:54.3138867Z     "name": "resolve_physical_default_v2",
+2026-12-04T04:03:54.3139411Z     "pass": true,
+2026-12-04T04:03:54.3139933Z     "actual": "/game_icons/physical-default.webp?v=2",
+2026-12-04T04:03:54.3140633Z     "expected": "/game_icons/physical-default.webp?v=2"
+2026-12-04T04:03:54.3143212Z   },
+2026-12-04T04:03:54.3143528Z   {
+2026-12-04T04:03:54.3143960Z     "name": "resolve_physical_missing_cover_v2",
+2026-12-04T04:03:54.3144464Z     "pass": true,
+2026-12-04T04:03:54.3144970Z     "actual": "/game_icons/physical-default.webp?v=2",
+2026-12-04T04:03:54.3145620Z     "expected": "/game_icons/physical-default.webp?v=2"
+2026-12-04T04:03:54.3146117Z   },
+2026-12-04T04:03:54.3146406Z   {
+2026-12-04T04:03:54.3146812Z     "name": "file_handler_spa_html_returns_404",
+2026-12-04T04:03:54.3147290Z     "pass": true,
+2026-12-04T04:03:54.3147642Z     "actual": 404,
+2026-12-04T04:03:54.3147982Z     "expected": 404
+2026-12-04T04:03:54.3148307Z   },
+2026-12-04T04:03:54.3148596Z   {
+2026-12-04T04:03:54.3148980Z     "name": "file_handler_404_no_store",
+2026-12-04T04:03:54.3149418Z     "pass": true,
+2026-12-04T04:03:54.3149761Z     "actual": true,
+2026-12-04T04:03:54.3150107Z     "expected": true
+2026-12-04T04:03:54.3150461Z   },
+2026-12-04T04:03:54.3150663Z   {
+2026-12-04T04:03:54.3151232Z     "name": "file_handler_valid_webp_returns_200",
+2026-12-04T04:03:54.3151771Z     "pass": true,
+2026-12-04T04:03:54.3152139Z     "actual": 200,
+2026-12-04T04:03:54.3152530Z     "expected": 200
+2026-12-04T04:03:54.3152857Z   },
+2026-12-04T04:03:54.3153049Z   {
+2026-12-04T04:03:54.3153309Z     "name": "file_handler_valid_webp_content_type",
+2026-12-04T04:03:54.3153614Z     "pass": true,
+2026-12-04T04:03:54.3153837Z     "actual": "image/webp",
+2026-12-04T04:03:54.3154094Z     "expected": "image/webp"
+2026-12-04T04:03:54.3154321Z   },
+2026-12-04T04:03:54.3154492Z   {
+2026-12-04T04:03:54.3154719Z     "name": "worker_spa_html_returns_404",
+2026-12-04T04:03:54.3154998Z     "pass": true,
+2026-12-04T04:03:54.3155208Z     "actual": 404,
+2026-12-04T04:03:54.3156073Z     "expected": 404
+2026-12-04T04:03:54.3156511Z   },
+2026-12-04T04:03:54.3156823Z   {
+2026-12-04T04:03:54.3157205Z     "name": "worker_404_no_store",
+2026-12-04T04:03:54.3157662Z     "pass": true,
+2026-12-04T04:03:54.3158366Z     "actual": true,
+2026-12-04T04:03:54.3158817Z     "expected": true
+2026-12-04T04:03:54.3159057Z   },
+2026-12-04T04:03:54.3159229Z   {
+2026-12-04T04:03:54.3159470Z     "name": "worker_valid_webp_returns_200",
+2026-12-04T04:03:54.3159757Z     "pass": true,
+2026-12-04T04:03:54.3159960Z     "actual": 200,
+2026-12-04T04:03:54.3160164Z     "expected": 200
+2026-12-04T04:03:54.3160362Z   },
+2026-12-04T04:03:54.3160524Z   {
+2026-12-04T04:03:54.3160754Z     "name": "worker_valid_webp_content_type",
+2026-12-04T04:03:54.3172449Z     "pass": true,
+2026-12-04T04:03:54.3172923Z     "actual": "image/webp",
+2026-12-04T04:03:54.3173404Z     "expected": "image/webp"
+2026-12-04T04:03:54.3173786Z   }
+2026-12-04T04:03:54.3173981Z ]
+2026-12-04T04:03:54.3174589Z ALL 12/12 ICON + WORKER + SAFEIMAGE TESTS PASSED
+2026-12-04T04:03:54.4950797Z 
+2026-12-04T04:03:54.4951430Z > universal-commerce-platform@1.0.0 test:products
+2026-12-04T04:03:54.4951919Z > tsx scripts/tests/test_products_primary_select.ts
+2026-12-04T04:03:54.4952173Z 
+2026-12-04T04:03:54.7378596Z [Migration 0044] Rebuild seller_disputes thành công: 1 -> 1 dòng.
+2026-12-04T04:03:54.7430643Z {
+2026-12-04T04:03:54.7431596Z   "status": 200,
+2026-12-04T04:03:54.7432079Z   "item": {
+2026-12-04T04:03:54.7432507Z     "id": "prd_mock_step5",
+2026-12-04T04:03:54.7433129Z     "title": "[MOCK] Step 5 Physical Product",
+2026-12-04T04:03:54.7433630Z     "slug": "mock-step5-physical",
+2026-12-04T04:03:54.7433990Z     "industry_id": "tech",
+2026-12-04T04:03:54.7434498Z     "category_id": "tech",
+2026-12-04T04:03:54.7435048Z     "product_type": "physical",
+2026-12-04T04:03:54.7435621Z     "original_price": 200,
+2026-12-04T04:03:54.7436228Z     "current_price": 100,
+2026-12-04T04:03:54.7436774Z     "discount_percent": 50,
+2026-12-04T04:03:54.7437320Z     "stock_quantity": 10,
+2026-12-04T04:03:54.7438012Z     "thumbnail_url": "/game_icons/physical-default.webp",
+2026-12-04T04:03:54.7438915Z     "images_json": "[\"/game_icons/physical-default.webp\"]",
+2026-12-04T04:03:54.7439830Z     "description": "Mock product in primary products table",
+2026-12-04T04:03:54.7440920Z     "specifications_json": "{\"warranty_hours\":12,\"origin\":\"Kho Mock Step5\"}",
+2026-12-04T04:03:54.7441817Z     "brand_name": "Brand Mock Step5",
+2026-12-04T04:03:54.7442094Z     "weight_grams": 350,
+2026-12-04T04:03:54.7442381Z     "warehouse_address": "Kho Mock Step5, HCM",
+2026-12-04T04:03:54.7442662Z     "rating_avg": 5,
+2026-12-04T04:03:54.7442868Z     "rating_count": 1,
+2026-12-04T04:03:54.7443083Z     "sold_count": 0,
+2026-12-04T04:03:54.7443283Z     "is_active": 1,
+2026-12-04T04:03:54.7443520Z     "created_at": "2026-11-26T07:00:00Z",
+2026-12-04T04:03:54.7443812Z     "updated_at": "2026-11-26T07:00:00Z",
+2026-12-04T04:03:54.7444110Z     "game_slug": "mock-step5-physical",
+2026-12-04T04:03:54.7444490Z     "cover_image_url": "/game_icons/physical-default.webp?v=2",
+2026-12-04T04:03:54.7444937Z     "game_icon_url": "/game_icons/physical-default.webp?v=2",
+2026-12-04T04:03:54.7445257Z     "images": [
+2026-12-04T04:03:54.7445518Z       "/game_icons/physical-default.webp?v=2"
+2026-12-04T04:03:54.7445789Z     ],
+2026-12-04T04:03:54.7445978Z     "product_images": [
+2026-12-04T04:03:54.7446255Z       "/game_icons/physical-default.webp?v=2"
+2026-12-04T04:03:54.7446514Z     ],
+2026-12-04T04:03:54.7446706Z     "warranty_hours": 12,
+2026-12-04T04:03:54.7446966Z     "seller_name": "Brand Mock Step5",
+2026-12-04T04:03:54.7447252Z     "brand": "Brand Mock Step5",
+2026-12-04T04:03:54.7447522Z     "origin": "Kho Mock Step5, HCM",
+2026-12-04T04:03:54.7447785Z     "specifications": {
+2026-12-04T04:03:54.7448011Z       "warranty_hours": 12,
+2026-12-04T04:03:54.7448265Z       "origin": "Kho Mock Step5"
+2026-12-04T04:03:54.7448489Z     }
+2026-12-04T04:03:54.7448657Z   },
+2026-12-04T04:03:54.7448831Z   "missing": []
+2026-12-04T04:03:54.7449287Z }
+2026-12-04T04:03:54.7449641Z ALL 10/10 PRIMARY /api/products FIELDS VERIFIED VIA REAL HANDLER
+2026-12-04T04:03:54.8810912Z 
+2026-12-04T04:03:54.8811949Z > universal-commerce-platform@1.0.0 test:suppliers
+2026-12-04T04:03:54.8812757Z > tsx scripts/tests/test_supplier_connectors.ts
+2026-12-04T04:03:54.8812988Z 
+2026-12-04T04:03:55.4341651Z {
+2026-12-04T04:03:55.4342135Z   "suite": "test_supplier_connectors",
+2026-12-04T04:03:55.4342599Z   "total": 118,
+2026-12-04T04:03:55.4342942Z   "passed": 118,
+2026-12-04T04:03:55.4343284Z   "failedCount": 0,
+2026-12-04T04:03:55.4343621Z   "failed": []
+2026-12-04T04:03:55.4343935Z }
+2026-12-04T04:03:55.5491297Z 
+2026-12-04T04:03:55.5491867Z > universal-commerce-platform@1.0.0 test:sync-epoch
+2026-12-04T04:03:56.3436912Z > tsx scripts/tests/test_catalog_epoch_sync.ts
+2026-12-04T04:03:56.3437254Z 
+2026-12-04T04:03:56.3437773Z [Migration 0044] Rebuild seller_disputes thành công: 1 -> 1 dòng.
+2026-12-04T04:03:56.3837995Z {
+2026-12-04T04:03:56.3838591Z   "suite": "test_catalog_epoch_sync",
+2026-12-04T04:03:56.3839069Z   "total": 93,
+2026-12-04T04:03:56.3839340Z   "passed": 93,
+2026-12-04T04:03:56.3839610Z   "failedCount": 0,
+2026-12-04T04:03:56.3839960Z   "failed": []
+2026-12-04T04:03:56.3840379Z }
+2026-12-04T04:03:56.5350960Z 
+2026-12-04T04:03:56.5351823Z > universal-commerce-platform@1.0.0 test:intershop
+2026-12-04T04:03:56.5352635Z > tsx scripts/tests/test_intershop_affiliate.ts
+2026-12-04T04:03:56.5353056Z 
+2026-12-04T04:03:56.8703677Z 
+2026-12-04T04:03:56.8704496Z [Inter-Shop Affiliate Mảnh 1 Test Suite]
+2026-12-04T04:03:56.8729284Z   PASS: 1. DEFAULT_MARKETPLACE_CONFIG enables inter-shop affiliate & requires Admin approval by default
+2026-12-04T04:03:56.8960184Z   PASS: 2. PUT /api/admin/seller-config updates affiliate params freely & preserves false/0 values
+2026-12-04T04:03:56.8963359Z   PASS: 3. calculate3WaySplit uses dynamic Admin digital/physical fee rates & sums 100% to sellingPrice
+2026-12-04T04:03:56.9108104Z   PASS: 4. syncAffiliatePriceAndStock handles RESELL_PARAM_CHANGE (MAP update + ANTI_LOSS_PAUSED + recovery)
+2026-12-04T04:03:56.9174779Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:03:56.9249481Z   PASS: 5. PUT /api/seller/products/:id/resell recognizes lowercase "physical" & uses dynamic Admin fee
+2026-12-04T04:03:56.9301388Z   PASS: 6. Partnership approval enforces PENDING_ADMIN when affiliate_require_admin_approval=true (default)
+2026-12-04T04:03:56.9489323Z   PASS: 7. POST /api/seller-orders blocks ANTI_LOSS_PAUSED & fulfills both digital and physical inter-shop orders with dynamic fees
+2026-12-04T04:03:56.9582311Z   PASS: 8. Concurrent stock race (2 buyers, stock=1) & mid-flight wallet race rollback in seller-orders/index.ts
+2026-12-04T04:03:56.9640416Z   PASS: 9. multi.ts fails with 409 & rolls back prior item on stock no-op + checkAndExpireSellerOrdersD1 restores origin stock
+2026-12-04T04:03:56.9727803Z   PASS: 10. Official POST/PUT /api/seller/products writes stock_quantity -> fulfills physical inter-shop order (1 -> 0) & blocks 2nd buyer
+2026-12-04T04:03:56.9746924Z   PASS: 11. escrow_service handles uppercase PHYSICAL without shipping_address with 2% default & dynamic Admin fee
+2026-12-04T04:03:56.9757629Z   PASS: 12. approve.ts rejects REJECTED, REVOKED, SUSPENDED & PENDING_ADMIN (no resurrection)
+2026-12-04T04:03:56.9818327Z   PASS: 13. Admin GET /api/admin/affiliate (selective projection & KPI) & PATCH PENDING_ADMIN -> APPROVED (issues wcg_shop_ key + affiliate_enabled guard)
+2026-12-04T04:03:56.9830644Z   PASS: 14. Admin SUSPENDED/REVOKED cascades listings with ADMIN_SUSPENDED/PARTNERSHIP_REVOKED & APPROVED restores only matching partnership
+2026-12-04T04:03:56.9855659Z   PASS: 15. Admin POST /api/admin/affiliate/partnerships & PATCH /api/admin/affiliate/listings/:id
+2026-12-04T04:03:56.9934943Z   PASS: 16. Seller Self-Service Webhooks: tenant isolation (403 cross-shop), SSRF, fail-closed, events mapping & webhookId test
+2026-12-04T04:03:56.9953255Z   PASS: 17. GET /api/seller/affiliate/orders: 3-way payout breakdown, full escrow_status mapping & zero code/email leakage
+2026-12-04T04:03:56.9959974Z   PASS: 18. Rule 8 hasScope(INTERSHOP_AFFILIATE_MANAGE) & PA1 shouldBumpCatalogEpoch for Mảnh 2 routes
+2026-12-04T04:03:57.1321867Z   PASS: 19. Mảnh 4 E2E 2-shop full lifecycle: request -> PENDING_ADMIN -> Admin APPROVED -> 1-time rawKey -> catalog -> assign -> PUT edit -> webhook -> checkout -> 3-way orders & partners seller_orders revenue
+2026-12-04T04:03:57.1383524Z   PASS: 20. Rule 12 Dictionary Symmetry for sellerAffiliate, intershopAffiliate, sellerCenter & apiKeys (vi.json == en.json)
+2026-12-04T04:03:57.1386612Z   PASS: 21. Regression guard (#61): functions/api/seller/affiliate/partners/index.ts queries FROM seller_orders (never FROM orders)
+2026-12-04T04:03:57.1387227Z 
+2026-12-04T04:03:57.1387618Z [Inter-Shop Affiliate Mảnh 1+2+4 Summary] Passed: 21, Failed: 0
+2026-12-04T04:03:57.3359013Z 
+2026-12-04T04:03:57.3360037Z > universal-commerce-platform@1.0.0 test:seller-sepay
+2026-12-04T04:03:57.3361494Z > tsx scripts/tests/test_seller_direct_sepay.ts
+2026-12-04T04:03:57.3362077Z 
+2026-12-04T04:03:57.6692796Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:03:57.6971260Z {
+2026-12-04T04:03:57.6971639Z   "suite": "test_seller_direct_sepay",
+2026-12-04T04:03:57.6972037Z   "total": 34,
+2026-12-04T04:03:57.6972377Z   "passed": 34,
+2026-12-04T04:03:57.6972648Z   "failedCount": 0,
+2026-12-04T04:03:57.6972860Z   "failed": []
+2026-12-04T04:03:57.6973056Z }
+2026-12-04T04:03:57.8139712Z 
+2026-12-04T04:03:57.8140420Z > universal-commerce-platform@1.0.0 test:seller-portal
+2026-12-04T04:03:57.8141507Z > tsx scripts/tests/test_seller_portal_standalone.ts
+2026-12-04T04:03:57.8141936Z 
+2026-12-04T04:03:58.6100945Z {
+2026-12-04T04:03:58.6101683Z   "suite": "test_seller_portal_standalone",
+2026-12-04T04:03:58.6102223Z   "total": 47,
+2026-12-04T04:03:58.6102604Z   "passed": 47,
+2026-12-04T04:03:58.6102980Z   "failedCount": 0,
+2026-12-04T04:03:58.6103360Z   "failed": []
+2026-12-04T04:03:58.6103739Z }
+2026-12-04T04:03:58.7680085Z 
+2026-12-04T04:03:58.7680542Z > universal-commerce-platform@1.0.0 test:brand
+2026-12-04T04:03:58.7681224Z > tsx scripts/tests/test_brand_identity_sync.ts
+2026-12-04T04:03:58.7681499Z 
+2026-12-04T04:03:58.9948667Z   PASS | normalizeBrandIdentity auto-derives shortName, sellerPortalName, adminPortalName, aiBrandName & sanitizes XSS
+2026-12-04T04:03:58.9951541Z   PASS | normalizeBrandIdentity allows blank brandBadge to hide header badge
+2026-12-04T04:03:59.0049584Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:03:59.0087618Z   PASS | saveBrandIdentity persists wcg_brand_identity_v1, mirrors wcg_admin_content_v4, renames Official Store & bumps CatalogEpoch
+2026-12-04T04:03:59.0089074Z   PASS | extractBrandFromSettingsMap falls back gracefully to wcg_admin_content_v4 when wcg_brand_identity_v1 absent
+2026-12-04T04:03:59.0092700Z   PASS | buildDynamicManifestJson & serializeBrandForInlineScript reflect new brand and escape HTML safely
+2026-12-04T04:03:59.0098569Z   PASS | BRAND_MANAGE scope resolves correctly & /api/admin/brand triggers CatalogEpoch bump
+2026-12-04T04:03:59.0349981Z   PASS | GET /api/brand & GET/PUT /api/admin/brand enforce auth, validate input, update & reset cleanly
+2026-12-04T04:03:59.0482867Z   PASS | formatCore() dynamically switches unit label ("Core" -> "Xu" -> "Core") in VI & EN
+2026-12-04T04:03:59.0601758Z   PASS | vi.json & en.json have 0 key mismatch, use brand/core/ai tokens, and preserve "6 Core Pillars"
+2026-12-04T04:03:59.0621376Z   PASS | Core UI shells, Admin Sidebar, CMS Tab 9 shortcut & ApiKeysModule BRAND_MANAGE are properly wired
+2026-12-04T04:03:59.0622817Z   PASS | extractBrandFromSettingsMap ignores stale legacy CodeGame.Shop title & /logo.png when wcg_brand_identity_v1 absent
+2026-12-04T04:03:59.0624786Z   PASS | brand.ts & sync-lite.ts scope ETag and Edge Cache keys by __BUILD_ID__
+2026-12-04T04:03:59.0625263Z 
+2026-12-04T04:03:59.0625482Z Brand Identity Sync Suite: 12/12 PASSED, 0 FAILED
+2026-12-04T04:03:59.2051958Z 
+2026-12-04T04:03:59.2052703Z > universal-commerce-platform@1.0.0 test:seller-10img
+2026-12-04T04:03:59.2053255Z > tsx scripts/tests/test_multi_industry_seller_10_images.ts
+2026-12-04T04:03:59.2053521Z 
+2026-12-04T04:03:59.6555728Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:03:59.9019545Z {
+2026-12-04T04:03:59.9020469Z   "suite": "test_multi_industry_seller_10_images",
+2026-12-04T04:03:59.9022189Z   "total": 18,
+2026-12-04T04:03:59.9022832Z   "passed": 18,
+2026-12-04T04:03:59.9023446Z   "failedCount": 0,
+2026-12-04T04:03:59.9023983Z   "failed": []
+2026-12-04T04:03:59.9024504Z }
+2026-12-04T04:04:00.0480770Z 
+2026-12-04T04:04:00.0481500Z > universal-commerce-platform@1.0.0 test:messaging
+2026-12-04T04:04:00.0482010Z > tsx scripts/tests/test_messaging_platform.ts
+2026-12-04T04:04:00.0482250Z 
+2026-12-04T04:04:00.5780056Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:04:00.8893047Z PASS | epoch_excluded_for_chat_routes | actual=true | expected=true
+2026-12-04T04:04:00.8894266Z PASS | rule8_messages_manage_and_oversight_scopes_registered | actual=true | expected=true
+2026-12-04T04:04:00.8895254Z PASS | buyer_unread_summary_200_no_store | actual=true | expected=true
+2026-12-04T04:04:00.8895851Z PASS | anti_self_chat_rejected_400 | actual=true | expected=true
+2026-12-04T04:04:00.8896405Z PASS | open_conv_server_uuid_and_no_duplicate | actual=true | expected=true
+2026-12-04T04:04:00.8897044Z PASS | send_msg_uses_server_identity_and_d1_product_card | actual=true | expected=true
+2026-12-04T04:04:00.8897666Z PASS | idempotent_client_msg_id_deduplicated | actual=true | expected=true
+2026-12-04T04:04:00.8898327Z PASS | concurrent_2_msgs_last_id_and_120_preview_and_unread_map | actual=true | expected=true
+2026-12-04T04:04:00.8898946Z PASS | idor_and_seller_subrole_rbac_enforced | actual=true | expected=true
+2026-12-04T04:04:00.8899568Z PASS | delta_after_id_and_mark_read_resets_only_caller_unread | actual=true | expected=true
+2026-12-04T04:04:00.8900312Z PASS | conversation_context_returns_orders_products_and_enforces_idor | actual=true | expected=true
+2026-12-04T04:04:00.8901223Z PASS | admin_channels_unread_map_and_scope_guard | actual=true | expected=true
+2026-12-04T04:04:00.8901863Z PASS | admin_dispute_audit_read_only_rules | actual=true | expected=true
+2026-12-04T04:04:00.8902407Z PASS | block_enforced_by_buyer_and_admin | actual=true | expected=true
+2026-12-04T04:04:00.8903004Z PASS | room_rate_limit_11th_returns_429_with_retry_after | actual=true | expected=true
+2026-12-04T04:04:00.8903666Z PASS | message_rate_limit_21st_returns_429_with_retry_after | actual=true | expected=true
+2026-12-04T04:04:00.8904313Z PASS | oversight_default_off_and_super_admin_only_toggle | actual=true | expected=true
+2026-12-04T04:04:00.8905058Z PASS | oversight_super_admin_controls_view_block_unblock_moderate_no_write | actual=true | expected=true
+2026-12-04T04:04:00.8905844Z PASS | oversight_custom_admin_perms_disable_and_security_audit_logs | actual=true | expected=true
+2026-12-04T04:04:00.8906669Z PASS | product_card_metadata_seller_slug_and_api_fallback_resolver | actual=true | expected=true
+2026-12-04T04:04:00.8907464Z PASS | blocker_party_can_unblock_own_lock_while_other_party_and_admin_locks_denied | actual=true | expected=true
+2026-12-04T04:04:00.8907879Z 
+2026-12-04T04:04:00.8907991Z Summary: 21/21 PASS
+2026-12-04T04:04:01.0130682Z 
+2026-12-04T04:04:01.0131369Z > universal-commerce-platform@1.0.0 test:daily-billing
+2026-12-04T04:04:01.0132014Z > tsx scripts/tests/test_daily_billing_sepay.ts
+2026-12-04T04:04:01.0132256Z 
+2026-12-04T04:04:01.5279153Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:04:02.0722146Z PASS | catalog_epoch_excludes_billing_and_cron | actual=true | expected=true
+2026-12-04T04:04:02.0722852Z PASS | direct_sepay_required_before_enabling_daily_billing | actual=true | expected=true
+2026-12-04T04:04:02.0724935Z PASS | direct_sepay_enabled_allows_daily_billing | actual=true | expected=true
+2026-12-04T04:04:02.0726242Z PASS | selected_order_paid_webhook_auto_upgraded_to_billing_and_dispatches_test | actual=true | expected=true
+2026-12-04T04:04:02.0727042Z PASS | order_enrolled_creates_active_subscription_and_cycle_1_paid | actual=true | expected=true
+2026-12-04T04:04:02.0727924Z PASS | reminder_window_mints_cycle_2_and_dispatches_due_soon_alert | actual=true | expected=true
+2026-12-04T04:04:02.0728622Z PASS | underpaid_transfer_rejected_and_alerts_mismatch | actual=true | expected=true
+2026-12-04T04:04:02.0729667Z PASS | direct_sepay_compact_memo_verifies_shop_receipt_and_advances_exact_one_period | actual=true | expected=true
+2026-12-04T04:04:02.0730915Z PASS | overdue_fires_cut_webhook_while_preserving_original_order | actual=true | expected=true
+2026-12-04T04:04:02.0732156Z PASS | ack_cut_and_late_payment_resumes_service | actual=true | expected=true
+2026-12-04T04:04:02.0733178Z PASS | seller_buyer_cron_endpoints_and_secret_masking | actual=true | expected=true
+2026-12-04T04:04:02.0734488Z PASS | postpaid_daily_avoids_day1_double_charge_and_enforces_max_unpaid_cycles | actual=true | expected=true
+2026-12-04T04:04:02.0736011Z PASS | manual_service_daily_product_supported_across_single_and_multi_core_orders | actual=true | expected=true
+2026-12-04T04:04:02.0737347Z PASS | load_all_store_products_d1_projects_billing_fields | actual=true | expected=true
+2026-12-04T04:04:02.0738606Z PASS | buyer_next_cycle_idempotent_and_sepay_verify_ignores_outgoing_tx | actual=true | expected=true
+2026-12-04T04:04:02.0739962Z PASS | admin_billing_overview_auth_guard_filters_and_manual_sweep | actual=true | expected=true
+2026-12-04T04:04:02.0741476Z PASS | admin_pause_and_resume_subscription_preserves_original_order | actual=true | expected=true
+2026-12-04T04:04:02.0742879Z PASS | default_order_paid_webhook_auto_upgrades_while_custom_preserved | actual=true | expected=true
+2026-12-04T04:04:02.0744206Z PASS | resume_blocks_active_expiring_cancelled_and_preserves_paused_due_date | actual=true | expected=true
+2026-12-04T04:04:02.0745471Z PASS | unique_cycle_constraints_and_sweep_lock_prevent_duplicates | actual=true | expected=true
+2026-12-04T04:04:02.0746746Z PASS | late_payment_old_memo_keeps_newer_cycle_due_at_and_blocks_false_resume | actual=true | expected=true
+2026-12-04T04:04:02.0747894Z PASS | admin_billing_jwt_role_and_api_key_scope_gating | actual=true | expected=true
+2026-12-04T04:04:02.0749030Z PASS | billing_subscription_state_machine_admin_and_seller_ack_cut | actual=true | expected=true
+2026-12-04T04:04:02.0752786Z PASS | scoped_sweep_lock_prevents_concurrent_duplicate_execution_and_alerts | actual={"scopedHeld":true,"skippedWhileHeld":true,"ranCount":1,"skippedCount":1,"inAppAlertCount":1,"chatAlertCount":1,"webhookLogCount":1,"cutWebhookCount":1} | expected={"scopedHeld":true,"skippedWhileHeld":true,"ranCount":1,"skippedCount":1,"inAppAlertCount":1,"chatAlertCount":1,"webhookLogCount":1,"cutWebhookCount":1}
+2026-12-04T04:04:02.0757309Z PASS | homepage_ai_and_upload_routes_return_403_for_scope_missing_and_401_unauth | actual={"unauthStatuses":[401,401,401],"regAdminStatuses":[403,403,403],"badKeyStatuses":[403,403,403]} | expected={"unauthStatuses":[401,401,401],"regAdminStatuses":[403,403,403],"badKeyStatuses":[403,403,403]}
+2026-12-04T04:04:02.0760050Z PASS | member_admin_scopes_migration_grant_and_malformed_json_fail_closed | actual={"mig62Applied":true,"hasAdminScopesCol":true,"grantedAdminStatus":200,"noGrantAdminStatus":403,"malformedJsonAdminStatus":403,"objJsonAdminStatus":403} | expected={"mig62Applied":true,"hasAdminScopesCol":true,"grantedAdminStatus":200,"noGrantAdminStatus":403,"malformedJsonAdminStatus":403,"objJsonAdminStatus":403}
+2026-12-04T04:04:02.0763123Z PASS | global_and_scoped_sweep_locks_are_mutually_safe | actual={"scopedSkippedWhenGlobalHeld":true,"scopedLockReleasedOnYield":true,"globalSkippedLockedSellerSub":true} | expected={"scopedSkippedWhenGlobalHeld":true,"scopedLockReleasedOnYield":true,"globalSkippedLockedSellerSub":true}
+2026-12-04T04:04:02.0764233Z 
+2026-12-04T04:04:02.0764362Z Summary: 27/27 PASS
+2026-12-04T04:04:02.1960687Z 
+2026-12-04T04:04:02.1961574Z > universal-commerce-platform@1.0.0 test:trust
+2026-12-04T04:04:02.1962368Z > tsx scripts/tests/test_trust_reputation.ts
+2026-12-04T04:04:02.1962762Z 
+2026-12-04T04:04:02.4925337Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:04:02.5233683Z [Heal order error] table orders has no column named product_id
+2026-12-04T04:04:02.7442392Z PASS: Migration 0063 creates trust_score_logs table
+2026-12-04T04:04:02.7443113Z PASS: Default member trust_score is 70
+2026-12-04T04:04:02.7443748Z PASS: POST /api/seller returns 201 for new seller
+2026-12-04T04:04:02.7444442Z PASS: New seller starts with reputation_score = 75
+2026-12-04T04:04:02.7445138Z PASS: Existing active seller retains score 80
+2026-12-04T04:04:02.7445771Z PASS: resolveTrustScore preserves exact 0 score
+2026-12-04T04:04:02.7446436Z PASS: getClientTrustTier classifies 0 as HIGH_RISK
+2026-12-04T04:04:02.7447056Z PASS: clampTrustScore clamps [0..100]
+2026-12-04T04:04:02.7447801Z PASS: GET /api/stores/:slug preserves 0 reputation_score
+2026-12-04T04:04:02.7448519Z PASS: GET /api/stores/:slug returns HIGH_RISK tier for 0
+2026-12-04T04:04:02.7449329Z PASS: Micro order (< 10,000 Core) skipped by anti-gaming guard
+2026-12-04T04:04:02.7450013Z PASS: Pair cap boost #1 succeeds
+2026-12-04T04:04:02.7450517Z PASS: Pair cap boost #2 succeeds
+2026-12-04T04:04:02.7451234Z PASS: Pair cap boost #3 succeeds
+2026-12-04T04:04:02.7451822Z PASS: Duplicate idempotencyKey blocked cleanly
+2026-12-04T04:04:02.7452526Z PASS: 4th positive boost within 30d blocked by pair cap
+2026-12-04T04:04:02.7453185Z PASS: confirmReceivedAndRelease succeeds
+2026-12-04T04:04:02.7454025Z PASS: Escrow release increments seller score from 83 to 84
+2026-12-04T04:04:02.7454777Z PASS: Escrow release increments buyer2 score from 70 to 71
+2026-12-04T04:04:02.7455452Z PASS: Moderating 5-star rating APPROVED returns 200
+2026-12-04T04:04:02.7456093Z PASS: Seller score bumped 84 -> 85 after 5-star review
+2026-12-04T04:04:02.7456792Z PASS: Moderating 1-star rating APPROVED returns 200
+2026-12-04T04:04:02.7457697Z PASS: Seller score dropped 85 -> 82 after 1-star review
+2026-12-04T04:04:02.7458351Z PASS: Dispute REFUND returns 200
+2026-12-04T04:04:02.7459274Z PASS: Dispute REFUND + no seller_response penalizes seller -9 (82 -> 73)
+2026-12-04T04:04:02.7460002Z PASS: Dispute REJECT returns 200
+2026-12-04T04:04:02.7460603Z PASS: Dispute REJECT penalizes buyer2 -5 (71 -> 66)
+2026-12-04T04:04:02.7461558Z PASS: Chat context exposes buyer partner_trust score 66 to seller
+2026-12-04T04:04:02.7462407Z PASS: Chat context exposes seller partner_trust score 73 to buyer
+2026-12-04T04:04:02.7463126Z PASS: Seller block conversation returns ok
+2026-12-04T04:04:02.7463841Z PASS: Seller blocking chat reduces buyer2 trust -3 (66 -> 63)
+2026-12-04T04:04:02.7464700Z PASS: Blocking while already BLOCKED is no-op and keeps buyer2 at 63
+2026-12-04T04:04:02.7465520Z PASS: Seller unblock succeeds before re-block loop check
+2026-12-04T04:04:02.7466386Z PASS: Re-block in 30d loop skips penalty and preserves buyer2 trust at 63
+2026-12-04T04:04:02.7467190Z PASS: Super Admin moderateHideMessage returns ok
+2026-12-04T04:04:02.7467930Z PASS: Moderated message reduces buyer2 trust -8 (63 -> 55)
+2026-12-04T04:04:02.7468732Z PASS: evaluatePostpaidTrustEligibility denies buyer2 at score 55
+2026-12-04T04:04:02.7469369Z PASS: POST /api/seller-orders blocks POSTPAID_DAILY when trust < 60 with 403
+2026-12-04T04:04:02.7470008Z PASS: Blocked response code is POSTPAID_TRUST_THRESHOLD_REQUIRED
+2026-12-04T04:04:02.7470574Z PASS: Buyer1 at 70 passes trust gate and reaches SePay check (status 400, not 403)
+2026-12-04T04:04:02.7471659Z PASS: Overdue billing sweep penalizes buyer1 -12 (70 -> 58)
+2026-12-04T04:04:02.7472421Z PASS: Admin Direct SePay lock returns 200
+2026-12-04T04:04:02.7473175Z PASS: Direct SePay admin lock penalizes seller -15 (73 -> 58)
+2026-12-04T04:04:02.7473955Z PASS: Duplicate Admin Direct SePay lock skips -15 penalty
+2026-12-04T04:04:02.7494823Z PASS: Unauthenticated GET /api/admin/trust fails closed 401
+2026-12-04T04:04:02.7522148Z PASS: Standard ADMIN GET /api/admin/trust?entity_type=SELLER allowed (200)
+2026-12-04T04:04:02.7523140Z PASS: Admin Trust GET returns entity summary score 58
+2026-12-04T04:04:02.7524548Z PASS: Standard ADMIN without TRUST_MANAGE blocked from POST /api/admin/trust/adjust (403)
+2026-12-04T04:04:02.7525605Z PASS: SUPER_ADMIN POST /api/admin/trust/adjust succeeds (200)
+2026-12-04T04:04:02.7526327Z PASS: Seller score adjusted 58 -> 70
+2026-12-04T04:04:02.7527118Z PASS: hasScope grants TRUST_MANAGE only to TRUST_MANAGE/ADMIN_FULL
+2026-12-04T04:04:02.7528240Z PASS: ApiKeysModule registers TRUST_MANAGE in ALL_API_SCOPES (Rule 8)
+2026-12-04T04:04:02.7529259Z PASS: _worker.ts registers /api/admin/trust & /api/admin/trust/adjust
+2026-12-04T04:04:02.7530069Z PASS: POSTPAID_MIN_TRUST_SCORE matches 60
+2026-12-04T04:04:02.7530736Z PASS: ADMIN_ADJUST delta unified to [-50, 50]
+2026-12-04T04:04:02.7531825Z PASS: POST /api/admin/trust/adjust rejects delta 60 with 400 matching [-50, 50]
+2026-12-04T04:04:02.7532787Z PASS: Owner cannot boost own shop (SELF_DEALING_BLOCKED)
+2026-12-04T04:04:02.7533752Z PASS: Owner cannot boost own member score via own shop (SELF_DEALING_BLOCKED)
+2026-12-04T04:04:02.7534800Z PASS: Rating with non-existent order fails closed (score unchanged)
+2026-12-04T04:04:02.7535743Z PASS: Parallel 5 boosts capped atomically at 3 (no TOCTOU)
+2026-12-04T04:04:02.7536577Z PASS: Marketplace config defaults trust thresholds to 10000
+2026-12-04T04:04:02.7537538Z PASS: Daily billing 5,000 VND < default 10,000 VND does NOT add trust point
+2026-12-04T04:04:02.7538609Z PASS: PUT /api/admin/seller-config updates trust_daily_billing_min_vnd = 4000
+2026-12-04T04:04:02.7539797Z PASS: After Admin lowers daily billing threshold to 4,000, 5,000 VND renewal earns +1 trust
+2026-12-04T04:04:02.7540680Z PASS: Tier boundaries accurate
+2026-12-04T04:04:02.7541322Z 
+2026-12-04T04:04:02.7541541Z SUMMARY: 65/65 checks passed.
+2026-12-04T04:04:02.8745938Z 
+2026-12-04T04:04:02.8746628Z > universal-commerce-platform@1.0.0 test:vouchers-p1
+2026-12-04T04:04:02.8747145Z > tsx scripts/tests/test_platform_vouchers_phase1.ts
+2026-12-04T04:04:02.8747371Z 
+2026-12-04T04:04:03.1502309Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:04:03.1841513Z [Heal order error] table orders has no column named product_id
+2026-12-04T04:04:03.3846725Z PASS | 0065_migration_recorded | actual=true | expected=true
+2026-12-04T04:04:03.3847674Z PASS | legacy_presets_soft_disabled | actual=[0,0] | expected=[0,0]
+2026-12-04T04:04:03.3848733Z PASS | grandfather_active_seller_voucher_approved | actual="APPROVED" | expected="APPROVED"
+2026-12-04T04:04:03.3850063Z PASS | grandfather_paused_seller_voucher_kept_pending | actual="PENDING" | expected="PENDING"
+2026-12-04T04:04:03.3851374Z PASS | public_vouchers_initially_empty_no_legacy | actual=0 | expected=0
+2026-12-04T04:04:03.3852681Z PASS | reject_legacy_ship_voucher_creation | actual=400 | expected=400
+2026-12-04T04:04:03.3853968Z PASS | create_platform_voucher_d1_status | actual=201 | expected=201
+2026-12-04T04:04:03.3855492Z PASS | create_platform_voucher_d1_code | actual="DIGI20K" | expected="DIGI20K"
+2026-12-04T04:04:03.3856614Z PASS | update_platform_voucher_d1 | actual=[200,25000] | expected=[200,25000]
+2026-12-04T04:04:03.3857704Z PASS | verify_fails_below_min_gross | actual=false | expected=false
+2026-12-04T04:04:03.3858827Z PASS | verify_digital_only_blocks_physical | actual=false | expected=false
+2026-12-04T04:04:03.3860045Z PASS | verify_passes_at_exact_min_gross | actual=[true,25000] | expected=[true,25000]
+2026-12-04T04:04:03.3861352Z PASS | claim_slot_1_succeeds | actual=true | expected=true
+2026-12-04T04:04:03.3862603Z PASS | claim_slot_2_blocked_by_per_user_limit | actual=false | expected=false
+2026-12-04T04:04:03.3863633Z PASS | db_unique_index_blocks_slot_race | actual=true | expected=true
+2026-12-04T04:04:03.3865438Z PASS | platform_voucher_ledger_recorded | actual=[true,"DIGI20K",25000] | expected=[true,"DIGI20K",25000]
+2026-12-04T04:04:03.3866525Z PASS | referenced_voucher_soft_deleted | actual=[true,0] | expected=[true,0]
+2026-12-04T04:04:03.3867474Z PASS | unreferenced_voucher_hard_deleted | actual=false | expected=false
+2026-12-04T04:04:03.3868816Z PASS | frontend_two_tier_stacking_math | actual=[10000,20000,70000] | expected=[10000,20000,70000]
+2026-12-04T04:04:03.3869402Z 
+2026-12-04T04:04:03.3869615Z SUMMARY: 19/19 checks passed.
+2026-12-04T04:04:03.5205058Z 
+2026-12-04T04:04:03.5205815Z > universal-commerce-platform@1.0.0 test:vouchers-p2
+2026-12-04T04:04:03.5206618Z > tsx scripts/tests/test_shop_vouchers_phase2.ts
+2026-12-04T04:04:03.5207020Z 
+2026-12-04T04:04:03.8228933Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:04:03.8536734Z [Heal order error] table orders has no column named product_id
+2026-12-04T04:04:04.0405685Z [PASS] 1a. Hidden code <6 chars rejected
+2026-12-04T04:04:04.0406654Z [PASS] 1b. Hidden code blacklist FREE100 rejected
+2026-12-04T04:04:04.0407529Z [PASS] 1c. Hidden code <slug><digits> rejected
+2026-12-04T04:04:04.0408417Z [PASS] 1d. Strong hidden code accepted
+2026-12-04T04:04:04.0409099Z [PASS] 2a. POST /api/seller/vouchers succeeds (201)
+2026-12-04T04:04:04.0409587Z [PASS] 2b. New shop voucher forces admin_status = PENDING
+2026-12-04T04:04:04.0410044Z [PASS] 2c. Public /api/vouchers excludes PENDING shop voucher
+2026-12-04T04:04:04.0410515Z [PASS] 2d. Public /api/stores/alpha-shop excludes PENDING voucher
+2026-12-04T04:04:04.0411195Z [PASS] 2e. Checkout rejects PENDING shop voucher with HTTP 400
+2026-12-04T04:04:04.0411854Z [PASS] 3a. Admin GET pending_count is 1
+2026-12-04T04:04:04.0412517Z [PASS] 3b. Admin APPROVE_AND_FEATURE returns APPROVED + featured=1
+2026-12-04T04:04:04.0413275Z [PASS] 3c. Public /api/vouchers now exposes APPROVED ALPHA10K
+2026-12-04T04:04:04.0413924Z [PASS] 4a. Toggle is_active=0 preserves APPROVED
+2026-12-04T04:04:04.0414661Z [PASS] 4b. Core edit resets admin_status to PENDING & clears featured
+2026-12-04T04:04:04.0415522Z [PASS] 5. Seller cannot self-enable REJECTED voucher
+2026-12-04T04:04:04.0416247Z [PASS] 6a. Future Flash Drop is blocked before starts_at
+2026-12-04T04:04:04.0416967Z [PASS] 6b. Combo min_qty=2 blocks qty=1 and passes qty=2
+2026-12-04T04:04:04.0417935Z [PASS] 6c. Hidden voucher is excluded from public APIs but redeemable by exact code
+2026-12-04T04:04:04.0418828Z [PASS] 7a. Single Core stacked order succeeds (201)
+2026-12-04T04:04:04.0419931Z [PASS] 7b. Single Core accounting: buyer paid 73,000 (500k->427k), seller held 88,000, ledger recorded 15,000
+2026-12-04T04:04:04.0421204Z [PASS] 7c. per_user_limit=1 blocks 2nd redemption by same buyer
+2026-12-04T04:04:04.0422061Z [PASS] 7d. first_shop_order_only blocks returning buyer mem_b1
+2026-12-04T04:04:04.0422971Z [PASS] 8a. Direct SePay QR rejects platform_voucher_code (HTTP 400)
+2026-12-04T04:04:04.0423846Z [PASS] 8b. Direct SePay QR with Shop Voucher succeeds (88,000 amount)
+2026-12-04T04:04:04.0424782Z [PASS] 8c. Expiry of PENDING_PAYMENT releases shop voucher slot
+2026-12-04T04:04:04.0425683Z [PASS] 8d. Multi-shop Core checkout creates stacked parent total 128,000
+2026-12-04T04:04:04.0426529Z [PASS] 8e. Multi-shop pay-core settles exact 128,000 Core (500k->372k)
+2026-12-04T04:04:04.0427482Z [PASS] 9. Trust awards on gross=11,000 (>=10k) and skips on gross=9,000 (<10k)
+2026-12-04T04:04:04.0428321Z [PASS] 10a. Admin Policy PUT saves custom thresholds
+2026-12-04T04:04:04.0429139Z [PASS] 10b. Admin DELETE on redeemed voucher performs soft-suspend
+2026-12-04T04:04:04.0429629Z 
+2026-12-04T04:04:04.0429926Z Phase 2 Shop Vouchers Summary: 30/30 passed
+2026-12-04T04:04:04.1723246Z 
+2026-12-04T04:04:04.1723949Z > universal-commerce-platform@1.0.0 test:momo-p1
+2026-12-04T04:04:04.1724495Z > tsx scripts/tests/test_seller_momo_phase1.ts
+2026-12-04T04:04:04.1724714Z 
+2026-12-04T04:04:04.4328531Z --- Running MoMo Business Phase 1 Test Suite (0066_seller_momo_v1) ---
+2026-12-04T04:04:04.5523029Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:04:04.5849160Z PASS | Migration 0066 registered in d1_service.ts
+2026-12-04T04:04:04.5850182Z PASS | seller_momo_config DDL present in d1_service.ts
+2026-12-04T04:04:04.5851363Z PASS | seller_momo_transactions DDL present in d1_service.ts
+2026-12-04T04:04:04.5852592Z PASS | Migration 0066 registered in verify-and-apply-d1-migrations.mjs
+2026-12-04T04:04:04.5853477Z PASS | Rule 10.2 Fail-Closed throws HTTP 500 when master key missing
+2026-12-04T04:04:04.5854313Z PASS | Rule 10.2 Fail-Closed throws HTTP 500 when master key < 16 chars
+2026-12-04T04:04:04.5855051Z PASS | Encrypted credential uses enc_gw_v1 prefix
+2026-12-04T04:04:04.5855663Z PASS | Decrypted secret matches original
+2026-12-04T04:04:04.5856082Z PASS | Masked prefix hides middle characters
+2026-12-04T04:04:04.5856595Z PASS | MoMo create canonical signature preserves alphabetical parameter order
+2026-12-04T04:04:04.5857153Z PASS | PUT /api/seller/momo saves active config (HTTP 200)
+2026-12-04T04:04:04.5857676Z PASS | GET /api/seller/momo never exposes raw accessKey or secretKey
+2026-12-04T04:04:04.5858202Z PASS | GET /api/seller/momo returns masked config without secrets
+2026-12-04T04:04:04.5858703Z PASS | POST /api/seller/momo/test-connection verifies AES+HMAC
+2026-12-04T04:04:04.5859306Z PASS | POST /api/seller/momo/rotate-key returns 1-time secret and stores SHA-256 hash
+2026-12-04T04:04:04.5859962Z PASS | D1 stores SHA-256 hash instead of plaintext webhook_secret
+2026-12-04T04:04:04.5860557Z PASS | createMomoPaymentSession signs valid HMAC-SHA256 & returns payUrl
+2026-12-04T04:04:04.5861714Z PASS | createMomoPaymentSession sends Accept/User-Agent and captures HTTP 403 HTML diagnostics
+2026-12-04T04:04:04.5862960Z PASS | createMomoPaymentSession returns graceful fallback error on timeout
+2026-12-04T04:04:04.5864000Z PASS | gateway-init rejects Platform Voucher orders with fallback CORE
+2026-12-04T04:04:04.5864844Z PASS | IPN underpaid amount flags UNDERPAID & keeps order pending
+2026-12-04T04:04:04.5865793Z PASS | Valid IPN settles order COMPLETED & computes 1.5% gateway_fee_vnd (1500)
+2026-12-04T04:04:04.5866635Z PASS | 0s Digital code delivered & code marked SOLD
+2026-12-04T04:04:04.5867344Z PASS | Parent order rolled up to PAID with gateway_fee_core
+2026-12-04T04:04:04.5868245Z PASS | Zero Platform Custody: seller platform wallet balance unchanged (0 Core minted)
+2026-12-04T04:04:04.5869126Z PASS | Duplicate gateway_trans_id returns DUPLICATE_IDEMPOTENT
+2026-12-04T04:04:04.5869945Z PASS | Expired order triggers EXPIRED_PAYMENT & releases reserved code
+2026-12-04T04:04:04.5871250Z PASS | 10 invalid HMAC failures within 1h triggers HTTP 429 + Retry-After: 3600
+2026-12-04T04:04:04.5872209Z PASS | Admin GET /api/admin/seller-momo succeeds & masks secrets
+2026-12-04T04:04:04.5873024Z PASS | Admin emergency lock blocks webhook with HTTP 403
+2026-12-04T04:04:04.5873759Z PASS | Locked MoMo gateway rejects webhook with 403
+2026-12-04T04:04:04.5874493Z PASS | Rule 8: SELLER_GATEWAYS_MANAGE scope granted cleanly
+2026-12-04T04:04:04.5875298Z PASS | Rule 8: SELLER_SEPAY_MANAGE retains backward compatibility
+2026-12-04T04:04:04.5876221Z PASS | Rule 8: ApiKeysModule registers SELLER_GATEWAYS_MANAGE
+2026-12-04T04:04:04.5877118Z PASS | Rule 9: SellerMomoPanel & AdminMomoGatewayPanel use table-fixed w-full
+2026-12-04T04:04:04.5877764Z PASS | Rule 12: sellerMomo & adminSellerMomo keys 100% symmetrical VI <-> EN
+2026-12-04T04:04:04.5878367Z PASS | GET /api/seller/momo/transactions returns 3 recorded IPN logs
+2026-12-04T04:04:04.5878904Z PASS | A2: createMomoPaymentSession fails closed when amount < 1000
+2026-12-04T04:04:04.5879527Z PASS | A3.1: gateway-init reuses active 15m pay_url without creating duplicate MoMo session
+2026-12-04T04:04:04.5880216Z PASS | A3.2: Concurrent duplicate IPNs settle once & avoid double fee/volume counting
+2026-12-04T04:04:04.5880913Z PASS | A3.1: Second payment on paid order marks DUPLICATE_PAYMENT + REFUND_REQUIRED + security log
+2026-12-04T04:04:04.5881895Z PASS | A3.1: Admin 1-Click MoMo Refund calls /v2/gateway/api/refund & sets REFUNDED
+2026-12-04T04:04:04.5882934Z PASS | Seller 1-Click MoMo Refund succeeds, sets REFUNDED_BY_SELLER, blocks repeat 409 & foreign 404
+2026-12-04T04:04:04.5883542Z PASS | Migration 0067 registered in d1_service.ts
+2026-12-04T04:04:04.5884283Z PASS | App.tsx contains zero legacy admin-code-game-shop / WEB CODE GAME / isLegacyCodeGamePopup
+2026-12-04T04:04:04.5884993Z PASS | SellerSepayManager.tsx uses zero native window.confirm / window.prompt
+2026-12-04T04:04:04.5885635Z PASS | SellerMomoPanel.tsx displays REFUND_REQUIRED badge & 1-Click refund button
+2026-12-04T04:04:04.5886349Z PASS | dataService.ts clears account-scoped caches & avoids re-persisting inside getCurrentUser()
+2026-12-04T04:04:04.5887300Z PASS | Mua ngay (ProductCheckoutModal & PublicStoreView) supports MoMo Direct & disabled <1000d hint
+2026-12-04T04:04:04.5888417Z PASS | d1_service.ts & sync-lite.ts propagate seller_momo_available
+2026-12-04T04:04:04.5889193Z PASS | public/_headers & public/sync-bridge.html contain zero legacy codegame.shop / web-code-game origins
+2026-12-04T04:04:04.5890216Z PASS | A1 hardening: BroadcastChannel + checkUserDepositStatus + App cross-tab guard /seller & SellerPortalApp uses AbortSignal.timeout(15000)
+2026-12-04T04:04:04.5891308Z PASS | functions/_worker.ts imports and routes /api/admin/members/:id/reset-password
+2026-12-04T04:04:04.5892258Z PASS | ProductCheckoutModal removes fake client sandboxTopupBtn & routes isSellerProduct wallet to /api/seller-orders/multi + pay-core
+2026-12-04T04:04:04.5893287Z PASS | functions/api/sync.ts includes seller_orders JOIN seller_parent_orders even when legacy orders table is empty
+2026-12-04T04:04:04.5893747Z 
+2026-12-04T04:04:04.5893883Z SUMMARY: 55/55 checks passed.
+2026-12-04T04:04:04.6992156Z 
+2026-12-04T04:04:04.6992848Z > universal-commerce-platform@1.0.0 test:ai-dot2
+2026-12-04T04:04:04.6993649Z > tsx scripts/tests/test_ai_dot2_automation.ts
+2026-12-04T04:04:04.6994056Z 
+2026-12-04T04:04:04.9862715Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:04:04.9947796Z PASS | Migration 0068_ai_automation_v1 registered in d1_service.ts
+2026-12-04T04:04:04.9948875Z PASS | Migration 0068_ai_automation_v1 registered in verify-and-apply-d1-migrations.mjs
+2026-12-04T04:04:04.9949714Z PASS | Rule 8: AI_AUTOMATION_MANAGE granted in mission_service.hasScope()
+2026-12-04T04:04:04.9950269Z PASS | Rule 8: AI_AUTOMATION_MANAGE registered in ApiKeysModule.tsx
+2026-12-04T04:04:04.9950904Z PASS | Rule 9: SellerModerationModule AI logs table uses table-fixed w-full
+2026-12-04T04:04:04.9952060Z PASS | MessagesModule exposes AI CSKH 24/7 bar & Copilot draft button
+2026-12-04T04:04:04.9952935Z PASS | Rule 12: aiAutomation locale keys 100% symmetrical VI <-> EN
+2026-12-04T04:04:04.9953586Z PASS | hasGeminiKeyConfigured false when env empty
+2026-12-04T04:04:04.9954028Z PASS | hasGeminiKeyConfigured true when GEMINI_API_KEY set
+2026-12-04T04:04:04.9954473Z PASS | Rule Engine blocks off-platform Telegram/Zalo lure
+2026-12-04T04:04:04.9954943Z PASS | Rule Engine blocks prohibited hacking/malware keywords
+2026-12-04T04:04:04.9955360Z PASS | Rule Engine blocks invalid price <= 0
+2026-12-04T04:04:04.9955723Z PASS | Rule Engine passes clean product listing
+2026-12-04T04:04:04.9956217Z PASS | Unconfigured GEMINI_API_KEY holds clean product in PENDING_REVIEW safely
+2026-12-04T04:04:04.9956776Z PASS | Mock Gemini safety_score 95 auto-approves product to APPROVED
+2026-12-04T04:04:04.9957289Z PASS | Mock Gemini score 62 keeps borderline product in PENDING_REVIEW
+2026-12-04T04:04:04.9957873Z PASS | Unconfigured GEMINI_API_KEY still generates safe order-grounded fallback draft
+2026-12-04T04:04:04.9958507Z PASS | AI CSKH auto-replies when confidence >= 75% and clears admin unread badge
+2026-12-04T04:04:04.9959146Z PASS | AI CSKH escalates dispute/refund intent to human Admin without lowering unread count
+2026-12-04T04:04:04.9959749Z PASS | AI CSKH yields (SKIPPED) when human Admin replied within 10 minutes
+2026-12-04T04:04:04.9960272Z PASS | saveAiAutomationConfig persists clamped thresholds cleanly
+2026-12-04T04:04:04.9961194Z PASS | Rule Engine blocks Facebook / FB / Messenger off-platform lure
+2026-12-04T04:04:04.9961852Z PASS | Rule Engine catches standalone Telegram keyword in product title
+2026-12-04T04:04:04.9963136Z PASS | recordDeterministicRejectIfNeeded writes REJECTED row into ai_automation_logs synchronously
+2026-12-04T04:04:04.9964699Z PASS | AI CSKH escalation surfaces explicit TG_UNCONFIGURED status when Telegram bot token/chat_id missing
+2026-12-04T04:04:04.9966012Z PASS | POST & PUT /api/seller/products enforce Layer 1 Rule Engine before initial APPROVED
+2026-12-04T04:04:04.9967393Z PASS | telegram_service.ts contains zero hardcoded DEFAULT_OWNER_CHAT_ID
+2026-12-04T04:04:04.9968722Z PASS | SellerCenterView replaces window.confirm on product delete with in-app pendingDeleteProduct modal
+2026-12-04T04:04:04.9970237Z PASS | SellerModerationModule defaults product filter to All and renders backend status counts
+2026-12-04T04:04:04.9971976Z PASS | recordLayer1ProductPassForActiveShop writes APPROVED row into ai_automation_logs synchronously
+2026-12-04T04:04:04.9973564Z PASS | ADMIN_DEFAULT_OPERATIONAL_SCOPES grants AI_AUTOMATION_MANAGE to ADMIN role & hooks pass logging
+2026-12-04T04:04:04.9975184Z PASS | resolveSellerProductStockCount aligns MANUAL_SERVICE/SHIPPING stock_quantity vs AUTO_VAULT
+2026-12-04T04:04:04.9975909Z 
+2026-12-04T04:04:04.9989067Z SUMMARY: 32/32 checks passed.
+2026-12-04T04:04:05.1317737Z 
+2026-12-04T04:04:05.1318789Z > universal-commerce-platform@1.0.0 test:scam-risk
+2026-12-04T04:04:05.1319398Z > tsx scripts/tests/test_scam_risk_dot1.ts
+2026-12-04T04:04:05.1319622Z 
+2026-12-04T04:04:05.3664709Z ✅ [PASS 1] 1. Migration 0070 schema + PEPPER_SALT fail-closed + non-blocking skip
+2026-12-04T04:04:05.3733766Z ✅ [PASS 2] 2. bank_alias_map >= 300 aliases & normalizers + hash determinism
+2026-12-04T04:04:05.3918457Z ✅ [PASS 3] 3. Mandatory §5 v1.4 Formula 4 Cases (20 SAFE, 40 CAUTION, 60 CAUTION, 40 CAUTION)
+2026-12-04T04:04:05.3947025Z ✅ [PASS 4] 4. CSV Official Allowlist (NCSC/VNEID ONLY; ignores CSV is_official column) + Decay + Cap 99
+2026-12-04T04:04:05.4069282Z ✅ [PASS 5] 5. Mục 2 & 3: INTERNAL_BAN_LINK + CLEARED HTTP 409 Lock + No Loop + 2-Way Unsuspend Cross-Reassess
+2026-12-04T04:04:05.4121559Z ✅ [PASS 6] 6. Mục 2(b)&(c): CLEARED on HIGH community shop updates log accurately + zero loop queue
+2026-12-04T04:04:05.4545160Z [Migration 0044] Rebuild seller_disputes thành công: 3 -> 3 dòng.
+2026-12-04T04:04:05.4993343Z [Heal member balance error] no such column: balance
+2026-12-04T04:04:05.6059235Z ✅ [PASS 7] 7. Config v2 D1 migration safety, Cron IDLE guard & Rules 8/9/10/12 structural check
+2026-12-04T04:04:05.6071628Z 
+2026-12-04T04:04:05.6072229Z 🎉 ALL 7/7 SCAM RISK DOT 1 (v1.4 AUDIT FIXES) CHECKS PASSED!
+2026-12-04T04:04:05.7235183Z 
+2026-12-04T04:04:05.7235955Z > universal-commerce-platform@1.0.0 test:scam-risk-queues
+2026-12-04T04:04:05.7236863Z > tsx scripts/tests/test_scam_risk_dot2_3_queues.ts
+2026-12-04T04:04:05.7237290Z 
+2026-12-04T04:04:06.0353297Z ALL ĐỢT 2–3 BUYER RISK, AI TEXT, APPEAL, SYNC & CLOUDFLARE QUEUES TESTS PASSED
+2026-12-04T04:04:06.1581744Z 
+2026-12-04T04:04:06.1582483Z > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
+2026-12-04T04:04:06.1583016Z > node scripts/tests/e2e_wrangler_messages.mjs
+2026-12-04T04:04:06.1583274Z 
+2026-12-04T04:04:06.1899341Z [E2E-WRANGLER-MESSAGES] Started at 2026-12-04T04:04:06.188Z | Base: http://127.0.0.1:8791
+2026-12-04T04:04:08.0465684Z PASS | initialized_isolated_local_sqlite_d1
+2026-12-04T04:04:11.9430556Z PASS | wrangler_pages_dev_ready
+2026-12-04T04:04:11.9961978Z PASS | ssr_messages_vi_en_200
+2026-12-04T04:04:11.9962526Z PASS | ssr_messages_localized_titles
+2026-12-04T04:04:13.2563392Z PASS | register_e2e_buyer
+2026-12-04T04:04:13.2796780Z PASS | register_e2e_seller
+2026-12-04T04:04:13.3097848Z PASS | post_api_seller_201
+2026-12-04T04:04:13.3302686Z PASS | cold_db_unread_summary_200
+2026-12-04T04:04:15.0065903Z PASS | buyer_opens_shop_conversation
+2026-12-04T04:04:15.0224396Z PASS | buyer_sends_message
+2026-12-04T04:04:15.0312943Z PASS | seller_receives_unread_conversation
+2026-12-04T04:04:15.0457023Z PASS | seller_replies_message
+2026-12-04T04:04:15.0691983Z PASS | buyer_fetches_conversation_context_200
+2026-12-04T04:04:15.0692727Z PASS | seller_fetches_conversation_context_200
+2026-12-04T04:04:15.0786488Z PASS | buyer_polls_after_id_receives_reply
+2026-12-04T04:04:15.0895495Z PASS | buyer_marks_conversation_read
+2026-12-04T04:04:15.0950522Z PASS | buyer_unread_summary_reset_to_0
+2026-12-04T04:04:15.1244774Z PASS | buyer_opens_admin_support_chat
+2026-12-04T04:04:15.1308001Z PASS | admin_sees_buyer_support_thread
+2026-12-04T04:04:15.1436754Z PASS | admin_replies_to_buyer_support
+2026-12-04T04:04:15.1493259Z 
+2026-12-04T04:04:15.1494093Z Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
+2026-12-04T04:04:15.3020798Z 
+2026-12-04T04:04:15.3021615Z > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
+2026-12-04T04:04:15.3022146Z > node scripts/tests/e2e_wrangler_trust_visual.mjs
+2026-12-04T04:04:15.3022381Z 
+2026-12-04T04:04:15.3340408Z [E2E-WRANGLER-TRUST] Started UTC=2026-12-04T04:04:15.332Z Base=http://127.0.0.1:8794
+2026-12-04T04:04:16.9528026Z PASS | initialized_isolated_local_d1_pre_0063
+2026-12-04T04:04:21.8928146Z PASS | proactive_d1_migration_0063_applied_and_verified
+2026-12-04T04:04:25.7933530Z PASS | wrangler_pages_dev_ready
+2026-12-04T04:04:28.7088077Z PASS | register_3_test_accounts
+2026-12-04T04:04:28.7462352Z PASS | seller_created_at_75
+2026-12-04T04:04:30.4347146Z PASS | ssr_storefront_vi_en_200
+2026-12-04T04:04:30.4504935Z PASS | chat_conv_opened
+2026-12-04T04:04:30.4813322Z PASS | first_block_drops_70_to_67_standard
+2026-12-04T04:04:30.5136676Z PASS | reblock_loop_preserves_67_no_double_penalty
+2026-12-04T04:04:30.6011990Z PASS | sepay_lock_idempotent_flags
+2026-12-04T04:04:30.6012608Z PASS | sepay_lock_2x_penalizes_once_75_to_60
+2026-12-04T04:04:30.6087223Z PASS | admin_trust_adjust_rejects_delta_60
+2026-12-04T04:04:30.6362759Z PASS | admin_config_saves_custom_trust_thresholds
+2026-12-04T04:04:30.6732317Z PASS | holiday_theme_defaults_off_until_seller_opts_in
+2026-12-04T04:04:30.7157149Z PASS | holiday_theme_activates_after_seller_opt_in
+2026-12-04T04:04:30.7567466Z PASS | admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in
+2026-12-04T04:04:30.7985710Z PASS | admin_scheduled_window_re_enables_seller_holiday_automatically
+2026-12-04T04:04:30.7986609Z SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED

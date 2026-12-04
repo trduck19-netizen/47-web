@@ -1,0 +1,3 @@
+{"url":"https://universal-mall-shop.pages.dev/api/brand?_release_verify=466affa","http":200,"build":"466affa","jsonKeys":["success","catalogEpoch","brand"]}
+{"url":"https://admin-universal-mall.pages.dev/api/brand?_release_verify=466affa","http":200,"build":"466affa","jsonKeys":["success","catalogEpoch","brand"]}
+exit=0
