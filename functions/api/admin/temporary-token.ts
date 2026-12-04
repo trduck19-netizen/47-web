@@ -8,7 +8,7 @@
  * 3. POST (action: revoke): Thu hồi và vô hiệu hóa token ngay lập tức.
  */
 
-import { verifyToken, createTemporaryAuditToken, getSigningSecret } from '../../services/auth_service';
+import { createTemporaryAuditToken, getSigningSecret, authenticateAdmin } from '../../services/auth_service';
 import { getSettingD1, setSettingD1 } from '../../services/d1_service';
 
 interface Env {
@@ -21,32 +21,34 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Requested-With',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key, X-Requested-With',
 };
 
 async function isAuthorizedAdmin(request: Request, env: Env): Promise<boolean> {
   const configuredSecret = (env.ADMIN_API_KEY || '').trim();
   const authHeader = request.headers.get('Authorization') || '';
   const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
+  const adminKeyHeader = request.headers.get('X-Admin-Key') || '';
+  const apiKeyHeader = request.headers.get('X-Api-Key') || '';
 
-  // 1. Admin API Key
+  // 1. Admin API Key (Cloudflare env)
   if (configuredSecret && configuredSecret.length >= 16) {
     if (syncKeyHeader && syncKeyHeader === configuredSecret) return true;
+    if (adminKeyHeader && adminKeyHeader === configuredSecret) return true;
+    if (apiKeyHeader && apiKeyHeader === configuredSecret) return true;
     if (authHeader.startsWith('Bearer ') && authHeader.replace(/^Bearer\s+/i, '').trim() === configuredSecret) return true;
   }
 
-  // 2. Admin Session Token
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-  if (token && env.DB) {
-    const secrets = [env.JWT_SECRET];
-    const { valid, userId } = await verifyToken(token, secrets);
-    let member = await env.DB.prepare('SELECT role, status FROM members WHERE session_token = ?').bind(token).first<any>();
-    if (!member && valid && userId) {
-      member = await env.DB.prepare('SELECT role, status FROM members WHERE id = ?').bind(userId).first<any>();
-    }
-    if (member && member.status !== 'BANNED' && (member.role === 'ADMIN' || member.role === 'SUPER_ADMIN')) {
-      return true;
-    }
+  // 2. Admin Session Token or D1 Master/ADMIN_FULL API Key
+  const candidateToken = (
+    authHeader.replace(/^Bearer\s+/i, '').trim() ||
+    adminKeyHeader.trim() ||
+    apiKeyHeader.trim() ||
+    syncKeyHeader.trim()
+  );
+  if (candidateToken && env.DB) {
+    const adminAuth = await authenticateAdmin(env.DB, candidateToken, env);
+    if (adminAuth.authenticated) return true;
   }
 
   return false;

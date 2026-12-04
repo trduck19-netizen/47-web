@@ -50,7 +50,7 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, Cache-Control, cache-control, Pragma, pragma, Apikey, apikey, x-api-key, X-Api-Key',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, Cache-Control, cache-control, Pragma, pragma, Apikey, apikey, x-api-key, X-Api-Key',
 };
 
 interface AuthResult {
@@ -81,7 +81,14 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
   }
 
   // 1.5. Khóa Kiểm Toán Tạm Thời (Tự hủy sau 2 giờ - CHỈ CHO PHÉP ĐỌC GET)
-  const incomingAuthToken = (syncKeyHeader || authHeader.replace(/^Bearer\s+/i, '')).trim();
+  const adminKeyHeader = request.headers.get('X-Admin-Key') || '';
+  const apiKeyHeader = request.headers.get('X-Api-Key') || request.headers.get('x-api-key') || '';
+  const incomingAuthToken = (
+    syncKeyHeader ||
+    adminKeyHeader ||
+    apiKeyHeader ||
+    authHeader.replace(/^Bearer\s+/i, '')
+  ).trim();
   if (incomingAuthToken.startsWith('wcg_audit_temp_')) {
     const candidateSecrets = [env.JWT_SECRET].filter(Boolean) as string[];
     const auditCheck = await verifyTemporaryAuditToken(incomingAuthToken, candidateSecrets, env.DB);

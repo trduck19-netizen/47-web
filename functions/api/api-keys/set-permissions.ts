@@ -4,6 +4,7 @@ import {
   verifyAdminAuth,
   formatScopes,
   parseScopes,
+  computeSha256,
 } from '../../services/mission_service';
 
 export const onRequestOptions: PagesFunction = async () => {
@@ -113,6 +114,27 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const activeScopesList = parseScopes(formattedScope);
+    const grantsFullMasterAccess = activeScopesList.some((s) =>
+      ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s)
+    );
+    if (grantsFullMasterAccess) {
+      const callerHasSuperPrivilege =
+        adminCheck.adminRole === 'SUPER_ADMIN' ||
+        adminCheck.adminRole === 'OWNER_MASTER' ||
+        adminCheck.scope === 'FULL' ||
+        adminCheck.scope === 'ADMIN_FULL';
+      if (!callerHasSuperPrivilege) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            message: 'Chỉ tài khoản SUPER_ADMIN (Chủ Sàn) hoặc Master Key mới có quyền gán quyền tối cao ADMIN_FULL.',
+          }),
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
+    }
+
     const nextActive = is_active !== undefined ? (is_active ? 1 : 0) : existing.is_active;
     const nextExpiresAt = expires_at !== undefined ? String(expires_at).trim() : existing.expires_at;
 
@@ -132,8 +154,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       nextActive,
       existing.id
     ).run();
-
-    const activeScopesList = parseScopes(formattedScope);
 
     return new Response(
       JSON.stringify({

@@ -1,5 +1,5 @@
 import { auditAndRebalanceStockCounters } from '../../services/d1_service';
-import { verifyToken, verifyTemporaryAuditToken } from '../../services/auth_service';
+import { verifyTemporaryAuditToken, authenticateAdmin } from '../../services/auth_service';
 
 interface Env {
   DB: D1Database;
@@ -12,22 +12,31 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Requested-With',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key, X-Requested-With',
 };
 
 async function isAuthorizedAdmin(request: Request, env: Env): Promise<boolean> {
   const configuredSecret = (env.ADMIN_API_KEY || '').trim();
   const authHeader = request.headers.get('Authorization') || '';
   const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
+  const adminKeyHeader = request.headers.get('X-Admin-Key') || '';
+  const apiKeyHeader = request.headers.get('X-Api-Key') || '';
 
   // 1. Sync Secret Key header
   if (configuredSecret && configuredSecret.length >= 16) {
     if (syncKeyHeader && syncKeyHeader === configuredSecret) return true;
+    if (adminKeyHeader && adminKeyHeader === configuredSecret) return true;
+    if (apiKeyHeader && apiKeyHeader === configuredSecret) return true;
     if (authHeader.startsWith('Bearer ') && authHeader.replace('Bearer ', '').trim() === configuredSecret) return true;
   }
 
   // 1.5. Khóa Kiểm Toán Tạm Thời (Tự hủy sau 2 giờ - CHỈ CHO PHÉP GET)
-  const incomingAuthToken = (syncKeyHeader || authHeader.replace(/^Bearer\s+/i, '')).trim();
+  const incomingAuthToken = (
+    syncKeyHeader ||
+    adminKeyHeader ||
+    apiKeyHeader ||
+    authHeader.replace(/^Bearer\s+/i, '')
+  ).trim();
   if (incomingAuthToken.startsWith('wcg_audit_temp_')) {
     const candidateSecrets = [env.JWT_SECRET].filter(Boolean) as string[];
     const auditCheck = await verifyTemporaryAuditToken(incomingAuthToken, candidateSecrets, env.DB);
@@ -40,17 +49,10 @@ async function isAuthorizedAdmin(request: Request, env: Env): Promise<boolean> {
     return false;
   }
 
-  // 2. Bearer Admin Token
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-  if (token) {
-    const secrets = [env.JWT_SECRET].filter(Boolean) as string[];
-    const { valid, userId } = await verifyToken(token, secrets);
-    if (valid && userId && env.DB) {
-      const member = await env.DB.prepare('SELECT role FROM members WHERE id = ?').bind(userId).first<any>();
-      if (member && (member.role === 'ADMIN' || member.role === 'SUPER_ADMIN')) {
-        return true;
-      }
-    }
+  // 2. Bearer Admin Token or D1 Master/ADMIN_FULL API Key
+  if (incomingAuthToken && env.DB) {
+    const adminAuth = await authenticateAdmin(env.DB, incomingAuthToken, env);
+    if (adminAuth.authenticated) return true;
   }
 
   return false;

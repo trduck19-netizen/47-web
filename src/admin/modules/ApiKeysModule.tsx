@@ -6,8 +6,6 @@ import {
   Key,
   Shield,
   ShieldCheck,
-  Eye,
-  EyeOff,
   Copy,
   Check,
   Plus,
@@ -23,21 +21,15 @@ import {
   Newspaper,
   Zap,
   Search,
-  Lock,
   Layers,
   Sparkles,
   X,
-  Calendar,
   Hourglass,
-  Timer,
-  ChevronRight,
-  ExternalLink,
   Gamepad2,
   Gift,
   ShoppingBag,
   Users,
   SlidersHorizontal,
-  Database,
   Bot,
   Settings,
   Send,
@@ -812,6 +804,8 @@ export interface ManagedApiKey {
   last_used_at?: string;
   created_at: string;
   is_master?: boolean;
+  has_admin_generated_key?: boolean;
+  has_cloudflare_env_key?: boolean;
 }
 
 interface ApiKeysModuleProps {
@@ -830,8 +824,6 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
   const [scopeFilter, setScopeFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
-  // Show/Hide state for keys (id -> boolean)
-  const [, setVisibleKeys] = useState<Record<string, boolean>>({});
   const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
 
   // Modal Create state
@@ -871,6 +863,14 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
     scope: ApiKeyScope;
     expires_at?: string;
   } | null>(null);
+
+  // In-app Confirmation Modal (avoids window.confirm popup blocker / headless issues)
+  const [confirmActionModal, setConfirmActionModal] = useState<{
+    type: 'ROTATE_MASTER' | 'REVOKE_MASTER' | 'ROTATE_KEY' | 'DELETE_KEY';
+    keyItem: ManagedApiKey;
+  } | null>(null);
+  const [isCreatingMaster, setIsCreatingMaster] = useState(false);
+  const [isProcessingConfirm, setIsProcessingConfirm] = useState(false);
 
   // Active sub-tab
   const [activeTab, setActiveTab] = useState<'keys' | 'permissions' | 'docs'>('keys');
@@ -928,22 +928,19 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
 
   const handleCopy = (text: string, id: string) => {
     if (!text) {
-      showToast('Khóa không có giá trị để sao chép', 'error');
+      showToast(isEn ? 'No key value available to copy' : 'Khóa không có giá trị để sao chép', 'error');
       return;
     }
-    navigator.clipboard.writeText(text);
+    if (text.includes('•')) {
+      showToast(t('apiKeys.maskedPrefixCopyHint'), 'info');
+      return;
+    }
+    navigator.clipboard.writeText(text).catch(() => {});
     setCopiedKeyId(id);
-    showToast('Đã sao chép khóa API vào clipboard!', 'success');
+    showToast(isEn ? 'API key copied to clipboard!' : 'Đã sao chép khóa API vào clipboard!', 'success');
     setTimeout(() => {
       setCopiedKeyId(null);
     }, 2000);
-  };
-
-  const toggleVisibility = (id: string) => {
-    setVisibleKeys((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
   };
 
   // Helper to parse scopes list from string
@@ -1026,17 +1023,67 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
   };
 
   // Quick Preset Creators
-  const handleQuickCreate = (scope: ApiKeyScope, defaultName: string) => {
+  const handleQuickCreate = (
+    scope: ApiKeyScope,
+    defaultName: string,
+    defaultValidity: '30' | '90' | '365' | 'permanent' = '90'
+  ) => {
     setCreateMode('SINGLE');
     setNewKeyScope(scope);
     setNewKeyName(defaultName);
-    setValidityType('90');
+    setValidityType(defaultValidity);
     setIsCreateModalOpen(true);
+  };
+
+  // Generate or Rotate Master ADMIN_API_KEY directly on Spotlight 1 Card
+  const executeGenerateMasterKey = async () => {
+    setIsCreatingMaster(true);
+    try {
+      const res = await fetch('/api/api-keys', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          is_master: true,
+          key_name: 'ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao)',
+          expires_at: '',
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.key) {
+        setGeneratedKeyResult({
+          key_name: data.key.key_name,
+          raw_key: data.key.raw_key,
+          scope: data.key.scope || 'ADMIN_FULL',
+          expires_at: data.key.expires_at || '',
+        });
+        if (data.key.raw_key) {
+          navigator.clipboard.writeText(data.key.raw_key).catch(() => {});
+          setCopiedKeyId('newly_generated');
+          setTimeout(() => setCopiedKeyId(null), 3000);
+        }
+        showToast(
+          isEn
+            ? 'New ADMIN_API_KEY generated successfully!'
+            : 'Đã khởi tạo khóa ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao) thành công!',
+          'success'
+        );
+        await loadApiKeys();
+      } else {
+        showToast(
+          data.message || (isEn ? 'Failed to generate ADMIN_API_KEY' : 'Lỗi khi khởi tạo khóa ADMIN_API_KEY'),
+          'error'
+        );
+      }
+    } catch {
+      showToast(isEn ? 'Server error while generating ADMIN_API_KEY' : 'Lỗi máy chủ khi khởi tạo ADMIN_API_KEY', 'error');
+    } finally {
+      setIsCreatingMaster(false);
+    }
   };
 
   const handleQuickCreateMulti = () => {
     setCreateMode('MULTI');
-    setNewKeyName('Khóa API Đa Năng Tùy Chỉnh');
+    setNewKeyName(isEn ? 'Custom Multi-Scope API Key' : 'Khóa API Đa Năng Tùy Chỉnh');
     setNewKeyScopes(['NEWS_FULL', 'MISSIONS_FULL', 'GAMES_FULL', 'GIVEAWAYS_FULL', 'SYNC_FULL']);
     setValidityType('90');
     setIsCreateModalOpen(true);
@@ -1047,7 +1094,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
     setPermissionModalKey(keyItem);
     const existing = parseScopesList(keyItem.scope);
     if (existing.includes('ADMIN_FULL')) {
-      setSelectedScopes(ALL_API_SCOPES.filter((s) => s.id !== 'ADMIN_FULL').map((s) => s.id));
+      setSelectedScopes(ALL_API_SCOPES.map((s) => s.id));
     } else {
       setSelectedScopes(existing);
     }
@@ -1058,14 +1105,15 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
     if (!permissionModalKey) return;
 
     if (selectedScopes.length === 0) {
-      showToast('Khóa API phải có ít nhất 1 quyền', 'error');
+      showToast(isEn ? 'API key must have at least 1 scope' : 'Khóa API phải có ít nhất 1 quyền', 'error');
       return;
     }
 
     setIsSavingPermissions(true);
     try {
-      const isAllSelected = selectedScopes.length === ALL_API_SCOPES.filter((s) => s.id !== 'ADMIN_FULL').length;
-      const scopesToSend = isAllSelected ? ['ADMIN_FULL'] : selectedScopes;
+      const hasAdminFull =
+        selectedScopes.includes('ADMIN_FULL') || selectedScopes.length === ALL_API_SCOPES.length;
+      const scopesToSend = hasAdminFull ? ['ADMIN_FULL'] : selectedScopes;
 
       const res = await fetch('/api/api-keys/set-permissions', {
         method: 'POST',
@@ -1084,15 +1132,17 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
           )
         );
         showToast(
-          `Đã cập nhật phân quyền thành công cho khóa "${permissionModalKey.key_name}"!`,
+          isEn
+            ? `Updated scopes for "${permissionModalKey.key_name}"!`
+            : `Đã cập nhật phân quyền thành công cho khóa "${permissionModalKey.key_name}"!`,
           'success'
         );
         setPermissionModalKey(null);
       } else {
-        showToast(data.message || 'Lỗi khi lưu phân quyền', 'error');
+        showToast(data.message || (isEn ? 'Error saving permissions' : 'Lỗi khi lưu phân quyền'), 'error');
       }
     } catch (e) {
-      showToast('Lỗi kết nối khi lưu phân quyền', 'error');
+      showToast(isEn ? 'Connection error while saving permissions' : 'Lỗi kết nối khi lưu phân quyền', 'error');
     } finally {
       setIsSavingPermissions(false);
     }
@@ -1109,20 +1159,28 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
       });
       const data = await res.json();
       if (data.success) {
-        setKeys((prev) =>
-          prev.map((k) => (k.id === keyItem.id ? { ...k, is_active: nextState } : k))
-        );
+        if (keyItem.is_master) {
+          setMasterKey((prev) => (prev ? { ...prev, is_active: nextState } : prev));
+        } else {
+          setKeys((prev) =>
+            prev.map((k) => (k.id === keyItem.id ? { ...k, is_active: nextState } : k))
+          );
+        }
         showToast(
           nextState === 1
-            ? `Đã kích hoạt khóa "${keyItem.key_name}"`
+            ? isEn
+              ? `Enabled key "${keyItem.key_name}"`
+              : `Đã kích hoạt khóa "${keyItem.key_name}"`
+            : isEn
+            ? `Disabled key "${keyItem.key_name}"`
             : `Đã vô hiệu hóa khóa "${keyItem.key_name}"`,
           nextState === 1 ? 'success' : 'info'
         );
       } else {
-        showToast(data.message || 'Lỗi cập nhật trạng thái khóa API', 'error');
+        showToast(data.message || (isEn ? 'Failed to update key status' : 'Lỗi cập nhật trạng thái khóa API'), 'error');
       }
     } catch (e) {
-      showToast('Không thể kết nối đến máy chủ', 'error');
+      showToast(isEn ? 'Cannot connect to server' : 'Không thể kết nối đến máy chủ', 'error');
     }
   };
 
@@ -1174,93 +1232,115 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
     }
   };
 
-  const handleDeleteKey = async (keyItem: ManagedApiKey) => {
-    if (
-      !window.confirm(
-        `Bạn có chắc chắn muốn thu hồi và XÓA VĨNH VIỄN khóa API "${keyItem.key_name}"? Mọi bot hoặc AI đang dùng khóa này sẽ bị từ chối truy cập ngay lập tức!`
-      )
-    ) {
-      return;
-    }
-
-    try {
-      const res = await fetch(`/api/api-keys/${keyItem.id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setKeys((prev) => prev.filter((k) => k.id !== keyItem.id));
-        showToast('Đã thu hồi và xóa khóa API thành công!', 'success');
-      } else {
-        showToast(data.message || 'Lỗi khi xóa khóa API', 'error');
-      }
-    } catch (e) {
-      showToast('Không thể kết nối đến máy chủ', 'error');
-    }
+  const handleDeleteKey = (keyItem: ManagedApiKey) => {
+    setConfirmActionModal({
+      type: keyItem.is_master ? 'REVOKE_MASTER' : 'DELETE_KEY',
+      keyItem,
+    });
   };
 
   // Rotate / Regenerate Key (Đổi Khóa Mới - Khóa cũ lập tức hết hạn)
-  const handleRotateKey = async (keyItem: ManagedApiKey) => {
-    if (keyItem.is_master) {
-      showToast('Không thể đổi Khóa Master hệ thống từ giao diện này.', 'error');
-      return;
-    }
+  const handleRotateKey = (keyItem: ManagedApiKey) => {
+    setConfirmActionModal({
+      type: keyItem.is_master ? 'ROTATE_MASTER' : 'ROTATE_KEY',
+      keyItem,
+    });
+  };
 
-    const confirmMsg = `XÁC NHẬN ĐỔI KHÓA API MỚI:\n\nBạn có chắc chắn muốn đổi khóa API mới cho "${keyItem.key_name}"?\n\n⚠️ LƯU Ý QUAN TRỌNG: Khóa cũ sẽ LẬP TỨC HẾT HẠN và bị vô hiệu hóa hoàn toàn ngay sau khi đổi! Mọi bot hoặc ứng dụng đang dùng khóa cũ cần được cập nhật sang khóa mới.`;
-    if (!window.confirm(confirmMsg)) {
-      return;
-    }
+  const executeConfirmedAction = async () => {
+    if (!confirmActionModal) return;
+    const { type, keyItem } = confirmActionModal;
+    setIsProcessingConfirm(true);
 
-    setRotatingKeyId(keyItem.id);
     try {
-      const res = await fetch(`/api/api-keys/${keyItem.id}`, {
-        method: 'PATCH',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ action: 'rotate' }),
-      });
-      const data = await res.json();
-      if (data.success && data.key) {
-        setKeys((prev) =>
-          prev.map((k) =>
-            k.id === keyItem.id
-              ? {
-                  ...k,
-                  raw_key: data.key.raw_key,
-                  key_prefix: data.key.key_prefix,
-                  is_active: 1,
-                  created_at: data.key.created_at || new Date().toISOString(),
-                }
-              : k
-          )
-        );
-
-        // Tự động mở mắt để hiển thị mã mới
-        setVisibleKeys((prev) => ({
-          ...prev,
-          [keyItem.id]: true,
-        }));
-
-        // Tự động sao chép mã mới vào clipboard
-        if (data.key.raw_key) {
-          navigator.clipboard.writeText(data.key.raw_key);
-          setCopiedKeyId(keyItem.id);
-          setTimeout(() => setCopiedKeyId(null), 3000);
-        }
-
-        setRecentlyRotatedKeyId(keyItem.id);
-        setTimeout(() => setRecentlyRotatedKeyId(null), 5000);
-
-        showToast(
-          `🎉 Đã đổi khóa mới cho "${keyItem.key_name}" & sao chép vào Clipboard! Khóa cũ đã hết hạn.`,
-          'success'
-        );
-      } else {
-        showToast(data.message || 'Lỗi khi đổi khóa API mới', 'error');
+      if (type === 'ROTATE_MASTER') {
+        setConfirmActionModal(null);
+        await executeGenerateMasterKey();
+        return;
       }
-    } catch (e: any) {
-      showToast('Lỗi kết nối khi đổi khóa API mới', 'error');
+
+      if (type === 'REVOKE_MASTER' || type === 'DELETE_KEY') {
+        const res = await fetch(`/api/api-keys/${keyItem.id}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders(),
+        });
+        const data = await res.json();
+        if (data.success) {
+          if (type === 'REVOKE_MASTER') {
+            await loadApiKeys();
+            showToast(
+              isEn
+                ? 'Temporary Admin Portal ADMIN_API_KEY revoked cleanly!'
+                : 'Đã thu hồi khóa ADMIN_API_KEY tạm thời trên Web Quản Trị!',
+              'success'
+            );
+          } else {
+            setKeys((prev) => prev.filter((k) => k.id !== keyItem.id));
+            showToast(
+              isEn ? 'API key revoked and deleted!' : 'Đã thu hồi và xóa khóa API thành công!',
+              'success'
+            );
+          }
+          setConfirmActionModal(null);
+        } else {
+          showToast(data.message || (isEn ? 'Error revoking API key' : 'Lỗi khi xóa khóa API'), 'error');
+        }
+        return;
+      }
+
+      if (type === 'ROTATE_KEY') {
+        setRotatingKeyId(keyItem.id);
+        const res = await fetch(`/api/api-keys/${keyItem.id}`, {
+          method: 'PATCH',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ action: 'rotate' }),
+        });
+        const data = await res.json();
+        if (data.success && data.key) {
+          setKeys((prev) =>
+            prev.map((k) =>
+              k.id === keyItem.id
+                ? {
+                    ...k,
+                    raw_key: undefined,
+                    key_prefix: data.key.key_prefix,
+                    is_active: 1,
+                    created_at: data.key.created_at || new Date().toISOString(),
+                  }
+                : k
+            )
+          );
+
+          if (data.key.raw_key) {
+            setGeneratedKeyResult({
+              key_name: data.key.key_name || keyItem.key_name,
+              raw_key: data.key.raw_key,
+              scope: data.key.scope || keyItem.scope,
+              expires_at: data.key.expires_at || keyItem.expires_at,
+            });
+            navigator.clipboard.writeText(data.key.raw_key).catch(() => {});
+            setCopiedKeyId('newly_generated');
+            setTimeout(() => setCopiedKeyId(null), 3000);
+          }
+
+          setRecentlyRotatedKeyId(keyItem.id);
+          setTimeout(() => setRecentlyRotatedKeyId(null), 5000);
+          setConfirmActionModal(null);
+
+          showToast(
+            isEn
+              ? `Rotated key for "${keyItem.key_name}"! Previous key invalidated.`
+              : `Đã đổi khóa mới cho "${keyItem.key_name}"! Khóa cũ đã hết hạn.`,
+            'success'
+          );
+        } else {
+          showToast(data.message || (isEn ? 'Error rotating API key' : 'Lỗi khi đổi khóa API mới'), 'error');
+        }
+      }
+    } catch {
+      showToast(isEn ? 'Connection error while processing key action' : 'Lỗi kết nối khi xử lý khóa API', 'error');
     } finally {
+      setIsProcessingConfirm(false);
       setRotatingKeyId(null);
     }
   };
@@ -1503,6 +1583,21 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <button
+            onClick={() =>
+              handleQuickCreate(
+                'ADMIN_FULL',
+                isEn
+                  ? 'ADMIN_API_KEY (Master Admin Full)'
+                  : 'ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao)',
+                'permanent'
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 border border-rose-500/35 transition-all shadow-sm cursor-pointer"
+          >
+            <Shield className="w-3.5 h-3.5" />
+            {t('apiKeys.presetMasterAdmin')}
+          </button>
+          <button
             onClick={handleQuickCreateMulti}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-500/15 text-purple-400 hover:bg-purple-500/25 border border-purple-500/30 transition-all shadow-sm"
           >
@@ -1577,34 +1672,115 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
         <>
           {/* Spotlight VIP Cards: Master Key & Versatile API Key */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Spotlight 1: Master Key Card */}
+            {/* Spotlight 1: Master Key Card — Temporarily Unlocked in Admin Portal */}
             {masterKey && (
-              <div className="relative overflow-hidden rounded-2xl border-2 border-amber-500/40 bg-gradient-to-br from-amber-500/5 via-card to-card p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+              <div className="relative overflow-hidden rounded-2xl border-2 border-amber-500/40 bg-gradient-to-br from-amber-500/10 via-card to-card p-5 sm:p-6 shadow-sm flex flex-col justify-between">
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 flex-wrap justify-between">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-500/20 text-amber-500 border border-amber-500/30">
-                      <Lock className="w-3.5 h-3.5" />
-                      {t('apiKeys.masterBadge')}
-                    </span>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                      {t('apiKeys.permanentBadge')}
-                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-500/20 text-amber-500 border border-amber-500/30">
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        {t('apiKeys.masterBadge')}
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                        <Sparkles className="w-3 h-3" />
+                        {t('apiKeys.masterTempUnlockedBadge')}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {masterKey.has_admin_generated_key && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleActive(masterKey)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-all cursor-pointer ${
+                            masterKey.is_active === 1
+                              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/25'
+                              : 'bg-rose-500/15 text-rose-400 border-rose-500/30 hover:bg-rose-500/25'
+                          }`}
+                          title={masterKey.is_active === 1 ? t('apiKeys.disableLongBtn') : t('apiKeys.enableBtn')}
+                        >
+                          <Power className="w-3 h-3" />
+                          <span>{masterKey.is_active === 1 ? t('apiKeys.stateActive') : t('apiKeys.stateDisabled')}</span>
+                        </button>
+                      )}
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                        {t('apiKeys.permanentBadge')}
+                      </span>
+                    </div>
                   </div>
+
                   <h3 className="text-base font-bold text-foreground">
                     {t('apiKeys.masterTitle')}
                   </h3>
                   <p className="text-xs text-muted-foreground line-clamp-2">
-                    {t('apiKeys.masterDesc')}
+                    {t('apiKeys.masterDescUnlocked')}
                   </p>
+                  {masterKey.has_cloudflare_env_key && (
+                    <div className="text-[11px] text-emerald-400 font-medium flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('apiKeys.masterEnvActiveHint')}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-4 pt-4 border-t border-border/60">
-                  <div className="flex items-center gap-2 bg-background/80 border border-border px-3 py-2 rounded-xl text-xs text-muted-foreground shadow-inner">
-                    <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                    <span className="truncate flex-1 font-mono text-[11px]">
-                      {t('apiKeys.masterHiddenSecret')}
-                    </span>
-                  </div>
+                  {masterKey.has_admin_generated_key && masterKey.key_prefix ? (
+                    <div className="flex items-center gap-2 bg-background/80 border border-border px-3 py-2 rounded-xl font-mono text-xs max-w-full overflow-hidden shadow-inner">
+                      <span className="text-amber-500 select-none shrink-0 font-bold">KEY:</span>
+                      <span
+                        className="text-foreground select-all font-semibold truncate flex-1"
+                        title={masterKey.key_prefix}
+                      >
+                        {masterKey.key_prefix}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRotateKey(masterKey)}
+                        disabled={isCreatingMaster}
+                        className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shrink-0 shadow-sm cursor-pointer"
+                        title={t('apiKeys.masterRegenerateBtn')}
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${isCreatingMaster ? 'animate-spin' : ''}`} />
+                        <span>{isCreatingMaster ? t('apiKeys.masterCreatingBtn') : t('apiKeys.masterRegenerateBtn')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteKey(masterKey)}
+                        className="p-1.5 rounded-lg border border-rose-500/30 text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors shrink-0 cursor-pointer"
+                        title={t('apiKeys.masterRevokeBtn')}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2 bg-background/80 border border-border px-3 py-2 rounded-xl text-xs text-muted-foreground shadow-inner">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <KeyRound className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                        <span className="truncate text-[11px]">
+                          {t('apiKeys.masterNotCreatedYet')}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={executeGenerateMasterKey}
+                        disabled={isCreatingMaster}
+                        className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shrink-0 shadow-sm cursor-pointer"
+                      >
+                        {isCreatingMaster ? (
+                          <>
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            <span>{t('apiKeys.masterCreatingBtn')}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                            <span>{t('apiKeys.masterCreateNewBtn')}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -3857,7 +4033,7 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                   <button
                     type="button"
                     onClick={() =>
-                      setSelectedScopes(ALL_API_SCOPES.filter((s) => s.id !== 'ADMIN_FULL').map((s) => s.id))
+                      setSelectedScopes(ALL_API_SCOPES.map((s) => s.id))
                     }
                     className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-500/10 text-purple-400 hover:bg-purple-500/20 border border-purple-500/30 transition-all"
                   >
@@ -3904,11 +4080,11 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
               <div className="space-y-2">
                 <div className="text-xs font-semibold text-foreground">
                   Danh sách quyền có thể cấp ({selectedScopes.length}/
-                  {ALL_API_SCOPES.filter((s) => s.id !== 'ADMIN_FULL').length} quyền đã chọn):
+                  {ALL_API_SCOPES.length} quyền đã chọn):
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {ALL_API_SCOPES.filter((s) => s.id !== 'ADMIN_FULL').map((scopeItem) => {
+                  {ALL_API_SCOPES.map((scopeItem) => {
                     const Icon = scopeItem.icon;
                     const isChecked = selectedScopes.includes(scopeItem.id);
 
@@ -4093,21 +4269,21 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                       type="button"
                       onClick={() =>
                         setNewKeyScopes(
-                          newKeyScopes.length === ALL_API_SCOPES.filter((s) => s.id !== 'ADMIN_FULL').length
+                          newKeyScopes.length === ALL_API_SCOPES.length
                             ? []
-                            : ALL_API_SCOPES.filter((s) => s.id !== 'ADMIN_FULL').map((s) => s.id)
+                            : ALL_API_SCOPES.map((s) => s.id)
                         )
                       }
                       className="text-[11px] text-purple-400 hover:underline font-semibold"
                     >
-                      {newKeyScopes.length === ALL_API_SCOPES.filter((s) => s.id !== 'ADMIN_FULL').length
+                      {newKeyScopes.length === ALL_API_SCOPES.length
                         ? 'Bỏ chọn hết'
                         : 'Chọn tất cả'}
                     </button>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-1 border border-border/60 rounded-xl bg-background/50">
-                    {ALL_API_SCOPES.filter((s) => s.id !== 'ADMIN_FULL').map((s) => {
+                    {ALL_API_SCOPES.map((s) => {
                       const isChecked = newKeyScopes.includes(s.id);
                       return (
                         <div
@@ -4377,16 +4553,14 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-start gap-2.5 leading-relaxed">
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-500" />
-                <span>
-                  Khóa API đã sẵn sàng! Bạn có thể <strong>Sao chép nhanh</strong> ngay bên dưới. Khóa này cũng được lưu trực tiếp vào danh sách Quản lý để bạn có thể xem lại hoặc sao chép bất cứ lúc nào.
-                </span>
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs flex items-start gap-2.5 leading-relaxed">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-500" />
+                <span>{t('apiKeys.revealOneTimeNotice')}</span>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-foreground mb-1.5">
-                  Khóa API Hoàn Chỉnh:
+                  {isEn ? 'Full Raw API Key:' : 'Khóa API Hoàn Chỉnh:'}
                 </label>
                 <div className="flex items-center gap-2 bg-slate-950 p-3 rounded-xl border border-border">
                   <code className="text-emerald-400 font-mono text-xs sm:text-sm select-all break-all flex-1">
@@ -4394,17 +4568,17 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                   </code>
                   <button
                     onClick={() => handleCopy(generatedKeyResult.raw_key, 'newly_generated')}
-                    className="px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shrink-0 shadow-sm"
+                    className="px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shrink-0 shadow-sm cursor-pointer"
                   >
                     {copiedKeyId === 'newly_generated' ? (
                       <>
                         <Check className="w-3.5 h-3.5" />
-                        Đã Copy!
+                        {t('apiKeys.copiedBtn')}
                       </>
                     ) : (
                       <>
                         <Copy className="w-3.5 h-3.5" />
-                        Sao Chép
+                        {t('apiKeys.copyBtn')}
                       </>
                     )}
                   </button>
@@ -4414,9 +4588,88 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
               <div className="pt-2 flex justify-end">
                 <button
                   onClick={() => setGeneratedKeyResult(null)}
-                  className="px-5 py-2.5 rounded-xl bg-foreground text-background font-semibold text-xs sm:text-sm hover:opacity-90 transition-opacity"
+                  className="px-5 py-2.5 rounded-xl bg-foreground text-background font-semibold text-xs sm:text-sm hover:opacity-90 transition-opacity cursor-pointer"
                 >
-                  Hoàn Tất & Xem Danh Sách
+                  {isEn ? 'Done & View List' : 'Hoàn Tất & Xem Danh Sách'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* In-App Confirmation Modal for Key Rotate / Revoke */}
+      {confirmActionModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-full max-w-md bg-card rounded-2xl border border-border shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between p-5 border-b border-border bg-muted/20">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`p-2 rounded-xl ${
+                    confirmActionModal.type === 'REVOKE_MASTER' || confirmActionModal.type === 'DELETE_KEY'
+                      ? 'bg-rose-500/15 text-rose-400'
+                      : 'bg-amber-500/15 text-amber-400'
+                  }`}
+                >
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <h3 className="font-bold text-foreground text-sm sm:text-base">
+                  {confirmActionModal.type === 'REVOKE_MASTER' || confirmActionModal.type === 'DELETE_KEY'
+                    ? t('apiKeys.confirmDeleteTitle')
+                    : t('apiKeys.confirmRotateTitle')}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmActionModal(null)}
+                className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                {confirmActionModal.type === 'ROTATE_MASTER'
+                  ? t('apiKeys.confirmRotateMasterDesc')
+                  : confirmActionModal.type === 'REVOKE_MASTER'
+                  ? t('apiKeys.confirmRevokeMasterDesc')
+                  : confirmActionModal.type === 'ROTATE_KEY'
+                  ? t('apiKeys.confirmRotateRegularDesc', { name: confirmActionModal.keyItem.key_name })
+                  : t('apiKeys.confirmDeleteRegularDesc', { name: confirmActionModal.keyItem.key_name })}
+              </p>
+
+              <div className="pt-2 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmActionModal(null)}
+                  disabled={isProcessingConfirm}
+                  className="px-4 py-2 rounded-xl border border-border hover:bg-muted text-xs font-medium cursor-pointer"
+                >
+                  {t('apiKeys.confirmModalCancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={executeConfirmedAction}
+                  disabled={isProcessingConfirm}
+                  className={`px-4 py-2 rounded-xl font-semibold text-xs shadow-sm transition-all flex items-center gap-1.5 cursor-pointer ${
+                    confirmActionModal.type === 'REVOKE_MASTER' || confirmActionModal.type === 'DELETE_KEY'
+                      ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                      : 'bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold'
+                  }`}
+                >
+                  {isProcessingConfirm ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : confirmActionModal.type === 'REVOKE_MASTER' || confirmActionModal.type === 'DELETE_KEY' ? (
+                    <Trash2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {confirmActionModal.type === 'REVOKE_MASTER' || confirmActionModal.type === 'DELETE_KEY'
+                      ? t('apiKeys.confirmDeleteAction')
+                      : t('apiKeys.confirmRotateAction')}
+                  </span>
                 </button>
               </div>
             </div>

@@ -209,24 +209,35 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
        ORDER BY created_at ASC`
     ).all<any>();
 
-    // Master Key hệ thống quản lý qua Cloudflare Secret, hoàn toàn không tiết lộ bất kỳ tiền tố hay hậu tố secret nào
+    const allRows = result?.results || [];
+    const d1MasterRow = allRows.find((r: any) => r.id === 'key_system_master') || null;
+    const regularKeys = allRows.filter((r: any) => r.id !== 'key_system_master');
+    const hasCloudflareEnvKey = Boolean(env.ADMIN_API_KEY && env.ADMIN_API_KEY.trim().length >= 16);
+
+    // Master Key hệ thống: hỗ trợ tạm thời mở khóa tạo/xoay trực tiếp từ Web Admin (lưu băm SHA-256 trong D1, 0 raw_key)
+    // đồng thời tương thích song song khi sau này chuyển sang Cloudflare Pages Secret.
     const masterKeyInfo = {
       id: 'key_system_master',
-      key_name: 'Khóa Quản Trị Hệ Thống (Master Key)',
+      key_name: d1MasterRow?.key_name || 'ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao)',
+      key_prefix: d1MasterRow?.key_prefix || '',
       scope: 'ADMIN_FULL',
-      description: 'Quyền tối cao: Toàn quyền đồng bộ hệ thống, quản lý cơ sở dữ liệu D1/KV, truy cập mọi API admin. Cấu hình bảo mật qua Cloudflare Secret.',
+      description:
+        d1MasterRow?.description ||
+        'Quyền tối cao: Toàn quyền đồng bộ hệ thống, quản lý cơ sở dữ liệu D1/KV, truy cập mọi API admin.',
       is_master: true,
-      is_active: 1,
-      expires_at: '', // Permanent
-      last_used_at: new Date().toISOString(),
-      created_at: '2026-01-01T00:00:00.000Z',
+      has_admin_generated_key: Boolean(d1MasterRow),
+      has_cloudflare_env_key: hasCloudflareEnvKey,
+      is_active: d1MasterRow ? Number(d1MasterRow.is_active ?? 1) : 1,
+      expires_at: d1MasterRow?.expires_at || '', // Permanent default
+      last_used_at: d1MasterRow?.last_used_at || '',
+      created_at: d1MasterRow?.created_at || '2026-01-01T00:00:00.000Z',
     };
 
     return new Response(
       JSON.stringify({
         success: true,
         master_key: masterKeyInfo,
-        keys: result?.results || [],
+        keys: regularKeys,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
@@ -263,6 +274,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const body: any = await request.json().catch(() => ({}));
     const {
+      id: requestedId,
+      is_master = false,
       key_name,
       scope,
       scopes,
@@ -271,7 +284,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       validity_days = 0,
     } = body;
 
-    if (!key_name || typeof key_name !== 'string' || !key_name.trim()) {
+    const isMasterKeyCreate = Boolean(is_master || requestedId === 'key_system_master');
+    const resolvedKeyName = isMasterKeyCreate
+      ? String(key_name || 'ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao)').trim()
+      : typeof key_name === 'string'
+      ? key_name.trim()
+      : '';
+
+    if (!resolvedKeyName) {
       return new Response(
         JSON.stringify({ success: false, message: 'Vui lòng đặt tên định danh cho khóa API.' }),
         { status: 400, headers: CORS_HEADERS }
@@ -279,11 +299,36 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // Validate and format scope
-    let validScope = 'NEWS_FULL';
-    if (scopes !== undefined && Array.isArray(scopes) && scopes.length > 0) {
-      validScope = formatScopes(scopes);
-    } else if (scope) {
-      validScope = formatScopes(scope);
+    let validScope = isMasterKeyCreate ? 'ADMIN_FULL' : 'NEWS_FULL';
+    if (!isMasterKeyCreate) {
+      if (scopes !== undefined && Array.isArray(scopes) && scopes.length > 0) {
+        validScope = formatScopes(scopes);
+      } else if (scope) {
+        validScope = formatScopes(scope);
+      }
+    }
+
+    const parsedScopesUpper = parseScopes(validScope);
+    const grantsFullMasterAccess =
+      isMasterKeyCreate ||
+      parsedScopesUpper.some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s));
+
+    // Chống leo thang đặc quyền (Rule 10.3): Chỉ SUPER_ADMIN, OWNER_MASTER hoặc khóa ADMIN_FULL mới được phát hành khóa tối cao
+    if (grantsFullMasterAccess) {
+      const callerHasSuperPrivilege =
+        adminCheck.adminRole === 'SUPER_ADMIN' ||
+        adminCheck.adminRole === 'OWNER_MASTER' ||
+        adminCheck.scope === 'FULL' ||
+        adminCheck.scope === 'ADMIN_FULL';
+      if (!callerHasSuperPrivilege) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            message: 'Chỉ tài khoản SUPER_ADMIN (Chủ Sàn) hoặc Master Key mới có quyền khởi tạo khóa ADMIN_API_KEY / Toàn Quyền Quản Trị Tối Cao.',
+          }),
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
     }
 
     // Calculate expiration timestamp
@@ -292,13 +337,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       finalExpiresAt = new Date(Date.now() + Number(validity_days) * 86400000).toISOString();
     }
 
-    // Generate random 24 bytes (48 hex chars)
+    // Generate random 24 bytes (48 hex chars) via WebCrypto CSPRNG
     const randomBytes = new Uint8Array(24);
     crypto.getRandomValues(randomBytes);
     const randomHex = Array.from(randomBytes).map((b) => b.toString(16).padStart(2, '0')).join('');
 
     let prefixTag = 'wcg_sec_';
-    if (validScope.includes(',')) prefixTag = 'wcg_multi_';
+    if (isMasterKeyCreate) prefixTag = 'wcg_adm_';
+    else if (validScope.includes(',')) prefixTag = 'wcg_multi_';
     else if (validScope === 'NEWS_FULL') prefixTag = 'wcg_news_';
     else if (validScope === 'MISSIONS_FULL') prefixTag = 'wcg_mis_';
     else if (validScope === 'GIVEAWAYS_FULL') prefixTag = 'wcg_gw_';
@@ -311,35 +357,82 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const keyPrefix = `${rawKey.substring(0, 12)}••••••••••••••••••••${rawKey.slice(-4)}`;
     const keyHash = await computeSha256(rawKey);
 
-    const id = `ak_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const idBytes = new Uint8Array(4);
+    crypto.getRandomValues(idBytes);
+    const idSuffix = Array.from(idBytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+    const id = isMasterKeyCreate ? 'key_system_master' : `ak_${Date.now()}_${idSuffix}`;
     const nowIso = new Date().toISOString();
+    const resolvedDesc =
+      description?.trim() ||
+      (isMasterKeyCreate
+        ? 'Khóa ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao) tạo từ Web Quản Trị — lưu băm SHA-256 trong D1, có thể chuyển sang Cloudflare Secret sau.'
+        : '');
 
-    await env.DB.prepare(`
-      INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, '', 1, '', ?)
-    `).bind(
-      id,
-      key_name.trim(),
-      keyHash,
-      keyPrefix,
-      validScope,
-      description?.trim() || '',
-      finalExpiresAt,
-      nowIso
-    ).run();
+    if (isMasterKeyCreate) {
+      await env.DB.prepare(`
+        INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
+        VALUES ('key_system_master', ?, ?, ?, 'ADMIN_FULL', ?, ?, '', 1, '', ?)
+        ON CONFLICT(id) DO UPDATE SET
+          key_name = excluded.key_name,
+          api_key_hash = excluded.api_key_hash,
+          key_prefix = excluded.key_prefix,
+          scope = 'ADMIN_FULL',
+          description = excluded.description,
+          expires_at = excluded.expires_at,
+          raw_key = '',
+          is_active = 1,
+          created_at = excluded.created_at
+      `).bind(
+        resolvedKeyName,
+        keyHash,
+        keyPrefix,
+        resolvedDesc,
+        finalExpiresAt,
+        nowIso
+      ).run();
+
+      await env.DB.prepare(`
+        INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)
+        VALUES (?, ?, ?, 'MASTER_ADMIN_API_KEY_GENERATED', 'key_system_master', 'WARNING', ?, ?)
+      `).bind(
+        `sec_${Date.now()}_${idSuffix}`,
+        adminCheck.adminName || 'Super Admin',
+        'admin-portal',
+        JSON.stringify({ key_name: resolvedKeyName, scope: 'ADMIN_FULL', key_prefix: keyPrefix, storage: 'D1_SHA256' }),
+        nowIso
+      ).run().catch(() => null);
+    } else {
+      await env.DB.prepare(`
+        INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, '', 1, '', ?)
+      `).bind(
+        id,
+        resolvedKeyName,
+        keyHash,
+        keyPrefix,
+        validScope,
+        resolvedDesc,
+        finalExpiresAt,
+        nowIso
+      ).run();
+    }
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Khởi tạo khóa API thành công.',
+        message: isMasterKeyCreate
+          ? 'Đã khởi tạo mới khóa ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao) thành công.'
+          : 'Khởi tạo khóa API thành công.',
         key: {
           id,
-          key_name: key_name.trim(),
+          key_name: resolvedKeyName,
           scope: validScope,
-          description: description?.trim() || '',
+          description: resolvedDesc,
           expires_at: finalExpiresAt,
           key_prefix: keyPrefix,
           raw_key: rawKey,
+          is_master: isMasterKeyCreate,
+          has_admin_generated_key: isMasterKeyCreate ? true : undefined,
           is_active: 1,
           created_at: nowIso,
         },

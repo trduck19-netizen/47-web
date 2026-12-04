@@ -1,6 +1,6 @@
 
 > universal-commerce-platform@1.0.0 test
-> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
+> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
 
 
 > universal-commerce-platform@1.0.0 test:icons
@@ -572,13 +572,13 @@ SUMMARY: 32/32 checks passed.
 > node --import tsx --test scripts/tests/test_admin_reset_password.ts
 
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (21.2006ms)
-  ✔ reports no successful write for an absent member (15.0151ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.0905ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (15.3219ms)
-  ✔ only authorized operators see no-store deployment fingerprints (7.6621ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (28.4665ms)
-✔ admin password reset and storefront login with shared configuration (123.9251ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (22.9977ms)
+  ✔ reports no successful write for an absent member (15.5187ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.4076ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.0052ms)
+  ✔ only authorized operators see no-store deployment fingerprints (12.2534ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (29.4185ms)
+✔ admin password reset and storefront login with shared configuration (134.7587ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -586,7 +586,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 393.4961
+ℹ duration_ms 372.9338
 
 > universal-commerce-platform@1.0.0 test:scam-risk
 > node --import tsx scripts/tests/test_scam_risk_dot1.ts
@@ -617,6 +617,23 @@ ALL ĐỢT 2–3 BUYER RISK, AI TEXT, APPEAL, SYNC & CLOUDFLARE QUEUES TESTS PAS
 [Heal member balance error] no such column: balance
 ALL SHIPPING CARRIERS PLUG-AND-PLAY TESTS PASSED (GHTK / GHN / VIETTEL POST + AES-GCM + WEBHOOKS)
 
+> universal-commerce-platform@1.0.0 test:master-api-key
+> node --import tsx scripts/tests/test_master_admin_api_key_unlock.ts
+
+=== Suite: Temporary Unlock of ADMIN_API_KEY in Admin Portal ===
+  [PASS] 1. Initial GET /api/api-keys succeeds and shows master_key not yet created in D1
+  [PASS] 2. Regular ADMIN blocked (HTTP 403) from creating master key or granting ADMIN_FULL
+  [PASS] 3. SUPER_ADMIN creates ADMIN_API_KEY with CSPRNG raw_key returned once and raw_key = "" in D1 (Rule 10.1)
+  [PASS] 4. GET /api/api-keys exposes masked key_prefix ONLY (no raw_key) and no duplicate row in keys[]
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Heal member balance error] no such column: balance
+  [PASS] 5. Generated ADMIN_API_KEY has full OWNER_MASTER parity across verifyAdminAuth, authenticateAdmin & standalone APIs
+  [PASS] 6. Rotating ADMIN_API_KEY invalidates old key immediately, activates new key, and stores 0 raw_key rows in D1
+  [PASS] 7. Disabling & re-enabling temporary ADMIN_API_KEY takes effect immediately
+  [PASS] 8. Revoking temporary D1 ADMIN_API_KEY blocks regular ADMIN (403), succeeds for SUPER_ADMIN (200), and resets master_key cleanly
+
+ALL 8/8 MASTER ADMIN_API_KEY UNLOCK CHECKS PASSED!
+
 > universal-commerce-platform@1.0.0 test:risk-retry-hook
 > node --import tsx scripts/tests/test_shop_risk_retry_hook.ts
 
@@ -631,7 +648,7 @@ PASS: existing seller-only request retains its response shape and SAFE risk
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-04T10:37:43.447Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-04T13:57:40.525Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -658,7 +675,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-04T10:38:00.195Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-04T13:57:56.279Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready

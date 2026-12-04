@@ -487,6 +487,46 @@ export async function authenticateAdmin(
     return { authenticated: true, adminId: 'admin_api_master', isMasterSecret: true };
   }
 
+  // 1.5. Khóa ADMIN_API_KEY / ADMIN_FULL tạo từ Trang Quản Trị (lưu băm SHA-256 trong D1 mission_ai_api_keys)
+  if (db) {
+    try {
+      const encoder = new TextEncoder();
+      const hashBuf = await crypto.subtle.digest('SHA-256', encoder.encode(clean));
+      const keyHash = Array.from(new Uint8Array(hashBuf))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      const keyRow = await db
+        .prepare('SELECT id, scope, expires_at, is_active FROM mission_ai_api_keys WHERE api_key_hash = ? AND is_active = 1 LIMIT 1')
+        .bind(keyHash)
+        .first<any>();
+      if (keyRow) {
+        const expMs = keyRow.expires_at ? new Date(keyRow.expires_at).getTime() : NaN;
+        const notExpired = !keyRow.expires_at || isNaN(expMs) || Date.now() <= expMs;
+        if (notExpired) {
+          const scopes = String(keyRow.scope || '')
+            .toUpperCase()
+            .split(/[,\s]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          const isMasterOrFull =
+            keyRow.id === 'key_system_master' ||
+            scopes.some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s));
+          if (isMasterOrFull) {
+            db.prepare("UPDATE mission_ai_api_keys SET last_used_at = datetime('now') WHERE id = ?")
+              .bind(keyRow.id)
+              .run()
+              .catch(() => {});
+            return {
+              authenticated: true,
+              adminId: keyRow.id,
+              isMasterSecret: keyRow.id === 'key_system_master',
+            };
+          }
+        }
+      }
+    } catch {}
+  }
+
   // 2. Kiểm tra tài khoản Quản trị viên trong Database
   const auth = await authenticateCaller(db, clean, env.JWT_SECRET);
   if (auth.authenticated && auth.member) {

@@ -1,6 +1,5 @@
-import { D1Database } from '@cloudflare/workers-types';
 import { runGiveawaySimulation } from '../../services/giveaway_simulation_service';
-import { verifyToken, verifyTemporaryAuditToken } from '../../services/auth_service';
+import { authenticateAdmin } from '../../services/auth_service';
 import { invalidateCatalogEdgeCache, wasEpochBumpedForRequest } from '../../services/cache_service';
 
 interface Env {
@@ -13,30 +12,33 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, Cache-Control',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key, Cache-Control',
 };
 
 async function isAuthorized(request: Request, env: Env): Promise<boolean> {
   const configuredSecret = (env.ADMIN_API_KEY || '').trim();
   const authHeader = request.headers.get('Authorization') || '';
   const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
+  const adminKeyHeader = request.headers.get('X-Admin-Key') || '';
+  const apiKeyHeader = request.headers.get('X-Api-Key') || '';
 
   if (configuredSecret && configuredSecret.length >= 16) {
     if (syncKeyHeader && syncKeyHeader === configuredSecret) return true;
+    if (adminKeyHeader && adminKeyHeader === configuredSecret) return true;
+    if (apiKeyHeader && apiKeyHeader === configuredSecret) return true;
     const cleanAuth = authHeader.replace(/^Bearer\s+/i, '').trim();
     if (cleanAuth === configuredSecret) return true;
   }
 
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-  if (token && env.DB) {
-    if (token.startsWith('pine_edge_tok_') || token.startsWith('wcg_edge_tok_')) {
-      const { valid } = await verifyToken(token, [env.JWT_SECRET]);
-      if (valid) return true;
-    }
-    const member = await env.DB.prepare(
-      'SELECT id, role FROM members WHERE session_token = ? LIMIT 1'
-    ).bind(token).first<any>().catch(() => null);
-    if (member && (member.role === 'ADMIN' || member.role === 'SUPER_ADMIN')) return true;
+  const candidateToken = (
+    authHeader.replace(/^Bearer\s+/i, '').trim() ||
+    adminKeyHeader.trim() ||
+    apiKeyHeader.trim() ||
+    syncKeyHeader.trim()
+  );
+  if (candidateToken && env.DB) {
+    const adminAuth = await authenticateAdmin(env.DB, candidateToken, env);
+    if (adminAuth.authenticated) return true;
   }
 
   return false;

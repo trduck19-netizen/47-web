@@ -1,4 +1,4 @@
-import { verifyToken } from '../../services/auth_service';
+import { authenticateAdmin } from '../../services/auth_service';
 import { ensureNotificationTablesD1 } from './_emailHelper';
 
 interface Env {
@@ -11,29 +11,32 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Requested-With',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key, X-Requested-With',
 };
 
 async function isAuthorizedAdmin(request: Request, env: Env): Promise<boolean> {
   const configuredSecret = (env.ADMIN_API_KEY || '').trim();
   const authHeader = request.headers.get('Authorization') || '';
   const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
+  const adminKeyHeader = request.headers.get('X-Admin-Key') || '';
+  const apiKeyHeader = request.headers.get('X-Api-Key') || '';
 
   if (configuredSecret && configuredSecret.length >= 16) {
     if (syncKeyHeader && syncKeyHeader === configuredSecret) return true;
+    if (adminKeyHeader && adminKeyHeader === configuredSecret) return true;
+    if (apiKeyHeader && apiKeyHeader === configuredSecret) return true;
     if (authHeader.startsWith('Bearer ') && authHeader.replace('Bearer ', '').trim() === configuredSecret) return true;
   }
 
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-  if (token) {
-    const secrets = [env.JWT_SECRET];
-    const { valid, userId } = await verifyToken(token, secrets);
-    if (valid && userId && env.DB) {
-      const member = await env.DB.prepare('SELECT role FROM members WHERE id = ?').bind(userId).first<any>().catch(() => null);
-      if (member && (member.role === 'ADMIN' || member.role === 'SUPER_ADMIN')) {
-        return true;
-      }
-    }
+  const candidateToken = (
+    authHeader.replace(/^Bearer\s+/i, '').trim() ||
+    adminKeyHeader.trim() ||
+    apiKeyHeader.trim() ||
+    syncKeyHeader.trim()
+  );
+  if (candidateToken && env.DB) {
+    const adminAuth = await authenticateAdmin(env.DB, candidateToken, env);
+    if (adminAuth.authenticated) return true;
   }
 
   return false;

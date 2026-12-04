@@ -1,4 +1,4 @@
-import { verifyToken, authenticateCaller } from './auth_service';
+import { authenticateCaller } from './auth_service';
 
 export interface Env {
   DB: D1Database;
@@ -431,13 +431,14 @@ export async function verifyAdminAuth(
           continue;
         }
 
+        const isSystemMasterRecord = keyRecord.id === 'key_system_master';
         return {
           authorized: true,
           adminId: keyRecord.id,
-          adminName: keyRecord.key_name || 'API Client',
-          adminRole: 'API_KEY',
-          isSuperAdminOwner: hasScope(keyRecord.scope, 'MESSAGES_OVERSIGHT'),
-          scope: hasScope(keyRecord.scope, 'ADMIN_FULL') ? 'ADMIN_FULL' : keyRecord.scope,
+          adminName: keyRecord.key_name || (isSystemMasterRecord ? 'Master API Key' : 'API Client'),
+          adminRole: isSystemMasterRecord ? 'OWNER_MASTER' : 'API_KEY',
+          isSuperAdminOwner: isSystemMasterRecord || hasScope(keyRecord.scope, 'MESSAGES_OVERSIGHT'),
+          scope: isSystemMasterRecord ? 'FULL' : hasScope(keyRecord.scope, 'ADMIN_FULL') ? 'ADMIN_FULL' : keyRecord.scope,
         };
       }
     }
