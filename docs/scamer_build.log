@@ -31,13 +31,13 @@ computing gzip size...
 [2mdist/[22m[36massets/jsqr-vendor-CUefSD8e.js             [39m[1m[2m130.64 kB[22m[1m[22m[2m │ gzip: 47.44 kB[22m
 [2mdist/[22m[36massets/react-vendor-CAFUplbN.js            [39m[1m[2m141.96 kB[22m[1m[22m[2m │ gzip: 45.49 kB[22m
 [2mdist/[22m[36massets/index-B4LSEf5u.js                   [39m[1m[2m151.04 kB[22m[1m[22m[2m │ gzip: 39.66 kB[22m
-[32m✓ built in 3.78s[39m
+[32m✓ built in 2.79s[39m
 ⚡ 2. Compiling Cloudflare Pages Edge Worker bundle (dist/_worker.js)...
-   🏷️ Injected Build ID: 8f3819f (2026-12-04T07:28:54.713Z)
+   🏷️ Injected Build ID: b1618d1 (2026-12-04T07:45:54.485Z)
 
-  dist\_worker.js  252.8kb
+  dist\_worker.js  253.1kb
 
-Done in 61ms
+Done in 13ms
 📄 3. Copying _routes.json & _headers to dist/ ...
 🛡️ 4. Running Post-build Lean Guard Check...
 [scamer-lean] dist/_worker.js = 0.25 MB (budget <= 3.00 MB)

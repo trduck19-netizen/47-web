@@ -36,6 +36,6 @@ Triển khai hoàn chỉnh bản nâng cấp **Scamer Crawler v2** ([`apps/scame
 ---
 
 ## 4. Commit Phát Hành & Khôi Phục
-- **Commit phát hành mã nguồn**: `PENDING_COMMIT_SHA`
-- **Live `X-Build-Id` đối soát**: `PENDING_LIVE_BUILD_ID`
-- **Cách khôi phục (Rollback)**: `git revert <commit-sha>` và chạy lại deploy cho `apps/scamer/`.
+- **Commit phát hành mã nguồn**: `b1618d1`
+- **Live `X-Build-Id` đối soát**: `b1618d1` (khớp 100% trên cả `scamer.pages.dev/api/health` và `admin-scamer.pages.dev/api/health`, `pepper_fingerprint: e2558c30` khớp `scamer-sync-worker`)
+- **Cách khôi phục (Rollback)**: `git revert b1618d1` và chạy lại deploy cho `apps/scamer/`.
