@@ -1,8 +1,6 @@
-TEST_SUITE_START_UTC=2026-12-04T15:17:12.521Z
-8fb594ab72c7beda522d824bd8363a0bab8ac73f
 
 > universal-commerce-platform@1.0.0 test
-> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:post-2460494-sepay-cart && npm run test:post-2460494-auth-csp && npm run test:post-2460494-ui-polish && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
+> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:post-2460494-sepay-cart && npm run test:post-2460494-auth-csp && npm run test:post-2460494-ui-polish && npm run test:pr1-security && npm run test:pr2-d1-ci && npm run test:pr3-business-ui && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
 
 
 > universal-commerce-platform@1.0.0 test:icons
@@ -574,13 +572,13 @@ SUMMARY: 32/32 checks passed.
 > node --import tsx --test scripts/tests/test_admin_reset_password.ts
 
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (20.7726ms)
-  ✔ reports no successful write for an absent member (15.0957ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (14.8406ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (15.0525ms)
-  ✔ only authorized operators see no-store deployment fingerprints (8.7308ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (27.5025ms)
-✔ admin password reset and storefront login with shared configuration (122.3926ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (27.4035ms)
+  ✔ reports no successful write for an absent member (17.1882ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (18.8648ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (17.3737ms)
+  ✔ only authorized operators see no-store deployment fingerprints (12.2686ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (34.0932ms)
+✔ admin password reset and storefront login with shared configuration (151.4614ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -588,7 +586,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 309.7677
+ℹ duration_ms 379.0243
 
 > universal-commerce-platform@1.0.0 test:scam-risk
 > node --import tsx scripts/tests/test_scam_risk_dot1.ts
@@ -617,6 +615,7 @@ ALL ĐỢT 2–3 BUYER RISK, AI TEXT, APPEAL, SYNC & CLOUDFLARE QUEUES TESTS PAS
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
 [Heal order error] table orders has no column named product_id
 [Heal member balance error] no such column: balance
+[Migration 0073_purge_unverified_sepay_and_orphan_carts error] db.batch is not a function
 ALL SHIPPING CARRIERS PLUG-AND-PLAY TESTS PASSED (GHTK / GHN / VIETTEL POST + AES-GCM + WEBHOOKS)
 
 > universal-commerce-platform@1.0.0 test:master-api-key
@@ -678,7 +677,7 @@ PASS: existing seller-only request retains its response shape and SAFE risk
 ✅ PASS [24]: SePayModule preserves B7 isInitialLoading and does not auto-save inside handleTestApiKey
 ✅ PASS [25]: ApiKeysModule uses 0000000000 sample instead of 10004681879
 ✅ PASS [26]: UserWalletModal has no hardcoded 10004681879 fallback
-✅ PASS [27]: GET /api/sync does NOT resurrect deleted storeProducts from savedStoreProductsRaw & d1_service does NOT seed sp_test_1
+✅ PASS [27]: GET /api/sync does NOT resurrect deleted storeProducts from savedStoreProductsRaw & filters explicit sp_test_1 without title regex
 
 🎉 ALL 27 CHECKS PASSED IN test_post_2460494_sepay_cart.ts!
 
@@ -719,10 +718,257 @@ ALL 19 AUTH & CSP REGRESSION CHECKS PASSED.
 
 ALL 5 UI POLISH VERIFICATION CHECKS PASSED!
 
+> universal-commerce-platform@1.0.0 test:pr1-security
+> node --import tsx scripts/tests/test_pr1_security_hardening.ts
+
+
+=== PR 1 Regression Tests (A1–A4, A7, A8) ===
+
+--- A1: SePay Webhook ---
+[SePay Webhook] Rejected request: webhook secret not configured { code: 'SEPAY_WEBHOOK_NOT_CONFIGURED', windowCount: 1 }
+  [PASS] A1.1 unconfigured returns 503
+  [PASS] A1.1 unconfigured performs 0 D1 writes
+[SePay Webhook] Rejected unauthorized webhook request { code: 'SEPAY_WEBHOOK_UNAUTHORIZED', windowCount: 1 }
+  [PASS] A1.2 rejects ADMIN_SYNC_SECRET with 401
+  [PASS] A1.2 rejected ADMIN_SYNC_SECRET performs 0 D1 writes
+  [PASS] A1.3 wrong header key returns 401 (even if query param matches)
+  [PASS] A1.3 wrong key performs 0 D1 writes
+  [PASS] A1.3 invariant: existing SUCCESS transaction is 100% unmodified
+  [PASS] A1.3 invariant: no new sepay_transactions or security_logs inserted
+  [PASS] A1.4 oversized payload rejected with 413
+  [PASS] A1.4 oversized payload performs 0 D1 writes
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Heal order error] table orders has no column named product_title
+  [PASS] A1.5 valid key replay returns DUPLICATE_IDEMPOTENT
+  [PASS] A1.5 replay does not double-credit balance
+  [PASS] A1.5b valid new deposit credits exact amount once (+25000 -> 35000)
+  [PASS] A1.5b duplicate resend is idempotent (balance remains 35000)
+  [PASS] A1.6 timingSafeEqualStr equal
+  [PASS] A1.6 timingSafeEqualStr mismatch
+  [PASS] A1.6 timingSafeEqualStr diff length
+  [PASS] A1.6 timingSafeEqualStr rejects empty
+
+--- A2: Telegram Webhook ---
+[Telegram Webhook] Rejected request: webhook secret not configured { code: 'TELEGRAM_WEBHOOK_NOT_CONFIGURED', windowCount: 1 }
+  [PASS] A2.1 unconfigured Telegram webhook returns 503
+  [PASS] A2.1 unconfigured performs 0 D1 writes
+[Telegram Webhook] Rejected request: invalid secret token { code: 'TELEGRAM_WEBHOOK_UNAUTHORIZED', windowCount: 1 }
+  [PASS] A2.2 wrong Telegram secret returns 403
+  [PASS] A2.2 wrong secret performs 0 D1 writes
+  [PASS] A2.3 oversized Telegram payload returns 413
+  [PASS] A2.3 oversized payload performs 0 D1 writes
+  [PASS] A2.4 valid secret persists message cleanly (1 row)
+
+--- A3: HTML Security Headers ---
+  [PASS] A3.shop_vi applied to text/html
+  [PASS] A3.shop_vi standard CSP set
+  [PASS] A3.shop_vi CSP allows Turnstile/OAuth & blocks framing
+  [PASS] A3.shop_vi X-Frame-Options=DENY
+  [PASS] A3.shop_vi hostname-scoped HSTS without includeSubDomains/preload
+  [PASS] A3.shop_vi COOP allows OAuth popups
+  [PASS] A3.shop_vi Referrer-Policy set
+  [PASS] A3.shop_vi Permissions-Policy set
+  [PASS] A3.shop_en applied to text/html
+  [PASS] A3.shop_en standard CSP set
+  [PASS] A3.shop_en CSP allows Turnstile/OAuth & blocks framing
+  [PASS] A3.shop_en X-Frame-Options=DENY
+  [PASS] A3.shop_en hostname-scoped HSTS without includeSubDomains/preload
+  [PASS] A3.shop_en COOP allows OAuth popups
+  [PASS] A3.shop_en Referrer-Policy set
+  [PASS] A3.shop_en Permissions-Policy set
+  [PASS] A3.admin_vi applied to text/html
+  [PASS] A3.admin_vi standard CSP set
+  [PASS] A3.admin_vi CSP allows Turnstile/OAuth & blocks framing
+  [PASS] A3.admin_vi X-Frame-Options=DENY
+  [PASS] A3.admin_vi hostname-scoped HSTS without includeSubDomains/preload
+  [PASS] A3.admin_vi COOP allows OAuth popups
+  [PASS] A3.admin_vi Referrer-Policy set
+  [PASS] A3.admin_vi Permissions-Policy set
+  [PASS] A3.admin_en applied to text/html
+  [PASS] A3.admin_en standard CSP set
+  [PASS] A3.admin_en CSP allows Turnstile/OAuth & blocks framing
+  [PASS] A3.admin_en X-Frame-Options=DENY
+  [PASS] A3.admin_en hostname-scoped HSTS without includeSubDomains/preload
+  [PASS] A3.admin_en COOP allows OAuth popups
+  [PASS] A3.admin_en Referrer-Policy set
+  [PASS] A3.admin_en Permissions-Policy set
+  [PASS] A3.sync-bridge removes X-Frame-Options
+  [PASS] A3.sync-bridge sets single approved iframe CSP
+  [PASS] A3.sync-bridge allows official Mall iframe origins
+  [PASS] A3.json non-HTML untouched
+
+--- A4: Zero VITE_PASSWORD_PEPPER in Client ---
+  [PASS] A4.1 vite.config.ts has zero VITE_PASSWORD_PEPPER
+  [PASS] A4.2 cryptoUtils.ts has no VITE_PASSWORD_PEPPER or client hashPassword
+  [PASS] A4.3 cryptoUtils.ts preserves active utility helpers
+
+--- A7: News Visibility Gating ---
+  [PASS] A7.1 public /api/news?status=ALL returns only PUBLISHED + due SCHEDULED
+  [PASS] A7.2 public /api/news?status=DRAFT never exposes drafts
+  [PASS] A7.3 public /api/news/:id hides draft & future scheduled with 404
+  [PASS] A7.3 public /api/news/:id allows due scheduled article
+  [PASS] A7.4 admin /api/news?status=ALL sees all 5 non-deleted articles
+  [PASS] A7.4 admin response sets private no-store cache header
+  [PASS] A7.5 public /api/sync?key=wcg_news_articles_v1 excludes draft & future scheduled
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr1_security_hardening.ts:310:24)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at <anonymous> (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:187:11)
+    at timed (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:173:27)
+    at onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:186:9)
+    at async runTests (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr1_security_hardening.ts:701:25) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+  [PASS] A7.6 public /api/sync-lite excludes draft & future scheduled
+
+--- A8: Giveaway Public Projection ---
+  [PASS] A8.1 src/data/giveaways.json contains zero codes_pool/claim_history
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+  [PASS] A8.2 public /api/sync giveaways leaks zero fake codes
+  [PASS] A8.2 public active campaign strips private fields and keeps remaining_codes=2
+  [PASS] A8.2 public paused campaign masks remaining_codes=0
+  [PASS] A8.3 fallback path projects strictly through public allowlist (0 codes_pool/claim_history)
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+  [PASS] A8.4 authorized admin still receives codes_pool
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr1_security_hardening.ts:310:24)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at <anonymous> (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:187:11)
+    at timed (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:173:27)
+    at onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:186:9)
+    at async runTests (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr1_security_hardening.ts:799:23) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+  [PASS] A8.5 /api/sync-lite exposes zero codes_pool/claim_history
+  [PASS] Helper readJsonBodyWithLimit enforces byte ceiling
+
+SUMMARY: 80 passed, 0 failed
+
+> universal-commerce-platform@1.0.0 test:pr2-d1-ci
+> node --import tsx scripts/tests/test_pr2_d1_ci_gate.ts
+
+
+=== PR 2 Regression Tests — D1 Migration 0073 Atomicity & CI Gate (A5 & A6) ===
+
+--- A5.1: Fresh DB ---
+  [PASS] A5.1 fresh DB applies 0073 cleanly
+  [PASS] A5.1 fresh DB stamps schema_migrations
+--- A5.2 & A5.3: Old DB & Idempotent Re-run ---
+  [PASS] A5.2 old DB executes 0073
+  [PASS] A5.2 removes orphan carts and keeps valid cart
+  [PASS] A5.2 removes orphan media and keeps valid media
+  [PASS] A5.2 removes orphan seller_sepay_configs and keeps valid config
+  [PASS] A5.2 never deletes real store_products by title keyword
+  [PASS] A5.3 already-applied 0073 skips completely with 0 writes
+  [PASS] A5.3 re-run preserves legitimate owner config
+--- A5.4: Mid-batch failure atomicity ---
+  [PASS] A5.4 mid-batch failure propagates error (no silent swallow)
+  [PASS] A5.4 failed batch MUST NOT stamp 0073 into schema_migrations
+  [PASS] A5.4 atomic rollback restores prior writes cleanly
+--- A5.5: Single Source of Truth Parity ---
+  [PASS] A5.5 completion INSERT is strictly the final statement
+  [PASS] A5.5 SQL file aligned with spec
+  [PASS] A5.5 d1_service.ts uses shared spec & atomic db.batch
+  [PASS] A5.5 verify-and-apply-d1-migrations.mjs gates 0073 on !alreadyHas0073
+--- A6.1: Isolated Local D1 Verifier Gate ---
+  [PASS] A6.1a verifier exits non-zero on uninitialized D1 (blocks Pages upload)
+  [PASS] A6.1b seeded isolated local D1
+  [PASS] A6.1c --verify-only fails before migration is applied
+  [PASS] A6.1d first apply run passes & stamps has_0073=true
+  [PASS] A6.1e second run recognizes alreadyHas0073=true and passes schema check
+--- A6.2: GitHub Actions Workflow Order ---
+  [PASS] A6.2a workflow executes strictly: D1 migrate-verify -> upload shop -> upload admin -> live verify
+  [PASS] A6.2b workflow separates D1 token & verifies HTML headers + read-only API
+
+SUMMARY: 23 passed, 0 failed
+
+> universal-commerce-platform@1.0.0 test:pr3-business-ui
+> node --import tsx scripts/tests/test_pr3_kpi_inventory_auth_ui.ts
+
+=== PR 3 REGRESSION SUITE (B1 – B5) ===
+  ✅ B3.1a: toVnDateKey respects Asia/Ho_Chi_Minh (UTC+7) midnight boundary
+  ✅ B3.1b: aggregateOrderKpis deduplicates platform + seller orders, filters statuses, computes 7d delta
+  ✅ B3.1c: aggregateDepositKpis separates wallet deposits & SePay from ORDER_PAYMENT and deduplicates by ref
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Heal order error] table orders has no column named balance_before
+  ✅ B3.1d: GET /api/admin/dashboard/stats returns unified KPIs (never double-counts parent orders, separates deposits, preserves 0 activeGames)
+[Dashboard Stats API Error] Error: SQLITE_CORRUPT_TEST
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:445:31)
+    at onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\admin\dashboard\stats.ts:66:99)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:453:17)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
+    at async main (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:434:3)
+  ✅ B3.1e: GET /api/admin/dashboard/stats returns HTTP 500 on D1 SQL error (never silent fake 0)
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at async Promise.all (index 0)
+    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:479:55)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:473:17)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
+    at async main (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:459:3) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+[Tombstones] Error reading tombstones: no such table: deleted_records_history
+[Sync D1 Seller Orders Err] no such column: spo.parent_order_code
+  ✅ B3.2a: GET /api/sync returns authoritative empty orders/transactions (no stale snapshot revival) & savedOrdersRaw copy-paste bug is removed
+[Admin KV Sync] Pulled data successfully. Total members: 0 Transactions: 0 Orders: 0
+[Admin KV Sync] Pulled data successfully. Total members: 0 Transactions: 0 Orders: 1
+  ✅ B3.2b: adminDataService authoritative sync clears stale cached 137,189 VND orders while keeping _pendingLocalSync
+  ✅ B3.3: DashboardModule removes hardcoded +14.8% / 4.6k+ and MultiLineAnalyticsChart supports deposits + async refresh race guard
+  ✅ B1.1: Identical product titles with different IDs never collide; HOLD/SOLD excluded; 0 codes => 0 stock
+  ✅ B1.2: CodeInventoryModule has zero productName.trim().toLowerCase() title fallbacks
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at async Promise.all (index 0)
+    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:479:55)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:630:17)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
+    at async main (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:617:3) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+  ✅ B2: Real product containing "Test" in title is preserved in /api/sync & migration 0032 while explicit markers are filtered
+  ✅ B4.1: GET /api/api-keys returns capabilities matching actorRole (ADMIN=false vs SUPER_ADMIN/Master=true)
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at async Promise.all (index 0)
+    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:479:55)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:697:20)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
+    at async main (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:690:3) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+  ✅ B4.2: Public GET /api/sync with invalid key omits private fields while protected POST /api/sync rejects with 401/403
+  ✅ B4.3: ApiKeysModule gates Master Key actions + ADMIN_FULL preset behind capabilities & shows conditional Cloudflare Secret notice
+  ✅ B5.1: ApiKeysModule renders docCategory === "history" documentation panel (VI/EN)
+  ✅ B5.2: CrawlerModule has 0 LaTeX \rightarrow literals and Rule 9 table-fixed w-full without min-w-[820/840px]
+  ✅ B5.3: GamesModule Game Audit Logs table enforces Rule 9 table-fixed w-full summing to 100%
+  ✅ B5.4: App.tsx & UniversalMallView.tsx have zero duplicate parent useModalEscape hooks
+
+SUMMARY: 18 passed, 0 failed (total 18)
+
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-04T15:17:35.308Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-04T17:36:19.996Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -749,7 +995,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-04T15:17:50.480Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-04T17:36:35.639Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -768,6 +1014,3 @@ PASS | holiday_theme_activates_after_seller_opt_in
 PASS | admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in
 PASS | admin_scheduled_window_re_enables_seller_holiday_automatically
 SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
-PASS vi: CAUTION/HIGH wording, high acknowledgement, blocked cart badge and safe subtotal, eligible checkout, blocked payment selector
-PASS en: CAUTION/HIGH wording, high acknowledgement, blocked cart badge and safe subtotal, eligible checkout, blocked payment selector
-TEST_SUITE_END_UTC=2026-12-04T15:18:20.993Z

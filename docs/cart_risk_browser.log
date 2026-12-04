@@ -1,0 +1,6 @@
+
+> universal-commerce-platform@1.0.0 test:cart-risk-browser
+> node scripts/tests/test_cart_risk_browser.mjs
+
+PASS vi: CAUTION/HIGH wording, high acknowledgement, blocked cart badge and safe subtotal, eligible checkout, blocked payment selector
+PASS en: CAUTION/HIGH wording, high acknowledgement, blocked cart badge and safe subtotal, eligible checkout, blocked payment selector
