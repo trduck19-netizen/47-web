@@ -11,6 +11,8 @@ import giveawaysData from './giveaways.json';
  * the web store displays the canonical product baseline.
  */
 export const DEFAULT_STORE_PRODUCTS: StoreProduct[] = storeProductsData as unknown as StoreProduct[];
-export const DEFAULT_GIVEAWAYS: GiveawayCampaign[] = giveawaysData as unknown as GiveawayCampaign[];
+export const DEFAULT_GIVEAWAYS: GiveawayCampaign[] = (giveawaysData as unknown as any[]).map(
+  ({ codes_pool: _cp, claim_history: _ch, ...rest }) => rest as GiveawayCampaign
+);
 export const DEFAULT_INVENTORY: InventoryItem[] = [];
 export const DEFAULT_UTILITY_PRODUCTS: UtilityProduct[] = utilitiesData as unknown as UtilityProduct[];

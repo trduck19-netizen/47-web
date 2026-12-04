@@ -13,38 +13,33 @@ import {
   recordLedgerTransaction,
   getMarketplaceConfig,
 } from '../../services/marketplace_service';
+import {
+  timingSafeEqualStr,
+  readJsonBodyWithLimit,
+  recordRateLimitedAuthFailure,
+} from '../../services/security_utils';
+import { isDummySepayApiKey } from '../admin/sepay/config';
 
 interface Env {
   DB: D1Database;
+  SEPAY_WEBHOOK_SECRET?: string;
   SEPAY_API_KEY?: string;
   MARKETPLACE_CODE_KEY?: string;
-  ADMIN_SYNC_SECRET?: string;
 }
+
+const MAX_SEPAY_WEBHOOK_BODY_BYTES = 65536;
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With, Apikey, apikey, x-api-key',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With, Apikey, apikey, x-api-key, x-sepay-key, x-sepay-api-key, x-webhook-secret',
 };
 
-/**
- * Constant-time string comparison preventing timing attacks on API keys
- */
-function timingSafeEqualStr(a: string, b: string): boolean {
-  if (typeof a !== 'string' || typeof b !== 'string') return false;
-  if (a.length === 0 || b.length === 0) return false;
-  const enc = new TextEncoder();
-  const aBuf = enc.encode(a);
-  const bBuf = enc.encode(b);
-  if (aBuf.byteLength !== bBuf.byteLength) {
-    return false;
-  }
-  let c = 0;
-  for (let i = 0; i < aBuf.byteLength; i++) {
-    c |= aBuf[i] ^ bBuf[i];
-  }
-  return c === 0;
+function sanitizeConfiguredSepayKey(raw: unknown): string {
+  const clean = typeof raw === 'string' ? raw.trim() : '';
+  if (!clean || clean.includes('••••') || isDummySepayApiKey(clean)) return '';
+  return clean;
 }
 
 export const onRequestOptions: PagesFunction = async () => {
@@ -60,15 +55,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   let hasConfiguredApiKey = false;
   try {
-    if (env.SEPAY_API_KEY && env.SEPAY_API_KEY.trim()) {
+    if (sanitizeConfiguredSepayKey(env.SEPAY_WEBHOOK_SECRET) || sanitizeConfiguredSepayKey(env.SEPAY_API_KEY)) {
       hasConfiguredApiKey = true;
     } else if (env.DB) {
       const priv = await env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_private_v1' LIMIT 1").first<any>();
-      if (priv?.value && JSON.parse(priv.value)?.apiKey) {
+      if (priv?.value && sanitizeConfiguredSepayKey(JSON.parse(priv.value)?.apiKey)) {
         hasConfiguredApiKey = true;
       } else {
         const standard = await env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_v4' LIMIT 1").first<any>();
-        if (standard?.value && JSON.parse(standard.value)?.apiKey) {
+        if (standard?.value && sanitizeConfiguredSepayKey(JSON.parse(standard.value)?.apiKey)) {
           hasConfiguredApiKey = true;
         }
       }
@@ -128,39 +123,32 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    await ensureSchemaUpgrades(env.DB);
-
-    let payload: any = {};
-    try {
-      payload = await request.json();
-    } catch {
-      payload = {};
-    }
-
-    // 1. Phân tích tham số chuẩn của SePay Webhook
-    const transactionId = String(
-      payload.id || payload.transactionId || payload.transaction_id || payload.referenceCode || payload.code || ''
-    ).trim();
-    const amount = Math.round(Number(payload.transferAmount || payload.transfer_amount || payload.amount || payload.amount_in || 0));
-    const content = String(payload.content || payload.transaction_content || payload.description || payload.memo || '').trim();
-    const gateway = String(payload.gateway || payload.bank_brand_name || payload.bank || 'Bank-Auto').trim();
-    const accountNumber = String(payload.accountNumber || payload.account_number || payload.subAccount || payload.sub_account || '').trim();
-    const transferType = String(payload.transferType || payload.transfer_type || 'in').toLowerCase();
-
-    // 2. Xác thực API Key 2 tầng bảo mật (Cloudflare Environment Variable hoặc D1 System Settings)
-    let configuredApiKey = (env.SEPAY_API_KEY || '').trim();
+    // 1. Nạp cấu hình xác thực dành riêng cho SePay Webhook TRƯỚC KHI đọc body hay ghi D1
+    // Tuyệt đối không dùng ADMIN_SYNC_SECRET làm khóa dự phòng cho webhook công khai.
+    let configuredApiKey =
+      sanitizeConfiguredSepayKey(env.SEPAY_WEBHOOK_SECRET) ||
+      sanitizeConfiguredSepayKey(env.SEPAY_API_KEY);
     let configuredPrefix = 'UM';
     let autoCreditRatio = 1;
     let configuredAccountNumber = '';
     let configuredBankName = '';
     try {
-      const sepaySetting = await env.DB.prepare(
-        "SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_v4' LIMIT 1"
-      ).first<any>();
+      const [sepaySetting, privSetting] = await Promise.all([
+        env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_v4' LIMIT 1").first<any>().catch(() => null),
+        env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_private_v1' LIMIT 1").first<any>().catch(() => null),
+      ]);
+
+      if (privSetting?.value) {
+        const parsedPriv = typeof privSetting.value === 'string' ? JSON.parse(privSetting.value) : privSetting.value;
+        if (!configuredApiKey) {
+          configuredApiKey = sanitizeConfiguredSepayKey(parsedPriv?.apiKey);
+        }
+      }
+
       if (sepaySetting?.value) {
         const parsed = typeof sepaySetting.value === 'string' ? JSON.parse(sepaySetting.value) : sepaySetting.value;
-        if (!configuredApiKey && parsed?.apiKey && typeof parsed.apiKey === 'string') {
-          configuredApiKey = parsed.apiKey.trim();
+        if (!configuredApiKey) {
+          configuredApiKey = sanitizeConfiguredSepayKey(parsed?.apiKey);
         }
         if (parsed?.paymentPrefix && typeof parsed.paymentPrefix === 'string') {
           configuredPrefix = parsed.paymentPrefix.trim().toUpperCase() || 'UM';
@@ -175,22 +163,28 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           autoCreditRatio = Number(parsed.autoCreditCoreRatio);
         }
       }
-
-      // Tra cứu thêm bảng bảo mật riêng wcg_admin_sepay_private_v1 (chống ghi đè bởi client sync)
-      if (!configuredApiKey) {
-        const privSetting = await env.DB.prepare(
-          "SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_private_v1' LIMIT 1"
-        ).first<any>();
-        if (privSetting?.value) {
-          const parsedPriv = typeof privSetting.value === 'string' ? JSON.parse(privSetting.value) : privSetting.value;
-          if (parsedPriv?.apiKey && typeof parsedPriv.apiKey === 'string') {
-            configuredApiKey = parsedPriv.apiKey.trim();
-          }
-        }
-      }
     } catch {}
 
-    const url = new URL(request.url);
+    // Fail-closed: nếu chưa cấu hình khóa bí mật SePay -> từ chối 503 trước khi đọc body / ghi D1
+    if (!configuredApiKey) {
+      const { count, shouldLog } = recordRateLimitedAuthFailure('sepay_webhook_unconfigured');
+      if (shouldLog) {
+        console.warn('[SePay Webhook] Rejected request: webhook secret not configured', {
+          code: 'SEPAY_WEBHOOK_NOT_CONFIGURED',
+          windowCount: count,
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SEPAY_WEBHOOK_NOT_CONFIGURED',
+          error: 'SePay Webhook chưa được cấu hình khóa xác thực trên máy chủ.',
+        }),
+        { status: 503, headers: CORS_HEADERS }
+      );
+    }
+
+    // 2. Xác thực header chuẩn SePay TRƯỚC KHI đọc JSON body và dùng duy nhất so sánh hằng thời gian
     const incomingApiKey = (
       request.headers.get('Authorization') ||
       request.headers.get('apikey') ||
@@ -200,88 +194,55 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       request.headers.get('x-sepay-key') ||
       request.headers.get('x-sepay-api-key') ||
       request.headers.get('x-webhook-secret') ||
-      url.searchParams.get('api_key') ||
-      url.searchParams.get('apiKey') ||
-      url.searchParams.get('key') ||
-      url.searchParams.get('token') ||
-      payload?.apiKey ||
-      payload?.api_key ||
       ''
     ).trim().replace(/^Bearer\s+/i, '').replace(/^Apikey\s+/i, '').trim();
 
-    // Xác thực an toàn tuyệt đối: Webhook bắt buộc phải có API Key chính xác từ cấu hình SePay hoặc ADMIN_SYNC_SECRET
-    const isAuthorized = Boolean(
-      (configuredApiKey && incomingApiKey && (incomingApiKey === configuredApiKey || timingSafeEqualStr(incomingApiKey, configuredApiKey))) ||
-      (env.ADMIN_SYNC_SECRET && incomingApiKey && (incomingApiKey === env.ADMIN_SYNC_SECRET || timingSafeEqualStr(incomingApiKey, env.ADMIN_SYNC_SECRET)))
-    );
+    const isAuthorized = Boolean(incomingApiKey && timingSafeEqualStr(incomingApiKey, configuredApiKey));
 
     if (!isAuthorized) {
-      // Ghi log giao dịch lỗi xác thực vào D1 để phục vụ kiểm toán và phát hiện gian lận
-      if (transactionId) {
-        const authNote = `UNAUTHORIZED: Sai hoặc thiếu API Key (incomingKey='${incomingApiKey ? incomingApiKey.slice(0, 4) + '...' : 'none'}', serverKeyConfigured=${Boolean(configuredApiKey)})`;
-        try {
-          const existingTx = await env.DB.prepare(
-            "SELECT id FROM sepay_transactions WHERE transaction_id = ? LIMIT 1"
-          ).bind(transactionId).first<any>();
-
-          if (existingTx) {
-            await env.DB.prepare(`
-              UPDATE sepay_transactions
-              SET status = 'FAILED', amount_in = ?, transaction_content = ?, gateway = ?, account_number = ?, note = ?
-              WHERE transaction_id = ?
-            `).bind(amount, content, gateway, accountNumber, authNote, transactionId).run();
-          } else {
-            await env.DB.prepare(`
-              INSERT INTO sepay_transactions (
-                transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status, note, created_at
-              ) VALUES (?, ?, ?, ?, ?, NULL, 'FAILED', ?, datetime('now'))
-            `).bind(transactionId, gateway, accountNumber, amount, content, authNote).run();
-          }
-
-          // Trường hợp 7 (§5): Cảnh báo khi webhook nhận liên tiếp >= 3 giao dịch UNAUTHORIZED
-          const recentUnauth = await env.DB.prepare(`
-            SELECT COUNT(*) as unauth_count 
-            FROM sepay_transactions 
-            WHERE status = 'FAILED' 
-              AND note LIKE 'UNAUTHORIZED%' 
-              AND created_at >= datetime('now', '-1 hour')
-          `).first<{ unauth_count: number }>();
-
-          const unauthCount = Number(recentUnauth?.unauth_count || 0);
-          if (unauthCount >= 3) {
-            await logAdminAudit(env.DB, {
-              actorName: 'SePay Webhook',
-              actorEmail: 'system@pine-mall.internal',
-              action: 'SEPAY_UNAUTHORIZED_ALERT',
-              targetId: 'sepay_config',
-              details: `Phát hiện ${unauthCount} giao dịch SePay liên tiếp bị từ chối xác thực (UNAUTHORIZED) trong 1 giờ qua. Cần kiểm tra khóa API SePay trên máy chủ.`,
-            }).catch(() => {});
-
-            await env.DB.prepare(`
-              INSERT INTO system_settings (key, value, updated_at)
-              VALUES ('wcg_sepay_unauthorized_alert', ?, datetime('now'))
-              ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
-            `).bind(JSON.stringify({
-              active: true,
-              count: unauthCount,
-              last_alert_at: new Date().toISOString(),
-              message: `CẢNH BÁO: Phát hiện ${unauthCount} giao dịch SePay liên tiếp bị từ chối xác thực (UNAUTHORIZED). Vui lòng kiểm tra lại cấu hình API Key SePay của sàn ngay lập tức!`
-            })).run().catch(() => {});
-          }
-        } catch (e) {
-          console.warn('[SePay Webhook] Failed to log unauthorized tx:', e);
-        }
+      const { count, shouldLog } = recordRateLimitedAuthFailure('sepay_webhook_unauthorized');
+      if (shouldLog) {
+        console.warn('[SePay Webhook] Rejected unauthorized webhook request', {
+          code: 'SEPAY_WEBHOOK_UNAUTHORIZED',
+          windowCount: count,
+        });
       }
-
+      // Chặn toàn bộ ghi D1 (sepay_transactions, orders, wallet_transactions, system_settings)
       return new Response(
         JSON.stringify({
           success: false,
+          code: 'SEPAY_WEBHOOK_UNAUTHORIZED',
           error: 'Unauthorized: SePay Webhook yêu cầu API Key chính xác. Truy cập bị từ chối.',
-          transactionId,
         }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
+
+    // 3. Chỉ đọc body có giới hạn byte và kiểm schema sau khi xác thực đạt
+    const bodyRes = await readJsonBodyWithLimit<any>(request, MAX_SEPAY_WEBHOOK_BODY_BYTES);
+    if (!bodyRes.ok) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: bodyRes.code,
+          error: bodyRes.error,
+        }),
+        { status: bodyRes.status, headers: CORS_HEADERS }
+      );
+    }
+    const payload: any = bodyRes.data && typeof bodyRes.data === 'object' ? bodyRes.data : {};
+
+    await ensureSchemaUpgrades(env.DB);
+
+    // 4. Phân tích tham số chuẩn của SePay Webhook
+    const transactionId = String(
+      payload.id || payload.transactionId || payload.transaction_id || payload.referenceCode || payload.code || ''
+    ).trim();
+    const amount = Math.round(Number(payload.transferAmount || payload.transfer_amount || payload.amount || payload.amount_in || 0));
+    const content = String(payload.content || payload.transaction_content || payload.description || payload.memo || '').trim();
+    const gateway = String(payload.gateway || payload.bank_brand_name || payload.bank || 'Bank-Auto').trim();
+    const accountNumber = String(payload.accountNumber || payload.account_number || payload.subAccount || payload.sub_account || '').trim();
+    const transferType = String(payload.transferType || payload.transfer_type || 'in').toLowerCase();
 
     // 3. Chỉ nhận tiền vào (transferType == 'in') và amount > 0
     if (transferType !== 'in' || amount <= 0) {

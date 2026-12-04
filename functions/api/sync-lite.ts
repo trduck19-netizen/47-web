@@ -9,6 +9,8 @@ import { DEFAULT_UPCOMING_GAMES as fallbackUpcomingGames } from '../../src/types
 import { DEFAULT_MARKETING_CONFIG } from '../../src/services/marketingService';
 import canonicalBackupState from '../data/compact_canonical_state.json';
 import { getActiveTombstonesMap, filterOutTombstones } from '../services/soft_delete_service';
+import { filterAndNormalizeNewsArticles } from '../services/news_visibility_service';
+import { projectGiveawayList } from '../services/giveaway_projection_service';
 
 declare const __BUILD_ID__: string | undefined;
 
@@ -256,49 +258,26 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const delEventsSet = new Set(Array.isArray(d1Settings['wcg_deleted_game_events_v1']) ? d1Settings['wcg_deleted_game_events_v1'] : []);
     const gameEvents = eventsList.filter((e: any) => e && e.id && !delEventsSet.has(e.id));
 
-    // 4. Giveaways (Sanitized, Active, In-Stock First - Lean Projection)
+    // 4. Giveaways (Unified Public Allowlist Projection - A8)
     const rawGws = d1Settings['wcg_admin_giveaways_v4'];
-    const delGwSet = new Set(Array.isArray(d1Settings['wcg_deleted_giveaways']) ? d1Settings['wcg_deleted_giveaways'] : []);
+    const delGwSet = new Set(Array.isArray(d1Settings['wcg_deleted_giveaways']) ? d1Settings['wcg_deleted_giveaways'].map((id: any) => String(id)) : []);
     const gwCandidates = (Array.isArray(rawGws) && rawGws.length > 0) ? rawGws : (fallbackGiveawaysData as any[]);
-    const giveaways = gwCandidates
-      .filter((g: any) => g && g.id && !delGwSet.has(g.id) && g.id !== 'gw_alienware_vaultbreakers' && g.id !== 'gw_garena_delta_force')
-      .map((gw: any) => {
-        const isClosed = gw.is_active === false || gw.is_active === 0 || gw.status === 'PAUSED' || gw.status === 'CLOSED';
-        const rem = gw.remaining_codes !== undefined && gw.remaining_codes !== null ? Number(gw.remaining_codes) : (Array.isArray(gw.codes_pool) ? gw.codes_pool.length : 0);
-        return {
-          id: gw.id,
-          title: gw.title || '',
-          game_slug: gw.game_slug || '',
-          game_name: gw.game_name || '',
-          description: gw.description || '',
-          rewards: gw.rewards || 'Giftcode',
-          total_codes: Number(gw.total_codes || 0),
-          remaining_codes: isClosed ? 0 : rem,
-          claimed_codes: Number(gw.claimed_codes || 0),
-          virtual_claimed_offset: Number(gw.virtual_claimed_offset || 0),
-          show_claimed_count: gw.show_claimed_count !== false,
-          show_remaining_count: gw.show_remaining_count !== false,
-          start_time: gw.start_time || '',
-          end_time: gw.end_time || '',
-          is_active: !isClosed,
-          status: gw.status === 'ENDED' ? 'ENDED' : (isClosed ? 'PAUSED' : 'ACTIVE'),
-          cover_image_url: gw.cover_image_url || gw.game_icon_url || '',
-          game_icon_url: gw.game_icon_url || gw.cover_image_url || '',
-          fomo_anchor_time: gw.fomo_anchor_time || null,
-          custom_banner_enabled: Boolean(gw.custom_banner_enabled),
-          custom_banner_link: gw.custom_banner_link || '',
-          custom_banner_text: gw.custom_banner_text || '',
-          last_claimer_name: gw.last_claimer_name || '',
-        };
-      })
-      .sort((a: any, b: any) => (Number(b.remaining_codes) || 0) - (Number(a.remaining_codes) || 0));
+    const giveaways = projectGiveawayList(gwCandidates, {
+      authorized: false,
+      deletedSet: delGwSet,
+      excludeEnded: false,
+      lean: true,
+    });
 
-    // 5. News Articles (Only latest 6 articles, summary fields without heavy markdown body)
+    // 5. News Articles (Unified Public Visibility Gating - A7: excludes DRAFT & future SCHEDULED)
     const rawNews = d1Settings['wcg_news_articles_v1'];
     const newsCandidates = (Array.isArray(rawNews) && rawNews.length > 0) ? rawNews : fallbackNewsArticles;
-    const delNewsSet = new Set(Array.isArray(d1Settings['wcg_deleted_news_articles_v1']) ? d1Settings['wcg_deleted_news_articles_v1'] : []);
-    const newsArticles = newsCandidates
-      .filter((a: any) => a && a.id && !delNewsSet.has(a.id) && a.status !== 'DRAFT')
+    const delNewsSet = new Set(Array.isArray(d1Settings['wcg_deleted_news_articles_v1']) ? d1Settings['wcg_deleted_news_articles_v1'].map((id: any) => String(id)) : []);
+    const newsArticles = filterAndNormalizeNewsArticles(newsCandidates, {
+      deletedSet: delNewsSet,
+      isAdmin: false,
+      requestedStatus: 'PUBLISHED',
+    })
       .slice(0, 6)
       .map((a: any) => ({
         id: a.id,

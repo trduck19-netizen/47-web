@@ -5,6 +5,10 @@ import { getSettingD1, setSettingD1, invalidateSettingMemoryCache } from '../../
 import { invalidateCatalogEdgeCache } from '../../services/cache_service';
 import { recordSoftDelete } from '../../services/soft_delete_service';
 import { validateInternalCoverUrl } from '../../services/news_validation_service';
+import {
+  isNewsArticlePubliclyVisible,
+  normalizeNewsArticle,
+} from '../../services/news_visibility_service';
 
 interface Env {
   DB?: D1Database;
@@ -116,9 +120,10 @@ export const onRequestOptions: PagesFunction = async () => {
  * Lấy chi tiết một bài viết theo ID hoặc Slug
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
-  const { params, env } = context;
+  const { request, params, env } = context;
   const targetId = String(params.id || '').trim().toLowerCase();
 
+  const isAdmin = await verifyAuth(request, env);
   const { articles, deletedSet } = await loadArticlesAndTombstones(env);
 
   const found = articles.find(
@@ -127,39 +132,35 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       (!a.slug || !deletedSet.has(a.slug))
   );
 
-  if (!found) {
+  const nowMs = Date.now();
+  if (!found || (!isAdmin && !isNewsArticlePubliclyVisible(found, deletedSet, nowMs))) {
     return new Response(
       JSON.stringify({ success: false, error: 'Article not found or deleted' }),
-      { status: 404, headers: CORS_HEADERS }
+      {
+        status: 404,
+        headers: {
+          ...CORS_HEADERS,
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+        },
+      }
     );
   }
 
-  // Auto-activate scheduled article if passed
-  const nowMs = Date.now();
-  let effectiveStatus = found.status || 'PUBLISHED';
-  if (effectiveStatus === 'SCHEDULED' && found.scheduled_publish_at) {
-    const schedTime = new Date(found.scheduled_publish_at).getTime();
-    if (!isNaN(schedTime) && nowMs >= schedTime) {
-      effectiveStatus = 'PUBLISHED';
-    }
-  }
-
-  let coverUrl = found.cover_url || found.coverUrl || '';
-  if (coverUrl.includes('clone-drone-in-the-danger-zone.png')) {
-    coverUrl = coverUrl.replace(/\.png$/i, '.webp');
-  }
+  const normalizedArticle = normalizeNewsArticle(found, nowMs);
 
   return new Response(
     JSON.stringify({
       success: true,
-      article: {
-        ...found,
-        cover_url: coverUrl,
-        coverUrl: coverUrl,
-        status: effectiveStatus,
-      },
+      article: normalizedArticle,
     }),
-    { headers: CORS_HEADERS }
+    {
+      headers: {
+        ...CORS_HEADERS,
+        'Cache-Control': isAdmin
+          ? 'private, no-cache, no-store, must-revalidate'
+          : 'public, max-age=60, s-maxage=60, stale-while-revalidate=120',
+      },
+    }
   );
 };
 

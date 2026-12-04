@@ -1,16 +1,16 @@
 /*
-  X-Frame-Options: SAMEORIGIN
+  X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  Strict-Transport-Security: max-age=31536000
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   Cross-Origin-Opener-Policy: same-origin-allow-popups
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://accounts.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev https://challenges.cloudflare.com https://accounts.google.com https://api.dicebear.com https://my.sepay.vn; frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev;
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com https://api.dicebear.com https://my.sepay.vn; frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev; object-src 'none'; base-uri 'self'; frame-ancestors 'none';
 
 /sync-bridge*
   ! X-Frame-Options
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'; frame-ancestors 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev http://localhost:* http://127.0.0.1:*;
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev http://localhost:* http://127.0.0.1:*;
   Access-Control-Allow-Origin: *
 
 /data/*

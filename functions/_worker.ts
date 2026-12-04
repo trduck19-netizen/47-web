@@ -314,8 +314,10 @@ import {
 import fallbackGiveawaysData from '../src/data/giveaways.json';
 import fallbackGamesData from './data/compact_games_fallback.json';
 import fallbackCodesData from './data/compact_fallback_codes.json';
+import { applyHtmlSecurityHeaders } from './services/html_security_headers';
+import { isNewsArticlePubliclyVisible } from './services/news_visibility_service';
 
-function attachBuildHeaders(res: Response): Response {
+function attachBuildHeaders(res: Response, request?: Request): Response {
   try {
     const headers = new Headers(res.headers);
     if (typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__) {
@@ -324,6 +326,13 @@ function attachBuildHeaders(res: Response): Response {
     }
     if (typeof __BUILD_TIME__ !== 'undefined' && __BUILD_TIME__) {
       headers.set('X-Build-Time', __BUILD_TIME__);
+    }
+    if (request) {
+      try {
+        const reqUrl = new URL(request.url);
+        const pathname = reqUrl.pathname.replace(/\/$/, '') || '/';
+        applyHtmlSecurityHeaders(headers, pathname, reqUrl);
+      } catch {}
     }
     return new Response(res.body, {
       status: res.status,
@@ -3748,7 +3757,7 @@ export default {
     } catch (e: any) {
       console.warn('[CatalogEpochHook] non-fatal warning:', e?.message);
     }
-    return attachBuildHeaders(res);
+    return attachBuildHeaders(res, request);
   },
 };
 
@@ -4119,7 +4128,7 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
     if (!a) continue;
     const aSlug = a.slug || a.id;
     if (!aSlug) continue;
-    if (a.status === 'SCHEDULED' && a.scheduled_publish_at && parseDateMs(a.scheduled_publish_at) > nowMs) {
+    if (!isNewsArticlePubliclyVisible(a, undefined, nowMs)) {
       continue;
     }
     const aTime = Math.max(parseDateMs(a.updated_at), parseDateMs(a.published_at), parseDateMs(a.created_at));

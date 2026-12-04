@@ -14,12 +14,19 @@ import {
   getEffectiveTelegramConfig,
   saveTelegramWebhookMessage,
 } from '../../services/telegram_service';
+import {
+  timingSafeEqualStr,
+  readJsonBodyWithLimit,
+  recordRateLimitedAuthFailure,
+} from '../../services/security_utils';
 
 interface Env {
   DB?: D1Database;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
 }
+
+const MAX_TELEGRAM_WEBHOOK_BODY_BYTES = 65536;
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
@@ -43,35 +50,67 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   const { request, env } = context;
 
   const effectiveConfig = await getEffectiveTelegramConfig(env);
-  const webhookSecret = effectiveConfig.webhook_secret;
+  const webhookSecret = (effectiveConfig.webhook_secret || '').trim();
 
-  // 1. Xác thực Secret Token từ Telegram
-  const secretHeader = request.headers.get('X-Telegram-Bot-Api-Secret-Token') || '';
-  if (webhookSecret && secretHeader !== webhookSecret.trim()) {
-    return new Response(JSON.stringify({ success: false, error: 'Forbidden: Invalid secret token' }), {
-      status: 403,
-      headers: CORS_HEADERS,
-    });
+  // 1. Fail-closed: Đóng webhook nếu chưa cấu hình secret hợp lệ (0 đọc body, 0 ghi D1)
+  if (!webhookSecret || webhookSecret.length < 8) {
+    const { count, shouldLog } = recordRateLimitedAuthFailure('telegram_webhook_unconfigured');
+    if (shouldLog) {
+      console.warn('[Telegram Webhook] Rejected request: webhook secret not configured', {
+        code: 'TELEGRAM_WEBHOOK_NOT_CONFIGURED',
+        windowCount: count,
+      });
+    }
+    return new Response(
+      JSON.stringify({
+        ok: false,
+        success: false,
+        code: 'TELEGRAM_WEBHOOK_NOT_CONFIGURED',
+        error: 'Service Unavailable: Telegram webhook secret is not configured.',
+      }),
+      { status: 503, headers: CORS_HEADERS }
+    );
+  }
+
+  // 2. Xác thực Secret Token từ Telegram bằng so sánh hằng thời gian TRƯỚC KHI đọc body / ghi D1
+  const secretHeader = (request.headers.get('X-Telegram-Bot-Api-Secret-Token') || '').trim();
+  if (!secretHeader || !timingSafeEqualStr(secretHeader, webhookSecret)) {
+    const { count, shouldLog } = recordRateLimitedAuthFailure('telegram_webhook_unauthorized');
+    if (shouldLog) {
+      console.warn('[Telegram Webhook] Rejected request: invalid secret token', {
+        code: 'TELEGRAM_WEBHOOK_UNAUTHORIZED',
+        windowCount: count,
+      });
+    }
+    return new Response(
+      JSON.stringify({
+        ok: false,
+        success: false,
+        code: 'TELEGRAM_WEBHOOK_UNAUTHORIZED',
+        error: 'Forbidden: Invalid secret token',
+      }),
+      { status: 403, headers: CORS_HEADERS }
+    );
   }
 
   if (!env.DB) {
-    return new Response(JSON.stringify({ success: false, error: 'Database not available' }), {
+    return new Response(JSON.stringify({ ok: false, success: false, error: 'Database not available' }), {
       status: 500,
       headers: CORS_HEADERS,
     });
   }
 
-  await ensureTelegramSchema(env.DB);
-
-  let update: any;
-  try {
-    update = await request.json();
-  } catch {
-    return new Response(JSON.stringify({ success: false, error: 'Invalid JSON' }), {
-      status: 400,
-      headers: CORS_HEADERS,
-    });
+  // 3. Đọc JSON body có giới hạn byte trước khi chạm schema/D1
+  const bodyRes = await readJsonBodyWithLimit<any>(request, MAX_TELEGRAM_WEBHOOK_BODY_BYTES);
+  if (!bodyRes.ok) {
+    return new Response(
+      JSON.stringify({ ok: false, success: false, code: bodyRes.code, error: bodyRes.error }),
+      { status: bodyRes.status, headers: CORS_HEADERS }
+    );
   }
+  const update = bodyRes.data;
+
+  await ensureTelegramSchema(env.DB);
 
   const message = update?.message || update?.channel_post || update?.edited_message;
   if (!message) {

@@ -4,6 +4,7 @@ import { authenticateAdmin } from '../../services/auth_service';
 import { getSettingD1, setSettingD1, invalidateSettingMemoryCache } from '../../services/d1_service';
 import { invalidateCatalogEdgeCache } from '../../services/cache_service';
 import { validateInternalCoverUrl } from '../../services/news_validation_service';
+import { filterAndNormalizeNewsArticles } from '../../services/news_visibility_service';
 
 interface Env {
   DB?: D1Database;
@@ -88,22 +89,29 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   const url = new URL(request.url);
 
-  const isNoCache = request.headers.get('Cache-Control')?.includes('no-cache') ||
+  const isAdmin = await verifyAuth(request, env);
+
+  const isNoCache = isAdmin ||
+                    request.headers.get('Cache-Control')?.includes('no-cache') ||
                     request.headers.get('Pragma')?.includes('no-cache') ||
                     url.searchParams.has('nocache') ||
                     url.searchParams.has('fresh');
 
-  const cfCache = typeof caches !== 'undefined' ? (caches as any).default : null;
-  const cacheKey = new Request(url.toString(), { method: 'GET' });
+  const requestedStatusParam = (url.searchParams.get('status') || (isAdmin ? 'ALL' : 'PUBLISHED')).toUpperCase();
+  const effectiveStatusParam = isAdmin ? requestedStatusParam : 'PUBLISHED';
 
-  if (!isNoCache && cfCache) {
+  const cfCache = typeof caches !== 'undefined' ? (caches as any).default : null;
+  const publicCacheUrl = new URL(url.toString());
+  publicCacheUrl.searchParams.set('status', 'PUBLISHED');
+  const cacheKey = new Request(publicCacheUrl.toString(), { method: 'GET' });
+
+  if (!isNoCache && !isAdmin && cfCache) {
     try {
       const cached = await cfCache.match(cacheKey);
       if (cached) return cached;
     } catch {}
   }
 
-  const statusParam = (url.searchParams.get('status') || 'PUBLISHED').toUpperCase();
   const gameSlugParam = url.searchParams.get('game_slug') || url.searchParams.get('game');
   const tagParam = url.searchParams.get('tag');
   const searchParam = (url.searchParams.get('search') || url.searchParams.get('q') || '').trim().toLowerCase();
@@ -142,35 +150,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   const nowMs = Date.now();
 
-  // 1. Loại bỏ các bài viết nằm trong Tombstones (đã xóa)
-  let clean = articles.filter(
-    (a) => a && a.id && !deletedSet.has(a.id) && (!a.slug || !deletedSet.has(a.slug))
-  ).map((a) => {
-    let effectiveStatus = a.status || 'PUBLISHED';
-    if (effectiveStatus === 'SCHEDULED' && a.scheduled_publish_at) {
-      const schedTime = new Date(a.scheduled_publish_at).getTime();
-      if (!isNaN(schedTime) && nowMs >= schedTime) {
-        effectiveStatus = 'PUBLISHED';
-      }
-    }
-    let coverUrl = a.cover_url || a.coverUrl || '';
-    if (coverUrl.includes('clone-drone-in-the-danger-zone.png')) {
-      coverUrl = coverUrl.replace(/\.png$/i, '.webp');
-    }
-    return {
-      ...a,
-      cover_url: coverUrl,
-      coverUrl: coverUrl,
-      status: effectiveStatus,
-      published_at: a.published_at || (effectiveStatus === 'PUBLISHED' && a.scheduled_publish_at ? a.scheduled_publish_at : null) || a.created_at || new Date().toISOString(),
-      created_at: a.created_at || a.published_at || new Date().toISOString(),
-    };
+  // 1 & 2. Áp quy tắc hiển thị công khai/quản trị dùng chung TRƯỚC khi tìm kiếm, lọc, đếm và phân trang (A7)
+  let clean = filterAndNormalizeNewsArticles(articles, {
+    deletedSet,
+    isAdmin,
+    requestedStatus: effectiveStatusParam,
+    nowMs,
   });
-
-  // 2. Lọc theo trạng thái
-  if (statusParam !== 'ALL') {
-    clean = clean.filter((a) => a.status === statusParam);
-  }
 
   // 3. Lọc theo Game
   if (gameSlugParam && gameSlugParam !== 'all') {
@@ -224,14 +210,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     {
       headers: {
         ...CORS_HEADERS,
-        'Cache-Control': isNoCache
-          ? 'no-cache, no-store, must-revalidate'
-          : 'public, max-age=60, s-maxage=60, stale-while-revalidate=120',
+        'Cache-Control': isAdmin
+          ? 'private, no-cache, no-store, must-revalidate'
+          : isNoCache
+            ? 'no-cache, no-store, must-revalidate'
+            : 'public, max-age=60, s-maxage=60, stale-while-revalidate=120',
       },
     }
   );
 
-  if (!isNoCache && cfCache && context.waitUntil) {
+  if (!isAdmin && !isNoCache && cfCache && context.waitUntil) {
     try {
       context.waitUntil(cfCache.put(cacheKey, finalResponse.clone()));
     } catch {}

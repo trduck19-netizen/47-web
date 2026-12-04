@@ -40,6 +40,8 @@ import { DEFAULT_MARKETING_CONFIG } from '../../src/services/marketingService';
 import { computeSha256, hasScope } from '../services/mission_service';
 import canonicalBackupState from '../data/compact_canonical_state.json';
 import { isDummySepayApiKey, isUnverifiedSepayAccountNumber, DEFAULT_SEPAY_CONFIG } from './admin/sepay/config';
+import { filterAndNormalizeNewsArticles } from '../services/news_visibility_service';
+import { projectGiveawayList } from '../services/giveaway_projection_service';
 
 function maskSepaySyncKey(token?: string | null): string {
   const clean = String(token || '').trim();
@@ -311,6 +313,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       }
 
       let val: any = null;
+      let specificDelGwSet = new Set<string>();
       if (env.DB) {
         try {
           if (specificKey === 'wcg_admin_store_products_v4') val = await loadAllStoreProductsD1(env.DB);
@@ -318,12 +321,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           else if (specificKey === 'wcg_admin_giveaways_v4') {
             const rawGws = await loadAllGiveawaysD1(env.DB, authorized, true);
             const delGwRaw = await getSettingD1(env.DB, 'wcg_deleted_giveaways').catch(() => []);
-            const delGwSet = new Set(Array.isArray(delGwRaw) ? delGwRaw : []);
-            const fallbackGw = (fallbackGiveawaysData as any[]).filter((g: any) => g && g.id && !delGwSet.has(g.id) && g.id !== 'gw_alienware_vaultbreakers' && g.id !== 'gw_garena_delta_force');
+            specificDelGwSet = new Set(Array.isArray(delGwRaw) ? delGwRaw.map((id: any) => String(id)) : []);
+            const fallbackGw = (fallbackGiveawaysData as any[]).filter((g: any) => g && g.id && !specificDelGwSet.has(String(g.id)) && g.id !== 'gw_alienware_vaultbreakers' && g.id !== 'gw_garena_delta_force');
             const gwMap = new Map<string, any>();
             fallbackGw.forEach((g: any) => gwMap.set(g.id, g));
             (rawGws || []).forEach((g: any) => {
-              if (g && g.id && !delGwSet.has(g.id)) {
+              if (g && g.id && !specificDelGwSet.has(String(g.id))) {
                 const fb = gwMap.get(g.id) || {};
                 const slug = g.game_slug || fb.game_slug || '';
                 const rem = g.remaining_codes !== undefined && g.remaining_codes !== null ? Number(g.remaining_codes) : Number(fb.remaining_codes || 0);
@@ -344,33 +347,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 });
               }
             });
-            val = Array.from(gwMap.values())
-              .filter((g: any) => g && g.id && g.status !== 'ENDED' && !delGwSet.has(g.id) && g.id !== 'gw_alienware_vaultbreakers' && g.id !== 'gw_garena_delta_force')
-              .map((gw: any) => {
-                const { codes_pool, claim_history, ...rest } = gw;
-                const isClosed = gw.is_active === false || gw.is_active === 0 || gw.is_active === '0' || gw.status === 'PAUSED' || gw.status === 'CLOSED';
-                const rem = gw.remaining_codes !== undefined && gw.remaining_codes !== null ? Number(gw.remaining_codes) : Number(gw.codes_pool?.length || 0);
-                const publicRem = (!authorized && isClosed) ? 0 : rem;
-                return {
-                  ...rest,
-                  is_active: isClosed ? false : (gw.is_active !== false && gw.is_active !== 0),
-                  status: gw.status === 'ENDED' ? 'ENDED' : (isClosed ? 'PAUSED' : 'ACTIVE'),
-                  remaining_codes: publicRem,
-                  codes_pool: authorized ? codes_pool : undefined,
-                  claim_history: authorized ? claim_history : undefined,
-                };
-              })
-              .sort((a: any, b: any) => {
-                const inStockA = (Number(a.remaining_codes) || 0) > 0 ? 1 : 0;
-                const inStockB = (Number(b.remaining_codes) || 0) > 0 ? 1 : 0;
-                if (inStockA !== inStockB) return inStockB - inStockA;
-                if (inStockA > 0 && a.remaining_codes !== b.remaining_codes) {
-                  return (Number(b.remaining_codes) || 0) - (Number(a.remaining_codes) || 0);
-                }
-                const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
-                const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
-                return timeB - timeA;
-              });
+            val = Array.from(gwMap.values());
           }
           else if (specificKey === 'wcg_admin_members_v4') val = await loadAllMembersD1(env.DB, !authorized);
           else {
@@ -385,8 +362,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         val = fallbackUtilitiesData;
       } else if (specificKey === 'wcg_admin_store_products_v4' && (!Array.isArray(val) || val.length === 0)) {
         val = fallbackStoreProductsData;
-      } else if (specificKey === 'wcg_admin_giveaways_v4' && (!Array.isArray(val) || val.length === 0)) {
-        val = (fallbackGiveawaysData as any[]).filter(g => g.id !== 'gw_alienware_vaultbreakers' && g.id !== 'gw_garena_delta_force');
+      } else if (specificKey === 'wcg_admin_giveaways_v4') {
+        const gwCandidate = Array.isArray(val) && val.length > 0 ? val : (fallbackGiveawaysData as any[]);
+        val = projectGiveawayList(gwCandidate, {
+          authorized: Boolean(authorized),
+          deletedSet: specificDelGwSet,
+        });
       } else if (specificKey === 'wcg_admin_upcoming_games_v1' && (!Array.isArray(val) || val.length === 0)) {
         val = fallbackUpcomingGames;
       } else if (specificKey === 'wcg_news_articles_v1') {
@@ -398,34 +379,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             if (Array.isArray(delRaw)) delRaw.forEach((id: string) => delSet.add(String(id)));
           } catch {}
         }
-        const nowMs = Date.now();
-        val = candidate.filter((a: any) => {
-          if (!a || !a.id || delSet.has(a.id) || (a.slug && delSet.has(a.slug))) return false;
-          if (!authorized && a.status === 'SCHEDULED' && a.scheduled_publish_at) {
-            const schedTime = new Date(a.scheduled_publish_at).getTime();
-            if (!isNaN(schedTime) && nowMs < schedTime) return false;
-          }
-          return true;
-        }).map((a: any) => {
-          let effectiveStatus = a.status || 'PUBLISHED';
-          if (effectiveStatus === 'SCHEDULED' && a.scheduled_publish_at) {
-            const schedTime = new Date(a.scheduled_publish_at).getTime();
-            if (!isNaN(schedTime) && nowMs >= schedTime) {
-              effectiveStatus = 'PUBLISHED';
-            }
-          }
-          return {
-            ...a,
-            status: effectiveStatus,
-            published_at: a.published_at || (effectiveStatus === 'PUBLISHED' && a.scheduled_publish_at ? a.scheduled_publish_at : null) || a.created_at || new Date().toISOString(),
-            created_at: a.created_at || a.published_at || new Date().toISOString(),
-          };
-        }).sort((a: any, b: any) => {
-          const dateA = new Date(a.published_at || a.created_at || a.updated_at || 0).getTime() || 0;
-          const dateB = new Date(b.published_at || b.created_at || b.updated_at || 0).getTime() || 0;
-          const diff = dateB - dateA;
-          if (diff !== 0) return diff;
-          return String(b.id || '').localeCompare(String(a.id || ''));
+        val = filterAndNormalizeNewsArticles(candidate, {
+          deletedSet: delSet,
+          isAdmin: Boolean(authorized),
+          requestedStatus: authorized ? 'ALL' : 'PUBLISHED',
         });
       } else if (specificKey === 'wcg_admin_sepay_v4') {
         val = buildSanitizedSepayPayload(val, Boolean(authorized));
@@ -883,56 +840,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Sanitize Giveaways for public clients (hide codes_pool unless authorized admin) & prioritize in-stock
-    const sanitizedGiveaways = rawGiveaways.map((gw: any) => {
-      if (!gw || typeof gw !== 'object') return gw;
-      const { codes_pool, claim_history, ...rest } = gw;
-      const isClosed = gw.is_active === false || gw.is_active === 0 || gw.status === 'PAUSED' || gw.status === 'CLOSED';
-      const poolArr = (Array.isArray(codes_pool) && codes_pool.length > 0)
-        ? codes_pool
-        : ((Array.isArray(gw.codes_pool) && gw.codes_pool.length > 0) ? gw.codes_pool : null);
-      // Lấy trực tiếp trường số nguyên remaining_codes từ D1 SQL nếu poolArr bị ẩn/null với khách
-      const rawRemaining = poolArr !== null
-        ? poolArr.length
-        : Math.max(0, Number(gw.remaining_codes !== undefined && gw.remaining_codes !== null ? gw.remaining_codes : 0));
-      // Khi sự kiện đóng: Khách vãng lai (!authorized) nhận remaining_codes = 0 ("ngoài web báo hết mã")
-      // Còn quản trị viên (authorized) vẫn nhận đủ số lượng mã thật trong kho
-      const remainingCount = (!authorized && isClosed) ? 0 : rawRemaining;
-      const claimedCount = Number(gw.claimed_codes !== undefined && gw.claimed_codes !== null ? gw.claimed_codes : 0);
-      const totalCount = (gw.total_codes !== undefined && gw.total_codes !== null && Number(gw.total_codes) > 0)
-        ? Number(gw.total_codes)
-        : (rawRemaining + claimedCount);
-      return {
-        ...rest,
-        is_active: isClosed ? false : (gw.is_active !== false && gw.is_active !== 0),
-        status: gw.status === 'ENDED' ? 'ENDED' : (isClosed ? 'PAUSED' : 'ACTIVE'),
-        use_template: gw.use_template !== false,
-        updated_at: gw.updated_at || gw.created_at || new Date().toISOString(),
-        min_account_age_days: Number(gw.min_account_age_days ?? gw.minAccountAgeDays ?? 0),
-        max_per_user: Number(gw.max_per_user ?? gw.maxPerUser ?? 1),
-        max_per_ip: Number(gw.max_per_ip ?? gw.maxPerIp ?? 1),
-        cooldown_hours: Number(gw.cooldown_hours ?? gw.cooldownHours ?? 0),
-        cooldown_minutes: Number(gw.cooldown_minutes ?? (gw.cooldown_hours ? gw.cooldown_hours * 60 : (gw.cooldownHours ? gw.cooldownHours * 60 : 0))),
-        global_cooldown_seconds: Number(gw.global_cooldown_seconds ?? gw.globalCooldownSeconds ?? 0),
-        custom_banner_enabled: Boolean(gw.custom_banner_enabled || (gw.custom_banner_link && String(gw.custom_banner_link).trim() !== '')),
-        custom_banner_text: gw.custom_banner_text || 'Tham gia nhóm zalo của web tại đây',
-        custom_banner_link: gw.custom_banner_link || '',
-        remaining_codes: remainingCount,
-        claimed_codes: claimedCount,
-        total_codes: totalCount,
-        codes_pool: authorized ? codes_pool : undefined,
-        claim_history: authorized ? claim_history : undefined,
-      };
-    }).sort((a: any, b: any) => {
-      const inStockA = (Number(a.remaining_codes) || 0) > 0 ? 1 : 0;
-      const inStockB = (Number(b.remaining_codes) || 0) > 0 ? 1 : 0;
-      if (inStockA !== inStockB) return inStockB - inStockA;
-      if (inStockA > 0 && a.remaining_codes !== b.remaining_codes) {
-        return (Number(b.remaining_codes) || 0) - (Number(a.remaining_codes) || 0);
-      }
-      const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
-      const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
-      return timeB - timeA;
+    // Sanitize Giveaways via unified allowlist projection (A8: hides codes_pool/claim_history for public across D1, settings, fallback & cache)
+    const sanitizedGiveaways = projectGiveawayList(rawGiveaways, {
+      authorized: Boolean(authorized),
+      deletedSet: deletedGwSet,
     });
 
     const rawParsedSepay = d1Settings['wcg_admin_sepay_v4'] || safeParse(masterState.sepay) || {};
@@ -1147,35 +1058,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       newsArticles: (() => {
         const raw = d1Settings['wcg_news_articles_v1'] || masterState.newsArticles;
         const candidate = Array.isArray(raw) && raw.length > 0 ? raw : fallbackNewsArticles;
-        const nowMs = Date.now();
-        return candidate.filter((a: any) => {
-          if (!a || !a.id) return false;
-          if (deletedNewsSet.has(a.id) || (a.slug && deletedNewsSet.has(a.slug))) return false;
-          if (!authorized && a.status === 'SCHEDULED' && a.scheduled_publish_at) {
-            const schedTime = new Date(a.scheduled_publish_at).getTime();
-            if (!isNaN(schedTime) && nowMs < schedTime) return false;
-          }
-          return true;
-        }).map((a: any) => {
-          let effectiveStatus = a.status || 'PUBLISHED';
-          if (effectiveStatus === 'SCHEDULED' && a.scheduled_publish_at) {
-            const schedTime = new Date(a.scheduled_publish_at).getTime();
-            if (!isNaN(schedTime) && nowMs >= schedTime) {
-              effectiveStatus = 'PUBLISHED';
-            }
-          }
-          return {
-            ...a,
-            status: effectiveStatus,
-            published_at: a.published_at || (effectiveStatus === 'PUBLISHED' && a.scheduled_publish_at ? a.scheduled_publish_at : null) || a.created_at || new Date().toISOString(),
-            created_at: a.created_at || a.published_at || new Date().toISOString(),
-          };
-        }).sort((a: any, b: any) => {
-          const dateA = new Date(a.published_at || a.created_at || a.updated_at || 0).getTime() || 0;
-          const dateB = new Date(b.published_at || b.created_at || b.updated_at || 0).getTime() || 0;
-          const diff = dateB - dateA;
-          if (diff !== 0) return diff;
-          return String(b.id || '').localeCompare(String(a.id || ''));
+        return filterAndNormalizeNewsArticles(candidate, {
+          deletedSet: deletedNewsSet,
+          isAdmin: Boolean(authorized),
+          requestedStatus: authorized ? 'ALL' : 'PUBLISHED',
         });
       })(),
       deletedNewsArticles: Array.from(deletedNewsSet),
