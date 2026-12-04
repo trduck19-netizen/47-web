@@ -13,31 +13,6 @@ export function generateSalt(length = 16): string {
   throw new Error('Web Crypto API (crypto.getRandomValues) is required to generate secure cryptographic salt. Failing closed.');
 }
 
-// SHA-256 Hashing with Salt & Pepper from Environment (Fail-closed if pepper unset)
-export async function hashPassword(password: string, salt: string, customPepper?: string): Promise<string> {
-  const pepper = (
-    customPepper ||
-    (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_PASSWORD_PEPPER) ||
-    (typeof process !== 'undefined' ? (process as any).env?.VITE_PASSWORD_PEPPER : '') ||
-    ''
-  ).trim();
-
-  if (!pepper || pepper.length < 8) {
-    throw new Error('PASSWORD_PEPPER is missing or too short. Failing closed.');
-  }
-
-  const encoder = new TextEncoder();
-  const data = encoder.encode(password + salt + pepper);
-
-  if (typeof crypto !== 'undefined' && crypto.subtle && crypto.subtle.digest) {
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  throw new Error('crypto.subtle.digest is required for secure password hashing. Failing closed.');
-}
-
 // Generate Secure Session Token
 export function generateSessionToken(userId: string): string {
   const randomPart = generateSalt(24);

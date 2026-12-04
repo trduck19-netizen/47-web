@@ -258,9 +258,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .run();
 
     const origin = new URL(request.url).origin;
-    const rawRedirect = typeof body.redirect_url === 'string' && body.redirect_url.startsWith(origin)
-      ? body.redirect_url
-      : `${origin}/?gateway_return=momo&order_id=${encodeURIComponent(parentOrder.id)}&seller_id=${encodeURIComponent(sellerId)}`;
+    let rawRedirect = `${origin}/?gateway_return=momo&order_id=${encodeURIComponent(parentOrder.id)}&seller_id=${encodeURIComponent(sellerId)}`;
+    if (typeof body.redirect_url === 'string' && URL.canParse(body.redirect_url)) {
+      const redirect = new URL(body.redirect_url);
+      if (redirect.origin === origin && !redirect.username && !redirect.password) rawRedirect = redirect.href;
+    }
     const ipnUrl = `${origin}/api/webhooks/momo/seller/${encodeURIComponent(sellerId)}`;
     const sellerName = String(pendingChildren[0]?.seller_name || 'Gian hang Universal Mall').slice(0, 48);
 

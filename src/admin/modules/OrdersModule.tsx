@@ -171,17 +171,16 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     onShowToast('Đã copy', `Mã ${code} đã được copy.`, 'info');
   };
 
-  const handleRefundConfirm = () => {
+  const handleRefundConfirm = async () => {
     if (!refundingOrder) return;
-    const ok = adminDataService.refundOrder(refundingOrder.id, refundReason);
-    if (ok) {
-      onShowToast(
-        'Hoàn tiền thành công',
-        `Đã hoàn ${formatVnd(refundingOrder.amount)} vào ví cho ${refundingOrder.buyerEmail}.`,
-        'success'
-      );
+    try {
+      const status = await adminDataService.refundOrder(refundingOrder.id, refundReason);
+      onShowToast(t(status === 'REFUND_PENDING' ? 'commerceAudit.refundPending' : 'commerceAudit.refundDone'),
+        undefined, status === 'REFUND_PENDING' ? 'info' : 'success');
       setRefundingOrder(null);
       loadOrders();
+    } catch {
+      onShowToast(t('commerceAudit.refundReview'), undefined, 'error');
     }
   };
 
@@ -862,80 +861,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 </select>
               </div>
 
-              {/* GHTK Config */}
-              <div className="p-3.5 rounded-xl bg-neutral-950 border border-emerald-900/40 space-y-2">
-                <div className="font-bold text-emerald-400 flex items-center gap-1.5 text-xs">
-                  <span>⚡ Giao Hàng Tiết Kiệm (GHTK)</span>
-                </div>
-                <div>
-                  <label className="text-[11px] text-neutral-400 block mb-1">API Token GHTK</label>
-                  <input
-                    type="password"
-                    value={carrierConfig.ghtkToken || ''}
-                    onChange={(e) => setCarrierConfig({ ...carrierConfig, ghtkToken: e.target.value })}
-                    placeholder={isEn ? 'Enter API Token provided by GHTK...' : 'Nhập mã API Token cấp bởi GHTK...'}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 font-mono text-white outline-none focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-
-              {/* GHN Config */}
-              <div className="p-3.5 rounded-xl bg-neutral-950 border border-orange-900/40 space-y-2">
-                <div className="font-bold text-orange-400 flex items-center gap-1.5 text-xs">
-                  <span>🚚 Giao Hàng Nhanh (GHN Express)</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[11px] text-neutral-400 block mb-1">API Token GHN</label>
-                    <input
-                      type="password"
-                      value={carrierConfig.ghnToken || ''}
-                      onChange={(e) => setCarrierConfig({ ...carrierConfig, ghnToken: e.target.value })}
-                      placeholder="API Token GHN..."
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 font-mono text-white outline-none focus:border-orange-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-neutral-400 block mb-1">Shop ID</label>
-                    <input
-                      type="text"
-                      value={carrierConfig.ghnShopId || ''}
-                      onChange={(e) => setCarrierConfig({ ...carrierConfig, ghnShopId: e.target.value })}
-                      placeholder={isEn ? 'Shop ID...' : 'Mã cửa hàng (Shop ID)...'}
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 font-mono text-white outline-none focus:border-orange-500"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Viettel Post Config */}
-              <div className="p-3.5 rounded-xl bg-neutral-950 border border-red-900/40 space-y-2">
-                <div className="font-bold text-red-400 flex items-center gap-1.5 text-xs">
-                  <span>🛡️ Viettel Post (Bưu Chính Viettel)</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[11px] text-neutral-400 block mb-1">{isEn ? 'VTP Account' : 'Tài Khoản VTP'}</label>
-                    <input
-                      type="text"
-                      value={carrierConfig.vtpUsername || ''}
-                      onChange={(e) => setCarrierConfig({ ...carrierConfig, vtpUsername: e.target.value })}
-                      placeholder={isEn ? 'Viettel Post username...' : 'Tên đăng nhập Viettel Post...'}
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white outline-none focus:border-red-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-neutral-400 block mb-1">{isEn ? 'Password' : 'Mật Khẩu'}</label>
-                    <input
-                      type="password"
-                      value={carrierConfig.vtpPassword || ''}
-                      onChange={(e) => setCarrierConfig({ ...carrierConfig, vtpPassword: e.target.value })}
-                      placeholder={isEn ? 'VTP Password...' : 'Mật khẩu VTP...'}
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white outline-none focus:border-red-500"
-                    />
-                  </div>
-                </div>
-              </div>
+              <p className="text-sm text-neutral-300">{t('commerceAudit.carrierSecrets')}</p>
 
               <div className="pt-3 border-t border-neutral-800 flex items-center justify-end gap-2">
                 <button

@@ -1,7 +1,8 @@
-import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth } from '../../services/mission_service';
+import { shipmentLayout, shippingAccess, ownedShipmentOrders, shippingDenied } from '../../services/shipping_access';
+import { CORS_HEADERS, Env } from '../../services/mission_service';
 
 export const onRequestOptions: PagesFunction = async () => {
-  return new Response(null, { status: 204, headers: CORS_HEADERS });
+  return new Response(null, { status: 204, headers: { ...CORS_HEADERS, 'Cache-Control': 'private, no-store' } });
 };
 
 /**
@@ -16,20 +17,30 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     if (!env.DB) {
       return new Response(
         JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
-        { status: 500, headers: CORS_HEADERS }
+        { status: 500, headers: { ...CORS_HEADERS, 'Cache-Control': 'private, no-store' } }
       );
     }
 
-    const order = await env.DB.prepare(`
-      SELECT * FROM shipping_orders
-      WHERE id = ? OR tracking_code = ? OR order_id = ?
-      LIMIT 1
-    `).bind(idOrTracking, idOrTracking, idOrTracking).first<any>();
+    const access = await shippingAccess(context.request, env);
+    const { source } = await shipmentLayout(env.DB);
+    if (!access.manager && !access.memberId) {
+      const status = await env.DB.prepare(
+        `SELECT carrier, current_status, updated_at FROM ${source} WHERE tracking_code = ? LIMIT 1`
+      ).bind(idOrTracking).first();
+      return Response.json({ success: Boolean(status), data: status }, {
+        status: status ? 200 : 404, headers: { 'Cache-Control': 'no-store' },
+      });
+    }
+    const statement = access.manager
+      ? env.DB.prepare(`SELECT * FROM ${source} WHERE id = ?1 OR tracking_code = ?1 OR order_id = ?1 LIMIT 1`).bind(idOrTracking)
+      : env.DB.prepare(`SELECT * FROM ${source} WHERE order_id IN (${ownedShipmentOrders()})
+          AND (id = ?2 OR tracking_code = ?2 OR order_id = ?2) LIMIT 1`).bind(access.memberId, idOrTracking);
+    const order = await statement.first<any>();
 
     if (!order) {
       return new Response(
         JSON.stringify({ success: false, message: 'Không tìm thấy thông tin vận đơn.' }),
-        { status: 404, headers: CORS_HEADERS }
+        { status: 404, headers: { ...CORS_HEADERS, 'Cache-Control': 'private, no-store' } }
       );
     }
 
@@ -44,12 +55,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           timeline,
         },
       }),
-      { status: 200, headers: CORS_HEADERS }
+      { status: 200, headers: { ...CORS_HEADERS, 'Cache-Control': 'private, no-store' } }
     );
   } catch (error: any) {
     return new Response(
       JSON.stringify({ success: false, message: error?.message || 'Lỗi tra cứu vận đơn.' }),
-      { status: 500, headers: CORS_HEADERS }
+      { status: 500, headers: { ...CORS_HEADERS, 'Cache-Control': 'private, no-store' } }
     );
   }
 };
@@ -66,20 +77,22 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     if (!env.DB) {
       return new Response(
         JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
-        { status: 500, headers: CORS_HEADERS }
+        { status: 500, headers: { ...CORS_HEADERS, 'Cache-Control': 'private, no-store' } }
       );
     }
 
+    const access = await shippingAccess(context.request, env);
+    if (!access.manager) return shippingDenied();
     await env.DB.prepare('DELETE FROM shipping_orders WHERE id = ? OR tracking_code = ?').bind(idOrTracking, idOrTracking).run();
 
     return new Response(
       JSON.stringify({ success: true, message: 'Đã xóa vận đơn thành công.' }),
-      { status: 200, headers: CORS_HEADERS }
+      { status: 200, headers: { ...CORS_HEADERS, 'Cache-Control': 'private, no-store' } }
     );
   } catch (error: any) {
     return new Response(
       JSON.stringify({ success: false, message: error?.message || 'Lỗi xóa vận đơn.' }),
-      { status: 500, headers: CORS_HEADERS }
+      { status: 500, headers: { ...CORS_HEADERS, 'Cache-Control': 'private, no-store' } }
     );
   }
 };
@@ -96,37 +109,25 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     if (!env.DB) {
       return new Response(
         JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
-        { status: 500, headers: CORS_HEADERS }
+        { status: 500, headers: { ...CORS_HEADERS, 'Cache-Control': 'private, no-store' } }
       );
     }
 
-    const adminCheck = await verifyAdminAuth(request, env);
-    let isAuthorized = adminCheck.authorized;
-    if (!isAuthorized) {
-      const aiCheck = await verifyAiKeyAuth(request, env.DB, env, 'SHIPPING_FULL');
-      if (aiCheck.authorized) isAuthorized = true;
-    }
-
-    if (!isAuthorized) {
-      return new Response(
-        JSON.stringify({ success: false, message: 'Quyền truy cập bị từ chối.' }),
-        { status: 403, headers: CORS_HEADERS }
-      );
-    }
-
+    const access = await shippingAccess(request, env);
+    if (!access.manager && !access.memberId) return shippingDenied();
+    const layout = await shipmentLayout(env.DB);
+    const scope = access.manager ? '' : `AND order_id IN (${ownedShipmentOrders(true)})`;
+    const key = access.manager ? '?1' : '?2';
+    const params = access.manager ? [idOrTracking] : [access.memberId, idOrTracking];
+    const existing = await env.DB.prepare(`SELECT * FROM ${layout.source}
+      WHERE (id = ${key} OR tracking_code = ${key}) ${scope} LIMIT 1`).bind(...params).first<any>();
     const body: any = await request.json().catch(() => ({}));
     const { status, title, description, location } = body;
-
-    const existing = await env.DB.prepare(`
-      SELECT * FROM shipping_orders
-      WHERE id = ? OR tracking_code = ?
-      LIMIT 1
-    `).bind(idOrTracking, idOrTracking).first<any>();
 
     if (!existing) {
       return new Response(
         JSON.stringify({ success: false, message: 'Không tìm thấy vận đơn để cập nhật.' }),
-        { status: 404, headers: CORS_HEADERS }
+        { status: 404, headers: { ...CORS_HEADERS, 'Cache-Control': 'private, no-store' } }
       );
     }
 
@@ -150,20 +151,17 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
 
     const newStatus = status ? String(status).toUpperCase() : existing.current_status;
 
-    await env.DB.prepare(`
-      UPDATE shipping_orders
-      SET current_status = ?, timeline_json = ?, updated_at = ?
-      WHERE id = ?
-    `).bind(newStatus, JSON.stringify(timeline), nowIso, existing.id).run();
-
-    // Đồng bộ sang bảng orders nếu đơn hàng hoàn tất
+    const args = access.manager ? [] : [access.memberId];
+    const write = env.DB.prepare(`UPDATE shipping_orders SET ${layout.status} = ?, ${layout.timeline} = ?, updated_at = ?
+      WHERE id = ? AND updated_at IS ? AND ${layout.timeline} IS ? ${scope.replace(/\?1/g, '?7')}`)
+      .bind(newStatus, JSON.stringify(timeline), nowIso, existing.id, existing.updated_at, existing.timeline_json, ...args);
+    const writes = [write];
     if (newStatus === 'DELIVERED') {
-      await env.DB.prepare(`
-        UPDATE orders
-        SET shipping_status = 'DELIVERED', updated_at = ?
-        WHERE id = ? OR order_code = ?
-      `).bind(nowIso, existing.order_id, existing.order_id).run().catch(() => {});
+      writes.push(env.DB.prepare(`UPDATE orders SET shipping_status = 'DELIVERED', updated_at = ?
+        WHERE (id = ? OR order_code = ?) AND changes() = 1`).bind(nowIso, existing.order_id, existing.order_id));
     }
+    const result = await env.DB.batch(writes);
+    if (!result[0].meta.changes) return Response.json({ success: false, code: 'SHIPMENT_CHANGED' }, { status: 409 });
 
     return new Response(
       JSON.stringify({
@@ -171,12 +169,12 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         message: 'Cập nhật hành trình vận đơn thành công!',
         data: { id: existing.id, current_status: newStatus, timeline },
       }),
-      { status: 200, headers: CORS_HEADERS }
+      { status: 200, headers: { ...CORS_HEADERS, 'Cache-Control': 'private, no-store' } }
     );
   } catch (error: any) {
     return new Response(
       JSON.stringify({ success: false, message: error?.message || 'Lỗi cập nhật vận đơn.' }),
-      { status: 500, headers: CORS_HEADERS }
+      { status: 500, headers: { ...CORS_HEADERS, 'Cache-Control': 'private, no-store' } }
     );
   }
 };

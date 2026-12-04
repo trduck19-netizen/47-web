@@ -836,3 +836,8 @@ Sau khi hoàn tất chỉnh sửa mã nguồn:
    - Nếu phát hiện lỗi mới hoặc bẫy mới, cập nhật ngay vào `KNOWN_ISSUES.md`.
 4. **[ ] Báo cáo súc tích**:
    - Báo cáo rõ: Nguyên nhân gốc rễ, Cách đã sửa, Kết quả kiểm thử hồi quy.
+
+
+## Kiểm chứng thương mại 04/12/2026
+
+Bản sửa đang kiểm chứng trên nhánh codex/commerce-hardening. Chi tiết nguyên nhân, phạm vi và các phần còn lại tại docs/bao_cao_commerce_hardening_04_12.md. TypeScript toàn dự án còn lỗi baseline. Cần hoàn thiện các nhánh đối soát đối tác và vận chuyển trước khi xác nhận sẵn sàng giao dịch thật.

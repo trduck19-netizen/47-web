@@ -1,0 +1,5 @@
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+PASS withdrawal rejection and payment confirmation each settle once
+PASS refund credited once
+PASS legacy shipping schema preserves scoped and public reads
+PASS address defaults, shipment privacy, wallet replay, concurrent withdrawals

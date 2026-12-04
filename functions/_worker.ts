@@ -4187,6 +4187,11 @@ async function renderSeoHtml(
     gScope.__wcg_base_html_build = buildTag;
   }
 
+  if (/^\/en(?:\/|$)/.test(url.pathname)) {
+    html = html.replace('<html lang="vi"', '<html lang="en"')
+      .replace('property="og:locale" content="vi_VN"', 'property="og:locale" content="en_US"');
+  }
+
   // Always update static shell brand tags & inject Zero-FOUC window.__WCG_BRAND__
   html = html
     .replace(/<meta\s+name="apple-mobile-web-app-title"\s+content=".*?"\s*\/?>/i, `<meta name="apple-mobile-web-app-title" content="${shortName}" />`)

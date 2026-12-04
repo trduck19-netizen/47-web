@@ -153,6 +153,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [loadingFinance, setLoadingFinance] = useState<boolean>(false);
   const [sellerWithdrawals, setSellerWithdrawals] = useState<any[]>([]);
   const [showWithdrawModal, setShowWithdrawModal] = useState<boolean>(false);
+  const withdrawalAttempt = React.useRef<{ amount: number; key: string } | null>(null);
   const [withdrawAmount, setWithdrawAmount] = useState<string>('');
   const [isSubmittingWithdraw, setIsSubmittingWithdraw] = useState<boolean>(false);
 
@@ -601,18 +602,22 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       setErrorMsg(isEn ? 'Minimum withdrawal is 1 Core.' : 'Số tiền rút tối thiểu là 1 Core.');
       return;
     }
+    if (!withdrawalAttempt.current || withdrawalAttempt.current.amount !== amt) {
+      withdrawalAttempt.current = { amount: amt, key: crypto.randomUUID() };
+    }
     setIsSubmittingWithdraw(true);
     setErrorMsg('');
     try {
       const res = await fetch('/api/seller/finance/withdraw', {
         method: 'POST',
         headers: getHeaders(),
-        body: JSON.stringify({ amount_core: amt }),
+        body: JSON.stringify({ amount_core: amt, idempotencyKey: withdrawalAttempt.current.key }),
       });
       const data = await res.json();
       if (data.success) {
         setSuccessMsg(data.message || (isEn ? 'Withdrawal request submitted successfully!' : 'Gửi yêu cầu rút tiền thành công!'));
         setShowWithdrawModal(false);
+        withdrawalAttempt.current = null;
         setWithdrawAmount('');
         fetchSellerFinance();
         fetchSellerInfo();

@@ -1,4 +1,28 @@
 {
+  "commerceAudit": {
+    "trackingTitle": "Track shipment",
+    "close": "Close",
+    "trackingLoading": "Looking up shipment…",
+    "trackingMissing": "Shipment unavailable or you do not have access.",
+    "carrier": "Carrier",
+    "trackingCode": "Tracking number",
+    "status": "Status",
+    "recipient": "Recipient",
+    "print": "Print shipment details",
+    "shipmentStates": {
+      "CREATED": "Created",
+      "PICKED_UP": "Picked up",
+      "IN_TRANSIT": "In transit",
+      "OUT_FOR_DELIVERY": "Out for delivery",
+      "DELIVERED": "Delivered",
+      "CANCELLED": "Cancelled"
+    },
+    "shippingUnavailable": "This shop has no confirmed shipping quote yet. Checkout for this item is unavailable.",
+    "carrierSecrets": "Configure carrier credentials in Cloudflare. The browser stores carrier preferences only.",
+    "refundPending": "Awaiting provider refund confirmation",
+    "refundDone": "Refund confirmed",
+    "refundReview": "Refund unconfirmed. Check the original payment and reconcile."
+},
   "success": "Success",
   "glossary": {
     "save": "Save",

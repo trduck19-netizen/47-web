@@ -2761,45 +2761,21 @@ class AdminDataService {
     return list;
   }
 
-  public refundOrder(orderId: string, reason: string): boolean {
-    const order = this.orders.find((o) => o.id === orderId);
-    if (!order || order.status === 'REFUNDED') return false;
-
-    order.status = 'REFUNDED';
-    this.saveOrders();
-
-    // Auto refund wallet
-    const member = this.members.find((m) => m.email === order.buyerEmail);
-    if (member) {
-      const balanceBefore = member.balance;
-      const balanceAfter = balanceBefore + order.amount;
-      member.balance = balanceAfter;
-      this.saveMembers();
-
-      const tx: WalletTransaction = {
-        id: `tx_${Date.now()}`,
-        referenceId: `REFUND-${order.orderCode}`,
-        memberId: member.id,
-        memberEmail: member.email,
-        type: 'REFUND',
-        amount: order.amount,
-        balanceBefore,
-        balanceAfter,
-        status: 'COMPLETED',
-        note: `Hoàn tiền đơn hàng ${order.orderCode}: ${reason}`,
-        createdAt: new Date().toISOString(),
-      };
-      this.walletTransactions.unshift(tx);
-      this.saveTransactions();
-    }
-
-    this.logAction('REFUND_ORDER', orderId, 'WARNING', {
-      orderCode: order.orderCode,
-      amount: order.amount,
-      buyerEmail: order.buyerEmail,
-      reason,
+  public async refundOrder(orderId: string, reason: string): Promise<'REFUNDED' | 'REFUND_PENDING'> {
+    const response = await fetch('/api/admin/orders/' + encodeURIComponent(orderId) + '/refund', {
+      method: 'POST',
+      headers: { ...this.getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
     });
-    return true;
+    const receipt = await response.json();
+    if (!response.ok || !receipt.success || !['REFUNDED', 'REFUND_PENDING'].includes(receipt.status)) {
+      throw new Error(receipt.code || 'REFUND_FAILED');
+    }
+    if (receipt.status === 'REFUNDED') {
+      const order = this.orders.find(item => item.id === orderId);
+      if (order) order.status = 'REFUNDED';
+    }
+    return receipt.status;
   }
 
   public updateOrderShipping(

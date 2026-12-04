@@ -31,7 +31,8 @@
     "test:e2e-wrangler-messages": "node scripts/tests/e2e_wrangler_messages.mjs",
     "test:e2e-wrangler-trust": "node scripts/tests/e2e_wrangler_trust_visual.mjs",
     "d1:migrate-verify": "node scripts/verify-and-apply-d1-migrations.mjs --remote --log=docs/d1_migration_verify.log",
-    "test": "npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:cart-risk-endpoint && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust",
+    "test:commerce": "tsx scripts/tests/test_commerce_transactions.ts",
+    "test": "npm run test:commerce && npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:cart-risk-endpoint && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust",
     "build": "node scripts/build.cjs",
     "preview": "vite preview",
     "deploy": "npm run build -- --require-clean && npm run d1:migrate-verify && wrangler pages deploy dist --project-name=universal-mall-shop --branch=main",
@@ -59,6 +60,7 @@
     "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^22.8.1",
     "@types/react": "^18.3.12",

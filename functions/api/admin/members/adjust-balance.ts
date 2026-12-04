@@ -1,5 +1,5 @@
-import { ensureSchemaUpgrades, getSettingD1, setSettingD1 } from '../../../services/d1_service';
-import { verifyAdminAuth } from '../../../services/mission_service';
+import { ensureSchemaUpgrades } from '../../../services/d1_service';
+import { computeSha256, verifyAdminAuth } from '../../../services/mission_service';
 import { getRealEventsHub, saveRealEventsHub } from '../../../services/realEventsHub';
 
 interface Env {
@@ -156,77 +156,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 5. Chống bấm đúp (Idempotency Guard trong vòng 60 giây - Safe & Non-blocking)
-    // TUYỆT ĐỐI KHÔNG dùng toán tử LIKE trên cột details để tránh lỗi SQLite "LIKE or GLOB pattern too complex"
-    if (idempotencyKey) {
-      try {
-        const recentLogs = await env.DB.prepare(`
-          SELECT details, created_at 
-          FROM security_logs 
-          WHERE action = 'ADJUST_MEMBER_BALANCE' 
-            AND target_id = ? 
-            AND created_at >= datetime('now', '-60 seconds') 
-          ORDER BY created_at DESC 
-          LIMIT 5
-        `).bind(member.id).all<any>();
-
-        if (recentLogs?.results && recentLogs.results.length > 0) {
-          for (const row of recentLogs.results) {
-            if (!row.details) continue;
-            try {
-              const parsedDetails = JSON.parse(row.details);
-              if (parsedDetails && parsedDetails.idempotencyKey === idempotencyKey) {
-                return new Response(
-                  JSON.stringify({
-                    success: true,
-                    message: 'Giao dịch đã được xử lý thành công trước đó (Idempotent Guard).',
-                    isDuplicate: true,
-                    member: parsedDetails.member || {
-                      id: member.id,
-                      username: member.username,
-                      displayName: member.display_name || member.username,
-                      email: member.email,
-                      balance: member.balance,
-                    },
-                    transaction: parsedDetails.transaction || null,
-                  }),
-                  { status: 200, headers: CORS_HEADERS }
-                );
-              }
-            } catch {
-              // Bỏ qua lỗi parse JSON đơn lẻ
-            }
-          }
-        }
-      } catch (idempError) {
-        console.warn('[Adjust Balance] Idempotency check error (non-fatal):', idempError);
-      }
+    if (!idempotencyKey || idempotencyKey.length > 128 || !Number.isSafeInteger(numAmount)) {
+      return Response.json({ success: false, code: 'INVALID_AMOUNT_OR_IDEMPOTENCY_KEY' }, { status: 400 });
     }
-
-    // 6. Tính toán số dư mới
-    const balanceBefore = Math.max(0, Number(member.balance) || 0);
-    let balanceAfter = balanceBefore;
     const delta = adjType === 'ADD' ? amount : -amount;
-
-    if (adjType === 'ADD') {
-      balanceAfter = balanceBefore + amount;
-    } else {
-      if (balanceBefore < amount) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: `Số dư hiện tại của thành viên (${balanceBefore.toLocaleString('vi-VN')} Core) không đủ để trừ ${amount.toLocaleString('vi-VN')} Core.`,
-            currentBalance: balanceBefore,
-            requestedDeduction: amount,
-          }),
-          { status: 400, headers: CORS_HEADERS }
-        );
-      }
-      balanceAfter = balanceBefore - amount;
-    }
-
-    // 7. Thực thi ACID Transaction Batch trên Cloudflare D1
-    const txId = `tx_adj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const txId = 'tx_adj_' + await computeSha256(JSON.stringify([member.id, idempotencyKey]));
     const logId = `sec_adj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
     const noteText = reason || (adjType === 'ADD' ? `Admin cộng +${amount.toLocaleString('vi-VN')} Core` : `Admin trừ -${amount.toLocaleString('vi-VN')} Core`);
@@ -235,6 +169,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const actorEmail = adminCheck.adminId || 'admin@codegame.shop';
     const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
 
+    const results = await env.DB.batch([
+      env.DB.prepare(`INSERT INTO wallet_transactions
+        (id, member_id, member_email, type, amount, balance_before, balance_after, description, status, created_at)
+        SELECT ?, id, COALESCE(email, ''), 'ADMIN_ADJUST', ?, balance, balance + ?, ?, 'COMPLETED', ?
+        FROM members WHERE id = ? AND balance + ? >= 0 AND COALESCE(status, '') <> 'BANNED'
+        ON CONFLICT(id) DO NOTHING`).bind(txId, delta, delta, noteText, nowIso, member.id, delta),
+      env.DB.prepare(`UPDATE members SET balance = balance + ?, updated_at = ?
+        WHERE id = ? AND changes() = 1`).bind(delta, nowIso, member.id),
+      env.DB.prepare('SELECT amount, description, balance_before, balance_after FROM wallet_transactions WHERE id = ?').bind(txId),
+    ]);
+    const receipt = results[2].results?.[0] as any;
+    if (!receipt || receipt.amount !== delta || receipt.description !== noteText) {
+      return Response.json({ success: false, code: 'BALANCE_ADJUSTMENT_CONFLICT' }, { status: 409 });
+    }
+    const balanceBefore = receipt.balance_before;
+    const balanceAfter = receipt.balance_after;
+    const inserted = Boolean(results[0].meta.changes);
     const logDetails = JSON.stringify({
       actionType: adjType,
       amount,
@@ -267,43 +218,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       },
     });
 
-    // Thực thi batch tài chính cốt lõi (Cập nhật số dư thành viên + Ghi nhận sổ cái ví)
-    await env.DB.batch([
-      env.DB.prepare('UPDATE members SET balance = ?, updated_at = ? WHERE id = ?').bind(balanceAfter, nowIso, member.id),
-      env.DB.prepare(`
-        INSERT INTO wallet_transactions (id, member_id, member_email, type, amount, balance_before, balance_after, description, status, created_at)
-        VALUES (?, ?, ?, 'ADMIN_ADJUST', ?, ?, ?, ?, 'COMPLETED', ?)
-      `).bind(txId, member.id, member.email || '', delta, balanceBefore, balanceAfter, noteText, nowIso),
-    ]);
-
-    // Zero-impact audit logging: Ghi log kiểm toán sau khi batch tài chính thành công (không làm gián đoạn phản hồi API)
-    await env.DB.prepare(`
+    if (inserted) await env.DB.prepare(`
       INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
       VALUES (?, ?, ?, 'ADJUST_MEMBER_BALANCE', ?, ?, 'CRITICAL', ?, ?)
     `).bind(logId, actorName, actorEmail, member.id, clientIp, logDetails, nowIso).run().catch((logErr) => {
       console.warn('[Adjust Balance] Non-fatal security log insert error:', logErr);
     });
 
-    // 8. Tự động đồng bộ vào wcg_admin_members_v4 trong system_settings (nếu có cache)
-    try {
-      const rawMembers = await getSettingD1(env.DB, 'wcg_admin_members_v4', []);
-      if (Array.isArray(rawMembers)) {
-        let changed = false;
-        const updatedRaw = rawMembers.map((m: any) => {
-          if (m.id === member.id || m.username === member.username || m.email === member.email) {
-            changed = true;
-            return { ...m, balance: balanceAfter, wallet_balance: balanceAfter };
-          }
-          return m;
-        });
-        if (changed) {
-          await setSettingD1(env.DB, 'wcg_admin_members_v4', updatedRaw);
-        }
-      }
-    } catch {}
-
     // 9. Broadcast sự kiện realtime nếu là nạp Core
-    if (adjType === 'ADD' && amount >= 1000) {
+    if (inserted && adjType === 'ADD' && amount >= 1000) {
       await broadcastRealDepositToHub(env, member, amount).catch(() => {});
     }
 

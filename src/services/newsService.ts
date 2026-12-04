@@ -1,5 +1,4 @@
 import type { NewsArticle, GameItem } from '../types/game';
-import { DEFAULT_NEWS_ARTICLES } from '../data/seedNews';
 import { smartVietnameseMatch } from '../utils/textUtils';
 import { isSpamOrAdArticle } from '../utils/newsFilterUtils';
 import type { NewsAutoSource, NewsScheduleConfig, NewsCrawlLogItem } from '../types/newsAutomation';
@@ -37,6 +36,7 @@ class NewsService {
   private crawlLogs: NewsCrawlLogItem[] = [];
   private listeners: Set<() => void> = new Set();
   private isLoaded = false;
+  private seedsReady?: Promise<void>;
 
   constructor() {
     this.loadFromStorage();
@@ -61,7 +61,7 @@ class NewsService {
 
   private loadFromStorage() {
     if (typeof window === 'undefined') {
-      this.articles = [...DEFAULT_NEWS_ARTICLES];
+      this.isLoaded = true;
       return;
     }
 
@@ -133,7 +133,18 @@ class NewsService {
       }
     } catch {}
 
-    if (this.articles.length === 0 && localStorage.getItem(STORAGE_KEY) === null) {
+    this.isLoaded = true;
+  }
+
+  private loadArticleSeeds(): Promise<void> {
+    this.seedsReady ??= import('../data/seedNews').then(({ DEFAULT_NEWS_ARTICLES }) => {
+      this.mergeArticleSeeds(DEFAULT_NEWS_ARTICLES);
+    }).catch(() => { this.seedsReady = undefined; });
+    return this.seedsReady;
+  }
+
+  private mergeArticleSeeds(DEFAULT_NEWS_ARTICLES: NewsArticle[]) {
+    if (this.articles.length === 0) {
       // Chỉ nạp seed mặc định cho khách truy cập lần đầu tiên khi chưa có dữ liệu nào
       this.articles = DEFAULT_NEWS_ARTICLES.filter(
         (s) => !this.deletedArticleIds.has(s.id) && !this.deletedArticleIds.has(s.slug)
@@ -435,6 +446,7 @@ class NewsService {
     gameSlug?: string;
     tag?: string;
   }): NewsArticle[] {
+    void this.loadArticleSeeds();
     const nowMs = Date.now();
     let result = this.articles.filter((a) => {
       if (a.status === 'PUBLISHED') return true;
@@ -511,6 +523,7 @@ class NewsService {
   }
 
   public getAllArticlesForAdmin(): NewsArticle[] {
+    void this.loadArticleSeeds();
     return [...this.articles]
       .map((a) => ({ ...a, views: this.getDisplayViews(a) }))
       .sort(compareArticlesByDateDesc);
@@ -520,6 +533,7 @@ class NewsService {
    * Lấy bài viết theo slug hoặc id
    */
   public getArticleBySlug(slugOrId: string): NewsArticle | null {
+    void this.loadArticleSeeds();
     if (!slugOrId) return null;
     const clean = slugOrId.toLowerCase().trim();
     const found = this.articles.find(
@@ -736,8 +750,9 @@ class NewsService {
   public async syncToCloudflareServer(): Promise<boolean> {
     if (typeof window === 'undefined') return false;
 
+    await this.loadArticleSeeds();
     // Chốt chặn chống ghi đè: Tuyệt đối không gửi mảng rỗng hoặc suy giảm dữ liệu khi bộ nhớ chưa nạp
-    if (!this.isLoaded || !Array.isArray(this.articles) || (this.articles.length === 0 && DEFAULT_NEWS_ARTICLES.length > 0)) {
+    if (!this.isLoaded || !Array.isArray(this.articles) || this.articles.length === 0) {
       console.warn('[NewsService Safeguard] Chặn sync: Danh sách bài viết đang rỗng hoặc chưa nạp xong, hủy gửi đè lên máy chủ');
       return false;
     }

@@ -79,23 +79,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const nowIso = new Date().toISOString();
     const amountToRefund = Number(item.amount_core) || 0;
 
-    // Hoàn trả số tiền tạm khóa về lại available_balance_core của gian hàng (§8)
-    await env.DB.batch([
-      env.DB.prepare(`
-        UPDATE sellers
-        SET available_balance_core = available_balance_core + ?, updated_at = ?
-        WHERE id = ?
-      `).bind(amountToRefund, nowIso, item.seller_id),
-
-      env.DB.prepare(`
-        UPDATE seller_withdrawals
-        SET status = 'REJECTED',
-            reviewed_by = ?,
-            review_note = ?,
-            updated_at = ?
-        WHERE id = ?
-      `).bind(adminName, rejectReason, nowIso, withdrawalId),
+    const results = await env.DB.batch([
+      env.DB.prepare(`UPDATE seller_withdrawals SET status = 'REJECTED',
+        reviewed_by = ?, review_note = ?, updated_at = ?
+        WHERE id = ? AND status IN ('PENDING', 'APPROVED') AND deleted_at IS NULL
+          AND EXISTS (SELECT 1 FROM sellers WHERE id = seller_withdrawals.seller_id)`)
+        .bind(adminName, rejectReason, nowIso, withdrawalId),
+      env.DB.prepare(`UPDATE sellers SET available_balance_core = available_balance_core + ?, updated_at = ?
+        WHERE id = ? AND changes() = 1`).bind(amountToRefund, nowIso, item.seller_id),
     ]);
+    if (!results[0].meta.changes) {
+      return Response.json({ success: false, code: 'WITHDRAWAL_STATE_CHANGED' }, { status: 409 });
+    }
 
     await logAdminAudit(env.DB, {
       actorName: adminName,

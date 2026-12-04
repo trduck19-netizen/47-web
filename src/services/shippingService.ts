@@ -127,7 +127,6 @@ export const DEFAULT_CARRIER_CONFIG: CarrierApiConfig = {
 
 class ShippingService {
   private config: CarrierApiConfig = DEFAULT_CARRIER_CONFIG;
-  private shippingOrders: Map<string, ShippingOrderRecord> = new Map();
 
   constructor() {
     this.init();
@@ -138,22 +137,11 @@ class ShippingService {
       if (typeof window !== 'undefined' && window.localStorage) {
         const rawConfig = localStorage.getItem(STORAGE_KEY_CONFIG);
         if (rawConfig) {
-          this.config = { ...DEFAULT_CARRIER_CONFIG, ...JSON.parse(rawConfig) };
+          const saved = JSON.parse(rawConfig);
+          this.saveConfig({ defaultCarrier: saved.defaultCarrier, activeCarriers: saved.activeCarriers, mode: saved.mode });
         }
-        const rawOrders = localStorage.getItem(STORAGE_KEY_SHIPPING_ORDERS);
-        if (rawOrders) {
-          const list: ShippingOrderRecord[] = JSON.parse(rawOrders);
-          list.forEach((o) => this.shippingOrders.set(o.id, o));
-        }
-      }
-    } catch {}
-  }
-
-  private saveOrders() {
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        const list = Array.from(this.shippingOrders.values());
-        localStorage.setItem(STORAGE_KEY_SHIPPING_ORDERS, JSON.stringify(list));
+        // Past versions cached recipient details and generated tracking numbers here.
+        localStorage.removeItem(STORAGE_KEY_SHIPPING_ORDERS);
       }
     } catch {}
   }
@@ -163,7 +151,14 @@ class ShippingService {
   }
 
   public saveConfig(newConfig: Partial<CarrierApiConfig>): void {
-    this.config = { ...this.config, ...newConfig };
+    const defaultCarrier = newConfig.defaultCarrier && CARRIERS[newConfig.defaultCarrier]
+      ? newConfig.defaultCarrier : this.config.defaultCarrier;
+    this.config = {
+      mode: newConfig.mode === 'production' ? 'production' : 'sandbox',
+      defaultCarrier,
+      activeCarriers: Array.isArray(newConfig.activeCarriers)
+        ? newConfig.activeCarriers.filter(code => Object.prototype.hasOwnProperty.call(CARRIERS, code)) : this.config.activeCarriers,
+    };
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(this.config));
@@ -200,175 +195,9 @@ class ShippingService {
   }
 
   /**
-   * Sinh mã vận đơn tự động chuẩn theo định dạng chính thức của từng hãng
-   */
-  public generateTrackingCode(carrierCode: CarrierCode, address: string = ''): string {
-    const now = new Date();
-    const datePart = `${now.getFullYear() % 100}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-    let randDigits: number;
-    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-      const arr = new Uint32Array(1);
-      crypto.getRandomValues(arr);
-      randDigits = 100000 + (arr[0] % 900000);
-    } else {
-      throw new Error('WebCrypto API không khả dụng để tạo mã vận đơn an toàn.');
-    }
-
-    if (carrierCode === 'GHTK') {
-      const lower = address.toLowerCase();
-      let cityCode = 'HN';
-      if (lower.includes('hồ chí minh') || lower.includes('tp.hcm') || lower.includes('sài gòn')) cityCode = 'SG';
-      else if (lower.includes('đà nẵng')) cityCode = 'DN';
-      else if (lower.includes('hải phòng')) cityCode = 'HP';
-      else if (lower.includes('cần thơ')) cityCode = 'CT';
-      return `GHTK.VN.${cityCode}.${datePart}.${randDigits}`;
-    }
-
-    if (carrierCode === 'GHN') {
-      return `GHN${datePart}${randDigits}`;
-    }
-
-    // Viettel Post (VTP)
-    return `VTP${datePart}${randDigits}`;
-  }
-
-  /**
-   * Đấu nối API sinh đơn vận chuyển tự động
-   * Khi khách hoàn tất đơn hàng vật lý, hàm này tự sinh mã vận đơn và timeline hành trình
-   */
-  public async createShippingOrder(params: {
-    orderId: string;
-    carrierCode?: CarrierCode;
-    recipientName: string;
-    recipientPhone: string;
-    recipientAddress: string;
-    shippingNote?: string;
-    shippingFee?: number;
-    senderName?: string;
-    senderAddress?: string;
-  }): Promise<ShippingOrderRecord> {
-    const carrierCode = params.carrierCode || this.config.defaultCarrier || 'GHTK';
-    const carrier = CARRIERS[carrierCode] || CARRIERS.GHTK;
-    const trackingCode = this.generateTrackingCode(carrierCode, params.recipientAddress);
-    const calculatedFee = params.shippingFee !== undefined ? params.shippingFee : this.calculateFee(carrierCode, params.recipientAddress);
-
-    const now = new Date();
-    const nowIso = now.toISOString();
-
-    // Sinh timeline hành trình trực quan thời gian thực
-    const timeline: ShippingTimelineStep[] = [
-      {
-        title: 'Đã tạo đơn vận chuyển',
-        description: `Hệ thống sàn đã tạo phiếu gửi hàng trên cổng kết nối API ${carrier.shortName}.`,
-        timestamp: now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + now.toLocaleDateString('vi-VN'),
-        completed: true,
-        current: false,
-        location: 'Kho Tổng Trung Tâm Pine Universal Mall',
-      },
-      {
-        title: 'Đang chuẩn bị hàng & Đóng gói',
-        description: 'Kiện hàng đang được đóng gói bọc xốp chống sốc và dán mã vận đơn bưu chính.',
-        timestamp: 'Trong vòng 30 phút tới',
-        completed: true,
-        current: true,
-        location: 'Bộ Phận Đóng Gói Kho Vận',
-      },
-      {
-        title: 'Bưu tá tiếp nhận kiện hàng',
-        description: `Bưu tá ${carrier.shortName} đang di chuyển đến kho lấy kiện hàng đi quét mã nhập bưu cục.`,
-        timestamp: 'Dự kiến hôm nay',
-        completed: false,
-        location: `Bưu cục giao dịch ${carrier.shortName}`,
-      },
-      {
-        title: 'Đang trung chuyển qua bưu cục liên tỉnh',
-        description: 'Kiện hàng đang được luân chuyển bằng xe tải bưu chính chuyên dụng.',
-        timestamp: 'Dự kiến 1 - 2 ngày tới',
-        completed: false,
-        location: 'Trung tâm khai thác chia chọn bưu phẩm',
-      },
-      {
-        title: 'Đang phát hàng tới người nhận',
-        description: `Bưu tá ${carrier.shortName} sẽ gọi điện thoại hẹn trước khi giao gói hàng tận nơi.`,
-        timestamp: carrier.estimatedDelivery,
-        completed: false,
-        location: params.recipientAddress,
-      },
-    ];
-
-    const shippingRecord: ShippingOrderRecord = {
-      id: `SHIP-${Date.now()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`,
-      orderId: params.orderId,
-      carrier: carrierCode,
-      carrierName: carrier.name,
-      trackingCode,
-      status: 'CREATED',
-      statusText: 'Đã Tạo Mã Vận Đơn',
-      shippingFee: calculatedFee,
-      estimatedDelivery: carrier.estimatedDelivery,
-      recipientName: params.recipientName,
-      recipientPhone: params.recipientPhone,
-      recipientAddress: params.recipientAddress,
-      shippingNote: params.shippingNote || '',
-      senderName: params.senderName || 'Pine Universal Mall Official Store',
-      senderAddress: params.senderAddress || 'Kho Vận Trung Tâm Pine Universal Mall, Cầu Giấy, Hà Nội',
-      timeline,
-      labelUrl: `/shipping-label/${trackingCode}`,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-
-    this.shippingOrders.set(shippingRecord.id, shippingRecord);
-    this.shippingOrders.set(shippingRecord.trackingCode, shippingRecord);
-    this.shippingOrders.set(shippingRecord.orderId, shippingRecord);
-    this.saveOrders();
-
-    // Thông báo cho hệ thống
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('pine_shipping_order_created', { detail: shippingRecord }));
-    }
-
-    return shippingRecord;
-  }
-
-  /**
    * Tra cứu thông tin vận đơn theo mã vận đơn hoặc mã đơn hàng
    */
-  public getShippingOrder(trackingCodeOrOrderId: string): ShippingOrderRecord | null {
-    if (!trackingCodeOrOrderId) return null;
-    return this.shippingOrders.get(trackingCodeOrOrderId) || null;
-  }
 
-  public getByTrackingCode(trackingCode: string): ShippingOrderRecord | null {
-    return this.getShippingOrder(trackingCode);
-  }
-
-  public getByOrderId(orderId: string): ShippingOrderRecord | null {
-    return this.getShippingOrder(orderId);
-  }
-
-  public getOrderByTracking(trackingCode: string): ShippingOrderRecord | null {
-    return this.getShippingOrder(trackingCode);
-  }
-
-  public getOrderByOrderId(orderId: string): ShippingOrderRecord | null {
-    return this.getShippingOrder(orderId);
-  }
-
-  /**
-   * Lấy toàn bộ danh sách đơn vận chuyển (dành cho Admin)
-   */
-  public getAllShippingOrders(): ShippingOrderRecord[] {
-    const seen = new Set<string>();
-    const list: ShippingOrderRecord[] = [];
-    for (const record of this.shippingOrders.values()) {
-      if (!seen.has(record.id)) {
-        seen.add(record.id);
-        list.push(record);
-      }
-    }
-    return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }
 }
 
 export const shippingService = new ShippingService();

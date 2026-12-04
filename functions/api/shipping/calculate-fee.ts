@@ -37,37 +37,30 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
         province: url.searchParams.get('province'),
         district: url.searchParams.get('district'),
         address: url.searchParams.get('address'),
+        to_district_id: url.searchParams.get('to_district_id'),
+        to_ward_code: url.searchParams.get('to_ward_code'),
+        sender_province_id: url.searchParams.get('sender_province_id'),
+        receiver_province_id: url.searchParams.get('receiver_province_id'),
         weight: url.searchParams.get('weight'),
         value: url.searchParams.get('value'),
       };
     }
 
     const carrier = String(params.carrier || 'GHTK').toUpperCase().trim();
-    const pickProvince = String(params.pick_province || 'Hà Nội').trim();
-    const pickDistrict = String(params.pick_district || 'Cầu Giấy').trim();
-    let province = String(params.province || '').trim();
-    let district = String(params.district || '').trim();
+    const pickProvince = String(params.pick_province || '').trim();
+    const pickDistrict = String(params.pick_district || '').trim();
+    const province = String(params.province || '').trim();
+    const district = String(params.district || '').trim();
     const address = String(params.address || '').trim();
-    const weight = Math.max(100, parseInt(params.weight || '500', 10)); // gram
-    const orderValue = Math.max(0, parseInt(params.value || '100000', 10)); // VND
-
-    // Trích xuất tỉnh / quận từ địa chỉ nếu chưa truyền riêng
-    if (!province && address) {
-      const lower = address.toLowerCase();
-      if (lower.includes('hà nội')) province = 'Hà Nội';
-      else if (lower.includes('hồ chí minh') || lower.includes('tp.hcm') || lower.includes('sài gòn')) province = 'Hồ Chí Minh';
-      else if (lower.includes('đà nẵng')) province = 'Đà Nẵng';
-      else if (lower.includes('hải phòng')) province = 'Hải Phòng';
-      else if (lower.includes('cần thơ')) province = 'Cần Thơ';
-      else province = 'Hà Nội';
+    const weight = Number(params.weight);
+    const orderValue = Number(params.value ?? 0);
+    if (!pickProvince || !pickDistrict || !province || !district || !Number.isSafeInteger(weight) || weight <= 0 ||
+      !Number.isSafeInteger(orderValue) || orderValue < 0) {
+      return Response.json({ success: false, code: 'SHIPPING_ADDRESS_OR_PARCEL_REQUIRED' }, { status: 422 });
     }
-    if (!province) province = 'Hà Nội';
-    if (!district) district = province === 'Hà Nội' ? 'Cầu Giấy' : 'Quận 1';
-
     // 1. XỬ LÝ HÃNG GHTK (Giao Hàng Tiết Kiệm)
     if (carrier === 'GHTK') {
       const ghtkToken = (env.GHTK_API_TOKEN || '').trim();
-      const trackingFormat = 'GHTK.VN.{CITY}.{YYMMDD}.{6DIGITS} (Ví dụ: GHTK.VN.HN.261118.839201)';
       const trackingLookupUrl = 'https://giaohangtietkiem.vn/tra-cuu-van-don?order=';
 
       if (!ghtkToken) {
@@ -79,12 +72,10 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
             carrierName: 'Giao Hàng Tiết Kiệm (GHTK Express)',
             error: 'MISSING_CARRIER_TOKEN',
             message: 'Chưa cấu hình biến môi trường GHTK_API_TOKEN trên Cloudflare Pages. Vui lòng thêm token API bưu chính chính thức vào Cloudflare Settings > Environment Variables để gọi trực tiếp mạng bưu cục GHTK.',
-            trackingFormat,
             trackingLookupUrl,
             requiredCredentials: [
               'GHTK_API_TOKEN: Mã token đối tác cung cấp tại trang https://khachhang.giaohangtietkiem.vn'
             ],
-            standardEstimateFee: province === 'Hà Nội' ? 22000 : 35000,
             timestamp: new Date().toISOString(),
           }),
           { status: 200, headers: CORS_HEADERS }
@@ -106,6 +97,7 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
 
         const ghtkRes = await fetch(`https://services.giaohangtietkiem.vn/services/shipment/fee?${queryParams.toString()}`, {
           method: 'GET',
+          signal: AbortSignal.timeout(8000),
           headers: {
             Token: ghtkToken,
             'Content-Type': 'application/json',
@@ -113,7 +105,7 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
         });
 
         const ghtkData: any = await ghtkRes.json();
-        if (ghtkData && ghtkData.success && ghtkData.fee) {
+        if (ghtkRes.ok && ghtkData?.success && ghtkData.fee?.delivery !== false && Number.isSafeInteger(ghtkData.fee?.fee) && ghtkData.fee.fee >= 0) {
           return new Response(
             JSON.stringify({
               success: true,
@@ -124,8 +116,6 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
               fee: ghtkData.fee.fee,
               insurance_fee: ghtkData.fee.insurance_fee || 0,
               delivery_type: ghtkData.fee.delivery_type,
-              estimated_delivery: '1 - 2 ngày làm việc',
-              trackingFormat,
               trackingLookupUrl,
               timestamp: new Date().toISOString(),
             }),
@@ -139,9 +129,7 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
               carrier: 'GHTK',
               source: 'LIVE_GHTK_NETWORK_API',
               error: ghtkData?.message || 'Lỗi phản hồi từ API bưu cục GHTK',
-              trackingFormat,
               trackingLookupUrl,
-              fallbackFee: province === 'Hà Nội' ? 22000 : 35000,
               timestamp: new Date().toISOString(),
             }),
             { status: 200, headers: CORS_HEADERS }
@@ -154,7 +142,6 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
             configured: true,
             carrier: 'GHTK',
             error: `Lỗi kết nối mạng tới bưu cục GHTK: ${netErr?.message}`,
-            fallbackFee: 22000,
             timestamp: new Date().toISOString(),
           }),
           { status: 502, headers: CORS_HEADERS }
@@ -166,10 +153,9 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
     if (carrier === 'GHN') {
       const ghnToken = (env.GHN_API_TOKEN || '').trim();
       const ghnShopId = (env.GHN_SHOP_ID || '').trim();
-      const trackingFormat = 'GHN{YYMMDD}{6DIGITS} (Ví dụ: GHN261118942105)';
       const trackingLookupUrl = 'https://tracking.ghn.vn/?order_code=';
 
-      if (!ghnToken) {
+      if (!ghnToken || !ghnShopId) {
         return new Response(
           JSON.stringify({
             success: false,
@@ -178,13 +164,11 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
             carrierName: 'Giao Hàng Nhanh (GHN Express)',
             error: 'MISSING_CARRIER_TOKEN',
             message: 'Chưa cấu hình biến môi trường GHN_API_TOKEN trên Cloudflare Pages. Vui lòng thêm token API GHN vào Cloudflare Settings > Environment Variables để gọi trực tiếp mạng bưu cục GHN.',
-            trackingFormat,
             trackingLookupUrl,
             requiredCredentials: [
               'GHN_API_TOKEN: Mã token đối tác cung cấp tại trang https://khachhang.ghn.vn',
               'GHN_SHOP_ID: Mã cửa hàng ShopId đăng ký tại GHN'
             ],
-            standardEstimateFee: province === 'Hồ Chí Minh' ? 25000 : 38000,
             timestamp: new Date().toISOString(),
           }),
           { status: 200, headers: CORS_HEADERS }
@@ -193,8 +177,12 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
 
       // Khi có token GHN thật: Gọi API mạng GHN
       try {
+        if (!Number.isSafeInteger(Number(params.to_district_id)) || Number(params.to_district_id) <= 0 || !params.to_ward_code) {
+          return Response.json({ success: false, code: 'CARRIER_ADDRESS_MAPPING_REQUIRED' }, { status: 422 });
+        }
         const ghnRes = await fetch('https://online-gateway.ghn.vn/shiip/public-api/v2/shipping-order/fee', {
           method: 'POST',
+          signal: AbortSignal.timeout(8000),
           headers: {
             Token: ghnToken,
             ShopId: ghnShopId,
@@ -204,18 +192,18 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
             service_type_id: 2, // Chuẩn thương mại điện tử
             insurance_value: orderValue,
             weight,
-            to_district_id: 1450, // Default ID nếu chưa map district
+            to_district_id: Number(params.to_district_id),
+            to_ward_code: String(params.to_ward_code),
           }),
         });
         const ghnData: any = await ghnRes.json();
         return new Response(
           JSON.stringify({
-            success: ghnData?.code === 200,
+            success: ghnRes.ok && ghnData?.code === 200 && Number.isSafeInteger(ghnData.data?.total) && ghnData.data.total >= 0,
             configured: true,
             carrier: 'GHN',
             source: 'LIVE_GHN_NETWORK_API',
             data: ghnData?.data,
-            trackingFormat,
             trackingLookupUrl,
             timestamp: new Date().toISOString(),
           }),
@@ -228,7 +216,6 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
             configured: true,
             carrier: 'GHN',
             error: `Lỗi kết nối mạng tới bưu cục GHN: ${netErr?.message}`,
-            fallbackFee: 25000,
             timestamp: new Date().toISOString(),
           }),
           { status: 502, headers: CORS_HEADERS }
@@ -239,7 +226,6 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
     // 3. XỬ LÝ HÃNG VIETTEL POST (VTP / VIETTEL_POST)
     if (carrier === 'VTP' || carrier === 'VIETTEL_POST' || carrier === 'VIETTELPOST') {
       const vtpToken = (env.VIETTEL_POST_TOKEN || '').trim();
-      const trackingFormat = 'VTP{YYMMDD}{6DIGITS} hoặc VT{6DIGITS}VN (Ví dụ: VTP261118104829)';
       const trackingLookupUrl = 'https://viettelpost.vn/tra-cuu-hanh-trinh-don-hang?id=';
 
       if (!vtpToken) {
@@ -251,12 +237,10 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
             carrierName: 'Viettel Post (Bưu Chính Viettel)',
             error: 'MISSING_CARRIER_TOKEN',
             message: 'Chưa cấu hình biến môi trường VIETTEL_POST_TOKEN trên Cloudflare Pages. Vui lòng thêm token API Viettel Post vào Cloudflare Settings > Environment Variables để gọi trực tiếp mạng bưu cục Viettel Post.',
-            trackingFormat,
             trackingLookupUrl,
             requiredCredentials: [
               'VIETTEL_POST_TOKEN: Token API đối tác cung cấp tại trang https://partner.viettelpost.vn'
             ],
-            standardEstimateFee: 28000,
             timestamp: new Date().toISOString(),
           }),
           { status: 200, headers: CORS_HEADERS }
@@ -265,8 +249,12 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
 
       // Khi có token Viettel Post thật: Gọi API mạng trực tiếp tới Viettel Post
       try {
+        if (![params.sender_province_id, params.receiver_province_id].every(id => Number.isSafeInteger(Number(id)) && Number(id) > 0)) {
+          return Response.json({ success: false, code: 'CARRIER_ADDRESS_MAPPING_REQUIRED' }, { status: 422 });
+        }
         const vtpRes = await fetch('https://partner.viettelpost.vn/v2/order/getPrice', {
           method: 'POST',
+          signal: AbortSignal.timeout(8000),
           headers: {
             Token: vtpToken,
             'Content-Type': 'application/json',
@@ -276,13 +264,13 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
             PRODUCT_PRICE: orderValue,
             MONEY_COLLECTION: 0,
             ORDER_SERVICE: 'VCN', // Chuyển phát nhanh bưu chính
-            SENDER_PROVINCE: 1, // Hà Nội ID
-            RECEIVER_PROVINCE: province === 'Hồ Chí Minh' ? 2 : 1,
+            SENDER_PROVINCE: Number(params.sender_province_id),
+            RECEIVER_PROVINCE: Number(params.receiver_province_id),
           }),
         });
 
         const vtpData: any = await vtpRes.json();
-        if (vtpData && (vtpData.status === 200 || vtpData.error === false) && vtpData.data) {
+        if (vtpRes.ok && vtpData?.status === 200 && vtpData.error !== true && Number.isSafeInteger(vtpData.data?.MONEY_TOTAL) && vtpData.data.MONEY_TOTAL >= 0) {
           return new Response(
             JSON.stringify({
               success: true,
@@ -290,10 +278,8 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
               carrier: 'VTP',
               carrierName: 'Viettel Post (Bưu Chính Viettel)',
               source: 'LIVE_VIETTEL_POST_NETWORK_API',
-              fee: vtpData.data.MONEY_TOTAL || vtpData.data.price || 28000,
+              fee: vtpData.data.MONEY_TOTAL,
               insurance_fee: vtpData.data.MONEY_FEE_INSURANCE || 0,
-              estimated_delivery: '2 - 4 ngày làm việc',
-              trackingFormat,
               trackingLookupUrl,
               timestamp: new Date().toISOString(),
             }),
@@ -307,9 +293,7 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
               carrier: 'VTP',
               source: 'LIVE_VIETTEL_POST_NETWORK_API',
               error: vtpData?.message || 'Lỗi phản hồi từ API bưu cục Viettel Post',
-              trackingFormat,
               trackingLookupUrl,
-              fallbackFee: 28000,
               timestamp: new Date().toISOString(),
             }),
             { status: 200, headers: CORS_HEADERS }
@@ -322,7 +306,6 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
             configured: true,
             carrier: 'VTP',
             error: `Lỗi kết nối mạng tới bưu cục Viettel Post: ${netErr?.message}`,
-            fallbackFee: 28000,
             timestamp: new Date().toISOString(),
           }),
           { status: 502, headers: CORS_HEADERS }

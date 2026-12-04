@@ -532,6 +532,7 @@ export async function processMomoIpnWebhook(params: {
     | 'UNMATCHED'
     | 'DUPLICATE_PAYMENT'
     | 'EXPIRED_PAYMENT'
+    | 'AMOUNT_MISMATCH'
     | 'UNDERPAID';
   message: string;
   gatewayTransId: string;
@@ -764,7 +765,7 @@ export async function processMomoIpnWebhook(params: {
       note: `Số tiền MoMo (${amount.toLocaleString('vi-VN')}đ) không khớp tổng đơn sau giảm Shop Voucher (${requiredAmount.toLocaleString('vi-VN')}đ).`,
     });
     return {
-      status: 'UNDERPAID',
+      status: isUnderpaid ? 'UNDERPAID' : 'AMOUNT_MISMATCH',
       message: `Số tiền thanh toán (${amount.toLocaleString('vi-VN')}đ) không khớp số tiền đơn hàng (${requiredAmount.toLocaleString('vi-VN')}đ).`,
       gatewayTransId,
       gatewayFeeVnd: 0,

@@ -5254,6 +5254,7 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
   const nowIso = params.nowIso || new Date().toISOString();
 
   try {
+    await ensureOrdersSchema(db);
     await ensureSchemaUpgrades(db);
 
     // 1. Guard Statement: Ép SQLite abort toàn bộ batch nếu Số dư không đủ HOẶC Kho không đủ HOẶC đã dùng ưu đãi lần đầu
@@ -5354,7 +5355,9 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
         id, member_id, buyer_email, product_id, product_title, quantity,
         unit_price, total_amount, status, escrow_status, hold_until, seller_id, balance_before, balance_after,
         delivered_codes, idempotency_key, created_at,
-        original_price, price_paid, discount_type, discount_amount, price_rule
+        original_price, price_paid, discount_type, discount_amount, price_rule,
+        order_code, user_id, customer_name, customer_phone, customer_email, product_type, subtotal_amount,
+        payment_method, payment_status
       )
       SELECT
         ?,
@@ -5378,7 +5381,9 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
         ?,
         ?,
         ?,
-        ?
+        ?,
+        ?, m.id, COALESCE(m.display_name, m.username, ''), COALESCE(m.phone, ''), m.email,
+        'digital', ?, 'WALLET', 'PAID'
       FROM members m
       WHERE m.id = ?;
     `).bind(
@@ -5398,6 +5403,8 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
       discountType ?? null,
       discountAmount ?? 0,
       priceRuleValue,
+      orderId,
+      originalPrice ?? totalAmount,
       userId
     );
 

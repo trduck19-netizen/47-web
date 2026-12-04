@@ -176,7 +176,7 @@ export async function confirmReceivedAndRelease(
       return { success: false, message: 'Đơn hàng này đã được giải ngân hoàn tất trước đó.' };
     }
 
-    if (isSellerOrderTable && order.payment_channel === 'DIRECT_SEPAY' && Number(order.pending_manual_code) === 1) {
+    if (isSellerOrderTable && Number(order.pending_manual_code) === 1) {
       return { success: false, message: 'Đơn hàng đã thanh toán và đang chờ giao mã.' };
     }
 
@@ -203,9 +203,9 @@ export async function confirmReceivedAndRelease(
               released_at = ?,
               updated_at = ?
           WHERE id = ?
-            AND status != 'COMPLETED'
+            AND status NOT IN ('COMPLETED','REFUNDED','REPORTED','DISPUTED','CANCELLED','PENDING_PAYMENT')
             AND released_at IS NULL
-            AND NOT (payment_channel IS 'DIRECT_SEPAY' AND COALESCE(pending_manual_code, 0) = 1)
+            AND COALESCE(pending_manual_code, 0) = 0
         `)
         .bind(nowIso, nowIso, order.id)
         .run();
@@ -219,8 +219,9 @@ export async function confirmReceivedAndRelease(
               released_at = ?,
               updated_at = ?
           WHERE id = ?
-            AND escrow_status != 'RELEASED'
-            AND escrow_status != 'REFUNDED'
+            AND released_at IS NULL AND escrow_status NOT IN ('RELEASED','DISPUTED','REFUNDED')
+            AND status NOT IN ('COMPLETED','REFUNDED','CANCELLED','REPORTED','DISPUTED')
+            AND payment_status = 'PAID'
         `)
         .bind(nowIso, nowIso, order.id)
         .run();
@@ -233,7 +234,7 @@ export async function confirmReceivedAndRelease(
 
     // Cô lập tuyệt đối với Ví Sàn cho đơn thu trực tiếp qua SePay riêng của Chủ Shop (DIRECT_SEPAY):
     // Shop bán đã nhận 100% tiền VNĐ ngoài ngân hàng -> KHÔNG cộng Core vào Ví Sàn của Shop bán.
-    if (String(order.payment_channel || '').toUpperCase() === 'DIRECT_SEPAY') {
+    if (['DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_VNPAY', 'DIRECT_ZALOPAY', 'DIRECT_SEPAY_CARD'].includes(String(order.payment_channel || '').toUpperCase())) {
       const isAff = Number(order.is_affiliate_order || 0) === 1 && Boolean(order.supplier_seller_id);
       const wholesaleCore = Math.max(0, Number(order.affiliate_wholesale_reserved_core || 0));
       if (isAff && wholesaleCore > 0 && order.supplier_seller_id) {
@@ -510,7 +511,7 @@ export async function autoReleaseDueEscrow(
       .prepare(`
         SELECT id FROM seller_orders
         WHERE status = 'PAID'
-          AND NOT (payment_channel IS 'DIRECT_SEPAY' AND COALESCE(pending_manual_code, 0) = 1)
+          AND COALESCE(pending_manual_code, 0) = 0
           AND hold_until IS NOT NULL
           AND datetime(hold_until) <= datetime('now')
           AND released_at IS NULL

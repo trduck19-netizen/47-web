@@ -68,15 +68,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const adminName = auth.adminName || 'Admin';
     const nowIso = new Date().toISOString();
 
-    await env.DB.prepare(`
+    const result = await env.DB.prepare(`
       UPDATE seller_withdrawals
       SET status = 'APPROVED',
           reviewed_by = ?,
           review_note = 'Quản trị viên đã duyệt yêu cầu rút tiền. Chờ chuyển khoản.',
           updated_at = ?
-      WHERE id = ?
+      WHERE id = ? AND status = 'PENDING' AND deleted_at IS NULL
     `).bind(adminName, nowIso, withdrawalId).run();
 
+    if (!result.meta.changes) {
+      return Response.json({ success: false, code: 'WITHDRAWAL_STATE_CHANGED' }, { status: 409 });
+    }
     await logAdminAudit(env.DB, {
       actorName: adminName,
       action: 'ADMIN_APPROVE_WITHDRAWAL',
@@ -85,7 +88,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         seller_id: item.seller_id,
         amount_core: item.amount_core,
         bank_name: item.bank_name,
-        bank_account: item.bank_account,
       },
     });
 

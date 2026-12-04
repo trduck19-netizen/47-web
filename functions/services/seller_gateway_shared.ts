@@ -221,9 +221,8 @@ export async function settleDirectGatewayOrders(
         .bind(paymentMethod, paymentChannel, gatewayTransId, orderFee, holdUntil, nowIso, co.id)
         .run();
 
-      if (Number(updRes?.meta?.changes ?? updRes?.changes ?? 0) === 1) {
-        settledCount++;
-      }
+      if (Number(updRes?.meta?.changes ?? updRes?.changes ?? 0) !== 1) continue;
+      settledCount++;
       deliveredCodes.push({
         orderId: co.id,
         orderCode: co.order_code,
@@ -233,7 +232,7 @@ export async function settleDirectGatewayOrders(
     } else {
       let reservedCode: any = null;
       if (co.code_id) {
-        reservedCode = await db.prepare('SELECT * FROM seller_codes WHERE id = ? LIMIT 1').bind(co.code_id).first<any>();
+        reservedCode = await db.prepare(`SELECT * FROM seller_codes WHERE id = ? AND order_id = ? AND status = 'RESERVED' LIMIT 1`).bind(co.code_id, co.id).first<any>();
       }
       if (!reservedCode) {
         reservedCode = await db
@@ -271,7 +270,8 @@ export async function settleDirectGatewayOrders(
           `)
           .bind(gatewayTransId, paymentMethod, paymentChannel, orderFee, holdUntil, nowIso, co.id)
           .run();
-        if (Number(updRes?.meta?.changes ?? updRes?.changes ?? 0) === 1) settledCount++;
+        if (Number(updRes?.meta?.changes ?? updRes?.changes ?? 0) !== 1) continue;
+        settledCount++;
         deliveredCodes.push({
           orderId: co.id,
           orderCode: co.order_code,
@@ -294,20 +294,22 @@ export async function settleDirectGatewayOrders(
         }
 
         if (keyMissingOrFailed) {
-          anyManualCode = true;
-          await db
+          const claimed = await db
             .prepare(`
               UPDATE seller_orders
-              SET gateway_trans_id = ?,
+              SET status = 'PAID', gateway_trans_id = ?,
                   payment_method = ?,
                   payment_channel = ?,
                   gateway_fee_core = ?,
                   pending_manual_code = 1,
                   updated_at = ?
-              WHERE id = ?
+              WHERE id = ? AND status = 'PENDING_PAYMENT'
             `)
             .bind(gatewayTransId, paymentMethod, paymentChannel, orderFee, nowIso, co.id)
             .run();
+          if (!claimed.meta.changes) continue;
+          anyManualCode = true;
+          settledCount++;
         } else {
           const holdHours = Number(co.warranty_hours) || 48;
           const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
@@ -324,7 +326,9 @@ export async function settleDirectGatewayOrders(
                     gateway_fee_core = ?,
                     hold_until = ?,
                     updated_at = ?
-                WHERE id = ? AND status = 'PENDING_PAYMENT'
+                WHERE id = ? AND status = 'PENDING_PAYMENT' AND EXISTS (
+                  SELECT 1 FROM seller_codes WHERE id = ? AND order_id = seller_orders.id AND status = 'RESERVED'
+                )
               `)
               .bind(
                 reservedCode?.id || co.code_id,
@@ -335,7 +339,8 @@ export async function settleDirectGatewayOrders(
                 orderFee,
                 holdUntil,
                 nowIso,
-                co.id
+                co.id,
+                reservedCode.id
               ),
           ];
           if (reservedCode?.id) {
@@ -344,12 +349,13 @@ export async function settleDirectGatewayOrders(
                 .prepare(`
                   UPDATE seller_codes
                   SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ?
-                  WHERE id = ?
+                  WHERE id = ? AND status = 'RESERVED' AND changes() = 1
                 `)
                 .bind(co.id, nowIso, nowIso, reservedCode.id)
             );
           }
-          await db.batch(stmts);
+          const result = await db.batch(stmts);
+          if (!result[0].meta.changes) continue;
           settledCount++;
           deliveredCodes.push({
             orderId: co.id,

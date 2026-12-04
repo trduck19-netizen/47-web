@@ -9,9 +9,6 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-  define: {
-    'import.meta.env.VITE_PASSWORD_PEPPER': JSON.stringify(process.env.VITE_PASSWORD_PEPPER || ''),
-  },
   server: {
     port: 3000,
     open: true,

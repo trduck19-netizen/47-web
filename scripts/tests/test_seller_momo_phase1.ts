@@ -866,7 +866,7 @@ async function run() {
     product_id: 'prod_momo_1',
     seller_id: sellerId,
     code_encrypted: encStockCode,
-    status: 'IN_STOCK',
+    status: 'RESERVED', order_id: 'sord_momo_live_1',
   });
   db.state.parentOrders.push({
     id: 'spord_momo_live_1',

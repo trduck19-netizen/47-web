@@ -447,7 +447,7 @@ export async function verifyAdminAuth(
   if (env.DB) {
     for (const token of allTokens) {
       const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
-      if (auth.authenticated && auth.member) {
+      if (auth.authenticated && auth.member && auth.authType !== 'USER_AI_KEY') {
         const member = auth.member;
         const roleUpper = String(member.role || '').toUpperCase();
         if ((roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN') && member.status !== 'BANNED') {

@@ -53,6 +53,22 @@ jobs:
           COMMIT_HASH: ${{ steps.build_meta.outputs.build_id }}
         run: npm run build -- --require-clean
 
+      - name: Check full TypeScript against reviewed baseline
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/tsc_full_check.log"
+          printf 'UTC=%s command=npx tsc -p tsconfig.json --noEmit\n' "$(date -u +%FT%TZ)" > "$log"
+          set +e
+          node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit >> "$log" 2>&1
+          result=$?
+          set -e
+          printf 'exit=%s\n' "$result" >> "$log"
+          cat "$log"
+          node scripts/check-types-regression.mjs "$log"
+
+      - name: Verify shipment dialog in Vietnamese and English
+        run: node scripts/tests/test_shipping_browser.mjs
+
       - name: Run full regression test suite
         run: npm test
 

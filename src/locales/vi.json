@@ -1,4 +1,28 @@
 {
+  "commerceAudit": {
+    "trackingTitle": "Theo dõi vận đơn",
+    "close": "Đóng",
+    "trackingLoading": "Đang tra cứu vận đơn…",
+    "trackingMissing": "Chưa tìm thấy vận đơn hoặc bạn chưa có quyền xem.",
+    "carrier": "Hãng vận chuyển",
+    "trackingCode": "Mã vận đơn",
+    "status": "Trạng thái",
+    "recipient": "Người nhận",
+    "print": "In thông tin vận đơn",
+    "shipmentStates": {
+      "CREATED": "Đã tạo",
+      "PICKED_UP": "Đã lấy hàng",
+      "IN_TRANSIT": "Đang vận chuyển",
+      "OUT_FOR_DELIVERY": "Đang giao hàng",
+      "DELIVERED": "Đã giao",
+      "CANCELLED": "Đã hủy"
+    },
+    "shippingUnavailable": "Shop chưa có báo phí vận chuyển được xác nhận. Chưa thể thanh toán sản phẩm này.",
+    "carrierSecrets": "Cấu hình khóa của hãng trong Cloudflare. Trình duyệt chỉ lưu lựa chọn hãng.",
+    "refundPending": "Đang chờ xác nhận hoàn tiền từ đối tác",
+    "refundDone": "Đã xác nhận hoàn tiền",
+    "refundReview": "Chưa xác nhận hoàn tiền. Kiểm tra giao dịch gốc và đối soát."
+},
   "success": "Thành công",
   "glossary": {
     "save": "Lưu",

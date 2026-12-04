@@ -2602,8 +2602,7 @@ export async function processScamRiskQueueBatch(
           const matchedSellers = await env.DB
             .prepare(`SELECT DISTINCT seller_id FROM shop_identifier_links WHERE id_hash IN (${placeholders}) AND is_active = 1`)
             .bind(...chunk)
-            .all<{ seller_id: string }>()
-            .catch(() => ({ results: [] as Array<{ seller_id: string }> }));
+            .all<{ seller_id: string }>();
           for (const row of matchedSellers?.results || []) {
             if (row?.seller_id) sellerSet.add(String(row.seller_id));
           }

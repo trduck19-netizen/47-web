@@ -80,32 +80,21 @@ export async function createAddress(
       return { success: false, message: 'Vui lòng điền đầy đủ họ tên, số điện thoại, tỉnh thành và địa chỉ chi tiết.' };
     }
 
-    // Đếm số địa chỉ hiện có
-    const countRes = await db
-      .prepare('SELECT COUNT(*) as count FROM user_addresses WHERE user_id = ?')
-      .bind(userId)
-      .first<{ count: number }>();
-    const isFirst = (countRes?.count || 0) === 0;
-
-    const makeDefault = Boolean(params.is_default ?? params.isDefault) || isFirst;
-
-    if (makeDefault) {
-      // Đặt tất cả địa chỉ cũ của user thành phụ
-      await db.prepare('UPDATE user_addresses SET is_default = 0 WHERE user_id = ?').bind(userId).run();
-    }
-
-    const id = `addr_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+    const makeDefault = Boolean(params.is_default ?? params.isDefault);
+    const id = 'addr_' + crypto.randomUUID();
     const nowIso = new Date().toISOString();
     const fullAddr = buildFullAddress(detail_address, ward, district, province_city);
     const addrType = params.address_type || params.addressType || 'HOME';
 
-    await db
+    const insert = db
       .prepare(`
         INSERT INTO user_addresses (
           id, user_id, recipient_name, phone_number, province_city,
           district, ward, detail_address, full_address, address_type,
           is_default, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+          CASE WHEN ? OR NOT EXISTS (SELECT 1 FROM user_addresses WHERE user_id = ? AND is_default = 1)
+            THEN 1 ELSE 0 END, ?, ?)
       `)
       .bind(
         id,
@@ -119,10 +108,12 @@ export async function createAddress(
         fullAddr,
         addrType,
         makeDefault ? 1 : 0,
+        userId,
         nowIso,
         nowIso
-      )
-      .run();
+      );
+    const writes = makeDefault ? [db.prepare('UPDATE user_addresses SET is_default = 0 WHERE user_id = ?').bind(userId), insert] : [insert];
+    await db.batch(writes);
 
     const created = await db
       .prepare('SELECT * FROM user_addresses WHERE id = ?')
@@ -168,18 +159,10 @@ export async function updateAddress(
     const address_type = params.address_type || existing.address_type;
     const nowIso = new Date().toISOString();
 
-    let isDefaultVal = existing.is_default;
-    if (params.is_default !== undefined) {
-      const wantDefault = Boolean(params.is_default);
-      if (wantDefault) {
-        await db.prepare('UPDATE user_addresses SET is_default = 0 WHERE user_id = ?').bind(userId).run();
-        isDefaultVal = 1;
-      } else {
-        isDefaultVal = 0;
-      }
+    if (!recipient_name || !phone_number || !province_city || !detail_address) {
+      return { success: false, message: 'Địa chỉ chưa đủ thông tin.' };
     }
-
-    await db
+    const update = db
       .prepare(`
         UPDATE user_addresses SET
           recipient_name = ?,
@@ -190,7 +173,7 @@ export async function updateAddress(
           detail_address = ?,
           full_address = ?,
           address_type = ?,
-          is_default = ?,
+
           updated_at = ?
         WHERE id = ? AND user_id = ?
       `)
@@ -203,13 +186,16 @@ export async function updateAddress(
         detail_address,
         full_address,
         address_type,
-        isDefaultVal,
+
         nowIso,
         addressId,
         userId
-      )
-      .run();
+      );
 
+    const writes = [update];
+    if (params.is_default ?? params.isDefault) writes.push(defaultAddressStatement(db, userId, addressId));
+    const result = await db.batch(writes);
+    if (!result[0].meta.changes) return { success: false, message: 'Không tìm thấy địa chỉ.' };
     const updated = await db
       .prepare('SELECT * FROM user_addresses WHERE id = ?')
       .bind(addressId)
@@ -243,22 +229,12 @@ export async function deleteAddress(
       return { success: false, message: 'Không tìm thấy địa chỉ cần xóa.' };
     }
 
-    await db.prepare('DELETE FROM user_addresses WHERE id = ? AND user_id = ?').bind(addressId, userId).run();
-
-    // Nếu vừa xóa địa chỉ mặc định, tự động gán địa chỉ còn lại mới nhất thành mặc định
-    if (existing.is_default === 1) {
-      const nextAddr = await db
-        .prepare('SELECT id FROM user_addresses WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1')
-        .bind(userId)
-        .first<{ id: string }>();
-
-      if (nextAddr) {
-        await db
-          .prepare('UPDATE user_addresses SET is_default = 1 WHERE id = ?')
-          .bind(nextAddr.id)
-          .run();
-      }
-    }
+    await db.batch([
+      db.prepare('DELETE FROM user_addresses WHERE id = ? AND user_id = ?').bind(addressId, userId),
+      db.prepare(`UPDATE user_addresses SET is_default = 1 WHERE id = (
+        SELECT id FROM user_addresses WHERE user_id = ?1 ORDER BY updated_at DESC, id LIMIT 1
+      ) AND NOT EXISTS (SELECT 1 FROM user_addresses WHERE user_id = ?1 AND is_default = 1)`).bind(userId),
+    ]);
 
     return { success: true, message: 'Đã xóa địa chỉ thành công.' };
   } catch (err: any) {
@@ -275,23 +251,17 @@ export async function setDefaultAddress(
   addressId: string
 ): Promise<{ success: boolean; message: string }> {
   try {
-    const existing = await db
-      .prepare('SELECT id FROM user_addresses WHERE id = ? AND user_id = ?')
-      .bind(addressId, userId)
-      .first<{ id: string }>();
-
-    if (!existing) {
-      return { success: false, message: 'Không tìm thấy địa chỉ.' };
-    }
-
-    await db.prepare('UPDATE user_addresses SET is_default = 0 WHERE user_id = ?').bind(userId).run();
-    await db
-      .prepare('UPDATE user_addresses SET is_default = 1, updated_at = datetime(\'now\') WHERE id = ? AND user_id = ?')
-      .bind(addressId, userId)
-      .run();
+    const result = await defaultAddressStatement(db, userId, addressId).run();
+    if (!result.meta.changes) return { success: false, message: 'Không tìm thấy địa chỉ.' };
 
     return { success: true, message: 'Đã đặt địa chỉ làm mặc định thành công.' };
   } catch (err: any) {
     return { success: false, message: 'Lỗi khi đặt địa chỉ mặc định: ' + (err?.message || String(err)) };
   }
+}
+
+function defaultAddressStatement(db: D1Database, userId: string, addressId: string) {
+  return db.prepare(`UPDATE user_addresses SET is_default = (id = ?2)
+    WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM user_addresses WHERE id = ?2 AND user_id = ?1)`)
+    .bind(userId, addressId);
 }

@@ -1,4 +1,4 @@
-import { verifyMemberAuth } from '../../../services/mission_service';
+import { computeSha256 } from '../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../services/d1_service';
 import { getMarketplaceConfig, SellerRecord } from '../../../services/marketplace_service';
 import { authenticateCaller } from '../../../services/auth_service';
@@ -56,6 +56,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    // 4. Phân tích số tiền rút
+    const body = (await request.json().catch(() => ({}))) as any;
+    const amount = Number(body?.amount_core ?? body?.amount);
+
+    if (!Number.isSafeInteger(amount) || amount < 1) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Số tiền rút tối thiểu là 1 Core.' }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
     // Nếu gọi bằng Khóa API AI của người dùng: bắt buộc kiểm tra quyền rút ví & hạn mức ngày
     if ((auth as any).authType === 'USER_AI_KEY') {
       const apiKey = (auth as any).apiKey;
@@ -91,22 +102,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const dailyWithdrawLimit = Number(apiKey?.daily_withdraw_limit || 0);
-      if (dailyWithdrawLimit > 0) {
-        const withdrawnToday = apiKey?.daily_spent_date === todayStr ? Number(apiKey?.daily_withdrawn_today || 0) : 0;
-        if (withdrawnToday + amount > dailyWithdrawLimit) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: `Yêu cầu rút tiền bị từ chối: Số tiền rút ${amount.toLocaleString('vi-VN')} Core vượt quá hạn mức rút theo ngày còn lại của khóa AI (${Math.max(0, dailyWithdrawLimit - withdrawnToday).toLocaleString('vi-VN')} Core / ${dailyWithdrawLimit.toLocaleString('vi-VN')} Core).`,
-              daily_withdraw_limit: dailyWithdrawLimit,
-              withdrawn_today: withdrawnToday,
-            }),
-            { status: 403, headers: CORS_HEADERS }
-          );
-        }
-      }
+
     }
 
     const memberId = auth.member.id;
@@ -135,47 +131,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 4. Phân tích số tiền rút
-    const body = (await request.json().catch(() => ({}))) as any;
-    const amount = Math.floor(Number(body?.amount_core || body?.amount || 0));
-
-    if (amount < 1) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Số tiền rút tối thiểu là 1 Core.' }),
-        { status: 400, headers: CORS_HEADERS }
-      );
-    }
-
-    const availableBalance = Number(seller.available_balance_core) || 0;
-    if (amount > availableBalance) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: `Số dư khả dụng không đủ. Bạn có ${availableBalance.toLocaleString('vi-VN')} Core khả dụng, yêu cầu rút ${amount.toLocaleString('vi-VN')} Core.`,
-          available_balance: availableBalance,
-          requested_amount: amount,
-        }),
-        { status: 400, headers: CORS_HEADERS }
-      );
-    }
-
-    // Kiểm tra xem có yêu cầu rút nào đang PENDING không (tránh gửi dồn dập)
-    const pendingWithdrawal = await env.DB.prepare(`
-      SELECT id FROM seller_withdrawals
-      WHERE seller_id = ? AND status = 'PENDING' AND deleted_at IS NULL
-      LIMIT 1
-    `).bind(seller.id).first<any>();
-
-    if (pendingWithdrawal) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: 'Gian hàng đang có 1 yêu cầu rút tiền đang chờ duyệt. Vui lòng chờ xử lý xong trước khi tạo thêm.',
-        }),
-        { status: 400, headers: CORS_HEADERS }
-      );
-    }
-
     // 5. Kiểm tra ngưỡng duyệt tự động vs duyệt tay (§8)
     const config = await getMarketplaceConfig(env.DB);
     const threshold = config.withdraw_approval_threshold_core || 500;
@@ -185,46 +140,43 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       ? `Tự động duyệt (số tiền ${amount} Core <= ngưỡng ${threshold} Core). Chờ chuyển khoản.`
       : `Chờ duyệt (số tiền ${amount} Core > ngưỡng ${threshold} Core).`;
 
-    const withdrawalId = `wdr_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const key = String(request.headers.get('Idempotency-Key') || body.idempotencyKey || '').trim();
+    if (!key || key.length > 128) return Response.json({ success: false, code: 'IDEMPOTENCY_KEY_REQUIRED' }, { status: 400 });
+    const withdrawalId = 'wdr_' + await computeSha256(JSON.stringify([seller.id, key]));
     const nowIso = new Date().toISOString();
-
-    // 6. Thực thi nguyên tử:
-    // Tạm khóa số tiền trong ngăn khả dụng (available_balance_core -= amount)
-    // Tạo bản ghi seller_withdrawals
-    const batchRes = await env.DB.batch([
-      env.DB.prepare(`
-        UPDATE sellers
-        SET available_balance_core = available_balance_core - ?, updated_at = ?
-        WHERE id = ? AND available_balance_core >= ?
-      `).bind(amount, nowIso, seller.id, amount),
-
+    const day = nowIso.slice(0, 10);
+    const apiKeyId = auth.authType === 'USER_AI_KEY' ? auth.apiKey.id : null;
+    const writes = [
       env.DB.prepare(`
         INSERT INTO seller_withdrawals (
           id, seller_id, amount_core, bank_name, bank_account, bank_account_name,
           status, requested_by, reviewed_by, review_note, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).bind(
-        withdrawalId,
-        seller.id,
-        amount,
-        seller.bank_name,
-        seller.bank_account,
-        seller.bank_account_name,
-        initialStatus,
-        auth.member.username || auth.member.email,
-        isAutoApproved ? 'system_auto' : null,
-        initialNote,
-        nowIso,
-        nowIso
-      ),
-    ]);
-
-    const updateSellerMeta = (batchRes[0] as any)?.meta;
-    if (updateSellerMeta && updateSellerMeta.changes === 0) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Số dư khả dụng không đủ hoặc có giao dịch khác thực hiện song song.' }),
-        { status: 409, headers: CORS_HEADERS }
-      );
+        )
+        SELECT ?, id, ?, bank_name, bank_account, bank_account_name, ?, ?, ?, ?, ?, ?
+        FROM sellers WHERE id = ? AND available_balance_core >= ? AND deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM seller_withdrawals WHERE seller_id = sellers.id AND status = 'PENDING' AND deleted_at IS NULL)
+          AND (? IS NULL OR EXISTS (SELECT 1 FROM user_ai_api_keys WHERE id = ? AND is_active = 1
+            AND (COALESCE(daily_withdraw_limit, 0) = 0 OR daily_withdraw_limit >= ? +
+              CASE WHEN daily_spent_date = ? THEN COALESCE(daily_withdrawn_today, 0) ELSE 0 END)))
+        ON CONFLICT(id) DO NOTHING
+      `).bind(withdrawalId, amount, initialStatus, auth.member.username || auth.member.email,
+        isAutoApproved ? 'system_auto' : null, initialNote, nowIso, nowIso, seller.id,
+        amount, apiKeyId, apiKeyId, amount, day),
+      env.DB.prepare(`UPDATE sellers SET available_balance_core = available_balance_core - ?, updated_at = ?
+        WHERE id = ? AND changes() = 1`).bind(amount, nowIso, seller.id),
+    ];
+    if (apiKeyId) {
+      writes.push(env.DB.prepare(`UPDATE user_ai_api_keys SET daily_withdrawn_today = ?
+        + CASE WHEN daily_spent_date = ? THEN COALESCE(daily_withdrawn_today, 0) ELSE 0 END,
+        daily_spent_date = ? WHERE id = ? AND changes() = 1`).bind(amount, day, day, apiKeyId));
+    }
+    const result = await env.DB.batch(writes);
+    if (!result[0].meta.changes) {
+      const previous = await env.DB.prepare(
+        'SELECT id, amount_core, status, created_at FROM seller_withdrawals WHERE id = ? AND seller_id = ?'
+      ).bind(withdrawalId, seller.id).first<any>();
+      if (previous && previous.amount_core === amount) return Response.json({ success: true, withdrawal: previous });
+      return Response.json({ success: false, code: 'WITHDRAWAL_CONFLICT' }, { status: 409 });
     }
 
     await logAdminAudit(env.DB, {
@@ -236,21 +188,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         seller_id: seller.id,
         amount_core: amount,
         bank_name: seller.bank_name,
-        bank_account: seller.bank_account,
         status: initialStatus,
       },
     });
-
-    if ((auth as any).authType === 'USER_AI_KEY') {
-      const apiKey = (auth as any).apiKey;
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const currentWithdrawn = apiKey.daily_spent_date === todayStr ? Number(apiKey.daily_withdrawn_today || 0) : 0;
-      await env.DB
-        .prepare("UPDATE user_ai_api_keys SET daily_withdrawn_today = ?, daily_spent_date = ? WHERE id = ?")
-        .bind(currentWithdrawn + amount, todayStr, apiKey.id)
-        .run()
-        .catch(() => {});
-    }
 
     return new Response(
       JSON.stringify({

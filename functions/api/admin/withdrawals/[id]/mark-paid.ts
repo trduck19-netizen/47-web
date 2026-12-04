@@ -83,59 +83,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // Lưu ý về sổ cái (§8):
     // Khi người bán gửi yêu cầu rút, số tiền đã được trừ khỏi available_balance_core để tạm khóa.
     // Nay khi xác nhận chuyển khoản ngoài thành công:
-    // 1. Cập nhật trạng thái withdrawal sang PAID
-    // 2. Ghi 1 dòng WITHDRAW vào seller_ledger
-    // 3. Cộng withdrawn_balance_core của gian hàng
-    const ledgerId = `ledg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-
-    // Đọc số dư hiện tại của seller
-    const seller = await env.DB.prepare(`
-      SELECT pending_balance_core, available_balance_core, withdrawn_balance_core
-      FROM sellers WHERE id = ? LIMIT 1
-    `).bind(item.seller_id).first<any>();
-
-    const heldAfter = Number(seller?.pending_balance_core) || 0;
-    const availAfter = Number(seller?.available_balance_core) || 0;
-    const withdrawnAfter = (Number(seller?.withdrawn_balance_core) || 0) + amount;
-
-    await env.DB.batch([
-      // 1. Cập nhật withdrawal
-      env.DB.prepare(`
-        UPDATE seller_withdrawals
-        SET status = 'PAID',
-            reviewed_by = ?,
-            review_note = ?,
-            updated_at = ?
-        WHERE id = ?
-      `).bind(adminName, note, nowIso, withdrawalId),
-
-      // 2. Ghi sổ cái WITHDRAW
-      env.DB.prepare(`
-        INSERT INTO seller_ledger (
-          id, seller_id, order_id, type, amount_core,
-          balance_held_after, balance_available_after, balance_withdrawn_after,
-          actor, reason, created_at
-        ) VALUES (?, ?, ?, 'WITHDRAW', ?, ?, ?, ?, ?, ?, ?)
-      `).bind(
-        ledgerId,
-        item.seller_id,
-        withdrawalId,
-        -amount,
-        heldAfter,
-        availAfter,
-        withdrawnAfter,
-        adminName,
-        `Xác nhận chuyển khoản ngân hàng thành công: ${amount.toLocaleString('vi-VN')} Core đến ${item.bank_name} - ${item.bank_account} (${item.bank_account_name})`,
-        nowIso
-      ),
-
-      // 3. Cập nhật withdrawn_balance_core cho gian hàng
-      env.DB.prepare(`
-        UPDATE sellers
-        SET withdrawn_balance_core = withdrawn_balance_core + ?, updated_at = ?
-        WHERE id = ?
-      `).bind(amount, nowIso, item.seller_id),
+    const results = await env.DB.batch([
+      env.DB.prepare(`UPDATE seller_withdrawals SET status = 'PAID',
+        reviewed_by = ?, review_note = ?, updated_at = ?
+        WHERE id = ? AND status = 'APPROVED' AND deleted_at IS NULL
+          AND EXISTS (SELECT 1 FROM sellers WHERE id = seller_withdrawals.seller_id)`)
+        .bind(adminName, note, nowIso, withdrawalId),
+      env.DB.prepare(`INSERT INTO seller_ledger
+        (id, seller_id, order_id, type, amount_core, balance_held_after,
+         balance_available_after, balance_withdrawn_after, actor, reason, created_at)
+        SELECT ?, id, ?, 'WITHDRAW', -?, pending_balance_core, available_balance_core,
+          withdrawn_balance_core + ?, ?, ?, ? FROM sellers WHERE id = ? AND changes() = 1`)
+        .bind('withdrawal_' + withdrawalId, withdrawalId, amount, amount, adminName, note, nowIso, item.seller_id),
+      env.DB.prepare(`UPDATE sellers SET withdrawn_balance_core = withdrawn_balance_core + ?, updated_at = ?
+        WHERE id = ? AND changes() = 1`).bind(amount, nowIso, item.seller_id),
     ]);
+    if (!results[0].meta.changes) {
+      return Response.json({ success: false, code: 'WITHDRAWAL_STATE_CHANGED' }, { status: 409 });
+    }
 
     await logAdminAudit(env.DB, {
       actorName: adminName,
@@ -145,7 +110,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         seller_id: item.seller_id,
         amount_core: amount,
         bank_name: item.bank_name,
-        bank_account: item.bank_account,
         note,
       },
     });

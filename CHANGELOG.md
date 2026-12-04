@@ -335,3 +335,8 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   - `tsc` (`docs/tsc_full_check.log`, `241.023` B): `tsconfig.homepage.json` `exit=0`; `tsconfig.json` **`1.646` lỗi** (`0` lỗi mới trên code Đợt 2; `pay-core.ts` `TS6133` biến `mConfig`).
   - `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): Pre `5/5` + Post `4/4 PASS` (`AdminApp 571.29 KB`, `dist/_worker.js 7.48 MB`, `dist/ 70.13 MB`).
   - **Kiểm thử trực quan Chromium (`http://127.0.0.1:8796`, `1366×768` VI & EN)**: xác minh trọn luồng Seller tạo `VISSHOP10K` (`PENDING` ẩn trên `/gian-hang`) → Admin duyệt + ghim → Khách `/` Tab 2 thấy `VISSHOP10K` bấm `"Vào Gian Hàng"` → Giỏ QR khóa Mã Sàn → Giỏ Ví Core gộp `VISSHOP10K` + `DIGI15K` (`100.000 -> 75.000 Core`, giao mã `0s`, trừ `500.000 -> 425.000 Core`) → đơn thứ 2 bị chặn `per_user_limit = 1`; `overflowPx = 0`, `0` ảnh vỡ, `0` lỗi JS console; `9` ảnh WebP (`21.30–46.13 KB`) & log máy Antigravity lưu tại [`docs/visual_evidence/voucher_phase2/`](docs/visual_evidence/voucher_phase2/antigravity_visual_check.log).
+
+
+## Kiểm chứng thương mại 04/12/2026
+
+Bản sửa đang kiểm chứng trên nhánh codex/commerce-hardening. Chi tiết nguyên nhân, phạm vi và các phần còn lại tại docs/bao_cao_commerce_hardening_04_12.md. TypeScript toàn dự án còn lỗi baseline. Cần hoàn thiện các nhánh đối soát đối tác và vận chuyển trước khi xác nhận sẵn sàng giao dịch thật.
