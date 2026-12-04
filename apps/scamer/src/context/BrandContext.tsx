@@ -30,6 +30,7 @@ export interface BootstrapPayload {
   };
   sources: any[];
   top_scammers: any[];
+  recent_identifiers?: any[];
   latest_reports: any[];
   featured_gdv: any[];
   warnings: any[];
@@ -40,7 +41,7 @@ const DEFAULT_BRAND: BrandConfigState = {
   siteName: 'Scamer',
   taglineVi: 'Anti-Scam Hub',
   taglineEn: 'Verify before you transfer — Multi-source anti-scam hub',
-  supportEmail: 'support@scamer.example.com',
+  supportEmail: 'contact@scamer.vn',
   telegramBotUsername: 'scamer_check_bot',
   pinnedNoticeVi: '',
   pinnedNoticeEn: '',

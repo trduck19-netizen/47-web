@@ -73,12 +73,14 @@ export function parseAdminVnListingLinks(html: string, maxItems: number): string
  * Parse admin.vn detail HTML into normalized report (reads exact .button-copy[data-value], category, source link).
  */
 export function parseAdminVnDetailHtml(url: string, html: string): UpsertReportInput | null {
-  const titleMatch = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  // Strictly slice before the "Người tố cáo" (Victim/Reporter) sidebar so reporter info is NEVER indexed as scammer!
+  const mainHtml = html.split(/scammer-information_sidebar|>\s*Người tố cáo\s*</i)[0] || html;
+  const titleMatch = mainHtml.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const title = stripHtmlTags(titleMatch ? titleMatch[1] : '').slice(0, 180);
 
   const pairs: Record<string, string> = {};
   const rawValueHtmlPairs: Record<string, string> = {};
-  const itemMatches = html.matchAll(
+  const itemMatches = mainHtml.matchAll(
     /class="[^"]*information-item_title[^"]*"[^>]*>([\s\S]*?)<\/div>[\s\S]{0,280}?class="[^"]*information-item_value[^"]*"[^>]*>([\s\S]*?)<\/div>/gi
   );
   for (const m of itemMatches) {
@@ -132,13 +134,13 @@ export function parseAdminVnDetailHtml(url: string, html: string): UpsertReportI
 
   // Fallback check on .information-item_price if label was icon-only
   if (amountVnd <= 0) {
-    const priceBlock = (html.match(/class="[^"]*information-item_price[^"]*"[^>]*>([\s\S]*?)<\/div>/i) || [])[1];
+    const priceBlock = (mainHtml.match(/class="[^"]*information-item_price[^"]*"[^>]*>([\s\S]*?)<\/div>/i) || [])[1];
     if (priceBlock) amountVnd = parseVietnameseAmountVnd(stripHtmlTags(priceBlock));
   }
 
   // Check if .button-copy[data-value] had bank account when title was icon-only
   if (!bankAccount) {
-    const copyMatch = html.match(/class="[^"]*button-copy[^"]*"[^>]*data-value=["']([0-9]{6,20})["']/i);
+    const copyMatch = mainHtml.match(/class="[^"]*button-copy[^"]*"[^>]*data-value=["']([0-9]{6,20})["']/i);
     if (copyMatch) bankAccount = copyMatch[1];
   }
 
@@ -146,7 +148,7 @@ export function parseAdminVnDetailHtml(url: string, html: string): UpsertReportI
     identifiers.unshift({ idType: 'BANK_ACCOUNT', value: bankAccount, bankHint: bankName, isPrimary: true });
   }
 
-  const bodyText = stripHtmlTags(html).slice(0, 6000);
+  const bodyText = stripHtmlTags(mainHtml).slice(0, 6000);
   if (identifiers.length === 0) {
     const ext = extractIdentifiersAndHintsFromText(bodyText, { excludeHosts: ['admin.vn'] });
     identifiers.push(...ext.identifiers);
@@ -154,7 +156,17 @@ export function parseAdminVnDetailHtml(url: string, html: string): UpsertReportI
   if (identifiers.length === 0) return null;
 
   const slugId = url.split('/').pop()?.replace(/\.html$/i, '') || url;
-  const descText = pairs['nội dung'] || pairs['nội dung tố cáo'] || title || `Tổng hợp đối chiếu từ ${url}`;
+  const rawDesc = pairs['nội dung'] || pairs['nội dung tố cáo'] || '';
+  const descText = rawDesc
+    ? `${rawDesc}\n\nNguồn trích dẫn đối chiếu: ${url}`
+    : `${title || slugId} — Trích dẫn hồ sơ công khai từ admin.vn (${url})`;
+
+  let incidentDate: string | null = null;
+  const dateRaw = pairs['ngày tố cáo'] || pairs['ngày đăng'] || pairs['thời gian'] || '';
+  const dmyMatch = (dateRaw || bodyText).match(/\b(\d{2})\/(\d{2})\/(202\d)\b/);
+  if (dmyMatch) {
+    incidentDate = `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
+  }
 
   return {
     sourceKey: 'ADMIN_VN',
@@ -164,6 +176,7 @@ export function parseAdminVnDetailHtml(url: string, html: string): UpsertReportI
     title: title || `Hồ sơ tố cáo từ admin.vn (${slugId})`,
     accusedName,
     amountVnd,
+    incidentDate,
     description: descText.slice(0, 2200),
     status: 'APPROVED',
     sourceVerification: 'SOURCE_VERIFIED',
@@ -454,7 +467,8 @@ export async function fetchFromSourceConnector(
         return { status: 'ROBOTS_DISALLOWED', items: [], message: '/scams disallowed by admin.vn/robots.txt' };
       }
 
-      const startCursor = Math.max(2, Number(opts.cursor || row?.last_cursor || 2));
+      const rawCursor = Number(opts.cursor || row?.last_cursor || 2);
+      const startCursor = opts.mode === 'BACKFILL' ? Math.max(1, rawCursor) : Math.max(2, rawCursor);
       const histPagesCount =
         opts.mode === 'BACKFILL'
           ? Math.max(2, Math.min(6, Number(config.maxBackfillPages || 4)))
@@ -564,9 +578,12 @@ export async function fetchFromSourceConnector(
 
       const includePending = config.includePendingAsUnverified !== false;
       const items: UpsertReportInput[] = [];
-      for (const cUrl of caseUrls.slice(0, Math.min(maxItems, 12))) {
+      for (const cUrl of caseUrls.slice(0, Math.min(maxItems, 25))) {
         const uPath = new URL(cUrl).pathname;
         if (robotsPolicy && !isPathAllowedByRobots(robotsPolicy, uPath)) continue;
+        if (!fetchImpl && items.length > 0) {
+          await new Promise((r) => setTimeout(r, 450));
+        }
         const dRes = await ssrfSafeFetchText(cUrl, { allowedHosts: ['checkscam.com.vn'], fetchImpl, timeoutMs: 8000 }).catch(() => null);
         if (!dRes) continue;
         if (dRes.wafBlocked) return { status: 'WAF_BLOCKED', items, message: 'Stopped early due to WAF on detail page.' };
@@ -808,9 +825,12 @@ export async function syncExternalDraftWarnings(
     if (!sm.ok) return { ok: false, drafted: 0, message: `HTTP ${sm.status}` };
     const guideUrls = [...sm.bodyText.matchAll(/<loc>\s*(https:\/\/checkscam\.com\.vn\/cam-nang\/[^<\s]+)\s*<\/loc>/gi)]
       .map((m) => m[1])
-      .slice(0, 6);
+      .slice(0, 15);
 
     for (const gUrl of guideUrls) {
+      if (!fetchImpl && drafted > 0) {
+        await new Promise((r) => setTimeout(r, 450));
+      }
       const gRes = await ssrfSafeFetchText(gUrl, { allowedHosts: ['checkscam.com.vn'], fetchImpl, timeoutMs: 8000 }).catch(() => null);
       if (!gRes?.ok) continue;
       const h1 = stripHtmlTags((gRes.bodyText.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || [])[1] || '');
@@ -822,19 +842,30 @@ export async function syncExternalDraftWarnings(
   }
 
   if (sourceKey === 'ADMIN_VN') {
-    const res = await ssrfSafeFetchText('https://admin.vn/posts/to-cao-scam', {
-      allowedHosts: ['admin.vn'],
-      fetchImpl,
-      timeoutMs: 8000,
-    });
-    if (!res.ok) return { ok: false, drafted: 0, message: `HTTP ${res.status}` };
+    const [newsRes, postRes] = await Promise.all([
+      ssrfSafeFetchText('https://admin.vn/news/canh-bao-lua-dao', {
+        allowedHosts: ['admin.vn'],
+        fetchImpl,
+        timeoutMs: 8000,
+      }).catch(() => null),
+      ssrfSafeFetchText('https://admin.vn/posts/to-cao-scam', {
+        allowedHosts: ['admin.vn'],
+        fetchImpl,
+        timeoutMs: 8000,
+      }).catch(() => null),
+    ]);
+    const combinedHtml = `${newsRes?.ok ? newsRes.bodyText : ''}\n${postRes?.ok ? postRes.bodyText : ''}`;
+    if (!combinedHtml.trim()) return { ok: false, drafted: 0, message: 'HTTP_FETCH_FAILED' };
+
     const postUrls = [
       ...new Set(
-        [...res.bodyText.matchAll(/href=["'](https?:\/\/admin\.vn\/post\/[^"']+\.html|\/post\/[^"']+\.html)["']/gi)].map((m) =>
-          m[1].startsWith('http') ? m[1] : `https://admin.vn${m[1]}`
-        )
+        [
+          ...combinedHtml.matchAll(
+            /href=["'](https?:\/\/admin\.vn\/(?:news|post)\/[^"']+\.html|\/(?:news|post)\/[^"']+\.html)["']/gi
+          ),
+        ].map((m) => (m[1].startsWith('http') ? m[1] : `https://admin.vn${m[1]}`))
       ),
-    ].slice(0, 5);
+    ].slice(0, 15);
     for (const pUrl of postUrls) {
       const pRes = await ssrfSafeFetchText(pUrl, { allowedHosts: ['admin.vn'], fetchImpl, timeoutMs: 8000 }).catch(() => null);
       if (!pRes?.ok) continue;
@@ -843,6 +874,31 @@ export async function syncExternalDraftWarnings(
       if (h1 && (await insertDraft(h1, bodyClean.slice(0, 260), bodyClean, pUrl))) drafted++;
     }
     return { ok: true, drafted };
+  }
+
+  if (sourceKey === 'ADMINVIETNAM_VN') {
+    const res = await ssrfSafeFetchText('https://adminvietnam.vn/api/content.php?action=bootstrap', {
+      allowedHosts: ['adminvietnam.vn'],
+      fetchImpl,
+      timeoutMs: 8000,
+    });
+    if (!res.ok) return { ok: false, drafted: 0, message: `HTTP ${res.status}` };
+    try {
+      const data = JSON.parse(res.bodyText);
+      const articles = Array.isArray(data?.articles) ? data.articles : [];
+      for (const a of articles.slice(0, 12)) {
+        const title = String(a?.title || '').trim();
+        const summary = String(a?.summary || a?.excerpt || title).trim();
+        const content = stripHtmlTags(String(a?.content || a?.body || summary));
+        const aUrl = a?.slug
+          ? `https://adminvietnam.vn/article?slug=${encodeURIComponent(String(a.slug))}`
+          : `https://adminvietnam.vn/#article-${encodeURIComponent(String(a?.id || '1'))}`;
+        if (title && (await insertDraft(title, summary, content || summary, aUrl))) drafted++;
+      }
+      return { ok: true, drafted };
+    } catch {
+      return { ok: false, drafted: 0, message: 'INVALID_JSON' };
+    }
   }
 
   return { ok: false, drafted: 0, message: 'WARNINGS_SYNC_NOT_SUPPORTED' };
@@ -1181,6 +1237,8 @@ export async function runSourceSync(
     actorName: string;
     dryRun?: boolean;
     mode?: 'NORMAL' | 'BACKFILL';
+    cursorOverride?: string;
+    maxItemsOverride?: number;
     fetchImpl?: FetchLike;
   }
 ) {
@@ -1216,14 +1274,16 @@ export async function runSourceSync(
   }
 
   const maxItems =
-    opts.mode === 'BACKFILL'
-      ? Math.min(35, Number(sourceRow.max_items_per_run || 15) * 2)
-      : Number(sourceRow.max_items_per_run || 15);
+    opts.maxItemsOverride !== undefined
+      ? Math.max(1, Math.min(35, Number(opts.maxItemsOverride)))
+      : opts.mode === 'BACKFILL'
+        ? Math.min(35, Number(sourceRow.max_items_per_run || 15) * 2)
+        : Number(sourceRow.max_items_per_run || 15);
 
   const fetched = await fetchFromSourceConnector(sourceKey, {
     maxItems,
     rateLimitMs: Number(sourceRow.rate_limit_ms || 2000),
-    cursor: sourceRow.last_cursor,
+    cursor: opts.cursorOverride !== undefined ? opts.cursorOverride : sourceRow.last_cursor,
     mode: opts.mode || 'NORMAL',
     sourceRow,
     fetchImpl: opts.fetchImpl,

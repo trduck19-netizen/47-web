@@ -100,6 +100,91 @@ async function main() {
   );
   check(v1IngestForbidden.status === 403, 'LOOKUP_READ API key is blocked (403) from POST /api/v1/ingest');
 
+  // 4. OpenAPI 3.1 Spec & AI Agent System Prompt public discovery (CORS-open, zero auth required)
+  const openApiRes = await handleApiRequest(
+    new Request('https://scamer.pages.dev/api/v1/openapi.json'),
+    env
+  );
+  const openApiJson: any = await openApiRes.json();
+  check(
+    openApiRes.status === 200 &&
+      openApiJson.openapi === '3.1.0' &&
+      openApiRes.headers.get('Access-Control-Allow-Origin') === '*' &&
+      Array.isArray(openApiJson['x-scamer-scopes']) &&
+      openApiJson['x-scamer-scopes'].length === 8,
+    'GET /api/v1/openapi.json serves OpenAPI 3.1.0 with all 8 scopes & CORS without auth'
+  );
+
+  const aiPromptRes = await handleApiRequest(
+    new Request('https://scamer.pages.dev/api/v1/ai-prompt.txt?lang=vi'),
+    env
+  );
+  const aiPromptText = await aiPromptRes.text();
+  check(
+    aiPromptRes.status === 200 &&
+      aiPromptText.includes('/api/v1/openapi.json') &&
+      aiPromptText.includes('CHANGE_ME_SCM_API_KEY'),
+    'GET /api/v1/ai-prompt.txt serves external AI operations guide with safe Rule 10 placeholder'
+  );
+
+  // 5. PATCH /api/admin/api-keys/:id updates scopes & rate limit dynamically (Rule 8)
+  const patchKeyRes = await handleApiRequest(
+    new Request(`https://scamer.pages.dev/api/admin/api-keys/${readKey.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-key': env.ADMIN_API_KEY!,
+      },
+      body: JSON.stringify({
+        name: 'External AI Sync Agent',
+        scopes: ['LOOKUP_READ', 'ADMIN_SYNC'],
+        rate_limit_per_min: 300,
+      }),
+    }),
+    env
+  );
+  const patchKeyJson: any = await patchKeyRes.json();
+  check(
+    patchKeyRes.status === 200 &&
+      patchKeyJson.name === 'External AI Sync Agent' &&
+      patchKeyJson.rate_limit_per_min === 300 &&
+      patchKeyJson.scopes.includes('ADMIN_SYNC'),
+    'PATCH /api/admin/api-keys/:id updates key name, scopes, and rate limit cleanly'
+  );
+
+  // Upgraded key can now read /api/admin/dashboard (ADMIN_SYNC) but still cannot list /api/admin/api-keys (ADMIN_FULL)
+  const dashAllowed = await handleApiRequest(
+    new Request('https://scamer.pages.dev/api/admin/dashboard', {
+      headers: { Authorization: `Bearer ${readKey.rawKey}` },
+    }),
+    env
+  );
+  check(dashAllowed.status === 200, 'Upgraded ADMIN_SYNC API key can read GET /api/admin/dashboard (200)');
+
+  const keysStillForbidden = await handleApiRequest(
+    new Request('https://scamer.pages.dev/api/admin/api-keys', {
+      headers: { Authorization: `Bearer ${readKey.rawKey}` },
+    }),
+    env
+  );
+  check(keysStillForbidden.status === 403, 'ADMIN_SYNC API key remains blocked (403) from ADMIN_FULL /api/admin/api-keys');
+
+  // 6. GET /api/bootstrap includes recent_identifiers masked by default with latest_report_slug
+  const bootRes = await handleApiRequest(
+    new Request('https://scamer.pages.dev/api/bootstrap'),
+    env
+  );
+  const bootJson: any = await bootRes.json();
+  check(
+    bootRes.status === 200 &&
+      bootJson.pii_mode === 'MASKED_LIST_EXACT_MATCH' &&
+      Array.isArray(bootJson.recent_identifiers) &&
+      bootJson.recent_identifiers.length >= 1 &&
+      String(bootJson.recent_identifiers[0].value).includes('*') &&
+      Boolean(bootJson.recent_identifiers[0].latest_report_slug),
+    'GET /api/bootstrap returns masked recent_identifiers with latest_report_slug for homepage'
+  );
+
   console.log(`=== Suite 5 PASSED (${passed}/${passed}) ===`);
 }
 

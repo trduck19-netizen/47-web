@@ -58,15 +58,22 @@ Content-Signal: search=yes, ai-input=no, ai-train=no
     <div class="information-item_title">Hạng mục</div><div class="information-item_value">Nick game</div>
     <div class="information-item_title">Số tiền</div><div class="information-item_value">1.200.000 đ</div>
     <div class="information-item_title">Nội dung</div><div class="information-item_value">Nhận tiền xong chặn liên lạc.</div>
+    <div class="scammer-information scammer-information_sidebar">
+      <div class="scammer-header">Người tố cáo</div>
+      <div class="information-item_title">Họ và tên:</div><div class="information-item_value">REPORTER VICTIM</div>
+      <div class="information-item_title">Zalo liên hệ:</div><div class="information-item_value">0900999888</div>
+    </div>
   `;
   const parsedDetail = parseAdminVnDetailHtml('https://admin.vn/scams/sample-case-1.html', detailHtml);
   check(
     parsedDetail !== null &&
       parsedDetail.amountVnd === 1200000 &&
       parsedDetail.category === 'ACCOUNT_BACK' &&
+      parsedDetail.accusedName === 'NGUYEN SAMPLE' &&
       parsedDetail.identifiers.some((i) => i.idType === 'BANK_ACCOUNT' && i.value === '102030405060') &&
-      parsedDetail.identifiers.some((i) => i.idType === 'PHONE' && i.value === '0900555666'),
-    'admin.vn detail HTML extracts .button-copy STK, paren phone, game category & loss amount'
+      parsedDetail.identifiers.some((i) => i.idType === 'PHONE' && i.value === '0900555666') &&
+      !parsedDetail.identifiers.some((i) => i.value === '0900999888'),
+    'admin.vn detail HTML extracts .button-copy STK & paren phone while strictly excluding Người tố cáo sidebar'
   );
 
   // 3. Dual-track ADMIN_VN cursor advancement (Page 1 + Page 2..3 -> nextCursor = 4)

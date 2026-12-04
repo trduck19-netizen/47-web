@@ -8,10 +8,10 @@ import {
   Activity,
   ArrowRight,
   AlertTriangle,
-  CheckCircle2,
-  BookOpen,
   Send,
   Eye,
+  ExternalLink,
+  Clock,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
@@ -35,17 +35,16 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
     total_gdv: 0,
     total_lookups: 0,
   };
+  const piiMode = bootstrap?.pii_mode || 'MASKED_LIST_EXACT_MATCH';
   const banks = bootstrap?.banks || [];
   const sources = bootstrap?.sources || [];
-  const topScammers = bootstrap?.top_scammers || [];
+  const recentIdentifiers = bootstrap?.recent_identifiers || bootstrap?.top_scammers || [];
   const latestReports = bootstrap?.latest_reports || [];
-  const featuredGdv = bootstrap?.featured_gdv || [];
-  const warnings = bootstrap?.warnings || [];
 
   const filteredReports =
     activeSourceTab === 'ALL'
       ? latestReports
-      : latestReports.filter((r) => r.source_key === activeSourceTab);
+      : latestReports.filter((r: any) => r.source_key === activeSourceTab);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,9 +64,21 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
       : ['ADMIN_VN', 'ADMINVIETNAM_VN', 'CHECKSCAM_COM_VN', 'CHECKSCAM_VN', 'SCAMER_COMMUNITY']),
   ];
 
+  const handleIdentifierClick = (item: any) => {
+    if (piiMode === 'FULL_PUBLIC' && item.value && !String(item.value).includes('*')) {
+      onSearch(item.value);
+      return;
+    }
+    if (item.latest_report_slug) {
+      onNavigate(`/scam/${item.latest_report_slug}`);
+      return;
+    }
+    onNavigate('/to-cao-lua-dao');
+  };
+
   return (
     <div>
-      {/* Hero Section (Modeled after checkscam.vn) */}
+      {/* Hero Section */}
       <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-b from-blue-700 via-blue-800 to-slate-900 px-4 py-12 text-white dark:border-slate-800">
         <div className="mx-auto max-w-5xl text-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-semibold text-blue-100 backdrop-blur">
@@ -82,7 +93,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
             {t('home.heroSubtitle')}
           </p>
 
-          {/* Semantic <search> Hero Form */}
+          {/* Semantic <search> Hero Form — Zero Fake Sample Accounts */}
           <search className="mx-auto mt-7 max-w-3xl">
             <form
               onSubmit={handleSubmit}
@@ -122,7 +133,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
                     className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   >
                     <option value="">{t('home.bankAny')}</option>
-                    {banks.map((b) => (
+                    {banks.map((b: any) => (
                       <option key={b.bin} value={b.bin}>
                         {b.shortName} ({b.code})
                       </option>
@@ -139,20 +150,10 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
                 </button>
               </div>
 
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
-                <div className="flex flex-wrap items-center gap-1.5 text-slate-500 dark:text-slate-400">
-                  <span className="font-semibold">{t('home.quickExamples')}</span>
-                  {['0900000001', 'MB 190312345678', '@scam_sample', 'fake-shop.example.com'].map((ex) => (
-                    <button
-                      key={ex}
-                      type="button"
-                      onClick={() => onSearch(ex)}
-                      className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700 hover:bg-blue-100 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300"
-                    >
-                      {ex}
-                    </button>
-                  ))}
-                </div>
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1.5 text-xs">
+                <span className="font-medium text-slate-500 dark:text-slate-400">
+                  {t('home.supportedTypesHint')}
+                </span>
                 <button
                   type="button"
                   onClick={() => onNavigate('/tra-cuu/qr')}
@@ -190,14 +191,14 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
         </div>
       </section>
 
-      {/* 4 Sources Transparency Bar */}
+      {/* Sources Provenance & Sync Status Bar */}
       <section className="border-b border-slate-200 bg-white px-4 py-4 dark:border-slate-800 dark:bg-slate-900">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {t('home.sourcesBarTitle')}
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            {activeSources.slice(0, 8).map((src) => (
+            {activeSources.slice(0, 8).map((src: any) => (
               <span
                 key={src.source_key}
                 className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
@@ -219,10 +220,10 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
         </div>
       </section>
 
-      <div className="mx-auto max-w-7xl space-y-12 px-4 py-10">
-        {/* Top Scammers & Latest Reports Grid */}
+      {/* Streamlined Core Content: Newly Updated Reports & Newly Updated Accounts Only */}
+      <div className="mx-auto max-w-7xl px-4 py-10">
         <div className="grid gap-8 lg:grid-cols-12">
-          {/* Left: Latest Scam Warnings Feed (7 cols) */}
+          {/* Left: Newly Updated Scam Reports with Explicit Citations (7 cols) */}
           <section className="lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -267,31 +268,49 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
                   {t('common.noData')}
                 </div>
               ) : (
-                filteredReports.map((rep) => (
+                filteredReports.map((rep: any) => (
                   <article
                     key={rep.id}
                     onClick={() => onNavigate(`/scam/${rep.slug}`)}
                     className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-red-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-red-800"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="rounded-md bg-red-50 px-2 py-0.5 font-semibold text-red-700 dark:bg-red-950/60 dark:text-red-300">
                           {t(`categories.${rep.category}`)}
                         </span>
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                          {getSourceDisplayName(rep.source_key, sources, language, t)}
+                        <span className="rounded-md bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                          {t('home.sourceCitationPrefix')} {getSourceDisplayName(rep.source_key, sources, language, t)}
+                        </span>
+                        {rep.source_url && (
+                          <a
+                            href={rep.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-white px-2 py-0.5 font-semibold text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:bg-slate-950 dark:text-blue-400"
+                          >
+                            <span>{t('home.openSourceLink')}</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2.5 text-slate-400">
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          <span>{String(rep.reported_at || '').slice(0, 16)}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Eye className="h-3.5 w-3.5" />
+                          {rep.view_count || 0}
                         </span>
                       </div>
-                      <span className="flex items-center gap-1 text-slate-400">
-                        <Eye className="h-3.5 w-3.5" />
-                        {rep.view_count || 0}
-                      </span>
                     </div>
                     <h3 className="mt-2 font-bold text-slate-900 line-clamp-2 dark:text-white">
                       {rep.title}
                     </h3>
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {(rep.identifiers || []).slice(0, 3).map((idf: any, idx: number) => (
+                      {(rep.identifiers || []).slice(0, 4).map((idf: any, idx: number) => (
                         <span
                           key={idf.id || idx}
                           className="inline-flex items-center gap-1 rounded-lg border border-red-200/80 bg-red-50/60 px-2 py-0.5 font-mono text-xs font-semibold text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
@@ -312,50 +331,64 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
             </div>
           </section>
 
-          {/* Right: Top Most-Reported Identifiers (5 cols) */}
+          {/* Right: Newly Updated Reported Accounts & Identifiers (5 cols) */}
           <section className="lg:col-span-5">
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-              {t('home.topScammersTitle')}
+              {t('home.recentAccountsTitle')}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {t('home.topScammersDesc')}
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {t('home.recentAccountsDesc')}
             </p>
 
             <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              {topScammers.length === 0 ? (
+              {recentIdentifiers.length === 0 ? (
                 <div className="p-8 text-center text-sm text-slate-500">{t('common.noData')}</div>
               ) : (
                 <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {topScammers.map((item, idx) => (
+                  {recentIdentifiers.map((item: any) => (
                     <li
                       key={item.id}
-                      className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                      onClick={() => handleIdentifierClick(item)}
+                      className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
                     >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${
-                            idx < 3
-                              ? 'bg-red-600 text-white'
-                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                          }`}
-                        >
-                          #{idx + 1}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="truncate font-mono text-sm font-bold text-slate-900 dark:text-white" title={item.value}>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate font-mono text-sm font-bold text-slate-900 dark:text-white" title={item.value}>
                             {item.value}
-                          </div>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                            <span>{t(`idTypes.${item.id_type}`)}</span>
-                            <span>•</span>
-                            <span>{t('common.sourcesCount', { count: item.source_count })}</span>
-                          </div>
+                          </span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="font-semibold">{t(`idTypes.${item.id_type}`)}</span>
+                          <span>•</span>
+                          {(item.sources || []).slice(0, 2).map((sk: string) => (
+                            <span
+                              key={sk}
+                              className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                            >
+                              {getSourceDisplayName(sk, sources, language, t)}
+                            </span>
+                          ))}
+                          {item.latest_source_url && (
+                            <a
+                              href={item.latest_source_url}
+                              target="_blank"
+                              rel="noopener noreferrer nofollow"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-0.5 font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                            >
+                              <span>{t('home.openSourceLink')}</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
                         </div>
                       </div>
                       <div className="shrink-0 text-right">
                         <span className="inline-flex rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700 dark:bg-red-950 dark:text-red-300">
                           {t('common.reportsCount', { count: item.report_count })}
                         </span>
+                        <div className="mt-1 text-[10px] text-slate-400">
+                          {String(item.last_reported_at || '').slice(0, 10)}
+                        </div>
                       </div>
                     </li>
                   ))}
@@ -385,116 +418,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onSearch, onNavigate }) => {
             </div>
           </section>
         </div>
-
-        {/* 3 Safe Steps Section */}
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-center text-xl font-bold">{t('home.stepsTitle')}</h2>
-          <div className="mt-6 grid gap-5 md:grid-cols-3">
-            {[
-              { title: t('home.step1Title'), desc: t('home.step1Desc'), icon: <Search className="h-5 w-5 text-blue-600" /> },
-              { title: t('home.step2Title'), desc: t('home.step2Desc'), icon: <ShieldAlert className="h-5 w-5 text-red-600" /> },
-              { title: t('home.step3Title'), desc: t('home.step3Desc'), icon: <CheckCircle2 className="h-5 w-5 text-emerald-600" /> },
-            ].map((st, i) => (
-              <div key={i} className="rounded-2xl border border-slate-100 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-950/60">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white shadow-sm dark:bg-slate-900">
-                  {st.icon}
-                </div>
-                <h3 className="mt-3 font-bold text-slate-900 dark:text-white">{st.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{st.desc}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Featured GDV / Insurance Fund */}
-        <section>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">{t('home.featuredGdvTitle')}</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{t('home.featuredGdvDesc')}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('/quy-bao-hiem')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
-            >
-              <span>{t('home.viewAllGdv')}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {featuredGdv.length === 0 ? (
-              <div className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900">
-                {t('common.noData')}
-              </div>
-            ) : (
-              featuredGdv.map((g) => (
-                <div
-                  key={g.id}
-                  onClick={() => onNavigate(`/gdv/${g.slug}`)}
-                  className="cursor-pointer rounded-2xl border border-emerald-200/80 bg-white p-4 shadow-sm transition hover:border-emerald-400 hover:shadow-md dark:border-emerald-900/50 dark:bg-slate-900"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-lg bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                      {g.gdv_code}
-                    </span>
-                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                      {t(`gdvTiers.${g.tier}`)}
-                    </span>
-                  </div>
-                  <h3 className="mt-2.5 text-base font-bold text-slate-900 dark:text-white">{g.display_name}</h3>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {t(`gdvCategories.${g.service_category}`)}
-                  </div>
-                  <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
-                    <span className="text-slate-500">{t('gdv.fundLabel')}</span>
-                    <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
-                      {formatMoney(g.insurance_fund_vnd)}
-                    </span>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-
-        {/* Latest Anti-Scam Warnings & Guides */}
-        <section>
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white">{t('home.warningsTitle')}</h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('/canh-bao')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
-            >
-              <span>{t('home.viewAllWarnings')}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <div className="mt-4 grid gap-4 md:grid-cols-3">
-            {warnings.slice(0, 3).map((w) => (
-              <article
-                key={w.id}
-                onClick={() => onNavigate('/canh-bao')}
-                className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-300 dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div className="flex items-center gap-2 text-xs">
-                  <BookOpen className="h-3.5 w-3.5 text-blue-600" />
-                  <span className="font-semibold text-blue-700 dark:text-blue-400">
-                    {t(`warnings.cat${w.category}`)}
-                  </span>
-                </div>
-                <h3 className="mt-2 font-bold text-slate-900 line-clamp-2 dark:text-white">
-                  {language === 'en' ? w.title_en : w.title_vi}
-                </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 line-clamp-3 dark:text-slate-400">
-                  {language === 'en' ? w.summary_en : w.summary_vi}
-                </p>
-              </article>
-            ))}
-          </div>
-        </section>
       </div>
     </div>
   );

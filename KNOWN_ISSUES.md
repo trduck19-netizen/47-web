@@ -10,6 +10,12 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-374: Scamer Full Crawl & AI OpenAPI — Bẫy Khung Sidebar `"Người tố cáo"` Trên `admin.vn`, Thứ Tự Route `/api/v1/openapi.json` Trước Cổng Bearer Auth & Điều Hướng Thẻ Che Sao `***` Trên Trang Chủ (04/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 536)**:
+  1. *Cắt bỏ khung `scammer-information_sidebar` (`Người tố cáo`) trước khi bóc tách HTML `admin.vn`*: Trên trang chi tiết `admin.vn/scams/*.html`, khung sidebar bên phải của người gửi đơn cũng dùng thẻ `.information-item_title` với nhãn `Họ và tên:` và `Zalo liên hệ:`. Nếu không cắt `html.split(/scammer-information_sidebar|>\s*Người tố cáo\s*</i)[0]` trước khi quét, khi trường `Chủ TK:` của kẻ lừa đảo để trống thì bộ phân tích sẽ đọc nhầm tên/Zalo của người tố cáo.
+  2. *Đặt `/api/v1/openapi.json` & `/api/v1/ai-prompt.txt` TRƯỚC nhánh `pathname.startsWith('/api/v1/')` yêu cầu Bearer Token*: Các công cụ AI ngoài (ChatGPT Actions, Claude, n8n, Swagger) luôn tải schema OpenAPI không kèm `Authorization` ở bước nhận diện công cụ đầu tiên.
+  3. *Lọc `id_type != 'NAME_ALIAS'` và điều hướng theo `latest_report_slug` khi `pii_mode = 'MASKED_LIST_EXACT_MATCH'`*: Ở chế độ che PII mặc định trên Trang chủ (`MBBank 08******34`), bấm vào thẻ tài khoản mới cập nhật phải mở thẳng `/scam/<latest_report_slug>` thay vì truyền chuỗi có dấu `*` vào ô tìm kiếm `/tra-cuu?q=...`.
+
 ### ISSUE-373: Scamer Crawler v2 — Bẫy Biên Từ `\b` Với Ký Tự Tiếng Việt (`tỷ`, `đ`), Bẫy Trùng STK 10 Số Đầu `09` Với SĐT & Tính Idempotent Của `ALTER TABLE` Trong Script D1 Migration (04/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 535)**:
   1. *Cấm dùng `\b` sau từ tiếng Việt có dấu trong JS Regex*: Trong JavaScript, `\b` chỉ tính `[A-Za-z0-9_]` là ký tự từ, nên `ỷ` (`tỷ`), `ệ`/`u` hoặc `đ` (`11.161.000đ`) đứng cuối chuỗi sẽ làm `\b` thất bại âm thầm. Phải luôn dùng `(?![a-zA-ZÀ-ỹ0-9])`.

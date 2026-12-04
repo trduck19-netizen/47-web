@@ -81,7 +81,7 @@
   PASS [1] robots.txt allows /canh-bao and blocks /quan-tri
   PASS [2] Content-Signal ai-input=no is respected
   PASS [3] admin.vn listing links parsed cleanly
-  PASS [4] admin.vn detail HTML extracts .button-copy STK, paren phone, game category & loss amount
+  PASS [4] admin.vn detail HTML extracts .button-copy STK & paren phone while strictly excluding Người tố cáo sidebar
   PASS [5] ADMIN_VN Dual-Track crawls Page 1 + 2 historical pages and advances cursor to 4
   PASS [6] adminvietnam.vn JSON bootstrap parser extracts reports cleanly
   PASS [7] External GDV sync tags origin_type=EXTERNAL_SOURCE strictly separate from internal fund
@@ -117,4 +117,10 @@
   PASS [6] Valid API key verifies cleanly
   PASS [7] LOOKUP_READ API key can call GET /api/v1/lookup (200)
   PASS [8] LOOKUP_READ API key is blocked (403) from POST /api/v1/ingest
-=== Suite 5 PASSED (8/8) ===
+  PASS [9] GET /api/v1/openapi.json serves OpenAPI 3.1.0 with all 8 scopes & CORS without auth
+  PASS [10] GET /api/v1/ai-prompt.txt serves external AI operations guide with safe Rule 10 placeholder
+  PASS [11] PATCH /api/admin/api-keys/:id updates key name, scopes, and rate limit cleanly
+  PASS [12] Upgraded ADMIN_SYNC API key can read GET /api/admin/dashboard (200)
+  PASS [13] ADMIN_SYNC API key remains blocked (403) from ADMIN_FULL /api/admin/api-keys
+  PASS [14] GET /api/bootstrap returns masked recent_identifiers with latest_report_slug for homepage
+=== Suite 5 PASSED (14/14) ===

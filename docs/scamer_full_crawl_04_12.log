@@ -1,0 +1,45 @@
+[full-backfill] Starting full cited multi-source sync UTC=2026-12-04T08:37:54.244Z
+[full-backfill] CHECKSCAM_COM_VN cases: {"status":"OK","fetched":7,"inserted":0,"dedup":7,"queue":1}
+[full-backfill] CHECKSCAM_COM_VN guides: {"ok":true,"drafted":5}
+[full-backfill] ADMINVIETNAM_VN: {"reports":0,"gdv":1,"warnings":1}
+[full-backfill] ADMIN_VN warning articles: {"ok":true,"drafted":15}
+[full-backfill] Published 18 cited warning articles.
+[full-backfill] Progress page 10/97: fetched=116, inserted=88, dedup=28, elapsed=90s
+[full-backfill] Progress page 20/97: fetched=236, inserted=208, dedup=28, elapsed=179s
+[full-backfill] Progress page 30/97: fetched=349, inserted=321, dedup=28, elapsed=258s
+
+C:\Users\farm2\.gemini\antigravity\brain\1bf80c9f-0046-48fb-b9bd-d1cc3564119c\scratch\shard_21_40.log
+
+
+[full-backfill] Starting full cited multi-source sync (21..40, pagesOnly=true) UTC=2026-12-04T08:43:40.135Z
+[full-backfill] Progress page 30/40: fetched=113, inserted=0, dedup=113, elapsed=103s
+[full-backfill] Progress page 40/40: fetched=229, inserted=91, dedup=138, elapsed=197s
+[full-backfill] COMPLETED KPI SUMMARY: {"total_identifiers":2439,"approved_reports":1104,"pending_reports":1,"open_disputes":0,"active_gdv":1,"total_lookups":15}
+[full-backfill] BY SOURCE: [{"source_key":"ADMIN_VN","status":"APPROVED","cnt":1098},{"source_key":"CHECKSCAM_COM_VN","status":"APPROVED","cnt":6},{"source_key":"CHECKSCAM_COM_VN","status":"PENDING","cnt":1}]
+
+C:\Users\farm2\.gemini\antigravity\brain\1bf80c9f-0046-48fb-b9bd-d1cc3564119c\scratch\shard_41_60.log
+
+
+[full-backfill] Starting full cited multi-source sync (41..60, pagesOnly=true) UTC=2026-12-04T08:43:40.751Z
+[full-backfill] Progress page 50/60: fetched=113, inserted=113, dedup=0, elapsed=104s
+[full-backfill] Progress page 60/60: fetched=229, inserted=229, dedup=0, elapsed=198s
+[full-backfill] COMPLETED KPI SUMMARY: {"total_identifiers":2455,"approved_reports":1110,"pending_reports":1,"open_disputes":0,"active_gdv":1,"total_lookups":15}
+[full-backfill] BY SOURCE: [{"source_key":"ADMIN_VN","status":"APPROVED","cnt":1104},{"source_key":"CHECKSCAM_COM_VN","status":"APPROVED","cnt":6},{"source_key":"CHECKSCAM_COM_VN","status":"PENDING","cnt":1}]
+
+C:\Users\farm2\.gemini\antigravity\brain\1bf80c9f-0046-48fb-b9bd-d1cc3564119c\scratch\shard_61_80.log
+
+
+[full-backfill] Starting full cited multi-source sync (61..80, pagesOnly=true) UTC=2026-12-04T08:43:41.432Z
+[full-backfill] Progress page 70/80: fetched=120, inserted=120, dedup=0, elapsed=114s
+[full-backfill] Progress page 80/80: fetched=240, inserted=240, dedup=0, elapsed=208s
+[full-backfill] COMPLETED KPI SUMMARY: {"total_identifiers":2503,"approved_reports":1130,"pending_reports":1,"open_disputes":0,"active_gdv":1,"total_lookups":15}
+[full-backfill] BY SOURCE: [{"source_key":"ADMIN_VN","status":"APPROVED","cnt":1124},{"source_key":"CHECKSCAM_COM_VN","status":"APPROVED","cnt":6},{"source_key":"CHECKSCAM_COM_VN","status":"PENDING","cnt":1}]
+
+C:\Users\farm2\.gemini\antigravity\brain\1bf80c9f-0046-48fb-b9bd-d1cc3564119c\scratch\shard_81_97.log
+
+
+[full-backfill] Starting full cited multi-source sync (81..97, pagesOnly=true) UTC=2026-12-04T08:43:42.071Z
+[full-backfill] Progress page 90/97: fetched=118, inserted=106, dedup=0, elapsed=107s
+[full-backfill] Progress page 97/97: fetched=190, inserted=190, dedup=0, elapsed=172s
+[full-backfill] COMPLETED KPI SUMMARY: {"total_identifiers":2243,"approved_reports":1013,"pending_reports":1,"open_disputes":0,"active_gdv":1,"total_lookups":15}
+[full-backfill] BY SOURCE: [{"source_key":"ADMIN_VN","status":"APPROVED","cnt":1007},{"source_key":"CHECKSCAM_COM_VN","status":"APPROVED","cnt":6},{"source_key":"CHECKSCAM_COM_VN","status":"PENDING","cnt":1}]

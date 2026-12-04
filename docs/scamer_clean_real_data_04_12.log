@@ -1,0 +1,6 @@
+[clean-scamer] Auditing & cleaning sample/test artifacts (--remote) UTC=2026-12-04T08:36:19.382Z
+[clean-scamer] Verification summary: {"test_admins":0,"test_reports":0,"test_gdvs":0,"static_seed_warnings":0,"approved_reports":34,"active_identifiers":72,"pii_mode":"\"MASKED_LIST_EXACT_MATCH\""}
+[clean-scamer] PASSED: 0 fake/test records remaining.
+[clean-scamer] Auditing & cleaning sample/test artifacts (--remote) UTC=2026-12-04T08:54:20.204Z
+[clean-scamer] Verification summary: {"test_admins":0,"test_reports":0,"test_gdvs":0,"static_seed_warnings":0,"approved_reports":1130,"active_identifiers":2503,"pii_mode":"\"MASKED_LIST_EXACT_MATCH\""}
+[clean-scamer] PASSED: 0 fake/test records remaining.

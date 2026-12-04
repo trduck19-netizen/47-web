@@ -16210,3 +16210,9 @@ pm run deploy:test:all vào package.json.
   - `npm run build` (`docs/build_success.log`, `21.702` B) & `npm run check:lean` (`docs/lean_guard_check_success.log`, `2.059` B): **9 PASS, 0 WARNINGS, 0 FAILURES** (`AdminApp 571.17 KB`, `dist/_worker.js 7.29 MB`, `dist/ 69.81 MB`).
   - `npm run check:rule10` (`docs/rule10_scan.log`, `304` B): **`TOTAL_VIOLATIONS=0` (`RULE10_DONE`)**.
   - *(Chưa deploy / chưa `git push` theo đúng chỉ thị của Chủ web.)*
+
+
+### 519. Đợt 1 Hệ Thống Mã Giảm Giá 2 Tầng: Đưa Mã Sàn Lên D1, Dọn Sạch `freeship` & 4 Mã Mẫu Cũ, Tạo Sổ Cái `platform_voucher_ledger` & Migration `0065` (01/12/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Triển khai **Đợt 1** của kế hoạch 2 đợt đã duyệt (`ke_hoach_he_thong_ma_giam_gia_san_pham_so.md` v3): xóa bỏ hoàn toàn mã vận chuyển (`freeship`) và 4 mã mẫu tĩnh cũ, chuyển Admin & Web Khách sang lưu/đọc 100% Mã Sàn trên D1 (`vouchers`), ghi sổ cái trợ giá Sàn, chống race `per_user_limit`, và chuẩn hóa cấu trúc 2 tab (`Tab 1: Ưu Đãi Sàn & Sản Phẩm Số` + `Tab 2: Mã Gian Hàng`).
+- **Kiểm thử & Bằng chứng**: `npm test` `15/15 suite PASS`, `check:i18n` `46/46 PASSED`, `check:rule10` `TOTAL_VIOLATIONS=0`, `check:lean` `9 PASS`.

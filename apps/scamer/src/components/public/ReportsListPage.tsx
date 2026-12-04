@@ -154,8 +154,20 @@ export const ReportsListPage: React.FC<ReportsListPageProps> = ({ onNavigate }) 
                     {t(`categories.${rep.category}`)}
                   </span>
                   <span className="rounded-md bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
-                    {getSourceDisplayName(rep.source_key, sources, language, t)}
+                    {t('home.sourceCitationPrefix')} {getSourceDisplayName(rep.source_key, sources, language, t)}
                   </span>
+                  {rep.source_url && (
+                    <a
+                      href={rep.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-white px-2 py-0.5 font-semibold text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:bg-slate-950 dark:text-blue-400"
+                    >
+                      <span>{t('home.openSourceLink')}</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
                   <span className="font-mono text-slate-400">{rep.tracking_code}</span>
                 </div>
                 <div className="flex items-center gap-3 text-slate-400">

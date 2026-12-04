@@ -63,6 +63,8 @@ export const SourceSyncImportModule: React.FC<{
   const [loading, setLoading] = useState(true);
   const [syncingKey, setSyncingKey] = useState<string | null>(null);
   const [syncingAll, setSyncingAll] = useState(false);
+  const [loopState, setLoopState] = useState<{ sourceKey: string; step: number; max: number; inserted: number } | null>(null);
+  const stopLoopRef = useRef(false);
 
   // Create / Edit Modal state
   const modalRef = useRef<HTMLDialogElement>(null);
@@ -348,6 +350,40 @@ export const SourceSyncImportModule: React.FC<{
     }
   };
 
+  const triggerAutoLoopBackfill = async (sourceKey: string) => {
+    if (loopState) {
+      stopLoopRef.current = true;
+      return;
+    }
+    stopLoopRef.current = false;
+    const maxBatches = 15;
+    let totalInserted = 0;
+    setSyncingKey(sourceKey);
+    try {
+      for (let step = 1; step <= maxBatches; step++) {
+        if (stopLoopRef.current) break;
+        setLoopState({ sourceKey, step, max: maxBatches, inserted: totalInserted });
+        const res = await apiFetch(`/api/admin/sources/${encodeURIComponent(sourceKey)}/sync`, {
+          method: 'POST',
+          adminAuth: true,
+          body: JSON.stringify({ mode: 'BACKFILL', dryRun: false, maxItems: 24 }),
+        });
+        totalInserted += Number(res?.inserted || 0);
+        setLoopState({ sourceKey, step, max: maxBatches, inserted: totalInserted });
+        if (!res?.ok || res?.status === 'WAF_BLOCKED' || res?.status === 'RATE_LIMITED') break;
+        if (Number(res?.fetched || 0) === 0) break;
+      }
+      onToast(`${sourceKey} Auto-Loop`, `+${totalInserted}`, 'success');
+      load();
+    } catch (err: any) {
+      onToast(t('common.error'), err?.message, 'error');
+    } finally {
+      setLoopState(null);
+      setSyncingKey(null);
+      stopLoopRef.current = false;
+    }
+  };
+
   const triggerProbe = async (sourceKey: string) => {
     setSyncingKey(sourceKey);
     try {
@@ -466,6 +502,28 @@ export const SourceSyncImportModule: React.FC<{
         <span>{t('admin.sync.wafNotice')}</span>
       </div>
 
+      {loopState && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-indigo-300 bg-indigo-50 px-4 py-3 text-xs font-bold text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">
+          <span>
+            {t('admin.sync.loopProgress', {
+              source: loopState.sourceKey,
+              step: loopState.step,
+              max: loopState.max,
+              inserted: loopState.inserted,
+            })}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              stopLoopRef.current = true;
+            }}
+            className="rounded-lg bg-red-600 px-3 py-1 text-white hover:bg-red-700"
+          >
+            {t('admin.sync.loopStopBtn')}
+          </button>
+        </div>
+      )}
+
       {/* Dynamic Sources Control Table — Rule 9 Fixed Table (24 + 17 + 20 + 9 + 30 = 100%) */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -529,7 +587,10 @@ export const SourceSyncImportModule: React.FC<{
                   const isBuiltin = Number(s.is_builtin) === 1;
                   const canBackfill = s.source_key === 'ADMIN_VN' || String(s.list_url || '').includes('{page}');
                   const canSyncGdv = s.source_key === 'ADMIN_VN' || s.source_key === 'ADMINVIETNAM_VN';
-                  const canSyncWarn = s.source_key === 'ADMIN_VN' || s.source_key === 'CHECKSCAM_COM_VN';
+                  const canSyncWarn =
+                    s.source_key === 'ADMIN_VN' ||
+                    s.source_key === 'CHECKSCAM_COM_VN' ||
+                    s.source_key === 'ADMINVIETNAM_VN';
                   const srcLabel = getSourceDisplayName(s.source_key, sources, language, t);
 
                   return (
@@ -613,16 +674,30 @@ export const SourceSyncImportModule: React.FC<{
                             </>
                           )}
                           {canBackfill && !isImportOnly && (
-                            <button
-                              type="button"
-                              disabled={syncingKey === s.source_key}
-                              onClick={() => triggerSyncAction(s.source_key, 'BACKFILL', false)}
-                              title={t('admin.sync.backfillBtn')}
-                              className="inline-flex items-center gap-0.5 rounded border border-indigo-300 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
-                            >
-                              <Layers className="h-2.5 w-2.5" />
-                              <span>{t('admin.sync.backfillBtn')}</span>
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                disabled={syncingKey === s.source_key && !loopState}
+                                onClick={() => triggerSyncAction(s.source_key, 'BACKFILL', false)}
+                                title={t('admin.sync.backfillBtn')}
+                                className="inline-flex items-center gap-0.5 rounded border border-indigo-300 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+                              >
+                                <Layers className="h-2.5 w-2.5" />
+                                <span>{t('admin.sync.backfillBtn')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => triggerAutoLoopBackfill(s.source_key)}
+                                title={t('admin.sync.loopBackfillBtn')}
+                                className="inline-flex items-center gap-0.5 rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-indigo-700"
+                              >
+                                <span>
+                                  {loopState?.sourceKey === s.source_key
+                                    ? t('admin.sync.loopStopBtn')
+                                    : t('admin.sync.loopBackfillBtn')}
+                                </span>
+                              </button>
+                            </>
                           )}
                           {canSyncGdv && (
                             <button

@@ -38,6 +38,11 @@ import {
   verifyScamerApiKey,
   type ScamerApiScope,
 } from './services/api_key_service';
+import {
+  buildAiAgentSystemPrompt,
+  buildScamerOpenApiSpec,
+  SCAMER_SCOPE_ENDPOINT_MATRIX,
+} from './services/openapi_spec';
 import { listAuditLogs, writeAuditLog } from './services/audit_service';
 import {
   batchImportReports,
@@ -118,7 +123,7 @@ function parseBoolEnv(val?: string): boolean {
 }
 
 async function handlePublicBootstrap(env: ScamerEnv): Promise<Response> {
-  const [brand, piiMode, counts, sources, topIds, latestReports, featuredGdv, warnings] = await Promise.all([
+  const [brand, piiMode, counts, sources, topIds, recentIds, latestReports, featuredGdv, warnings] = await Promise.all([
     getBrandConfig(env.DB),
     getDisplayPiiMode(env.DB),
     env.DB.prepare(
@@ -137,11 +142,36 @@ async function handlePublicBootstrap(env: ScamerEnv): Promise<Response> {
       `SELECT id, id_type, bank_bin, bank_short_name, display_value, masked_value,
               risk_status, risk_score, report_count, source_count, sources_json, total_loss_vnd, last_reported_at
        FROM scamer_identifiers
-       WHERE risk_status != 'CLEARED' AND report_count > 0
+       WHERE risk_status != 'CLEARED' AND report_count > 0 AND id_type != 'NAME_ALIAS'
        ORDER BY report_count DESC, source_count DESC, risk_score DESC, datetime(last_reported_at) DESC
        LIMIT 10`
     ).all<any>(),
-    listPublicReports(env.DB, { limit: 8, page: 1 }),
+    env.DB.prepare(
+      `SELECT i.id, i.id_type, i.bank_bin, i.bank_short_name, i.display_value, i.masked_value,
+              i.risk_status, i.risk_score, i.report_count, i.source_count, i.sources_json,
+              i.total_loss_vnd, i.last_reported_at, i.updated_at,
+              (
+                SELECT r.slug
+                FROM scamer_report_identifiers ri
+                INNER JOIN scamer_reports r ON r.id = ri.report_id
+                WHERE ri.identifier_id = i.id AND r.status = 'APPROVED'
+                ORDER BY datetime(r.reported_at) DESC, datetime(r.updated_at) DESC, r.rowid DESC
+                LIMIT 1
+              ) AS latest_report_slug,
+              (
+                SELECT r.source_url
+                FROM scamer_report_identifiers ri
+                INNER JOIN scamer_reports r ON r.id = ri.report_id
+                WHERE ri.identifier_id = i.id AND r.status = 'APPROVED' AND r.source_url IS NOT NULL
+                ORDER BY datetime(r.reported_at) DESC, datetime(r.updated_at) DESC, r.rowid DESC
+                LIMIT 1
+              ) AS latest_source_url
+       FROM scamer_identifiers i
+       WHERE i.risk_status != 'CLEARED' AND i.report_count > 0 AND i.id_type != 'NAME_ALIAS'
+       ORDER BY datetime(i.last_reported_at) DESC, datetime(i.updated_at) DESC, i.rowid DESC
+       LIMIT 12`
+    ).all<any>(),
+    listPublicReports(env.DB, { limit: 12, page: 1 }),
     listPublicTrustedAdmins(env.DB, { limit: 6, page: 1 }),
     listPublicWarnings(env.DB, { limit: 6 }),
   ]);
@@ -163,6 +193,12 @@ async function handlePublicBootstrap(env: ScamerEnv): Promise<Response> {
       },
       sources: sources.results || [],
       top_scammers: (topIds.results || []).map((row: any) => formatIdentifierForPublic(row, piiMode, false)),
+      recent_identifiers: (recentIds.results || []).map((row: any) => ({
+        ...formatIdentifierForPublic(row, piiMode, false),
+        latest_report_slug: row.latest_report_slug || null,
+        latest_source_url: row.latest_source_url || null,
+        updated_at: row.updated_at || row.last_reported_at,
+      })),
       latest_reports: latestReports.items,
       featured_gdv: featuredGdv.items,
       warnings,
@@ -433,7 +469,38 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
       return jsonResp({ ok: true, ...res }, 201);
     }
 
-    // 8. Partner / Public Scoped API v1 (`Authorization: Bearer scm_live_...`)
+    // 8. Public OpenAPI 3.1 Spec & External AI Agent Operations Guide (CORS-open, zero auth required to discover schema)
+    if ((pathname === '/api/openapi.json' || pathname === '/api/v1/openapi.json') && (method === 'GET' || method === 'OPTIONS')) {
+      if (method === 'OPTIONS') {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'GET, OPTIONS',
+            'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+          },
+        });
+      }
+      return jsonResp(buildScamerOpenApiSpec(url.origin), 200, {
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'public, max-age=300',
+      });
+    }
+
+    if ((pathname === '/api/ai-prompt.txt' || pathname === '/api/v1/ai-prompt.txt') && method === 'GET') {
+      const lang = url.searchParams.get('lang') === 'en' ? 'en' : 'vi';
+      return new Response(buildAiAgentSystemPrompt(url.origin, lang), {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'public, max-age=300',
+          'X-Build-Id': getBuildId(),
+        },
+      });
+    }
+
+    // 8b. Partner / Public Scoped API v1 (`Authorization: Bearer scm_live_...`)
     if (pathname.startsWith('/api/v1/')) {
       const authHeader = String(request.headers.get('authorization') || '');
       const token = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
@@ -712,9 +779,10 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
       return jsonResp({ ok: true, sessions_revoked: true });
     }
 
-    // --- Admin Dashboard ---
+    // --- Admin Dashboard (accessible with ADMIN_MODERATION or ADMIN_SYNC) ---
     if (pathname === '/api/admin/dashboard' && method === 'GET') {
-      const gate = await requireAdmin(request, env, 'ADMIN_MODERATION');
+      const gateMod = await requireAdmin(request, env, 'ADMIN_MODERATION');
+      const gate = gateMod.ok ? gateMod : await requireAdmin(request, env, 'ADMIN_SYNC');
       if (!gate.ok) return gate.response;
 
       const [kpi, bySource, dailyStats, sources, recentRuns] = await Promise.all([
@@ -1201,6 +1269,8 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
         actorName: gate.auth.actorName || 'Admin',
         dryRun: Boolean(body?.dryRun),
         mode: syncAction === 'BACKFILL' ? 'BACKFILL' : 'NORMAL',
+        cursorOverride: body?.cursor !== undefined ? String(body.cursor) : undefined,
+        maxItemsOverride: body?.maxItems !== undefined ? Number(body.maxItems) : undefined,
       });
       await writeAuditLog(env.DB, {
         actorId: gate.auth.actorId,
@@ -1370,6 +1440,10 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
       return jsonResp({
         ok: true,
         all_scopes: ALL_SCAMER_API_SCOPES,
+        scope_matrix: SCAMER_SCOPE_ENDPOINT_MATRIX,
+        openapi_url: `${url.origin}/api/v1/openapi.json`,
+        ai_prompt_vi: buildAiAgentSystemPrompt(url.origin, 'vi'),
+        ai_prompt_en: buildAiAgentSystemPrompt(url.origin, 'en'),
         items: (rows.results || []).map((r) => ({
           ...r,
           scopes: (() => {
@@ -1392,7 +1466,7 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
       const created = await createScamerApiKey(env.DB, {
         name: body.name,
         scopes: body.scopes,
-        rateLimitPerMin: body.rateLimitPerMin,
+        rateLimitPerMin: body.rateLimitPerMin ?? body.rate_limit_per_min,
         actorId: gate.auth.actorId,
         actorName: gate.auth.actorName || 'Admin',
       });
@@ -1406,13 +1480,18 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
       const body = await readJsonBody(request);
       const cur = await env.DB.prepare('SELECT * FROM scamer_api_keys WHERE id = ?').bind(id).first<any>();
       if (!cur) return jsonResp({ ok: false, error: 'API_KEY_NOT_FOUND' }, 404);
+      const nextName =
+        body?.name !== undefined && String(body.name).trim()
+          ? String(body.name).trim().slice(0, 80)
+          : cur.name;
       const nextScopes = body?.scopes !== undefined ? sanitizeScopes(body.scopes) : JSON.parse(cur.scopes_json || '[]');
       const nextActive = body?.is_active !== undefined ? (body.is_active ? 1 : 0) : cur.is_active;
-      const nextRate = body?.rate_limit_per_min !== undefined ? Math.max(10, Math.min(1200, Number(body.rate_limit_per_min))) : cur.rate_limit_per_min;
+      const rawRate = body?.rate_limit_per_min ?? body?.rateLimitPerMin;
+      const nextRate = rawRate !== undefined ? Math.max(10, Math.min(1200, Number(rawRate))) : cur.rate_limit_per_min;
       await env.DB.prepare(
-        `UPDATE scamer_api_keys SET scopes_json = ?, is_active = ?, rate_limit_per_min = ?, updated_at = datetime('now') WHERE id = ?`
+        `UPDATE scamer_api_keys SET name = ?, scopes_json = ?, is_active = ?, rate_limit_per_min = ?, updated_at = datetime('now') WHERE id = ?`
       )
-        .bind(JSON.stringify(nextScopes), nextActive, nextRate, id)
+        .bind(nextName, JSON.stringify(nextScopes), nextActive, nextRate, id)
         .run();
       await writeAuditLog(env.DB, {
         actorId: gate.auth.actorId,
@@ -1420,10 +1499,10 @@ export async function handleApiRequest(request: Request, env: ScamerEnv): Promis
         action: 'API_KEY_UPDATED',
         entityType: 'api_key',
         entityId: id,
-        details: { scopes: nextScopes, is_active: Boolean(nextActive), rate_limit_per_min: nextRate },
+        details: { name: nextName, scopes: nextScopes, is_active: Boolean(nextActive), rate_limit_per_min: nextRate },
         clientIp,
       });
-      return jsonResp({ ok: true });
+      return jsonResp({ ok: true, id, name: nextName, scopes: nextScopes, rate_limit_per_min: nextRate, is_active: Boolean(nextActive) });
     }
 
     if (pathname.startsWith('/api/admin/api-keys/') && method === 'DELETE') {

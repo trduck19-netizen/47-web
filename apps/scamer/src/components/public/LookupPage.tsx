@@ -262,7 +262,7 @@ export const LookupPage: React.FC<LookupPageProps> = ({
                       {t(`categories.${rep.category}`)}
                     </span>
                     <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                      {getSourceDisplayName(rep.source_key, sources, language, t)}
+                      {t('home.sourceCitationPrefix')} {getSourceDisplayName(rep.source_key, sources, language, t)}
                     </span>
                   </div>
                   <span className="text-slate-400">{rep.reported_at}</span>
@@ -274,9 +274,16 @@ export const LookupPage: React.FC<LookupPageProps> = ({
                     {formatMoney(rep.amount_vnd)}
                   </span>
                   {rep.source_url && (
-                    <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400">
-                      {t('reports.viewOriginalSource')} <ExternalLink className="h-3 w-3" />
-                    </span>
+                    <a
+                      href={rep.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                    >
+                      <span>{t('reports.viewOriginalSource')}</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
                   )}
                 </div>
               </article>

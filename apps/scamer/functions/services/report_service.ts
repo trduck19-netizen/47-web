@@ -870,6 +870,11 @@ export async function batchImportReports(
     if (r.tiktok) identifiers.push({ idType: 'TIKTOK', value: r.tiktok });
     if (r.crypto) identifiers.push({ idType: 'CRYPTO', value: r.crypto });
     if (r.email) identifiers.push({ idType: 'EMAIL', value: r.email });
+    if (Array.isArray((r as any).identifiers)) {
+      for (const extra of (r as any).identifiers) {
+        if (extra?.value) identifiers.push(extra);
+      }
+    }
 
     if (identifiers.length === 0) {
       skipped++;
@@ -912,7 +917,7 @@ export async function batchImportReports(
         incidentDate: r.incidentDate || null,
         description: fallbackDesc,
         status: rowStatus,
-        sourceVerification: rowStatus === 'APPROVED' ? 'ADMIN_VERIFIED' : 'SOURCE_UNVERIFIED',
+        sourceVerification: (r as any).sourceVerification || (rowStatus === 'APPROVED' ? 'SOURCE_VERIFIED' : 'SOURCE_UNVERIFIED'),
         identifiers,
       });
       if (res.action === 'INSERTED') inserted++;
