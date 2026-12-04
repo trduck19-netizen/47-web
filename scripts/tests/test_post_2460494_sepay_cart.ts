@@ -917,9 +917,10 @@ async function runSuite() {
     const syncSrc = fs.readFileSync(path.resolve(process.cwd(), 'functions/api/sync.ts'), 'utf8');
     const d1SvcSrc = fs.readFileSync(path.resolve(process.cwd(), 'functions/services/d1_service.ts'), 'utf8');
     check(
-      'GET /api/sync does NOT resurrect deleted storeProducts from savedStoreProductsRaw & d1_service does NOT seed sp_test_1',
+      'GET /api/sync does NOT resurrect deleted storeProducts from savedStoreProductsRaw & filters explicit sp_test_1 without title regex',
       !syncSrc.includes('rawStoreProducts.push(sp)') &&
-        syncSrc.includes('STALE_TEST_STORE_PRODUCT_RE') &&
+        syncSrc.includes("p.id !== 'sp_test_1'") &&
+        !syncSrc.includes('STALE_TEST_STORE_PRODUCT_RE') &&
         !d1SvcSrc.includes("VALUES ('sp_test_1'")
     );
   }

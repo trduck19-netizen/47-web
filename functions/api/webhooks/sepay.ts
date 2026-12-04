@@ -4,9 +4,7 @@ import {
   completeQrOrderD1,
   recordSepayExceptionD1,
   checkAndExpireOrdersD1,
-  ensureMarketplaceSchema,
   checkAndExpireSellerOrdersD1,
-  logAdminAudit,
 } from '../../services/d1_service';
 import {
   decryptCode,
@@ -130,8 +128,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       sanitizeConfiguredSepayKey(env.SEPAY_API_KEY);
     let configuredPrefix = 'UM';
     let autoCreditRatio = 1;
-    let configuredAccountNumber = '';
-    let configuredBankName = '';
     try {
       const [sepaySetting, privSetting] = await Promise.all([
         env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_v4' LIMIT 1").first<any>().catch(() => null),
@@ -152,12 +148,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
         if (parsed?.paymentPrefix && typeof parsed.paymentPrefix === 'string') {
           configuredPrefix = parsed.paymentPrefix.trim().toUpperCase() || 'UM';
-        }
-        if (parsed?.accountNumber && typeof parsed.accountNumber === 'string') {
-          configuredAccountNumber = parsed.accountNumber.trim();
-        }
-        if (parsed?.bankName && typeof parsed.bankName === 'string') {
-          configuredBankName = parsed.bankName.trim();
         }
         if (parsed?.autoCreditCoreRatio && Number(parsed.autoCreditCoreRatio) > 0) {
           autoCreditRatio = Number(parsed.autoCreditCoreRatio);
