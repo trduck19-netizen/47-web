@@ -4283,8 +4283,10 @@ async function renderSeoHtml(
     gScope.__wcg_base_html_build = buildTag;
   }
 
-  // Always update static shell brand tags & inject Zero-FOUC window.__WCG_BRAND__
+  // Always update static shell <html lang>, brand tags & inject Zero-FOUC window.__WCG_BRAND__ (C-B2)
+  const isEnglishPath = pathname === '/en' || pathname.startsWith('/en/');
   html = html
+    .replace(/<html\b([^>]*?)\blang="[^"]*"/i, `<html$1lang="${isEnglishPath ? 'en' : 'vi'}"`)
     .replace(/<meta\s+name="apple-mobile-web-app-title"\s+content=".*?"\s*\/?>/i, `<meta name="apple-mobile-web-app-title" content="${shortName}" />`)
     .replace(/<meta\s+property="og:site_name"\s+content=".*?"\s*\/?>/i, `<meta property="og:site_name" content="${brandName}" />`)
     .replace(/alt="Pine Universal Mall Logo"/gi, `alt="${brandName} Logo"`);

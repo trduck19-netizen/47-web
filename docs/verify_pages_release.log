@@ -1,0 +1,6 @@
+{"url":"https://universal-mall-shop.pages.dev/","http":200,"build":"1785d1a","expected":"1785d1a","htmlLang":"vi","expectedLang":"vi","ok":true}
+{"url":"https://universal-mall-shop.pages.dev/en/","http":200,"build":"1785d1a","expected":"1785d1a","htmlLang":"vi","expectedLang":"en","ok":false}
+{"url":"https://admin-universal-mall.pages.dev/","http":302,"build":"1785d1a","expected":"1785d1a","htmlLang":null,"expectedLang":null,"ok":true}
+{"url":"https://universal-mall-shop.pages.dev/api/health","http":200,"d1_ok":true,"ok":true}
+{"url":"https://admin-universal-mall.pages.dev/api/health","http":200,"d1_ok":true,"ok":true}
+PRODUCTION_VERIFY_EXIT=1
