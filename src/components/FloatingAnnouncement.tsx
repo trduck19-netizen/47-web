@@ -182,6 +182,16 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
     return () => clearTimeout(dismissTimer);
   }, [isVisible, config.autoDismissSeconds]);
 
+  // Allow Escape key to dismiss non-blocking announcement card cleanly (must stay above early return!)
+  useEffect(() => {
+    if (!isVisible) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleDismiss();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isVisible]);
+
   const handleDismiss = () => {
     setIsVisible(false);
     setIsDismissed(true);
@@ -414,16 +424,6 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
       </div>
     );
   };
-
-  // Allow Escape key to dismiss non-blocking announcement card cleanly
-  useEffect(() => {
-    if (!isVisible) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleDismiss();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isVisible]);
 
   // Content-first noise reduction (B1): never render a blocking full-screen modal overlay on page load
   // that covers the header Search bar or catalog. Even when admin selects 'center_modal', render as a
