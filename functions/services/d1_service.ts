@@ -6723,6 +6723,8 @@ export async function syncMembersToD1(db: D1Database, members: any[]): Promise<v
       const status = m.status === 'BANNED' ? 'BANNED' : 'ACTIVE';
       const displayName = m.displayName || m.username || m.id;
       const fullName = m.fullName || m.full_name || displayName;
+      // Snapshot synchronization must never overwrite stored credentials or
+      // bring back a session revoked by an authentication endpoint.
       stmts.push(
         db.prepare(`
           INSERT INTO members (id, username, display_name, full_name, email, phone, role, balance, total_spent, status, salt, password_hash, session_token, last_login, created_at)
@@ -6745,9 +6747,6 @@ export async function syncMembersToD1(db: D1Database, members: any[]): Promise<v
               ELSE excluded.total_spent 
             END,
             status = excluded.status,
-            salt = CASE WHEN excluded.salt != '' AND excluded.password_hash != '' THEN excluded.salt ELSE members.salt END,
-            password_hash = CASE WHEN excluded.password_hash != '' THEN excluded.password_hash ELSE members.password_hash END,
-            session_token = COALESCE(excluded.session_token, members.session_token),
             last_login = COALESCE(excluded.last_login, members.last_login)
         `).bind(
           m.id,

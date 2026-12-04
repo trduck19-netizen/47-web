@@ -165,6 +165,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const [suspendFraudBan, setSuspendFraudBan] = useState<boolean>(true);
   const [suspendReason, setSuspendReason] = useState<string>('');
   const [submittingSuspend, setSubmittingSuspend] = useState<boolean>(false);
+  const [restoreStatus, setRestoreStatus] = useState<'' | 'ACTIVE' | 'TRIAL'>('');
+  const savedRestoreStatus = pendingSuspendTarget?.seller?.suspended_from_status;
+  const needsRestoreStatus = Boolean(pendingSuspendTarget && !pendingSuspendTarget.isSuspending
+    && savedRestoreStatus !== 'ACTIVE' && savedRestoreStatus !== 'TRIAL');
 
   const isoToDatetimeLocal = (isoStr: string): string => {
     if (!isoStr) return '';
@@ -584,11 +588,12 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     const isSuspending = statusVal !== 'SUSPENDED';
     setSuspendFraudBan(isSuspending ? true : false);
     setSuspendReason('');
+    setRestoreStatus('');
     setPendingSuspendTarget({ seller: sellerObj, isSuspending });
   };
 
   const executeSuspendOrUnsuspend = async () => {
-    if (!pendingSuspendTarget || submittingSuspend) return;
+    if (!pendingSuspendTarget || submittingSuspend || (needsRestoreStatus && !restoreStatus)) return;
     const { seller, isSuspending } = pendingSuspendTarget;
     setSubmittingSuspend(true);
     try {
@@ -597,7 +602,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         : `/api/admin/sellers/${seller.id}/unsuspend`;
       const payload = isSuspending
         ? { fraud_ban: suspendFraudBan, reason: suspendReason.trim() || undefined }
-        : { clear_fraud_ban: true, reason: suspendReason.trim() || undefined };
+        : { clear_fraud_ban: true, ...(needsRestoreStatus ? { target_status: restoreStatus } : {}) };
 
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -606,11 +611,18 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.success) {
-        showToast(isEn ? 'Success' : 'Thành công', data.message, 'success');
+        showToast(isEn ? 'Success' : 'Thành công',
+          isSuspending ? data.message : t('sellerSuspension.restored', { status: data.status }), 'success');
         setPendingSuspendTarget(null);
         await fetchSellers();
       } else {
-        showToast(isEn ? 'Error' : 'Lỗi', data?.error || (isEn ? 'Action failed' : 'Thao tác thất bại'), 'error');
+        const statusChanged = !isSuspending && ['SELLER_NOT_SUSPENDED', 'SELLER_STATUS_CHANGED', 'SELLER_RESTORE_STATUS_REQUIRED'].includes(data?.code);
+        showToast(isEn ? 'Error' : 'Lỗi',
+          statusChanged ? t('sellerSuspension.statusChanged') : data?.error || (isEn ? 'Action failed' : 'Thao tác thất bại'), 'error');
+        if (statusChanged) {
+          setPendingSuspendTarget(null);
+          await fetchSellers();
+        }
       }
     } catch {
       showToast(isEn ? 'Error' : 'Lỗi', isEn ? 'Cannot connect to server' : 'Không thể kết nối đến máy chủ', 'error');
@@ -3406,10 +3418,27 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                 </div>
               </div>
             ) : (
-              <div className="text-xs text-muted-foreground bg-emerald-500/10 border border-emerald-500/25 rounded-xl p-3">
-                {isEn
-                  ? 'Unsuspending restores the shop to TRIAL, clears fraud_ban = 0, and automatically recalculates scam risk across all cross-linked shops.'
-                  : 'Mở khóa sẽ khôi phục gian hàng về TRIAL, gỡ lệnh cấm fraud_ban = 0, và tự động tính lại điểm rủi ro cho toàn bộ shop liên kết chéo.'}
+              <div className="space-y-2 text-xs text-muted-foreground bg-emerald-500/10 border border-emerald-500/25 rounded-xl p-3">
+                <p>{needsRestoreStatus
+                  ? t('sellerSuspension.unknownPriorStatus')
+                  : t('sellerSuspension.restoreStatus', { status: savedRestoreStatus })}</p>
+                {needsRestoreStatus && (
+                  <label className="block space-y-1">
+                    <span>{t('sellerSuspension.statusLabel')}</span>
+                    <select
+                      className="w-full rounded-lg border border-border bg-background p-2 text-foreground"
+                      value={restoreStatus}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setRestoreStatus(value === 'ACTIVE' || value === 'TRIAL' ? value : '');
+                      }}
+                    >
+                      <option value="">{t('sellerSuspension.selectStatus')}</option>
+                      <option value="ACTIVE">ACTIVE</option>
+                      <option value="TRIAL">TRIAL</option>
+                    </select>
+                  </label>
+                )}
               </div>
             )}
 
@@ -3424,7 +3453,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               </button>
               <button
                 type="button"
-                disabled={submittingSuspend}
+                disabled={submittingSuspend || (needsRestoreStatus && !restoreStatus)}
                 onClick={() => void executeSuspendOrUnsuspend()}
                 className={`px-4 py-2 rounded-xl text-xs font-bold text-white inline-flex items-center gap-1.5 disabled:opacity-50 ${
                   pendingSuspendTarget.isSuspending

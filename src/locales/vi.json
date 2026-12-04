@@ -3365,6 +3365,8 @@
     "publishProductBtn": "Đăng Bán Sản Phẩm Ngay",
     "saveSuccess": "Đã lưu thông tin sản phẩm thành công!",
     "saveFailed": "Không thể lưu sản phẩm. Vui lòng kiểm tra lại thông tin.",
+    "scamScreeningUnavailable": "Chưa thể kiểm tra rủi ro trong nội dung sản phẩm. Vui lòng thử lại sau.",
+    "scamScreeningRejected": "Sản phẩm không được đăng vì số điện thoại hoặc tài khoản ngân hàng trong nội dung trùng danh sách cảnh báo lừa đảo.",
     "orderStatusShipping": "Đang Vận Chuyển (SHIPPING)",
     "orderStatusShippingShort": "Đang Giao",
     "buyerNotePrefix": "Ghi chú khách",
@@ -4152,11 +4154,22 @@
     "colSummary": "Tóm Tắt Lý Do AI",
     "colTime": "Thời Gian"
   },
+  "sellerSuspension": {
+    "restored": "Đã khôi phục gian hàng về {status}.",
+    "statusChanged": "Trạng thái gian hàng đã thay đổi. Hãy mở lại hộp thoại để kiểm tra trạng thái mới nhất.",
+    "unknownPriorStatus": "Không có bản ghi trạng thái trước khi khóa. Hãy xác minh và chọn trạng thái đó trước khi mở khóa. Thao tác này sẽ gỡ lệnh cấm do gian lận và tính lại rủi ro cho các gian hàng liên kết.",
+    "restoreStatus": "Thao tác này sẽ khôi phục gian hàng về {status}, gỡ lệnh cấm do gian lận và tính lại rủi ro cho các gian hàng liên kết.",
+    "statusLabel": "Trạng thái đã xác minh để khôi phục",
+    "selectStatus": "Chọn trạng thái trước khi khóa"
+  },
   "scamRisk": {
     "menuLabel": "Cảnh Báo Lừa Đảo",
     "title": "Hệ Thống Cảnh Báo Lừa Đảo & Chấm Điểm Rủi Ro",
     "subtitle": "Chuẩn hóa & băm SHA-256 định danh thanh toán, quản lý dữ liệu CSV cộng đồng, rà soát gian hàng và lịch sử liên kết STK.",
     "pepperConfigured": "PEPPER_SALT: Đã kích hoạt",
+    "pepperDiagnosticsTitle": "Dấu vân tay cấu hình triển khai",
+    "pepperDiagnosticsHint": "Tên miền hiện tại: {host}. Đăng nhập quản trị trên bản triển khai web khách và web quản trị để đối chiếu các dấu vân tay.",
+    "pepperFingerprintUnavailable": "Không khả dụng",
     "pepperMissing": "PEPPER_SALT: Chưa cấu hình",
     "bankAliasesBadge": "Ngân hàng NAPAS: {count} alias",
     "refreshBtn": "Làm mới",
@@ -4312,9 +4325,9 @@
   "shopRisk": {
     "defaultShopLabel": "Gian hàng này",
     "cautionTitle": "Lưu ý an toàn với {shop}",
-    "cautionDesc": "Hệ thống ghi nhận {count} tín hiệu cần lưu ý. Khuyến nghị trao đổi và thanh toán 100% qua sàn để được bảo vệ Escrow.",
+    "cautionDesc": "Gian hàng này có {count} báo cáo lừa đảo trên các nguồn chống lừa đảo. Hãy kiểm tra kỹ thông tin trước khi thanh toán.",
     "highTitle": "Cảnh báo rủi ro cao — {shop}",
-    "highDesc": "Phát hiện {count} tín hiệu cảnh báo rủi ro cao. Không chuyển tiền hay giao dịch ngoài sàn; vui lòng kiểm tra kỹ trước khi đặt đơn.",
+    "highDesc": "Cảnh báo rủi ro cao: Gian hàng này trùng khớp nhiều báo cáo lừa đảo. Chỉ tiếp tục thanh toán khi bạn đã kiểm tra kỹ và chắc chắn về giao dịch.",
     "highAckLabel": "Tôi đã hiểu rủi ro",
     "riskCheckFailed": "Chưa kiểm tra được mức độ an toàn của gian hàng. Hãy thử lại để tiếp tục.",
     "retryRiskCheck": "Thử lại",

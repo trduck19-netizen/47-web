@@ -42,6 +42,8 @@ import {
   syncSellerPaymentIdentifiersAndAssess,
 } from '../../functions/services/scam_risk_service';
 import { hasScope } from '../../functions/services/mission_service';
+import { onRequestPost as suspendSeller } from '../../functions/api/admin/sellers/[id]/suspend';
+import { onRequestPost as unsuspendSeller } from '../../functions/api/admin/sellers/[id]/unsuspend';
 
 function createSqliteD1Adapter(): { db: D1Database; raw: DatabaseSync } {
   const sqlite = new DatabaseSync(':memory:');
@@ -58,6 +60,8 @@ function createSqliteD1Adapter(): { db: D1Database; raw: DatabaseSync } {
       id TEXT PRIMARY KEY,
       executed_at TEXT DEFAULT (datetime('now'))
     );
+    -- Production-only historical repair is unrelated to this synthetic test.
+    INSERT INTO schema_migrations (id) VALUES ('heal_and_restore_wallets_v6');
     CREATE TABLE IF NOT EXISTS _d1_migrations (
       name TEXT PRIMARY KEY,
       applied_at TEXT NOT NULL
@@ -116,9 +120,11 @@ function createSqliteD1Adapter(): { db: D1Database; raw: DatabaseSync } {
   const mig0069 = fs.readFileSync(path.resolve(process.cwd(), 'functions/migrations/0069_scam_risk_v1.sql'), 'utf8');
   const mig0070 = fs.readFileSync(path.resolve(process.cwd(), 'functions/migrations/0070_scam_risk_dot2_prep.sql'), 'utf8');
   const mig0071 = fs.readFileSync(path.resolve(process.cwd(), 'functions/migrations/0071_scam_risk_dot2_appeals_and_sync.sql'), 'utf8');
+  const mig0072 = fs.readFileSync(path.resolve(process.cwd(), 'functions/migrations/0072_seller_suspension_prior_status.sql'), 'utf8');
   sqlite.exec(mig0069);
   sqlite.exec(mig0070);
   sqlite.exec(mig0071);
+  sqlite.exec(mig0072);
 
   const buildBound = (sql: string, args: any[]) => ({
     async first<T = any>(): Promise<T | null> {
@@ -469,6 +475,62 @@ async function runTests() {
     const viJson = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/locales/vi.json'), 'utf8'));
     const enJson = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/locales/en.json'), 'utf8'));
     assert.deepEqual(Object.keys(viJson.scamRisk || {}).sort(), Object.keys(enJson.scamRisk || {}).sort());
+    assert.ok(Object.keys(viJson.sellerSuspension).length > 0);
+    assert.deepEqual(Object.keys(viJson.sellerSuspension).sort(), Object.keys(enJson.sellerSuspension).sort());
+  });
+
+  await check('8. Moderation handlers restore ACTIVE/TRIAL and require explicit selection for unknown prior status', async () => {
+    const localAdminCredential = crypto.randomUUID();
+    const call = async (handler: typeof suspendSeller, sellerId: string, body: unknown) => {
+      const response = await handler({
+        env: { DB: db, ADMIN_API_KEY: localAdminCredential },
+        params: { id: sellerId },
+        request: new Request('https://moderation.example.test/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin-Key': localAdminCredential },
+          body: JSON.stringify(body),
+        }),
+      } as Parameters<typeof suspendSeller>[0]);
+      return { status: response.status, body: await response.json() as Record<string, unknown> };
+    };
+    const insertShop = raw.prepare(
+      'INSERT INTO sellers (id, owner_member_id, name, slug, status, fraud_banned) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    const getShop = (id: string) => raw
+      .prepare('SELECT status, suspended_from_status, fraud_banned FROM sellers WHERE id = ?').get(id);
+    for (const startingStatus of ['ACTIVE', 'TRIAL'] as const) {
+      const sellerId = `sample_moderation_${startingStatus.toLowerCase()}`;
+      insertShop.run(sellerId, sellerId, sellerId, sellerId, startingStatus, 0);
+      for (let repeated = 0; repeated < 2; repeated += 1) {
+        const suspended = await call(suspendSeller, sellerId, { fraud_ban: false });
+        assert.equal(suspended.status, 200, JSON.stringify(suspended.body));
+        assert.deepEqual({ ...getShop(sellerId) }, {
+          status: 'SUSPENDED', suspended_from_status: startingStatus, fraud_banned: 0,
+        });
+      }
+      const restored = await call(unsuspendSeller, sellerId, {
+        target_status: startingStatus === 'ACTIVE' ? 'TRIAL' : 'ACTIVE',
+      });
+      assert.equal(restored.status, 200, JSON.stringify(restored.body));
+      assert.equal(restored.body.status, startingStatus, 'Recorded status takes precedence over default or request');
+      assert.deepEqual({ ...getShop(sellerId) }, { status: startingStatus, suspended_from_status: null, fraud_banned: 0 });
+      assert.equal((await call(unsuspendSeller, sellerId, {})).status, 409, 'A repeat must not re-open moderation');
+    }
+    const legacyId = 'sample_moderation_legacy';
+    insertShop.run(legacyId, legacyId, legacyId, legacyId, 'SUSPENDED', 1);
+    const undecided = await call(unsuspendSeller, legacyId, {});
+    assert.equal(undecided.status, 409, JSON.stringify(undecided.body));
+    assert.equal(undecided.body.code, 'SELLER_RESTORE_STATUS_REQUIRED');
+    assert.deepEqual({ ...getShop(legacyId) }, { status: 'SUSPENDED', suspended_from_status: null, fraud_banned: 1 });
+    const elected = await call(unsuspendSeller, legacyId, { target_status: 'TRIAL', clear_fraud_ban: true });
+    assert.equal(elected.status, 200, JSON.stringify(elected.body));
+    assert.deepEqual({ ...getShop(legacyId) }, { status: 'TRIAL', suspended_from_status: null, fraud_banned: 0 });
+
+    const alternateId = 'sample_moderation_alternate';
+    insertShop.run(alternateId, alternateId, alternateId, alternateId, 'ACTIVE', 0);
+    assert.equal((await call(suspendSeller, alternateId, { fraud_ban: false })).status, 200);
+    raw.prepare("UPDATE sellers SET status = 'PENDING' WHERE id = ?").run(alternateId);
+    assert.deepEqual({ ...getShop(alternateId) }, { status: 'PENDING', suspended_from_status: null, fraud_banned: 0 });
   });
 
   console.log(`\n🎉 ALL ${passed}/${passed} SCAM RISK DOT 1 (v1.4 AUDIT FIXES) CHECKS PASSED!`);

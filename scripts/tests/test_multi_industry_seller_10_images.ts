@@ -6,6 +6,7 @@ import {
   MAX_PRODUCT_IMAGES,
 } from '../../src/config/sellerIndustries';
 import { ensureSchemaUpgrades, ensureMarketplaceSchema } from '../../functions/services/d1_service';
+import { hashNormalizedIdentifier } from '../../functions/services/scam_risk_service';
 import { onRequestPost as uploadSellerMedia } from '../../functions/api/seller/media/upload';
 import { onRequestGet as getProductMedia } from '../../functions/api/product-media/[file]';
 import {
@@ -14,6 +15,7 @@ import {
 } from '../../functions/api/seller/products/index';
 import {
   onRequestPatch as patchSellerProduct,
+  onRequestPut as updateSellerProduct,
 } from '../../functions/api/seller/products/[id]';
 import {
   onRequestPost as createSellerVoucher,
@@ -36,6 +38,7 @@ const results: CheckResult[] = [];
 function check(name: string, actual: unknown, expected: unknown) {
   const pass = JSON.stringify(actual) === JSON.stringify(expected);
   results.push({ name, pass, actual, expected });
+  console.log(`${pass ? 'PASS' : 'FAIL'} ${name}`);
 }
 
 async function mintEdgeSessionToken(userId: string, jwtSecret: string): Promise<string> {
@@ -637,6 +640,103 @@ async function main() {
       JSON.stringify([...viAll].sort()) === JSON.stringify([...enAll].sort()) &&
       Boolean(viDict.sellerProductEditor?.createTitle) &&
       Boolean(enDict.sellerVouchers?.vouchersTitle),
+    true
+  );
+
+  // Synthetic D1 fixtures only: production-like seller POST/PUT moderation and fail-safe status.
+  const testPepper = 'fixture_only_scam_risk_hashing_domain_32';
+  const screeningEnv = { ...env, PEPPER_SALT: testPepper };
+  const testPhone = '0550000011';
+  const testAccount = '0770000010';
+  const seedRisk = sqlite.prepare(
+    `INSERT INTO scam_identifier_reports
+      (id, id_hash, id_type, source, report_count, last_reported_at, status)
+      VALUES (?, ?, ?, 'TEST', 1, ?, ?)`
+  );
+  seedRisk.run('risk_fixture_bank', await hashNormalizedIdentifier(`970422:${testAccount}`, testPepper), 'BANK_ACCOUNT', nowIso, 'REPORTED');
+  seedRisk.run('risk_fixture_expired', await hashNormalizedIdentifier(testPhone.slice(1), testPepper), 'PHONE', nowIso, 'EXPIRED');
+
+  const fixtureProduct = {
+    name: 'Synthetic moderation fixture',
+    industry_id: 'fashion',
+    images: uploadedUrls.slice(0, 1),
+    price_core: 150,
+    fulfillment_mode: 'SHIPPING',
+    stock_quantity: 10,
+    weight_grams: 350,
+    warehouse_address: 'Synthetic warehouse fixture',
+  };
+  const makeProductContext = (method: 'POST' | 'PUT', description: string, bindings = screeningEnv, id?: string) => ({
+    request: new Request(`https://example.com/api/seller/products${id ? `/${id}` : ''}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` },
+      body: JSON.stringify(method === 'POST' ? { ...fixtureProduct, description } : { description }),
+    }),
+    env: bindings,
+    params: id ? { id } : {},
+    waitUntil() {},
+  } as any);
+
+  const safeFixtureResp = await createSellerProduct(makeProductContext('POST', `SĐT: ${testPhone}`));
+  const safeFixture = await safeFixtureResp.json() as any;
+  check(
+    'scam_listing_expired_signal_does_not_reject',
+    safeFixtureResp.status === 201 && safeFixture.status === 'APPROVED',
+    true
+  );
+
+  const rejected = await createSellerProduct(makeProductContext(
+    'POST', `SĐT: ${testPhone}\nSố tài khoản MBBank Test: ${testAccount}`
+  ));
+  const rejectedJson = await rejected.json() as any;
+  const storedBlocked = sqlite.prepare('SELECT status FROM seller_products WHERE id = ?').get(rejectedJson.product_id || '');
+  check(
+    'scam_listing_post_persists_rejected_for_reported_bank_account',
+    rejected.status === 201 && rejectedJson.status === 'REJECTED' &&
+      storedBlocked?.status === 'REJECTED' && rejectedJson.ai_rule_flags?.includes('SCAM_IDENTIFIER_MATCH_BANK_ACCOUNT'),
+    true
+  );
+
+  const missingConfiguration = await updateSellerProduct(makeProductContext(
+    'PUT', `Số tài khoản MBBank Test: ${testAccount}`, env, safeFixture.product_id
+  ));
+  const missingJson = await missingConfiguration.json() as any;
+  const storedSafe = sqlite.prepare('SELECT status, description FROM seller_products WHERE id = ?').get(safeFixture.product_id || '');
+  check(
+    'scam_listing_missing_secret_does_not_apply_edit',
+    missingConfiguration.status === 503 && missingJson.code === 'SCAM_SCREENING_UNAVAILABLE' &&
+      storedSafe?.status === 'APPROVED' && storedSafe?.description === `SĐT: ${testPhone}`,
+    true
+  );
+
+  const rejectingEdit = await updateSellerProduct(makeProductContext(
+    'PUT', `Số tài khoản MBBank Test: ${testAccount}`, screeningEnv, safeFixture.product_id
+  ));
+  const rejectingEditJson = await rejectingEdit.json() as any;
+  const storedEdited = sqlite.prepare('SELECT status FROM seller_products WHERE id = ?').get(safeFixture.product_id || '');
+  check(
+    'scam_listing_put_persists_rejected_for_reported_bank_account',
+    rejectingEdit.status === 200 && rejectingEditJson.status === 'REJECTED' &&
+      storedEdited?.status === 'REJECTED' && rejectingEditJson.ai_rule_flags?.includes('SCAM_IDENTIFIER_MATCH_BANK_ACCOUNT'),
+    true
+  );
+
+  const unavailableDb = {
+    ...d1,
+    prepare(sql: string) {
+      if (sql.includes('SELECT DISTINCT id_type FROM scam_identifier_reports')) throw new Error('Synthetic D1 failure');
+      return d1.prepare(sql);
+    },
+  };
+  const countBeforeFailedScreening = sqlite.prepare('SELECT COUNT(*) AS n FROM seller_products').get()?.n;
+  const failedScreening = await createSellerProduct(makeProductContext(
+    'POST', `Số tài khoản MBBank Test: ${testAccount}`, { ...screeningEnv, DB: unavailableDb }
+  ));
+  const failedScreeningJson = await failedScreening.json() as any;
+  check(
+    'scam_listing_lookup_failure_does_not_insert_product',
+    failedScreening.status === 503 && failedScreeningJson.code === 'SCAM_SCREENING_UNAVAILABLE' &&
+      sqlite.prepare('SELECT COUNT(*) AS n FROM seller_products').get()?.n === countBeforeFailedScreening,
     true
   );
 
