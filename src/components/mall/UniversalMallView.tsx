@@ -19,7 +19,7 @@ import { wishlistService } from '../../services/wishlistService';
 import { dataService } from '../../services/dataService';
 import { newsService } from '../../services/newsService';
 import { gameEventService } from '../../services/gameEventService';
-import { formatCore } from '../../utils/textUtils';
+import { formatCore, normalizeVietnamese } from '../../utils/textUtils';
 import { formatCurrency } from '../../utils/formatUtils';
 import { contentTranslationService } from '../../services/contentTranslationService';
 import { homepageSectionsService } from '../../services/homepageSectionsService';
