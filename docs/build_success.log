@@ -1,10 +1,9 @@
-
 > universal-commerce-platform@1.0.0 build
-> node scripts/build.cjs
+> node scripts/build.cjs --require-clean
 
 🛡️ 0. Scanning UI code for hardcoded Vietnamese strings (i18n Guard)...
 🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động chuỗi tiếng Việt ghi cứng...
-   Timestamp: 2026-12-04T13:51:22.044Z — Batch: Dot 20 Trang Chu (24/11/2026)
+   Timestamp: 2026-12-04T14:02:04.744Z — Batch: Dot 20 Trang Chu (24/11/2026)
    [PHẠM VI ĐA NGÔN NGỮ CHUẨN] Đang quét 50 file giao diện cốt lõi (Web Khách & Bảng Quản Trị)...
    [DANH SÁCH FILE QUÉT]: src/App.tsx, src/components/FloatingAnnouncement.tsx, src/components/MarketingNotificationToast.tsx, src/components/mall/UniversalMallView.tsx, src/components/seller/SellerCenterView.tsx, src/admin/AdminApp.tsx, src/admin/components/AdminSidebar.tsx, src/admin/components/AdminTopbar.tsx, src/admin/components/MultiLineAnalyticsChart.tsx, src/admin/components/RecentBalanceChangesWidget.tsx, src/admin/components/ui/DataTable.tsx, src/admin/modules/DashboardModule.tsx, src/admin/modules/OrdersModule.tsx, src/admin/modules/MembersModule.tsx, src/admin/modules/HomepageSectionsModule.tsx, src/components/ProductDetailModal.tsx, src/components/ProductCheckoutModal.tsx, src/components/PackageShareModal.tsx, src/components/ProductReviewsSection.tsx, src/components/AuthModal.tsx, src/admin/modules/SupplierConnectorsModule.tsx, src/admin/modules/InterShopAffiliateModule.tsx, src/admin/modules/SellerSepayGatewayModule.tsx, src/admin/modules/BrandIdentityModule.tsx, src/components/seller/SellerAffiliateManager.tsx, src/components/seller/SellerSepayManager.tsx, src/components/seller/SellerPortalApp.tsx, src/components/seller/SellerPortalSidebar.tsx, src/components/seller/SellerPortalTopbar.tsx, src/components/seller/SellerOnboardingLanding.tsx, src/components/seller/PublicStoreView.tsx, src/components/seller/SellerStorefrontStudio.tsx, src/components/seller/SellerProductGalleryUploader.tsx, src/components/seller/SellerProductEditorModal.tsx, src/components/seller/SellerVouchersManager.tsx, src/components/cart/CartDrawerModal.tsx, src/components/chat/ChatThreadPane.tsx, src/components/chat/ChatSettingsPopover.tsx, src/components/chat/ConversationContextPanel.tsx, src/components/chat/MessagesCenterView.tsx, src/components/chat/QuickChatWidget.tsx, src/components/seller/SellerMessagesTab.tsx, src/components/seller/SellerDailyBillingManager.tsx, src/admin/modules/MessagesModule.tsx, src/admin/modules/AdminDailyBillingSubPanel.tsx, src/admin/modules/ScamRiskModule.tsx, src/admin/modules/AdminMomoGatewayPanel.tsx, src/components/seller/SellerMomoPanel.tsx, src/admin/components/AdminTrustDrawer.tsx, src/components/ShopRiskBanner.tsx
 ✅ [I18N SCANNER PASSED] Đã quét sạch 50 file giao diện.
@@ -159,14 +158,13 @@ computing gzip size...
 [2mdist/[22m[36massets/games-catalog-fallback-DcEoXQue.js      [39m[1m[2m790.41 kB[22m[1m[22m[2m │ gzip: 123.00 kB[22m
 [2mdist/[22m[36massets/seed-news-fallback-CyezkEkv.js          [39m[1m[2m884.33 kB[22m[1m[22m[2m │ gzip: 185.96 kB[22m
 [2mdist/[22m[36massets/CrawlerModule-Dz4kn8nX.js               [39m[1m[2m972.13 kB[22m[1m[22m[2m │ gzip: 180.02 kB[22m
-[32m✓ built in 28.28s[39m
+[32m✓ built in 28.36s[39m
 ⚡ 2. Compiling Cloudflare Pages Edge Worker bundle...
-⚠️ [Build Warning] Git working tree has uncommitted changes! Active HEAD is ce4701a. If this is a release build, commit first before deploying.
-   🏷️ Injected Build ID: ce4701a (2026-12-04T13:51:56.146Z)
+   🏷️ Injected Build ID: 6864afe (2026-12-04T14:02:39.788Z)
 
   dist\_worker.js  8.0mb
 
-Done in 149ms
+Done in 139ms
 📄 3. Ensuring _routes.json in dist/ ...
    _routes.json copied to dist/_routes.json
 🛡️ 4. Running Post-build Chunk & Worker Budget Check (Lean Guard)...
@@ -192,3 +190,4 @@ Done in 149ms
 🎉 [LEAN GUARD PASSED] Toàn bộ ngân sách kích thước hệ thống đạt chuẩn 100%!
 ================================================================================
 ✅ Build completed successfully with active Cloudflare Edge Worker bundle (dist/_worker.js)!
+

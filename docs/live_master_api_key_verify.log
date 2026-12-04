@@ -1,0 +1,41 @@
+{
+  "utc": "2026-12-04T14:07:13.330Z",
+  "checks": {
+    "get_api_keys": {
+      "status": 200,
+      "buildId": "6864afe",
+      "has_admin_generated_key": true,
+      "leaks_raw_key": false,
+      "key_count": 13
+    },
+    "get_db_status": {
+      "status": 200,
+      "connected": true,
+      "totalTables": 118
+    },
+    "get_temporary_token": {
+      "status": 200
+    },
+    "get_audit_counters": {
+      "status": 200
+    },
+    "get_shop_admin_settings": {
+      "status": 200,
+      "buildId": "6864afe"
+    },
+    "live_rotate": {
+      "rotate_status": 200,
+      "new_key_length": 56,
+      "old_key_rejected_status": 403,
+      "new_key_accepted_status": 200,
+      "d1_raw_key_length": 0
+    },
+    "live_revoke_delete": {
+      "status": 200
+    }
+  },
+  "cleanup": {
+    "residual_test_keys": 0,
+    "total_non_empty_raw_keys_in_d1": 0
+  }
+}
