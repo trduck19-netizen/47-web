@@ -25,6 +25,7 @@ import {
 } from '../types/adminTypes';
 import type { GiveawayCampaign, StoreProduct, UtilityProduct, UtilityCategory, StoreCategory, CrawlerSource, ProductCategoriesConfig, ProductCategoryItem } from '../../types/game';
 import { dataService } from '../../services/dataService';
+import { reconcileStoreProductsStock } from '../../utils/inventoryStockReconcile';
 import { getDefaultCategoriesConfig, INDUSTRY_PRESETS } from '../../data/industryPresets';
 import defaultCrawlerSources from '../../data/crawler_sources.json';
 import rawGamesData from '../../data/games188.json';
@@ -1215,7 +1216,7 @@ class AdminDataService {
               hasUpdates = true;
             }
 
-            // 2. Transactions (Smart Merge)
+            // 2. Transactions (Authoritative server replacement when transactionsAuthoritative !== false; keep only _pendingLocalSync drafts)
             if (json.transactions && Array.isArray(json.transactions)) {
               const incomingTx: any[] = json.transactions;
               const mergedMap = new Map<string, WalletTransaction>();
@@ -1240,8 +1241,9 @@ class AdminDataService {
                 }
               });
 
-              (this.walletTransactions || []).forEach((localTx) => {
-                if (localTx && (localTx.id || localTx.referenceId)) {
+              const keepLocalOnly = json.transactionsAuthoritative === false;
+              (this.walletTransactions || []).forEach((localTx: any) => {
+                if (localTx && (localTx.id || localTx.referenceId) && (keepLocalOnly || localTx._pendingLocalSync === true)) {
                   const key = localTx.id || localTx.referenceId;
                   if (!mergedMap.has(key)) {
                     mergedMap.set(key, localTx);
@@ -1256,7 +1258,7 @@ class AdminDataService {
               hasUpdates = true;
             }
 
-            // 3. Orders (Smart Merge)
+            // 3. Orders (B3.1: Authoritative full server list replaces stale localStorage cache; empty [] clears old KPIs)
             if (json.orders && Array.isArray(json.orders)) {
               const incomingOrders: any[] = json.orders;
               const mergedMap = new Map<string, AdminOrderRecord>();
@@ -1268,8 +1270,10 @@ class AdminDataService {
                 }
               });
 
-              (this.orders || []).forEach((localOrder) => {
-                if (localOrder && (localOrder.id || localOrder.orderCode)) {
+              // Only preserve local items if the response is explicitly non-authoritative or item is pending local sync
+              const keepAllLocal = json.ordersAuthoritative === false;
+              (this.orders || []).forEach((localOrder: any) => {
+                if (localOrder && (localOrder.id || localOrder.orderCode) && (keepAllLocal || localOrder._pendingLocalSync === true)) {
                   const key = localOrder.id || localOrder.orderCode;
                   if (!mergedMap.has(key)) {
                     mergedMap.set(key, localOrder);
@@ -1281,6 +1285,8 @@ class AdminDataService {
               this.safeSetItem(this.KEYS.ORDERS, JSON.stringify(this.orders));
               hasUpdates = true;
             }
+            this.lastSyncedAt = new Date().toISOString();
+            this.lastSyncError = null;
 
             // 4. SePay Config & Logs & Security Logs
             if (json.sepay && typeof json.sepay === 'object') {
@@ -1894,82 +1900,228 @@ class AdminDataService {
     return this.currentAdmin;
   }
 
-  // --- MODULE 1: DASHBOARD METRICS ---
-  public getDashboardMetrics(): DashboardMetrics {
-    const totalRevenue = this.orders
-      .filter((o) => o.status === 'COMPLETED')
-      .reduce((sum, o) => sum + o.amount, 0);
+  // --- MODULE 1: DASHBOARD METRICS (Unified B3.1-B3.3 KPI Contract, Asia/Ho_Chi_Minh UTC+7) ---
+  public lastSyncedAt: string | null = null;
+  public lastSyncError: string | null = null;
 
-    const activeGames = this.games.filter((g) => g.status !== 'INACTIVE').length;
+  private toVnDateKey(raw: string | number | Date | null | undefined): string | null {
+    if (raw === null || raw === undefined || raw === '') return null;
+    let ms: number;
+    if (typeof raw === 'number') {
+      ms = raw;
+    } else if (raw instanceof Date) {
+      ms = raw.getTime();
+    } else {
+      const s = String(raw).trim();
+      if (!s) return null;
+      if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/.test(s)) {
+        ms = Date.parse(s.replace(' ', 'T') + 'Z');
+      } else if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+        ms = Date.parse(s + 'T00:00:00+07:00');
+      } else {
+        ms = Date.parse(s);
+      }
+    }
+    if (!Number.isFinite(ms)) return null;
+    const vn = new Date(ms + 7 * 3600 * 1000);
+    return `${vn.getUTCFullYear()}-${String(vn.getUTCMonth() + 1).padStart(2, '0')}-${String(vn.getUTCDate()).padStart(2, '0')}`;
+  }
+
+  private buildVnDateWindowKeys(days: number, nowMs: number = Date.now()): string[] {
+    const safeDays = Math.max(1, Math.min(90, Math.floor(days)));
+    const vnNow = new Date(nowMs + 7 * 3600 * 1000);
+    const baseUtcMidnight = Date.UTC(vnNow.getUTCFullYear(), vnNow.getUTCMonth(), vnNow.getUTCDate());
+    const keys: string[] = [];
+    for (let i = safeDays - 1; i >= 0; i--) {
+      const d = new Date(baseUtcMidnight - i * 86_400_000);
+      keys.push(
+        `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
+      );
+    }
+    return keys;
+  }
+
+  public async fetchDashboardStatsFromServer(
+    days: number = 30
+  ): Promise<{ ok: true; data: any } | { ok: false; error: string }> {
+    if (!this.hasActiveAdminCredentials()) {
+      return { ok: false, error: 'Missing admin credentials' };
+    }
+    try {
+      const headers: Record<string, string> = { ...this.getAuthHeaders() };
+      delete headers['Cache-Control'];
+      const res = await fetch(`/api/admin/dashboard/stats?days=${encodeURIComponent(String(days))}&t=${Date.now()}`, {
+        cache: 'no-store',
+        headers,
+        signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(12000) : undefined,
+      });
+      const json: any = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        const errMsg = json?.error || `HTTP ${res.status}`;
+        this.lastSyncError = errMsg;
+        return { ok: false, error: errMsg };
+      }
+      this.lastSyncedAt = json.timestamp || new Date().toISOString();
+      this.lastSyncError = null;
+      return { ok: true, data: json };
+    } catch (e: any) {
+      const errMsg = e?.message || 'Network error fetching dashboard stats';
+      this.lastSyncError = errMsg;
+      return { ok: false, error: errMsg };
+    }
+  }
+
+  public getDashboardMetrics(): DashboardMetrics {
+    const recognizedStatuses = new Set(['COMPLETED', 'DELIVERED']);
+    const dedupOrders = new Map<string, AdminOrderRecord>();
+    for (const o of this.orders || []) {
+      if (o && (o.id || o.orderCode)) {
+        dedupOrders.set(String(o.id || o.orderCode), o);
+      }
+    }
+
+    const nowMs = Date.now();
+    const last14Keys = this.buildVnDateWindowKeys(14, nowMs);
+    const prev7Keys = new Set(last14Keys.slice(0, 7));
+    const curr7Keys = new Set(last14Keys.slice(7));
+    const todayKey = last14Keys[last14Keys.length - 1];
+
+    let totalRevenue = 0;
+    let revenueCurrent7Days = 0;
+    let revenuePrevious7Days = 0;
+    let completedOrders = 0;
+
+    for (const o of dedupOrders.values()) {
+      const st = String(o.status || '').toUpperCase();
+      if (recognizedStatuses.has(st)) {
+        const amt = Math.max(0, Number(o.amount) || 0);
+        totalRevenue += amt;
+        completedOrders += 1;
+        const dk = this.toVnDateKey(o.createdAt);
+        if (dk) {
+          if (curr7Keys.has(dk)) revenueCurrent7Days += amt;
+          else if (prev7Keys.has(dk)) revenuePrevious7Days += amt;
+        }
+      }
+    }
+
+    const revenueChangePercent =
+      revenuePrevious7Days > 0
+        ? Math.round(((revenueCurrent7Days - revenuePrevious7Days) / revenuePrevious7Days) * 1000) / 10
+        : null;
+
+    let totalDeposits = 0;
+    let depositsToday = 0;
+    for (const tx of this.walletTransactions || []) {
+      if (String(tx.type || '').toUpperCase() === 'DEPOSIT' && String(tx.status || '').toUpperCase() === 'COMPLETED' && (tx.amount || 0) > 0) {
+        totalDeposits += Number(tx.amount) || 0;
+        if (this.toVnDateKey(tx.createdAt) === todayKey) {
+          depositsToday += Number(tx.amount) || 0;
+        }
+      }
+    }
+
+    // B3.2: Count strictly recognized active game statuses and preserve genuine 0 (never fallback to this.games.length)
+    const activeGames = this.games.filter((g) => {
+      const st = String(g?.status || 'ACTIVE').trim().toUpperCase();
+      return st === 'ACTIVE' || st === 'HOT' || st === 'PUBLISHED';
+    }).length;
+    const activeFreeCodes = this.freeCodes.filter(
+      (c) => String(c?.status || '').trim().toUpperCase() === 'ACTIVE'
+    ).length;
     const pendingSubs = this.giftcodeSubmissions.filter((s) => s.status === 'PENDING').length;
-    const completedOrders = this.orders.filter((o) => o.status === 'COMPLETED').length;
 
     return {
       totalRevenue,
+      revenueCurrent7Days,
+      revenuePrevious7Days,
+      revenueChangePercent,
+      totalDeposits,
+      depositsToday,
       totalGames: this.games.length,
-      activeGames: activeGames > 0 ? activeGames : this.games.length,
+      activeGames,
       totalGiftcodes: this.freeCodes.length,
+      activeFreeCodes,
       pendingSubmissions: pendingSubs,
       totalMembers: this.members.length,
-      totalOrders: this.orders.length,
+      totalOrders: dedupOrders.size,
       completedOrders,
+      lastSyncedAt: this.lastSyncedAt,
     };
   }
 
   /**
-   * Real-time Multi-line Timeline Analytics aggregated accurately from actual client orders, members, free codes, games, and copy events.
+   * Real-time Multi-line Timeline Analytics (B3.3):
+   * - Unified Asia/Ho_Chi_Minh (UTC+7) day bucketing (midnight-boundary safe)
+   * - Order Revenue (`revenue`) strictly counts COMPLETED/DELIVERED orders
+   * - Wallet Deposits (`deposits`) tracked strictly as an independent series (never mixed into order revenue)
    */
-  public getMultiLineTimelineAnalytics(days: number = 7): DailyDataPoint[] {
+  public getMultiLineTimelineAnalytics(days: number = 7, nowMs: number = Date.now()): DailyDataPoint[] {
     const points: DailyDataPoint[] = [];
-    const now = new Date();
+    const recognizedStatuses = new Set(['COMPLETED', 'DELIVERED']);
 
-    // 1. Prepare maps by Date Key ('YYYY-MM-DD')
+    // 1. Prepare maps by VN Date Key ('YYYY-MM-DD' in Asia/Ho_Chi_Minh UTC+7)
     const revenueMap = new Map<string, number>();
+    const depositsMap = new Map<string, number>();
     const ordersMap = new Map<string, number>();
     const membersMap = new Map<string, number>();
     const codesMap = new Map<string, number>();
     const gamesMap = new Map<string, number>();
     const copiesMap = new Map<string, number>();
 
-    // 2. Aggregate actual completed orders
-    for (const o of this.orders) {
-      if (o.status === 'COMPLETED' && o.createdAt) {
-        const dKey = o.createdAt.slice(0, 10);
-        revenueMap.set(dKey, (revenueMap.get(dKey) || 0) + (o.amount || 0));
-        ordersMap.set(dKey, (ordersMap.get(dKey) || 0) + 1);
+    // 2. Aggregate recognized COMPLETED/DELIVERED orders (deduplicated by id)
+    const seenOrderIds = new Set<string>();
+    for (const o of this.orders || []) {
+      const oid = String(o?.id || o?.orderCode || '');
+      if (oid && seenOrderIds.has(oid)) continue;
+      if (oid) seenOrderIds.add(oid);
+      const st = String(o?.status || '').toUpperCase();
+      if (recognizedStatuses.has(st) && o.createdAt) {
+        const dKey = this.toVnDateKey(o.createdAt);
+        if (dKey) {
+          revenueMap.set(dKey, (revenueMap.get(dKey) || 0) + Math.max(0, Number(o.amount) || 0));
+          ordersMap.set(dKey, (ordersMap.get(dKey) || 0) + 1);
+        }
       }
     }
 
-    // 3. Aggregate actual completed wallet deposits / transactions
-    for (const tx of this.walletTransactions) {
-      if (tx.status === 'COMPLETED' && tx.amount > 0 && tx.createdAt) {
-        const dKey = tx.createdAt.slice(0, 10);
-        revenueMap.set(dKey, (revenueMap.get(dKey) || 0) + tx.amount);
+    // 3. Aggregate completed wallet deposits strictly into `depositsMap` (NEVER into `revenueMap`)
+    for (const tx of this.walletTransactions || []) {
+      if (
+        String(tx.type || '').toUpperCase() === 'DEPOSIT' &&
+        String(tx.status || '').toUpperCase() === 'COMPLETED' &&
+        Number(tx.amount) > 0 &&
+        tx.createdAt
+      ) {
+        const dKey = this.toVnDateKey(tx.createdAt);
+        if (dKey) {
+          depositsMap.set(dKey, (depositsMap.get(dKey) || 0) + Number(tx.amount));
+        }
       }
     }
 
     // 4. Aggregate actual members registered
-    for (const m of this.members) {
+    for (const m of this.members || []) {
       if (m.createdAt) {
-        const dKey = m.createdAt.slice(0, 10);
-        membersMap.set(dKey, (membersMap.get(dKey) || 0) + 1);
+        const dKey = this.toVnDateKey(m.createdAt);
+        if (dKey) membersMap.set(dKey, (membersMap.get(dKey) || 0) + 1);
       }
     }
 
     // 5. Aggregate actual giftcodes added
-    for (const c of this.freeCodes) {
+    for (const c of this.freeCodes || []) {
       if (c.createdAt) {
-        const dKey = c.createdAt.slice(0, 10);
-        codesMap.set(dKey, (codesMap.get(dKey) || 0) + 1);
+        const dKey = this.toVnDateKey(c.createdAt);
+        if (dKey) codesMap.set(dKey, (codesMap.get(dKey) || 0) + 1);
       }
     }
 
     // 6. Aggregate actual games added
-    for (const g of this.games) {
+    for (const g of this.games || []) {
       const rawDate = g.created_at || g.release_date || '';
       if (rawDate && rawDate.length >= 10) {
-        const dKey = rawDate.slice(0, 10);
-        gamesMap.set(dKey, (gamesMap.get(dKey) || 0) + 1);
+        const dKey = this.toVnDateKey(rawDate);
+        if (dKey) gamesMap.set(dKey, (gamesMap.get(dKey) || 0) + 1);
       }
     }
 
@@ -1986,18 +2138,13 @@ class AdminDataService {
       }
     } catch {}
 
-    // 8. Generate date sequence for the selected time window (days)
-    for (let i = days - 1; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(d.getDate() - i);
-      const yyyy = d.getFullYear();
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const dd = String(d.getDate()).padStart(2, '0');
-      const dKey = `${yyyy}-${mm}-${dd}`;
-
-      const dayOfWeek = d.getDay();
-      const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-      const dayName = dayNames[dayOfWeek];
+    // 8. Generate VN (UTC+7) date sequence for the selected time window (days)
+    const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    const dateKeys = this.buildVnDateWindowKeys(days, nowMs);
+    for (const dKey of dateKeys) {
+      const [yyyy, mm, dd] = dKey.split('-');
+      const dUtc = new Date(Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd)));
+      const dayName = dayNames[dUtc.getUTCDay()];
       const dateFormatted = `${dd}/${mm}`;
       const fullDate = `${dd}/${mm}/${yyyy}`;
 
@@ -2005,7 +2152,9 @@ class AdminDataService {
         date: dateFormatted,
         dayLabel: days <= 14 ? `${dayName} (${dateFormatted})` : dateFormatted,
         fullDate,
+        dateKey: dKey,
         revenue: revenueMap.get(dKey) || 0,
+        deposits: depositsMap.get(dKey) || 0,
         newMembers: membersMap.get(dKey) || 0,
         codeCopies: copiesMap.get(dKey) || 0,
         newCodes: codesMap.get(dKey) || 0,
@@ -3747,24 +3896,9 @@ class AdminDataService {
     return deletedCount;
   }
 
-  // --- MODULE 14: STORE PRODUCTS ---
+  // --- MODULE 14: STORE PRODUCTS (B1: Strict ID/SKU matching & delivery-type stock reconciliation) ---
   public getStoreProducts(): StoreProduct[] {
-    return this.storeProducts.filter((p) => p && p.id && !p.id.startsWith('ut_')).map((p) => {
-      const matchingCodes = this.inventory.filter(
-        (i) => (i.sku === p.id || ((p as any).sku && i.sku === (p as any).sku) || (i.productName && p.title && String(i.productName).trim().toLowerCase() === String(p.title).trim().toLowerCase()))
-      );
-      if (matchingCodes.length === 0) {
-        return {
-          ...p,
-          stock_quantity: p.stock_quantity ?? 0,
-        };
-      }
-      const availCount = matchingCodes.filter((i) => i.status === 'AVAILABLE').length;
-      return {
-        ...p,
-        stock_quantity: availCount,
-      };
-    });
+    return reconcileStoreProductsStock(this.storeProducts, this.inventory);
   }
   public saveStoreProductItem(item: Omit<StoreProduct, 'id'> & { id?: string }): StoreProduct {
     const existing = item.id ? this.storeProducts.find((p) => p.id === item.id) : null;

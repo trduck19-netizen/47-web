@@ -862,15 +862,15 @@ export const GamesModule: React.FC<GamesModuleProps> = ({ onShowToast, onOpenGam
           </div>
 
           <div className="rounded-2xl border border-border bg-card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+            <div className="w-full overflow-x-hidden">
+              <table className="table-fixed w-full text-left text-xs">
                 <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px] font-bold">
                   <tr>
-                    <th className="p-3">{isEn ? 'Timestamp' : 'Thời gian'}</th>
-                    <th className="p-3">{isEn ? 'Action' : 'Hành động'}</th>
-                    <th className="p-3">{isEn ? 'Game Title' : 'Tựa Game'}</th>
-                    <th className="p-3">{isEn ? 'Actor' : 'Người thực hiện'}</th>
-                    <th className="p-3">{isEn ? 'Change Details' : 'Chi tiết thay đổi'}</th>
+                    <th className="p-2.5 w-[18%]">{isEn ? 'Timestamp' : 'Thời gian'}</th>
+                    <th className="p-2.5 w-[16%]">{isEn ? 'Action' : 'Hành động'}</th>
+                    <th className="p-2.5 w-[26%]">{isEn ? 'Game Title' : 'Tựa Game'}</th>
+                    <th className="p-2.5 w-[14%]">{isEn ? 'Actor' : 'Người thực hiện'}</th>
+                    <th className="p-2.5 w-[26%]">{isEn ? 'Change Details' : 'Chi tiết thay đổi'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -883,36 +883,50 @@ export const GamesModule: React.FC<GamesModuleProps> = ({ onShowToast, onOpenGam
                       </td>
                     </tr>
                   ) : (
-                    auditLogs.map((log: any, idx: number) => (
-                      <tr key={log.id || idx} className="hover:bg-muted/30 transition-colors">
-                        <td className="p-3 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
-                          {log.timestamp ? new Date(log.timestamp).toLocaleString(isEn ? 'en-US' : 'vi-VN') : (isEn ? 'Just now' : 'Vừa xong')}
-                        </td>
-                        <td className="p-3 whitespace-nowrap">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            log.action === 'CREATE_GAME'
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                              : log.action === 'UPDATE_GAME'
-                              ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/30'
-                              : log.action === 'UNPUBLISH_GAME'
-                              ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                              : 'bg-rose-500/10 text-rose-400 border border-rose-500/30'
-                          }`}>
-                            {log.action}
-                          </span>
-                        </td>
-                        <td className="p-3 font-semibold text-foreground">
-                          {log.target_name || log.target_slug || log.target_id || (isEn ? 'System' : 'Hệ thống')}
-                          {log.target_slug && <span className="block font-mono text-[10px] text-muted-foreground">{log.target_slug}</span>}
-                        </td>
-                        <td className="p-3 font-medium text-slate-300">
-                          {log.actor || 'Admin'}
-                        </td>
-                        <td className="p-3 font-mono text-[11px] text-muted-foreground max-w-xs truncate">
-                          {log.changes ? JSON.stringify(log.changes) : (log.reason || '—')}
-                        </td>
-                      </tr>
-                    ))
+                    auditLogs.map((log: any, idx: number) => {
+                      const timeText = log.timestamp
+                        ? new Date(log.timestamp).toLocaleString(isEn ? 'en-US' : 'vi-VN')
+                        : (isEn ? 'Just now' : 'Vừa xong');
+                      const targetTitle = log.target_name || log.target_slug || log.target_id || (isEn ? 'System' : 'Hệ thống');
+                      const detailText = log.changes ? JSON.stringify(log.changes) : (log.reason || '—');
+                      return (
+                        <tr key={log.id || idx} className="hover:bg-muted/30 transition-colors">
+                          <td className="p-2.5 font-mono text-[11px] text-muted-foreground truncate" title={timeText}>
+                            {timeText}
+                          </td>
+                          <td className="p-2.5 truncate">
+                            <span
+                              className={`inline-block max-w-full truncate px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                log.action === 'CREATE_GAME'
+                                  ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                                  : log.action === 'UPDATE_GAME'
+                                  ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/30'
+                                  : log.action === 'UNPUBLISH_GAME'
+                                  ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                                  : 'bg-rose-500/10 text-rose-400 border border-rose-500/30'
+                              }`}
+                              title={String(log.action || '')}
+                            >
+                              {log.action}
+                            </span>
+                          </td>
+                          <td className="p-2.5 font-semibold text-foreground min-w-0">
+                            <div className="truncate" title={targetTitle}>{targetTitle}</div>
+                            {log.target_slug && (
+                              <span className="block font-mono text-[10px] text-muted-foreground truncate" title={log.target_slug}>
+                                {log.target_slug}
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-2.5 font-medium text-slate-300 truncate" title={log.actor || 'Admin'}>
+                            {log.actor || 'Admin'}
+                          </td>
+                          <td className="p-2.5 font-mono text-[11px] text-muted-foreground truncate" title={detailText}>
+                            {detailText}
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>

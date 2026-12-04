@@ -58,6 +58,7 @@ import { TemporaryAuditTokenManager } from '../components/TemporaryAuditTokenMan
 import { adminDataService } from '../services/adminDataService';
 import { GameAdminRecord, PendingCrawlerGame, CrawlerAutoPublishConfig, CrawlerApiConfig, CrawlerApiLogEntry } from '../types/adminTypes';
 import { smartVietnameseMatch } from '../../utils/textUtils';
+import { useLanguage } from '../../context/LanguageContext';
 import defaultSources from '../../data/crawler_sources.json';
 import canonicalBackup from '../../data/canonical_backup_state.json';
 import type { CrawlerSource } from '../../types/game';
@@ -279,6 +280,7 @@ export const formatReleaseDateDisplay = (game: PendingCrawlerGame) => {
 };
 
 export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'pending' | 'games_pending' | 'sources' | 'logs' | 'scoring' | 'api' | 'trash'>('pending');
   const [isLoading, setIsLoading] = useState(false);
   const [pendingCodes, setPendingCodes] = useState<PendingCrawlerCode[]>([]);
@@ -2456,19 +2458,19 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 pt-3 border-t border-slate-800/60 text-[11px]">
             <div className="bg-slate-950/40 p-2 rounded-lg border border-slate-800/60">
               <span className="text-slate-400 block truncate">GET /api/games</span>
-              <div className="text-slate-300 mt-0.5">185 $\rightarrow$ <strong className="text-emerald-400">2 hàng</strong> <span className="text-emerald-400 font-bold">(-98.9%)</span></div>
+              <div className="text-slate-300 mt-0.5">185 → <strong className="text-emerald-400">2 {t('apiKeys.d1RowsUnit')}</strong> <span className="text-emerald-400 font-bold">(-98.9%)</span></div>
             </div>
             <div className="bg-slate-950/40 p-2 rounded-lg border border-slate-800/60">
               <span className="text-slate-400 block truncate">POST /api/sync</span>
-              <div className="text-slate-300 mt-0.5">6.5M $\rightarrow$ <strong className="text-emerald-400">1 hàng</strong> <span className="text-emerald-400 font-bold">(-99.99%)</span></div>
+              <div className="text-slate-300 mt-0.5">6.5M → <strong className="text-emerald-400">1 {t('apiKeys.d1RowsUnit')}</strong> <span className="text-emerald-400 font-bold">(-99.99%)</span></div>
             </div>
             <div className="bg-slate-950/40 p-2 rounded-lg border border-slate-800/60">
               <span className="text-slate-400 block truncate">POST /ingest-codes</span>
-              <div className="text-slate-300 mt-0.5">22 $\rightarrow$ <strong className="text-emerald-400">0 hàng</strong> <span className="text-emerald-400 font-bold">(Pre-auth)</span></div>
+              <div className="text-slate-300 mt-0.5">22 → <strong className="text-emerald-400">0 {t('apiKeys.d1RowsUnit')}</strong> <span className="text-emerald-400 font-bold">(Pre-auth)</span></div>
             </div>
             <div className="bg-slate-950/40 p-2 rounded-lg border border-slate-800/60">
               <span className="text-slate-400 block truncate">Upcoming / Detail</span>
-              <div className="text-slate-300 mt-0.5">1-20 $\rightarrow$ <strong className="text-emerald-400">0 hàng</strong> <span className="text-emerald-400 font-bold">(Edge Cache)</span></div>
+              <div className="text-slate-300 mt-0.5">1-20 → <strong className="text-emerald-400">0 {t('apiKeys.d1RowsUnit')}</strong> <span className="text-emerald-400 font-bold">(Edge Cache)</span></div>
             </div>
           </div>
         </div>
@@ -2832,11 +2834,11 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
             </div>
           ) : (
             <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm text-slate-300 table-fixed min-w-[840px]">
-                  <thead className="bg-slate-950 text-slate-400 text-xs uppercase font-semibold border-b border-slate-800">
+              <div className="w-full overflow-x-hidden">
+                <table className="table-fixed w-full text-left text-xs text-slate-300">
+                  <thead className="bg-slate-950 text-slate-400 text-[11px] uppercase font-semibold border-b border-slate-800">
                     <tr>
-                      <th className="py-3 px-3 w-10 text-center">
+                      <th className="py-2.5 px-2 w-[4%] text-center">
                         <input
                           type="checkbox"
                           checked={
@@ -2854,12 +2856,12 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
                           className="rounded border-slate-700 bg-slate-900 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
                         />
                       </th>
-                      <th className="py-3 px-3 w-32">Đánh Giá & Điểm</th>
-                      <th className="py-3 px-3 w-44">Mã Giftcode</th>
-                      <th className="py-3 px-3 w-48">Tựa Game</th>
-                      <th className="py-3 px-3 min-w-[150px]">Phần Thưởng & HSD</th>
-                      <th className="py-3 px-3 w-36">Nguồn Cào</th>
-                      <th className="py-3 px-3 w-36 text-right sticky right-0 bg-slate-950/95 backdrop-blur-md border-l border-slate-800 shadow-[-6px_0_12px_rgba(0,0,0,0.5)] z-10">
+                      <th className="py-2.5 px-2 w-[14%]">Đánh Giá & Điểm</th>
+                      <th className="py-2.5 px-2 w-[16%]">Mã Giftcode</th>
+                      <th className="py-2.5 px-2 w-[17%]">Tựa Game</th>
+                      <th className="py-2.5 px-2 w-[18%]">Phần Thưởng & HSD</th>
+                      <th className="py-2.5 px-2 w-[14%]">Nguồn Cào</th>
+                      <th className="py-2.5 px-2 w-[17%] text-right">
                         Thao Tác
                       </th>
                     </tr>
@@ -3010,14 +3012,14 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
                               );
                             })()}
                           </td>
-                          <td className="py-2.5 px-3 text-right sticky right-0 bg-slate-900/95 group-hover:bg-slate-800/95 backdrop-blur-sm border-l border-slate-800 shadow-[-6px_0_12px_rgba(0,0,0,0.5)] z-10 transition-colors">
-                            <div className="flex items-center justify-end gap-1.5">
+                          <td className="py-2.5 px-2 text-right">
+                            <div className="flex items-center justify-end gap-1">
                               <button
                                 onClick={() => handleApprove(item.id)}
-                                className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1 transition-all shadow-md shadow-emerald-950/40 active:scale-95 cursor-pointer shrink-0"
+                                className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] flex items-center gap-1 transition-all shadow-md shadow-emerald-950/40 active:scale-95 cursor-pointer shrink-0"
                                 title="Duyệt & Đăng ngay lên website (1-Chạm)"
                               >
-                                <Check className="w-3.5 h-3.5" />
+                                <Check className="w-3 h-3" />
                                 <span>Duyệt</span>
                               </button>
                               <button
@@ -3874,11 +3876,11 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
               {/* CHẾ ĐỘ 1: DẠNG DANH SÁCH (BẢNG TRỰC QUAN, RÕ NGÀY PHÁT HÀNH) */}
               {gameViewMode === 'list' ? (
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-xs min-w-[820px]">
+                  <div className="w-full overflow-x-hidden">
+                    <table className="table-fixed w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="border-b border-slate-800 bg-slate-950/90 text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
-                          <th className="py-2.5 px-2 w-9 text-center">
+                        <tr className="border-b border-slate-800 bg-slate-950/90 text-slate-400 font-semibold uppercase tracking-wider text-[10px]">
+                          <th className="py-2.5 px-1.5 w-[4%] text-center">
                             <button
                               type="button"
                               onClick={() => {
@@ -3900,18 +3902,18 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
                               )}
                             </button>
                           </th>
-                          <th className="py-2.5 px-1.5 w-12 text-center">Logo</th>
-                          <th className="py-2.5 px-3 min-w-[170px]">Tên Game</th>
-                          <th className="py-2.5 px-3 w-[135px] min-w-[130px] text-amber-300">
-                            <div className="flex items-center gap-1.5 font-bold">
-                              <Calendar className="w-3.5 h-3.5 text-amber-400" />
-                              <span>Ngày Phát Hành</span>
+                          <th className="py-2.5 px-1 w-[6%] text-center">Logo</th>
+                          <th className="py-2.5 px-2 w-[22%]">Tên Game</th>
+                          <th className="py-2.5 px-2 w-[13%] text-amber-300">
+                            <div className="flex items-center gap-1 font-bold truncate">
+                              <Calendar className="w-3 h-3 text-amber-400 shrink-0" />
+                              <span className="truncate">Phát Hành</span>
                             </div>
                           </th>
-                          <th className="py-2.5 px-3 w-[125px] min-w-[115px]">NPH / Nguồn</th>
-                          <th className="py-2.5 px-3 w-[115px] min-w-[105px]">Thể loại / Nền tảng</th>
-                          <th className="py-2.5 px-3 w-[88px] min-w-[80px] text-center">Giftcode</th>
-                          <th className="py-2.5 px-3 w-44 text-right sticky right-0 bg-slate-950/95 backdrop-blur-md border-l border-slate-800 shadow-[-8px_0_12px_rgba(0,0,0,0.5)] z-20">
+                          <th className="py-2.5 px-2 w-[14%]">NPH / Nguồn</th>
+                          <th className="py-2.5 px-2 w-[12%]">Thể loại</th>
+                          <th className="py-2.5 px-1.5 w-[9%] text-center">Giftcode</th>
+                          <th className="py-2.5 px-2 w-[20%] text-right">
                             Thao Tác
                           </th>
                         </tr>
@@ -4097,17 +4099,13 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
                                 )}
                               </td>
 
-                              {/* Action Buttons: CỘT GHIM CỐ ĐỊNH BÊN PHẢI (STICKY RIGHT) — LUÔN NẰM TRÊN MÀN HÌNH */}
-                              <td className={`py-2 px-3 text-right align-middle sticky right-0 backdrop-blur-md border-l border-slate-800/80 shadow-[-8px_0_12px_rgba(0,0,0,0.5)] z-10 transition-colors ${
-                                isSelected
-                                  ? 'bg-slate-900/95 group-hover/row:bg-slate-800/95'
-                                  : 'bg-slate-900/95 group-hover/row:bg-slate-800/95'
-                              }`}>
-                                <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                              {/* Action Buttons: Rule 9 Single-Screen First */}
+                              <td className="py-2 px-2 text-right align-middle">
+                                <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                                   <button
                                     type="button"
                                     onClick={() => handleRejectGame(game.id)}
-                                    className="px-2.5 py-1 rounded-lg bg-rose-950/40 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-800/50 text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap active:scale-95 shrink-0"
+                                    className="px-2 py-1 rounded-lg bg-rose-950/40 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-800/50 text-[10px] font-semibold transition-all cursor-pointer whitespace-nowrap active:scale-95 shrink-0"
                                     title="Bỏ qua game này (Loại khỏi hàng chờ)"
                                   >
                                     Bỏ qua
@@ -4115,15 +4113,15 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
                                   <button
                                     type="button"
                                     onClick={() => handleEditGameLogo(game.id)}
-                                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-emerald-300 border border-slate-700/60 transition-colors cursor-pointer shrink-0"
+                                    className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-emerald-300 border border-slate-700/60 transition-colors cursor-pointer shrink-0"
                                     title="Đổi URL / Chỉnh sửa logo game"
                                   >
-                                    <Edit className="w-3.5 h-3.5" />
+                                    <Edit className="w-3 h-3" />
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleApproveGame(game.id)}
-                                    className={`px-3 py-1 rounded-lg text-white text-[11px] font-bold transition-all shadow-md active:scale-95 cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0 ${
+                                    className={`px-2 py-1 rounded-lg text-white text-[10px] font-bold transition-all shadow-md active:scale-95 cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0 ${
                                       (game.activeCodesCount || 0) > 0
                                         ? 'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 shadow-amber-950/30 ring-1 ring-amber-400/40'
                                         : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-emerald-950/30'
@@ -5176,47 +5174,51 @@ console.log(data);`}
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+              <div className="w-full overflow-x-hidden">
+                <table className="table-fixed w-full text-left text-xs">
                   <thead className="bg-slate-950 text-slate-400 border-b border-slate-800 font-medium">
                     <tr>
-                      <th className="py-2.5 px-3">Thời Gian</th>
-                      <th className="py-2.5 px-3">Bot Gửi</th>
-                      <th className="py-2.5 px-3">Tên Game & Khớp</th>
-                      <th className="py-2.5 px-3 text-center">Mã Nạp Mới</th>
-                      <th className="py-2.5 px-3 text-center">Trùng Lặp</th>
-                      <th className="py-2.5 px-3 text-center">Tự Động Đăng</th>
-                      <th className="py-2.5 px-3 text-right">Trạng Thái</th>
+                      <th className="py-2.5 px-2.5 w-[13%]">Thời Gian</th>
+                      <th className="py-2.5 px-2.5 w-[13%]">Bot Gửi</th>
+                      <th className="py-2.5 px-2.5 w-[32%]">Tên Game & Khớp</th>
+                      <th className="py-2.5 px-2 w-[10%] text-center">Mã Mới</th>
+                      <th className="py-2.5 px-2 w-[10%] text-center">Trùng</th>
+                      <th className="py-2.5 px-2 w-[12%] text-center">Tự Đăng</th>
+                      <th className="py-2.5 px-2.5 w-[10%] text-right">Trạng Thái</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/60 font-mono">
-                    {crawlerApiLogs.map((log, idx) => (
-                      <tr key={log.id || idx} className="hover:bg-slate-850/50 transition-colors">
-                        <td className="py-2.5 px-3 text-slate-400 whitespace-nowrap">
-                          {log.timestamp ? new Date(log.timestamp).toLocaleString('vi-VN', {
+                    {crawlerApiLogs.map((log, idx) => {
+                      const timeText = log.timestamp
+                        ? new Date(log.timestamp).toLocaleString('vi-VN', {
                             hour: '2-digit',
                             minute: '2-digit',
                             day: '2-digit',
                             month: '2-digit',
-                          }) : 'Vừa xong'}
+                          })
+                        : 'Vừa xong';
+                      return (
+                      <tr key={log.id || idx} className="hover:bg-slate-850/50 transition-colors">
+                        <td className="py-2.5 px-2.5 text-slate-400 truncate" title={timeText}>
+                          {timeText}
                         </td>
-                        <td className="py-2.5 px-3 text-purple-300 font-sans font-semibold">
+                        <td className="py-2.5 px-2.5 text-purple-300 font-sans font-semibold truncate" title={log.botName || 'Muse Bot'}>
                           {log.botName || 'Muse Bot'}
                         </td>
-                        <td className="py-2.5 px-3 font-sans">
+                        <td className="py-2.5 px-2.5 font-sans min-w-0">
                           {log.details && log.details.length > 0 ? (
-                            <div className="space-y-0.5">
+                            <div className="space-y-0.5 min-w-0">
                               {log.details.slice(0, 2).map((d: any, dIdx: number) => (
-                                <div key={dIdx} className="text-slate-200 text-xs flex items-center gap-1.5 flex-wrap">
-                                  <span>{d.input}</span>
+                                <div key={dIdx} className="text-slate-200 text-xs flex items-center gap-1 min-w-0" title={`${d.input}${d.matched && d.matched !== d.input ? ` → ${d.matched}` : ''}`}>
+                                  <span className="truncate">{d.input}</span>
                                   {d.matched && d.matched !== d.input && (
-                                    <span className="text-purple-400 text-[11px]">
-                                      ➔ {d.matched}
+                                    <span className="text-purple-400 text-[11px] truncate">
+                                      → {d.matched}
                                     </span>
                                   )}
                                   {d.instructionsUpdated && (
-                                    <span className="px-1 py-0.2 rounded text-[9px] bg-purple-500/20 text-purple-300 font-bold border border-purple-500/30">
-                                      📖 Hướng dẫn
+                                    <span className="px-1 py-0.2 rounded text-[9px] bg-purple-500/20 text-purple-300 font-bold border border-purple-500/30 shrink-0">
+                                      📖 HD
                                     </span>
                                   )}
                                 </div>
@@ -5229,30 +5231,31 @@ console.log(data);`}
                             <span className="text-slate-500">Nhiều mục</span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-center font-bold text-emerald-400">
+                        <td className="py-2.5 px-2 text-center font-bold text-emerald-400">
                           +{log.totalCodesAdded || 0}
                         </td>
-                        <td className="py-2.5 px-3 text-center text-slate-400">
+                        <td className="py-2.5 px-2 text-center text-slate-400">
                           {log.totalCodesReceived && log.totalCodesAdded !== undefined
                             ? Math.max(0, log.totalCodesReceived - log.totalCodesAdded)
                             : 0}
                         </td>
-                        <td className="py-2.5 px-3 text-center">
+                        <td className="py-2.5 px-2 text-center truncate">
                           {log.autoPublishedGamesCount && log.autoPublishedGamesCount > 0 ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                              🚀 {log.autoPublishedGamesCount} game
+                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                              🚀 {log.autoPublishedGamesCount}
                             </span>
                           ) : (
                             <span className="text-slate-600">-</span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-right">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                        <td className="py-2.5 px-2.5 text-right">
+                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                             SUCCESS
                           </span>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -5345,17 +5348,17 @@ console.log(data);`}
                 <span className="text-xs text-slate-600">Khi một bản ghi bị xóa, nó sẽ xuất hiện tại đây cùng Tombstone chống hồi sinh.</span>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-300">
-                  <thead className="bg-slate-950/80 text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+              <div className="w-full overflow-x-hidden">
+                <table className="table-fixed w-full text-left text-xs text-slate-300">
+                  <thead className="bg-slate-950/80 text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
                     <tr>
-                      <th className="py-3 px-4">Loại Bản Ghi</th>
-                      <th className="py-3 px-4">Tiêu Đề / Slug</th>
-                      <th className="py-3 px-4">Thời Điểm Xóa</th>
-                      <th className="py-3 px-4">Người Thực Hiện</th>
-                      <th className="py-3 px-4">Lý Do Xóa</th>
-                      <th className="py-3 px-4">Trạng Thái</th>
-                      <th className="py-3 px-4 text-right">Hành Động</th>
+                      <th className="py-2.5 px-2.5 w-[11%]">Loại</th>
+                      <th className="py-2.5 px-2.5 w-[22%]">Tiêu Đề / Slug</th>
+                      <th className="py-2.5 px-2.5 w-[15%]">Thời Điểm Xóa</th>
+                      <th className="py-2.5 px-2.5 w-[11%]">Thực Hiện</th>
+                      <th className="py-2.5 px-2.5 w-[15%]">Lý Do Xóa</th>
+                      <th className="py-2.5 px-2.5 w-[13%]">Trạng Thái</th>
+                      <th className="py-2.5 px-2.5 w-[13%] text-right">Hành Động</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/60 font-sans">
@@ -5380,54 +5383,55 @@ console.log(data);`}
                           mission: { label: 'Nhiệm Vụ', color: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
                         };
                         const badgeInfo = typeBadgeMap[record.record_type] || { label: record.record_type, color: 'bg-slate-800 text-slate-400 border-slate-700' };
+                        const deletedAtText = record.deleted_at ? new Date(record.deleted_at).toLocaleString('vi-VN') : '—';
 
                         return (
                           <tr key={record.id} className="hover:bg-slate-800/30 transition-colors">
-                            <td className="py-3 px-4">
-                              <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${badgeInfo.color}`}>
+                            <td className="py-2.5 px-2.5 truncate">
+                              <span className={`inline-block max-w-full truncate px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${badgeInfo.color}`} title={badgeInfo.label}>
                                 {badgeInfo.label}
                               </span>
                             </td>
-                            <td className="py-3 px-4">
-                              <div className="font-semibold text-white max-w-xs truncate" title={record.title || record.record_slug}>
+                            <td className="py-2.5 px-2.5 min-w-0">
+                              <div className="font-semibold text-white truncate" title={record.title || record.record_slug}>
                                 {record.title || record.record_slug || record.record_id}
                               </div>
-                              <div className="text-[11px] text-slate-400 font-mono truncate">
+                              <div className="text-[10px] text-slate-400 font-mono truncate" title={record.record_slug || record.record_id}>
                                 {record.record_slug || record.record_id}
                               </div>
                             </td>
-                            <td className="py-3 px-4 text-slate-400 whitespace-nowrap">
-                              {record.deleted_at ? new Date(record.deleted_at).toLocaleString('vi-VN') : '—'}
+                            <td className="py-2.5 px-2.5 text-slate-400 truncate" title={deletedAtText}>
+                              {deletedAtText}
                             </td>
-                            <td className="py-3 px-4 font-mono text-[11px] text-slate-300">
+                            <td className="py-2.5 px-2.5 font-mono text-[11px] text-slate-300 truncate" title={record.deleted_by || 'admin'}>
                               {record.deleted_by || 'admin'}
                             </td>
-                            <td className="py-3 px-4 text-slate-400 max-w-xs truncate" title={record.delete_reason || ''}>
+                            <td className="py-2.5 px-2.5 text-slate-400 truncate" title={record.delete_reason || ''}>
                               {record.delete_reason || '—'}
                             </td>
-                            <td className="py-3 px-4 whitespace-nowrap">
+                            <td className="py-2.5 px-2.5 truncate">
                               {isRestored ? (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
-                                  <Check className="w-3.5 h-3.5" />
-                                  Đã khôi phục
+                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400 truncate" title="Đã khôi phục">
+                                  <Check className="w-3 h-3 shrink-0" />
+                                  <span className="truncate">Đã khôi phục</span>
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-400">
-                                  <ShieldCheck className="w-3.5 h-3.5" />
-                                  Tombstone Hoạt Động
+                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-400 truncate" title="Tombstone Hoạt Động">
+                                  <ShieldCheck className="w-3 h-3 shrink-0" />
+                                  <span className="truncate">Tombstone</span>
                                 </span>
                               )}
                             </td>
-                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <td className="py-2.5 px-2.5 text-right">
                               {isRestored ? (
-                                <span className="text-[11px] text-slate-500 italic">Đã phục hồi</span>
+                                <span className="text-[10px] text-slate-500 italic">Đã phục hồi</span>
                               ) : (
                                 <button
                                   onClick={() => handleRestoreRecord(record)}
                                   disabled={isRestoringId === record.id}
-                                  className="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 hover:text-emerald-200 text-xs font-semibold transition-all inline-flex items-center gap-1 cursor-pointer active:scale-95"
+                                  className="px-2 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 hover:text-emerald-200 text-[11px] font-semibold transition-all inline-flex items-center gap-1 cursor-pointer active:scale-95"
                                 >
-                                  <RotateCcw className={`w-3.5 h-3.5 ${isRestoringId === record.id ? 'animate-spin' : ''}`} />
+                                  <RotateCcw className={`w-3 h-3 ${isRestoringId === record.id ? 'animate-spin' : ''}`} />
                                   <span>{isRestoringId === record.id ? 'Đang khôi phục...' : 'Khôi phục'}</span>
                                 </button>
                               )}

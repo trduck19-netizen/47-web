@@ -549,18 +549,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           });
         }
 
-        const STALE_TEST_STORE_PRODUCT_RE =
-          /muse e2e|test idempotency|test store api|test holiday badge|test momo|\[test\]|__test_verify__|đăng bởi ai app/i;
-
+        // B2: Filter strictly by verified test IDs / explicit test markers — NEVER filter by product title regex
         rawStoreProducts = (spList || [])
           .filter(
             (p: any) =>
               p &&
               p.id &&
               p.id !== 'sp_test_1' &&
+              !String(p.id).toLowerCase().startsWith('__test_verify__') &&
+              p.is_test !== 1 &&
+              p.is_test !== true &&
               (authorized || p.is_active !== 0) &&
-              !deletedStoreSet.has(p.id) &&
-              !STALE_TEST_STORE_PRODUCT_RE.test(String(p.title || p.name || ''))
+              !deletedStoreSet.has(p.id)
           )
           .map((p: any) => {
           const meta = savedStoreMap.get(p.id);
@@ -1296,26 +1296,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             responsePayload.orders.sort(
               (a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
             );
-            const savedOrdersRaw = d1Settings['wcg_admin_orders_v4'];
-            if (savedOrdersRaw) {
-              try {
-                const savedList = typeof savedOrdersRaw === 'string' ? JSON.parse(savedOrdersRaw) : savedOrdersRaw;
-                if (Array.isArray(savedList)) {
-                  const existingIds = new Set(responsePayload.orders.map((o: any) => o.id));
-                  for (const ord of savedList) {
-                    if (ord && ord.id && !existingIds.has(ord.id)) {
-                      responsePayload.orders.unshift(ord);
-                      existingIds.add(ord.id);
-                    }
-                  }
-                }
-              } catch {}
-            }
+            responsePayload.ordersAuthoritative = true;
           } else {
-            const savedOrders = d1Settings['wcg_admin_orders_v4'] || masterState.orders;
-            if (Array.isArray(savedOrders) && savedOrders.length > 0) {
-              responsePayload.orders = savedOrders;
-            }
+            // B3.1: D1 orders & seller_orders are authoritative; empty D1 means 0 orders (do NOT revive stale legacy snapshots)
+            responsePayload.orders = [];
+            responsePayload.ordersAuthoritative = true;
           }
           if (d1TxRes && d1TxRes.results && d1TxRes.results.length > 0) {
             responsePayload.transactions = d1TxRes.results.map((tx: any) => {
@@ -1334,26 +1319,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 createdAt: tx.created_at || tx.createdAt || new Date().toISOString(),
               };
             });
-            const savedOrdersRaw = d1Settings['wcg_admin_orders_v4'];
-            if (savedOrdersRaw) {
-              try {
-                const savedList = typeof savedOrdersRaw === 'string' ? JSON.parse(savedOrdersRaw) : savedOrdersRaw;
-                if (Array.isArray(savedList)) {
-                  const existingIds = new Set(responsePayload.orders.map((o: any) => o.id));
-                  for (const ord of savedList) {
-                    if (ord && ord.id && !existingIds.has(ord.id)) {
-                      responsePayload.orders.unshift(ord);
-                      existingIds.add(ord.id);
-                    }
-                  }
-                }
-              } catch {}
-            }
+            responsePayload.transactionsAuthoritative = true;
           } else {
-            const savedTxs = d1Settings['wcg_admin_transactions_v4'] || masterState.transactions;
-            if (Array.isArray(savedTxs) && savedTxs.length > 0) {
-              responsePayload.transactions = savedTxs;
-            }
+            responsePayload.transactions = [];
+            responsePayload.transactionsAuthoritative = true;
           }
           if (d1Members && d1Members.length > 0) {
             responsePayload.members = d1Members;

@@ -17,20 +17,29 @@ export interface AdminUser {
 
 export interface DashboardMetrics {
   totalRevenue: number;
+  revenueCurrent7Days?: number;
+  revenuePrevious7Days?: number;
+  revenueChangePercent?: number | null;
+  totalDeposits?: number;
+  depositsToday?: number;
   totalGames: number;
   activeGames: number;
   totalGiftcodes: number;
+  activeFreeCodes?: number;
   pendingSubmissions: number;
   totalMembers: number;
   totalOrders: number;
   completedOrders: number;
+  lastSyncedAt?: string | null;
 }
 
 export interface DailyDataPoint {
   date: string;
   dayLabel: string;
   fullDate: string;
+  dateKey?: string;
   revenue: number;
+  deposits: number;
   newMembers: number;
   codeCopies: number;
   newCodes: number;

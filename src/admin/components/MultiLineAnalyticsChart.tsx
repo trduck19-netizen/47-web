@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   DollarSign,
+  Wallet,
   Users,
   Copy,
   Gift,
@@ -12,6 +13,7 @@ import {
   EyeOff,
   Filter,
   RefreshCw,
+  AlertTriangle,
 } from 'lucide-react';
 import { adminDataService } from '../services/adminDataService';
 import type { DailyDataPoint } from '../types/adminTypes';
@@ -21,8 +23,9 @@ import { formatCurrencyVND } from '../../utils/textUtils';
 export type { DailyDataPoint };
 
 export interface MetricConfig {
-  key: keyof Omit<DailyDataPoint, 'date' | 'dayLabel' | 'fullDate'>;
+  key: keyof Omit<DailyDataPoint, 'date' | 'dayLabel' | 'fullDate' | 'dateKey'>;
   label: string;
+  enLabel: string;
   color: string;
   gradientId: string;
   icon: React.ElementType;
@@ -34,7 +37,8 @@ export interface MetricConfig {
 const METRIC_CONFIGS: MetricConfig[] = [
   {
     key: 'revenue',
-    label: 'Doanh Thu',
+    label: 'Doanh Thu Đơn Hàng',
+    enLabel: 'Order Revenue',
     color: '#10B981', // Emerald
     gradientId: 'grad-revenue',
     icon: DollarSign,
@@ -43,8 +47,20 @@ const METRIC_CONFIGS: MetricConfig[] = [
     defaultVisible: true,
   },
   {
+    key: 'deposits',
+    label: 'Tiền Nạp Ví',
+    enLabel: 'Wallet Deposits',
+    color: '#6366F1', // Indigo
+    gradientId: 'grad-deposits',
+    icon: Wallet,
+    unit: 'VNĐ',
+    formatter: (v) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(v),
+    defaultVisible: true,
+  },
+  {
     key: 'codeCopies',
     label: 'Lượt Sao Chép Code',
+    enLabel: 'Code Copies',
     color: '#F59E0B', // Amber
     gradientId: 'grad-copies',
     icon: Copy,
@@ -55,6 +71,7 @@ const METRIC_CONFIGS: MetricConfig[] = [
   {
     key: 'newMembers',
     label: 'Người Đăng Ký Mới',
+    enLabel: 'New Signups',
     color: '#0EA5E9', // Sky Blue
     gradientId: 'grad-members',
     icon: Users,
@@ -65,6 +82,7 @@ const METRIC_CONFIGS: MetricConfig[] = [
   {
     key: 'newCodes',
     label: 'Số Code Thêm Mới',
+    enLabel: 'New Codes',
     color: '#8B5CF6', // Violet
     gradientId: 'grad-codes',
     icon: Gift,
@@ -75,16 +93,18 @@ const METRIC_CONFIGS: MetricConfig[] = [
   {
     key: 'newGames',
     label: 'Số Game Thêm Mới',
+    enLabel: 'New Games',
     color: '#F43F5E', // Rose
     gradientId: 'grad-games',
     icon: Gamepad2,
     unit: 'game',
     formatter: (v) => `${v.toLocaleString('vi-VN')} game`,
-    defaultVisible: true,
+    defaultVisible: false,
   },
   {
     key: 'orders',
-    label: 'Đơn Hàng Thành Công',
+    label: 'Đơn Hàng Hoàn Tất',
+    enLabel: 'Completed Orders',
     color: '#06B6D4', // Cyan
     gradientId: 'grad-orders',
     icon: CheckCircle2,
@@ -119,7 +139,7 @@ function buildSvgPath(points: Array<{ x: number; y: number }>): string {
 
 
 function formatMetricValue(key: string, val: number, isEn: boolean): string {
-  if (key === 'revenue') {
+  if (key === 'revenue' || key === 'deposits') {
     return isEn ? formatCurrencyVND(val, 'en') : formatCurrencyVND(val, 'vi');
   }
   const formattedNum = val.toLocaleString(isEn ? 'en-US' : 'vi-VN');
@@ -145,11 +165,20 @@ function translateDayLabel(dayLabel: string, isEn: boolean): string {
     .replace('T7', 'Sat');
 }
 
-export const MultiLineAnalyticsChart: React.FC = () => {
+interface MultiLineAnalyticsChartProps {
+  onExternalRefresh?: () => Promise<void> | void;
+}
+
+export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = ({ onExternalRefresh }) => {
   const { language } = useLanguage();
   const isEn = language === 'en';
   const [timeRange, setTimeRange] = useState<7 | 14 | 30>(7);
   const [dataVersion, setDataVersion] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(adminDataService.lastSyncedAt);
+  const requestSeqRef = useRef(0);
+
   const [visibleSeries, setVisibleSeries] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
     METRIC_CONFIGS.forEach((c) => {
@@ -160,17 +189,74 @@ export const MultiLineAnalyticsChart: React.FC = () => {
 
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
 
-  // Fetch real data from adminDataService
-  const loadRealData = useCallback(() => {
-    return adminDataService.getMultiLineTimelineAnalytics(timeRange);
-  }, [timeRange]);
+  const mergeServerTimeline = useCallback((base: DailyDataPoint[], serverTimeline?: any[]): DailyDataPoint[] => {
+    if (!Array.isArray(serverTimeline) || serverTimeline.length === 0) return base;
+    const byKey = new Map<string, any>();
+    for (const item of serverTimeline) {
+      if (item?.dateKey) byKey.set(String(item.dateKey), item);
+    }
+    return base.map((pt) => {
+      const srv = pt.dateKey ? byKey.get(pt.dateKey) : null;
+      if (!srv) return pt;
+      return {
+        ...pt,
+        revenue: Number(srv.revenue ?? pt.revenue),
+        deposits: Number(srv.deposits ?? pt.deposits),
+        orders: Number(srv.orders ?? pt.orders),
+        newMembers: Number(srv.newMembers ?? pt.newMembers),
+      };
+    });
+  }, []);
 
-  const [data, setData] = useState<DailyDataPoint[]>(() => loadRealData());
+  const [data, setData] = useState<DailyDataPoint[]>(() =>
+    adminDataService.getMultiLineTimelineAnalytics(timeRange)
+  );
 
-  // Reload when time range or data changes
+  // Real async server refresh guarded by requestSeqRef to prevent stale response overwrites
+  const fetchChartData = useCallback(
+    async (range: 7 | 14 | 30, triggerFullSync: boolean = false) => {
+      const seq = ++requestSeqRef.current;
+      setIsRefreshing(true);
+      setLoadError(null);
+      try {
+        if (triggerFullSync) {
+          await adminDataService.fetchFromCloudflareKV();
+          if (onExternalRefresh) {
+            await onExternalRefresh();
+          }
+        }
+        const statsRes = await adminDataService.fetchDashboardStatsFromServer(range);
+        if (seq !== requestSeqRef.current) return; // Discard stale response from earlier range click
+
+        const localBase = adminDataService.getMultiLineTimelineAnalytics(range);
+        if (statsRes.ok) {
+          setData(mergeServerTimeline(localBase, statsRes.data?.timeline));
+          setLastUpdatedAt(statsRes.data?.timestamp || new Date().toISOString());
+          setLoadError(null);
+        } else {
+          // Do NOT wipe existing chart to fake 0 on load failure; surface error honestly
+          setLoadError(statsRes.error);
+          if (data.length === 0) {
+            setData(localBase);
+          }
+        }
+      } catch (e: any) {
+        if (seq !== requestSeqRef.current) return;
+        setLoadError(e?.message || (isEn ? 'Failed to fetch chart data' : 'Không thể tải dữ liệu biểu đồ'));
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setIsRefreshing(false);
+        }
+      }
+    },
+    [data.length, isEn, mergeServerTimeline, onExternalRefresh]
+  );
+
+  // Reload when timeRange changes (fetches real server timeline with race protection)
   useEffect(() => {
-    setData(loadRealData());
-  }, [timeRange, dataVersion, loadRealData]);
+    setData(adminDataService.getMultiLineTimelineAnalytics(timeRange));
+    fetchChartData(timeRange, false);
+  }, [timeRange, dataVersion]);
 
   // Subscribe to live client website data events
   useEffect(() => {
@@ -208,18 +294,24 @@ export const MultiLineAnalyticsChart: React.FC = () => {
   const chartWidth = svgWidth - paddingLeft - paddingRight;
   const chartHeight = svgHeight - paddingTop - paddingBottom;
 
+  const hasAnyNonZeroVisible = useMemo(() => {
+    return data.some((d) =>
+      METRIC_CONFIGS.some((c) => visibleSeries[c.key] && Number(d[c.key] || 0) > 0)
+    );
+  }, [data, visibleSeries]);
+
   // Compute normalized scales for each metric so lines fit harmoniously between 0-100% of chart height
   const metricMaxValues = useMemo(() => {
     const maxs: Record<string, number> = {};
     METRIC_CONFIGS.forEach((config) => {
-      const values = data.map((d) => d[config.key] as number);
+      const values = data.map((d) => Number(d[config.key] || 0));
       const max = Math.max(...values, 1);
       maxs[config.key] = max * 1.15; // 15% headroom
     });
     return maxs;
   }, [data]);
 
-  // Precompute point coordinates for each visible metric
+  // Precompute point coordinates for each visible metric (handles single-point safely)
   const metricCoordinates = useMemo(() => {
     const coordsMap: Record<string, Array<{ x: number; y: number; val: number }>> = {};
     const n = data.length;
@@ -228,8 +320,8 @@ export const MultiLineAnalyticsChart: React.FC = () => {
       if (!visibleSeries[config.key]) return;
       const max = metricMaxValues[config.key] || 100;
       const points = data.map((item, idx) => {
-        const x = paddingLeft + (idx / (n - 1)) * chartWidth;
-        const val = item[config.key] as number;
+        const x = n <= 1 ? paddingLeft + chartWidth / 2 : paddingLeft + (idx / (n - 1)) * chartWidth;
+        const val = Number(item[config.key] || 0);
         const normalized = Math.min(1, Math.max(0, val / max));
         const y = paddingTop + chartHeight - normalized * chartHeight;
         return { x, y, val };
@@ -243,7 +335,6 @@ export const MultiLineAnalyticsChart: React.FC = () => {
   const toggleSeries = (key: string) => {
     setVisibleSeries((prev) => {
       const next = { ...prev, [key]: !prev[key] };
-      // Ensure at least one line is visible
       const anyVisible = Object.values(next).some(Boolean);
       if (!anyVisible) return prev;
       return next;
@@ -265,25 +356,41 @@ export const MultiLineAnalyticsChart: React.FC = () => {
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {isEn
-              ? 'Multi-dimensional analysis: Revenue, signups, giftcode copies, new games and codes over time'
-              : 'Phân tích đa chiều: Doanh thu, đăng ký, lượt copy giftcode, game và code mới theo thời gian'}
+              ? 'Order revenue, wallet deposits (separate), signups, code copies, and catalog growth (UTC+7)'
+              : 'Doanh thu đơn hàng, tiền nạp ví (tách riêng), đăng ký, lượt copy và mã mới (UTC+7)'}
           </p>
         </div>
 
-        {/* Time Selector Tabs & Live Realtime Indicator */}
+        {/* Time Selector Tabs & Verified Sync Status */}
         <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-          <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>{isEn ? 'Live Data Feed' : 'Dữ liệu thực Live'}</span>
-          </div>
+          {loadError ? (
+            <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-[11px] font-bold">
+              <AlertTriangle className="w-3 h-3 shrink-0" />
+              <span>{isEn ? 'Sync Error' : 'Lỗi tải'}</span>
+            </div>
+          ) : isRefreshing ? (
+            <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold">
+              <RefreshCw className="w-3 h-3 animate-spin" />
+              <span>{isEn ? 'Updating...' : 'Đang cập nhật...'}</span>
+            </div>
+          ) : lastUpdatedAt ? (
+            <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span>
+                {isEn ? 'Synced ' : 'Cập nhật '}
+                {new Date(lastUpdatedAt).toLocaleTimeString(isEn ? 'en-US' : 'vi-VN')}
+              </span>
+            </div>
+          ) : null}
 
           <button
             type="button"
-            onClick={() => setDataVersion((v) => v + 1)}
-            className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-all cursor-pointer active:scale-95 border border-slate-200/80 dark:border-slate-700/80"
-            title={isEn ? 'Refresh data from store' : 'Làm mới dữ liệu từ Web Khách'}
+            disabled={isRefreshing}
+            onClick={() => fetchChartData(timeRange, true)}
+            className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-all cursor-pointer active:scale-95 disabled:opacity-50 border border-slate-200/80 dark:border-slate-700/80"
+            title={isEn ? 'Refresh data from server' : 'Làm mới dữ liệu từ máy chủ'}
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
           </button>
 
           <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shrink-0">
@@ -348,12 +455,12 @@ export const MultiLineAnalyticsChart: React.FC = () => {
 
             <div className="space-y-1.5">
               {METRIC_CONFIGS.filter((c) => visibleSeries[c.key]).map((config) => {
-                const val = currentHoverItem[config.key] as number;
+                const val = Number(currentHoverItem[config.key] || 0);
                 return (
                   <div key={config.key} className="flex items-center justify-between gap-3 text-[11px]">
                     <span className="flex items-center gap-1.5 text-slate-300">
                       <span className="w-2 h-2 rounded-full" style={{ backgroundColor: config.color }} />
-                      <span>{isEn ? (config.key === 'revenue' ? 'Revenue' : config.key === 'codeCopies' ? 'Code Copies' : config.key === 'newMembers' ? 'New Signups' : config.key === 'newCodes' ? 'New Codes' : config.key === 'newGames' ? 'New Games' : 'Orders') : config.label}:</span>
+                      <span>{isEn ? config.enLabel : config.label}:</span>
                     </span>
                     <strong className="font-mono" style={{ color: config.color }}>
                       {formatMetricValue(config.key, val, isEn)}
@@ -543,25 +650,21 @@ export const MultiLineAnalyticsChart: React.FC = () => {
           </span>
         </div>
 
+        {/* Empty / Zero-activity contextual note */}
+        {!isRefreshing && !loadError && !hasAnyNonZeroVisible && (
+          <div className="mb-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            {isEn
+              ? `No activity recorded across visible series in the last ${timeRange} days (all values 0).`
+              : `Chưa có phát sinh trên các chỉ số đang bật trong ${timeRange} ngày gần nhất (giá trị 0).`}
+          </div>
+        )}
+
         {/* Legend Pills Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2">
           {METRIC_CONFIGS.map((config) => {
             const isVisible = visibleSeries[config.key];
-            // Sum or latest value
-            const totalVal = data.reduce((sum, d) => sum + (d[config.key] as number), 0);
-            const localizedLabel = isEn
-              ? config.key === 'revenue'
-                ? 'Revenue'
-                : config.key === 'codeCopies'
-                ? 'Code Copies'
-                : config.key === 'newMembers'
-                ? 'New Signups'
-                : config.key === 'newCodes'
-                ? 'New Codes'
-                : config.key === 'newGames'
-                ? 'New Games'
-                : 'Orders'
-              : config.label;
+            const totalVal = data.reduce((sum, d) => sum + Number(d[config.key] || 0), 0);
+            const localizedLabel = isEn ? config.enLabel : config.label;
 
             return (
               <button

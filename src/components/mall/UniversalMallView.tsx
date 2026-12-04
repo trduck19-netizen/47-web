@@ -27,7 +27,6 @@ import { getDefaultSubsectionsForParent } from '../../config/homepageSections';
 import { MallGuaranteeModal } from './MallGuaranteeModal';
 import { MallSupportModal } from './MallSupportModal';
 import { ShopeeCouponModal } from '../voucher/ShopeeCouponModal';
-import { useModalEscape } from '../../hooks/useModalEscape';
 
 // Subview components from codebase
 import { NewsView } from '../NewsView';
@@ -338,14 +337,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   // Upcoming games internal status filter
   const [upcomingStatusFilter, setUpcomingStatusFilter] = useState<'ALL' | 'UPCOMING' | 'PENDING' | 'RELEASED'>('ALL');
 
-  // Modals state
+  // Modals state (TrustGuaranteeModal, SupportChannelModal, and CouponHuntModal each register their own useModalEscape)
   const [isGuaranteeOpen, setIsGuaranteeOpen] = useState(false);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
-
-  useModalEscape(isGuaranteeOpen, () => setIsGuaranteeOpen(false));
-  useModalEscape(isSupportOpen, () => setIsSupportOpen(false));
-  useModalEscape(isCouponModalOpen, () => setIsCouponModalOpen(false));
 
   const dismissOpenStorefrontModalsForSearch = () => {
     setIsGuaranteeOpen(false);

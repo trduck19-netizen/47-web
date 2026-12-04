@@ -1,11 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   DollarSign,
   Gamepad2,
   Gift,
   CheckSquare,
   Users,
-  Activity,
+  AlertTriangle,
+  RefreshCw,
 } from 'lucide-react';
 import { StatCard } from '../components/ui/StatCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -28,14 +29,89 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
   const [topGames, setTopGames] = useState<GameAdminRecord[]>([]);
   const [recentTransactions, setRecentTransactions] = useState<WalletTransaction[]>([]);
   const [pendingSubmissions, setPendingSubmissions] = useState<GiftcodeSubmission[]>([]);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+
+  const loadDashboardData = useCallback((serverStatsOverride?: any) => {
+    const baseMetrics = adminDataService.getDashboardMetrics();
+    const merged: DashboardMetrics = serverStatsOverride?.stats
+      ? {
+          ...baseMetrics,
+          totalRevenue: Number(serverStatsOverride.stats.orders?.totalRevenue ?? baseMetrics.totalRevenue),
+          revenueCurrent7Days: Number(serverStatsOverride.stats.orders?.revenueLast7Days ?? baseMetrics.revenueCurrent7Days ?? 0),
+          revenuePrevious7Days: Number(serverStatsOverride.stats.orders?.revenuePrevious7Days ?? baseMetrics.revenuePrevious7Days ?? 0),
+          revenueChangePercent:
+            serverStatsOverride.stats.orders?.revenueChangePercent !== undefined
+              ? serverStatsOverride.stats.orders.revenueChangePercent
+              : baseMetrics.revenueChangePercent,
+          totalDeposits: Number(serverStatsOverride.stats.deposits?.totalAmount ?? baseMetrics.totalDeposits ?? 0),
+          depositsToday: Number(serverStatsOverride.stats.deposits?.amountToday ?? baseMetrics.depositsToday ?? 0),
+          totalMembers: Number(serverStatsOverride.stats.members?.total ?? baseMetrics.totalMembers),
+          totalOrders: Number(serverStatsOverride.stats.orders?.total ?? baseMetrics.totalOrders),
+          completedOrders: Number(serverStatsOverride.stats.orders?.completed ?? baseMetrics.completedOrders),
+          totalGames:
+            Number(serverStatsOverride.stats.catalog?.totalGames) > 0
+              ? Number(serverStatsOverride.stats.catalog.totalGames)
+              : baseMetrics.totalGames,
+          activeGames:
+            serverStatsOverride.stats.catalog?.activeGames !== undefined &&
+            Number(serverStatsOverride.stats.catalog?.totalGames) > 0
+              ? Number(serverStatsOverride.stats.catalog.activeGames)
+              : baseMetrics.activeGames,
+          totalGiftcodes:
+            Number(serverStatsOverride.stats.catalog?.totalCodes) > 0
+              ? Number(serverStatsOverride.stats.catalog.totalCodes)
+              : baseMetrics.totalGiftcodes,
+          activeFreeCodes:
+            serverStatsOverride.stats.catalog?.availableFreeCodes !== undefined &&
+            Number(serverStatsOverride.stats.catalog?.totalCodes) > 0
+              ? Number(serverStatsOverride.stats.catalog.availableFreeCodes)
+              : baseMetrics.activeFreeCodes,
+          lastSyncedAt: serverStatsOverride.timestamp || baseMetrics.lastSyncedAt,
+        }
+      : baseMetrics;
+
+    setMetrics(merged);
+    if (merged.lastSyncedAt) setLastSyncedAt(merged.lastSyncedAt);
+
+    const games = adminDataService.getGames();
+    setTopGames(games.slice(0, 5));
+
+    const txs = adminDataService.getTransactions();
+    setRecentTransactions(txs.slice(0, 10));
+
+    const subs = adminDataService.getSubmissions({ status: 'PENDING' });
+    setPendingSubmissions(subs.slice(0, 5));
+  }, []);
+
+  const refreshFromServer = useCallback(async () => {
+    setIsSyncing(true);
+    setSyncError(null);
+    try {
+      const [, statsRes] = await Promise.all([
+        adminDataService.fetchFromCloudflareKV(),
+        adminDataService.fetchDashboardStatsFromServer(30),
+      ]);
+      if (statsRes.ok) {
+        loadDashboardData(statsRes.data);
+        setLastSyncedAt(statsRes.data?.timestamp || new Date().toISOString());
+      } else {
+        loadDashboardData();
+        setSyncError(statsRes.error);
+      }
+    } catch (e: any) {
+      loadDashboardData();
+      setSyncError(e?.message || (isEn ? 'Failed to refresh KPI data' : 'Không thể làm mới số liệu KPI'));
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [isEn, loadDashboardData]);
 
   useEffect(() => {
     loadDashboardData();
-    adminDataService.fetchFromCloudflareKV().then(() => {
-      loadDashboardData();
-    });
+    refreshFromServer();
 
-    // Instant cross-tab & KV sync listener
     let channel: BroadcastChannel | null = null;
     if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
       channel = new BroadcastChannel('pine_data_sync');
@@ -60,21 +136,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       channel?.close();
       window.removeEventListener('pine_admin_data_updated', onDataUpdated);
     };
-  }, []);
-
-  const loadDashboardData = () => {
-    const m = adminDataService.getDashboardMetrics();
-    setMetrics(m);
-
-    const games = adminDataService.getGames();
-    setTopGames(games.slice(0, 5));
-
-    const txs = adminDataService.getTransactions();
-    setRecentTransactions(txs.slice(0, 10));
-
-    const subs = adminDataService.getSubmissions({ status: 'PENDING' });
-    setPendingSubmissions(subs.slice(0, 5));
-  };
+  }, [loadDashboardData, refreshFromServer]);
 
   const formatVnd = (val: number) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
@@ -88,17 +150,83 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
     );
   }
 
+  // B3.2: Bind revenue delta strictly to real period-over-period data (zero hardcoded constants or Infinity%)
+  const revenueCurr7 = Number(metrics.revenueCurrent7Days ?? 0);
+  const revenuePrev7 = Number(metrics.revenuePrevious7Days ?? 0);
+  const revenuePct = metrics.revenueChangePercent;
+  const revenueChangeBadge =
+    revenuePrev7 > 0 && revenuePct !== null && revenuePct !== undefined
+      ? {
+          value: `${revenuePct > 0 ? '+' : ''}${revenuePct}%`,
+          trend: (revenuePct > 0 ? 'up' : revenuePct < 0 ? 'down' : 'neutral') as 'up' | 'down' | 'neutral',
+          label: isEn ? 'vs prior 7d' : 'so với 7 ngày trước',
+        }
+      : revenuePrev7 === 0 && revenueCurr7 > 0
+        ? {
+            value: isEn ? 'New' : 'Mới',
+            trend: 'up' as const,
+            label: isEn ? 'this 7d' : '7 ngày này',
+          }
+        : undefined;
+
+  const revenueSubtext =
+    !revenueChangeBadge
+      ? isEn
+        ? `${metrics.completedOrders} completed orders · Deposits: ${formatVnd(metrics.totalDeposits ?? 0)}`
+        : `${metrics.completedOrders} đơn hoàn tất · Nạp ví: ${formatVnd(metrics.totalDeposits ?? 0)}`
+      : undefined;
+
+  const giftcodeSubtext =
+    metrics.activeFreeCodes !== undefined
+      ? isEn
+        ? `${metrics.activeFreeCodes.toLocaleString('en-US')} active codes`
+        : `${metrics.activeFreeCodes.toLocaleString('vi-VN')} mã đang hoạt động`
+      : undefined;
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {/* B3.1: Honest Sync Status & Error Notice */}
+      {(syncError || lastSyncedAt) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          {syncError ? (
+            <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-amber-600 dark:text-amber-300">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {isEn
+                  ? `Server KPI sync issue (${syncError}) — displaying last verified state`
+                  : `Lỗi đồng bộ KPI từ máy chủ (${syncError}) — đang hiển thị dữ liệu gần nhất`}
+              </span>
+            </div>
+          ) : (
+            <span className="text-slate-500 dark:text-slate-400">
+              {isEn ? 'KPI synced (UTC+7): ' : 'KPI cập nhật (UTC+7): '}
+              <strong className="font-mono">
+                {lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString(isEn ? 'en-US' : 'vi-VN') : '—'}
+              </strong>
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={refreshFromServer}
+            disabled={isSyncing}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw className={`h-3 w-3 ${isSyncing ? 'animate-spin' : ''}`} />
+            <span>{isSyncing ? (isEn ? 'Syncing...' : 'Đang đồng bộ...') : (isEn ? 'Sync KPI' : 'Đồng bộ KPI')}</span>
+          </button>
+        </div>
+      )}
+
       {/* KPI Stats Grid */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
         <StatCard
-          title={isEn ? 'Total Revenue' : 'Tổng Doanh Thu'}
+          title={isEn ? 'Order Revenue' : 'Doanh Thu Đơn Hàng'}
           value={formatVnd(metrics.totalRevenue)}
           icon={DollarSign}
           color="emerald"
-          change={{ value: '+14.8%', trend: 'up', label: isEn ? 'this week' : 'tuần này' }}
-          onClick={() => onNavigate('wallet')}
+          change={revenueChangeBadge}
+          subtext={revenueSubtext}
+          onClick={() => onNavigate('orders')}
         />
         <StatCard
           title={isEn ? 'Total Members' : 'Tổng Thành Viên'}
@@ -121,7 +249,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           value={metrics.totalGiftcodes}
           icon={Gift}
           color="sky"
-          subtext={isEn ? '4.6k+ available' : '4.6k+ mã khả dụng'}
+          subtext={giftcodeSubtext}
           onClick={() => onNavigate('free-codes')}
         />
         <StatCard
@@ -141,13 +269,13 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       {/* 2-Column Analytics & Lists */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Multi-variable interactive line chart */}
-        <MultiLineAnalyticsChart />
+        <MultiLineAnalyticsChart onExternalRefresh={refreshFromServer} />
 
-        {/* Top Featured Games */}
+        {/* Managed Games Overview (accurate label for current list order) */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              {isEn ? 'Top Featured Games' : 'Game Nổi Bật Nhất'}
+              {isEn ? 'Managed Games Overview' : 'Danh Sách Game Quản Lý'}
             </h3>
             <button
               onClick={() => onNavigate('games')}

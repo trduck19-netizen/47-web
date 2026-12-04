@@ -1,9 +1,19 @@
-import { ensureSchemaUpgrades } from '../../../services/d1_service';
+import { ensureSchemaUpgrades, getSettingD1 } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
+import {
+  KPI_CURRENCY,
+  KPI_TIMEZONE,
+  aggregateOrderKpis,
+  aggregateDepositKpis,
+  buildVnDateWindow,
+  toVnDateKey,
+} from '../../../services/kpi_service';
 
 interface Env {
   DB: D1Database;
   ADMIN_SYNC_SECRET?: string;
+  ADMIN_API_KEY?: string;
+  JWT_SECRET?: string;
   PINE_API_KEY?: string;
   MUSE_API_KEY?: string;
 }
@@ -13,6 +23,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key, x-admin-sync-key, X-Requested-With',
+  'Cache-Control': 'private, no-cache, no-store, must-revalidate',
 };
 
 export const onRequestOptions: PagesFunction = async () => {
@@ -21,7 +32,11 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/dashboard/stats
- * Báo cáo tổng quan số liệu hệ thống (Doanh thu, Đơn hàng, Ví, Thành viên, Tồn kho, Game & Code)
+ * Hợp đồng KPI thống nhất trên server (B3.1–B3.3):
+ * - Doanh thu đơn hàng hợp nhất từ `orders` + `seller_orders` (loại trùng, không cộng kép đơn cha,
+ *   tính trạng thái COMPLETED/DELIVERED, múi giờ Asia/Ho_Chi_Minh UTC+7, đơn vị VND).
+ * - Tách riêng `deposits` (nạp ví SePay / wallet DEPOSIT), không trộn vào doanh thu đơn hàng.
+ * - Không nuốt lỗi truy vấn bắt buộc thành số 0.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -29,7 +44,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Database not available' }),
+        JSON.stringify({ success: false, code: 'DB_UNAVAILABLE', error: 'Database not available' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -44,122 +59,206 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     await ensureSchemaUpgrades(env.DB);
 
-    // 1. Thống kê Thành viên & Ví
-    const memberStats = await env.DB.prepare(`
-      SELECT 
-        COUNT(*) as total_members,
-        SUM(CASE WHEN role = 'ADMIN' OR role = 'SUPER_ADMIN' THEN 1 ELSE 0 END) as total_admins,
-        SUM(CASE WHEN status = 'BANNED' THEN 1 ELSE 0 END) as banned_members,
-        SUM(COALESCE(balance, 0)) as total_wallet_balance,
-        SUM(CASE WHEN date(created_at) = date('now') THEN 1 ELSE 0 END) as new_members_today
-      FROM members
-    `).first<any>().catch(() => ({}));
+    const url = new URL(request.url);
+    const requestedDays = Math.max(7, Math.min(30, parseInt(url.searchParams.get('days') || '30', 10) || 30));
+    const nowMs = Date.now();
 
-    // 2. Thống kê Đơn hàng & Doanh thu
-    const orderStats = await env.DB.prepare(`
-      SELECT
-        COUNT(*) as total_orders,
-        SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) as completed_orders,
-        SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END) as pending_orders,
-        SUM(CASE WHEN status = 'REFUNDED' THEN 1 ELSE 0 END) as refunded_orders,
-        SUM(CASE WHEN status = 'COMPLETED' THEN COALESCE(price_paid, 0) ELSE 0 END) as total_revenue,
-        SUM(CASE WHEN status = 'COMPLETED' AND date(created_at) = date('now') THEN COALESCE(price_paid, 0) ELSE 0 END) as revenue_today,
-        SUM(CASE WHEN status = 'COMPLETED' AND datetime(created_at) >= datetime('now', '-7 days') THEN COALESCE(price_paid, 0) ELSE 0 END) as revenue_last_7_days,
-        SUM(CASE WHEN status = 'COMPLETED' AND datetime(created_at) >= datetime('now', '-30 days') THEN COALESCE(price_paid, 0) ELSE 0 END) as revenue_last_30_days
-      FROM orders
-    `).first<any>().catch(() => ({}));
+    const tablesRes = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all<{ name: string }>();
+    const tableSet = new Set((tablesRes?.results || []).map((r) => String(r.name || '')));
 
-    // 3. Thống kê SePay Nạp tiền
-    const sepayStats = await env.DB.prepare(`
-      SELECT
-        COUNT(*) as total_deposits,
-        SUM(COALESCE(transfer_amount, 0)) as total_deposited_amount,
-        SUM(CASE WHEN date(transaction_date) = date('now') THEN COALESCE(transfer_amount, 0) ELSE 0 END) as deposit_amount_today
-      FROM sepay_transactions
-    `).first<any>().catch(() => ({}));
+    // 1. Thành viên & Ví
+    const memberRowsRes = await env.DB.prepare(
+      'SELECT id, role, status, COALESCE(balance, 0) AS balance, created_at FROM members'
+    ).all<any>();
+    const memberRows = memberRowsRes?.results || [];
+    const todayKey = buildVnDateWindow(1, nowMs)[0];
 
-    // 4. Thống kê Game & Giftcode
-    const gameCount = await env.DB.prepare('SELECT COUNT(*) as total FROM games').first<any>().catch(() => ({ total: 0 }));
-    const codeStats = await env.DB.prepare(`
-      SELECT
-        COUNT(*) as total_codes,
-        SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active_codes,
-        SUM(CASE WHEN status = 'expired' THEN 1 ELSE 0 END) as expired_codes
-      FROM codes
-    `).first<any>().catch(() => ({}));
+    let totalAdmins = 0;
+    let bannedMembers = 0;
+    let totalWalletBalance = 0;
+    let newMembersToday = 0;
+    const dailyMembersMap: Record<string, number> = {};
+    for (const m of memberRows) {
+      const roleUp = String(m.role || '').toUpperCase();
+      if (roleUp === 'ADMIN' || roleUp === 'SUPER_ADMIN') totalAdmins++;
+      if (String(m.status || '').toUpperCase() === 'BANNED') bannedMembers++;
+      totalWalletBalance += Number(m.balance || 0);
+      const dk = toVnDateKey(m.created_at);
+      if (dk) {
+        dailyMembersMap[dk] = (dailyMembersMap[dk] || 0) + 1;
+        if (dk === todayKey) newMembersToday++;
+      }
+    }
 
-    // 5. Thống kê Tồn kho mã bán (inventory_codes)
-    const inventoryStats = await env.DB.prepare(`
-      SELECT
-        COUNT(*) as total_codes,
-        SUM(CASE WHEN status = 'AVAILABLE' THEN 1 ELSE 0 END) as available_codes,
-        SUM(CASE WHEN status = 'SOLD' THEN 1 ELSE 0 END) as sold_codes
-      FROM inventory_codes
-    `).first<any>().catch(() => ({}));
+    // 2. Đơn hàng hợp nhất (orders + seller_orders, KHÔNG cộng kép seller_parent_orders)
+    const platformOrdersRes = tableSet.has('orders')
+      ? await env.DB.prepare('SELECT id, status, COALESCE(total_amount, 0) AS total_amount, created_at FROM orders').all<any>()
+      : { results: [] as any[] };
+    const sellerOrdersRes = tableSet.has('seller_orders')
+      ? await env.DB.prepare(
+          'SELECT id, status, product_type, tracking_code, COALESCE(price_core, 0) AS price_core, created_at FROM seller_orders WHERE deleted_at IS NULL'
+        ).all<any>()
+      : { results: [] as any[] };
 
-    // 6. Thống kê Nhiệm vụ đang chờ duyệt (Pending Submissions)
-    const missionStats = await env.DB.prepare(`
-      SELECT
-        COUNT(*) as total_submissions,
-        SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END) as pending_submissions,
-        SUM(CASE WHEN status = 'APPROVED' THEN 1 ELSE 0 END) as approved_submissions
-      FROM mission_submissions
-    `).first<any>().catch(() => ({}));
+    const orderKpis = aggregateOrderKpis(
+      platformOrdersRes?.results || [],
+      sellerOrdersRes?.results || [],
+      nowMs
+    );
 
-    // 7. Thống kê Tiện ích (utilities)
-    const utilityCount = await env.DB.prepare('SELECT COUNT(*) as total FROM utilities').first<any>().catch(() => ({ total: 0 }));
+    // 3. Tiền nạp ví tách riêng khỏi doanh thu đơn hàng
+    const sepayRes = tableSet.has('sepay_transactions')
+      ? await env.DB.prepare(
+          'SELECT id, transaction_id, COALESCE(amount_in, 0) AS amount_in, status, created_at FROM sepay_transactions'
+        ).all<any>()
+      : { results: [] as any[] };
+    const walletDepositRes = tableSet.has('wallet_transactions')
+      ? await env.DB.prepare(
+          "SELECT id, order_id, type, status, COALESCE(amount, 0) AS amount, created_at FROM wallet_transactions WHERE type = 'DEPOSIT' AND status = 'COMPLETED'"
+        ).all<any>()
+      : { results: [] as any[] };
+
+    const depositKpis = aggregateDepositKpis(
+      sepayRes?.results || [],
+      walletDepositRes?.results || [],
+      nowMs
+    );
+
+    // 4. Game, Giftcode, Kho mã bán, Nhiệm vụ & Tiện ích
+    const [sqlGamesRes, sqlCodesRes, invRes, missionRes, utilRes] = await Promise.all([
+      tableSet.has('games')
+        ? env.DB.prepare('SELECT id, status FROM games').all<any>()
+        : Promise.resolve({ results: [] as any[] }),
+      tableSet.has('codes')
+        ? env.DB.prepare('SELECT status FROM codes').all<any>()
+        : Promise.resolve({ results: [] as any[] }),
+      tableSet.has('inventory_codes')
+        ? env.DB.prepare(`
+            SELECT
+              COUNT(*) as total_codes,
+              SUM(CASE WHEN status = 'AVAILABLE' THEN 1 ELSE 0 END) as available_codes,
+              SUM(CASE WHEN status = 'SOLD' THEN 1 ELSE 0 END) as sold_codes
+            FROM inventory_codes
+          `).first<any>()
+        : Promise.resolve(null),
+      tableSet.has('mission_submissions')
+        ? env.DB.prepare(`
+            SELECT
+              COUNT(*) as total_submissions,
+              SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END) as pending_submissions,
+              SUM(CASE WHEN status = 'APPROVED' THEN 1 ELSE 0 END) as approved_submissions
+            FROM mission_submissions
+          `).first<any>()
+        : Promise.resolve(null),
+      tableSet.has('utilities')
+        ? env.DB.prepare('SELECT COUNT(*) as total FROM utilities').first<any>()
+        : Promise.resolve(null),
+    ]);
+
+    const settingsGames = tableSet.has('system_settings')
+      ? await getSettingD1<any[]>(env.DB, 'wcg_admin_games_v5', null, false).catch(() => null)
+      : null;
+    const settingsCodes = tableSet.has('system_settings')
+      ? await getSettingD1<any[]>(env.DB, 'wcg_admin_free_codes_v5', null, false).catch(() => null)
+      : null;
+
+    const effectiveGames = Array.isArray(settingsGames) && settingsGames.length > 0
+      ? settingsGames
+      : (sqlGamesRes?.results || []);
+    const activeGames = effectiveGames.filter((g: any) => {
+      const st = String(g?.status || 'ACTIVE').trim().toUpperCase();
+      return st === 'ACTIVE' || st === 'HOT' || st === 'PUBLISHED';
+    }).length;
+
+    const effectiveCodes = Array.isArray(settingsCodes) && settingsCodes.length > 0
+      ? settingsCodes
+      : (sqlCodesRes?.results || []);
+    const activeCodes = effectiveCodes.filter(
+      (c: any) => String(c?.status || '').trim().toUpperCase() === 'ACTIVE'
+    ).length;
+    const expiredCodes = effectiveCodes.filter(
+      (c: any) => String(c?.status || '').trim().toUpperCase() === 'EXPIRED'
+    ).length;
+
+    // 5. Chuỗi thời gian chuẩn UTC+7 (tách riêng revenue & deposits)
+    const dateWindow = buildVnDateWindow(requestedDays, nowMs);
+    const timeline = dateWindow.map((dateKey) => ({
+      dateKey,
+      revenue: orderKpis.dailyRevenueMap[dateKey] || 0,
+      orders: orderKpis.dailyCompletedOrdersMap[dateKey] || 0,
+      deposits: depositKpis.dailyDepositsMap[dateKey] || 0,
+      newMembers: dailyMembersMap[dateKey] || 0,
+    }));
 
     return new Response(
       JSON.stringify({
         success: true,
-        timestamp: new Date().toISOString(),
+        timestamp: new Date(nowMs).toISOString(),
+        meta: {
+          currency: KPI_CURRENCY,
+          timezone: KPI_TIMEZONE,
+          revenueStatuses: ['COMPLETED', 'DELIVERED'],
+          revenueSources: ['orders', 'seller_orders'],
+          depositsExcludedFromRevenue: true,
+          days: requestedDays,
+        },
         stats: {
           members: {
-            total: Number(memberStats?.total_members || 0),
-            admins: Number(memberStats?.total_admins || 0),
-            banned: Number(memberStats?.banned_members || 0),
-            newToday: Number(memberStats?.new_members_today || 0),
-            totalWalletBalance: Number(memberStats?.total_wallet_balance || 0),
+            total: memberRows.length,
+            admins: totalAdmins,
+            banned: bannedMembers,
+            newToday: newMembersToday,
+            totalWalletBalance,
           },
           orders: {
-            total: Number(orderStats?.total_orders || 0),
-            completed: Number(orderStats?.completed_orders || 0),
-            pending: Number(orderStats?.pending_orders || 0),
-            refunded: Number(orderStats?.refunded_orders || 0),
-            totalRevenue: Number(orderStats?.total_revenue || 0),
-            revenueToday: Number(orderStats?.revenue_today || 0),
-            revenueLast7Days: Number(orderStats?.revenue_last_7_days || 0),
-            revenueLast30Days: Number(orderStats?.revenue_last_30_days || 0),
+            total: orderKpis.total,
+            completed: orderKpis.completed,
+            pending: orderKpis.pending,
+            refunded: orderKpis.refunded,
+            totalRevenue: orderKpis.totalRevenue,
+            revenueToday: orderKpis.revenueToday,
+            revenueLast7Days: orderKpis.revenueLast7Days,
+            revenuePrevious7Days: orderKpis.revenuePrevious7Days,
+            revenueChangePercent: orderKpis.revenueChangePercent,
+            revenueLast30Days: orderKpis.revenueLast30Days,
           },
           deposits: {
-            totalCount: Number(sepayStats?.total_deposits || 0),
-            totalAmount: Number(sepayStats?.total_deposited_amount || 0),
-            amountToday: Number(sepayStats?.deposit_amount_today || 0),
+            totalCount: depositKpis.totalCount,
+            totalAmount: depositKpis.totalAmount,
+            amountToday: depositKpis.amountToday,
           },
           catalog: {
-            totalGames: Number(gameCount?.total || 0),
-            totalCodes: Number(codeStats?.total_codes || 0),
-            activeCodes: Number(codeStats?.active_codes || 0),
-            expiredCodes: Number(codeStats?.expired_codes || 0),
-            totalUtilities: Number(utilityCount?.total || 0),
+            totalGames: effectiveGames.length,
+            activeGames,
+            totalCodes: effectiveCodes.length,
+            activeCodes,
+            availableFreeCodes: activeCodes,
+            expiredCodes,
+            totalUtilities: Number(utilRes?.total || 0),
           },
           inventory: {
-            totalPaidCodes: Number(inventoryStats?.total_codes || 0),
-            availablePaidCodes: Number(inventoryStats?.available_codes || 0),
-            soldPaidCodes: Number(inventoryStats?.sold_codes || 0),
+            totalPaidCodes: Number(invRes?.total_codes || 0),
+            availablePaidCodes: Number(invRes?.available_codes || 0),
+            soldPaidCodes: Number(invRes?.sold_codes || 0),
           },
           missions: {
-            totalSubmissions: Number(missionStats?.total_submissions || 0),
-            pendingSubmissions: Number(missionStats?.pending_submissions || 0),
-            approvedSubmissions: Number(missionStats?.approved_submissions || 0),
+            totalSubmissions: Number(missionRes?.total_submissions || 0),
+            pendingSubmissions: Number(missionRes?.pending_submissions || 0),
+            approvedSubmissions: Number(missionRes?.approved_submissions || 0),
           },
         },
+        timeline,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
-  } catch (err: any) {
+  } catch (error: any) {
+    console.error('[Dashboard Stats API Error]', error);
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi xử lý thống kê dashboard' }),
+      JSON.stringify({
+        success: false,
+        code: 'KPI_QUERY_FAILED',
+        error: error?.message || 'Lỗi máy chủ khi tổng hợp số liệu KPI.',
+      }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

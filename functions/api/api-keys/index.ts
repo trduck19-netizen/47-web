@@ -233,11 +233,24 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       created_at: d1MasterRow?.created_at || '2026-01-01T00:00:00.000Z',
     };
 
+    const callerHasSuperPrivilege =
+      adminCheck.adminRole === 'SUPER_ADMIN' ||
+      adminCheck.adminRole === 'OWNER_MASTER' ||
+      adminCheck.scope === 'FULL' ||
+      adminCheck.scope === 'ADMIN_FULL';
+
     return new Response(
       JSON.stringify({
         success: true,
         master_key: masterKeyInfo,
         keys: regularKeys,
+        capabilities: {
+          canManageMasterKey: callerHasSuperPrivilege,
+          canCreateAdminFull: callerHasSuperPrivilege,
+          actorRole:
+            adminCheck.adminRole ||
+            (adminCheck.scope === 'FULL' || adminCheck.scope === 'ADMIN_FULL' ? 'OWNER_MASTER' : 'ADMIN'),
+        },
       }),
       { status: 200, headers: CORS_HEADERS }
     );

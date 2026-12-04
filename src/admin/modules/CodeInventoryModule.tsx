@@ -40,6 +40,14 @@ import { adminDataService } from '../services/adminDataService';
 import { marketingService } from '../../services/marketingService';
 import { InventoryItem, GameAdminRecord } from '../types/adminTypes';
 import { formatCore, formatCurrencyVND, smartVietnameseMatch } from '../../utils/textUtils';
+import {
+  computeGroupAvailableStock,
+  computeGroupSoldCodeCount,
+  countProductInventoryByStatus,
+  isSellerOrManualProduct,
+  matchesInventoryItemToProduct,
+  resolveProductDisplayStock,
+} from '../../utils/inventoryStockReconcile';
 import type { StoreProduct, StoreCategory } from '../../types/game';
 
 interface CodeInventoryModuleProps {
@@ -464,11 +472,18 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     }
 
     const targetId = editingProduct?.id || `sp_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`;
-    const totalAvail = adminDataService.getInventory({ status: 'AVAILABLE' }).filter(
-      (i) => i.sku === targetId || ((editingProduct as any)?.sku && i.sku === (editingProduct as any).sku) || (i.productName && productForm.title && i.productName.trim().toLowerCase() === productForm.title.trim().toLowerCase())
-    ).length;
-
-    const finalStock = totalAvail;
+    const finalStock = resolveProductDisplayStock(
+      {
+        id: targetId,
+        sku: (editingProduct as any)?.sku,
+        seller_id: (editingProduct as any)?.seller_id,
+        product_type: productForm.product_type || 'digital',
+        delivery_type: (editingProduct as any)?.delivery_type,
+        fulfillment_mode: (editingProduct as any)?.fulfillment_mode,
+        stock_quantity: Number(productForm.stock_quantity ?? editingProduct?.stock_quantity ?? 0) || 0,
+      },
+      adminDataService.getInventory()
+    );
 
     const isEscalating = productForm.sale_mode === 'escalating';
     const escalatingBase = Math.max(0, Number(productForm.escalating_base_price) || 0);
@@ -579,16 +594,15 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
 
     adminDataService.addInventoryItemsBulk(itemsToImport);
 
-    // Update stock quantity on product accurately
-    const totalAvail = adminDataService.getInventory({ status: 'AVAILABLE' }).filter(
-      (i) =>
-        i.sku === selectedProductForBatch.id ||
-        ((selectedProductForBatch as any).sku && i.sku === (selectedProductForBatch as any).sku) ||
-        (i.productName &&
-          selectedProductForBatch.title &&
-          i.productName.trim().toLowerCase() === selectedProductForBatch.title.trim().toLowerCase())
-    ).length;
-    selectedProductForBatch.stock_quantity = totalAvail;
+    // Update stock quantity on product accurately (B1: strict ID/SKU matching, no title fallback)
+    const totalAvail = countProductInventoryByStatus(
+      adminDataService.getInventory(),
+      selectedProductForBatch,
+      'AVAILABLE'
+    );
+    selectedProductForBatch.stock_quantity = isSellerOrManualProduct(selectedProductForBatch)
+      ? Math.max(0, Number(selectedProductForBatch.stock_quantity ?? 0) || 0)
+      : totalAvail;
     adminDataService.saveStoreProductItem(selectedProductForBatch);
     adminDataService.pushFullStateToKV();
 
@@ -713,21 +727,12 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
 
   const handleDeleteInventoryConfirm = () => {
     if (!deletingInventoryItem) return;
-    const itemSku = deletingInventoryItem.sku;
-    const itemProdName = deletingInventoryItem.productName;
     adminDataService.deleteInventoryItem(deletingInventoryItem.id);
 
-    // Sync product stock quantity
-    const targetProd = storeProducts.find(
-      (p) =>
-        (itemSku && (p.id === itemSku || (p.sku && p.sku === itemSku))) ||
-        (itemProdName && p.title && p.title.trim().toLowerCase() === itemProdName.trim().toLowerCase())
-    );
-    const prodRealSku = targetProd?.sku;
-    const remainingCount = adminDataService.getInventory({ status: 'AVAILABLE' }).filter(
-      (i) => (itemSku && i.sku === itemSku) || (prodRealSku && i.sku === prodRealSku) || (itemProdName && i.productName && i.productName.trim().toLowerCase() === itemProdName.trim().toLowerCase())
-    ).length;
-    if (targetProd) {
+    // Sync product stock quantity strictly by ID/SKU (B1: no title fallback)
+    const targetProd = storeProducts.find((p) => matchesInventoryItemToProduct(deletingInventoryItem, p));
+    if (targetProd && !isSellerOrManualProduct(targetProd)) {
+      const remainingCount = countProductInventoryByStatus(adminDataService.getInventory(), targetProd, 'AVAILABLE');
       targetProd.stock_quantity = remainingCount;
       adminDataService.saveStoreProductItem(targetProd);
     }
@@ -741,14 +746,11 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     if (selectedDetailIds.length === 0 || !detailProduct) return;
     const count = adminDataService.deleteInventoryItemsBulk(selectedDetailIds);
 
-    const itemSku = detailProduct.id;
-    const itemRealSku = detailProduct.sku;
-    const itemProdName = detailProduct.title;
-    const remainingCount = adminDataService.getInventory({ status: 'AVAILABLE' }).filter(
-      (i) => (itemSku && i.sku === itemSku) || (itemRealSku && i.sku === itemRealSku) || (itemProdName && i.productName && i.productName.trim().toLowerCase() === itemProdName.trim().toLowerCase())
-    ).length;
-    detailProduct.stock_quantity = remainingCount;
-    adminDataService.saveStoreProductItem(detailProduct);
+    if (!isSellerOrManualProduct(detailProduct)) {
+      const remainingCount = countProductInventoryByStatus(adminDataService.getInventory(), detailProduct, 'AVAILABLE');
+      detailProduct.stock_quantity = remainingCount;
+      adminDataService.saveStoreProductItem(detailProduct);
+    }
 
     onShowToast('Đã xóa thành công', `Đã xóa ${count} mã khỏi kho của gói "${detailProduct.title}".`, 'success');
     setSelectedDetailIds([]);
@@ -1061,22 +1063,9 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {groupStoreProductsByGame(filteredProducts).map((parentProd) => {
             const pkgs = getProductPackages(parentProd);
-            const pkgIdSet = new Set(pkgs.map((p) => p.id));
-            const pkgNameSet = new Set(pkgs.map((p) => p.name.trim().toLowerCase()));
-
-            const groupAvailableStock = inventory.filter(
-              (i) =>
-                ((i.sku && pkgIdSet.has(i.sku)) ||
-                  (i.productName && pkgNameSet.has(i.productName.trim().toLowerCase()))) &&
-                i.status === 'AVAILABLE'
-            ).length;
-
-            const groupSoldStock = inventory.filter(
-              (i) =>
-                ((i.sku && pkgIdSet.has(i.sku)) ||
-                  (i.productName && pkgNameSet.has(i.productName.trim().toLowerCase()))) &&
-                i.status === 'SOLD'
-            ).length;
+            const groupProducts = pkgs.map((pkg) => storeProducts.find((p) => p.id === pkg.id) || { ...parentProd, id: pkg.id });
+            const groupAvailableStock = computeGroupAvailableStock(groupProducts, inventory);
+            const groupSoldStock = computeGroupSoldCodeCount(groupProducts, inventory);
 
             const minPrice = Math.min(...pkgs.map((p) => p.price));
 
@@ -1182,13 +1171,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     <div className="space-y-1.5 max-h-[300px] overflow-y-auto pr-1">
                       {pkgs.map((pkg) => {
                         const originalProd = storeProducts.find((p) => p.id === pkg.id) || parentProd;
-                        const subStock = inventory.filter(
-                          (i) =>
-                            (i.sku === pkg.id ||
-                              ((originalProd as any).sku && i.sku === (originalProd as any).sku) ||
-                              (i.productName && i.productName.trim().toLowerCase() === originalProd.title.trim().toLowerCase())) &&
-                            i.status === 'AVAILABLE'
-                        ).length;
+                        const subStock = resolveProductDisplayStock(originalProd, inventory);
 
                         return (
                           <div
@@ -1301,10 +1284,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {filteredProducts.map((prod) => {
-          const productStockCount = inventory.filter(
-            (i) => (i.sku === prod.id || ((prod as any).sku && i.sku === (prod as any).sku) || (i.productName && i.productName.trim().toLowerCase() === prod.title.trim().toLowerCase())) && i.status === 'AVAILABLE'
-          ).length;
-          const displayStock = productStockCount;
+          const displayStock = resolveProductDisplayStock(prod, inventory);
 
           return (
             <div
@@ -2347,7 +2327,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         <div className="space-y-4">
           {detailProduct && (() => {
             const productCodes = inventory
-              .filter((i) => i.sku === detailProduct.id || ((detailProduct as any)?.sku && i.sku === (detailProduct as any).sku) || (i.productName && detailProduct.title && i.productName.trim().toLowerCase() === detailProduct.title.trim().toLowerCase()))
+              .filter((i) => matchesInventoryItemToProduct(i, detailProduct))
               .sort((a, b) => {
                 const order: Record<string, number> = { AVAILABLE: 1, HOLD: 2, SOLD: 3 };
                 const rankA = order[a.status || 'AVAILABLE'] ?? 2;
@@ -2711,9 +2691,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
           itemId={fomoAdjustProduct.id}
           itemTitle={fomoAdjustProduct.title}
           gameName={fomoAdjustProduct.game_name}
-          realStock={inventory.filter(
-            (i) => (i.sku === fomoAdjustProduct.id || ((fomoAdjustProduct as any).sku && i.sku === (fomoAdjustProduct as any).sku) || (i.productName && i.productName.trim().toLowerCase() === fomoAdjustProduct.title.trim().toLowerCase())) && i.status === 'AVAILABLE'
-          ).length}
+          realStock={resolveProductDisplayStock(fomoAdjustProduct, inventory)}
           realSoldOrClaimed={fomoAdjustProduct.sold_count || 0}
           onSuccess={() => {
             setStoreProducts(adminDataService.getStoreProducts());

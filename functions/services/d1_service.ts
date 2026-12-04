@@ -2009,13 +2009,13 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         );
       `).run().catch(() => {});
 
-      // 3. Quét sạch triệt để mọi bản ghi sản phẩm test còn sót trong D1 (Rule 7)
+      // 3. Quét sạch các bản ghi sản phẩm test có tiền tố định danh rõ ràng (B2 / Rule 7: KHÔNG lọc theo title LIKE '%test%')
       await db.prepare(`
-        DELETE FROM store_products WHERE LOWER(title) LIKE '%test%' OR LOWER(name) LIKE '%test%' OR LOWER(id) LIKE '%test%';
+        DELETE FROM store_products WHERE id IN ('sp_test_1', 'sp_test_2', 'sp_test_3') OR LOWER(id) LIKE '__test_verify__%' OR LOWER(id) LIKE 'test_verify_%';
       `).run().catch(() => {});
 
       await db.prepare(`
-        DELETE FROM seller_products WHERE LOWER(title) LIKE '%test%' OR LOWER(name) LIKE '%test%' OR LOWER(id) LIKE '%test%';
+        DELETE FROM seller_products WHERE LOWER(id) LIKE '__test_verify__%' OR LOWER(id) LIKE 'test_verify_%';
       `).run().catch(() => {});
 
       // 4. Tính toán lại số đếm chuẩn xác cho tất cả game trên D1
@@ -2289,11 +2289,11 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       console.warn('[Migration 0031_purge_test_products_v1 error]', e);
     }
 
-    // Migration 0032: Purge test product permanently from store_products table (Việc 3)
+    // Migration 0032: Purge verified legacy test product IDs only (B2: no title LIKE '%test%' wildcard)
     try {
       const spPurgeCheck = appliedMigSet.has('0032_purge_store_products_test_v1');
       if (!spPurgeCheck) {
-        await db.prepare("DELETE FROM store_products WHERE id = 'sp_test_1' OR LOWER(id) LIKE '%test%' OR LOWER(title) LIKE '%test%';").run().catch(() => {});
+        await db.prepare("DELETE FROM store_products WHERE id = 'sp_test_1' OR LOWER(id) LIKE '__test_verify__%';").run().catch(() => {});
         await db.prepare("DELETE FROM inventory_codes WHERE product_id = 'sp_test_1';").run().catch(() => {});
         await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0032_purge_store_products_test_v1');").run().catch(() => {});
       }

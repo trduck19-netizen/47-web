@@ -9,7 +9,8 @@ class CrossOriginSync {
 
     const hostname = window.location.hostname;
     if (hostname.includes('admin-universal-mall') || hostname.includes('admin-code-game-shop')) {
-      this.targetOrigin = (import.meta.env.VITE_SITE_URL || 'https://universal-mall-shop.pages.dev').replace(/\/$/, '');
+      const viteSiteUrl = (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_SITE_URL) || '';
+      this.targetOrigin = (viteSiteUrl || 'https://universal-mall-shop.pages.dev').replace(/\/$/, '');
     } else if (hostname.includes('universal-mall-shop') || hostname.includes('web-code-game')) {
       this.targetOrigin = 'https://admin-universal-mall.pages.dev';
     }

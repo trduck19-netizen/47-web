@@ -296,32 +296,10 @@ export const App: React.FC = () => {
     }
   }, [isEn]);
 
-  // Centralized LIFO Escape fallbacks (must stay unconditionally above seller/admin early returns!)
-  useModalEscape(Boolean(sharePayload), () => setSharePayload(null));
-  useModalEscape(Boolean(selectedProduct), () => {
-    setSelectedProduct(null);
-    setSelectedPackageIdParam(null);
-  });
-  useModalEscape(Boolean(checkoutProduct), () => {
-    setCheckoutProduct(null);
-    setCheckoutPackage(null);
-  });
-  useModalEscape(isSubmitModalOpen, () => setIsSubmitModalOpen(false));
-  useModalEscape(isBookmarkDrawerOpen, () => setIsBookmarkDrawerOpen(false));
-  useModalEscape(isAllUpcomingModalOpen, () => {
-    setIsAllUpcomingModalOpen(false);
-    setSelectedUpcomingSlug(null);
-  });
+  // Centralized LIFO Escape fallbacks ONLY for modals/drawers that do NOT register their own useModalEscape.
+  // All other storefront modals/drawers register useModalEscape internally (avoiding double-pop on nested Escape).
   useModalEscape(isPlaygroundModalOpen, () => setIsPlaygroundModalOpen(false));
-  useModalEscape(isGrowthCenterOpen, () => setIsGrowthCenterOpen(false));
-  useModalEscape(isAuthModalOpen, () => setIsAuthModalOpen(false));
   useModalEscape(isWalletModalOpen, () => setIsWalletModalOpen(false));
-  useModalEscape(isReceivedCodesOpen, () => setIsReceivedCodesOpen(false));
-  useModalEscape(isProfileModalOpen, () => setIsProfileModalOpen(false));
-  useModalEscape(isCartOpen, handleCloseCartDrawer);
-  useModalEscape(isWishlistOpen, () => setIsWishlistOpen(false));
-  useModalEscape(isDownloadModalOpen, () => setIsDownloadModalOpen(false));
-  useModalEscape(isEmailModalOpen, () => setIsEmailModalOpen(false));
   useModalEscape(isQuickChatOpen, () => setIsQuickChatOpen(false));
 
   // Auto-dismiss open storefront modals when user clicks or focuses the header Search bar

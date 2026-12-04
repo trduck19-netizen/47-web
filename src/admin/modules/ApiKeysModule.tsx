@@ -819,6 +819,14 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
 
   const [keys, setKeys] = useState<ManagedApiKey[]>([]);
   const [masterKey, setMasterKey] = useState<ManagedApiKey | null>(null);
+  const [capabilities, setCapabilities] = useState<{
+    canManageMasterKey: boolean;
+    canCreateAdminFull: boolean;
+    actorRole: string;
+  }>({ canManageMasterKey: false, canCreateAdminFull: false, actorRole: 'ADMIN' });
+  const selectableApiScopes = capabilities.canCreateAdminFull
+    ? ALL_API_SCOPES
+    : ALL_API_SCOPES.filter((s) => s.id !== 'ADMIN_FULL');
   const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [scopeFilter, setScopeFilter] = useState<string>('ALL');
@@ -911,6 +919,13 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
         setKeys(data.keys || []);
         if (data.master_key) {
           setMasterKey(data.master_key);
+        }
+        if (data.capabilities) {
+          setCapabilities({
+            canManageMasterKey: Boolean(data.capabilities.canManageMasterKey),
+            canCreateAdminFull: Boolean(data.capabilities.canCreateAdminFull),
+            actorRole: String(data.capabilities.actorRole || 'ADMIN'),
+          });
         }
       } else {
         showToast(data.message || 'Không thể tải danh sách khóa API', 'error');
@@ -1111,9 +1126,13 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
 
     setIsSavingPermissions(true);
     try {
+      const effectiveSelected = capabilities.canCreateAdminFull
+        ? selectedScopes
+        : selectedScopes.filter((s) => s !== 'ADMIN_FULL');
       const hasAdminFull =
-        selectedScopes.includes('ADMIN_FULL') || selectedScopes.length === ALL_API_SCOPES.length;
-      const scopesToSend = hasAdminFull ? ['ADMIN_FULL'] : selectedScopes;
+        capabilities.canCreateAdminFull &&
+        (effectiveSelected.includes('ADMIN_FULL') || effectiveSelected.length === ALL_API_SCOPES.length);
+      const scopesToSend = hasAdminFull ? ['ADMIN_FULL'] : effectiveSelected;
 
       const res = await fetch('/api/api-keys/set-permissions', {
         method: 'POST',
@@ -1582,21 +1601,23 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
           <span>{t('apiKeys.quickPresetsLabel')}</span>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={() =>
-              handleQuickCreate(
-                'ADMIN_FULL',
-                isEn
-                  ? 'ADMIN_API_KEY (Master Admin Full)'
-                  : 'ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao)',
-                'permanent'
-              )
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 border border-rose-500/35 transition-all shadow-sm cursor-pointer"
-          >
-            <Shield className="w-3.5 h-3.5" />
-            {t('apiKeys.presetMasterAdmin')}
-          </button>
+          {capabilities.canCreateAdminFull && (
+            <button
+              onClick={() =>
+                handleQuickCreate(
+                  'ADMIN_FULL',
+                  isEn
+                    ? 'ADMIN_FULL API Key (Full API Privileges)'
+                    : 'Khóa ADMIN_FULL (Toàn Quyền API)',
+                  'permanent'
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 border border-rose-500/35 transition-all shadow-sm cursor-pointer"
+            >
+              <Shield className="w-3.5 h-3.5" />
+              {t('apiKeys.presetMasterAdmin')}
+            </button>
+          )}
           <button
             onClick={handleQuickCreateMulti}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-500/15 text-purple-400 hover:bg-purple-500/25 border border-purple-500/30 transition-all shadow-sm"
@@ -1689,7 +1710,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      {masterKey.has_admin_generated_key && (
+                      {masterKey.has_admin_generated_key && capabilities.canManageMasterKey && (
                         <button
                           type="button"
                           onClick={() => handleToggleActive(masterKey)}
@@ -1703,6 +1724,18 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
                           <Power className="w-3 h-3" />
                           <span>{masterKey.is_active === 1 ? t('apiKeys.stateActive') : t('apiKeys.stateDisabled')}</span>
                         </button>
+                      )}
+                      {masterKey.has_admin_generated_key && !capabilities.canManageMasterKey && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                            masterKey.is_active === 1
+                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                              : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                          }`}
+                        >
+                          <Power className="w-3 h-3" />
+                          <span>{masterKey.is_active === 1 ? t('apiKeys.stateActive') : t('apiKeys.stateDisabled')}</span>
+                        </span>
                       )}
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
                         {t('apiKeys.permanentBadge')}
@@ -1722,6 +1755,12 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
                       <span>{t('apiKeys.masterEnvActiveHint')}</span>
                     </div>
                   )}
+                  {!capabilities.canManageMasterKey && (
+                    <div className="text-[11px] text-amber-300/90 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+                      <Shield className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+                      <span>{t('apiKeys.masterSuperAdminOnlyNotice')}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-4 pt-4 border-t border-border/60">
@@ -1734,51 +1773,59 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
                       >
                         {masterKey.key_prefix}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRotateKey(masterKey)}
-                        disabled={isCreatingMaster}
-                        className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shrink-0 shadow-sm cursor-pointer"
-                        title={t('apiKeys.masterRegenerateBtn')}
-                      >
-                        <RefreshCw className={`w-3.5 h-3.5 ${isCreatingMaster ? 'animate-spin' : ''}`} />
-                        <span>{isCreatingMaster ? t('apiKeys.masterCreatingBtn') : t('apiKeys.masterRegenerateBtn')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteKey(masterKey)}
-                        className="p-1.5 rounded-lg border border-rose-500/30 text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors shrink-0 cursor-pointer"
-                        title={t('apiKeys.masterRevokeBtn')}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {capabilities.canManageMasterKey && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleRotateKey(masterKey)}
+                            disabled={isCreatingMaster}
+                            className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shrink-0 shadow-sm cursor-pointer"
+                            title={t('apiKeys.masterRegenerateBtn')}
+                          >
+                            <RefreshCw className={`w-3.5 h-3.5 ${isCreatingMaster ? 'animate-spin' : ''}`} />
+                            <span>{isCreatingMaster ? t('apiKeys.masterCreatingBtn') : t('apiKeys.masterRegenerateBtn')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteKey(masterKey)}
+                            className="p-1.5 rounded-lg border border-rose-500/30 text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors shrink-0 cursor-pointer"
+                            title={t('apiKeys.masterRevokeBtn')}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-2 bg-background/80 border border-border px-3 py-2 rounded-xl text-xs text-muted-foreground shadow-inner">
                       <div className="flex items-center gap-2 min-w-0">
                         <KeyRound className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                         <span className="truncate text-[11px]">
-                          {t('apiKeys.masterNotCreatedYet')}
+                          {capabilities.canManageMasterKey
+                            ? t('apiKeys.masterNotCreatedYet')
+                            : t('apiKeys.masterSuperAdminOnlyNotice')}
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={executeGenerateMasterKey}
-                        disabled={isCreatingMaster}
-                        className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shrink-0 shadow-sm cursor-pointer"
-                      >
-                        {isCreatingMaster ? (
-                          <>
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                            <span>{t('apiKeys.masterCreatingBtn')}</span>
-                          </>
-                        ) : (
-                          <>
-                            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                            <span>{t('apiKeys.masterCreateNewBtn')}</span>
-                          </>
-                        )}
-                      </button>
+                      {capabilities.canManageMasterKey && (
+                        <button
+                          type="button"
+                          onClick={executeGenerateMasterKey}
+                          disabled={isCreatingMaster}
+                          className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shrink-0 shadow-sm cursor-pointer"
+                        >
+                          {isCreatingMaster ? (
+                            <>
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              <span>{t('apiKeys.masterCreatingBtn')}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                              <span>{t('apiKeys.masterCreateNewBtn')}</span>
+                            </>
+                          )}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -3492,6 +3539,66 @@ console.log(result);`}
             </div>
           )}
 
+          {/* Docs: Soft-Delete History & Recovery API (HISTORY_FULL) */}
+          {docCategory === 'history' && (
+            <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs leading-relaxed">
+                <span className="font-bold text-amber-400">🗂️ {t('apiKeys.historyDocBannerTitle')}</span>{' '}
+                {t('apiKeys.historyDocBannerDesc')}
+              </div>
+
+              <div>
+                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <Terminal className="w-4 h-4 text-amber-400" />
+                  {t('apiKeys.historyDocExample1Title')}
+                </h4>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {t('apiKeys.historyDocExample1Params')}
+                </p>
+                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
+{`curl -X GET "https://universal-mall-shop.pages.dev/api/admin/history?type=ALL&limit=50&offset=0&include_restored=false" \\
+  -H "X-Api-Key: YOUR_HISTORY_OR_ADMIN_KEY"`}
+                </pre>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <Code2 className="w-4 h-4 text-emerald-400" />
+                  {t('apiKeys.historyDocExample2Title')}
+                </h4>
+                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
+{`curl -X POST "https://universal-mall-shop.pages.dev/api/admin/history" \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer YOUR_HISTORY_OR_ADMIN_KEY" \\
+  -d '{
+    "action": "restore",
+    "id": "del_sample_record_001"
+  }'`}
+                </pre>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <Terminal className="w-4 h-4 text-rose-400" />
+                  {t('apiKeys.historyDocExample3Title')}
+                </h4>
+                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
+{`curl -X POST "https://universal-mall-shop.pages.dev/api/admin/history" \\
+  -H "Content-Type: application/json" \\
+  -H "X-Api-Key: YOUR_HISTORY_OR_ADMIN_KEY" \\
+  -d '{
+    "action": "soft_delete",
+    "recordType": "news",
+    "recordId": "news_sample_001",
+    "recordSlug": "sample-news-slug",
+    "title": "Sample News Title",
+    "deleteReason": "Archived by maintenance bot"
+  }'`}
+                </pre>
+              </div>
+            </div>
+          )}
+
           {/* Docs: Giveaways API (GIVEAWAYS_FULL) */}
           {docCategory === 'giveaways' && (
             <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
@@ -4033,7 +4140,7 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                   <button
                     type="button"
                     onClick={() =>
-                      setSelectedScopes(ALL_API_SCOPES.map((s) => s.id))
+                      setSelectedScopes(selectableApiScopes.map((s) => s.id))
                     }
                     className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-500/10 text-purple-400 hover:bg-purple-500/20 border border-purple-500/30 transition-all"
                   >
@@ -4080,11 +4187,11 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
               <div className="space-y-2">
                 <div className="text-xs font-semibold text-foreground">
                   Danh sách quyền có thể cấp ({selectedScopes.length}/
-                  {ALL_API_SCOPES.length} quyền đã chọn):
+                  {selectableApiScopes.length} quyền đã chọn):
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {ALL_API_SCOPES.map((scopeItem) => {
+                  {selectableApiScopes.map((scopeItem) => {
                     const Icon = scopeItem.icon;
                     const isChecked = selectedScopes.includes(scopeItem.id);
 
@@ -4269,21 +4376,21 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                       type="button"
                       onClick={() =>
                         setNewKeyScopes(
-                          newKeyScopes.length === ALL_API_SCOPES.length
+                          newKeyScopes.length === selectableApiScopes.length
                             ? []
-                            : ALL_API_SCOPES.map((s) => s.id)
+                            : selectableApiScopes.map((s) => s.id)
                         )
                       }
                       className="text-[11px] text-purple-400 hover:underline font-semibold"
                     >
-                      {newKeyScopes.length === ALL_API_SCOPES.length
+                      {newKeyScopes.length === selectableApiScopes.length
                         ? 'Bỏ chọn hết'
                         : 'Chọn tất cả'}
                     </button>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-1 border border-border/60 rounded-xl bg-background/50">
-                    {ALL_API_SCOPES.map((s) => {
+                    {selectableApiScopes.map((s) => {
                       const isChecked = newKeyScopes.includes(s.id);
                       return (
                         <div
@@ -4322,7 +4429,7 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                     Chọn Mục Quyền Áp Dụng <span className="text-rose-500">*</span>
                   </label>
                   <div className="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto">
-                    {ALL_API_SCOPES.map((s) => {
+                    {selectableApiScopes.map((s) => {
                       const Icon = s.icon;
                       const isSelected = newKeyScope === s.id;
                       return (
@@ -4638,6 +4745,14 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                   ? t('apiKeys.confirmRotateRegularDesc', { name: confirmActionModal.keyItem.key_name })
                   : t('apiKeys.confirmDeleteRegularDesc', { name: confirmActionModal.keyItem.key_name })}
               </p>
+
+              {(confirmActionModal.type === 'ROTATE_MASTER' || confirmActionModal.type === 'REVOKE_MASTER') &&
+                masterKey?.has_cloudflare_env_key && (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs leading-relaxed flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <span>{t('apiKeys.confirmMasterEnvStillActiveNotice')}</span>
+                  </div>
+                )}
 
               <div className="pt-2 flex items-center justify-end gap-2.5">
                 <button
