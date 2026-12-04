@@ -55,10 +55,27 @@ export interface ShippingOrderRecord {
 export interface CarrierApiConfig {
   mode: 'sandbox' | 'production';
   ghtkToken?: string;
+  ghtkConfigured?: boolean;
+  ghtkSource?: 'env' | 'd1' | 'none';
   ghnToken?: string;
   ghnShopId?: string;
+  ghnFromDistrictId?: number;
+  ghnConfigured?: boolean;
+  ghnSource?: 'env' | 'd1' | 'none';
+  vtpToken?: string;
   vtpUsername?: string;
   vtpPassword?: string;
+  vtpConfigured?: boolean;
+  vtpSource?: 'env' | 'd1' | 'none';
+  webhookSecret?: string;
+  webhookSecretConfigured?: boolean;
+  webhookUrls?: { GHTK: string; GHN: string; VTP: string };
+  senderName?: string;
+  senderPhone?: string;
+  senderAddress?: string;
+  senderProvince?: string;
+  senderDistrict?: string;
+  senderWard?: string;
   activeCarriers: CarrierCode[];
   defaultCarrier: CarrierCode;
 }
@@ -119,8 +136,17 @@ export const DEFAULT_CARRIER_CONFIG: CarrierApiConfig = {
   ghtkToken: '',
   ghnToken: '',
   ghnShopId: '',
+  ghnFromDistrictId: 1485,
+  vtpToken: '',
   vtpUsername: '',
   vtpPassword: '',
+  webhookSecret: '',
+  senderName: 'Pine Universal Mall Warehouse',
+  senderPhone: '',
+  senderAddress: '',
+  senderProvince: 'Hà Nội',
+  senderDistrict: 'Cầu Giấy',
+  senderWard: 'Dịch Vọng',
   activeCarriers: ['GHTK', 'GHN', 'VTP'],
   defaultCarrier: 'GHTK',
 };
@@ -158,6 +184,17 @@ class ShippingService {
     } catch {}
   }
 
+  private getAdminAuthHeaders(): Record<string, string> {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    try {
+      const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
+      const syncKey = localStorage.getItem('pine_admin_sync_key') || sessionStorage.getItem('pine_admin_sync_key') || '';
+      if (token) headers.Authorization = `Bearer ${token}`;
+      if (syncKey) headers['X-Admin-Key'] = syncKey;
+    } catch {}
+    return headers;
+  }
+
   public getConfig(): CarrierApiConfig {
     return { ...this.config };
   }
@@ -166,10 +203,53 @@ class ShippingService {
     this.config = { ...this.config, ...newConfig };
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(this.config));
+        // Chỉ lưu siêu dữ liệu không nhạy cảm ở localStorage (Rule 10: không lưu token thô ở browser storage)
+        const safeMeta = {
+          mode: this.config.mode,
+          defaultCarrier: this.config.defaultCarrier,
+          activeCarriers: this.config.activeCarriers,
+          senderName: this.config.senderName,
+          senderProvince: this.config.senderProvince,
+          senderDistrict: this.config.senderDistrict,
+        };
+        localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(safeMeta));
         window.dispatchEvent(new CustomEvent('pine_shipping_config_updated'));
       }
     } catch {}
+  }
+
+  public async fetchServerConfig(): Promise<CarrierApiConfig> {
+    try {
+      const res = await fetch('/api/admin/shipping/config', {
+        method: 'GET',
+        headers: this.getAdminAuthHeaders(),
+        cache: 'no-store',
+      });
+      if (!res.ok) return this.getConfig();
+      const json: any = await res.json().catch(() => null);
+      if (json?.success && json.config) {
+        this.config = { ...DEFAULT_CARRIER_CONFIG, ...this.config, ...json.config };
+        this.saveConfig(this.config);
+      }
+    } catch {}
+    return this.getConfig();
+  }
+
+  public async saveServerConfig(newConfig: Partial<CarrierApiConfig>): Promise<{ success: boolean; config: CarrierApiConfig; message?: string }> {
+    const res = await fetch('/api/admin/shipping/config', {
+      method: 'PUT',
+      headers: this.getAdminAuthHeaders(),
+      body: JSON.stringify(newConfig),
+    });
+    const json: any = await res.json().catch(() => ({}));
+    if (!res.ok || !json?.success) {
+      throw new Error(json?.error || json?.message || `HTTP ${res.status}`);
+    }
+    if (json.config) {
+      this.config = { ...DEFAULT_CARRIER_CONFIG, ...json.config };
+      this.saveConfig(this.config);
+    }
+    return { success: true, config: this.getConfig(), message: json.message };
   }
 
   public getAvailableCarriers(): CarrierInfo[] {

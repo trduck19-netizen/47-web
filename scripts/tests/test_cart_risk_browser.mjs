@@ -15,6 +15,7 @@ import react from '@vitejs/plugin-react';
 let tier = 'CAUTION';
 let lastOrder;
 let rejectNext = false;
+let failRiskNext = false;
 let requestCount = 0;
 const fixtureHtml = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><div id="root"></div><script type="module" src="/scripts/tests/fixtures/cart-risk-browser.tsx"></script></body></html>';
 const fixtureRisk = (seller, current) => ({
@@ -47,6 +48,13 @@ const server = await createServer({
           res.setHeader('Content-Type', 'application/json');
           if (url.pathname === '/api/marketplace/shop-risk') {
             requestCount++;
+            if (failRiskNext) {
+              failRiskNext = false;
+              res.statusCode = 503;
+              res.setHeader('Cache-Control', 'no-store');
+              res.end(JSON.stringify({ success: false, error: 'Simulated transient shop-risk outage' }));
+              return;
+            }
             const products = (url.searchParams.get('product_ids') || '').split(',').filter(Boolean);
             const productSellers = Object.fromEntries(products.map(id => [id, id === 'fixture-high-product' ? 'fixture-high' : 'fixture-safe']));
             const sellers = [...(url.searchParams.get('seller_ids') || '').split(',').filter(Boolean), ...Object.values(productSellers)];
@@ -82,7 +90,7 @@ const server = await createServer({
 
 const profile = await mkdtemp(join(tmpdir(), 'mall-cart-risk-'));
 const chrome = spawn(process.env.CHROMIUM || 'chromium', [
-  '--headless', '--disable-dev-shm-usage', '--no-sandbox', '--disable-background-networking',
+  '--headless=new', '--disable-gpu', '--disable-dev-shm-usage', '--no-sandbox', '--disable-background-networking',
   '--remote-debugging-port=0', '--window-size=1366,768', `--user-data-dir=${profile}`, 'about:blank',
 ], { stdio: 'ignore' });
 const pending = new Map();
@@ -164,8 +172,17 @@ try {
 
   await send('Runtime.enable');
   for (const locale of ['vi', 'en']) {
+    // C-B3 & C-B4: Verify fail-closed Retry UI on transient shop-risk failure + visual screenshot + clean recovery
     tier = 'CAUTION';
+    failRiskNext = true;
     await open(locale);
+    const retryBtnSelector = '[data-testid=shop-risk-retry-btn]';
+    const retryText = locale === 'vi' ? 'Thử lại' : 'Try again';
+    await matches(`Array.from(document.querySelectorAll('button')).some(b => b.textContent?.includes(${JSON.stringify(retryText)}))`, 'ShopRiskRetry button visible');
+    await matches(`${proceeding}?.disabled === true`, 'Checkout disabled while risk check failed');
+    await screen(`cart-risk-retry-${locale}`);
+    await evaluate(`(Array.from(document.querySelectorAll('button')).find(b => b.textContent?.includes(${JSON.stringify(retryText)})))?.click()`);
+
     await matches(contains(caution, locale === 'vi'
       ? 'Gian hàng này có 1 báo cáo lừa đảo trên các nguồn chống lừa đảo. Hãy kiểm tra kỹ thông tin trước khi thanh toán.'
       : 'This shop has 1 scam reports in anti-fraud sources. Check the details carefully before paying.'));
@@ -225,12 +242,14 @@ try {
   }
 } catch (error) {
   if (browserErrors.length) console.error(browserErrors.join('\n'));
-  throw error;
+  console.error('CART_RISK_BROWSER_ERROR:', error?.stack || error);
+  process.exitCode = 1;
 } finally {
   socket?.close();
   const exited = new Promise(resolve => chrome.once('exit', resolve));
   chrome.kill();
   await Promise.race([exited, delay(2000)]);
-  await server.close();
-  await rm(profile, { recursive: true, force: true });
+  await Promise.race([server.close(), delay(1500)]);
+  await rm(profile, { recursive: true, force: true }).catch(() => {});
+  process.exit(process.exitCode ?? 0);
 }

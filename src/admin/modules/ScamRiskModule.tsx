@@ -123,7 +123,7 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
 
-  const [pepperConfigured, setPepperConfigured] = useState<boolean>(false);
+  const [pepperConfigured, setPepperConfigured] = useState<boolean | null>(null);
   const [pepperDiagnostics, setPepperDiagnostics] = useState<{
     scam: string | null;
     auth: string | null;
@@ -467,13 +467,19 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${
-              pepperConfigured
-                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+              pepperConfigured === null
+                ? 'bg-neutral-800 text-neutral-300 border-neutral-700'
+                : pepperConfigured
+                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                  : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
             }`}
           >
             <KeyRound className="w-3.5 h-3.5" />
-            {pepperConfigured ? t('scamRisk.pepperConfigured') : t('scamRisk.pepperMissing')}
+            {pepperConfigured === null
+              ? t('scamRisk.loading')
+              : pepperConfigured
+                ? t('scamRisk.pepperConfigured')
+                : t('scamRisk.pepperMissing')}
           </span>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-300 border border-neutral-700">
             <Database className="w-3.5 h-3.5 text-sky-400" />

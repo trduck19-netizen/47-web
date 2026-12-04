@@ -15,12 +15,28 @@ class HomepageSectionsService {
   private isLoaded = false;
   private pollTimer: any = null;
   private lastFetchTime = 0;
+  private lastEtag = '';
 
   constructor() {
     this.sections = this.loadInitialFromStorage();
     if (typeof window !== 'undefined') {
       this.initBackgroundSync();
     }
+  }
+
+  private isAdminPortalContext(): boolean {
+    if (typeof window === 'undefined') return false;
+    const host = window.location.hostname.toLowerCase();
+    const path = window.location.pathname.toLowerCase();
+    const hash = window.location.hash.toLowerCase();
+    return (
+      host.includes('admin-universal-mall') ||
+      path === '/admin' ||
+      path.startsWith('/admin/') ||
+      path === '/en/admin' ||
+      path.startsWith('/en/admin/') ||
+      hash.includes('/admin')
+    );
   }
 
   private loadInitialFromStorage(): HomepageSectionConfig[] {
@@ -38,45 +54,64 @@ class HomepageSectionsService {
   }
 
   private initBackgroundSync(): void {
+    // Không chạy background poll /api/homepage-sections trên cổng Admin
+    if (this.isAdminPortalContext()) {
+      this.isLoaded = true;
+      return;
+    }
+
     // 1. Tải ngay lần đầu tiên
     this.fetchSections(true);
 
-    // 2. Tự động kiểm tra cập nhật định kỳ (đồng bộ lên web khách khoảng 1–2 phút do cơ chế cache CDN và trình duyệt)
+    // 2. Tự động kiểm tra cập nhật định kỳ mỗi 120s (CHỈ khi tab đang hiển thị + dùng ETag/304)
     if (!this.pollTimer) {
       this.pollTimer = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+        if (this.isAdminPortalContext()) return;
         this.fetchSections(false);
-      }, 20000);
+      }, 120000);
     }
 
     // 3. Tải lại ngay khi người dùng chuyển tab hoặc quay lại cửa sổ
     window.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && !this.isAdminPortalContext()) {
         const now = Date.now();
-        if (now - this.lastFetchTime > 5000) {
-          this.fetchSections(true);
+        if (now - this.lastFetchTime > 15000) {
+          this.fetchSections(false);
         }
       }
     });
 
     window.addEventListener('focus', () => {
-      const now = Date.now();
-      if (now - this.lastFetchTime > 5000) {
-        this.fetchSections(true);
+      if (!this.isAdminPortalContext()) {
+        const now = Date.now();
+        if (now - this.lastFetchTime > 15000) {
+          this.fetchSections(false);
+        }
       }
     });
   }
 
   public async fetchSections(force = false): Promise<HomepageSectionConfig[]> {
     const now = Date.now();
-    if (!force && this.isLoaded && now - this.lastFetchTime < 10000) {
+    if (!force && this.isLoaded && now - this.lastFetchTime < 15000) {
       return this.sections;
     }
 
     try {
-      const res = await fetch('/api/homepage-sections', {
-        headers: { Accept: 'application/json' },
-      });
+      const headers: Record<string, string> = { Accept: 'application/json' };
+      if (!force && this.lastEtag) {
+        headers['If-None-Match'] = this.lastEtag;
+      }
+      const res = await fetch('/api/homepage-sections', { headers });
+      if (res.status === 304) {
+        this.isLoaded = true;
+        this.lastFetchTime = now;
+        return this.sections;
+      }
       if (res.ok) {
+        const nextEtag = res.headers.get('ETag') || '';
+        if (nextEtag) this.lastEtag = nextEtag;
         const data: any = await res.json();
         if (data.success && Array.isArray(data.sections)) {
           const merged = mergeHomepageSectionsConfig(data.sections);

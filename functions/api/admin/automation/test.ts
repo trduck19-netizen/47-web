@@ -1,15 +1,19 @@
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
+import { pingConfiguredShippingCarriers, resolveShippingCredentials } from '../../../services/shipping_carrier_service';
 
 interface Env {
   DB: D1Database;
   JWT_SECRET?: string;
   ADMIN_SYNC_SECRET?: string;
+  MARKETPLACE_CODE_KEY?: string;
   TELEGRAM_BOT_TOKEN?: string;
   RESEND_API_KEY?: string;
   GHTK_API_TOKEN?: string;
   GHN_API_TOKEN?: string;
+  GHN_SHOP_ID?: string;
   VIETTEL_POST_TOKEN?: string;
+  SHIPPING_WEBHOOK_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   SEPAY_API_KEY?: string;
 }
@@ -287,32 +291,35 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 5. Shipping / Logistics Config Check
+    // 5. Shipping / Logistics Live Connection Test (Env Vars > Encrypted D1 Config)
     if (serviceId === 'shipping') {
-      const hasAnyToken = Boolean(env.GHTK_API_TOKEN || env.GHN_API_TOKEN || env.VIETTEL_POST_TOKEN);
-      const latencyMs = Math.max(1, Date.now() - t0);
-
+      const creds = await resolveShippingCredentials(env);
+      const hasAnyToken = Boolean(creds.ghtkToken || (creds.ghnToken && creds.ghnShopId) || creds.vtpToken);
       if (!hasAnyToken) {
         return new Response(
           JSON.stringify({
             success: false,
-            latencyMs,
-            message: 'Kiểm tra cấu hình: Chưa thiết lập Token hãng vận chuyển (GHTK_API_TOKEN / GHN_API_TOKEN / VIETTEL_POST_TOKEN).',
+            latencyMs: Math.max(1, Date.now() - t0),
+            message: 'Chưa thiết lập Token hãng vận chuyển (GHTK / GHN / Viettel Post) tại Quản Trị > Đơn Hàng hoặc Cloudflare Secrets.',
           }),
           { status: 200, headers: CORS_HEADERS }
         );
       }
 
+      const ping = await pingConfiguredShippingCarriers(env);
+      const latencyMs = Math.max(1, Date.now() - t0);
       return new Response(
         JSON.stringify({
-          success: true,
+          success: ping.success,
           latencyMs,
-          message: 'Kiểm tra cấu hình: Token hãng vận chuyển đã sẵn sàng (Config Check).',
+          message: ping.results.map((r) => r.statusText).join(' | '),
           details: {
-            checkType: 'config_check',
-            ghtk: Boolean(env.GHTK_API_TOKEN),
-            ghn: Boolean(env.GHN_API_TOKEN),
-            viettelPost: Boolean(env.VIETTEL_POST_TOKEN),
+            checkType: 'live_ping',
+            mode: creds.mode,
+            ghtk: { configured: Boolean(creds.ghtkToken), source: creds.ghtkSource },
+            ghn: { configured: Boolean(creds.ghnToken && creds.ghnShopId), source: creds.ghnSource },
+            viettelPost: { configured: Boolean(creds.vtpToken), source: creds.vtpSource },
+            results: ping.results,
           },
         }),
         { status: 200, headers: CORS_HEADERS }

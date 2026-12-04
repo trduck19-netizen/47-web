@@ -1,15 +1,19 @@
 import { ensureSchemaUpgrades, lastSchemaTiming } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
+import { resolveShippingCredentials } from '../../../services/shipping_carrier_service';
 
 interface Env {
   DB: D1Database;
   JWT_SECRET?: string;
   ADMIN_SYNC_SECRET?: string;
+  MARKETPLACE_CODE_KEY?: string;
   TELEGRAM_BOT_TOKEN?: string;
   RESEND_API_KEY?: string;
   GHTK_API_TOKEN?: string;
   GHN_API_TOKEN?: string;
+  GHN_SHOP_ID?: string;
   VIETTEL_POST_TOKEN?: string;
+  SHIPPING_WEBHOOK_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   SEPAY_API_KEY?: string;
 }
@@ -202,10 +206,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const resendKey = String(env.RESEND_API_KEY || '').trim();
     const resendConnected = Boolean(isValidApiKey(resendKey) && resendKey.startsWith('re_'));
 
-    // 5. Kiểm tra Logistics / Hãng Vận Chuyển
-    const ghtkToken = String(env.GHTK_API_TOKEN || '').trim();
-    const ghnToken = String(env.GHN_API_TOKEN || '').trim();
-    const viettelToken = String(env.VIETTEL_POST_TOKEN || '').trim();
+    // 5. Kiểm tra Logistics / Hãng Vận Chuyển (Env Vars > Encrypted D1 Config)
+    const shipCreds = await resolveShippingCredentials(env).catch(() => null);
+    const ghtkToken = String(shipCreds?.ghtkToken || env.GHTK_API_TOKEN || '').trim();
+    const ghnToken = String(shipCreds?.ghnToken || env.GHN_API_TOKEN || '').trim();
+    const viettelToken = String(shipCreds?.vtpToken || env.VIETTEL_POST_TOKEN || '').trim();
     const shippingTokens = [ghtkToken, ghnToken, viettelToken].filter((t) => isValidApiKey(t));
     const shippingConnected = shippingTokens.length > 0;
     const shippingCarriersCount = shippingTokens.length;

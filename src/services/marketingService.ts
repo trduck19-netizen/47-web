@@ -655,21 +655,39 @@ class MarketingService {
     } catch {}
   }
 
+  private isAdminPortalContext(): boolean {
+    if (typeof window === 'undefined') return false;
+    const host = window.location.hostname.toLowerCase();
+    const path = window.location.pathname.toLowerCase();
+    const hash = window.location.hash.toLowerCase();
+    return (
+      host.includes('admin-universal-mall') ||
+      path === '/admin' ||
+      path.startsWith('/admin/') ||
+      path === '/en/admin' ||
+      path.startsWith('/en/admin/') ||
+      hash.includes('/admin')
+    );
+  }
+
   public startSnapshotPoller(): void {
     if (typeof window === 'undefined') return;
+    if (this.isAdminPortalContext()) return;
     if (this.snapshotPollerTimer) {
       clearInterval(this.snapshotPollerTimer);
       this.snapshotPollerTimer = null;
     }
 
     setTimeout(() => {
+      if (this.isAdminPortalContext()) return;
       this.fetchMetricsSnapshot();
       this.schedulePeakReport();
-    }, 800);
+    }, 1200);
 
-    const intervalSec = Math.max(20, Math.min(60, Number(this.config.syncIntervalSeconds) || 25));
+    const intervalSec = Math.max(45, Math.min(120, Number(this.config.syncIntervalSeconds) || 60));
     this.snapshotPollerTimer = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (this.isAdminPortalContext()) return;
       this.fetchMetricsSnapshot();
       this.applyOfflineCatchUp();
     }, intervalSec * 1000);
@@ -1612,18 +1630,26 @@ class MarketingService {
   // --- Layer 3: CDN Edge Cached Realtime Events Poller ---
   public startRealtimeEventsPoller(): void {
     if (typeof window === 'undefined') return;
+    if (this.isAdminPortalContext()) return;
     if (this.isPollerRunning) return;
     this.isPollerRunning = true;
 
+    let consecutiveFailures = 0;
+
     const poll = async () => {
       if (!this.config.isEnabled) return;
+      if (this.isAdminPortalContext()) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         return; // Pause polling when browser tab is hidden to save client & network resources
       }
 
       try {
-        const res = await fetch(`/api/realtime-events?t=${Date.now()}`, { cache: 'no-store' });
+        // Không gắn ?t= hoặc cache:'no-store' để Cloudflare Edge Cache (s-maxage=15s) phục vụ 99% tải!
+        const res = await fetch('/api/realtime-events', {
+          headers: { Accept: 'application/json' },
+        });
         if (res.ok) {
+          consecutiveFailures = 0;
           const data: any = await res.json();
           if (data && data.success) {
             if (typeof data.server_time === 'number') {
@@ -1642,15 +1668,18 @@ class MarketingService {
               data.lowest_giveaway_remaining
             );
           }
+        } else {
+          consecutiveFailures = Math.min(4, consecutiveFailures + 1);
         }
-      } catch {}
+      } catch {
+        consecutiveFailures = Math.min(4, consecutiveFailures + 1);
+      }
     };
 
     // Khởi tạo poll đầu tiên ngay khi mở trang để hiệu chuẩn giờ và tải dữ liệu tức thì
-    setTimeout(poll, 300);
+    setTimeout(poll, 500);
 
-    // Bộ hỏi dữ liệu đồng bộ theo nhịp khe (Slot Clock Poller Engine)
-    // Mỗi khe hỏi 1 lần vào khoảng giây 0.65 sau điểm bắt đầu khe để sự kiện có sẵn trước giây nổ 1.5s
+    // Chu kỳ đồng bộ tối ưu 30 giây (tự động giãn khi gặp lỗi mạng), tận dụng Edge Cache 15s
     const scheduleNextSlotPoll = () => {
       if (!this.isPollerRunning) return;
       if (this.realtimePollerTimer) {
@@ -1658,19 +1687,8 @@ class MarketingService {
         this.realtimePollerTimer = null;
       }
 
-      const calibratedNow = this.getCalibratedNow();
-      const { dayStartMs, currentSlotIndex } = this.getVnDayAnchor(calibratedNow);
-      const slotStartMs = dayStartMs + currentSlotIndex * SLOT_DURATION_MS;
-      // Mục tiêu: hỏi vào giây 0.65 của khe (trước giây 1.5 nổ toast)
-      const currentSlotPollTargetMs = slotStartMs + 650;
-
-      let waitMs = 0;
-      if (calibratedNow < currentSlotPollTargetMs) {
-        waitMs = Math.max(50, currentSlotPollTargetMs - calibratedNow);
-      } else {
-        const nextSlotStartMs = dayStartMs + (currentSlotIndex + 1) * SLOT_DURATION_MS;
-        waitMs = Math.max(50, (nextSlotStartMs + 650) - calibratedNow);
-      }
+      const baseWaitMs = 30000;
+      const waitMs = consecutiveFailures > 0 ? Math.min(180000, baseWaitMs * (consecutiveFailures + 1)) : baseWaitMs;
 
       this.realtimePollerTimer = setTimeout(async () => {
         await poll();
@@ -1680,13 +1698,13 @@ class MarketingService {
       }, waitMs);
     };
 
-    // Bắt đầu lập lịch hỏi theo khe sau khi poll đầu tiên khởi chạy
-    setTimeout(scheduleNextSlotPoll, 800);
+    // Bắt đầu lập lịch hỏi định kỳ sau khi poll đầu tiên khởi chạy
+    setTimeout(scheduleNextSlotPoll, 1500);
 
     // Hỏi bù ngay lập tức khi tab quay lại hiển thị (Visibility Change)
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
+        if (document.visibilityState === 'visible' && !this.isAdminPortalContext()) {
           poll().then(() => {
             if (this.isPollerRunning) {
               scheduleNextSlotPoll();

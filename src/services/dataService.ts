@@ -308,12 +308,12 @@ class DataService {
       }
     });
 
-    // Periodic gentle background sync for live marketing events & stats when tab is visible
+    // Periodic gentle background sync for live catalog & stats when tab is visible (120s to avoid D1 polling storms)
     setInterval(() => {
       if (document.visibilityState === 'visible' && !isSellerPortalRoute()) {
         this.syncWithCloudflareKV();
       }
-    }, 45000);
+    }, 120000);
 
     // Storage event listener (Filtered to data collections only)
     window.addEventListener('storage', (e) => {
@@ -4839,12 +4839,14 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       }
 
       if (res.status === 401) {
-        const errData = await res.json().catch(() => null);
-        if (errData?.message?.includes('Mật khẩu') || errData?.message?.includes('mật khẩu')) {
-          this.clearUserMultiTier();
-          this.notifyListeners();
-          return 0;
-        }
+        // Phiên hết hạn / token không còn hợp lệ trên D1 -> xóa ngay token cũ để ngừng bão 401 từ /api/auth/me & /api/messages/unread-summary
+        this.clearUserMultiTier();
+        try {
+          localStorage.removeItem('pine_auth_token');
+          sessionStorage.removeItem('pine_auth_token');
+        } catch {}
+        this.notifyListeners();
+        return 0;
       }
 
       if (res.ok) {

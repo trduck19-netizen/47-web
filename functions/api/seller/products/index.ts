@@ -347,6 +347,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           sellerId: sellerRow.id,
           name: prodName,
           description: cleanDesc,
+          buyerNotePrompt,
         })
       : null;
     if (scamTextMatch?.unavailable) {

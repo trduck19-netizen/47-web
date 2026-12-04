@@ -1,4 +1,4 @@
-import { ensureSchemaUpgrades, getSettingD1, isMemberEmailVerified } from '../../services/d1_service';
+import { ensureSchemaUpgrades, getSettingD1, isMemberEmailVerified, withD1Timeout } from '../../services/d1_service';
 import { getTrustTierInfo, MEMBER_INITIAL_TRUST } from '../../services/trust_service';
 import {
   authenticateCaller,
@@ -33,32 +33,25 @@ export const onRequestOptions: PagesFunction = async () => {
   });
 };
 
-/**
- * Cầu nối di chuyển hash legacy một chiều (đồng bộ với login.ts).
- * BẮT BUỘC XÓA HẰNG SỐ NÀY sau khi không còn hash legacy (SHA-256 64 ký tự) nào trong D1.
- */
-const LEGACY_PEPPER_MIGRATION_ONLY = 'wcg_edge_sec_salt_2026';
-
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
-    if (!env.DB) {
-      return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
-        { status: 500, headers: CORS_HEADERS }
-      );
-    }
-
-    await ensureSchemaUpgrades(env.DB);
-
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
+    // Fast-path fail-closed: trả 401 ngay trước khi đụng vào D1 để chống bão tải & 504/500 trên /api/auth/me
     if (!token) {
       return new Response(
         JSON.stringify({ success: false, message: 'Yêu cầu phiên đăng nhập hợp lệ (Bearer token).' }),
         { status: 401, headers: CORS_HEADERS }
+      );
+    }
+
+    if (!env.DB) {
+      return new Response(
+        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        { status: 500, headers: CORS_HEADERS }
       );
     }
 
@@ -129,37 +122,50 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const isAdmin = roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN';
     const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
 
-    // 1 & 2 & 3. Fetch User Orders, Transactions and Giveaway Claims in parallel (1 roundtrip to D1)
+    // 1 & 2 & 3. Fetch User Orders, Transactions and Giveaway Claims in parallel with strict timeout + graceful fallback
+    const emptyRows: { results: any[] } = { results: [] };
     const [d1OrdersRes, d1TxRes, d1ClaimsRes] = await Promise.all([
-      env.DB.prepare(`
-        SELECT id, product_id, product_title, quantity, unit_price, total_amount, delivered_codes, status, created_at
-        FROM orders
-        WHERE member_id = ? OR buyer_email = ?
-        ORDER BY created_at DESC LIMIT 50
-      `).bind(member.id, member.email || '').all<any>(),
-      env.DB.prepare(`
-        SELECT id, type, amount, balance_before, balance_after, description, status, created_at
-        FROM wallet_transactions
-        WHERE member_id = ? OR member_email = ?
-        ORDER BY replace(created_at, ' ', 'T') DESC, id DESC LIMIT 50
-      `).bind(member.id, member.email || '').all<any>(),
-      env.DB.prepare(`
-        SELECT
-          cl.id,
-          cl.giveaway_id as campaign_id,
-          cl.claimed_at,
-          gc.code_content as code_value,
-          COALESCE(g.game_name, 'Sự Kiện') as game_name,
-          COALESCE(g.game_slug, '') as game_slug,
-          COALESCE(g.game_icon_url, '') as game_icon_url,
-          COALESCE(g.rewards, g.title, 'Quà tặng sự kiện') as rewards
-        FROM giveaway_claims cl
-        JOIN giveaway_codes gc ON cl.code_id = gc.id
-        LEFT JOIN giveaways g ON cl.giveaway_id = g.id
-        WHERE cl.member_id = ?
-        ORDER BY cl.claimed_at DESC
-        LIMIT 100
-      `).bind(member.id).all<any>().catch(() => ({ results: [] })),
+      withD1Timeout<{ results: any[] }>(
+        env.DB.prepare(`
+          SELECT id, product_id, product_title, quantity, unit_price, total_amount, delivered_codes, status, created_at
+          FROM orders
+          WHERE member_id = ? OR buyer_email = ?
+          ORDER BY created_at DESC LIMIT 50
+        `).bind(member.id, member.email || '').all<any>().catch(() => emptyRows),
+        4000,
+        emptyRows
+      ),
+      withD1Timeout<{ results: any[] }>(
+        env.DB.prepare(`
+          SELECT id, type, amount, balance_before, balance_after, description, status, created_at
+          FROM wallet_transactions
+          WHERE member_id = ? OR member_email = ?
+          ORDER BY replace(created_at, ' ', 'T') DESC, id DESC LIMIT 50
+        `).bind(member.id, member.email || '').all<any>().catch(() => emptyRows),
+        4000,
+        emptyRows
+      ),
+      withD1Timeout<{ results: any[] }>(
+        env.DB.prepare(`
+          SELECT
+            cl.id,
+            cl.giveaway_id as campaign_id,
+            cl.claimed_at,
+            gc.code_content as code_value,
+            COALESCE(g.game_name, 'Sự Kiện') as game_name,
+            COALESCE(g.game_slug, '') as game_slug,
+            COALESCE(g.game_icon_url, '') as game_icon_url,
+            COALESCE(g.rewards, g.title, 'Quà tặng sự kiện') as rewards
+          FROM giveaway_claims cl
+          JOIN giveaway_codes gc ON cl.code_id = gc.id
+          LEFT JOIN giveaways g ON cl.giveaway_id = g.id
+          WHERE cl.member_id = ?
+          ORDER BY cl.claimed_at DESC
+          LIMIT 100
+        `).bind(member.id).all<any>().catch(() => emptyRows),
+        4000,
+        emptyRows
+      ),
     ]);
 
     const rawOrderRows = d1OrdersRes?.results || [];
@@ -451,16 +457,11 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
         } else if (isBcryptHash(storedHash)) {
           isOldPassMatch = await verifyBcryptPassword(oldPassword, storedHash);
         } else if (currentSalt) {
-          // Legacy fast SHA-256 (kiểm tra theo thứ tự: pepper môi trường, pepper cũ migration bridge, và không pepper)
+          // Legacy fast SHA-256 (chỉ dùng env.PASSWORD_PEPPER hoặc không pepper)
           const oldHashWithPepper = await computeHash(oldPassword, currentSalt, pepper);
           let oldLegacyMatch = false;
           if (oldHashWithPepper === storedHash) {
             oldLegacyMatch = true;
-          } else if (storedHash.length === 64 && !storedHash.startsWith('pbkdf2_') && LEGACY_PEPPER_MIGRATION_ONLY !== pepper) {
-            const oldHashLegacy = await computeHash(oldPassword, currentSalt, LEGACY_PEPPER_MIGRATION_ONLY);
-            if (oldHashLegacy === storedHash) {
-              oldLegacyMatch = true;
-            }
           }
           if (!oldLegacyMatch) {
             const oldHashWithoutPepper = await computeHash(oldPassword, currentSalt, '');

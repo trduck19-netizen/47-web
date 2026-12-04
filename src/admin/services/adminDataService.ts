@@ -947,8 +947,10 @@ class AdminDataService {
 
       this.isInitialized = true;
 
-      // Single initial Cloudflare KV sync on startup
-      this.fetchFromCloudflareKV();
+      // Only sync authenticated admin state on startup if a real admin session/sync key already exists (prevents B6 401 noise on login page)
+      if (this.hasActiveAdminCredentials()) {
+        this.fetchFromCloudflareKV();
+      }
     } catch (e) {
       console.error('Error initializing AdminDataService:', e);
     }
@@ -968,63 +970,57 @@ class AdminDataService {
     }
   }
 
+  private hasActiveAdminCredentials(): boolean {
+    if (typeof window === 'undefined') return false;
+    try {
+      const token =
+        localStorage.getItem('pine_admin_token') ||
+        localStorage.getItem('pine_auth_token') ||
+        sessionStorage.getItem('pine_admin_token') ||
+        sessionStorage.getItem('pine_auth_token') ||
+        '';
+      const syncKey =
+        localStorage.getItem('pine_admin_sync_key') ||
+        sessionStorage.getItem('pine_admin_sync_key') ||
+        '';
+      return Boolean(token.trim() || syncKey.trim());
+    } catch {
+      return false;
+    }
+  }
+
   private getAuthHeaders(): Record<string, string> {
-    let token =
+    const token =
       (typeof window !== 'undefined'
         ? localStorage.getItem('pine_admin_token') || localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_admin_token') || sessionStorage.getItem('pine_auth_token')
-        : '') || '';
-    let syncKey =
+        : '')?.trim() || '';
+    const syncKey =
       (typeof window !== 'undefined'
         ? localStorage.getItem('pine_admin_sync_key') || sessionStorage.getItem('pine_admin_sync_key')
-        : '') || '';
-
-    const ADMIN_SYNC_KEY = (typeof window !== 'undefined' ? (localStorage.getItem('pine_admin_sync_key') || localStorage.getItem('pine_admin_token')) : '') || '';
-    const isDedicatedAdmin = typeof window !== 'undefined' && window.location.hostname.includes('admin-code-game-shop');
+        : '')?.trim() || '';
     const isTestAdmin = typeof window !== 'undefined' && window.location.hostname.includes('admin-test-code-game-shop');
-    const isAdminUser = typeof window !== 'undefined' && (
-      localStorage.getItem('pine_admin_authenticated') === 'true' ||
-      sessionStorage.getItem('pine_admin_authenticated') === 'true' ||
-      this.currentAdmin?.role === 'SUPER_ADMIN' ||
-      this.currentAdmin?.role === 'ADMIN'
-    );
-
-    if (!syncKey && (isDedicatedAdmin || isTestAdmin || isAdminUser)) {
-      syncKey = ADMIN_SYNC_KEY;
-      try {
-        localStorage.setItem('pine_admin_sync_key', ADMIN_SYNC_KEY);
-      } catch {}
-    }
-
-    if (!token && (isDedicatedAdmin || isTestAdmin || isAdminUser)) {
-      token = ADMIN_SYNC_KEY;
-    }
 
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'X-Forwarded-Sync': '1',
-      'X-Sync-Key': syncKey || ADMIN_SYNC_KEY,
     };
+    if (syncKey) {
+      headers['X-Sync-Key'] = syncKey;
+    }
     if (isTestAdmin) {
       headers['X-Tenant-Id'] = 'test';
     }
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
-    } else {
-      headers['Authorization'] = `Bearer ${ADMIN_SYNC_KEY}`;
+    } else if (syncKey) {
+      headers['Authorization'] = `Bearer ${syncKey}`;
     }
     return headers;
   }
 
   private async syncToCloudflareKV(key: string, data: any) {
-    const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
-    const isLocalhost = currentHost === 'localhost' || currentHost === '127.0.0.1';
-    const isTestAdmin = typeof window !== 'undefined' && currentHost.includes('admin-test-code-game-shop');
-
-    const endpoints = isTestAdmin
-      ? ['/api/sync']
-      : (isLocalhost
-          ? ['https://admin-universal-mall.pages.dev/api/sync', 'https://universal-mall-shop.pages.dev/api/sync', 'https://universal-mall-shop.pages.dev/api/sync', '/api/sync']
-          : ['/api/sync', 'https://admin-universal-mall.pages.dev/api/sync', 'https://universal-mall-shop.pages.dev/api/sync', 'https://universal-mall-shop.pages.dev/api/sync']);
+    if (!this.hasActiveAdminCredentials()) return;
+    const endpoints = ['/api/sync'];
 
     try {
       const headers = this.getAuthHeaders();
@@ -1037,7 +1033,7 @@ class AdminDataService {
             body,
           });
           if (res.ok) {
-            break; // Stop immediately on first success, preventing duplicate writes
+            break;
           }
         } catch {}
       }
@@ -1049,16 +1045,9 @@ class AdminDataService {
    * Directly persists to Cloudflare D1 with ~300ms latency instead of running 16s monolithic snapshot
    */
   public async saveGiveawaysToServer(customList?: GiveawayCampaign[]): Promise<boolean> {
+    if (!this.hasActiveAdminCredentials()) return false;
     const listToSave = customList || this.giveaways;
-    const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
-    const isLocalhost = currentHost === 'localhost' || currentHost === '127.0.0.1';
-    const isTestAdmin = typeof window !== 'undefined' && currentHost.includes('admin-test-code-game-shop');
-
-    const endpoints = isTestAdmin
-      ? ['/api/sync']
-      : (isLocalhost
-          ? ['https://admin-universal-mall.pages.dev/api/sync', 'https://universal-mall-shop.pages.dev/api/sync', 'https://universal-mall-shop.pages.dev/api/sync', '/api/sync']
-          : ['/api/sync', 'https://admin-universal-mall.pages.dev/api/sync', 'https://universal-mall-shop.pages.dev/api/sync', 'https://universal-mall-shop.pages.dev/api/sync']);
+    const endpoints = ['/api/sync'];
 
     try {
       const headers = this.getAuthHeaders();
@@ -1074,12 +1063,6 @@ class AdminDataService {
             this.safeSetItem(this.KEYS.GIVEAWAYS, JSON.stringify(listToSave));
             crossOriginSync.setItem(this.KEYS.GIVEAWAYS, listToSave);
             this.broadcastSync('GIVEAWAYS_UPDATED');
-
-            // Asynchronously notify client domain to purge edge isolate caches (only for production)
-            if (!currentHost.includes('codegame.shop') && !isTestAdmin) {
-              fetch('https://universal-mall-shop.pages.dev/api/sync', { method: 'POST', headers, body }).catch(() => {});
-            }
-
             return true;
           }
         } catch {}
@@ -1089,12 +1072,9 @@ class AdminDataService {
   }
 
   public async fetchFromCloudflareKV(): Promise<void> {
-    const endpoints = [
-      '/api/sync',
-      'https://admin-universal-mall.pages.dev/api/sync',
-      'https://universal-mall-shop.pages.dev/api/sync',
-      'https://universal-mall-shop.pages.dev/api/sync',
-    ];
+    // B6 Fix: Never fire unauthenticated /api/sync calls (avoids 401 console error storms on Admin login screen)
+    if (!this.hasActiveAdminCredentials()) return;
+    const endpoints = ['/api/sync'];
 
     for (const baseUrl of endpoints) {
       try {

@@ -292,6 +292,8 @@ import * as vouchersIdApi from './api/vouchers/[id]';
 import * as shippingIndexApi from './api/shipping/index';
 import * as shippingCalculateFeeApi from './api/shipping/calculate-fee';
 import * as shippingIdApi from './api/shipping/[id]';
+import * as adminShippingConfigApi from './api/admin/shipping/config';
+import * as shippingCarrierWebhookApi from './api/webhooks/shipping/[carrier]';
 import * as platformLeadsIndexApi from './api/platform-leads/index';
 import * as platformLeadsIdApi from './api/platform-leads/[id]';
 import * as brandPublicApi from './api/brand';
@@ -587,6 +589,46 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             });
           }
         }
+      }
+
+      // 0a. /api/health (Zero-DDL lightweight liveness & D1 readiness check)
+      if (pathname === '/api/health' && (method === 'GET' || method === 'HEAD')) {
+        const buildId = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'live';
+        const isAdminHost = url.hostname.toLowerCase().includes('admin-universal-mall');
+        let d1Ok = false;
+        let d1Ms = 0;
+        if (env.DB) {
+          const t0 = performance.now();
+          try {
+            const ping = await Promise.race([
+              env.DB.prepare('SELECT 1 as ok').first<{ ok?: number }>(),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
+            ]);
+            d1Ok = Number(ping?.ok) === 1;
+          } catch {
+            d1Ok = false;
+          }
+          d1Ms = Math.round(performance.now() - t0);
+        }
+        const status = env.DB ? (d1Ok ? 200 : 503) : 200;
+        const payload = JSON.stringify({
+          ok: env.DB ? d1Ok : true,
+          status: env.DB ? (d1Ok ? 'healthy' : 'degraded') : 'healthy',
+          service: isAdminHost ? 'admin-universal-mall' : 'universal-mall-shop',
+          build_id: buildId,
+          d1_ok: d1Ok,
+          d1_ms: d1Ms,
+          timestamp: new Date().toISOString(),
+        });
+        return new Response(method === 'HEAD' ? null : payload, {
+          status,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store, no-cache, must-revalidate',
+            'CDN-Cache-Control': 'no-store',
+            'Access-Control-Allow-Origin': '*',
+          },
+        });
       }
 
       // 0. /api/db-status
@@ -932,8 +974,8 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'GET') {
           if (typeof caches !== 'undefined' && (caches as any).default) {
             const reqUrl = new URL(request.url);
-            const ccHeader = request.headers.get('cache-control') || '';
-            const isFreshRequested = reqUrl.searchParams.has('fresh') || reqUrl.searchParams.has('force') || reqUrl.searchParams.has('_t') || ccHeader.includes('no-cache') || ccHeader.includes('no-store');
+            // Chỉ bypass Edge Cache khi truyền rõ ?fresh=1 / ?nocache=1 / ?force=1 (chống poller ?t= làm mất cache)
+            const isFreshRequested = reqUrl.searchParams.has('fresh') || reqUrl.searchParams.has('force') || reqUrl.searchParams.has('nocache');
 
             const cache = (caches as any).default;
             const cacheUrl = new URL(request.url);
@@ -941,25 +983,29 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             const cacheKey = new Request(cacheUrl.toString(), { method: 'GET' });
 
             if (!isFreshRequested) {
-              const cached = await cache.match(cacheKey);
-              if (cached) {
-                const res = new Response(cached.body, cached);
-                res.headers.set('CF-Edge-Cache-Status', 'HIT');
-                return res;
-              }
+              try {
+                const cached = await cache.match(cacheKey);
+                if (cached) {
+                  const res = new Response(cached.body, cached);
+                  res.headers.set('CF-Edge-Cache-Status', 'HIT');
+                  return res;
+                }
+              } catch {}
             }
 
             const response = await realtimeEventsApi.onRequestGet(context);
             if (response.status === 200) {
               const responseText = await response.text();
               const headers = new Headers(response.headers);
-              headers.set('Cache-Control', 'public, max-age=0, s-maxage=15, stale-while-revalidate=15');
+              headers.delete('CDN-Cache-Control');
+              headers.delete('Set-Cookie');
+              headers.set('Cache-Control', 'public, max-age=10, s-maxage=15, stale-while-revalidate=30');
 
               const cacheToPut = new Response(responseText, {
                 status: response.status,
                 headers,
               });
-              ctx.waitUntil(cache.put(cacheKey, cacheToPut));
+              ctx.waitUntil(Promise.resolve(cache.put(cacheKey, cacheToPut)).catch(() => {}));
 
               const resOut = new Response(responseText, {
                 status: response.status,
@@ -981,8 +1027,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'GET') {
           if (typeof caches !== 'undefined' && (caches as any).default) {
             const reqUrl = new URL(request.url);
-            const ccHeader = request.headers.get('cache-control') || '';
-            const isFreshRequested = reqUrl.searchParams.has('fresh') || reqUrl.searchParams.has('force') || reqUrl.searchParams.has('_t') || reqUrl.searchParams.has('t') || ccHeader.includes('no-cache') || ccHeader.includes('no-store');
+            const isFreshRequested = reqUrl.searchParams.has('fresh') || reqUrl.searchParams.has('force') || reqUrl.searchParams.has('nocache');
 
             const cache = (caches as any).default;
             const cacheUrl = new URL(request.url);
@@ -990,25 +1035,29 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             const cacheKey = new Request(cacheUrl.toString(), { method: 'GET' });
 
             if (!isFreshRequested) {
-              const cached = await cache.match(cacheKey);
-              if (cached) {
-                const res = new Response(cached.body, cached);
-                res.headers.set('CF-Edge-Cache-Status', 'HIT');
-                return res;
-              }
+              try {
+                const cached = await cache.match(cacheKey);
+                if (cached) {
+                  const res = new Response(cached.body, cached);
+                  res.headers.set('CF-Edge-Cache-Status', 'HIT');
+                  return res;
+                }
+              } catch {}
             }
 
             const response = await metricsSyncedApi.onRequestGet(context);
             if (response.status === 200) {
               const responseText = await response.text();
               const headers = new Headers(response.headers);
-              headers.set('Cache-Control', 'public, max-age=0, s-maxage=30, stale-while-revalidate=30');
+              headers.delete('CDN-Cache-Control');
+              headers.delete('Set-Cookie');
+              headers.set('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=60');
 
               const cacheToPut = new Response(responseText, {
                 status: response.status,
                 headers,
               });
-              ctx.waitUntil(cache.put(cacheKey, cacheToPut));
+              ctx.waitUntil(Promise.resolve(cache.put(cacheKey, cacheToPut)).catch(() => {}));
 
               const resOut = new Response(responseText, {
                 status: response.status,
@@ -1380,6 +1429,15 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return new Response('Method Not Allowed', { status: 405 });
       }
 
+      // 6c. /api/webhooks/shipping/:carrier (GHTK / GHN / Viettel Post Carrier Status Webhook)
+      const matchShippingWebhook = pathname.match(/^\/api\/webhooks\/shipping\/([^/]+)$/);
+      if (matchShippingWebhook) {
+        context.params = { ...(context.params || {}), carrier: matchShippingWebhook[1] };
+        if (method === 'OPTIONS') return await shippingCarrierWebhookApi.onRequestOptions(context);
+        if (method === 'POST') return await shippingCarrierWebhookApi.onRequestPost(context);
+        return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
+      }
+
       // 6. /api/webhooks/sepay
       if (pathname === '/api/webhooks/sepay' || pathname === '/api/webhooks') {
         if (method === 'POST') return await sepayWebhookApi.onRequestPost(context);
@@ -1745,6 +1803,12 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'OPTIONS') return await adminSepayConfigApi.onRequestOptions();
         if (method === 'GET') return await adminSepayConfigApi.onRequestGet(context);
         if (method === 'PUT') return await adminSepayConfigApi.onRequestPut(context);
+        return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (pathname === '/api/admin/shipping/config') {
+        if (method === 'OPTIONS') return await adminShippingConfigApi.onRequestOptions(context);
+        if (method === 'GET') return await adminShippingConfigApi.onRequestGet(context);
+        if (method === 'PUT') return await adminShippingConfigApi.onRequestPut(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
       }
 
@@ -2337,7 +2401,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       if (pathname === '/api/seller/media/upload') {
         if (method === 'OPTIONS') return await sellerMediaUploadApi.onRequestOptions(context);
         if (method === 'POST') return await sellerMediaUploadApi.onRequestPost(context);
-        return new Response('Method Not Allowed', { status: 405 });
+        return new Response(JSON.stringify({ success: false, error: 'Method Not Allowed' }), {
+          status: 405,
+          headers: { 'Content-Type': 'application/json', Allow: 'POST, OPTIONS', 'Access-Control-Allow-Origin': '*' },
+        });
       }
 
       if (pathname === '/api/seller/vouchers') {
@@ -3438,10 +3505,20 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           if (cfCache && bodyText.length > 50 && ctx.waitUntil) {
             try {
               const toCacheHeaders = new Headers(baseHeaders);
+              // BẮT BUỘC xóa CDN-Cache-Control: no-store & Set-Cookie trước khi lưu vào caches.default
+              // để tránh lỗi nội bộ 500 trên đường dẫn tổng hợp /__edge_cache_v/...
+              toCacheHeaders.delete('CDN-Cache-Control');
+              toCacheHeaders.delete('Set-Cookie');
+              toCacheHeaders.delete('Vary');
+              toCacheHeaders.set('Cache-Control', 'public, max-age=60, s-maxage=300');
               toCacheHeaders.set('cf-cache-status', 'HIT');
               toCacheHeaders.set('X-Edge-Cache', 'HIT');
               toCacheHeaders.set('Server-Timing', `edge;dur=0.1, cache;desc="HIT"`);
-              ctx.waitUntil(cfCache.put(cacheKey, new Response(bodyText, { status: 200, headers: toCacheHeaders })));
+              ctx.waitUntil(
+                Promise.resolve(
+                  cfCache.put(cacheKey, new Response(bodyText, { status: 200, headers: toCacheHeaders }))
+                ).catch(() => {})
+              );
             } catch {}
           }
 
@@ -3552,7 +3629,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (cfCache && seoRes.status === 200 && seoHtml.length > 50 && ctx.waitUntil) {
           try {
             const toCacheHeaders = new Headers(seoRes.headers);
-            toCacheHeaders.set('Cache-Control', 'public, max-age=0, must-revalidate, s-maxage=3600, stale-while-revalidate=86400');
+            toCacheHeaders.delete('CDN-Cache-Control');
+            toCacheHeaders.delete('Set-Cookie');
+            toCacheHeaders.delete('Vary');
+            toCacheHeaders.set('Cache-Control', 'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400');
             toCacheHeaders.set('cf-cache-status', 'HIT');
             toCacheHeaders.set('X-Edge-Cache', 'HIT');
             toCacheHeaders.set('X-Build-Id', buildTag);
@@ -3562,7 +3642,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
               statusText: seoRes.statusText,
               headers: toCacheHeaders,
             });
-            ctx.waitUntil(cfCache.put(cacheKey, toCacheRes));
+            ctx.waitUntil(Promise.resolve(cfCache.put(cacheKey, toCacheRes)).catch(() => {}));
           } catch {}
         }
 
@@ -3755,6 +3835,21 @@ async function handleDynamicSitemap(
 ): Promise<Response> {
   const url = new URL(request.url);
   const isHead = request.method === 'HEAD';
+
+  // Cổng quản trị admin-universal-mall không lập chỉ mục SEO — trả urlset rỗng 200 thay vì 404/lẫn URL shop
+  if (url.hostname.toLowerCase().includes('admin-universal-mall')) {
+    const emptyXml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>';
+    return new Response(isHead ? null : emptyXml, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': 'public, max-age=3600',
+        'X-Robots-Tag': 'noindex, nofollow',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  }
+
   const forceFresh = url.searchParams.get('fresh') === '1' || url.searchParams.has('_t');
 
   const cfCache = typeof caches !== 'undefined' ? (caches as any).default : null;
@@ -3777,7 +3872,8 @@ async function handleDynamicSitemap(
   const gScope = globalThis as any;
   const now = Date.now();
   if (!forceFresh && gScope.__wcg_sitemap_xml && (now - (gScope.__wcg_sitemap_time || 0) < 30 * 60 * 1000)) {
-    const res = new Response(isHead ? null : gScope.__wcg_sitemap_xml, {
+    const cachedXml = String(gScope.__wcg_sitemap_xml);
+    const res = new Response(isHead ? null : cachedXml, {
       status: 200,
       headers: {
         'Content-Type': 'application/xml; charset=utf-8',
@@ -3786,13 +3882,13 @@ async function handleDynamicSitemap(
         'X-Sitemap-Source': 'isolate-cache',
       },
     });
-    if (cfCache && ctx.waitUntil && xml && xml.length > 50) {
+    if (cfCache && ctx.waitUntil && cachedXml.length > 50) {
       try {
-        const toCacheSitemap = new Response(xml, {
+        const toCacheSitemap = new Response(cachedXml, {
           status: 200,
           headers: res.headers,
         });
-        ctx.waitUntil(cfCache.put(cacheKey, toCacheSitemap));
+        ctx.waitUntil(Promise.resolve(cfCache.put(cacheKey, toCacheSitemap)).catch(() => {}));
       } catch {}
     }
     return res;
@@ -3820,7 +3916,7 @@ async function handleDynamicSitemap(
           status: 200,
           headers: res.headers,
         });
-        ctx.waitUntil(cfCache.put(cacheKey, toCacheSitemap));
+        ctx.waitUntil(Promise.resolve(cfCache.put(cacheKey, toCacheSitemap)).catch(() => {}));
       } catch {}
     }
     return res;

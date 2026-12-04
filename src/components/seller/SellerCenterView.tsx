@@ -143,6 +143,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   // Store Scam Risk Status, 1/24h Self-Refresh & Appeal (§6 Đợt 2)
   const [sellerRiskSummary, setSellerRiskSummary] = useState<any>(null);
   const [loadingSellerRisk, setLoadingSellerRisk] = useState<boolean>(false);
+  const [sellerRiskLoadError, setSellerRiskLoadError] = useState<string>('');
   const [refreshingSellerRisk, setRefreshingSellerRisk] = useState<boolean>(false);
   const [appealReason, setAppealReason] = useState<string>('');
   const [appealEvidenceUrl, setAppealEvidenceUrl] = useState<string>('');
@@ -260,13 +261,17 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
 
   const fetchSellerRiskSummary = async () => {
     setLoadingSellerRisk(true);
+    setSellerRiskLoadError('');
     try {
       const res = await fetch('/api/seller/scam-risk', { headers: getHeaders(), cache: 'no-store' });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.success) {
         setSellerRiskSummary(data);
+      } else {
+        setSellerRiskLoadError(data?.error || t('scamRisk.sellerRiskRefreshLoadError'));
       }
     } catch {
+      setSellerRiskLoadError(t('scamRisk.sellerRiskRefreshLoadError'));
     } finally {
       setLoadingSellerRisk(false);
     }
@@ -1778,24 +1783,62 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                   {t('scamRisk.sellerRiskSubtitle')}
                 </p>
               </div>
-              {subRole === 'OWNER' && (
-                <button
-                  type="button"
-                  data-testid="seller-risk-refresh-btn"
-                  disabled={loadingSellerRisk || refreshingSellerRisk || (sellerRiskSummary && !sellerRiskSummary.can_refresh_now)}
-                  onClick={() => void handleRefreshSellerRisk()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary/40 bg-primary/10 hover:bg-primary/15 text-primary text-xs font-bold transition disabled:opacity-50 cursor-pointer shrink-0"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${refreshingSellerRisk ? 'animate-spin' : ''}`} />
-                  <span>
-                    {refreshingSellerRisk
-                      ? t('scamRisk.sellerRiskRefreshing')
-                      : sellerRiskSummary && !sellerRiskSummary.can_refresh_now && sellerRiskSummary.next_refresh_at
-                        ? t('scamRisk.sellerRiskRefreshCooldown', { time: new Date(sellerRiskSummary.next_refresh_at).toLocaleString() })
-                        : t('scamRisk.sellerRiskRefreshBtn')}
-                  </span>
-                </button>
-              )}
+              {subRole === 'OWNER' && (() => {
+                const inCooldown = Boolean(sellerRiskSummary && !sellerRiskSummary.can_refresh_now);
+                const isRefreshBusy = loadingSellerRisk || refreshingSellerRisk;
+                const isRefreshBlocked = isRefreshBusy || inCooldown;
+                const formattedNextRefresh = sellerRiskSummary?.next_refresh_at
+                  ? new Date(sellerRiskSummary.next_refresh_at).toLocaleString()
+                  : '';
+                const statusDescription = isRefreshBusy
+                  ? t('scamRisk.sellerRiskRefreshLoadingHint')
+                  : sellerRiskLoadError
+                    ? sellerRiskLoadError
+                    : inCooldown
+                      ? t('scamRisk.sellerRiskRefreshCooldownHint', { time: formattedNextRefresh || '24h' })
+                      : t('scamRisk.sellerRiskRefreshReadyHint');
+
+                return (
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <button
+                      type="button"
+                      data-testid="seller-risk-refresh-btn"
+                      aria-disabled={isRefreshBlocked ? 'true' : undefined}
+                      aria-describedby="seller-risk-refresh-status"
+                      onClick={() => {
+                        if (isRefreshBlocked) return;
+                        if (sellerRiskLoadError && !sellerRiskSummary) {
+                          void fetchSellerRiskSummary();
+                          return;
+                        }
+                        void handleRefreshSellerRisk();
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition shrink-0 ${
+                        isRefreshBlocked
+                          ? 'border-border bg-muted/60 text-muted-foreground opacity-65 cursor-not-allowed'
+                          : 'border-primary/40 bg-primary/10 hover:bg-primary/15 text-primary cursor-pointer'
+                      }`}
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isRefreshBusy ? 'animate-spin' : ''}`} />
+                      <span>
+                        {refreshingSellerRisk
+                          ? t('scamRisk.sellerRiskRefreshing')
+                          : inCooldown && formattedNextRefresh
+                            ? t('scamRisk.sellerRiskRefreshCooldown', { time: formattedNextRefresh })
+                            : t('scamRisk.sellerRiskRefreshBtn')}
+                      </span>
+                    </button>
+                    <p
+                      id="seller-risk-refresh-status"
+                      className={`text-[11px] text-right max-w-xs ${
+                        sellerRiskLoadError ? 'text-rose-500 font-medium' : 'text-muted-foreground'
+                      }`}
+                    >
+                      {statusDescription}
+                    </p>
+                  </div>
+                );
+              })()}
             </div>
 
             {sellerRiskSummary && (

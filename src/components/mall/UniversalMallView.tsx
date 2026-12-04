@@ -2684,18 +2684,43 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
             )}
 
-            {/* Từ khóa gợi ý song ngữ VI/EN (Single crisp line on desktop) */}
+            {/* Từ khóa gợi ý sống lấy từ sản phẩm thực tế trong kho (B2: 0 tag chết trả về 0 kết quả) */}
             <div className="hidden sm:flex items-center flex-nowrap overflow-hidden gap-x-3 text-[11px] text-white/90 mt-1.5 whitespace-nowrap">
               {(() => {
-                const rawList = (categoriesConfig.searchSuggestions && categoriesConfig.searchSuggestions.length > 0)
-                  ? categoriesConfig.searchSuggestions.slice(0, 5)
-                  : ['Áo thun polo nam', 'Serum cấp ẩm B5', 'Củ sạc nhanh GaN 65W', 'Tài khoản Canva Pro', 'Thẻ nạp game Garena'];
+                const liveCatalog = (currentStoreProducts && currentStoreProducts.length > 0)
+                  ? currentStoreProducts
+                  : (storeProducts || []);
 
-                return rawList.map((kw, i) => {
+                const matchesLiveCatalog = (needle: string): boolean => {
+                  const q = normalizeVietnamese(needle).trim();
+                  if (!q) return false;
+                  return liveCatalog.some((p: any) => {
+                    const hay = normalizeVietnamese(
+                      `${p?.title || ''} ${p?.gameName || ''} ${p?.categoryLabel || ''} ${p?.description || ''}`
+                    );
+                    return hay.includes(q);
+                  });
+                };
+
+                const chips: Array<{ displayLabel: string; searchTarget: string }> = [];
+                const seen = new Set<string>();
+                const pushChip = (displayLabel: string, searchTarget: string) => {
+                  const norm = normalizeVietnamese(searchTarget).trim();
+                  if (!norm || seen.has(norm)) return;
+                  if (liveCatalog.length > 0 && !matchesLiveCatalog(searchTarget)) return;
+                  seen.add(norm);
+                  chips.push({ displayLabel, searchTarget });
+                };
+
+                // 1. Keep configured suggestions ONLY if they match >= 1 live product
+                const configuredList = Array.isArray(categoriesConfig.searchSuggestions)
+                  ? categoriesConfig.searchSuggestions
+                  : [];
+                for (const kw of configuredList) {
+                  if (chips.length >= 5) break;
+                  const kwLower = String(kw || '').toLowerCase();
                   let displayLabel = kw;
                   let searchTarget = kw;
-                  const kwLower = kw.toLowerCase();
-
                   if (kwLower.includes('polo')) {
                     displayLabel = t('mall.search.suggestionPolo');
                     searchTarget = language === 'en' ? 'polo' : kw;
@@ -2715,18 +2740,34 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     displayLabel = t('mall.search.suggestionHoodie');
                     searchTarget = language === 'en' ? 'hoodie' : kw;
                   }
+                  pushChip(displayLabel, searchTarget);
+                }
 
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => handleHeroSearchSubmit(searchTarget)}
-                      className="hover:text-amber-200 transition cursor-pointer shrink-0"
-                    >
-                      {displayLabel}
-                    </button>
-                  );
-                });
+                // 2. Fill remaining slots dynamically from real active live products (guaranteed >= 1 match)
+                for (const prod of liveCatalog as any[]) {
+                  if (chips.length >= 5) break;
+                  const rawTitle = String(prod?.title || '').trim();
+                  if (!rawTitle) continue;
+                  const shortChip = rawTitle
+                    .replace(/^Bộ\s+Giftcode\s+/i, '')
+                    .replace(/\s+VIP$/i, '')
+                    .split(/\s+[-–|]\s+/)[0]
+                    .trim();
+                  const label = shortChip.length > 26 ? `${shortChip.slice(0, 24).trim()}…` : shortChip;
+                  const queryWord = shortChip.split(/\s+/).slice(0, 3).join(' ');
+                  pushChip(label, queryWord);
+                }
+
+                return chips.map((chip, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => handleHeroSearchSubmit(chip.searchTarget)}
+                    className="hover:text-amber-200 transition cursor-pointer shrink-0"
+                  >
+                    {chip.displayLabel}
+                  </button>
+                ));
               })()}
               <button type="button" onClick={() => handleHeroSearchSubmit('')} className="hover:text-amber-200 transition font-bold text-amber-200 cursor-pointer shrink-0">
                 {(currentStoreProducts?.length || storeProducts?.length || 0) === 1

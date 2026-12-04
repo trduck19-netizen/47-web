@@ -384,6 +384,47 @@ async function runTests() {
   assert.equal(aiTextCheck.matched, true, 'Layer 1 AI moderation MUST reject listing containing scammer phone/bank');
   assert.ok(aiTextCheck.flags.some((f) => f.startsWith('SCAM_IDENTIFIER_MATCH_')));
 
+  // C-A2 Regression: 11-digit VN phone (09012041235), attached label (SĐT:...), +84 with separators, and buyerNotePrompt
+  const elevenDigitCsv = [
+    'id_type,raw_value,bank_name,source,report_count,last_reported_at',
+    `PHONE,09012041235,,COMMUNITY_A,2,${nowIso}`,
+  ].join('\n');
+  const elevenImport = await importScamCsvBatch({
+    db,
+    env: envBase,
+    csvText: elevenDigitCsv,
+    actorName: 'UnitTestCA2',
+  });
+  assert.equal(elevenImport.imported, 1, '11-digit VN phone must normalize & import cleanly');
+
+  const extracted11 = extractPaymentIdentifiersFromText('Liên hệ ngay SĐT:09012041235 hoặc (+84) 901.204.1235');
+  assert.ok(
+    extracted11.phones.includes('09012041235'),
+    `extractPaymentIdentifiersFromText must extract 11-digit attached phone (got: ${JSON.stringify(extracted11.phones)})`
+  );
+  const phoneOnlyReject = await checkProductTextAgainstScamReports({
+    db,
+    env: envBase,
+    productId: 'prod_ca2_phone_11',
+    sellerId: 'seller_safe',
+    name: 'Goi Test Phone 11 Digits',
+    description: 'SĐT: 09012041235',
+  });
+  assert.equal(phoneOnlyReject.matched, true, 'C-A2: PHONE-only listing with 11-digit scam phone MUST be rejected');
+  assert.ok(phoneOnlyReject.matchedTypes.includes('PHONE'));
+
+  const buyerPromptReject = await checkProductTextAgainstScamReports({
+    db,
+    env: envBase,
+    productId: 'prod_ca2_buyer_prompt',
+    sellerId: 'seller_safe',
+    name: 'Goi Sach',
+    description: 'Mo ta sach',
+    buyerNotePrompt: 'Vui long nhan Zalo +84 900-003-003 sau khi dat hang',
+  });
+  assert.equal(buyerPromptReject.matched, true, 'C-A2: scam PHONE inside buyerNotePrompt MUST be rejected');
+  assert.ok(buyerPromptReject.matchedTypes.includes('PHONE'));
+
   const splitPayment = extractPaymentIdentifiersFromText(
     'Điện thoại: 055 000 0011\nSố tài khoản MBBank Test: 0770000010'
   );

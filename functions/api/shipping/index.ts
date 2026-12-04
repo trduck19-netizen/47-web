@@ -1,4 +1,9 @@
-import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth } from '../../services/mission_service';
+import { CORS_HEADERS, Env, verifyAdminAuth } from '../../services/mission_service';
+import {
+  createCarrierShipment,
+  getTrackingLookupUrl,
+  normalizeCarrierCode,
+} from '../../services/shipping_carrier_service';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -6,7 +11,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/shipping
- * Danh sách vận đơn bưu chính (GHTK, GHN, Viettel Post)
+ * Danh sách vận đơn bưu chính (GHTK, GHN, Viettel Post) — yêu cầu quyền SHIPPING_FULL
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -16,6 +21,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
         { status: 500, headers: CORS_HEADERS }
+      );
+    }
+
+    const auth = await verifyAdminAuth(request, env as any, 'SHIPPING_FULL');
+    if (!auth.authorized) {
+      return new Response(
+        JSON.stringify({ success: false, message: auth.error || 'Yêu cầu quyền quản trị Vận Chuyển (SHIPPING_FULL).' }),
+        { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 
@@ -32,7 +45,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (carrier) {
       conditions.push('carrier = ?');
-      params.push(carrier.toUpperCase());
+      params.push(normalizeCarrierCode(carrier));
     }
 
     if (status) {
@@ -93,7 +106,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/shipping
- * Tạo đơn vận chuyển tự động (Đấu nối GHTK / GHN / Viettel Post)
+ * Tạo đơn vận chuyển thật qua API hãng (GHTK / GHN / Viettel Post) hoặc ghi nhận mã vận đơn thủ công (`manual_tracking_code`)
+ * Fail-Closed: Không tự sinh mã vận đơn giả khi chưa cấu hình token hãng!
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -106,6 +120,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const auth = await verifyAdminAuth(request, env as any, 'SHIPPING_FULL');
+    if (!auth.authorized) {
+      return new Response(
+        JSON.stringify({ success: false, message: auth.error || 'Yêu cầu quyền quản trị Vận Chuyển (SHIPPING_FULL).' }),
+        { status: auth.statusCode || 401, headers: CORS_HEADERS }
+      );
+    }
+
     const body: any = await request.json().catch(() => ({}));
     const {
       order_id,
@@ -113,8 +135,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       customer_name,
       customer_phone,
       destination_address,
+      province,
+      district,
+      ward,
+      to_district_id,
+      to_ward_code,
       package_weight_grams = 500,
       shipping_fee = 30000,
+      cod_amount_vnd = 0,
+      order_value_vnd = 0,
+      note = '',
+      manual_tracking_code = '',
+      items,
     } = body;
 
     if (!order_id || !customer_name || !customer_phone || !destination_address) {
@@ -127,25 +159,58 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const cleanCarrier = String(carrier).toUpperCase().trim();
-    const id = `ship_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const cleanCarrier = normalizeCarrierCode(carrier);
+    const cleanManualCode = String(manual_tracking_code || '').trim();
+    let trackingCode = cleanManualCode;
+    let effectiveFee = Number(shipping_fee) || 0;
+    let source = 'MANUAL_WAYBILL';
 
-    // Tạo mã tracking chuẩn bưu chính theo hãng
-    const randPart = Math.random().toString(36).slice(2, 8).toUpperCase();
-    let trackingCode = '';
-    if (cleanCarrier === 'GHN') {
-      trackingCode = `GHN${Date.now().toString().slice(-6)}${randPart.slice(0, 4)}`;
-    } else if (cleanCarrier === 'VIETTEL_POST' || cleanCarrier === 'VTP') {
-      trackingCode = `VT${Date.now().toString().slice(-6)}${randPart.slice(0, 4)}VN`;
-    } else {
-      trackingCode = `GHTK${Date.now().toString().slice(-6)}${randPart.slice(0, 4)}`;
+    if (!cleanManualCode) {
+      const liveRes = await createCarrierShipment(env as any, {
+        orderId: String(order_id),
+        carrier: cleanCarrier,
+        customerName: String(customer_name),
+        customerPhone: String(customer_phone),
+        destinationAddress: String(destination_address),
+        province,
+        district,
+        ward,
+        toDistrictId: to_district_id ? Number(to_district_id) : undefined,
+        toWardCode: to_ward_code ? String(to_ward_code) : undefined,
+        packageWeightGrams: Number(package_weight_grams) || 500,
+        codAmountVnd: Number(cod_amount_vnd) || 0,
+        orderValueVnd: Number(order_value_vnd) || 0,
+        note: String(note || ''),
+        items: Array.isArray(items) ? items : undefined,
+      });
+
+      if (!liveRes.success || !liveRes.trackingCode) {
+        const status = liveRes.configured === false ? 400 : 502;
+        return new Response(
+          JSON.stringify({
+            success: false,
+            configured: liveRes.configured,
+            code: liveRes.code || 'CARRIER_WAYBILL_FAILED',
+            carrier: cleanCarrier,
+            message: liveRes.error || 'Không thể tạo vận đơn qua API hãng vận chuyển.',
+          }),
+          { status, headers: CORS_HEADERS }
+        );
+      }
+
+      trackingCode = liveRes.trackingCode;
+      if (liveRes.shippingFee && liveRes.shippingFee > 0) {
+        effectiveFee = liveRes.shippingFee;
+      }
+      source = liveRes.source || `LIVE_${cleanCarrier}_API`;
     }
 
+    const id = `ship_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const nowIso = new Date().toISOString();
     const initialTimeline = [
       {
-        title: 'Đơn hàng đã được tiếp nhận',
-        description: `Mã vận đơn ${trackingCode} đã được khởi tạo qua cổng kết nối ${cleanCarrier}. Đang chờ lấy hàng.`,
+        title: cleanManualCode ? 'Đã cập nhật mã vận đơn thủ công' : 'Đơn hàng đã được đẩy lên hãng vận chuyển',
+        description: `Mã vận đơn ${trackingCode} (${cleanCarrier} — ${source}). Đang chờ bưu tá lấy hàng.`,
         timestamp: nowIso,
         completed: true,
         current: true,
@@ -166,8 +231,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       customer_name,
       customer_phone,
       destination_address,
-      package_weight_grams,
-      shipping_fee,
+      Number(package_weight_grams) || 500,
+      effectiveFee,
       JSON.stringify(initialTimeline),
       nowIso,
       nowIso
@@ -180,18 +245,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       WHERE id = ? OR order_code = ?
     `).bind(trackingCode, cleanCarrier, nowIso, order_id, order_id).run().catch(() => {});
 
-    let trackingLookupUrl = '';
-    if (cleanCarrier === 'GHN') {
-      trackingLookupUrl = `https://tracking.ghn.vn/?order_code=${trackingCode}`;
-    } else if (cleanCarrier === 'VIETTEL_POST' || cleanCarrier === 'VTP') {
-      trackingLookupUrl = `https://viettelpost.vn/tra-cuu-hanh-trinh-don-hang?id=${trackingCode}`;
-    } else {
-      trackingLookupUrl = `https://giaohangtietkiem.vn/tra-cuu-van-don?order=${trackingCode}`;
-    }
+    const trackingLookupUrl = getTrackingLookupUrl(cleanCarrier, trackingCode);
 
     return new Response(
       JSON.stringify({
         success: true,
+        configured: true,
+        source,
         message: 'Tạo mã vận đơn bưu chính thành công!',
         data: {
           id,
@@ -199,8 +259,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           carrier: cleanCarrier,
           tracking_code: trackingCode,
           tracking_lookup_url: trackingLookupUrl,
-          shipping_fee,
+          shipping_fee: effectiveFee,
           status: 'CREATED',
+          source,
         },
       }),
       { status: 201, headers: CORS_HEADERS }

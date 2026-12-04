@@ -102,6 +102,7 @@ interface NavSection {
     icon: React.ComponentType<{ className?: string }>;
     badge?: number | string;
     badgeColor?: string;
+    keywords?: string[];
   }[];
 }
 
@@ -222,6 +223,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: Mail,
           badge: t('adminSidebarStrict.k15'),
           badgeColor: 'bg-emerald-500 text-neutral-950 font-bold',
+          keywords: ['email', 'smtp', 'resend', 'mail', 'thong bao', 'alert'],
         },
         {
           id: 'telegram',
@@ -229,6 +231,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: Send,
           badge: 'BOT',
           badgeColor: 'bg-[#229ED9] text-white font-bold',
+          keywords: ['telegram', 'bot', 'channel', 'webhook', 'alert'],
         },
       ],
     },
@@ -239,16 +242,19 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           id: 'code-inventory',
           label: t('adminSidebarStrict.k18'),
           icon: Package,
+          keywords: ['product', 'products', 'san pham', 'kho ma', 'code', 'bundle', 'goi', 'inventory'],
         },
         {
           id: 'utilities',
           label: t('adminSidebarStrict.k19'),
           icon: Wrench,
+          keywords: ['utility', 'utilities', 'service', 'dich vu', 'product', 'products', 'san pham'],
         },
         {
           id: 'private-codes',
           label: t('adminSidebarStrict.k20'),
           icon: KeyRound,
+          keywords: ['vip', 'giveaway', 'private', 'code'],
         },
         {
           id: 'event-scheduler',
@@ -256,6 +262,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: Clock,
           badge: t('adminSidebarStrict.k22'),
           badgeColor: 'bg-amber-500 text-neutral-950 font-bold',
+          keywords: ['event', 'countdown', 'su kien', 'lich'],
         },
         {
           id: 'orders',
@@ -263,6 +270,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: ShoppingCart,
           badge: pendingOrdersCount,
           badgeColor: 'bg-sky-500 text-white',
+          keywords: ['order', 'orders', 'don hang', 'shipping', 'van chuyen', 'ghtk', 'ghn', 'viettel post', 'vtp', 'courier', 'waybill', 'tracking', 'logistics'],
         },
         {
           id: 'vouchers',
@@ -270,6 +278,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: Ticket,
           badge: 'SHOPEE',
           badgeColor: 'bg-orange-500 text-white font-bold',
+          keywords: ['voucher', 'coupon', 'discount', 'ma giam gia', 'freeship'],
         },
         {
           id: 'first-purchase',
@@ -277,6 +286,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: Sparkles,
           badge: 'HOT',
           badgeColor: 'bg-rose-500 text-white font-bold',
+          keywords: ['first purchase', 'promo', 'uu dai', 'mua lan dau'],
         },
         {
           id: 'marketplace',
@@ -284,6 +294,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: Store,
           badge: t('adminSidebarStrict.k27'),
           badgeColor: 'bg-emerald-500 text-neutral-950 font-bold',
+          keywords: ['product', 'products', 'san pham', 'ai', 'ai logs', 'auto-moderation', 'gemini', 'kiem duyet', 'shop', 'merchant', 'seller', 'gian hang', 'store', 'dispute'],
         },
         {
           id: 'scam-risk',
@@ -291,21 +302,25 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: ShieldAlert,
           badge: 'RADAR',
           badgeColor: 'bg-amber-500 text-neutral-950 font-bold',
+          keywords: ['scam', 'risk', 'fraud', 'lua dao', 'pepper', 'queue', 'csv', 'radar', 'ai'],
         },
         {
           id: 'intershop-affiliate',
           label: t('intershopAffiliate.menuLabel'),
           icon: Link2,
+          keywords: ['affiliate', 'lien ket', 'ban si', 'wholesale', 'shop'],
         },
         {
           id: 'seller-sepay',
           label: t('adminSellerSepay.menuLabel'),
           icon: QrCode,
+          keywords: ['sepay', 'bank', 'ngan hang', 'vietqr', 'momo', 'zalopay', 'vnpay', 'payment', 'gateway', 'thanh toan', 'shop'],
         },
         {
           id: 'messages',
           label: t('messaging.adminMenuLabel'),
           icon: MessageSquare,
+          keywords: ['chat', 'message', 'messages', 'cskh', 'support', 'tin nhan', 'ai'],
         },
         {
           id: 'platform-leads',
@@ -313,6 +328,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: Rocket,
           badge: 'LEADS',
           badgeColor: 'bg-amber-500 text-neutral-950 font-bold',
+          keywords: ['leads', 'saas', 'thue san', 'mua san'],
         },
       ],
     },
@@ -323,16 +339,19 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           id: 'members',
           label: t('adminSidebarStrict.k30'),
           icon: Users,
+          keywords: ['member', 'members', 'user', 'users', 'thanh vien', 'role', 'account'],
         },
         {
           id: 'wallet',
           label: t('adminSidebarStrict.k31'),
           icon: Wallet,
+          keywords: ['wallet', 'vi', 'ledger', 'so cai', 'core', 'balance', 'deposit'],
         },
         {
           id: 'sepay',
           label: t('adminSidebarStrict.k32'),
           icon: Zap,
+          keywords: ['sepay', 'bank', 'ngan hang', 'vietqr', 'payment', 'webhook', 'thanh toan'],
         },
       ],
     },
@@ -343,11 +362,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           id: 'missions',
           label: t('adminSidebarStrict.k34'),
           icon: CheckSquare,
+          keywords: ['mission', 'nhiem vu', 'task'],
         },
         {
           id: 'growth',
           label: t('adminSidebarStrict.k35'),
           icon: Rocket,
+          keywords: ['growth', 'viral', 'referral', 'tang truong'],
         },
       ],
     },
@@ -360,11 +381,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: Cpu,
           badge: 'LIVE',
           badgeColor: 'bg-purple-500 text-white font-bold',
+          keywords: ['automation', 'ai', 'gemini', 'api', 'integration', 'sepay', 'shipping', 'ghtk', 'ghn', 'viettel post', 'smtp', 'resend', 'telegram', 'tu dong hoa'],
         },
         {
           id: 'supplier-connectors',
           label: t('supplierConnectors.menuLabel'),
           icon: PlugZap,
+          keywords: ['supplier', 'connector', 'webhook', 'api', 'nguon hang', 'product', 'products'],
         },
         {
           id: 'api-keys',
@@ -372,28 +395,33 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: KeyRound,
           badge: t('adminSidebarStrict.k38'),
           badgeColor: 'bg-indigo-500 text-white font-bold',
+          keywords: ['api', 'key', 'keys', 'ai', 'scope', 'token', 'bot', 'openapi'],
         },
         {
           id: 'security-logs',
           label: t('adminSidebarStrict.k39'),
           icon: ShieldAlert,
+          keywords: ['security', 'audit', 'log', 'logs', 'bao mat', 'nhat ky'],
         },
         {
           id: 'profile',
           label: t('adminSidebarStrict.k40'),
           icon: UserCircle,
+          keywords: ['profile', 'password', 'admin', 'tai khoan', 'mat khau'],
         },
       ],
     },
   ];
 
-  const filteredSections = navSearch.trim()
+  const normalizedQuery = normalizeVietnamese(navSearch).trim();
+  const filteredSections = normalizedQuery
     ? sections
         .map((sec) => ({
           ...sec,
-          items: sec.items.filter((item) =>
-            normalizeVietnamese(item.label).includes(normalizeVietnamese(navSearch))
-          ),
+          items: sec.items.filter((item) => {
+            const haystack = normalizeVietnamese(`${item.label} ${item.id} ${(item.keywords || []).join(' ')}`);
+            return haystack.includes(normalizedQuery);
+          }),
         }))
         .filter((sec) => sec.items.length > 0)
     : sections;

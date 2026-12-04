@@ -91,7 +91,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* KPI Stats Grid */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
         <StatCard
           title={isEn ? 'Total Revenue' : 'Tổng Doanh Thu'}
           value={formatVnd(metrics.totalRevenue)}
@@ -102,10 +102,10 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         />
         <StatCard
           title={isEn ? 'Total Members' : 'Tổng Thành Viên'}
-          value={isEn ? `${metrics.totalMembers} members` : `${metrics.totalMembers} người`}
+          value={metrics.totalMembers}
           icon={Users}
           color="purple"
-          subtext={isEn ? 'Registered accounts' : 'Tài khoản thành viên'}
+          subtext={isEn ? 'Registered members' : 'Tài khoản thành viên'}
           onClick={() => onNavigate('members')}
         />
         <StatCard

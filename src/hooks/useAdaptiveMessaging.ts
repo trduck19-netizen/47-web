@@ -232,7 +232,7 @@ export function useUnreadSummaryPolling(options: {
   const {
     enabled,
     apiPrefix = '/api/messages',
-    intervalMs = 12000,
+    intervalMs = 20000,
     pausePolling = false,
     getHeaders = getAuthHeadersFromStorage,
   } = options;
@@ -242,12 +242,21 @@ export function useUnreadSummaryPolling(options: {
   const getHeadersRef = useRef(getHeaders);
   getHeadersRef.current = getHeaders;
   const inflightRef = useRef<boolean>(false);
+  const authHaltedRef = useRef<boolean>(false);
+  const nextAllowedPollAtRef = useRef<number>(0);
+  const failCountRef = useRef<number>(0);
   const hasBaselineRef = useRef<boolean>(false);
   const prevUnreadRef = useRef<number>(0);
   const prevLatestIdRef = useRef<number>(0);
 
-  const refreshUnread = useCallback(async () => {
-    if (!enabled || inflightRef.current) return;
+  const refreshUnread = useCallback(async (forceResetAuth = false) => {
+    if (forceResetAuth) {
+      authHaltedRef.current = false;
+      failCountRef.current = 0;
+      nextAllowedPollAtRef.current = 0;
+    }
+    if (!enabled || inflightRef.current || authHaltedRef.current) return;
+    if (Date.now() < nextAllowedPollAtRef.current) return;
     const headers = getHeadersRef.current();
     if (!headers.Authorization && !headers['X-Api-Key'] && !headers['X-Admin-Key'] && !headers['X-Store-Key']) {
       return;
@@ -259,7 +268,19 @@ export function useUnreadSummaryPolling(options: {
         headers,
         cache: 'no-store',
       });
-      if (!res.ok) return;
+      if (res.status === 401 || res.status === 403) {
+        // Dừng polling ngay lập tức khi token hết hạn hoặc thiếu quyền (chặn bão 401/403 trên Cloudflare)
+        authHaltedRef.current = true;
+        setUnreadCount(0);
+        return;
+      }
+      if (!res.ok) {
+        failCountRef.current = Math.min(4, failCountRef.current + 1);
+        nextAllowedPollAtRef.current = Date.now() + intervalMs * (failCountRef.current + 1);
+        return;
+      }
+      failCountRef.current = 0;
+      nextAllowedPollAtRef.current = 0;
       const data: any = await res.json().catch(() => null);
       if (data?.success) {
         const nextUnread = Number(data.total_unread || 0);
@@ -278,31 +299,35 @@ export function useUnreadSummaryPolling(options: {
         setLatestMessageId(nextLatestId);
       }
     } catch {
-      // Bỏ qua lỗi mạng tạm thời, không crash UI
+      failCountRef.current = Math.min(4, failCountRef.current + 1);
+      nextAllowedPollAtRef.current = Date.now() + intervalMs * (failCountRef.current + 1);
     } finally {
       inflightRef.current = false;
     }
-  }, [enabled, apiPrefix]);
+  }, [enabled, apiPrefix, intervalMs]);
 
   useEffect(() => {
     if (!enabled) {
+      authHaltedRef.current = false;
+      failCountRef.current = 0;
+      nextAllowedPollAtRef.current = 0;
       setUnreadCount(0);
       setLatestMessageId(0);
       return;
     }
 
-    refreshUnread();
+    refreshUnread(true);
 
     const tick = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       if (pausePolling) return;
-      refreshUnread();
+      refreshUnread(false);
     };
 
     const timer = window.setInterval(tick, intervalMs);
     const onWake = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      refreshUnread();
+      refreshUnread(false);
     };
 
     window.addEventListener('focus', onWake);
@@ -311,14 +336,19 @@ export function useUnreadSummaryPolling(options: {
     const unsubCross = subscribeCrossTabEvents((ev) => {
       if (ev.type === 'CHAT_UPDATED' || ev.type === 'AUTH_UPDATED' || ev.type === 'AUTH_LOGOUT') {
         if (ev.type === 'AUTH_LOGOUT') {
+          authHaltedRef.current = true;
           setUnreadCount(0);
           setLatestMessageId(0);
+          return;
+        }
+        if (ev.type === 'AUTH_UPDATED') {
+          refreshUnread(true);
           return;
         }
         if (typeof ev.unreadCount === 'number' && ev.type === 'CHAT_UPDATED') {
           setUnreadCount(ev.unreadCount);
         } else {
-          refreshUnread();
+          refreshUnread(false);
         }
       }
     });

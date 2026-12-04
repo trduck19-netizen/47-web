@@ -90,15 +90,15 @@ export const StatCard: React.FC<StatCardProps> = ({
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="space-y-0.5 sm:space-y-1 min-w-0 flex-1">
-          <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 line-clamp-1">
+        <div className="space-y-1 min-w-0 flex-1">
+          <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-wide leading-snug text-slate-500 dark:text-slate-400 break-words">
             {title}
           </p>
-          <div className="text-lg sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white truncate">
+          <div className="text-lg sm:text-xl xl:text-2xl font-bold tracking-tight tabular-nums leading-tight text-slate-900 dark:text-white break-words">
             {value}
           </div>
         </div>
-        <div className={`flex h-9 w-9 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-lg sm:rounded-xl ${styles.bg} ${styles.text}`}>
+        <div className={`flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-lg sm:rounded-xl ${styles.bg} ${styles.text}`}>
           {renderIcon()}
         </div>
       </div>

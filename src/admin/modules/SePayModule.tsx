@@ -50,15 +50,16 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
   const [logs, setLogs] = useState<SePayWebhookLog[]>([]);
   const [members, setMembers] = useState<MemberRecord[]>([]);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   // Configuration Form State
   const [apiKey, setApiKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
   const [bankAccount, setBankAccount] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
-  const [bankName, setBankName] = useState('MBBank');
-  const [paymentPrefix, setPaymentPrefix] = useState('WCG');
+  const [bankName, setBankName] = useState('TPBank');
+  const [paymentPrefix, setPaymentPrefix] = useState('UM');
   const [minQrAmount, setMinQrAmount] = useState(2000);
   const [qrOrderExpiryMinutes, setQrOrderExpiryMinutes] = useState(15);
   const [isSavingConfig, setIsSavingConfig] = useState(false);
@@ -96,15 +97,16 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
     setConfig(cfg);
     if (cfg) {
       setApiKey(cfg.apiKey || '');
-      setBankAccount(cfg.bankAccount || 'CONG TY TNHH WEB CODE GAME');
-      setAccountNumber(cfg.accountNumber || '0987654321');
-      setBankName(cfg.bankName || 'MBBank');
-      setPaymentPrefix(cfg.paymentPrefix || 'WCG');
+      setBankAccount(cfg.bankAccount || '');
+      setAccountNumber(cfg.accountNumber && cfg.accountNumber !== '0987654321' ? cfg.accountNumber : '');
+      setBankName(cfg.bankName || 'TPBank');
+      setPaymentPrefix(cfg.paymentPrefix || 'UM');
       setMinQrAmount(cfg.minQrAmount || 2000);
       setQrOrderExpiryMinutes(cfg.qrOrderExpiryMinutes || 15);
     }
     const l = adminDataService.getSePayLogs();
     setLogs(l);
+    setHasLoaded(true);
     setIsLoading(false);
   };
 
@@ -144,7 +146,7 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
         bankAccount: bankAccount.trim(),
         accountNumber: accountNumber.trim(),
         bankName: bankName,
-        paymentPrefix: paymentPrefix.trim() || 'WCG',
+        paymentPrefix: paymentPrefix.trim() || 'UM',
         minQrAmount: Number(minQrAmount) > 0 ? Number(minQrAmount) : 2000,
         qrOrderExpiryMinutes: Number(qrOrderExpiryMinutes) > 0 ? Number(qrOrderExpiryMinutes) : 15,
         isConnected: nextIsConnected,
@@ -316,11 +318,12 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
     }
   };
 
+  const hasValidPreviewAccount = hasLoaded && accountNumber.trim().length >= 4;
   const previewQrData = buildVietQrUrl({
-    accountNumber: accountNumber || '0987654321',
-    bankName: bankName || 'MBBank',
+    accountNumber: accountNumber.trim(),
+    bankName: bankName || 'TPBank',
     amount: 50000,
-    content: `${paymentPrefix} usr-1`,
+    content: `${paymentPrefix || 'UM'} usr-1`,
     accountName: bankAccount,
   });
 
@@ -439,13 +442,14 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
     },
   ];
 
-  const baseWebhookUrl = config?.webhookUrl || 'https://admin-universal-mall.pages.dev/api/webhooks/sepay';
+  const baseWebhookUrl = config?.webhookUrl || 'https://universal-mall-shop.pages.dev/api/webhooks/sepay';
   const effectiveWebhookUrl = apiKey
     ? `${baseWebhookUrl.split('?')[0]}?key=${encodeURIComponent(apiKey)}`
     : baseWebhookUrl;
 
   // Banner chỉ được xanh khi đã lưu cấu hình (config.isConnected) hoặc đã test thành công (apiTestResult.success)
   const isKeyEffective = Boolean(config?.isConnected || apiTestResult?.success);
+  const isInitialLoading = !hasLoaded && isLoading;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -461,7 +465,12 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
                   Hệ Thống Thanh Toán Tự Động SePay (Enterprise Gateway)
                 </h3>
-                {isKeyEffective ? (
+                {isInitialLoading ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/10 px-2.5 py-0.5 text-xs font-bold text-slate-600 dark:text-slate-300">
+                    <RefreshCw className="h-3 w-3 animate-spin" />
+                    Đang tải cấu hình...
+                  </span>
+                ) : isKeyEffective ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
                     <Radio className="h-3 w-3 animate-pulse" />
                     Đã Kích Hoạt Tự Động
@@ -546,7 +555,11 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
               <span className="flex items-center gap-1.5 font-semibold">
                 <ShieldCheck className={`h-3.5 w-3.5 ${isKeyEffective ? 'text-emerald-600' : 'text-amber-500'}`} /> Chống Trùng Lặp Giao Dịch
               </span>
-              {isKeyEffective ? (
+              {isInitialLoading ? (
+                <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded dark:bg-slate-800 dark:text-slate-400">
+                  ĐANG ĐỒNG BỘ...
+                </span>
+              ) : isKeyEffective ? (
                 <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded dark:bg-emerald-900/40">
                   ACTIVE (IDEMPOTENT)
                 </span>
@@ -782,25 +795,43 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
             {/* QR Display */}
             <div className="mt-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col items-center text-center">
               <div className="w-44 h-44 bg-white rounded-xl p-2 shadow-sm flex items-center justify-center">
-                <img
-                  src={previewQrData.primaryUrl}
-                  alt="SePay VietQR Preview"
-                  className="w-full h-full object-contain"
-                  onError={(e) => {
-                    const target = e.target as HTMLImageElement;
-                    if (target.src !== previewQrData.fallbackUrl) {
-                      target.src = previewQrData.fallbackUrl;
-                    }
-                  }}
-                />
+                {isInitialLoading ? (
+                  <div className="w-full h-full rounded-lg bg-slate-200 dark:bg-slate-700 animate-pulse flex flex-col items-center justify-center gap-2 text-slate-400">
+                    <RefreshCw className="h-5 w-5 animate-spin" />
+                    <span className="text-[10px] font-semibold">Đang tải QR...</span>
+                  </div>
+                ) : hasValidPreviewAccount ? (
+                  <img
+                    src={previewQrData.primaryUrl}
+                    alt="SePay VietQR Preview"
+                    className="w-full h-full object-contain"
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement;
+                      if (target.src !== previewQrData.fallbackUrl) {
+                        target.src = previewQrData.fallbackUrl;
+                      }
+                    }}
+                  />
+                ) : (
+                  <div className="w-full h-full rounded-lg border border-dashed border-slate-300 flex flex-col items-center justify-center p-3 text-slate-400">
+                    <QrCode className="h-8 w-8 mb-1.5 opacity-60" />
+                    <span className="text-[10px] font-medium leading-tight">
+                      Nhập Số Tài Khoản & Ngân Hàng để xem trước VietQR
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="mt-3 space-y-1">
                 <p className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
-                  {accountNumber} - {previewQrData.bankInfo.shortName}
+                  {isInitialLoading
+                    ? 'Đang đồng bộ từ Cloudflare D1...'
+                    : hasValidPreviewAccount
+                      ? `${accountNumber} - ${previewQrData.bankInfo.shortName}`
+                      : 'Chưa cấu hình Số Tài Khoản'}
                 </p>
                 <p className="text-[11px] font-mono text-indigo-600 dark:text-indigo-400 font-bold">
-                  Nội dung: {paymentPrefix} usr-1
+                  Nội dung: {paymentPrefix || 'UM'} usr-1
                 </p>
                 <p className="text-[10px] text-emerald-600 font-bold">
                   Số tiền mẫu: 50.000đ (= 50.000 Core)

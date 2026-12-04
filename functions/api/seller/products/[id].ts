@@ -277,6 +277,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           sellerId,
           name: effectiveName,
           description: effectiveDescription,
+          buyerNotePrompt: nextBuyerPrompt,
         })
       : null;
     if (editScamMatch?.unavailable) {

@@ -30,7 +30,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { PHYSICAL_DEFAULT_IMAGE_URL, sanitizeImageUrl } from '../../utils/safeImageUrl';
 import QRCode from 'qrcode';
 import { ShopRiskBanner, ShopRiskRetry } from '../ShopRiskBanner';
-import { useShopRiskCheck } from '../../hooks/useShopRiskCheck';
+import { prefetchShopRisk, useShopRiskCheck } from '../../hooks/useShopRiskCheck';
 
 interface CartDrawerModalProps {
   isOpen: boolean;
@@ -71,6 +71,13 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
   const { risks: shopRisks, productSellers, checking, failed: riskCheckFailed, retry: retryRiskCheck } =
     useShopRiskCheck(isOpen ? groupedSellerKey : '', isOpen ? groupedProductKey : '');
+
+  // B12 Fix: Prefetch shop risk in background when cart has items so drawer opens immediately without spinner lag
+  useEffect(() => {
+    if (!isOpen && (groupedSellerKey || groupedProductKey)) {
+      prefetchShopRisk(groupedSellerKey, groupedProductKey);
+    }
+  }, [isOpen, groupedSellerKey, groupedProductKey]);
   const isLoadingRisks = checking || riskCheckFailed;
   const getSellerId = useCallback(
     (item: CartItem) => productSellers[item.productId] || String(item.sellerId || '').trim() || 'unknown',

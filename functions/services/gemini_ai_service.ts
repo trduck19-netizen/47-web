@@ -520,10 +520,16 @@ export function extractPaymentIdentifiersFromText(rawText: string): ExtractedLis
       explicitAccountLabel.test(precedingLine) && /^\s*\d/.test(line) ? `${precedingLine} ` : '';
     const precedingContext = (pos: number) => precedingLabel + line.slice(Math.max(0, pos - 70), pos);
 
-    for (const phone of line.matchAll(/\b(?:84|0)[ \t.-]*[35789](?:[ \t.-]*\d){8}\b/g)) {
-      const before = precedingContext(phone.index ?? 0);
+    // Bắt trọn SĐT Việt Nam 10–11 chữ số (kể cả đầu số 11 số như 09012041235, máy bàn 02x, +84/84, có dấu cách/chấm/gạch/ngoặc hoặc viết liền nhãn SĐT:/Zalo:)
+    for (const phone of line.matchAll(/(?:^|[^0-9])((?:\+?\s*\(?84\)?|\(?0\)?)[ \t.\-/]*[1-9](?:[ \t.\-/]*\d){8,9})(?=$|[^0-9])/g)) {
+      const rawPhone = phone[1] || '';
+      const rawOffset = (phone.index ?? 0) + (phone[0].length - rawPhone.length);
+      const before = precedingContext(rawOffset);
       if (!explicitAccountLabel.test(before)) {
-        phonesSet.add(phone[0].replace(/\D+/g, ''));
+        const digits = rawPhone.replace(/\D+/g, '');
+        if (digits.length >= 10 && digits.length <= 12) {
+          phonesSet.add(digits);
+        }
       }
     }
 
@@ -535,7 +541,7 @@ export function extractPaymentIdentifiersFromText(rawText: string): ExtractedLis
       const before = precedingContext(idx);
       const hasAccountLabel = explicitAccountLabel.test(before);
       // A labelled account remains a bank account even when its digits resemble a phone number.
-      if (!hasAccountLabel && /^(?:0|84)[35789]\d{8}$/.test(digits)) continue;
+      if (!hasAccountLabel && /^(?:0|84)[1-9]\d{8,9}$/.test(digits)) continue;
 
       const nearby = precedingLabel + line.slice(Math.max(0, idx - 45), Math.min(line.length, idx + candidate[0].length + 35));
       const nearbyBanks = BANK_KEYWORDS_FOR_LISTING.filter((b) => b.regex.test(nearby)).map((b) => b.alias);
@@ -577,10 +583,13 @@ export async function checkProductTextAgainstScamReports(params: {
   sellerId?: string;
   name: string;
   description?: string | null;
+  buyerNotePrompt?: string | null;
 }): Promise<ProductTextScamMatch> {
   const startedAt = Date.now();
   const cleanResult = { matched: false, checkedCount: 0, flags: [], matchedTypes: [] };
-  const extracted = extractPaymentIdentifiersFromText(`${params.name || ''}\n${params.description || ''}`);
+  const extracted = extractPaymentIdentifiersFromText(
+    `${params.name || ''}\n${params.description || ''}\n${params.buyerNotePrompt || ''}`
+  );
   if (extracted.phones.length === 0 && extracted.bankAccounts.length === 0) {
     return cleanResult;
   }
@@ -800,6 +809,51 @@ export async function evaluateSellerProductWithAi(params: {
       reason_en: reasonEn,
       policy_flags: flags,
       latency_ms: 1,
+    };
+  }
+
+  // Layer 1.5: Kiểm tra chéo SĐT/STK trong nội dung sản phẩm với danh sách cảnh báo lừa đảo (đồng nhất với lúc đăng/sửa)
+  const scamTextCheck = await checkProductTextAgainstScamReports({
+    db: env.DB,
+    env: env as any,
+    productId: prod.id,
+    sellerId: prod.seller_id,
+    name: String(prod.name || ''),
+    description: prod.description,
+    buyerNotePrompt: prod.buyer_note_prompt,
+  });
+  if (scamTextCheck.matched) {
+    const reasonVi = scamTextCheck.reasonVi || 'Nội dung sản phẩm trùng tín hiệu cảnh báo lừa đảo.';
+    const reasonEn = scamTextCheck.reasonEn || 'Listing text matches scam risk alert signals.';
+    const combinedFlags = [...flags, ...scamTextCheck.flags];
+
+    if (applyDecision && previousStatus !== 'REJECTED') {
+      const nowIso = new Date().toISOString();
+      await env.DB
+        .prepare("UPDATE seller_products SET status = 'REJECTED', reject_reason = ?, updated_at = ? WHERE id = ?")
+        .bind(scamTextCheck.rejectReasonCombined || `${reasonVi} (${reasonEn})`, nowIso, prod.id)
+        .run();
+      await bumpCatalogEpoch(env.DB).catch(() => {});
+      await logAdminAudit(env.DB, {
+        actorName: 'AI Moderator (Scam Risk Check)',
+        action: 'AI_REJECT_SELLER_PRODUCT',
+        targetId: prod.id,
+        details: { product_name: prod.name, seller_id: prod.seller_id, safety_score: 0, policy_flags: combinedFlags },
+      }).catch(() => {});
+    }
+
+    return {
+      product_id: prod.id,
+      previous_status: previousStatus,
+      final_status: applyDecision ? 'REJECTED' : (previousStatus as any),
+      changed: applyDecision && previousStatus !== 'REJECTED',
+      safety_score: 0,
+      model: 'rule_engine',
+      gemini_configured: hasGeminiKeyConfigured(env),
+      reason_vi: reasonVi,
+      reason_en: reasonEn,
+      policy_flags: combinedFlags,
+      latency_ms: 2,
     };
   }
 

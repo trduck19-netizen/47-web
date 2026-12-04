@@ -41,13 +41,6 @@ export const onRequestOptions: PagesFunction = async () => {
   });
 };
 
-/**
- * Cầu nối di chuyển hash legacy một chiều.
- * BẮT BUỘC XÓA HẰNG SỐ NÀY sau khi không còn hash legacy (SHA-256 64 ký tự) nào trong D1:
- * Kiểm tra: SELECT COUNT(*) FROM members WHERE length(password_hash) = 64 AND password_hash NOT LIKE 'pbkdf2_%';
- */
-const LEGACY_PEPPER_MIGRATION_ONLY = 'wcg_edge_sec_salt_2026';
-
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
@@ -250,23 +243,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           // Note: Bcrypt is a secure slow KDF, do NOT downgrade to fast SHA-256!
         }
       } else if (salt) {
-        // Thứ tự kiểm tra hash legacy SHA-256:
-        // 1. Thử với pepper môi trường hiện tại (env.PASSWORD_PEPPER)
+        // Legacy SHA-256 fallback (chỉ dùng env.PASSWORD_PEPPER hiện tại hoặc không pepper rồi tự nâng cấp lên PBKDF2)
         const computedWithPepper = await computeHash(cleanPassword, salt, pepper);
         if (computedWithPepper === storedHash) {
           isPasswordValid = true;
           isLegacySha256Match = true;
-        } else if (storedHash.length === 64 && !storedHash.startsWith('pbkdf2_') && LEGACY_PEPPER_MIGRATION_ONLY !== pepper) {
-          // 2. Cầu nối di chuyển: Nếu hash cũ 64 ký tự và kiểm tra pepper mới thất bại, thử kiểm tra bằng pepper cũ duy nhất 1 lần để di chuyển
-          const computedLegacy = await computeHash(cleanPassword, salt, LEGACY_PEPPER_MIGRATION_ONLY);
-          if (computedLegacy === storedHash) {
-            isPasswordValid = true;
-            isLegacySha256Match = true;
-            console.log(`[Legacy Migration Bridge] Đang di chuyển hash tài khoản ${member.id} từ pepper cũ sang PBKDF2 với pepper môi trường mới`);
-          }
         }
 
-        // 3. Nếu vẫn không khớp, kiểm tra hash legacy không pepper (phòng trường hợp tài khoản cũ không pepper)
         if (!isPasswordValid) {
           const computedWithoutPepper = await computeHash(cleanPassword, salt, '');
           if (computedWithoutPepper === storedHash) {

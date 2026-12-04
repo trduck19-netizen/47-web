@@ -429,14 +429,57 @@ function createDirectSepayMockDb() {
     };
   };
 
+  let injectBatchFailAtStep: number | null = null;
+  let batchLock: Promise<void> = Promise.resolve();
   const db = {
     prepare(sql: string) {
       return makeStmt(sql, []);
     },
+    setBatchFailAtStep(step: number | null) {
+      injectBatchFailAtStep = step;
+    },
     async batch(stmts: any[]) {
+      // Serialize concurrent batches + atomic rollback mimicking Cloudflare D1 SQLite transaction semantics
+      const prev = batchLock;
+      let release!: () => void;
+      batchLock = new Promise<void>((r) => {
+        release = r;
+      });
+      await prev;
+      const snapshot = {
+        sepayConfigs: state.sepayConfigs.map((x) => ({ ...x })),
+        sepayTxs: state.sepayTxs.map((x) => ({ ...x })),
+        orders: state.orders.map((x) => ({ ...x })),
+        parentOrders: state.parentOrders.map((x) => ({ ...x })),
+        codes: state.codes.map((x) => ({ ...x })),
+        ledger: state.ledger.map((x) => ({ ...x })),
+        disputes: state.disputes.map((x) => ({ ...x })),
+        audit: state.audit.map((x) => ({ ...x })),
+      };
       const out = [];
-      for (const st of stmts) out.push(await st._run());
-      return out;
+      try {
+        for (let i = 0; i < stmts.length; i++) {
+          if (injectBatchFailAtStep !== null && i === injectBatchFailAtStep) {
+            injectBatchFailAtStep = null;
+            throw new Error(`SIMULATED_MID_SETTLEMENT_D1_FAILURE_STEP_${i}`);
+          }
+          out.push(await stmts[i]._run());
+        }
+        return out;
+      } catch (err) {
+        // Restore in-place where possible so external object references stay coherent
+        state.sepayConfigs.splice(0, state.sepayConfigs.length, ...snapshot.sepayConfigs);
+        state.sepayTxs.splice(0, state.sepayTxs.length, ...snapshot.sepayTxs);
+        state.orders.splice(0, state.orders.length, ...snapshot.orders);
+        state.parentOrders.splice(0, state.parentOrders.length, ...snapshot.parentOrders);
+        state.codes.splice(0, state.codes.length, ...snapshot.codes);
+        state.ledger.splice(0, state.ledger.length, ...snapshot.ledger);
+        state.disputes.splice(0, state.disputes.length, ...snapshot.disputes);
+        state.audit.splice(0, state.audit.length, ...snapshot.audit);
+        throw err;
+      } finally {
+        release();
+      }
     },
   } as any;
 
@@ -889,6 +932,132 @@ async function main() {
   check(
     'webhook_rate_limit_resets_after_1h_window_and_allows_valid_key_200',
     afterWindowRes.status === 200 && cfgA.unauth_fail_count_1h === 0 && cfgA.unauth_fail_window_started_at === null,
+    true
+  );
+
+  // =========================================================================
+  // PART 9 (C-B5): Mid-Settlement Failure Injection + Atomic Rollback + Clean Retry
+  // =========================================================================
+  const failInjCodeEnc = await encryptCode('FAIL-INJ-CODE-7777', TEST_AES_KEY);
+  state.codes.push({
+    id: 'code_cb5_1',
+    seller_id: 'sel_a',
+    product_id: 'prod_cb5',
+    code_encrypted: failInjCodeEnc,
+    status: 'RESERVED',
+    order_id: 'ord_cb5_1',
+  });
+  state.orders.push({
+    id: 'ord_cb5_1',
+    order_code: 'SORD-CB5-FAIL',
+    parent_order_id: 'pord_cb5_1',
+    buyer_member_id: 'mem_buyer_1',
+    seller_id: 'sel_a',
+    product_id: 'prod_cb5',
+    product_name: 'CB5 Mid-Settlement Atomicity Pack',
+    product_type: 'DIGITAL',
+    delivery_type: 'AUTO',
+    code_id: 'code_cb5_1',
+    price_core: 45000,
+    status: 'PENDING_PAYMENT',
+    payment_channel: 'DIRECT_SEPAY',
+    shop_qr_group_code: 'SHP-QR-555111-CB5TST',
+    expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+  });
+  state.parentOrders.push({ id: 'pord_cb5_1', status: 'PENDING_PAYMENT' });
+
+  const cfgLiveBeforeFail = state.sepayConfigs.find((c) => c.seller_id === 'sel_a')!;
+  const cfgBeforeFail = {
+    orders: cfgLiveBeforeFail.total_direct_orders,
+    volume: cfgLiveBeforeFail.total_direct_volume_vnd,
+    debt: cfgLiveBeforeFail.fee_debt_core,
+  };
+  const txCountBeforeFail = state.sepayTxs.length;
+
+  // Inject failure at step 2 inside db.batch (after tx insert & order update started)
+  db.setBatchFailAtStep(2);
+  let injectedErrorThrown = false;
+  try {
+    await settleDirectSepayTransfer(
+      db,
+      { DB: db, MARKETPLACE_CODE_KEY: TEST_AES_KEY },
+      cfgLiveBeforeFail,
+      {
+        sellerId: 'sel_a',
+        sepayTxId: 'sepay_tx_cb5_001',
+        amount: 45000,
+        content: 'SHPA SHP-QR-555111-CB5TST',
+        gateway: 'MBBank',
+        accountNumber: '0900000001',
+      }
+    );
+  } catch (err: any) {
+    injectedErrorThrown = String(err?.message || '').includes('SIMULATED_MID_SETTLEMENT_D1_FAILURE_STEP_2');
+  }
+
+  const ordAfterFail = state.orders.find((o) => o.id === 'ord_cb5_1')!;
+  const codeAfterFail = state.codes.find((c) => c.id === 'code_cb5_1')!;
+  const cfgAfterFail = state.sepayConfigs.find((c) => c.seller_id === 'sel_a')!;
+  check(
+    'cb5_mid_settlement_failure_rolls_back_atomically_zero_partial_state',
+    injectedErrorThrown &&
+      ordAfterFail.status === 'PENDING_PAYMENT' &&
+      !ordAfterFail.delivered_code &&
+      codeAfterFail.status === 'RESERVED' &&
+      state.sepayTxs.length === txCountBeforeFail &&
+      cfgAfterFail.total_direct_orders === cfgBeforeFail.orders &&
+      cfgAfterFail.total_direct_volume_vnd === cfgBeforeFail.volume,
+    true
+  );
+
+  // Clean retry of the exact same transfer must settle once cleanly & deliver decrypted code
+  const retrySettlement = await settleDirectSepayTransfer(
+    db,
+    { DB: db, MARKETPLACE_CODE_KEY: TEST_AES_KEY },
+    cfgAfterFail,
+    {
+      sellerId: 'sel_a',
+      sepayTxId: 'sepay_tx_cb5_001',
+      amount: 45000,
+      content: 'SHPA SHP-QR-555111-CB5TST',
+      gateway: 'MBBank',
+      accountNumber: '0900000001',
+    }
+  );
+  const ordAfterRetry = state.orders.find((o) => o.id === 'ord_cb5_1')!;
+  const codeAfterRetry = state.codes.find((c) => c.id === 'code_cb5_1')!;
+  const cfgAfterRetry = state.sepayConfigs.find((c) => c.seller_id === 'sel_a')!;
+  check(
+    'cb5_retry_after_transient_failure_settles_cleanly_and_delivers_code',
+    retrySettlement.success === true &&
+      retrySettlement.status === 'COMPLETED' &&
+      (retrySettlement.deliveredCodes || []).some((d: any) => d.deliveredCode === 'FAIL-INJ-CODE-7777') &&
+      ordAfterRetry.status === 'PAID' &&
+      ordAfterRetry.delivered_code === 'FAIL-INJ-CODE-7777' &&
+      codeAfterRetry.status === 'SOLD' &&
+      cfgAfterRetry.total_direct_orders === cfgBeforeFail.orders + 1 &&
+      cfgAfterRetry.total_direct_volume_vnd === cfgBeforeFail.volume + 45000,
+    true
+  );
+
+  // Subsequent duplicate delivery must be idempotent (zero double-count)
+  const dupAfterRetry = await settleDirectSepayTransfer(
+    db,
+    { DB: db, MARKETPLACE_CODE_KEY: TEST_AES_KEY },
+    cfgAfterRetry,
+    {
+      sellerId: 'sel_a',
+      sepayTxId: 'sepay_tx_cb5_001',
+      amount: 45000,
+      content: 'SHPA SHP-QR-555111-CB5TST',
+      gateway: 'MBBank',
+      accountNumber: '0900000001',
+    }
+  );
+  check(
+    'cb5_duplicate_delivery_after_retry_is_idempotent',
+    dupAfterRetry.status === 'DUPLICATE_IDEMPOTENT' &&
+      cfgAfterRetry.total_direct_orders === cfgBeforeFail.orders + 1,
     true
   );
 

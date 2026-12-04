@@ -288,54 +288,39 @@ export async function invalidateCatalogEdgeCache(
   // 0. Tăng Catalog Epoch chung trong SQL D1 & xóa toàn bộ RAM cache isolate hiện tại
   const newEpoch = await bumpCatalogEpoch(env?.DB, url.pathname);
 
-  // 1. Xóa PoP cục bộ (Local Edge Datacenter)
-  const canonicalUrls = Array.from(
+  // 1. Chỉ xóa các khóa PoP cục bộ thực sự lưu dưới URL tĩnh trên đúng origin hiện tại
+  // (Các route /api/sync, /api/sync-lite, /api/homepage-sections, HTML shell đã cách ly theo Catalog Epoch
+  // nên việc bumpCatalogEpoch ở trên tự động vô hiệu hóa tức thì mà không sinh 404 cache-delete miss!)
+  const origin = url.origin;
+  const localDeleteUrls = Array.from(
     new Set([
-      cleanUrl,
-      new URL('/sitemap.xml', request.url).toString(),
-      new URL('/api/sync', request.url).toString(),
-      new URL('/api/sync-lite', request.url).toString(),
-      new URL('/api/homepage-sections', request.url).toString(),
-      new URL('/api/news', request.url).toString(),
-      new URL('/api/events', request.url).toString(),
-      new URL('/api/games', request.url).toString(),
-      new URL('/api/metrics/synced', request.url).toString(),
-      new URL('/api/stats', request.url).toString(),
-      new URL('/api/realtime-events', request.url).toString(),
-      'https://universal-mall-shop.pages.dev/sitemap.xml',
-      'https://universal-mall-shop.pages.dev/api/games',
-      'https://universal-mall-shop.pages.dev/api/sync',
-      'https://universal-mall-shop.pages.dev/api/sync-lite',
-      'https://universal-mall-shop.pages.dev/api/homepage-sections',
-      'https://universal-mall-shop.pages.dev/api/news',
-      'https://universal-mall-shop.pages.dev/api/events',
-      'https://universal-mall-shop.pages.dev/api/metrics/synced',
-      'https://universal-mall-shop.pages.dev/api/stats',
-      'https://universal-mall-shop.pages.dev/api/realtime-events',
-      'https://admin-universal-mall.pages.dev/api/sync',
-      'https://admin-universal-mall.pages.dev/api/sync-lite',
-      'https://admin-universal-mall.pages.dev/api/homepage-sections',
-      'https://admin-universal-mall.pages.dev/api/news',
-      'https://admin-universal-mall.pages.dev/api/events',
-      'https://admin-universal-mall.pages.dev/api/metrics/synced',
-      'https://admin-universal-mall.pages.dev/api/stats',
-      'https://admin-universal-mall.pages.dev/api/realtime-events',
+      `${origin}/api/realtime-events`,
+      `${origin}/api/metrics/synced`,
       ...extraUrls,
     ])
   );
 
   if (typeof caches !== 'undefined' && (caches as any).default) {
     const cache = (caches as any).default;
-    for (const u of canonicalUrls) {
+    for (const u of localDeleteUrls) {
       try {
-        ctx.waitUntil(cache.delete(new Request(u, { method: 'GET' })));
+        ctx.waitUntil(Promise.resolve(cache.delete(new Request(u, { method: 'GET' }))).catch(() => false));
       } catch {}
     }
   }
 
-  // 2. Kích hoạt Cloudflare Global Purge REST API không đồng bộ (nếu có cấu hình Zone ID)
-  if (ctx && typeof ctx.waitUntil === 'function') {
-    ctx.waitUntil(purgeCloudflareGlobalCache(canonicalUrls, env));
+  // 2. Kích hoạt Cloudflare Global Purge REST API không đồng bộ (chỉ khi có cấu hình Zone ID + Token)
+  if (env?.CLOUDFLARE_ZONE_ID && env?.CLOUDFLARE_API_TOKEN && ctx && typeof ctx.waitUntil === 'function') {
+    const globalPurgeUrls = Array.from(
+      new Set([
+        cleanUrl,
+        'https://universal-mall-shop.pages.dev/sitemap.xml',
+        'https://universal-mall-shop.pages.dev/api/realtime-events',
+        'https://universal-mall-shop.pages.dev/api/metrics/synced',
+        ...extraUrls,
+      ])
+    );
+    ctx.waitUntil(purgeCloudflareGlobalCache(globalPurgeUrls, env).catch(() => null));
   }
 
   return newEpoch;

@@ -1,0 +1,62 @@
+
+=== CREATE_DLQ ===
+$ npx wrangler queues create scam-risk-sync-dlq
+
+ ⛅️ wrangler 4.163.0 (update available 4.171.0)
+───────────────────────────────────────────────
+🌀 Creating queue 'scam-risk-sync-dlq'
+✅ Created queue 'scam-risk-sync-dlq'
+
+Configure your Worker to send messages to this queue:
+
+[[queues.producers]]
+queue = "scam-risk-sync-dlq"
+binding = "scam_risk_sync_dlq"
+
+Configure your Worker to consume messages from this queue:
+
+[[queues.consumers]]
+queue = "scam-risk-sync-dlq"
+
+
+EXIT=0
+
+=== DEPLOY_QUEUE_CONSUMER ===
+$ npx wrangler deploy -c wrangler.queue.toml
+
+ ⛅️ wrangler 4.163.0 (update available 4.171.0)
+───────────────────────────────────────────────
+
+Cloudflare collects anonymous telemetry about your usage of Wrangler. Learn more at https://github.com/cloudflare/workers-sdk/tree/main/packages/wrangler/telemetry.md
+Total Upload: 226.24 KiB / gzip: 45.35 KiB
+Your Worker has access to the following bindings:
+Binding                                               Resource                  
+env.SCAM_SYNC_QUEUE (inherited)                       Queue                     
+env.DB (47webdanganh)                                 D1 Database               
+env.WORKER_SERVICE ("scam-risk-queue-consumer")       Environment Variable      
+
+Uploaded scam-risk-queue-consumer (2.80 sec)
+Deployed scam-risk-queue-consumer triggers (2.00 sec)
+  https://scam-risk-queue-consumer.synqpe.workers.dev
+  schedule: 0 */6 * * *
+  Producer for scam-risk-sync-queue
+  Consumer for scam-risk-sync-queue
+Current Version ID: ec824bef-666c-44a1-b445-3e88cf8e2f29
+
+EXIT=0
+
+=== QUEUE_INFO ===
+$ npx wrangler queues info scam-risk-sync-queue
+
+ ⛅️ wrangler 4.163.0 (update available 4.171.0)
+───────────────────────────────────────────────
+Queue Name: scam-risk-sync-queue
+Queue ID: 6d62ec06e05a409f9dd21562092dbb0d
+Created On: 2026-12-03T13:18:38.20762Z
+Last Modified: 2026-12-03T13:18:38.20762Z
+Number of Producers: 3
+Producers: worker:scam-risk-queue-consumer
+Number of Consumers: 1
+Consumers: worker:scam-risk-queue-consumer
+
+EXIT=0

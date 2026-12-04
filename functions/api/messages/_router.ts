@@ -172,12 +172,13 @@ export async function handlePortalMessagingRequest(
       return jsonNoStore({ success: false, error_code: 'DB_UNAVAILABLE', error: 'D1 Database chưa sẵn sàng.' }, 500);
     }
 
-    await ensureMessagingSchemaReady(env.DB);
-
+    // Kiểm tra xác thực TRƯỚC khi chạy ensureMessagingSchemaReady để tránh tốn truy vấn D1 cho các request 401/403
     const authRes = await resolveActor(portalRole, request, env);
     if (!authRes.ok) {
       return authRes.response;
     }
+
+    await ensureMessagingSchemaReady(env.DB);
     const actor = authRes.actor;
     const url = new URL(request.url);
     const clientIp =

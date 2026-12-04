@@ -1,0 +1,679 @@
+
+> universal-commerce-platform@1.0.0 test
+> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
+
+
+> universal-commerce-platform@1.0.0 test:icons
+> node --import tsx scripts/tests/test_icon_and_products_fixes.ts
+
+[
+  {
+    "name": "sanitize_physical_default_adds_v2",
+    "pass": true,
+    "actual": "/game_icons/physical-default.webp?v=2",
+    "expected": "/game_icons/physical-default.webp?v=2"
+  },
+  {
+    "name": "sanitize_physical_default_v2_preserved",
+    "pass": true,
+    "actual": "/game_icons/physical-default.webp?v=2",
+    "expected": "/game_icons/physical-default.webp?v=2"
+  },
+  {
+    "name": "resolve_physical_default_v2",
+    "pass": true,
+    "actual": "/game_icons/physical-default.webp?v=2",
+    "expected": "/game_icons/physical-default.webp?v=2"
+  },
+  {
+    "name": "resolve_physical_missing_cover_v2",
+    "pass": true,
+    "actual": "/game_icons/physical-default.webp?v=2",
+    "expected": "/game_icons/physical-default.webp?v=2"
+  },
+  {
+    "name": "file_handler_spa_html_returns_404",
+    "pass": true,
+    "actual": 404,
+    "expected": 404
+  },
+  {
+    "name": "file_handler_404_no_store",
+    "pass": true,
+    "actual": true,
+    "expected": true
+  },
+  {
+    "name": "file_handler_valid_webp_returns_200",
+    "pass": true,
+    "actual": 200,
+    "expected": 200
+  },
+  {
+    "name": "file_handler_valid_webp_content_type",
+    "pass": true,
+    "actual": "image/webp",
+    "expected": "image/webp"
+  },
+  {
+    "name": "worker_spa_html_returns_404",
+    "pass": true,
+    "actual": 404,
+    "expected": 404
+  },
+  {
+    "name": "worker_404_no_store",
+    "pass": true,
+    "actual": true,
+    "expected": true
+  },
+  {
+    "name": "worker_valid_webp_returns_200",
+    "pass": true,
+    "actual": 200,
+    "expected": 200
+  },
+  {
+    "name": "worker_valid_webp_content_type",
+    "pass": true,
+    "actual": "image/webp",
+    "expected": "image/webp"
+  }
+]
+ALL 12/12 ICON + WORKER + SAFEIMAGE TESTS PASSED
+
+> universal-commerce-platform@1.0.0 test:products
+> node --import tsx scripts/tests/test_products_primary_select.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 1 -> 1 dòng.
+{
+  "status": 200,
+  "item": {
+    "id": "prd_mock_step5",
+    "title": "[MOCK] Step 5 Physical Product",
+    "slug": "mock-step5-physical",
+    "industry_id": "tech",
+    "category_id": "tech",
+    "product_type": "physical",
+    "original_price": 200,
+    "current_price": 100,
+    "discount_percent": 50,
+    "stock_quantity": 10,
+    "thumbnail_url": "/game_icons/physical-default.webp",
+    "images_json": "[\"/game_icons/physical-default.webp\"]",
+    "description": "Mock product in primary products table",
+    "specifications_json": "{\"warranty_hours\":12,\"origin\":\"Kho Mock Step5\"}",
+    "brand_name": "Brand Mock Step5",
+    "weight_grams": 350,
+    "warehouse_address": "Kho Mock Step5, HCM",
+    "rating_avg": 5,
+    "rating_count": 1,
+    "sold_count": 0,
+    "is_active": 1,
+    "created_at": "2026-11-26T07:00:00Z",
+    "updated_at": "2026-11-26T07:00:00Z",
+    "game_slug": "mock-step5-physical",
+    "cover_image_url": "/game_icons/physical-default.webp?v=2",
+    "game_icon_url": "/game_icons/physical-default.webp?v=2",
+    "images": [
+      "/game_icons/physical-default.webp?v=2"
+    ],
+    "product_images": [
+      "/game_icons/physical-default.webp?v=2"
+    ],
+    "warranty_hours": 12,
+    "seller_name": "Brand Mock Step5",
+    "brand": "Brand Mock Step5",
+    "origin": "Kho Mock Step5, HCM",
+    "specifications": {
+      "warranty_hours": 12,
+      "origin": "Kho Mock Step5"
+    }
+  },
+  "missing": []
+}
+ALL 10/10 PRIMARY /api/products FIELDS VERIFIED VIA REAL HANDLER
+
+> universal-commerce-platform@1.0.0 test:suppliers
+> node --import tsx scripts/tests/test_supplier_connectors.ts
+
+{
+  "suite": "test_supplier_connectors",
+  "total": 118,
+  "passed": 118,
+  "failedCount": 0,
+  "failed": []
+}
+
+> universal-commerce-platform@1.0.0 test:sync-epoch
+> node --import tsx scripts/tests/test_catalog_epoch_sync.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 1 -> 1 dòng.
+{
+  "suite": "test_catalog_epoch_sync",
+  "total": 93,
+  "passed": 93,
+  "failedCount": 0,
+  "failed": []
+}
+
+> universal-commerce-platform@1.0.0 test:intershop
+> node --import tsx scripts/tests/test_intershop_affiliate.ts
+
+
+[Inter-Shop Affiliate Mảnh 1 Test Suite]
+  PASS: 1. DEFAULT_MARKETPLACE_CONFIG enables inter-shop affiliate & requires Admin approval by default
+  PASS: 2. PUT /api/admin/seller-config updates affiliate params freely & preserves false/0 values
+  PASS: 3. calculate3WaySplit uses dynamic Admin digital/physical fee rates & sums 100% to sellingPrice
+  PASS: 4. syncAffiliatePriceAndStock handles RESELL_PARAM_CHANGE (MAP update + ANTI_LOSS_PAUSED + recovery)
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+  PASS: 5. PUT /api/seller/products/:id/resell recognizes lowercase "physical" & uses dynamic Admin fee
+  PASS: 6. Partnership approval enforces PENDING_ADMIN when affiliate_require_admin_approval=true (default)
+  PASS: 7. POST /api/seller-orders blocks ANTI_LOSS_PAUSED & fulfills both digital and physical inter-shop orders with dynamic fees
+  PASS: 8. Concurrent stock race (2 buyers, stock=1) & mid-flight wallet race rollback in seller-orders/index.ts
+  PASS: 9. multi.ts fails with 409 & rolls back prior item on stock no-op + checkAndExpireSellerOrdersD1 restores origin stock
+  PASS: 10. Official POST/PUT /api/seller/products writes stock_quantity -> fulfills physical inter-shop order (1 -> 0) & blocks 2nd buyer
+  PASS: 11. escrow_service handles uppercase PHYSICAL without shipping_address with 2% default & dynamic Admin fee
+  PASS: 12. approve.ts rejects REJECTED, REVOKED, SUSPENDED & PENDING_ADMIN (no resurrection)
+  PASS: 13. Admin GET /api/admin/affiliate (selective projection & KPI) & PATCH PENDING_ADMIN -> APPROVED (issues wcg_shop_ key + affiliate_enabled guard)
+  PASS: 14. Admin SUSPENDED/REVOKED cascades listings with ADMIN_SUSPENDED/PARTNERSHIP_REVOKED & APPROVED restores only matching partnership
+  PASS: 15. Admin POST /api/admin/affiliate/partnerships & PATCH /api/admin/affiliate/listings/:id
+  PASS: 16. Seller Self-Service Webhooks: tenant isolation (403 cross-shop), SSRF, fail-closed, events mapping & webhookId test
+  PASS: 17. GET /api/seller/affiliate/orders: 3-way payout breakdown, full escrow_status mapping & zero code/email leakage
+  PASS: 18. Rule 8 hasScope(INTERSHOP_AFFILIATE_MANAGE) & PA1 shouldBumpCatalogEpoch for Mảnh 2 routes
+  PASS: 19. Mảnh 4 E2E 2-shop full lifecycle: request -> PENDING_ADMIN -> Admin APPROVED -> 1-time rawKey -> catalog -> assign -> PUT edit -> webhook -> checkout -> 3-way orders & partners seller_orders revenue
+  PASS: 20. Rule 12 Dictionary Symmetry for sellerAffiliate, intershopAffiliate, sellerCenter & apiKeys (vi.json == en.json)
+  PASS: 21. Regression guard (#61): functions/api/seller/affiliate/partners/index.ts queries FROM seller_orders (never FROM orders)
+
+[Inter-Shop Affiliate Mảnh 1+2+4 Summary] Passed: 21, Failed: 0
+
+> universal-commerce-platform@1.0.0 test:seller-sepay
+> node --import tsx scripts/tests/test_seller_direct_sepay.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+{
+  "suite": "test_seller_direct_sepay",
+  "total": 37,
+  "passed": 37,
+  "failedCount": 0,
+  "failed": []
+}
+
+> universal-commerce-platform@1.0.0 test:seller-portal
+> node --import tsx scripts/tests/test_seller_portal_standalone.ts
+
+{
+  "suite": "test_seller_portal_standalone",
+  "total": 47,
+  "passed": 47,
+  "failedCount": 0,
+  "failed": []
+}
+
+> universal-commerce-platform@1.0.0 test:brand
+> node --import tsx scripts/tests/test_brand_identity_sync.ts
+
+  PASS | normalizeBrandIdentity auto-derives shortName, sellerPortalName, adminPortalName, aiBrandName & sanitizes XSS
+  PASS | normalizeBrandIdentity allows blank brandBadge to hide header badge
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+  PASS | saveBrandIdentity persists wcg_brand_identity_v1, mirrors wcg_admin_content_v4, renames Official Store & bumps CatalogEpoch
+  PASS | extractBrandFromSettingsMap falls back gracefully to wcg_admin_content_v4 when wcg_brand_identity_v1 absent
+  PASS | buildDynamicManifestJson & serializeBrandForInlineScript reflect new brand and escape HTML safely
+  PASS | BRAND_MANAGE scope resolves correctly & /api/admin/brand triggers CatalogEpoch bump
+  PASS | GET /api/brand & GET/PUT /api/admin/brand enforce auth, validate input, update & reset cleanly
+  PASS | formatCore() dynamically switches unit label ("Core" -> "Xu" -> "Core") in VI & EN
+  PASS | vi.json & en.json have 0 key mismatch, use brand/core/ai tokens, and preserve "6 Core Pillars"
+  PASS | Core UI shells, Admin Sidebar, CMS Tab 9 shortcut & ApiKeysModule BRAND_MANAGE are properly wired
+  PASS | extractBrandFromSettingsMap ignores stale legacy CodeGame.Shop title & /logo.png when wcg_brand_identity_v1 absent
+  PASS | brand.ts & sync-lite.ts scope ETag and Edge Cache keys by __BUILD_ID__
+
+Brand Identity Sync Suite: 12/12 PASSED, 0 FAILED
+
+> universal-commerce-platform@1.0.0 test:seller-10img
+> node --import tsx scripts/tests/test_multi_industry_seller_10_images.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+PASS multi_industry_9_categories_and_max_10_images
+PASS upload_10_distinct_webp_images_succeeds
+PASS sha256_dedup_reuses_existing_asset_url
+PASS get_product_media_serves_immutable_webp_binary
+PASS reject_11th_image_with_max_10_images_exceeded
+PASS create_game_free_10_image_fashion_product_succeeds
+PASS seller_products_get_returns_10_images_variants_specs_no_game_required
+PASS paused_product_hidden_from_public_storefront
+PASS resumed_product_exposes_10_images_variants_specs_on_public_store
+PASS create_shop_voucher_succeeds
+PASS public_store_exposes_active_vouchers_shop_collections_and_total_products
+PASS public_store_s1_counts_unpaused_approved_products_accurately
+PASS buyer_checkout_applies_variant_price_and_shop_voucher_atomically
+PASS seller_shipping_tracking_and_order_list_enrichment_succeeds
+PASS rule8_new_scopes_registered_in_mission_service
+PASS streamlining_mall_removes_floating_theme_pill_and_duplicate_modals
+PASS mwg_native_dialog_and_lcp_fetchpriority_high
+PASS rule12_full_vi_en_dictionary_symmetry
+PASS scam_listing_expired_signal_does_not_reject
+PASS scam_listing_post_persists_rejected_for_reported_bank_account
+[SellerProducts risk screening unavailable] MISSING_CONFIGURATION
+PASS scam_listing_missing_secret_does_not_apply_edit
+PASS scam_listing_put_persists_rejected_for_reported_bank_account
+[SellerProducts risk screening unavailable] LOOKUP_FAILED
+PASS scam_listing_lookup_failure_does_not_insert_product
+{
+  "suite": "test_multi_industry_seller_10_images",
+  "total": 23,
+  "passed": 23,
+  "failedCount": 0,
+  "failed": []
+}
+
+> universal-commerce-platform@1.0.0 test:messaging
+> node --import tsx scripts/tests/test_messaging_platform.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+PASS | epoch_excluded_for_chat_routes | actual=true | expected=true
+PASS | rule8_messages_manage_and_oversight_scopes_registered | actual=true | expected=true
+PASS | buyer_unread_summary_200_no_store | actual=true | expected=true
+PASS | anti_self_chat_rejected_400 | actual=true | expected=true
+PASS | open_conv_server_uuid_and_no_duplicate | actual=true | expected=true
+PASS | send_msg_uses_server_identity_and_d1_product_card | actual=true | expected=true
+PASS | idempotent_client_msg_id_deduplicated | actual=true | expected=true
+PASS | concurrent_2_msgs_last_id_and_120_preview_and_unread_map | actual=true | expected=true
+PASS | idor_and_seller_subrole_rbac_enforced | actual=true | expected=true
+PASS | delta_after_id_and_mark_read_resets_only_caller_unread | actual=true | expected=true
+PASS | conversation_context_returns_orders_products_and_enforces_idor | actual=true | expected=true
+PASS | admin_channels_unread_map_and_scope_guard | actual=true | expected=true
+PASS | admin_dispute_audit_read_only_rules | actual=true | expected=true
+PASS | block_enforced_by_buyer_and_admin | actual=true | expected=true
+PASS | room_rate_limit_11th_returns_429_with_retry_after | actual=true | expected=true
+PASS | message_rate_limit_21st_returns_429_with_retry_after | actual=true | expected=true
+PASS | oversight_default_off_and_super_admin_only_toggle | actual=true | expected=true
+PASS | oversight_super_admin_controls_view_block_unblock_moderate_no_write | actual=true | expected=true
+PASS | oversight_custom_admin_perms_disable_and_security_audit_logs | actual=true | expected=true
+PASS | product_card_metadata_seller_slug_and_api_fallback_resolver | actual=true | expected=true
+PASS | blocker_party_can_unblock_own_lock_while_other_party_and_admin_locks_denied | actual=true | expected=true
+
+Summary: 21/21 PASS
+
+> universal-commerce-platform@1.0.0 test:daily-billing
+> node --import tsx scripts/tests/test_daily_billing_sepay.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+PASS | catalog_epoch_excludes_billing_and_cron | actual=true | expected=true
+PASS | direct_sepay_required_before_enabling_daily_billing | actual=true | expected=true
+PASS | direct_sepay_enabled_allows_daily_billing | actual=true | expected=true
+PASS | selected_order_paid_webhook_auto_upgraded_to_billing_and_dispatches_test | actual=true | expected=true
+PASS | order_enrolled_creates_active_subscription_and_cycle_1_paid | actual=true | expected=true
+PASS | reminder_window_mints_cycle_2_and_dispatches_due_soon_alert | actual=true | expected=true
+PASS | underpaid_transfer_rejected_and_alerts_mismatch | actual=true | expected=true
+PASS | direct_sepay_compact_memo_verifies_shop_receipt_and_advances_exact_one_period | actual=true | expected=true
+PASS | overdue_fires_cut_webhook_while_preserving_original_order | actual=true | expected=true
+PASS | ack_cut_and_late_payment_resumes_service | actual=true | expected=true
+PASS | seller_buyer_cron_endpoints_and_secret_masking | actual=true | expected=true
+PASS | postpaid_daily_avoids_day1_double_charge_and_enforces_max_unpaid_cycles | actual=true | expected=true
+PASS | manual_service_daily_product_supported_across_single_and_multi_core_orders | actual=true | expected=true
+PASS | load_all_store_products_d1_projects_billing_fields | actual=true | expected=true
+PASS | buyer_next_cycle_idempotent_and_sepay_verify_ignores_outgoing_tx | actual=true | expected=true
+PASS | admin_billing_overview_auth_guard_filters_and_manual_sweep | actual=true | expected=true
+PASS | admin_pause_and_resume_subscription_preserves_original_order | actual=true | expected=true
+PASS | default_order_paid_webhook_auto_upgrades_while_custom_preserved | actual=true | expected=true
+PASS | resume_blocks_active_expiring_cancelled_and_preserves_paused_due_date | actual=true | expected=true
+PASS | unique_cycle_constraints_and_sweep_lock_prevent_duplicates | actual=true | expected=true
+PASS | late_payment_old_memo_keeps_newer_cycle_due_at_and_blocks_false_resume | actual=true | expected=true
+PASS | admin_billing_jwt_role_and_api_key_scope_gating | actual=true | expected=true
+PASS | billing_subscription_state_machine_admin_and_seller_ack_cut | actual=true | expected=true
+PASS | scoped_sweep_lock_prevents_concurrent_duplicate_execution_and_alerts | actual={"scopedHeld":true,"skippedWhileHeld":true,"ranCount":1,"skippedCount":1,"inAppAlertCount":1,"chatAlertCount":1,"webhookLogCount":1,"cutWebhookCount":1} | expected={"scopedHeld":true,"skippedWhileHeld":true,"ranCount":1,"skippedCount":1,"inAppAlertCount":1,"chatAlertCount":1,"webhookLogCount":1,"cutWebhookCount":1}
+PASS | homepage_ai_and_upload_routes_return_403_for_scope_missing_and_401_unauth | actual={"unauthStatuses":[401,401,401],"regAdminStatuses":[403,403,403],"badKeyStatuses":[403,403,403]} | expected={"unauthStatuses":[401,401,401],"regAdminStatuses":[403,403,403],"badKeyStatuses":[403,403,403]}
+PASS | member_admin_scopes_migration_grant_and_malformed_json_fail_closed | actual={"mig62Applied":true,"hasAdminScopesCol":true,"grantedAdminStatus":200,"noGrantAdminStatus":403,"malformedJsonAdminStatus":403,"objJsonAdminStatus":403} | expected={"mig62Applied":true,"hasAdminScopesCol":true,"grantedAdminStatus":200,"noGrantAdminStatus":403,"malformedJsonAdminStatus":403,"objJsonAdminStatus":403}
+PASS | global_and_scoped_sweep_locks_are_mutually_safe | actual={"scopedSkippedWhenGlobalHeld":true,"scopedLockReleasedOnYield":true,"globalSkippedLockedSellerSub":true} | expected={"scopedSkippedWhenGlobalHeld":true,"scopedLockReleasedOnYield":true,"globalSkippedLockedSellerSub":true}
+
+Summary: 27/27 PASS
+
+> universal-commerce-platform@1.0.0 test:trust
+> node --import tsx scripts/tests/test_trust_reputation.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Heal order error] table orders has no column named product_id
+PASS: Migration 0063 creates trust_score_logs table
+PASS: Default member trust_score is 70
+PASS: POST /api/seller returns 201 for new seller
+PASS: New seller starts with reputation_score = 75
+PASS: Existing active seller retains score 80
+PASS: resolveTrustScore preserves exact 0 score
+PASS: getClientTrustTier classifies 0 as HIGH_RISK
+PASS: clampTrustScore clamps [0..100]
+PASS: GET /api/stores/:slug preserves 0 reputation_score
+PASS: GET /api/stores/:slug returns HIGH_RISK tier for 0
+PASS: Micro order (< 10,000 Core) skipped by anti-gaming guard
+PASS: Pair cap boost #1 succeeds
+PASS: Pair cap boost #2 succeeds
+PASS: Pair cap boost #3 succeeds
+PASS: Duplicate idempotencyKey blocked cleanly
+PASS: 4th positive boost within 30d blocked by pair cap
+PASS: confirmReceivedAndRelease succeeds
+PASS: Escrow release increments seller score from 83 to 84
+PASS: Escrow release increments buyer2 score from 70 to 71
+PASS: Moderating 5-star rating APPROVED returns 200
+PASS: Seller score bumped 84 -> 85 after 5-star review
+PASS: Moderating 1-star rating APPROVED returns 200
+PASS: Seller score dropped 85 -> 82 after 1-star review
+PASS: Dispute REFUND returns 200
+PASS: Dispute REFUND + no seller_response penalizes seller -9 (82 -> 73)
+PASS: Dispute REJECT returns 200
+PASS: Dispute REJECT penalizes buyer2 -5 (71 -> 66)
+PASS: Chat context exposes buyer partner_trust score 66 to seller
+PASS: Chat context exposes seller partner_trust score 73 to buyer
+PASS: Seller block conversation returns ok
+PASS: Seller blocking chat reduces buyer2 trust -3 (66 -> 63)
+PASS: Blocking while already BLOCKED is no-op and keeps buyer2 at 63
+PASS: Seller unblock succeeds before re-block loop check
+PASS: Re-block in 30d loop skips penalty and preserves buyer2 trust at 63
+PASS: Super Admin moderateHideMessage returns ok
+PASS: Moderated message reduces buyer2 trust -8 (63 -> 55)
+PASS: evaluatePostpaidTrustEligibility denies buyer2 at score 55
+PASS: POST /api/seller-orders blocks POSTPAID_DAILY when trust < 60 with 403
+PASS: Blocked response code is POSTPAID_TRUST_THRESHOLD_REQUIRED
+PASS: Buyer1 at 70 passes trust gate and reaches SePay check (status 400, not 403)
+PASS: Overdue billing sweep penalizes buyer1 -12 (70 -> 58)
+PASS: Admin Direct SePay lock returns 200
+PASS: Direct SePay admin lock penalizes seller -15 (73 -> 58)
+PASS: Duplicate Admin Direct SePay lock skips -15 penalty
+PASS: Unauthenticated GET /api/admin/trust fails closed 401
+PASS: Standard ADMIN GET /api/admin/trust?entity_type=SELLER allowed (200)
+PASS: Admin Trust GET returns entity summary score 58
+PASS: Standard ADMIN without TRUST_MANAGE blocked from POST /api/admin/trust/adjust (403)
+PASS: SUPER_ADMIN POST /api/admin/trust/adjust succeeds (200)
+PASS: Seller score adjusted 58 -> 70
+PASS: hasScope grants TRUST_MANAGE only to TRUST_MANAGE/ADMIN_FULL
+PASS: ApiKeysModule registers TRUST_MANAGE in ALL_API_SCOPES (Rule 8)
+PASS: _worker.ts registers /api/admin/trust & /api/admin/trust/adjust
+PASS: POSTPAID_MIN_TRUST_SCORE matches 60
+PASS: ADMIN_ADJUST delta unified to [-50, 50]
+PASS: POST /api/admin/trust/adjust rejects delta 60 with 400 matching [-50, 50]
+PASS: Owner cannot boost own shop (SELF_DEALING_BLOCKED)
+PASS: Owner cannot boost own member score via own shop (SELF_DEALING_BLOCKED)
+PASS: Rating with non-existent order fails closed (score unchanged)
+PASS: Parallel 5 boosts capped atomically at 3 (no TOCTOU)
+PASS: Marketplace config defaults trust thresholds to 10000
+PASS: Daily billing 5,000 VND < default 10,000 VND does NOT add trust point
+PASS: PUT /api/admin/seller-config updates trust_daily_billing_min_vnd = 4000
+PASS: After Admin lowers daily billing threshold to 4,000, 5,000 VND renewal earns +1 trust
+PASS: Tier boundaries accurate
+
+SUMMARY: 65/65 checks passed.
+
+> universal-commerce-platform@1.0.0 test:vouchers-p1
+> node --import tsx scripts/tests/test_platform_vouchers_phase1.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Heal order error] table orders has no column named product_id
+PASS | 0065_migration_recorded | actual=true | expected=true
+PASS | legacy_presets_soft_disabled | actual=[0,0] | expected=[0,0]
+PASS | grandfather_active_seller_voucher_approved | actual="APPROVED" | expected="APPROVED"
+PASS | grandfather_paused_seller_voucher_kept_pending | actual="PENDING" | expected="PENDING"
+PASS | public_vouchers_initially_empty_no_legacy | actual=0 | expected=0
+PASS | reject_legacy_ship_voucher_creation | actual=400 | expected=400
+PASS | create_platform_voucher_d1_status | actual=201 | expected=201
+PASS | create_platform_voucher_d1_code | actual="DIGI20K" | expected="DIGI20K"
+PASS | update_platform_voucher_d1 | actual=[200,25000] | expected=[200,25000]
+PASS | verify_fails_below_min_gross | actual=false | expected=false
+PASS | verify_digital_only_blocks_physical | actual=false | expected=false
+PASS | verify_passes_at_exact_min_gross | actual=[true,25000] | expected=[true,25000]
+PASS | claim_slot_1_succeeds | actual=true | expected=true
+PASS | claim_slot_2_blocked_by_per_user_limit | actual=false | expected=false
+PASS | db_unique_index_blocks_slot_race | actual=true | expected=true
+PASS | platform_voucher_ledger_recorded | actual=[true,"DIGI20K",25000] | expected=[true,"DIGI20K",25000]
+PASS | referenced_voucher_soft_deleted | actual=[true,0] | expected=[true,0]
+PASS | unreferenced_voucher_hard_deleted | actual=false | expected=false
+PASS | frontend_two_tier_stacking_math | actual=[10000,20000,70000] | expected=[10000,20000,70000]
+
+SUMMARY: 19/19 checks passed.
+
+> universal-commerce-platform@1.0.0 test:vouchers-p2
+> node --import tsx scripts/tests/test_shop_vouchers_phase2.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Heal order error] table orders has no column named product_id
+[PASS] 1a. Hidden code <6 chars rejected
+[PASS] 1b. Hidden code blacklist FREE100 rejected
+[PASS] 1c. Hidden code <slug><digits> rejected
+[PASS] 1d. Strong hidden code accepted
+[PASS] 2a. POST /api/seller/vouchers succeeds (201)
+[PASS] 2b. New shop voucher forces admin_status = PENDING
+[PASS] 2c. Public /api/vouchers excludes PENDING shop voucher
+[PASS] 2d. Public /api/stores/alpha-shop excludes PENDING voucher
+[PASS] 2e. Checkout rejects PENDING shop voucher with HTTP 400
+[PASS] 3a. Admin GET pending_count is 1
+[PASS] 3b. Admin APPROVE_AND_FEATURE returns APPROVED + featured=1
+[PASS] 3c. Public /api/vouchers now exposes APPROVED ALPHA10K
+[PASS] 4a. Toggle is_active=0 preserves APPROVED
+[PASS] 4b. Core edit resets admin_status to PENDING & clears featured
+[PASS] 5. Seller cannot self-enable REJECTED voucher
+[PASS] 6a. Future Flash Drop is blocked before starts_at
+[PASS] 6b. Combo min_qty=2 blocks qty=1 and passes qty=2
+[PASS] 6c. Hidden voucher is excluded from public APIs but redeemable by exact code
+[PASS] 7a. Single Core stacked order succeeds (201)
+[PASS] 7b. Single Core accounting: buyer paid 73,000 (500k->427k), seller held 88,000, ledger recorded 15,000
+[PASS] 7c. per_user_limit=1 blocks 2nd redemption by same buyer
+[PASS] 7d. first_shop_order_only blocks returning buyer mem_b1
+[PASS] 8a. Direct SePay QR rejects platform_voucher_code (HTTP 400)
+[PASS] 8b. Direct SePay QR with Shop Voucher succeeds (88,000 amount)
+[PASS] 8c. Expiry of PENDING_PAYMENT releases shop voucher slot
+[PASS] 8d. Multi-shop Core checkout creates stacked parent total 128,000
+[PASS] 8e. Multi-shop pay-core settles exact 128,000 Core (500k->372k)
+[PASS] 9. Trust awards on gross=11,000 (>=10k) and skips on gross=9,000 (<10k)
+[PASS] 10a. Admin Policy PUT saves custom thresholds
+[PASS] 10b. Admin DELETE on redeemed voucher performs soft-suspend
+
+Phase 2 Shop Vouchers Summary: 30/30 passed
+
+> universal-commerce-platform@1.0.0 test:momo-p1
+> node --import tsx scripts/tests/test_seller_momo_phase1.ts
+
+--- Running MoMo Business Phase 1 Test Suite (0066_seller_momo_v1) ---
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+PASS | Migration 0066 registered in d1_service.ts
+PASS | seller_momo_config DDL present in d1_service.ts
+PASS | seller_momo_transactions DDL present in d1_service.ts
+PASS | Migration 0066 registered in verify-and-apply-d1-migrations.mjs
+PASS | Rule 10.2 Fail-Closed throws HTTP 500 when master key missing
+PASS | Rule 10.2 Fail-Closed throws HTTP 500 when master key < 16 chars
+PASS | Encrypted credential uses enc_gw_v1 prefix
+PASS | Decrypted secret matches original
+PASS | Masked prefix hides middle characters
+PASS | MoMo create canonical signature preserves alphabetical parameter order
+PASS | PUT /api/seller/momo saves active config (HTTP 200)
+PASS | GET /api/seller/momo never exposes raw accessKey or secretKey
+PASS | GET /api/seller/momo returns masked config without secrets
+PASS | POST /api/seller/momo/test-connection verifies AES+HMAC
+PASS | POST /api/seller/momo/rotate-key returns 1-time secret and stores SHA-256 hash
+PASS | D1 stores SHA-256 hash instead of plaintext webhook_secret
+PASS | createMomoPaymentSession signs valid HMAC-SHA256 & returns payUrl
+PASS | createMomoPaymentSession sends Accept/User-Agent and captures HTTP 403 HTML diagnostics
+PASS | createMomoPaymentSession returns graceful fallback error on timeout
+PASS | gateway-init rejects Platform Voucher orders with fallback CORE
+PASS | IPN underpaid amount flags UNDERPAID & keeps order pending
+PASS | Valid IPN settles order COMPLETED & computes 1.5% gateway_fee_vnd (1500)
+PASS | 0s Digital code delivered & code marked SOLD
+PASS | Parent order rolled up to PAID with gateway_fee_core
+PASS | Zero Platform Custody: seller platform wallet balance unchanged (0 Core minted)
+PASS | Duplicate gateway_trans_id returns DUPLICATE_IDEMPOTENT
+PASS | Expired order triggers EXPIRED_PAYMENT & releases reserved code
+PASS | 10 invalid HMAC failures within 1h triggers HTTP 429 + Retry-After: 3600
+PASS | Admin GET /api/admin/seller-momo succeeds & masks secrets
+PASS | Admin emergency lock blocks webhook with HTTP 403
+PASS | Locked MoMo gateway rejects webhook with 403
+PASS | Rule 8: SELLER_GATEWAYS_MANAGE scope granted cleanly
+PASS | Rule 8: SELLER_SEPAY_MANAGE retains backward compatibility
+PASS | Rule 8: ApiKeysModule registers SELLER_GATEWAYS_MANAGE
+PASS | Rule 9: SellerMomoPanel & AdminMomoGatewayPanel use table-fixed w-full
+PASS | Rule 12: sellerMomo & adminSellerMomo keys 100% symmetrical VI <-> EN
+PASS | GET /api/seller/momo/transactions returns 3 recorded IPN logs
+PASS | A2: createMomoPaymentSession fails closed when amount < 1000
+PASS | A3.1: gateway-init reuses active 15m pay_url without creating duplicate MoMo session
+PASS | A3.2: Concurrent duplicate IPNs settle once & avoid double fee/volume counting
+PASS | A3.1: Second payment on paid order marks DUPLICATE_PAYMENT + REFUND_REQUIRED + security log
+PASS | A3.1: Admin 1-Click MoMo Refund calls /v2/gateway/api/refund & sets REFUNDED
+PASS | Seller 1-Click MoMo Refund succeeds, sets REFUNDED_BY_SELLER, blocks repeat 409 & foreign 404
+PASS | Migration 0067 registered in d1_service.ts
+PASS | App.tsx contains zero legacy admin-code-game-shop / WEB CODE GAME / isLegacyCodeGamePopup
+PASS | SellerSepayManager.tsx uses zero native window.confirm / window.prompt
+PASS | SellerMomoPanel.tsx displays REFUND_REQUIRED badge & 1-Click refund button
+PASS | dataService.ts clears account-scoped caches & avoids re-persisting inside getCurrentUser()
+PASS | Mua ngay (ProductCheckoutModal & PublicStoreView) supports MoMo Direct & disabled <1000d hint
+PASS | d1_service.ts & sync-lite.ts propagate seller_momo_available
+PASS | public/_headers & public/sync-bridge.html contain zero legacy codegame.shop / web-code-game origins
+PASS | A1 hardening: BroadcastChannel + checkUserDepositStatus + App cross-tab guard /seller & SellerPortalApp uses AbortSignal.timeout(15000)
+PASS | functions/_worker.ts imports and routes /api/admin/members/:id/reset-password
+PASS | ProductCheckoutModal removes fake client sandboxTopupBtn & routes isSellerProduct wallet to /api/seller-orders/multi + pay-core
+PASS | functions/api/sync.ts includes seller_orders JOIN seller_parent_orders even when legacy orders table is empty
+
+SUMMARY: 55/55 checks passed.
+
+> universal-commerce-platform@1.0.0 test:ai-dot2
+> node --import tsx scripts/tests/test_ai_dot2_automation.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+PASS | Migration 0068_ai_automation_v1 registered in d1_service.ts
+PASS | Migration 0068_ai_automation_v1 registered in verify-and-apply-d1-migrations.mjs
+PASS | Rule 8: AI_AUTOMATION_MANAGE granted in mission_service.hasScope()
+PASS | Rule 8: AI_AUTOMATION_MANAGE registered in ApiKeysModule.tsx
+PASS | Rule 9: SellerModerationModule AI logs table uses table-fixed w-full
+PASS | MessagesModule exposes AI CSKH 24/7 bar & Copilot draft button
+PASS | Rule 12: aiAutomation locale keys 100% symmetrical VI <-> EN
+PASS | hasGeminiKeyConfigured false when env empty
+PASS | hasGeminiKeyConfigured true when GEMINI_API_KEY set
+PASS | Rule Engine blocks off-platform Telegram/Zalo lure
+PASS | Rule Engine blocks prohibited hacking/malware keywords
+PASS | Rule Engine blocks invalid price <= 0
+PASS | Rule Engine passes clean product listing
+PASS | Unconfigured GEMINI_API_KEY holds clean product in PENDING_REVIEW safely
+PASS | Mock Gemini safety_score 95 auto-approves product to APPROVED
+PASS | Mock Gemini score 62 keeps borderline product in PENDING_REVIEW
+PASS | Unconfigured GEMINI_API_KEY still generates safe order-grounded fallback draft
+PASS | AI CSKH auto-replies when confidence >= 75% and clears admin unread badge
+PASS | AI CSKH escalates dispute/refund intent to human Admin without lowering unread count
+PASS | AI CSKH yields (SKIPPED) when human Admin replied within 10 minutes
+PASS | saveAiAutomationConfig persists clamped thresholds cleanly
+PASS | Rule Engine blocks Facebook / FB / Messenger off-platform lure
+PASS | Rule Engine catches standalone Telegram keyword in product title
+PASS | recordDeterministicRejectIfNeeded writes REJECTED row into ai_automation_logs synchronously
+PASS | AI CSKH escalation surfaces explicit TG_UNCONFIGURED status when Telegram bot token/chat_id missing
+PASS | POST & PUT /api/seller/products enforce Layer 1 Rule Engine before initial APPROVED
+PASS | telegram_service.ts contains zero hardcoded DEFAULT_OWNER_CHAT_ID
+PASS | SellerCenterView replaces window.confirm on product delete with in-app pendingDeleteProduct modal
+PASS | SellerModerationModule defaults product filter to All and renders backend status counts
+PASS | recordLayer1ProductPassForActiveShop writes APPROVED row into ai_automation_logs synchronously
+PASS | ADMIN_DEFAULT_OPERATIONAL_SCOPES grants AI_AUTOMATION_MANAGE to ADMIN role & hooks pass logging
+PASS | resolveSellerProductStockCount aligns MANUAL_SERVICE/SHIPPING stock_quantity vs AUTO_VAULT
+
+SUMMARY: 32/32 checks passed.
+
+> universal-commerce-platform@1.0.0 test:auth-admin-reset
+> node --import tsx --test scripts/tests/test_admin_reset_password.ts
+
+▶ admin password reset and storefront login with shared configuration
+  ✔ requires admin authorization, a non-empty string password and configured pepper (21.2006ms)
+  ✔ reports no successful write for an absent member (15.0151ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.0905ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (15.3219ms)
+  ✔ only authorized operators see no-store deployment fingerprints (7.6621ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (28.4665ms)
+✔ admin password reset and storefront login with shared configuration (123.9251ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 393.4961
+
+> universal-commerce-platform@1.0.0 test:scam-risk
+> node --import tsx scripts/tests/test_scam_risk_dot1.ts
+
+✅ [PASS 1] 1. Migration 0070 schema + PEPPER_SALT fail-closed + non-blocking skip
+✅ [PASS 2] 2. bank_alias_map >= 300 aliases & normalizers + hash determinism
+✅ [PASS 3] 3. Mandatory §5 v1.4 Formula 4 Cases (20 SAFE, 40 CAUTION, 60 CAUTION, 40 CAUTION)
+✅ [PASS 4] 4. CSV Official Allowlist (NCSC/VNEID ONLY; ignores CSV is_official column) + Decay + Cap 99
+✅ [PASS 5] 5. Mục 2 & 3: INTERNAL_BAN_LINK + CLEARED HTTP 409 Lock + No Loop + 2-Way Unsuspend Cross-Reassess
+✅ [PASS 6] 6. Mục 2(b)&(c): CLEARED on HIGH community shop updates log accurately + zero loop queue
+[Migration 0044] Rebuild seller_disputes thành công: 3 -> 3 dòng.
+✅ [PASS 7] 7. Config v2 D1 migration safety, Cron IDLE guard & Rules 8/9/10/12 structural check
+✅ [PASS 8] 8. Moderation handlers restore ACTIVE/TRIAL and require explicit selection for unknown prior status
+
+🎉 ALL 8/8 SCAM RISK DOT 1 (v1.4 AUDIT FIXES) CHECKS PASSED!
+
+> universal-commerce-platform@1.0.0 test:scam-risk-queues
+> node --import tsx scripts/tests/test_scam_risk_dot2_3_queues.ts
+
+PASS listing extraction separates phone and bank account; exact MBBank aliases only
+ALL ĐỢT 2–3 BUYER RISK, AI TEXT, APPEAL, SYNC & CLOUDFLARE QUEUES TESTS PASSED
+
+> universal-commerce-platform@1.0.0 test:shipping-carriers
+> node --import tsx scripts/tests/test_shipping_carriers_plug_and_play.ts
+
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Heal order error] table orders has no column named product_id
+[Heal member balance error] no such column: balance
+ALL SHIPPING CARRIERS PLUG-AND-PLAY TESTS PASSED (GHTK / GHN / VIETTEL POST + AES-GCM + WEBHOOKS)
+
+> universal-commerce-platform@1.0.0 test:risk-retry-hook
+> node --import tsx scripts/tests/test_shop_risk_retry_hook.ts
+
+ALL SHOP RISK RETRY HOOK (C-B3) & SWR CACHE (B12) TESTS PASSED
+
+> universal-commerce-platform@1.0.0 test:cart-risk-endpoint
+> node --import tsx scripts/tests/test_cart_shop_risk_endpoint.ts
+
+PASS: only approved, non-deleted catalog products map to their authoritative seller risk
+PASS: existing seller-only request retains its response shape and SAFE risk
+
+> universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
+> node scripts/tests/e2e_wrangler_messages.mjs
+
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-04T10:37:43.447Z | Base: http://127.0.0.1:8791
+PASS | initialized_isolated_local_sqlite_d1
+PASS | wrangler_pages_dev_ready
+PASS | ssr_messages_vi_en_200
+PASS | ssr_messages_localized_titles
+PASS | register_e2e_buyer
+PASS | register_e2e_seller
+PASS | post_api_seller_201
+PASS | cold_db_unread_summary_200
+PASS | buyer_opens_shop_conversation
+PASS | buyer_sends_message
+PASS | seller_receives_unread_conversation
+PASS | seller_replies_message
+PASS | buyer_fetches_conversation_context_200
+PASS | seller_fetches_conversation_context_200
+PASS | buyer_polls_after_id_receives_reply
+PASS | buyer_marks_conversation_read
+PASS | buyer_unread_summary_reset_to_0
+PASS | buyer_opens_admin_support_chat
+PASS | admin_sees_buyer_support_thread
+PASS | admin_replies_to_buyer_support
+
+Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
+
+> universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
+> node scripts/tests/e2e_wrangler_trust_visual.mjs
+
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-04T10:38:00.195Z Base=http://127.0.0.1:8794
+PASS | initialized_isolated_local_d1_pre_0063
+PASS | proactive_d1_migration_0063_applied_and_verified
+PASS | wrangler_pages_dev_ready
+PASS | register_3_test_accounts
+PASS | seller_created_at_75
+PASS | ssr_storefront_vi_en_200
+PASS | chat_conv_opened
+PASS | first_block_drops_70_to_67_standard
+PASS | reblock_loop_preserves_67_no_double_penalty
+PASS | sepay_lock_idempotent_flags
+PASS | sepay_lock_2x_penalizes_once_75_to_60
+PASS | admin_trust_adjust_rejects_delta_60
+PASS | admin_config_saves_custom_trust_thresholds
+PASS | holiday_theme_defaults_off_until_seller_opts_in
+PASS | holiday_theme_activates_after_seller_opt_in
+PASS | admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in
+PASS | admin_scheduled_window_re_enables_seller_holiday_automatically
+SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED

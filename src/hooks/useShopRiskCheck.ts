@@ -5,38 +5,66 @@ const emptyRisks: Record<string, ClientShopRiskSummary> = Object.create(null);
 
 const emptyProductSellers: Record<string, string> = Object.create(null);
 
-export function useShopRiskCheck(sellerKey: string, productKey = '') {
-  const enabled = Boolean(sellerKey || productKey);
-  const [attempt, setAttempt] = useState(0);
-  const retry = useCallback(() => setAttempt((value) => value + 1), []);
-  const [result, setResult] = useState<{
-    sellerKey: string;
-    productKey: string;
-    attempt: number;
-    risks: Record<string, ClientShopRiskSummary> | null;
-    productSellers: Record<string, string>;
-  } | null>(null);
+const RISK_CACHE_TTL_MS = 60_000;
 
-  useEffect(() => {
-    setResult(null);
-    if (!enabled) return;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-    let active = true;
-    const batchesFor = (key: string, param: 'seller_ids' | 'product_ids') => {
-      const ids = [...new Set(key.split(',').filter(Boolean))];
-      return Array.from({ length: Math.ceil(ids.length / 50) }, (_, index) =>
-        ({ param, ids: ids.slice(index * 50, (index + 1) * 50) })
-      );
-    };
+interface RiskCacheEntry {
+  risks: Record<string, ClientShopRiskSummary>;
+  productSellers: Record<string, string>;
+  expiresAt: number;
+}
 
-    Promise.all([...batchesFor(sellerKey, 'seller_ids'), ...batchesFor(productKey, 'product_ids')].map(async ({ param, ids }) => {
-      const response = await fetch(
+const riskResponseCache = new Map<string, RiskCacheEntry>();
+
+function buildCacheKey(sellerKey: string, productKey: string): string {
+  return `s:${sellerKey}|p:${productKey}`;
+}
+
+export function clearShopRiskCache(): void {
+  riskResponseCache.clear();
+}
+
+export function getCachedShopRisk(
+  sellerKey: string,
+  productKey = '',
+  now = Date.now()
+): { risks: Record<string, ClientShopRiskSummary>; productSellers: Record<string, string> } | null {
+  const entry = riskResponseCache.get(buildCacheKey(sellerKey, productKey));
+  if (!entry || entry.expiresAt <= now) return null;
+  return { risks: entry.risks, productSellers: entry.productSellers };
+}
+
+export async function fetchShopRiskBatches(params: {
+  sellerKey: string;
+  productKey?: string;
+  fetchImpl?: typeof fetch;
+  signal?: AbortSignal;
+  bypassCache?: boolean;
+}): Promise<{ risks: Record<string, ClientShopRiskSummary>; productSellers: Record<string, string> }> {
+  const sellerKey = params.sellerKey || '';
+  const productKey = params.productKey || '';
+  const fetchFn = params.fetchImpl || fetch;
+
+  if (!params.bypassCache) {
+    const cached = getCachedShopRisk(sellerKey, productKey);
+    if (cached) return cached;
+  }
+
+  const batchesFor = (key: string, param: 'seller_ids' | 'product_ids') => {
+    const ids = [...new Set(key.split(',').filter(Boolean))];
+    return Array.from({ length: Math.ceil(ids.length / 50) }, (_, index) => ({
+      param,
+      ids: ids.slice(index * 50, (index + 1) * 50),
+    }));
+  };
+
+  const batches = await Promise.all(
+    [...batchesFor(sellerKey, 'seller_ids'), ...batchesFor(productKey, 'product_ids')].map(async ({ param, ids }) => {
+      const response = await fetchFn(
         `/api/marketplace/shop-risk?${param}=${encodeURIComponent(ids.join(','))}`,
-        { signal: controller.signal, cache: 'no-store' }
+        { signal: params.signal, cache: 'no-store' }
       );
-      if (!response.ok) throw new Error('Shop risk request failed');
-      const data = await response.json();
+      if (!response.ok) throw new Error(`Shop risk request failed (${response.status})`);
+      const data: any = await response.json();
       const productSellers: Record<string, string> = param === 'product_ids' ? data.product_sellers : emptyProductSellers;
       const expectedSellers = param === 'product_ids' ? Object.values(productSellers ?? {}) : ids;
       if (
@@ -47,16 +75,95 @@ export function useShopRiskCheck(sellerKey: string, productKey = '') {
         throw new Error('Incomplete shop risk response');
       }
       return { risks: data.risks as Record<string, ClientShopRiskSummary>, productSellers };
-    })).then(
-      (batches) => {
-        if (active) setResult({
-          sellerKey, productKey, attempt,
-          risks: Object.assign(Object.create(null), ...batches.map((batch) => batch.risks)),
-          productSellers: Object.assign(Object.create(null), ...batches.map((batch) => batch.productSellers)),
-        });
+    })
+  );
+
+  const merged = {
+    risks: Object.assign(Object.create(null), ...batches.map((batch) => batch.risks)) as Record<string, ClientShopRiskSummary>,
+    productSellers: Object.assign(Object.create(null), ...batches.map((batch) => batch.productSellers)) as Record<string, string>,
+  };
+
+  riskResponseCache.set(buildCacheKey(sellerKey, productKey), {
+    ...merged,
+    expiresAt: Date.now() + RISK_CACHE_TTL_MS,
+  });
+
+  return merged;
+}
+
+/**
+ * Prefetch shop risk in background (e.g., when cart items exist before opening CartDrawerModal)
+ * Eliminates B12 "Đang kiểm tra trạng thái an toàn..." lag on drawer open while keeping fail-closed behavior.
+ */
+export function prefetchShopRisk(sellerKey: string, productKey = ''): void {
+  if (!sellerKey && !productKey) return;
+  if (getCachedShopRisk(sellerKey, productKey)) return;
+  void fetchShopRiskBatches({ sellerKey, productKey }).catch(() => {});
+}
+
+export function useShopRiskCheck(sellerKey: string, productKey = '') {
+  const enabled = Boolean(sellerKey || productKey);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    riskResponseCache.delete(buildCacheKey(sellerKey, productKey));
+    setAttempt((value) => value + 1);
+  }, [sellerKey, productKey]);
+
+  const [result, setResult] = useState<{
+    sellerKey: string;
+    productKey: string;
+    attempt: number;
+    risks: Record<string, ClientShopRiskSummary> | null;
+    productSellers: Record<string, string>;
+  } | null>(() => {
+    if (!enabled) return null;
+    const cached = getCachedShopRisk(sellerKey, productKey);
+    return cached ? { sellerKey, productKey, attempt: 0, ...cached } : null;
+  });
+
+  useEffect(() => {
+    if (!enabled) {
+      setResult(null);
+      return;
+    }
+
+    // True SWR (Stale-While-Revalidate) for B12:
+    // 1. If a recent prefetched entry exists on attempt === 0, render it immediately (0 spinner flash).
+    // 2. Always revalidate fresh from /api/marketplace/shop-risk in the background so tier escalations
+    //    (CAUTION -> HIGH -> BLOCKED on reopen) or backend failures (fail-closed ShopRiskRetry) take effect immediately.
+    const cached = attempt === 0 ? getCachedShopRisk(sellerKey, productKey) : null;
+    if (cached) {
+      setResult({ sellerKey, productKey, attempt, ...cached });
+    } else {
+      setResult(null);
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    let active = true;
+
+    fetchShopRiskBatches({
+      sellerKey,
+      productKey,
+      signal: controller.signal,
+      bypassCache: true,
+    }).then(
+      (data) => {
+        if (active) {
+          setResult({
+            sellerKey,
+            productKey,
+            attempt,
+            risks: data.risks,
+            productSellers: data.productSellers,
+          });
+        }
       },
       () => {
-        if (active) setResult({ sellerKey, productKey, attempt, risks: null, productSellers: emptyProductSellers });
+        if (active) {
+          riskResponseCache.delete(buildCacheKey(sellerKey, productKey));
+          setResult({ sellerKey, productKey, attempt, risks: null, productSellers: emptyProductSellers });
+        }
       }
     ).finally(() => {
       clearTimeout(timeout);
@@ -70,9 +177,10 @@ export function useShopRiskCheck(sellerKey: string, productKey = '') {
     };
   }, [sellerKey, productKey, attempt, enabled]);
 
-  const current = enabled && result?.sellerKey === sellerKey && result.productKey === productKey && result.attempt === attempt
-    ? result
-    : null;
+  const current =
+    enabled && result?.sellerKey === sellerKey && result.productKey === productKey && result.attempt === attempt
+      ? result
+      : null;
   return {
     risks: current?.risks ?? emptyRisks,
     productSellers: current?.productSellers ?? emptyProductSellers,

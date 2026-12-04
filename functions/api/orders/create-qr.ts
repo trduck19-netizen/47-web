@@ -386,10 +386,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 4. Đọc cấu hình SePay từ D1 system_settings
+    // 4. Đọc cấu hình SePay SSOT từ D1 system_settings (Fail-Closed: không dùng STK hardcode)
     const brandIdentity = await getBrandIdentity(env.DB);
-    let bankName = 'TPBank';
-    let accountNumber = '10004681879';
+    let bankName = '';
+    let accountNumber = '';
     let bankAccount = brandIdentity.brandName.toUpperCase().slice(0, 36);
     let paymentPrefix = 'UM';
     let minQrAmount = 2000;
@@ -399,18 +399,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const sepaySetting = await env.DB.prepare(
         "SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_v4' LIMIT 1"
       ).first<any>();
-      if (sepaySetting?.value) {
-        const parsed = typeof sepaySetting.value === 'string' ? JSON.parse(sepaySetting.value) : sepaySetting.value;
-        if (parsed?.bankName) bankName = parsed.bankName.trim();
-        if (parsed?.accountNumber) accountNumber = parsed.accountNumber.trim();
-        if (parsed?.bankAccount) bankAccount = parsed.bankAccount.trim();
-        if (parsed?.paymentPrefix) paymentPrefix = parsed.paymentPrefix.trim().toUpperCase() || 'UM';
+      const fallbackSetting = !sepaySetting?.value
+        ? await env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_sepay_config_v1' LIMIT 1").first<any>()
+        : null;
+      const rawVal = sepaySetting?.value || fallbackSetting?.value;
+      if (rawVal) {
+        const parsed = typeof rawVal === 'string' ? JSON.parse(rawVal) : rawVal;
+        if (parsed?.bankName) bankName = String(parsed.bankName).trim();
+        if (parsed?.accountNumber) accountNumber = String(parsed.accountNumber).trim();
+        if (parsed?.bankAccount || parsed?.accountHolder) {
+          bankAccount = String(parsed.bankAccount || parsed.accountHolder).trim();
+        }
+        if (parsed?.paymentPrefix) paymentPrefix = String(parsed.paymentPrefix).trim().toUpperCase() || 'UM';
         if (parsed?.minQrAmount && Number(parsed.minQrAmount) > 0) minQrAmount = Number(parsed.minQrAmount);
         if (parsed?.qrOrderExpiryMinutes && Number(parsed.qrOrderExpiryMinutes) > 0) qrOrderExpiryMinutes = Number(parsed.qrOrderExpiryMinutes);
       }
     } catch {}
 
-    // 4b. Kiểm tra khóa SePay (§5 Trường hợp 6: Nếu khóa SePay của sàn đang rỗng/thiếu thì từ chối tạo đơn ngay)
+    // 4b. Kiểm tra khóa SePay & tài khoản nhận tiền (§5 Trường hợp 6: Fail-Closed nếu chưa cấu hình ngân hàng)
     let configuredApiKey = (env.SEPAY_API_KEY || '').trim();
     if (!configuredApiKey) {
       try {
@@ -419,15 +425,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         ).first<any>();
         if (privSetting?.value) {
           const parsedPriv = typeof privSetting.value === 'string' ? JSON.parse(privSetting.value) : privSetting.value;
-          if (parsedPriv?.apiKey) configuredApiKey = parsedPriv.apiKey.trim();
+          if (parsedPriv?.apiKey) configuredApiKey = String(parsedPriv.apiKey).trim();
         }
       } catch {}
     }
 
-    if (!configuredApiKey && !accountNumber) {
+    if (!bankName || !accountNumber) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Chưa cấu hình SePay API Key hoặc thông tin tài khoản nhận tiền trên máy chủ.' }),
-        { status: 500, headers: CORS_HEADERS }
+        JSON.stringify({
+          success: false,
+          code: 'SEPAY_NOT_CONFIGURED',
+          message: 'Cổng thanh toán VietQR / SePay của sàn chưa cấu hình tài khoản ngân hàng nhận tiền. Vui lòng cập nhật tại Quản Trị > Cổng Thanh Toán SePay.',
+        }),
+        { status: 503, headers: CORS_HEADERS }
       );
     }
 

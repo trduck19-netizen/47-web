@@ -415,103 +415,23 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
     );
   };
 
-  // Position 1: CENTER MODAL POPUP (with backdrop overlay)
-  if (config.position === 'center_modal') {
-    return (
-      <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-300">
-        <div
-          className={`relative w-full max-w-md rounded-2xl p-6 border ${themeStyles.card} shadow-2xl animate-in zoom-in-95 duration-200`}
-        >
-          {/* Close button */}
-          <button
-            type="button"
-            onClick={handleDismiss}
-            className="absolute top-4 right-4 p-1.5 rounded-xl text-zinc-400 hover:text-white bg-white/5 hover:bg-white/10 transition-colors z-10"
-            title={t('floatingAnnouncement.closeTitle')}
-          >
-            <X className="w-5 h-5" />
-          </button>
+  // Allow Escape key to dismiss non-blocking announcement card cleanly
+  useEffect(() => {
+    if (!isVisible) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleDismiss();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isVisible]);
 
-          {/* Banner tùy chỉnh từ cấu hình mục floating_notification */}
-          {sectionImageUrl && (
-            <div className="w-full h-32 rounded-xl overflow-hidden mb-4 border border-white/10 shadow-inner">
-              <img
-                src={sectionImageUrl}
-                alt={config.title}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          )}
-
-          <div className="flex items-start gap-4 mb-4">
-            <div className="p-3 rounded-2xl bg-black/40 border border-white/10 shrink-0">
-              {renderIcon(config.iconType, config.customIconUrl, 'w-8 h-8')}
-            </div>
-            <div className="pr-6">
-              <span className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full border mb-1.5 ${themeStyles.badge}`}>
-                {t('floatingAnnouncement.featuredBadge')}
-              </span>
-              <h3 className={`text-base sm:text-lg font-bold leading-snug ${themeStyles.title}`}>
-                {config.title}
-              </h3>
-            </div>
-          </div>
-
-          <div className="text-xs sm:text-sm text-zinc-300 leading-relaxed space-y-2 mb-4 whitespace-pre-line">
-            <RichTextRenderer content={config.message} />
-          </div>
-
-          {/* Thẻ Sự Kiện Đang Diễn Ra (Event Spotlight) */}
-          {renderEventSpotlightCard(config.eventSpotlight)}
-
-          <div className="flex items-center gap-3 mt-4">
-            {config.showCta && (
-              <a
-                href={config.ctaLink}
-                target={config.ctaTargetBlank ? '_blank' : '_self'}
-                rel="noreferrer"
-                onClick={handleCtaClick}
-                className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm text-center transition-transform active:scale-95 ${themeStyles.cta}`}
-              >
-                <span>{config.ctaText || t('floatingAnnouncement.exploreNow')}</span>
-                <ChevronRight className="w-4 h-4" />
-              </a>
-            )}
-            {config.showSecondaryButton && (
-              <button
-                type="button"
-                onClick={handleDismiss}
-                className="py-2.5 px-4 rounded-xl text-xs sm:text-sm text-zinc-400 hover:text-white bg-zinc-900 border border-zinc-800 transition-colors"
-              >
-                {config.secondaryButtonText || t('floatingAnnouncement.laterBtn')}
-              </button>
-            )}
-          </div>
-
-          {config.showDoNotShowAgain && (
-            <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-center gap-2">
-              <input
-                type="checkbox"
-                id="floating_modal_dismiss_today"
-                checked={doNotShowAgainChecked}
-                onChange={(e) => setDoNotShowAgainChecked(e.target.checked)}
-                className="rounded bg-zinc-900 border-zinc-700 text-purple-600 focus:ring-purple-500 w-3.5 h-3.5"
-              />
-              <label
-                htmlFor="floating_modal_dismiss_today"
-                className="text-[11px] text-zinc-400 hover:text-zinc-300 cursor-pointer select-none"
-              >
-                {t('floatingAnnouncement.dismissTodayLabel')}
-              </label>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
+  // Content-first noise reduction (B1): never render a blocking full-screen modal overlay on page load
+  // that covers the header Search bar or catalog. Even when admin selects 'center_modal', render as a
+  // non-blocking bottom-right floating announcement card so primary storefront actions remain clickable.
+  const effectivePosition = config.position === 'center_modal' ? 'bottom_right' : config.position;
 
   // Position 2 & 3: TOP BAR or BOTTOM BAR
-  if (config.position === 'top_bar' || config.position === 'bottom_bar') {
+  if (effectivePosition === 'top_bar' || effectivePosition === 'bottom_bar') {
     const isTop = config.position === 'top_bar';
     return (
       <div
@@ -571,8 +491,8 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
     );
   }
 
-  // Position 4 & 5: BOTTOM RIGHT or BOTTOM LEFT FLOATING CARDS
-  const isLeft = config.position === 'bottom_left';
+  // Position 4 & 5: BOTTOM RIGHT or BOTTOM LEFT FLOATING CARDS (non-blocking)
+  const isLeft = effectivePosition === 'bottom_left';
 
   return (
     <div
