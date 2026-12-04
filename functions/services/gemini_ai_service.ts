@@ -495,59 +495,61 @@ const BANK_KEYWORDS_FOR_LISTING: Array<{ regex: RegExp; alias: string }> = [
 const FALLBACK_POPULAR_BANK_BINS = ['VCB', 'Techcombank', 'MBBank', 'BIDV', 'VietinBank', 'ACB', 'VPBank', 'TPBank'];
 
 export function extractPaymentIdentifiersFromText(rawText: string): ExtractedListingIdentifiers {
-  const text = String(rawText || '');
+  const text = String(rawText || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd');
   const phonesSet = new Set<string>();
-  const phoneRegex = /(?:\+?84|0)[\s.-]*[35789](?:[\s.-]*\d){8}\b/g;
-  for (const m of text.matchAll(phoneRegex)) {
-    const cleanDigits = m[0].replace(/\D+/g, '');
-    if (cleanDigits.length >= 9 && cleanDigits.length <= 12) {
-      phonesSet.add(cleanDigits);
-    }
-  }
-
-  const bankHints = BANK_KEYWORDS_FOR_LISTING.filter((b) => b.regex.test(text)).map((b) => b.alias);
-  const hasExplicitStkKeyword = /\b(stk|so\s*tai\s*khoan|số\s*tài\s*khoản|chuyen\s*khoan|chuyển\s*khoản|bank|vietqr|ngan\s*hang|ngân\s*hàng)\b/i.test(
-    text
-  );
-
   const bankAccounts: Array<{ accountNumber: string; bankHint: string | null }> = [];
   const seenAccKeys = new Set<string>();
+  const explicitAccountLabel = /\b(?:stk|so\s+tai\s+khoan|tai\s+khoan\s+ngan\s+hang|bank\s+account)\b[^\d\r\n]{0,35}$/i;
+  const explicitPaymentContext = /\b(?:stk|so\s+tai\s+khoan|chuyen\s+khoan|bank|vietqr|ngan\s+hang)\b/i;
 
-  if (bankHints.length > 0 || hasExplicitStkKeyword) {
-    const numRegex = /\b\d[\d\s.-]{5,22}\d\b/g;
-    for (const m of text.matchAll(numRegex)) {
-      const digits = m[0].replace(/\D+/g, '');
-      if (digits.length < 6 || digits.length > 19) continue;
-      // Tránh bắt nhầm số điện thoại 10 số bắt đầu bằng 03/05/07/08/09 nếu không có prefix riêng STK
-      if (/^(?:0|84)[35789]\d{8}$/.test(digits)) continue;
+  const addBankAccount = (digits: string, alias: string) => {
+    const key = `${alias}|${digits}`;
+    if (seenAccKeys.has(key)) return;
+    seenAccKeys.add(key);
+    bankAccounts.push({ accountNumber: digits, bankHint: alias });
+  };
 
-      const idx = m.index ?? 0;
-      const nearby = text.slice(Math.max(0, idx - 45), Math.min(text.length, idx + m[0].length + 35));
-      const nearbyBank = BANK_KEYWORDS_FOR_LISTING.find((b) => b.regex.test(nearby))?.alias || null;
+  const lines = text.split(/\r\n?|[\n\u2028\u2029]/);
+  const listingBanks = BANK_KEYWORDS_FOR_LISTING.filter((b) => b.regex.test(text)).map((b) => b.alias);
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+    const line = lines[lineIndex];
+    const bankHints = BANK_KEYWORDS_FOR_LISTING.filter((b) => b.regex.test(line)).map((b) => b.alias);
+    const precedingLine = lines[lineIndex - 1]?.trim() || '';
+    // Some editors place a label alone on the line before its number.
+    const precedingLabel = precedingLine.length <= 55 && !/\d/.test(precedingLine) &&
+      explicitAccountLabel.test(precedingLine) && /^\s*\d/.test(line) ? `${precedingLine} ` : '';
+    const precedingContext = (pos: number) => precedingLabel + line.slice(Math.max(0, pos - 70), pos);
 
-      if (nearbyBank) {
-        const k = `${nearbyBank}|${digits}`;
-        if (!seenAccKeys.has(k)) {
-          seenAccKeys.add(k);
-          bankAccounts.push({ accountNumber: digits, bankHint: nearbyBank });
-        }
-      } else if (bankHints.length > 0) {
-        for (const h of bankHints.slice(0, 3)) {
-          const k = `${h}|${digits}`;
-          if (!seenAccKeys.has(k)) {
-            seenAccKeys.add(k);
-            bankAccounts.push({ accountNumber: digits, bankHint: h });
-          }
-        }
-      } else if (hasExplicitStkKeyword && digits.length >= 8) {
-        for (const h of FALLBACK_POPULAR_BANK_BINS) {
-          const k = `${h}|${digits}`;
-          if (!seenAccKeys.has(k)) {
-            seenAccKeys.add(k);
-            bankAccounts.push({ accountNumber: digits, bankHint: h });
-          }
-        }
+    for (const phone of line.matchAll(/\b(?:84|0)[ \t.-]*[35789](?:[ \t.-]*\d){8}\b/g)) {
+      const before = precedingContext(phone.index ?? 0);
+      if (!explicitAccountLabel.test(before)) {
+        phonesSet.add(phone[0].replace(/\D+/g, ''));
       }
+    }
+
+    if (!listingBanks.length && !explicitPaymentContext.test(precedingLabel + line)) continue;
+    for (const candidate of line.matchAll(/\b\d[\d \t.-]{4,22}\d\b/g)) {
+      const digits = candidate[0].replace(/\D+/g, '');
+      if (digits.length < 6 || digits.length > 19) continue;
+      const idx = candidate.index ?? 0;
+      const before = precedingContext(idx);
+      const hasAccountLabel = explicitAccountLabel.test(before);
+      // A labelled account remains a bank account even when its digits resemble a phone number.
+      if (!hasAccountLabel && /^(?:0|84)[35789]\d{8}$/.test(digits)) continue;
+
+      const nearby = precedingLabel + line.slice(Math.max(0, idx - 45), Math.min(line.length, idx + candidate[0].length + 35));
+      const nearbyBanks = BANK_KEYWORDS_FOR_LISTING.filter((b) => b.regex.test(nearby)).map((b) => b.alias);
+      const aliases = nearbyBanks.length
+        ? nearbyBanks.slice(0, 3)
+        : bankHints.length
+          ? bankHints.slice(0, 3)
+          : listingBanks.length
+            ? listingBanks.slice(0, 3)
+            : digits.length >= 8 && (hasAccountLabel || explicitPaymentContext.test(nearby))
+              ? FALLBACK_POPULAR_BANK_BINS
+              : [];
+
+      for (const alias of aliases) addBankAccount(digits, alias);
     }
   }
 
@@ -557,6 +559,17 @@ export function extractPaymentIdentifiersFromText(rawText: string): ExtractedLis
   };
 }
 
+interface ProductTextScamMatch {
+  matched: boolean;
+  checkedCount: number;
+  flags: string[];
+  matchedTypes: string[];
+  unavailable?: 'MISSING_CONFIGURATION' | 'LOOKUP_FAILED';
+  reasonVi?: string;
+  reasonEn?: string;
+  rejectReasonCombined?: string;
+}
+
 export async function checkProductTextAgainstScamReports(params: {
   db: D1Database;
   env?: { PEPPER_SALT?: string } | null;
@@ -564,65 +577,62 @@ export async function checkProductTextAgainstScamReports(params: {
   sellerId?: string;
   name: string;
   description?: string | null;
-}): Promise<{
-  matched: boolean;
-  checkedCount: number;
-  flags: string[];
-  matchedTypes: string[];
-  reasonVi?: string;
-  reasonEn?: string;
-  rejectReasonCombined?: string;
-}> {
-  if (!isPepperSaltConfigured(params.env)) {
-    return { matched: false, checkedCount: 0, flags: [], matchedTypes: [] };
-  }
+}): Promise<ProductTextScamMatch> {
+  const startedAt = Date.now();
+  const cleanResult = { matched: false, checkedCount: 0, flags: [], matchedTypes: [] };
   const extracted = extractPaymentIdentifiersFromText(`${params.name || ''}\n${params.description || ''}`);
   if (extracted.phones.length === 0 && extracted.bankAccounts.length === 0) {
-    return { matched: false, checkedCount: 0, flags: [], matchedTypes: [] };
+    return cleanResult;
+  }
+  if (!isPepperSaltConfigured(params.env)) {
+    return { ...cleanResult, unavailable: 'MISSING_CONFIGURATION' };
   }
 
-  const pepperSalt = requirePepperSalt(params.env);
+  let rows: Array<{ id_type: string }>;
   const candidateHashes = new Set<string>();
-
-  for (const ph of extracted.phones) {
-    const norm = await normalizeScamIdentifier({ db: params.db, idType: 'PHONE', rawValue: ph });
-    if (norm.ok) {
-      candidateHashes.add(await hashNormalizedIdentifier(norm.normalizedValue, pepperSalt));
+  try {
+    const pepperSalt = requirePepperSalt(params.env);
+    for (const ph of extracted.phones) {
+      const norm = await normalizeScamIdentifier({ db: params.db, idType: 'PHONE', rawValue: ph });
+      if (norm.ok) {
+        candidateHashes.add(await hashNormalizedIdentifier(norm.normalizedValue, pepperSalt));
+      }
     }
-  }
-  for (const ba of extracted.bankAccounts) {
-    if (!ba.bankHint) continue;
-    const norm = await normalizeScamIdentifier({
-      db: params.db,
-      idType: 'BANK_ACCOUNT',
-      rawValue: ba.accountNumber,
-      bankName: ba.bankHint,
-    });
-    if (norm.ok) {
-      candidateHashes.add(await hashNormalizedIdentifier(norm.normalizedValue, pepperSalt));
+    for (const ba of extracted.bankAccounts) {
+      if (!ba.bankHint) continue;
+      const norm = await normalizeScamIdentifier({
+        db: params.db,
+        idType: 'BANK_ACCOUNT',
+        rawValue: ba.accountNumber,
+        bankName: ba.bankHint,
+      });
+      if (norm.ok) {
+        candidateHashes.add(await hashNormalizedIdentifier(norm.normalizedValue, pepperSalt));
+      }
     }
+
+    const hashes = Array.from(candidateHashes);
+    if (hashes.length === 0) return cleanResult;
+
+    const placeholders = hashes.map(() => '?').join(',');
+    const result = await params.db
+      .prepare(
+        `SELECT DISTINCT id_type FROM scam_identifier_reports WHERE id_hash IN (${placeholders}) AND COALESCE(status, 'REPORTED') != 'EXPIRED'`
+      )
+      .bind(...hashes)
+      .all<{ id_type: string }>();
+    if (result.success === false || !Array.isArray(result.results)) {
+      return { ...cleanResult, unavailable: 'LOOKUP_FAILED' };
+    }
+    rows = result.results;
+  } catch {
+    return { ...cleanResult, unavailable: 'LOOKUP_FAILED' };
   }
 
-  const hashes = Array.from(candidateHashes);
-  if (hashes.length === 0) {
-    return { matched: false, checkedCount: 0, flags: [], matchedTypes: [] };
-  }
+  if (rows.length === 0) return { ...cleanResult, checkedCount: candidateHashes.size };
 
-  const placeholders = hashes.map(() => '?').join(',');
-  const matchedRows = await params.db
-    .prepare(
-      `SELECT id_type, source, is_official FROM scam_identifier_reports WHERE id_hash IN (${placeholders}) AND COALESCE(status, 'REPORTED') != 'EXPIRED' LIMIT 10`
-    )
-    .bind(...hashes)
-    .all<{ id_type: string; source: string; is_official: number }>()
-    .catch(() => ({ results: [] as Array<{ id_type: string; source: string; is_official: number }> }));
-
-  const rows = matchedRows?.results || [];
-  if (rows.length === 0) {
-    return { matched: false, checkedCount: hashes.length, flags: [], matchedTypes: [] };
-  }
-
-  const matchedTypes = Array.from(new Set(rows.map((r) => String(r.id_type || '').toUpperCase()).filter(Boolean)));
+  const matchedTypes = Array.from(new Set(rows.map((r) => String(r.id_type || '').toUpperCase()).filter(Boolean))).sort();
+  const flags = ['SCAM_IDENTIFIER_MATCH_IN_LISTING', ...matchedTypes.map((type) => `SCAM_IDENTIFIER_MATCH_${type}`)];
   const reasonVi = `Phát hiện SĐT/STK trong nội dung sản phẩm trùng với danh sách cảnh báo lừa đảo (${matchedTypes.join(', ')}).`;
   const reasonEn = `Detected phone/bank account in listing text matching scam risk alert signals (${matchedTypes.join(', ')}).`;
 
@@ -637,15 +647,15 @@ export async function checkProductTextAgainstScamReports(params: {
       escalated: true,
       summaryVi: reasonVi,
       summaryEn: reasonEn,
-      policyFlags: ['SCAM_IDENTIFIER_MATCH_IN_LISTING', ...matchedTypes],
-      latencyMs: 2,
+      policyFlags: flags,
+      latencyMs: Date.now() - startedAt,
     }).catch(() => {});
   }
 
   return {
     matched: true,
-    checkedCount: hashes.length,
-    flags: ['SCAM_IDENTIFIER_MATCH_IN_LISTING', ...matchedTypes],
+    checkedCount: candidateHashes.size,
+    flags,
     matchedTypes,
     reasonVi,
     reasonEn,

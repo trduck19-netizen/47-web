@@ -16,6 +16,12 @@
   2. *Phân tích tiền tệ tiếng Việt & lọc SĐT che sao trên nguồn HTML (`admin.vn`)*: Không dùng `.replace(/[^\d]/g, '')` trần vì `"2 triệu"` bị biến thành `2 VNĐ` và `"300k"` thành `300 VNĐ`; phải dùng `parseVietnameseAmountVnd` và bỏ qua giá trị chứa `*` (`090500****`) hoặc trường `"Người tố cáo"`.
   3. *Quyền OAuth vs `CLOUDFLARE_API_TOKEN` cho D1 & Pages mới*: Trên máy cục bộ, `CLOUDFLARE_API_TOKEN` trong env chỉ cấp quyền Workers/Pages giới hạn; dùng Wrangler OAuth (`delete env.CLOUDFLARE_API_TOKEN`) để tạo/migrate D1 `scamer-db` & tạo Pages project mới, và dùng token mặc định cho `wrangler deploy -c wrangler.sync.toml` + `secret bulk`.
 
+### Phân biệt lỗi ứng dụng với cấu hình Pages đang chạy
+
+- Hai Pages cùng trỏ tới một D1 không chứng minh hai bản đang chạy dùng cùng cấu hình bí mật. Đối chiếu trong màn hình rủi ro có xác thực trên từng hostname, và kiểm chứng luồng đặt lại mật khẩu bằng tài khoản thử được chỉ định. Không ghi mật khẩu, khóa hay giá trị đối chiếu production trong repository public.
+- Không dùng dữ liệu người dùng thật để kiểm thử rà soát hoặc giỏ hàng. Giữ ảnh Chromium có dữ liệu tổng hợp riêng với ảnh production.
+- Không suy đoán trạng thái trước khi tạm khóa nếu D1 chưa ghi nhận nó. Chạy và xác minh migration 0072 trước khi xuất bản API mới.
+
 ### Tiến độ nhập tệp D1 xuất hiện trong đầu ra Wrangler
 
 - Wrangler có thể in dòng tiến độ ngay cả khi bật `--json` cho `d1 execute --file`. Giữ kiểm tra mã thoát cho lệnh nhập tệp và đọc JSON ở truy vấn kiểm tra schema riêng.

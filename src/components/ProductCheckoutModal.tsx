@@ -2598,7 +2598,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
 
               {/* Shop Risk Warning / Blocking Banner */}
               {riskCheckFailed && <ShopRiskRetry onRetry={retryRiskCheck} />}
-              {isSellerProduct && shopRisk && shopRisk.risk_tier !== 'SAFE' && (
+              {isSellerProduct && shopRisk && (isRiskBlocked || shopRisk.risk_tier !== 'SAFE') && (
                 <ShopRiskBanner
                   risk={shopRisk}
                   shopName={(liveProduct as any)?.seller_name || (product as any)?.seller_name}
@@ -2607,7 +2607,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                 />
               )}
 
-              {/* Payment Method Selector */}
+              {/* Hide the payment selector and all payment details when checkout is blocked. */}
+              {!isRiskBlocked && !isRiskChecking && (<>
               {isSellerProduct && !sellerQrEligible && !sellerMomoEligible && (
                 <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -3412,6 +3413,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
               )}
                 </>
               )}
+              </>)}
             </div>
           )}
         </div>

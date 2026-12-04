@@ -347,13 +347,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           sellerId: sellerRow.id,
           name: prodName,
           description: cleanDesc,
-        }).catch(() => ({ matched: false, checkedCount: 0, flags: [], matchedTypes: [] as string[], reasonVi: undefined, rejectReasonCombined: undefined }))
-      : { matched: false, checkedCount: 0, flags: [], matchedTypes: [] as string[], reasonVi: undefined, rejectReasonCombined: undefined };
+        })
+      : null;
+    if (scamTextMatch?.unavailable) {
+      console.warn('[SellerProducts risk screening unavailable]', scamTextMatch.unavailable);
+      return new Response(
+        JSON.stringify({ success: false, code: 'SCAM_SCREENING_UNAVAILABLE' }),
+        { status: 503, headers: CORS_HEADERS }
+      );
+    }
 
-    const layer1Rejected = preRuleOutcome.hardReject || scamTextMatch.matched;
+    const layer1Rejected = preRuleOutcome.hardReject || scamTextMatch?.matched;
     const initialRejectReason = preRuleOutcome.hardReject
       ? `${preRuleOutcome.reasonVi || 'Vi phạm chính sách kiểm duyệt nội dung sàn.'} (${preRuleOutcome.reasonEn || 'Violated marketplace listing policy.'})`
-      : scamTextMatch.matched
+      : scamTextMatch?.matched
         ? (scamTextMatch.rejectReasonCombined || 'Nội dung sản phẩm trùng tín hiệu cảnh báo lừa đảo.')
         : null;
     const initialStatus = layer1Rejected
@@ -509,7 +516,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         priceCore,
         productType,
       }).catch((e) => console.warn('[SellerProducts Rule Engine Log warning]', e?.message));
-    } else if (scamTextMatch.matched) {
+    } else if (scamTextMatch?.matched) {
       // Đã ghi ai_automation_logs trong checkProductTextAgainstScamReports
     } else if (initialStatus === 'APPROVED') {
       await recordLayer1ProductPassForActiveShop({
@@ -535,7 +542,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         success: true,
         message:
           initialStatus === 'REJECTED'
-            ? `Sản phẩm bị hệ thống AI Rule Engine tự động từ chối: ${preRuleOutcome.reasonVi || scamTextMatch.reasonVi || 'Vi phạm chính sách kiểm duyệt.'}`
+            ? `Sản phẩm bị hệ thống AI Rule Engine tự động từ chối: ${preRuleOutcome.reasonVi || scamTextMatch?.reasonVi || 'Vi phạm chính sách kiểm duyệt.'}`
             : initialStatus === 'APPROVED'
               ? 'Đã đăng sản phẩm thành công lên gian hàng!'
               : 'Sản phẩm đã tạo và đang chờ Quản trị viên duyệt trước khi công khai.',
@@ -561,7 +568,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         },
         status: initialStatus,
         reject_reason: initialRejectReason,
-        ai_rule_flags: preRuleOutcome.flags,
+        ai_rule_flags: [...preRuleOutcome.flags, ...(scamTextMatch?.flags || [])],
       }),
       { status: 201, headers: CORS_HEADERS }
     );

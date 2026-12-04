@@ -92,6 +92,10 @@ function getAdminHeaders(): Record<string, string> {
   return headers;
 }
 
+function readPepperFingerprint(value: unknown): string | null {
+  return typeof value === 'string' && /^[0-9a-f]{8}$/.test(value) ? value : null;
+}
+
 function formatDateCompact(iso?: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -120,6 +124,10 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
   const [refreshing, setRefreshing] = useState<boolean>(false);
 
   const [pepperConfigured, setPepperConfigured] = useState<boolean>(false);
+  const [pepperDiagnostics, setPepperDiagnostics] = useState<{
+    scam: string | null;
+    auth: string | null;
+  } | null>(null);
   const [bankAliasesCount, setBankAliasesCount] = useState<number>(0);
   const [config, setConfig] = useState<ScamRiskConfigState>(DEFAULT_CONFIG);
   const [stats, setStats] = useState({
@@ -174,7 +182,7 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
       try {
         const headers = getAdminHeaders();
         const [cfgRes, queueRes, logsRes, syncQRes] = await Promise.all([
-          fetch('/api/admin/scam-risk/config', { headers }),
+          fetch('/api/admin/scam-risk/config', { headers, cache: 'no-store' }),
           fetch(`/api/admin/scam-risk/queue?status=${encodeURIComponent(queueFilter)}&limit=100`, { headers }),
           fetch(`/api/admin/scam-risk/logs?event_type=${encodeURIComponent(logEventFilter)}&limit=100`, { headers }),
           fetch('/api/admin/scam-risk/sync-queue', { headers }),
@@ -186,8 +194,12 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
           syncQRes.json().catch(() => ({})),
         ]);
 
-        if (cfgJson?.success) {
+        if (cfgRes.ok && cfgJson?.success) {
           setPepperConfigured(Boolean(cfgJson.pepper_salt_configured));
+          setPepperDiagnostics({
+            scam: readPepperFingerprint(cfgJson.pepper_fingerprint),
+            auth: readPepperFingerprint(cfgJson.auth_pepper_fingerprint),
+          });
           setBankAliasesCount(Number(cfgJson.bank_aliases_count || 0));
           if (cfgJson.config) setConfig({ ...DEFAULT_CONFIG, ...cfgJson.config });
           if (cfgJson.stats) {
@@ -204,8 +216,10 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
               tier_breakdown: cfgJson.stats.tier_breakdown || { SAFE: 0, CAUTION: 0, HIGH: 0, BLOCKED: 0 },
             });
           }
-        } else if (cfgJson?.error) {
-          notify('Error', String(cfgJson.error), 'error');
+        } else {
+          setPepperConfigured(false);
+          setPepperDiagnostics(null);
+          if (cfgJson?.error) notify('Error', String(cfgJson.error), 'error');
         }
 
         if (queueJson?.success) {
@@ -222,6 +236,8 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
           setSyncStates(cfgJson.sync_states);
         }
       } catch (err: any) {
+        setPepperConfigured(false);
+        setPepperDiagnostics(null);
         notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
       } finally {
         setLoading(false);
@@ -474,6 +490,29 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
           </button>
         </div>
       </div>
+
+      {pepperDiagnostics && (
+        <section className="rounded-xl border border-neutral-800 bg-neutral-900 px-4 py-3">
+          <h3 className="text-sm font-semibold text-neutral-100">{t('scamRisk.pepperDiagnosticsTitle')}</h3>
+          <p className="mt-1 text-xs text-neutral-400">
+            {t('scamRisk.pepperDiagnosticsHint', { host: window.location.hostname })}
+          </p>
+          <dl className="mt-2 grid grid-cols-1 gap-2 text-xs text-neutral-300 sm:grid-cols-2">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+              <dt><code>pepper_fingerprint</code></dt>
+              <dd className="font-mono text-neutral-100">
+                {pepperDiagnostics.scam ?? t('scamRisk.pepperFingerprintUnavailable')}
+              </dd>
+            </div>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+              <dt><code>auth_pepper_fingerprint</code></dt>
+              <dd className="font-mono text-neutral-100">
+                {pepperDiagnostics.auth ?? t('scamRisk.pepperFingerprintUnavailable')}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

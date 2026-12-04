@@ -117,7 +117,7 @@ export const ShopRiskBanner: React.FC<ShopRiskBannerProps> = ({
                 {t('shopRisk.highTitle', { shop: resolvedShop })}
               </div>
               <p className="text-[11px] sm:text-xs text-orange-900/90 dark:text-orange-200/90 mt-1 leading-relaxed">
-                {t('shopRisk.highDesc', { count: risk.signal_count || 1 })}
+                {t('shopRisk.highDesc')}
               </p>
             </div>
           </div>
@@ -168,7 +168,7 @@ export const ShopRiskBanner: React.FC<ShopRiskBannerProps> = ({
               {t('shopRisk.cautionTitle', { shop: resolvedShop })}
             </div>
             <p className="text-[11px] text-amber-800/90 dark:text-amber-200/90 mt-0.5 leading-relaxed">
-              {t('shopRisk.cautionDesc', { count: risk.signal_count || 1 })}
+              {t('shopRisk.cautionDesc', { count: risk.signal_count })}
             </p>
           </div>
         </div>

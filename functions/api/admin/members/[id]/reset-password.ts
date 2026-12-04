@@ -1,6 +1,6 @@
 import { ensureSchemaUpgrades, logAdminAudit } from '../../../../services/d1_service';
 import { verifyAdminAuth } from '../../../../services/mission_service';
-import { hashPasswordPBKDF2 } from '../../../../services/auth_service';
+import { computeAuthPepperFingerprint, hashPasswordPBKDF2 } from '../../../../services/auth_service';
 
 interface Env {
   DB: D1Database;
@@ -12,6 +12,7 @@ interface Env {
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
+  'Cache-Control': 'no-store',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key, x-admin-sync-key, X-Requested-With',
@@ -21,16 +22,14 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-function extractTargetId(params: any, url: URL): string {
-  let targetId = String(params?.id || url.searchParams.get('id') || '').trim();
-  if (!targetId) {
-    const parts = url.pathname.split('/').filter(Boolean);
-    const idIdx = parts.indexOf('members');
-    if (idIdx !== -1 && parts[idIdx + 1] && parts[idIdx + 1] !== 'reset-password') {
-      targetId = parts[idIdx + 1];
-    }
+function extractTargetId(url: URL): string {
+  const match = url.pathname.match(/^\/api\/admin\/members\/([^/]+)\/reset-password$/);
+  if (!match) return '';
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return '';
   }
-  return targetId;
 }
 
 /**
@@ -38,7 +37,7 @@ function extractTargetId(params: any, url: URL): string {
  * Admin resets a member's password using server-side PBKDF2 with environment pepper
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
-  const { env, request, params } = context;
+  const { env, request } = context;
 
   try {
     if (!env.DB) {
@@ -52,12 +51,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }),
-        { status: 401, headers: CORS_HEADERS }
+        { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 
     await ensureSchemaUpgrades(env.DB);
-    const targetId = extractTargetId(params, new URL(request.url));
+    const targetId = extractTargetId(new URL(request.url));
     if (!targetId) {
       return new Response(
         JSON.stringify({ success: false, error: 'Thiếu mã thành viên (:id).' }),
@@ -66,7 +65,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const body: any = await request.json().catch(() => ({}));
-    const newPassword = String(body.newPassword || body.password || '').trim();
+    const submittedPassword = body?.newPassword ?? body?.password;
+    const newPassword = typeof submittedPassword === 'string' ? submittedPassword.trim() : '';
 
     if (!newPassword || newPassword.length < 6) {
       return new Response(
@@ -92,41 +92,35 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const member = await env.DB.prepare(`
-      SELECT id, username, display_name, email, role, status FROM members
-      WHERE id = ? OR username = ? OR email = ?
-      LIMIT 1
-    `).bind(targetId, targetId, targetId).first<any>();
-
-    if (!member) {
-      return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy thành viên "${targetId}".` }),
-        { status: 404, headers: CORS_HEADERS }
-      );
-    }
-
     // Server generates salt via WebCrypto and hashes with PBKDF2 100,000 iterations
     const saltBytes = new Uint8Array(16);
     crypto.getRandomValues(saltBytes);
     const finalSalt = 'wcg_salt_' + Array.from(saltBytes).map((b) => b.toString(16).padStart(2, '0')).join('');
     const finalPasswordHash = await hashPasswordPBKDF2(newPassword, finalSalt, pepper);
 
-    // Update D1 and revoke existing session tokens
-    await env.DB.prepare(`
+    const authPepperFingerprint = await computeAuthPepperFingerprint(pepper);
+    // Only the selected member ID can be updated. RETURNING confirms the
+    // write in the same statement rather than reporting success for no row.
+    const member = await env.DB.prepare(`
       UPDATE members
       SET password_hash = ?,
           salt = ?,
           session_token = NULL,
           updated_at = datetime('now')
       WHERE id = ?
-    `).bind(finalPasswordHash, finalSalt, member.id).run();
+      RETURNING id, username, display_name
+    `).bind(finalPasswordHash, finalSalt, targetId).first<{
+      id: string;
+      username: string;
+      display_name: string | null;
+    }>();
 
-    const authPepperFingerprint = Array.from(
-      new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`pw_fp|${pepper}`)))
-    )
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('')
-      .slice(0, 8);
+    if (!member) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Không tìm thấy thành viên để đổi mật khẩu.' }),
+        { status: 404, headers: CORS_HEADERS }
+      );
+    }
 
     await logAdminAudit(env.DB, {
       actorName: auth.adminName || 'Admin',

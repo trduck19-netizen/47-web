@@ -30,6 +30,13 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
   - [`.github/workflows/ci-deploy-pages.yml`](.github/workflows/ci-deploy-pages.yml), [`docs/bao_cao_ci_deploy_pages_04_12.md`](docs/bao_cao_ci_deploy_pages_04_12.md).
   - Kiểm chứng cục bộ: `npm run check:rule10` (`TOTAL_VIOLATIONS=0`), `npm run check:i18n` (`50/50 PASSED`), `npm run build` ([`docs/build_ci_workflow_04_12.log`](docs/build_ci_workflow_04_12.log), `exit 0`, `dist/_worker.js 7.89 MB`), `npm test` ([`docs/test_ci_workflow_04_12.log`](docs/test_ci_workflow_04_12.log), `exit 0`, 20/20 suite PASS).
 
+### Bản sửa vòng 2: đặt lại mật khẩu, rà soát sản phẩm và giỏ đa shop
+
+- Đặt lại mật khẩu theo ID thành viên chính xác và chỉ xác nhận khi D1 ghi thành công. Đồng bộ hồ sơ không ghi đè mật khẩu hay phiên trên tài khoản đã tồn tại. Màn hình rủi ro quản trị hiển thị thông tin đối chiếu cấu hình của môi trường đang mở.
+- Rà soát định danh theo ngữ cảnh trong tên và mô tả. Chặn xuất bản kết quả trùng báo cáo còn hiệu lực; không coi lỗi kiểm tra là kết quả sạch.
+- Tải lại rủi ro giỏ từ catalog, giữ thanh toán cho phần hợp lệ và không hiển thị chi tiết thanh toán của shop BLOCKED. Cập nhật nội dung CAUTION/HIGH VI/EN.
+- Lưu trạng thái ACTIVE/TRIAL trước khi admin tạm khóa; với dữ liệu cũ thiếu lịch sử, admin phải chọn trạng thái đã xác minh. Thêm hai alias MB chính xác.
+
 ### Khôi phục bước xác minh D1 khi triển khai
 
 - Wrangler có thể in tiến độ trước JSON khi nhận tệp SQL. Trình triển khai kiểm tra mã thoát của lần chạy tệp và tiếp tục đối chiếu schema bằng truy vấn riêng.
