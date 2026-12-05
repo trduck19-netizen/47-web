@@ -1,4 +1,12 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 532)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 533)
+
+### 533. Thiết Lập GitHub Actions CI/CD Tự Động Kiểm Thử & Triển Khai Cloudflare Pages (`.github/workflows/ci-deploy-pages.yml`) (04/12/2026)
+- **Mục tiêu & Phạm vi**:
+  - Tự động chạy đầy đủ `check:rule10`, `npm run build -- --require-clean` (`check:i18n`, `tsc -p tsconfig.homepage.json`, Lean Guard pre/post, Vite + Edge Worker) và trọn bộ `npm test` (20 suite) trên mọi Pull Request vào `main` (không chạm secrets và không deploy).
+  - Chỉ khi code đẩy vào `main` (hoặc kích hoạt thủ công `workflow_dispatch` trên `main`) và toàn bộ test/build đạt mới triển khai đồng thời `universal-mall-shop` và `admin-universal-mall` bằng `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` (quyền tối thiểu `Account → Cloudflare Pages → Edit`), rồi tự động đối soát header `X-Build-Id` trên `/api/brand` của cả hai trang khớp đúng short SHA của commit.
+- **Tệp tạo mới & Kiểm chứng**:
+  - [`.github/workflows/ci-deploy-pages.yml`](.github/workflows/ci-deploy-pages.yml), [`docs/bao_cao_ci_deploy_pages_04_12.md`](docs/bao_cao_ci_deploy_pages_04_12.md).
+  - Kiểm chứng cục bộ: `npm run check:rule10` (`TOTAL_VIOLATIONS=0`), `npm run check:i18n` (`50/50 PASSED`), `npm run build` ([`docs/build_ci_workflow_04_12.log`](docs/build_ci_workflow_04_12.log), `exit 0`, `dist/_worker.js 7.89 MB`), `npm test` ([`docs/test_ci_workflow_04_12.log`](docs/test_ci_workflow_04_12.log), `exit 0`, 20/20 suite PASS).
 
 ### 532. Sửa Toàn Diện Kiểm Toán Đợt 2–3 Cảnh Báo Lừa Đảo (Đồng Bộ `PEPPER_SALT` Worker/Pages & Queue Tất Định, Khóa Mua Hàng Trang Chủ/Tìm Kiếm/Giỏ Đa Shop, Gỡ Banner `SAFE`, Chuẩn Điểm `BLOCKED · 100`, Seller Tự Kiểm Tra/Khiếu Nại `APPEALED` SLA 3 Ngày, AI Quét SĐT/STK Lớp 1, Đồng Bộ `EXPIRED` & Dọn Sạch Rule 7) (03/12/2026)
 - **Nguyên nhân gốc rễ & Khắc phục (`§1–§8` sau kiểm toán Koda)**:

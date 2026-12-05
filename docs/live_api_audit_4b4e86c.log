@@ -1,0 +1,10 @@
+# Live API Ground-Truth Audit — SHA=4b4e86c UTC=2026-12-05T16:45:01.672Z
+SHOP_STATS: status=200 build=4b4e86c total_games=593 total_codes=14370 active_free_codes=12026 stale=false degraded=false
+DIGITAL_FEATURES: status=200 build=4b4e86c cache=no-store all_7_off=true flags={"offer_compare":false,"digital_watch":false,"pick_bundle":false,"renewal_reminder":false,"gift_choice":false,"group_buy":false,"denomination_mix":false}
+DIGITAL_BUNDLES_OFF: status=403 code=FEATURE_DISABLED
+DIGITAL_OFFERS_OFF: status=403 code=FEATURE_DISABLED
+ADMIN_DIGITAL_UNAUTH: status=401 build=4b4e86c
+PEER_MARKET_OFF: status=200 enabled=false allow_create=false
+HKH_PRODUCT_LIVE: status=200 price=90 original_price=99
+LIVE_API_AUDIT_ALL_OK=true
+LIVE_API_AUDIT_EXIT=0

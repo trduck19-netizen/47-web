@@ -1,0 +1,7 @@
+# Live Production Chrome CDP Visual Check — SHA=4b4e86c UTC=2026-12-05T16:45:03.127Z
+LIVE_668x519_HEADER_VI: trig={"x":413.125,"y":21,"lang":"en","path":"/en/"} opt={"cx":362.4375,"cy":109.75,"popOpen":true,"hitSelf":true,"overflow":-10} afterVi={"path":"/","lang":"vi","searchVal":""}
+LIVE_668x519_FOOTER: afterEn={"path":"/en/","lang":"en"} afterVi={"path":"/","lang":"vi"}
+LIVE_1366x768_SHOP_EN: {"path":"/en/","lang":"en","overflow":-10}
+LIVE_1280x720_ADMIN: {"title":"Bảng Điều Khiển Tổng Quan - Trang Quản Trị Admin | Pine Universal Mall Admin","overflow":-10,"hasAdminLangTrig":true}
+LIVE_CONSOLE_ERRORS=0
+VISUAL_CDP_VERIFY_EXIT=0
