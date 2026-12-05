@@ -1,0 +1,90 @@
+{
+  "verifiedAtUtc": "2026-12-05T05:43:27.301Z",
+  "expectedSha": "2981b5b",
+  "checks": {
+    "adminVouchersUnauth": {
+      "http": 401,
+      "xBuildId": "2981b5b",
+      "ok": true
+    },
+    "pubVouchers": {
+      "http": 200,
+      "cacheControl": "public, max-age=30, s-maxage=60, stale-while-revalidate=120",
+      "ok": true
+    },
+    "pubCategories": {
+      "http": 200,
+      "cacheControl": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
+      "ok": true
+    },
+    "queueWorkerHealth": {
+      "http": 200,
+      "ok": true,
+      "service": "scam-risk-queue-consumer",
+      "worker_revision": "2026-12-05-resume-recompute",
+      "supports_resume_expire_recompute": true,
+      "pepper_configured": true,
+      "pepper_fingerprint": "598598ed",
+      "queue_producer_bound": true
+    },
+    "sepayQueryProbe": {
+      "http": 404,
+      "code": null
+    },
+    "statsNoClientIp": {
+      "http": 200,
+      "hasClientIp": false,
+      "ok": true
+    },
+    "adminRobots": {
+      "http": 200,
+      "xRobotsTag": "noindex, nofollow",
+      "body": "User-agent: *\nDisallow: /",
+      "ok": true
+    },
+    "shopRobots": {
+      "http": 200,
+      "hasAllowAndSitemap": true,
+      "ok": true
+    },
+    "adminHtmlSeo": {
+      "http": 200,
+      "xBuildId": "2981b5b",
+      "xRobotsTag": "noindex, nofollow",
+      "hasMetaNoindex": true,
+      "hasShopCanonical": false,
+      "ok": true
+    },
+    "shopHtmlLcpSeo": {
+      "viHttp": 200,
+      "enHttp": 200,
+      "xBuildId": "2981b5b",
+      "hasHreflangEn": true,
+      "hasBrandLoaderPreload": false,
+      "has600msPreloaderDelay": false,
+      "ok": true
+    },
+    "logoWebpDirectCdn": {
+      "http": 200,
+      "contentType": "image/webp",
+      "workerBypassed": true,
+      "cfCacheStatus": null,
+      "ms": 71,
+      "ok": true
+    },
+    "gameIconEdgeCache": {
+      "http": 200,
+      "iconSource": "static-asset",
+      "cacheControl": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+      "msFirst": 340,
+      "msSecond": 77,
+      "ok": true
+    },
+    "peerPilotStillOff": {
+      "http": 200,
+      "enabled": false,
+      "allow_create": false,
+      "ok": true
+    }
+  }
+}

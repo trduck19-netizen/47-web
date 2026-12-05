@@ -4,7 +4,7 @@
 
 ================================================================================
 🛡️  LEAN GUARD SCANNER — HỆ THỐNG GIÁM SÁT NGÂN SÁCH KÍCH THƯỚC DỰ ÁN
-   Chế độ kiểm tra: [ALL] | Thư mục gốc: C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-6EyGSK\repo
+   Chế độ kiểm tra: [ALL] | Thư mục gốc: C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-c8Ssv8\repo
 ================================================================================
 
 🔍 [STAGE: PRE-BUILD] Đang quét tài nguyên Media & Dữ liệu tĩnh...
@@ -12,7 +12,7 @@
    ✅ [Check 1 PASS] Kho ảnh game_icons đạt chuẩn ngân sách (< 32.00 MB).
    ✅ [Check 2 PASS] Không có ảnh trùng lặp phần mở rộng (Zero extension collisions).
    ✅ [Check 3 PASS] 100% icon game đạt chuẩn dung lượng (<= 200 KB).
-   ✅ [Check 4 PASS] Tất cả 2417 ảnh trong public/ đều nằm trong ngân sách cho phép.
+   ✅ [Check 4 PASS] Tất cả 2415 ảnh trong public/ đều nằm trong ngân sách cho phép.
    ✅ [Check 5 PASS] Không có tệp dữ liệu tĩnh nặng trái phép trong src/data/.
 
 🔍 [STAGE: POST-BUILD] Đang quét đầu ra Vite & Cloudflare Edge Worker bundle...
@@ -20,8 +20,8 @@
    ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).
    ⚡ Edge Worker Bundle (dist/_worker.js): 6.48 MB
    ✅ [Check 7 PASS] Edge Worker Bundle (6.48 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
-   📦 Tổng dung lượng thư mục phân phối dist/: 70.14 MB
-   ✅ [Check 8 PASS] Thư mục dist/ (70.14 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
+   📦 Tổng dung lượng thư mục phân phối dist/: 69.73 MB
+   ✅ [Check 8 PASS] Thư mục dist/ (69.73 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
 
 --------------------------------------------------------------------------------
 📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
@@ -33,5 +33,5 @@
 ================================================================================
 
 ---
-VERIFIED_SHA=73afb96 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-05T05:09:06.778Z FINISHED_AT=2026-12-05T05:09:07.437Z
+VERIFIED_SHA=2981b5b DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-05T05:39:26.266Z FINISHED_AT=2026-12-05T05:39:26.868Z
 LEAN_EXIT=0

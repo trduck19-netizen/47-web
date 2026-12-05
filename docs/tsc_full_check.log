@@ -1,136 +1,136 @@
 functions/_worker.ts(25,1): error TS6133: 'adminMigrateApi' is declared but its value is never read.
-functions/_worker.ts(591,65): error TS2345: Argument of type 'Env' is not assignable to parameter of type '{ [key: string]: any; DB: D1Database; }'.
+functions/_worker.ts(629,65): error TS2345: Argument of type 'Env' is not assignable to parameter of type '{ [key: string]: any; DB: D1Database; }'.
   Types of property 'DB' are incompatible.
     Type 'D1Database | undefined' is not assignable to type 'D1Database'.
       Type 'undefined' is not assignable to type 'D1Database'.
-functions/_worker.ts(1485,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1510,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1516,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1564,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1572,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1695,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1702,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1711,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1749,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1758,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1762,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1771,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1780,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1785,72): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1792,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1798,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1802,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1810,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1815,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1829,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1836,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1844,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1850,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1855,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1863,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1868,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1876,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1886,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1891,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1901,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1909,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1918,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1927,72): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1933,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1940,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1948,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1954,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1961,81): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1967,79): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1972,78): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1980,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1988,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(1996,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2004,79): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2011,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2018,83): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2025,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2030,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2035,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2096,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2110,61): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2152,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2159,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2167,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2174,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2179,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2184,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1523,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1548,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1554,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1602,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1610,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1733,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1740,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1749,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1787,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1796,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1800,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1809,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1818,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1823,72): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1830,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1836,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1840,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1848,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1853,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1867,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1874,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1882,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1888,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1893,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1901,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1906,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1914,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1924,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1929,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1939,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1947,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1956,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1965,72): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1971,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1978,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1986,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1992,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(1999,81): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2005,79): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2010,78): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2018,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2026,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2034,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2042,79): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2049,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2056,83): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2063,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2068,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2073,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2134,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2148,61): error TS2554: Expected 1 arguments, but got 0.
 functions/_worker.ts(2190,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2197,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2202,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2207,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2215,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2221,61): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2229,58): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2237,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2245,60): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2253,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2267,61): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2325,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2331,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2339,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2348,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2357,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2364,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2372,72): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2380,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2387,62): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2404,63): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2440,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2449,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2466,68): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2478,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2486,65): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2493,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2501,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2509,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2517,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2526,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2534,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2589,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2598,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2606,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2614,64): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2703,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2712,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2722,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2730,67): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2737,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2745,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2752,66): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2759,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2767,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2197,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2205,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2212,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2217,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2222,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2228,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2235,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2240,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2245,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2253,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2259,61): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2267,58): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2275,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2283,60): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2291,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2305,61): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2363,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2369,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2377,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2386,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2395,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2402,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2410,72): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2418,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2425,62): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2442,63): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2478,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2487,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2504,68): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2516,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2524,65): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2531,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2539,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2547,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2555,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2564,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2572,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2627,67): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2636,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2644,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2652,64): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2741,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2750,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2760,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2768,67): error TS2554: Expected 1 arguments, but got 0.
 functions/_worker.ts(2775,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2783,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2791,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2799,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2805,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2813,78): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2821,77): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2942,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2949,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2957,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2967,69): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2975,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(2999,71): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3008,70): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3014,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3020,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3177,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3183,81): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3192,87): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3198,84): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3208,73): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3216,75): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3224,74): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3232,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(3968,26): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
-functions/_worker.ts(4259,24): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
+functions/_worker.ts(2783,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2790,66): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2797,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2805,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2813,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2821,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2829,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2837,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2843,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2851,78): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2859,77): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2980,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2987,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(2995,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3005,69): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3013,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3037,71): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3046,70): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3052,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3058,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3215,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3221,81): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3230,87): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3236,84): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3246,73): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3254,75): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3262,74): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(3270,76): error TS2554: Expected 1 arguments, but got 0.
+functions/_worker.ts(4006,26): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
+functions/_worker.ts(4297,24): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
 functions/api/admin/audit-log.ts(63,11): error TS6133: 'bindings' is declared but its value is never read.
 functions/api/admin/automation/status.ts(67,16): error TS6133: 'readSystemSettingJson' is declared but its value is never read.
 functions/api/admin/free-codes/index.ts(163,11): error TS6133: 'isHot' is declared but its value is never read.
@@ -265,7 +265,7 @@ functions/api/seller-orders/[id]/rate.ts(23,57): error TS7006: Parameter 'contex
 functions/api/seller-orders/[id]/rate.ts(56,25): error TS2347: Untyped function calls may not accept type arguments.
 functions/api/seller-orders/[id]/rate.ts(81,34): error TS2347: Untyped function calls may not accept type arguments.
 functions/api/seller-orders/[id]/rate.ts(95,38): error TS2347: Untyped function calls may not accept type arguments.
-functions/api/seller-orders/multi/[id]/pay-core.ts(183,11): error TS6133: 'mConfig' is declared but its value is never read.
+functions/api/seller-orders/multi/[id]/pay-core.ts(190,11): error TS6133: 'mConfig' is declared but its value is never read.
 functions/api/seller/codes/[id].ts(1,1): error TS6133: 'verifyMemberAuth' is declared but its value is never read.
 functions/api/seller/codes/[id]/reveal.ts(1,1): error TS6133: 'verifyMemberAuth' is declared but its value is never read.
 functions/api/seller/codes/[id]/reveal.ts(70,69): error TS2339: Property 'member_id' does not exist on type 'SellerRecord'.
@@ -416,13 +416,11 @@ functions/services/giveaway_simulation_service.ts(265,112): error TS7006: Parame
 functions/services/google_auth_service.ts(6,29): error TS6133: 'getSigningSecret' is declared but its value is never read.
 functions/services/image_converter_service.ts(1,18): error TS6133: 'Image' is declared but its value is never read.
 functions/services/marketingAuditService.ts(11,1): error TS6133: 'getOrRefreshSnapshot' is declared but its value is never read.
-functions/services/marketplace_service.ts(151,9): error TS6133: 'effectiveKey' is declared but its value is never read.
-functions/services/marketplace_service.ts(178,34): error TS18048: 'secretKeyStr' is possibly 'undefined'.
-functions/services/marketplace_service.ts(702,17): error TS2339: Property 'is_affiliate_order' does not exist on type 'SellerOrderRecord'.
-functions/services/marketplace_service.ts(702,51): error TS2339: Property 'affiliate_breakdown' does not exist on type 'SellerOrderRecord'.
-functions/services/marketplace_service.ts(705,40): error TS2339: Property 'affiliate_breakdown' does not exist on type 'SellerOrderRecord'.
-functions/services/marketplace_service.ts(708,34): error TS2339: Property 'supplier_seller_id' does not exist on type 'SellerOrderRecord'.
-functions/services/marketplace_service.ts(862,3): error TS6133: 'actor' is declared but its value is never read.
+functions/services/marketplace_service.ts(708,17): error TS2339: Property 'is_affiliate_order' does not exist on type 'SellerOrderRecord'.
+functions/services/marketplace_service.ts(708,51): error TS2339: Property 'affiliate_breakdown' does not exist on type 'SellerOrderRecord'.
+functions/services/marketplace_service.ts(711,40): error TS2339: Property 'affiliate_breakdown' does not exist on type 'SellerOrderRecord'.
+functions/services/marketplace_service.ts(714,34): error TS2339: Property 'supplier_seller_id' does not exist on type 'SellerOrderRecord'.
+functions/services/marketplace_service.ts(868,3): error TS6133: 'actor' is declared but its value is never read.
 functions/services/realEventsHub.ts(229,21): error TS18048: 'hub.lowestProductStock' is possibly 'undefined'.
 functions/services/realEventsHub.ts(230,19): error TS18048: 'hub.lowestProductStock' is possibly 'undefined'.
 functions/services/realEventsHub.ts(236,21): error TS18048: 'hub.lowestGiveawayRemaining' is possibly 'undefined'.
@@ -1756,6 +1754,7 @@ src/services/newsService.ts(662,11): error TS6133: 'initialLen' is declared but 
 src/services/newsService.ts(954,21): error TS2339: Property 'cover_image_url' does not exist on type 'Partial<GameItem>'.
 src/services/templateService.ts(289,13): error TS2322: Type 'UniversalTemplatesConfig | null' is not assignable to type 'UniversalTemplatesConfig'.
   Type 'null' is not assignable to type 'UniversalTemplatesConfig'.
+src/services/voucherService.ts(175,34): error TS2552: Cannot find name 'buildVoucherAuthHeaders'. Did you mean 'getVoucherAuthHeaders'?
 src/shared/deterministicEngine.ts(83,7): error TS6133: 'ANCHOR_MS' is declared but its value is never read.
 src/shared/deterministicEngine.ts(133,3): error TS6133: 'id' is declared but its value is never read.
 src/shared/deterministicEngine.ts(134,3): error TS6133: 'timestampMs' is declared but its value is never read.
@@ -1781,6 +1780,6 @@ src/utils/productPackageUtils.ts(501,113): error TS2339: Property 'status' does 
 src/utils/productPackageUtils.ts(510,9): error TS2353: Object literal may only specify known properties, and 'status' does not exist in type 'GiveawayCampaign'.
 
 ---
-VERIFIED_SHA=73afb96 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-05T05:08:40.503Z FINISHED_AT=2026-12-05T05:09:04.782Z
+VERIFIED_SHA=2981b5b DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-05T05:39:01.619Z FINISHED_AT=2026-12-05T05:39:24.251Z
 PASS2_EXIT=2
-TSC_FULL_SUMMARY={"totalErrors":1609,"baselineA3f59aa":1612,"deltaVsA3f59aa":-3,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",130],["src/components/seller/SellerCenterView.tsx",83],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",39],["src/admin/services/adminDataService.ts",37],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",424],["TS2339",289],["TS2353",286],["TS2554",130],["TS2322",125],["TS2345",101],["TS2367",45],["TS7006",39],["TS2304",30],["TS2551",29]]}
+TSC_FULL_SUMMARY={"totalErrors":1608,"baselineA3f59aa":1612,"deltaVsA3f59aa":-4,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",130],["src/components/seller/SellerCenterView.tsx",83],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",39],["src/admin/services/adminDataService.ts",37],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",423],["TS2339",289],["TS2353",286],["TS2554",130],["TS2322",125],["TS2345",101],["TS2367",45],["TS7006",39],["TS2304",30],["TS2551",29]]}
