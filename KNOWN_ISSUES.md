@@ -10,6 +10,13 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-385: Tái Cấu Trúc Chân Trang & Hệ Thống Trang Chính Sách (`74df820`) — Bảo Toàn Fragment `#hash` Khi Chuyển SPA Trong `App.tsx`, Giữ Ngân Sách `AdminApp` (`+0 KB`) Bằng `LegalDocumentShell` & Tham Số Vị Trí Của `verify-pages-release.mjs` (05/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 547)**:
+  1. *`handleSelectMallView` trong `src/App.tsx` mặc định xóa sạch `window.location.hash` khi đẩy URL mới (`window.history.pushState(null, '', targetPath)`)*: Khi bấm liên kết chân trang `Sản phẩm cấm bán` mở `/dieu-khoan#san-pham-cam-ban`, nếu không truyền `extra.hash` và tự phát `new HashChangeEvent('hashchange')`, trang `TermsOfServiceView` sẽ không nhận được sự kiện để tự bung & cuộn tới Điều 09. Luôn truyền `{ hash: 'san-pham-cam-ban' }` qua `onSubViewChange` / `handleSelectMallView`.
+  2. *Tách lõi `LegalDocumentShell.tsx` & cập nhật CMS trong chunk lazy `ContentCMSModule.tsx` giữ `AdminApp` tăng đúng `0.00 KB` (`589.05 KB < 600 KB`)*: Đồng thời giảm `TermsOfServiceView` từ `104.60 kB` xuống `75.68 kB` và bảo đảm 100% đồng nhất `modern-web-guidance` (`hidden="until-found"`, `beforematch`, Scrollspy, Breadcrumbs `<ol>`, không lồng heading trong `<summary>`) cho cả 3 trang pháp lý.
+  3. *Tiêu đề `privacy_policy` trong D1 `wcg_admin_content_v4` ghi đè H1 bản Tiếng Việt của `/bao-mat`*: Nếu thấy H1 `/bao-mat` hiển thị `"Chính Sách Bảo Mật Quyền Riêng Tư"`, đó là giá trị CMS thật từ D1 đang có hiệu lực (có thể đổi bất cứ lúc nào trong Admin → Nội Dung & Giao Diện → Tab 7).
+  4. *Cú pháp `scripts/verify-pages-release.mjs` nhận SHA là tham số vị trí (`node scripts/verify-pages-release.mjs <sha>`), KHÔNG nhận cờ `--expected-sha=<sha>`*.
+
 ### ISSUE-384: Hậu Kiểm `73afb96` & `2981b5b` (`8416483`) — Bẫy Tên Cột Thực `wallet_transactions` (`description` vs `note`), Bảo Vệ Nguyên Tử `seller_codes.status='RESERVED'` Trong `db.batch()`, Ghi Đè Bản Sao `store_products` Từ `seller_products` Trong `searchUnified`, & Cơ Chế In Marker `DIRTY_*` Trong `deploy-all.mjs` (05/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 546)**:
   1. *Bảng `wallet_transactions` thực tế trên D1 (`d1_service.ts:3135`) dùng các cột `NOT NULL`: `member_email`, `balance_before`, `balance_after`, `description` (KHÔNG có cột `note`)*: Khi viết câu `INSERT INTO wallet_transactions` mới trong `pay-core.ts`, nếu chỉ thử trên mock SQLite nhỏ có cột `note` sẽ gây `HTTP 500` ở bộ kiểm thử `test_shop_vouchers_phase2.ts` và trên D1 production! Phải tra `PRAGMA table_info(wallet_transactions)` (helper `buildWalletTxInsert`) để điền đầy đủ các cột thật và giữ lại các trường phản hồi cũ `total_paid`, `new_balance`, `child_orders` cho tương thích ngược.

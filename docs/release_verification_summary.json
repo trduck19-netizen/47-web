@@ -1,9 +1,9 @@
 {
-  "sha": "b4aef6e",
+  "sha": "74df820",
   "dirtyFiles": 0,
   "cleanWorktree": true,
-  "totalTestSuites": 36,
-  "timestamp": "2026-12-05T06:11:45.436Z",
+  "totalTestSuites": 38,
+  "timestamp": "2026-12-05T07:52:34.945Z",
   "checks": {
     "tscPass1": {
       "exitCode": 0,
@@ -14,9 +14,9 @@
       "exitCode": 2,
       "logFile": "docs/tsc_full_check.log",
       "dirtyFiles": 0,
-      "totalErrors": 1608,
+      "totalErrors": 1607,
       "baselineA3f59aa": 1612,
-      "deltaVsA3f59aa": -4,
+      "deltaVsA3f59aa": -5,
       "ts7016Migration0073": 0,
       "ts2339CodeInventory": 0,
       "topFiles": [
@@ -64,11 +64,11 @@
       "topCodes": [
         [
           "TS6133",
-          423
+          422
         ],
         [
           "TS2339",
-          289
+          287
         ],
         [
           "TS2353",
@@ -88,7 +88,7 @@
         ],
         [
           "TS2367",
-          45
+          47
         ],
         [
           "TS7006",
@@ -123,8 +123,8 @@
       "exitCode": 0,
       "logFile": "docs/test_suite_full.log",
       "dirtyFiles": 1,
-      "suitesCount": 36,
-      "checkmarksPassed": 106,
+      "suitesCount": 38,
+      "checkmarksPassed": 129,
       "checkmarksFailed": 0
     },
     "cartRiskBrowser": {

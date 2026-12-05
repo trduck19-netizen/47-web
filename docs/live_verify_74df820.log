@@ -1,0 +1,152 @@
+{
+  "sha": "74df820",
+  "passCount": 21,
+  "total": 21,
+  "allPassed": true,
+  "results": [
+    {
+      "check": "SSR /",
+      "status": 200,
+      "buildId": "74df820",
+      "titleMatched": true,
+      "ok": true
+    },
+    {
+      "check": "SSR /en/",
+      "status": 200,
+      "buildId": "74df820",
+      "titleMatched": true,
+      "ok": true
+    },
+    {
+      "check": "SSR /quy-dinh-nguoi-ban",
+      "status": 200,
+      "buildId": "74df820",
+      "titleMatched": true,
+      "ok": true
+    },
+    {
+      "check": "SSR /rules",
+      "status": 200,
+      "buildId": "74df820",
+      "titleMatched": true,
+      "ok": true
+    },
+    {
+      "check": "SSR /en/quy-dinh-nguoi-ban",
+      "status": 200,
+      "buildId": "74df820",
+      "titleMatched": true,
+      "ok": true
+    },
+    {
+      "check": "SSR /en/rules",
+      "status": 200,
+      "buildId": "74df820",
+      "titleMatched": true,
+      "ok": true
+    },
+    {
+      "check": "SSR /bao-mat",
+      "status": 200,
+      "buildId": "74df820",
+      "titleMatched": true,
+      "ok": true
+    },
+    {
+      "check": "SSR /privacy",
+      "status": 200,
+      "buildId": "74df820",
+      "titleMatched": true,
+      "ok": true
+    },
+    {
+      "check": "SSR /en/bao-mat",
+      "status": 200,
+      "buildId": "74df820",
+      "titleMatched": true,
+      "ok": true
+    },
+    {
+      "check": "SSR /ho-tro",
+      "status": 200,
+      "buildId": "74df820",
+      "titleMatched": true,
+      "ok": true
+    },
+    {
+      "check": "SSR /support",
+      "status": 200,
+      "buildId": "74df820",
+      "titleMatched": true,
+      "ok": true
+    },
+    {
+      "check": "SSR /en/ho-tro",
+      "status": 200,
+      "buildId": "74df820",
+      "titleMatched": true,
+      "ok": true
+    },
+    {
+      "check": "SSR /san-pham-cam-ban",
+      "status": 200,
+      "buildId": "74df820",
+      "titleMatched": true,
+      "ok": true
+    },
+    {
+      "check": "SSR /en/prohibited-items",
+      "status": 200,
+      "buildId": "74df820",
+      "titleMatched": true,
+      "ok": true
+    },
+    {
+      "check": "sitemap.xml",
+      "status": 200,
+      "allTokensPresent": true,
+      "ok": true
+    },
+    {
+      "check": "API terms-config?doc=terms",
+      "status": 200,
+      "doc": "terms",
+      "cacheControl": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
+      "ok": true
+    },
+    {
+      "check": "API terms-config?doc=seller_rules",
+      "status": 200,
+      "doc": "seller_rules",
+      "cacheControl": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
+      "ok": true
+    },
+    {
+      "check": "API terms-config?doc=privacy",
+      "status": 200,
+      "doc": "privacy",
+      "cacheControl": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
+      "ok": true
+    },
+    {
+      "check": "API terms-config?doc=support",
+      "status": 200,
+      "doc": "support",
+      "cacheControl": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
+      "ok": true
+    },
+    {
+      "check": "API terms-acceptance unauth",
+      "status": 401,
+      "ok": true
+    },
+    {
+      "check": "Peer Market Pilot OFF",
+      "status": 200,
+      "enabled": false,
+      "allow_create": false,
+      "ok": true
+    }
+  ]
+}
