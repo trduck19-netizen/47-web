@@ -507,6 +507,8 @@ export async function getSellerWatchSummary(db: D1Database, sellerId: string): P
   return res?.results || [];
 }
 
+export const DIGITAL_WATCH_CRON_CURSOR_KEY = 'digital_watch_cron_cursor_v1';
+
 export interface WatchEvaluateResult {
   ok: boolean;
   skipped?: boolean;
@@ -514,45 +516,47 @@ export interface WatchEvaluateResult {
   evaluated: number;
   notified: number;
   reset_count: number;
+  failed_notifications?: number;
+  applied_limit?: number;
+  cursor_after?: string | null;
+  error?: string;
 }
 
-/**
- * Edge-triggered, concurrent-safe evaluator invoked both on seller price/stock events
- * and as Phase 5 batch sweep in `billing-sweep.ts`.
- */
-export async function evaluateDigitalWatchRules(
-  db: D1Database,
-  opts: { productId?: string; sellerId?: string; limit?: number } = {}
-): Promise<WatchEvaluateResult> {
-  const gate = await requireDigitalFeatureEnabled(db, 'digital_watch');
-  if (!gate.enabled) {
-    return {
-      ok: true,
-      skipped: true,
-      reason: 'FEATURE_DISABLED',
-      evaluated: 0,
-      notified: 0,
-      reset_count: 0,
-    };
+async function loadWatchCronCursor(db: D1Database): Promise<string> {
+  try {
+    const row = await db
+      .prepare('SELECT value FROM system_settings WHERE key = ? LIMIT 1')
+      .bind(DIGITAL_WATCH_CRON_CURSOR_KEY)
+      .first<{ value?: string }>();
+    if (!row?.value) return '';
+    const parsed = JSON.parse(String(row.value));
+    return typeof parsed?.last_rule_id === 'string' ? parsed.last_rule_id.trim() : '';
+  } catch {
+    return '';
   }
+}
 
-  const configuredLimit = Math.max(5, Math.min(200, Number(gate.config?.batch_limit || 50)));
-  const limit = Math.max(1, Math.min(200, Math.round(Number(opts.limit || configuredLimit))));
-
-  const where: string[] = ["r.status = 'ACTIVE'"];
-  const binds: any[] = [];
-  if (opts.productId) {
-    where.push('r.product_id = ?');
-    binds.push(cleanText(opts.productId, 100));
+async function saveWatchCronCursor(db: D1Database, lastRuleId: string, nowIso: string): Promise<void> {
+  try {
+    await db
+      .prepare(
+        `INSERT INTO system_settings (key, value, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+      )
+      .bind(
+        DIGITAL_WATCH_CRON_CURSOR_KEY,
+        JSON.stringify({ last_rule_id: lastRuleId, updated_at: nowIso }),
+        nowIso
+      )
+      .run();
+  } catch (err: any) {
+    console.error('[DigitalWatch] Failed persisting cron sweep cursor:', err?.message || err);
   }
-  if (opts.sellerId) {
-    where.push('r.seller_id = ?');
-    binds.push(cleanText(opts.sellerId, 100));
-  }
+}
 
-  const rulesRes = await db
-    .prepare(
-      `SELECT r.*,
+function buildWatchRulesSelectSql(whereClauses: string[], orderBySql: string): string {
+  return `SELECT r.*,
               sp.name AS product_title,
               sp.price_core AS base_price_core,
               COALESCE(sp.stock_quantity, 0) AS fallback_stock_quantity,
@@ -583,14 +587,98 @@ export async function evaluateDigitalWatchRules(
        INNER JOIN seller_products sp ON sp.id = r.product_id AND sp.seller_id = r.seller_id
        INNER JOIN sellers s ON s.id = r.seller_id
        LEFT JOIN seller_product_digital_configs dc ON dc.product_id = sp.id
-       WHERE ${where.join(' AND ')}
-       ORDER BY COALESCE(r.last_notified_at, '1970-01-01') ASC, r.updated_at ASC
-       LIMIT ?`
-    )
-    .bind(...binds, limit)
-    .all<any>();
+       WHERE ${whereClauses.join(' AND ')}
+       ORDER BY ${orderBySql}
+       LIMIT ?`;
+}
 
-  const rules = rulesRes?.results || [];
+/**
+ * Edge-triggered, concurrent-safe evaluator invoked both on seller price/stock events
+ * and as Phase 5 batch sweep in `billing-sweep.ts`.
+ * - Cron sweep (`useCronCursor: true`): uses Admin's configured `batch_limit` and a persistent
+ *   wrap-around keyset cursor (`r.id ASC`) stored in `system_settings` so unmatched front rules
+ *   NEVER starve tail rules (Muse M4). Event hooks remain independent of the cron cursor.
+ * - Atomic notification transition (Muse M5): when `notify_in_app === 1`, rule state CAS
+ *   (`last_condition_met = 1, last_matched_epoch = nextEpoch`) and notification `INSERT`
+ *   execute in ONE atomic `db.batch()`, guaranteeing zero lost alerts on transient INSERT failure.
+ */
+export async function evaluateDigitalWatchRules(
+  db: D1Database,
+  opts: { productId?: string; sellerId?: string; limit?: number; useCronCursor?: boolean } = {}
+): Promise<WatchEvaluateResult> {
+  const gate = await requireDigitalFeatureEnabled(db, 'digital_watch');
+  if (!gate.enabled) {
+    return {
+      ok: true,
+      skipped: true,
+      reason: 'FEATURE_DISABLED',
+      evaluated: 0,
+      notified: 0,
+      reset_count: 0,
+    };
+  }
+
+  const configuredLimit = Math.max(5, Math.min(200, Math.round(Number(gate.config?.batch_limit ?? 50) || 50)));
+  const limit =
+    opts.limit !== undefined && Number.isFinite(Number(opts.limit)) && Number(opts.limit) > 0
+      ? Math.max(1, Math.min(200, Math.round(Number(opts.limit))))
+      : configuredLimit;
+
+  const isCronSweep = Boolean(opts.useCronCursor) && !opts.productId && !opts.sellerId;
+
+  const baseWhere: string[] = ["r.status = 'ACTIVE'"];
+  const baseBinds: any[] = [];
+  if (opts.productId) {
+    baseWhere.push('r.product_id = ?');
+    baseBinds.push(cleanText(opts.productId, 100));
+  }
+  if (opts.sellerId) {
+    baseWhere.push('r.seller_id = ?');
+    baseBinds.push(cleanText(opts.sellerId, 100));
+  }
+
+  let rules: any[] = [];
+  let prevCursorId = '';
+  let wrappedToFullTable = false;
+
+  if (isCronSweep) {
+    prevCursorId = await loadWatchCronCursor(db);
+    const firstWhere = [...baseWhere];
+    const firstBinds = [...baseBinds];
+    if (prevCursorId) {
+      firstWhere.push('r.id > ?');
+      firstBinds.push(prevCursorId);
+    }
+    const firstRes = await db
+      .prepare(buildWatchRulesSelectSql(firstWhere, 'r.id ASC'))
+      .bind(...firstBinds, limit)
+      .all<any>();
+    const firstBatch = firstRes?.results || [];
+    rules = [...firstBatch];
+
+    if (prevCursorId && firstBatch.length < limit) {
+      const remaining = limit - firstBatch.length;
+      const wrapWhere = [...baseWhere, 'r.id <= ?'];
+      const wrapRes = await db
+        .prepare(buildWatchRulesSelectSql(wrapWhere, 'r.id ASC'))
+        .bind(...baseBinds, prevCursorId, remaining)
+        .all<any>();
+      const wrapBatch = wrapRes?.results || [];
+      rules.push(...wrapBatch);
+      if (wrapBatch.length < remaining) {
+        wrappedToFullTable = true;
+      }
+    } else if (!prevCursorId && firstBatch.length < limit) {
+      wrappedToFullTable = true;
+    }
+  } else {
+    const rulesRes = await db
+      .prepare(buildWatchRulesSelectSql(baseWhere, "COALESCE(r.last_notified_at, '1970-01-01') ASC, r.updated_at ASC, r.id ASC"))
+      .bind(...baseBinds, limit)
+      .all<any>();
+    rules = rulesRes?.results || [];
+  }
+
   const riskMap = await loadShopRiskTierMap(
     db,
     rules.map((r) => String(r.seller_id))
@@ -599,15 +687,23 @@ export async function evaluateDigitalWatchRules(
   let evaluated = 0;
   let notified = 0;
   let resetCount = 0;
+  let failedNotifications = 0;
+  let firstErrorMsg: string | undefined;
+  let stoppedEarly = false;
+  let lastCleanRuleId = prevCursorId;
+  let sawFailure = false;
   const nowIso = new Date().toISOString();
 
   for (const r of rules) {
-    evaluated += 1;
-
-    if (evaluated > 1 && evaluated % 10 === 1) {
+    if (evaluated > 0 && evaluated % 10 === 0) {
       const midGate = await requireDigitalFeatureEnabled(db, 'digital_watch');
-      if (!midGate.enabled) break;
+      if (!midGate.enabled) {
+        stoppedEarly = true;
+        break;
+      }
     }
+
+    evaluated += 1;
 
     const riskTier = riskMap.get(String(r.seller_id)) || 'SAFE';
     const isShopActive =
@@ -647,85 +743,157 @@ export async function evaluateDigitalWatchRules(
           .run();
         resetCount += 1;
       }
+      if (!sawFailure) lastCleanRuleId = String(r.id);
       continue;
     }
 
-    if (prevMet) continue;
+    if (prevMet) {
+      if (!sawFailure) lastCleanRuleId = String(r.id);
+      continue;
+    }
 
     // Re-check flag right before atomic edge transition
     const preSendGate = await requireDigitalFeatureEnabled(db, 'digital_watch');
-    if (!preSendGate.enabled) break;
+    if (!preSendGate.enabled) {
+      stoppedEarly = true;
+      break;
+    }
 
     const nextEpoch = prevEpoch + 1;
-    const claimRes: any = await db
-      .prepare(
-        `UPDATE digital_watch_rules
-         SET last_condition_met = 1,
-             last_matched_epoch = ?,
-             last_notified_at = ?,
-             updated_at = ?
-         WHERE id = ? AND status = 'ACTIVE' AND last_condition_met = 0 AND last_matched_epoch = ?`
-      )
-      .bind(nextEpoch, nowIso, nowIso, r.id, prevEpoch)
-      .run();
+    const notifyInApp = Number(r.notify_in_app ?? 1) === 1;
 
-    if (Number(claimRes?.meta?.changes || 0) !== 1) {
+    if (!notifyInApp) {
+      const claimRes: any = await db
+        .prepare(
+          `UPDATE digital_watch_rules
+           SET last_condition_met = 1,
+               last_matched_epoch = ?,
+               last_notified_at = ?,
+               updated_at = ?
+           WHERE id = ? AND status = 'ACTIVE' AND last_condition_met = 0 AND last_matched_epoch = ?`
+        )
+        .bind(nextEpoch, nowIso, nowIso, r.id, prevEpoch)
+        .run();
+      if (Number(claimRes?.meta?.changes || 0) === 1 && !sawFailure) {
+        lastCleanRuleId = String(r.id);
+      } else if (!sawFailure) {
+        lastCleanRuleId = String(r.id);
+      }
       continue;
     }
 
-    if (Number(r.notify_in_app ?? 1) === 1) {
-      const prodTitle = cleanText(r.product_title || 'Sản phẩm hàng số', 120);
-      const shopName = cleanText(r.seller_name || 'Shop', 80);
-      const titleVi =
-        condType === 'RESTOCK'
-          ? `Có hàng trở lại: ${prodTitle}`
-          : condType === 'PRICE_DROP'
-            ? `Đạt ngưỡng giá săn: ${prodTitle}`
-            : `Khớp giá & tồn kho: ${prodTitle}`;
-      const titleEn =
-        condType === 'RESTOCK'
-          ? `Back in stock: ${prodTitle}`
-          : condType === 'PRICE_DROP'
-            ? `Target price reached: ${prodTitle}`
-            : `Price & stock match: ${prodTitle}`;
-      const bodyVi = `${shopName} hiện còn ${realStock} mã với giá niêm yết ${currentPrice.toLocaleString('vi-VN')} Core (ảnh chụp lúc khớp; giá cuối sẽ được xác nhận lại tại bước thanh toán).`;
-      const bodyEn = `${shopName} now has ${realStock} code(s) listed at ${currentPrice.toLocaleString('en-US')} Core (snapshot at match time; final price is re-verified at checkout).`;
+    const prodTitle = cleanText(r.product_title || 'Sản phẩm hàng số', 120);
+    const shopName = cleanText(r.seller_name || 'Shop', 80);
+    const titleVi =
+      condType === 'RESTOCK'
+        ? `Có hàng trở lại: ${prodTitle}`
+        : condType === 'PRICE_DROP'
+          ? `Đạt ngưỡng giá săn: ${prodTitle}`
+          : `Khớp giá & tồn kho: ${prodTitle}`;
+    const titleEn =
+      condType === 'RESTOCK'
+        ? `Back in stock: ${prodTitle}`
+        : condType === 'PRICE_DROP'
+          ? `Target price reached: ${prodTitle}`
+          : `Price & stock match: ${prodTitle}`;
+    const bodyVi = `${shopName} hiện còn ${realStock} mã với giá niêm yết ${currentPrice.toLocaleString('vi-VN')} Core (ảnh chụp lúc khớp; giá cuối sẽ được xác nhận lại tại bước thanh toán).`;
+    const bodyEn = `${shopName} now has ${realStock} code(s) listed at ${currentPrice.toLocaleString('en-US')} Core (snapshot at match time; final price is re-verified at checkout).`;
 
-      const insRes: any = await db
-        .prepare(
-          `INSERT OR IGNORE INTO digital_watch_notifications (
-             id, rule_id, user_id, seller_id, product_id, variant_key, match_epoch, channel,
-             snapshot_price_core, snapshot_stock, title_vi, title_en, body_vi, body_en, created_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, 'IN_APP', ?, ?, ?, ?, ?, ?, ?)`
-        )
-        .bind(
-          genId('dwn'),
-          r.id,
-          r.user_id,
-          r.seller_id,
-          r.product_id,
-          r.variant_key,
-          nextEpoch,
-          currentPrice,
-          realStock,
-          titleVi,
-          titleEn,
-          bodyVi,
-          bodyEn,
-          nowIso
-        )
-        .run();
-
-      if (Number(insRes?.meta?.changes || 0) === 1) {
-        notified += 1;
+    // Atomic CAS state transition + IN_APP notification INSERT in ONE db.batch() (Muse M5):
+    // - If another concurrent evaluator won the CAS, `last_condition_met = NULL` trips NOT NULL and aborts the batch safely.
+    // - If notification INSERT fails, D1/SQLite rolls back `last_condition_met = 0` & `last_matched_epoch = prevEpoch` so retry succeeds once.
+    try {
+      await db.batch([
+        db
+          .prepare(
+            `UPDATE digital_watch_rules
+             SET last_condition_met = CASE
+                   WHEN status = 'ACTIVE' AND last_condition_met = 0 AND last_matched_epoch = ?
+                   THEN 1
+                   ELSE NULL
+                 END,
+                 last_matched_epoch = ?,
+                 last_notified_at = ?,
+                 updated_at = ?
+             WHERE id = ?`
+          )
+          .bind(prevEpoch, nextEpoch, nowIso, nowIso, r.id),
+        db
+          .prepare(
+            `INSERT INTO digital_watch_notifications (
+               id, rule_id, user_id, seller_id, product_id, variant_key, match_epoch, channel,
+               snapshot_price_core, snapshot_stock, title_vi, title_en, body_vi, body_en, created_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, 'IN_APP', ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .bind(
+            genId('dwn'),
+            r.id,
+            r.user_id,
+            r.seller_id,
+            r.product_id,
+            r.variant_key,
+            nextEpoch,
+            currentPrice,
+            realStock,
+            titleVi,
+            titleEn,
+            bodyVi,
+            bodyEn,
+            nowIso
+          ),
+      ]);
+      notified += 1;
+      if (!sawFailure) lastCleanRuleId = String(r.id);
+    } catch (batchErr: any) {
+      // Distinguish benign concurrent CAS contention (another evaluator already transitioned this epoch) vs real INSERT failure
+      const curRule = await db
+        .prepare('SELECT status, last_condition_met, last_matched_epoch FROM digital_watch_rules WHERE id = ? LIMIT 1')
+        .bind(r.id)
+        .first<{ status?: string; last_condition_met?: number; last_matched_epoch?: number }>()
+        .catch(() => null);
+      const alreadyHandled =
+        !curRule ||
+        curRule.status !== 'ACTIVE' ||
+        Number(curRule.last_condition_met || 0) === 1 ||
+        Number(curRule.last_matched_epoch || 0) >= nextEpoch;
+      if (alreadyHandled) {
+        if (!sawFailure) lastCleanRuleId = String(r.id);
+        continue;
       }
+      sawFailure = true;
+      failedNotifications += 1;
+      const errMsg = String(batchErr?.message || 'Atomic watch notification insert failed');
+      if (!firstErrorMsg) firstErrorMsg = errMsg;
+      console.error('[DigitalWatch] Atomic notify batch failed (rolled back for retry):', r.id, errMsg);
+    }
+  }
+
+  let cursorAfter: string | null = null;
+  if (isCronSweep) {
+    if (sawFailure) {
+      // Keep cursor pinned at the last clean rule BEFORE the failed notification so the next sweep retries it promptly
+      cursorAfter = lastCleanRuleId;
+      await saveWatchCronCursor(db, cursorAfter, nowIso);
+    } else if (stoppedEarly) {
+      cursorAfter = lastCleanRuleId;
+      await saveWatchCronCursor(db, cursorAfter, nowIso);
+    } else if (rules.length === 0 || wrappedToFullTable) {
+      cursorAfter = '';
+      await saveWatchCronCursor(db, '', nowIso);
+    } else {
+      cursorAfter = String(rules[rules.length - 1].id);
+      await saveWatchCronCursor(db, cursorAfter, nowIso);
     }
   }
 
   return {
-    ok: true,
+    ok: failedNotifications === 0,
     evaluated,
     notified,
     reset_count: resetCount,
+    failed_notifications: failedNotifications,
+    applied_limit: limit,
+    ...(isCronSweep ? { cursor_after: cursorAfter } : {}),
+    ...(firstErrorMsg ? { error: firstErrorMsg } : {}),
   };
 }

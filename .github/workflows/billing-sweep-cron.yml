@@ -35,34 +35,62 @@ jobs:
             let data = null;
             try { data = JSON.parse(raw); } catch {}
 
-            if (!data || typeof data !== "object") {
+            if (!data || typeof data !== "object" || Array.isArray(data)) {
               console.error(`::error::Billing sweep returned non-JSON response (HTTP ${httpCode}): ${redact(raw).slice(0, 300)}`);
               process.exit(1);
             }
 
-            const phases = {
-              billing_sweep: data.billing_sweep?.ok !== false,
-              pay_core_reaper: data.pay_core_reaper?.ok !== false,
-              peer_market_sweep: data.peer_market_sweep?.ok !== false,
-              sponsored_sweep: data.sponsored_sweep?.ok !== false,
-            };
-            const failedPhases = Object.entries(phases).filter(([, ok]) => !ok).map(([k]) => k);
+            const REQUIRED_PHASES = [
+              "billing_sweep",
+              "pay_core_reaper",
+              "peer_market_sweep",
+              "sponsored_sweep",
+              "digital_watch_sweep",
+            ];
+            const phaseStatuses = {};
+            const missingPhases = [];
+            const failedPhases = [];
+            for (const key of REQUIRED_PHASES) {
+              const p = data[key];
+              if (!p || typeof p !== "object" || Array.isArray(p) || typeof p.ok !== "boolean") {
+                missingPhases.push(key);
+                phaseStatuses[key] = "missing";
+              } else if (p.ok === false) {
+                failedPhases.push(key);
+                phaseStatuses[key] = "failed";
+              } else if (p.skipped === true) {
+                phaseStatuses[key] = "skipped";
+              } else {
+                phaseStatuses[key] = "ok";
+              }
+            }
+            const serverFailedPhases = Array.isArray(data.failed_phases)
+              ? data.failed_phases.map((x) => String(x)).filter(Boolean)
+              : [];
+            const effectiveFailed = Array.from(new Set([...failedPhases, ...serverFailedPhases]));
+
             const summary = {
               http_code: httpCode,
-              success: Boolean(data.success),
-              failed_phases: failedPhases,
-              pay_core_reaper: data.pay_core_reaper ? {
+              success: data.success === true,
+              phase_statuses: phaseStatuses,
+              missing_phases: missingPhases,
+              failed_phases: effectiveFailed,
+              server_failed_phases: serverFailedPhases,
+              pay_core_reaper: data.pay_core_reaper && typeof data.pay_core_reaper === "object" ? {
                 ok: data.pay_core_reaper.ok,
-                total_reaped: data.pay_core_reaper.total_reaped,
-                needs_reconciliation: data.pay_core_reaper.needs_reconciliation,
+                skipped: Boolean(data.pay_core_reaper.skipped),
+                total_reaped: data.pay_core_reaper.total_reaped ?? 0,
+                needs_reconciliation: data.pay_core_reaper.needs_reconciliation ?? 0,
               } : null,
-              peer_market_sweep: data.peer_market_sweep ? {
+              peer_market_sweep: data.peer_market_sweep && typeof data.peer_market_sweep === "object" ? {
                 ok: data.peer_market_sweep.ok,
-                expired_offers: data.peer_market_sweep.expired_offers,
-                expired_trades: data.peer_market_sweep.expired_trades,
+                skipped: Boolean(data.peer_market_sweep.skipped),
+                expired_offers: data.peer_market_sweep.expired_offers ?? 0,
+                expired_trades: data.peer_market_sweep.expired_trades ?? 0,
               } : null,
-              sponsored_sweep: data.sponsored_sweep ? {
+              sponsored_sweep: data.sponsored_sweep && typeof data.sponsored_sweep === "object" ? {
                 ok: data.sponsored_sweep.ok,
+                skipped: Boolean(data.sponsored_sweep.skipped),
                 winners: data.sponsored_sweep.settlement?.winners ?? 0,
                 refunded_outbid: data.sponsored_sweep.settlement?.refunded_outbid ?? 0,
                 refunded_expired_past: data.sponsored_sweep.settlement?.refunded_expired_past ?? 0,
@@ -70,12 +98,20 @@ jobs:
                 paused_oos: data.sponsored_sweep.sync?.paused_oos ?? 0,
                 auto_renewed: data.sponsored_sweep.sync?.auto_renewed ?? 0,
               } : null,
+              digital_watch_sweep: data.digital_watch_sweep && typeof data.digital_watch_sweep === "object" ? {
+                ok: data.digital_watch_sweep.ok,
+                skipped: Boolean(data.digital_watch_sweep.skipped),
+                reason: data.digital_watch_sweep.reason || null,
+                evaluated: data.digital_watch_sweep.evaluated ?? 0,
+                notified: data.digital_watch_sweep.notified ?? 0,
+                reset_count: data.digital_watch_sweep.reset_count ?? 0,
+              } : null,
               timestamp: data.timestamp || new Date().toISOString(),
             };
             console.log("BILLING_SWEEP_SUMMARY=" + redact(JSON.stringify(summary)));
 
-            if (httpCode !== 200 || data.success !== true || failedPhases.length > 0) {
-              console.error(`::error::Billing sweep failed (HTTP ${httpCode}, failed_phases=${failedPhases.join(",") || "none"}): ${redact(data.error || JSON.stringify(data.failed_phases || []))}`);
+            if (httpCode !== 200 || data.success !== true || missingPhases.length > 0 || effectiveFailed.length > 0) {
+              console.error(`::error::Billing sweep failed (HTTP ${httpCode}, missing_phases=${missingPhases.join(",") || "none"}, failed_phases=${effectiveFailed.join(",") || "none"}): ${redact(data.error || JSON.stringify(serverFailedPhases))}`);
               process.exit(1);
             }
           ' "$HTTP_CODE" "$RESP_FILE"

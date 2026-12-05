@@ -1097,18 +1097,36 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Atomic Bundle Quote CAS + live pick_bundle feature flag barrier + campaign quota increment inside ONE db.batch()!
+    // Atomic Bundle Quote CAS + live pick_bundle feature flag + per-buyer limit + campaign version/window + total_quota inside ONE db.batch() (Muse M3)!
     if (validatedBundle?.quoteId && validatedBundle?.campaignId) {
+      const expectedVersion = Number(validatedBundle.campaignVersion || 1);
       batchStatements.push(
         env.DB.prepare(`
           UPDATE digital_bundle_quotes
           SET status = CASE
                 WHEN status = 'OPEN'
+                 AND buyer_member_id = ?
+                 AND campaign_id = ?
                  AND expires_at > ?
                  AND EXISTS (
                    SELECT 1 FROM system_settings
                    WHERE key = 'digital_feature.pick_bundle'
                      AND json_extract(value, '$.enabled') = 1
+                 )
+                 AND EXISTS (
+                   SELECT 1 FROM digital_bundle_campaigns c
+                   WHERE c.id = digital_bundle_quotes.campaign_id
+                     AND c.status = 'ACTIVE'
+                     AND c.version = digital_bundle_quotes.campaign_version
+                     AND (c.starts_at IS NULL OR c.starts_at <= ?)
+                     AND (c.ends_at IS NULL OR c.ends_at >= ?)
+                     AND (c.total_quota IS NULL OR c.used_count < c.total_quota)
+                     AND (
+                       SELECT COUNT(1) FROM digital_bundle_quotes q2
+                       WHERE q2.campaign_id = c.id
+                         AND q2.buyer_member_id = digital_bundle_quotes.buyer_member_id
+                         AND q2.status = 'CONVERTED'
+                     ) < COALESCE(c.max_uses_per_buyer, 5)
                  )
                 THEN 'CONVERTED'
                 ELSE NULL
@@ -1116,17 +1134,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               parent_order_id = ?,
               updated_at = ?
           WHERE id = ?
-        `).bind(nowIso, parentOrderId, nowIso, validatedBundle.quoteId),
+        `).bind(String(buyer.id), validatedBundle.campaignId, nowIso, nowIso, nowIso, parentOrderId, nowIso, validatedBundle.quoteId),
         env.DB.prepare(`
           UPDATE digital_bundle_campaigns
           SET used_count = CASE
-                WHEN status = 'ACTIVE' AND (total_quota IS NULL OR used_count < total_quota)
+                WHEN status = 'ACTIVE'
+                 AND version = ?
+                 AND (starts_at IS NULL OR starts_at <= ?)
+                 AND (ends_at IS NULL OR ends_at >= ?)
+                 AND (total_quota IS NULL OR used_count < total_quota)
                 THEN used_count + 1
                 ELSE NULL
               END,
               updated_at = ?
           WHERE id = ?
-        `).bind(nowIso, validatedBundle.campaignId)
+        `).bind(expectedVersion, nowIso, nowIso, nowIso, validatedBundle.campaignId)
       );
     }
 
@@ -1156,15 +1178,60 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           .first<{ en?: number | boolean }>()
           .catch(() => null);
         const flagStillOn = flagRow?.en === 1 || flagRow?.en === true;
+        if (!flagStillOn) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'FEATURE_DISABLED',
+              error: 'Tính năng Combo tự chọn vừa bị Quản trị viên tạm tắt. Toàn bộ giữ mã đã được giải phóng.',
+              error_en: 'Pick-your-own bundle was just turned off by an administrator. All reserved codes have been released.',
+            }),
+            { status: 403, headers: CORS_HEADERS }
+          );
+        }
+
+        // Distinguish per-buyer limit exhaustion vs stale campaign version vs quote/global quota conflict
+        const [campState, buyerUsed] = await Promise.all([
+          env.DB.prepare('SELECT status, version, max_uses_per_buyer, total_quota, used_count, starts_at, ends_at FROM digital_bundle_campaigns WHERE id = ? LIMIT 1')
+            .bind(validatedBundle.campaignId)
+            .first<any>()
+            .catch(() => null),
+          env.DB.prepare("SELECT COUNT(1) AS cnt FROM digital_bundle_quotes WHERE campaign_id = ? AND buyer_member_id = ? AND status = 'CONVERTED'")
+            .bind(validatedBundle.campaignId, String(buyer.id))
+            .first<{ cnt?: number }>()
+            .catch(() => null),
+        ]);
+        const maxPerBuyer = Math.max(1, Number(campState?.max_uses_per_buyer || validatedBundle.maxUsesPerBuyer || 5));
+        if (Number(buyerUsed?.cnt || 0) >= maxPerBuyer) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'BUNDLE_BUYER_LIMIT_REACHED',
+              error: `Bạn đã đạt giới hạn tối đa ${maxPerBuyer} lượt mua cho combo này. Toàn bộ giữ mã đã được giải phóng.`,
+              error_en: `You have reached the maximum limit of ${maxPerBuyer} purchase(s) for this bundle. All reserved codes have been released.`,
+            }),
+            { status: 409, headers: CORS_HEADERS }
+          );
+        }
+        if (campState && Number(campState.version || 1) !== Number(validatedBundle.campaignVersion || 1)) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'BUNDLE_QUOTE_STALE',
+              error: 'Chương trình combo vừa được người bán cập nhật. Toàn bộ giữ mã đã được giải phóng, vui lòng lấy báo giá mới.',
+              error_en: 'This bundle campaign was just updated by the seller. Reserved codes were released; please request a fresh quote.',
+            }),
+            { status: 409, headers: CORS_HEADERS }
+          );
+        }
         return new Response(
           JSON.stringify({
             success: false,
-            code: flagStillOn ? 'BUNDLE_QUOTE_CONFLICT' : 'FEATURE_DISABLED',
-            error: flagStillOn
-              ? 'Báo giá combo vừa hết hạn, đã được sử dụng hoặc hết lượt ưu đãi. Toàn bộ giữ mã đã được giải phóng.'
-              : 'Tính năng Combo tự chọn vừa bị Quản trị viên tạm tắt. Toàn bộ giữ mã đã được giải phóng.',
+            code: 'BUNDLE_QUOTE_CONFLICT',
+            error: 'Báo giá combo vừa hết hạn, đã được sử dụng hoặc hết lượt ưu đãi. Toàn bộ giữ mã đã được giải phóng.',
+            error_en: 'This bundle quote expired, was already used, or ran out of quota. All reserved codes have been released.',
           }),
-          { status: flagStillOn ? 409 : 403, headers: CORS_HEADERS }
+          { status: 409, headers: CORS_HEADERS }
         );
       }
       throw batchErr;

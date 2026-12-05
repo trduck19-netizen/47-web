@@ -13,6 +13,8 @@
  * Flags:
  *   --check-dirty-only : Only inspects git status & prints DIRTY_PRE/DIRTY_POST markers without deploying.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 function getGitDirtyLines() {
@@ -30,8 +32,18 @@ function getGitDirtyLines() {
   return { ok: true, count: lines.length, lines };
 }
 
+const logChunks = [];
+function writeOut(str) {
+  logChunks.push(str);
+  process.stdout.write(str);
+}
+function writeErr(str) {
+  logChunks.push(str);
+  process.stderr.write(str);
+}
+
 function runShellStep(label, commandLine) {
-  process.stdout.write(`\n=== [deploy:all] ${label} ===\n`);
+  writeOut(`\n=== [deploy:all] ${label} ===\n`);
   const isWin = process.platform === 'win32';
   const res = spawnSync(
     isWin ? 'cmd.exe' : 'sh',
@@ -48,8 +60,8 @@ function runShellStep(label, commandLine) {
   );
   const out = String(res.stdout || '');
   const err = String(res.stderr || '');
-  if (out) process.stdout.write(out);
-  if (err) process.stderr.write(err);
+  if (out) writeOut(out);
+  if (err) writeErr(err);
   return {
     status: typeof res.status === 'number' ? res.status : 1,
     combined: `${out}\n${err}`,
@@ -75,19 +87,35 @@ function parseWranglerUploadedCount(text) {
   return null;
 }
 
+function parseLogFileArg(argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--log-file' && argv[i + 1]) return argv[i + 1];
+    if (a.startsWith('--log-file=')) return a.slice('--log-file='.length);
+  }
+  return process.env.DEPLOY_LOG_PATH || null;
+}
+
 function main() {
-  const args = new Set(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const args = new Set(argv);
   const checkDirtyOnly = args.has('--check-dirty-only');
+  const logFileArg = parseLogFileArg(argv);
 
   const preDirty = getGitDirtyLines();
   const dirtyPreCount = preDirty.count;
-  process.stdout.write(`DIRTY_PRE=${dirtyPreCount}\n`);
+  writeOut(`DIRTY_PRE=${dirtyPreCount}\n`);
 
   if (checkDirtyOnly) {
     const postDirty = getGitDirtyLines();
-    process.stdout.write(`DIRTY_WARNINGS=0\n`);
-    process.stdout.write(`DIRTY_POST=${postDirty.count}\n`);
-    process.stdout.write(`DEPLOY_ALL_EXIT=0\n`);
+    writeOut(`DIRTY_WARNINGS=0\n`);
+    writeOut(`DIRTY_POST=${postDirty.count}\n`);
+    writeOut(`DEPLOY_ALL_EXIT=0\n`);
+    if (logFileArg) {
+      const target = path.resolve(logFileArg);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, logChunks.join(''), 'utf8');
+    }
     process.exit(0);
   }
 
@@ -134,19 +162,25 @@ function main() {
 
       if (res.status !== 0) {
         exitCode = res.status;
-        process.stderr.write(`\n[deploy:all] Halted at step "${step.label}" with exit code ${exitCode}.\n`);
+        writeErr(`\n[deploy:all] Halted at step "${step.label}" with exit code ${exitCode}.\n`);
         break;
       }
     }
   } finally {
     const postDirty = getGitDirtyLines();
-    process.stdout.write(`\n=== DEPLOY_ALL_MACHINE_SUMMARY ===\n`);
-    process.stdout.write(`DIRTY_PRE=${dirtyPreCount}\n`);
-    process.stdout.write(`DIRTY_WARNINGS=${totalDirtyWarnings}\n`);
-    process.stdout.write(`DEPLOY_SHOP_UPLOADED=${shopUploaded}\n`);
-    process.stdout.write(`DEPLOY_ADMIN_UPLOADED=${adminUploaded}\n`);
-    process.stdout.write(`DIRTY_POST=${postDirty.count}\n`);
-    process.stdout.write(`DEPLOY_ALL_EXIT=${exitCode}\n`);
+    writeOut(`\n=== DEPLOY_ALL_MACHINE_SUMMARY ===\n`);
+    writeOut(`DIRTY_PRE=${dirtyPreCount}\n`);
+    writeOut(`DIRTY_WARNINGS=${totalDirtyWarnings}\n`);
+    writeOut(`DEPLOY_SHOP_UPLOADED=${shopUploaded}\n`);
+    writeOut(`DEPLOY_ADMIN_UPLOADED=${adminUploaded}\n`);
+    writeOut(`DIRTY_POST=${postDirty.count}\n`);
+    writeOut(`DEPLOY_ALL_EXIT=${exitCode}\n`);
+    // Always write UTF-8 AFTER postDirty measurement so writing into docs/ never dirties git during deploy!
+    if (logFileArg) {
+      const target = path.resolve(logFileArg);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, logChunks.join(''), 'utf8');
+    }
   }
 
   process.exit(exitCode);

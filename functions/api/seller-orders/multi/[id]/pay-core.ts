@@ -8,6 +8,7 @@ import {
   validatePlatformVoucher,
   claimPlatformVoucherSlot,
   recordPlatformVoucherSubsidy,
+  releasePlatformVoucherAtomic,
 } from '../../../../services/voucher_helper';
 import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from '../../../../services/sponsored_slots_service';
 
@@ -140,35 +141,6 @@ function parseJsonStringArray(raw: unknown): string[] {
     return Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : [];
   } catch {
     return [];
-  }
-}
-
-async function releaseVoucherByMeta(
-  db: D1Database,
-  parentOrderId: string,
-  voucherCode?: string | null,
-  voucherId?: string | null
-): Promise<{ ok: boolean; released: boolean; error?: string }> {
-  const cleanCode = String(voucherCode || '').trim().toUpperCase();
-  if (!cleanCode) return { ok: true, released: false };
-  try {
-    const delRes: any = await db
-      .prepare('DELETE FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?')
-      .bind(parentOrderId, cleanCode)
-      .run();
-    const deleted = Number(delRes?.meta?.changes || 0);
-    if (deleted > 0 && voucherId) {
-      await db
-        .prepare('UPDATE vouchers SET usage_count = MAX(0, usage_count - ?) WHERE id = ?')
-        .bind(deleted, voucherId)
-        .run();
-    }
-    return { ok: true, released: deleted > 0 };
-  } catch (err: any) {
-    if (/no such table/i.test(String(err?.message || ''))) {
-      return { ok: true, released: false };
-    }
-    return { ok: false, released: false, error: String(err?.message || 'Voucher release failed') };
   }
 }
 
@@ -326,51 +298,35 @@ async function compensateDebitedAttempt(params: {
 
     await db.batch(compStmts);
 
-    // 3. Nhả mã voucher bền vững: nếu lỗi tạm thời, giữ status = COMPENSATING để Reaper nhả lại mà không hoàn tiền lần 2
-    let voucherReleasedIso: string | null = attempt.voucher_released_at || null;
-    if (attempt.voucher_code && !voucherReleasedIso) {
-      const vr = await releaseVoucherByMeta(db, parentOrderId, attempt.voucher_code, attempt.voucher_id);
-      if (!vr.ok) {
-        await db
-          .prepare(`
-            UPDATE seller_core_payment_attempts
-            SET last_error = ?, lease_expires_at = ?, updated_at = ?
-            WHERE id = ? AND status = 'COMPENSATING' AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
-          `)
-          .bind(`VOUCHER_RELEASE_RETRY: ${String(vr.error || 'failed').slice(0, 260)}`, nowIso, nowIso, attemptId, ownerToken, ownerToken)
-          .run()
-          .catch(() => {});
-        return { ok: false, error: vr.error || 'Voucher release failed; queued for reaper retry.' };
-      }
-      voucherReleasedIso = nowIso;
+    // 3+4. Nhả mã voucher + chốt COMPENSATED + khôi phục đơn cha nguyên tử trong 1 db.batch() duy nhất (Muse M1).
+    // Nếu lỗi tạm thời: giữ nguyên status = COMPENSATING + compensated_at (không hoàn tiền lần 2) để Reaper thử lại!
+    const vr = await releasePlatformVoucherAtomic(db, {
+      parentOrderId,
+      voucherCode: attempt.voucher_code,
+      voucherId: attempt.voucher_id,
+      alreadyReleasedAt: attempt.voucher_released_at || null,
+      attemptId,
+      ownerToken,
+      allowedStatuses: ['COMPENSATING'],
+      finalizeCompensated: true,
+      lastError: reason.slice(0, 500),
+      nowIso,
+    });
+    if (vr.lostLease) {
+      return { ok: false, lostLease: true, error: vr.error || 'Lease lost or attempt already finalized.' };
     }
-
-    // 4. Khôi phục đơn cha về PENDING_PAYMENT và chốt COMPENSATED nguyên tử dưới cùng rào ownership
-    await db.batch([
-      db
+    if (!vr.ok) {
+      await db
         .prepare(`
           UPDATE seller_core_payment_attempts
-          SET status = CASE WHEN status = 'COMPENSATING' AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?) THEN 'COMPENSATED' ELSE NULL END,
-              compensated_at = COALESCE(compensated_at, ?),
-              voucher_released_at = COALESCE(voucher_released_at, ?),
-              last_error = ?,
-              updated_at = ?
-          WHERE id = ?
+          SET last_error = ?, lease_expires_at = ?, updated_at = ?
+          WHERE id = ? AND status = 'COMPENSATING' AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
         `)
-        .bind(ownerToken, ownerToken, nowIso, voucherReleasedIso, reason.slice(0, 500), nowIso, attemptId),
-      db
-        .prepare(`
-          UPDATE seller_parent_orders
-          SET status = 'PENDING_PAYMENT', updated_at = ?
-          WHERE id = ? AND status = 'PAYING_CORE'
-            AND EXISTS (
-              SELECT 1 FROM seller_core_payment_attempts
-              WHERE id = ? AND status = 'COMPENSATED'
-                AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
-            )
-        `)
-        .bind(nowIso, parentOrderId, attemptId, ownerToken, ownerToken),
-    ]);
+        .bind(`VOUCHER_RELEASE_RETRY: ${String(vr.error || 'failed').slice(0, 260)}`, nowIso, nowIso, attemptId, ownerToken, ownerToken)
+        .run()
+        .catch(() => {});
+      return { ok: false, error: vr.error || 'Voucher release failed; queued for reaper retry.' };
+    }
     return { ok: true };
   } catch (compErr: any) {
     const compMsg = String(compErr?.message || 'Compensation failed').slice(0, 500);
@@ -984,27 +940,44 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const allChildren = await loadAllChildOrders();
 
         if (recoveredAttempt.status === 'LOCKED') {
-          // Dừng ngay sau lock (chưa trừ ví) -> nhả voucher bền vững + đóng attempt về COMPENSATED và mở lại đơn dưới cùng lease_owner_token
-          let vRelIso: string | null = recoveredAttempt.voucher_released_at || null;
-          if (recoveredAttempt.voucher_code && !vRelIso) {
-            const vr = await releaseVoucherByMeta(env.DB, parentOrder.id, recoveredAttempt.voucher_code, recoveredAttempt.voucher_id);
-            if (vr.ok) vRelIso = checkNowIso;
+          // Dừng ngay sau lock (chưa trừ ví) -> nhả voucher + đóng attempt COMPENSATED + mở lại đơn NGUYÊN TỬ trong 1 db.batch()
+          const vr = await releasePlatformVoucherAtomic(env.DB, {
+            parentOrderId: parentOrder.id,
+            voucherCode: recoveredAttempt.voucher_code,
+            voucherId: recoveredAttempt.voucher_id,
+            alreadyReleasedAt: recoveredAttempt.voucher_released_at || null,
+            attemptId: recoveredAttempt.id,
+            ownerToken: takeoverOwnerToken,
+            allowedStatuses: ['LOCKED'],
+            finalizeCompensated: true,
+            lastError: 'STALE_LOCK_RECOVERED',
+            nowIso: checkNowIso,
+          });
+          if (vr.lostLease) {
+            return new Response(
+              JSON.stringify({ success: false, code: 'ORDER_PAYMENT_IN_PROGRESS', error: 'Đơn hàng đang được phục hồi bởi một yêu cầu khác.' }),
+              { status: 409, headers: CORS_HEADERS }
+            );
           }
-          await env.DB.batch([
-            env.DB.prepare(
+          if (!vr.ok) {
+            // Giữ LOCKED với hạn lease mở cho Reaper thử lại — TUYỆT ĐỐI KHÔNG đóng COMPENSATED khi nhả voucher lỗi!
+            await env.DB.prepare(
               `UPDATE seller_core_payment_attempts
-               SET status = CASE WHEN status = 'LOCKED' AND lease_owner_token = ? THEN 'COMPENSATED' ELSE NULL END,
-                   compensated_at = ?, voucher_released_at = COALESCE(voucher_released_at, ?),
-                   last_error = 'STALE_LOCK_RECOVERED', updated_at = ?
-               WHERE id = ?`
-            ).bind(takeoverOwnerToken, checkNowIso, vRelIso, checkNowIso, recoveredAttempt.id),
-            env.DB.prepare(
-              `UPDATE seller_parent_orders
-               SET status = 'PENDING_PAYMENT', updated_at = ?
-               WHERE id = ? AND status = 'PAYING_CORE'
-                 AND EXISTS (SELECT 1 FROM seller_core_payment_attempts WHERE id = ? AND lease_owner_token = ? AND status = 'COMPENSATED')`
-            ).bind(checkNowIso, parentOrder.id, recoveredAttempt.id, takeoverOwnerToken),
-          ]);
+               SET last_error = ?, lease_expires_at = ?, updated_at = ?
+               WHERE id = ? AND status = 'LOCKED' AND lease_owner_token = ?`
+            )
+              .bind(`VOUCHER_RELEASE_RETRY: ${String(vr.error || 'failed').slice(0, 260)}`, checkNowIso, checkNowIso, recoveredAttempt.id, takeoverOwnerToken)
+              .run()
+              .catch(() => {});
+            return new Response(
+              JSON.stringify({
+                success: false,
+                code: 'VOUCHER_RELEASE_PENDING',
+                error: 'Chưa thể giải phóng lượt mã giảm giá từ lần thanh toán cũ. Hệ thống sẽ tự thử lại trong giây lát.',
+              }),
+              { status: 503, headers: CORS_HEADERS }
+            );
+          }
           parentOrder = { ...parentOrder, status: 'PENDING_PAYMENT' };
         } else if (recoveredAttempt.status === 'FULFILLED') {
           // Đã chốt giao mã xong nhưng treo trước khi chốt SETTLED -> hoàn tất Pha 4
@@ -1055,7 +1028,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             true
           );
         } else if (recoveredAttempt.status === 'COMPENSATING') {
-          await compensateDebitedAttempt({
+          const compRes = await compensateDebitedAttempt({
             db: env.DB,
             attempt: recoveredAttempt,
             parentOrderId: parentOrder.id,
@@ -1067,6 +1040,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             ownerToken: takeoverOwnerToken,
             skipClaimTransition: true,
           });
+          if (!compRes.ok) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                code: compRes.lostLease ? 'ORDER_PAYMENT_IN_PROGRESS' : 'COMPENSATION_PENDING',
+                error: compRes.lostLease
+                  ? 'Đơn hàng đang được phục hồi bởi một yêu cầu khác.'
+                  : 'Đơn hàng đang hoàn tất hoàn tiền/giải phóng mã giảm giá từ lần thanh toán trước. Vui lòng thử lại sau giây lát.',
+              }),
+              { status: compRes.lostLease ? 409 : 503, headers: CORS_HEADERS }
+            );
+          }
           parentOrder = { ...parentOrder, status: 'PENDING_PAYMENT' };
         }
       }
@@ -1179,9 +1164,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const voucherCodeVal = claimedPlatformVoucherObj?.voucher?.code || null;
     const voucherIdVal = claimedPlatformVoucherObj?.voucher?.id || null;
 
-    const releaseClaimedVoucher = async () => {
+    const releasePreLockVoucher = async () => {
       if (claimedPlatformVoucherObj?.voucher && !claimedPlatformVoucherObj.alreadyRedeemed) {
-        return await releaseVoucherByMeta(env.DB, parentOrder.id, voucherCodeVal, voucherIdVal);
+        return await releasePlatformVoucherAtomic(env.DB, {
+          parentOrderId: parentOrder.id,
+          voucherCode: voucherCodeVal,
+          voucherId: voucherIdVal,
+          nowIso: new Date().toISOString(),
+        });
       }
       return { ok: true, released: false };
     };
@@ -1222,7 +1212,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (lockChanges !== 1) {
-      await releaseClaimedVoucher();
+      await releasePreLockVoucher();
       return new Response(
         JSON.stringify({ success: false, error: 'Đơn hàng đang được thanh toán hoặc đã thay đổi trạng thái ở yêu cầu song song.' }),
         { status: 409, headers: CORS_HEADERS }
@@ -1290,34 +1280,43 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!debitSucceeded) {
       const failIso = new Date().toISOString();
-      const vr = await releaseClaimedVoucher();
-      const voucherRelIso = vr.ok && voucherCodeVal ? failIso : null;
-      await env.DB.batch([
-        env.DB.prepare(`
+      const baseErr = (debitErrMessage || 'INSUFFICIENT_BALANCE_OR_RACE').slice(0, 500);
+      // Nhả voucher + đóng COMPENSATED + mở lại PENDING_PAYMENT nguyên tử trong 1 db.batch() duy nhất (Muse M1)
+      const vr = await releasePlatformVoucherAtomic(env.DB, {
+        parentOrderId: parentOrder.id,
+        voucherCode: voucherCodeVal,
+        voucherId: voucherIdVal,
+        skipVoucherDecrement: Boolean(claimedPlatformVoucherObj?.alreadyRedeemed),
+        attemptId,
+        ownerToken: attemptOwnerToken,
+        allowedStatuses: ['LOCKED'],
+        finalizeCompensated: true,
+        lastError: baseErr,
+        nowIso: failIso,
+      });
+      if (!vr.ok && !vr.lostLease) {
+        // TUYỆT ĐỐI KHÔNG đóng COMPENSATED khi nhả voucher thất bại: giữ LOCKED + hạn lease hết hạn để Reaper thử lại!
+        await env.DB.prepare(`
           UPDATE seller_core_payment_attempts
-          SET status = CASE WHEN status = 'LOCKED' AND lease_owner_token = ? THEN 'COMPENSATED' ELSE NULL END,
-              compensated_at = ?, voucher_released_at = COALESCE(voucher_released_at, ?),
-              last_error = ?, updated_at = ?
-          WHERE id = ?
-        `).bind(attemptOwnerToken, failIso, voucherRelIso, (debitErrMessage || 'INSUFFICIENT_BALANCE_OR_RACE').slice(0, 500), failIso, attemptId),
-        env.DB.prepare(`
-          UPDATE seller_parent_orders
-          SET status = 'PENDING_PAYMENT', updated_at = ?
-          WHERE id = ? AND status = 'PAYING_CORE'
-            AND EXISTS (SELECT 1 FROM seller_core_payment_attempts WHERE id = ? AND lease_owner_token = ? AND status = 'COMPENSATED')
-        `).bind(failIso, parentOrder.id, attemptId, attemptOwnerToken),
-      ]).catch(() => {});
+          SET last_error = ?, lease_expires_at = ?, updated_at = ?
+          WHERE id = ? AND status = 'LOCKED' AND lease_owner_token = ?
+        `)
+          .bind(`VOUCHER_RELEASE_RETRY: ${String(vr.error || baseErr).slice(0, 260)}`, failIso, failIso, attemptId, attemptOwnerToken)
+          .run()
+          .catch(() => {});
+      }
 
       const isConstraintAbort = /not null|constraint|check/i.test(debitErrMessage) || !debitErrMessage;
       return new Response(
         JSON.stringify({
           success: false,
-          code: isConstraintAbort ? 'INSUFFICIENT_BALANCE_RACE' : 'DEBIT_FAILED',
+          code: !vr.ok && !vr.lostLease ? 'VOUCHER_RELEASE_PENDING' : isConstraintAbort ? 'INSUFFICIENT_BALANCE_RACE' : 'DEBIT_FAILED',
+          voucher_release_pending: !vr.ok && !vr.lostLease,
           error: isConstraintAbort
             ? 'Số dư không đủ hoặc có giao dịch khác thực hiện song song.'
             : `Lỗi trừ số dư ví Core: ${debitErrMessage}`,
         }),
-        { status: isConstraintAbort ? 409 : 500, headers: CORS_HEADERS }
+        { status: !vr.ok && !vr.lostLease ? 500 : isConstraintAbort ? 409 : 500, headers: CORS_HEADERS }
       );
     }
 

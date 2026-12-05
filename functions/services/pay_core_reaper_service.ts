@@ -17,6 +17,7 @@
  */
 
 import { recordLedgerTransaction } from './marketplace_service';
+import { releasePlatformVoucherAtomic } from './voucher_helper';
 
 export const REAPER_LEASE_TTL_MS = 60_000;
 
@@ -138,35 +139,6 @@ async function writeReaperAudit(db: D1Database, targetId: string, details: strin
       .run();
   } catch (err: any) {
     console.error('[PayCoreReaper] Audit log write failed:', targetId, err?.message || err);
-  }
-}
-
-async function releaseVoucherOwned(
-  db: D1Database,
-  parentOrderId: string,
-  voucherCode: string | null | undefined,
-  voucherId: string | null | undefined
-): Promise<{ ok: boolean; released: boolean; error?: string }> {
-  const cleanCode = String(voucherCode || '').trim().toUpperCase();
-  if (!cleanCode) return { ok: true, released: false };
-  try {
-    const delV: any = await db
-      .prepare('DELETE FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?')
-      .bind(parentOrderId, cleanCode)
-      .run();
-    const removed = Number(delV?.meta?.changes || 0);
-    if (removed > 0 && voucherId) {
-      await db
-        .prepare('UPDATE vouchers SET usage_count = MAX(0, usage_count - ?) WHERE id = ?')
-        .bind(removed, String(voucherId))
-        .run();
-    }
-    return { ok: true, released: removed > 0 };
-  } catch (err: any) {
-    if (/no such table/i.test(String(err?.message || ''))) {
-      return { ok: true, released: false };
-    }
-    return { ok: false, released: false, error: String(err?.message || 'Voucher release failed') };
   }
 }
 
@@ -305,41 +277,31 @@ export async function reapOrphanPayCoreAndSoldCodes(
           continue;
         }
 
-        // Branch A: Stale LOCKED (never debited) -> release voucher + reset parent + COMPENSATED atomically
+        // Branch A: Stale LOCKED (never debited) -> release voucher + reset parent + COMPENSATED atomically in ONE db.batch()
         if (candidateStatus === 'LOCKED') {
           try {
-            let voucherReleasedIso: string | null = att.voucher_released_at || null;
-            if (att.voucher_code && !voucherReleasedIso) {
-              const vr = await releaseVoucherOwned(db, parentOrderId, att.voucher_code, att.voucher_id);
-              if (!vr.ok) {
-                throw new Error(vr.error || 'Voucher release failed for stale LOCKED attempt');
-              }
-              voucherReleasedIso = nowIso;
+            const vr = await releasePlatformVoucherAtomic(db, {
+              parentOrderId,
+              voucherCode: att.voucher_code,
+              voucherId: att.voucher_id,
+              alreadyReleasedAt: att.voucher_released_at || null,
+              attemptId,
+              ownerToken,
+              allowedStatuses: ['LOCKED'],
+              finalizeCompensated: true,
+              lastError: 'REAPER_STALE_LOCK_RELEASED',
+              nowIso,
+            });
+            if (vr.lostLease) {
+              continue;
             }
-            // Atomic batch with NOT NULL ownership barrier on seller_core_payment_attempts
-            await db.batch([
-              db
-                .prepare(
-                  `UPDATE seller_core_payment_attempts
-                   SET status = CASE WHEN status = 'LOCKED' AND lease_owner_token = ? THEN 'COMPENSATED' ELSE NULL END,
-                       compensated_at = ?, voucher_released_at = COALESCE(voucher_released_at, ?),
-                       last_error = 'REAPER_STALE_LOCK_RELEASED', updated_at = ?
-                   WHERE id = ?`
-                )
-                .bind(ownerToken, nowIso, voucherReleasedIso, nowIso, attemptId),
-              db
-                .prepare(
-                  `UPDATE seller_parent_orders
-                   SET status = 'PENDING_PAYMENT', updated_at = ?
-                   WHERE id = ? AND status = 'PAYING_CORE'
-                     AND EXISTS (SELECT 1 FROM seller_core_payment_attempts WHERE id = ? AND lease_owner_token = ? AND status = 'COMPENSATED')`
-                )
-                .bind(nowIso, parentOrderId, attemptId, ownerToken),
-            ]);
+            if (!vr.ok) {
+              throw new Error(vr.error || 'Atomic voucher release failed for stale LOCKED attempt');
+            }
             recoveredLocked += 1;
             await writeReaperAudit(db, parentOrderId, `Released stale LOCKED pay-core attempt ${attemptId} (owner=${ownerToken})`);
           } catch (lockErr: any) {
-            // Leave lease expired on transient failure unless still owned -> mark error only if still owned & non-terminal
+            // Keep LOCKED retryable with expired lease only if still owned & non-terminal
             needsReconciliation += 1;
             await db
               .prepare(
@@ -472,54 +434,42 @@ export async function reapOrphanPayCoreAndSoldCodes(
 
           await db.batch(stmts);
 
-          // Step C2: Durable Voucher Release under the same ownership contract
-          let voucherReleasedIso: string | null = att.voucher_released_at || null;
-          if (att.voucher_code && !voucherReleasedIso) {
-            const vr = await releaseVoucherOwned(db, parentOrderId, att.voucher_code, att.voucher_id);
-            if (!vr.ok) {
-              // Keep attempt retryable in COMPENSATING (already refunded safely via compensated_at + refundTxId)
-              await db
-                .prepare(
-                  `UPDATE seller_core_payment_attempts
-                   SET last_error = ?, lease_expires_at = ?, updated_at = ?
-                   WHERE id = ? AND lease_owner_token = ? AND status = 'COMPENSATING'`
-                )
-                .bind(`REAPER_VOUCHER_RETRY: ${String(vr.error || 'failed').slice(0, 260)}`, nowIso, nowIso, attemptId, ownerToken)
-                .run();
-              needsReconciliation += 1;
-              await writeReaperAudit(
-                db,
-                parentOrderId,
-                `Refunded attempt ${attemptId} (owner=${ownerToken}) but voucher release failed (${vr.error}); queued for retry`,
-                'WARN'
-              );
-              continue;
-            }
-            voucherReleasedIso = nowIso;
+          // Step C2+C3: Atomic Voucher Release + Finalize COMPENSATED + restore parent order in ONE db.batch()
+          // Preserves wallet refund checkpoint (`compensated_at` + `wtx_core_refund_${attemptId}`) even if retry needed!
+          const vr = await releasePlatformVoucherAtomic(db, {
+            parentOrderId,
+            voucherCode: att.voucher_code,
+            voucherId: att.voucher_id,
+            alreadyReleasedAt: att.voucher_released_at || null,
+            attemptId,
+            ownerToken,
+            allowedStatuses: ['COMPENSATING'],
+            finalizeCompensated: true,
+            lastError: 'REAPER_COMPENSATED',
+            nowIso,
+          });
+          if (vr.lostLease) {
+            continue;
           }
-
-          // Step C3: Finalize terminal COMPENSATED + restore parent order atomically under `ownerToken`
-          await db.batch([
-            db
+          if (!vr.ok) {
+            // Keep attempt retryable in COMPENSATING (already refunded safely via compensated_at + refundTxId)
+            await db
               .prepare(
                 `UPDATE seller_core_payment_attempts
-                 SET status = CASE WHEN status = 'COMPENSATING' AND lease_owner_token = ? THEN 'COMPENSATED' ELSE NULL END,
-                     compensated_at = COALESCE(compensated_at, ?),
-                     voucher_released_at = COALESCE(voucher_released_at, ?),
-                     last_error = 'REAPER_COMPENSATED',
-                     updated_at = ?
-                 WHERE id = ?`
+                 SET last_error = ?, lease_expires_at = ?, updated_at = ?
+                 WHERE id = ? AND lease_owner_token = ? AND status = 'COMPENSATING'`
               )
-              .bind(ownerToken, nowIso, voucherReleasedIso, nowIso, attemptId),
-            db
-              .prepare(
-                `UPDATE seller_parent_orders
-                 SET status = 'PENDING_PAYMENT', updated_at = ?
-                 WHERE id = ? AND status = 'PAYING_CORE'
-                   AND EXISTS (SELECT 1 FROM seller_core_payment_attempts WHERE id = ? AND lease_owner_token = ? AND status = 'COMPENSATED')`
-              )
-              .bind(nowIso, parentOrderId, attemptId, ownerToken),
-          ]);
+              .bind(`REAPER_VOUCHER_RETRY: ${String(vr.error || 'failed').slice(0, 260)}`, nowIso, nowIso, attemptId, ownerToken)
+              .run();
+            needsReconciliation += 1;
+            await writeReaperAudit(
+              db,
+              parentOrderId,
+              `Refunded attempt ${attemptId} (owner=${ownerToken}) but atomic voucher release failed (${vr.error}); queued for retry`,
+              'WARN'
+            );
+            continue;
+          }
 
           compensatedDebited += 1;
           await writeReaperAudit(

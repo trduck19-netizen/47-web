@@ -299,31 +299,63 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
-            {t('peerMarket.admin.pilotSellersLabel')} ({config.pilot_seller_ids.length})
+        <div className="space-y-1.5" data-testid="peer-pilot-sellers-section">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+            <span>{t('peerMarket.admin.pilotSellersLabel')}</span>
+            <span
+              data-testid="peer-pilot-sellers-count"
+              className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 tabular-nums"
+            >
+              {t('peerMarket.admin.pilotSellersSummary', {
+                selected: config.pilot_seller_ids.length,
+                total: pilotSellers.length,
+              })}
+            </span>
           </div>
           {pilotSellers.length === 0 ? (
             <div className="text-xs text-slate-500">{t('peerMarket.admin.pilotSellersEmpty')}</div>
           ) : (
-            <div className="flex flex-wrap gap-2">
-              {pilotSellers.map((s) => {
-                const selected = config.pilot_seller_ids.includes(s.id);
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => togglePilotSeller(s.id)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition ${
-                      selected
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    {s.name} ({s.status})
-                  </button>
-                );
-              })}
+            <div className="space-y-2">
+              {config.pilot_seller_ids.length === 0 && (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {t('peerMarket.admin.pilotSellersNoneSelectedHint')}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {pilotSellers.map((s) => {
+                  const selected = config.pilot_seller_ids.includes(s.id);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      aria-pressed={selected}
+                      data-pilot-selected={selected ? 'true' : 'false'}
+                      onClick={() => togglePilotSeller(s.id)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition ${
+                        selected
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-slate-50 dark:bg-slate-800/70 border-dashed border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-400'
+                      }`}
+                    >
+                      <span aria-hidden="true">{selected ? '✓' : '+'}</span>
+                      <span>
+                        {s.name} ({s.status})
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                          selected
+                            ? 'bg-white/20 text-white'
+                            : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {selected
+                          ? t('peerMarket.admin.pilotSellerBadgeAllowed')
+                          : t('peerMarket.admin.pilotSellerBadgeCandidate')}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>

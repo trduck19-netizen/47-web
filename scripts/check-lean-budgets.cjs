@@ -239,9 +239,9 @@ if (stage === 'post' || stage === 'all') {
       if (adminAppChunk) {
         const adminKB = adminAppChunk.size / 1024;
         if (adminKB > 600) {
-          failures.push(`[Check 6 FAIL] Chunk AdminApp (${formatKB(adminAppChunk.size)}) vượt trần ngân sách cho phép (600 KB)!`);
+          failures.push(`[Check 6 FAIL] Chunk AdminApp (${adminAppChunk.name}: ${formatKB(adminAppChunk.size)} / ${adminAppChunk.size} B) vượt trần ngân sách cho phép (600 KB)!`);
         } else {
-          console.log(`   ✅ [Check 6.1 PASS] Chunk AdminApp (${formatKB(adminAppChunk.size)}) duy trì mức tối ưu (< 600 KB).`);
+          console.log(`   ✅ [Check 6.1 PASS] Chunk AdminApp (${formatKB(adminAppChunk.size)} | ${adminAppChunk.name} | ${adminAppChunk.size} B) duy trì mức tối ưu (< 600 KB).`);
           passCount++;
         }
       }

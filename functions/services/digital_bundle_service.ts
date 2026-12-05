@@ -693,12 +693,14 @@ export async function createDigitalBundleQuote(
     )
     .bind(campaignId, params.buyerId)
     .first<{ cnt: number }>();
-  if (Number(buyerUsage?.cnt || 0) >= Number(camp.max_uses_per_buyer || 5)) {
+  const maxPerBuyer = Math.max(1, Number(camp.max_uses_per_buyer || 5));
+  if (Number(buyerUsage?.cnt || 0) >= maxPerBuyer) {
     return {
       ok: false,
-      status: 400,
+      status: 409,
       code: 'BUNDLE_BUYER_LIMIT_REACHED',
-      error: `Bạn đã đạt giới hạn tối đa ${camp.max_uses_per_buyer} lượt mua cho combo này.`,
+      error: `Bạn đã đạt giới hạn tối đa ${maxPerBuyer} lượt mua cho combo này.`,
+      error_en: `You have reached the maximum of ${maxPerBuyer} purchase(s) for this bundle.`,
     };
   }
 
@@ -851,6 +853,8 @@ export interface ValidatedBundleCheckoutQuote {
   error_en?: string;
   quoteId?: string;
   campaignId?: string;
+  campaignVersion?: number;
+  maxUsesPerBuyer?: number;
   sellerId?: string;
   units?: AllocatedBundleUnit[];
   subtotalCore?: number;
@@ -936,6 +940,7 @@ export async function validateDigitalBundleQuoteForOrder(
     (String(camp.seller_status) !== 'ACTIVE' && String(camp.seller_status) !== 'TRIAL') ||
     Number(camp.is_vacation || 0) === 1 ||
     riskTier === 'BLOCKED' ||
+    (camp.starts_at && String(camp.starts_at) > nowIso) ||
     (camp.ends_at && String(camp.ends_at) < nowIso) ||
     (camp.total_quota !== null && Number(camp.used_count || 0) >= Number(camp.total_quota))
   ) {
@@ -944,6 +949,26 @@ export async function validateDigitalBundleQuoteForOrder(
       status: 409,
       code: 'BUNDLE_CAMPAIGN_UNAVAILABLE',
       error: 'Chương trình combo đã tạm dừng, hết hạn hoặc hết lượt ưu đãi.',
+      error_en: 'This bundle campaign is paused, expired, or out of quota.',
+    };
+  }
+
+  // Muse M3: Pre-check per-buyer limit at order validation (also enforced atomically inside multi.ts db.batch())
+  const maxUsesPerBuyer = Math.max(1, Number(camp.max_uses_per_buyer || 5));
+  const buyerUsage = await db
+    .prepare(
+      `SELECT COUNT(1) AS cnt FROM digital_bundle_quotes
+       WHERE campaign_id = ? AND buyer_member_id = ? AND status = 'CONVERTED'`
+    )
+    .bind(quote.campaign_id, params.buyerId)
+    .first<{ cnt: number }>();
+  if (Number(buyerUsage?.cnt || 0) >= maxUsesPerBuyer) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'BUNDLE_BUYER_LIMIT_REACHED',
+      error: `Bạn đã đạt giới hạn tối đa ${maxUsesPerBuyer} lượt mua cho combo này.`,
+      error_en: `You have reached the maximum limit of ${maxUsesPerBuyer} purchase(s) for this bundle.`,
     };
   }
 
@@ -1042,6 +1067,8 @@ export async function validateDigitalBundleQuoteForOrder(
     status: 200,
     quoteId,
     campaignId: String(quote.campaign_id),
+    campaignVersion: Number(quote.campaign_version || 1),
+    maxUsesPerBuyer,
     sellerId: String(quote.seller_id),
     units,
     subtotalCore: Number(quote.subtotal_core || 0),

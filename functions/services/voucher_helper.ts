@@ -416,6 +416,297 @@ export async function claimPlatformVoucherSlot(
   return { ok: true, usageCount: Number(vRow?.usage_count || 1) };
 }
 
+export interface ReleasePlatformVoucherAtomicParams {
+  parentOrderId: string;
+  voucherCode?: string | null;
+  voucherId?: string | null;
+  /** True when the redemption belonged to a prior checkout before this attempt claimed it */
+  skipVoucherDecrement?: boolean;
+  /** Already marked released on the attempt — skips voucher table mutations */
+  alreadyReleasedAt?: string | null;
+  /** Optional payment attempt to guard ownership/status & atomically update/finalize inside the SAME db.batch() */
+  attemptId?: string | null;
+  ownerToken?: string | null;
+  allowedStatuses?: Array<'LOCKED' | 'DEBITED' | 'COMPENSATING'>;
+  finalizeCompensated?: boolean;
+  lastError?: string | null;
+  nowIso?: string;
+}
+
+export interface ReleasePlatformVoucherAtomicResult {
+  ok: boolean;
+  released: boolean;
+  lostLease?: boolean;
+  alreadyTerminal?: boolean;
+  error?: string;
+}
+
+/**
+ * Atomic platform voucher release (and optional attempt COMPENSATED + parent order PENDING_PAYMENT finalization)
+ * executed inside ONE single D1 `db.batch()` transaction (Muse M1):
+ * - Verifies attempt ownership (`lease_owner_token`), non-terminal status, and target `vouchers` row existence
+ *   via a `NOT NULL` barrier BEFORE any mutation.
+ * - Decrements `vouchers.usage_count` strictly by the live `voucher_redemptions` count belonging to `(parentOrderId, code)`
+ *   BEFORE deleting those redemption rows in the SAME transaction — eliminating DELETE/UPDATE split-brain.
+ * - Marks `voucher_released_at` (and optionally `status='COMPENSATED'` + `seller_parent_orders.status='PENDING_PAYMENT'`)
+ *   in the same atomic batch, preserving any existing `compensated_at` wallet refund timestamp.
+ */
+export async function releasePlatformVoucherAtomic(
+  db: D1Database,
+  params: ReleasePlatformVoucherAtomicParams
+): Promise<ReleasePlatformVoucherAtomicResult> {
+  const nowIso = params.nowIso || new Date().toISOString();
+  const cleanCode = String(params.voucherCode || '').trim().toUpperCase();
+  const fallbackVoucherId = String(params.voucherId || '').trim() || null;
+  const attemptId = params.attemptId ? String(params.attemptId).trim() : null;
+  const ownerToken = params.ownerToken ? String(params.ownerToken).trim() : null;
+  const allowedStatuses =
+    params.allowedStatuses && params.allowedStatuses.length > 0
+      ? params.allowedStatuses
+      : (['LOCKED', 'COMPENSATING'] as Array<'LOCKED' | 'DEBITED' | 'COMPENSATING'>);
+  const finalizeCompensated = Boolean(params.finalizeCompensated);
+  const shouldInspectVoucher = Boolean(cleanCode) && !params.skipVoucherDecrement && !params.alreadyReleasedAt;
+
+  let hasVoucherTables = false;
+  let redRows: Array<{ id: string; voucher_id: string | null }> = [];
+  const targetVoucherIds: string[] = [];
+
+  if (shouldInspectVoucher) {
+    try {
+      const redRes = await db
+        .prepare('SELECT id, voucher_id FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?')
+        .bind(params.parentOrderId, cleanCode)
+        .all<{ id: string; voucher_id: string | null }>();
+      hasVoucherTables = true;
+      redRows = redRes?.results || [];
+      const seenVids = new Set<string>();
+      for (const row of redRows) {
+        const vid = String(row.voucher_id || fallbackVoucherId || '').trim();
+        if (!vid) {
+          return {
+            ok: false,
+            released: false,
+            error: `Missing voucher_id for redemption ${row.id} on order ${params.parentOrderId}`,
+          };
+        }
+        if (!seenVids.has(vid)) {
+          seenVids.add(vid);
+          targetVoucherIds.push(vid);
+        }
+      }
+      if (targetVoucherIds.length > 0) {
+        // Verify vouchers table exists so minimal mocks without vouchers table do not silently swallow missing rows
+        const vCheck = await db
+          .prepare(`SELECT id FROM vouchers WHERE id IN (${targetVoucherIds.map(() => '?').join(', ')})`)
+          .bind(...targetVoucherIds)
+          .all<{ id: string }>();
+        const foundIds = new Set((vCheck?.results || []).map((r) => String(r.id)));
+        const missingVid = targetVoucherIds.find((vid) => !foundIds.has(vid));
+        if (missingVid) {
+          return {
+            ok: false,
+            released: false,
+            error: `Target voucher ${missingVid} missing for order ${params.parentOrderId}`,
+          };
+        }
+      }
+    } catch (err: any) {
+      if (/no such table/i.test(String(err?.message || ''))) {
+        hasVoucherTables = false;
+        redRows = [];
+      } else {
+        return {
+          ok: false,
+          released: false,
+          error: String(err?.message || 'Failed inspecting voucher redemptions'),
+        };
+      }
+    }
+  }
+
+  // Fast no-op when called without an attempt and there are no voucher redemptions to release
+  if (!attemptId && (!hasVoucherTables || redRows.length === 0)) {
+    return { ok: true, released: false };
+  }
+
+  try {
+    const stmts: D1PreparedStatement[] = [];
+    const statusPlaceholders = allowedStatuses.map(() => '?').join(', ');
+
+    if (attemptId) {
+      // Pre-check terminal/lease state to report accurate lostLease/alreadyTerminal even if attempt row missing
+      const attRow = await db
+        .prepare('SELECT status, lease_owner_token FROM seller_core_payment_attempts WHERE id = ? LIMIT 1')
+        .bind(attemptId)
+        .first<{ status?: string; lease_owner_token?: string | null }>();
+      if (!attRow) {
+        return { ok: false, released: false, lostLease: true, error: `Payment attempt ${attemptId} not found` };
+      }
+      if (attRow.status === 'SETTLED' || attRow.status === 'COMPENSATED') {
+        return { ok: false, released: false, lostLease: true, alreadyTerminal: true, error: `Attempt already ${attRow.status}` };
+      }
+      if (ownerToken && attRow.lease_owner_token && attRow.lease_owner_token !== ownerToken) {
+        return { ok: false, released: false, lostLease: true, error: 'Lease ownership lost before voucher release' };
+      }
+
+      // Statement 1: Atomic NOT NULL ownership + status + voucher-consistency barrier inside the transaction
+      const barrierConds: string[] = [
+        `status IN (${statusPlaceholders})`,
+        '(? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)',
+      ];
+      const barrierBinds: any[] = [...allowedStatuses, ownerToken, ownerToken];
+
+      if (hasVoucherTables && shouldInspectVoucher) {
+        if (targetVoucherIds.length > 0) {
+          for (const vid of targetVoucherIds) {
+            barrierConds.push('EXISTS (SELECT 1 FROM vouchers WHERE id = ?)');
+            barrierBinds.push(vid);
+          }
+        } else {
+          // Guard against TOCTOU redemption appearing after pre-SELECT
+          barrierConds.push('NOT EXISTS (SELECT 1 FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?)');
+          barrierBinds.push(params.parentOrderId, cleanCode);
+        }
+      }
+
+      stmts.push(
+        db
+          .prepare(
+            `UPDATE seller_core_payment_attempts
+             SET status = CASE WHEN ${barrierConds.join(' AND ')} THEN status ELSE NULL END,
+                 updated_at = ?
+             WHERE id = ?`
+          )
+          .bind(...barrierBinds, nowIso, attemptId)
+      );
+    }
+
+    // Statement 2..N: Decrement `vouchers.usage_count` STRICTLY by this order's live redemption count BEFORE DELETE
+    if (hasVoucherTables && shouldInspectVoucher && targetVoucherIds.length > 0) {
+      for (const vid of targetVoucherIds) {
+        stmts.push(
+          db
+            .prepare(
+              `UPDATE vouchers
+               SET usage_count = MAX(0, usage_count - (
+                 SELECT COUNT(1) FROM voucher_redemptions
+                 WHERE order_id = ? AND UPPER(code) = ?
+                   AND (voucher_id = ? OR voucher_id IS NULL)
+               ))
+               WHERE id = ?
+                 AND EXISTS (
+                   SELECT 1 FROM voucher_redemptions
+                   WHERE order_id = ? AND UPPER(code) = ?
+                     AND (voucher_id = ? OR voucher_id IS NULL)
+                 )`
+            )
+            .bind(params.parentOrderId, cleanCode, vid, vid, params.parentOrderId, cleanCode, vid)
+        );
+      }
+
+      // Statement N+1: Delete strictly the order's redemption rows in the SAME atomic batch
+      const vidPlaceholders = targetVoucherIds.map(() => '?').join(', ');
+      stmts.push(
+        db
+          .prepare(
+            `DELETE FROM voucher_redemptions
+             WHERE order_id = ? AND UPPER(code) = ?
+               AND (voucher_id IN (${vidPlaceholders}) OR voucher_id IS NULL)`
+          )
+          .bind(params.parentOrderId, cleanCode, ...targetVoucherIds)
+      );
+    }
+
+    // Statement N+2: Stamp `voucher_released_at` (and optionally close attempt COMPENSATED + restore parent order)
+    if (attemptId) {
+      const voucherRelStamp = cleanCode ? nowIso : null;
+      if (finalizeCompensated) {
+        stmts.push(
+          db
+            .prepare(
+              `UPDATE seller_core_payment_attempts
+               SET status = CASE
+                     WHEN status IN (${statusPlaceholders})
+                      AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
+                     THEN 'COMPENSATED'
+                     ELSE NULL
+                   END,
+                   compensated_at = COALESCE(compensated_at, ?),
+                   voucher_released_at = COALESCE(voucher_released_at, ?),
+                   last_error = COALESCE(?, last_error),
+                   updated_at = ?
+               WHERE id = ?`
+            )
+            .bind(
+              ...allowedStatuses,
+              ownerToken,
+              ownerToken,
+              nowIso,
+              voucherRelStamp,
+              params.lastError ? String(params.lastError).slice(0, 500) : null,
+              nowIso,
+              attemptId
+            ),
+          db
+            .prepare(
+              `UPDATE seller_parent_orders
+               SET status = 'PENDING_PAYMENT', updated_at = ?
+               WHERE id = ? AND status = 'PAYING_CORE'
+                 AND EXISTS (
+                   SELECT 1 FROM seller_core_payment_attempts
+                   WHERE id = ? AND status = 'COMPENSATED'
+                     AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
+                 )`
+            )
+            .bind(nowIso, params.parentOrderId, attemptId, ownerToken, ownerToken)
+        );
+      } else {
+        stmts.push(
+          db
+            .prepare(
+              `UPDATE seller_core_payment_attempts
+               SET voucher_released_at = COALESCE(voucher_released_at, ?),
+                   updated_at = ?
+               WHERE id = ? AND status IN (${statusPlaceholders})
+                 AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)`
+            )
+            .bind(voucherRelStamp, nowIso, attemptId, ...allowedStatuses, ownerToken, ownerToken)
+        );
+      }
+    }
+
+    if (stmts.length > 0) {
+      await db.batch(stmts);
+    }
+
+    return { ok: true, released: hasVoucherTables && redRows.length > 0 };
+  } catch (err: any) {
+    const errMsg = String(err?.message || 'Atomic voucher release failed');
+    if (attemptId) {
+      const recheck = await db
+        .prepare('SELECT status, lease_owner_token FROM seller_core_payment_attempts WHERE id = ? LIMIT 1')
+        .bind(attemptId)
+        .first<{ status?: string; lease_owner_token?: string | null }>()
+        .catch(() => null);
+      if (
+        recheck &&
+        (recheck.status === 'SETTLED' ||
+          recheck.status === 'COMPENSATED' ||
+          (ownerToken && recheck.lease_owner_token && recheck.lease_owner_token !== ownerToken))
+      ) {
+        return {
+          ok: false,
+          released: false,
+          lostLease: true,
+          alreadyTerminal: recheck.status === 'SETTLED' || recheck.status === 'COMPENSATED',
+          error: 'Lease lost or attempt already finalized during atomic voucher release',
+        };
+      }
+    }
+    return { ok: false, released: false, error: errMsg };
+  }
+}
+
 /**
  * Xác thực Mã Giảm Giá Shop (`seller_vouchers`) cho 1 danh sách sản phẩm trong gian hàng:
  * - Bắt buộc `admin_status = 'APPROVED'` và `is_active = 1`.

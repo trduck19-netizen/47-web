@@ -139,14 +139,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     sponsoredSweep = { ok: false, error: String(err?.message || 'Sponsored slots sweep failed') };
   }
 
-  // 5. Digital Watch: batch sweep active restock / price-drop rules (default OFF -> instant skip)
+  // 5. Digital Watch: batch sweep active restock / price-drop rules using Admin batch_limit & persistent wrap-around cursor (Muse M4/M5)
   let digitalWatchSweep: Record<string, any> = { ok: true, skipped: true };
   try {
     const hasWatchTable = await env.DB.prepare(
       "SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name = 'digital_watch_rules'"
     ).first<{ cnt?: number }>();
     if (Number(hasWatchTable?.cnt || 0) >= 1) {
-      digitalWatchSweep = await evaluateDigitalWatchRules(env.DB, { limit: 50 });
+      digitalWatchSweep = await evaluateDigitalWatchRules(env.DB, { useCronCursor: true });
     }
   } catch (err: any) {
     digitalWatchSweep = { ok: false, error: String(err?.message || 'Digital watch sweep failed') };

@@ -1,0 +1,174 @@
+# K3 Read-Only D1 Forensics (Hiep Khach Hanh sprod_1795767222488_bfar8)
+# Timestamp: 2026-12-05T16:07:50.079Z
+# ExitCode: 0
+
+[
+  {
+    "results": [
+      {
+        "id": "sprod_1795767222488_bfar8",
+        "seller_id": "sel_1795766960320_2612w",
+        "name": "Bộ Giftcode Hiệp Khách Hành VIP",
+        "price_core": 90,
+        "original_price_core": 99,
+        "status": "APPROVED",
+        "created_at": "2026-11-27T08:13:42.488Z",
+        "updated_at": "2026-11-27T08:13:42.488Z"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "served_by": "v3-prod",
+      "served_by_region": "APAC",
+      "served_by_colo": "HKG",
+      "served_by_primary": true,
+      "timings": {
+        "sql_duration_ms": 0.2901
+      },
+      "duration": 0.2901,
+      "changes": 0,
+      "last_row_id": 517,
+      "changed_db": false,
+      "size_after": 5799936,
+      "rows_read": 1,
+      "rows_written": 0,
+      "total_attempts": 1
+    }
+  },
+  {
+    "results": [
+      {
+        "id": "sprod_1795767222488_bfar8",
+        "title": "Bộ Giftcode Hiệp Khách Hành VIP",
+        "current_price": 90,
+        "original_price": 99,
+        "created_at": "2026-12-01 08:49:09",
+        "updated_at": null
+      }
+    ],
+    "success": true,
+    "meta": {
+      "served_by": "v3-prod",
+      "served_by_region": "APAC",
+      "served_by_colo": "HKG",
+      "served_by_primary": true,
+      "timings": {
+        "sql_duration_ms": 0.347
+      },
+      "duration": 0.347,
+      "changes": 0,
+      "last_row_id": 517,
+      "changed_db": false,
+      "size_after": 5799936,
+      "rows_read": 1,
+      "rows_written": 0,
+      "total_attempts": 1
+    }
+  },
+  {
+    "results": [
+      {
+        "key": "wcg_admin_store_products_v4",
+        "updated_at": "2026-12-04 15:19:37",
+        "value": "[{\"id\":\"sprod_1795767321621_14zva\",\"seller_id\":\"sel_1795766960320_2612w\",\"seller_name\":\"anhlinh\",\"seller_slug\":\"anhlinh\",\"game_slug\":\"shadow-fight-4-arena-vtc-game\",\"game_name\":\"Shadow Fight 4: Arena-VTC Game\",\"industry_id\":\"other\",\"category_name\":null,\"shop_category\":null,\"sku\":null,\"images_json\":null,\"specs_json\":null,\"variants_json\":null,\"fulfillment_mode\":\"AUTO_VAULT\",\"buyer_note_prompt\":null,\"is_featured\":0,\"title\":\"Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP\",\"name\":\"Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP\",\"cover_image_url\":\"/game_icons/shadow-fight-4-arena-vtc-game.webp\",\"game_icon_url\":\"/game_icons/shadow-fight-4-arena-vtc-game.webp\",\"description\":\"k\",\"price_core\":9,\"current_price\":9,\"original_price_core\":99,\"original_price\":99,\"product_type\":\"digital\",\"weight_grams\":null,\"warehouse_address\":null,\"warranty_type\":\"24H\",\"warranty_hours\":24,\"delivery_type\":\"AUTO\",\"billing_mode\":\"ONE_TIME\",\"billing_interval_hours\":24,\"billing_unit_price_core\":null,\"billing_deposit_core\":0,\"billing_grace_minutes\":60,\"is_affiliate\":false,\"origin_product_id\":null,\"origin_seller_id\":null,\"stock_quantity\":2,\"in_stock_count\":2,\"sold_count\":0,\"is_active\":1,\"badge\":\"Hàng Số\",\"category\":\"other\",\"category_label\":\"Hàng Số\",\"created_at\":\"2026-11-27T08:15:21.621Z\",\"industry\":\"other\",\"images\":[\"/game_icons/shadow-fight-4-arena-vtc-game.webp\"],\"product_images\":[\"/game_icons/shadow-fight-4-arena-vtc-game.webp\"],\"specifications\":[],\"variants\":[],\"seller_qr_available\":false,\"discount_percent\":0,\"package_type\":\"other\",\"virtual_sold_count\":0,\"show_sold_count\":true,\"sale_mode\":\"normal\",\"escalating_base_price\":null,\"escalating_step\":null,\"escalating_max_price\":null,\"first_purchase_enabled\":1,\"first_purchase_price\":null,\"first_purchase_max_price\":null,\"fomo_anchor_time\":null,\"show_stock_count\":true,\"seller_momo_available\":false,\"seller_banner_preset\":\"\",\"seller_holiday_fx_enabled\":true,\"virtual_sold_updated_at\":null,\"show_warranty\":false,\"warranty_text\":\"\"},{\"id\":\"sprod_1795767222488_bfar8\",\"seller_id\":\"sel_1795766960320_2612w\",\"seller_name\":\"anhlinh\",\"seller_slug\":\"anhlinh\",\"game_slug\":\"hiep-khach-hanh\",\"game_name\":\"Hiệp Khách Hành\",\"industry_id\":\"other\",\"category_name\":null,\"shop_category\":null,\"sku\":null,\"images_json\":null,\"specs_json\":null,\"variants_json\":null,\"fulfillment_mode\":\"AUTO_VAULT\",\"buyer_note_prompt\":null,\"is_featured\":0,\"title\":\"Bộ Giftcode Hiệp Khách Hành VIP\",\"name\":\"Bộ Giftcode Hiệp Khách Hành VIP\",\"cover_image_url\":\"/game_icons/hiep-khach-hanh.webp\",\"game_icon_url\":\"/game_icons/hiep-khach-hanh.webp\",\"description\":\"a\",\"price_core\":90,\"current_price\":90,\"original_price_core\":99,\"original_price\":99,\"product_type\":\"digital\",\"weight_grams\":null,\"warehouse_address\":null,\"warranty_type\":\"24H\",\"warranty_hours\":24,\"delivery_type\":\"AUTO\",\"billing_mode\":\"ONE_TIME\",\"billing_interval_hours\":24,\"billing_unit_price_core\":null,\"billing_deposit_core\":0,\"billing_grace_minutes\":60,\"is_affiliate\":false,\"origin_product_id\":null,\"origin_seller_id\":null,\"stock_quantity\":1,\"in_stock_count\":1,\"sold_count\":0,\"is_active\":1,\"badge\":\"Hàng Số\",\"category\":\"other\",\"category_label\":\"Hàng Số\",\"created_at\":\"2026-11-27T08:13:42.488Z\",\"industry\":\"other\",\"images\":[\"/game_icons/hiep-khach-hanh.webp\"],\"product_images\":[\"/game_icons/hiep-khach-hanh.webp\"],\"specifications\":[],\"variants\":[],\"seller_qr_available\":false,\"discount_percent\":0,\"package_type\":\"other\",\"virtual_sold_count\":0,\"show_sold_count\":true,\"sale_mode\":\"normal\",\"escalating_base_price\":null,\"escalating_step\":null,\"escalating_max_price\":null,\"first_purchase_enabled\":1,\"first_purchase_price\":null,\"first_purchase_max_price\":null,\"fomo_anchor_time\":null,\"show_stock_count\":true,\"seller_momo_available\":false,\"seller_banner_preset\":\"\",\"seller_holiday_fx_enabled\":true,\"virtual_sold_updated_at\":null,\"show_warranty\":false,\"warranty_text\":\"\"}]"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "served_by": "v3-prod",
+      "served_by_region": "APAC",
+      "served_by_colo": "HKG",
+      "served_by_primary": true,
+      "timings": {
+        "sql_duration_ms": 0.103
+      },
+      "duration": 0.103,
+      "changes": 0,
+      "last_row_id": 517,
+      "changed_db": false,
+      "size_after": 5799936,
+      "rows_read": 1,
+      "rows_written": 0,
+      "total_attempts": 1
+    }
+  },
+  {
+    "results": [
+      {
+        "id": "sec_1796483324198_ty1d",
+        "actor_name": "Super Admin",
+        "action": "MEMBER_LOGIN_SUCCESS",
+        "target_id": "usr_admin",
+        "severity": "INFO",
+        "details": "{\"country\":\"VN\",\"rememberMe\":true}",
+        "created_at": "2026-12-05 15:08:44"
+      },
+      {
+        "id": "sec_1796478725224_givl",
+        "actor_name": "Super Admin",
+        "action": "MEMBER_LOGIN_SUCCESS",
+        "target_id": "usr_admin",
+        "severity": "INFO",
+        "details": "{\"country\":\"VN\",\"rememberMe\":true}",
+        "created_at": "2026-12-05 13:52:05"
+      },
+      {
+        "id": "sec_1796450208812_i0e3",
+        "actor_name": "Gem",
+        "action": "MEMBER_REGISTER",
+        "target_id": "usr_1796450208760_lxqm",
+        "severity": "INFO",
+        "details": "{\"country\":\"VN\"}",
+        "created_at": "2026-12-05 05:56:48"
+      },
+      {
+        "id": "sec_1796444608184_v87q",
+        "actor_name": "__TEST_VERIFY__ Admin 0512",
+        "action": "MEMBER_LOGIN_SUCCESS",
+        "target_id": "usr_1796444606360_mejd",
+        "severity": "INFO",
+        "details": "{\"country\":\"VN\",\"rememberMe\":false}",
+        "created_at": "2026-12-05 04:23:28"
+      },
+      {
+        "id": "sec_1796444606404_j259",
+        "actor_name": "__TEST_VERIFY__ Admin 0512",
+        "action": "MEMBER_REGISTER",
+        "target_id": "usr_1796444606360_mejd",
+        "severity": "INFO",
+        "details": "{\"country\":\"VN\"}",
+        "created_at": "2026-12-05 04:23:26"
+      },
+      {
+        "id": "sec_1795767233462_cmhc2",
+        "actor_name": "anhlinh",
+        "action": "SELLER_RESTOCK_CODES",
+        "target_id": "sprod_1795767222488_bfar8",
+        "severity": "INFO",
+        "details": "{\"product_name\":\"Bộ Giftcode Hiệp Khách Hành VIP\",\"batch_id\":\"bat_1795767233389_40eif\",\"added_count\":1,\"duplicate_shop_count\":0,\"warning_floor_duplicate_count\":0}",
+        "created_at": "2026-11-27 08:13:53"
+      }
+    ],
+    "success": true,
+    "meta": {
+      "served_by": "v3-prod",
+      "served_by_region": "APAC",
+      "served_by_colo": "HKG",
+      "served_by_primary": true,
+      "timings": {
+        "sql_duration_ms": 1.9045
+      },
+      "duration": 1.9045,
+      "changes": 0,
+      "last_row_id": 517,
+      "changed_db": false,
+      "size_after": 5799936,
+      "rows_read": 481,
+      "rows_written": 0,
+      "total_attempts": 1
+    }
+  }
+]
+
+
+K3_D1_FORENSICS_EXIT=0

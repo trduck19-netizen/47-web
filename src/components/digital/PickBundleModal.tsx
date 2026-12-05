@@ -93,7 +93,7 @@ export const PickBundleModal: React.FC<PickBundleModalProps> = ({
     } else if (res.code === 'FEATURE_DISABLED') {
       setErrorMsg(t('digitalFeatures.bundle.featureDisabledError'));
     } else {
-      setErrorMsg(res.error || t('digitalFeatures.bundle.stalePriceError'));
+      setErrorMsg((isEn && res.error_en) || res.error || t('digitalFeatures.bundle.stalePriceError'));
     }
     setQuoting(false);
   };
@@ -110,11 +110,16 @@ export const PickBundleModal: React.FC<PickBundleModalProps> = ({
     } else if (res.code === 'FEATURE_DISABLED') {
       setErrorMsg(t('digitalFeatures.bundle.featureDisabledError'));
       setQuote(null);
-    } else if (res.code === 'BUNDLE_QUOTE_STALE' || res.code === 'BUNDLE_QUOTE_EXPIRED' || res.code === 'BUNDLE_INSUFFICIENT_STOCK') {
-      setErrorMsg(res.error || t('digitalFeatures.bundle.stalePriceError'));
+    } else if (
+      res.code === 'BUNDLE_QUOTE_STALE' ||
+      res.code === 'BUNDLE_QUOTE_EXPIRED' ||
+      res.code === 'BUNDLE_INSUFFICIENT_STOCK' ||
+      res.code === 'BUNDLE_BUYER_LIMIT_REACHED'
+    ) {
+      setErrorMsg((isEn && res.error_en) || res.error || t('digitalFeatures.bundle.stalePriceError'));
       setQuote(null);
     } else {
-      setErrorMsg(res.error || t('digitalFeatures.bundle.stalePriceError'));
+      setErrorMsg((isEn && res.error_en) || res.error || t('digitalFeatures.bundle.stalePriceError'));
     }
     setCheckingOut(false);
   };

@@ -2223,6 +2223,16 @@ class AdminDataService {
     return keys;
   }
 
+  private lastServerDashboardStats: any = null;
+
+  public getCachedServerDashboardStats(): any {
+    return this.lastServerDashboardStats;
+  }
+
+  public clearCachedServerDashboardStats(): void {
+    this.lastServerDashboardStats = null;
+  }
+
   public async fetchDashboardStatsFromServer(
     days: number = 30
   ): Promise<{ ok: true; data: any } | { ok: false; error: string }> {
@@ -2245,6 +2255,7 @@ class AdminDataService {
       }
       this.lastSyncedAt = json.timestamp || new Date().toISOString();
       this.lastSyncError = null;
+      this.lastServerDashboardStats = json;
       return { ok: true, data: json };
     } catch (e: any) {
       const errMsg = e?.message || 'Network error fetching dashboard stats';

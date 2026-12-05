@@ -233,27 +233,41 @@ export async function fetchPublicDigitalBundles(sellerId?: string): Promise<{ ok
 export async function requestDigitalBundleQuote(
   campaignId: string,
   selections: Array<{ product_id: string; variant_key?: string; quantity: number }>
-): Promise<{ ok: boolean; status: number; code?: string; error?: string; quote?: any }> {
+): Promise<{ ok: boolean; status: number; code?: string; error?: string; error_en?: string; quote?: any }> {
   const res = await fetch(`/api/digital/bundles/${encodeURIComponent(campaignId)}/quotes`, {
     method: 'POST',
     headers: getMemberAuthHeaders(),
     body: JSON.stringify({ selections }),
   });
   const data = await res.json().catch(() => ({}));
-  return { ok: Boolean(res.ok && data?.success), status: res.status, code: data?.code, error: data?.error, quote: data?.quote };
+  return {
+    ok: Boolean(res.ok && data?.success),
+    status: res.status,
+    code: data?.code,
+    error: data?.error,
+    error_en: data?.error_en,
+    quote: data?.quote,
+  };
 }
 
 export async function createOrderFromBundleQuote(
   bundleQuoteId: string,
   paymentPreference: 'CORE' | 'QR' | '' = 'CORE'
-): Promise<{ ok: boolean; status: number; code?: string; error?: string; data?: any }> {
+): Promise<{ ok: boolean; status: number; code?: string; error?: string; error_en?: string; data?: any }> {
   const res = await fetch('/api/seller-orders/multi', {
     method: 'POST',
     headers: getMemberAuthHeaders(),
     body: JSON.stringify({ bundle_quote_id: bundleQuoteId, payment_preference: paymentPreference }),
   });
   const data = await res.json().catch(() => ({}));
-  return { ok: Boolean(res.ok && data?.success), status: res.status, code: data?.code, error: data?.error, data };
+  return {
+    ok: Boolean(res.ok && data?.success),
+    status: res.status,
+    code: data?.code,
+    error: data?.error,
+    error_en: data?.error_en,
+    data,
+  };
 }
 
 // Seller APIs

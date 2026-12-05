@@ -32,14 +32,36 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
-  const lastServerStatsRef = useRef<any>(null);
+  const [catalogState, setCatalogState] = useState<'loading' | 'server_fresh' | 'server_stale' | 'error_local_fallback'>(() => {
+    const cached = adminDataService.getCachedServerDashboardStats();
+    if (!cached?.stats?.catalog) return 'loading';
+    return cached.stats.catalog.stale || cached.stats.catalog.degraded ? 'server_stale' : 'server_fresh';
+  });
+  const lastServerStatsRef = useRef<any>(adminDataService.getCachedServerDashboardStats());
 
-  const loadDashboardData = useCallback((serverStatsOverride?: any) => {
+  const loadDashboardData = useCallback((serverStatsOverride?: any, hadSyncError: boolean = false) => {
     if (serverStatsOverride?.stats) {
       lastServerStatsRef.current = serverStatsOverride;
+    } else if (!lastServerStatsRef.current?.stats) {
+      const cached = adminDataService.getCachedServerDashboardStats();
+      if (cached?.stats) lastServerStatsRef.current = cached;
     }
     const effectiveServerStats = serverStatsOverride?.stats ? serverStatsOverride : lastServerStatsRef.current;
     const baseMetrics = adminDataService.getDashboardMetrics();
+    const serverCatalog = effectiveServerStats?.stats?.catalog;
+    const hasAuthoritativeCatalog = Boolean(
+      serverCatalog &&
+        (Number.isFinite(Number(serverCatalog.totalCodes)) || Number.isFinite(Number(serverCatalog.totalGames)))
+    );
+
+    if (hasAuthoritativeCatalog) {
+      setCatalogState(serverCatalog.stale || serverCatalog.degraded ? 'server_stale' : 'server_fresh');
+    } else if (hadSyncError) {
+      setCatalogState('error_local_fallback');
+    } else {
+      setCatalogState('loading');
+    }
+
     const merged: DashboardMetrics = effectiveServerStats?.stats
       ? {
           ...baseMetrics,
@@ -86,30 +108,31 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           totalMembers: Number(effectiveServerStats.stats.members?.total ?? baseMetrics.totalMembers),
           totalOrders: Number(effectiveServerStats.stats.orders?.total ?? baseMetrics.totalOrders),
           completedOrders: Number(effectiveServerStats.stats.orders?.completed ?? baseMetrics.completedOrders),
+          // M7: Always preserve authoritative server counts INCLUDING genuine 0 (never overwrite 0 with stale local baseMetrics!)
           totalGames:
-            Number(effectiveServerStats.stats.catalog?.totalGames) > 0
-              ? Number(effectiveServerStats.stats.catalog.totalGames)
+            serverCatalog?.totalGames !== undefined && Number.isFinite(Number(serverCatalog.totalGames))
+              ? Number(serverCatalog.totalGames)
               : baseMetrics.totalGames,
           activeGames:
-            effectiveServerStats.stats.catalog?.activeGames !== undefined &&
-            Number(effectiveServerStats.stats.catalog?.totalGames) > 0
-              ? Number(effectiveServerStats.stats.catalog.activeGames)
+            serverCatalog?.activeGames !== undefined && Number.isFinite(Number(serverCatalog.activeGames))
+              ? Number(serverCatalog.activeGames)
               : baseMetrics.activeGames,
-          gamesSource: effectiveServerStats.stats.catalog?.gamesSource || baseMetrics.gamesSource,
+          gamesSource: serverCatalog?.gamesSource || baseMetrics.gamesSource,
           sqlGamesCount:
-            effectiveServerStats.stats.catalog?.sqlGamesCount !== undefined
-              ? Number(effectiveServerStats.stats.catalog.sqlGamesCount)
+            serverCatalog?.sqlGamesCount !== undefined
+              ? Number(serverCatalog.sqlGamesCount)
               : baseMetrics.sqlGamesCount,
           totalGiftcodes:
-            Number(effectiveServerStats.stats.catalog?.totalCodes) > 0
-              ? Number(effectiveServerStats.stats.catalog.totalCodes)
+            serverCatalog?.totalCodes !== undefined && Number.isFinite(Number(serverCatalog.totalCodes))
+              ? Number(serverCatalog.totalCodes)
               : baseMetrics.totalGiftcodes,
           activeFreeCodes:
-            effectiveServerStats.stats.catalog?.availableFreeCodes !== undefined &&
-            Number(effectiveServerStats.stats.catalog?.totalCodes) > 0
-              ? Number(effectiveServerStats.stats.catalog.availableFreeCodes)
-              : baseMetrics.activeFreeCodes,
-          codesSource: effectiveServerStats.stats.catalog?.codesSource || baseMetrics.codesSource,
+            serverCatalog?.availableFreeCodes !== undefined && Number.isFinite(Number(serverCatalog.availableFreeCodes))
+              ? Number(serverCatalog.availableFreeCodes)
+              : serverCatalog?.activeCodes !== undefined && Number.isFinite(Number(serverCatalog.activeCodes))
+                ? Number(serverCatalog.activeCodes)
+                : baseMetrics.activeFreeCodes,
+          codesSource: serverCatalog?.codesSource || baseMetrics.codesSource,
           lastSyncedAt: effectiveServerStats.timestamp || baseMetrics.lastSyncedAt,
         }
       : baseMetrics;
@@ -136,14 +159,14 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         adminDataService.fetchDashboardStatsFromServer(30),
       ]);
       if (statsRes.ok) {
-        loadDashboardData(statsRes.data);
+        loadDashboardData(statsRes.data, false);
         setLastSyncedAt(statsRes.data?.timestamp || new Date().toISOString());
       } else {
-        loadDashboardData();
+        loadDashboardData(undefined, true);
         setSyncError(statsRes.error);
       }
     } catch (e: any) {
-      loadDashboardData();
+      loadDashboardData(undefined, true);
       setSyncError(e?.message || (isEn ? 'Failed to refresh KPI data' : 'Không thể làm mới số liệu KPI'));
     } finally {
       setIsSyncing(false);
@@ -232,23 +255,52 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       : `${metrics.completedOrders} đơn hoàn tất (VNĐ)`
     : undefined;
 
-  const gamesSubtext =
-    metrics.gamesSource === 'SETTINGS_CATALOG' &&
-    typeof metrics.sqlGamesCount === 'number' &&
-    metrics.sqlGamesCount !== metrics.totalGames
-      ? isEn
-        ? `${metrics.activeGames} active · Catalog (${metrics.sqlGamesCount} SQL)`
-        : `${metrics.activeGames} hoạt động · Danh mục (${metrics.sqlGamesCount} SQL)`
-      : isEn
-        ? `${metrics.activeGames} active`
-        : `${metrics.activeGames} đang hoạt động`;
+  const isCatalogLoading = catalogState === 'loading' && isSyncing;
+  const isCatalogStale = catalogState === 'server_stale';
+  const isCatalogLocalFallback = catalogState === 'error_local_fallback';
 
-  const giftcodeSubtext =
-    metrics.activeFreeCodes !== undefined
+  const gamesDisplayValue: string | number = isCatalogLoading ? '...' : metrics.totalGames;
+  const giftcodesDisplayValue: string | number = isCatalogLoading ? '...' : metrics.totalGiftcodes;
+
+  const gamesSubtext = isCatalogLoading
+    ? isEn
+      ? 'Syncing live catalog from server...'
+      : 'Đang đồng bộ kho game từ máy chủ...'
+    : isCatalogLocalFallback
       ? isEn
-        ? `${metrics.activeFreeCodes.toLocaleString('en-US')} active free codes`
-        : `${metrics.activeFreeCodes.toLocaleString('vi-VN')} mã miễn phí hoạt động`
-      : undefined;
+        ? `${metrics.activeGames} active · Local estimate (server error)`
+        : `${metrics.activeGames} hoạt động · Ước tính cục bộ (lỗi máy chủ)`
+      : isCatalogStale
+        ? isEn
+          ? `${metrics.activeGames} active · Cached snapshot (stale)`
+          : `${metrics.activeGames} hoạt động · Ảnh chụp tạm (cũ)`
+        : metrics.gamesSource === 'SETTINGS_CATALOG' &&
+            typeof metrics.sqlGamesCount === 'number' &&
+            metrics.sqlGamesCount !== metrics.totalGames
+          ? isEn
+            ? `${metrics.activeGames} active · Catalog (${metrics.sqlGamesCount} SQL)`
+            : `${metrics.activeGames} hoạt động · Danh mục (${metrics.sqlGamesCount} SQL)`
+          : isEn
+            ? `${metrics.activeGames} active`
+            : `${metrics.activeGames} đang hoạt động`;
+
+  const giftcodeSubtext = isCatalogLoading
+    ? isEn
+      ? 'Syncing live counts from server...'
+      : 'Đang đồng bộ số liệu máy chủ...'
+    : isCatalogLocalFallback
+      ? isEn
+        ? `${(metrics.activeFreeCodes ?? 0).toLocaleString('en-US')} active · Local estimate (server error)`
+        : `${(metrics.activeFreeCodes ?? 0).toLocaleString('vi-VN')} hoạt động · Ước tính cục bộ (lỗi máy chủ)`
+      : isCatalogStale
+        ? isEn
+          ? `${(metrics.activeFreeCodes ?? 0).toLocaleString('en-US')} active · Cached snapshot (stale)`
+          : `${(metrics.activeFreeCodes ?? 0).toLocaleString('vi-VN')} hoạt động · Ảnh chụp tạm (cũ)`
+        : metrics.activeFreeCodes !== undefined
+          ? isEn
+            ? `${metrics.activeFreeCodes.toLocaleString('en-US')} active free codes`
+            : `${metrics.activeFreeCodes.toLocaleString('vi-VN')} mã miễn phí hoạt động`
+          : undefined;
 
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
@@ -315,7 +367,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         />
         <StatCard
           title={isEn ? 'Managed Games' : 'Kho Game Quản Lý'}
-          value={metrics.totalGames}
+          value={gamesDisplayValue}
           icon={Gamepad2}
           color="indigo"
           subtext={gamesSubtext}
@@ -323,7 +375,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         />
         <StatCard
           title={isEn ? 'Free Giftcodes' : 'Giftcode Công Khai'}
-          value={metrics.totalGiftcodes}
+          value={giftcodesDisplayValue}
           icon={Gift}
           color="sky"
           subtext={giftcodeSubtext}
