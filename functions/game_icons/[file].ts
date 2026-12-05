@@ -129,11 +129,26 @@ export const onRequestGet = async (context: {
   }
 
   // 3. Nếu chưa có trong D1, thử nạp từ static assets (BẮT BUỘC kiểm content-type image/* để chặn SPA fallback 200 text/html)
+  // Đồng thời lưu Edge Cache (cache.put) để các lượt tải tiếp theo HIT trực tiếp CDN (0 truy vấn D1!)
+  const cacheAndReturnStaticIcon = (rawRes: Response, sourceTag: string): Response => {
+    const headers = new Headers(rawRes.headers);
+    headers.set('Access-Control-Allow-Origin', '*');
+    headers.set('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400');
+    headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set('X-Icon-Source', sourceTag);
+    headers.delete('Set-Cookie');
+    const outRes = new Response(rawRes.body, { status: 200, headers });
+    if (cache && cacheKey) {
+      waitUntil(Promise.resolve(cache.put(cacheKey, outRes.clone())).catch(() => {}));
+    }
+    return outRes;
+  };
+
   if (env.ASSETS) {
     try {
       const assetRes = await env.ASSETS.fetch(request);
       if (isValidImageResponse(assetRes)) {
-        return assetRes;
+        return cacheAndReturnStaticIcon(assetRes, 'static-asset');
       }
 
       // Fallback 3a: Nếu yêu cầu -thumb-256.webp mà chưa có trong assets, thử -thumb.webp (128px nhẹ)
@@ -142,7 +157,7 @@ export const onRequestGet = async (context: {
         thumbUrl.pathname = `/game_icons/${baseSlug}-thumb.webp`;
         const thumbRes = await env.ASSETS.fetch(new Request(thumbUrl, request));
         if (isValidImageResponse(thumbRes)) {
-          return thumbRes;
+          return cacheAndReturnStaticIcon(thumbRes, 'static-asset-thumb');
         }
       }
 
@@ -152,7 +167,7 @@ export const onRequestGet = async (context: {
         webpUrl.pathname = `/game_icons/${baseSlug}.webp`;
         const webpRes = await env.ASSETS.fetch(new Request(webpUrl, request));
         if (isValidImageResponse(webpRes)) {
-          return webpRes;
+          return cacheAndReturnStaticIcon(webpRes, 'static-asset-webp');
         }
       }
     } catch (err) {

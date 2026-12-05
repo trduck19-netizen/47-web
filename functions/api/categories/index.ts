@@ -25,7 +25,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const url = new URL(request.url);
     const industryId = url.searchParams.get('industry_id') || url.searchParams.get('industry') || '';
 
-    let query = 'SELECT * FROM categories WHERE is_active = 1';
+    let query =
+      'SELECT id, industry_id, name, slug, icon, description, sort_order, is_active, created_at FROM categories WHERE is_active = 1';
     const params: any[] = [];
 
     if (industryId && industryId !== 'all') {
@@ -39,7 +40,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     return new Response(
       JSON.stringify({ success: true, data: results || [] }),
-      { status: 200, headers: CORS_HEADERS }
+      {
+        status: 200,
+        headers: {
+          ...CORS_HEADERS,
+          'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
+        },
+      }
     );
   } catch (error: any) {
     return new Response(

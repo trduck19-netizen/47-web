@@ -120,7 +120,6 @@ if (stage === 'pre' || stage === 'all') {
 
   // Check 4: Kích thước ảnh đơn lẻ trong public/
   const APPROVED_BRAND_ASSETS = [
-    'brand_loader_logo.jpg',
     'brand_logo.jpg',
     'icon-192.png',
     'icon-512.png',

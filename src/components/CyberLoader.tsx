@@ -77,7 +77,7 @@ export const CyberLoader: React.FC<CyberLoaderProps> = ({
           style={{ width: `${calcAvatarSize}px`, height: `${calcAvatarSize}px` }}
         >
           <img
-            src={brand.logoUrl && brand.logoUrl !== '/logo.png' ? brand.logoUrl : '/brand_loader_logo.jpg'}
+            src={brand.logoUrl && brand.logoUrl !== '/logo.png' ? brand.logoUrl : '/logo.webp'}
             alt={`${brand.brandName} Logo`}
             className="w-full h-full object-cover rounded-full"
             onError={(e) => {

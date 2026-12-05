@@ -160,17 +160,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
   }
 
-  const clientIp =
-    request.headers.get('cf-connecting-ip') ||
-    request.headers.get('x-forwarded-for') ||
-    '127.0.0.1';
-
+  // Không trả client_ip trong phản hồi /api/stats đang bật public CDN cache (tránh lộ IP người dùng A sang người dùng B)
   const responseData = {
     total_games: 469,
     total_codes: 6111,
     edge_region: (request as any).cf?.colo || 'SGN',
     edge_country: (request as any).cf?.country || 'VN',
-    client_ip: clientIp,
     total_community_votes: totalVotes,
     server_time: nowMs,
     sync_interval_ms: ONE_HOUR_MS,

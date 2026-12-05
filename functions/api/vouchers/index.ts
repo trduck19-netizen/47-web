@@ -24,9 +24,42 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     await ensureSchemaUpgrades(env.DB);
 
     const url = new URL(request.url);
+    const isAdminRoute = url.pathname.startsWith('/api/admin/');
+    const requestedInactive = url.searchParams.get('active_only') === 'false';
+    const requestedArchived = url.searchParams.get('include_archived') === 'true';
+
+    let isAdminAuthorized = false;
+    if (isAdminRoute || requestedInactive || requestedArchived) {
+      const adminCheck = await verifyAdminAuth(request, env, 'VOUCHERS_MANAGE');
+      if (adminCheck.authorized) {
+        isAdminAuthorized = true;
+      } else {
+        const aiCheck = await verifyAiKeyAuth(request, env.DB, env, 'VOUCHERS_MANAGE');
+        if (aiCheck.authorized) isAdminAuthorized = true;
+      }
+      if (isAdminRoute && !isAdminAuthorized) {
+        const status = adminCheck.statusCode === 403 ? 403 : 401;
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error_code: status === 403 ? 'FORBIDDEN_ADMIN_SCOPE' : 'ADMIN_UNAUTHORIZED',
+            message: adminCheck.error || 'Yêu cầu quyền Quản trị viên (VOUCHERS_MANAGE).',
+          }),
+          {
+            status,
+            headers: {
+              ...CORS_HEADERS,
+              'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+            },
+          }
+        );
+      }
+    }
+
     const voucherType = url.searchParams.get('type') || '';
-    const activeOnly = url.searchParams.get('active_only') !== 'false';
-    const includeArchived = url.searchParams.get('include_archived') === 'true';
+    // Chỉ admin đã xác thực mới được xem voucher đã tắt (active_only=false) hoặc voucher lưu trữ (include_archived=true)
+    const activeOnly = isAdminAuthorized ? !requestedInactive : true;
+    const includeArchived = isAdminAuthorized ? requestedArchived : false;
     const includeShopVouchers =
       url.searchParams.get('include_shop_vouchers') === '1' ||
       url.searchParams.get('include_shop_vouchers') === 'true';
@@ -104,7 +137,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         data: platformVouchers,
         ...(includeShopVouchers ? { platform_vouchers: platformVouchers, shop_vouchers: shopVouchers, policy } : {}),
       }),
-      { status: 200, headers: CORS_HEADERS }
+      {
+        status: 200,
+        headers: {
+          ...CORS_HEADERS,
+          'Cache-Control':
+            isAdminRoute || isAdminAuthorized
+              ? 'no-store, no-cache, must-revalidate, max-age=0'
+              : 'public, max-age=30, s-maxage=60, stale-while-revalidate=120',
+        },
+      }
     );
   } catch (error: any) {
     return new Response(

@@ -1,3 +1,4 @@
+import { readJsonBodyWithLimit } from '../../../../services/security_utils';
 import {
   SEPAY_WEBHOOK_FAIL_LIMIT_1H,
   SellerSepayConfigRow,
@@ -135,12 +136,34 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    let payload: any = {};
-    try {
-      payload = await request.json();
-    } catch {
-      payload = {};
+    // Chặn truyền api_key/key qua URL query string vì dễ rò rỉ trong access log & proxy logs
+    const url = new URL(request.url);
+    if (url.searchParams.has('api_key') || url.searchParams.has('apiKey') || url.searchParams.has('key')) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'QUERY_KEY_FORBIDDEN',
+          error: 'Xác thực Webhook qua tham số URL (?api_key=...) bị cấm để tránh lộ log. Vui lòng truyền khóa qua Header Authorization hoặc X-Api-Key.',
+          seller_id: sellerId,
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
     }
+
+    // Giới hạn kích thước JSON body 64 KB trước khi parse (chống memory DoS)
+    const bodyRead = await readJsonBodyWithLimit<any>(request, 65536);
+    if (!bodyRead.ok) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: bodyRead.code,
+          error: bodyRead.error,
+          seller_id: sellerId,
+        }),
+        { status: bodyRead.status, headers: CORS_HEADERS }
+      );
+    }
+    const payload: any = bodyRead.data && typeof bodyRead.data === 'object' ? bodyRead.data : {};
 
     const transactionId = String(
       payload.id || payload.transactionId || payload.transaction_id || payload.referenceCode || payload.code || ''
@@ -157,7 +180,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     ).trim();
     const transferType = String(payload.transferType || payload.transfer_type || 'in').toLowerCase();
 
-    const url = new URL(request.url);
     const incomingApiKey = (
       request.headers.get('Authorization') ||
       request.headers.get('apikey') ||
@@ -166,11 +188,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       request.headers.get('X-Api-Key') ||
       request.headers.get('x-sepay-key') ||
       request.headers.get('x-webhook-secret') ||
-      url.searchParams.get('api_key') ||
-      url.searchParams.get('apiKey') ||
-      url.searchParams.get('key') ||
-      payload?.apiKey ||
-      payload?.api_key ||
       ''
     )
       .trim()
@@ -182,28 +199,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const isAuthorized = Boolean(incomingHash && timingSafeEqualStr(incomingHash, cfg.webhook_key_hash));
 
     if (!isAuthorized) {
+      // Chỉ tăng bộ đếm rate-limit, KHÔNG ghi payload giả mạo chưa xác thực vào seller_sepay_transactions (chống D1 write-amplification DoS)
       const nowIso = new Date().toISOString();
-      if (transactionId) {
-        await env.DB.prepare(`
-          INSERT OR REPLACE INTO seller_sepay_transactions (
-            id, seller_id, sepay_tx_id, gateway, account_number, amount_in, transaction_content,
-            status, exception_code, seller_resolution_note, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, 'UNAUTHORIZED', 'UNAUTHORIZED', ?, ?)
-        `)
-          .bind(
-            `ssptx_unauth_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            sellerId,
-            transactionId,
-            gateway,
-            accountNumber,
-            amount,
-            content,
-            'Sai hoặc thiếu khóa xác thực Webhook SePay của gian hàng.',
-            nowIso
-          )
-          .run()
-          .catch(() => {});
-      }
       if (!rateLimit.windowActive || Number(cfg.unauth_fail_count_1h || 0) <= 0) {
         await env.DB.prepare(`
           UPDATE seller_sepay_configs

@@ -1,4 +1,5 @@
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
+import { readJsonBodyWithLimit } from '../../../services/security_utils';
 import {
   CarrierCode,
   normalizeCarrierCode,
@@ -134,7 +135,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await ensureSchemaUpgrades(env.DB);
     const carrier = normalizeCarrierCode(String(params?.carrier || 'GHTK'));
-    const body = (await request.json().catch(() => null)) as any;
+    const bodyRead = await readJsonBodyWithLimit<any>(request, 65536);
+    if (!bodyRead.ok) {
+      return new Response(
+        JSON.stringify({ success: false, code: bodyRead.code, error: bodyRead.error }),
+        { status: bodyRead.status, headers: CORS_HEADERS }
+      );
+    }
+    const body = bodyRead.data;
     if (!body || typeof body !== 'object') {
       return new Response(JSON.stringify({ success: false, error: 'JSON payload required' }), { status: 400, headers: CORS_HEADERS });
     }
@@ -172,9 +180,35 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       if (Array.isArray(parsedTl)) timeline = parsedTl;
     } catch {}
 
+    // Idempotency: tránh nối trùng mốc timeline khi hãng vận chuyển gửi lại cùng 1 webhook sự kiện
+    const eventKey = `${carrier}:${parsed.status}:${parsed.statusTitle}:${parsed.description}`.slice(0, 240);
+    const lastEntry = timeline.length > 0 ? timeline[timeline.length - 1] : null;
+    const isDuplicateEvent =
+      Boolean(lastEntry && lastEntry.event_key === eventKey) ||
+      (String(row.current_status || '').toUpperCase() === parsed.status &&
+        lastEntry &&
+        String(lastEntry.title || '') === parsed.statusTitle &&
+        String(lastEntry.description || '') === parsed.description);
+
+    if (isDuplicateEvent) {
+      return new Response(
+        JSON.stringify({
+          success: true,
+          matched: true,
+          idempotent: true,
+          carrier,
+          tracking_code: parsed.trackingCode,
+          order_id: row.order_id,
+          status: parsed.status,
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    }
+
     const nowIso = new Date().toISOString();
     timeline = timeline.map((step) => ({ ...step, current: false, completed: true }));
     timeline.push({
+      event_key: eventKey,
       title: parsed.statusTitle,
       description: parsed.description,
       timestamp: nowIso,
@@ -204,10 +238,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .catch(() => {});
     }
 
+    // Đồng bộ trạng thái vận chuyển sang đơn vật lý gian hàng (seller_orders) theo order_id / order_code / tracking_code
+    const orderMatchKey = String(row.order_id || '').trim();
+    await env.DB.prepare(
+      `UPDATE seller_orders
+       SET status = ?, updated_at = ?
+       WHERE product_type = 'physical'
+         AND status NOT IN ('COMPLETED', 'REFUNDED')
+         AND (tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?)))`
+    )
+      .bind(mappedOrderShippingStatus, nowIso, parsed.trackingCode, orderMatchKey, orderMatchKey, orderMatchKey)
+      .run()
+      .catch(() => {});
+
     return new Response(
       JSON.stringify({
         success: true,
         matched: true,
+        idempotent: false,
         carrier,
         tracking_code: parsed.trackingCode,
         order_id: row.order_id,

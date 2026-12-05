@@ -123,9 +123,12 @@ export async function hashCode(code: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Mã hóa mã code an toàn chuẩn AES-GCM với Web Crypto
+// Mã hóa mã code an toàn chuẩn AES-GCM với Web Crypto (Rule 10.2 Fail-Closed: cấm khóa fallback tĩnh)
 export async function encryptCode(code: string, secretKeyStr?: string): Promise<string> {
-  const effectiveKey = (secretKeyStr && secretKeyStr.trim()) || 'wcg_marketplace_code_aes_key_default_32';
+  const effectiveKey = typeof secretKeyStr === 'string' ? secretKeyStr.trim() : '';
+  if (effectiveKey.length < 16) {
+    throw new Error('SERVER_CONFIG_ERROR: Thiếu khóa mã hóa MARKETPLACE_CODE_KEY hợp lệ (>= 16 ký tự).');
+  }
 
   const clean = code.trim();
   if (!clean) {
@@ -146,9 +149,12 @@ export async function encryptCode(code: string, secretKeyStr?: string): Promise<
   return `enc_v1:${ivHex}:${cipherHex}`;
 }
 
-// Giải mã mã code chuẩn AES-GCM
+// Giải mã mã code chuẩn AES-GCM (Rule 10.2 Fail-Closed: cấm khóa fallback tĩnh)
 export async function decryptCode(cipherText: string, secretKeyStr?: string): Promise<string> {
-  const effectiveKey = (secretKeyStr && secretKeyStr.trim()) || 'wcg_marketplace_code_aes_key_default_32';
+  const effectiveKey = typeof secretKeyStr === 'string' ? secretKeyStr.trim() : '';
+  if (effectiveKey.length < 16) {
+    throw new Error('SERVER_CONFIG_ERROR: Thiếu khóa giải mã MARKETPLACE_CODE_KEY hợp lệ (>= 16 ký tự).');
+  }
 
   if (!cipherText || typeof cipherText !== 'string') {
     throw new Error('Dữ liệu mã hóa không hợp lệ.');
@@ -175,7 +181,7 @@ export async function decryptCode(cipherText: string, secretKeyStr?: string): Pr
   const iv = new Uint8Array(ivMatches.map((byte) => parseInt(byte, 16)));
   const cipherBytes = new Uint8Array(cipherMatches.map((byte) => parseInt(byte, 16)));
   const encoder = new TextEncoder();
-  const keyData = encoder.encode(secretKeyStr.padEnd(32, '0').slice(0, 32));
+  const keyData = encoder.encode(effectiveKey.padEnd(32, '0').slice(0, 32));
   const cryptoKey = await crypto.subtle.importKey('raw', keyData, { name: 'AES-GCM' }, false, ['decrypt']);
   const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, cryptoKey, cipherBytes);
   return new TextDecoder().decode(decrypted);

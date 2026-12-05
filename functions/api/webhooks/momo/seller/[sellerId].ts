@@ -1,3 +1,4 @@
+import { readJsonBodyWithLimit } from '../../../../services/security_utils';
 import {
   SellerGatewayConfigError,
   evaluateGatewayRateLimit,
@@ -129,16 +130,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const rawBodyText = await request.text();
-    let payload: Record<string, any> = {};
-    try {
-      payload = rawBodyText ? JSON.parse(rawBodyText) : {};
-    } catch {
+    const bodyRead = await readJsonBodyWithLimit<Record<string, any>>(request, 65536);
+    if (!bodyRead.ok) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Payload JSON IPN MoMo không hợp lệ.' }),
-        { status: 400, headers: CORS_HEADERS }
+        JSON.stringify({
+          success: false,
+          code: bodyRead.code,
+          error: bodyRead.code === 'PAYLOAD_TOO_LARGE' ? bodyRead.error : 'Payload JSON IPN MoMo không hợp lệ.',
+        }),
+        { status: bodyRead.status, headers: CORS_HEADERS }
       );
     }
+    const payload: Record<string, any> =
+      bodyRead.data && typeof bodyRead.data === 'object' ? bodyRead.data : {};
+    const rawBodyText = JSON.stringify(payload);
 
     const incomingPartner = String(payload.partnerCode || '').trim();
     if (!cfg.partner_code || (incomingPartner && incomingPartner !== cfg.partner_code.trim())) {

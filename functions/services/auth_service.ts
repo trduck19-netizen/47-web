@@ -527,11 +527,11 @@ export async function authenticateAdmin(
     } catch {}
   }
 
-  // 2. Kiểm tra tài khoản Quản trị viên trong Database
+  // 2. Kiểm tra tài khoản Quản trị viên trong Database (Rule 10.3: chỉ dựa trên Role từ DB/JWT, cấm hardcode username)
   const auth = await authenticateCaller(db, clean, env.JWT_SECRET);
   if (auth.authenticated && auth.member) {
     const role = String(auth.member.role || '').toUpperCase();
-    if (role === 'ADMIN' || role === 'SUPER_ADMIN' || auth.member.username === 'admin') {
+    if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
       return { authenticated: true, adminId: auth.member.id, isMasterSecret: false };
     }
   }

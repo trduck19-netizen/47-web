@@ -483,7 +483,7 @@ export function serializeBrandForInlineScript(brand: BrandIdentityConfig): strin
  * Sinh nội dung /manifest.json động cho PWA theo cấu hình thương hiệu D1
  */
 export function buildDynamicManifestJson(brand: BrandIdentityConfig): Record<string, any> {
-  const icon192 = brand.faviconUrl && !brand.faviconUrl.startsWith('data:') ? brand.faviconUrl : '/logo.png';
+  const icon192 = brand.faviconUrl && !brand.faviconUrl.startsWith('data:') ? brand.faviconUrl : '/logo.webp';
   const iconType = icon192.toLowerCase().endsWith('.webp') ? 'image/webp' : 'image/png';
   return {
     id: '/',

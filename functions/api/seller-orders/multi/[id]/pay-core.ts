@@ -80,6 +80,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    if (parentOrder.status === 'PAYING_CORE') {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Đơn hàng đang được xử lý thanh toán ở một yêu cầu khác.' }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+
     if (parentOrder.status === 'EXPIRED' || parentOrder.status === 'CANCELLED') {
       return new Response(
         JSON.stringify({ success: false, error: 'Đơn hàng đã hết hạn hoặc bị hủy.' }),
@@ -183,189 +190,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const mConfig = await getMarketplaceConfig(env.DB);
     const nowIso = new Date().toISOString();
 
-    // 5. Chuẩn bị giao mã và cập nhật từng đơn con
-    const batchStatements: any[] = [
-      // Trừ tiền người mua 1 lần nguyên tử có chặn race-condition
-      env.DB.prepare(`
-        UPDATE members
-        SET balance = balance - ?, updated_at = ?
-        WHERE id = ? AND balance >= ?
-      `).bind(totalToPay, nowIso, buyer.id, totalToPay),
-    ];
-
-    const deliveredResults: any[] = [];
-
-    for (const co of childOrders) {
-      const isPhysical = co.product_type === 'physical';
-
-      if (isPhysical) {
-        // HÀNG VẬT LÝ: Không bóc mã kho, chuyển trạng thái "Chờ lấy hàng" (PROCESSING), giữ tiền 168 giờ, phí sàn 2%
-        const physicalHoldUntil = new Date(Date.now() + 168 * 3600 * 1000).toISOString();
-
-        batchStatements.push(
-          env.DB.prepare(`
-            UPDATE seller_orders
-            SET status = 'PROCESSING',
-                payment_method = 'CORE',
-                payment_channel = 'CORE',
-                affiliate_wholesale_reserved_core = 0,
-                hold_until = ?,
-                updated_at = ?
-            WHERE id = ?
-          `).bind(physicalHoldUntil, nowIso, co.id)
-        );
-
-        deliveredResults.push({
-          child_order_id: co.id,
-          order_code: co.order_code,
-          seller_id: co.seller_id,
-          product_name: co.product_name,
-          product_type: 'physical',
-          price_core: co.price_core,
-          status: 'PROCESSING',
-          delivered_code: null,
-          delivery_note: 'Đơn hàng vật lý đã xác nhận, chuyển trạng thái Chờ lấy hàng (Awaiting Pickup) qua bưu cục.',
-        });
-      } else {
-        // HÀNG SỐ: Bóc tách mã giải mã từ kho, giao mã 0s, giữ tiền 24-72h (theo warranty_hours hoặc 48h), phí sàn 5%
-        const digitalHoldHours = Number(co.warranty_hours) || 48;
-        const digitalHoldUntil = new Date(Date.now() + digitalHoldHours * 3600 * 1000).toISOString();
-
-        let reservedCode = null;
-        if (co.code_id) {
-          reservedCode = await env.DB.prepare("SELECT * FROM seller_codes WHERE id = ? LIMIT 1")
-            .bind(co.code_id).first<any>();
-        }
-        if (!reservedCode) {
-          reservedCode = await env.DB.prepare("SELECT * FROM seller_codes WHERE order_id = ? AND status = 'RESERVED' LIMIT 1")
-            .bind(co.id).first<any>();
-        }
-
-        let plainCode = '';
-        let keyMissing = false;
-        let isManualService = false;
-
-        if (!reservedCode && co.product_id) {
-          const prodModeRow = await env.DB.prepare('SELECT fulfillment_mode FROM seller_products WHERE id = ? LIMIT 1')
-            .bind(co.product_id)
-            .first<{ fulfillment_mode?: string }>()
-            .catch(() => null);
-          isManualService = String(prodModeRow?.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
-        }
-
-        if (isManualService) {
-          batchStatements.push(
-            env.DB.prepare(`
-              UPDATE seller_orders
-              SET status = 'PAID',
-                  delivered_code = NULL,
-                  payment_method = 'CORE',
-                  payment_channel = 'CORE',
-                  affiliate_wholesale_reserved_core = 0,
-                  pending_manual_code = 0,
-                  hold_until = ?,
-                  updated_at = ?
-              WHERE id = ?
-            `).bind(digitalHoldUntil, nowIso, co.id)
-          );
-        } else {
-          if (!env.MARKETPLACE_CODE_KEY || !env.MARKETPLACE_CODE_KEY.trim()) {
-            keyMissing = true;
-          } else if (reservedCode?.code_encrypted) {
-            try {
-              plainCode = await decryptCode(reservedCode.code_encrypted, env.MARKETPLACE_CODE_KEY);
-            } catch {
-              keyMissing = true;
-            }
-          } else {
-            keyMissing = true;
-          }
-
-          if (keyMissing) {
-            batchStatements.push(
-              env.DB.prepare(`
-                UPDATE seller_orders
-                SET payment_method = 'CORE', payment_channel = 'CORE', affiliate_wholesale_reserved_core = 0, pending_manual_code = 1, updated_at = ?
-                WHERE id = ?
-              `).bind(nowIso, co.id)
-            );
-          } else {
-            batchStatements.push(
-              env.DB.prepare(`
-                UPDATE seller_orders
-                SET status = 'PAID',
-                    code_id = ?,
-                    delivered_code = ?,
-                    payment_method = 'CORE',
-                    payment_channel = 'CORE',
-                    affiliate_wholesale_reserved_core = 0,
-                    hold_until = ?,
-                    updated_at = ?
-                WHERE id = ?
-              `).bind(
-                reservedCode?.id || co.code_id,
-                plainCode,
-                digitalHoldUntil,
-                nowIso,
-                co.id
-              )
-            );
-
-            if (reservedCode?.id) {
-              batchStatements.push(
-                env.DB.prepare(`
-                  UPDATE seller_codes
-                  SET status = 'SOLD',
-                      order_id = ?,
-                      sold_at = ?,
-                      updated_at = ?
-                  WHERE id = ?
-                `).bind(co.id, nowIso, nowIso, reservedCode.id)
-              );
-            }
-          }
-        }
-
-        deliveredResults.push({
-          child_order_id: co.id,
-          order_code: co.order_code,
-          seller_id: co.seller_id,
-          product_name: co.product_name,
-          product_type: 'digital',
-          price_core: co.price_core,
-          status: 'PAID',
-          delivered_code: plainCode,
-          pending_manual_code: keyMissing,
-        });
-      }
-    }
-
-    // Hoàn trả tạm ứng vốn sỉ (nếu trước đó đơn Liên Shop đã khóa vốn từ Ví Core chủ Shop A cho QR)
-    for (const co of childOrders) {
-      const preReserved = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
-      if (preReserved > 0 && co.owner_member_id) {
-        batchStatements.push(
-          env.DB.prepare(`
-            UPDATE members
-            SET balance = balance + ?, updated_at = ?
-            WHERE id = ?
-          `).bind(preReserved, nowIso, co.owner_member_id)
-        );
-      }
-    }
-
-    // Cập nhật đơn cha
-    batchStatements.push(
-      env.DB.prepare(`
-        UPDATE seller_parent_orders
-        SET status = 'PAID', payment_method = 'CORE', payment_channel = 'CORE', updated_at = ?
-        WHERE id = ?
-      `).bind(nowIso, parentOrder.id)
-    );
-
-    const batchRes = await env.DB.batch(batchStatements);
-    const memberUpdateMeta = (batchRes[0] as any)?.meta;
-    if (memberUpdateMeta && memberUpdateMeta.changes === 0) {
+    const releaseClaimedVoucher = async () => {
       if (claimedPlatformVoucherObj?.voucher && !claimedPlatformVoucherObj.alreadyRedeemed) {
         await env.DB.prepare('DELETE FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?')
           .bind(parentOrder.id, claimedPlatformVoucherObj.voucher.code)
@@ -376,10 +201,228 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           .run()
           .catch(() => {});
       }
+    };
+
+    // 5A. PHA 1 — Khóa nguyên tử đơn cha (PENDING_PAYMENT -> PAYING_CORE) chống double-click song song
+    const lockOrderRes = await env.DB.prepare(`
+      UPDATE seller_parent_orders
+      SET status = 'PAYING_CORE', updated_at = ?
+      WHERE id = ? AND status = 'PENDING_PAYMENT'
+    `).bind(nowIso, parentOrder.id).run();
+
+    if (Number((lockOrderRes as any)?.meta?.changes || 0) !== 1) {
+      await releaseClaimedVoucher();
+      return new Response(
+        JSON.stringify({ success: false, error: 'Đơn hàng đang được thanh toán hoặc đã thay đổi trạng thái ở yêu cầu song song.' }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+
+    // 5B. PHA 2 — Trừ ví Core ĐỘC LẬP & NGUYÊN TỬ TRƯỚC khi giải mã/đánh dấu PAID/SOLD
+    // Tuyệt đối KHÔNG gộp UPDATE members cùng batch với UPDATE seller_orders/seller_codes (SQLite không hủy các câu sau khi changes=0!)
+    const debitRes = await env.DB.prepare(`
+      UPDATE members
+      SET balance = balance - ?, updated_at = ?
+      WHERE id = ? AND balance >= ?
+    `).bind(totalToPay, nowIso, buyer.id, totalToPay).run();
+
+    if (Number((debitRes as any)?.meta?.changes || 0) !== 1) {
+      await env.DB.prepare(`
+        UPDATE seller_parent_orders
+        SET status = 'PENDING_PAYMENT', updated_at = ?
+        WHERE id = ? AND status = 'PAYING_CORE'
+      `).bind(nowIso, parentOrder.id).run().catch(() => {});
+      await releaseClaimedVoucher();
       return new Response(
         JSON.stringify({ success: false, error: 'Số dư không đủ hoặc có giao dịch khác thực hiện song song.' }),
         { status: 409, headers: CORS_HEADERS }
       );
+    }
+
+    // 5C. PHA 3 — Chỉ sau khi trừ tiền thành công mới giải mã kho & chốt PAID / SOLD / PROCESSING trong 1 db.batch()
+    const batchStatements: any[] = [];
+    const deliveredResults: any[] = [];
+
+    try {
+      for (const co of childOrders) {
+        const isPhysical = co.product_type === 'physical';
+
+        if (isPhysical) {
+          // HÀNG VẬT LÝ: Không bóc mã kho, chuyển trạng thái "Chờ lấy hàng" (PROCESSING), giữ tiền 168 giờ, phí sàn 2%
+          const physicalHoldUntil = new Date(Date.now() + 168 * 3600 * 1000).toISOString();
+
+          batchStatements.push(
+            env.DB.prepare(`
+              UPDATE seller_orders
+              SET status = 'PROCESSING',
+                  payment_method = 'CORE',
+                  payment_channel = 'CORE',
+                  affiliate_wholesale_reserved_core = 0,
+                  hold_until = ?,
+                  updated_at = ?
+              WHERE id = ? AND status = 'PENDING_PAYMENT'
+            `).bind(physicalHoldUntil, nowIso, co.id)
+          );
+
+          deliveredResults.push({
+            child_order_id: co.id,
+            order_code: co.order_code,
+            seller_id: co.seller_id,
+            product_name: co.product_name,
+            product_type: 'physical',
+            price_core: co.price_core,
+            status: 'PROCESSING',
+            delivered_code: null,
+            delivery_note: 'Đơn hàng vật lý đã xác nhận, chuyển trạng thái Chờ lấy hàng (Awaiting Pickup) qua bưu cục.',
+          });
+        } else {
+          // HÀNG SỐ: Bóc tách mã giải mã từ kho, giao mã 0s, giữ tiền 24-72h (theo warranty_hours hoặc 48h), phí sàn 5%
+          const digitalHoldHours = Number(co.warranty_hours) || 48;
+          const digitalHoldUntil = new Date(Date.now() + digitalHoldHours * 3600 * 1000).toISOString();
+
+          let reservedCode = null;
+          if (co.code_id) {
+            reservedCode = await env.DB.prepare("SELECT * FROM seller_codes WHERE id = ? LIMIT 1")
+              .bind(co.code_id).first<any>();
+          }
+          if (!reservedCode) {
+            reservedCode = await env.DB.prepare("SELECT * FROM seller_codes WHERE order_id = ? AND status = 'RESERVED' LIMIT 1")
+              .bind(co.id).first<any>();
+          }
+
+          let plainCode = '';
+          let keyMissing = false;
+          let isManualService = false;
+
+          if (!reservedCode && co.product_id) {
+            const prodModeRow = await env.DB.prepare('SELECT fulfillment_mode FROM seller_products WHERE id = ? LIMIT 1')
+              .bind(co.product_id)
+              .first<{ fulfillment_mode?: string }>()
+              .catch(() => null);
+            isManualService = String(prodModeRow?.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
+          }
+
+          if (isManualService) {
+            batchStatements.push(
+              env.DB.prepare(`
+                UPDATE seller_orders
+                SET status = 'PAID',
+                    delivered_code = NULL,
+                    payment_method = 'CORE',
+                    payment_channel = 'CORE',
+                    affiliate_wholesale_reserved_core = 0,
+                    pending_manual_code = 0,
+                    hold_until = ?,
+                    updated_at = ?
+                WHERE id = ? AND status = 'PENDING_PAYMENT'
+              `).bind(digitalHoldUntil, nowIso, co.id)
+            );
+          } else {
+            if (!env.MARKETPLACE_CODE_KEY || env.MARKETPLACE_CODE_KEY.trim().length < 16) {
+              keyMissing = true;
+            } else if (reservedCode?.code_encrypted) {
+              try {
+                plainCode = await decryptCode(reservedCode.code_encrypted, env.MARKETPLACE_CODE_KEY);
+              } catch {
+                keyMissing = true;
+              }
+            } else {
+              keyMissing = true;
+            }
+
+            if (keyMissing) {
+              batchStatements.push(
+                env.DB.prepare(`
+                  UPDATE seller_orders
+                  SET status = 'PAID', payment_method = 'CORE', payment_channel = 'CORE', affiliate_wholesale_reserved_core = 0, pending_manual_code = 1, hold_until = ?, updated_at = ?
+                  WHERE id = ? AND status = 'PENDING_PAYMENT'
+                `).bind(digitalHoldUntil, nowIso, co.id)
+              );
+            } else {
+              batchStatements.push(
+                env.DB.prepare(`
+                  UPDATE seller_orders
+                  SET status = 'PAID',
+                      code_id = ?,
+                      delivered_code = ?,
+                      payment_method = 'CORE',
+                      payment_channel = 'CORE',
+                      affiliate_wholesale_reserved_core = 0,
+                      hold_until = ?,
+                      updated_at = ?
+                  WHERE id = ? AND status = 'PENDING_PAYMENT'
+                `).bind(
+                  reservedCode?.id || co.code_id,
+                  plainCode,
+                  digitalHoldUntil,
+                  nowIso,
+                  co.id
+                )
+              );
+
+              if (reservedCode?.id) {
+                batchStatements.push(
+                  env.DB.prepare(`
+                    UPDATE seller_codes
+                    SET status = 'SOLD',
+                        order_id = ?,
+                        sold_at = ?,
+                        updated_at = ?
+                    WHERE id = ?
+                  `).bind(co.id, nowIso, nowIso, reservedCode.id)
+                );
+              }
+            }
+          }
+
+          deliveredResults.push({
+            child_order_id: co.id,
+            order_code: co.order_code,
+            seller_id: co.seller_id,
+            product_name: co.product_name,
+            product_type: 'digital',
+            price_core: co.price_core,
+            status: 'PAID',
+            delivered_code: plainCode,
+            pending_manual_code: keyMissing,
+          });
+        }
+      }
+
+      // Hoàn trả tạm ứng vốn sỉ (nếu trước đó đơn Liên Shop đã khóa vốn từ Ví Core chủ Shop A cho QR)
+      for (const co of childOrders) {
+        const preReserved = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
+        if (preReserved > 0 && co.owner_member_id) {
+          batchStatements.push(
+            env.DB.prepare(`
+              UPDATE members
+              SET balance = balance + ?, updated_at = ?
+              WHERE id = ?
+            `).bind(preReserved, nowIso, co.owner_member_id)
+          );
+        }
+      }
+
+      // Chốt đơn cha từ PAYING_CORE -> PAID
+      batchStatements.push(
+        env.DB.prepare(`
+          UPDATE seller_parent_orders
+          SET status = 'PAID', payment_method = 'CORE', payment_channel = 'CORE', updated_at = ?
+          WHERE id = ? AND status = 'PAYING_CORE'
+        `).bind(nowIso, parentOrder.id)
+      );
+
+      await env.DB.batch(batchStatements);
+    } catch (fulfillErr: any) {
+      // Hoàn tác toàn bộ tiền ví + trạng thái đơn cha + slot voucher nếu batch chốt đơn thất bại
+      await env.DB.batch([
+        env.DB.prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
+          .bind(totalToPay, new Date().toISOString(), buyer.id),
+        env.DB.prepare("UPDATE seller_parent_orders SET status = 'PENDING_PAYMENT', updated_at = ? WHERE id = ? AND status = 'PAYING_CORE'")
+          .bind(new Date().toISOString(), parentOrder.id),
+      ]).catch(() => {});
+      await releaseClaimedVoucher();
+      throw fulfillErr;
     }
 
     if (claimedPlatformVoucherObj?.voucher && effectivePlatDiscount > 0) {

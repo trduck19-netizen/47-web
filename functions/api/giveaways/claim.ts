@@ -205,13 +205,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       '127.0.0.1';
     const clientIp = String(rawIp).split(',')[0].trim() || '127.0.0.1';
 
+    // Rule 10.3: Phân quyền quản trị dựa trên role đã xác thực từ DB/JWT, cấm so khớp username/id cứng
     const memberRole = String(member.role || '').toUpperCase();
-    const isAdmin =
-      memberRole === 'ADMIN' ||
-      memberRole === 'SUPER_ADMIN' ||
-      member.username === 'admin' ||
-      member.username === 'admin290200' ||
-      member.id === 'usr_admin';
+    const isAdmin = memberRole === 'ADMIN' || memberRole === 'SUPER_ADMIN';
 
     const rawMaxPerUser = Number(campaign.max_per_user);
     const isUnlimitedUser = rawMaxPerUser === 0 || rawMaxPerUser >= 999999 || isAdmin;

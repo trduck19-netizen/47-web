@@ -9,7 +9,6 @@
     "/data/*",
     "/favicon.ico",
     "/favicon.png",
-    "/logo.png",
-    "/robots.txt"
+    "/logo.webp"
   ]
 }

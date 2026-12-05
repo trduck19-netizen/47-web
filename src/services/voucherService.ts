@@ -168,7 +168,12 @@ class VoucherService {
       if (options?.activeOnly === false) qs.set('active_only', 'false');
       if (options?.includeShop) qs.set('include_shop_vouchers', '1');
       const queryStr = qs.toString() ? `?${qs.toString()}` : '';
-      const res = await fetch(`/api/vouchers${queryStr}`);
+      const isAdminList = options?.activeOnly === false;
+      const endpoint = isAdminList ? `/api/admin/vouchers${queryStr}` : `/api/vouchers${queryStr}`;
+      const res = await fetch(
+        endpoint,
+        isAdminList ? { headers: buildVoucherAuthHeaders() } : undefined
+      );
       if (res.ok) {
         const json: any = await res.json();
         if (json && json.success) {

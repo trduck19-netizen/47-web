@@ -489,11 +489,42 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       });
     }
 
-    // Dedicated Admin Domain & Route: redirect root to /admin, and serve /admin/index.html with live Brand injection
+    // Dynamic /robots.txt: Admin host trả Disallow: / + X-Robots-Tag: noindex, nofollow; Shop host trả public/robots.txt
     const isAdminHost = url.hostname.includes('admin-universal-mall') || url.hostname.includes('admin-code-game-shop') || url.hostname.includes('admin-test-code-game-shop') || url.hostname.startsWith('admin.');
+    if (pathname === '/robots.txt' && (method === 'GET' || method === 'HEAD')) {
+      if (isAdminHost) {
+        const adminRobots = 'User-agent: *\nDisallow: /\n';
+        return new Response(method === 'HEAD' ? null : adminRobots, {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'Cache-Control': 'public, max-age=3600',
+            'X-Robots-Tag': 'noindex, nofollow',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        });
+      }
+      const shopRobotsRes = await env.ASSETS.fetch(request);
+      if (shopRobotsRes.status === 200) {
+        return shopRobotsRes;
+      }
+      return new Response('User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n', {
+        status: 200,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+      });
+    }
+
+    // Dedicated Admin Domain & Route: redirect root to /admin, and serve /admin/index.html with live Brand injection & strict noindex
     if (isAdminHost && (pathname === '/' || pathname === '')) {
       const adminRedirect = new URL('/admin', request.url);
-      return Response.redirect(adminRedirect.toString(), 302);
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: adminRedirect.toString(),
+          'X-Robots-Tag': 'noindex, nofollow',
+          'Cache-Control': 'no-store',
+        },
+      });
     }
 
     if (
@@ -511,10 +542,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           const epoch = env.DB ? await getCatalogEpoch(env.DB) : '0';
           const brandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};</script>`;
           let adminHtml = await res.text();
-          adminHtml = adminHtml.replace(
-            /<title>.*?<\/title>/i,
-            `<title>Trang Quản Trị | ${brand.adminPortalName}</title>`
-          );
+          adminHtml = adminHtml
+            .replace(/<title>.*?<\/title>/i, `<title>Trang Quản Trị | ${brand.adminPortalName}</title>`)
+            .replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, '<meta name="robots" content="noindex, nofollow" />')
+            .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/gi, '')
+            .replace(/<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>\s*/gi, '');
+          if (!/<meta\s+name="robots"/i.test(adminHtml) && adminHtml.includes('</head>')) {
+            adminHtml = adminHtml.replace('</head>', '  <meta name="robots" content="noindex, nofollow" />\n</head>');
+          }
           if (adminHtml.includes('</head>')) {
             adminHtml = adminHtml.replace('</head>', `  ${brandScript}\n</head>`);
           }
@@ -524,12 +559,15 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
               'Content-Type': 'text/html; charset=utf-8',
               'Cache-Control': 'no-cache, no-store, must-revalidate',
               'CDN-Cache-Control': 'no-store',
+              'X-Robots-Tag': 'noindex, nofollow',
               'X-Catalog-Epoch': epoch,
               'X-Content-Type-Options': 'nosniff',
             },
           });
         } catch {
-          return res;
+          const fallbackHeaders = new Headers(res.headers);
+          fallbackHeaders.set('X-Robots-Tag', 'noindex, nofollow');
+          return new Response(res.body, { status: res.status, headers: fallbackHeaders });
         }
       }
     }
@@ -4347,8 +4385,21 @@ async function renderSeoHtml(
     // 2. Meta description
     html = html.replace(/<meta\s+name="description"\s+content=".*?"\s*\/?>/i, `<meta name="description" content="${description}">`);
 
-    // 3. Canonical
-    html = html.replace(/<link\s+rel="canonical"\s+href=".*?"\s*\/?>/i, `<link rel="canonical" href="${fullCanonical}">`);
+    // 3. Canonical & bidirectional VI/EN hreflang alternate tags
+    const cleanCanonPath = canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`;
+    const viRelPath = cleanCanonPath.replace(/^\/en(?=\/|$)/i, '') || '/';
+    const enRelPath = viRelPath === '/' ? '/en/' : `/en${viRelPath}`;
+    const viHref = `${origin}${viRelPath}`;
+    const enHref = `${origin}${enRelPath}`;
+    html = html
+      .replace(/<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>\s*/gi, '')
+      .replace(
+        /<link\s+rel="canonical"\s+href=".*?"\s*\/?>/i,
+        `<link rel="canonical" href="${fullCanonical}" />\n` +
+          `    <link rel="alternate" hreflang="vi" href="${viHref}" />\n` +
+          `    <link rel="alternate" hreflang="en" href="${enHref}" />\n` +
+          `    <link rel="alternate" hreflang="x-default" href="${viHref}" />`
+      );
 
     // 4. Clean up ALL existing Open Graph image & Twitter image tags first to prevent duplicate width/height conflicts
     html = html.replace(/<meta\s+property="og:image[^>]*\/?>\s*/gi, '');
@@ -4997,10 +5048,26 @@ async function handleGameIconRequest(
   }
 
   // 3. Fallback static assets (BẮT BUỘC kiểm content-type image/* để chặn SPA fallback 200 text/html)
+  // Lưu Edge Cache (cache.put) sau lần đọc static đầu tiên để 2,386 icon phục vụ từ Edge Cache với 0 truy vấn D1!
+  const cacheAndReturnStaticAsset = (rawRes: Response, sourceTag: string): Response => {
+    const headers = new Headers(rawRes.headers);
+    headers.set('Access-Control-Allow-Origin', '*');
+    headers.set('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400');
+    headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set('X-Icon-Source', sourceTag);
+    headers.set('X-Build-Id', buildTag);
+    headers.delete('Set-Cookie');
+    const cachedOut = new Response(rawRes.body, { status: 200, headers });
+    if (cache && cacheKey) {
+      ctx.waitUntil(Promise.resolve(cache.put(cacheKey, cachedOut.clone())).catch(() => {}));
+    }
+    return cachedOut;
+  };
+
   try {
     const assetRes = await env.ASSETS.fetch(request);
     if (isValidImageResponse(assetRes)) {
-      return assetRes;
+      return cacheAndReturnStaticAsset(assetRes, 'static-asset');
     }
     // Nếu yêu cầu -thumb-256.webp mà chưa có trong assets, thử -thumb.webp (128px nhẹ) thay vì file gốc
     if (filename.toLowerCase().endsWith('-thumb-256.webp')) {
@@ -5008,7 +5075,7 @@ async function handleGameIconRequest(
       origUrl.pathname = `/game_icons/${baseSlug}-thumb.webp`;
       const origRes = await env.ASSETS.fetch(new Request(origUrl, request));
       if (isValidImageResponse(origRes)) {
-        return origRes;
+        return cacheAndReturnStaticAsset(origRes, 'static-asset-thumb');
       }
     }
     // Nếu yêu cầu .jpg mà không có trong assets, thử .webp trong assets trước khi 404
@@ -5017,7 +5084,7 @@ async function handleGameIconRequest(
       webpUrl.pathname = `/game_icons/${baseSlug}.webp`;
       const webpRes = await env.ASSETS.fetch(new Request(webpUrl, request));
       if (isValidImageResponse(webpRes)) {
-        return webpRes;
+        return cacheAndReturnStaticAsset(webpRes, 'static-asset-webp');
       }
     }
   } catch {}

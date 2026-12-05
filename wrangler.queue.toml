@@ -6,6 +6,10 @@ compatibility_date = "2024-09-23"
 enabled = true
 head_sampling_rate = 1
 
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.2
+
 [[d1_databases]]
 binding = "DB"
 database_name = "47webdanganh"

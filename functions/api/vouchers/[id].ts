@@ -9,7 +9,7 @@ export const onRequestOptions: PagesFunction = async () => {
  * GET /api/vouchers/:id
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
-  const { params, env } = context;
+  const { request, params, env } = context;
   const id = params.id as string;
 
   try {
@@ -22,11 +22,46 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     await ensureSchemaUpgrades(env.DB);
 
+    const url = new URL(request.url);
+    const isAdminRoute = url.pathname.startsWith('/api/admin/');
+    let isAdminAuthorized = false;
+    const hasCreds = Boolean(
+      (request.headers.get('Authorization') || '').trim() ||
+        (request.headers.get('X-Api-Key') || '').trim() ||
+        (request.headers.get('X-Admin-Key') || '').trim() ||
+        (request.headers.get('X-Sync-Key') || '').trim()
+    );
+    if (isAdminRoute || hasCreds) {
+      const adminCheck = await verifyAdminAuth(request, env, 'VOUCHERS_MANAGE');
+      if (adminCheck.authorized) {
+        isAdminAuthorized = true;
+      } else {
+        const aiCheck = await verifyAiKeyAuth(request, env.DB, env, 'VOUCHERS_MANAGE');
+        if (aiCheck.authorized) isAdminAuthorized = true;
+      }
+      if (isAdminRoute && !isAdminAuthorized) {
+        const status = adminCheck.statusCode === 403 ? 403 : 401;
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error_code: status === 403 ? 'FORBIDDEN_ADMIN_SCOPE' : 'ADMIN_UNAUTHORIZED',
+            message: adminCheck.error || 'Yêu cầu quyền Quản trị viên (VOUCHERS_MANAGE).',
+          }),
+          { status, headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store' } }
+        );
+      }
+    }
+
     const row = await env.DB.prepare(
-      'SELECT * FROM vouchers WHERE id = ? OR UPPER(code) = UPPER(?) LIMIT 1'
+      `SELECT id, code, voucher_type, discount_type, discount_value,
+              min_order_amount, max_discount_amount, usage_limit, usage_count,
+              is_active, start_date, end_date, title, description,
+              scope_type, target_category, per_user_limit, badge_text,
+              created_at, updated_at
+       FROM vouchers WHERE id = ? OR UPPER(code) = UPPER(?) LIMIT 1`
     ).bind(id, id).first<any>();
 
-    if (!row) {
+    if (!row || (!isAdminAuthorized && Number(row.is_active) !== 1)) {
       return new Response(
         JSON.stringify({ success: false, message: 'Không tìm thấy mã giảm giá' }),
         { status: 404, headers: CORS_HEADERS }
@@ -35,7 +70,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     return new Response(JSON.stringify({ success: true, voucher: row }), {
       status: 200,
-      headers: CORS_HEADERS,
+      headers: {
+        ...CORS_HEADERS,
+        'Cache-Control': isAdminAuthorized ? 'no-store' : 'public, max-age=30, s-maxage=60',
+      },
     });
   } catch (err: any) {
     return new Response(
