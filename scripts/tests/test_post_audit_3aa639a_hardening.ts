@@ -39,6 +39,7 @@ import { handleSponsoredRequest } from '../../functions/api/sponsored/_router';
 import { handleAdminSponsoredRequest } from '../../functions/api/admin/sponsored/[[path]]';
 import { onRequestPost as cronBillingSweepPost } from '../../functions/api/cron/billing-sweep';
 import { onRequestGet as publicStatsGet } from '../../functions/api/stats';
+import { setSettingD1 } from '../../functions/services/d1_service';
 import { createSignedToken } from '../../functions/services/auth_service';
 
 const REPO_ROOT = path.resolve(process.cwd());
@@ -891,6 +892,29 @@ async function main() {
     assert.equal(body.total_codes, 2503);
     assert.equal(body.catalog_games_source, 'system_settings.wcg_admin_games_v5');
     assert.equal(body.catalog_codes_source, 'system_settings.wcg_admin_free_codes_v5');
+
+    // Tier 3 SSOT (matching live D1 where wcg_admin_free_codes_v5 & SQL codes are empty -> aggregate from wcg_admin_games_v5)
+    await setSettingD1(db, 'wcg_admin_free_codes_v5', []);
+    sqlite.exec('CREATE TABLE IF NOT EXISTS codes (id TEXT PRIMARY KEY, game_slug TEXT, code TEXT, status TEXT);');
+    const gamesWithCounts = Array.from({ length: 593 }, (_, i) => ({
+      id: `g_${i}`,
+      status: 'ACTIVE',
+      codes_count: 20,
+      active_codes_count: 20,
+      total_codes_count: 25,
+    }));
+    await setSettingD1(db, 'wcg_admin_games_v5', gamesWithCounts);
+    const resTier3 = await publicStatsGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/stats'),
+      env: { DB: db },
+      waitUntil: () => {},
+    } as any);
+    assert.equal(resTier3.status, 200);
+    const body3: any = await resTier3.json();
+    assert.equal(body3.total_games, 593);
+    assert.equal(body3.total_codes, 593 * 25);
+    assert.equal(body3.active_free_codes, 593 * 20);
+    assert.equal(body3.catalog_codes_source, 'system_settings.wcg_admin_games_v5.aggregated_counts');
 
     const statsSrc = fs.readFileSync(path.join(REPO_ROOT, 'functions', 'api', 'stats.ts'), 'utf8');
     assert.equal(statsSrc.includes('469'), false, 'functions/api/stats.ts must not contain hardcoded 469');

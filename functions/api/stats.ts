@@ -202,8 +202,25 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           1000,
           { cnt: 0 }
         );
-        totalCodes = Number(cRow?.cnt || 0);
-        activeFreeCodes = totalCodes;
+        const sqlCodesCnt = Number(cRow?.cnt || 0);
+        if (sqlCodesCnt > 0) {
+          catalogCodesSource = 'd1.codes';
+          totalCodes = sqlCodesCnt;
+          activeFreeCodes = sqlCodesCnt;
+        } else if (Array.isArray(settingsGames) && settingsGames.length > 0) {
+          // Tier 3 SSOT (matching /api/admin/dashboard/stats): live D1 stores per-game giftcode counts on wcg_admin_games_v5
+          catalogCodesSource = 'system_settings.wcg_admin_games_v5.aggregated_counts';
+          let sumTotal = 0;
+          let sumActive = 0;
+          for (const g of settingsGames) {
+            const activeCnt = Math.max(0, Number(g?.active_codes_count ?? g?.codes_count ?? g?.free_codes_count ?? 0) || 0);
+            const totalCnt = Math.max(activeCnt, Number(g?.total_codes_count ?? g?.codes_count ?? 0) || 0);
+            sumActive += activeCnt;
+            sumTotal += totalCnt;
+          }
+          totalCodes = sumTotal;
+          activeFreeCodes = sumActive;
+        }
       }
     } catch (catErr: any) {
       console.warn('[Stats] Live catalog count warning:', catErr?.message);
