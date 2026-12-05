@@ -727,7 +727,24 @@ export async function processMomoIpnWebhook(params: {
     };
   }
 
-  // 5. Expiry 15-minute enforcement
+  // 5. Expiry 15-minute enforcement (guard against concurrent PAYING_CORE parent order)
+  if (parentOrderId) {
+    const parentStatusRow = await db
+      .prepare('SELECT status FROM seller_parent_orders WHERE id = ? LIMIT 1')
+      .bind(parentOrderId)
+      .first<{ status?: string }>()
+      .catch(() => null);
+    if (parentStatusRow && String(parentStatusRow.status || '').toUpperCase() === 'PAYING_CORE') {
+      await logDuplicateRefundRequired('Đơn hàng đang được xử lý qua Ví Core (PAYING_CORE), chặn chốt kép qua MoMo.');
+      return {
+        status: 'DUPLICATE_PAYMENT',
+        message: 'Đơn hàng đang được xử lý qua Ví Core (PAYING_CORE), không chốt kép qua MoMo.',
+        gatewayTransId,
+        gatewayFeeVnd: 0,
+        matchedOrderIds: matchedOrders.map((o) => o.id),
+      };
+    }
+  }
   const pendingOrders = matchedOrders.filter((o) => o.status === 'PENDING_PAYMENT');
   const anyExpired =
     pendingOrders.length === 0 ||

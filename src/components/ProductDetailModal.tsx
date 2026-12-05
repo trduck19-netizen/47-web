@@ -78,25 +78,82 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 }) => {
   const { t, formatCurrency } = useLanguage();
   const [storeSyncVersion, setStoreSyncVersion] = useState(0);
+  const [fetchedDetail, setFetchedDetail] = useState<any | null>(null);
   useEffect(() => {
     const handleSync = () => setStoreSyncVersion((v) => v + 1);
     window.addEventListener('pine_store_products_updated', handleSync);
     return () => window.removeEventListener('pine_store_products_updated', handleSync);
   }, []);
+
+  useEffect(() => {
+    setFetchedDetail(null);
+    const id = rawProduct?.id ? String(rawProduct.id).trim() : '';
+    if (!id) return;
+    const rawAny = rawProduct as any;
+    const localHit = dataService.getStoreProducts().find((p) => String(p.id) === id);
+    const hasPrice = Number(localHit?.current_price ?? rawAny.current_price ?? rawAny.price_core ?? 0) > 0;
+    const hasStock = typeof (localHit?.stock_quantity ?? rawAny.stock_quantity) === 'number';
+    if (localHit && hasPrice && hasStock) return;
+    let cancelled = false;
+    fetch(`/api/products/${encodeURIComponent(id)}`, { method: 'GET', cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: any) => {
+        if (!cancelled && payload?.success && payload?.data) {
+          setFetchedDetail(payload.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [rawProduct, storeSyncVersion]);
+
   const product = useMemo(() => {
     if (!rawProduct) return null;
-    if ('game_slug' in rawProduct && rawProduct.id) {
-      const fresh = dataService.getStoreProducts().find((p) => p.id === rawProduct.id);
-      if (fresh) {
-        return {
-          ...rawProduct,
-          ...fresh,
-          packages: (rawProduct as any).packages?.length ? (rawProduct as any).packages : (fresh as any).packages,
-        };
-      }
-    }
-    return rawProduct;
-  }, [rawProduct, storeSyncVersion]);
+    const rawAny = rawProduct as any;
+    const fresh = rawProduct.id
+      ? dataService.getStoreProducts().find((p) => String(p.id) === String(rawProduct.id))
+      : undefined;
+    const resolvedBase = fresh || fetchedDetail;
+    const fallbackPrice = Number(
+      resolvedBase?.current_price ??
+        resolvedBase?.price_core ??
+        rawAny.current_price ??
+        rawAny.price_core ??
+        rawAny.priceCore ??
+        0
+    );
+    const fallbackOriginalPrice = Number(
+      resolvedBase?.original_price ??
+        resolvedBase?.original_price_core ??
+        rawAny.original_price ??
+        rawAny.originalPrice ??
+        fallbackPrice
+    );
+    const fallbackStock =
+      typeof resolvedBase?.stock_quantity === 'number'
+        ? resolvedBase.stock_quantity
+        : typeof rawAny.stock_quantity === 'number'
+          ? rawAny.stock_quantity
+          : typeof rawAny.stockQuantity === 'number'
+            ? rawAny.stockQuantity
+            : 0;
+
+    return {
+      ...rawAny,
+      ...(resolvedBase || {}),
+      game_slug: resolvedBase?.game_slug ?? rawAny.game_slug ?? rawAny.gameSlug ?? '',
+      game_name: resolvedBase?.game_name ?? rawAny.game_name ?? rawAny.gameName ?? '',
+      current_price: fallbackPrice,
+      original_price: fallbackOriginalPrice,
+      stock_quantity: fallbackStock,
+      cover_image_url: resolvedBase?.cover_image_url ?? rawAny.cover_image_url ?? rawAny.coverUrl ?? '',
+      game_icon_url: resolvedBase?.game_icon_url ?? rawAny.game_icon_url ?? rawAny.coverUrl ?? '',
+      packages: rawAny.packages?.length
+        ? rawAny.packages
+        : (resolvedBase as any)?.packages,
+    };
+  }, [rawProduct, storeSyncVersion, fetchedDetail]);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [isZoomed, setIsZoomed] = useState(false);
   const [isDescExpanded, setIsDescExpanded] = useState(false);

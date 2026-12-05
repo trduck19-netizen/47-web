@@ -1,4 +1,5 @@
 import { evaluateAndSweepBillingState } from '../../services/billing_service';
+import { runPeerMarketExpirationSweep } from '../../services/peer_trade_service';
 import { timingSafeEqualStr } from '../../services/seller_sepay_service';
 
 interface Env {
@@ -58,8 +59,36 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   }
 
   const result = await evaluateAndSweepBillingState(env.DB, env);
+
+  // Anti P2: Controlled batch expiration sweep for peer market offers & unconfirmed holds (off public GET path)
+  let peerMarketSweep: {
+    ok: boolean;
+    expired_offers: number;
+    expired_trades: number;
+    skipped?: boolean;
+    error?: string;
+  } = { ok: true, expired_offers: 0, expired_trades: 0 };
+  try {
+    const hasPeerTables = await env.DB.prepare(
+      "SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name IN ('peer_listings','peer_offers','peer_trades','peer_trade_events')"
+    ).first<{ cnt?: number }>();
+    if (Number(hasPeerTables?.cnt || 0) >= 4) {
+      const sw = await runPeerMarketExpirationSweep(env.DB, { offerLimit: 50, tradeLimit: 20 });
+      peerMarketSweep = { ok: true, expired_offers: sw.expired_offers, expired_trades: sw.expired_trades };
+    } else {
+      peerMarketSweep = { ok: true, expired_offers: 0, expired_trades: 0, skipped: true };
+    }
+  } catch (err: any) {
+    peerMarketSweep = {
+      ok: false,
+      expired_offers: 0,
+      expired_trades: 0,
+      error: String(err?.message || 'Peer market expiration sweep failed'),
+    };
+  }
+
   return new Response(
-    JSON.stringify({ success: true, ...result, timestamp: new Date().toISOString() }),
+    JSON.stringify({ success: true, ...result, peer_market_sweep: peerMarketSweep, timestamp: new Date().toISOString() }),
     { status: 200, headers: CORS_HEADERS }
   );
 };

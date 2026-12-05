@@ -136,9 +136,54 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
   };
 }
 
+async function findStoreProductForPublic(db: D1Database, idOrSlug: string): Promise<any | null> {
+  const row = await db
+    .prepare(
+      `SELECT sp.*,
+         CASE
+           WHEN EXISTS (SELECT 1 FROM inventory_codes ic WHERE ic.product_id = sp.id)
+           THEN (SELECT COUNT(*) FROM inventory_codes ic WHERE ic.product_id = sp.id AND ic.status = 'AVAILABLE')
+           ELSE COALESCE(sp.stock_quantity, 0)
+         END AS resolved_stock_quantity,
+         CASE
+           WHEN EXISTS (SELECT 1 FROM inventory_codes ic WHERE ic.product_id = sp.id)
+           THEN (SELECT COUNT(*) FROM inventory_codes ic WHERE ic.product_id = sp.id AND ic.status = 'SOLD')
+           ELSE COALESCE(sp.sold_count, 0)
+         END AS resolved_sold_count
+       FROM store_products sp
+       WHERE (sp.id = ? OR LOWER(sp.game_slug) = LOWER(?))
+         AND (sp.is_active = 1 OR sp.is_active IS NULL)
+       LIMIT 1`
+    )
+    .bind(idOrSlug, idOrSlug)
+    .first<any>()
+    .catch(() => null);
+
+  if (!row) return null;
+  const coverUrl = row.cover_image_url || row.game_icon_url || '';
+  return {
+    ...row,
+    id: String(row.id),
+    title: String(row.title || ''),
+    name: String(row.title || ''),
+    game_slug: String(row.game_slug || ''),
+    game_name: String(row.game_name || ''),
+    current_price: Number(row.current_price ?? 0),
+    price_core: Number(row.current_price ?? 0),
+    original_price: Number(row.original_price ?? row.current_price ?? 0),
+    stock_quantity: Math.max(0, Number(row.resolved_stock_quantity ?? row.stock_quantity ?? 0)),
+    sold_count: Math.max(0, Number(row.resolved_sold_count ?? row.sold_count ?? 0)),
+    cover_image_url: coverUrl,
+    game_icon_url: row.game_icon_url || coverUrl,
+    images: coverUrl ? [coverUrl] : [],
+    product_type: row.product_type || 'digital',
+    is_active: 1,
+  };
+}
+
 /**
  * GET /api/products/:id
- * Chi tiết sản phẩm kèm toàn bộ biến thể (variants), hỗ trợ cả bảng products và seller_products
+ * Chi tiết sản phẩm kèm toàn bộ biến thể (variants), hỗ trợ cả bảng products, seller_products và store_products
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { params, env } = context;
@@ -163,6 +208,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       if (sellerProduct) {
         return new Response(
           JSON.stringify({ success: true, data: sellerProduct }),
+          { status: 200, headers: CORS_HEADERS }
+        );
+      }
+      const storeProduct = await findStoreProductForPublic(env.DB, idOrSlug);
+      if (storeProduct) {
+        return new Response(
+          JSON.stringify({ success: true, data: storeProduct }),
           { status: 200, headers: CORS_HEADERS }
         );
       }

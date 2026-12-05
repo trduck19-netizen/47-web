@@ -3,7 +3,6 @@ import { ensureMarketplaceSchema, logAdminAudit, checkAndExpireSellerOrdersD1 } 
 import {
   decryptCode,
   recordLedgerTransaction,
-  getMarketplaceConfig,
 } from '../../../../services/marketplace_service';
 import {
   validatePlatformVoucher,
@@ -23,6 +22,232 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
 
+const CORE_PAY_LEASE_MS = 60 * 1000;
+const ensuredAttemptsDbs = new WeakSet<object>();
+
+function genCryptoId(prefix: string): string {
+  const bytes = new Uint8Array(10);
+  crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${prefix}_${Date.now()}_${hex}`;
+}
+
+async function ensureCorePayAttemptsSchema(db: D1Database): Promise<void> {
+  if (ensuredAttemptsDbs.has(db as any)) return;
+  await db
+    .prepare(`
+      CREATE TABLE IF NOT EXISTS seller_core_payment_attempts (
+        id TEXT PRIMARY KEY,
+        parent_order_id TEXT NOT NULL,
+        buyer_member_id TEXT NOT NULL,
+        amount_core REAL NOT NULL,
+        status TEXT NOT NULL DEFAULT 'LOCKED'
+          CHECK (status IN ('LOCKED', 'DEBITED', 'FULFILLED', 'SETTLED', 'COMPENSATING', 'COMPENSATED', 'NEEDS_RECONCILIATION')),
+        voucher_code TEXT DEFAULT NULL,
+        voucher_id TEXT DEFAULT NULL,
+        voucher_discount_core REAL NOT NULL DEFAULT 0,
+        debited_at TEXT DEFAULT NULL,
+        fulfilled_at TEXT DEFAULT NULL,
+        settled_at TEXT DEFAULT NULL,
+        compensated_at TEXT DEFAULT NULL,
+        lease_expires_at TEXT NOT NULL,
+        hold_recorded_order_ids_json TEXT NOT NULL DEFAULT '[]',
+        last_error TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )
+    `)
+    .run();
+  await db
+    .prepare(
+      "CREATE UNIQUE INDEX IF NOT EXISTS uq_core_pay_active_parent ON seller_core_payment_attempts(parent_order_id) WHERE status IN ('LOCKED', 'DEBITED', 'FULFILLED', 'COMPENSATING')"
+    )
+    .run()
+    .catch(() => {});
+  ensuredAttemptsDbs.add(db as any);
+}
+
+async function hasWalletTransactionsTable(db: D1Database): Promise<boolean> {
+  try {
+    const row = await db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'wallet_transactions' LIMIT 1")
+      .first<any>();
+    return Boolean(row?.name);
+  } catch {
+    return false;
+  }
+}
+
+function parseJsonStringArray(raw: unknown): string[] {
+  try {
+    const parsed = JSON.parse(String(raw || '[]'));
+    return Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function releaseVoucherByMeta(
+  db: D1Database,
+  parentOrderId: string,
+  voucherCode?: string | null,
+  voucherId?: string | null
+): Promise<void> {
+  const cleanCode = String(voucherCode || '').trim().toUpperCase();
+  if (!cleanCode) return;
+  const delRes: any = await db
+    .prepare('DELETE FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?')
+    .bind(parentOrderId, cleanCode)
+    .run()
+    .catch(() => null);
+  const deleted = Number(delRes?.meta?.changes || 0);
+  if (deleted > 0 && voucherId) {
+    await db
+      .prepare('UPDATE vouchers SET usage_count = MAX(0, usage_count - 1) WHERE id = ?')
+      .bind(voucherId)
+      .run()
+      .catch(() => {});
+  }
+}
+
+/**
+ * Full durable compensation for a DEBITED (or partially COMPENSATING) attempt when Phase 3 fulfillment
+ * did NOT commit. Idempotently:
+ * 1) Releases any SOLD seller_codes belonging to child orders back to RESERVED (Koda §2)
+ * 2) Reverts partially updated child seller_orders back to PENDING_PAYMENT
+ * 3) Refunds buyer Core balance ONCE (guarded by unique wallet_transactions refund ID + status='COMPENSATING')
+ * 4) Releases claimed platform voucher slot
+ * 5) Restores seller_parent_orders to PENDING_PAYMENT & marks attempt COMPENSATED (or NEEDS_RECONCILIATION on error)
+ */
+async function compensateDebitedAttempt(params: {
+  db: D1Database;
+  attempt: any;
+  parentOrderId: string;
+  buyerId: string;
+  childOrders: any[];
+  reason: string;
+  hasWalletTx: boolean;
+  skipClaimTransition?: boolean;
+}): Promise<{ ok: boolean; error?: string }> {
+  const { db, attempt, parentOrderId, buyerId, childOrders, reason, hasWalletTx, skipClaimTransition } = params;
+  const nowIso = new Date().toISOString();
+  const attemptId = String(attempt.id);
+  const amountToRefund = Number(attempt.amount_core || 0);
+
+  try {
+    if (!skipClaimTransition) {
+      const claimComp: any = await db
+        .prepare(`
+          UPDATE seller_core_payment_attempts
+          SET status = 'COMPENSATING', last_error = ?, updated_at = ?
+          WHERE id = ? AND status = 'DEBITED'
+        `)
+        .bind(reason.slice(0, 500), nowIso, attemptId)
+        .run();
+      if (Number(claimComp?.meta?.changes || 0) !== 1) {
+        return { ok: false, error: 'Attempt already claimed for compensation or state changed.' };
+      }
+    }
+
+    const compStmts: any[] = [];
+
+    // 1. Nhả toàn bộ mã đã chuyển SOLD về lại RESERVED cho các đơn con của đơn cha này
+    for (const co of childOrders) {
+      compStmts.push(
+        db
+          .prepare(`
+            UPDATE seller_codes
+            SET status = 'RESERVED', sold_at = NULL, updated_at = ?
+            WHERE order_id = ? AND status = 'SOLD'
+          `)
+          .bind(nowIso, co.id)
+      );
+      compStmts.push(
+        db
+          .prepare(`
+            UPDATE seller_orders
+            SET status = 'PENDING_PAYMENT', delivered_code = NULL, updated_at = ?
+            WHERE id = ? AND status IN ('PAID', 'PROCESSING')
+          `)
+          .bind(nowIso, co.id)
+      );
+    }
+
+    // 2. Hoàn tiền Core đúng 1 lần duy nhất (chống double-refund bằng kiểm tra compensated_at IS NULL + refund tx ID)
+    const refundTxId = `wtx_core_refund_${attemptId}`;
+    let alreadyRefunded = Boolean(attempt.compensated_at);
+    if (!alreadyRefunded && hasWalletTx) {
+      const existingRef = await db
+        .prepare('SELECT id FROM wallet_transactions WHERE id = ? LIMIT 1')
+        .bind(refundTxId)
+        .first<any>()
+        .catch(() => null);
+      if (existingRef?.id) alreadyRefunded = true;
+    }
+
+    if (!alreadyRefunded && amountToRefund > 0) {
+      compStmts.push(
+        db
+          .prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
+          .bind(amountToRefund, nowIso, buyerId)
+      );
+      if (hasWalletTx) {
+        compStmts.push(
+          db
+            .prepare(`
+              INSERT INTO wallet_transactions (id, member_id, order_id, type, status, amount, note, created_at)
+              VALUES (?, ?, ?, 'ORDER_REFUND', 'COMPLETED', ?, ?, ?)
+            `)
+            .bind(
+              refundTxId,
+              buyerId,
+              parentOrderId,
+              amountToRefund,
+              `Hoàn tiền tự động do lỗi giao đơn đa gian hàng (${parentOrderId})`,
+              nowIso
+            )
+        );
+      }
+    }
+
+    // 3. Khôi phục đơn cha về PENDING_PAYMENT và chốt COMPENSATED
+    compStmts.push(
+      db
+        .prepare(`
+          UPDATE seller_parent_orders
+          SET status = 'PENDING_PAYMENT', updated_at = ?
+          WHERE id = ? AND status = 'PAYING_CORE'
+        `)
+        .bind(nowIso, parentOrderId)
+    );
+    compStmts.push(
+      db
+        .prepare(`
+          UPDATE seller_core_payment_attempts
+          SET status = 'COMPENSATED', compensated_at = ?, last_error = ?, updated_at = ?
+          WHERE id = ? AND status = 'COMPENSATING'
+        `)
+        .bind(nowIso, reason.slice(0, 500), nowIso, attemptId)
+    );
+
+    await db.batch(compStmts);
+    await releaseVoucherByMeta(db, parentOrderId, attempt.voucher_code, attempt.voucher_id);
+    return { ok: true };
+  } catch (compErr: any) {
+    const compMsg = String(compErr?.message || 'Compensation failed').slice(0, 500);
+    await db
+      .prepare(`
+        UPDATE seller_core_payment_attempts
+        SET status = 'NEEDS_RECONCILIATION', last_error = ?, updated_at = ?
+        WHERE id = ? AND status IN ('DEBITED', 'COMPENSATING')
+      `)
+      .bind(`COMPENSATION_ERROR: ${compMsg}`, new Date().toISOString(), attemptId)
+      .run()
+      .catch(() => {});
+    return { ok: false, error: compMsg };
+  }
+}
+
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
@@ -40,6 +265,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     await ensureMarketplaceSchema(env.DB);
+    await ensureCorePayAttemptsSchema(env.DB);
     await checkAndExpireSellerOrdersD1(env.DB, orderId);
 
     // 1. Xác thực người mua
@@ -51,9 +277,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     const buyer = auth.member;
+    const hasWalletTx = await hasWalletTransactionsTable(env.DB);
 
     // 2. Tìm đơn cha
-    const parentOrder = await env.DB.prepare(`
+    let parentOrder = await env.DB.prepare(`
       SELECT * FROM seller_parent_orders
       WHERE (id = ? OR parent_order_code = ?) AND deleted_at IS NULL
       LIMIT 1
@@ -73,7 +300,432 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const loadAllChildOrders = async () => {
+      const res = await env.DB.prepare(`
+        SELECT so.*, s.owner_member_id, s.name as seller_name
+        FROM seller_orders so
+        JOIN sellers s ON so.seller_id = s.id
+        WHERE so.parent_order_id = ? AND so.deleted_at IS NULL
+      `).bind(parentOrder.id).all<any>();
+      return res?.results || [];
+    };
+
+    const buildDeliveredResultsFromChildren = (rows: any[]) =>
+      rows.map((co: any) => {
+        const isPhysical = co.product_type === 'physical';
+        return {
+          child_order_id: co.id,
+          order_code: co.order_code,
+          seller_id: co.seller_id,
+          product_name: co.product_name,
+          product_type: isPhysical ? 'physical' : 'digital',
+          price_core: co.price_core,
+          status: co.status,
+          delivered_code: isPhysical ? null : (co.delivered_code ?? ''),
+          pending_manual_code: Boolean(Number(co.pending_manual_code || 0) === 1),
+        };
+      });
+
+    // Helper Pha 4: Ghi sổ cái HOLD + Trợ giá Mã Sàn + Daily Billing IDEMPOTENT -> SETTLED
+    const finalizeHoldAndSettle = async (
+      attemptRow: any,
+      settledChildren: any[],
+      paidTotalCore: number,
+      platVoucherCode: string | null,
+      platVoucherId: string | null,
+      platDiscountCore: number,
+      recoveredFlag: boolean
+    ): Promise<Response> => {
+      const recordedIds = new Set<string>(parseJsonStringArray(attemptRow.hold_recorded_order_ids_json));
+
+      if (platVoucherCode && platVoucherId && platDiscountCore > 0) {
+        const grossSum = settledChildren.reduce(
+          (sum: number, co: any) =>
+            sum + Math.max(0, Number(co.price_core || 0)) + Math.max(0, Number(co.discount_core || 0)),
+          0
+        );
+        await recordPlatformVoucherSubsidy(env.DB, {
+          voucherId: platVoucherId,
+          voucherCode: platVoucherCode,
+          orderId: parentOrder.id,
+          parentOrderId: parentOrder.id,
+          orderTable: 'seller_parent_orders',
+          buyerMemberId: buyer.id,
+          sellerId: settledChildren.length === 1 ? settledChildren[0].seller_id : null,
+          platformDiscountCore: platDiscountCore,
+          grossAmountCore: grossSum,
+          netAmountCore: paidTotalCore,
+          note: `Trợ giá Mã Sàn ${platVoucherCode} (Giỏ Core ${parentOrder.parent_order_code || parentOrder.id})`,
+        }).catch((e) => console.warn('[payCore] Platform subsidy ledger warning:', e?.message));
+      }
+
+      for (const co of settledChildren) {
+        if (recordedIds.has(String(co.id))) continue;
+        const isPhys = co.product_type === 'physical';
+        const holdNote = isPhys
+          ? `Thanh toán giỏ đa gian hàng bằng ví Core: Hàng vật lý đơn con ${co.order_code} (Bảo chứng 168h, phí sàn 2%)`
+          : `Thanh toán giỏ đa gian hàng bằng ví Core: Hàng số đơn con ${co.order_code} (Bảo chứng ${Number(co.warranty_hours) || 48}h, phí sàn 5%)`;
+
+        const ledgerRes = await recordLedgerTransaction(env.DB, {
+          sellerId: co.seller_id,
+          orderId: co.id,
+          type: 'HOLD',
+          amountCore: co.price_core,
+          actor: buyer.username || buyer.email || 'buyer_core_wallet',
+          reason: holdNote,
+          idempotencyId: `ledg_hold_${co.id}`,
+        });
+
+        if (!ledgerRes.success) {
+          const errMsg = String(ledgerRes.error || 'HOLD ledger recording failed').slice(0, 500);
+          await env.DB.prepare(`
+            UPDATE seller_core_payment_attempts
+            SET hold_recorded_order_ids_json = ?, last_error = ?, lease_expires_at = ?, updated_at = ?
+            WHERE id = ?
+          `)
+            .bind(JSON.stringify(Array.from(recordedIds)), errMsg, new Date(Date.now() - 1000).toISOString(), new Date().toISOString(), attemptRow.id)
+            .run()
+            .catch(() => {});
+
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'HOLD_LEDGER_RETRY_REQUIRED',
+              recoverable: true,
+              error: `Đơn hàng đã chốt PAID nhưng ghi sổ cái HOLD gặp lỗi tạm thời (${errMsg}). Vui lòng thử lại để hoàn tất đồng bộ sổ cái mà không trừ tiền thêm.`,
+            }),
+            { status: 500, headers: CORS_HEADERS }
+          );
+        }
+
+        recordedIds.add(String(co.id));
+        await env.DB.prepare(`
+          UPDATE seller_core_payment_attempts
+          SET hold_recorded_order_ids_json = ?, updated_at = ?
+          WHERE id = ?
+        `)
+          .bind(JSON.stringify(Array.from(recordedIds)), new Date().toISOString(), attemptRow.id)
+          .run()
+          .catch(() => {});
+
+        try {
+          const { enrollPaidOrderIntoDailyBillingIfApplicable } = await import('../../../../services/billing_service');
+          await enrollPaidOrderIntoDailyBillingIfApplicable(env.DB, co, null);
+        } catch {}
+      }
+
+      const settledIso = new Date().toISOString();
+      await env.DB.prepare(`
+        UPDATE seller_core_payment_attempts
+        SET status = 'SETTLED',
+            settled_at = ?,
+            hold_recorded_order_ids_json = ?,
+            last_error = NULL,
+            updated_at = ?
+        WHERE id = ? AND status IN ('FULFILLED', 'DEBITED')
+      `)
+        .bind(settledIso, JSON.stringify(Array.from(recordedIds)), settledIso, attemptRow.id)
+        .run();
+
+      await logAdminAudit(env.DB, {
+        actorName: buyer.username || buyer.email,
+        actorEmail: buyer.email,
+        action: recoveredFlag ? 'SELLER_PARENT_ORDER_CORE_RECOVERED' : 'SELLER_PARENT_ORDER_CORE_PAID',
+        targetId: parentOrder.id,
+        severity: 'INFO',
+        details: {
+          attempt_id: attemptRow.id,
+          total_amount: paidTotalCore,
+          child_orders_count: settledChildren.length,
+          recovered: recoveredFlag,
+        },
+      }).catch(() => {});
+
+      const latestMember = await env.DB.prepare('SELECT balance FROM members WHERE id = ? LIMIT 1')
+        .bind(buyer.id)
+        .first<{ balance: number }>();
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          message: `Thanh toán thành công ${settledChildren.length} đơn hàng qua Ví Core!`,
+          parent_order_id: parentOrder.id,
+          parent_order_code: parentOrder.parent_order_code,
+          attempt_id: attemptRow.id,
+          recovered: recoveredFlag,
+          total_paid_core: paidTotalCore,
+          platform_voucher_code: platVoucherCode || null,
+          platform_discount_core: platDiscountCore,
+          remaining_balance: Number(latestMember?.balance ?? 0),
+          orders: buildDeliveredResultsFromChildren(settledChildren),
+        }),
+        { status: 200, headers: CORS_HEADERS }
+      );
+    };
+
+    // Helper Pha 3: Giải mã kho + Chốt PAID / SOLD (AND status = 'RESERVED') + FULFILLED
+    const runPhase3Fulfill = async (
+      attemptRow: any,
+      pendingChildren: any[],
+      paidTotalCore: number,
+      platVoucherCode: string | null,
+      platVoucherId: string | null,
+      platDiscountCore: number,
+      isRecovery: boolean
+    ): Promise<Response> => {
+      const nowIso = new Date().toISOString();
+      const batchStatements: any[] = [];
+      const claimedReservedCodeChecks: Array<{ codeId: string; childOrderId: string }> = [];
+
+      try {
+        for (const co of pendingChildren) {
+          const isPhysical = co.product_type === 'physical';
+          if (isPhysical) {
+            const physicalHoldUntil = new Date(Date.now() + 168 * 3600 * 1000).toISOString();
+            batchStatements.push(
+              env.DB.prepare(`
+                UPDATE seller_orders
+                SET status = 'PROCESSING',
+                    payment_method = 'CORE',
+                    payment_channel = 'CORE',
+                    affiliate_wholesale_reserved_core = 0,
+                    hold_until = ?,
+                    updated_at = ?
+                WHERE id = ? AND status = 'PENDING_PAYMENT'
+              `).bind(physicalHoldUntil, nowIso, co.id)
+            );
+          } else {
+            const digitalHoldHours = Number(co.warranty_hours) || 48;
+            const digitalHoldUntil = new Date(Date.now() + digitalHoldHours * 3600 * 1000).toISOString();
+
+            let reservedCode = null;
+            if (co.code_id) {
+              reservedCode = await env.DB.prepare("SELECT * FROM seller_codes WHERE id = ? AND status = 'RESERVED' LIMIT 1")
+                .bind(co.code_id)
+                .first<any>();
+              if (!reservedCode) {
+                throw new Error(`RESERVED_CODE_STATE_CONFLICT: code ${co.code_id} is no longer RESERVED`);
+              }
+            }
+            if (!reservedCode) {
+              reservedCode = await env.DB.prepare("SELECT * FROM seller_codes WHERE order_id = ? AND status = 'RESERVED' LIMIT 1")
+                .bind(co.id)
+                .first<any>();
+            }
+
+            let plainCode = '';
+            let keyMissing = false;
+            let isManualService = false;
+
+            if (!reservedCode && co.product_id) {
+              const prodModeRow = await env.DB.prepare('SELECT fulfillment_mode FROM seller_products WHERE id = ? LIMIT 1')
+                .bind(co.product_id)
+                .first<{ fulfillment_mode?: string }>()
+                .catch(() => null);
+              isManualService = String(prodModeRow?.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
+            }
+
+            if (isManualService) {
+              batchStatements.push(
+                env.DB.prepare(`
+                  UPDATE seller_orders
+                  SET status = 'PAID',
+                      delivered_code = NULL,
+                      payment_method = 'CORE',
+                      payment_channel = 'CORE',
+                      affiliate_wholesale_reserved_core = 0,
+                      pending_manual_code = 0,
+                      hold_until = ?,
+                      updated_at = ?
+                  WHERE id = ? AND status = 'PENDING_PAYMENT'
+                `).bind(digitalHoldUntil, nowIso, co.id)
+              );
+            } else {
+              if (!env.MARKETPLACE_CODE_KEY || env.MARKETPLACE_CODE_KEY.trim().length < 16) {
+                keyMissing = true;
+              } else if (reservedCode?.code_encrypted) {
+                try {
+                  plainCode = await decryptCode(reservedCode.code_encrypted, env.MARKETPLACE_CODE_KEY);
+                } catch {
+                  keyMissing = true;
+                }
+              } else {
+                keyMissing = true;
+              }
+
+              if (keyMissing) {
+                batchStatements.push(
+                  env.DB.prepare(`
+                    UPDATE seller_orders
+                    SET status = 'PAID', payment_method = 'CORE', payment_channel = 'CORE', affiliate_wholesale_reserved_core = 0, pending_manual_code = 1, hold_until = ?, updated_at = ?
+                    WHERE id = ? AND status = 'PENDING_PAYMENT'
+                  `).bind(digitalHoldUntil, nowIso, co.id)
+                );
+              } else {
+                batchStatements.push(
+                  env.DB.prepare(`
+                    UPDATE seller_orders
+                    SET status = 'PAID',
+                        code_id = ?,
+                        delivered_code = ?,
+                        payment_method = 'CORE',
+                        payment_channel = 'CORE',
+                        affiliate_wholesale_reserved_core = 0,
+                        hold_until = ?,
+                        updated_at = ?
+                    WHERE id = ? AND status = 'PENDING_PAYMENT'
+                  `).bind(reservedCode?.id || co.code_id, plainCode, digitalHoldUntil, nowIso, co.id)
+                );
+
+                if (reservedCode?.id) {
+                  // Koda §2: Bắt buộc guard AND status = 'RESERVED' chống chiếm mã sai trạng thái
+                  batchStatements.push(
+                    env.DB.prepare(`
+                      UPDATE seller_codes
+                      SET status = 'SOLD',
+                          order_id = ?,
+                          sold_at = ?,
+                          updated_at = ?
+                      WHERE id = ? AND status = 'RESERVED'
+                    `).bind(co.id, nowIso, nowIso, reservedCode.id)
+                  );
+                  claimedReservedCodeChecks.push({ codeId: String(reservedCode.id), childOrderId: String(co.id) });
+                }
+              }
+            }
+          }
+        }
+
+        for (const co of pendingChildren) {
+          const preReserved = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
+          if (preReserved > 0 && co.owner_member_id) {
+            batchStatements.push(
+              env.DB.prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
+                .bind(preReserved, nowIso, co.owner_member_id)
+            );
+          }
+        }
+
+        // Chốt đơn cha từ PAYING_CORE -> PAID & đánh dấu attempt -> FULFILLED trong cùng batch
+        // Nếu bất kỳ mã kho nào mất trạng thái RESERVED trước khi batch chạy, ràng buộc NOT NULL tự hủy toàn bộ batch!
+        batchStatements.push(
+          env.DB.prepare(`
+            UPDATE seller_parent_orders
+            SET status = 'PAID', payment_method = 'CORE', payment_channel = 'CORE', updated_at = ?
+            WHERE id = ? AND status = 'PAYING_CORE'
+          `).bind(nowIso, parentOrder.id)
+        );
+        if (claimedReservedCodeChecks.length > 0) {
+          const existsClauses = claimedReservedCodeChecks
+            .map(() => "EXISTS (SELECT 1 FROM seller_codes WHERE id = ? AND status = 'SOLD' AND order_id = ?)")
+            .join(' AND ');
+          const checkBinds = claimedReservedCodeChecks.flatMap((c) => [c.codeId, c.childOrderId]);
+          batchStatements.push(
+            env.DB.prepare(`
+              UPDATE seller_core_payment_attempts
+              SET status = CASE WHEN ${existsClauses} THEN 'FULFILLED' ELSE NULL END,
+                  fulfilled_at = ?,
+                  updated_at = ?
+              WHERE id = ? AND status = 'DEBITED'
+            `).bind(...checkBinds, nowIso, nowIso, attemptRow.id)
+          );
+        } else {
+          batchStatements.push(
+            env.DB.prepare(`
+              UPDATE seller_core_payment_attempts
+              SET status = 'FULFILLED', fulfilled_at = ?, updated_at = ?
+              WHERE id = ? AND status = 'DEBITED'
+            `).bind(nowIso, nowIso, attemptRow.id)
+          );
+        }
+
+        await env.DB.batch(batchStatements);
+      } catch (fulfillErr: any) {
+        // Anti P1 #1: Trước khi hoàn tiền, LUÔN đọc lại trạng thái thực tế trong D1 phòng trường hợp commit đã thành công nhưng kết nối rớt!
+        const recheckParent = await env.DB.prepare('SELECT status FROM seller_parent_orders WHERE id = ? LIMIT 1')
+          .bind(parentOrder.id)
+          .first<{ status?: string }>()
+          .catch(() => null);
+        const recheckAttempt = await env.DB.prepare('SELECT * FROM seller_core_payment_attempts WHERE id = ? LIMIT 1')
+          .bind(attemptRow.id)
+          .first<any>()
+          .catch(() => null);
+
+        if (
+          recheckParent?.status === 'PAID' ||
+          recheckAttempt?.status === 'FULFILLED' ||
+          recheckAttempt?.status === 'SETTLED'
+        ) {
+          // Commit đã thực sự thành công -> KHÔNG hoàn tiền! Tiến thẳng sang Pha 4 ghi HOLD idempotent!
+          if (recheckAttempt?.status === 'DEBITED') {
+            await env.DB.prepare(
+              "UPDATE seller_core_payment_attempts SET status = 'FULFILLED', fulfilled_at = ?, updated_at = ? WHERE id = ? AND status = 'DEBITED'"
+            )
+              .bind(new Date().toISOString(), new Date().toISOString(), attemptRow.id)
+              .run()
+              .catch(() => {});
+          }
+          const latestChildren = await loadAllChildOrders();
+          return await finalizeHoldAndSettle(
+            recheckAttempt || attemptRow,
+            latestChildren,
+            paidTotalCore,
+            platVoucherCode,
+            platVoucherId,
+            platDiscountCore,
+            true
+          );
+        }
+
+        // Chưa commit -> thực thi bù nguyên tử đầy đủ (nhả mã SOLD -> RESERVED + hoàn đơn + hoàn Core 1 lần + nhả voucher)
+        await compensateDebitedAttempt({
+          db: env.DB,
+          attempt: recheckAttempt || attemptRow,
+          parentOrderId: parentOrder.id,
+          buyerId: buyer.id,
+          childOrders: pendingChildren,
+          reason: String(fulfillErr?.message || 'Phase 3 fulfillment batch error'),
+          hasWalletTx,
+        });
+        throw fulfillErr;
+      }
+
+      const settledChildren = await loadAllChildOrders();
+      return await finalizeHoldAndSettle(
+        { ...attemptRow, status: 'FULFILLED' },
+        settledChildren,
+        paidTotalCore,
+        platVoucherCode,
+        platVoucherId,
+        platDiscountCore,
+        isRecovery
+      );
+    };
+
+    // 2B. Kiểm tra xem có phiên thanh toán dở dang cần tiếp tục / phục hồi không (Anti P1 #1)
+    const activeAttempt = await env.DB.prepare(`
+      SELECT * FROM seller_core_payment_attempts
+      WHERE parent_order_id = ? AND status IN ('LOCKED', 'DEBITED', 'FULFILLED', 'COMPENSATING')
+      ORDER BY created_at DESC
+      LIMIT 1
+    `).bind(parentOrder.id).first<any>();
+
+    const checkNowIso = new Date().toISOString();
+
     if (parentOrder.status === 'PAID' || parentOrder.status === 'COMPLETED') {
+      // Nếu đơn đã PAID nhưng còn attempt đang ở FULFILLED/DEBITED (lỗi lúc ghi HOLD lần trước) -> hoàn tất Pha 4 idempotent!
+      if (activeAttempt && (activeAttempt.status === 'FULFILLED' || activeAttempt.status === 'DEBITED')) {
+        const allChildren = await loadAllChildOrders();
+        return await finalizeHoldAndSettle(
+          activeAttempt,
+          allChildren,
+          Number(activeAttempt.amount_core || parentOrder.total_amount_core || 0),
+          activeAttempt.voucher_code || parentOrder.platform_voucher_code || null,
+          activeAttempt.voucher_id || null,
+          Number(activeAttempt.voucher_discount_core || parentOrder.platform_discount_core || 0),
+          true
+        );
+      }
       return new Response(
         JSON.stringify({ success: false, error: 'Đơn hàng này đã được thanh toán trước đó.' }),
         { status: 400, headers: CORS_HEADERS }
@@ -81,10 +733,120 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (parentOrder.status === 'PAYING_CORE') {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Đơn hàng đang được xử lý thanh toán ở một yêu cầu khác.' }),
-        { status: 409, headers: CORS_HEADERS }
-      );
+      if (!activeAttempt) {
+        // Trường hợp hiếm: PAYING_CORE không có attempt (legacy stuck) -> chỉ mở lại nếu quá 60s
+        const updatedMs = parentOrder.updated_at ? new Date(parentOrder.updated_at).getTime() : 0;
+        if (updatedMs > 0 && Date.now() - updatedMs < CORE_PAY_LEASE_MS) {
+          return new Response(
+            JSON.stringify({ success: false, code: 'ORDER_PAYMENT_IN_PROGRESS', error: 'Đơn hàng đang được xử lý thanh toán ở một yêu cầu khác.' }),
+            { status: 409, headers: CORS_HEADERS }
+          );
+        }
+        await env.DB.prepare(
+          "UPDATE seller_parent_orders SET status = 'PENDING_PAYMENT', updated_at = ? WHERE id = ? AND status = 'PAYING_CORE'"
+        )
+          .bind(checkNowIso, parentOrder.id)
+          .run();
+        parentOrder = { ...parentOrder, status: 'PENDING_PAYMENT' };
+      } else if (activeAttempt.lease_expires_at && activeAttempt.lease_expires_at > checkNowIso) {
+        return new Response(
+          JSON.stringify({ success: false, code: 'ORDER_PAYMENT_IN_PROGRESS', error: 'Đơn hàng đang được xử lý thanh toán ở một yêu cầu khác.' }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      } else {
+        // Lease đã hết hạn -> giành quyền phục hồi nguyên tử (chống 2 retry giành phục hồi cùng lúc)
+        const renewedLeaseIso = new Date(Date.now() + CORE_PAY_LEASE_MS).toISOString();
+        const takeoverRes: any = await env.DB.prepare(`
+          UPDATE seller_core_payment_attempts
+          SET lease_expires_at = ?, updated_at = ?
+          WHERE id = ? AND status = ? AND lease_expires_at = ?
+        `)
+          .bind(renewedLeaseIso, checkNowIso, activeAttempt.id, activeAttempt.status, activeAttempt.lease_expires_at)
+          .run();
+
+        if (Number(takeoverRes?.meta?.changes || 0) !== 1) {
+          return new Response(
+            JSON.stringify({ success: false, code: 'ORDER_PAYMENT_IN_PROGRESS', error: 'Đơn hàng đang được phục hồi bởi một yêu cầu khác.' }),
+            { status: 409, headers: CORS_HEADERS }
+          );
+        }
+
+        const recoveredAttempt = { ...activeAttempt, lease_expires_at: renewedLeaseIso };
+        const allChildren = await loadAllChildOrders();
+
+        if (recoveredAttempt.status === 'LOCKED') {
+          // Dừng ngay sau lock (chưa trừ ví) -> đóng attempt về COMPENSATED và mở lại đơn để thanh toán tiếp ngay
+          await env.DB.batch([
+            env.DB.prepare(
+              "UPDATE seller_core_payment_attempts SET status = 'COMPENSATED', compensated_at = ?, last_error = 'STALE_LOCK_RECOVERED', updated_at = ? WHERE id = ? AND status = 'LOCKED'"
+            ).bind(checkNowIso, checkNowIso, recoveredAttempt.id),
+            env.DB.prepare(
+              "UPDATE seller_parent_orders SET status = 'PENDING_PAYMENT', updated_at = ? WHERE id = ? AND status = 'PAYING_CORE'"
+            ).bind(checkNowIso, parentOrder.id),
+          ]);
+          await releaseVoucherByMeta(env.DB, parentOrder.id, recoveredAttempt.voucher_code, recoveredAttempt.voucher_id);
+          parentOrder = { ...parentOrder, status: 'PENDING_PAYMENT' };
+        } else if (recoveredAttempt.status === 'FULFILLED') {
+          // Đã chốt giao mã xong nhưng treo trước khi chốt SETTLED -> hoàn tất Pha 4
+          await env.DB.prepare(
+            "UPDATE seller_parent_orders SET status = 'PAID', updated_at = ? WHERE id = ? AND status = 'PAYING_CORE'"
+          )
+            .bind(checkNowIso, parentOrder.id)
+            .run()
+            .catch(() => {});
+          return await finalizeHoldAndSettle(
+            recoveredAttempt,
+            allChildren,
+            Number(recoveredAttempt.amount_core || 0),
+            recoveredAttempt.voucher_code || null,
+            recoveredAttempt.voucher_id || null,
+            Number(recoveredAttempt.voucher_discount_core || 0),
+            true
+          );
+        } else if (recoveredAttempt.status === 'DEBITED') {
+          // Đã trừ ví -> kiểm tra xem các đơn con đã giao hay chưa trước khi quyết định tiếp tục Pha 3
+          const stillPending = allChildren.filter((c: any) => c.status === 'PENDING_PAYMENT');
+          if (stillPending.length === 0 && allChildren.length > 0) {
+            await env.DB.batch([
+              env.DB.prepare("UPDATE seller_parent_orders SET status = 'PAID', updated_at = ? WHERE id = ? AND status = 'PAYING_CORE'")
+                .bind(checkNowIso, parentOrder.id),
+              env.DB.prepare("UPDATE seller_core_payment_attempts SET status = 'FULFILLED', fulfilled_at = ?, updated_at = ? WHERE id = ? AND status = 'DEBITED'")
+                .bind(checkNowIso, checkNowIso, recoveredAttempt.id),
+            ]);
+            return await finalizeHoldAndSettle(
+              { ...recoveredAttempt, status: 'FULFILLED' },
+              allChildren,
+              Number(recoveredAttempt.amount_core || 0),
+              recoveredAttempt.voucher_code || null,
+              recoveredAttempt.voucher_id || null,
+              Number(recoveredAttempt.voucher_discount_core || 0),
+              true
+            );
+          }
+          // Tiếp tục Pha 3 bằng chính attempt ĐÃ TRỪ TIỀN (không trừ ví lần 2!)
+          return await runPhase3Fulfill(
+            recoveredAttempt,
+            stillPending,
+            Number(recoveredAttempt.amount_core || 0),
+            recoveredAttempt.voucher_code || null,
+            recoveredAttempt.voucher_id || null,
+            Number(recoveredAttempt.voucher_discount_core || 0),
+            true
+          );
+        } else if (recoveredAttempt.status === 'COMPENSATING') {
+          await compensateDebitedAttempt({
+            db: env.DB,
+            attempt: recoveredAttempt,
+            parentOrderId: parentOrder.id,
+            buyerId: buyer.id,
+            childOrders: allChildren,
+            reason: 'STALE_COMPENSATION_RESUMED',
+            hasWalletTx,
+            skipClaimTransition: true,
+          });
+          parentOrder = { ...parentOrder, status: 'PENDING_PAYMENT' };
+        }
+      }
     }
 
     if (parentOrder.status === 'EXPIRED' || parentOrder.status === 'CANCELLED') {
@@ -130,7 +892,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const effectivePlatDiscount = parentPlatDiscount > 0 ? parentPlatDiscount : childPlatDiscountSum;
     const totalToPay = Math.max(1, totalBeforePlat - effectivePlatDiscount);
 
-    // 4. Kiểm tra số dư Core của khách trên bảng members
+    // 4. Kiểm tra số dư Core của khách trên bảng members (giữ nguyên SQL cho test race barrier)
     const memberRow = await env.DB.prepare(`
       SELECT id, balance, email, username FROM members WHERE id = ? LIMIT 1
     `).bind(buyer.id).first<any>();
@@ -187,30 +949,53 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       claimedPlatformVoucherObj = { voucher: pvCheck.voucher, alreadyRedeemed: Boolean(pvClaim.alreadyRedeemed) };
     }
 
-    const mConfig = await getMarketplaceConfig(env.DB);
     const nowIso = new Date().toISOString();
+    const leaseExpiresIso = new Date(Date.now() + CORE_PAY_LEASE_MS).toISOString();
+    const attemptId = genCryptoId('cpay');
+    const voucherCodeVal = claimedPlatformVoucherObj?.voucher?.code || null;
+    const voucherIdVal = claimedPlatformVoucherObj?.voucher?.id || null;
 
     const releaseClaimedVoucher = async () => {
       if (claimedPlatformVoucherObj?.voucher && !claimedPlatformVoucherObj.alreadyRedeemed) {
-        await env.DB.prepare('DELETE FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?')
-          .bind(parentOrder.id, claimedPlatformVoucherObj.voucher.code)
-          .run()
-          .catch(() => {});
-        await env.DB.prepare('UPDATE vouchers SET usage_count = MAX(0, usage_count - 1) WHERE id = ?')
-          .bind(claimedPlatformVoucherObj.voucher.id)
-          .run()
-          .catch(() => {});
+        await releaseVoucherByMeta(env.DB, parentOrder.id, voucherCodeVal, voucherIdVal);
       }
     };
 
-    // 5A. PHA 1 — Khóa nguyên tử đơn cha (PENDING_PAYMENT -> PAYING_CORE) chống double-click song song
-    const lockOrderRes = await env.DB.prepare(`
-      UPDATE seller_parent_orders
-      SET status = 'PAYING_CORE', updated_at = ?
-      WHERE id = ? AND status = 'PENDING_PAYMENT'
-    `).bind(nowIso, parentOrder.id).run();
+    // 5A. PHA 1 — Tạo bản ghi lần thanh toán bền vững (LOCKED) + Khóa đơn cha (PENDING_PAYMENT -> PAYING_CORE) nguyên tử
+    let lockChanges = 0;
+    try {
+      const lockBatch: any[] = await env.DB.batch([
+        env.DB.prepare(`
+          INSERT INTO seller_core_payment_attempts (
+            id, parent_order_id, buyer_member_id, amount_core, status,
+            voucher_code, voucher_id, voucher_discount_core,
+            lease_expires_at, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, 'LOCKED', ?, ?, ?, ?, ?, ?)
+        `).bind(
+          attemptId,
+          parentOrder.id,
+          buyer.id,
+          totalToPay,
+          voucherCodeVal,
+          voucherIdVal,
+          effectivePlatDiscount,
+          leaseExpiresIso,
+          nowIso,
+          nowIso
+        ),
+        env.DB.prepare(`
+          UPDATE seller_parent_orders
+          SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PAYING_CORE' ELSE NULL END,
+              updated_at = ?
+          WHERE id = ?
+        `).bind(nowIso, parentOrder.id),
+      ]);
+      lockChanges = Number(lockBatch?.[1]?.meta?.changes || 0);
+    } catch {
+      lockChanges = 0;
+    }
 
-    if (Number((lockOrderRes as any)?.meta?.changes || 0) !== 1) {
+    if (lockChanges !== 1) {
       await releaseClaimedVoucher();
       return new Response(
         JSON.stringify({ success: false, error: 'Đơn hàng đang được thanh toán hoặc đã thay đổi trạng thái ở yêu cầu song song.' }),
@@ -218,284 +1003,114 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 5B. PHA 2 — Trừ ví Core ĐỘC LẬP & NGUYÊN TỬ TRƯỚC khi giải mã/đánh dấu PAID/SOLD
-    // Tuyệt đối KHÔNG gộp UPDATE members cùng batch với UPDATE seller_orders/seller_codes (SQLite không hủy các câu sau khi changes=0!)
-    const debitRes = await env.DB.prepare(`
-      UPDATE members
-      SET balance = balance - ?, updated_at = ?
-      WHERE id = ? AND balance >= ?
-    `).bind(totalToPay, nowIso, buyer.id, totalToPay).run();
+    // 5B. PHA 2 — Trừ ví Core + Đánh dấu attempt DEBITED + Ghi wallet_transactions trong ĐÚNG 1 db.batch() nguyên tử!
+    // Rào NOT NULL trên seller_core_payment_attempts.status hủy sạch cả transaction nếu balance < totalToPay.
+    const debitBatchStmts: any[] = [
+      env.DB.prepare(`
+        UPDATE seller_core_payment_attempts
+        SET status = CASE WHEN (SELECT balance FROM members WHERE id = ?) >= ? THEN 'DEBITED' ELSE NULL END,
+            debited_at = ?,
+            updated_at = ?
+        WHERE id = ? AND status = 'LOCKED'
+      `).bind(buyer.id, totalToPay, nowIso, nowIso, attemptId),
+      env.DB.prepare(`
+        UPDATE members
+        SET balance = balance - ?, updated_at = ?
+        WHERE id = ? AND balance >= ?
+      `).bind(totalToPay, nowIso, buyer.id, totalToPay),
+    ];
 
-    if (Number((debitRes as any)?.meta?.changes || 0) !== 1) {
-      await env.DB.prepare(`
-        UPDATE seller_parent_orders
-        SET status = 'PENDING_PAYMENT', updated_at = ?
-        WHERE id = ? AND status = 'PAYING_CORE'
-      `).bind(nowIso, parentOrder.id).run().catch(() => {});
-      await releaseClaimedVoucher();
-      return new Response(
-        JSON.stringify({ success: false, error: 'Số dư không đủ hoặc có giao dịch khác thực hiện song song.' }),
-        { status: 409, headers: CORS_HEADERS }
+    if (hasWalletTx) {
+      debitBatchStmts.push(
+        env.DB.prepare(`
+          INSERT INTO wallet_transactions (id, member_id, order_id, type, status, amount, note, created_at)
+          VALUES (?, ?, ?, 'ORDER_PAYMENT', 'COMPLETED', ?, ?, ?)
+        `).bind(
+          `wtx_core_debit_${attemptId}`,
+          buyer.id,
+          parentOrder.id,
+          -totalToPay,
+          `Thanh toán đơn đa gian hàng ${parentOrder.parent_order_code || parentOrder.id}`,
+          nowIso
+        )
       );
     }
 
-    // 5C. PHA 3 — Chỉ sau khi trừ tiền thành công mới giải mã kho & chốt PAID / SOLD / PROCESSING trong 1 db.batch()
-    const batchStatements: any[] = [];
-    const deliveredResults: any[] = [];
-
+    let debitSucceeded = false;
+    let debitErrMessage = '';
     try {
-      for (const co of childOrders) {
-        const isPhysical = co.product_type === 'physical';
-
-        if (isPhysical) {
-          // HÀNG VẬT LÝ: Không bóc mã kho, chuyển trạng thái "Chờ lấy hàng" (PROCESSING), giữ tiền 168 giờ, phí sàn 2%
-          const physicalHoldUntil = new Date(Date.now() + 168 * 3600 * 1000).toISOString();
-
-          batchStatements.push(
-            env.DB.prepare(`
-              UPDATE seller_orders
-              SET status = 'PROCESSING',
-                  payment_method = 'CORE',
-                  payment_channel = 'CORE',
-                  affiliate_wholesale_reserved_core = 0,
-                  hold_until = ?,
-                  updated_at = ?
-              WHERE id = ? AND status = 'PENDING_PAYMENT'
-            `).bind(physicalHoldUntil, nowIso, co.id)
-          );
-
-          deliveredResults.push({
-            child_order_id: co.id,
-            order_code: co.order_code,
-            seller_id: co.seller_id,
-            product_name: co.product_name,
-            product_type: 'physical',
-            price_core: co.price_core,
-            status: 'PROCESSING',
-            delivered_code: null,
-            delivery_note: 'Đơn hàng vật lý đã xác nhận, chuyển trạng thái Chờ lấy hàng (Awaiting Pickup) qua bưu cục.',
-          });
-        } else {
-          // HÀNG SỐ: Bóc tách mã giải mã từ kho, giao mã 0s, giữ tiền 24-72h (theo warranty_hours hoặc 48h), phí sàn 5%
-          const digitalHoldHours = Number(co.warranty_hours) || 48;
-          const digitalHoldUntil = new Date(Date.now() + digitalHoldHours * 3600 * 1000).toISOString();
-
-          let reservedCode = null;
-          if (co.code_id) {
-            reservedCode = await env.DB.prepare("SELECT * FROM seller_codes WHERE id = ? LIMIT 1")
-              .bind(co.code_id).first<any>();
-          }
-          if (!reservedCode) {
-            reservedCode = await env.DB.prepare("SELECT * FROM seller_codes WHERE order_id = ? AND status = 'RESERVED' LIMIT 1")
-              .bind(co.id).first<any>();
-          }
-
-          let plainCode = '';
-          let keyMissing = false;
-          let isManualService = false;
-
-          if (!reservedCode && co.product_id) {
-            const prodModeRow = await env.DB.prepare('SELECT fulfillment_mode FROM seller_products WHERE id = ? LIMIT 1')
-              .bind(co.product_id)
-              .first<{ fulfillment_mode?: string }>()
-              .catch(() => null);
-            isManualService = String(prodModeRow?.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
-          }
-
-          if (isManualService) {
-            batchStatements.push(
-              env.DB.prepare(`
-                UPDATE seller_orders
-                SET status = 'PAID',
-                    delivered_code = NULL,
-                    payment_method = 'CORE',
-                    payment_channel = 'CORE',
-                    affiliate_wholesale_reserved_core = 0,
-                    pending_manual_code = 0,
-                    hold_until = ?,
-                    updated_at = ?
-                WHERE id = ? AND status = 'PENDING_PAYMENT'
-              `).bind(digitalHoldUntil, nowIso, co.id)
-            );
-          } else {
-            if (!env.MARKETPLACE_CODE_KEY || env.MARKETPLACE_CODE_KEY.trim().length < 16) {
-              keyMissing = true;
-            } else if (reservedCode?.code_encrypted) {
-              try {
-                plainCode = await decryptCode(reservedCode.code_encrypted, env.MARKETPLACE_CODE_KEY);
-              } catch {
-                keyMissing = true;
-              }
-            } else {
-              keyMissing = true;
-            }
-
-            if (keyMissing) {
-              batchStatements.push(
-                env.DB.prepare(`
-                  UPDATE seller_orders
-                  SET status = 'PAID', payment_method = 'CORE', payment_channel = 'CORE', affiliate_wholesale_reserved_core = 0, pending_manual_code = 1, hold_until = ?, updated_at = ?
-                  WHERE id = ? AND status = 'PENDING_PAYMENT'
-                `).bind(digitalHoldUntil, nowIso, co.id)
-              );
-            } else {
-              batchStatements.push(
-                env.DB.prepare(`
-                  UPDATE seller_orders
-                  SET status = 'PAID',
-                      code_id = ?,
-                      delivered_code = ?,
-                      payment_method = 'CORE',
-                      payment_channel = 'CORE',
-                      affiliate_wholesale_reserved_core = 0,
-                      hold_until = ?,
-                      updated_at = ?
-                  WHERE id = ? AND status = 'PENDING_PAYMENT'
-                `).bind(
-                  reservedCode?.id || co.code_id,
-                  plainCode,
-                  digitalHoldUntil,
-                  nowIso,
-                  co.id
-                )
-              );
-
-              if (reservedCode?.id) {
-                batchStatements.push(
-                  env.DB.prepare(`
-                    UPDATE seller_codes
-                    SET status = 'SOLD',
-                        order_id = ?,
-                        sold_at = ?,
-                        updated_at = ?
-                    WHERE id = ?
-                  `).bind(co.id, nowIso, nowIso, reservedCode.id)
-                );
-              }
-            }
-          }
-
-          deliveredResults.push({
-            child_order_id: co.id,
-            order_code: co.order_code,
-            seller_id: co.seller_id,
-            product_name: co.product_name,
-            product_type: 'digital',
-            price_core: co.price_core,
-            status: 'PAID',
-            delivered_code: plainCode,
-            pending_manual_code: keyMissing,
-          });
-        }
+      const debitResults: any[] = await env.DB.batch(debitBatchStmts);
+      const attemptUpdated = Number(debitResults?.[0]?.meta?.changes || 0) === 1;
+      const memberUpdated = Number(debitResults?.[1]?.meta?.changes || 0) === 1;
+      debitSucceeded = attemptUpdated && memberUpdated;
+    } catch (debitErr: any) {
+      debitErrMessage = String(debitErr?.message || '');
+      // Phòng trường hợp lỗi mạng mơ hồ sau khi DB đã commit DEBITED -> đọc lại attempt trước khi kết luận!
+      const recheck = await env.DB.prepare('SELECT status FROM seller_core_payment_attempts WHERE id = ? LIMIT 1')
+        .bind(attemptId)
+        .first<{ status?: string }>()
+        .catch(() => null);
+      if (recheck?.status === 'DEBITED') {
+        debitSucceeded = true;
       }
+    }
 
-      // Hoàn trả tạm ứng vốn sỉ (nếu trước đó đơn Liên Shop đã khóa vốn từ Ví Core chủ Shop A cho QR)
-      for (const co of childOrders) {
-        const preReserved = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
-        if (preReserved > 0 && co.owner_member_id) {
-          batchStatements.push(
-            env.DB.prepare(`
-              UPDATE members
-              SET balance = balance + ?, updated_at = ?
-              WHERE id = ?
-            `).bind(preReserved, nowIso, co.owner_member_id)
-          );
-        }
-      }
-
-      // Chốt đơn cha từ PAYING_CORE -> PAID
-      batchStatements.push(
+    if (!debitSucceeded) {
+      const failIso = new Date().toISOString();
+      await env.DB.batch([
+        env.DB.prepare(`
+          UPDATE seller_core_payment_attempts
+          SET status = 'COMPENSATED', compensated_at = ?, last_error = ?, updated_at = ?
+          WHERE id = ? AND status = 'LOCKED'
+        `).bind(failIso, (debitErrMessage || 'INSUFFICIENT_BALANCE_OR_RACE').slice(0, 500), failIso, attemptId),
         env.DB.prepare(`
           UPDATE seller_parent_orders
-          SET status = 'PAID', payment_method = 'CORE', payment_channel = 'CORE', updated_at = ?
+          SET status = 'PENDING_PAYMENT', updated_at = ?
           WHERE id = ? AND status = 'PAYING_CORE'
-        `).bind(nowIso, parentOrder.id)
-      );
-
-      await env.DB.batch(batchStatements);
-    } catch (fulfillErr: any) {
-      // Hoàn tác toàn bộ tiền ví + trạng thái đơn cha + slot voucher nếu batch chốt đơn thất bại
-      await env.DB.batch([
-        env.DB.prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
-          .bind(totalToPay, new Date().toISOString(), buyer.id),
-        env.DB.prepare("UPDATE seller_parent_orders SET status = 'PENDING_PAYMENT', updated_at = ? WHERE id = ? AND status = 'PAYING_CORE'")
-          .bind(new Date().toISOString(), parentOrder.id),
+        `).bind(failIso, parentOrder.id),
       ]).catch(() => {});
       await releaseClaimedVoucher();
-      throw fulfillErr;
-    }
 
-    if (claimedPlatformVoucherObj?.voucher && effectivePlatDiscount > 0) {
-      const grossSum = childOrders.reduce(
-        (sum: number, co: any) => sum + Math.max(0, Number(co.price_core || 0)) + Math.max(0, Number(co.discount_core || 0)),
-        0
+      const isConstraintAbort = /not null|constraint|check/i.test(debitErrMessage) || !debitErrMessage;
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: isConstraintAbort ? 'INSUFFICIENT_BALANCE_RACE' : 'DEBIT_FAILED',
+          error: isConstraintAbort
+            ? 'Số dư không đủ hoặc có giao dịch khác thực hiện song song.'
+            : `Lỗi trừ số dư ví Core: ${debitErrMessage}`,
+        }),
+        { status: isConstraintAbort ? 409 : 500, headers: CORS_HEADERS }
       );
-      await recordPlatformVoucherSubsidy(env.DB, {
-        voucherId: claimedPlatformVoucherObj.voucher.id,
-        voucherCode: claimedPlatformVoucherObj.voucher.code,
-        orderId: parentOrder.id,
-        parentOrderId: parentOrder.id,
-        orderTable: 'seller_parent_orders',
-        buyerMemberId: buyer.id,
-        sellerId: childOrders.length === 1 ? childOrders[0].seller_id : null,
-        platformDiscountCore: effectivePlatDiscount,
-        grossAmountCore: grossSum,
-        netAmountCore: totalToPay,
-        note: `Trợ giá Mã Sàn ${claimedPlatformVoucherObj.voucher.code} (Giỏ Core ${parentOrder.parent_order_code || parentOrder.id})`,
-      }).catch((e) => console.warn('[payCore] Platform subsidy ledger warning:', e?.message));
     }
 
-    // 6. Ghi dòng HOLD vào sổ cái cho từng gian hàng (§4.3)
-    for (const co of childOrders) {
-      const isPhys = co.product_type === 'physical';
-      const holdNote = isPhys
-        ? `Thanh toán giỏ đa gian hàng bằng ví Core: Hàng vật lý đơn con ${co.order_code} (Bảo chứng 168h, phí sàn 2%)`
-        : `Thanh toán giỏ đa gian hàng bằng ví Core: Hàng số đơn con ${co.order_code} (Bảo chứng ${Number(co.warranty_hours) || 48}h, phí sàn 5%)`;
+    // 5C. PHA 3 + PHA 4 — Giải mã kho, chốt PAID/SOLD (AND status='RESERVED') + Ghi HOLD idempotent -> SETTLED
+    const attemptObj = {
+      id: attemptId,
+      parent_order_id: parentOrder.id,
+      buyer_member_id: buyer.id,
+      amount_core: totalToPay,
+      status: 'DEBITED',
+      voucher_code: voucherCodeVal,
+      voucher_id: voucherIdVal,
+      voucher_discount_core: effectivePlatDiscount,
+      debited_at: nowIso,
+      hold_recorded_order_ids_json: '[]',
+    };
 
-      await recordLedgerTransaction(env.DB, {
-        sellerId: co.seller_id,
-        orderId: co.id,
-        type: 'HOLD',
-        amountCore: co.price_core,
-        actor: buyer.username || buyer.email || 'buyer_core_wallet',
-        reason: holdNote,
-      });
-
-      try {
-        const { enrollPaidOrderIntoDailyBillingIfApplicable } = await import('../../../../services/billing_service');
-        await enrollPaidOrderIntoDailyBillingIfApplicable(env.DB, co, null);
-      } catch {}
-    }
-
-    // Ghi audit log
-    await logAdminAudit(env.DB, {
-      actorName: buyer.username || buyer.email,
-      actorEmail: buyer.email,
-      action: 'SELLER_PARENT_ORDER_CORE_PAID',
-      targetId: parentOrder.id,
-      details: {
-        total_amount: totalToPay,
-        child_orders_count: childOrders.length,
-      },
-    });
-
-    const newBalance = currentBalance - totalToPay;
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: 'Thanh toán giỏ hàng bằng ví Core thành công!',
-        parent_order_id: parentOrder.id,
-        total_paid: totalToPay,
-        new_balance: newBalance,
-        child_orders: deliveredResults,
-      }),
-      { status: 200, headers: CORS_HEADERS }
+    return await runPhase3Fulfill(
+      attemptObj,
+      childOrders,
+      totalToPay,
+      voucherCodeVal,
+      voucherIdVal,
+      effectivePlatDiscount,
+      false
     );
   } catch (err: any) {
-    console.error('[paySellerMultiOrderWithCore error]', err);
+    console.error('[Multi Seller Order Pay Core Error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi khi thanh toán bằng ví Core.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Lỗi máy chủ khi thanh toán bằng Ví Core.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

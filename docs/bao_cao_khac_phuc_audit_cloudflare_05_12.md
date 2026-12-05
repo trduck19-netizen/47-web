@@ -74,7 +74,7 @@ Nguồn trích xuất nguyên văn: [`docs/release_verification_summary.json`](r
 
 ## 3. Bằng Chứng Triển Khai & Kiểm Chứng Live Production (`2981b5b`)
 
-- **Triển khai Pages (`docs/deploy_all_2981b5b.log`)**: `DIRTY_WARNINGS = 0`, `D1_MIGRATE_VERIFY_EXIT = 0` (`schema_migrations total = 75`, `has_0075 = true`, `peer_market_tables = 6/6`, `peer_hold_idx = true`), `dist/_worker.js = 6.48 MB`, `dist/ = 69.51 MB`, upload `79` file mới cho cả `universal-mall-shop` (`1988fb0a`) và `admin-universal-mall` (`604ed198`).
+- **Triển khai Pages (`docs/deploy_all_2981b5b.log`)**: `DIRTY_WARNINGS = 0`, `D1_MIGRATE_VERIFY_EXIT = 0` (`schema_migrations total = 75`, `has_0075 = true`, `peer_market_tables = 6/6`, `peer_hold_idx = true`), `dist/_worker.js = 6.48 MB`, `dist/ = 69.51 MB`; cụ thể từng miền: `universal-mall-shop` (`1988fb0a`, dòng 222) tải lên `79` file mới (`2.471` file đã có sẵn, `3.33s`) và `admin-universal-mall` (`604ed198`, dòng 237) tải lên `79` file mới (`2.471` file đã có sẵn, `3.03s`).
 - **Triển khai Queue Worker (`docs/deploy_queue_2981b5b.log`)**: `Total Upload: 239.09 KiB / gzip: 47.80 KiB`, `Current Version ID: 7f9fca1e-24f8-41c6-9169-15f6d943c0a8`, gắn `env.DB (47webdanganh)`, `env.SCAM_SYNC_QUEUE`, `schedule: 0 */6 * * *`.
 - **Xác minh Release 2 miền (`docs/verify_pages_release_2981b5b.log`)**: `PRODUCTION_VERIFY_EXIT = 0`, `EXPECTED_BUILD_ID = 2981b5b`; Shop D1 health `6–11 ms` (5 mẫu), Admin D1 health `7–10 ms` (5 mẫu).
 - **Xác minh 12 hạng mục Audit trực tiếp trên live (`docs/live_verify_cf_audit_2981b5b.log`, `verifiedAtUtc: 2026-12-05T05:43:27.301Z`)**:

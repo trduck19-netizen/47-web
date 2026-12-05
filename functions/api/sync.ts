@@ -1141,7 +1141,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
       if (env.DB) {
         try {
-          const [invProbe, ordProbe, sellerOrdProbe, txProbe, d1Members, d1SepayRes] = await Promise.all([
+          const [invProbe, ordProbe, sellerOrdProbe, txProbe, membersProbe, sepayTxProbe] = await Promise.all([
             env.DB.prepare("SELECT * FROM inventory_codes ORDER BY created_at DESC LIMIT 5000")
               .all()
               .then((r: any) => ({ ok: true as const, results: (r?.results || []) as any[], error: null as string | null }))
@@ -1208,8 +1208,21 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 console.warn('[Sync D1 Tx Err]', msg);
                 return { ok: false as const, results: [] as any[], error: msg };
               }),
-            loadAllMembersD1(env.DB, true).catch(() => []),
-            env.DB.prepare("SELECT id, transaction_id as transactionId, gateway, account_number as accountNumber, amount_in as transferAmount, transaction_content as content, member_id as memberId, order_id as orderId, status, note, created_at as processedAt FROM sepay_transactions ORDER BY created_at DESC LIMIT 200").all().catch(() => ({ results: [] as any[] })),
+            loadAllMembersD1(env.DB, true)
+              .then((rows: any[]) => ({ ok: true as const, results: Array.isArray(rows) ? rows : [], error: null as string | null }))
+              .catch((e: any) => {
+                const msg = e?.message || 'members query failed';
+                console.warn('[Sync D1 Members Err]', msg);
+                return { ok: false as const, results: [] as any[], error: msg };
+              }),
+            env.DB.prepare("SELECT id, transaction_id as transactionId, gateway, account_number as accountNumber, amount_in as transferAmount, transaction_content as content, member_id as memberId, order_id as orderId, status, note, created_at as processedAt FROM sepay_transactions ORDER BY created_at DESC LIMIT 200")
+              .all()
+              .then((r: any) => ({ ok: true as const, results: (r?.results || []) as any[], error: null as string | null }))
+              .catch((e: any) => {
+                const msg = e?.message || 'sepay_transactions query failed';
+                console.warn('[Sync D1 SepayTx Err]', msg);
+                return { ok: false as const, results: [] as any[], error: msg };
+              }),
           ]);
 
           responsePayload.inventorySyncMeta = {
@@ -1459,8 +1472,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             responsePayload.transactions = [];
             responsePayload.transactionsAuthoritative = true;
           }
-          if (d1Members && d1Members.length > 0) {
-            responsePayload.members = d1Members;
+          // Koda §1.3: Structured sync metadata for members & sepay_transactions (no silent .catch swallow)
+          responsePayload.membersSyncMeta = {
+            ok: membersProbe.ok,
+            error: membersProbe.error,
+            count: membersProbe.ok ? membersProbe.results.length : 0,
+            fetchedAt: syncFetchedAt,
+          };
+          if (!membersProbe.ok) {
+            responsePayload.members = null;
+          } else if (membersProbe.results.length > 0) {
+            responsePayload.members = membersProbe.results;
           } else {
             const savedMems = d1Settings['wcg_admin_members_v4'] || masterState.members;
             if (Array.isArray(savedMems) && savedMems.length > 0) {
@@ -1490,7 +1512,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               return m;
             });
           }
-          if (d1SepayRes && d1SepayRes.results) responsePayload.sepayLogs = d1SepayRes.results;
+          responsePayload.sepayTxSyncMeta = {
+            ok: sepayTxProbe.ok,
+            error: sepayTxProbe.error,
+            count: sepayTxProbe.ok ? sepayTxProbe.results.length : 0,
+            fetchedAt: syncFetchedAt,
+          };
+          if (sepayTxProbe.ok) {
+            responsePayload.sepayLogs = sepayTxProbe.results;
+          } else {
+            responsePayload.sepayLogs = null;
+          }
         } catch (d1QueryErr: any) {
           console.warn('[Sync GET D1 Query Error]', d1QueryErr?.message);
           responsePayload.orders = null;
@@ -1516,6 +1548,20 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             hasMore: false,
             windowLimit: TX_SYNC_WINDOW_LIMIT,
             error: d1QueryErr?.message || 'D1 query batch failed',
+            fetchedAt: syncFetchedAt,
+          };
+          responsePayload.members = null;
+          responsePayload.membersSyncMeta = {
+            ok: false,
+            error: d1QueryErr?.message || 'D1 query batch failed',
+            count: 0,
+            fetchedAt: syncFetchedAt,
+          };
+          responsePayload.sepayLogs = null;
+          responsePayload.sepayTxSyncMeta = {
+            ok: false,
+            error: d1QueryErr?.message || 'D1 query batch failed',
+            count: 0,
             fetchedAt: syncFetchedAt,
           };
         }

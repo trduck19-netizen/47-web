@@ -66,6 +66,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    if (parentOrder.status === 'PAYING_CORE') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'ORDER_PAYMENT_IN_PROGRESS',
+          error: 'Đơn hàng đang được xử lý thanh toán bằng Ví Core, vui lòng đợi hoàn tất trước khi kiểm tra kênh SePay.',
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+
     const pendingRes = await env.DB.prepare(`
       SELECT DISTINCT seller_id, shop_qr_group_code, order_code
       FROM seller_orders

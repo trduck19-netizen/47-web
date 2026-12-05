@@ -20,8 +20,9 @@ export default {
         JSON.stringify({
           ok: true,
           service: env.WORKER_SERVICE || 'scam-risk-queue-consumer',
-          worker_revision: '2026-12-05-resume-recompute',
+          worker_revision: '2026-12-05-lease-single-retry',
           supports_resume_expire_recompute: true,
+          supports_atomic_lease: true,
           pepper_configured: isPepperSaltConfigured(env),
           pepper_fingerprint: pepperFingerprint,
           queue_producer_bound: Boolean(env.SCAM_SYNC_QUEUE),

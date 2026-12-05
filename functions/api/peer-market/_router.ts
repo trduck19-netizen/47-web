@@ -5,6 +5,7 @@ import {
   PeerActorMember,
   actOnPeerOffer,
   actOnPeerTrade,
+  checkPeerMarketRateLimit,
   createPeerListing,
   createPeerOffer,
   ensurePeerMarketSchemaReady,
@@ -27,6 +28,7 @@ import {
 export interface PeerMarketEnv {
   DB: D1Database;
   JWT_SECRET?: string;
+  PEPPER_SALT?: string;
   ADMIN_API_KEY?: string;
   PINE_API_KEY?: string;
   MUSE_API_KEY?: string;
@@ -138,6 +140,16 @@ async function handlePeerMediaUpload(request: Request, env: PeerMarketEnv): Prom
     return peerJson(
       { success: false, error_code: 'PEER_MARKET_PILOT_ONLY', error: 'Tài khoản chưa thuộc danh sách người bán thí điểm.' },
       403
+    );
+  }
+
+  // Koda §3.1: Per-user rate limit on P2P media upload (30 uploads / hour)
+  const mediaRl = await checkPeerMarketRateLimit(env.DB, auth.member.id, 'PEER_MEDIA_UPLOAD');
+  if (!mediaRl.ok) {
+    return peerJson(
+      { success: false, error_code: mediaRl.error_code, error: mediaRl.error },
+      mediaRl.status,
+      mediaRl.headers
     );
   }
 
@@ -376,8 +388,12 @@ export async function handlePeerMarketRequest(
         const auth = await requireMember(request, env);
         if (!auth.ok) return auth.response;
         const body = await request.json().catch(() => ({}));
-        const res = await createPeerListing(env.DB, auth.member, body);
-        return peerJson(res.ok ? { success: true, ...res.data } : { success: false, error_code: res.error_code, error: res.error }, res.status);
+        const res = await createPeerListing(env.DB, auth.member, body, env as any);
+        return peerJson(
+          res.ok ? { success: true, ...res.data } : { success: false, error_code: res.error_code, error: res.error },
+          res.status,
+          res.headers
+        );
       }
       return new Response('Method Not Allowed', { status: 405 });
     }
@@ -393,8 +409,12 @@ export async function handlePeerMarketRequest(
         const auth = await requireMember(request, env);
         if (!auth.ok) return auth.response;
         const body = await request.json().catch(() => ({}));
-        const res = await updatePeerListing(env.DB, seg1, auth.member, body);
-        return peerJson(res.ok ? { success: true, ...res.data } : { success: false, error_code: res.error_code, error: res.error }, res.status);
+        const res = await updatePeerListing(env.DB, seg1, auth.member, body, env as any);
+        return peerJson(
+          res.ok ? { success: true, ...res.data } : { success: false, error_code: res.error_code, error: res.error },
+          res.status,
+          res.headers
+        );
       }
       return new Response('Method Not Allowed', { status: 405 });
     }
@@ -406,7 +426,11 @@ export async function handlePeerMarketRequest(
       if (!auth.ok) return auth.response;
       const body = await request.json().catch(() => ({}));
       const res = await createPeerOffer(env.DB, seg1, auth.member, body);
-      return peerJson(res.ok ? { success: true, ...res.data } : { success: false, error_code: res.error_code, error: res.error }, res.status);
+      return peerJson(
+        res.ok ? { success: true, ...res.data } : { success: false, error_code: res.error_code, error: res.error },
+        res.status,
+        res.headers
+      );
     }
 
     // 6. Offers: GET /api/peer-market/offers/:id & POST /api/peer-market/offers/:id/:action

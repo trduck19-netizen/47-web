@@ -475,6 +475,9 @@ export async function ensureScamRiskTables(db: D1Database): Promise<void> {
         completed_seller_ids_json TEXT NOT NULL DEFAULT '[]',
         failed_sellers_json TEXT NOT NULL DEFAULT '[]',
         attempt_count INTEGER NOT NULL DEFAULT 0,
+        max_attempts INTEGER NOT NULL DEFAULT 5,
+        lease_token TEXT DEFAULT NULL,
+        lease_expires_at TEXT DEFAULT NULL,
         last_error TEXT DEFAULT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -483,6 +486,22 @@ export async function ensureScamRiskTables(db: D1Database): Promise<void> {
     `)
     .run()
     .catch(() => {});
+  const serjCols = await db
+    .prepare('PRAGMA table_info(scam_expire_recompute_jobs);')
+    .all<{ name: string }>()
+    .catch(() => ({ results: [] }));
+  const serjColSet = new Set((serjCols?.results || []).map((c) => c.name));
+  if (serjColSet.size > 0) {
+    if (!serjColSet.has('lease_token')) {
+      await db.prepare('ALTER TABLE scam_expire_recompute_jobs ADD COLUMN lease_token TEXT DEFAULT NULL;').run().catch(() => {});
+    }
+    if (!serjColSet.has('lease_expires_at')) {
+      await db.prepare('ALTER TABLE scam_expire_recompute_jobs ADD COLUMN lease_expires_at TEXT DEFAULT NULL;').run().catch(() => {});
+    }
+    if (!serjColSet.has('max_attempts')) {
+      await db.prepare('ALTER TABLE scam_expire_recompute_jobs ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 5;').run().catch(() => {});
+    }
+  }
   await db
     .prepare('CREATE INDEX IF NOT EXISTS idx_serj_status_updated ON scam_expire_recompute_jobs(status, updated_at DESC);')
     .run()
@@ -1884,6 +1903,8 @@ export interface ExpireRecomputeFailedSeller {
   error: string;
 }
 
+export type ExpireRecomputeExecutionSource = 'inline' | 'manual_resume' | 'queue';
+
 export interface ExpireRecomputeJobState {
   recompute_job_id: string;
   report_id: string;
@@ -1894,6 +1915,11 @@ export interface ExpireRecomputeJobState {
   recompute_status: ExpireRecomputeStatus;
   recompute_phase: ExpireRecomputePhase;
   attempt_count: number;
+  max_attempts?: number;
+  lease_expires_at?: string | null;
+  contested?: boolean;
+  exhausted?: boolean;
+  lease_lost?: boolean;
   target_sellers: string[];
   completed_sellers: string[];
   pending_sellers: string[];
@@ -1905,6 +1931,13 @@ export interface ExpireRecomputeJobState {
   created_at: string;
   updated_at: string;
   completed_at: string | null;
+}
+
+function generateLeaseToken(): string {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `lease_${Date.now()}_${hex}`;
 }
 
 function safeJsonArray<T>(raw: unknown): T[] {
@@ -1921,7 +1954,8 @@ function safeJsonArray<T>(raw: unknown): T[] {
 function formatExpireRecomputeJobRow(
   row: any,
   recomputedShops: Array<{ seller_id: string; risk_tier: string; risk_score: number }> = [],
-  queueDispatched = false
+  queueDispatched = false,
+  flags?: { contested?: boolean; exhausted?: boolean; leaseLost?: boolean }
 ): ExpireRecomputeJobState {
   const targetSellers = safeJsonArray<string>(row.target_seller_ids_json).filter(Boolean);
   const completedSellers = safeJsonArray<string>(row.completed_seller_ids_json).filter(Boolean);
@@ -1940,6 +1974,11 @@ function formatExpireRecomputeJobRow(
     recompute_status: (String(row.status || 'PENDING').toUpperCase() as ExpireRecomputeStatus),
     recompute_phase: (String(row.phase || 'LINK_LOOKUP').toUpperCase() as ExpireRecomputePhase),
     attempt_count: Number(row.attempt_count || 0),
+    max_attempts: Number(row.max_attempts || 5),
+    lease_expires_at: row.lease_expires_at ? String(row.lease_expires_at) : null,
+    contested: Boolean(flags?.contested),
+    exhausted: Boolean(flags?.exhausted),
+    lease_lost: Boolean(flags?.leaseLost),
     target_sellers: targetSellers,
     completed_sellers: completedSellers,
     pending_sellers: pendingSellers,
@@ -1998,6 +2037,8 @@ export async function executeExpireRecomputeJob(params: {
   actorId?: string | null;
   actorName?: string | null;
   nowIso?: string;
+  executionSource?: ExpireRecomputeExecutionSource;
+  leaseTtlMs?: number;
 }): Promise<ExpireRecomputeJobState> {
   await ensureScamRiskTables(params.db);
   const jobId = String(params.jobId || '').trim();
@@ -2005,22 +2046,112 @@ export async function executeExpireRecomputeJob(params: {
     throw new ScamRiskConfigError('Thiếu job_id của công việc tính điểm lại.', 400, 'MISSING_RECOMPUTE_JOB_ID');
   }
 
+  const executionSource: ExpireRecomputeExecutionSource = params.executionSource || 'inline';
+  const parsedNowMs = params.nowIso ? Date.parse(params.nowIso) : Date.now();
+  const baseNowMs = Number.isFinite(parsedNowMs) ? parsedNowMs : Date.now();
+  const nowIso = params.nowIso || new Date(baseNowMs).toISOString();
+  const leaseTtlMs = Math.max(1_000, Number(params.leaseTtlMs ?? 90_000));
+  const leaseExpiresAt = new Date(baseNowMs + leaseTtlMs).toISOString();
+  const leaseToken = generateLeaseToken();
+
+  // Atomic lease claim: only one worker can own RUNNING at a time; expired leases can be reclaimed up to max_attempts
+  const claimRes = await params.db
+    .prepare(
+      `UPDATE scam_expire_recompute_jobs
+       SET status = 'RUNNING',
+           lease_token = ?,
+           lease_expires_at = ?,
+           attempt_count = COALESCE(attempt_count, 0) + 1,
+           updated_at = ?
+       WHERE id = ?
+         AND status != 'COMPLETED'
+         AND COALESCE(attempt_count, 0) < COALESCE(max_attempts, 5)
+         AND (
+           status IN ('PENDING', 'FAILED', 'PARTIAL_FAILED')
+           OR (status = 'RUNNING' AND (lease_expires_at IS NULL OR lease_expires_at <= ?))
+         )`
+    )
+    .bind(leaseToken, leaseExpiresAt, nowIso, jobId, nowIso)
+    .run();
+
+  if (Number(claimRes?.meta?.changes ?? 0) === 0) {
+    const existingRow = await params.db
+      .prepare('SELECT * FROM scam_expire_recompute_jobs WHERE id = ? LIMIT 1')
+      .bind(jobId)
+      .first<any>();
+
+    if (!existingRow) {
+      throw new ScamRiskConfigError('Không tìm thấy công việc tính điểm lại tương ứng.', 404, 'RECOMPUTE_JOB_NOT_FOUND');
+    }
+
+    const st = String(existingRow.status || '').toUpperCase();
+    if (st === 'COMPLETED') {
+      return formatExpireRecomputeJobRow(existingRow, [], false, { contested: false, exhausted: false });
+    }
+
+    const attempts = Number(existingRow.attempt_count || 0);
+    const maxAttempts = Number(existingRow.max_attempts || 5);
+    const activeLease =
+      st === 'RUNNING' &&
+      typeof existingRow.lease_expires_at === 'string' &&
+      existingRow.lease_expires_at.length > 0 &&
+      existingRow.lease_expires_at > nowIso;
+
+    if (activeLease) {
+      return formatExpireRecomputeJobRow(existingRow, [], false, { contested: true, exhausted: false });
+    }
+
+    if (attempts >= maxAttempts) {
+      // If stuck RUNNING with an expired lease at max_attempts, transition cleanly to FAILED so no phantom RUNNING remains
+      if (st === 'RUNNING') {
+        await params.db
+          .prepare(
+            `UPDATE scam_expire_recompute_jobs
+             SET status = 'FAILED',
+                 lease_token = NULL,
+                 lease_expires_at = NULL,
+                 last_error = COALESCE(last_error, 'MAX_ATTEMPTS_EXHAUSTED'),
+                 updated_at = ?
+             WHERE id = ? AND status = 'RUNNING' AND (lease_expires_at IS NULL OR lease_expires_at <= ?)`
+          )
+          .bind(nowIso, jobId, nowIso)
+          .run()
+          .catch(() => {});
+      }
+      const latestExhausted = await params.db
+        .prepare('SELECT * FROM scam_expire_recompute_jobs WHERE id = ? LIMIT 1')
+        .bind(jobId)
+        .first<any>();
+      return formatExpireRecomputeJobRow(latestExhausted || existingRow, [], false, {
+        contested: false,
+        exhausted: true,
+      });
+    }
+
+    // Fallback race: another worker claimed simultaneously
+    return formatExpireRecomputeJobRow(existingRow, [], false, { contested: true, exhausted: false });
+  }
+
+  // Read post-claim authoritative snapshot strictly owned by our lease_token
   const jobRow = await params.db
-    .prepare('SELECT * FROM scam_expire_recompute_jobs WHERE id = ? LIMIT 1')
-    .bind(jobId)
+    .prepare('SELECT * FROM scam_expire_recompute_jobs WHERE id = ? AND lease_token = ? LIMIT 1')
+    .bind(jobId, leaseToken)
     .first<any>();
 
   if (!jobRow) {
-    throw new ScamRiskConfigError('Không tìm thấy công việc tính điểm lại tương ứng.', 404, 'RECOMPUTE_JOB_NOT_FOUND');
+    const latestRow = await params.db
+      .prepare('SELECT * FROM scam_expire_recompute_jobs WHERE id = ? LIMIT 1')
+      .bind(jobId)
+      .first<any>();
+    if (!latestRow) {
+      throw new ScamRiskConfigError('Không tìm thấy công việc tính điểm lại tương ứng.', 404, 'RECOMPUTE_JOB_NOT_FOUND');
+    }
+    return formatExpireRecomputeJobRow(latestRow, [], false, { contested: true, leaseLost: true });
   }
 
-  if (String(jobRow.status || '').toUpperCase() === 'COMPLETED') {
-    return formatExpireRecomputeJobRow(jobRow, [], false);
-  }
-
-  const nowIso = params.nowIso || new Date().toISOString();
-  const nextAttempt = Number(jobRow.attempt_count || 0) + 1;
-  const isResume = nextAttempt > 1;
+  const currentAttempt = Number(jobRow.attempt_count || 1);
+  const maxAttemptsLimit = Number(jobRow.max_attempts || 5);
+  const isResume = currentAttempt > 1;
   let phase = String(jobRow.phase || 'LINK_LOOKUP').toUpperCase() as ExpireRecomputePhase;
   let targetSellers = safeJsonArray<string>(jobRow.target_seller_ids_json).filter(Boolean);
   const completedSet = new Set<string>(safeJsonArray<string>(jobRow.completed_seller_ids_json).filter(Boolean));
@@ -2031,10 +2162,7 @@ export async function executeExpireRecomputeJob(params: {
     }
   }
 
-  await params.db
-    .prepare("UPDATE scam_expire_recompute_jobs SET status = 'RUNNING', attempt_count = ?, updated_at = ? WHERE id = ?")
-    .bind(nextAttempt, nowIso, jobId)
-    .run();
+  const refreshLeaseIso = () => new Date(Date.now() + leaseTtlMs).toISOString();
 
   // Phase 1: Look up linked shops (NEVER swallow DB errors into [])
   if (phase === 'LINK_LOOKUP') {
@@ -2052,39 +2180,79 @@ export async function executeExpireRecomputeJob(params: {
         )
       );
       phase = 'REASSESS';
-      await params.db
+      const p1Res = await params.db
         .prepare(
-          'UPDATE scam_expire_recompute_jobs SET phase = ?, target_seller_ids_json = ?, last_error = NULL, updated_at = ? WHERE id = ?'
+          `UPDATE scam_expire_recompute_jobs
+           SET phase = ?, target_seller_ids_json = ?, last_error = NULL, lease_expires_at = ?, updated_at = ?
+           WHERE id = ? AND lease_token = ?`
         )
-        .bind(phase, JSON.stringify(targetSellers), new Date().toISOString(), jobId)
+        .bind(phase, JSON.stringify(targetSellers), refreshLeaseIso(), new Date().toISOString(), jobId, leaseToken)
         .run();
+
+      if (Number(p1Res?.meta?.changes ?? 0) === 0) {
+        const latestRow = await params.db
+          .prepare('SELECT * FROM scam_expire_recompute_jobs WHERE id = ? LIMIT 1')
+          .bind(jobId)
+          .first<any>();
+        return formatExpireRecomputeJobRow(latestRow || jobRow, [], false, { contested: true, leaseLost: true });
+      }
     } catch (linkErr: any) {
       const errMsg = String(linkErr?.message || 'shop_identifier_links query failed').slice(0, 500);
       const failIso = new Date().toISOString();
-      await params.db
+      const failRes = await params.db
         .prepare(
-          "UPDATE scam_expire_recompute_jobs SET status = 'FAILED', phase = 'LINK_LOOKUP', last_error = ?, updated_at = ? WHERE id = ?"
+          `UPDATE scam_expire_recompute_jobs
+           SET status = 'FAILED', phase = 'LINK_LOOKUP',
+               lease_token = NULL, lease_expires_at = NULL,
+               last_error = ?, updated_at = ?
+           WHERE id = ? AND lease_token = ?`
         )
-        .bind(errMsg, failIso, jobId)
+        .bind(errMsg, failIso, jobId, leaseToken)
         .run();
 
-      const qRes = await enqueueScamRiskJob(params.env, {
-        type: 'RESUME_EXPIRE_RECOMPUTE',
-        jobId,
-        actorId: params.actorId ?? jobRow.actor_id ?? null,
-        actorName: params.actorName ?? jobRow.actor_name ?? 'Admin',
-        queuedAt: failIso,
-      });
+      if (Number(failRes?.meta?.changes ?? 0) === 0) {
+        const latestRow = await params.db
+          .prepare('SELECT * FROM scam_expire_recompute_jobs WHERE id = ? LIMIT 1')
+          .bind(jobId)
+          .first<any>();
+        return formatExpireRecomputeJobRow(latestRow || jobRow, [], false, { contested: true, leaseLost: true });
+      }
+
+      const isExhausted = currentAttempt >= maxAttemptsLimit;
+      let queued = false;
+      // Single retry path: NEVER re-enqueue from inside queue consumer (let msg.retry drive retries)
+      if (executionSource !== 'queue' && !isExhausted) {
+        const qRes = await enqueueScamRiskJob(params.env, {
+          type: 'RESUME_EXPIRE_RECOMPUTE',
+          jobId,
+          actorId: params.actorId ?? jobRow.actor_id ?? null,
+          actorName: params.actorName ?? jobRow.actor_name ?? 'Admin',
+          queuedAt: failIso,
+        });
+        queued = qRes.queued;
+      }
 
       const updatedRow = await params.db
         .prepare('SELECT * FROM scam_expire_recompute_jobs WHERE id = ? LIMIT 1')
         .bind(jobId)
         .first<any>();
-      return formatExpireRecomputeJobRow(updatedRow || { ...jobRow, status: 'FAILED', phase: 'LINK_LOOKUP', attempt_count: nextAttempt, last_error: errMsg, updated_at: failIso }, [], qRes.queued);
+      return formatExpireRecomputeJobRow(
+        updatedRow || {
+          ...jobRow,
+          status: 'FAILED',
+          phase: 'LINK_LOOKUP',
+          attempt_count: currentAttempt,
+          last_error: errMsg,
+          updated_at: failIso,
+        },
+        [],
+        queued,
+        { exhausted: isExhausted }
+      );
     }
   }
 
-  // Phase 2: Reassess only unfinished sellers (resume-safe, partial-failure tolerant)
+  // Phase 2: Reassess only unfinished sellers (resume-safe, lease-guarded checkpoints)
   const recomputedShops: Array<{ seller_id: string; risk_tier: string; risk_score: number }> = [];
   const remainingSellers = targetSellers.filter((sid) => !completedSet.has(sid));
 
@@ -2110,18 +2278,37 @@ export async function executeExpireRecomputeJob(params: {
       failedMap.set(sid, String(shopErr?.message || 'assessShopRisk failed').slice(0, 300));
     }
 
-    // Persist incremental progress after every seller so crashes never lose finished shops
+    // Lease-guarded incremental checkpoint: stale worker MUST NOT overwrite progress after losing lease
     const failedArr: ExpireRecomputeFailedSeller[] = Array.from(failedMap.entries()).map(([seller_id, error]) => ({
       seller_id,
       error,
     }));
-    await params.db
+    const cpRes = await params.db
       .prepare(
-        'UPDATE scam_expire_recompute_jobs SET completed_seller_ids_json = ?, failed_sellers_json = ?, updated_at = ? WHERE id = ?'
+        `UPDATE scam_expire_recompute_jobs
+         SET completed_seller_ids_json = ?, failed_sellers_json = ?, lease_expires_at = ?, updated_at = ?
+         WHERE id = ? AND lease_token = ?`
       )
-      .bind(JSON.stringify(Array.from(completedSet)), JSON.stringify(failedArr), new Date().toISOString(), jobId)
-      .run()
-      .catch(() => {});
+      .bind(
+        JSON.stringify(Array.from(completedSet)),
+        JSON.stringify(failedArr),
+        refreshLeaseIso(),
+        new Date().toISOString(),
+        jobId,
+        leaseToken
+      )
+      .run();
+
+    if (Number(cpRes?.meta?.changes ?? 0) === 0) {
+      const latestRow = await params.db
+        .prepare('SELECT * FROM scam_expire_recompute_jobs WHERE id = ? LIMIT 1')
+        .bind(jobId)
+        .first<any>();
+      return formatExpireRecomputeJobRow(latestRow || jobRow, recomputedShops, false, {
+        contested: true,
+        leaseLost: true,
+      });
+    }
   }
 
   const finalCompleted = Array.from(completedSet);
@@ -2143,12 +2330,13 @@ export async function executeExpireRecomputeJob(params: {
     completedAt = null;
   }
 
-  await params.db
+  const finalizeRes = await params.db
     .prepare(
       `UPDATE scam_expire_recompute_jobs
        SET status = ?, phase = ?, completed_seller_ids_json = ?, failed_sellers_json = ?,
+           lease_token = NULL, lease_expires_at = NULL,
            last_error = ?, updated_at = ?, completed_at = ?
-       WHERE id = ?`
+       WHERE id = ? AND lease_token = ?`
     )
     .bind(
       finalStatus,
@@ -2158,12 +2346,26 @@ export async function executeExpireRecomputeJob(params: {
       finalError,
       finishIso,
       completedAt,
-      jobId
+      jobId,
+      leaseToken
     )
     .run();
 
+  if (Number(finalizeRes?.meta?.changes ?? 0) === 0) {
+    const latestRow = await params.db
+      .prepare('SELECT * FROM scam_expire_recompute_jobs WHERE id = ? LIMIT 1')
+      .bind(jobId)
+      .first<any>();
+    return formatExpireRecomputeJobRow(latestRow || jobRow, recomputedShops, false, {
+      contested: true,
+      leaseLost: true,
+    });
+  }
+
+  const isExhausted = finalStatus !== 'COMPLETED' && currentAttempt >= maxAttemptsLimit;
   let queueDispatched = false;
-  if (finalStatus !== 'COMPLETED') {
+  // Single retry path: NEVER re-enqueue from inside queue consumer (let msg.retry drive bounded retries)
+  if (finalStatus !== 'COMPLETED' && executionSource !== 'queue' && !isExhausted) {
     const qRes = await enqueueScamRiskJob(params.env, {
       type: 'RESUME_EXPIRE_RECOMPUTE',
       jobId,
@@ -2184,8 +2386,11 @@ export async function executeExpireRecomputeJob(params: {
       details: {
         job_id: jobId,
         report_id: String(jobRow.report_id || ''),
-        attempt_count: nextAttempt,
+        attempt_count: currentAttempt,
+        max_attempts: maxAttemptsLimit,
+        execution_source: executionSource,
         recompute_status: finalStatus,
+        exhausted: isExhausted,
         completed_count: finalCompleted.length,
         failed_count: finalFailed.length,
         failed_sellers: finalFailed.slice(0, 10),
@@ -2203,7 +2408,8 @@ export async function executeExpireRecomputeJob(params: {
       ...jobRow,
       status: finalStatus,
       phase: finalPhase,
-      attempt_count: nextAttempt,
+      attempt_count: currentAttempt,
+      max_attempts: maxAttemptsLimit,
       target_seller_ids_json: JSON.stringify(targetSellers),
       completed_seller_ids_json: JSON.stringify(finalCompleted),
       failed_sellers_json: JSON.stringify(finalFailed),
@@ -2212,7 +2418,8 @@ export async function executeExpireRecomputeJob(params: {
       completed_at: completedAt,
     },
     recomputedShops,
-    queueDispatched
+    queueDispatched,
+    { exhausted: isExhausted }
   );
 }
 
@@ -2224,6 +2431,7 @@ export async function resumeExpireRecomputeJob(params: {
   actorId?: string | null;
   actorName?: string | null;
   nowIso?: string;
+  leaseTtlMs?: number;
 }): Promise<ExpireRecomputeJobState> {
   await ensureScamRiskTables(params.db);
   let targetJobId = String(params.jobId || '').trim();
@@ -2244,6 +2452,8 @@ export async function resumeExpireRecomputeJob(params: {
     actorId: params.actorId,
     actorName: params.actorName,
     nowIso: params.nowIso,
+    executionSource: 'manual_resume',
+    leaseTtlMs: params.leaseTtlMs,
   });
 }
 
@@ -3191,9 +3401,10 @@ export async function processScamRiskQueueBatch(
           actorId: body.actorId || null,
           actorName: body.actorName || 'CF_QUEUE_CONSUMER',
           nowIso,
+          executionSource: 'queue',
         });
         processed += jobRes.recomputed_shops.length;
-        if (jobRes.recompute_status === 'COMPLETED') {
+        if (jobRes.recompute_status === 'COMPLETED' || jobRes.exhausted) {
           msg.ack();
           acked += 1;
         } else {

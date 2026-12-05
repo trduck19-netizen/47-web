@@ -743,7 +743,31 @@ export async function settleDirectSepayTransfer(
     };
   }
 
-  // 6. Underpaid check
+  // 6. Underpaid check & guard against concurrent PAYING_CORE settlement on same parent order
+  if (parentOrderId) {
+    const parentRow = await db
+      .prepare('SELECT status FROM seller_parent_orders WHERE id = ? LIMIT 1')
+      .bind(parentOrderId)
+      .first<{ status?: string }>()
+      .catch(() => null);
+    if (parentRow && String(parentRow.status || '').toUpperCase() === 'PAYING_CORE') {
+      await recordSellerTx({
+        status: 'DUPLICATE_PAYMENT',
+        exceptionCode: 'PARENT_ORDER_PAYING_CORE',
+        parentOrderId,
+        orderId: primaryOrder.id,
+        buyerMemberId: buyerId,
+        note: `Đơn cha đang trong quá trình thanh toán Ví Core (PAYING_CORE); tạm chặn chốt kép qua Direct SePay.`,
+      });
+      return {
+        success: true,
+        status: 'DUPLICATE_PAYMENT',
+        message: 'Đơn hàng đang được xử lý qua Ví Core (PAYING_CORE), không chốt kép qua Direct SePay.',
+        sepayTxId,
+        matchedOrderIds: pendingOrders.map((o) => o.id),
+      };
+    }
+  }
   const requiredAmount = pendingOrders.reduce((sum, o) => sum + (Number(o.price_core) || 0), 0);
   if (amount < requiredAmount) {
     await recordSellerTx({

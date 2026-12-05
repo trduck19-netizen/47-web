@@ -1,4 +1,4 @@
-import { verifyAdminAuth, verifyMemberAuth } from '../../../services/mission_service';
+import { hasScope, verifyAdminAuth, verifyMemberAuth } from '../../../services/mission_service';
 import {
   PEER_NO_STORE_HEADERS,
   ensurePeerMarketSchemaReady,
@@ -62,14 +62,29 @@ export async function handleAdminPeerMarketRequest(
     await ensurePeerMarketSchemaReady(env.DB);
     const url = new URL(request.url);
 
+    const canMutatePilotConfig =
+      adminAuth.adminRole === 'SUPER_ADMIN' ||
+      adminAuth.adminRole === 'OWNER_MASTER' ||
+      (adminAuth.adminRole === 'API_KEY' && hasScope(adminAuth.scope, 'ADMIN_FULL'));
+
     // GET /api/admin/peer-market/config or /overview
     if ((seg0 === 'config' || seg0 === 'overview' || !seg0) && !seg1 && method === 'GET') {
       const overview = await getAdminPeerMarketOverview(env.DB);
-      return peerJson({ success: true, ...overview.data }, 200);
+      return peerJson({ success: true, ...overview.data, viewer_can_edit_config: canMutatePilotConfig }, 200);
     }
 
-    // POST/PUT /api/admin/peer-market/config
+    // POST/PUT/PATCH /api/admin/peer-market/config — strictly locked to SUPER_ADMIN / OWNER_MASTER / ADMIN_FULL (Koda §3.3)
     if (seg0 === 'config' && !seg1 && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
+      if (!canMutatePilotConfig) {
+        return peerJson(
+          {
+            success: false,
+            error_code: 'FORBIDDEN_SUPER_ADMIN_REQUIRED',
+            error: 'Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới được phép bật/tắt hoặc sửa cấu hình thí điểm Mua bán trực tiếp.',
+          },
+          403
+        );
+      }
       const body = (await request.json().catch(() => ({}))) as any;
       const patch: Record<string, any> = {};
       if (body.enabled !== undefined) patch.enabled = Boolean(body.enabled);

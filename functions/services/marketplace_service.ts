@@ -519,17 +519,66 @@ export async function recordLedgerTransaction(
     actor: string;
     reason: string;
     isOrderAlreadyReleased?: boolean;
+    idempotencyId?: string;
   }
 ): Promise<{
   success: boolean;
   ledgerId?: string;
+  alreadyRecorded?: boolean;
   balance_held_after: number;
   balance_available_after: number;
   balance_withdrawn_after: number;
   error?: string;
 }> {
   try {
-    const { sellerId, orderId, type, amountCore, actor, reason, isOrderAlreadyReleased } = params;
+    const { sellerId, orderId, type, amountCore, actor, reason, isOrderAlreadyReleased, idempotencyId } = params;
+
+    // 0. Idempotency guard (đặc biệt bảo vệ ghi HOLD không bao giờ lặp 2 lần khi retry pay-core)
+    if (idempotencyId || (type === 'HOLD' && orderId)) {
+      const existing = idempotencyId && orderId
+        ? await db
+            .prepare(
+              `SELECT id, balance_held_after, balance_available_after, balance_withdrawn_after
+               FROM seller_ledger
+               WHERE id = ? OR (seller_id = ? AND order_id = ? AND type = ?)
+               LIMIT 1`
+            )
+            .bind(idempotencyId, sellerId, orderId, type)
+            .first<any>()
+            .catch(() => null)
+        : idempotencyId
+        ? await db
+            .prepare(
+              `SELECT id, balance_held_after, balance_available_after, balance_withdrawn_after
+               FROM seller_ledger
+               WHERE id = ?
+               LIMIT 1`
+            )
+            .bind(idempotencyId)
+            .first<any>()
+            .catch(() => null)
+        : await db
+            .prepare(
+              `SELECT id, balance_held_after, balance_available_after, balance_withdrawn_after
+               FROM seller_ledger
+               WHERE seller_id = ? AND order_id = ? AND type = 'HOLD'
+               LIMIT 1`
+            )
+            .bind(sellerId, orderId)
+            .first<any>()
+            .catch(() => null);
+
+      if (existing?.id) {
+        return {
+          success: true,
+          ledgerId: String(existing.id),
+          alreadyRecorded: true,
+          balance_held_after: Number(existing.balance_held_after) || 0,
+          balance_available_after: Number(existing.balance_available_after) || 0,
+          balance_withdrawn_after: Number(existing.balance_withdrawn_after) || 0,
+        };
+      }
+    }
 
     // 1. Đọc số dư hiện tại của seller
     const seller = await db
@@ -600,7 +649,10 @@ export async function recordLedgerTransaction(
         };
     }
 
-    const ledgerId = `ledg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const randBytes = new Uint8Array(6);
+    crypto.getRandomValues(randBytes);
+    const randHex = Array.from(randBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    const ledgerId = idempotencyId || `ledg_${Date.now()}_${randHex}`;
     const nowIso = new Date().toISOString();
 
     // Thực thi nguyên tử ghi sổ cái APPEND-ONLY và cập nhật số dư seller

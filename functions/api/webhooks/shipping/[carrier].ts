@@ -33,11 +33,64 @@ type NormalizedShippingStatus =
   | 'RETURNED'
   | 'CANCELLED';
 
+const SHIPPING_STATUS_RANK: Record<NormalizedShippingStatus, number> = {
+  CREATED: 10,
+  PICKED_UP: 20,
+  IN_TRANSIT: 30,
+  OUT_FOR_DELIVERY: 40,
+  RETURNED: 90,
+  CANCELLED: 90,
+  DELIVERED: 100,
+};
+
+const SHIPPING_WH_EVENTS_READY = new WeakSet<object>();
+
+async function ensureShippingWebhookEventsSchema(db: D1Database): Promise<void> {
+  if (SHIPPING_WH_EVENTS_READY.has(db as unknown as object)) return;
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS shipping_webhook_events (
+        id TEXT PRIMARY KEY,
+        carrier TEXT NOT NULL,
+        tracking_code TEXT NOT NULL,
+        event_key TEXT NOT NULL,
+        provider_event_id TEXT DEFAULT NULL,
+        normalized_status TEXT NOT NULL,
+        event_timestamp TEXT DEFAULT NULL,
+        sync_status TEXT NOT NULL DEFAULT 'PENDING'
+          CHECK (sync_status IN ('PENDING', 'PROCESSED', 'FAILED')),
+        last_error TEXT DEFAULT NULL,
+        processed_at TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(carrier, tracking_code, event_key)
+      )`
+    )
+    .run();
+  await db
+    .prepare(
+      `CREATE INDEX IF NOT EXISTS idx_shipping_wh_events_tracking
+       ON shipping_webhook_events(tracking_code, created_at DESC)`
+    )
+    .run();
+  SHIPPING_WH_EVENTS_READY.add(db as unknown as object);
+}
+
+function generateWebhookEventId(): string {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `swh_${Date.now()}_${hex}`;
+}
+
 function mapCarrierWebhookPayload(carrier: CarrierCode, body: any): {
   trackingCode: string;
   status: NormalizedShippingStatus;
   statusTitle: string;
   description: string;
+  providerEventId: string;
+  rawStatusCode: string;
+  eventTimestamp: string;
 } {
   if (carrier === 'GHTK') {
     const trackingCode = String(body?.label_id || body?.partner_id || body?.tracking_code || '').trim();
@@ -54,6 +107,9 @@ function mapCarrierWebhookPayload(carrier: CarrierCode, body: any): {
       status,
       statusTitle: `GHTK: ${status}`,
       description: String(body?.reason || body?.action_time || `Cập nhật trạng thái GHTK (mã ${statusId})`).trim(),
+      providerEventId: String(body?.hash || body?.event_id || body?.webhook_id || body?.log_id || body?.LogID || '').trim(),
+      rawStatusCode: String(body?.status_id ?? '').trim(),
+      eventTimestamp: String(body?.action_time || body?.timestamp || body?.updated_at || '').trim(),
     };
   }
 
@@ -72,6 +128,9 @@ function mapCarrierWebhookPayload(carrier: CarrierCode, body: any): {
       status,
       statusTitle: `GHN: ${status}`,
       description: String(body?.Description || body?.Reason || `Cập nhật trạng thái GHN (${raw || status})`).trim(),
+      providerEventId: String(body?.EventID || body?.event_id || body?.WebhookID || body?.webhook_id || body?.LogID || '').trim(),
+      rawStatusCode: raw,
+      eventTimestamp: String(body?.Time || body?.time || body?.updated_date || body?.timestamp || '').trim(),
     };
   }
 
@@ -91,12 +150,37 @@ function mapCarrierWebhookPayload(carrier: CarrierCode, body: any): {
     status,
     statusTitle: `Viettel Post: ${status}`,
     description: String(data?.NOTE || data?.STATUS_NAME || `Cập nhật trạng thái Viettel Post (mã ${vtpCode})`).trim(),
+    providerEventId: String(data?.EVENT_ID || data?.LOG_ID || body?.event_id || body?.webhook_id || body?.hash || '').trim(),
+    rawStatusCode: String(data?.ORDER_STATUS ?? '').trim(),
+    eventTimestamp: String(data?.ORDER_STATUSDATE || body?.timestamp || '').trim(),
   };
+}
+
+function buildShippingEventKey(
+  carrier: CarrierCode,
+  parsed: ReturnType<typeof mapCarrierWebhookPayload>
+): string {
+  if (parsed.providerEventId) {
+    return `${carrier}:eid:${parsed.providerEventId}`.slice(0, 240);
+  }
+  return `${carrier}:der:${parsed.status}:${parsed.rawStatusCode}:${parsed.eventTimestamp}:${parsed.description}`.slice(
+    0,
+    240
+  );
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
  * POST /api/webhooks/shipping/:carrier
- * Webhook nhận cập nhật hành trình tự động từ GHTK / GHN / Viettel Post (Fail-Closed shared secret)
+ * Webhook nhận cập nhật hành trình tự động từ GHTK / GHN / Viettel Post
+ * - Fail-Closed shared secret & 64KB body cap
+ * - Atomic durable deduplication via shipping_webhook_events (UNIQUE carrier, tracking_code, event_key)
+ * - Monotonic status ranking (never downgrades DELIVERED or higher-rank terminal status)
+ * - Single atomic env.DB.batch() syncing shipping_webhook_events + shipping_orders + orders + seller_orders
+ * - Returns HTTP 500 on downstream sync error so carrier retries converge cleanly
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
@@ -134,6 +218,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     await ensureSchemaUpgrades(env.DB);
+    await ensureShippingWebhookEventsSchema(env.DB);
+
     const carrier = normalizeCarrierCode(String(params?.carrier || 'GHTK'));
     const bodyRead = await readJsonBodyWithLimit<any>(request, 65536);
     if (!bodyRead.ok) {
@@ -155,13 +241,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const row = await env.DB.prepare(
-      'SELECT id, order_id, timeline_json, current_status FROM shipping_orders WHERE tracking_code = ? LIMIT 1'
+    const initialRow = await env.DB.prepare(
+      'SELECT id, order_id, timeline_json, current_status, updated_at FROM shipping_orders WHERE tracking_code = ? LIMIT 1'
     )
       .bind(parsed.trackingCode)
       .first<any>();
 
-    if (!row) {
+    if (!initialRow) {
       return new Response(
         JSON.stringify({
           success: true,
@@ -174,92 +260,357 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    let timeline: any[] = [];
-    try {
-      const parsedTl = JSON.parse(row.timeline_json || '[]');
-      if (Array.isArray(parsedTl)) timeline = parsedTl;
-    } catch {}
+    const eventKey = buildShippingEventKey(carrier, parsed);
+    const claimNowIso = new Date().toISOString();
 
-    // Idempotency: tránh nối trùng mốc timeline khi hãng vận chuyển gửi lại cùng 1 webhook sự kiện
-    const eventKey = `${carrier}:${parsed.status}:${parsed.statusTitle}:${parsed.description}`.slice(0, 240);
-    const lastEntry = timeline.length > 0 ? timeline[timeline.length - 1] : null;
-    const isDuplicateEvent =
-      Boolean(lastEntry && lastEntry.event_key === eventKey) ||
-      (String(row.current_status || '').toUpperCase() === parsed.status &&
-        lastEntry &&
-        String(lastEntry.title || '') === parsed.statusTitle &&
-        String(lastEntry.description || '') === parsed.description);
-
-    if (isDuplicateEvent) {
-      return new Response(
-        JSON.stringify({
-          success: true,
-          matched: true,
-          idempotent: true,
-          carrier,
-          tracking_code: parsed.trackingCode,
-          order_id: row.order_id,
-          status: parsed.status,
-        }),
-        { status: 200, headers: CORS_HEADERS }
-      );
-    }
-
-    const nowIso = new Date().toISOString();
-    timeline = timeline.map((step) => ({ ...step, current: false, completed: true }));
-    timeline.push({
-      event_key: eventKey,
-      title: parsed.statusTitle,
-      description: parsed.description,
-      timestamp: nowIso,
-      completed: true,
-      current: true,
-    });
-
-    await env.DB.prepare(
-      'UPDATE shipping_orders SET current_status = ?, timeline_json = ?, updated_at = ? WHERE id = ?'
+    // 1. Atomic durable event registration / claim
+    const insertClaim = await env.DB.prepare(
+      `INSERT OR IGNORE INTO shipping_webhook_events
+         (id, carrier, tracking_code, event_key, provider_event_id, normalized_status, event_timestamp, sync_status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`
     )
-      .bind(parsed.status, JSON.stringify(timeline), nowIso, row.id)
+      .bind(
+        generateWebhookEventId(),
+        carrier,
+        parsed.trackingCode,
+        eventKey,
+        parsed.providerEventId || null,
+        parsed.status,
+        parsed.eventTimestamp || null,
+        claimNowIso,
+        claimNowIso
+      )
       .run();
 
-    const mappedOrderShippingStatus =
-      parsed.status === 'DELIVERED'
-        ? 'DELIVERED'
-        : parsed.status === 'CANCELLED' || parsed.status === 'RETURNED'
-          ? 'CANCELLED'
-          : 'SHIPPING';
-
-    if (row.order_id) {
-      await env.DB.prepare(
-        'UPDATE orders SET shipping_status = ?, updated_at = ? WHERE id = ? OR order_code = ?'
+    if (Number(insertClaim?.meta?.changes ?? 0) === 0) {
+      // Event already exists in shipping_webhook_events: inspect state
+      let existing = await env.DB.prepare(
+        `SELECT id, sync_status, updated_at
+         FROM shipping_webhook_events
+         WHERE carrier = ? AND tracking_code = ? AND event_key = ?
+         LIMIT 1`
       )
-        .bind(mappedOrderShippingStatus, nowIso, row.order_id, row.order_id)
-        .run()
-        .catch(() => {});
+        .bind(carrier, parsed.trackingCode, eventKey)
+        .first<any>();
+
+      // If another concurrent request just claimed it and is finishing its batch, allow brief settle check
+      if (existing && existing.sync_status === 'PENDING') {
+        for (let w = 0; w < 2; w++) {
+          await sleepMs(25);
+          existing = await env.DB.prepare(
+            `SELECT id, sync_status, updated_at
+             FROM shipping_webhook_events
+             WHERE carrier = ? AND tracking_code = ? AND event_key = ?
+             LIMIT 1`
+          )
+            .bind(carrier, parsed.trackingCode, eventKey)
+            .first<any>();
+          if (!existing || existing.sync_status !== 'PENDING') break;
+        }
+      }
+
+      if (existing && existing.sync_status === 'PROCESSED') {
+        const latestRow = await env.DB.prepare(
+          'SELECT order_id, current_status FROM shipping_orders WHERE tracking_code = ? LIMIT 1'
+        )
+          .bind(parsed.trackingCode)
+          .first<any>();
+        return new Response(
+          JSON.stringify({
+            success: true,
+            matched: true,
+            idempotent: true,
+            carrier,
+            tracking_code: parsed.trackingCode,
+            order_id: latestRow?.order_id ?? initialRow.order_id,
+            status: latestRow?.current_status ?? parsed.status,
+          }),
+          { status: 200, headers: CORS_HEADERS }
+        );
+      }
+
+      const staleCutoffIso = new Date(Date.now() - 30_000).toISOString();
+      const reclaim = await env.DB.prepare(
+        `UPDATE shipping_webhook_events
+         SET sync_status = 'PENDING', last_error = NULL, updated_at = ?
+         WHERE carrier = ? AND tracking_code = ? AND event_key = ?
+           AND (sync_status = 'FAILED' OR (sync_status = 'PENDING' AND updated_at <= ?))`
+      )
+        .bind(new Date().toISOString(), carrier, parsed.trackingCode, eventKey, staleCutoffIso)
+        .run();
+
+      if (Number(reclaim?.meta?.changes ?? 0) === 0) {
+        const recheck = await env.DB.prepare(
+          `SELECT sync_status FROM shipping_webhook_events
+           WHERE carrier = ? AND tracking_code = ? AND event_key = ?
+           LIMIT 1`
+        )
+          .bind(carrier, parsed.trackingCode, eventKey)
+          .first<any>();
+        if (recheck?.sync_status === 'PROCESSED') {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              matched: true,
+              idempotent: true,
+              carrier,
+              tracking_code: parsed.trackingCode,
+              order_id: initialRow.order_id,
+              status: initialRow.current_status || parsed.status,
+            }),
+            { status: 200, headers: CORS_HEADERS }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'SHIPPING_WEBHOOK_IN_FLIGHT',
+            retryable: true,
+            error: 'Webhook event is currently being processed by another worker.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
     }
 
-    // Đồng bộ trạng thái vận chuyển sang đơn vật lý gian hàng (seller_orders) theo order_id / order_code / tracking_code
-    const orderMatchKey = String(row.order_id || '').trim();
-    await env.DB.prepare(
-      `UPDATE seller_orders
-       SET status = ?, updated_at = ?
-       WHERE product_type = 'physical'
-         AND status NOT IN ('COMPLETED', 'REFUNDED')
-         AND (tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?)))`
-    )
-      .bind(mappedOrderShippingStatus, nowIso, parsed.trackingCode, orderMatchKey, orderMatchKey, orderMatchKey)
-      .run()
-      .catch(() => {});
+    // 2. Atomic CAS commit across shipping_webhook_events + shipping_orders + orders + seller_orders
+    const maxCasAttempts = 3;
+    let finalEffectiveStatus: NormalizedShippingStatus = parsed.status;
+    let finalDowngradePrevented = false;
+    let finalOrderId = initialRow.order_id;
+
+    for (let attempt = 1; attempt <= maxCasAttempts; attempt++) {
+      const currentRow = await env.DB.prepare(
+        'SELECT id, order_id, timeline_json, current_status, updated_at FROM shipping_orders WHERE tracking_code = ? LIMIT 1'
+      )
+        .bind(parsed.trackingCode)
+        .first<any>();
+
+      if (!currentRow) {
+        await env.DB.prepare(
+          `UPDATE shipping_webhook_events
+           SET sync_status = 'PROCESSED', processed_at = ?, updated_at = ?
+           WHERE carrier = ? AND tracking_code = ? AND event_key = ?`
+        )
+          .bind(new Date().toISOString(), new Date().toISOString(), carrier, parsed.trackingCode, eventKey)
+          .run();
+        return new Response(
+          JSON.stringify({
+            success: true,
+            matched: false,
+            carrier,
+            tracking_code: parsed.trackingCode,
+            message: 'Tracking code not found in shipping_orders (acknowledged).',
+          }),
+          { status: 200, headers: CORS_HEADERS }
+        );
+      }
+
+      finalOrderId = currentRow.order_id;
+
+      let timeline: any[] = [];
+      try {
+        const parsedTl = JSON.parse(currentRow.timeline_json || '[]');
+        if (Array.isArray(parsedTl)) timeline = parsedTl;
+      } catch {}
+
+      // Legacy fallback: if timeline already contains this exact event_key from pre-0076 history
+      if (timeline.some((step) => step && step.event_key === eventKey)) {
+        const nowIso = new Date().toISOString();
+        await env.DB.prepare(
+          `UPDATE shipping_webhook_events
+           SET sync_status = 'PROCESSED', processed_at = ?, last_error = NULL, updated_at = ?
+           WHERE carrier = ? AND tracking_code = ? AND event_key = ?`
+        )
+          .bind(nowIso, nowIso, carrier, parsed.trackingCode, eventKey)
+          .run();
+        return new Response(
+          JSON.stringify({
+            success: true,
+            matched: true,
+            idempotent: true,
+            carrier,
+            tracking_code: parsed.trackingCode,
+            order_id: currentRow.order_id,
+            status: currentRow.current_status || parsed.status,
+          }),
+          { status: 200, headers: CORS_HEADERS }
+        );
+      }
+
+      const currentStatusUpper = String(currentRow.current_status || '').toUpperCase().trim();
+      const currentRank = SHIPPING_STATUS_RANK[currentStatusUpper as NormalizedShippingStatus] ?? 0;
+      const incomingRank = SHIPPING_STATUS_RANK[parsed.status] ?? 0;
+      const isDowngrade = currentRank > 0 && incomingRank < currentRank;
+      const effectiveStatus: NormalizedShippingStatus = isDowngrade
+        ? (currentStatusUpper as NormalizedShippingStatus)
+        : parsed.status;
+      finalEffectiveStatus = effectiveStatus;
+      finalDowngradePrevented = isDowngrade;
+
+      const prevUpdatedAt = String(currentRow.updated_at ?? '');
+      let nowMs = Date.now();
+      let nowIso = new Date(nowMs).toISOString();
+      if (nowIso === prevUpdatedAt) {
+        nowIso = new Date(nowMs + 1).toISOString();
+      }
+
+      const nextTimeline = isDowngrade
+        ? [
+            ...timeline,
+            {
+              event_key: eventKey,
+              title: parsed.statusTitle,
+              description: parsed.description,
+              timestamp: nowIso,
+              completed: true,
+              current: false,
+              status: parsed.status,
+              downgrade_prevented: true,
+            },
+          ]
+        : [
+            ...timeline.map((step) => ({ ...step, current: false, completed: true })),
+            {
+              event_key: eventKey,
+              title: parsed.statusTitle,
+              description: parsed.description,
+              timestamp: nowIso,
+              completed: true,
+              current: true,
+              status: parsed.status,
+            },
+          ];
+
+      const batchStmts: D1PreparedStatement[] = [
+        // Statement 0: CAS guard on shipping_orders.updated_at + mark event PROCESSED atomically
+        env.DB.prepare(
+          `UPDATE shipping_webhook_events
+           SET sync_status = CASE
+                 WHEN (SELECT COALESCE(updated_at, '') FROM shipping_orders WHERE id = ?) = ? THEN 'PROCESSED'
+                 ELSE NULL
+               END,
+               processed_at = ?, last_error = NULL, updated_at = ?
+           WHERE carrier = ? AND tracking_code = ? AND event_key = ?`
+        ).bind(currentRow.id, prevUpdatedAt, nowIso, nowIso, carrier, parsed.trackingCode, eventKey),
+        // Statement 1: Update shipping_orders timeline & monotonic status
+        env.DB.prepare(
+          `UPDATE shipping_orders
+           SET current_status = ?, timeline_json = ?, updated_at = ?
+           WHERE id = ? AND COALESCE(updated_at, '') = ?`
+        ).bind(effectiveStatus, JSON.stringify(nextTimeline), nowIso, currentRow.id, prevUpdatedAt),
+      ];
+
+      if (!isDowngrade) {
+        const mappedOrderShippingStatus =
+          effectiveStatus === 'DELIVERED'
+            ? 'DELIVERED'
+            : effectiveStatus === 'CANCELLED' || effectiveStatus === 'RETURNED'
+              ? 'CANCELLED'
+              : 'SHIPPING';
+
+        if (currentRow.order_id) {
+          if (mappedOrderShippingStatus === 'DELIVERED') {
+            batchStmts.push(
+              env.DB.prepare('UPDATE orders SET shipping_status = ?, updated_at = ? WHERE id = ? OR order_code = ?').bind(
+                mappedOrderShippingStatus,
+                nowIso,
+                currentRow.order_id,
+                currentRow.order_id
+              )
+            );
+          } else {
+            batchStmts.push(
+              env.DB.prepare(
+                `UPDATE orders
+                 SET shipping_status = ?, updated_at = ?
+                 WHERE (id = ? OR order_code = ?)
+                   AND COALESCE(UPPER(shipping_status), '') != 'DELIVERED'`
+              ).bind(mappedOrderShippingStatus, nowIso, currentRow.order_id, currentRow.order_id)
+            );
+          }
+        }
+
+        const orderMatchKey = String(currentRow.order_id || '').trim();
+        if (mappedOrderShippingStatus === 'DELIVERED') {
+          batchStmts.push(
+            env.DB.prepare(
+              `UPDATE seller_orders
+               SET status = ?, updated_at = ?
+               WHERE product_type = 'physical'
+                 AND status NOT IN ('COMPLETED', 'REFUNDED')
+                 AND (tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?)))`
+            ).bind(
+              mappedOrderShippingStatus,
+              nowIso,
+              parsed.trackingCode,
+              orderMatchKey,
+              orderMatchKey,
+              orderMatchKey
+            )
+          );
+        } else {
+          batchStmts.push(
+            env.DB.prepare(
+              `UPDATE seller_orders
+               SET status = ?, updated_at = ?
+               WHERE product_type = 'physical'
+                 AND status NOT IN ('COMPLETED', 'REFUNDED', 'DELIVERED')
+                 AND (tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?)))`
+            ).bind(
+              mappedOrderShippingStatus,
+              nowIso,
+              parsed.trackingCode,
+              orderMatchKey,
+              orderMatchKey,
+              orderMatchKey
+            )
+          );
+        }
+      }
+
+      try {
+        await env.DB.batch(batchStmts);
+        break;
+      } catch (batchErr: any) {
+        const msg = String(batchErr?.message || batchErr || '');
+        const isCasConflict =
+          msg.includes('NOT NULL constraint failed: shipping_webhook_events.sync_status') ||
+          (msg.includes('NOT NULL') && msg.includes('sync_status'));
+        if (isCasConflict && attempt < maxCasAttempts) {
+          continue;
+        }
+        try {
+          await env.DB.prepare(
+            `UPDATE shipping_webhook_events
+             SET sync_status = 'FAILED', last_error = ?, updated_at = ?
+             WHERE carrier = ? AND tracking_code = ? AND event_key = ?`
+          )
+            .bind(msg.slice(0, 500), new Date().toISOString(), carrier, parsed.trackingCode, eventKey)
+            .run();
+        } catch {}
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'SHIPPING_WEBHOOK_SYNC_FAILED',
+            retryable: true,
+            error: msg || 'Failed to sync shipping status atomically.',
+          }),
+          { status: 500, headers: CORS_HEADERS }
+        );
+      }
+    }
 
     return new Response(
       JSON.stringify({
         success: true,
         matched: true,
         idempotent: false,
+        downgrade_prevented: finalDowngradePrevented,
         carrier,
         tracking_code: parsed.trackingCode,
-        order_id: row.order_id,
-        status: parsed.status,
+        order_id: finalOrderId,
+        status: finalEffectiveStatus,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

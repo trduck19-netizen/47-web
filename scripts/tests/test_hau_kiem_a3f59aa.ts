@@ -20,7 +20,7 @@
  *         recompute `HIGH/CAUTION -> SAFE`, idempotent `409` on second call) + VI/EN key parity.
  * - P2.3: `migration_0073_spec.d.ts` declaration presence + canonical `0073` frozen SQL comments +
  *         idempotent already-applied check.
- * - P2.4: `/api/sync` `env.ADMIN_API_KEY` constant-time parity + isolated D1 `key_system_master`
+ * - P2.4: `/api/sync` `env.ADMIN_API_KEY` constant-time parity + isolated D1 `ADMIN_FULL` key
  *         created by `SUPER_ADMIN` passes GET admin & POST `/api/sync`, while bad key gets 401 on POST
  *         and public-only 200 on GET (zero live production key mutation).
  */

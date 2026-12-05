@@ -23,14 +23,27 @@ export interface SearchResultItem {
   slug?: string;
   gameSlug?: string;
   gameName?: string;
+  game_slug?: string;
+  game_name?: string;
   priceCore: number;
+  current_price?: number;
   originalPrice?: number;
+  original_price?: number;
   discountPercent?: number;
+  discount_percent?: number;
+  stockQuantity?: number;
+  stock_quantity?: number;
   productType?: string;
+  product_type?: string;
   coverUrl?: string;
+  cover_image_url?: string;
+  game_icon_url?: string;
   sellerId?: string;
+  seller_id?: string;
   sellerName?: string;
+  seller_name?: string;
   soldCount?: number;
+  sold_count?: number;
   rating?: number;
   itemType: 'product' | 'game';
 }
@@ -138,6 +151,46 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
           : '';
         const ratingBinds = ratingVal > 0 ? [ratingVal] : [];
 
+        const mapStoreProductRow = (r: any): SearchResultItem => {
+          const price = Number(r.price_core ?? r.current_price ?? 0);
+          const origPrice = Number(r.original_price ?? price);
+          const stockQty = Math.max(0, Number(r.stock_quantity ?? 0));
+          const soldCnt = Math.max(0, Number(r.sold_count ?? 0));
+          const cover = r.cover_url || r.cover_image_url || r.game_icon_url || undefined;
+          const pType = String(r.product_type || 'digital');
+          return {
+            id: String(r.id),
+            title: String(r.title || ''),
+            gameSlug: r.game_slug || undefined,
+            gameName: r.game_name || undefined,
+            game_slug: r.game_slug || '',
+            game_name: r.game_name || '',
+            priceCore: price,
+            current_price: price,
+            originalPrice: origPrice,
+            original_price: origPrice,
+            discountPercent: Number(r.discount_percent || 0),
+            discount_percent: Number(r.discount_percent || 0),
+            stockQuantity: stockQty,
+            stock_quantity: stockQty,
+            productType: pType,
+            product_type: pType,
+            coverUrl: cover,
+            cover_image_url: cover || '',
+            game_icon_url: r.game_icon_url || cover || '',
+            sellerId: r.seller_id || undefined,
+            seller_id: r.seller_id || undefined,
+            sellerName: r.seller_name || undefined,
+            seller_name: r.seller_name || undefined,
+            soldCount: soldCnt,
+            sold_count: soldCnt,
+            rating: Number(Number(r.avg_rating ?? 5).toFixed(1)),
+            itemType: 'product' as const,
+          };
+        };
+
+        const stockExpr = `CASE WHEN EXISTS (SELECT 1 FROM inventory_codes ic WHERE ic.product_id = store_products.id) THEN (SELECT COUNT(*) FROM inventory_codes ic WHERE ic.product_id = store_products.id AND ic.status = 'AVAILABLE') ELSE COALESCE(stock_quantity, 0) END`;
+
         const countRes = await db
           .prepare(`SELECT COUNT(*) as total FROM store_products WHERE ${whereClause}${ratingWhere}`)
           .bind(...queryBinds, ...ratingBinds)
@@ -150,7 +203,9 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
               SELECT id, title, game_slug, game_name, original_price,
                      current_price as price_core,
                      discount_percent,
+                     ${stockExpr} as stock_quantity,
                      COALESCE(cover_image_url, game_icon_url, '') as cover_url,
+                     COALESCE(game_icon_url, '') as game_icon_url,
                      sold_count,
                      seller_id,
                      COALESCE((SELECT AVG(pr.rating) FROM product_reviews pr WHERE pr.product_id = store_products.id AND pr.status = 'approved'), 5) as avg_rating
@@ -160,24 +215,30 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
               LIMIT ? OFFSET ?
             `)
             .bind(...queryBinds, ...ratingBinds, limit, offset)
-            .all<any>();
+            .all<any>()
+            .catch(async () =>
+              db
+                .prepare(`
+                  SELECT id, title, game_slug, game_name, original_price,
+                         current_price as price_core,
+                         discount_percent,
+                         COALESCE(stock_quantity, 0) as stock_quantity,
+                         COALESCE(cover_image_url, game_icon_url, '') as cover_url,
+                         COALESCE(game_icon_url, '') as game_icon_url,
+                         sold_count,
+                         seller_id,
+                         5 as avg_rating
+                  FROM store_products
+                  WHERE ${whereClause}
+                  ${orderClause}
+                  LIMIT ? OFFSET ?
+                `)
+                .bind(...queryBinds, limit, offset)
+                .all<any>()
+            );
 
           const rows = listRes?.results || [];
-          results.products = rows.map((r: any) => ({
-            id: r.id,
-            title: r.title,
-            gameSlug: r.game_slug,
-            gameName: r.game_name,
-            priceCore: r.price_core || 0,
-            originalPrice: r.original_price || r.price_core || 0,
-            discountPercent: r.discount_percent || 0,
-            productType: 'digital' as const,
-            coverUrl: r.cover_url || undefined,
-            sellerId: r.seller_id || undefined,
-            soldCount: r.sold_count || 0,
-            rating: Number(Number(r.avg_rating ?? 5).toFixed(1)),
-            itemType: 'product' as const,
-          }));
+          results.products = rows.map(mapStoreProductRow);
         } else {
           // Fallback tìm kiếm tiếng Việt không dấu (vd: "lien quan" khớp "Liên Quân Mobile")
           const baseWhere = baseConditions.join(' AND ');
@@ -186,7 +247,9 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
               SELECT id, title, game_slug, game_name, description, original_price,
                      current_price as price_core,
                      discount_percent,
+                     ${stockExpr} as stock_quantity,
                      COALESCE(cover_image_url, game_icon_url, '') as cover_url,
+                     COALESCE(game_icon_url, '') as game_icon_url,
                      sold_count,
                      seller_id,
                      COALESCE((SELECT AVG(pr.rating) FROM product_reviews pr WHERE pr.product_id = store_products.id AND pr.status = 'approved'), 5) as avg_rating
@@ -196,7 +259,27 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
               LIMIT 400
             `)
             .bind(...baseBinds, ...ratingBinds)
-            .all<any>();
+            .all<any>()
+            .catch(async () =>
+              db
+                .prepare(`
+                  SELECT id, title, game_slug, game_name, description, original_price,
+                         current_price as price_core,
+                         discount_percent,
+                         COALESCE(stock_quantity, 0) as stock_quantity,
+                         COALESCE(cover_image_url, game_icon_url, '') as cover_url,
+                         COALESCE(game_icon_url, '') as game_icon_url,
+                         sold_count,
+                         seller_id,
+                         5 as avg_rating
+                  FROM store_products
+                  WHERE ${baseWhere}
+                  ${orderClause}
+                  LIMIT 400
+                `)
+                .bind(...baseBinds)
+                .all<any>()
+            );
 
           const matched = (candRes?.results || []).filter((r: any) => {
             const hay = removeVietnameseTones(
@@ -206,21 +289,91 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
           });
 
           totalProducts = matched.length;
-          results.products = matched.slice(offset, offset + limit).map((r: any) => ({
-            id: r.id,
-            title: r.title,
-            gameSlug: r.game_slug,
-            gameName: r.game_name,
-            priceCore: r.price_core || 0,
-            originalPrice: r.original_price || r.price_core || 0,
-            discountPercent: r.discount_percent || 0,
-            productType: 'digital' as const,
-            coverUrl: r.cover_url || undefined,
-            sellerId: r.seller_id || undefined,
-            soldCount: r.sold_count || 0,
-            rating: Number(Number(r.avg_rating ?? 5).toFixed(1)),
-            itemType: 'product' as const,
-          }));
+          results.products = matched.slice(offset, offset + limit).map(mapStoreProductRow);
+        }
+
+        // Also search approved active marketplace seller_products when room remains or direct query matches
+        try {
+          const spConds: string[] = [
+            "UPPER(sp.status) = 'APPROVED'",
+            'COALESCE(sp.is_paused, 0) = 0',
+            'sp.deleted_at IS NULL',
+            's.deleted_at IS NULL',
+            "UPPER(s.status) IN ('ACTIVE', 'TRIAL')",
+          ];
+          const spBinds: any[] = [];
+          if (params.minPrice !== undefined && params.minPrice > 0) {
+            spConds.push('sp.price_core >= ?');
+            spBinds.push(params.minPrice);
+          }
+          if (params.maxPrice !== undefined && params.maxPrice > 0) {
+            spConds.push('sp.price_core <= ?');
+            spBinds.push(params.maxPrice);
+          }
+          if (params.productType) {
+            spConds.push('LOWER(COALESCE(sp.product_type, \'digital\')) = ?');
+            spBinds.push(params.productType);
+          }
+          if (params.sellerId) {
+            spConds.push('sp.seller_id = ?');
+            spBinds.push(params.sellerId);
+          }
+          const spRes = await db
+            .prepare(`
+              SELECT sp.id, sp.name AS title, sp.game_slug, COALESCE(sp.game_name, sp.category_name, '') AS game_name,
+                     sp.description, sp.price_core, COALESCE(sp.original_price_core, sp.price_core) AS original_price,
+                     sp.product_type, sp.fulfillment_mode, sp.cover_url, sp.images_json,
+                     sp.seller_id, s.name AS seller_name,
+                     CASE
+                       WHEN LOWER(COALESCE(sp.product_type, 'digital')) = 'physical' OR UPPER(COALESCE(sp.fulfillment_mode, '')) = 'MANUAL_SERVICE'
+                       THEN COALESCE(sp.stock_quantity, 0)
+                       ELSE (SELECT COUNT(*) FROM seller_codes sc WHERE sc.product_id = COALESCE(sp.origin_product_id, sp.id) AND sc.status = 'IN_STOCK' AND sc.deleted_at IS NULL)
+                     END AS stock_quantity,
+                     (SELECT COUNT(*) FROM seller_orders so WHERE so.product_id = sp.id AND so.status IN ('PAID', 'DELIVERED', 'COMPLETED')) AS sold_count
+              FROM seller_products sp
+              INNER JOIN sellers s ON sp.seller_id = s.id
+              WHERE ${spConds.join(' AND ')}
+              ORDER BY sp.created_at DESC
+              LIMIT 200
+            `)
+            .bind(...spBinds)
+            .all<any>();
+
+          const existingIds = new Set(results.products.map((p) => p.id));
+          const spMatched = (spRes?.results || [])
+            .filter((r: any) => !existingIds.has(String(r.id)))
+            .filter((r: any) => {
+              if (!rawQ) return true;
+              const hay = removeVietnameseTones(
+                `${r.title || ''} ${r.game_name || ''} ${r.game_slug || ''} ${r.description || ''} ${r.seller_name || ''}`
+              ).toLowerCase();
+              return hay.includes(normQ) || hay.includes(slugQ);
+            })
+            .map((r: any) => {
+              let firstImg = r.cover_url || '';
+              if (!firstImg && r.images_json) {
+                try {
+                  const arr = JSON.parse(r.images_json);
+                  if (Array.isArray(arr) && arr[0]) firstImg = String(arr[0]);
+                } catch {}
+              }
+              return mapStoreProductRow({
+                ...r,
+                cover_url: firstImg,
+                game_icon_url: firstImg,
+                avg_rating: 5,
+              });
+            });
+
+          if (spMatched.length > 0) {
+            totalProducts += spMatched.length;
+            const remaining = Math.max(0, limit - results.products.length);
+            if (remaining > 0) {
+              results.products.push(...spMatched.slice(0, remaining));
+            }
+          }
+        } catch {
+          // Graceful fallback if seller_products/sellers tables absent in minimal unit tests
         }
       }
     } catch (err) {

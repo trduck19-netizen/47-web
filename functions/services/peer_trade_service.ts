@@ -14,8 +14,16 @@
  */
 
 import { ensureSchemaUpgrades, getSettingD1, setSettingD1 } from './d1_service';
+import { checkProductTextAgainstScamReports } from './gemini_ai_service';
 
 export const PEER_MARKET_CONFIG_KEY = 'wcg_peer_market_config_v1';
+
+export const PEER_RATE_LIMITS = {
+  PEER_CREATE_LISTING: { maxAttempts: 5, windowSeconds: 3600 },
+  PEER_CREATE_OFFER: { maxAttempts: 20, windowSeconds: 3600 },
+  PEER_MEDIA_UPLOAD: { maxAttempts: 30, windowSeconds: 3600 },
+} as const;
+export type PeerRateLimitAction = keyof typeof PEER_RATE_LIMITS;
 
 export const PEER_MIN_PRICE_VND = 1_000;
 export const PEER_MAX_PRICE_VND = 500_000_000;
@@ -113,6 +121,7 @@ export interface PeerServiceResult<T = any> {
   error_code?: string;
   error?: string;
   data?: T;
+  headers?: Record<string, string>;
 }
 
 export interface PeerActorMember {
@@ -143,10 +152,185 @@ export function peerJson(payload: unknown, status = 200, extraHeaders?: Record<s
 
 let readyDatabases = new WeakSet<object>();
 let inflightReadyMap = new WeakMap<object, Promise<void>>();
+let rateLimitReadyDatabases = new WeakSet<object>();
 
 export function resetPeerMarketSchemaReadyForTests(): void {
   readyDatabases = new WeakSet<object>();
   inflightReadyMap = new WeakMap<object, Promise<void>>();
+  rateLimitReadyDatabases = new WeakSet<object>();
+}
+
+async function ensureIpRateLimitsTable(db: D1Database): Promise<void> {
+  const key = db as unknown as object;
+  if (rateLimitReadyDatabases.has(key)) return;
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS ip_rate_limits (
+        ip_address TEXT NOT NULL,
+        action_type TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 1,
+        locked_until INTEGER DEFAULT 0,
+        last_attempt INTEGER NOT NULL,
+        PRIMARY KEY (ip_address, action_type)
+      )`
+    )
+    .run();
+  rateLimitReadyDatabases.add(key);
+}
+
+/**
+ * Per-user fixed-window rate limiter backed by ip_rate_limits (fail-closed 503 on DB error).
+ */
+export async function checkPeerMarketRateLimit(
+  db: D1Database,
+  memberId: string,
+  action: PeerRateLimitAction,
+  opts: { nowMs?: number } = {}
+): Promise<
+  | { ok: true; remaining: number }
+  | { ok: false; status: 429 | 503; error_code: string; error: string; headers?: Record<string, string> }
+> {
+  const cfg = PEER_RATE_LIMITS[action];
+  const bucketKey = `usr:${String(memberId || '').trim()}`;
+  const nowSec = Math.floor((opts.nowMs ?? Date.now()) / 1000);
+  const nextWindowEnd = nowSec + cfg.windowSeconds;
+
+  try {
+    await ensureIpRateLimitsTable(db);
+    const row = await db
+      .prepare('SELECT attempts, locked_until, last_attempt FROM ip_rate_limits WHERE ip_address = ? AND action_type = ? LIMIT 1')
+      .bind(bucketKey, action)
+      .first<{ attempts?: number; locked_until?: number; last_attempt?: number }>();
+
+    if (row && Number(row.locked_until || 0) > nowSec) {
+      const currentAttempts = Number(row.attempts || 0);
+      if (currentAttempts >= cfg.maxAttempts) {
+        const retryAfter = Math.max(1, Number(row.locked_until) - nowSec);
+        return {
+          ok: false,
+          status: 429,
+          error_code: 'RATE_LIMITED',
+          error: `Bạn thao tác quá nhanh (tối đa ${cfg.maxAttempts} lần/giờ). Vui lòng thử lại sau ${retryAfter} giây.`,
+          headers: { 'Retry-After': String(retryAfter) },
+        };
+      }
+
+      const upd = await db
+        .prepare(
+          `UPDATE ip_rate_limits
+           SET attempts = attempts + 1, last_attempt = ?
+           WHERE ip_address = ? AND action_type = ? AND locked_until > ? AND attempts < ?`
+        )
+        .bind(nowSec, bucketKey, action, nowSec, cfg.maxAttempts)
+        .run();
+
+      if (Number(upd?.meta?.changes ?? 0) === 0) {
+        const retryAfter = Math.max(1, Number(row.locked_until) - nowSec);
+        return {
+          ok: false,
+          status: 429,
+          error_code: 'RATE_LIMITED',
+          error: `Bạn thao tác quá nhanh (tối đa ${cfg.maxAttempts} lần/giờ). Vui lòng thử lại sau ${retryAfter} giây.`,
+          headers: { 'Retry-After': String(retryAfter) },
+        };
+      }
+      return { ok: true, remaining: Math.max(0, cfg.maxAttempts - (currentAttempts + 1)) };
+    }
+
+    await db
+      .prepare(
+        `INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
+         VALUES (?, ?, 1, ?, ?)
+         ON CONFLICT(ip_address, action_type) DO UPDATE SET
+           attempts = CASE WHEN ip_rate_limits.locked_until <= excluded.last_attempt THEN 1 ELSE ip_rate_limits.attempts + 1 END,
+           locked_until = CASE WHEN ip_rate_limits.locked_until <= excluded.last_attempt THEN excluded.locked_until ELSE ip_rate_limits.locked_until END,
+           last_attempt = excluded.last_attempt`
+      )
+      .bind(bucketKey, action, nextWindowEnd, nowSec)
+      .run();
+
+    return { ok: true, remaining: Math.max(0, cfg.maxAttempts - 1) };
+  } catch (err: any) {
+    console.error('[PeerMarket rate limit error]', action, err);
+    return {
+      ok: false,
+      status: 503,
+      error_code: 'RATE_LIMIT_UNAVAILABLE',
+      error: 'Hệ thống kiểm soát tốc độ tạm thời không khả dụng. Vui lòng thử lại sau.',
+    };
+  }
+}
+
+/**
+ * Automated Scam Risk & BLOCKED shop screening before publishing/creating/updating a P2P listing.
+ */
+async function screenPeerListingRisk(params: {
+  db: D1Database;
+  env?: Record<string, any> | null;
+  sellerId: string;
+  listingId?: string;
+  title: string;
+  description: string;
+  areaLabel: string;
+}): Promise<PeerServiceResult | null> {
+  // 1. Reject sellers whose shop_risk_assessments tier is BLOCKED
+  try {
+    const riskRow = await params.db
+      .prepare('SELECT risk_tier, risk_score, hard_block_reason FROM shop_risk_assessments WHERE seller_id = ? LIMIT 1')
+      .bind(params.sellerId)
+      .first<{ risk_tier?: string; risk_score?: number; hard_block_reason?: string }>();
+    if (riskRow && String(riskRow.risk_tier || '').toUpperCase() === 'BLOCKED') {
+      return {
+        ok: false,
+        status: 403,
+        error_code: 'SHOP_RISK_BLOCKED',
+        error: 'Gian hàng đang ở mức rủi ro BLOCKED và không được phép tạo/mở bán tin Mua bán trực tiếp.',
+      };
+    }
+  } catch (err: any) {
+    const msg = String(err?.message || '');
+    if (!msg.includes('no such table')) {
+      return {
+        ok: false,
+        status: 503,
+        error_code: 'SCAM_SCREENING_UNAVAILABLE',
+        error: 'Không thể kiểm tra mức độ rủi ro gian hàng lúc này. Vui lòng thử lại sau.',
+      };
+    }
+  }
+
+  // 2. Screen title + description + area_label for phone numbers & bank accounts matching scam_identifier_reports
+  const scamCheck = await checkProductTextAgainstScamReports({
+    db: params.db,
+    env: (params.env || {}) as any,
+    sellerId: params.sellerId,
+    productId: params.listingId,
+    name: params.title,
+    description: params.description,
+    buyerNotePrompt: params.areaLabel,
+  });
+
+  if (scamCheck.unavailable) {
+    return {
+      ok: false,
+      status: 503,
+      error_code: 'SCAM_SCREENING_UNAVAILABLE',
+      error: 'Không thể đối soát SĐT/STK trong nội dung tin lúc này (fail-closed). Vui lòng bỏ thông tin liên hệ hoặc thử lại sau.',
+    };
+  }
+
+  if (scamCheck.matched) {
+    return {
+      ok: false,
+      status: 400,
+      error_code: 'SCAM_IDENTIFIER_MATCH',
+      error:
+        scamCheck.reasonVi ||
+        'Phát hiện số điện thoại hoặc số tài khoản trong tin đăng trùng với danh sách cảnh báo lừa đảo.',
+    };
+  }
+
+  return null;
 }
 
 export async function ensurePeerMarketSchemaReady(db: D1Database): Promise<void> {
@@ -439,9 +623,11 @@ export async function resolvePilotSellerForMember(
  */
 export async function expireStalePeerState(
   db: D1Database,
-  opts: { listingId?: string; offerId?: string; tradeId?: string; nowIso?: string } = {}
+  opts: { listingId?: string; offerId?: string; tradeId?: string; nowIso?: string; offerLimit?: number; tradeLimit?: number } = {}
 ): Promise<{ expiredOffers: number; expiredTrades: number }> {
   const nowIso = opts.nowIso || new Date().toISOString();
+  const offerLimit = Math.max(1, Math.min(200, Math.floor(Number(opts.offerLimit ?? 50))));
+  const tradeLimit = Math.max(1, Math.min(100, Math.floor(Number(opts.tradeLimit ?? 20))));
   let expiredOffers = 0;
   let expiredTrades = 0;
 
@@ -456,7 +642,7 @@ export async function expireStalePeerState(
     offerSql += ' AND id = ?';
     offerBinds.push(opts.offerId);
   }
-  offerSql += ' LIMIT 50';
+  offerSql += ` LIMIT ${offerLimit}`;
 
   const staleOffers = await db.prepare(offerSql).bind(...offerBinds).all<{ id: string; listing_id: string }>();
   for (const row of staleOffers?.results || []) {
@@ -492,7 +678,7 @@ export async function expireStalePeerState(
     tradeSql += ' AND id = ?';
     tradeBinds.push(opts.tradeId);
   }
-  tradeSql += ' LIMIT 20';
+  tradeSql += ` LIMIT ${tradeLimit}`;
 
   const staleTrades = await db
     .prepare(tradeSql)
@@ -537,6 +723,28 @@ export async function expireStalePeerState(
   }
 
   return { expiredOffers, expiredTrades };
+}
+
+/**
+ * Controlled background batch sweep for expired peer offers & unconfirmed holds.
+ * Invoked by scheduled cron (/api/cron/billing-sweep) instead of public GET endpoints.
+ */
+export async function runPeerMarketExpirationSweep(
+  db: D1Database,
+  opts: { offerLimit?: number; tradeLimit?: number; nowIso?: string } = {}
+): Promise<{ expired_offers: number; expired_trades: number; ran_at: string }> {
+  await ensurePeerMarketSchemaReady(db);
+  const ranAt = opts.nowIso || new Date().toISOString();
+  const res = await expireStalePeerState(db, {
+    offerLimit: opts.offerLimit ?? 50,
+    tradeLimit: opts.tradeLimit ?? 20,
+    nowIso: ranAt,
+  });
+  return {
+    expired_offers: res.expiredOffers,
+    expired_trades: res.expiredTrades,
+    ran_at: ranAt,
+  };
 }
 
 function serializePublicListing(row: any, viewerMemberId?: string | null) {
@@ -656,7 +864,7 @@ export async function listPeerListings(
   }
 ): Promise<PeerServiceResult> {
   await ensurePeerMarketSchemaReady(db);
-  await expireStalePeerState(db);
+  // Zero D1 writes on public/list GET (Anti P2): stale offers/holds are swept by cron & interaction endpoints.
 
   const page = Math.max(1, Math.floor(Number(opts.page) || 1));
   const limit = Math.max(1, Math.min(48, Math.floor(Number(opts.limit) || 20)));
@@ -742,7 +950,7 @@ export async function getPeerListingDetail(
   isAdmin = false
 ): Promise<PeerServiceResult> {
   await ensurePeerMarketSchemaReady(db);
-  await expireStalePeerState(db, { listingId });
+  // Zero D1 writes on public GET /listings/:id (Anti P2).
 
   const row = await db
     .prepare(
@@ -811,7 +1019,8 @@ export async function getPeerListingDetail(
 export async function createPeerListing(
   db: D1Database,
   actor: PeerActorMember,
-  body: any
+  body: any,
+  env?: Record<string, any> | null
 ): Promise<PeerServiceResult> {
   await ensurePeerMarketSchemaReady(db);
   const config = await getPeerMarketConfig(db);
@@ -865,7 +1074,26 @@ export async function createPeerListing(
     return { ok: false, status: 400, error_code: 'INVALID_INITIAL_STATUS', error: 'Trạng thái tạo mới chỉ chấp nhận DRAFT hoặc ACTIVE.' };
   }
 
+  // Koda §3.1: Per-user rate limit (5 listings / hour)
+  const rl = await checkPeerMarketRateLimit(db, actor.id, 'PEER_CREATE_LISTING');
+  if (!rl.ok) {
+    return { ok: false, status: rl.status, error_code: rl.error_code, error: rl.error, headers: rl.headers };
+  }
+
   const listingId = genPeerId('plst');
+
+  // Koda §3.2: Automated Scam Risk & BLOCKED shop screening
+  const riskRejection = await screenPeerListingRisk({
+    db,
+    env,
+    sellerId: pilot.seller.id,
+    listingId,
+    title,
+    description,
+    areaLabel,
+  });
+  if (riskRejection) return riskRejection;
+
   const nowIso = new Date().toISOString();
   const evtId = genPeerId('pevt');
   const eventType = requestedStatus === 'ACTIVE' ? 'LISTING_PUBLISHED' : 'LISTING_CREATED';
@@ -910,7 +1138,8 @@ export async function updatePeerListing(
   db: D1Database,
   listingId: string,
   actor: PeerActorMember,
-  body: any
+  body: any,
+  env?: Record<string, any> | null
 ): Promise<PeerServiceResult> {
   await ensurePeerMarketSchemaReady(db);
   await expireStalePeerState(db, { listingId });
@@ -1026,6 +1255,24 @@ export async function updatePeerListing(
         : nextStatusRaw === 'ACTIVE'
           ? 1
           : Number(existing.allow_reopen_after_release ?? 1);
+
+  // Koda §3.2: Re-screen whenever content changes or listing is being published/kept ACTIVE
+  const textChanged =
+    title !== String(existing.title || '') ||
+    description !== String(existing.description || '') ||
+    areaLabel !== String(existing.area_label || '');
+  if (textChanged || nextStatusRaw === 'ACTIVE') {
+    const riskRejection = await screenPeerListingRisk({
+      db,
+      env,
+      sellerId: String(existing.seller_id),
+      listingId,
+      title,
+      description,
+      areaLabel,
+    });
+    if (riskRejection) return riskRejection;
+  }
 
   const nowIso = new Date().toISOString();
   const eventType =
@@ -1288,6 +1535,18 @@ export async function createPeerOffer(
       status: 400,
       error_code: 'INVALID_OFFER_TTL',
       error: `Hạn đề nghị phải từ ${PEER_MIN_OFFER_TTL_HOURS} đến ${PEER_MAX_OFFER_TTL_HOURS} giờ.`,
+    };
+  }
+
+  // Koda §3.1: Per-user rate limit (20 offers / hour)
+  const offerRl = await checkPeerMarketRateLimit(db, actor.id, 'PEER_CREATE_OFFER');
+  if (!offerRl.ok) {
+    return {
+      ok: false,
+      status: offerRl.status,
+      error_code: offerRl.error_code,
+      error: offerRl.error,
+      headers: offerRl.headers,
     };
   }
 
@@ -1937,7 +2196,7 @@ export async function listMyPeerTrades(
   opts: { role?: string; status?: string } = {}
 ): Promise<PeerServiceResult> {
   await ensurePeerMarketSchemaReady(db);
-  await expireStalePeerState(db);
+  // Zero global D1 write sweep on GET /trades (Anti P2).
 
   const where: string[] = [];
   const binds: any[] = [];
@@ -1988,9 +2247,8 @@ export async function getPeerTradeDetail(
   isAdmin = false
 ): Promise<PeerServiceResult> {
   await ensurePeerMarketSchemaReady(db);
-  await expireStalePeerState(db, { tradeId });
 
-  const row = await db
+  let row = await db
     .prepare(
       `SELECT t.*, COALESCE(ms.display_name, ms.username) AS seller_display_name,
               COALESCE(mb.display_name, mb.username) AS buyer_display_name
@@ -2011,6 +2269,31 @@ export async function getPeerTradeDetail(
   const isBuyer = String(row.buyer_member_id) === String(viewerMemberId);
   if (!isSeller && !isBuyer && !isAdmin) {
     return { ok: false, status: 403, error_code: 'NOT_TRADE_PARTICIPANT', error: 'Bạn không có quyền xem giao dịch này.' };
+  }
+
+  // Targeted single-trade expiration ONLY for authorized participant/admin when deadline has actually passed
+  const nowIso = new Date().toISOString();
+  if (
+    row.status === 'RESERVED' &&
+    typeof row.hold_expires_at === 'string' &&
+    row.hold_expires_at <= nowIso &&
+    !row.seller_confirmed_delivered_at &&
+    !row.buyer_confirmed_received_at
+  ) {
+    await expireStalePeerState(db, { tradeId: String(row.id), nowIso });
+    const refreshed = await db
+      .prepare(
+        `SELECT t.*, COALESCE(ms.display_name, ms.username) AS seller_display_name,
+                COALESCE(mb.display_name, mb.username) AS buyer_display_name
+         FROM peer_trades t
+         LEFT JOIN members ms ON ms.id = t.seller_member_id
+         LEFT JOIN members mb ON mb.id = t.buyer_member_id
+         WHERE t.id = ?
+         LIMIT 1`
+      )
+      .bind(row.id)
+      .first<any>();
+    if (refreshed) row = refreshed;
   }
 
   const [eventsRes, reportsRes] = await Promise.all([
@@ -2067,13 +2350,17 @@ export async function getPeerOfferCardStatus(
   if (!offer) {
     return { ok: false, status: 404, error_code: 'OFFER_NOT_FOUND', error: 'Không tìm thấy đề nghị giá.' };
   }
-  await expireStalePeerState(db, { listingId: String(offer.listing_id), offerId });
 
   const isParticipant =
     String(offer.sender_member_id) === String(viewerMemberId) ||
     String(offer.recipient_member_id) === String(viewerMemberId);
   if (!isParticipant && !isAdmin) {
     return { ok: false, status: 403, error_code: 'NOT_OFFER_PARTICIPANT', error: 'Bạn không có quyền xem đề nghị này.' };
+  }
+
+  const nowIso = new Date().toISOString();
+  if (offer.status === 'PENDING' && typeof offer.expires_at === 'string' && offer.expires_at <= nowIso) {
+    await expireStalePeerState(db, { listingId: String(offer.listing_id), offerId, nowIso });
   }
 
   const [freshOffer, listing, trade] = await Promise.all([
@@ -2533,7 +2820,7 @@ export async function resolveAdminPeerReport(
 
 export async function getAdminPeerMarketOverview(db: D1Database): Promise<PeerServiceResult> {
   await ensurePeerMarketSchemaReady(db);
-  await expireStalePeerState(db);
+  // Zero global D1 write sweep on admin GET overview (Anti P2).
 
   const [config, listingsStats, offersStats, tradesStats, reportsStats] = await Promise.all([
     getPeerMarketConfig(db),

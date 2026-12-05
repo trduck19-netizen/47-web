@@ -226,7 +226,7 @@ async function createPeerHarness(): Promise<TestHarness> {
 
   // Seed members & sellers
   const seedMembers = [
-    { id: 'mem_admin', username: 'admin_peer', email: 'admin@example.com', display_name: 'Admin Pilot', role: 'ADMIN', balance: 500000 },
+    { id: 'mem_admin', username: 'admin_peer', email: 'admin@example.com', display_name: 'Admin Pilot', role: 'SUPER_ADMIN', balance: 500000 },
     { id: 'mem_seller1', username: 'seller_pilot', email: 'seller1@example.com', display_name: 'Seller Pilot 1', role: 'USER', balance: 250000 },
     { id: 'mem_seller2', username: 'seller_other', email: 'seller2@example.com', display_name: 'Seller Other 2', role: 'USER', balance: 180000 },
     { id: 'mem_buyer1', username: 'buyer_one', email: 'buyer1@example.com', display_name: 'Buyer One', role: 'USER', balance: 320000 },

@@ -96,7 +96,11 @@ function createSqliteD1() {
       slug TEXT NOT NULL,
       status TEXT DEFAULT 'ACTIVE',
       pending_balance_core INTEGER DEFAULT 0,
-      deleted_at TEXT DEFAULT NULL
+      balance_held_core INTEGER DEFAULT 0,
+      balance_available_core INTEGER DEFAULT 0,
+      balance_withdrawn_core INTEGER DEFAULT 0,
+      deleted_at TEXT DEFAULT NULL,
+      updated_at TEXT DEFAULT (datetime('now'))
     );
     CREATE TABLE seller_products (
       id TEXT PRIMARY KEY,
@@ -171,6 +175,11 @@ function createSqliteD1() {
       order_id TEXT,
       type TEXT,
       amount_core INTEGER DEFAULT 0,
+      balance_held_after INTEGER DEFAULT 0,
+      balance_available_after INTEGER DEFAULT 0,
+      balance_withdrawn_after INTEGER DEFAULT 0,
+      actor TEXT DEFAULT '',
+      reason TEXT DEFAULT '',
       gross_amount_core INTEGER DEFAULT 0,
       fee_amount_core INTEGER DEFAULT 0,
       net_amount_core INTEGER DEFAULT 0,

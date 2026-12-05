@@ -2734,8 +2734,40 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                         key={prod.id}
                         onClick={() => {
                           setIsSearchDropdownOpen(false);
-                          if (onSelectProduct) onSelectProduct(prod as any);
-                          else onShowToast(t('mall.toasts.productLabel', { title: prod.title }), 'info');
+                          const livePool = [
+                            ...(currentStoreProducts || []),
+                            ...(storeProducts || []),
+                            ...dataService.getStoreProducts(),
+                          ];
+                          const fullProduct = livePool.find((p) => p && String(p.id) === String(prod.id));
+                          if (fullProduct && onSelectProduct) {
+                            onSelectProduct(fullProduct);
+                            return;
+                          }
+                          if (onSelectProductById && prod.id) {
+                            onSelectProductById(String(prod.id));
+                            return;
+                          }
+                          if (onSelectProduct) {
+                            const pAny = prod as any;
+                            onSelectProduct({
+                              ...pAny,
+                              id: String(prod.id),
+                              title: String(prod.title || ''),
+                              game_slug: String(pAny.game_slug || prod.gameSlug || ''),
+                              game_name: String(pAny.game_name || prod.gameName || ''),
+                              current_price: Number(pAny.current_price ?? prod.priceCore ?? 0),
+                              original_price: Number(pAny.original_price ?? prod.originalPrice ?? prod.priceCore ?? 0),
+                              discount_percent: Number(pAny.discount_percent ?? prod.discountPercent ?? 0),
+                              stock_quantity: Number(pAny.stock_quantity ?? pAny.stockQuantity ?? 0),
+                              sold_count: Number(pAny.sold_count ?? prod.soldCount ?? 0),
+                              cover_image_url: String(pAny.cover_image_url || prod.coverUrl || ''),
+                              game_icon_url: String(pAny.game_icon_url || prod.coverUrl || ''),
+                              seller_id: pAny.seller_id || prod.sellerId,
+                            } as StoreProduct);
+                          } else {
+                            onShowToast(t('mall.toasts.productLabel', { title: prod.title }), 'info');
+                          }
                         }}
                         className="flex items-center gap-2.5 p-2 hover:bg-slate-50 rounded-lg cursor-pointer transition"
                       >

@@ -5416,6 +5416,70 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0075_peer_direct_market_v1 error]', err?.message);
   }
 
+  // Migration 0076: Post-Audit Durability (Pay-Core attempts, Shipping webhook events, Queue Worker leases)
+  try {
+    if (!appliedMigSet.has('0076_post_audit_durability')) {
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS seller_core_payment_attempts (
+          id TEXT PRIMARY KEY,
+          parent_order_id TEXT NOT NULL,
+          buyer_member_id TEXT NOT NULL,
+          amount_core REAL NOT NULL,
+          status TEXT NOT NULL DEFAULT 'LOCKED'
+            CHECK (status IN ('LOCKED', 'DEBITED', 'FULFILLED', 'SETTLED', 'COMPENSATING', 'COMPENSATED', 'NEEDS_RECONCILIATION')),
+          voucher_code TEXT DEFAULT NULL,
+          voucher_id TEXT DEFAULT NULL,
+          voucher_discount_core REAL NOT NULL DEFAULT 0,
+          debited_at TEXT DEFAULT NULL,
+          fulfilled_at TEXT DEFAULT NULL,
+          settled_at TEXT DEFAULT NULL,
+          compensated_at TEXT DEFAULT NULL,
+          lease_expires_at TEXT NOT NULL,
+          hold_recorded_order_ids_json TEXT NOT NULL DEFAULT '[]',
+          last_error TEXT DEFAULT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+      `).run();
+      await db.prepare(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_core_pay_active_parent ON seller_core_payment_attempts(parent_order_id) WHERE status IN ('LOCKED', 'DEBITED', 'FULFILLED', 'COMPENSATING');"
+      ).run().catch(() => {});
+      await db.prepare(
+        'CREATE INDEX IF NOT EXISTS idx_core_pay_parent_updated ON seller_core_payment_attempts(parent_order_id, updated_at DESC);'
+      ).run().catch(() => {});
+
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS shipping_webhook_events (
+          id TEXT PRIMARY KEY,
+          carrier TEXT NOT NULL,
+          tracking_code TEXT NOT NULL,
+          event_key TEXT NOT NULL,
+          provider_event_id TEXT DEFAULT NULL,
+          normalized_status TEXT NOT NULL,
+          event_timestamp TEXT DEFAULT NULL,
+          sync_status TEXT NOT NULL DEFAULT 'PENDING'
+            CHECK (sync_status IN ('PENDING', 'PROCESSED', 'FAILED')),
+          last_error TEXT DEFAULT NULL,
+          processed_at TEXT DEFAULT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE(carrier, tracking_code, event_key)
+        );
+      `).run();
+      await db.prepare(
+        'CREATE INDEX IF NOT EXISTS idx_shipping_wh_events_tracking ON shipping_webhook_events(tracking_code, created_at DESC);'
+      ).run().catch(() => {});
+
+      await db.prepare('ALTER TABLE scam_expire_recompute_jobs ADD COLUMN lease_token TEXT DEFAULT NULL;').run().catch(() => {});
+      await db.prepare('ALTER TABLE scam_expire_recompute_jobs ADD COLUMN lease_expires_at TEXT DEFAULT NULL;').run().catch(() => {});
+      await db.prepare('ALTER TABLE scam_expire_recompute_jobs ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 5;').run().catch(() => {});
+
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0076_post_audit_durability');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0076_post_audit_durability error]', err?.message);
+  }
+
   if (
     appliedMigSet.has('core_subschemas_v1') &&
     appliedMigSet.has('0054_seller_storefront_branding_v1') &&
@@ -8967,6 +9031,10 @@ export async function checkAndExpireSellerOrdersD1(
     WHERE so.status = 'PENDING_PAYMENT'
       AND NOT (COALESCE(so.pending_manual_code, 0) = 1
         AND so.payment_channel IS 'DIRECT_SEPAY' AND so.sepay_transaction_id IS NOT NULL)
+      AND NOT EXISTS (
+        SELECT 1 FROM seller_parent_orders spo
+        WHERE spo.id = so.parent_order_id AND spo.status = 'PAYING_CORE'
+      )
       AND (datetime(so.expires_at) <= datetime('now') OR so.expires_at <= ?)
   `;
   const binds: any[] = [nowIso];

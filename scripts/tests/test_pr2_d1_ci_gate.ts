@@ -328,18 +328,28 @@ async function runTests() {
   {
     const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/ci-deploy-pages.yml'), 'utf8');
     const idxD1Step = wf.indexOf('Apply & Verify Shared D1 Schema');
+    const idxQueueDeploy = wf.indexOf('Deploy Scam Risk Queue Consumer Worker (wrangler.queue.toml)');
+    const idxQueueHealth = wf.indexOf('Verify Scam Risk Queue Consumer Worker /health BEFORE Pages uploads');
     const idxUploadShop = wf.indexOf('Deploy universal-mall-shop');
     const idxUploadAdmin = wf.indexOf('Deploy admin-universal-mall');
     const idxVerifyLive = wf.indexOf('Verify live X-Build-Id');
 
     assert(
-      idxD1Step > 0 && idxUploadShop > idxD1Step && idxUploadAdmin > idxUploadShop && idxVerifyLive > idxUploadAdmin,
-      'A6.2a workflow executes strictly: D1 migrate-verify -> upload shop -> upload admin -> live verify',
-      { idxD1Step, idxUploadShop, idxUploadAdmin, idxVerifyLive }
+      idxD1Step > 0 &&
+        idxQueueDeploy > idxD1Step &&
+        idxQueueHealth > idxQueueDeploy &&
+        idxUploadShop > idxQueueHealth &&
+        idxUploadAdmin > idxUploadShop &&
+        idxVerifyLive > idxUploadAdmin,
+      'A6.2a workflow executes strictly: D1 migrate-verify -> Queue Worker deploy -> Queue /health -> upload shop -> upload admin -> live verify',
+      { idxD1Step, idxQueueDeploy, idxQueueHealth, idxUploadShop, idxUploadAdmin, idxVerifyLive }
     );
     assert(
-      wf.includes('CLOUDFLARE_D1_API_TOKEN') && wf.includes('verify_html_headers') && wf.includes('/api/news?status=DRAFT'),
-      'A6.2b workflow separates D1 token & verifies HTML headers + read-only API'
+      wf.includes('CLOUDFLARE_D1_API_TOKEN') &&
+        wf.includes('CLOUDFLARE_WORKERS_API_TOKEN') &&
+        wf.includes('verify_html_headers') &&
+        wf.includes('/api/news?status=DRAFT'),
+      'A6.2b workflow separates D1/Workers tokens & verifies HTML headers + read-only API'
     );
   }
 

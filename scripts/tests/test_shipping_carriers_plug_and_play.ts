@@ -46,6 +46,11 @@ function createSqliteD1() {
       id TEXT PRIMARY KEY, order_code TEXT, tracking_code TEXT, shipping_carrier TEXT,
       shipping_status TEXT, updated_at TEXT
     );
+    CREATE TABLE seller_orders (
+      id TEXT PRIMARY KEY, order_code TEXT, seller_id TEXT, buyer_member_id TEXT,
+      product_id TEXT, product_name TEXT, product_type TEXT, price_core REAL,
+      tracking_code TEXT, status TEXT, updated_at TEXT
+    );
     CREATE TABLE members (id TEXT PRIMARY KEY, email TEXT, username TEXT, role TEXT, status TEXT, session_token TEXT);
     CREATE TABLE mission_ai_api_keys (
       id TEXT PRIMARY KEY, name TEXT, key_prefix TEXT, api_key_hash TEXT, scope TEXT,
@@ -55,6 +60,8 @@ function createSqliteD1() {
   `);
 
   const makeBound = (sql: string, args: any[]) => ({
+    __sql: sql,
+    __args: args,
     async first<T = any>(): Promise<T | null> {
       return (sqlite.prepare(sql).get(...args) as T) ?? null;
     },
@@ -75,6 +82,22 @@ function createSqliteD1() {
           return makeBound(sql, args);
         },
       };
+    },
+    async batch(stmts: any[]) {
+      const results: any[] = [];
+      sqlite.exec('BEGIN');
+      try {
+        for (const st of stmts) {
+          results.push(await st.run());
+        }
+        sqlite.exec('COMMIT');
+        return results;
+      } catch (err) {
+        try {
+          sqlite.exec('ROLLBACK');
+        } catch {}
+        throw err;
+      }
     },
     async exec(sql: string) {
       sqlite.exec(sql);

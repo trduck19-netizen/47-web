@@ -121,6 +121,7 @@ function main() {
       PRAGMA table_info(scam_sync_state);
       PRAGMA table_info(risk_admin_overrides);
       PRAGMA table_info(shop_risk_assessments);
+      PRAGMA table_info(scam_expire_recompute_jobs);
     `,
   });
 
@@ -142,6 +143,7 @@ function main() {
   const sssCols = new Set((inspectRes[11]?.results || []).map((r) => String(r.name || '')));
   const raoCols = new Set((inspectRes[12]?.results || []).map((r) => String(r.name || '')));
   const sraCols = new Set((inspectRes[13]?.results || []).map((r) => String(r.name || '')));
+  const serjCols = new Set((inspectRes[14]?.results || []).map((r) => String(r.name || '')));
   const statementsToApply = [];
 
   if (!memberCols.has('trust_score')) {
@@ -784,6 +786,76 @@ function main() {
       `CREATE INDEX IF NOT EXISTS idx_peer_media_owner_sha ON peer_media_assets(owner_member_id, sha256_hash);`,
       `INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0075_peer_direct_market_v1');`
     );
+
+    // Migration 0076: Post-Audit Durability (Pay-Core attempts, Shipping webhook events, Queue Worker leases)
+    if (!tableSet.has('seller_core_payment_attempts')) {
+      statementsToApply.push(`CREATE TABLE IF NOT EXISTS seller_core_payment_attempts (
+        id TEXT PRIMARY KEY,
+        parent_order_id TEXT NOT NULL,
+        buyer_member_id TEXT NOT NULL,
+        amount_core REAL NOT NULL,
+        status TEXT NOT NULL DEFAULT 'LOCKED'
+          CHECK (status IN ('LOCKED', 'DEBITED', 'FULFILLED', 'SETTLED', 'COMPENSATING', 'COMPENSATED', 'NEEDS_RECONCILIATION')),
+        voucher_code TEXT DEFAULT NULL,
+        voucher_id TEXT DEFAULT NULL,
+        voucher_discount_core REAL NOT NULL DEFAULT 0,
+        debited_at TEXT DEFAULT NULL,
+        fulfilled_at TEXT DEFAULT NULL,
+        settled_at TEXT DEFAULT NULL,
+        compensated_at TEXT DEFAULT NULL,
+        lease_expires_at TEXT NOT NULL,
+        hold_recorded_order_ids_json TEXT NOT NULL DEFAULT '[]',
+        last_error TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );`);
+    }
+    statementsToApply.push(
+      `CREATE UNIQUE INDEX IF NOT EXISTS uq_core_pay_active_parent ON seller_core_payment_attempts(parent_order_id) WHERE status IN ('LOCKED', 'DEBITED', 'FULFILLED', 'COMPENSATING');`,
+      `CREATE INDEX IF NOT EXISTS idx_core_pay_parent_updated ON seller_core_payment_attempts(parent_order_id, updated_at DESC);`
+    );
+    if (!tableSet.has('shipping_webhook_events')) {
+      statementsToApply.push(`CREATE TABLE IF NOT EXISTS shipping_webhook_events (
+        id TEXT PRIMARY KEY,
+        carrier TEXT NOT NULL,
+        tracking_code TEXT NOT NULL,
+        event_key TEXT NOT NULL,
+        provider_event_id TEXT DEFAULT NULL,
+        normalized_status TEXT NOT NULL,
+        event_timestamp TEXT DEFAULT NULL,
+        sync_status TEXT NOT NULL DEFAULT 'PENDING'
+          CHECK (sync_status IN ('PENDING', 'PROCESSED', 'FAILED')),
+        last_error TEXT DEFAULT NULL,
+        processed_at TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(carrier, tracking_code, event_key)
+      );`);
+    }
+    statementsToApply.push(
+      `CREATE INDEX IF NOT EXISTS idx_shipping_wh_events_tracking ON shipping_webhook_events(tracking_code, created_at DESC);`
+    );
+    if (tableSet.has('scam_expire_recompute_jobs')) {
+      if (!serjCols.has('lease_token')) {
+        statementsToApply.push(`ALTER TABLE scam_expire_recompute_jobs ADD COLUMN lease_token TEXT DEFAULT NULL;`);
+      }
+      if (!serjCols.has('lease_expires_at')) {
+        statementsToApply.push(`ALTER TABLE scam_expire_recompute_jobs ADD COLUMN lease_expires_at TEXT DEFAULT NULL;`);
+      }
+      if (!serjCols.has('max_attempts')) {
+        statementsToApply.push(`ALTER TABLE scam_expire_recompute_jobs ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 5;`);
+      }
+    } else {
+      // Fresh DB where 0074 just created scam_expire_recompute_jobs above — append lease columns immediately
+      statementsToApply.push(
+        `ALTER TABLE scam_expire_recompute_jobs ADD COLUMN lease_token TEXT DEFAULT NULL;`,
+        `ALTER TABLE scam_expire_recompute_jobs ADD COLUMN lease_expires_at TEXT DEFAULT NULL;`,
+        `ALTER TABLE scam_expire_recompute_jobs ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 5;`
+      );
+    }
+    statementsToApply.push(
+      `INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0076_post_audit_durability');`
+    );
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
@@ -822,7 +894,8 @@ function main() {
         MAX(CASE WHEN id = '0072_seller_suspension_prior_status' THEN 1 ELSE 0 END) AS has_0072,
         MAX(CASE WHEN id = '0073_purge_unverified_sepay_and_orphan_carts' THEN 1 ELSE 0 END) AS has_0073,
         MAX(CASE WHEN id = '0074_scam_risk_expire_recompute_jobs' THEN 1 ELSE 0 END) AS has_0074,
-        MAX(CASE WHEN id = '0075_peer_direct_market_v1' THEN 1 ELSE 0 END) AS has_0075
+        MAX(CASE WHEN id = '0075_peer_direct_market_v1' THEN 1 ELSE 0 END) AS has_0075,
+        MAX(CASE WHEN id = '0076_post_audit_durability' THEN 1 ELSE 0 END) AS has_0076
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -837,6 +910,9 @@ function main() {
       SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table'
         AND name IN ('peer_listings', 'peer_offers', 'peer_trades', 'peer_trade_events', 'peer_trade_reports', 'peer_media_assets');
       SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_peer_trades_single_active_hold';
+      SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_core_payment_attempts';
+      SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'shipping_webhook_events';
+      PRAGMA table_info(scam_expire_recompute_jobs);
     `,
   });
 
@@ -858,6 +934,7 @@ function main() {
   const has0073 = Number(verifyRes[6]?.results?.[0]?.has_0073 || 0) === 1;
   const has0074 = Number(verifyRes[6]?.results?.[0]?.has_0074 || 0) === 1;
   const has0075 = Number(verifyRes[6]?.results?.[0]?.has_0075 || 0) === 1;
+  const has0076 = Number(verifyRes[6]?.results?.[0]?.has_0076 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -869,11 +946,20 @@ function main() {
   const hasExpireRecomputeJobsTable = (verifyRes[15]?.results || []).length === 1;
   const peerTablesCount = Number(verifyRes[16]?.results?.[0]?.cnt || 0);
   const hasPeerSingleHoldIndex = (verifyRes[17]?.results || []).length === 1;
+  const hasCorePayAttemptsTable = (verifyRes[18]?.results || []).length === 1;
+  const hasShippingWebhookEventsTable = (verifyRes[19]?.results || []).length === 1;
+  const postSerjCols = new Set((verifyRes[20]?.results || []).map((r) => String(r.name || '')));
   const has0074ExpireCols =
     postSirCols.size === 0 ||
     (postSirCols.has('expire_audit_id') && postSirCols.has('expired_at') && postSirCols.has('expire_reason'));
   const has0074State = !tableSet.has('sellers') || (hasExpireRecomputeJobsTable && has0074ExpireCols);
   const has0075State = !tableSet.has('sellers') || (peerTablesCount === 6 && hasPeerSingleHoldIndex && has0075);
+  const has0076LeaseCols =
+    postSerjCols.size === 0 ||
+    (postSerjCols.has('lease_token') && postSerjCols.has('lease_expires_at') && postSerjCols.has('max_attempts'));
+  const has0076State =
+    !tableSet.has('sellers') ||
+    (hasCorePayAttemptsTable && hasShippingWebhookEventsTable && has0076LeaseCols && has0076);
   const hasSellerSuspensionState =
     !tableSet.has('sellers') || (postSellerCols.has('suspended_from_status') && hasSellerSuspensionTrigger);
 
@@ -905,8 +991,8 @@ function main() {
   log(`PASS | seller_momo_config=${hasSellerMomoConfig} seller_momo_transactions=${hasSellerMomoTx}`);
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
-  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex}`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075}`);
+  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076}`);
 
   if (
     !hasMemberTrustScore ||
@@ -924,9 +1010,10 @@ function main() {
     !hasSellerSuspensionState ||
     !has0074State ||
     !has0075State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075))
+    !has0076State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0075 columns/table/trigger/index/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0076 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);
