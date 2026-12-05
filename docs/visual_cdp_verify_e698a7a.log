@@ -1,0 +1,139 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+{
+  "live": {
+    "enStore": {
+      "url": "https://universal-mall-shop.pages.dev/en/store",
+      "htmlLang": "en",
+      "catChips": [
+        "Marketplace",
+        "Multi-Industry Store",
+        "Missions",
+        "A-Z Index",
+        "Submit Code"
+      ],
+      "leakedViCats": [],
+      "digitalCount": 0,
+      "hasSuspectedTest": false,
+      "hasPopupVi": false,
+      "overflowPx": 0
+    },
+    "mobileHeaderTargets": [
+      {
+        "aria": "Search",
+        "w": 44,
+        "h": 44
+      },
+      {
+        "aria": "Saved Wishlist",
+        "w": 44,
+        "h": 44
+      },
+      {
+        "aria": "Shopping Cart",
+        "w": 44,
+        "h": 44
+      },
+      {
+        "aria": "Marketplace",
+        "w": 109,
+        "h": 26
+      },
+      {
+        "aria": "Multi-Industry Store",
+        "w": 153,
+        "h": 26
+      },
+      {
+        "aria": "Missions",
+        "w": 88,
+        "h": 26
+      },
+      {
+        "aria": "A-Z Index",
+        "w": 93,
+        "h": 26
+      },
+      {
+        "aria": "Submit Code",
+        "w": 113,
+        "h": 26
+      },
+      {
+        "aria": "Scroll right",
+        "w": 24,
+        "h": 24
+      }
+    ],
+    "mobileDetail": {
+      "dialogOpen": true,
+      "dlgTop": 0,
+      "ctaBarVisible": true,
+      "ctaRect": {
+        "top": 747,
+        "bottom": 844,
+        "height": 97
+      },
+      "hasConflictDelivery": false,
+      "hasEscrow48h": true,
+      "hasWrong168h": false,
+      "dataTopLayerOpen": "1"
+    },
+    "mobileDetailEscapeClosed": true,
+    "mobileCartTopLayerVerified": true,
+    "adminLogin": {
+      "hasFomoToast": false,
+      "eyeRect": {
+        "w": 40,
+        "h": 40
+      },
+      "eyeAriaLabel": "Hiện mật khẩu",
+      "beforePressed": "false",
+      "beforeType": "password",
+      "afterPressed": "true",
+      "afterType": "text"
+    }
+  },
+  "adminFixture": {
+    "ordersViDark": {
+      "titleWidthPx": 567,
+      "titleText": "Đơn Hàng CodeQuản Lý Đơn Hàng & Giao Dịch",
+      "tableHeaderTopY": 281,
+      "overflowPx": 0,
+      "hasRawCompleteEmpty": false,
+      "rowCount": 4
+    },
+    "ordersEnLightEmpty": {
+      "hasRawCompleteEmpty": false,
+      "hasHumanEmptySync": true,
+      "overflowPx": 0
+    },
+    "digitalFeatures": {
+      "overflowPx": 0,
+      "switchRect": {
+        "w": 48,
+        "h": 36
+      },
+      "open": true,
+      "focusInsideDialog": true,
+      "focusReturnedToTrigger": true
+    },
+    "platformConfig": {
+      "tabCount": 4,
+      "hasUnsavedBadge": true,
+      "group1BadgeText": "Limits & Finance1",
+      "overflowPx": 0,
+      "valuePreservedAcrossTabs": "9"
+    }
+  },
+  "screenshots": [
+    "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\live_store_en_1366x768.png",
+    "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\live_mobile_detail_390x844.png",
+    "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\live_mobile_cart_390x844.png",
+    "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\live_admin_login_1280x720.png",
+    "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\admin_orders_vi_dark_1280x720.png",
+    "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\admin_digital_features_dialog_1280x720.png",
+    "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\admin_config_4groups_en_light_1280x720.png"
+  ],
+  "consoleErrors": []
+}
+ALL_VISUAL_AND_INTERACTIVE_CHECKS_PASSED
