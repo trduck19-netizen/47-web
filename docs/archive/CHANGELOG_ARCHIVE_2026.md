@@ -1,4 +1,26 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 523)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 524)
+
+### 524. Vá 3 Nhánh Rò Rỉ Tuyến `/seller` & Chốt `no-store` Auth (`/api/auth/me`), Hỗ Trợ `MOMO_DIRECT` + Gợi Ý `< 1.000đ` Ở Checkout "Mua Ngay" (`ProductCheckoutModal` & `PublicStoreView`) & Dọn Tàn Dư `codegame.shop` Trong `_headers`/`sync-bridge.html` (02/12/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Sau phát hành `30de583`, rà soát thực tế phát hiện: (1) 3 nhánh đồng bộ theo sự kiện chưa chặn tuyến `/seller` (`BroadcastChannel` trong `dataService.ts`, `checkUserDepositStatus`, và `subscribeCrossTabEvents` ở `App.tsx`) cùng với `<AuthModal onSuccess>` phát trùng `WALLET_UPDATED`, `/api/auth/me` thiếu `Cache-Control: no-store`, `SellerPortalApp.tsx` còn `setTimeout` thủ công thay cho `AbortSignal.timeout(15000)`, và `sw.js` giữ cache `v12`; (2) Checkout **"Mua ngay"** ở `ProductCheckoutModal.tsx` mới chỉ có `Ví Core` & `VietQR SePay` (chưa tích hợp `MOMO_DIRECT` và chưa truyền `seller_momo_available` từ `d1_service.ts`/`sync-lite.ts`, đồng thời `PublicStoreView.tsx` chưa vô hiệu hóa nút MoMo khi `< 1.000đ`); (3) `public/_headers` và `public/sync-bridge.html` vẫn còn domain cũ `codegame.shop` / `web-code-game` / `admin-code-game-shop`.
+- **Giải pháp áp dụng (Solution)**:
+  1. *Chốt chặn A1 & `/seller` (`dataService.ts`, `App.tsx`, `functions/api/auth/me.ts`, `SellerPortalApp.tsx`, `public/sw.js`)*:
+     - Thêm helper `isSellerPortalRoute()` trong `dataService.ts` để chặn `syncWithCloudflareKV()` ở `BroadcastChannel('pine_data_sync')` và chặn `checkUserDepositStatus()` khi đang ở `/seller`; bảo vệ `checkUserDepositStatus()` bằng `logoutEpoch` / `sessionGeneration` / `expectedUserId` trước mọi lần ghi `saveCurrentUser()`.
+     - Mở rộng danh sách xả cache `QuotaExceededError` trong `persistUserMultiTier()` thêm 4 khóa nặng (`pine_admin_store_products_v4`, `pine_admin_utilities_v4`, `pine_admin_members_v4`, `pine_admin_orders_v4`) và xóa thêm khóa di sản trong `clearUserMultiTier()`.
+     - Gắn `cache: 'no-store'` cho `fetch('/api/auth/me')` và header `'Cache-Control': 'no-store, no-cache, must-revalidate, private'` trên `functions/api/auth/me.ts`.
+     - Trong `App.tsx`: kiểm tra `isSellerPortalPathname` ở `subscribeCrossTabEvents` trước khi gọi `refreshCurrentUserBalance()`, đối chiếu thêm `email`/`username` ở `handleUpdateUser`, và truyền `{ broadcast: false }` tại `<AuthModal onSuccess>` tránh phát đè sự kiện sau `saveSession()`.
+     - Đổi timeout bootstrap trong `SellerPortalApp.tsx` sang `AbortSignal.timeout(15000)` (`AbortSignal.any`); nâng `CACHE_NAME` trong `public/sw.js` lên `pine-mall-pwa-v13`.
+  2. *Hỗ trợ MoMo Direct & nút vô hiệu `< 1.000đ` ở "Mua ngay" (`d1_service.ts`, `sync-lite.ts`, `ProductCheckoutModal.tsx`, `PublicStoreView.tsx`, `vi.json`, `en.json`)*:
+     - Truy vấn `seller_momo_config` + `direct_momo_global_enabled` + đối ứng affiliate trong `loadAllStoreProductsD1()` (`d1_service.ts`) để gắn `seller_momo_available` và chuyển tiếp qua `/api/sync-lite` (`seller_momo_available`).
+     - Tích hợp trọn vẹn kênh `momo` (`POST /api/seller-orders/multi` với `payment_preference: 'MOMO'` -> `gateway-init` -> `startQrPolling`) vào `ProductCheckoutModal.tsx` (kèm fallback đọc `/api/stores/:slug` nếu cache cũ chưa có cờ); hiển thị nút `Ví MoMo Shop` ở trạng thái vô hiệu kèm gợi ý tối thiểu `1.000đ` (`sellerMomo.momoMinAmountHint`) khi đơn `< 1.000đ` trên cả `ProductCheckoutModal.tsx` lẫn `PublicStoreView.tsx`.
+  3. *Dọn tàn dư tên cũ (`public/_headers`, `public/sync-bridge.html`)*:
+     - Xóa sạch `https://*.codegame.shop`, `.web-code-game.pages.dev`, `.admin-code-game-shop.pages.dev` và các dòng domain trùng lặp.
+- **Kiểm chứng thực tế (Verification)**:
+  - `npm run test:momo-p1` (`docs/momo_p1_test.log`): **`51/51 checks passed`**.
+  - `npm test` (`docs/test_full_check.log`): **Exit `0`** toàn bộ 17 suite.
+  - `npm run check:i18n` (`docs/i18n_full_check.log`): **`48/48` file PASS, 0 chuỗi cứng**; `npm run check:rule10` (`docs/rule10_scan.log`): **`TOTAL_VIOLATIONS=0`**.
+  - `npm run build` & `npm run check:lean` (`docs/lean_guard_check_success.log`): **`9 PASS, 0 WARNINGS, 0 FAILURES`** (`dist/_worker.js 7.61 MB`, `dist/ 70.34 MB`).
+  - `npx tsc --noEmit` (`docs/tsc_full_check.log`): `TOTAL_TS_ERRORS=1640` baseline (`0` lỗi mới; `SellerPortalApp.tsx=0`, `functions/api/auth/me.ts=0`, `functions/api/sync-lite.ts=0`).
 
 ### 523. Vá Triệt Để Chuyển Đổi Tài Khoản A1 Hai Chiều & `/seller` Timeout, Dọn Sạch 4 Nhánh Thương Hiệu Cũ (`App.tsx`), Đổi 4 Hộp Thoại SePay Sang Modal, Mở Hoàn Tiền MoMo 1-Click Cho Chủ Shop & Ép Clean Build (`--require-clean`) + Fix CSP `worker-src` (02/12/2026)
 - **Bối cảnh & Yêu cầu**:

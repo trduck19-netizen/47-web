@@ -1,0 +1,126 @@
+{
+  "sha": "66dfb63",
+  "dirtyFiles": 5,
+  "timestamp": "2026-12-05T02:16:30.606Z",
+  "checks": {
+    "tscPass1": {
+      "exitCode": 0,
+      "logFile": "docs/tsc_check_success.log"
+    },
+    "tscPass2": {
+      "exitCode": 2,
+      "logFile": "docs/tsc_full_check.log",
+      "totalErrors": 1609,
+      "baselineA3f59aa": 1612,
+      "deltaVsA3f59aa": -3,
+      "ts7016Migration0073": 0,
+      "ts2339CodeInventory": 0,
+      "topFiles": [
+        [
+          "src/data/seedNews.ts",
+          291
+        ],
+        [
+          "functions/_worker.ts",
+          130
+        ],
+        [
+          "src/components/seller/SellerCenterView.tsx",
+          83
+        ],
+        [
+          "functions/api/sync.ts",
+          60
+        ],
+        [
+          "src/services/marketingService.ts",
+          51
+        ],
+        [
+          "src/admin/modules/NewsModule.tsx",
+          39
+        ],
+        [
+          "src/services/dataService.ts",
+          39
+        ],
+        [
+          "src/admin/services/adminDataService.ts",
+          37
+        ],
+        [
+          "src/components/GiveawaysView.tsx",
+          36
+        ],
+        [
+          "src/data/defaultUpcomingGames.ts",
+          35
+        ]
+      ],
+      "topCodes": [
+        [
+          "TS6133",
+          424
+        ],
+        [
+          "TS2339",
+          289
+        ],
+        [
+          "TS2353",
+          286
+        ],
+        [
+          "TS2554",
+          130
+        ],
+        [
+          "TS2322",
+          125
+        ],
+        [
+          "TS2345",
+          101
+        ],
+        [
+          "TS2367",
+          45
+        ],
+        [
+          "TS7006",
+          39
+        ],
+        [
+          "TS2304",
+          30
+        ],
+        [
+          "TS2551",
+          29
+        ]
+      ]
+    },
+    "rule10": {
+      "exitCode": 0,
+      "logFile": "docs/rule10_secrets_check.log"
+    },
+    "i18n": {
+      "exitCode": 0,
+      "logFile": "docs/i18n_check.log"
+    },
+    "lean": {
+      "exitCode": 0,
+      "logFile": "docs/lean_check.log"
+    },
+    "fullTestSuite": {
+      "exitCode": 0,
+      "logFile": "docs/test_suite_full.log",
+      "checkmarksPassed": 69,
+      "checkmarksFailed": 0
+    },
+    "cartRiskBrowser": {
+      "exitCode": 0,
+      "logFile": "docs/cart_risk_browser.log"
+    }
+  }
+}

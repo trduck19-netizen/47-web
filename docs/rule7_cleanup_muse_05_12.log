@@ -1,0 +1,33 @@
+[Rule 7 Cleanup] Starting Muse 0501 Test Data Cleanup | DB=47webdanganh | MODE=EXECUTE | TS=2026-12-05T02:06:02.517Z
+Owner confirmation: Confirmed by repository owner on 05/12/2026 ("2 Dọn. Báo cáo ghi rõ là tôi xác nhận nhé.")
+
+=== PRE-FLIGHT VERIFICATION ===
+Test residual counts: {"scam_identifier_reports":1,"scam_sync_state":0,"seller_media_assets":1,"shop_identifier_links":1,"seller_products":1,"shop_risk_assessments":2,"sellers":1,"members":1}
+Real production integrity: {"real_members_present":3,"real_sellers_present":2,"real_seller_products_present":2,"real_seller_in_stock_codes":[{"product_id":"sprod_1795767222488_bfar8","in_stock":1},{"product_id":"sprod_1795767321621_14zva","in_stock":2}],"vs_phone_utilities_count":18}
+
+=== EXECUTING EXACT-ID CLEANUP (CHILD -> PARENT ORDER) ===
+- scam_identifier_reports (TEST_SOURCE_B): changes=1
+- scam_sync_state (TEST_SOURCE_B): changes=0
+- seller_media_assets (phone-test-0501): changes=1
+- shop_identifier_links (phone-test-0501): changes=1
+- risk_review_queue (test sellers): changes=0
+- risk_admin_overrides (test sellers): changes=0
+- shop_risk_appeals (test sellers): changes=0
+- shop_risk_assessments (test sellers): changes=2
+- seller_codes (test product): changes=0
+- product_moderation_logs (test product): changes=SKIPPED_NO_TABLE
+- store_products mirror (test product): changes=0
+- seller_products (Phone Test Product 0501): changes=1
+- seller_sepay_configs (test seller): changes=0
+- seller_momo_config (test seller): changes=0
+- seller_billing_charges (test seller): changes=SKIPPED_NO_TABLE
+- seller_billing_accounts (test seller): changes=SKIPPED_NO_TABLE
+- seller_balances (test seller): changes=SKIPPED_NO_TABLE
+- sellers (phone-test-0501): changes=1
+- members (phonetest0501): changes=1
+
+=== POST-FLIGHT VERIFICATION ===
+Test residual counts: {"scam_identifier_reports":0,"scam_sync_state":0,"seller_media_assets":0,"shop_identifier_links":0,"seller_products":0,"shop_risk_assessments":0,"sellers":0,"members":0}
+Real production integrity: {"real_members_present":3,"real_sellers_present":2,"real_seller_products_present":2,"real_seller_in_stock_codes":[{"product_id":"sprod_1795767222488_bfar8","in_stock":1},{"product_id":"sprod_1795767321621_14zva","in_stock":2}],"vs_phone_utilities_count":18}
+
+RULE7_CLEANUP_EXIT=0 | RESIDUAL_TEST_RECORDS=0 | REAL_PRODUCTION_DATA=INTACT

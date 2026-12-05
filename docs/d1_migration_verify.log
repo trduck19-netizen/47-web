@@ -1,4 +1,4 @@
-[D1-MIGRATE-VERIFY] Mode=REMOTE UTC=2026-12-04T15:20:16.087Z
+[D1-MIGRATE-VERIFY] Mode=REMOTE VerifyOnly=false UTC=2026-12-05T02:15:04.954Z
 PASS | members.trust_score=true members.trust_updated_at=true
 PASS | sellers.reputation_updated_at=true sellers.holiday_cols=true
 PASS | trust_score_logs=true platform_voucher_ledger=true seller_voucher_redemptions=true
@@ -7,3 +7,4 @@ PASS | seller_vouchers.0065_cols=true
 PASS | scam_risk_dot2_prep_cols=true dot2_appeals=true has_0069=true has_0070=true has_0071=true
 PASS | seller_suspension_state=true has_0072=true has_0073=true
 PASS | schema_migrations total=73 has_0063=true has_0064=true has_0065=true has_0066=true has_0069=true has_0070=true has_0071=true has_0072=true has_0073=true
+D1_MIGRATE_VERIFY_EXIT=0

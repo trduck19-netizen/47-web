@@ -1,6 +1,6 @@
 
 > universal-commerce-platform@1.0.0 test
-> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:post-2460494-sepay-cart && npm run test:post-2460494-auth-csp && npm run test:post-2460494-ui-polish && npm run test:pr1-security && npm run test:pr2-d1-ci && npm run test:pr3-business-ui && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
+> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:post-2460494-sepay-cart && npm run test:post-2460494-auth-csp && npm run test:post-2460494-ui-polish && npm run test:pr1-security && npm run test:pr2-d1-ci && npm run test:pr3-business-ui && npm run test:hau-kiem-a3f59aa && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
 
 
 > universal-commerce-platform@1.0.0 test:icons
@@ -253,10 +253,8 @@ PASS mwg_native_dialog_and_lcp_fetchpriority_high
 PASS rule12_full_vi_en_dictionary_symmetry
 PASS scam_listing_expired_signal_does_not_reject
 PASS scam_listing_post_persists_rejected_for_reported_bank_account
-[SellerProducts risk screening unavailable] MISSING_CONFIGURATION
 PASS scam_listing_missing_secret_does_not_apply_edit
 PASS scam_listing_put_persists_rejected_for_reported_bank_account
-[SellerProducts risk screening unavailable] LOOKUP_FAILED
 PASS scam_listing_lookup_failure_does_not_insert_product
 {
   "suite": "test_multi_industry_seller_10_images",
@@ -332,7 +330,6 @@ Summary: 27/27 PASS
 > node --import tsx scripts/tests/test_trust_reputation.ts
 
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
-[Heal order error] table orders has no column named product_id
 PASS: Migration 0063 creates trust_score_logs table
 PASS: Default member trust_score is 70
 PASS: POST /api/seller returns 201 for new seller
@@ -405,7 +402,6 @@ SUMMARY: 65/65 checks passed.
 > node --import tsx scripts/tests/test_platform_vouchers_phase1.ts
 
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
-[Heal order error] table orders has no column named product_id
 PASS | 0065_migration_recorded | actual=true | expected=true
 PASS | legacy_presets_soft_disabled | actual=[0,0] | expected=[0,0]
 PASS | grandfather_active_seller_voucher_approved | actual="APPROVED" | expected="APPROVED"
@@ -432,7 +428,6 @@ SUMMARY: 19/19 checks passed.
 > node --import tsx scripts/tests/test_shop_vouchers_phase2.ts
 
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
-[Heal order error] table orders has no column named product_id
 [PASS] 1a. Hidden code <6 chars rejected
 [PASS] 1b. Hidden code blacklist FREE100 rejected
 [PASS] 1c. Hidden code <slug><digits> rejected
@@ -572,13 +567,13 @@ SUMMARY: 32/32 checks passed.
 > node --import tsx --test scripts/tests/test_admin_reset_password.ts
 
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (27.4035ms)
-  ✔ reports no successful write for an absent member (17.1882ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (18.8648ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (17.3737ms)
-  ✔ only authorized operators see no-store deployment fingerprints (12.2686ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (34.0932ms)
-✔ admin password reset and storefront login with shared configuration (151.4614ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (21.7211ms)
+  ✔ reports no successful write for an absent member (14.6363ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.989ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.3928ms)
+  ✔ only authorized operators see no-store deployment fingerprints (9.4649ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (29.274ms)
+✔ admin password reset and storefront login with shared configuration (127.88ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -586,7 +581,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 379.0243
+ℹ duration_ms 324.5294
 
 > universal-commerce-platform@1.0.0 test:scam-risk
 > node --import tsx scripts/tests/test_scam_risk_dot1.ts
@@ -613,9 +608,6 @@ ALL ĐỢT 2–3 BUYER RISK, AI TEXT, APPEAL, SYNC & CLOUDFLARE QUEUES TESTS PAS
 > node --import tsx scripts/tests/test_shipping_carriers_plug_and_play.ts
 
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
-[Heal order error] table orders has no column named product_id
-[Heal member balance error] no such column: balance
-[Migration 0073_purge_unverified_sepay_and_orphan_carts error] db.batch is not a function
 ALL SHIPPING CARRIERS PLUG-AND-PLAY TESTS PASSED (GHTK / GHN / VIETTEL POST + AES-GCM + WEBHOOKS)
 
 > universal-commerce-platform@1.0.0 test:master-api-key
@@ -627,7 +619,6 @@ ALL SHIPPING CARRIERS PLUG-AND-PLAY TESTS PASSED (GHTK / GHN / VIETTEL POST + AE
   [PASS] 3. SUPER_ADMIN creates ADMIN_API_KEY with CSPRNG raw_key returned once and raw_key = "" in D1 (Rule 10.1)
   [PASS] 4. GET /api/api-keys exposes masked key_prefix ONLY (no raw_key) and no duplicate row in keys[]
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
-[Heal member balance error] no such column: balance
   [PASS] 5. Generated ADMIN_API_KEY has full OWNER_MASTER parity across verifyAdminAuth, authenticateAdmin & standalone APIs
   [PASS] 6. Rotating ADMIN_API_KEY invalidates old key immediately, activates new key, and stores 0 raw_key rows in D1
   [PASS] 7. Disabling & re-enabling temporary ADMIN_API_KEY takes effect immediately
@@ -725,10 +716,8 @@ ALL 5 UI POLISH VERIFICATION CHECKS PASSED!
 === PR 1 Regression Tests (A1–A4, A7, A8) ===
 
 --- A1: SePay Webhook ---
-[SePay Webhook] Rejected request: webhook secret not configured { code: 'SEPAY_WEBHOOK_NOT_CONFIGURED', windowCount: 1 }
   [PASS] A1.1 unconfigured returns 503
   [PASS] A1.1 unconfigured performs 0 D1 writes
-[SePay Webhook] Rejected unauthorized webhook request { code: 'SEPAY_WEBHOOK_UNAUTHORIZED', windowCount: 1 }
   [PASS] A1.2 rejects ADMIN_SYNC_SECRET with 401
   [PASS] A1.2 rejected ADMIN_SYNC_SECRET performs 0 D1 writes
   [PASS] A1.3 wrong header key returns 401 (even if query param matches)
@@ -738,7 +727,6 @@ ALL 5 UI POLISH VERIFICATION CHECKS PASSED!
   [PASS] A1.4 oversized payload rejected with 413
   [PASS] A1.4 oversized payload performs 0 D1 writes
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
-[Heal order error] table orders has no column named product_title
   [PASS] A1.5 valid key replay returns DUPLICATE_IDEMPOTENT
   [PASS] A1.5 replay does not double-credit balance
   [PASS] A1.5b valid new deposit credits exact amount once (+25000 -> 35000)
@@ -749,10 +737,8 @@ ALL 5 UI POLISH VERIFICATION CHECKS PASSED!
   [PASS] A1.6 timingSafeEqualStr rejects empty
 
 --- A2: Telegram Webhook ---
-[Telegram Webhook] Rejected request: webhook secret not configured { code: 'TELEGRAM_WEBHOOK_NOT_CONFIGURED', windowCount: 1 }
   [PASS] A2.1 unconfigured Telegram webhook returns 503
   [PASS] A2.1 unconfigured performs 0 D1 writes
-[Telegram Webhook] Rejected request: invalid secret token { code: 'TELEGRAM_WEBHOOK_UNAUTHORIZED', windowCount: 1 }
   [PASS] A2.2 wrong Telegram secret returns 403
   [PASS] A2.2 wrong secret performs 0 D1 writes
   [PASS] A2.3 oversized Telegram payload returns 413
@@ -810,39 +796,15 @@ ALL 5 UI POLISH VERIFICATION CHECKS PASSED!
   [PASS] A7.4 admin /api/news?status=ALL sees all 5 non-deleted articles
   [PASS] A7.4 admin response sets private no-store cache header
   [PASS] A7.5 public /api/sync?key=wcg_news_articles_v1 excludes draft & future scheduled
-[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr1_security_hardening.ts:310:24)
-    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
-    at <anonymous> (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:187:11)
-    at timed (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:173:27)
-    at onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:186:9)
-    at async runTests (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr1_security_hardening.ts:701:25) {
-  code: 'ERR_SQLITE_ERROR',
-  errcode: 1,
-  errstr: 'SQL logic error'
-}
   [PASS] A7.6 public /api/sync-lite excludes draft & future scheduled
 
 --- A8: Giveaway Public Projection ---
   [PASS] A8.1 src/data/giveaways.json contains zero codes_pool/claim_history
-[loadAllGiveawaysD1 error] no such table: giveaway_codes
   [PASS] A8.2 public /api/sync giveaways leaks zero fake codes
   [PASS] A8.2 public active campaign strips private fields and keeps remaining_codes=2
   [PASS] A8.2 public paused campaign masks remaining_codes=0
   [PASS] A8.3 fallback path projects strictly through public allowlist (0 codes_pool/claim_history)
-[loadAllGiveawaysD1 error] no such table: giveaway_codes
   [PASS] A8.4 authorized admin still receives codes_pool
-[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr1_security_hardening.ts:310:24)
-    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
-    at <anonymous> (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:187:11)
-    at timed (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:173:27)
-    at onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:186:9)
-    at async runTests (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr1_security_hardening.ts:799:23) {
-  code: 'ERR_SQLITE_ERROR',
-  errcode: 1,
-  errstr: 'SQL logic error'
-}
   [PASS] A8.5 /api/sync-lite exposes zero codes_pool/claim_history
   [PASS] Helper readJsonBodyWithLimit enforces byte ceiling
 
@@ -892,33 +854,10 @@ SUMMARY: 23 passed, 0 failed
 === PR 3 REGRESSION SUITE (B1 – B5) ===
   ✅ B3.1a: toVnDateKey respects Asia/Ho_Chi_Minh (UTC+7) midnight boundary
   ✅ B3.1b: aggregateOrderKpis deduplicates platform + seller orders, filters statuses, computes 7d delta
-  ✅ B3.1c: aggregateDepositKpis separates wallet deposits & SePay from ORDER_PAYMENT and deduplicates by ref
+  ✅ B3.1c: aggregateDepositKpis uses canonical wallet DEPOSIT ledger (CORE) and separates linked SePay VND reconciliation
 [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
-[Heal order error] table orders has no column named balance_before
   ✅ B3.1d: GET /api/admin/dashboard/stats returns unified KPIs (never double-counts parent orders, separates deposits, preserves 0 activeGames)
-[Dashboard Stats API Error] Error: SQLITE_CORRUPT_TEST
-    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:445:31)
-    at onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\admin\dashboard\stats.ts:66:99)
-    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:453:17)
-    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
-    at async main (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:434:3)
   ✅ B3.1e: GET /api/admin/dashboard/stats returns HTTP 500 on D1 SQL error (never silent fake 0)
-[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
-    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
-    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
-    at async Promise.all (index 0)
-    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:479:55)
-    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:473:17)
-    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
-    at async main (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:459:3) {
-  code: 'ERR_SQLITE_ERROR',
-  errcode: 1,
-  errstr: 'SQL logic error'
-}
-[loadAllGiveawaysD1 error] no such table: giveaway_codes
-[Tombstones] Error reading tombstones: no such table: deleted_records_history
-[Sync D1 Seller Orders Err] no such column: spo.parent_order_code
   ✅ B3.2a: GET /api/sync returns authoritative empty orders/transactions (no stale snapshot revival) & savedOrdersRaw copy-paste bug is removed
 [Admin KV Sync] Pulled data successfully. Total members: 0 Transactions: 0 Orders: 0
 [Admin KV Sync] Pulled data successfully. Total members: 0 Transactions: 0 Orders: 1
@@ -926,36 +865,8 @@ SUMMARY: 23 passed, 0 failed
   ✅ B3.3: DashboardModule removes hardcoded +14.8% / 4.6k+ and MultiLineAnalyticsChart supports deposits + async refresh race guard
   ✅ B1.1: Identical product titles with different IDs never collide; HOLD/SOLD excluded; 0 codes => 0 stock
   ✅ B1.2: CodeInventoryModule has zero productName.trim().toLowerCase() title fallbacks
-[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
-    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
-    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
-    at async Promise.all (index 0)
-    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:479:55)
-    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:630:17)
-    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
-    at async main (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:617:3) {
-  code: 'ERR_SQLITE_ERROR',
-  errcode: 1,
-  errstr: 'SQL logic error'
-}
-[loadAllGiveawaysD1 error] no such table: giveaway_codes
   ✅ B2: Real product containing "Test" in title is preserved in /api/sync & migration 0032 while explicit markers are filtered
   ✅ B4.1: GET /api/api-keys returns capabilities matching actorRole (ADMIN=false vs SUPER_ADMIN/Master=true)
-[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
-    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
-    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
-    at async Promise.all (index 0)
-    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:479:55)
-    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:697:20)
-    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
-    at async main (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:690:3) {
-  code: 'ERR_SQLITE_ERROR',
-  errcode: 1,
-  errstr: 'SQL logic error'
-}
-[loadAllGiveawaysD1 error] no such table: giveaway_codes
   ✅ B4.2: Public GET /api/sync with invalid key omits private fields while protected POST /api/sync rejects with 401/403
   ✅ B4.3: ApiKeysModule gates Master Key actions + ADMIN_FULL preset behind capabilities & shows conditional Cloudflare Secret notice
   ✅ B5.1: ApiKeysModule renders docCategory === "history" documentation panel (VI/EN)
@@ -965,10 +876,38 @@ SUMMARY: 23 passed, 0 failed
 
 SUMMARY: 18 passed, 0 failed (total 18)
 
+> universal-commerce-platform@1.0.0 test:hau-kiem-a3f59aa
+> node --import tsx scripts/tests/test_hau_kiem_a3f59aa.ts
+
+
+🧪 Running Post-a3f59aa Remediation Regression Suite...
+
+  ✅ P1.1a: verify-and-apply-d1-migrations writes redacted failure log and exits non-zero on D1 auth error
+  ✅ P1.1b: ci-deploy-pages.yml enforces D1 halt via PIPESTATUS[0] and uploads artifacts with if: always()
+  ✅ P1.2a: aggregateDepositKpis handles all 7 real sepay.ts + wallet_transactions cases accurately
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+  ✅ P1.2b: GET /api/admin/dashboard/stats exposes Core deposit ledger + separate SePay VND reconciliation
+  ✅ P1.3a: GET /api/sync returns COMPLETE_EMPTY when both tables succeed with 0 rows
+  ✅ P1.3b: GET /api/sync returns PARTIAL_ERROR when seller_orders fails (ordersAuthoritative=false)
+  ✅ P1.3c: GET /api/sync returns TOTAL_ERROR with orders=null when both order sources fail
+  ✅ P1.3d: GET /api/sync detects WINDOW_TRUNCATED via LIMIT 501 when >500 orders exist
+  ✅ P1.3e: GET /api/admin/orders paginates unified platform + seller_orders beyond 500 and returns HTTP 500 on DB error
+[Admin KV Sync] Pulled data successfully. Total members: 0 Transactions: 0 Orders: 1
+  ✅ P1.3f: adminDataService preserves cached orders on PARTIAL_ERROR/TOTAL_ERROR and prunes expired _pendingLocalSync drafts on COMPLETE_EMPTY
+  ✅ P2.1a: computeInventoryScopeBreakdown strictly separates Platform Vault vs Seller AUTO_VAULT vs Manual/Physical
+  ✅ P2.1b: CodeInventoryModule no longer calls broken adminDataService.refreshFromServer()
+  ✅ P2.2a: POST /api/admin/scam-risk/expire-identifier enforces RBAC, requires reason, logs audit, recomputes shop to SAFE, and returns 409 on repeat
+  ✅ P2.2b: VI & EN locale keys for Scam Risk EXPIRE modal are symmetric
+  ✅ P2.3: migration_0073_spec.d.mts exists and frozen SQL clearly documents canonical deploy path
+  ✅ P2.4: /api/sync accepts env.ADMIN_API_KEY and isolated D1 key_system_master, rejects bad key on POST (401) and limits GET to public catalog
+
+📊 Summary: 16 passed, 0 failed
+
+
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-04T17:36:19.996Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-05T02:17:50.661Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -995,7 +934,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-04T17:36:35.639Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-05T02:18:05.583Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -1014,3 +953,214 @@ PASS | holiday_theme_activates_after_seller_opt_in
 PASS | admin_global_off_hides_holiday_preserving_seller_brand_and_opt_in
 PASS | admin_scheduled_window_re_enables_seller_holiday_automatically
 SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
+[SellerProducts risk screening unavailable] MISSING_CONFIGURATION
+[SellerProducts risk screening unavailable] LOOKUP_FAILED
+[Heal order error] table orders has no column named product_id
+[Heal order error] table orders has no column named product_id
+[Heal order error] table orders has no column named product_id
+[Heal order error] table orders has no column named product_id
+[Heal member balance error] no such column: balance
+[Migration 0073_purge_unverified_sepay_and_orphan_carts error] db.batch is not a function
+[Heal member balance error] no such column: balance
+[SePay Webhook] Rejected request: webhook secret not configured { code: 'SEPAY_WEBHOOK_NOT_CONFIGURED', windowCount: 1 }
+[SePay Webhook] Rejected unauthorized webhook request { code: 'SEPAY_WEBHOOK_UNAUTHORIZED', windowCount: 1 }
+[Heal order error] table orders has no column named product_title
+[Telegram Webhook] Rejected request: webhook secret not configured { code: 'TELEGRAM_WEBHOOK_NOT_CONFIGURED', windowCount: 1 }
+[Telegram Webhook] Rejected request: invalid secret token { code: 'TELEGRAM_WEBHOOK_UNAUTHORIZED', windowCount: 1 }
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr1_security_hardening.ts:310:24)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at <anonymous> (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:187:11)
+    at timed (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:173:27)
+    at onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:186:9)
+    at async runTests (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr1_security_hardening.ts:701:25) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr1_security_hardening.ts:310:24)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at <anonymous> (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:187:11)
+    at timed (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:173:27)
+    at onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync-lite.ts:186:9)
+    at async runTests (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr1_security_hardening.ts:799:23) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[Heal order error] table orders has no column named balance_before
+[Dashboard Stats API Error] Error: SQLITE_CORRUPT_TEST
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:453:31)
+    at onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\admin\dashboard\stats.ts:68:99)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:461:17)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
+    at async main (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:442:3)
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at async Promise.all (index 0)
+    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:492:55)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:481:17)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
+    at async main (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:467:3) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+[Tombstones] Error reading tombstones: no such table: deleted_records_history
+[Sync D1 Seller Orders Join Err, fallback simple SELECT *] no such column: spo.parent_order_code
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at async Promise.all (index 0)
+    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:492:55)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:638:17)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
+    at async main (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:625:3) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at async Promise.all (index 0)
+    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:492:55)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:705:20)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
+    at async main (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:698:3) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+[Heal order error] table orders has no column named balance_before
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at async Promise.all (index 0)
+    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:492:55)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:515:17)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:510:3) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+[Tombstones] Error reading tombstones: no such table: deleted_records_history
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at async Promise.all (index 0)
+    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:492:55)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:529:17)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:523:3) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+[Sync D1 Seller Orders Join Err, fallback simple SELECT *] Simulated D1 failure on table seller_orders
+[Sync D1 Seller Orders Fallback Err] Simulated D1 failure on table seller_orders
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at async Promise.all (index 0)
+    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:492:55)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:544:17)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:539:3) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+[Sync D1 Orders Join Err, fallback simple SELECT *] Simulated D1 failure on table orders
+[Sync D1 Seller Orders Join Err, fallback simple SELECT *] Simulated D1 failure on table seller_orders
+[Sync D1 Orders Fallback Err] Simulated D1 failure on table orders
+[Sync D1 Seller Orders Fallback Err] Simulated D1 failure on table seller_orders
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at async Promise.all (index 0)
+    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:492:55)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:561:17)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:552:3) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+[GET /api/admin/orders Error] Error: Simulated D1 failure on table seller_orders
+    at checkFail (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:293:15)
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:306:7)
+    at <anonymous> (C:\4 Antigravity all\47 web da nganh\functions\api\admin\orders\index.ts:209:17)
+    at async Promise.all (index 1)
+    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\admin\orders\index.ts:182:38)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:601:20)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:571:3)
+[CrossOriginSync] Bridge init warning: TypeError: document.createElement is not a function
+    at CrossOriginSync.initBridge (C:\4 Antigravity all\47 web da nganh\src\services\crossOriginSync.ts:32:31)
+    at new CrossOriginSync (C:\4 Antigravity all\47 web da nganh\src\services\crossOriginSync.ts:19:12)
+    at <anonymous> (C:\4 Antigravity all\47 web da nganh\src\services\crossOriginSync.ts:111:32)
+    at ModuleJob.run (node:internal/modules/esm/module_job:437:25)
+    at async node:internal/modules/esm/loader:639:26
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
+[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1796437070023
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at async Promise.all (index 0)
+    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:492:55)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:863:23)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at async Promise.all (index 0)
+    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:492:55)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:877:24)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+[loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
+    at Object.all (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
+    at loadAllStoreProductsD1 (C:\4 Antigravity all\47 web da nganh\functions\services\d1_service.ts:6983:10)
+    at async Promise.all (index 0)
+    at async onRequestGet (C:\4 Antigravity all\47 web da nganh\functions\api\sync.ts:492:55)
+    at async <anonymous> (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:890:24)
+    at async test (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\4 Antigravity all\47 web da nganh\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 1,
+  errstr: 'SQL logic error'
+}
+[loadAllGiveawaysD1 error] no such table: giveaway_codes
+
+---
+VERIFIED_SHA=66dfb63 DIRTY_FILES=11 STARTED_AT=2026-12-05T02:16:59.696Z FINISHED_AT=2026-12-05T02:18:30.103Z
+FULL_SUITE_EXIT=0
