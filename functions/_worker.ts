@@ -2869,6 +2869,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       if (pathname === '/api/admin/scam-risk/expire-identifier') {
         if (method === 'OPTIONS') return await adminScamRiskExpireIdentifierApi.onRequestOptions(context as any);
+        if (method === 'GET') return await adminScamRiskExpireIdentifierApi.onRequestGet(context);
         if (method === 'POST') return await adminScamRiskExpireIdentifierApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }

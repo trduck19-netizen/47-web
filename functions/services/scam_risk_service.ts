@@ -89,6 +89,13 @@ export type ScamSyncQueueMessage =
       runId?: string | null;
       depth?: number;
       queuedAt?: string;
+    }
+  | {
+      type: 'RESUME_EXPIRE_RECOMPUTE';
+      jobId: string;
+      actorId?: string | null;
+      actorName?: string | null;
+      queuedAt?: string;
     };
 
 export class ScamRiskConfigError extends Error {
@@ -246,6 +253,10 @@ export async function ensureScamRiskTables(db: D1Database): Promise<void> {
         last_synced_at TEXT DEFAULT NULL,
         last_sync_run_id TEXT DEFAULT NULL,
         status TEXT NOT NULL DEFAULT 'REPORTED',
+        expire_audit_id TEXT DEFAULT NULL,
+        expired_at TEXT DEFAULT NULL,
+        expired_by TEXT DEFAULT NULL,
+        expire_reason TEXT DEFAULT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         UNIQUE(id_hash, id_type, source)
@@ -425,6 +436,57 @@ export async function ensureScamRiskTables(db: D1Database): Promise<void> {
   if (sraColSet.size > 0 && !sraColSet.has('last_seller_refresh_at')) {
     await db.prepare('ALTER TABLE shop_risk_assessments ADD COLUMN last_seller_refresh_at TEXT DEFAULT NULL;').run().catch(() => {});
   }
+
+  // Ensure Migration 0074 schema additions (atomic EXPIRE audit binding + resumable recompute jobs)
+  const sirColsRes = await db
+    .prepare('PRAGMA table_info(scam_identifier_reports)')
+    .all<{ name: string }>()
+    .catch(() => ({ results: [] as Array<{ name: string }> }));
+  const sirColSet = new Set((sirColsRes?.results || []).map((c) => String(c.name || '')));
+  if (sirColSet.size > 0) {
+    if (!sirColSet.has('expire_audit_id')) {
+      await db.prepare('ALTER TABLE scam_identifier_reports ADD COLUMN expire_audit_id TEXT DEFAULT NULL;').run().catch(() => {});
+    }
+    if (!sirColSet.has('expired_at')) {
+      await db.prepare('ALTER TABLE scam_identifier_reports ADD COLUMN expired_at TEXT DEFAULT NULL;').run().catch(() => {});
+    }
+    if (!sirColSet.has('expired_by')) {
+      await db.prepare('ALTER TABLE scam_identifier_reports ADD COLUMN expired_by TEXT DEFAULT NULL;').run().catch(() => {});
+    }
+    if (!sirColSet.has('expire_reason')) {
+      await db.prepare('ALTER TABLE scam_identifier_reports ADD COLUMN expire_reason TEXT DEFAULT NULL;').run().catch(() => {});
+    }
+  }
+  await db
+    .prepare(`
+      CREATE TABLE IF NOT EXISTS scam_expire_recompute_jobs (
+        id TEXT PRIMARY KEY,
+        report_id TEXT NOT NULL UNIQUE,
+        id_hash TEXT NOT NULL,
+        id_type TEXT NOT NULL,
+        source TEXT NOT NULL,
+        audit_log_id TEXT NOT NULL,
+        actor_id TEXT DEFAULT NULL,
+        actor_name TEXT DEFAULT NULL,
+        reason TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        phase TEXT NOT NULL DEFAULT 'LINK_LOOKUP',
+        target_seller_ids_json TEXT NOT NULL DEFAULT '[]',
+        completed_seller_ids_json TEXT NOT NULL DEFAULT '[]',
+        failed_sellers_json TEXT NOT NULL DEFAULT '[]',
+        attempt_count INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        completed_at TEXT DEFAULT NULL
+      );
+    `)
+    .run()
+    .catch(() => {});
+  await db
+    .prepare('CREATE INDEX IF NOT EXISTS idx_serj_status_updated ON scam_expire_recompute_jobs(status, updated_at DESC);')
+    .run()
+    .catch(() => {});
 
   const aliasCount = await db
     .prepare('SELECT COUNT(*) as c FROM bank_alias_map')
@@ -710,23 +772,27 @@ export async function hashNormalizedIdentifier(normalizedValue: string, pepperSa
 
 // ==================== LOGGING HELPERS ====================
 
-export async function recordRiskDecisionLog(
+export interface RiskDecisionLogEntry {
+  id?: string;
+  sellerId?: string | null;
+  actorId?: string | null;
+  actorName?: string | null;
+  eventType: string;
+  previousTier?: string | null;
+  newTier?: string | null;
+  previousScore?: number | null;
+  newScore?: number | null;
+  hardBlockReason?: string | null;
+  details?: Record<string, unknown>;
+  createdAt?: string;
+}
+
+export function buildRiskDecisionLogStatement(
   db: D1Database,
-  entry: {
-    sellerId?: string | null;
-    actorId?: string | null;
-    actorName?: string | null;
-    eventType: string;
-    previousTier?: string | null;
-    newTier?: string | null;
-    previousScore?: number | null;
-    newScore?: number | null;
-    hardBlockReason?: string | null;
-    details?: Record<string, unknown>;
-  }
-): Promise<string> {
-  const id = `rlog_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  await db
+  entry: RiskDecisionLogEntry
+): { id: string; statement: D1PreparedStatement } {
+  const id = entry.id || `rlog_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const statement = db
     .prepare(`
       INSERT INTO risk_decision_logs (
         id, seller_id, actor_id, actor_name, event_type,
@@ -746,10 +812,22 @@ export async function recordRiskDecisionLog(
       entry.newScore ?? null,
       entry.hardBlockReason || null,
       entry.details ? JSON.stringify(entry.details).slice(0, 2000) : null,
-      new Date().toISOString()
-    )
-    .run()
-    .catch((e: any) => console.warn('[ScamRiskLog warning]', e?.message));
+      entry.createdAt || new Date().toISOString()
+    );
+  return { id, statement };
+}
+
+export async function recordRiskDecisionLog(
+  db: D1Database,
+  entry: RiskDecisionLogEntry,
+  options?: { throwOnError?: boolean }
+): Promise<string> {
+  const { id, statement } = buildRiskDecisionLogStatement(db, entry);
+  if (options?.throwOnError) {
+    await statement.run();
+    return id;
+  }
+  await statement.run().catch((e: any) => console.warn('[ScamRiskLog warning]', e?.message));
   return id;
 }
 
@@ -1796,10 +1874,382 @@ export async function lookupIdentifierRisk(params: {
   };
 }
 
-// ==================== AUDITED SINGLE-IDENTIFIER EXPIRE (P2.2: NO HARD DELETE) ====================
+// ==================== AUDITED SINGLE-IDENTIFIER EXPIRE (P1 ATOMIC + RESUMABLE RECOMPUTE) ====================
+
+export type ExpireRecomputeStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'PARTIAL_FAILED' | 'FAILED';
+export type ExpireRecomputePhase = 'LINK_LOOKUP' | 'REASSESS' | 'DONE';
+
+export interface ExpireRecomputeFailedSeller {
+  seller_id: string;
+  error: string;
+}
+
+export interface ExpireRecomputeJobState {
+  recompute_job_id: string;
+  report_id: string;
+  audit_log_id: string;
+  id_type: string;
+  source: string;
+  reason: string;
+  recompute_status: ExpireRecomputeStatus;
+  recompute_phase: ExpireRecomputePhase;
+  attempt_count: number;
+  target_sellers: string[];
+  completed_sellers: string[];
+  pending_sellers: string[];
+  failed_sellers: ExpireRecomputeFailedSeller[];
+  recomputed_shops: Array<{ seller_id: string; risk_tier: string; risk_score: number }>;
+  affected_shops_count: number;
+  last_error: string | null;
+  queue_dispatched: boolean;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+}
+
+function safeJsonArray<T>(raw: unknown): T[] {
+  if (Array.isArray(raw)) return raw as T[];
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function formatExpireRecomputeJobRow(
+  row: any,
+  recomputedShops: Array<{ seller_id: string; risk_tier: string; risk_score: number }> = [],
+  queueDispatched = false
+): ExpireRecomputeJobState {
+  const targetSellers = safeJsonArray<string>(row.target_seller_ids_json).filter(Boolean);
+  const completedSellers = safeJsonArray<string>(row.completed_seller_ids_json).filter(Boolean);
+  const completedSet = new Set(completedSellers);
+  const failedSellers = safeJsonArray<ExpireRecomputeFailedSeller>(row.failed_sellers_json).filter(
+    (f) => f && typeof f.seller_id === 'string' && !completedSet.has(f.seller_id)
+  );
+  const pendingSellers = targetSellers.filter((sid) => !completedSet.has(sid));
+  return {
+    recompute_job_id: String(row.id || ''),
+    report_id: String(row.report_id || ''),
+    audit_log_id: String(row.audit_log_id || ''),
+    id_type: String(row.id_type || ''),
+    source: String(row.source || ''),
+    reason: String(row.reason || ''),
+    recompute_status: (String(row.status || 'PENDING').toUpperCase() as ExpireRecomputeStatus),
+    recompute_phase: (String(row.phase || 'LINK_LOOKUP').toUpperCase() as ExpireRecomputePhase),
+    attempt_count: Number(row.attempt_count || 0),
+    target_sellers: targetSellers,
+    completed_sellers: completedSellers,
+    pending_sellers: pendingSellers,
+    failed_sellers: failedSellers,
+    recomputed_shops: recomputedShops,
+    affected_shops_count: targetSellers.length > 0 ? targetSellers.length : recomputedShops.length,
+    last_error: row.last_error ? String(row.last_error) : null,
+    queue_dispatched: queueDispatched,
+    created_at: String(row.created_at || ''),
+    updated_at: String(row.updated_at || ''),
+    completed_at: row.completed_at ? String(row.completed_at) : null,
+  };
+}
+
+export async function listExpireRecomputeJobs(params: {
+  db: D1Database;
+  statuses?: string[];
+  jobId?: string | null;
+  reportId?: string | null;
+  limit?: number;
+}): Promise<ExpireRecomputeJobState[]> {
+  await ensureScamRiskTables(params.db);
+  const clauses: string[] = [];
+  const binds: any[] = [];
+
+  if (params.jobId) {
+    clauses.push('id = ?');
+    binds.push(String(params.jobId).trim());
+  }
+  if (params.reportId) {
+    clauses.push('report_id = ?');
+    binds.push(String(params.reportId).trim());
+  }
+  const cleanStatuses = (params.statuses || [])
+    .map((s) => String(s || '').trim().toUpperCase())
+    .filter((s) => ['PENDING', 'RUNNING', 'COMPLETED', 'PARTIAL_FAILED', 'FAILED'].includes(s));
+  if (cleanStatuses.length > 0) {
+    clauses.push(`status IN (${cleanStatuses.map(() => '?').join(',')})`);
+    binds.push(...cleanStatuses);
+  }
+
+  const limit = Math.max(1, Math.min(100, Number(params.limit || 25)));
+  const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+  const res = await params.db
+    .prepare(`SELECT * FROM scam_expire_recompute_jobs ${whereSql} ORDER BY updated_at DESC LIMIT ?`)
+    .bind(...binds, limit)
+    .all<any>();
+
+  return (res?.results || []).map((row) => formatExpireRecomputeJobRow(row));
+}
+
+export async function executeExpireRecomputeJob(params: {
+  db: D1Database;
+  env?: Partial<ScamRiskEnv> | null;
+  jobId: string;
+  actorId?: string | null;
+  actorName?: string | null;
+  nowIso?: string;
+}): Promise<ExpireRecomputeJobState> {
+  await ensureScamRiskTables(params.db);
+  const jobId = String(params.jobId || '').trim();
+  if (!jobId) {
+    throw new ScamRiskConfigError('Thiếu job_id của công việc tính điểm lại.', 400, 'MISSING_RECOMPUTE_JOB_ID');
+  }
+
+  const jobRow = await params.db
+    .prepare('SELECT * FROM scam_expire_recompute_jobs WHERE id = ? LIMIT 1')
+    .bind(jobId)
+    .first<any>();
+
+  if (!jobRow) {
+    throw new ScamRiskConfigError('Không tìm thấy công việc tính điểm lại tương ứng.', 404, 'RECOMPUTE_JOB_NOT_FOUND');
+  }
+
+  if (String(jobRow.status || '').toUpperCase() === 'COMPLETED') {
+    return formatExpireRecomputeJobRow(jobRow, [], false);
+  }
+
+  const nowIso = params.nowIso || new Date().toISOString();
+  const nextAttempt = Number(jobRow.attempt_count || 0) + 1;
+  const isResume = nextAttempt > 1;
+  let phase = String(jobRow.phase || 'LINK_LOOKUP').toUpperCase() as ExpireRecomputePhase;
+  let targetSellers = safeJsonArray<string>(jobRow.target_seller_ids_json).filter(Boolean);
+  const completedSet = new Set<string>(safeJsonArray<string>(jobRow.completed_seller_ids_json).filter(Boolean));
+  const failedMap = new Map<string, string>();
+  for (const f of safeJsonArray<ExpireRecomputeFailedSeller>(jobRow.failed_sellers_json)) {
+    if (f?.seller_id && !completedSet.has(f.seller_id)) {
+      failedMap.set(f.seller_id, String(f.error || 'Recompute error'));
+    }
+  }
+
+  await params.db
+    .prepare("UPDATE scam_expire_recompute_jobs SET status = 'RUNNING', attempt_count = ?, updated_at = ? WHERE id = ?")
+    .bind(nextAttempt, nowIso, jobId)
+    .run();
+
+  // Phase 1: Look up linked shops (NEVER swallow DB errors into [])
+  if (phase === 'LINK_LOOKUP') {
+    try {
+      const linkedRes = await params.db
+        .prepare('SELECT DISTINCT seller_id FROM shop_identifier_links WHERE id_hash = ? AND id_type = ?')
+        .bind(jobRow.id_hash, jobRow.id_type)
+        .all<{ seller_id: string }>();
+
+      targetSellers = Array.from(
+        new Set(
+          (linkedRes?.results || [])
+            .map((r) => String(r?.seller_id || '').trim())
+            .filter(Boolean)
+        )
+      );
+      phase = 'REASSESS';
+      await params.db
+        .prepare(
+          'UPDATE scam_expire_recompute_jobs SET phase = ?, target_seller_ids_json = ?, last_error = NULL, updated_at = ? WHERE id = ?'
+        )
+        .bind(phase, JSON.stringify(targetSellers), new Date().toISOString(), jobId)
+        .run();
+    } catch (linkErr: any) {
+      const errMsg = String(linkErr?.message || 'shop_identifier_links query failed').slice(0, 500);
+      const failIso = new Date().toISOString();
+      await params.db
+        .prepare(
+          "UPDATE scam_expire_recompute_jobs SET status = 'FAILED', phase = 'LINK_LOOKUP', last_error = ?, updated_at = ? WHERE id = ?"
+        )
+        .bind(errMsg, failIso, jobId)
+        .run();
+
+      const qRes = await enqueueScamRiskJob(params.env, {
+        type: 'RESUME_EXPIRE_RECOMPUTE',
+        jobId,
+        actorId: params.actorId ?? jobRow.actor_id ?? null,
+        actorName: params.actorName ?? jobRow.actor_name ?? 'Admin',
+        queuedAt: failIso,
+      });
+
+      const updatedRow = await params.db
+        .prepare('SELECT * FROM scam_expire_recompute_jobs WHERE id = ? LIMIT 1')
+        .bind(jobId)
+        .first<any>();
+      return formatExpireRecomputeJobRow(updatedRow || { ...jobRow, status: 'FAILED', phase: 'LINK_LOOKUP', attempt_count: nextAttempt, last_error: errMsg, updated_at: failIso }, [], qRes.queued);
+    }
+  }
+
+  // Phase 2: Reassess only unfinished sellers (resume-safe, partial-failure tolerant)
+  const recomputedShops: Array<{ seller_id: string; risk_tier: string; risk_score: number }> = [];
+  const remainingSellers = targetSellers.filter((sid) => !completedSet.has(sid));
+
+  for (const sid of remainingSellers) {
+    try {
+      const assessment = await assessShopRisk({
+        db: params.db,
+        sellerId: sid,
+        computedBy: isResume ? 'ADMIN_EXPIRE_RECOMPUTE_RESUME' : 'ADMIN_EXPIRE_IDENTIFIER',
+        actorId: params.actorId ?? jobRow.actor_id ?? null,
+        actorName: params.actorName ?? jobRow.actor_name ?? 'Admin',
+        nowIso,
+        holdShopIfBlocked: false,
+      });
+      completedSet.add(sid);
+      failedMap.delete(sid);
+      recomputedShops.push({
+        seller_id: sid,
+        risk_tier: assessment.risk_tier,
+        risk_score: assessment.risk_score,
+      });
+    } catch (shopErr: any) {
+      failedMap.set(sid, String(shopErr?.message || 'assessShopRisk failed').slice(0, 300));
+    }
+
+    // Persist incremental progress after every seller so crashes never lose finished shops
+    const failedArr: ExpireRecomputeFailedSeller[] = Array.from(failedMap.entries()).map(([seller_id, error]) => ({
+      seller_id,
+      error,
+    }));
+    await params.db
+      .prepare(
+        'UPDATE scam_expire_recompute_jobs SET completed_seller_ids_json = ?, failed_sellers_json = ?, updated_at = ? WHERE id = ?'
+      )
+      .bind(JSON.stringify(Array.from(completedSet)), JSON.stringify(failedArr), new Date().toISOString(), jobId)
+      .run()
+      .catch(() => {});
+  }
+
+  const finalCompleted = Array.from(completedSet);
+  const finalFailed: ExpireRecomputeFailedSeller[] = Array.from(failedMap.entries()).map(([seller_id, error]) => ({
+    seller_id,
+    error,
+  }));
+  const finishIso = new Date().toISOString();
+
+  let finalStatus: ExpireRecomputeStatus = 'COMPLETED';
+  let finalPhase: ExpireRecomputePhase = 'DONE';
+  let finalError: string | null = null;
+  let completedAt: string | null = finishIso;
+
+  if (finalFailed.length > 0) {
+    finalStatus = finalCompleted.length > 0 ? 'PARTIAL_FAILED' : 'FAILED';
+    finalPhase = 'REASSESS';
+    finalError = finalFailed.map((f) => `${f.seller_id}: ${f.error}`).join('; ').slice(0, 500);
+    completedAt = null;
+  }
+
+  await params.db
+    .prepare(
+      `UPDATE scam_expire_recompute_jobs
+       SET status = ?, phase = ?, completed_seller_ids_json = ?, failed_sellers_json = ?,
+           last_error = ?, updated_at = ?, completed_at = ?
+       WHERE id = ?`
+    )
+    .bind(
+      finalStatus,
+      finalPhase,
+      JSON.stringify(finalCompleted),
+      JSON.stringify(finalFailed),
+      finalError,
+      finishIso,
+      completedAt,
+      jobId
+    )
+    .run();
+
+  let queueDispatched = false;
+  if (finalStatus !== 'COMPLETED') {
+    const qRes = await enqueueScamRiskJob(params.env, {
+      type: 'RESUME_EXPIRE_RECOMPUTE',
+      jobId,
+      actorId: params.actorId ?? jobRow.actor_id ?? null,
+      actorName: params.actorName ?? jobRow.actor_name ?? 'Admin',
+      queuedAt: finishIso,
+    });
+    queueDispatched = qRes.queued;
+  }
+
+  // On resume, record a separate operational audit entry — NEVER duplicate IDENTIFIER_EXPIRED_MANUAL
+  if (isResume) {
+    await recordRiskDecisionLog(params.db, {
+      sellerId: finalCompleted.length === 1 ? finalCompleted[0] : null,
+      actorId: params.actorId ?? jobRow.actor_id ?? null,
+      actorName: params.actorName ?? jobRow.actor_name ?? 'Admin',
+      eventType: 'IDENTIFIER_EXPIRE_RECOMPUTE_RESUMED',
+      details: {
+        job_id: jobId,
+        report_id: String(jobRow.report_id || ''),
+        attempt_count: nextAttempt,
+        recompute_status: finalStatus,
+        completed_count: finalCompleted.length,
+        failed_count: finalFailed.length,
+        failed_sellers: finalFailed.slice(0, 10),
+      },
+    });
+  }
+
+  const finalRow = await params.db
+    .prepare('SELECT * FROM scam_expire_recompute_jobs WHERE id = ? LIMIT 1')
+    .bind(jobId)
+    .first<any>();
+
+  return formatExpireRecomputeJobRow(
+    finalRow || {
+      ...jobRow,
+      status: finalStatus,
+      phase: finalPhase,
+      attempt_count: nextAttempt,
+      target_seller_ids_json: JSON.stringify(targetSellers),
+      completed_seller_ids_json: JSON.stringify(finalCompleted),
+      failed_sellers_json: JSON.stringify(finalFailed),
+      last_error: finalError,
+      updated_at: finishIso,
+      completed_at: completedAt,
+    },
+    recomputedShops,
+    queueDispatched
+  );
+}
+
+export async function resumeExpireRecomputeJob(params: {
+  db: D1Database;
+  env?: Partial<ScamRiskEnv> | null;
+  jobId?: string | null;
+  reportId?: string | null;
+  actorId?: string | null;
+  actorName?: string | null;
+  nowIso?: string;
+}): Promise<ExpireRecomputeJobState> {
+  await ensureScamRiskTables(params.db);
+  let targetJobId = String(params.jobId || '').trim();
+  if (!targetJobId && params.reportId) {
+    const byReport = await params.db
+      .prepare('SELECT id FROM scam_expire_recompute_jobs WHERE report_id = ? LIMIT 1')
+      .bind(String(params.reportId).trim())
+      .first<{ id: string }>();
+    targetJobId = String(byReport?.id || '').trim();
+  }
+  if (!targetJobId) {
+    throw new ScamRiskConfigError('Không tìm thấy công việc tính điểm lại theo job_id/report_id.', 404, 'RECOMPUTE_JOB_NOT_FOUND');
+  }
+  return executeExpireRecomputeJob({
+    db: params.db,
+    env: params.env,
+    jobId: targetJobId,
+    actorId: params.actorId,
+    actorName: params.actorName,
+    nowIso: params.nowIso,
+  });
+}
 
 export async function expireScamIdentifierReport(params: {
   db: D1Database;
+  env?: Partial<ScamRiskEnv> | null;
   reportId: string;
   reason: string;
   actorId?: string | null;
@@ -1814,6 +2264,15 @@ export async function expireScamIdentifierReport(params: {
   status: 'EXPIRED';
   reason: string;
   updated_at: string;
+  audit_log_id: string;
+  recompute_job_id: string;
+  recompute_status: ExpireRecomputeStatus;
+  recompute_phase: ExpireRecomputePhase;
+  completed_sellers: string[];
+  pending_sellers: string[];
+  failed_sellers: ExpireRecomputeFailedSeller[];
+  queue_dispatched: boolean;
+  last_error: string | null;
   affected_shops_count: number;
   recomputed_shops: Array<{ seller_id: string; risk_tier: string; risk_score: number }>;
 }> {
@@ -1827,6 +2286,9 @@ export async function expireScamIdentifierReport(params: {
   }
   if (reason.length < 3 || reason.length > 500) {
     throw new ScamRiskConfigError('Lý do đánh dấu hết hạn (EXPIRED) là bắt buộc (3–500 ký tự).', 400, 'INVALID_EXPIRE_REASON');
+  }
+  if (typeof params.db.batch !== 'function') {
+    throw new ScamRiskConfigError('D1 batch transaction is required for atomic identifier expiration.', 500, 'D1_BATCH_REQUIRED');
   }
 
   const row = await params.db
@@ -1845,55 +2307,93 @@ export async function expireScamIdentifierReport(params: {
     throw new ScamRiskConfigError('Bản ghi định danh này đã ở trạng thái EXPIRED trước đó.', 409, 'ALREADY_EXPIRED');
   }
 
-  await params.db
+  const uniqueSuffix = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+  const auditLogId = `rlog_exp_${uniqueSuffix}`;
+  const jobId = `rxjob_${uniqueSuffix}`;
+  const actorId = params.actorId || null;
+  const actorName = params.actorName || 'Admin';
+
+  const auditDetailsJson = JSON.stringify({
+    report_id: reportId,
+    recompute_job_id: jobId,
+    id_type: String(row.id_type || ''),
+    source: String(row.source || ''),
+    raw_preview: String(row.raw_preview || '••••'),
+    previous_status: previousStatus,
+    new_status: 'EXPIRED',
+    reason,
+  }).slice(0, 2000);
+
+  // Atomic D1 batch:
+  // 1. Conditional status flip stamping unique expire_audit_id
+  // 2. Mandatory IDENTIFIER_EXPIRED_MANUAL audit insert conditioned on winning expire_audit_id
+  // 3. Durable PENDING recompute job conditioned on winning expire_audit_id
+  // If audit or job insert fails, SQLite/D1 rolls back the entire batch — status NEVER silently changes.
+  // If 2 concurrent requests race, only the winning transaction matches expire_audit_id (1 update, 1 log, 1 job).
+  const stmtUpdate = params.db
     .prepare(
-      "UPDATE scam_identifier_reports SET status = 'EXPIRED', updated_at = ? WHERE id = ? AND UPPER(COALESCE(status, 'REPORTED')) != 'EXPIRED'"
+      `UPDATE scam_identifier_reports
+       SET status = 'EXPIRED',
+           expired_at = ?,
+           expired_by = ?,
+           expire_reason = ?,
+           expire_audit_id = ?,
+           updated_at = ?
+       WHERE id = ? AND UPPER(COALESCE(status, 'REPORTED')) != 'EXPIRED'`
     )
-    .bind(nowIso, reportId)
-    .run();
+    .bind(nowIso, actorName, reason, auditLogId, nowIso, reportId);
 
-  const linkedRes = await params.db
-    .prepare('SELECT DISTINCT seller_id FROM shop_identifier_links WHERE id_hash = ? AND id_type = ?')
-    .bind(row.id_hash, row.id_type)
-    .all<{ seller_id: string }>()
-    .catch(() => ({ results: [] as Array<{ seller_id: string }> }));
+  const stmtAudit = params.db
+    .prepare(
+      `INSERT INTO risk_decision_logs (
+         id, seller_id, actor_id, actor_name, event_type,
+         previous_tier, new_tier, previous_score, new_score,
+         hard_block_reason, details_json, created_at
+       )
+       SELECT ?, NULL, ?, ?, 'IDENTIFIER_EXPIRED_MANUAL',
+              NULL, NULL, NULL, NULL,
+              NULL, ?, ?
+       FROM scam_identifier_reports
+       WHERE id = ? AND status = 'EXPIRED' AND expire_audit_id = ?`
+    )
+    .bind(auditLogId, actorId, actorName, auditDetailsJson, nowIso, reportId, auditLogId);
 
-  const recomputedShops: Array<{ seller_id: string; risk_tier: string; risk_score: number }> = [];
-  for (const linkRow of linkedRes?.results || []) {
-    const sid = String(linkRow?.seller_id || '').trim();
-    if (!sid) continue;
-    const assessment = await assessShopRisk({
-      db: params.db,
-      sellerId: sid,
-      computedBy: 'ADMIN_EXPIRE_IDENTIFIER',
-      actorId: params.actorId || null,
-      actorName: params.actorName || 'Admin',
-      nowIso,
-      holdShopIfBlocked: false,
-    });
-    recomputedShops.push({
-      seller_id: sid,
-      risk_tier: assessment.risk_tier,
-      risk_score: assessment.risk_score,
-    });
+  const stmtJob = params.db
+    .prepare(
+      `INSERT INTO scam_expire_recompute_jobs (
+         id, report_id, id_hash, id_type, source, audit_log_id,
+         actor_id, actor_name, reason, status, phase, created_at, updated_at
+       )
+       SELECT ?, id, id_hash, id_type, source, ?, ?, ?, ?, 'PENDING', 'LINK_LOOKUP', ?, ?
+       FROM scam_identifier_reports
+       WHERE id = ? AND status = 'EXPIRED' AND expire_audit_id = ?`
+    )
+    .bind(jobId, auditLogId, actorId, actorName, reason, nowIso, nowIso, reportId, auditLogId);
+
+  const batchResults = await params.db.batch([stmtUpdate, stmtAudit, stmtJob]);
+  const updatedChanges = Number(batchResults?.[0]?.meta?.changes || 0);
+  const auditChanges = Number(batchResults?.[1]?.meta?.changes || 0);
+  const jobChanges = Number(batchResults?.[2]?.meta?.changes || 0);
+
+  if (updatedChanges === 0) {
+    throw new ScamRiskConfigError('Bản ghi định danh này đã ở trạng thái EXPIRED trước đó.', 409, 'ALREADY_EXPIRED');
+  }
+  if (auditChanges !== 1 || jobChanges !== 1) {
+    throw new ScamRiskConfigError(
+      'Không thể xác nhận bản ghi kiểm toán và công việc tính điểm lại sau khi cập nhật trạng thái.',
+      500,
+      'EXPIRE_AUDIT_COMMIT_MISMATCH'
+    );
   }
 
-  await recordRiskDecisionLog(params.db, {
-    sellerId: recomputedShops.length === 1 ? recomputedShops[0].seller_id : null,
-    actorId: params.actorId || null,
-    actorName: params.actorName || 'Admin',
-    eventType: 'IDENTIFIER_EXPIRED_MANUAL',
-    details: {
-      report_id: reportId,
-      id_type: String(row.id_type || ''),
-      source: String(row.source || ''),
-      raw_preview: String(row.raw_preview || '••••'),
-      previous_status: previousStatus,
-      new_status: 'EXPIRED',
-      reason,
-      affected_shops_count: recomputedShops.length,
-      recomputed_shops: recomputedShops.slice(0, 20),
-    },
+  // Execute durable recompute immediately; partial or lookup failures are tracked and safely resumable.
+  const jobResult = await executeExpireRecomputeJob({
+    db: params.db,
+    env: params.env,
+    jobId,
+    actorId,
+    actorName,
+    nowIso,
   });
 
   return {
@@ -1905,8 +2405,17 @@ export async function expireScamIdentifierReport(params: {
     status: 'EXPIRED',
     reason,
     updated_at: nowIso,
-    affected_shops_count: recomputedShops.length,
-    recomputed_shops: recomputedShops,
+    audit_log_id: auditLogId,
+    recompute_job_id: jobResult.recompute_job_id,
+    recompute_status: jobResult.recompute_status,
+    recompute_phase: jobResult.recompute_phase,
+    completed_sellers: jobResult.completed_sellers,
+    pending_sellers: jobResult.pending_sellers,
+    failed_sellers: jobResult.failed_sellers,
+    queue_dispatched: jobResult.queue_dispatched,
+    last_error: jobResult.last_error,
+    affected_shops_count: jobResult.affected_shops_count,
+    recomputed_shops: jobResult.recomputed_shops,
   };
 }
 
@@ -2671,6 +3180,26 @@ export async function processScamRiskQueueBatch(
       if (!body || !body.type) {
         msg.ack();
         acked += 1;
+        continue;
+      }
+
+      if (body.type === 'RESUME_EXPIRE_RECOMPUTE' && body.jobId) {
+        const jobRes = await executeExpireRecomputeJob({
+          db: env.DB,
+          env,
+          jobId: body.jobId,
+          actorId: body.actorId || null,
+          actorName: body.actorName || 'CF_QUEUE_CONSUMER',
+          nowIso,
+        });
+        processed += jobRes.recomputed_shops.length;
+        if (jobRes.recompute_status === 'COMPLETED') {
+          msg.ack();
+          acked += 1;
+        } else {
+          msg.retry({ delaySeconds: 30 });
+          retried += 1;
+        }
         continue;
       }
 

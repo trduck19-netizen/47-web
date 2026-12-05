@@ -23,6 +23,11 @@
  *     summed directly into Core when `autoCreditRatio !== 1`.
  *   - Deposits are NEVER summed into Order Revenue.
  */
+import {
+  normalizePlatformOrderStates,
+  normalizeSellerOrderStates,
+  RECOGNIZED_ORDER_REVENUE_STATUSES,
+} from './order_status_service';
 
 export const KPI_TIMEZONE = 'Asia/Ho_Chi_Minh';
 export const KPI_CURRENCY = 'VND';
@@ -111,24 +116,29 @@ export function normalizeSellerOrderStatusForKpi(row: {
   status?: string;
   product_type?: string;
   tracking_code?: string | null;
+  pending_manual_code?: number | boolean | null;
+  fulfillment_mode?: string | null;
+  delivery_type?: string | null;
+  delivered_code?: string | null;
 }): string {
-  const raw = String(row.status || 'PENDING_PAYMENT').trim().toUpperCase();
-  const isPhysical = String(row.product_type || '').trim().toLowerCase() === 'physical';
-  if (raw === 'PENDING_PAYMENT' || raw === 'PENDING') return 'PENDING';
-  if (raw === 'EXPIRED' || raw === 'CANCELLED' || raw === 'FAILED') return 'CANCELLED';
-  if (raw === 'REFUNDED') return 'REFUNDED';
-  if (raw === 'DELIVERED' || raw === 'COMPLETED') return raw;
-  if (raw === 'PAID') {
-    if (isPhysical) {
-      return row.tracking_code ? 'SHIPPING' : 'PROCESSING';
-    }
-    return 'COMPLETED';
-  }
-  return raw;
+  return normalizeSellerOrderStates(row).status;
+}
+
+export function normalizePlatformOrderStatusForKpi(row: {
+  status?: string;
+  payment_status?: string | null;
+  shipping_status?: string | null;
+  product_type?: string | null;
+  order_type?: string | null;
+  shipping_address?: string | null;
+  tracking_code?: string | null;
+}): string {
+  return normalizePlatformOrderStates(row).status;
 }
 
 export function isOrderRevenueRecognized(status: string): boolean {
-  return RECOGNIZED_REVENUE_STATUSES.has(String(status || '').trim().toUpperCase());
+  const up = String(status || '').trim().toUpperCase();
+  return RECOGNIZED_ORDER_REVENUE_STATUSES.has(up) && RECOGNIZED_REVENUE_STATUSES.has(up);
 }
 
 export interface OrderKpiSummary {
@@ -136,6 +146,8 @@ export interface OrderKpiSummary {
   completed: number;
   pending: number;
   refunded: number;
+  failed: number;
+  unknown: number;
   totalRevenue: number;
   revenueToday: number;
   revenueLast7Days: number;
@@ -147,12 +159,29 @@ export interface OrderKpiSummary {
 }
 
 export function aggregateOrderKpis(
-  platformOrders: Array<{ id?: string; status?: string; total_amount?: number; amount?: number; created_at?: string; createdAt?: string }>,
+  platformOrders: Array<{
+    id?: string;
+    status?: string;
+    payment_status?: string | null;
+    shipping_status?: string | null;
+    product_type?: string | null;
+    order_type?: string | null;
+    shipping_address?: string | null;
+    tracking_code?: string | null;
+    total_amount?: number;
+    amount?: number;
+    created_at?: string;
+    createdAt?: string;
+  }>,
   sellerOrders: Array<{
     id?: string;
     status?: string;
     product_type?: string;
     tracking_code?: string | null;
+    pending_manual_code?: number | boolean | null;
+    fulfillment_mode?: string | null;
+    delivery_type?: string | null;
+    delivered_code?: string | null;
     price_core?: number;
     amount?: number;
     created_at?: string;
@@ -169,7 +198,7 @@ export function aggregateOrderKpis(
     dedup.set(id, {
       id,
       source: 'PLATFORM',
-      status: String(o.status || 'PENDING').trim().toUpperCase(),
+      status: normalizePlatformOrderStatusForKpi(o),
       amount: Math.max(0, Number(o.total_amount ?? o.amount ?? 0) || 0),
       createdAt: String(o.created_at || o.createdAt || ''),
     });
@@ -198,6 +227,8 @@ export function aggregateOrderKpis(
   let completed = 0;
   let pending = 0;
   let refunded = 0;
+  let failed = 0;
+  let unknown = 0;
   let totalRevenue = 0;
   let revenueToday = 0;
   let revenueLast7Days = 0;
@@ -212,6 +243,10 @@ export function aggregateOrderKpis(
       pending += 1;
     } else if (order.status === 'REFUNDED') {
       refunded += 1;
+    } else if (order.status === 'FAILED') {
+      failed += 1;
+    } else if (order.status === 'UNKNOWN') {
+      unknown += 1;
     }
 
     if (isOrderRevenueRecognized(order.status)) {
@@ -241,6 +276,8 @@ export function aggregateOrderKpis(
     completed,
     pending,
     refunded,
+    failed,
+    unknown,
     totalRevenue,
     revenueToday,
     revenueLast7Days,

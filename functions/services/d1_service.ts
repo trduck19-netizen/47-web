@@ -2188,6 +2188,10 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     }
 
     // Migration 0029: Seed 5 multi-industry categories and configure Universal Mall SePay prefix UM
+    // Koda §6 retention note: Intentionally retained for fresh/local D1 bootstrap.
+    // Verified clean of legacy TPBank/10004681879 credentials: seeds only 20 canonical multi-industry
+    // categories and empty disconnected SePay defaults (isConnected: false, bankName: '', accountNumber: '',
+    // paymentPrefix: 'UM') strictly gated by `schema_migrations` + `ON CONFLICT(key) DO NOTHING`.
     try {
       const catCheck = appliedMigSet.has('0029_seed_multi_industry_categories_v1');
       if (!catCheck) {
@@ -5214,6 +5218,55 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     }
   } catch (err: any) {
     console.warn('[Migration 0073_purge_unverified_sepay_and_orphan_carts error]', err?.message);
+  }
+
+  // Migration 0074: Atomic Scam Risk EXPIRE audit columns & durable resumable recompute jobs
+  try {
+    if (!appliedMigSet.has('0074_scam_risk_expire_recompute_jobs')) {
+      const sirInfo = await db.prepare('PRAGMA table_info(scam_identifier_reports)').all<{ name: string }>().catch(() => ({ results: [] }));
+      const sirCols = new Set((sirInfo?.results || []).map((c) => String(c.name || '')));
+      if (sirCols.size > 0) {
+        if (!sirCols.has('expire_audit_id')) {
+          await db.prepare('ALTER TABLE scam_identifier_reports ADD COLUMN expire_audit_id TEXT DEFAULT NULL;').run().catch(() => {});
+        }
+        if (!sirCols.has('expired_at')) {
+          await db.prepare('ALTER TABLE scam_identifier_reports ADD COLUMN expired_at TEXT DEFAULT NULL;').run().catch(() => {});
+        }
+        if (!sirCols.has('expired_by')) {
+          await db.prepare('ALTER TABLE scam_identifier_reports ADD COLUMN expired_by TEXT DEFAULT NULL;').run().catch(() => {});
+        }
+        if (!sirCols.has('expire_reason')) {
+          await db.prepare('ALTER TABLE scam_identifier_reports ADD COLUMN expire_reason TEXT DEFAULT NULL;').run().catch(() => {});
+        }
+      }
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS scam_expire_recompute_jobs (
+          id TEXT PRIMARY KEY,
+          report_id TEXT NOT NULL UNIQUE,
+          id_hash TEXT NOT NULL,
+          id_type TEXT NOT NULL,
+          source TEXT NOT NULL,
+          audit_log_id TEXT NOT NULL,
+          actor_id TEXT DEFAULT NULL,
+          actor_name TEXT DEFAULT NULL,
+          reason TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING',
+          phase TEXT NOT NULL DEFAULT 'LINK_LOOKUP',
+          target_seller_ids_json TEXT NOT NULL DEFAULT '[]',
+          completed_seller_ids_json TEXT NOT NULL DEFAULT '[]',
+          failed_sellers_json TEXT NOT NULL DEFAULT '[]',
+          attempt_count INTEGER NOT NULL DEFAULT 0,
+          last_error TEXT DEFAULT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          completed_at TEXT DEFAULT NULL
+        );
+      `).run();
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_serj_status_updated ON scam_expire_recompute_jobs(status, updated_at DESC);').run().catch(() => {});
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0074_scam_risk_expire_recompute_jobs');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0074_scam_risk_expire_recompute_jobs error]', err?.message);
   }
 
   if (

@@ -180,6 +180,8 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
   const [savingConfig, setSavingConfig] = useState<boolean>(false);
   const [logs, setLogs] = useState<any[]>([]);
   const [logEventFilter, setLogEventFilter] = useState<string>('ALL');
+  const [pendingRecomputeJobs, setPendingRecomputeJobs] = useState<any[]>([]);
+  const [resumingJobId, setResumingJobId] = useState<string | null>(null);
 
   const notify = useCallback(
     (title: string, message?: string, type: 'success' | 'error' | 'info' = 'info') => {
@@ -194,17 +196,19 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
       else setLoading(true);
       try {
         const headers = getAdminHeaders();
-        const [cfgRes, queueRes, logsRes, syncQRes] = await Promise.all([
+        const [cfgRes, queueRes, logsRes, syncQRes, expJobsRes] = await Promise.all([
           fetch('/api/admin/scam-risk/config', { headers, cache: 'no-store' }),
           fetch(`/api/admin/scam-risk/queue?status=${encodeURIComponent(queueFilter)}&limit=100`, { headers }),
           fetch(`/api/admin/scam-risk/logs?event_type=${encodeURIComponent(logEventFilter)}&limit=100`, { headers }),
           fetch('/api/admin/scam-risk/sync-queue', { headers }),
+          fetch('/api/admin/scam-risk/expire-identifier?status=PENDING,RUNNING,PARTIAL_FAILED,FAILED&limit=20', { headers }),
         ]);
-        const [cfgJson, queueJson, logsJson, syncQJson] = await Promise.all([
+        const [cfgJson, queueJson, logsJson, syncQJson, expJobsJson] = await Promise.all([
           cfgRes.json().catch(() => ({})),
           queueRes.json().catch(() => ({})),
           logsRes.json().catch(() => ({})),
           syncQRes.json().catch(() => ({})),
+          expJobsRes.json().catch(() => ({})),
         ]);
 
         if (cfgRes.ok && cfgJson?.success) {
@@ -247,6 +251,9 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
           setSyncStates(Array.isArray(syncQJson.sync_states) ? syncQJson.sync_states : []);
         } else if (Array.isArray(cfgJson?.sync_states)) {
           setSyncStates(cfgJson.sync_states);
+        }
+        if (expJobsJson?.success && Array.isArray(expJobsJson.jobs)) {
+          setPendingRecomputeJobs(expJobsJson.jobs);
         }
       } catch (err: any) {
         setPepperConfigured(false);
@@ -460,21 +467,37 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
         return;
       }
       const affectedCount = Number(json?.result?.affected_shops_count ?? 0);
+      const recomputeStatus = String(json?.result?.recompute_status || 'COMPLETED').toUpperCase();
+      const failedCount = Array.isArray(json?.result?.failed_sellers) ? json.result.failed_sellers.length : 0;
       notify(
-        'OK',
-        t('scamRisk.expireSuccessToast', {
-          preview: String(expiringReport.raw_preview || lookupResult?.masked_value || '••••'),
-          source: String(expiringReport.source || ''),
-          count: String(affectedCount),
-        }),
-        'success'
+        recomputeStatus === 'COMPLETED' ? 'OK' : 'Warning',
+        recomputeStatus === 'COMPLETED'
+          ? t('scamRisk.expireSuccessToast', {
+              preview: String(expiringReport.raw_preview || lookupResult?.masked_value || '••••'),
+              source: String(expiringReport.source || ''),
+              count: String(affectedCount),
+            })
+          : t('scamRisk.expirePartialToast', {
+              preview: String(expiringReport.raw_preview || lookupResult?.masked_value || '••••'),
+              status: recomputeStatus,
+              failed: String(failedCount),
+            }),
+        recomputeStatus === 'COMPLETED' ? 'success' : 'info'
       );
       setLookupResult((prev: any) => {
         if (!prev) return prev;
         return {
           ...prev,
           reports: (prev.reports || []).map((r: any) =>
-            r.id === expiringReport.id ? { ...r, status: 'EXPIRED', updated_at: json?.result?.updated_at || new Date().toISOString() } : r
+            r.id === expiringReport.id
+              ? {
+                  ...r,
+                  status: 'EXPIRED',
+                  updated_at: json?.result?.updated_at || new Date().toISOString(),
+                  recompute_status: recomputeStatus,
+                  recompute_job_id: json?.result?.recompute_job_id || null,
+                }
+              : r
           ),
         };
       });
@@ -485,6 +508,38 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
       notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
     } finally {
       setSubmittingExpire(false);
+    }
+  };
+
+  const handleResumeRecomputeJob = async (jobId: string) => {
+    if (!jobId) return;
+    setResumingJobId(jobId);
+    try {
+      const res = await fetch('/api/admin/scam-risk/expire-identifier', {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ action: 'resume_recompute', job_id: jobId }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        notify('Error', json?.error || t('scamRisk.errorGeneric'), 'error');
+        return;
+      }
+      const nextStatus = String(json?.result?.recompute_status || 'COMPLETED').toUpperCase();
+      notify(
+        nextStatus === 'COMPLETED' ? 'OK' : 'Warning',
+        t('scamRisk.expireResumeToast', {
+          status: nextStatus,
+          completed: String((json?.result?.completed_sellers || []).length),
+          pending: String((json?.result?.pending_sellers || []).length),
+        }),
+        nextStatus === 'COMPLETED' ? 'success' : 'info'
+      );
+      await loadAllData(true);
+    } catch (err: any) {
+      notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
+    } finally {
+      setResumingJobId(null);
     }
   };
 
@@ -1148,6 +1203,48 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                 </h3>
                 <p className="text-xs text-neutral-400 mt-0.5">{t('scamRisk.lookupDesc')}</p>
               </div>
+
+              {pendingRecomputeJobs.length > 0 && (
+                <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-amber-300">
+                    <span>{t('scamRisk.pendingRecomputeTitle', { count: String(pendingRecomputeJobs.length) })}</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {pendingRecomputeJobs.map((job: any) => (
+                      <div
+                        key={job.recompute_job_id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded bg-neutral-950/70 border border-neutral-800 px-2.5 py-1.5 text-[11px]"
+                      >
+                        <div className="min-w-0 flex-1 break-words">
+                          <span className="font-mono font-bold text-amber-300">{job.recompute_status}</span>
+                          <span className="text-neutral-400"> · {job.source} ({job.id_type}) · </span>
+                          <span className="text-neutral-300">
+                            {t('scamRisk.pendingRecomputeProgress', {
+                              done: String((job.completed_sellers || []).length),
+                              pending: String((job.pending_sellers || []).length),
+                              phase: String(job.recompute_phase || 'REASSESS'),
+                            })}
+                          </span>
+                          {job.last_error && <div className="text-[10px] text-rose-300 break-words">{job.last_error}</div>}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={resumingJobId === job.recompute_job_id}
+                          onClick={() => void handleResumeRecomputeJob(job.recompute_job_id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-amber-500 hover:bg-amber-400 text-neutral-950 disabled:opacity-50 cursor-pointer shrink-0"
+                        >
+                          {resumingJobId === job.recompute_job_id ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <RefreshCw className="w-3 h-3" />
+                          )}
+                          <span>{t('scamRisk.btnResumeRecompute')}</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <form onSubmit={handleLookup} className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
                 <div className="md:col-span-3">

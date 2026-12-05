@@ -837,18 +837,18 @@ async function run() {
     assert.ok(sqlText.includes('seller_media_assets'), '0073 SQL must document seller_media_assets vs seller_product_media distinction');
   });
 
-  // ==================== P2.4: /api/sync ADMIN_API_KEY Parity & Isolated D1 Master Key Roundtrip ====================
-  await test('P2.4: /api/sync accepts env.ADMIN_API_KEY and isolated D1 key_system_master, rejects bad key on POST (401) and limits GET to public catalog', async () => {
+  // ==================== P2.4: /api/sync ADMIN_API_KEY Parity & Isolated D1 ADMIN_FULL Key Roundtrip (Koda §3) ====================
+  await test('P2.4: /api/sync accepts env.ADMIN_API_KEY and isolated D1 ADMIN_FULL key (GET + POST), rejects bad key on POST (401) and limits GET to public catalog', async () => {
     const { db, raw } = createInMemoryD1();
     raw.prepare(`INSERT INTO members (id, username, email, display_name, role, status) VALUES ('usr_super', 'superadmin', 'super@example.com', 'Super Admin', 'SUPER_ADMIN', 'ACTIVE')`).run();
     const superJwt = await createSignedToken('usr_super', JWT_SECRET);
 
-    // Create isolated D1 key_system_master via POST /api/api-keys (SUPER_ADMIN)
+    // Create isolated D1 regular ADMIN_FULL key via POST /api/api-keys (SUPER_ADMIN; never touches live key_system_master)
     const createReq = new Request('https://admin-universal-mall.pages.dev/api/api-keys', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superJwt}` },
       body: JSON.stringify({
-        key_name: 'Isolated Test Master Key',
+        key_name: 'Isolated Test ADMIN_FULL Key',
         scope: 'ADMIN_FULL',
         is_master_rotation: false,
       }),
@@ -857,9 +857,9 @@ async function run() {
     assert.equal(createRes.status, 201, 'SUPER_ADMIN should create isolated D1 ADMIN_FULL key');
     const createdBody: any = await createRes.json();
     const generatedRawKey = String(createdBody?.key?.raw_key || '');
-    assert.ok(generatedRawKey.startsWith('wcg_'), 'Generated key must be returned once');
+    assert.ok(generatedRawKey.startsWith('wcg_'), 'Generated ADMIN_FULL key must be returned once');
 
-    // 1. D1 generated key passes GET /api/sync admin branch (returns ordersSyncMeta & members)
+    // 1. D1 generated ADMIN_FULL key passes GET /api/sync admin branch (returns ordersSyncMeta & members)
     const syncGetD1 = await getSync(
       makeCtx(
         new Request('https://admin-universal-mall.pages.dev/api/sync?t=10', {
@@ -870,10 +870,27 @@ async function run() {
     );
     assert.equal(syncGetD1.status, 200);
     const d1Body: any = await syncGetD1.json();
-    assert.ok(d1Body.ordersSyncMeta, 'Authorized D1 key must receive admin ordersSyncMeta');
-    assert.ok(Array.isArray(d1Body.members), 'Authorized D1 key must receive admin members');
+    assert.ok(d1Body.ordersSyncMeta, 'Authorized D1 ADMIN_FULL key must receive admin ordersSyncMeta');
+    assert.ok(Array.isArray(d1Body.members), 'Authorized D1 ADMIN_FULL key must receive admin members');
 
-    // 2. env.ADMIN_API_KEY parity passes GET /api/sync admin branch
+    // 1b. Koda §3: D1 generated ADMIN_FULL key actually passes POST /api/sync (200 OK)
+    const syncPostD1 = await postSync(
+      makeCtx(
+        new Request('https://admin-universal-mall.pages.dev/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Api-Key': generatedRawKey },
+          body: JSON.stringify({
+            marketingConfig: { enabled: false },
+          }),
+        }),
+        { DB: db, JWT_SECRET }
+      )
+    );
+    assert.equal(syncPostD1.status, 200, 'Authorized D1 ADMIN_FULL key must pass POST /api/sync with HTTP 200');
+    const postD1Body: any = await syncPostD1.json();
+    assert.equal(postD1Body.success, true, 'POST /api/sync with isolated D1 ADMIN_FULL key must return success=true');
+
+    // 2. env.ADMIN_API_KEY parity passes GET & POST /api/sync admin branch
     const syncGetEnv = await getSync(
       makeCtx(
         new Request('https://admin-universal-mall.pages.dev/api/sync?t=11', {
@@ -885,6 +902,20 @@ async function run() {
     assert.equal(syncGetEnv.status, 200);
     const envBody: any = await syncGetEnv.json();
     assert.ok(envBody.ordersSyncMeta, 'env.ADMIN_API_KEY must authorize /api/sync GET admin branch');
+
+    const syncPostEnv = await postSync(
+      makeCtx(
+        new Request('https://admin-universal-mall.pages.dev/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin-Key': MASTER_KEY },
+          body: JSON.stringify({
+            marketingConfig: { enabled: false },
+          }),
+        }),
+        { DB: db, ADMIN_API_KEY: MASTER_KEY, JWT_SECRET }
+      )
+    );
+    assert.equal(syncPostEnv.status, 200, 'env.ADMIN_API_KEY must pass POST /api/sync with HTTP 200');
 
     // 3. Invalid key on GET /api/sync returns public catalog only (no members/ordersSyncMeta)
     const syncGetBad = await getSync(

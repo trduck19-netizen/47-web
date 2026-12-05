@@ -391,6 +391,10 @@ function main() {
       last_synced_at TEXT DEFAULT NULL,
       last_sync_run_id TEXT DEFAULT NULL,
       status TEXT NOT NULL DEFAULT 'REPORTED',
+      expire_audit_id TEXT DEFAULT NULL,
+      expired_at TEXT DEFAULT NULL,
+      expired_by TEXT DEFAULT NULL,
+      expire_reason TEXT DEFAULT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE(id_hash, id_type, source)
@@ -598,6 +602,51 @@ function main() {
     if (!alreadyHas0073) {
       statementsToApply.push(...buildMigration0073Statements(tableSet));
     }
+
+    // Migration 0074: Atomic Scam Risk EXPIRE audit binding & resumable recompute jobs
+    if (tableSet.has('scam_identifier_reports')) {
+      if (!sirCols.has('expire_audit_id')) {
+        statementsToApply.push(`ALTER TABLE scam_identifier_reports ADD COLUMN expire_audit_id TEXT DEFAULT NULL;`);
+      }
+      if (!sirCols.has('expired_at')) {
+        statementsToApply.push(`ALTER TABLE scam_identifier_reports ADD COLUMN expired_at TEXT DEFAULT NULL;`);
+      }
+      if (!sirCols.has('expired_by')) {
+        statementsToApply.push(`ALTER TABLE scam_identifier_reports ADD COLUMN expired_by TEXT DEFAULT NULL;`);
+      }
+      if (!sirCols.has('expire_reason')) {
+        statementsToApply.push(`ALTER TABLE scam_identifier_reports ADD COLUMN expire_reason TEXT DEFAULT NULL;`);
+      }
+    }
+    if (!tableSet.has('scam_expire_recompute_jobs')) {
+      statementsToApply.push(`CREATE TABLE IF NOT EXISTS scam_expire_recompute_jobs (
+        id TEXT PRIMARY KEY,
+        report_id TEXT NOT NULL UNIQUE,
+        id_hash TEXT NOT NULL,
+        id_type TEXT NOT NULL,
+        source TEXT NOT NULL,
+        audit_log_id TEXT NOT NULL,
+        actor_id TEXT DEFAULT NULL,
+        actor_name TEXT DEFAULT NULL,
+        reason TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        phase TEXT NOT NULL DEFAULT 'LINK_LOOKUP',
+        target_seller_ids_json TEXT NOT NULL DEFAULT '[]',
+        completed_seller_ids_json TEXT NOT NULL DEFAULT '[]',
+        failed_sellers_json TEXT NOT NULL DEFAULT '[]',
+        attempt_count INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        completed_at TEXT DEFAULT NULL
+      );`);
+    }
+    statementsToApply.push(
+      `CREATE INDEX IF NOT EXISTS idx_serj_status_updated ON scam_expire_recompute_jobs(status, updated_at DESC);`
+    );
+    statementsToApply.push(
+      `INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0074_scam_risk_expire_recompute_jobs');`
+    );
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
@@ -634,7 +683,8 @@ function main() {
         MAX(CASE WHEN id = '0070_scam_risk_dot2_prep' THEN 1 ELSE 0 END) AS has_0070,
         MAX(CASE WHEN id = '0071_scam_risk_dot2_appeals_and_sync' THEN 1 ELSE 0 END) AS has_0071,
         MAX(CASE WHEN id = '0072_seller_suspension_prior_status' THEN 1 ELSE 0 END) AS has_0072,
-        MAX(CASE WHEN id = '0073_purge_unverified_sepay_and_orphan_carts' THEN 1 ELSE 0 END) AS has_0073
+        MAX(CASE WHEN id = '0073_purge_unverified_sepay_and_orphan_carts' THEN 1 ELSE 0 END) AS has_0073,
+        MAX(CASE WHEN id = '0074_scam_risk_expire_recompute_jobs' THEN 1 ELSE 0 END) AS has_0074
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -645,6 +695,7 @@ function main() {
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'shop_risk_appeals';
       SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'sellers'
         AND name = 'trg_sellers_clear_suspension_prior_status';
+      SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'scam_expire_recompute_jobs';
     `,
   });
 
@@ -664,6 +715,7 @@ function main() {
   const has0071 = Number(verifyRes[6]?.results?.[0]?.has_0071 || 0) === 1;
   const has0072 = Number(verifyRes[6]?.results?.[0]?.has_0072 || 0) === 1;
   const has0073 = Number(verifyRes[6]?.results?.[0]?.has_0073 || 0) === 1;
+  const has0074 = Number(verifyRes[6]?.results?.[0]?.has_0074 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -672,6 +724,11 @@ function main() {
   const postSraCols = new Set((verifyRes[12]?.results || []).map((r) => String(r.name || '')));
   const hasAppealsTable = (verifyRes[13]?.results || []).length === 1;
   const hasSellerSuspensionTrigger = (verifyRes[14]?.results || []).length === 1;
+  const hasExpireRecomputeJobsTable = (verifyRes[15]?.results || []).length === 1;
+  const has0074ExpireCols =
+    postSirCols.size === 0 ||
+    (postSirCols.has('expire_audit_id') && postSirCols.has('expired_at') && postSirCols.has('expire_reason'));
+  const has0074State = !tableSet.has('sellers') || (hasExpireRecomputeJobsTable && has0074ExpireCols);
   const hasSellerSuspensionState =
     !tableSet.has('sellers') || (postSellerCols.has('suspended_from_status') && hasSellerSuspensionTrigger);
 
@@ -703,8 +760,8 @@ function main() {
   log(`PASS | seller_momo_config=${hasSellerMomoConfig} seller_momo_transactions=${hasSellerMomoTx}`);
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
-  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073}`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073}`);
+  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074}`);
 
   if (
     !hasMemberTrustScore ||
@@ -720,9 +777,10 @@ function main() {
     !hasDot2PrepCols ||
     !hasDot2AppealsCols ||
     !hasSellerSuspensionState ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073))
+    !has0074State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0073 columns/table/trigger/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0074 columns/table/trigger/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

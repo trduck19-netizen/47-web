@@ -157,6 +157,9 @@ Trước mỗi lần chỉnh sửa bất kỳ file nào trong dự án, tác nh�
 - Sau mỗi lần triển khai bản cập nhật (`npm run deploy` / `npm run deploy:admin` / `npm run deploy:all`), tác nhân **BẮT BUỘC TỰ ĐỘNG** tạo mới hoặc cập nhật file báo cáo chuẩn tại `docs/bao_cao_<slug>_<dd_mm>.md` (ghi đủ Root Cause, File đã sửa, Test & Visual Evidence trích trực tiếp từ `docs/*.log`, Commit ID, URL môi trường live, và Cách khôi phục).
 - **BẮT BUỘC** `git add`, `git commit` và `git push origin main` file báo cáo đó cùng đợt (hoặc ngay sau khi có commit SHA/kết quả deploy thực tế) mà không chờ người dùng nhắc lại, đồng thời tuân thủ Rule 10 (0 secret/token).
 
+### ☁️ 19. KIỂM TRA CLOUDFLARE VÀ WEBSITE ĐANG CHẠY TRƯỚC KHI LẬP KẾ HOẠCH
 
-
-
+- Trước mỗi bản kế hoạch triển khai chi tiết cho Universal Mall, phải khảo sát Cloudflare ở chế độ chỉ đọc và kiểm tra trực tiếp Web Khách, Web Quản trị trong phạm vi liên quan. Xác nhận đúng dự án, môi trường, bản triển khai đang chạy, Pages/Workers, tuyến API, D1 và các tài nguyên hoặc cấu hình mà hạng mục dự kiến sử dụng. Không đọc hoặc ghi lại giá trị bí mật.
+- Đối chiếu kết quả với mã nguồn và commit hiện tại. Lập danh sách tính năng và luồng đang hoạt động, phần có thể tái sử dụng, phần còn thiếu và các khác biệt giữa mã nguồn với bản đang chạy. Ghi nguồn kiểm chứng và phạm vi đã khảo sát.
+- Dựa trên hiện trạng đã xác minh, lập bảng cho biết thêm hoặc sửa gì, tại file và hàm nào, dữ liệu và quyền nào liên quan, luồng nào chịu ảnh hưởng, thứ tự triển khai, kiểm thử và cách khôi phục nếu cần.
+- Nếu thiếu quyền truy cập hoặc chưa xác minh được một phần quan trọng, ghi rõ phần đó và tác động đến kế hoạch. Chỉ chốt các hạng mục phụ thuộc sau khi đối chiếu được hiện trạng liên quan.

@@ -2044,8 +2044,10 @@ class AdminDataService {
     source?: 'ALL' | 'PLATFORM' | 'MARKETPLACE';
     status?: string;
     paymentMethod?: string;
+    paymentGroup?: string;
     orderType?: string;
     q?: string;
+    signal?: AbortSignal;
   } = {}): Promise<
     | {
         ok: true;
@@ -2055,9 +2057,22 @@ class AdminDataService {
         total: number;
         totalPages: number;
         sources: { platformTotal: number; sellerTotal: number };
+        summary: {
+          scope: 'ALL_MATCHING_FILTER';
+          total: number;
+          totalRevenue: number;
+          physicalCount: number;
+          shippingCount: number;
+          pendingCount: number;
+          completedCount: number;
+          deliveredCount: number;
+          refundedCount: number;
+          failedCount: number;
+          unknownCount: number;
+        };
         timestamp: string;
       }
-    | { ok: false; error: string }
+    | { ok: false; error: string; aborted?: boolean }
   > {
     if (!this.hasActiveAdminCredentials()) {
       return { ok: false, error: 'Missing admin credentials' };
@@ -2069,6 +2084,7 @@ class AdminDataService {
       if (params.source && params.source !== 'ALL') qs.set('source', params.source);
       if (params.status && params.status !== 'ALL') qs.set('status', params.status);
       if (params.paymentMethod && params.paymentMethod !== 'ALL') qs.set('paymentMethod', params.paymentMethod);
+      if (params.paymentGroup && params.paymentGroup !== 'ALL') qs.set('paymentGroup', params.paymentGroup);
       if (params.orderType && params.orderType !== 'ALL') qs.set('orderType', params.orderType);
       if (params.q && params.q.trim()) qs.set('q', params.q.trim());
       qs.set('t', String(Date.now()));
@@ -2076,28 +2092,97 @@ class AdminDataService {
       const headers: Record<string, string> = { ...this.getAuthHeaders() };
       delete headers['Cache-Control'];
 
+      let signal: AbortSignal | undefined = params.signal;
+      if (!signal && typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal) {
+        signal = AbortSignal.timeout(12000);
+      } else if (signal && typeof AbortSignal !== 'undefined' && 'any' in AbortSignal && 'timeout' in AbortSignal) {
+        signal = (AbortSignal as any).any([signal, AbortSignal.timeout(12000)]);
+      }
+
       const res = await fetch(`/api/admin/orders?${qs.toString()}`, {
         cache: 'no-store',
         headers,
-        signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(12000) : undefined,
+        signal,
       });
       const json: any = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
         return { ok: false, error: json?.error || `HTTP ${res.status}` };
       }
       this.lastOrdersSyncedAt = json.timestamp || new Date().toISOString();
+      const total = Number(json.total || 0);
+      const summary = json.summary || {
+        scope: 'ALL_MATCHING_FILTER',
+        total,
+        totalRevenue: 0,
+        physicalCount: 0,
+        shippingCount: 0,
+        pendingCount: 0,
+        completedCount: 0,
+        deliveredCount: 0,
+        refundedCount: 0,
+        failedCount: 0,
+        unknownCount: 0,
+      };
       return {
         ok: true,
         orders: Array.isArray(json.orders) ? json.orders : [],
         page: Number(json.page || 1),
         limit: Number(json.limit || 25),
-        total: Number(json.total || 0),
+        total,
         totalPages: Number(json.totalPages || 1),
         sources: json.sources || { platformTotal: 0, sellerTotal: 0 },
+        summary: {
+          scope: 'ALL_MATCHING_FILTER',
+          total: Number(summary.total ?? total),
+          totalRevenue: Number(summary.totalRevenue || 0),
+          physicalCount: Number(summary.physicalCount || 0),
+          shippingCount: Number(summary.shippingCount || 0),
+          pendingCount: Number(summary.pendingCount || 0),
+          completedCount: Number(summary.completedCount || 0),
+          deliveredCount: Number(summary.deliveredCount || 0),
+          refundedCount: Number(summary.refundedCount || 0),
+          failedCount: Number(summary.failedCount || 0),
+          unknownCount: Number(summary.unknownCount || 0),
+        },
         timestamp: json.timestamp || new Date().toISOString(),
       };
     } catch (e: any) {
+      if (e?.name === 'AbortError' || params.signal?.aborted) {
+        return { ok: false, error: 'Aborted', aborted: true };
+      }
       return { ok: false, error: e?.message || 'Network error fetching paginated orders' };
+    }
+  }
+
+  public async fetchOrderDetailFromServer(
+    orderId: string,
+    signal?: AbortSignal
+  ): Promise<{ ok: true; deliveredCodes: string[]; order: any } | { ok: false; error: string }> {
+    if (!this.hasActiveAdminCredentials() || !orderId) {
+      return { ok: false, error: 'Missing admin credentials or orderId' };
+    }
+    try {
+      const headers: Record<string, string> = { ...this.getAuthHeaders() };
+      delete headers['Cache-Control'];
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
+        cache: 'no-store',
+        headers,
+        signal,
+      });
+      const json: any = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json.order) {
+        return { ok: false, error: json?.error || `HTTP ${res.status}` };
+      }
+      const codeStrings: string[] = Array.isArray(json.order.deliveredCodeStrings)
+        ? json.order.deliveredCodeStrings
+        : Array.isArray(json.order.deliveredCodes)
+          ? json.order.deliveredCodes
+              .map((c: any) => (typeof c === 'string' ? c : String(c?.codeContent || '')))
+              .filter(Boolean)
+          : [];
+      return { ok: true, deliveredCodes: codeStrings, order: json.order };
+    } catch (e: any) {
+      return { ok: false, error: e?.message || 'Network error fetching order detail' };
     }
   }
 

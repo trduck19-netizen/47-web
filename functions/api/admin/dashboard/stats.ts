@@ -94,12 +94,28 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     // 2. Đơn hàng hợp nhất (orders + seller_orders, KHÔNG cộng kép seller_parent_orders)
     const platformOrdersRes = tableSet.has('orders')
-      ? await env.DB.prepare('SELECT id, status, COALESCE(total_amount, 0) AS total_amount, created_at FROM orders').all<any>()
+      ? await env.DB.prepare(
+          'SELECT id, status, payment_status, shipping_status, product_type, shipping_address, tracking_code, COALESCE(total_amount, 0) AS total_amount, created_at FROM orders'
+        )
+          .all<any>()
+          .catch(() =>
+            env.DB.prepare('SELECT id, status, COALESCE(total_amount, 0) AS total_amount, created_at FROM orders').all<any>()
+          )
       : { results: [] as any[] };
     const sellerOrdersRes = tableSet.has('seller_orders')
       ? await env.DB.prepare(
-          'SELECT id, status, product_type, tracking_code, COALESCE(price_core, 0) AS price_core, created_at FROM seller_orders WHERE deleted_at IS NULL'
-        ).all<any>()
+          `SELECT so.id, so.status, so.product_type, so.tracking_code, so.pending_manual_code, so.delivered_code,
+                  sp.fulfillment_mode, sp.delivery_type, COALESCE(so.price_core, 0) AS price_core, so.created_at
+           FROM seller_orders so
+           LEFT JOIN seller_products sp ON sp.id = so.product_id
+           WHERE so.deleted_at IS NULL`
+        )
+          .all<any>()
+          .catch(() =>
+            env.DB.prepare(
+              'SELECT id, status, product_type, tracking_code, COALESCE(price_core, 0) AS price_core, created_at FROM seller_orders WHERE deleted_at IS NULL'
+            ).all<any>()
+          )
       : { results: [] as any[] };
 
     const orderKpis = aggregateOrderKpis(
@@ -201,11 +217,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           currency: KPI_CURRENCY,
           depositsUnit: KPI_DEPOSIT_UNIT,
           sepayReconciliationUnit: KPI_SEPAY_UNIT,
-          depositsSource: 'wallet_transactions(DEPOSIT/COMPLETED)',
+          depositsSource: 'wallet_transactions(DEPOSIT+DEPOSIT_REVERSAL/COMPLETED)',
           timezone: KPI_TIMEZONE,
           revenueStatuses: ['COMPLETED', 'DELIVERED'],
           revenueSources: ['orders', 'seller_orders'],
           depositsExcludedFromRevenue: true,
+          // Koda §1(b) architectural decision: system_settings.wcg_admin_games_v5 (593 games) &
+          // wcg_admin_free_codes_v5 (3,150 free codes) are the active live storefront catalog;
+          // SQL `games` only retains 7 legacy crawler records until a full catalog migration is scheduled.
           catalogGamesSource: Array.isArray(settingsGames) && settingsGames.length > 0 ? 'system_settings.wcg_admin_games_v5' : 'd1.games',
           catalogCodesSource: Array.isArray(settingsCodes) && settingsCodes.length > 0 ? 'system_settings.wcg_admin_free_codes_v5' : 'd1.codes',
           sqlGamesCount: (sqlGamesRes?.results || []).length,
@@ -224,6 +243,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             completed: orderKpis.completed,
             pending: orderKpis.pending,
             refunded: orderKpis.refunded,
+            failed: orderKpis.failed,
+            unknown: orderKpis.unknown,
             totalRevenue: orderKpis.totalRevenue,
             revenueToday: orderKpis.revenueToday,
             revenueLast7Days: orderKpis.revenueLast7Days,

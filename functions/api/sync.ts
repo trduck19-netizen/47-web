@@ -43,6 +43,13 @@ import canonicalBackupState from '../data/compact_canonical_state.json';
 import { isDummySepayApiKey, isUnverifiedSepayAccountNumber, DEFAULT_SEPAY_CONFIG } from './admin/sepay/config';
 import { filterAndNormalizeNewsArticles } from '../services/news_visibility_service';
 import { projectGiveawayList } from '../services/giveaway_projection_service';
+import {
+  normalizePlatformOrderStates,
+  normalizeSellerOrderStates,
+  resolvePaymentMethodGroup,
+  resolveSpecificPlatformPaymentMethod,
+  resolveSpecificSellerPaymentMethod,
+} from '../services/order_status_service';
 
 function maskSepaySyncKey(token?: string | null): string {
   const clean = String(token || '').trim();
@@ -1169,9 +1176,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               SELECT
                 so.*,
                 spo.parent_order_code,
+                sp.fulfillment_mode,
+                sp.delivery_type,
                 COALESCE(m.display_name, m.username, so.buyer_name, so.buyer_email) as resolved_buyer_name
               FROM seller_orders so
               LEFT JOIN seller_parent_orders spo ON so.parent_order_id = spo.id
+              LEFT JOIN seller_products sp ON so.product_id = sp.id
               LEFT JOIN members m ON so.buyer_member_id = m.id
               WHERE so.deleted_at IS NULL
               ORDER BY so.created_at DESC
@@ -1283,71 +1293,67 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               if (!delCodes || delCodes.length === 0) {
                 delCodes = invMap.get(o.id) || [];
               }
+              const norm = normalizePlatformOrderStates(o);
+              const specificMethod = resolveSpecificPlatformPaymentMethod(o);
+              const methodGroup = resolvePaymentMethodGroup({ paymentMethod: specificMethod, orderId: o.id });
+              const amountNum = Number(o.total_amount ?? o.amount) || 0;
               return {
                 id: String(o.id),
-                orderCode: String(o.id),
+                orderCode: String(o.order_code || o.id),
                 orderSource: 'PLATFORM',
-                memberId: String(o.member_id || o.memberId || ''),
-                buyerName: String(o.buyer_display_name || o.buyer_name || o.buyerName || o.buyer_email || o.buyerEmail || 'Khách hàng'),
-                buyerEmail: String(o.buyer_email || o.buyerEmail || ''),
+                memberId: String(o.member_id || o.memberId || o.user_id || ''),
+                buyerName: String(o.buyer_display_name || o.buyer_name || o.customer_name || o.buyerName || o.buyer_email || o.customer_email || o.buyerEmail || 'Khách hàng'),
+                buyerEmail: String(o.buyer_email || o.customer_email || o.buyerEmail || ''),
                 productId: String(o.product_id || o.productId || ''),
                 productTitle: String(o.product_title || o.productTitle || ''),
+                productType: norm.orderType === 'PHYSICAL' ? 'physical' : 'digital',
                 quantity: Number(o.quantity) || 1,
                 unitPrice: Number(o.unit_price ?? o.unitPrice) || 0,
-                amount: Number(o.total_amount ?? o.amount) || 0,
-                paymentMethod: (o.payment_method || 'WALLET').toUpperCase() === 'VIETQR' ? 'VIETQR' : 'WALLET',
-                payment_method: o.payment_method || 'wallet',
-                payment_status: o.payment_status || (o.status === 'COMPLETED' ? 'PAID' : (o.status === 'CANCELLED' ? 'EXPIRED' : 'PENDING_PAYMENT')),
+                subtotalAmount: Number(o.subtotal_amount ?? amountNum) || 0,
+                discountAmount: Number(o.discount_amount ?? o.voucher_discount ?? 0) || 0,
+                amount: amountNum,
+                totalAmount: amountNum,
+                paymentMethod: specificMethod,
+                paymentMethodGroup: methodGroup,
+                payment_method: specificMethod,
+                paymentStatus: norm.paymentStatus,
+                payment_status: norm.paymentStatus,
+                shippingStatus: norm.shippingStatus,
+                shippingCarrier: o.shipping_carrier || o.carrier || null,
                 expires_at: o.expires_at || null,
                 paid_at: o.paid_at || null,
                 sepay_transaction_id: o.sepay_transaction_id || null,
                 deliveredCodes: delCodes,
-                status: o.status || 'COMPLETED',
+                status: norm.status,
+                rawStatus: norm.rawStatus,
                 createdAt: o.created_at || o.createdAt || new Date().toISOString(),
-                orderType: o.order_type || o.orderType || 'DIGITAL',
-                shippingName: o.shipping_name || o.shippingName || '',
-                shippingPhone: o.shipping_phone || o.shippingPhone || '',
+                orderType: norm.orderType,
+                shippingName: o.shipping_name || o.customer_name || o.shippingName || '',
+                shippingPhone: o.shipping_phone || o.customer_phone || o.shippingPhone || '',
                 shippingAddress: o.shipping_address || o.shippingAddress || '',
-                shippingNote: o.shipping_note || o.shippingNote || '',
-                carrier: o.carrier || '',
-                carrierName: o.carrier_name || o.carrierName || '',
+                shippingNote: o.shipping_note || o.shipping_notes || o.shippingNote || '',
+                carrier: o.carrier || o.shipping_carrier || '',
+                carrierName: o.carrier_name || o.shipping_carrier || o.carrierName || '',
                 trackingCode: o.tracking_code || o.trackingCode || '',
                 estimatedDelivery: o.estimated_delivery || o.estimatedDelivery || '',
                 shippingFee: Number(o.shipping_fee ?? o.shippingFee) || 0,
                 voucherCode: o.voucher_code || o.voucherCode || '',
-                voucherDiscount: Number(o.voucher_discount ?? o.voucherDiscount) || 0,
+                voucherDiscount: Number(o.voucher_discount ?? o.discount_amount ?? o.voucherDiscount) || 0,
                 variantName: o.variant_name || o.variantName || '',
               };
             });
             responsePayload.orders.push(
               ...(sellerRows.map((so: any) => {
-                const rawStatus = String(so.status || 'PENDING_PAYMENT').toUpperCase();
-                const isPhys = String(so.product_type || '').toLowerCase() === 'physical';
-                const isQrOrMomoChannel =
-                  so.payment_channel === 'DIRECT_SEPAY' ||
-                  so.payment_channel === 'DIRECT_MOMO' ||
-                  so.payment_method === 'QR_SEPAY' ||
-                  so.payment_method === 'MOMO_DIRECT' ||
-                  rawStatus === 'PENDING_PAYMENT';
-                const mappedStatus =
-                  rawStatus === 'PENDING_PAYMENT'
-                    ? 'PENDING'
-                    : rawStatus === 'EXPIRED' || rawStatus === 'CANCELLED'
-                      ? 'CANCELLED'
-                      : rawStatus === 'REFUNDED'
-                        ? 'REFUNDED'
-                        : isPhys && rawStatus === 'PAID'
-                          ? (so.tracking_code ? 'SHIPPING' : 'PROCESSING')
-                          : 'COMPLETED';
-                const mappedPaymentStatus =
-                  rawStatus === 'PENDING_PAYMENT'
-                    ? 'PENDING_PAYMENT'
-                    : rawStatus === 'EXPIRED' || rawStatus === 'CANCELLED'
-                      ? 'EXPIRED'
-                      : rawStatus === 'REFUNDED'
-                        ? 'REFUNDED'
-                        : 'PAID';
+                const norm = normalizeSellerOrderStates(so);
+                const specificMethod = resolveSpecificSellerPaymentMethod(so);
+                const methodGroup = resolvePaymentMethodGroup({
+                  paymentMethod: specificMethod,
+                  paymentChannel: so.payment_channel,
+                  orderId: so.id,
+                });
                 const codeArr = so.delivered_code ? [String(so.delivered_code)] : [];
+                const amountNum = Number(so.price_core) || 0;
+                const totalDiscount = (Number(so.discount_core) || 0) + (Number(so.platform_discount_core) || 0);
                 return {
                   id: String(so.id),
                   orderCode: String(so.order_code || so.parent_order_code || so.id),
@@ -1358,19 +1364,29 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                   buyerEmail: String(so.buyer_email || ''),
                   productId: String(so.product_id || ''),
                   productTitle: String(so.product_name || ''),
+                  productType: norm.orderType === 'PHYSICAL' ? 'physical' : 'digital',
                   quantity: 1,
-                  unitPrice: Number(so.price_core) || 0,
-                  amount: Number(so.price_core) || 0,
-                  paymentMethod: isQrOrMomoChannel ? 'VIETQR' : 'WALLET',
-                  payment_method: String(so.payment_method || 'CORE').toLowerCase(),
-                  payment_status: mappedPaymentStatus,
+                  unitPrice: amountNum,
+                  subtotalAmount: amountNum + totalDiscount,
+                  discountAmount: totalDiscount,
+                  amount: amountNum,
+                  totalAmount: amountNum,
+                  paymentMethod: specificMethod,
+                  paymentMethodGroup: methodGroup,
+                  payment_method: specificMethod,
+                  paymentStatus: norm.paymentStatus,
+                  payment_status: norm.paymentStatus,
+                  shippingStatus: norm.shippingStatus,
+                  shippingCarrier: so.shipping_carrier || null,
+                  pendingManualCode: norm.pendingManualDelivery,
                   expires_at: so.expires_at || null,
-                  paid_at: rawStatus === 'PAID' || rawStatus === 'COMPLETED' ? (so.updated_at || so.created_at) : null,
+                  paid_at: norm.paymentStatus === 'PAID' ? (so.updated_at || so.created_at) : null,
                   sepay_transaction_id: so.sepay_transaction_id || null,
                   deliveredCodes: codeArr,
-                  status: mappedStatus,
+                  status: norm.status,
+                  rawStatus: norm.rawStatus,
                   createdAt: so.created_at || new Date().toISOString(),
-                  orderType: isPhys ? 'PHYSICAL' : 'DIGITAL',
+                  orderType: norm.orderType,
                   shippingName: '',
                   shippingPhone: '',
                   shippingAddress: so.shipping_address || '',
@@ -1381,7 +1397,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                   estimatedDelivery: '',
                   shippingFee: 0,
                   voucherCode: [so.platform_voucher_code, so.voucher_code].filter(Boolean).join(', '),
-                  voucherDiscount: (Number(so.discount_core) || 0) + (Number(so.platform_discount_core) || 0),
+                  voucherDiscount: totalDiscount,
                   variantName: '',
                 };
               }))

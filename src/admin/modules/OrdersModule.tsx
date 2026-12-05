@@ -41,6 +41,7 @@ import {
 import { ShippingTrackingModal } from '../../components/shipping/ShippingTrackingModal';
 import { useLanguage } from '../../context/LanguageContext';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { OrdersRequestGuard } from './ordersFetchGuard';
 
 interface OrdersModuleProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -87,6 +88,14 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
   const [serverTotalPages, setServerTotalPages] = useState(1);
   const [serverSearchQuery, setServerSearchQuery] = useState('');
   const [serverPageError, setServerPageError] = useState<string | null>(null);
+  const [serverSummary, setServerSummary] = useState<{
+    total: number;
+    totalRevenue: number;
+    physicalCount: number;
+    shippingCount: number;
+  } | null>(null);
+  const [loadingDetailCodes, setLoadingDetailCodes] = useState(false);
+  const requestGuardRef = React.useRef<OrdersRequestGuard>(new OrdersRequestGuard());
 
   // Carrier API & Tracking States
   const [isCarrierConfigOpen, setIsCarrierConfigOpen] = useState(false);
@@ -109,8 +118,16 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     }
     if (methodFilter !== 'ALL') {
       data = data.filter((o) => {
-        const isQr = o.paymentMethod === 'VIETQR' || (o as any).payment_method === 'vietqr' || o.id?.startsWith('ORD-QR');
-        return methodFilter === 'VIETQR' ? isQr : !isQr;
+        const rawMethod = String((o as any).payment_method || o.paymentMethod || '').toLowerCase();
+        const group = String((o as any).paymentMethodGroup || '').toUpperCase();
+        const isQr =
+          group === 'VIETQR' ||
+          o.paymentMethod === 'VIETQR' ||
+          ['vietqr', 'qr_sepay', 'momo_direct', 'direct_sepay', 'direct_momo', 'bank_transfer'].includes(rawMethod) ||
+          o.id?.startsWith('ORD-QR');
+        if (methodFilter === 'GROUP_VIETQR') return isQr;
+        if (methodFilter === 'GROUP_WALLET') return !isQr;
+        return rawMethod === methodFilter.toLowerCase();
       });
     }
     if (typeFilter !== 'ALL') {
@@ -127,24 +144,48 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
   const fetchServerOrdersPage = React.useCallback(
     async (pageNum: number = serverPage, queryStr: string = serverSearchQuery) => {
+      const guard = requestGuardRef.current;
+      guard.setMode(true);
+      const ticket = guard.beginRequest();
       setIsLoading(true);
       setServerPageError(null);
-      const res = await adminDataService.fetchPaginatedOrdersFromServer({
+
+      const queryParams: Parameters<typeof adminDataService.fetchPaginatedOrdersFromServer>[0] = {
         page: pageNum,
         limit: 25,
         status: statusFilter,
-        paymentMethod: methodFilter,
         orderType: typeFilter,
         q: queryStr,
-      });
+        signal: ticket.signal,
+      };
+      if (methodFilter === 'GROUP_VIETQR') {
+        queryParams.paymentGroup = 'VIETQR';
+      } else if (methodFilter === 'GROUP_WALLET') {
+        queryParams.paymentGroup = 'WALLET';
+      } else if (methodFilter !== 'ALL') {
+        queryParams.paymentMethod = methodFilter;
+      }
+
+      const res = await adminDataService.fetchPaginatedOrdersFromServer(queryParams);
+      // Discard out-of-order, aborted, or post-mode-exit responses & errors
+      if (!guard.isLatestActive(ticket)) {
+        return;
+      }
       if (res.ok) {
         setOrders(res.orders);
         setServerPage(res.page);
         setServerTotal(res.total);
         setServerTotalPages(res.totalPages);
+        setServerSummary({
+          total: res.summary.total,
+          totalRevenue: res.summary.totalRevenue,
+          physicalCount: res.summary.physicalCount,
+          shippingCount: res.summary.shippingCount,
+        });
         setLastOrdersSyncedAt(res.timestamp);
-      } else {
-        // Never wipe cached orders on server query failure
+        setServerPageError(null);
+      } else if (!res.aborted) {
+        // Never wipe cached orders on server query failure; attach error strictly to latest request
         setServerPageError(res.error);
       }
       setHasInitialLoaded(true);
@@ -152,6 +193,20 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     },
     [serverPage, serverSearchQuery, statusFilter, methodFilter, typeFilter]
   );
+
+  const handleOpenViewOrder = React.useCallback(async (item: AdminOrderRecord) => {
+    setViewingOrder(item);
+    const hasCodes = Boolean((item as any).hasDeliveredCodes);
+    const alreadyLoaded = Array.isArray(item.deliveredCodes) && item.deliveredCodes.length > 0;
+    if (hasCodes && !alreadyLoaded) {
+      setLoadingDetailCodes(true);
+      const detail = await adminDataService.fetchOrderDetailFromServer(item.id);
+      setLoadingDetailCodes(false);
+      if (detail.ok) {
+        setViewingOrder((cur) => (cur && cur.id === item.id ? { ...cur, deliveredCodes: detail.deliveredCodes } : cur));
+      }
+    }
+  }, []);
 
   const loadOrders = () => {
     if (serverPageMode) {
@@ -209,6 +264,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
     return () => {
       isMounted = false;
+      requestGuardRef.current.invalidateAll();
       channel?.close();
       window.removeEventListener('pine_admin_data_updated', onDataUpdated);
     };
@@ -216,10 +272,14 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
   // Re-apply local filters or fetch server page when filters/mode change
   useEffect(() => {
+    requestGuardRef.current.setMode(serverPageMode);
     if (!hasInitialLoaded) return;
     if (serverPageMode) {
       void fetchServerOrdersPage(1, serverSearchQuery);
     } else {
+      setServerPageError(null);
+      setServerSummary(null);
+      setIsLoading(false);
       applyOrderFilters();
     }
   }, [applyOrderFilters, hasInitialLoaded, serverPageMode, statusFilter, methodFilter, typeFilter]);
@@ -357,12 +417,18 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     onShowToast('Xuất file thành công', 'Danh sách đơn hàng đã tải về.', 'success');
   };
 
-  // KPIs
-  const totalRevenue = orders
+  // KPIs — In Server Pagination mode, always aggregate over the FULL matching filter set (invariant across page flips)
+  const localTotalRevenue = orders
     .filter((o) => o.status === 'COMPLETED' || o.status === 'DELIVERED')
     .reduce((sum, o) => sum + o.amount, 0);
-  const physicalOrdersCount = orders.filter((o) => o.orderType === 'PHYSICAL' || (o as any).order_type === 'physical' || Boolean(o.shippingAddress)).length;
-  const shippingOrdersCount = orders.filter((o) => o.status === 'SHIPPING').length;
+  const localPhysicalCount = orders.filter(
+    (o) => o.orderType === 'PHYSICAL' || (o as any).order_type === 'physical' || Boolean(o.shippingAddress)
+  ).length;
+  const localShippingCount = orders.filter((o) => o.status === 'SHIPPING').length;
+
+  const totalRevenue = serverPageMode && serverSummary ? serverSummary.totalRevenue : localTotalRevenue;
+  const physicalOrdersCount = serverPageMode && serverSummary ? serverSummary.physicalCount : localPhysicalCount;
+  const shippingOrdersCount = serverPageMode && serverSummary ? serverSummary.shippingCount : localShippingCount;
 
   const columns: Column<AdminOrderRecord>[] = [
     {
@@ -474,7 +540,25 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       sortable: true,
       align: 'right',
       render: (item) => {
-        const isQr = item.paymentMethod === 'VIETQR' || (item as any).payment_method === 'vietqr' || item.id?.startsWith('ORD-QR');
+        const rawMethod = String((item as any).payment_method || item.paymentMethod || '').toLowerCase();
+        const methodGroup = String((item as any).paymentMethodGroup || '').toUpperCase();
+        const isQr =
+          methodGroup === 'VIETQR' ||
+          item.paymentMethod === 'VIETQR' ||
+          ['vietqr', 'qr_sepay', 'momo_direct', 'direct_sepay', 'direct_momo', 'bank_transfer'].includes(rawMethod) ||
+          item.id?.startsWith('ORD-QR');
+        const methodLabel =
+          rawMethod === 'momo_direct'
+            ? 'MoMo Direct'
+            : rawMethod === 'qr_sepay'
+              ? '⚡ QR SePay'
+              : rawMethod === 'vietqr' || isQr
+                ? '⚡ VietQR'
+                : rawMethod === 'core'
+                  ? 'Core'
+                  : isEn
+                    ? 'Member Wallet'
+                    : 'Ví Thành Viên';
         return (
           <div className="text-right space-y-0.5">
             <span className="font-mono text-xs font-bold text-slate-900 dark:text-white block">
@@ -485,7 +569,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
                 : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
             }`}>
-              {isQr ? '⚡ VietQR' : (isEn ? 'Member Wallet' : 'Ví Thành Viên')}
+              {methodLabel}
             </span>
           </div>
         );
@@ -497,20 +581,38 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       width: '19%',
       align: 'right',
       render: (item) => {
-        const pStatus = (item as any).payment_status || (item as any).paymentStatus;
-        const isPendingQr = pStatus === 'PENDING_PAYMENT' || item.status === 'PENDING';
-        const isExpiredQr = pStatus === 'EXPIRED' || item.status === 'CANCELLED';
+        const pStatus = (item as any).paymentStatus || (item as any).payment_status;
+        const isPendingQr = item.status === 'PENDING' || (pStatus === 'PENDING_PAYMENT' && item.status !== 'CANCELLED' && item.status !== 'FAILED');
+        const isExpiredQr = item.status === 'CANCELLED';
+        const isFailed = item.status === 'FAILED';
+        const isUnknown = item.status === 'UNKNOWN';
+        const isManualProcessing = item.status === 'PROCESSING' && Boolean((item as any).pendingManualCode);
         const isPhys = item.orderType === 'PHYSICAL' || (item as any).order_type === 'physical' || Boolean(item.shippingAddress);
 
         return (
           <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
             {isPendingQr ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800 animate-pulse">
-                {isEn ? 'Awaiting QR' : 'Chờ QR'}
+                {isEn ? 'Pending' : 'Chờ TT'}
+              </span>
+            ) : isFailed ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+                {isEn ? 'Failed' : 'Thất bại'}
+              </span>
+            ) : isUnknown ? (
+              <span
+                title={String((item as any).rawStatus || 'UNKNOWN')}
+                className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700"
+              >
+                {isEn ? 'Unknown' : 'Chưa rõ'}
               </span>
             ) : isExpiredQr ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200 dark:border-rose-800">
                 {isEn ? 'Cancelled' : 'Đã hủy'}
+              </span>
+            ) : isManualProcessing ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                {isEn ? 'Manual Delivery' : 'Chờ giao tay'}
               </span>
             ) : item.status === 'SHIPPING' ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-600 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-200 dark:border-blue-800 animate-pulse">
@@ -525,7 +627,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             )}
 
             <button
-              onClick={() => setViewingOrder(item)}
+              onClick={() => void handleOpenViewOrder(item)}
               title={isEn ? 'View order details' : 'Xem chi tiết đơn'}
               className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
             >
@@ -605,12 +707,14 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             type="button"
             onClick={() => {
               const next = !serverPageMode;
+              requestGuardRef.current.setMode(next);
               setServerPageMode(next);
               if (next) {
                 setServerPage(1);
-                void fetchServerOrdersPage(1, serverSearchQuery);
               } else {
                 setServerPageError(null);
+                setServerSummary(null);
+                setIsLoading(false);
                 applyOrderFilters();
               }
             }}
@@ -687,14 +791,30 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
           value={!hasInitialLoaded && isLoading ? '...' : formatVnd(totalRevenue)}
           icon={DollarSign}
           color="emerald"
-          subtext={isEn ? 'Completed & delivered orders' : 'Các đơn hoàn thành & đã giao'}
+          subtext={
+            serverPageMode
+              ? isEn
+                ? `Completed & delivered · All ${serverTotal} matching filter`
+                : `Hoàn thành & đã giao · Toàn bộ ${serverTotal} đơn khớp bộ lọc`
+              : isEn
+                ? 'Completed & delivered orders'
+                : 'Các đơn hoàn thành & đã giao'
+          }
         />
         <StatCard
           title={isEn ? 'Physical Orders' : 'Đơn Hàng Vật Lý'}
           value={!hasInitialLoaded && isLoading ? '...' : physicalOrdersCount}
           icon={Truck}
           color="indigo"
-          subtext={isEn ? 'Nationwide courier delivery' : 'Giao vận toàn quốc'}
+          subtext={
+            serverPageMode
+              ? isEn
+                ? 'Across all matching filter results'
+                : 'Trên toàn bộ kết quả khớp bộ lọc'
+              : isEn
+                ? 'Nationwide courier delivery'
+                : 'Giao vận toàn quốc'
+          }
         />
         <div className="col-span-2 sm:col-span-1">
           <StatCard
@@ -702,7 +822,15 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             value={!hasInitialLoaded && isLoading ? '...' : shippingOrdersCount}
             icon={ShoppingCart}
             color="amber"
-            subtext={isEn ? 'Out for delivery' : 'Đang trên đường giao'}
+            subtext={
+              serverPageMode
+                ? isEn
+                  ? 'Across all matching filter results'
+                  : 'Trên toàn bộ kết quả khớp bộ lọc'
+                : isEn
+                  ? 'Out for delivery'
+                  : 'Đang trên đường giao'
+            }
           />
         </div>
       </div>
@@ -746,12 +874,15 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             selectedValue: statusFilter,
             options: [
               { label: isEn ? 'All Status' : 'Tất cả trạng thái', value: 'ALL' },
-              { label: isEn ? 'Completed / Delivered' : 'Hoàn thành / Đã giao', value: 'COMPLETED' },
+              { label: isEn ? 'Completed (COMPLETED)' : 'Hoàn thành (COMPLETED)', value: 'COMPLETED' },
+              { label: isEn ? 'Delivered (DELIVERED)' : 'Đã giao (DELIVERED)', value: 'DELIVERED' },
               { label: isEn ? 'Shipping (SHIPPING)' : 'Đang giao hàng (SHIPPING)', value: 'SHIPPING' },
-              { label: isEn ? 'Processing (PROCESSING)' : 'Đang xử lý (PROCESSING)', value: 'PROCESSING' },
-              { label: isEn ? 'Pending Payment (PENDING)' : 'Chờ thanh toán QR (PENDING)', value: 'PENDING' },
+              { label: isEn ? 'Processing (PROCESSING)' : 'Đang xử lý / Chờ giao tay (PROCESSING)', value: 'PROCESSING' },
+              { label: isEn ? 'Pending Payment (PENDING)' : 'Chờ thanh toán (PENDING)', value: 'PENDING' },
               { label: isEn ? 'Cancelled / Expired' : 'Hết hạn / Đã hủy (CANCELLED)', value: 'CANCELLED' },
               { label: isEn ? 'Refunded (REFUNDED)' : 'Đã hoàn tiền (REFUNDED)', value: 'REFUNDED' },
+              { label: isEn ? 'Failed (FAILED)' : 'Thất bại (FAILED)', value: 'FAILED' },
+              { label: isEn ? 'Unknown (UNKNOWN)' : 'Chưa xác định (UNKNOWN)', value: 'UNKNOWN' },
             ],
             onChange: setStatusFilter,
           },
@@ -761,8 +892,13 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             selectedValue: methodFilter,
             options: [
               { label: isEn ? 'All Methods' : 'Tất cả phương thức', value: 'ALL' },
-              { label: isEn ? 'Member Wallet' : 'Ví Thành Viên', value: 'WALLET' },
-              { label: 'VietQR', value: 'VIETQR' },
+              { label: isEn ? 'Wallet / Core Group' : 'Nhóm Ví / Core', value: 'GROUP_WALLET' },
+              { label: isEn ? 'QR / Bank Transfer Group' : 'Nhóm VietQR / Chuyển khoản', value: 'GROUP_VIETQR' },
+              { label: 'VietQR (vietqr)', value: 'vietqr' },
+              { label: 'QR SePay (qr_sepay)', value: 'qr_sepay' },
+              { label: 'MoMo Direct (momo_direct)', value: 'momo_direct' },
+              { label: 'Core (core)', value: 'core' },
+              { label: 'Wallet (wallet)', value: 'wallet' },
             ],
             onChange: setMethodFilter,
           },
@@ -931,7 +1067,9 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                   {isEn ? `Delivered Credentials / Serial Keys (${viewingOrder.deliveredCodes?.length || 0})` : `Mã Sản Phẩm Đã Bàn Giao (${viewingOrder.deliveredCodes?.length || 0})`}
                 </h4>
                 <div className="space-y-2">
-                  {viewingOrder.deliveredCodes && viewingOrder.deliveredCodes.length > 0 ? (
+                  {loadingDetailCodes ? (
+                    <p className="text-xs text-slate-400 italic">{isEn ? 'Loading delivered credentials from D1...' : 'Đang tải mã bàn giao từ D1...'}</p>
+                  ) : viewingOrder.deliveredCodes && viewingOrder.deliveredCodes.length > 0 ? (
                     viewingOrder.deliveredCodes.map((code, idx) => (
                       <div
                         key={idx}

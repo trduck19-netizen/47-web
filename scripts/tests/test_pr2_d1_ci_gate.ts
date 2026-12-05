@@ -158,13 +158,13 @@ async function runTests() {
     const r1 = await runMigration0073PurgeUnverifiedSepayAndOrphanCarts(db);
     assert(r1.applied === true, 'A5.2 old DB executes 0073', r1);
     const carts = (sqlite.prepare('SELECT id FROM cart_items').all() as any[]).map((r) => r.id);
-    const media = (sqlite.prepare('SELECT id FROM seller_product_media').all() as any[]).map((r) => r.id);
     const sepayCfgs = (sqlite.prepare('SELECT seller_id FROM seller_sepay_configs').all() as any[]).map((r) => r.seller_id);
     const storeRows = (sqlite.prepare('SELECT id FROM store_products').all() as any[]).map((r) => r.id);
     assert(JSON.stringify(carts) === JSON.stringify(['c_valid']), 'A5.2 removes orphan carts and keeps valid cart', carts);
-    assert(JSON.stringify(media) === JSON.stringify(['m_valid']), 'A5.2 removes orphan media and keeps valid media', media);
     assert(JSON.stringify(sepayCfgs) === JSON.stringify(['sel_ok']), 'A5.2 removes orphan seller_sepay_configs and keeps valid config', sepayCfgs);
     assert(JSON.stringify(storeRows) === JSON.stringify(['sp_ok']), 'A5.2 never deletes real store_products by title keyword', storeRows);
+    const specSqlJoined = buildMigration0073Statements(null).join('\n');
+    assert(!specSqlJoined.includes('DELETE FROM seller_product_media'), 'A5.2 Koda §4: dead DELETE FROM seller_product_media removed from 0073 spec');
 
     // Now simulate valid owner SePay configured AFTER 0073 + re-run 0073 -> MUST skip with 0 writes!
     sqlite.prepare("INSERT OR REPLACE INTO system_settings (key, value) VALUES ('wcg_admin_sepay_v4', ?)").run(
@@ -183,7 +183,7 @@ async function runTests() {
   console.log('--- A5.4: Mid-batch failure atomicity ---');
   {
     invalidateSettingMemoryCache();
-    const { db, sqlite } = createIsolatedD1({ failOnSqlSubstring: 'DELETE FROM seller_product_media' });
+    const { db, sqlite } = createIsolatedD1({ failOnSqlSubstring: 'DELETE FROM seller_sepay_configs' });
     sqlite.exec(`
       INSERT INTO members VALUES ('mem_ok');
       INSERT INTO sellers VALUES ('sel_ok');

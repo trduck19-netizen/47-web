@@ -2,14 +2,14 @@
  * Single Source of Truth for Migration 0073 (`0073_purge_unverified_sepay_and_orphan_carts`)
  *
  * Shared by:
- * - functions/services/d1_service.ts (Edge Worker atomic db.batch execution; typed via migration_0073_spec.d.ts)
+ * - functions/services/d1_service.ts (Edge Worker atomic db.batch execution; typed via migration_0073_spec.d.mts)
  * - scripts/verify-and-apply-d1-migrations.mjs (Canonical CLI/CI migration gate)
  *
  * Note: functions/migrations/0073_purge_unverified_sepay_and_orphan_carts.sql is kept
  * strictly as a frozen historical SQL artifact and is NOT executed by CI/deploy.
  * On production D1 (47webdanganh), media lives in `seller_media_assets(id, seller_id, ...)`
- * rather than `seller_product_media(product_id)`; `tableSet` ensures the legacy
- * `seller_product_media` DELETE runs ONLY on historical schemas containing that table.
+ * rather than `seller_product_media` (which does not exist); the dead `DELETE FROM seller_product_media`
+ * guard was removed per Koda §4 audit, and `seller_media_assets` was live-verified at 0 orphans.
  *
  * Guarantees identical cleanup statements across all entry points and places the
  * `schema_migrations` completion marker strictly as the FINAL statement inside the
@@ -69,12 +69,6 @@ export function buildMigration0073Statements(tableSet = null) {
   ) {
     statements.push(
       `DELETE FROM cart_items WHERE user_id NOT IN (SELECT id FROM members) OR (product_id NOT IN (SELECT id FROM seller_products) AND product_id NOT IN (SELECT id FROM store_products));`
-    );
-  }
-
-  if (hasTable('seller_product_media') && hasTable('seller_products')) {
-    statements.push(
-      `DELETE FROM seller_product_media WHERE product_id IS NOT NULL AND product_id != '' AND product_id NOT IN (SELECT id FROM seller_products);`
     );
   }
 

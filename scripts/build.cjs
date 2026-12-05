@@ -64,7 +64,7 @@ try {
 
 const buildTime = new Date().toISOString();
 console.log(`   🏷️ Injected Build ID: ${commitHash} (${buildTime})`);
-execSync(`npx esbuild functions/_worker.ts --bundle --target=es2022 --format=esm --define:__BUILD_ID__="'${commitHash}'" --define:__BUILD_TIME__="'${buildTime}'" --outfile=dist/_worker.js`, { stdio: 'inherit' });
+execSync(`npx esbuild functions/_worker.ts --bundle --minify-whitespace --minify-syntax --target=es2022 --format=esm --define:__BUILD_ID__="'${commitHash}'" --define:__BUILD_TIME__="'${buildTime}'" --outfile=dist/_worker.js`, { stdio: 'inherit' });
 
 console.log('📄 3. Ensuring _routes.json in dist/ ...');
 const routesSrc = path.join(__dirname, '..', 'public', '_routes.json');

@@ -838,14 +838,26 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             </span>
           </div>
         ) : (
-          <span className="text-slate-500 dark:text-slate-400">
-            {isEn ? 'Inventory vault synced: ' : 'Đồng bộ kho mã (UTC+7): '}
-            <strong className="font-mono">
-              {lastInventoryLoadedAt
-                ? new Date(lastInventoryLoadedAt).toLocaleTimeString(isEn ? 'en-US' : 'vi-VN')
-                : '—'}
-            </strong>
-          </span>
+          <div className="flex flex-wrap items-center gap-2 text-slate-500 dark:text-slate-400">
+            <span
+              className="inline-flex items-center rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-300"
+              title={
+                isEn
+                  ? 'Inventory metrics are read from the latest /api/sync snapshot; click Sync Inventory to refresh from D1.'
+                  : 'Số liệu kho mã được hiển thị từ bản chụp (snapshot) /api/sync gần nhất; bấm Đồng bộ kho mã để cập nhật mới từ D1.'
+              }
+            >
+              {isEn ? 'Snapshot (/api/sync)' : 'Bản chụp (Snapshot · /api/sync)'}
+            </span>
+            <span>
+              {isEn ? 'Last synced: ' : 'Đồng bộ kho mã (UTC+7): '}
+              <strong className="font-mono">
+                {lastInventoryLoadedAt
+                  ? new Date(lastInventoryLoadedAt).toLocaleTimeString(isEn ? 'en-US' : 'vi-VN')
+                  : '—'}
+              </strong>
+            </span>
+          </div>
         )}
         <button
           type="button"

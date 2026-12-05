@@ -473,9 +473,10 @@ export const ALL_API_SCOPES: ScopeOption[] = [
   },
   {
     id: 'ORDERS_FULL',
-    name: 'Quản Lý Đơn Hàng Code (Orders & Refunds API)',
+    name: 'Quản Lý Đơn Hàng Hợp Nhất & Hoàn Tiền (Unified Orders & Refunds API)',
     category: 'Thương Mại & Kho',
-    description: 'Tra cứu danh sách đơn hàng mua code (/api/admin/orders), xem chi tiết mã kho đã phát và thực hiện hoàn tiền đơn hàng (/api/admin/orders/:id/refund).',
+    description:
+      'Tra cứu phân trang SQL toàn bộ đơn hàng nền tảng & gian hàng (/api/admin/orders?source=ALL|PLATFORM|MARKETPLACE&status=...&paymentMethod=...&paymentGroup=VIETQR|WALLET&orderType=PHYSICAL|DIGITAL&page=1&limit=25), xem chi tiết kèm mã kho (/api/admin/orders/:id) và hoàn tiền (/api/admin/orders/:id/refund).',
     color: 'amber',
     badgeBg: 'bg-amber-500/10',
     badgeText: 'text-amber-400',
@@ -882,6 +883,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
 
   // Active sub-tab
   const [activeTab, setActiveTab] = useState<'keys' | 'permissions' | 'docs'>('keys');
+  const [scopeCatalogQuery, setScopeCatalogQuery] = useState<string>('');
   const [docCategory, setDocCategory] = useState<'universal' | 'remote' | 'store' | 'telegram' | 'news' | 'icons' | 'missions' | 'giveaways' | 'events' | 'games' | 'sync' | 'history'>('universal');
 
   const showToast = (msg: string, type: 'success' | 'error' | 'info' = 'success') => {
@@ -2314,20 +2316,43 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
       {/* Permissions Breakdown Tab */}
       {activeTab === 'permissions' && (
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl border border-purple-500/30 bg-purple-500/5 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
+          <div className="p-4 rounded-2xl border border-purple-500/30 bg-purple-500/5 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
               <Sparkles className="w-6 h-6 text-purple-400 shrink-0" />
-              <div>
-                <h3 className="text-sm font-bold text-foreground">{t('apiKeys.permissionsBannerTitle')}</h3>
-                <p className="text-xs text-muted-foreground">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-bold text-foreground">{t('apiKeys.permissionsBannerTitle')}</h3>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                    {t('apiKeys.scopeCountBadge', { count: ALL_API_SCOPES.length })}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-0.5">
                   {t('apiKeys.permissionsBannerDesc')}
                 </p>
               </div>
             </div>
+            <div className="w-full sm:w-64 shrink-0">
+              <input
+                type="text"
+                value={scopeCatalogQuery}
+                onChange={(e) => setScopeCatalogQuery(e.target.value)}
+                placeholder={t('apiKeys.scopeSearchPlaceholder')}
+                className="w-full px-3 py-1.5 rounded-xl bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-purple-500"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {ALL_API_SCOPES.map((scopeItem) => {
+            {ALL_API_SCOPES.filter((scopeItem) => {
+              const q = scopeCatalogQuery.trim().toLowerCase();
+              if (!q) return true;
+              return (
+                scopeItem.id.toLowerCase().includes(q) ||
+                scopeItem.name.toLowerCase().includes(q) ||
+                scopeItem.category.toLowerCase().includes(q) ||
+                scopeItem.description.toLowerCase().includes(q)
+              );
+            }).map((scopeItem) => {
               const Icon = scopeItem.icon;
               return (
                 <div
@@ -2874,11 +2899,15 @@ curl -X GET "https://universal-mall-shop.pages.dev/api/admin/wallets/usr_1793366
                   Mẫu 14: Quản Lý Đơn Hàng Code & Hoàn Tiền (Scope: ORDERS_FULL / STORE_FULL)
                 </h4>
                 <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`# 1. Danh sách đơn hàng mua code (lọc trạng thái COMPLETED/REFUNDED, phân trang)
-curl -X GET "https://universal-mall-shop.pages.dev/api/admin/orders?page=1&limit=20&status=COMPLETED" \\
+{`# 1. Danh sách đơn hàng hợp nhất nền tảng + gian hàng (lọc trạng thái, phương thức cụ thể hoặc nhóm, phân trang D1 SQL + KPI)
+curl -X GET "https://universal-mall-shop.pages.dev/api/admin/orders?page=1&limit=25&source=ALL&status=DELIVERED&paymentMethod=momo_direct" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
-# 2. Chi tiết 1 đơn hàng (kèm mã code kho đã phát cho khách)
+# Hoặc lọc theo nhóm thanh toán (paymentGroup=VIETQR|WALLET) và loại sản phẩm (orderType=PHYSICAL|DIGITAL)
+curl -X GET "https://universal-mall-shop.pages.dev/api/admin/orders?page=1&limit=25&paymentGroup=VIETQR&orderType=DIGITAL" \\
+  -H "Authorization: Bearer YOUR_API_KEY_HERE"
+
+# 2. Chi tiết 1 đơn hàng (hỗ trợ cả đơn sàn orders và đơn gian hàng seller_orders, kèm mã kho đã phát)
 curl -X GET "https://universal-mall-shop.pages.dev/api/admin/orders/ORD-1793366379892" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE"
 
