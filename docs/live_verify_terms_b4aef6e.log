@@ -1,0 +1,53 @@
+{
+  "verifiedAtUtc": "2026-12-05T06:18:37.837Z",
+  "expectedBuild": "b4aef6e",
+  "checks": {
+    "viTermsSsr": {
+      "http": 200,
+      "ms": 284,
+      "build": "b4aef6e",
+      "htmlLangVi": true,
+      "hasTitleVi": true,
+      "hasCanonicalVi": true,
+      "hasHreflangEn": true,
+      "hasFaqJsonLd": true,
+      "hasBreadcrumbJsonLd": true
+    },
+    "enTermsSsr": {
+      "http": 200,
+      "ms": 113,
+      "build": "b4aef6e",
+      "htmlLangEn": true,
+      "hasTitleEn": true,
+      "hasCanonicalEn": true,
+      "hasHreflangVi": true,
+      "hasFaqJsonLd": true
+    },
+    "termsAliases": {
+      "viHttp": 200,
+      "enHttp": 200
+    },
+    "termsConfigApi": {
+      "http": 200,
+      "cacheControl": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
+      "version": "v2.0",
+      "effectiveDate": "2026-12-05",
+      "success": true
+    },
+    "termsAcceptanceUnauth": {
+      "http": 401
+    },
+    "sitemapEntries": {
+      "http": 200,
+      "hasViTerms": true,
+      "hasEnTerms": true,
+      "hasViPrivacy": true,
+      "hasEnPrivacy": true
+    },
+    "peerPilotStillOff": {
+      "http": 200,
+      "enabled": false,
+      "allow_create": false
+    }
+  }
+}

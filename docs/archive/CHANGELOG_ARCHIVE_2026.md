@@ -1,4 +1,24 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 524)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 525)
+
+### 525. Sửa Endpoint Đặt Lại Mật Khẩu Admin (`405`), Xóa Nút Nạp Ví Giả & Vá Thanh Toán Ví Core Gian Hàng (`ProductCheckoutModal`), Hợp Nhất `seller_orders` Vào "Đơn Hàng Code" (`sync.ts`/`OrdersModule`), & Chẩn Đoán Upstream `HTTP 403` MoMo Sandbox (02/12/2026)
+- **Bối cảnh & Yêu cầu**:
+  - Sau kiểm thử thực tế bản `c11a968`, phát hiện 4 vấn đề cần xử lý trước khi nghiệm thu E2E: (1) `POST /api/admin/members/:id/reset-password` trả `405 Method not allowed`; (2) nút `sandboxTopupBtn` (`"🧪 [Thử Nghiệm Sandbox] Nạp Nhanh 1.000.000₫ Vào Ví Test"`) chỉ cộng tiền ảo trên `localStorage` trong khi D1 vẫn là `0 Core`, và bấm Mua Ngay trên sản phẩm gian hàng (`sprod_*`) gọi nhầm `/api/orders/create` gây lỗi sai `"Sản phẩm không tồn tại hoặc đã ngừng kinh doanh."`; (3) tab Admin "Đơn Hàng Code" (`OrdersModule.tsx`) hiển thị `0` đơn dù DB đã có đơn `CGM-P-*` chờ thanh toán; (4) `gateway-init` MoMo `test-payment.momo.vn` từ Cloudflare Edge trả về HTML `HTTP 403` nhưng chưa ghi nhận chi tiết upstream server/body.
+- **Nguyên nhân gốc rễ (Root Cause)**:
+  - `functions/_worker.ts` thiếu `import` và nhánh định tuyến `pathname.endsWith('/reset-password')` bên trong khối `/api/admin/members/`, khiến request `POST` rơi xuống nhánh `/api/admin/members/:id` (`405`).
+  - `ProductCheckoutModal.tsx` chứa nút nạp ví test chỉ sửa `localStorage` (`saveCurrentUser`), còn hàm `handlePayWithWallet()` không phân nhánh `isSellerProduct` nên đẩy thẳng ID `sprod_*` vào `dataService.createOrder()` (`/api/orders/create` chỉ tra bảng `products` cũ).
+  - Bảng `orders` cũ trong D1 không chứa đơn gian hàng (`0` dòng), toàn bộ đơn gian hàng/đa shop (`CGM-P-*`) lưu ở `seller_orders` & `seller_parent_orders`, nhưng `functions/api/sync.ts` chỉ truy vấn `FROM orders`.
+  - Các lời gọi `fetch` tới MoMo API v2 (`seller_momo_service.ts`, `test-connection.ts`) thiếu header `Accept: application/json` / `User-Agent` và nuốt phản hồi non-JSON HTML `403` qua `res.json().catch(() => ({}))`.
+- **Giải pháp áp dụng (Solution)**:
+  1. *Định tuyến Reset Password Admin (`functions/_worker.ts`)*: Import `adminMembersResetPasswordApi` và bổ sung nhánh `pathname.endsWith('/reset-password')` (`OPTIONS`/`POST`).
+  2. *Bỏ nút nạp ảo & vá luồng Ví Core gian hàng (`ProductCheckoutModal.tsx`, `vi.json`, `en.json`)*: Xóa hoàn toàn nút `sandboxTopupBtn` và 3 khóa từ điển liên quan song ngữ VI/EN; bổ sung `executeSellerWalletCheckout()` trong `handlePayWithWallet()` định tuyến `isSellerProduct` qua `POST /api/seller-orders/multi` -> `POST /api/seller-orders/multi/:id/pay-core` kèm `refreshCurrentUserBalance()` khi máy chủ từ chối.
+  3. *Hiển thị đơn gian hàng trong "Đơn Hàng Code" (`functions/api/sync.ts`, `src/admin/modules/OrdersModule.tsx`, `src/admin/types/adminTypes.ts`)*: Hợp nhất truy vấn `seller_orders LEFT JOIN seller_parent_orders` vào `responsePayload.orders` của `/api/sync` kể cả khi bảng `orders` cũ rỗng (`(d1OrdRes?.results?.length ?? 0) > 0 || (d1SellerOrdRes?.results?.length ?? 0) > 0`; map đủ `PENDING_PAYMENT` -> `PENDING`, `PAID`/`COMPLETED`, `EXPIRED`/`CANCELLED`, `REFUNDED`, `parentOrderCode`), bổ sung tìm kiếm `parentOrderCode` và ẩn nút hoàn tiền localStorage cho đơn `sord_*`.
+  4. *Chuẩn hóa Header & Chẩn đoán MoMo Upstream (`seller_momo_service.ts`, `test-connection.ts`, `gateway-init.ts`)*: Thêm helper `buildMomoHttpHeaders()` (`Accept: application/json`, `User-Agent`) + `parseMomoApiResponse()` trích xuất `upstreamDiagnostics` (`httpStatus`, `server`, `cfRay`, `bodySnippet`) và trả qua `gateway_diagnostics` / `upstream_diagnostics`.
+- **Kiểm chứng cục bộ (Verification)**:
+  - `npm run test:momo-p1` (`docs/test_momo_phase1_02_12.log`): **`55/55 checks passed`**.
+  - `npm test` (`docs/test_all_02_12.log`): **Exit `0`** (toàn bộ 17 suite).
+  - `npm run check:i18n` (`docs/check_i18n_02_12.log`): **`48/48` file PASS, `0` chuỗi cứng**; `npm run check:rule10` (`docs/check_rule10_02_12.log`): **`TOTAL_VIOLATIONS=0`**.
+  - `npx tsc --noEmit` (`docs/tsc_check_02_12.log`): **`TOTAL_TS_ERRORS=1640`** baseline (`0` lỗi mới).
+  - `npm run build` & `npm run check:lean` (`docs/lean_guard_02_12.log`): **`9 PASS, 0 WARNINGS, 0 FAILURES`** (`dist/_worker.js 7.62 MB`, `dist/ 70.35 MB`).
 
 ### 524. Vá 3 Nhánh Rò Rỉ Tuyến `/seller` & Chốt `no-store` Auth (`/api/auth/me`), Hỗ Trợ `MOMO_DIRECT` + Gợi Ý `< 1.000đ` Ở Checkout "Mua Ngay" (`ProductCheckoutModal` & `PublicStoreView`) & Dọn Tàn Dư `codegame.shop` Trong `_headers`/`sync-bridge.html` (02/12/2026)
 - **Bối cảnh & Yêu cầu**:
