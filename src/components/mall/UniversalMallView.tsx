@@ -43,6 +43,7 @@ import { LanguageSelector } from '../LanguageSelector';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
 import { groupStoreProductsByGame } from '../../utils/productPackageUtils';
+import { presentStorefrontProductCard } from '../../utils/productCardPresenter';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage, safeGameIconUrl, sanitizeImageUrl } from '../../utils/safeImageUrl';
 import { getStorefrontBannerPreset, isHolidayPresetId } from '../seller/storefrontThemes';
 import { HolidayEmblemSvg } from '../seller/StorefrontHolidayFx';
@@ -1579,13 +1580,13 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   {heroSlide === 2 && (
                     <>
                       <div className="inline-flex items-center gap-1.5 bg-white/20 px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-2">
-                        {t.mall?.hero?.slide2Badge || (language === 'en' ? '🛡️ 168-HOUR TRANSACTION ESCROW' : '🛡️ BẢO CHỨNG GIAO DỊCH 168H')}
+                        {t.mall?.hero?.slide2Badge || (language === 'en' ? '🛡️ 48H–168H ESCROW PROTECTION' : '🛡️ BẢO CHỨNG GIAO DỊCH 48H–168H')}
                       </div>
                       <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight">
                         {t.mall?.hero?.slide2Title || (language === 'en' ? '100% SAFE & VERIFIED TRANSACTIONS' : 'MUA BÁN TIỆN ÍCH AN TOÀN 100%')}
                       </h2>
                       <p className="text-xs sm:text-sm text-white/90 mt-1 max-w-md">
-                        {t.mall?.hero?.slide2Desc || (language === 'en' ? 'Smart escrow protection • 2x refund if code invalid • 24/7 dedicated support team' : 'Cơ chế sàn ký quỹ thông minh • Đền bù x2 nếu mã lỗi • Đội ngũ CSKH hỗ trợ kỹ thuật 24/7')}
+                        {t.mall?.hero?.slide2Desc || (language === 'en' ? 'Core Wallet escrow: 48h for digital goods & 168h for physical parcels • 24/7 support' : 'Bảo chứng Ví Core: 48h cho hàng số & 168h cho hàng vật lý • Hỗ trợ kỹ thuật 24/7')}
                       </p>
                     </>
                   )}
@@ -1937,6 +1938,14 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       ? (prod as any).seller_banner_preset
                       : null;
                     const flashHolidayPreset = flashHolidayId ? getStorefrontBannerPreset(flashHolidayId) : null;
+                    const flashPresented = presentStorefrontProductCard(prod as any, {
+                      language,
+                      currencyMode: shopBrand.currencyMode,
+                      coreUnitName: shopBrand.coreUnitName,
+                      formatCurrency,
+                      buttonBehavior: 'buy_now',
+                      isFlashSaleLive: true,
+                    });
                     return (
                     <div 
                       key={prod.id}
@@ -1976,8 +1985,12 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                               <span>{flashHolidayPreset.tagText}</span>
                             </span>
                           ) : (
-                            <span className="absolute top-0 left-0 bg-[#ee4d2d] text-white font-extrabold text-[9px] px-1.5 py-0.5 rounded-br">
-                              MALL
+                            <span
+                              className={`absolute top-0 left-0 text-white font-extrabold text-[9px] px-1.5 py-0.5 rounded-br ${
+                                flashPresented.trustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
+                              }`}
+                            >
+                              {flashPresented.trustBadge.label}
                             </span>
                           )}
                           {flashDiscount > 0 && (
@@ -2296,6 +2309,17 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       ? (prod as any).seller_banner_preset
                       : null;
                     const shelfHolidayPreset = shelfHolidayId ? getStorefrontBannerPreset(shelfHolidayId) : null;
+                    const shelfPresented = presentStorefrontProductCard(prod as any, {
+                      language,
+                      currencyMode: shopBrand.currencyMode,
+                      coreUnitName: shopBrand.coreUnitName,
+                      formatCurrency,
+                      effectivePrice: hasFirstOffer ? firstPrice : prod.current_price,
+                      effectiveOriginalPrice: displayOriginalPrice,
+                      effectiveStock: isOutOfStock ? 0 : Math.max(1, Number(prod.stock_quantity ?? 1)),
+                      hasMultiplePackages: Boolean(prod.variants && prod.variants.length > 1),
+                      buttonBehavior: 'add_to_cart',
+                    });
 
                     return (
                       <div
@@ -2334,7 +2358,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                                 />
                               );
                             })()}
-                            {/* Top-left Holiday Badge or Preferred Shopee Ribbon */}
+                            {/* Top-left Holiday Badge or Unified Trust Ribbon */}
                             {shelfHolidayPreset ? (
                               <span
                                 className={`absolute top-2 left-0 text-[9px] font-extrabold px-1.5 py-0.5 rounded-r shadow-xs inline-flex items-center gap-1 ${shelfHolidayPreset.shelfBadgeClass}`}
@@ -2343,12 +2367,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                                 <span>{shelfHolidayPreset.tagText}</span>
                               </span>
                             ) : (
-                              <span className={`absolute top-2 left-0 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-r shadow-xs ${isPhysicalProd ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'}`}>
-                                {isPhysicalProd
-                                  ? t('shopeePhysical.mallBadge')
-                                  : (prod.badge && prod.badge !== 'Hàng Số' && prod.badge !== 'Hàng Vật Lý'
-                                      ? prod.badge
-                                      : t('shopeePhysical.favoriteBadge'))}
+                              <span className={`absolute top-2 left-0 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-r shadow-xs ${shelfPresented.trustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'}`}>
+                                {shelfPresented.trustBadge.label}
                               </span>
                             )}
                             {/* Top-right Shopee Yellow Discount Flag */}
@@ -2384,7 +2404,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                                 </>
                               ) : (
                                 <span className="text-[9px] border border-emerald-600 text-emerald-700 dark:text-emerald-400 px-1 rounded-xs font-semibold">
-                                  {t('shopeePhysical.instant0s')}
+                                  {shelfPresented.fulfillmentBadge}
                                 </span>
                               )}
                             </div>
@@ -2407,8 +2427,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                             <button
                               type="button"
                               disabled={isOutOfStock}
-                              title={isOutOfStock ? t('shopeePhysical.outOfStock') : (prod.variants && prod.variants.length > 1 ? t('shopeePhysical.selectVariant') : t('shopeePhysical.addToCart'))}
-                              aria-label={isOutOfStock ? t('shopeePhysical.outOfStock') : t('shopeePhysical.addToCart')}
+                              title={shelfPresented.actionLabel}
+                              aria-label={shelfPresented.actionLabel}
                               onClick={isOutOfStock ? undefined : (e) => {
                                 e.stopPropagation();
                                 if (prod.variants && prod.variants.length > 1 && onSelectProduct) {
@@ -2842,7 +2862,12 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 className="w-full min-w-0 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm bg-white text-slate-900 placeholder:text-slate-400 font-medium focus:outline-none"
               />
               {searchKeyword && (
-                <button type="button" onClick={() => { setSearchKeyword(''); setIsSearchDropdownOpen(false); }} className="px-2 text-slate-400 hover:text-slate-600 text-xs cursor-pointer shrink-0">
+                <button
+                  type="button"
+                  onClick={() => { setSearchKeyword(''); setIsSearchDropdownOpen(false); }}
+                  aria-label={language === 'en' ? 'Clear search' : 'Xóa từ khóa tìm kiếm'}
+                  className="min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] px-2 text-slate-500 hover:text-slate-700 text-xs cursor-pointer shrink-0 flex items-center justify-center rounded"
+                >
                   ✕
                 </button>
               )}
@@ -2850,9 +2875,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 type="button"
                 aria-label={t('glossary.search')}
                 onClick={() => { setIsSearchDropdownOpen(false); handleHeroSearchSubmit(); }}
-                className={`${currentAccent.buttonBg} hover:opacity-90 text-white px-4 sm:px-6 py-1.5 sm:py-2 rounded transition flex items-center justify-center shrink-0 cursor-pointer`}
+                className={`${currentAccent.buttonBg} hover:opacity-90 text-white min-w-[44px] min-h-[44px] sm:min-h-[38px] px-3.5 sm:px-6 py-2 rounded transition flex items-center justify-center shrink-0 cursor-pointer`}
               >
-                <Search className="w-4 h-4" />
+                <Search className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -3015,19 +3040,19 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             </div>
           </div>
 
-          {/* Wishlist + Giỏ Hàng Shopee (Row 1 Right on Mobile, Right on Desktop — strictly within viewport) */}
+          {/* Wishlist + Giỏ Hàng Shopee (Row 1 Right on Mobile, Right on Desktop — >= 44×44 touch targets) */}
           <div className="order-2 sm:order-3 flex items-center gap-1 sm:gap-2 shrink-0">
             {onOpenWishlist && (
               <button
                 type="button"
                 onClick={onOpenWishlist}
-                className="relative cursor-pointer group shrink-0 p-1.5 sm:p-2"
+                className="relative cursor-pointer group shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-white/10 transition"
                 title={language === 'en' ? 'Saved Wishlist' : 'Danh sách yêu thích'}
                 aria-label={language === 'en' ? 'Saved Wishlist' : 'Danh sách yêu thích'}
               >
-                <Heart className={`w-6 h-6 sm:w-7 sm:h-7 text-white group-hover:scale-105 transition ${wishlistCount > 0 ? 'fill-rose-300' : ''}`} />
+                <Heart className={`w-6 h-6 sm:w-7 sm:h-7 text-white group-hover:scale-105 transition ${wishlistCount > 0 ? 'fill-rose-300' : ''}`} aria-hidden="true" />
                 {wishlistCount > 0 && (
-                  <span className="absolute top-0 right-0 bg-rose-600 text-white font-bold text-[10px] px-1.5 py-0.2 rounded-full border border-white shadow">
+                  <span className="absolute top-1 right-1 bg-rose-600 text-white font-bold text-[10px] px-1.5 py-0.2 rounded-full border border-white shadow">
                     {wishlistCount > 99 ? '99+' : wishlistCount}
                   </span>
                 )}
@@ -3037,12 +3062,12 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             <button
               type="button"
               onClick={onOpenCart}
-              className="relative cursor-pointer group shrink-0 p-1.5 sm:p-2"
+              className="relative cursor-pointer group shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-white/10 transition"
               title={t('nav.cart')}
               aria-label={t('nav.cart')}
             >
-              <ShoppingCart className="w-6 h-6 sm:w-7 sm:h-7 text-white group-hover:scale-105 transition" />
-              <span className={`absolute top-0 right-0 bg-white ${currentAccent.textColor} font-bold text-[10px] px-1.5 py-0.2 rounded-full border border-[#ee4d2d]/30 shadow`}>
+              <ShoppingCart className="w-6 h-6 sm:w-7 sm:h-7 text-white group-hover:scale-105 transition" aria-hidden="true" />
+              <span className={`absolute top-1 right-1 bg-white ${currentAccent.textColor} font-bold text-[10px] px-1.5 py-0.2 rounded-full border border-[#ee4d2d]/30 shadow`}>
                 {cartCount}
               </span>
             </button>

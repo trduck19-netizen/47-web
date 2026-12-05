@@ -1,7 +1,7 @@
 import React from 'react';
 import { ShieldCheck, X, CheckCircle, Clock, AlertTriangle, RefreshCw } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { useModalEscape } from '../../hooks/useModalEscape';
+import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 
 interface MallGuaranteeModalProps {
   isOpen: boolean;
@@ -11,32 +11,26 @@ interface MallGuaranteeModalProps {
 export const MallGuaranteeModal: React.FC<MallGuaranteeModalProps> = ({ isOpen, onClose }) => {
   const { t } = useLanguage();
 
-  useModalEscape(isOpen, onClose);
-
   if (!isOpen) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="mall-guarantee-title"
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-start sm:items-start justify-center p-4 pt-20 sm:pt-[180px] bg-black/60 backdrop-blur-sm overscroll-contain animate-in fade-in duration-200"
+    <AccessibleModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy="mall-guarantee-title"
+      containerClassName="items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
+      panelClassName="w-full max-w-lg max-h-[90dvh] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden overscroll-contain"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-lg max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-192px)] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden overscroll-contain"
-      >
         {/* Header */}
         <div className="bg-gradient-to-r from-[#ee4d2d] via-[#f53d2d] to-[#ff7337] text-white p-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-6 h-6 text-white" />
+              <ShieldCheck className="w-6 h-6 text-white" aria-hidden="true" />
             </div>
             <div>
-              <h3 id="mall-guarantee-title" className="font-bold text-lg leading-tight">
+              <h1 id="mall-guarantee-title" className="font-bold text-lg leading-tight">
                 {t('mall.guaranteeModal.title')}
-              </h3>
+              </h1>
               <p className="text-xs text-white/90">
                 {t('mall.guaranteeModal.subtitle')}
               </p>
@@ -45,18 +39,18 @@ export const MallGuaranteeModal: React.FC<MallGuaranteeModalProps> = ({ isOpen, 
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-black/20 hover:bg-black/30 text-white flex items-center justify-center transition cursor-pointer shrink-0"
+            className="min-w-[40px] min-h-[40px] touch-target-44 rounded-full bg-black/20 hover:bg-black/30 text-white flex items-center justify-center transition cursor-pointer shrink-0"
             title={t('common.close')}
             aria-label={t('common.close')}
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Content */}
         <div className="p-5 space-y-4 flex-1 min-h-0 overflow-y-auto overscroll-contain text-sm text-slate-700 dark:text-slate-300">
           <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex items-start gap-3">
-            <Clock className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <Clock className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <div className="font-bold text-amber-900 dark:text-amber-300">
                 {t('mall.guaranteeModal.escrowTitle')}
@@ -68,12 +62,12 @@ export const MallGuaranteeModal: React.FC<MallGuaranteeModalProps> = ({ isOpen, 
           </div>
 
           <div className="space-y-3">
-            <h4 className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-xs">
+            <h2 className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-xs">
               {t('mall.guaranteeModal.benefitsHeading')}
-            </h4>
+            </h2>
 
             <div className="flex items-start gap-2.5">
-              <CheckCircle className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+              <CheckCircle className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" aria-hidden="true" />
               <div>
                 <span className="font-semibold text-slate-900 dark:text-white">
                   {t('mall.guaranteeModal.benefit1Title')}
@@ -85,7 +79,7 @@ export const MallGuaranteeModal: React.FC<MallGuaranteeModalProps> = ({ isOpen, 
             </div>
 
             <div className="flex items-start gap-2.5">
-              <RefreshCw className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
+              <RefreshCw className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" aria-hidden="true" />
               <div>
                 <span className="font-semibold text-slate-900 dark:text-white">
                   {t('mall.guaranteeModal.benefit2Title')}
@@ -97,7 +91,7 @@ export const MallGuaranteeModal: React.FC<MallGuaranteeModalProps> = ({ isOpen, 
             </div>
 
             <div className="flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
+              <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" aria-hidden="true" />
               <div>
                 <span className="font-semibold text-slate-900 dark:text-white">
                   {t('mall.guaranteeModal.benefit3Title')}
@@ -119,12 +113,11 @@ export const MallGuaranteeModal: React.FC<MallGuaranteeModalProps> = ({ isOpen, 
           <button
             type="button"
             onClick={onClose}
-            className="bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold px-6 py-2 rounded-xl text-xs shadow transition active:scale-95 cursor-pointer"
+            className="min-h-[40px] bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold px-6 py-2 rounded-xl text-xs shadow transition active:scale-95 cursor-pointer"
           >
             {t('mall.guaranteeModal.confirmBtn')}
           </button>
         </div>
-      </div>
-    </div>
+    </AccessibleModalShell>
   );
 };

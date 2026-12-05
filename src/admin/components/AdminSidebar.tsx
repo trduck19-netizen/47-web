@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   LayoutDashboard,
   Gamepad2,
@@ -125,6 +125,16 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const { brand } = useBrand();
   const isEn = language === 'en';
   const [navSearch, setNavSearch] = useState('');
+  const activeNavBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const el = activeNavBtnRef.current;
+    if (el && typeof el.scrollIntoView === 'function') {
+      try {
+        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      } catch {}
+    }
+  }, [currentTab]);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<number, boolean>>(() => {
     try {
       const raw = localStorage.getItem('pine_admin_sidebar_groups_v1');
@@ -570,6 +580,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 return (
                   <React.Fragment key={item.id}>
                     <button
+                      type="button"
+                      ref={isActive ? activeNavBtnRef : undefined}
+                      aria-current={isActive ? 'page' : undefined}
                       onClick={() => {
                         onSelectTab(item.id);
                         if (item.id === 'news' && currentTab !== 'news') {
@@ -578,16 +591,16 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                         }
                       }}
                       title={collapsed ? item.label : undefined}
-                      className={`group relative flex w-full items-center rounded-xl px-3 py-2.5 text-xs font-semibold transition-all duration-150 ${
+                      className={`group relative flex w-full items-center rounded-xl px-3 py-2.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
                         isActive
-                          ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
+                          ? 'bg-violet-600 text-white shadow-md shadow-violet-600/25'
                           : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
                       } ${collapsed ? 'justify-center' : 'justify-between'}`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Icon
                           className={`h-4 w-4 flex-shrink-0 transition-transform group-hover:scale-110 ${
-                            isActive ? 'text-white' : 'text-slate-400 group-hover:text-indigo-500'
+                            isActive ? 'text-white' : 'text-slate-400 group-hover:text-violet-500'
                           }`}
                         />
                         {!collapsed && <span className="break-words leading-snug text-left">{item.label}</span>}

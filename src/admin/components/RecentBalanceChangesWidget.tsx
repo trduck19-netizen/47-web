@@ -300,108 +300,146 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
             </p>
           </div>
         ) : (
-          displayList.map((tx) => {
+          displayList.map((tx, idx) => {
             const visual = getTransactionVisual(tx);
             const VisualIcon = visual.icon;
             const amt = Number(tx.amount) || 0;
             const isCopied = copiedId === (tx.referenceId || tx.id);
+            const parsedDate = tx.createdAt ? new Date(tx.createdAt) : null;
+            const validDate = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : null;
+            const dateGroupKey = validDate
+              ? validDate.toLocaleDateString(isEn ? 'en-US' : 'vi-VN', {
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric',
+                })
+              : '';
+            const prevTx = idx > 0 ? displayList[idx - 1] : null;
+            const prevParsed = prevTx?.createdAt ? new Date(prevTx.createdAt) : null;
+            const prevDateGroupKey =
+              prevParsed && !Number.isNaN(prevParsed.getTime())
+                ? prevParsed.toLocaleDateString(isEn ? 'en-US' : 'vi-VN', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                  })
+                : '';
+            const showDateHeading = Boolean(dateGroupKey && dateGroupKey !== prevDateGroupKey);
+            const timeOnlyLabel = validDate
+              ? validDate.toLocaleTimeString(isEn ? 'en-US' : 'vi-VN', {
+                  hour12: false,
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                })
+              : formatFullDateTime(tx.createdAt, language);
 
             return (
-              <div
-                key={tx.id || tx.referenceId}
-                className="group flex flex-col gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 transition-all hover:border-slate-300 hover:bg-slate-50 hover:shadow-sm dark:border-slate-800/80 dark:bg-slate-800/40 dark:hover:border-slate-700 dark:hover:bg-slate-800/80 sm:flex-row sm:items-center sm:justify-between"
-              >
-                {/* Left Side: Avatar, Details & Ref Code */}
-                <div className="flex items-start gap-3 min-w-0">
-                  {/* Action Icon Badge */}
-                  <div
-                    className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${visual.bg}`}
-                    title={tx.type}
-                  >
-                    <VisualIcon className="h-4 w-4" />
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    {/* Top Row: User & Type Badge */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                        {tx.memberEmail || tx.memberId || 'Khách vãng lai'}
-                      </span>
-                      <StatusBadge status={tx.type} size="sm" />
-                      {tx.status && tx.status !== 'COMPLETED' && (
-                        <StatusBadge status={tx.status} size="sm" />
-                      )}
-                    </div>
-
-                    {/* Note / Description */}
-                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-1">
-                      {tx.note || 'Biến động số dư tài khoản'}
-                    </p>
-
-                    {/* Meta Row: Ref ID + Time */}
-                    <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
-                      {tx.referenceId && (
-                        <button
-                          onClick={(e) => handleCopyRef(tx.referenceId, e)}
-                          className="inline-flex items-center gap-1 font-mono font-medium hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                          title={isEn ? 'Click to copy reference code' : 'Bấm để sao chép mã tham chiếu'}
-                        >
-                          <span>Ref: {tx.referenceId}</span>
-                          {isCopied ? (
-                            <Check className="h-3 w-3 text-emerald-500" />
-                          ) : (
-                            <Copy className="h-3 w-3 opacity-60 group-hover:opacity-100" />
-                          )}
-                        </button>
-                      )}
-
-                      <span
-                        className="inline-flex items-center gap-1.5 font-medium text-slate-500 dark:text-slate-400"
-                        title={isEn ? `Exact time: ${formatFullDateTime(tx.createdAt, 'en')} (${formatTimeAgo(tx.createdAt, 'en')})` : `Thời gian chính xác: ${formatFullDateTime(tx.createdAt)} (${formatTimeAgo(tx.createdAt)})`}
-                      >
-                        <Clock className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400 shrink-0" />
-                        <span className="font-mono text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200">
-                          {formatFullDateTime(tx.createdAt, language)}
-                        </span>
-                        <span className="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500">
-                          • {formatTimeAgo(tx.createdAt, language)}
-                        </span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right Side: Financial Delta & Balance Trail */}
-                <div className="flex items-center justify-between sm:flex-col sm:items-end sm:text-right shrink-0 border-t border-slate-200/60 pt-2 sm:border-0 sm:pt-0 dark:border-slate-700/60">
-                  {/* Amount Badge */}
-                  <div className="flex items-baseline gap-1.5 sm:justify-end">
-                    <span
-                      className={`font-mono text-sm sm:text-base font-extrabold ${
-                        amt >= 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
-                      }`}
-                    >
-                      {amt >= 0 ? '+' : ''}
-                      {formatVnd(amt)}
+              <React.Fragment key={tx.id || tx.referenceId || idx}>
+                {showDateHeading && (
+                  <div className="flex items-center gap-2 pt-1 first:pt-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 tabular-nums">
+                      {dateGroupKey}
                     </span>
+                    <div className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
+                  </div>
+                )}
+                <div
+                  className="group flex flex-col gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3 transition-all hover:border-slate-300 hover:bg-slate-50 hover:shadow-sm dark:border-slate-800/80 dark:bg-slate-800/40 dark:hover:border-slate-700 dark:hover:bg-slate-800/80 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  {/* Left Side: Avatar, Details & Ref Code */}
+                  <div className="flex items-start gap-3 min-w-0">
+                    {/* Action Icon Badge */}
+                    <div
+                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${visual.bg}`}
+                      title={tx.type}
+                    >
+                      <VisualIcon className="h-4 w-4" aria-hidden="true" />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      {/* Top Row: User & Type Badge */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                          {tx.memberEmail || tx.memberId || (isEn ? 'Guest customer' : 'Khách vãng lai')}
+                        </span>
+                        <StatusBadge status={tx.type} size="sm" />
+                        {tx.status && tx.status !== 'COMPLETED' && (
+                          <StatusBadge status={tx.status} size="sm" />
+                        )}
+                      </div>
+
+                      {/* Note / Description */}
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-1">
+                        {tx.note || (isEn ? 'Account balance change' : 'Biến động số dư tài khoản')}
+                      </p>
+
+                      {/* Meta Row: Ref ID + Compact Time (Date deduplicated to section header) */}
+                      <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                        {tx.referenceId && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleCopyRef(tx.referenceId, e)}
+                            className="inline-flex items-center gap-1 font-mono font-medium hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                            title={isEn ? 'Click to copy reference code' : 'Bấm để sao chép mã tham chiếu'}
+                          >
+                            <span>Ref: {tx.referenceId}</span>
+                            {isCopied ? (
+                              <Check className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+                            ) : (
+                              <Copy className="h-3 w-3 opacity-60 group-hover:opacity-100" aria-hidden="true" />
+                            )}
+                          </button>
+                        )}
+
+                        <span
+                          className="inline-flex items-center gap-1 font-medium text-slate-500 dark:text-slate-400"
+                          title={isEn ? `Exact time: ${formatFullDateTime(tx.createdAt, 'en')} (${formatTimeAgo(tx.createdAt, 'en')})` : `Thời gian chính xác: ${formatFullDateTime(tx.createdAt)} (${formatTimeAgo(tx.createdAt)})`}
+                        >
+                          <Clock className="h-3 w-3 text-violet-500 dark:text-violet-400 shrink-0" aria-hidden="true" />
+                          <span className="font-mono text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                            {timeOnlyLabel}
+                          </span>
+                          <span className="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500">
+                            • {formatTimeAgo(tx.createdAt, language)}
+                          </span>
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Balance Before -> After Trail */}
-                  {(tx.balanceAfter !== undefined || tx.balanceBefore !== undefined) && (
-                    <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                      <span>{isEn ? 'Wallet:' : 'Ví:'}</span>
-                      <span className="text-slate-400">
-                        {formatCore(Number(tx.balanceBefore) || 0)}
-                      </span>
-                      <span className="text-slate-300 dark:text-slate-600">➔</span>
-                      <span className="font-bold text-slate-700 dark:text-slate-200">
-                        {formatCore(Number(tx.balanceAfter) || 0)}
+                  {/* Right Side: Financial Delta & Balance Trail */}
+                  <div className="flex items-center justify-between sm:flex-col sm:items-end sm:text-right shrink-0 border-t border-slate-200/60 pt-2 sm:border-0 sm:pt-0 dark:border-slate-700/60">
+                    {/* Amount Badge */}
+                    <div className="flex items-baseline gap-1.5 sm:justify-end">
+                      <span
+                        className={`font-mono text-sm sm:text-base font-extrabold tabular-nums ${
+                          amt >= 0
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
+                        {amt >= 0 ? '+' : ''}
+                        {formatVnd(amt)}
                       </span>
                     </div>
-                  )}
+
+                    {/* Balance Before -> After Trail */}
+                    {(tx.balanceAfter !== undefined || tx.balanceBefore !== undefined) && (
+                      <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <span>{isEn ? 'Wallet:' : 'Ví:'}</span>
+                        <span className="text-slate-400">
+                          {formatCore(Number(tx.balanceBefore) || 0)}
+                        </span>
+                        <span className="text-slate-300 dark:text-slate-600">➔</span>
+                        <span className="font-bold text-slate-700 dark:text-slate-200">
+                          {formatCore(Number(tx.balanceAfter) || 0)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </React.Fragment>
             );
           })
         )}

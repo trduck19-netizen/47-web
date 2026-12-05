@@ -391,18 +391,24 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
             disabled={isRefreshing}
             onClick={() => fetchChartData(timeRange, true)}
             className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-all cursor-pointer active:scale-95 disabled:opacity-50 border border-slate-200/80 dark:border-slate-700/80"
+            aria-label={isEn ? 'Refresh chart data from server' : 'Làm mới dữ liệu biểu đồ từ máy chủ'}
             title={isEn ? 'Refresh data from server' : 'Làm mới dữ liệu từ máy chủ'}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
           </button>
 
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shrink-0">
+          <div
+            role="group"
+            aria-label={isEn ? 'Chart time range' : 'Khoảng thời gian biểu đồ'}
+            className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shrink-0"
+          >
             <button
               type="button"
+              aria-pressed={timeRange === 7}
               onClick={() => setTimeRange(7)}
               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 timeRange === 7
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                  ? 'bg-white dark:bg-slate-900 text-violet-600 dark:text-violet-400 shadow-sm'
                   : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
@@ -410,10 +416,11 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
             </button>
             <button
               type="button"
+              aria-pressed={timeRange === 14}
               onClick={() => setTimeRange(14)}
               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 timeRange === 14
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                  ? 'bg-white dark:bg-slate-900 text-violet-600 dark:text-violet-400 shadow-sm'
                   : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
@@ -421,10 +428,11 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
             </button>
             <button
               type="button"
+              aria-pressed={timeRange === 30}
               onClick={() => setTimeRange(30)}
               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 timeRange === 30
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                  ? 'bg-white dark:bg-slate-900 text-violet-600 dark:text-violet-400 shadow-sm'
                   : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >

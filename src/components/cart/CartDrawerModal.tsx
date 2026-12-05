@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 import {
   ShoppingCart,
   X,
@@ -31,7 +31,6 @@ import { PHYSICAL_DEFAULT_IMAGE_URL, sanitizeImageUrl } from '../../utils/safeIm
 import QRCode from 'qrcode';
 import { ShopRiskBanner, ShopRiskRetry } from '../ShopRiskBanner';
 import { prefetchShopRisk, useShopRiskCheck } from '../../hooks/useShopRiskCheck';
-import { useModalEscape } from '../../hooks/useModalEscape';
 import { getActiveSponsoredAttributions } from '../../services/sponsoredService';
 
 interface CartDrawerModalProps {
@@ -321,9 +320,6 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     }, 1000);
     return () => clearInterval(t);
   }, [activeParentOrder, secondsLeft]);
-
-  // Dismiss drawer on Esc key (LIFO stack)
-  useModalEscape(isOpen, onClose);
 
   const handleRemoveItem = (prodId: string, variantId?: string) => {
     cartService.removeFromCart(prodId, variantId);
@@ -722,18 +718,15 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
   if (!isOpen) return null;
 
-  return createPortal(
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-end sm:items-stretch sm:justify-end p-0 sm:pt-[174px] animate-fade-in"
+  return (
+    <AccessibleModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy="cart-drawer-title"
+      backdropTone="subtle"
+      containerClassName="items-end sm:items-stretch sm:justify-end p-0 animate-fade-in"
+      panelClassName="bg-white dark:bg-slate-900 border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-none sm:rounded-l-2xl w-full sm:max-w-lg max-h-[92dvh] sm:max-h-[100dvh] sm:h-[100dvh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in duration-200"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-slate-900 border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-none sm:rounded-l-2xl w-full sm:max-w-lg max-h-[92dvh] sm:max-h-[calc(100vh-174px)] sm:h-[calc(100vh-174px)] flex flex-col shadow-2xl overflow-hidden animate-in fade-in duration-200"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cart-drawer-title"
-      >
         {/* Modal Header (Shopee Style) */}
         <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -742,9 +735,9 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 id="cart-drawer-title" className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                <h1 id="cart-drawer-title" className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
                   {t('cart.multiStoreTitle')}
-                </h2>
+                </h1>
                 {totalItemCount > 0 && !activeParentOrder && (
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#ee4d2d] text-white shrink-0">
                     {totalItemCount === 1
@@ -775,7 +768,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="min-w-[40px] min-h-[40px] touch-target-44 flex items-center justify-center p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               aria-label={t('common.close')}
             >
               <X className="w-5 h-5" />
@@ -1903,8 +1896,6 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
             </button>
           </div>
         )}
-      </div>
-    </div>,
-    document.body
+    </AccessibleModalShell>
   );
 };

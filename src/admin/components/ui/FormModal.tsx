@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { X } from 'lucide-react';
-import { useModalEscape } from '../../../hooks/useModalEscape';
+import { AccessibleModalShell } from '../../../components/ui/AccessibleModalShell';
+import { useLanguage } from '../../../context/LanguageContext';
 
 export interface FormModalProps {
   isOpen: boolean;
@@ -8,7 +9,9 @@ export interface FormModalProps {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
+  footer?: React.ReactNode;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '4xl';
+  disableDismiss?: boolean;
 }
 
 export const FormModal: React.FC<FormModalProps> = ({
@@ -17,9 +20,14 @@ export const FormModal: React.FC<FormModalProps> = ({
   title,
   subtitle,
   children,
+  footer,
   maxWidth = 'lg',
+  disableDismiss = false,
 }) => {
-  useModalEscape(isOpen, onClose);
+  const titleId = useId();
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   if (!isOpen) return null;
 
   const widthClasses = {
@@ -32,38 +40,48 @@ export const FormModal: React.FC<FormModalProps> = ({
   }[maxWidth];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-      />
-
-      {/* Modal Card */}
-      <div
-        className={`relative my-2 sm:my-8 w-full ${widthClasses} max-h-[94vh] sm:max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 transition-all`}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 dark:border-slate-800">
-          <div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">{title}</h3>
-            {subtitle && (
-              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>
-            )}
-          </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 active:scale-95"
-          >
-            <X className="h-5 w-5" />
-          </button>
+    <AccessibleModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy={titleId}
+      disableDismiss={disableDismiss}
+      containerClassName="items-center justify-center p-2.5 sm:p-4 animate-in fade-in duration-150"
+      panelClassName={`w-full ${widthClasses} max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 transition-all`}
+    >
+      {/* Header */}
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 dark:border-slate-800 shrink-0">
+        <div className="min-w-0 flex-1">
+          <h1 id={titleId} className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug break-words">
+            {title}
+          </h1>
+          {subtitle && (
+            <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+              {subtitle}
+            </p>
+          )}
         </div>
-
-        {/* Body (Scrollable) */}
-        <div className="flex-1 overflow-y-auto px-4 py-3.5 sm:px-6 sm:py-5">
-          {children}
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={disableDismiss}
+          aria-label={isEn ? 'Close dialog' : 'Đóng hộp thoại'}
+          title={isEn ? 'Close dialog' : 'Đóng hộp thoại'}
+          className="min-w-[36px] min-h-[36px] touch-target-44 flex items-center justify-center rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 active:scale-95 transition-colors cursor-pointer shrink-0 disabled:opacity-40"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
       </div>
-    </div>
+
+      {/* Body (Scrollable) */}
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3.5 sm:px-6 sm:py-5">
+        {children}
+      </div>
+
+      {footer && (
+        <div className="border-t border-slate-100 px-4 py-3 sm:px-6 sm:py-3.5 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/90 shrink-0">
+          {footer}
+        </div>
+      )}
+    </AccessibleModalShell>
   );
 };

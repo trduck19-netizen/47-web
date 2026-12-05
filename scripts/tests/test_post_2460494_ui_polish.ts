@@ -235,19 +235,25 @@ const STOREFRONT_MODAL_FILES = [
   'src/components/SubmitCodeModal.tsx',
 ];
 
-check('All 21 owned storefront modals call useModalEscape above early returns & keep overlays below z-[70]', () => {
+check('All 21 owned storefront modals use native <dialog> Top Layer or useModalEscape above early returns & keep non-dialog overlays below z-[70]', () => {
   for (const rel of STOREFRONT_MODAL_FILES) {
     const src = readRepoFile(rel);
+    const usesNativeTopLayer = src.includes('AccessibleModalShell');
     const lastEscapeHookIdx = src.lastIndexOf('useModalEscape(');
-    assert.ok(lastEscapeHookIdx > 0, `${rel} must call useModalEscape(...)`);
+    assert.ok(
+      usesNativeTopLayer || lastEscapeHookIdx > 0,
+      `${rel} must use AccessibleModalShell (<dialog> Top Layer) or call useModalEscape(...)`
+    );
 
     // Find component-level early return null guard (e.g., `if (!isOpen...) return null;` or `if (!product...) return null;`)
     const earlyReturnMatch = /^\s*if\s*\([^)]*(?:!isOpen|!product|!article|typeof document === 'undefined')[^)]*\)\s*return\s+null;/m.exec(src);
     if (earlyReturnMatch && typeof earlyReturnMatch.index === 'number') {
-      assert.ok(
-        lastEscapeHookIdx < earlyReturnMatch.index,
-        `${rel}: useModalEscape must appear BEFORE early return (${earlyReturnMatch[0].trim()})`
-      );
+      if (lastEscapeHookIdx > 0) {
+        assert.ok(
+          lastEscapeHookIdx < earlyReturnMatch.index,
+          `${rel}: useModalEscape must appear BEFORE early return (${earlyReturnMatch[0].trim()})`
+        );
+      }
       const restOfFile = src.slice(earlyReturnMatch.index + earlyReturnMatch[0].length);
       const componentEndIdx = restOfFile.search(/\r?\n\};\r?\n/);
       const afterReturn = componentEndIdx !== -1 ? restOfFile.slice(0, componentEndIdx) : restOfFile;
@@ -266,10 +272,13 @@ check('All 21 owned storefront modals call useModalEscape above early returns & 
     );
   }
 
-  // Verify §0 B12 SWR prefetch preserved in CartDrawerModal.tsx + UserWalletModal z-50 & sm:pt-[180px]
+  // Verify §0 B12 SWR prefetch preserved in CartDrawerModal.tsx (now native <dialog> Top Layer) + UserWalletModal z-50 & sm:pt-[180px]
   const cartSrc = readRepoFile('src/components/cart/CartDrawerModal.tsx');
   assert.ok(cartSrc.includes('prefetchShopRisk('), 'CartDrawerModal.tsx must preserve B12 prefetchShopRisk');
-  assert.ok(cartSrc.includes('sm:pt-[174px]'), 'CartDrawerModal.tsx must clear 173px sticky header with sm:pt-[174px]');
+  assert.ok(
+    cartSrc.includes('AccessibleModalShell') || cartSrc.includes('sm:pt-[174px]'),
+    'CartDrawerModal.tsx must use AccessibleModalShell (Top Layer above sticky header) or clear 173px sticky header'
+  );
   const walletSrc = readRepoFile('src/components/UserWalletModal.tsx');
   assert.ok(
     walletSrc.includes('fixed inset-0 z-50') && walletSrc.includes('sm:pt-[180px]') && walletSrc.includes('onClick={onClose}'),

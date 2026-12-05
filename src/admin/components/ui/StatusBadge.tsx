@@ -7,16 +7,21 @@ export type StatusType =
   | 'HOT'
   | 'MAINTENANCE'
   | 'PENDING'
+  | 'PENDING_REVIEW'
   | 'APPROVED'
   | 'REJECTED'
   | 'EXPIRED'
   | 'AVAILABLE'
   | 'SOLD'
   | 'PROCESSING'
+  | 'SHIPPING'
+  | 'DELIVERED'
   | 'COMPLETED'
   | 'CANCELLED'
   | 'REFUNDED'
   | 'REFUND'
+  | 'UNKNOWN'
+  | 'DRAFT'
   | 'DEPOSIT'
   | 'ORDER_PAYMENT'
   | 'ADMIN_ADJUST'
@@ -267,7 +272,44 @@ const statusConfig: Record<
     dotColor: 'bg-amber-500',
     defaultLabel: 'VIP Gold',
   },
+  SHIPPING: {
+    bg: 'bg-sky-500/10 dark:bg-sky-500/15',
+    text: 'text-sky-700 dark:text-sky-300',
+    border: 'border-sky-500/30',
+    dotColor: 'bg-sky-500',
+    defaultLabel: 'Đang giao hàng',
+  },
+  DELIVERED: {
+    bg: 'bg-emerald-500/10 dark:bg-emerald-500/15',
+    text: 'text-emerald-700 dark:text-emerald-300',
+    border: 'border-emerald-500/30',
+    dotColor: 'bg-emerald-500',
+    defaultLabel: 'Đã giao',
+  },
+  PENDING_REVIEW: {
+    bg: 'bg-amber-500/10 dark:bg-amber-500/15',
+    text: 'text-amber-700 dark:text-amber-300',
+    border: 'border-amber-500/30',
+    dotColor: 'bg-amber-500',
+    defaultLabel: 'Chờ duyệt',
+  },
+  UNKNOWN: {
+    bg: 'bg-slate-500/10 dark:bg-slate-500/15',
+    text: 'text-slate-700 dark:text-slate-300',
+    border: 'border-slate-500/30',
+    dotColor: 'bg-slate-400',
+    defaultLabel: 'Chưa xác định',
+  },
+  DRAFT: {
+    bg: 'bg-slate-500/10 dark:bg-slate-500/15',
+    text: 'text-slate-600 dark:text-slate-400',
+    border: 'border-slate-500/30',
+    dotColor: 'bg-slate-400',
+    defaultLabel: 'Bản nháp',
+  },
 };
+
+const PULSE_STATUSES = new Set(['PENDING', 'PENDING_REVIEW', 'PROCESSING', 'SHIPPING', 'CRITICAL', 'UNMATCHED']);
 
 const statusLabelsEn: Record<string, string> = {
   ACTIVE: 'Active',
@@ -275,6 +317,7 @@ const statusLabelsEn: Record<string, string> = {
   HOT: 'Hot',
   MAINTENANCE: 'Maintenance',
   PENDING: 'Pending',
+  PENDING_REVIEW: 'Pending Review',
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
   EXPIRED: 'Expired',
@@ -291,6 +334,9 @@ const statusLabelsEn: Record<string, string> = {
   REWARD: 'Reward',
   SUCCESS: 'Success',
   FAILED: 'Failed',
+  UNMATCHED: 'Unmatched',
+  DUPLICATE_IDEMPOTENT: 'Duplicate (Skipped)',
+  IGNORED: 'Ignored',
   INFO: 'Info',
   WARNING: 'Warning',
   CRITICAL: 'Critical',
@@ -301,6 +347,8 @@ const statusLabelsEn: Record<string, string> = {
   VIP: 'VIP',
   SHIPPING: 'Shipping',
   DELIVERED: 'Delivered',
+  UNKNOWN: 'Unknown',
+  DRAFT: 'Draft',
 };
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({
@@ -327,13 +375,17 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   };
 
   const displayLabel = label || (isEn ? (statusLabelsEn[normKey] || config.defaultLabel) : config.defaultLabel);
+  const shouldPulse = PULSE_STATUSES.has(normKey);
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 font-semibold rounded-full border ${config.bg} ${config.text} ${config.border} ${sizeClasses[size]}`}
+      className={`inline-flex items-center gap-1.5 font-semibold rounded-full border whitespace-nowrap ${config.bg} ${config.text} ${config.border} ${sizeClasses[size]}`}
     >
       {dot && (
-        <span className={`h-1.5 w-1.5 rounded-full ${config.dotColor} animate-pulse`} />
+        <span
+          aria-hidden="true"
+          className={`h-1.5 w-1.5 rounded-full ${config.dotColor} ${shouldPulse ? 'animate-pulse' : ''}`}
+        />
       )}
       {displayLabel}
     </span>

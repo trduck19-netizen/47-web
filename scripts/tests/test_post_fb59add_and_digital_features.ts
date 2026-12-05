@@ -1137,9 +1137,12 @@ async function run() {
     const apiKeysSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/admin/modules/ApiKeysModule.tsx'), 'utf8');
     assert(apiKeysSrc.includes("id: 'DIGITAL_FEATURES_READ'") && apiKeysSrc.includes("id: 'DIGITAL_FEATURES_MANAGE'"), 'Rule 8 scopes registered in ApiKeysModule ALL_API_SCOPES');
 
-    // Rule 9 + Escape audit
+    // Rule 9 + Top-Layer Dialog / Escape audit
     const modSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/admin/modules/DigitalFeaturesModule.tsx'), 'utf8');
-    assert(modSrc.includes('table-fixed w-full') && modSrc.includes('useModalEscape'), 'DigitalFeaturesModule enforces Rule 9 table-fixed w-full & useModalEscape');
+    assert(
+      modSrc.includes('table-fixed w-full') && (modSrc.includes('FormModal') || modSrc.includes('useModalEscape')),
+      'DigitalFeaturesModule enforces Rule 9 table-fixed w-full & native <dialog> FormModal / useModalEscape'
+    );
     const watchSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/digital/DigitalWatchModal.tsx'), 'utf8');
     const bundleSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/digital/PickBundleModal.tsx'), 'utf8');
     assert(watchSrc.includes('useModalEscape') && bundleSrc.includes('useModalEscape'), 'DigitalWatchModal & PickBundleModal enforce useModalEscape');

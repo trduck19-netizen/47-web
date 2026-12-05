@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { AccessibleModalShell } from './ui/AccessibleModalShell';
 import {
   X,
   User,
@@ -17,7 +17,6 @@ import { authService } from '../services/authService';
 import { calculatePasswordStrength, isValidUsername, isValidEmail } from '../utils/cryptoUtils';
 import type { UserProfile } from '../types/game';
 import { useLanguage } from '../context/LanguageContext';
-import { useModalEscape } from '../hooks/useModalEscape';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -294,8 +293,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     };
   }, [isOpen, isRegisterTurnstileEnabled, isTurnstileLoaded, turnstileSiteKey, tab, isEn]);
 
-  useModalEscape(isOpen, onClose);
-
   if (!isOpen) return null;
 
   // Real-time password evaluation
@@ -492,15 +489,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   if (typeof document === 'undefined') return null;
 
-  return createPortal(
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-[60] flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-[180px] bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in"
+  return (
+    <AccessibleModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy="auth-modal-title"
+      backdropTone="dark"
+      containerClassName="items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+      panelClassName="w-full max-w-md bg-card border-t sm:border border-border/90 rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl animate-scale-in flex flex-col max-h-[90dvh]"
     >
-      <div
-        className="relative w-full max-w-md bg-card border-t sm:border border-border/90 rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl animate-scale-in flex flex-col max-h-[88dvh] sm:max-h-[calc(100vh-192px)]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header - Fixed at top */}
         <div className="p-3.5 sm:p-5 pb-3 sm:pb-4 border-b border-border/70 bg-card/95 backdrop-blur-md shrink-0 sticky top-0 z-20">
           {/* Mobile Sheet Indicator */}
@@ -509,14 +506,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               <div className="w-10 h-10 rounded-2xl bg-primary/15 text-primary-light border border-primary/25 flex items-center justify-center shadow-sm shrink-0">
-                <User className="w-5 h-5" />
+                <User className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="font-heading font-extrabold text-base sm:text-lg text-foreground truncate">
+                <h1 id="auth-modal-title" className="font-heading font-extrabold text-base sm:text-lg text-foreground truncate">
                   {tab === 'login' && t('authStrict.k29')}
                   {tab === 'register' && t('authStrict.k30')}
                   {tab === 'forgot' && t('authStrict.k31')}
-                </h3>
+                </h1>
                 <p className="text-xs text-muted-foreground truncate">
                   {tab === 'login' && t('authStrict.k32')}
                   {tab === 'register' && t('authStrict.k33')}
@@ -1004,8 +1001,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           )}
         </div>
-      </div>
-    </div>,
-    document.body
+    </AccessibleModalShell>
   );
 };

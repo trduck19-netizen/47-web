@@ -23,6 +23,11 @@ import { eventSchedulerService } from '../services/eventSchedulerService';
 import { templateService } from '../services/templateService';
 import { offerService } from '../services/offerService';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage } from '../utils/safeImageUrl';
+import {
+  buildLocalizedStoreCategoryTabs,
+  matchesStoreCategoryTab,
+} from '../utils/storeCategoryLocalization';
+import { presentStorefrontProductCard } from '../utils/productCardPresenter';
 
 interface StoreViewProps {
   onSelectProduct: (product: StoreProduct) => void;
@@ -176,35 +181,10 @@ export const StoreView: React.FC<StoreViewProps> = ({
     }
   };
 
-  const getCategoryLabel = (cat: { id: string; label: string }) => {
-    const idLower = (cat.id || '').toLowerCase();
-    const labelLower = (cat.label || '').toLowerCase();
-    if (idLower === 'pack' || labelLower.includes('gói nạp') || labelLower.includes('top-up')) {
-      return t('store.catPack');
-    }
-    if (idLower === 'monthly' || labelLower.includes('thẻ tháng') || labelLower.includes('pass')) {
-      return t('store.catMonthly');
-    }
-    if (idLower === 'gift' || labelLower.includes('code vip') || labelLower.includes('vip code')) {
-      return t('store.catGift');
-    }
-    if (idLower === 'account' || labelLower.includes('tài khoản') || labelLower.includes('account')) {
-      return t('store.catAccount');
-    }
-    if (idLower === 'digital' || labelLower.includes('hàng số') || labelLower.includes('digital')) {
-      return t('store.catDigital');
-    }
-    return cat.label;
-  };
-
-  const categoryTabs = [
-    { id: 'all', label: t('store.allPackages'), icon: '📦' },
-    ...categoriesList.map((c) => ({
-      id: c.id,
-      label: getCategoryLabel(c),
-      icon: c.icon || '🏷️',
-    })),
-  ];
+  const categoryTabs = useMemo(
+    () => buildLocalizedStoreCategoryTabs(categoriesList, language),
+    [categoriesList, language]
+  );
 
   // Gom nhóm các gói nạp theo từng Tựa Game thành sản phẩm đại diện
   const groupedProducts = useMemo(() => groupStoreProductsByGame(products), [products]);
@@ -214,12 +194,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
     .filter((p) => {
       if (p.is_active === false || p.is_active === 0 || (p as any).is_active === '0') return false;
       if (filterType !== 'all') {
-        const target = filterType.toLowerCase().trim();
-        const pkgType = (p.package_type || '').toLowerCase().trim();
-        const cat = (p.category || '').toLowerCase().trim();
-        const catLabel = (p.category_label || '').toLowerCase().trim();
-        const matches = pkgType === target || cat === target || catLabel === target;
-        if (!matches) return false;
+        if (!matchesStoreCategoryTab(p, filterType, categoryTabs)) return false;
       }
       if (gameFilter !== 'all') {
         const targetGame = gameFilter.toLowerCase().trim();
@@ -487,16 +462,35 @@ export const StoreView: React.FC<StoreViewProps> = ({
 
                 {/* Info */}
                 <div className="flex-1 min-w-0">
+                  {(() => {
+                    const listBrandCfg = dataService.getWebsiteBranding();
+                    const listPresented = presentStorefrontProductCard(product as any, {
+                      language,
+                      currencyMode: listBrandCfg?.currencyMode,
+                      coreUnitName: listBrandCfg?.coreUnitName,
+                      formatCurrency,
+                      effectivePrice: displayPrice,
+                      effectiveOriginalPrice: product.original_price,
+                      effectiveStock: displayStock,
+                      hasMultiplePackages,
+                      buttonBehavior: 'buy_now',
+                      isFlashSaleLive,
+                    });
+                    return (
                   <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-xs bg-[#d0011b] text-white shrink-0 leading-none">
-                      {t('shopeePhysical.mallBadge')}
+                    <span
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded-xs text-white shrink-0 leading-none ${
+                        listPresented.trustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
+                      }`}
+                    >
+                      {listPresented.trustBadge.label}
                     </span>
-                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-xs bg-orange-50 dark:bg-orange-500/15 text-[#ee4d2d] border border-[#ee4d2d]/25 truncate max-w-[140px] sm:max-w-none leading-none">
-                      {product.game_name || (product as any).category_label || t('store.allProducts')}
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-xs bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30 shrink-0 leading-none">
+                      {listPresented.fulfillmentBadge}
                     </span>
-                    {product.badge && (
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-xs bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300/60 dark:border-amber-500/30 shrink-0 leading-none">
-                        {product.badge}
+                    {product.game_name && (
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-xs bg-orange-50 dark:bg-orange-500/15 text-[#ee4d2d] border border-[#ee4d2d]/25 truncate max-w-[140px] sm:max-w-none leading-none">
+                        {product.game_name}
                       </span>
                     )}
                     {isFlashSaleUpcoming && flashSale && (
@@ -518,6 +512,8 @@ export const StoreView: React.FC<StoreViewProps> = ({
                       />
                     )}
                   </div>
+                    );
+                  })()}
                   <h3 className="font-heading font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100 group-hover:text-[#ee4d2d] transition-colors truncate">
                     {localizedTitle}
                   </h3>
@@ -627,6 +623,19 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 ? 0
                 : marketingService.getDisplayStock(product.id, product.stock_quantity);
             const displaySold = marketingService.getSoldDisplay(product);
+            const brandCfg = dataService.getWebsiteBranding();
+            const cardPresented = presentStorefrontProductCard(product as any, {
+              language,
+              currencyMode: brandCfg?.currencyMode,
+              coreUnitName: brandCfg?.coreUnitName,
+              formatCurrency,
+              effectivePrice: displayPrice,
+              effectiveOriginalPrice: product.original_price,
+              effectiveStock: displayStock,
+              hasMultiplePackages,
+              buttonBehavior: 'buy_now',
+              isFlashSaleLive,
+            });
 
             return (
               <article
@@ -654,16 +663,15 @@ export const StoreView: React.FC<StoreViewProps> = ({
                     }}
                   />
 
-                  {/* Top-left Mall / Badge Ribbon */}
+                  {/* Top-left Unified Trust Badge Ribbon */}
                   <div className="absolute top-2 left-0 flex flex-col gap-1 items-start z-10">
-                    <span className="bg-[#d0011b] text-white text-[10px] leading-none font-bold px-1.5 py-1 rounded-r-xs shadow-xs">
-                      {t('shopeePhysical.mallBadge')}
+                    <span
+                      className={`text-white text-[10px] leading-none font-bold px-1.5 py-1 rounded-r-xs shadow-xs ${
+                        cardPresented.trustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
+                      }`}
+                    >
+                      {cardPresented.trustBadge.label}
                     </span>
-                    {product.badge && (
-                      <span className="bg-[#ee4d2d] text-white text-[9px] leading-none font-bold px-1.5 py-0.5 rounded-r-xs shadow-xs">
-                        {product.badge}
-                      </span>
-                    )}
                   </div>
 
                   {/* Top-right Discount Flag */}
@@ -673,17 +681,17 @@ export const StoreView: React.FC<StoreViewProps> = ({
                     </div>
                   )}
 
-                  {/* Bottom-left Instant / Nationwide Strip + Share button */}
+                  {/* Bottom-left Unified Fulfillment Strip + Share button */}
                   <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between px-1.5 py-1 bg-gradient-to-t from-black/55 via-black/20 to-transparent">
                     {isPhysical ? (
                       <span className="bg-[#00bfa5] text-white text-[9px] leading-none font-extrabold px-1.5 py-1 rounded-xs flex items-center gap-1 tracking-tight shadow-xs">
                         <Truck className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                        <span>{t('shopeePhysical.nationwideShip')}</span>
+                        <span>{cardPresented.fulfillmentBadge}</span>
                       </span>
                     ) : (
                       <span className="bg-violet-600/95 text-white text-[9px] leading-none font-bold px-1.5 py-1 rounded-xs flex items-center gap-1 shadow-xs">
                         <Zap className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                        <span>{t('shopeePhysical.instant0s')}</span>
+                        <span>{cardPresented.fulfillmentBadge}</span>
                       </span>
                     )}
                     <button

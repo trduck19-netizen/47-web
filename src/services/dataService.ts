@@ -653,11 +653,16 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
                     delSet.add('sp_idle-cat-gunner_mw5yrnka');
                     localStorage.setItem('pine_deleted_store_products', JSON.stringify(Array.from(delSet)));
                     const filtered = json.storeProducts.filter((p: any) => p && p.id && !delSet.has(p.id));
+                    const serverEpoch = String(json.catalogEpoch || '');
+                    const prevEpoch = localStorage.getItem('pine_catalog_epoch_v1') || '';
                     const currentSp = localStorage.getItem('pine_admin_store_products_v4');
                     const newSp = JSON.stringify(filtered);
-                    if (currentSp !== newSp) {
+                    if (currentSp !== newSp || (serverEpoch && serverEpoch !== prevEpoch)) {
                       localStorage.setItem('pine_admin_store_products_v4', newSp);
                       localStorage.setItem(this.STORE_PRODUCTS_KEY, newSp);
+                    }
+                    if (serverEpoch) {
+                      localStorage.setItem('pine_catalog_epoch_v1', serverEpoch);
                     }
                     if (json.storeCategories && Array.isArray(json.storeCategories)) {
                       localStorage.setItem('pine_admin_store_categories_v1', JSON.stringify(json.storeCategories));
@@ -3062,9 +3067,11 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     if (!prods || prods.length === 0) {
       try {
         // Priority: Admin-managed store products from KV sync
+        // Purge unversioned pre-epoch browser caches to prevent ghost/deleted test items on first paint
+        const cachedEpoch = localStorage.getItem('pine_catalog_epoch_v1');
         const adminSp = isTestSite
           ? (localStorage.getItem('pine_test_store_products_v4') || localStorage.getItem('pine_admin_store_products_v4'))
-          : localStorage.getItem('pine_admin_store_products_v4');
+          : (cachedEpoch ? localStorage.getItem('pine_admin_store_products_v4') : null);
         if (adminSp !== null) {
           const parsed = JSON.parse(adminSp);
           if (Array.isArray(parsed) && parsed.length > 0) {

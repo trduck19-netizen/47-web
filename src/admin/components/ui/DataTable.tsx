@@ -11,6 +11,9 @@ import {
   Download,
   Filter,
   RefreshCw,
+  SlidersHorizontal,
+  AlertTriangle,
+  RotateCcw,
 } from 'lucide-react';
 
 import { smartVietnameseMatch } from '../../../utils/textUtils';
@@ -42,6 +45,12 @@ export interface DataTableProps<T> {
     onChange?: (val: string) => void;
     customRender?: React.ReactNode;
   }[];
+  advancedFilters?: React.ReactNode;
+  advancedFilterCount?: number;
+  hasActiveFilters?: boolean;
+  onClearFilters?: () => void;
+  errorMessage?: string | null;
+  onRetry?: () => void;
   actions?: React.ReactNode;
   batchActions?: {
     label: string;
@@ -69,6 +78,12 @@ export function DataTable<T extends Record<string, any>>({
   searchKeys = [],
   customSearchFn,
   filters = [],
+  advancedFilters,
+  advancedFilterCount = 0,
+  hasActiveFilters = false,
+  onClearFilters,
+  errorMessage,
+  onRetry,
   actions,
   batchActions = [],
   pageSizeOptions = [10, 25, 50, 100],
@@ -87,6 +102,7 @@ export function DataTable<T extends Record<string, any>>({
   const effectiveEmpty = emptyMessage !== 'Không tìm thấy bản ghi nào phù hợp.' ? emptyMessage : (isEn ? 'No matching records found.' : 'Không tìm thấy bản ghi nào phù hợp.');
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [currentPage, setCurrentPage] = useState(1);
@@ -187,32 +203,34 @@ export function DataTable<T extends Record<string, any>>({
   }, [data, selectedIds, keyExtractor]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Top Toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         {/* Search & Filters */}
         <div className="flex flex-1 flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2">
           {searchKeys.length > 0 && (
-            <div className="relative w-full sm:w-auto sm:min-w-[220px] flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <div className="relative w-full sm:w-auto sm:min-w-[210px] flex-1 max-w-md">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <input
                 type="text"
                 value={searchTerm}
+                aria-label={effectivePlaceholder}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
                   setCurrentPage(1);
                 }}
                 placeholder={effectivePlaceholder}
-                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-8 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-800 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500"
+                className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-9 pr-8 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20 dark:border-slate-800 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500"
               />
               {searchTerm && (
                 <button
                   type="button"
+                  aria-label={isEn ? 'Clear search' : 'Xóa tìm kiếm'}
                   onClick={() => {
                     setSearchTerm('');
                     setCurrentPage(1);
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                 >
                   ✕
                 </button>
@@ -228,14 +246,15 @@ export function DataTable<T extends Record<string, any>>({
                 </div>
               ) : (
                 <div key={f.key} className="flex items-center gap-1">
-                  <Filter className="h-3.5 w-3.5 text-slate-400 hidden sm:inline" />
+                  <Filter className="h-3.5 w-3.5 text-slate-400 hidden sm:inline" aria-hidden="true" />
                   <select
+                    aria-label={f.label || f.key}
                     value={f.selectedValue}
                     onChange={(e) => {
                       f.onChange?.(e.target.value);
                       setCurrentPage(1);
                     }}
-                    className="rounded-xl border border-slate-200 bg-white py-1.5 px-2.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                    className="rounded-xl border border-slate-200 bg-white py-1.5 px-2.5 text-xs font-medium text-slate-700 focus:border-violet-500 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
                   >
                     {f.options?.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -247,13 +266,36 @@ export function DataTable<T extends Record<string, any>>({
               )
             ))}
 
+            {advancedFilters && (
+              <button
+                type="button"
+                onClick={() => setShowAdvancedFilters((v) => !v)}
+                aria-expanded={showAdvancedFilters}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  showAdvancedFilters || advancedFilterCount > 0
+                    ? 'border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-300'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isEn ? 'Advanced Filters' : 'Bộ lọc nâng cao'}</span>
+                {advancedFilterCount > 0 && (
+                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-violet-600 px-1 text-[10px] font-bold text-white tabular-nums">
+                    {advancedFilterCount}
+                  </span>
+                )}
+              </button>
+            )}
+
             {onRefresh && (
               <button
+                type="button"
                 onClick={onRefresh}
+                aria-label={t?.glossary?.refresh || (isEn ? 'Refresh' : 'Làm mới')}
                 title={t?.glossary?.refresh || (isEn ? 'Refresh' : 'Làm mới')}
-                className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 hover:text-indigo-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400 active:scale-95"
+                className="rounded-xl border border-slate-200 bg-white p-1.5 sm:p-2 text-slate-600 hover:bg-slate-50 hover:text-violet-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-violet-400 active:scale-95 cursor-pointer"
               >
-                <RefreshCw className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isLoading ? 'animate-spin text-indigo-500' : ''}`} />
+                <RefreshCw className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isLoading ? 'animate-spin text-violet-500' : ''}`} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -263,16 +305,47 @@ export function DataTable<T extends Record<string, any>>({
         <div className="flex items-center justify-end gap-2 w-full sm:w-auto">
           {onExportCsv && (
             <button
+              type="button"
               onClick={onExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 sm:py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-500" />
+              <Download className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
               <span>{t?.glossary?.exportCsv || (isEn ? 'Export CSV' : 'Xuất CSV')}</span>
             </button>
           )}
           {actions}
         </div>
       </div>
+
+      {/* Collapsible Advanced Filters Drawer */}
+      {advancedFilters && showAdvancedFilters && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-900/70">
+          {advancedFilters}
+        </div>
+      )}
+
+      {/* Error Recovery Banner */}
+      {errorMessage && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-500" aria-hidden="true" />
+            <span className="break-words font-medium">{errorMessage}</span>
+          </div>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-700 shrink-0 cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{isEn ? 'Retry' : 'Thử lại'}</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Batch Actions Bar (when items selected) */}
       {selectable && selectedIds.length > 0 && (
@@ -395,11 +468,31 @@ export function DataTable<T extends Record<string, any>>({
                 <tr>
                   <td
                     colSpan={columns.length + (selectable ? 1 : 0)}
-                    className="px-4 py-12 text-center text-slate-400 dark:text-slate-500"
+                    className="px-4 py-10 text-center text-slate-400 dark:text-slate-500"
                   >
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <Search className="h-8 w-8 text-slate-300 dark:text-slate-600" />
-                      <p className="text-sm font-medium">{effectiveEmpty}</p>
+                      <Search className="h-7 w-7 text-slate-300 dark:text-slate-600" aria-hidden="true" />
+                      <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                        {searchTerm.trim() || hasActiveFilters
+                          ? isEn
+                            ? 'No records match the current search or filters.'
+                            : 'Không có bản ghi nào khớp với từ khóa hoặc bộ lọc hiện tại.'
+                          : effectiveEmpty}
+                      </p>
+                      {(searchTerm.trim() || hasActiveFilters) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchTerm('');
+                            setCurrentPage(1);
+                            onClearFilters?.();
+                          }}
+                          className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{isEn ? 'Clear filters' : 'Xóa bộ lọc'}</span>
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -472,12 +565,13 @@ export function DataTable<T extends Record<string, any>>({
           <div className="flex items-center gap-2">
             <span>{isEn ? 'Showing' : 'Hiển thị'}</span>
             <select
+              aria-label={isEn ? 'Rows per page' : 'Số dòng mỗi trang'}
               value={pageSize}
               onChange={(e) => {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-semibold tabular-nums text-slate-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>
@@ -486,47 +580,55 @@ export function DataTable<T extends Record<string, any>>({
               ))}
             </select>
             <span>
-              {isEn ? `of ` : `trên tổng số `}<strong>{filteredData.length}</strong> {isEn ? `results` : `kết quả`}
+              {isEn ? `of ` : `trên tổng số `}<strong className="tabular-nums">{filteredData.length}</strong> {isEn ? `results` : `kết quả`}
             </span>
           </div>
 
           <div className="flex items-center gap-1">
             <button
+              type="button"
               onClick={() => setCurrentPage(1)}
               disabled={validCurrentPage <= 1}
-              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 disabled:opacity-30 dark:hover:bg-slate-800"
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 disabled:opacity-30 dark:hover:bg-slate-800 cursor-pointer disabled:cursor-not-allowed"
+              aria-label={isEn ? 'First page' : 'Trang đầu'}
               title={isEn ? 'First page' : 'Trang đầu'}
             >
-              <ChevronsLeft className="h-4 w-4" />
+              <ChevronsLeft className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
+              type="button"
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={validCurrentPage <= 1}
-              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 disabled:opacity-30 dark:hover:bg-slate-800"
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 disabled:opacity-30 dark:hover:bg-slate-800 cursor-pointer disabled:cursor-not-allowed"
+              aria-label={isEn ? 'Previous page' : 'Trang trước'}
               title={isEn ? 'Previous page' : 'Trang trước'}
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
 
-            <span className="px-3 font-semibold text-slate-700 dark:text-slate-300">
+            <span className="px-3 font-semibold tabular-nums text-slate-700 dark:text-slate-300">
               {validCurrentPage} / {totalPages}
             </span>
 
             <button
+              type="button"
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={validCurrentPage >= totalPages}
-              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 disabled:opacity-30 dark:hover:bg-slate-800"
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 disabled:opacity-30 dark:hover:bg-slate-800 cursor-pointer disabled:cursor-not-allowed"
+              aria-label={isEn ? 'Next page' : 'Trang sau'}
               title={isEn ? 'Next page' : 'Trang sau'}
             >
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
+              type="button"
               onClick={() => setCurrentPage(totalPages)}
               disabled={validCurrentPage >= totalPages}
-              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 disabled:opacity-30 dark:hover:bg-slate-800"
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 disabled:opacity-30 dark:hover:bg-slate-800 cursor-pointer disabled:cursor-not-allowed"
+              aria-label={isEn ? 'Last page' : 'Trang cuối'}
               title={isEn ? 'Last page' : 'Trang cuối'}
             >
-              <ChevronsRight className="h-4 w-4" />
+              <ChevronsRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>

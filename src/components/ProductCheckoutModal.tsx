@@ -41,8 +41,7 @@ import { dataService } from '../services/dataService';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage } from '../utils/safeImageUrl';
 import { offerService } from '../services/offerService';
 import { generateVietQrEmvCo } from '../utils/vietQrUtils';
-import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
-import { useModalEscape } from '../hooks/useModalEscape';
+import { AccessibleModalShell } from './ui/AccessibleModalShell';
 import { getActiveSponsoredAttributions } from '../services/sponsoredService';
 import { marketingService } from '../services/marketingService';
 import { useLanguage } from '../context/LanguageContext';
@@ -566,10 +565,6 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       setIdempotencyKey(newKey);
     }
   }, [product?.id]);
-
-  useLockBodyScroll(Boolean(product));
-  useModalEscape(Boolean(product), onClose);
-  useModalEscape(Boolean(product && priceEscalatedDialog), () => setPriceEscalatedDialog(null));
 
   const [liveStock, setLiveStock] = useState<number | null>(null);
 
@@ -1698,16 +1693,13 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           subText={isPhysical ? t('checkoutModal.processingPhysicalSub') : t('checkoutModal.processingDigitalSub')}
         />
       )}
-      <div
-        onClick={onClose}
-        className="fixed inset-0 z-50 flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-[180px] bg-black/75 backdrop-blur-sm overflow-hidden animate-fade-in"
-      >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="checkout-modal-title"
-        className="relative w-full max-w-lg bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[88dvh] sm:h-auto max-h-[88dvh] sm:max-h-[calc(100vh-192px)]"
-        onClick={(e) => e.stopPropagation()}
+      <AccessibleModalShell
+        isOpen={Boolean(product)}
+        onClose={onClose}
+        labelledBy="checkout-modal-title"
+        backdropTone="dark"
+        containerClassName="items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+        panelClassName="w-full max-w-lg bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[92dvh] sm:h-auto max-h-[92dvh] sm:max-h-[90dvh]"
       >
         {/* Header */}
         <div className="p-3.5 sm:p-4 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shrink-0 sticky top-0 z-20">
@@ -1719,9 +1711,9 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                 <CreditCard className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <h2 id="checkout-modal-title" className="font-heading font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 truncate">
+                <h1 id="checkout-modal-title" className="font-heading font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 truncate">
                   {t('checkout.title')}
-                </h2>
+                </h1>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{effectiveTitle}</p>
               </div>
             </div>
@@ -3409,24 +3401,25 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </AccessibleModalShell>
 
-    {/* Slippage Protection Dialog (Chống tăng giá bất ngờ khi có người mua trước) */}
+    {/* Slippage Protection Dialog (Nested Top Layer <dialog>) */}
     {priceEscalatedDialog && (
-      <div className="fixed inset-0 z-[60] flex items-start justify-center p-4 pt-20 sm:pt-[180px] bg-black/80 backdrop-blur-sm animate-fade-in">
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          className="relative w-full max-w-md bg-white dark:bg-card border border-amber-400/70 dark:border-amber-500/50 rounded-2xl p-5 sm:p-6 shadow-2xl animate-scale-in space-y-4"
-        >
+      <AccessibleModalShell
+        isOpen={Boolean(priceEscalatedDialog)}
+        onClose={() => setPriceEscalatedDialog(null)}
+        labelledBy="slippage-protection-title"
+        backdropTone="dark"
+        containerClassName="items-center justify-center p-4 animate-fade-in"
+        panelClassName="w-full max-w-md bg-white dark:bg-card border border-amber-400/70 dark:border-amber-500/50 rounded-2xl p-5 sm:p-6 shadow-2xl animate-scale-in space-y-4"
+      >
           <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto border border-amber-300 dark:border-amber-500/40">
             <Zap className="w-6 h-6 animate-pulse" aria-hidden="true" />
           </div>
           <div className="text-center space-y-1">
-            <h4 className="font-heading font-extrabold text-base sm:text-lg text-slate-900 dark:text-foreground">
+            <h1 id="slippage-protection-title" className="font-heading font-extrabold text-base sm:text-lg text-slate-900 dark:text-foreground">
               {t('checkoutModal.escalatedDialogTitle')}
-            </h4>
+            </h1>
             <p className="text-xs text-slate-600 dark:text-muted-foreground leading-relaxed">
               {t('checkoutModal.escalatedDialogBody', {
                 oldPrice: formatOrderMoney(priceEscalatedDialog.oldPrice),
@@ -3444,20 +3437,19 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
             <button
               type="button"
               onClick={() => setPriceEscalatedDialog(null)}
-              className="flex-1 py-3 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-muted dark:hover:bg-muted/80 text-slate-800 dark:text-foreground text-xs font-semibold cursor-pointer transition-all"
+              className="flex-1 min-h-[44px] py-3 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-muted dark:hover:bg-muted/80 text-slate-800 dark:text-foreground text-xs font-semibold cursor-pointer transition-all"
             >
               {t('common.cancel')}
             </button>
             <button
               type="button"
               onClick={() => handleAcceptNewEscalatedPrice(priceEscalatedDialog.newPrice)}
-              className="flex-1 py-3 px-3 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold text-xs shadow-sm cursor-pointer transition-all"
+              className="flex-1 min-h-[44px] py-3 px-3 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold text-xs shadow-sm cursor-pointer transition-all"
             >
               {t('checkoutModal.acceptNewPriceBtn')}
             </button>
           </div>
-        </div>
-      </div>
+      </AccessibleModalShell>
     )}
 
     {isCouponModalOpen && (

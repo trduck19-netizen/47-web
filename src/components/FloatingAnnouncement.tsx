@@ -17,6 +17,7 @@ import {
   DEFAULT_FLOATING_NOTIFICATION,
   FloatingNotificationIconType,
   FloatingNotificationTheme,
+  resolveLocalizedFloatingNotification,
 } from '../types/floatingNotification';
 import { RichTextRenderer } from './RichTextRenderer';
 import { homepageSectionsService } from '../services/homepageSectionsService';
@@ -27,13 +28,25 @@ interface FloatingAnnouncementProps {
 }
 
 export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNavigateTab }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [config, setConfig] = useState<FloatingNotificationConfig>(() =>
     dataService.getFloatingNotificationConfig()
   );
   const [isVisible, setIsVisible] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
   const [doNotShowAgainChecked, setDoNotShowAgainChecked] = useState(false);
+  const [isTopLayerModalOpen, setIsTopLayerModalOpen] = useState<boolean>(() => {
+    if (typeof document === 'undefined') return false;
+    return Number(document.documentElement.dataset.topLayerModalOpen || '0') > 0;
+  });
+
+  useEffect(() => {
+    const onModalChange = (e: any) => {
+      setIsTopLayerModalOpen(Number(e?.detail?.count || 0) > 0);
+    };
+    window.addEventListener('pine_top_layer_modal_change', onModalChange);
+    return () => window.removeEventListener('pine_top_layer_modal_change', onModalChange);
+  }, []);
   const [sectionImageUrl, setSectionImageUrl] = useState<string | undefined>(() => {
     return homepageSectionsService.getSection('floating_notification')?.image_url;
   });
@@ -278,7 +291,18 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
     }
   };
 
-  if (!isVisible || !config.enabled) return null;
+  if (!isVisible || !config.enabled || isTopLayerModalOpen) return null;
+
+  const localized = resolveLocalizedFloatingNotification(config, language);
+  const localizedSpotlight = config.eventSpotlight
+    ? {
+        ...config.eventSpotlight,
+        title: localized.spotlight?.title || config.eventSpotlight.title,
+        subtitle: localized.spotlight?.subtitle ?? config.eventSpotlight.subtitle,
+        badgeText: localized.spotlight?.badgeText ?? config.eventSpotlight.badgeText,
+        ctaText: localized.spotlight?.ctaText ?? config.eventSpotlight.ctaText,
+      }
+    : undefined;
 
   // Icon renderer
   const renderIcon = (type: FloatingNotificationIconType, customUrl?: string, className = 'w-6 h-6') => {
@@ -444,12 +468,12 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
             <div className="shrink-0 p-1.5 rounded-lg bg-black/40 border border-white/10">
               {renderIcon(config.iconType, config.customIconUrl, 'w-4 h-4 sm:w-5 sm:h-5')}
             </div>
-            <div className="truncate text-left">
+            <div className="truncate text-left" lang={localized.isSourceFallbackVi ? 'vi' : undefined}>
               <span className={`text-xs sm:text-sm font-bold mr-2 ${themeStyles.title}`}>
-                {config.title}
+                {localized.title}
               </span>
               <span className="text-xs text-zinc-300 truncate hidden md:inline">
-                <RichTextRenderer content={config.message} />
+                <RichTextRenderer content={localized.message} />
               </span>
             </div>
           </div>
@@ -463,7 +487,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
                 onClick={handleCtaClick}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold shadow transition-transform active:scale-95 ${themeStyles.cta}`}
               >
-                {config.ctaText || t('floatingAnnouncement.viewNow')}
+                {localized.ctaText || t('floatingAnnouncement.viewNow')}
               </a>
             )}
 
@@ -473,17 +497,18 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
                 onClick={handleDismiss}
                 className="px-2.5 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white bg-black/30 border border-white/10"
               >
-                {config.secondaryButtonText || t('floatingAnnouncement.closeBtn')}
+                {localized.secondaryButtonText || t('floatingAnnouncement.closeBtn')}
               </button>
             )}
 
             <button
               type="button"
               onClick={handleDismiss}
-              className="p-1 rounded-md text-zinc-400 hover:text-white"
+              className="p-1.5 rounded-md text-zinc-400 hover:text-white"
               title={t('floatingAnnouncement.closeBtn')}
+              aria-label={t('floatingAnnouncement.closeBtn')}
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -505,10 +530,11 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
         <button
           type="button"
           onClick={handleDismiss}
-          className="absolute top-3 right-3 p-1 rounded-lg text-zinc-400 hover:text-white bg-white/5 hover:bg-white/10 transition-colors z-10"
+          className="absolute top-2.5 right-2.5 min-w-[36px] min-h-[36px] flex items-center justify-center p-1.5 rounded-lg text-zinc-300 hover:text-white bg-white/5 hover:bg-white/15 transition-colors z-10 cursor-pointer"
           title={t('floatingAnnouncement.closeTitle')}
+          aria-label={t('floatingAnnouncement.closeTitle')}
         >
-          <X className="w-4 h-4" />
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
 
         {/* Banner tùy chỉnh từ cấu hình mục floating_notification */}
@@ -516,7 +542,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
           <div className="w-full h-24 rounded-xl overflow-hidden mb-3 border border-white/10 shadow-inner">
             <img
               src={sectionImageUrl}
-              alt={config.title}
+              alt={localized.title}
               className="w-full h-full object-cover"
             />
           </div>
@@ -526,22 +552,25 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
           <div className="p-2.5 rounded-xl bg-black/40 border border-white/10 shrink-0">
             {renderIcon(config.iconType, config.customIconUrl, 'w-6 h-6')}
           </div>
-          <div className="pr-5">
+          <div className="pr-7" lang={localized.isSourceFallbackVi ? 'vi' : undefined}>
             <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border mb-1 ${themeStyles.badge}`}>
               {t('floatingAnnouncement.newNoticeBadge')}
             </span>
             <h4 className={`text-xs sm:text-sm font-bold leading-tight ${themeStyles.title}`}>
-              {config.title}
+              {localized.title}
             </h4>
           </div>
         </div>
 
-        <div className="text-xs text-zinc-300 leading-relaxed mb-3 line-clamp-3">
-          <RichTextRenderer content={config.message} />
+        <div
+          className="text-xs text-zinc-300 leading-relaxed mb-3 line-clamp-3"
+          lang={localized.isSourceFallbackVi ? 'vi' : undefined}
+        >
+          <RichTextRenderer content={localized.message} />
         </div>
 
         {/* Thẻ Sự Kiện Đang Diễn Ra (Event Spotlight) */}
-        {renderEventSpotlightCard(config.eventSpotlight, true)}
+        {renderEventSpotlightCard(localizedSpotlight, true)}
 
         {/* CTA & Actions */}
         <div className="flex items-center gap-2.5">
@@ -553,17 +582,17 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
               onClick={handleCtaClick}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs text-center transition-transform active:scale-95 ${themeStyles.cta}`}
             >
-              <span>{config.ctaText || t('floatingAnnouncement.viewNow')}</span>
-              <ChevronRight className="w-3.5 h-3.5" />
+              <span>{localized.ctaText || t('floatingAnnouncement.viewNow')}</span>
+              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
             </a>
           )}
           {config.showSecondaryButton && (
             <button
               type="button"
               onClick={handleDismiss}
-              className="py-2 px-3 rounded-xl text-xs text-zinc-400 hover:text-white bg-zinc-900 border border-zinc-800 transition-colors"
+              className="py-2 px-3 rounded-xl text-xs text-zinc-300 hover:text-white bg-zinc-900 border border-zinc-800 transition-colors cursor-pointer"
             >
-              {config.secondaryButtonText || t('floatingAnnouncement.closeBtn')}
+              {localized.secondaryButtonText || t('floatingAnnouncement.closeBtn')}
             </button>
           )}
         </div>

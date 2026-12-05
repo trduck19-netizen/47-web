@@ -236,59 +236,75 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              <label htmlFor="admin-login-identifier" className="block text-xs font-semibold text-slate-300 mb-1.5">
                 {t.admin?.login?.usernameLabel || (language === 'en' ? 'Admin Username / Email' : 'Tài khoản Quản trị / Email')}
               </label>
               <div className="relative">
-                <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <input
+                  id="admin-login-identifier"
                   type="text"
+                  autoComplete="username"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder={
                     t.admin?.login?.usernamePlaceholder ||
                     (language === 'en' ? 'Admin username or email' : 'Tên đăng nhập hoặc email quản trị')
                   }
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-white rounded-xl pl-10 pr-4 py-2.5 text-xs outline-none transition"
+                  className="w-full min-h-[44px] bg-slate-950 border border-slate-800 focus:border-violet-500 focus:ring-1 focus:ring-violet-500 text-white rounded-xl pl-10 pr-4 py-2.5 text-xs outline-none transition"
                   required
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              <label htmlFor="admin-login-password" className="block text-xs font-semibold text-slate-300 mb-1.5">
                 {t.admin?.login?.passwordLabel || (language === 'en' ? 'Security Password' : 'Mật khẩu bảo mật')}
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <input
+                  id="admin-login-password"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={
                     t.admin?.login?.passwordPlaceholder ||
                     (language === 'en' ? 'Enter administrator password' : 'Nhập mật khẩu quản trị viên')
                   }
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-white rounded-xl pl-10 pr-10 py-2.5 text-xs outline-none transition"
+                  className="w-full min-h-[44px] bg-slate-950 border border-slate-800 focus:border-violet-500 focus:ring-1 focus:ring-violet-500 text-white rounded-xl pl-10 pr-12 py-2.5 text-xs outline-none transition"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition cursor-pointer"
+                  aria-label={
+                    showPassword
+                      ? (language === 'en' ? 'Hide password' : 'Ẩn mật khẩu')
+                      : (language === 'en' ? 'Show password' : 'Hiện mật khẩu')
+                  }
+                  aria-pressed={showPassword}
+                  title={
+                    showPassword
+                      ? (language === 'en' ? 'Hide password' : 'Ẩn mật khẩu')
+                      : (language === 'en' ? 'Show password' : 'Hiện mật khẩu')
+                  }
+                  className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] touch-target-44 flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 focus-visible:outline-2 focus-visible:outline-violet-400 transition cursor-pointer"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 </button>
               </div>
             </div>
 
             <div className="flex items-center justify-between text-xs py-1">
-              <label className="flex items-center gap-2 text-slate-400 cursor-pointer select-none">
+              <label htmlFor="admin-remember-session" className="flex items-center gap-2 min-h-[36px] text-slate-300 cursor-pointer select-none">
                 <input
+                  id="admin-remember-session"
                   type="checkbox"
                   checked={rememberSession}
                   onChange={(e) => setRememberSession(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-700 text-cyan-500 focus:ring-0 bg-slate-950"
+                  className="w-4 h-4 rounded border-slate-700 text-violet-500 focus:ring-violet-500 bg-slate-950"
                 />
                 <span>
                   {t.admin?.login?.rememberSession ||
@@ -310,7 +326,7 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
             <button
               type="submit"
               disabled={isLoading || (isTurnstileEnabled === true && !turnstileToken)}
-              className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 disabled:opacity-50 text-white font-bold py-2.5 px-4 rounded-xl text-xs shadow-lg shadow-cyan-500/20 transition active:scale-[0.99] cursor-pointer mt-2"
+              className="w-full min-h-[44px] flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold py-2.5 px-4 rounded-xl text-xs shadow-lg shadow-violet-600/25 transition active:scale-[0.99] cursor-pointer mt-2"
             >
               {isLoading ? (
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />

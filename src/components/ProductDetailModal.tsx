@@ -1,7 +1,8 @@
 import confetti from 'canvas-confetti';
-import React, { useState, useEffect, useMemo } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage, sanitizeImageUrl } from '../utils/safeImageUrl';
+import { AccessibleModalShell } from './ui/AccessibleModalShell';
+import { resolveProductFulfillmentAndEscrow, pickPolicyText } from '../utils/fulfillmentAndEscrowPolicy';
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
 import { dispatchOpenChatIntent } from '../hooks/useAdaptiveMessaging';
 import {
@@ -48,8 +49,6 @@ import { wishlistService } from '../services/wishlistService';
 import { offerService } from '../services/offerService';
 import { getProductPackages } from '../utils/productPackageUtils';
 import { GuideLinksBanner } from './GuideLinksBanner';
-import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
-import { useModalEscape } from '../hooks/useModalEscape';
 import { useLanguage } from '../context/LanguageContext';
 import { PackageShareModal } from './PackageShareModal';
 import { ProductReviewsSection } from './ProductReviewsSection';
@@ -92,7 +91,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onOpenShare,
   onShowToast,
 }) => {
-  const { t, formatCurrency } = useLanguage();
+  const { t, language, formatCurrency } = useLanguage();
+  const riskBannerRef = useRef<HTMLDivElement | null>(null);
+  const variantSectionRef = useRef<HTMLDivElement | null>(null);
   const [storeSyncVersion, setStoreSyncVersion] = useState(0);
   const [fetchedDetail, setFetchedDetail] = useState<any | null>(null);
   const [digitalFlags, setDigitalFlags] = useState<PublicDigitalFeaturesState>(DEFAULT_PUBLIC_DIGITAL_FEATURES);
@@ -230,10 +231,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     }
     return { offers: {} };
   });
-  useLockBodyScroll(Boolean(product));
-  useModalEscape(Boolean(product), onClose);
-  useModalEscape(Boolean(product && isZoomed), () => setIsZoomed(false));
   const [, setTick] = useState(0);
+  const productPolicy = useMemo(
+    () => resolveProductFulfillmentAndEscrow(product as any, 'CORE_WALLET'),
+    [product]
+  );
 
   // Danh sách các gói tùy chọn
   const packages: ProductPackageVariant[] = useMemo(() => {
@@ -664,23 +666,91 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const physicalShipFrom = (product as any).warehouse_address || (product as any).origin || t('shopeePhysical.warehouseDefault');
   const physicalWeightGrams = Number((product as any).weight_grams || 0);
   const physicalWarrantyHours = Number((product as any).warranty_hours || 0);
+  const fulfillmentBadgeText = pickPolicyText(productPolicy.fulfillment.badge, language);
+  const fulfillmentHeadlineText = pickPolicyText(productPolicy.fulfillment.headline, language);
+  const fulfillmentDetailText = pickPolicyText(productPolicy.fulfillment.detail, language);
+  const fulfillmentEtaText = pickPolicyText(productPolicy.fulfillment.etaLabel, language);
+  const escrowHeadlineText = pickPolicyText(productPolicy.escrow.headline, language);
+  const escrowDetailText = pickPolicyText(productPolicy.escrow.detail, language);
+  const escrowShortBadgeText = pickPolicyText(productPolicy.escrow.shortBadge, language);
+  const warrantyPolicyText = pickPolicyText(productPolicy.warranty.label, language);
 
-  return createPortal(
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-[180px] bg-black/75 backdrop-blur-sm overflow-hidden animate-fade-in"
+  const handleTriggerBuyNow = () => {
+    if (!currentUser) {
+      if (isRiskBlocked) return;
+      onClose();
+      if (onOpenAuth) onOpenAuth();
+      return;
+    }
+    if (isRiskBlocked) {
+      if (onShowToast) {
+        onShowToast(
+          t('shopRisk.blockedTitle', { shop: (product as any).seller_name || t('shopRisk.defaultShopLabel') }),
+          t('shopRisk.blockedGenericDesc'),
+          'error'
+        );
+      }
+      return;
+    }
+    if (isRiskHighUnacked) {
+      riskBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (onShowToast) {
+        onShowToast(
+          t('shopRisk.highTitle', { shop: (product as any).seller_name || t('shopRisk.defaultShopLabel') }),
+          t('shopRisk.highAckRequiredHint'),
+          'info'
+        );
+      }
+      return;
+    }
+    if (!selectedPackage && packages.length > 1) {
+      variantSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (onShowToast) {
+        onShowToast(t('productDetailModal.selectProductPackage'), t('shopeePhysical.selectVariant'), 'info');
+      }
+      return;
+    }
+    if (isOutOfStock) {
+      if (onShowToast) onShowToast(t('productDetailModal.outOfStockToast'), t('productDetailModal.outOfStockToastDesc'), 'error');
+      return;
+    }
+    const finalSafeQty = isSelectedEscalating ? 1 : (realStock > 0 ? Math.min(Math.max(1, quantity), realStock) : 0);
+    if (finalSafeQty <= 0) {
+      if (onShowToast) onShowToast(t('productDetailModal.outOfStockToast'), t('productDetailModal.outOfStockToastDesc'), 'error');
+      return;
+    }
+    onBuyNow(
+      product,
+      {
+        ...selectedPackage,
+        stock_quantity: realStock,
+        price: displayCurrentPrice,
+        isFirstPurchaseOffer: isSelectedOfferEligible,
+        discountAmount: isSelectedEscalating ? 0 : (selectedOffer?.discount_amount || 0),
+        sale_mode: isSelectedEscalating ? 'escalating' : (selectedPackage.sale_mode || 'normal'),
+        escalating_base_price: selectedEscData.base_price,
+        escalating_step: selectedEscData.step,
+        escalating_max_price: selectedEscData.max_price,
+        escalating_current_price: selectedEscData.current_price,
+        escalating_completed_count: selectedEscData.completed_count,
+      },
+      finalSafeQty
+    );
+  };
+
+  return (
+    <AccessibleModalShell
+      isOpen={Boolean(product)}
+      onClose={onClose}
+      labelledBy="product-detail-modal-title"
+      backdropTone="dark"
+      containerClassName="items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+      panelClassName="w-full max-w-5xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[92dvh] sm:h-auto max-h-[92dvh] sm:max-h-[90dvh]"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="product-detail-modal-title"
-        className="relative w-full max-w-5xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[90dvh] sm:h-auto max-h-[90dvh] sm:max-h-[calc(100vh-192px)]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Top Bar Header */}
-        <div className="p-3.5 sm:p-4 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shrink-0 sticky top-0 z-20">
+        <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shrink-0 z-20">
           <div className="w-12 h-1.5 bg-slate-300 dark:bg-slate-600/60 rounded-full mx-auto mb-2 sm:hidden shrink-0" />
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-2.5 sm:gap-3">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0">
                 <img
@@ -791,21 +861,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="p-2 sm:p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-white border border-slate-200 dark:border-slate-700 cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
+                className="min-w-[40px] min-h-[40px] touch-target-44 p-2 sm:p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-white border border-slate-200 dark:border-slate-700 cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
                 aria-label={t('productDetailModal.close')}
                 title={t('productDetailModal.close')}
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
           </div>
         </div>
 
-        {/* Modal Body - 2 Columns Layout */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-6 scrollbar-thin">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* CỘT TRÁI (Left Column): Ảnh đại diện lớn, Cam kết uy tín, Chi tiết thông tin */}
-            <div className="lg:col-span-7 space-y-4 sm:space-y-5">
+        {/* Modal Body - Mobile-First Buy Summary (order-1) + Desktop 2-Column Layout */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-6 scrollbar-thin modal-scroll-with-bottom-cta">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+            {/* CỘT TRÁI TRÊN DESKTOP / XẾP SAU GIÁ & MUA TRÊN MOBILE (order-2 lg:order-1) */}
+            <div className="lg:col-span-7 order-2 lg:order-1 space-y-4 sm:space-y-5">
               {/* Main Image Gallery */}
               <div className="space-y-2.5">
                 <div className="relative rounded-xl bg-slate-50 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-800 group select-none shadow-xs aspect-square max-w-[360px] max-h-[360px] sm:max-w-[420px] sm:max-h-[420px] mx-auto w-full">
@@ -851,7 +921,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 z-10">
                       <span className="px-2 py-0.5 rounded-xs bg-violet-600/95 text-white text-[10px] font-bold shadow flex items-center gap-1">
                         <Zap className="w-3 h-3" aria-hidden="true" />
-                        <span>{t('shopeePhysical.instant0s')}</span>
+                        <span>{fulfillmentBadgeText}</span>
                       </span>
                     </div>
                   )}
@@ -933,13 +1003,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 )}
               </div>
 
-              {/* 3 Khối Cam Kết Uy Tín Chuẩn Shopee (WCAG AA Contrast Light & Dark) */}
+              {/* 3 Khối Cam Kết Uy Tín Đồng Bộ SSOT (Escrow · Fulfillment · Warranty) */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/20 flex items-center sm:flex-col sm:text-center sm:justify-center gap-2.5">
                   <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                   <div>
-                    <h4 className="font-bold text-xs text-emerald-800 dark:text-emerald-300">{t('productDetailModal.trustSafe')}</h4>
-                    <p className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">{t('productDetailModal.trustSafeDesc')}</p>
+                    <h4 className="font-bold text-xs text-emerald-800 dark:text-emerald-300">{escrowHeadlineText}</h4>
+                    <p className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">{escrowDetailText}</p>
                   </div>
                 </div>
 
@@ -951,10 +1021,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   )}
                   <div>
                     <h4 className="font-bold text-xs text-amber-800 dark:text-amber-300">
-                      {isPhysicalProduct ? t('productDetailModal.trustFastPhysical') : t('productDetailModal.trustFast')}
+                      {fulfillmentHeadlineText}
                     </h4>
                     <p className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">
-                      {isPhysicalProduct ? t('productDetailModal.trustFastPhysicalDesc') : t('productDetailModal.trustFastDesc')}
+                      {fulfillmentDetailText}
                     </p>
                   </div>
                 </div>
@@ -964,7 +1034,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   <div>
                     <h4 className="font-bold text-xs text-[#d0011b] dark:text-orange-300">{t('productDetailModal.trustAuthentic')}</h4>
                     <p className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">
-                      {isPhysicalProduct ? t('productDetailModal.trustAuthenticPhysicalDesc') : t('productDetailModal.trustAuthenticDesc')}
+                      {warrantyPolicyText}
                     </p>
                   </div>
                 </div>
@@ -1118,18 +1188,20 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               )}
             </div>
 
-            {/* CỘT PHẢI (Right Column): Khối Chọn Gói & Thanh Toán Chuẩn Shopee */}
-            <div className="lg:col-span-5 space-y-4">
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-4 sm:p-5 shadow-sm space-y-4 sticky top-4">
+            {/* CỘT PHẢI TRÊN DESKTOP / HIỂN THỊ ĐẦU TIÊN TRÊN MOBILE (order-1 lg:order-2) */}
+            <div className="lg:col-span-5 order-1 lg:order-2 space-y-4">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-3.5 sm:p-5 shadow-sm space-y-3.5 sm:space-y-4 lg:sticky lg:top-4">
                 {/* Header Gói Đã Chọn */}
                 <div className="pb-3 border-b border-slate-200 dark:border-slate-800">
-                  <div className="flex items-center gap-1.5 mb-2">
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      {t('productDetailModal.selectedPackageLabel')}
-                    </span>
-                    <span className="text-xs font-bold text-[#ee4d2d] truncate max-w-[260px]">
-                      {selectedPackage.name}
-                    </span>
+                  <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                        {t('productDetailModal.selectedPackageLabel')}
+                      </span>
+                      <span className="text-xs font-bold text-[#ee4d2d] truncate max-w-[210px] sm:max-w-[260px]">
+                        {selectedPackage.name}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex items-baseline justify-between gap-2 p-3 rounded-lg bg-[#fafafa] dark:bg-slate-800/80 border border-orange-200/70 dark:border-slate-700">
                     <div className="flex items-baseline gap-2 flex-wrap">
@@ -1173,6 +1245,28 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         </span>
                       )}
                     </div>
+                  </div>
+
+                  {/* Tóm tắt cách nhận + bảo chứng + thời hạn ngay dưới giá (SSOT) */}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-500/30 font-semibold">
+                      {isPhysicalProduct ? (
+                        <Truck className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Zap className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{fulfillmentEtaText}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30 font-semibold">
+                      <ShieldCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>{escrowShortBadgeText}</span>
+                    </span>
+                    {productPolicy.warranty.hasExplicitWarranty && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium">
+                        <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>{warrantyPolicyText}</span>
+                      </span>
+                    )}
                   </div>
 
                   {isSelectedEscalating && (
@@ -1394,28 +1488,26 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   )}
 
                   {/* Shop Risk Warning / Blocking Banner */}
-                  {riskCheckFailed && <ShopRiskRetry onRetry={retryRiskCheck} />}
-                  {isSellerStoreProduct && shopRisk && shopRisk.risk_tier !== 'SAFE' && (
-                    <ShopRiskBanner
-                      risk={shopRisk}
-                      shopName={(product as any).store_name || (product as any).seller_name || (product as any).brand}
-                      checked={riskAckChecked}
-                      onToggleChecked={setRiskAckChecked}
-                      compact
-                    />
-                  )}
+                  <div ref={riskBannerRef}>
+                    {riskCheckFailed && <ShopRiskRetry onRetry={retryRiskCheck} />}
+                    {isSellerStoreProduct && shopRisk && shopRisk.risk_tier !== 'SAFE' && (
+                      <ShopRiskBanner
+                        risk={shopRisk}
+                        shopName={(product as any).store_name || (product as any).seller_name || (product as any).brand}
+                        checked={riskAckChecked}
+                        onToggleChecked={setRiskAckChecked}
+                        compact
+                      />
+                    )}
+                  </div>
 
-                  {/* Shopee Sticky CTA Row: Add to Cart (outlined #ee4d2d) + Buy Now (solid #ee4d2d) + Wishlist */}
-                  <div className="pt-0.5 space-y-1.5">
+                  {/* Desktop Inline CTA Row (Hidden on mobile because mobile uses pinned bottom action bar) */}
+                  <div className="hidden lg:block pt-0.5 space-y-1.5">
                     {!currentUser ? (
                       <button
                         type="button"
                         disabled={isRiskChecking || isRiskBlocked}
-                        onClick={() => {
-                          if (isRiskBlocked) return;
-                          onClose();
-                          if (onOpenAuth) onOpenAuth();
-                        }}
+                        onClick={handleTriggerBuyNow}
                         className="w-full min-h-[44px] h-[46px] py-2.5 px-4 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
                       >
                         <LogIn className="w-4 h-4" aria-hidden="true" />
@@ -1440,50 +1532,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         <button
                           type="button"
                           disabled={isOutOfStock || isRiskChecking || isRiskBlocked || isRiskHighUnacked}
-                          onClick={() => {
-                            if (isRiskBlocked) {
-                              if (onShowToast) {
-                                onShowToast(
-                                  t('shopRisk.blockedTitle', { shop: (product as any).seller_name || t('shopRisk.defaultShopLabel') }),
-                                  t('shopRisk.blockedGenericDesc'),
-                                  'error'
-                                );
-                              }
-                              return;
-                            }
-                            if (isRiskHighUnacked) {
-                              if (onShowToast) {
-                                onShowToast(t('shopRisk.highTitle', { shop: (product as any).seller_name || t('shopRisk.defaultShopLabel') }), t('shopRisk.highAckRequiredHint'), 'info');
-                              }
-                              return;
-                            }
-                            if (isOutOfStock) {
-                              if (onShowToast) onShowToast(t('productDetailModal.outOfStockToast'), t('productDetailModal.outOfStockToastDesc'), 'error');
-                              return;
-                            }
-                            const finalSafeQty = isSelectedEscalating ? 1 : (realStock > 0 ? Math.min(Math.max(1, quantity), realStock) : 0);
-                            if (finalSafeQty <= 0) {
-                              if (onShowToast) onShowToast(t('productDetailModal.outOfStockToast'), t('productDetailModal.outOfStockToastDesc'), 'error');
-                              return;
-                            }
-                            onBuyNow(
-                              product,
-                              {
-                                ...selectedPackage,
-                                stock_quantity: realStock,
-                                price: displayCurrentPrice,
-                                isFirstPurchaseOffer: isSelectedOfferEligible,
-                                discountAmount: isSelectedEscalating ? 0 : (selectedOffer?.discount_amount || 0),
-                                sale_mode: isSelectedEscalating ? 'escalating' : (selectedPackage.sale_mode || 'normal'),
-                                escalating_base_price: selectedEscData.base_price,
-                                escalating_step: selectedEscData.step,
-                                escalating_max_price: selectedEscData.max_price,
-                                escalating_current_price: selectedEscData.current_price,
-                                escalating_completed_count: selectedEscData.completed_count,
-                              },
-                              finalSafeQty
-                            );
-                          }}
+                          onClick={handleTriggerBuyNow}
                           className={`flex-1 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                             !isOutOfStock && !isRiskBlocked && !isRiskHighUnacked
                               ? isSelectedEscalating
@@ -1512,14 +1561,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           title={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
                           aria-label={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
                         >
-                          <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-[#ee4d2d] text-[#ee4d2d]' : ''}`} />
+                          <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-[#ee4d2d] text-[#ee4d2d]' : ''}`} aria-hidden="true" />
                         </button>
                       </div>
                     )}
                     <p className="text-[10px] text-center text-slate-500 dark:text-slate-400 pt-0.5">
-                      {(product as any).product_type === 'physical'
-                        ? (t('productDetailModal.physicalDeliveryGuarantee'))
-                        : (t('productDetailModal.digitalDeliveryGuarantee'))}
+                      {fulfillmentEtaText} · {escrowShortBadgeText}
                     </p>
                     {(product as any).product_type !== 'physical' &&
                       (digitalFlags.features.digital_watch || digitalFlags.features.pick_bundle) && (
@@ -1649,7 +1696,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 )}
 
                 {/* Danh Sách Chọn Gói (Chọn Gói) */}
-                <div className="space-y-2">
+                <div ref={variantSectionRef} className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                       <Package className="w-4 h-4 text-secondary" />
@@ -1968,32 +2015,136 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   />
                 )}
 
-                {/* Nút Mua Ngay đã được chuyển hoàn toàn lên khối mô tả ghim cố định */}
+                {/* Nút Mua Ngay desktop ở cột phải; mobile có thanh hành động ghim cố định ở đáy */}
               </div>
             </div>
           </div>
         </div>
 
-        {/* Modal Image Zoom Lightbox */}
+        {/* Pinned Mobile Bottom CTA Bar (Always visible on 390×844 with safe-area-inset, never covers content) */}
+        <div
+          data-testid="mobile-sticky-cta-bar"
+          className="lg:hidden shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-2.5 mobile-sticky-cta-bar shadow-[0_-4px_16px_rgba(15,23,42,0.08)]"
+        >
+          <div className="flex items-center justify-between gap-2 mb-1.5 text-[11px]">
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <span className="font-display font-extrabold text-base text-[#ee4d2d] tabular-nums">
+                {formatPriceVal(totalPrice)}
+              </span>
+              {!isSelectedEscalating && displayOriginalPrice > displayCurrentPrice && (
+                <span className="text-[11px] text-slate-400 line-through font-mono">
+                  {formatPriceVal(displayOriginalPrice)}
+                </span>
+              )}
+            </div>
+            <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate">
+              {isOutOfStock ? t('productDetailModal.outOfStockShort') : `${fulfillmentBadgeText} · ${escrowShortBadgeText}`}
+            </span>
+          </div>
+
+          {!currentUser ? (
+            <button
+              type="button"
+              disabled={isRiskChecking || isRiskBlocked}
+              onClick={handleTriggerBuyNow}
+              className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {isRiskChecking
+                  ? t('shopRisk.checkingRiskHint')
+                  : offerData.campaign?.enabled
+                    ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
+                    : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
+              </span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleToggleWishlist}
+                className={`min-w-[44px] min-h-[44px] rounded-xl font-bold border transition-all flex items-center justify-center cursor-pointer shrink-0 ${
+                  isWishlisted
+                    ? 'border-[#ee4d2d] bg-[#ee4d2d]/10 text-[#ee4d2d]'
+                    : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                }`}
+                aria-label={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
+              >
+                <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-[#ee4d2d] text-[#ee4d2d]' : ''}`} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
+                onClick={handleAddToCart}
+                className="min-h-[44px] px-3 rounded-xl font-bold text-xs border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                aria-label={t('productDetailModal.addToCart')}
+              >
+                <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t('productDetailModal.addToCart')}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
+                onClick={handleTriggerBuyNow}
+                className={`flex-1 min-h-[44px] py-2.5 px-3 rounded-xl font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                  !isOutOfStock && !isRiskBlocked
+                    ? isRiskHighUnacked
+                      ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                      : isSelectedEscalating
+                        ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black'
+                        : 'bg-[#ee4d2d] hover:bg-[#d73211] text-white'
+                    : 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
+                }`}
+              >
+                {isRiskChecking ? (
+                  <span className="truncate">{t('shopRisk.checkingRiskHint')}</span>
+                ) : isOutOfStock ? (
+                  <span className="truncate">{t('productDetailModal.outOfStock')}</span>
+                ) : isRiskHighUnacked ? (
+                  <span className="truncate">{t('shopRisk.highAckRequiredHint')}</span>
+                ) : (
+                  <>
+                    {isPhysicalProduct ? (
+                      <Truck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="truncate">
+                      {isSelectedEscalating || isSelectedOfferEligible
+                        ? t('productDetailModal.buyNowOffer', { price: formatPriceVal(totalPrice) })
+                        : t('productDetailModal.buyNow', { price: formatPriceVal(totalPrice) })}
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Modal Image Zoom Lightbox (Nested Top Layer <dialog>) */}
         {isZoomed && (
-          <div
-            className="fixed inset-0 z-[65] bg-black/95 flex items-start justify-center p-4 pt-20 sm:pt-[180px] animate-fade-in"
-            onClick={() => setIsZoomed(false)}
+          <AccessibleModalShell
+            isOpen={isZoomed}
+            onClose={() => setIsZoomed(false)}
+            ariaLabel={t('productDetailModal.zoomImage')}
+            backdropTone="dark"
+            containerClassName="items-center justify-center p-4 animate-fade-in"
+            panelClassName="relative flex items-center justify-center max-w-[94vw] max-h-[92dvh] bg-transparent"
           >
             <button
+              type="button"
               onClick={() => setIsZoomed(false)}
-              className="absolute top-4 right-4 p-3 rounded-full bg-slate-800 text-white border border-slate-700 hover:bg-slate-700 cursor-pointer"
+              className="absolute -top-2 -right-2 min-w-[44px] min-h-[44px] p-2.5 rounded-full bg-slate-900/90 text-white border border-slate-700 hover:bg-slate-800 cursor-pointer flex items-center justify-center shadow-lg"
               aria-label={t('productDetailModal.closeZoom')}
             >
-              <X className="w-6 h-6" />
+              <X className="w-6 h-6" aria-hidden="true" />
             </button>
             <img
               src={images[activeImageIdx]}
               alt={product.title}
-              className="max-w-full max-h-[90vh] object-contain rounded-xl"
-              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-[88dvh] object-contain rounded-xl shadow-2xl"
             />
-          </div>
+          </AccessibleModalShell>
         )}
 
         {/* Modal Chia Sẻ Từng Gói Riêng Biệt */}
@@ -2011,8 +2162,6 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             onShowToast={onShowToast || (() => {})}
           />
         )}
-      </div>
-    </div>,
-    document.body
+    </AccessibleModalShell>
   );
 };

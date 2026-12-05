@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 import {
   Heart,
   X,
@@ -24,7 +24,6 @@ import { cartService } from '../../services/cartService';
 import type { UserProfile } from '../../types/game';
 import { formatCore } from '../../utils/textUtils';
 import { useLanguage } from '../../context/LanguageContext';
-import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface WishlistDrawerModalProps {
   isOpen: boolean;
@@ -107,8 +106,6 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
     };
   }, []);
 
-  useModalEscape(isOpen, onClose);
-
   if (!isOpen || typeof document === 'undefined') return null;
 
   const handleRemove = async (targetId: string, targetType: 'game' | 'product') => {
@@ -140,28 +137,28 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
     onOpenCart();
   };
 
-  return createPortal(
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex justify-end pt-20 sm:pt-[174px] bg-black/60 backdrop-blur-sm animate-fade-in"
+  return (
+    <AccessibleModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy="wishlist-drawer-title"
+      backdropTone="subtle"
+      containerClassName="items-stretch justify-end p-0 animate-fade-in"
+      panelClassName="w-full max-w-md bg-card border-l border-border h-[100dvh] max-h-[100dvh] flex flex-col shadow-2xl animate-slide-left"
     >
-      <div
-        className="w-full max-w-md bg-card border-l border-border h-full max-h-[calc(100vh-5rem)] sm:max-h-[calc(100vh-174px)] flex flex-col shadow-2xl animate-slide-left"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="p-4 border-b border-border flex items-center justify-between bg-card/80 sticky top-0 z-10 backdrop-blur-md">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-center justify-center">
-              <Heart className="w-5 h-5 fill-rose-500" />
+              <Heart className="w-5 h-5 fill-rose-500" aria-hidden="true" />
             </div>
             <div>
-              <h3 className="font-bold text-sm sm:text-base text-foreground flex items-center gap-2">
+              <h1 id="wishlist-drawer-title" className="font-bold text-sm sm:text-base text-foreground flex items-center gap-2">
                 {t('wishlist.title')}
                 <span className="text-xs px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500 font-bold border border-rose-500/20">
                   {items.length}
                 </span>
-              </h3>
+              </h1>
               <p className="text-xs text-muted-foreground">
                 {t('wishlist.subtitle')}
               </p>
@@ -453,8 +450,6 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
             </button>
           </div>
         )}
-      </div>
-    </div>,
-    document.body
+    </AccessibleModalShell>
   );
 };

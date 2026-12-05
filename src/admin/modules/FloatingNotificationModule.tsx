@@ -502,18 +502,32 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
               </label>
             </div>
 
-            {/* Title Input */}
-            <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                Tiêu đề thông báo <span className="text-rose-400">*</span>
-              </label>
-              <input
-                type="text"
-                value={config.title}
-                onChange={(e) => setConfig({ ...config, title: e.target.value })}
-                placeholder="VD: 🎁 Chào Mừng Đến Với Pine Mall Store!"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-500 transition-colors"
-              />
+            {/* Title Input (VI & EN) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                  Tiêu đề thông báo (VI) <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={config.title}
+                  onChange={(e) => setConfig({ ...config, title: e.target.value })}
+                  placeholder="VD: 🎁 Chào Mừng Đến Với Pine Mall Store!"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 transition-colors"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                  Announcement Title (EN)
+                </label>
+                <input
+                  type="text"
+                  value={config.title_en || ''}
+                  onChange={(e) => setConfig({ ...config, title_en: e.target.value })}
+                  placeholder="e.g. 🎁 Welcome to Pine Universal Mall!"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 transition-colors"
+                />
+              </div>
             </div>
 
             {/* Message Body with Link Inserter */}
@@ -664,6 +678,20 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                   <RichTextRenderer content={config.message} />
                 </div>
               )}
+
+              {/* English Message Body */}
+              <div className="mt-3">
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                  Message Body (EN) — Optional English translation
+                </label>
+                <textarea
+                  rows={2}
+                  value={config.message_en || ''}
+                  onChange={(e) => setConfig({ ...config, message_en: e.target.value })}
+                  placeholder="English announcement copy shown on /en/* routes..."
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 transition-colors"
+                />
+              </div>
             </div>
 
             {/* Icon Picker */}
@@ -1153,23 +1181,33 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             {config.showCta && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1">Chữ trên nút (Label)</label>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">Chữ trên nút (VI)</label>
                   <input
                     type="text"
                     value={config.ctaText}
                     onChange={(e) => setConfig({ ...config, ctaText: e.target.value })}
-                    placeholder="VD: Khám Phá Ngay"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+                    placeholder="VD: Khám Phá Cửa Hàng"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500"
                   />
                 </div>
                 <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">CTA Button Label (EN)</label>
+                  <input
+                    type="text"
+                    value={config.ctaText_en || ''}
+                    onChange={(e) => setConfig({ ...config, ctaText_en: e.target.value })}
+                    placeholder="e.g. Explore Store"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-zinc-300 mb-1">Đường dẫn liên kết (Link)</label>
                   <input
                     type="text"
                     value={config.ctaLink}
                     onChange={(e) => setConfig({ ...config, ctaLink: e.target.value })}
-                    placeholder="VD: #game-catalog-section hoặc https://..."
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+                    placeholder="VD: /store hoặc https://..."
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500"
                   />
                 </div>
                 <div className="sm:col-span-2 flex items-center gap-2">
@@ -1203,15 +1241,27 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
               </div>
 
               {config.showSecondaryButton && (
-                <div>
-                  <label className="block text-[11px] text-zinc-400 mb-1">Chữ nút phụ</label>
-                  <input
-                    type="text"
-                    value={config.secondaryButtonText}
-                    onChange={(e) => setConfig({ ...config, secondaryButtonText: e.target.value })}
-                    placeholder="VD: Để sau"
-                    className="w-full sm:w-1/2 bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] text-zinc-400 mb-1">Chữ nút phụ (VI)</label>
+                    <input
+                      type="text"
+                      value={config.secondaryButtonText}
+                      onChange={(e) => setConfig({ ...config, secondaryButtonText: e.target.value })}
+                      placeholder="VD: Để sau"
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-violet-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-zinc-400 mb-1">Secondary Button (EN)</label>
+                    <input
+                      type="text"
+                      value={config.secondaryButtonText_en || ''}
+                      onChange={(e) => setConfig({ ...config, secondaryButtonText_en: e.target.value })}
+                      placeholder="e.g. Later"
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-violet-500"
+                    />
+                  </div>
                 </div>
               )}
 

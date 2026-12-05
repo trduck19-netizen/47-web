@@ -40,8 +40,8 @@ import {
 } from '../../services/shippingService';
 import { ShippingTrackingModal } from '../../components/shipping/ShippingTrackingModal';
 import { useLanguage } from '../../context/LanguageContext';
-import { useModalEscape } from '../../hooks/useModalEscape';
 import { OrdersRequestGuard } from './ordersFetchGuard';
+import { formatOrdersSyncStatus } from '../utils/ordersSyncFormat';
 
 interface OrdersModuleProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -105,8 +105,6 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
   const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
   const [trackingModalOrder, setTrackingModalOrder] = useState<ShippingOrderRecord | null>(null);
   const [selectedTrackingCode, setSelectedTrackingCode] = useState<string>('');
-
-  useModalEscape(isCarrierConfigOpen, () => setIsCarrierConfigOpen(false));
 
   const applyOrderFilters = React.useCallback(() => {
     const filterObj: any = {};
@@ -560,8 +558,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                     ? 'Member Wallet'
                     : 'Ví Thành Viên';
         return (
-          <div className="text-right space-y-0.5">
-            <span className="font-mono text-xs font-bold text-slate-900 dark:text-white block">
+          <div className="text-right space-y-0.5 tabular-nums">
+            <span className="font-mono text-xs font-bold text-slate-900 dark:text-white block tabular-nums">
               {formatVnd(item.amount)}
             </span>
             <span className={`inline-block rounded px-1.5 py-0.5 text-[9px] font-semibold ${
@@ -590,67 +588,54 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         const isPhys = item.orderType === 'PHYSICAL' || (item as any).order_type === 'physical' || Boolean(item.shippingAddress);
 
         return (
-          <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
             {isPendingQr ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800 animate-pulse">
-                {isEn ? 'Pending' : 'Chờ TT'}
-              </span>
+              <StatusBadge status="PENDING" label={isEn ? 'Pending' : 'Chờ TT'} size="sm" />
             ) : isFailed ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
-                {isEn ? 'Failed' : 'Thất bại'}
-              </span>
+              <StatusBadge status="FAILED" size="sm" />
             ) : isUnknown ? (
-              <span
-                title={String((item as any).rawStatus || 'UNKNOWN')}
-                className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700"
-              >
-                {isEn ? 'Unknown' : 'Chưa rõ'}
+              <span title={String((item as any).rawStatus || 'UNKNOWN')}>
+                <StatusBadge status="UNKNOWN" size="sm" />
               </span>
             ) : isExpiredQr ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200 dark:border-rose-800">
-                {isEn ? 'Cancelled' : 'Đã hủy'}
-              </span>
+              <StatusBadge status="CANCELLED" size="sm" />
             ) : isManualProcessing ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
-                {isEn ? 'Manual Delivery' : 'Chờ giao tay'}
-              </span>
-            ) : item.status === 'SHIPPING' ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-600 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-200 dark:border-blue-800 animate-pulse">
-                <Truck className="w-2.5 h-2.5" /> {isEn ? 'Shipping' : 'Đang giao'}
-              </span>
-            ) : item.status === 'DELIVERED' ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                <CheckCircle2 className="w-2.5 h-2.5" /> {isEn ? 'Delivered' : 'Đã giao'}
-              </span>
+              <StatusBadge status="PROCESSING" label={isEn ? 'Manual Delivery' : 'Chờ giao tay'} size="sm" />
             ) : (
               <StatusBadge status={item.status} size="sm" />
             )}
 
             <button
+              type="button"
               onClick={() => void handleOpenViewOrder(item)}
+              aria-label={isEn ? `View details for order ${item.orderCode}` : `Xem chi tiết đơn ${item.orderCode}`}
               title={isEn ? 'View order details' : 'Xem chi tiết đơn'}
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-violet-600 dark:hover:bg-slate-800 dark:hover:text-violet-400 cursor-pointer shrink-0"
             >
-              <Eye className="h-4 w-4" />
+              <Eye className="h-4 w-4" aria-hidden="true" />
             </button>
 
             {isPhys && (
               <button
+                type="button"
                 onClick={() => handleOpenShippingModal(item)}
+                aria-label={isEn ? `Update shipping for order ${item.orderCode}` : `Cập nhật vận đơn cho đơn ${item.orderCode}`}
                 title={isEn ? 'Update shipping & delivery' : 'Cập nhật vận đơn & giao hàng'}
-                className="rounded-lg p-1 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400 cursor-pointer shrink-0"
               >
-                <Truck className="h-4 w-4" />
+                <Truck className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
 
             {(item.status === 'COMPLETED' || item.status === 'DELIVERED') && !String(item.id).startsWith('sord_') && (
               <button
+                type="button"
                 onClick={() => setRefundingOrder(item)}
+                aria-label={isEn ? `Refund order ${item.orderCode}` : `Hoàn tiền đơn ${item.orderCode}`}
                 title={isEn ? 'Refund order' : 'Hoàn tiền đơn hàng'}
-                className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 cursor-pointer shrink-0"
               >
-                <RefreshCw className="h-4 w-4" />
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -659,42 +644,59 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     },
   ];
 
-  const isSyncErr = syncMeta.state === 'PARTIAL_ERROR' || syncMeta.state === 'TOTAL_ERROR' || Boolean(serverPageError);
-  const isTruncatedWindow = !serverPageMode && syncMeta.state === 'WINDOW_TRUNCATED';
+  const formattedSync = formatOrdersSyncStatus(syncMeta, language, {
+    serverPageMode,
+    serverTotal,
+    serverPageError,
+  });
+  const advancedFilterCount = (methodFilter !== 'ALL' ? 1 : 0) + (serverPageMode ? 1 : 0);
+  const hasAnyActiveFilter = typeFilter !== 'ALL' || statusFilter !== 'ALL' || methodFilter !== 'ALL';
+
+  const handleToggleServerPageMode = () => {
+    const next = !serverPageMode;
+    requestGuardRef.current.setMode(next);
+    setServerPageMode(next);
+    if (next) {
+      setServerPage(1);
+    } else {
+      setServerPageError(null);
+      setServerSummary(null);
+      setIsLoading(false);
+      applyOrderFilters();
+    }
+  };
 
   return (
-    <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-200">
-      {/* P1.3 Honest Order Sync Status Strip & Error/Truncation Banner */}
+    <div className="space-y-3 animate-in fade-in duration-200">
+      {/* Compact Business-Readable Sync Status Strip (Zero raw COMPLETE_EMPTY strings) */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          {isSyncErr ? (
-            <div className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-amber-700 dark:text-amber-300">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              <span className="break-words whitespace-normal leading-snug">
-                {isEn
-                  ? `Order sync issue (${serverPageError || syncMeta.errors.join('; ') || syncMeta.state}) — keeping last verified snapshot`
-                  : `Lỗi đồng bộ đơn hàng (${serverPageError || syncMeta.errors.join('; ') || syncMeta.state}) — giữ nguyên dữ liệu gần nhất`}
-              </span>
+          {formattedSync.tone === 'warning' ? (
+            <div
+              role="alert"
+              title={formattedSync.diagnosticCode}
+              className="flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-amber-700 dark:text-amber-300"
+            >
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="break-words whitespace-normal leading-snug">{formattedSync.label}</span>
             </div>
-          ) : isTruncatedWindow ? (
-            <div className="flex items-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-3 py-1.5 text-indigo-700 dark:text-indigo-300">
-              <Database className="h-3.5 w-3.5 shrink-0" />
-              <span>
-                {isEn
-                  ? `Showing newest ${syncMeta.windowLimitPerSource}/source window — switch to Server Pagination for full archive`
-                  : `Đang hiển thị tối đa ${syncMeta.windowLimitPerSource} đơn/nguồn — bật Phân Trang Máy Chủ để xem toàn bộ`}
-              </span>
+          ) : formattedSync.tone === 'info' ? (
+            <div
+              title={formattedSync.diagnosticCode}
+              className="flex items-center gap-1.5 rounded-xl border border-indigo-500/35 bg-indigo-500/10 px-2.5 py-1 text-indigo-700 dark:text-indigo-300"
+            >
+              <Database className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="break-words whitespace-normal leading-snug">{formattedSync.label}</span>
             </div>
           ) : (
-            <span className="text-slate-500 dark:text-slate-400">
-              {serverPageMode
-                ? isEn
-                  ? `Server paginated query (${serverTotal} total) · Synced: `
-                  : `Tra cứu phân trang máy chủ (tổng ${serverTotal} đơn) · Cập nhật: `
-                : isEn
-                  ? `Orders synced (${syncMeta.state}): `
-                  : `Đồng bộ đơn hàng (${syncMeta.state}): `}
-              <strong className="font-mono">
+            <span
+              title={formattedSync.diagnosticCode}
+              className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span>{formattedSync.label}</span>
+              <span aria-hidden="true">·</span>
+              <strong className="font-mono tabular-nums text-slate-700 dark:text-slate-200">
                 {lastOrdersSyncedAt
                   ? new Date(lastOrdersSyncedAt).toLocaleTimeString(isEn ? 'en-US' : 'vi-VN')
                   : '—'}
@@ -702,41 +704,55 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              const next = !serverPageMode;
-              requestGuardRef.current.setMode(next);
-              setServerPageMode(next);
-              if (next) {
-                setServerPage(1);
-              } else {
-                setServerPageError(null);
-                setServerSummary(null);
-                setIsLoading(false);
-                applyOrderFilters();
-              }
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-              serverPageMode
-                ? 'border-indigo-500 bg-indigo-600 text-white'
-                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-            }`}
-          >
-            <Database className="h-3 w-3" />
-            <span>
-              {serverPageMode
-                ? isEn ? 'Server Mode (ON)' : 'Phân Trang Máy Chủ (BẬT)'
-                : isEn ? 'Server Pagination' : 'Phân Trang Máy Chủ'}
-            </span>
-          </button>
+        {serverPageMode && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/10 border border-violet-500/30 px-2 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300">
+            <Database className="h-3 w-3" aria-hidden="true" />
+            <span>{isEn ? 'Full D1 Archive Mode' : 'Chế độ Kho D1 đầy đủ'}</span>
+          </span>
+        )}
+      </div>
+
+      {/* Compact KPI Row — keeps Orders table header well above y=320px at 1280×720 */}
+      <div className="grid grid-cols-2 items-stretch gap-2.5 sm:grid-cols-3">
+        <StatCard
+          compact
+          title={isEn ? 'Total Sales Revenue' : 'Tổng Doanh Thu Bán Hàng'}
+          value={!hasInitialLoaded && isLoading ? '...' : formatVnd(totalRevenue)}
+          icon={DollarSign}
+          color="emerald"
+          subtext={
+            serverPageMode
+              ? isEn
+                ? `Completed & delivered · ${serverTotal} matching`
+                : `Hoàn thành & đã giao · ${serverTotal} đơn`
+              : isEn
+                ? 'Completed & delivered'
+                : 'Đơn hoàn thành & đã giao'
+          }
+        />
+        <StatCard
+          compact
+          title={isEn ? 'Physical Orders' : 'Đơn Hàng Vật Lý'}
+          value={!hasInitialLoaded && isLoading ? '...' : physicalOrdersCount}
+          icon={Truck}
+          color="violet"
+          subtext={isEn ? 'Nationwide courier' : 'Giao vận toàn quốc'}
+        />
+        <div className="col-span-2 sm:col-span-1">
+          <StatCard
+            compact
+            title={isEn ? 'In-Transit Orders' : 'Đơn Đang Vận Chuyển'}
+            value={!hasInitialLoaded && isLoading ? '...' : shippingOrdersCount}
+            icon={ShoppingCart}
+            color="amber"
+            subtext={isEn ? 'Out for delivery' : 'Đang trên đường giao'}
+          />
         </div>
       </div>
 
       {/* Server Pagination Search & Pager Controls (when enabled) */}
       {serverPageMode && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/50 dark:bg-indigo-950/20 px-3 py-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-200 dark:border-violet-900/50 bg-violet-50/50 dark:bg-violet-950/20 px-3 py-2 text-xs">
           <form
             className="flex items-center gap-2 flex-1 min-w-[200px]"
             onSubmit={(e) => {
@@ -749,11 +765,11 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               value={serverSearchQuery}
               onChange={(e) => setServerSearchQuery(e.target.value)}
               placeholder={isEn ? 'Search full D1 archive (order code, email, product)...' : 'Tìm toàn bộ kho D1 (mã đơn, email, sản phẩm)...'}
-              className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-violet-500"
             />
             <button
               type="submit"
-              className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-bold text-white hover:bg-indigo-700 cursor-pointer"
+              className="rounded-lg bg-violet-600 px-3 py-1 text-xs font-bold text-white hover:bg-violet-700 cursor-pointer"
             >
               {isEn ? 'Search D1' : 'Tìm D1'}
             </button>
@@ -764,11 +780,12 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               disabled={serverPage <= 1 || isLoading}
               onClick={() => void fetchServerOrdersPage(Math.max(1, serverPage - 1), serverSearchQuery)}
               className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 disabled:opacity-40 cursor-pointer"
+              aria-label={isEn ? 'Previous archive page' : 'Trang kho trước'}
               title={isEn ? 'Previous page' : 'Trang trước'}
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-            <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
+            <span className="font-mono font-semibold tabular-nums text-slate-700 dark:text-slate-300">
               {isEn ? `Page ${serverPage}/${serverTotalPages}` : `Trang ${serverPage}/${serverTotalPages}`}
             </span>
             <button
@@ -776,84 +793,99 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               disabled={serverPage >= serverTotalPages || isLoading}
               onClick={() => void fetchServerOrdersPage(Math.min(serverTotalPages, serverPage + 1), serverSearchQuery)}
               className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 disabled:opacity-40 cursor-pointer"
+              aria-label={isEn ? 'Next archive page' : 'Trang kho sau'}
               title={isEn ? 'Next page' : 'Trang sau'}
             >
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
       )}
 
-      {/* KPIs */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-3">
-        <StatCard
-          title={isEn ? 'Total Sales Revenue' : 'Tổng Doanh Thu Bán Hàng'}
-          value={!hasInitialLoaded && isLoading ? '...' : formatVnd(totalRevenue)}
-          icon={DollarSign}
-          color="emerald"
-          subtext={
-            serverPageMode
-              ? isEn
-                ? `Completed & delivered · All ${serverTotal} matching filter`
-                : `Hoàn thành & đã giao · Toàn bộ ${serverTotal} đơn khớp bộ lọc`
-              : isEn
-                ? 'Completed & delivered orders'
-                : 'Các đơn hoàn thành & đã giao'
-          }
-        />
-        <StatCard
-          title={isEn ? 'Physical Orders' : 'Đơn Hàng Vật Lý'}
-          value={!hasInitialLoaded && isLoading ? '...' : physicalOrdersCount}
-          icon={Truck}
-          color="indigo"
-          subtext={
-            serverPageMode
-              ? isEn
-                ? 'Across all matching filter results'
-                : 'Trên toàn bộ kết quả khớp bộ lọc'
-              : isEn
-                ? 'Nationwide courier delivery'
-                : 'Giao vận toàn quốc'
-          }
-        />
-        <div className="col-span-2 sm:col-span-1">
-          <StatCard
-            title={isEn ? 'In-Transit Orders' : 'Đơn Đang Vận Chuyển'}
-            value={!hasInitialLoaded && isLoading ? '...' : shippingOrdersCount}
-            icon={ShoppingCart}
-            color="amber"
-            subtext={
-              serverPageMode
-                ? isEn
-                  ? 'Across all matching filter results'
-                  : 'Trên toàn bộ kết quả khớp bộ lọc'
-                : isEn
-                  ? 'Out for delivery'
-                  : 'Đang trên đường giao'
-            }
-          />
-        </div>
-      </div>
-
-      {/* DataTable */}
+      {/* DataTable — Primary Search + Type + Status + Collapsible Advanced Filters */}
       <DataTable
         data={orders}
         columns={columns}
         keyExtractor={(item) => item.id}
         isLoading={isLoading}
-        searchPlaceholder={isEn ? 'Search order code, customer name, phone, address, product...' : 'Tìm mã đơn, tên, SĐT, địa chỉ giao hàng, sản phẩm...'}
+        searchPlaceholder={isEn ? 'Search order code, customer, phone, product...' : 'Tìm mã đơn, khách hàng, SĐT, sản phẩm...'}
         searchKeys={['orderCode', 'parentOrderCode', 'buyerName', 'buyerEmail', 'shippingName', 'shippingPhone', 'shippingAddress', 'productTitle', 'trackingCode']}
         onRefresh={handleManualRefresh}
         onExportCsv={handleExportCsv}
+        errorMessage={serverPageError}
+        onRetry={handleManualRefresh}
+        hasActiveFilters={hasAnyActiveFilter}
+        onClearFilters={() => {
+          setTypeFilter('ALL');
+          setStatusFilter('ALL');
+          setMethodFilter('ALL');
+        }}
+        advancedFilterCount={advancedFilterCount}
+        advancedFilters={
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="orders-payment-method-filter" className="font-semibold text-slate-600 dark:text-slate-300">
+                {isEn ? 'Payment Method:' : 'Phương thức thanh toán:'}
+              </label>
+              <select
+                id="orders-payment-method-filter"
+                value={methodFilter}
+                onChange={(e) => setMethodFilter(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white py-1.5 px-2.5 text-xs font-medium text-slate-700 focus:border-violet-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <option value="ALL">{isEn ? 'All Methods' : 'Tất cả phương thức'}</option>
+                <option value="GROUP_WALLET">{isEn ? 'Wallet / Core Group' : 'Nhóm Ví / Core'}</option>
+                <option value="GROUP_VIETQR">{isEn ? 'QR / Bank Transfer Group' : 'Nhóm VietQR / Chuyển khoản'}</option>
+                <option value="vietqr">VietQR (vietqr)</option>
+                <option value="qr_sepay">QR SePay (qr_sepay)</option>
+                <option value="momo_direct">MoMo Direct (momo_direct)</option>
+                <option value="core">Core (core)</option>
+                <option value="wallet">Wallet (wallet)</option>
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleToggleServerPageMode}
+                aria-pressed={serverPageMode}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  serverPageMode
+                    ? 'border-violet-500 bg-violet-600 text-white'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Database className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {serverPageMode
+                    ? isEn ? 'Server Archive Mode (ON)' : 'Phân Trang Máy Chủ (ĐANG BẬT)'
+                    : isEn ? 'Query Full D1 Archive' : 'Tra Cứu Kho D1 Đầy Đủ'}
+                </span>
+              </button>
+              {hasAnyActiveFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTypeFilter('ALL');
+                    setStatusFilter('ALL');
+                    setMethodFilter('ALL');
+                  }}
+                  className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  {isEn ? 'Reset filters' : 'Đặt lại bộ lọc'}
+                </button>
+              )}
+            </div>
+          </div>
+        }
         actions={
           <button
             type="button"
             onClick={() => void handleOpenCarrierConfig()}
-            className="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-xs font-semibold text-neutral-200 border border-neutral-700 transition-colors flex items-center gap-1.5 shrink-0"
+            className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-white border border-slate-700 transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
             title={isEn ? 'Configure GHTK, GHN, Viettel Post API Tokens' : 'Cấu hình Token API GHTK, GHN, Viettel Post'}
           >
-            <Settings className="w-3.5 h-3.5 text-emerald-400" />
-            <span>{isEn ? 'Courier API Setup' : 'Cấu Hình API Vận Chuyển'}</span>
+            <Settings className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+            <span>{isEn ? 'Courier API' : 'API Vận Chuyển'}</span>
           </button>
         }
         filters={[
@@ -863,8 +895,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             selectedValue: typeFilter,
             options: [
               { label: isEn ? 'All Types' : 'Tất cả loại hàng', value: 'ALL' },
-              { label: isEn ? '📦 Physical Goods (Courier)' : '📦 Hàng Vật Lý (Giao vận)', value: 'PHYSICAL' },
-              { label: isEn ? '⚡ Digital Goods (Codes)' : '⚡ Hàng Kỹ Thuật Số (Mã code)', value: 'DIGITAL' },
+              { label: isEn ? 'Physical Goods' : 'Hàng Vật Lý', value: 'PHYSICAL' },
+              { label: isEn ? 'Digital Goods' : 'Hàng Kỹ Thuật Số', value: 'DIGITAL' },
             ],
             onChange: (val) => setTypeFilter(val as any),
           },
@@ -874,33 +906,17 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             selectedValue: statusFilter,
             options: [
               { label: isEn ? 'All Status' : 'Tất cả trạng thái', value: 'ALL' },
-              { label: isEn ? 'Completed (COMPLETED)' : 'Hoàn thành (COMPLETED)', value: 'COMPLETED' },
-              { label: isEn ? 'Delivered (DELIVERED)' : 'Đã giao (DELIVERED)', value: 'DELIVERED' },
-              { label: isEn ? 'Shipping (SHIPPING)' : 'Đang giao hàng (SHIPPING)', value: 'SHIPPING' },
-              { label: isEn ? 'Processing (PROCESSING)' : 'Đang xử lý / Chờ giao tay (PROCESSING)', value: 'PROCESSING' },
-              { label: isEn ? 'Pending Payment (PENDING)' : 'Chờ thanh toán (PENDING)', value: 'PENDING' },
-              { label: isEn ? 'Cancelled / Expired' : 'Hết hạn / Đã hủy (CANCELLED)', value: 'CANCELLED' },
-              { label: isEn ? 'Refunded (REFUNDED)' : 'Đã hoàn tiền (REFUNDED)', value: 'REFUNDED' },
-              { label: isEn ? 'Failed (FAILED)' : 'Thất bại (FAILED)', value: 'FAILED' },
-              { label: isEn ? 'Unknown (UNKNOWN)' : 'Chưa xác định (UNKNOWN)', value: 'UNKNOWN' },
+              { label: isEn ? 'Completed' : 'Hoàn thành', value: 'COMPLETED' },
+              { label: isEn ? 'Delivered' : 'Đã giao', value: 'DELIVERED' },
+              { label: isEn ? 'Shipping' : 'Đang giao hàng', value: 'SHIPPING' },
+              { label: isEn ? 'Processing' : 'Đang xử lý', value: 'PROCESSING' },
+              { label: isEn ? 'Pending Payment' : 'Chờ thanh toán', value: 'PENDING' },
+              { label: isEn ? 'Cancelled / Expired' : 'Đã hủy / Hết hạn', value: 'CANCELLED' },
+              { label: isEn ? 'Refunded' : 'Đã hoàn tiền', value: 'REFUNDED' },
+              { label: isEn ? 'Failed' : 'Thất bại', value: 'FAILED' },
+              { label: isEn ? 'Unknown' : 'Chưa xác định', value: 'UNKNOWN' },
             ],
             onChange: setStatusFilter,
-          },
-          {
-            key: 'paymentMethod',
-            label: isEn ? 'Payment Method' : 'Phương thức',
-            selectedValue: methodFilter,
-            options: [
-              { label: isEn ? 'All Methods' : 'Tất cả phương thức', value: 'ALL' },
-              { label: isEn ? 'Wallet / Core Group' : 'Nhóm Ví / Core', value: 'GROUP_WALLET' },
-              { label: isEn ? 'QR / Bank Transfer Group' : 'Nhóm VietQR / Chuyển khoản', value: 'GROUP_VIETQR' },
-              { label: 'VietQR (vietqr)', value: 'vietqr' },
-              { label: 'QR SePay (qr_sepay)', value: 'qr_sepay' },
-              { label: 'MoMo Direct (momo_direct)', value: 'momo_direct' },
-              { label: 'Core (core)', value: 'core' },
-              { label: 'Wallet (wallet)', value: 'wallet' },
-            ],
-            onChange: setMethodFilter,
           },
         ]}
       />
@@ -1155,299 +1171,272 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         variant="warning"
       />
 
-      {/* Carrier API Configuration Modal */}
-      {isCarrierConfigOpen && (
-        <div
-          onClick={() => setIsCarrierConfigOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn"
+      {/* Carrier API Configuration Modal — Native <dialog> Top Layer via FormModal */}
+      <FormModal
+        isOpen={isCarrierConfigOpen}
+        onClose={() => setIsCarrierConfigOpen(false)}
+        title={isEn ? 'Automated Shipping Carrier API (GHTK · GHN · VTP)' : 'Cấu Hình API Vận Chuyển (GHTK · GHN · Viettel Post)'}
+        subtitle={isEn ? 'Auto sync, rate calculation, and waybill generation on checkout.' : 'Tự động kết nối, tính cước và sinh mã vận đơn khi khách đặt hàng'}
+        maxWidth="lg"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setIsSavingCarrierConfig(true);
+            try {
+              const res = await shippingService.saveServerConfig(carrierConfig);
+              setCarrierConfig(res.config);
+              setIsCarrierConfigOpen(false);
+              onShowToast(
+                isEn ? 'Carrier Settings Encrypted & Saved' : 'Đã Mã Hóa & Lưu Cấu Hình Vận Chuyển',
+                isEn
+                  ? 'GHTK / GHN / Viettel Post credentials synced to Cloudflare D1 and ready for live shipments.'
+                  : 'Thông tin API 3 đơn vị vận chuyển đã mã hóa AES-256-GCM vào Cloudflare D1 và sẵn sàng vận hành ngay.',
+                'success'
+              );
+            } catch (err: any) {
+              onShowToast(
+                isEn ? 'Failed to Save Carrier Config' : 'Lưu cấu hình vận chuyển thất bại',
+                err?.message || (isEn ? 'Could not sync to server.' : 'Không thể đồng bộ lên Cloudflare D1.'),
+                'error'
+              );
+            } finally {
+              setIsSavingCarrierConfig(false);
+            }
+          }}
+          className="space-y-4 text-xs"
         >
-          <div
-            className="w-full max-w-lg bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 py-4 border-b border-neutral-800 flex items-center justify-between bg-neutral-950">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
-                  <Truck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm sm:text-base text-white flex items-center gap-2">
-                    {isEn ? 'Automated Shipping Carrier API' : 'Cấu Hình API Vận Chuyển Tự Động'}
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                      GHTK • GHN • Viettel Post
-                    </span>
-                  </h3>
-                  <p className="text-xs text-neutral-400">{isEn ? 'Auto sync, rate calculation, and waybill generation on checkout.' : 'Tự động kết nối, tính cước và sinh mã vận đơn khi khách đặt hàng'}</p>
-                </div>
-              </div>
+          {isLoadingCarrierConfig && (
+            <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-600 dark:text-indigo-300 flex items-center gap-2">
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              <span>{isEn ? 'Loading encrypted carrier config from Cloudflare D1...' : 'Đang tải cấu hình mã hóa từ Cloudflare D1...'}</span>
+            </div>
+          )}
+
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="font-bold text-slate-900 dark:text-white block">{isEn ? 'Operational Mode (API Mode)' : 'Môi Trường Vận Hành (API Mode)'}</span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">{isEn ? 'Choose postal gateway environment (tokens stored AES-256-GCM in D1)' : 'Chọn chế độ kết nối bưu chính (token mã hóa AES-256-GCM trên D1)'}</span>
+            </div>
+            <div className="flex items-center gap-1 bg-slate-200/70 dark:bg-slate-900 p-1 rounded-lg border border-slate-300 dark:border-slate-700">
               <button
-                onClick={() => setIsCarrierConfigOpen(false)}
-                className="p-1.5 rounded-lg bg-neutral-800 text-neutral-400 hover:text-white"
+                type="button"
+                onClick={() => setCarrierConfig({ ...carrierConfig, mode: 'sandbox' })}
+                className={`px-3 py-1 rounded-md font-semibold text-[11px] transition-colors cursor-pointer ${
+                  carrierConfig.mode === 'sandbox'
+                    ? 'bg-amber-500 text-neutral-950'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
               >
-                <X className="w-4 h-4" />
+                Sandbox
+              </button>
+              <button
+                type="button"
+                onClick={() => setCarrierConfig({ ...carrierConfig, mode: 'production' })}
+                className={`px-3 py-1 rounded-md font-semibold text-[11px] transition-colors cursor-pointer ${
+                  carrierConfig.mode === 'production'
+                    ? 'bg-emerald-500 text-neutral-950'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Production
               </button>
             </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setIsSavingCarrierConfig(true);
-                try {
-                  const res = await shippingService.saveServerConfig(carrierConfig);
-                  setCarrierConfig(res.config);
-                  setIsCarrierConfigOpen(false);
-                  onShowToast(
-                    isEn ? 'Carrier Settings Encrypted & Saved' : 'Đã Mã Hóa & Lưu Cấu Hình Vận Chuyển',
-                    isEn
-                      ? 'GHTK / GHN / Viettel Post credentials synced to Cloudflare D1 and ready for live shipments.'
-                      : 'Thông tin API 3 đơn vị vận chuyển đã mã hóa AES-256-GCM vào Cloudflare D1 và sẵn sàng vận hành ngay.',
-                    'success'
-                  );
-                } catch (err: any) {
-                  onShowToast(
-                    isEn ? 'Failed to Save Carrier Config' : 'Lưu cấu hình vận chuyển thất bại',
-                    err?.message || (isEn ? 'Could not sync to server.' : 'Không thể đồng bộ lên Cloudflare D1.'),
-                    'error'
-                  );
-                } finally {
-                  setIsSavingCarrierConfig(false);
-                }
-              }}
-              className="p-5 space-y-4 overflow-y-auto flex-1 text-xs"
-            >
-              {isLoadingCarrierConfig && (
-                <div className="p-2.5 rounded-xl bg-indigo-950/40 border border-indigo-800/60 text-indigo-300 flex items-center gap-2">
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>{isEn ? 'Loading encrypted carrier config from Cloudflare D1...' : 'Đang tải cấu hình mã hóa từ Cloudflare D1...'}</span>
-                </div>
-              )}
-
-              <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-between">
-                <div>
-                  <span className="font-bold text-white block">{isEn ? 'Operational Mode (API Mode)' : 'Môi Trường Vận Hành (API Mode)'}</span>
-                  <span className="text-[11px] text-neutral-400">{isEn ? 'Choose postal gateway environment (tokens stored AES-256-GCM in D1)' : 'Chọn chế độ kết nối bưu chính (token mã hóa AES-256-GCM trên D1)'}</span>
-                </div>
-                <div className="flex items-center gap-1 bg-neutral-900 p-1 rounded-lg border border-neutral-800">
-                  <button
-                    type="button"
-                    onClick={() => setCarrierConfig({ ...carrierConfig, mode: 'sandbox' })}
-                    className={`px-3 py-1 rounded-md font-semibold text-[11px] transition-colors ${
-                      carrierConfig.mode === 'sandbox'
-                        ? 'bg-amber-500 text-neutral-950'
-                        : 'text-neutral-400 hover:text-white'
-                    }`}
-                  >
-                    Sandbox
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCarrierConfig({ ...carrierConfig, mode: 'production' })}
-                    className={`px-3 py-1 rounded-md font-semibold text-[11px] transition-colors ${
-                      carrierConfig.mode === 'production'
-                        ? 'bg-emerald-500 text-neutral-950'
-                        : 'text-neutral-400 hover:text-white'
-                    }`}
-                  >
-                    Production
-                  </button>
-                </div>
-              </div>
-
-              {/* Hãng mặc định */}
-              <div>
-                <label className="font-semibold text-neutral-300 block mb-1">{isEn ? 'Default Carrier' : 'Đơn Vị Vận Chuyển Mặc Định'}</label>
-                <select
-                  value={carrierConfig.defaultCarrier}
-                  onChange={(e) => setCarrierConfig({ ...carrierConfig, defaultCarrier: e.target.value as CarrierCode })}
-                  className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-emerald-500"
-                >
-                  <option value="GHTK">⚡ Giao Hàng Tiết Kiệm (GHTK Express)</option>
-                  <option value="GHN">🚚 Giao Hàng Nhanh (GHN Express)</option>
-                  <option value="VTP">🛡️ Viettel Post (Bưu Chính Viettel)</option>
-                </select>
-              </div>
-
-              {/* GHTK Config */}
-              <div className="p-3.5 rounded-xl bg-neutral-950 border border-emerald-900/40 space-y-2">
-                <div className="font-bold text-emerald-400 flex items-center justify-between text-xs">
-                  <span>⚡ Giao Hàng Tiết Kiệm (GHTK)</span>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full ${carrierConfig.ghtkConfigured ? 'bg-emerald-500/15 text-emerald-300' : 'bg-neutral-800 text-neutral-400'}`}>
-                    {carrierConfig.ghtkConfigured ? (carrierConfig.ghtkSource === 'env' ? 'Cloudflare Env' : 'D1 Ready') : (isEn ? 'Not Set' : 'Chưa cấu hình')}
-                  </span>
-                </div>
-                <div>
-                  <label className="text-[11px] text-neutral-400 block mb-1">API Token GHTK</label>
-                  <input
-                    type="password"
-                    value={carrierConfig.ghtkToken || ''}
-                    onChange={(e) => setCarrierConfig({ ...carrierConfig, ghtkToken: e.target.value })}
-                    placeholder={isEn ? 'Enter API Token provided by GHTK...' : 'Nhập mã API Token cấp bởi GHTK...'}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 font-mono text-white outline-none focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-
-              {/* GHN Config */}
-              <div className="p-3.5 rounded-xl bg-neutral-950 border border-orange-900/40 space-y-2">
-                <div className="font-bold text-orange-400 flex items-center justify-between text-xs">
-                  <span>🚚 Giao Hàng Nhanh (GHN Express)</span>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full ${carrierConfig.ghnConfigured ? 'bg-emerald-500/15 text-emerald-300' : 'bg-neutral-800 text-neutral-400'}`}>
-                    {carrierConfig.ghnConfigured ? (carrierConfig.ghnSource === 'env' ? 'Cloudflare Env' : 'D1 Ready') : (isEn ? 'Not Set' : 'Chưa cấu hình')}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[11px] text-neutral-400 block mb-1">API Token GHN</label>
-                    <input
-                      type="password"
-                      value={carrierConfig.ghnToken || ''}
-                      onChange={(e) => setCarrierConfig({ ...carrierConfig, ghnToken: e.target.value })}
-                      placeholder="API Token GHN..."
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 font-mono text-white outline-none focus:border-orange-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-neutral-400 block mb-1">Shop ID</label>
-                    <input
-                      type="text"
-                      value={carrierConfig.ghnShopId || ''}
-                      onChange={(e) => setCarrierConfig({ ...carrierConfig, ghnShopId: e.target.value })}
-                      placeholder={isEn ? 'Shop ID...' : 'Mã cửa hàng (Shop ID)...'}
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 font-mono text-white outline-none focus:border-orange-500"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Viettel Post Config */}
-              <div className="p-3.5 rounded-xl bg-neutral-950 border border-red-900/40 space-y-2">
-                <div className="font-bold text-red-400 flex items-center justify-between text-xs">
-                  <span>🛡️ Viettel Post (Bưu Chính Viettel)</span>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full ${carrierConfig.vtpConfigured ? 'bg-emerald-500/15 text-emerald-300' : 'bg-neutral-800 text-neutral-400'}`}>
-                    {carrierConfig.vtpConfigured ? (carrierConfig.vtpSource === 'env' ? 'Cloudflare Env' : 'D1 Ready') : (isEn ? 'Not Set' : 'Chưa cấu hình')}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[11px] text-neutral-400 block mb-1">{isEn ? 'VTP Partner Token' : 'API Token Viettel Post'}</label>
-                    <input
-                      type="password"
-                      value={carrierConfig.vtpToken || ''}
-                      onChange={(e) => setCarrierConfig({ ...carrierConfig, vtpToken: e.target.value })}
-                      placeholder={isEn ? 'Enter Viettel Post Token...' : 'Nhập Partner Token Viettel Post...'}
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 font-mono text-white outline-none focus:border-red-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-neutral-400 block mb-1">{isEn ? 'VTP Account (Optional)' : 'Tài Khoản VTP (Tùy chọn)'}</label>
-                    <input
-                      type="text"
-                      value={carrierConfig.vtpUsername || ''}
-                      onChange={(e) => setCarrierConfig({ ...carrierConfig, vtpUsername: e.target.value })}
-                      placeholder={isEn ? 'Viettel Post username...' : 'Tên đăng nhập Viettel Post...'}
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white outline-none focus:border-red-500"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Sender Warehouse & Webhook Secret */}
-              <div className="p-3.5 rounded-xl bg-neutral-950 border border-indigo-900/40 space-y-2.5">
-                <div className="font-bold text-indigo-300 flex items-center gap-1.5 text-xs">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>{isEn ? 'Sender Warehouse & Webhook Security' : 'Kho Lấy Hàng & Bảo Mật Webhook Hành Trình'}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[11px] text-neutral-400 block mb-1">{isEn ? 'Warehouse Contact Name' : 'Tên Kho / Người Gửi'}</label>
-                    <input
-                      type="text"
-                      value={carrierConfig.senderName || ''}
-                      onChange={(e) => setCarrierConfig({ ...carrierConfig, senderName: e.target.value })}
-                      placeholder="Pine Universal Mall Warehouse"
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white outline-none focus:border-indigo-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-neutral-400 block mb-1">{isEn ? 'Warehouse Phone' : 'SĐT Kho Lấy Hàng'}</label>
-                    <input
-                      type="text"
-                      value={carrierConfig.senderPhone || ''}
-                      onChange={(e) => setCarrierConfig({ ...carrierConfig, senderPhone: e.target.value })}
-                      placeholder="09xxxxxxxx"
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 font-mono text-white outline-none focus:border-indigo-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-neutral-400 block mb-1">{isEn ? 'Pick Province' : 'Tỉnh / Thành Kho'}</label>
-                    <input
-                      type="text"
-                      value={carrierConfig.senderProvince || ''}
-                      onChange={(e) => setCarrierConfig({ ...carrierConfig, senderProvince: e.target.value })}
-                      placeholder={isEn ? 'Hanoi' : 'Hà Nội'}
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white outline-none focus:border-indigo-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-neutral-400 block mb-1">{isEn ? 'Pick District' : 'Quận / Huyện Kho'}</label>
-                    <input
-                      type="text"
-                      value={carrierConfig.senderDistrict || ''}
-                      onChange={(e) => setCarrierConfig({ ...carrierConfig, senderDistrict: e.target.value })}
-                      placeholder={isEn ? 'Cau Giay' : 'Cầu Giấy'}
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white outline-none focus:border-indigo-500"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="text-[11px] text-neutral-400 block mb-1">{isEn ? 'Pickup Street Address' : 'Địa Chỉ Chi Tiết Kho Lấy Hàng'}</label>
-                  <input
-                    type="text"
-                    value={carrierConfig.senderAddress || ''}
-                    onChange={(e) => setCarrierConfig({ ...carrierConfig, senderAddress: e.target.value })}
-                    placeholder={isEn ? 'Street address for courier pickup...' : 'Số nhà, đường để bưu tá đến lấy hàng...'}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white outline-none focus:border-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] text-neutral-400 block mb-1">
-                    {isEn ? 'Shipping Webhook Secret (Header: X-Shipping-Secret)' : 'Mã Bí Mật Webhook Vận Chuyển (Header: X-Shipping-Secret)'}
-                  </label>
-                  <input
-                    type="password"
-                    value={carrierConfig.webhookSecret || ''}
-                    onChange={(e) => setCarrierConfig({ ...carrierConfig, webhookSecret: e.target.value })}
-                    placeholder={isEn ? 'Shared secret for /api/webhooks/shipping/{carrier}...' : 'Chuỗi bí mật bảo vệ /api/webhooks/shipping/{carrier}...'}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 font-mono text-white outline-none focus:border-indigo-500"
-                  />
-                  <p className="text-[10px] text-neutral-400 mt-1 font-mono break-words whitespace-normal leading-snug">
-                    Webhook: https://universal-mall-shop.pages.dev/api/webhooks/shipping/{'{ghtk|ghn|vtp}'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-neutral-800 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsCarrierConfigOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-semibold text-xs transition-colors"
-                >
-                  {t?.glossary?.close || (isEn ? 'Close' : 'Đóng')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingCarrierConfig}
-                  className="px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all"
-                >
-                  {isSavingCarrierConfig
-                    ? (isEn ? 'Saving...' : 'Đang lưu...')
-                    : (isEn ? 'Save Carrier Settings' : 'Lưu Cấu Hình Vận Chuyển')}
-                </button>
-              </div>
-            </form>
           </div>
-        </div>
-      )}
+
+          {/* Hãng mặc định */}
+          <div>
+            <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{isEn ? 'Default Carrier' : 'Đơn Vị Vận Chuyển Mặc Định'}</label>
+            <select
+              value={carrierConfig.defaultCarrier}
+              onChange={(e) => setCarrierConfig({ ...carrierConfig, defaultCarrier: e.target.value as CarrierCode })}
+              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-violet-500"
+            >
+              <option value="GHTK">Giao Hàng Tiết Kiệm (GHTK Express)</option>
+              <option value="GHN">Giao Hàng Nhanh (GHN Express)</option>
+              <option value="VTP">Viettel Post (Bưu Chính Viettel)</option>
+            </select>
+          </div>
+
+          {/* GHTK Config */}
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-emerald-500/25 space-y-2">
+            <div className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center justify-between text-xs">
+              <span>Giao Hàng Tiết Kiệm (GHTK)</span>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full ${carrierConfig.ghtkConfigured ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
+                {carrierConfig.ghtkConfigured ? (carrierConfig.ghtkSource === 'env' ? 'Cloudflare Env' : 'D1 Ready') : (isEn ? 'Not Set' : 'Chưa cấu hình')}
+              </span>
+            </div>
+            <div>
+              <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">API Token GHTK</label>
+              <input
+                type="password"
+                value={carrierConfig.ghtkToken || ''}
+                onChange={(e) => setCarrierConfig({ ...carrierConfig, ghtkToken: e.target.value })}
+                placeholder={isEn ? 'Enter API Token provided by GHTK...' : 'Nhập mã API Token cấp bởi GHTK...'}
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+
+          {/* GHN Config */}
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-orange-500/25 space-y-2">
+            <div className="font-bold text-orange-600 dark:text-orange-400 flex items-center justify-between text-xs">
+              <span>Giao Hàng Nhanh (GHN Express)</span>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full ${carrierConfig.ghnConfigured ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
+                {carrierConfig.ghnConfigured ? (carrierConfig.ghnSource === 'env' ? 'Cloudflare Env' : 'D1 Ready') : (isEn ? 'Not Set' : 'Chưa cấu hình')}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">API Token GHN</label>
+                <input
+                  type="password"
+                  value={carrierConfig.ghnToken || ''}
+                  onChange={(e) => setCarrierConfig({ ...carrierConfig, ghnToken: e.target.value })}
+                  placeholder="API Token GHN..."
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white outline-none focus:border-orange-500"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">Shop ID</label>
+                <input
+                  type="text"
+                  value={carrierConfig.ghnShopId || ''}
+                  onChange={(e) => setCarrierConfig({ ...carrierConfig, ghnShopId: e.target.value })}
+                  placeholder={isEn ? 'Shop ID...' : 'Mã cửa hàng (Shop ID)...'}
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white outline-none focus:border-orange-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Viettel Post Config */}
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-rose-500/25 space-y-2">
+            <div className="font-bold text-rose-600 dark:text-rose-400 flex items-center justify-between text-xs">
+              <span>Viettel Post (Bưu Chính Viettel)</span>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full ${carrierConfig.vtpConfigured ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
+                {carrierConfig.vtpConfigured ? (carrierConfig.vtpSource === 'env' ? 'Cloudflare Env' : 'D1 Ready') : (isEn ? 'Not Set' : 'Chưa cấu hình')}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'VTP Partner Token' : 'API Token Viettel Post'}</label>
+                <input
+                  type="password"
+                  value={carrierConfig.vtpToken || ''}
+                  onChange={(e) => setCarrierConfig({ ...carrierConfig, vtpToken: e.target.value })}
+                  placeholder={isEn ? 'Enter Viettel Post Token...' : 'Nhập Partner Token Viettel Post...'}
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white outline-none focus:border-rose-500"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'VTP Account (Optional)' : 'Tài Khoản VTP (Tùy chọn)'}</label>
+                <input
+                  type="text"
+                  value={carrierConfig.vtpUsername || ''}
+                  onChange={(e) => setCarrierConfig({ ...carrierConfig, vtpUsername: e.target.value })}
+                  placeholder={isEn ? 'Viettel Post username...' : 'Tên đăng nhập Viettel Post...'}
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-rose-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Sender Warehouse & Webhook Secret */}
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-violet-500/25 space-y-2.5">
+            <div className="font-bold text-violet-600 dark:text-violet-300 flex items-center gap-1.5 text-xs">
+              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+              <span>{isEn ? 'Sender Warehouse & Webhook Security' : 'Kho Lấy Hàng & Bảo Mật Webhook Hành Trình'}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'Warehouse Contact Name' : 'Tên Kho / Người Gửi'}</label>
+                <input
+                  type="text"
+                  value={carrierConfig.senderName || ''}
+                  onChange={(e) => setCarrierConfig({ ...carrierConfig, senderName: e.target.value })}
+                  placeholder="Pine Universal Mall Warehouse"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-violet-500"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'Warehouse Phone' : 'SĐT Kho Lấy Hàng'}</label>
+                <input
+                  type="text"
+                  value={carrierConfig.senderPhone || ''}
+                  onChange={(e) => setCarrierConfig({ ...carrierConfig, senderPhone: e.target.value })}
+                  placeholder="09xxxxxxxx"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white outline-none focus:border-violet-500"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'Pick Province' : 'Tỉnh / Thành Kho'}</label>
+                <input
+                  type="text"
+                  value={carrierConfig.senderProvince || ''}
+                  onChange={(e) => setCarrierConfig({ ...carrierConfig, senderProvince: e.target.value })}
+                  placeholder={isEn ? 'Hanoi' : 'Hà Nội'}
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-violet-500"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'Pick District' : 'Quận / Huyện Kho'}</label>
+                <input
+                  type="text"
+                  value={carrierConfig.senderDistrict || ''}
+                  onChange={(e) => setCarrierConfig({ ...carrierConfig, senderDistrict: e.target.value })}
+                  placeholder={isEn ? 'Cau Giay' : 'Cầu Giấy'}
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-violet-500"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">{isEn ? 'Pickup Street Address' : 'Địa Chỉ Chi Tiết Kho Lấy Hàng'}</label>
+              <input
+                type="text"
+                value={carrierConfig.senderAddress || ''}
+                onChange={(e) => setCarrierConfig({ ...carrierConfig, senderAddress: e.target.value })}
+                placeholder={isEn ? 'Street address for courier pickup...' : 'Số nhà, đường để bưu tá đến lấy hàng...'}
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-violet-500"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">
+                {isEn ? 'Shipping Webhook Secret (Header: X-Shipping-Secret)' : 'Mã Bí Mật Webhook Vận Chuyển (Header: X-Shipping-Secret)'}
+              </label>
+              <input
+                type="password"
+                value={carrierConfig.webhookSecret || ''}
+                onChange={(e) => setCarrierConfig({ ...carrierConfig, webhookSecret: e.target.value })}
+                placeholder={isEn ? 'Shared secret for /api/webhooks/shipping/{carrier}...' : 'Chuỗi bí mật bảo vệ /api/webhooks/shipping/{carrier}...'}
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white outline-none focus:border-violet-500"
+              />
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-mono break-words whitespace-normal leading-snug">
+                Webhook: https://universal-mall-shop.pages.dev/api/webhooks/shipping/{'{ghtk|ghn|vtp}'}
+              </p>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsCarrierConfigOpen(false)}
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs transition-colors cursor-pointer"
+            >
+              {t?.glossary?.close || (isEn ? 'Close' : 'Đóng')}
+            </button>
+            <button
+              type="submit"
+              disabled={isSavingCarrierConfig}
+              className="px-6 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+            >
+              {isSavingCarrierConfig
+                ? (isEn ? 'Saving...' : 'Đang lưu...')
+                : (isEn ? 'Save Carrier Settings' : 'Lưu Cấu Hình Vận Chuyển')}
+            </button>
+          </div>
+        </form>
+      </FormModal>
 
       {/* Shipping Live Tracking Modal */}
       {isTrackingModalOpen && (

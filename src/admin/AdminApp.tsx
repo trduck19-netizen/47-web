@@ -49,7 +49,6 @@ const ScamRiskModule = React.lazy(() => import('./modules/ScamRiskModule').then(
 const PeerMarketModule = React.lazy(() => import('./modules/PeerMarketModule').then((m) => ({ default: m.PeerMarketModule })));
 const SponsoredSlotsModule = React.lazy(() => import('./modules/SponsoredSlotsModule').then((m) => ({ default: m.SponsoredSlotsModule })));
 const DigitalFeaturesModule = React.lazy(() => import('./modules/DigitalFeaturesModule').then((m) => ({ default: m.DigitalFeaturesModule })));
-import { MarketingNotificationToast } from '../components/MarketingNotificationToast';
 import { LanguageProvider, useLanguage } from '../context/LanguageContext';
 import { BrandProvider, useBrand } from '../context/BrandContext';
 import { useChatNotificationSettings, useUnreadSummaryPolling } from '../hooks/useAdaptiveMessaging';
@@ -673,9 +672,6 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
           initialErrorMessage={sessionExpiredNotice}
         />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} position="top-center" maxVisible={3} />
-
-      {/* Marketing FOMO Notification Toast (Active for Admin Previews & Live Tests) */}
-      <MarketingNotificationToast />
       </>
     );
   }

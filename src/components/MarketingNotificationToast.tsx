@@ -43,13 +43,24 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
   const [isExiting, setIsExiting] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
     const [isMobileSearchActive, setIsMobileSearchActive] = useState(false);
+  const [isTopLayerModalOpen, setIsTopLayerModalOpen] = useState<boolean>(() => {
+    if (typeof document === 'undefined') return false;
+    return Number(document.documentElement.dataset.topLayerModalOpen || '0') > 0;
+  });
 
   useEffect(() => {
     const handleMobileSearchToggle = (e: any) => {
       setIsMobileSearchActive(Boolean(e?.detail?.isOpen));
     };
+    const handleTopLayerModalChange = (e: any) => {
+      setIsTopLayerModalOpen(Number(e?.detail?.count || 0) > 0);
+    };
     window.addEventListener('pine_mobile_search_toggled', handleMobileSearchToggle);
-    return () => window.removeEventListener('pine_mobile_search_toggled', handleMobileSearchToggle);
+    window.addEventListener('pine_top_layer_modal_change', handleTopLayerModalChange);
+    return () => {
+      window.removeEventListener('pine_mobile_search_toggled', handleMobileSearchToggle);
+      window.removeEventListener('pine_top_layer_modal_change', handleTopLayerModalChange);
+    };
   }, []);
 
   const [toastPosition, setToastPosition] = useState<ToastPosition>(() => {
@@ -700,7 +711,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
     }
   };
 
-  if (isMobileSearchActive || !notification || !isVisible || !marketingService.getConfig().isEnabled) return null;
+  if (isMobileSearchActive || isTopLayerModalOpen || !notification || !isVisible || !marketingService.getConfig().isEnabled) return null;
   if (typeof document === 'undefined') return null;
 
   // Icon & Theme per notification type

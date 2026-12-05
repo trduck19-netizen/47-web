@@ -217,21 +217,20 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
 
   const creditedCore = Number(metrics.totalDepositsCreditedCore ?? metrics.totalDeposits ?? 0);
   const sepayVnd = Number(metrics.sepayReceivedVnd ?? 0);
-  const depositSubPart =
+  const depositSummaryLabel =
     sepayVnd > 0
       ? isEn
-        ? `Credited: ${formatCore(creditedCore)} (SePay: ${formatVnd(sepayVnd)})`
-        : `Nạp ví: ${formatCore(creditedCore)} (SePay: ${formatVnd(sepayVnd)})`
+        ? `Wallet Top-ups: ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}`
+        : `Nạp ví: ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}`
       : isEn
-        ? `Credited: ${formatCore(creditedCore)}`
+        ? `Wallet Top-ups: ${formatCore(creditedCore)}`
         : `Nạp ví: ${formatCore(creditedCore)}`;
 
-  const revenueSubtext =
-    !revenueChangeBadge
-      ? isEn
-        ? `${metrics.completedOrders} completed orders · ${depositSubPart}`
-        : `${metrics.completedOrders} đơn hoàn tất · ${depositSubPart}`
-      : undefined;
+  const revenueSubtext = !revenueChangeBadge
+    ? isEn
+      ? `${metrics.completedOrders} completed orders (VND)`
+      : `${metrics.completedOrders} đơn hoàn tất (VNĐ)`
+    : undefined;
 
   const gamesSubtext =
     metrics.gamesSource === 'SETTINGS_CATALOG' &&
@@ -252,13 +251,16 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       : undefined;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {/* B3.1: Honest Sync Status & Error Notice */}
-      {(syncError || lastSyncedAt) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div className="space-y-5 animate-in fade-in duration-200">
+      {/* B3.1: Honest Sync Status, Clean VND vs Core Unit Separation & Error Notice */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           {syncError ? (
-            <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-amber-600 dark:text-amber-300">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-amber-600 dark:text-amber-300"
+            >
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
                 {isEn
                   ? `Server KPI sync issue (${syncError}) — displaying last verified state`
@@ -266,29 +268,36 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
               </span>
             </div>
           ) : (
-            <span className="text-slate-500 dark:text-slate-400">
-              {isEn ? 'KPI synced (UTC+7): ' : 'KPI cập nhật (UTC+7): '}
-              <strong className="font-mono">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1 text-slate-600 dark:text-slate-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span>{isEn ? 'KPI synced (UTC+7):' : 'Cập nhật KPI (UTC+7):'}</span>
+              <strong className="font-mono tabular-nums text-slate-900 dark:text-white">
                 {lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString(isEn ? 'en-US' : 'vi-VN') : '—'}
               </strong>
             </span>
           )}
-          <button
-            type="button"
-            onClick={refreshFromServer}
-            disabled={isSyncing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+          <span
+            className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/20 bg-violet-500/5 px-2.5 py-1 text-[11px] font-semibold text-violet-700 dark:text-violet-300 tabular-nums"
+            title={isEn ? 'Wallet top-ups are tracked separately from VND order revenue' : 'Tiền nạp ví Core được tách riêng với Doanh thu đơn hàng VNĐ'}
           >
-            <RefreshCw className={`h-3 w-3 ${isSyncing ? 'animate-spin' : ''}`} />
-            <span>{isSyncing ? (isEn ? 'Syncing...' : 'Đang đồng bộ...') : (isEn ? 'Sync KPI' : 'Đồng bộ KPI')}</span>
-          </button>
+            {depositSummaryLabel}
+          </span>
         </div>
-      )}
+        <button
+          type="button"
+          onClick={refreshFromServer}
+          disabled={isSyncing}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer shrink-0"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <span>{isSyncing ? (isEn ? 'Syncing...' : 'Đang đồng bộ...') : (isEn ? 'Sync KPI' : 'Đồng bộ KPI')}</span>
+        </button>
+      </div>
 
-      {/* KPI Stats Grid */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
+      {/* Equal-Height KPI Stats Grid */}
+      <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
         <StatCard
-          title={isEn ? 'Order Revenue' : 'Doanh Thu Đơn Hàng'}
+          title={isEn ? 'Order Revenue (VND)' : 'Doanh Thu Đơn (VNĐ)'}
           value={formatVnd(metrics.totalRevenue)}
           icon={DollarSign}
           color="emerald"
@@ -300,7 +309,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           title={isEn ? 'Total Members' : 'Tổng Thành Viên'}
           value={metrics.totalMembers}
           icon={Users}
-          color="purple"
+          color="violet"
           subtext={isEn ? 'Registered members' : 'Tài khoản thành viên'}
           onClick={() => onNavigate('members')}
         />

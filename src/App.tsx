@@ -1716,12 +1716,16 @@ export const App: React.FC = () => {
               onClearInitialGiveawayId={() => setInitialGiveawayId(null)}
               onClearSelectedUtility={() => setSelectedUtilityId(null)}
               onSelectProduct={(prod) => {
+                setIsCartOpen(false);
+                setIsWishlistOpen(false);
+                setIsBookmarkDrawerOpen(false);
                 setSelectedProduct(prod);
                 setSelectedPackageIdParam(null);
               }}
               onSelectProductById={handleSelectProductById}
               onDirectCheckout={(prod, pkg) => {
                 setSelectedProduct(null);
+                setIsCartOpen(false);
                 setSelectedPackageIdParam(null);
                 if (!currentUser) {
                   setIsAuthModalOpen(true);
@@ -1735,10 +1739,28 @@ export const App: React.FC = () => {
               onOpenShareProduct={handleOpenShareProduct}
               onOpenShareGiveaway={handleOpenShareGiveaway}
               onOpenShareUtility={handleOpenShareUtility}
-              onOpenAuth={() => setIsAuthModalOpen(true)}
-              onOpenWallet={() => setIsWalletModalOpen(true)}
-              onOpenCart={() => setIsCartOpen(true)}
-              onOpenWishlist={() => setIsWishlistOpen(true)}
+              onOpenAuth={() => {
+                setIsCartOpen(false);
+                setSelectedProduct(null);
+                setIsAuthModalOpen(true);
+              }}
+              onOpenWallet={() => {
+                setSelectedProduct(null);
+                setIsCartOpen(false);
+                setIsWalletModalOpen(true);
+              }}
+              onOpenCart={() => {
+                setSelectedProduct(null);
+                setIsWishlistOpen(false);
+                setIsBookmarkDrawerOpen(false);
+                setIsCartOpen(true);
+              }}
+              onOpenWishlist={() => {
+                setSelectedProduct(null);
+                setIsCartOpen(false);
+                setIsBookmarkDrawerOpen(false);
+                setIsWishlistOpen(true);
+              }}
               onOpenGrowth={() => {
                 setGrowthInitialTab('wheel');
                 setIsGrowthCenterOpen(true);

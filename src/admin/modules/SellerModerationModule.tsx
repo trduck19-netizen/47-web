@@ -5,10 +5,12 @@ import {
   HOLIDAY_BANNER_PRESETS,
   HolidayBannerPresetId,
   HolidayScheduleMode,
-  evaluateAdminHolidayGate,
 } from '../../components/seller/storefrontThemes';
+import type { MarketplaceConfigValues } from './SellerMarketplaceConfigPanel';
+import { StatusBadge } from '../components/ui/StatusBadge';
 
 const AdminTrustDrawer = React.lazy(() => import('../components/AdminTrustDrawer'));
+const SellerMarketplaceConfigPanel = React.lazy(() => import('./SellerMarketplaceConfigPanel'));
 import {
   Store,
   Package,
@@ -125,6 +127,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const [payNote, setPayNote] = useState<string>('');
 
   // Config State
+  const defaultHolidayPresets = HOLIDAY_BANNER_PRESETS.map((p) => p.id as HolidayBannerPresetId);
   const [trialProductLimit, setTrialProductLimit] = useState<number>(5);
   const [trialOrderMax, setTrialOrderMax] = useState<number>(200);
   const [batchFreezeErrorRate, setBatchFreezeErrorRate] = useState<number>(0.25);
@@ -144,9 +147,29 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const [holidayScheduleMode, setHolidayScheduleMode] = useState<HolidayScheduleMode>('always');
   const [holidayActiveFrom, setHolidayActiveFrom] = useState<string>('');
   const [holidayActiveUntil, setHolidayActiveUntil] = useState<string>('');
-  const [holidayAllowedPresets, setHolidayAllowedPresets] = useState<HolidayBannerPresetId[]>(
-    HOLIDAY_BANNER_PRESETS.map((p) => p.id as HolidayBannerPresetId)
-  );
+  const [holidayAllowedPresets, setHolidayAllowedPresets] = useState<HolidayBannerPresetId[]>(defaultHolidayPresets);
+  const [savedConfigSnapshot, setSavedConfigSnapshot] = useState<MarketplaceConfigValues>({
+    trialProductLimit: 5,
+    trialOrderMax: 200,
+    batchFreezeErrorRate: 0.25,
+    minBatchSize: 5,
+    holdHours: 168,
+    feeRate: 0.05,
+    withdrawThreshold: 500,
+    testSellerIds: 'sel_1794399949383_052f1',
+    maxRejectedDisputes30d: 3,
+    sellerPortalThemePreset: 'shopee_orange',
+    sellerPortalAllowDarkMode: true,
+    sellerPortalBannerVi: '',
+    sellerPortalBannerEn: '',
+    trustMinOrderCore: 10000,
+    trustDailyBillingMinVnd: 10000,
+    holidayThemesEnabled: true,
+    holidayScheduleMode: 'always',
+    holidayActiveFrom: '',
+    holidayActiveUntil: '',
+    holidayAllowedPresets: defaultHolidayPresets,
+  });
   const [savingConfig, setSavingConfig] = useState<boolean>(false);
 
   // AI Auto Product Moderation State
@@ -343,35 +366,66 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       const res = await fetch('/api/admin/seller-config', { headers: getAdminHeaders() });
       const data = await res.json();
       if (data.success && data.config) {
-        setTrialProductLimit(data.config.default_trial_product_limit || 5);
-        setTrialOrderMax(data.config.default_trial_order_max || 200);
-        setBatchFreezeErrorRate(data.config.batch_freeze_error_rate || 0.25);
-        setMinBatchSize(data.config.min_batch_size_for_freeze || 5);
-        setHoldHours(typeof data.config.hold_hours !== 'undefined' ? data.config.hold_hours : 168);
-        setFeeRate(typeof data.config.fee_rate !== 'undefined' ? data.config.fee_rate : 0.05);
-        setWithdrawThreshold(typeof data.config.withdraw_approval_threshold_core !== 'undefined' ? data.config.withdraw_approval_threshold_core : 500);
-        setMaxRejectedDisputes30d(typeof data.config.max_rejected_disputes_30d !== 'undefined' ? data.config.max_rejected_disputes_30d : 3);
-        const testList = Array.isArray(data.config.test_seller_ids)
-          ? data.config.test_seller_ids.join(', ')
-          : (data.config.test_seller_ids || 'sel_1794399949383_052f1');
-        setTestSellerIds(testList);
-        setSellerPortalThemePreset(data.config.seller_portal_theme_preset || 'shopee_orange');
-        setSellerPortalAllowDarkMode(data.config.seller_portal_allow_dark_mode !== false);
-        setSellerPortalBannerVi(data.config.seller_portal_banner_vi || '');
-        setSellerPortalBannerEn(data.config.seller_portal_banner_en || '');
-        setTrustMinOrderCore(typeof data.config.trust_min_order_core === 'number' ? data.config.trust_min_order_core : 10000);
-        setTrustDailyBillingMinVnd(typeof data.config.trust_daily_billing_min_vnd === 'number' ? data.config.trust_daily_billing_min_vnd : 10000);
-        setHolidayThemesEnabled(data.config.holiday_themes_enabled !== false);
-        setHolidayScheduleMode(
-          data.config.holiday_schedule_mode === 'scheduled' || data.config.holiday_schedule_mode === 'off'
-            ? data.config.holiday_schedule_mode
-            : 'always'
-        );
-        setHolidayActiveFrom(isoToDatetimeLocal(data.config.holiday_active_from || ''));
-        setHolidayActiveUntil(isoToDatetimeLocal(data.config.holiday_active_until || ''));
-        if (Array.isArray(data.config.holiday_allowed_presets) && data.config.holiday_allowed_presets.length > 0) {
-          setHolidayAllowedPresets(data.config.holiday_allowed_presets);
-        }
+        const nextSnapshot: MarketplaceConfigValues = {
+          trialProductLimit: data.config.default_trial_product_limit || 5,
+          trialOrderMax: data.config.default_trial_order_max || 200,
+          batchFreezeErrorRate: data.config.batch_freeze_error_rate || 0.25,
+          minBatchSize: data.config.min_batch_size_for_freeze || 5,
+          holdHours: typeof data.config.hold_hours !== 'undefined' ? data.config.hold_hours : 168,
+          feeRate: typeof data.config.fee_rate !== 'undefined' ? data.config.fee_rate : 0.05,
+          withdrawThreshold:
+            typeof data.config.withdraw_approval_threshold_core !== 'undefined'
+              ? data.config.withdraw_approval_threshold_core
+              : 500,
+          maxRejectedDisputes30d:
+            typeof data.config.max_rejected_disputes_30d !== 'undefined'
+              ? data.config.max_rejected_disputes_30d
+              : 3,
+          testSellerIds: Array.isArray(data.config.test_seller_ids)
+            ? data.config.test_seller_ids.join(', ')
+            : (data.config.test_seller_ids || 'sel_1794399949383_052f1'),
+          sellerPortalThemePreset: data.config.seller_portal_theme_preset || 'shopee_orange',
+          sellerPortalAllowDarkMode: data.config.seller_portal_allow_dark_mode !== false,
+          sellerPortalBannerVi: data.config.seller_portal_banner_vi || '',
+          sellerPortalBannerEn: data.config.seller_portal_banner_en || '',
+          trustMinOrderCore: typeof data.config.trust_min_order_core === 'number' ? data.config.trust_min_order_core : 10000,
+          trustDailyBillingMinVnd:
+            typeof data.config.trust_daily_billing_min_vnd === 'number'
+              ? data.config.trust_daily_billing_min_vnd
+              : 10000,
+          holidayThemesEnabled: data.config.holiday_themes_enabled !== false,
+          holidayScheduleMode:
+            data.config.holiday_schedule_mode === 'scheduled' || data.config.holiday_schedule_mode === 'off'
+              ? data.config.holiday_schedule_mode
+              : 'always',
+          holidayActiveFrom: isoToDatetimeLocal(data.config.holiday_active_from || ''),
+          holidayActiveUntil: isoToDatetimeLocal(data.config.holiday_active_until || ''),
+          holidayAllowedPresets:
+            Array.isArray(data.config.holiday_allowed_presets) && data.config.holiday_allowed_presets.length > 0
+              ? data.config.holiday_allowed_presets
+              : defaultHolidayPresets,
+        };
+        setTrialProductLimit(nextSnapshot.trialProductLimit);
+        setTrialOrderMax(nextSnapshot.trialOrderMax);
+        setBatchFreezeErrorRate(nextSnapshot.batchFreezeErrorRate);
+        setMinBatchSize(nextSnapshot.minBatchSize);
+        setHoldHours(nextSnapshot.holdHours);
+        setFeeRate(nextSnapshot.feeRate);
+        setWithdrawThreshold(nextSnapshot.withdrawThreshold);
+        setMaxRejectedDisputes30d(nextSnapshot.maxRejectedDisputes30d);
+        setTestSellerIds(nextSnapshot.testSellerIds);
+        setSellerPortalThemePreset(nextSnapshot.sellerPortalThemePreset);
+        setSellerPortalAllowDarkMode(nextSnapshot.sellerPortalAllowDarkMode);
+        setSellerPortalBannerVi(nextSnapshot.sellerPortalBannerVi);
+        setSellerPortalBannerEn(nextSnapshot.sellerPortalBannerEn);
+        setTrustMinOrderCore(nextSnapshot.trustMinOrderCore);
+        setTrustDailyBillingMinVnd(nextSnapshot.trustDailyBillingMinVnd);
+        setHolidayThemesEnabled(nextSnapshot.holidayThemesEnabled);
+        setHolidayScheduleMode(nextSnapshot.holidayScheduleMode);
+        setHolidayActiveFrom(nextSnapshot.holidayActiveFrom);
+        setHolidayActiveUntil(nextSnapshot.holidayActiveUntil);
+        setHolidayAllowedPresets(nextSnapshot.holidayAllowedPresets);
+        setSavedConfigSnapshot(nextSnapshot);
       }
     } catch (err) {
       console.warn('Fetch config error:', err);
@@ -951,11 +1005,87 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     }
   };
 
+  const currentConfigValues: MarketplaceConfigValues = {
+    trialProductLimit,
+    trialOrderMax,
+    batchFreezeErrorRate,
+    minBatchSize,
+    holdHours,
+    feeRate,
+    withdrawThreshold,
+    testSellerIds,
+    maxRejectedDisputes30d,
+    sellerPortalThemePreset,
+    sellerPortalAllowDarkMode,
+    sellerPortalBannerVi,
+    sellerPortalBannerEn,
+    trustMinOrderCore,
+    trustDailyBillingMinVnd,
+    holidayThemesEnabled,
+    holidayScheduleMode,
+    holidayActiveFrom,
+    holidayActiveUntil,
+    holidayAllowedPresets,
+  };
+
+  const updateConfigField = <K extends keyof MarketplaceConfigValues>(
+    key: K,
+    value: MarketplaceConfigValues[K]
+  ) => {
+    switch (key) {
+      case 'trialProductLimit': setTrialProductLimit(value as number); break;
+      case 'trialOrderMax': setTrialOrderMax(value as number); break;
+      case 'batchFreezeErrorRate': setBatchFreezeErrorRate(value as number); break;
+      case 'minBatchSize': setMinBatchSize(value as number); break;
+      case 'holdHours': setHoldHours(value as number); break;
+      case 'feeRate': setFeeRate(value as number); break;
+      case 'withdrawThreshold': setWithdrawThreshold(value as number); break;
+      case 'testSellerIds': setTestSellerIds(value as string); break;
+      case 'maxRejectedDisputes30d': setMaxRejectedDisputes30d(value as number); break;
+      case 'sellerPortalThemePreset': setSellerPortalThemePreset(value as MarketplaceConfigValues['sellerPortalThemePreset']); break;
+      case 'sellerPortalAllowDarkMode': setSellerPortalAllowDarkMode(value as boolean); break;
+      case 'sellerPortalBannerVi': setSellerPortalBannerVi(value as string); break;
+      case 'sellerPortalBannerEn': setSellerPortalBannerEn(value as string); break;
+      case 'trustMinOrderCore': setTrustMinOrderCore(value as number); break;
+      case 'trustDailyBillingMinVnd': setTrustDailyBillingMinVnd(value as number); break;
+      case 'holidayThemesEnabled': setHolidayThemesEnabled(value as boolean); break;
+      case 'holidayScheduleMode': setHolidayScheduleMode(value as HolidayScheduleMode); break;
+      case 'holidayActiveFrom': setHolidayActiveFrom(value as string); break;
+      case 'holidayActiveUntil': setHolidayActiveUntil(value as string); break;
+      case 'holidayAllowedPresets': setHolidayAllowedPresets(value as HolidayBannerPresetId[]); break;
+    }
+  };
+
+  const resetConfigToSaved = () => {
+    setTrialProductLimit(savedConfigSnapshot.trialProductLimit);
+    setTrialOrderMax(savedConfigSnapshot.trialOrderMax);
+    setBatchFreezeErrorRate(savedConfigSnapshot.batchFreezeErrorRate);
+    setMinBatchSize(savedConfigSnapshot.minBatchSize);
+    setHoldHours(savedConfigSnapshot.holdHours);
+    setFeeRate(savedConfigSnapshot.feeRate);
+    setWithdrawThreshold(savedConfigSnapshot.withdrawThreshold);
+    setTestSellerIds(savedConfigSnapshot.testSellerIds);
+    setMaxRejectedDisputes30d(savedConfigSnapshot.maxRejectedDisputes30d);
+    setSellerPortalThemePreset(savedConfigSnapshot.sellerPortalThemePreset);
+    setSellerPortalAllowDarkMode(savedConfigSnapshot.sellerPortalAllowDarkMode);
+    setSellerPortalBannerVi(savedConfigSnapshot.sellerPortalBannerVi);
+    setSellerPortalBannerEn(savedConfigSnapshot.sellerPortalBannerEn);
+    setTrustMinOrderCore(savedConfigSnapshot.trustMinOrderCore);
+    setTrustDailyBillingMinVnd(savedConfigSnapshot.trustDailyBillingMinVnd);
+    setHolidayThemesEnabled(savedConfigSnapshot.holidayThemesEnabled);
+    setHolidayScheduleMode(savedConfigSnapshot.holidayScheduleMode);
+    setHolidayActiveFrom(savedConfigSnapshot.holidayActiveFrom);
+    setHolidayActiveUntil(savedConfigSnapshot.holidayActiveUntil);
+    setHolidayAllowedPresets(savedConfigSnapshot.holidayAllowedPresets);
+  };
+
   // Save Config
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingConfig(true);
     try {
+      const normalizedTrustMin = Number.isFinite(trustMinOrderCore) ? Math.max(0, Math.round(trustMinOrderCore)) : 10000;
+      const normalizedDailyBilling = Number.isFinite(trustDailyBillingMinVnd) ? Math.max(0, Math.round(trustDailyBillingMinVnd)) : 10000;
       const res = await fetch('/api/admin/seller-config', {
         method: 'PUT',
         headers: getAdminHeaders(),
@@ -973,8 +1103,8 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           seller_portal_allow_dark_mode: sellerPortalAllowDarkMode,
           seller_portal_banner_vi: sellerPortalBannerVi,
           seller_portal_banner_en: sellerPortalBannerEn,
-          trust_min_order_core: Number.isFinite(trustMinOrderCore) ? Math.max(0, Math.round(trustMinOrderCore)) : 10000,
-          trust_daily_billing_min_vnd: Number.isFinite(trustDailyBillingMinVnd) ? Math.max(0, Math.round(trustDailyBillingMinVnd)) : 10000,
+          trust_min_order_core: normalizedTrustMin,
+          trust_daily_billing_min_vnd: normalizedDailyBilling,
           holiday_themes_enabled: holidayThemesEnabled,
           holiday_schedule_mode: holidayScheduleMode,
           holiday_active_from: datetimeLocalToIso(holidayActiveFrom),
@@ -984,12 +1114,21 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       });
       const data = await res.json();
       if (data.success) {
-        showToast('Thành công', data.message, 'success');
+        setSavedConfigSnapshot({
+          ...currentConfigValues,
+          trustMinOrderCore: normalizedTrustMin,
+          trustDailyBillingMinVnd: normalizedDailyBilling,
+        });
+        showToast(
+          isEn ? 'Success' : 'Thành công',
+          data.message || (isEn ? 'Platform settings saved.' : 'Đã lưu cấu hình sàn TMĐT.'),
+          'success'
+        );
       } else {
-        showToast('Lỗi', data.error || 'Lưu cấu hình thất bại', 'error');
+        showToast(isEn ? 'Error' : 'Lỗi', data.error || (isEn ? 'Failed to save configuration' : 'Lưu cấu hình thất bại'), 'error');
       }
     } catch {
-      showToast('Lỗi', 'Không thể kết nối đến máy chủ', 'error');
+      showToast(isEn ? 'Error' : 'Lỗi', isEn ? 'Cannot connect to server' : 'Không thể kết nối đến máy chủ', 'error');
     } finally {
       setSavingConfig(false);
     }
@@ -1431,7 +1570,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                 <tr>
                   <th style={{ width: '32%' }} className="p-3">{isEn ? 'PRODUCT & GAME' : 'Sản Phẩm & Game'}</th>
                   <th style={{ width: '20%' }} className="p-3">{isEn ? 'STORE' : 'Gian Hàng'}</th>
-                  <th style={{ width: '16%' }} className="p-3">{isEn ? 'PRICE & STOCK' : 'Giá Bán & Tồn Kho'}</th>
+                  <th style={{ width: '16%' }} className="p-3 text-right">{isEn ? 'PRICE & STOCK' : 'Giá Bán & Tồn Kho'}</th>
                   <th style={{ width: '14%' }} className="p-3">{isEn ? 'STATUS' : 'Trạng Thái'}</th>
                   <th style={{ width: '18%' }} className="p-3 text-right">{isEn ? 'ACTIONS' : 'Thao Tác'}</th>
                 </tr>
@@ -1473,18 +1612,16 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                         <div className="font-bold text-foreground truncate" title={p.seller_name}>{p.seller_name}</div>
                         <div className="text-[10px] text-muted-foreground">BH: {p.warranty_type || '24H'}</div>
                       </td>
-                      <td className="p-3">
-                        <div className="font-bold text-primary">{p.price_core?.toLocaleString(isEn ? 'en-US' : 'vi-VN')} Core</div>
-                        <div className="text-[10px] text-muted-foreground">{isEn ? 'Stock:' : 'Kho:'} <span className="text-emerald-500 font-bold">{resolveSellerProductStockCount(p)}</span> | {isEn ? 'Sold:' : 'Đã bán:'} {p.sold_count || 0}</div>
+                      <td className="p-3 text-right tabular-nums">
+                        <div className="font-bold text-primary font-mono tabular-nums">{p.price_core?.toLocaleString(isEn ? 'en-US' : 'vi-VN')} Core</div>
+                        <div className="text-[10px] text-muted-foreground tabular-nums">{isEn ? 'Stock:' : 'Kho:'} <span className="text-emerald-500 font-bold">{resolveSellerProductStockCount(p)}</span> | {isEn ? 'Sold:' : 'Đã bán:'} {p.sold_count || 0}</div>
                       </td>
                       <td className="p-3">
-                        {p.status === 'PENDING_REVIEW' && <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 font-bold text-[10px] border border-amber-500/20">{isEn ? 'Pending Review' : 'Chờ duyệt'}</span>}
-                        {p.status === 'APPROVED' && <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold text-[10px] border border-emerald-500/20">{isEn ? 'Approved' : 'Đã duyệt'}</span>}
+                        {p.status === 'PENDING_REVIEW' && <StatusBadge status="PENDING_REVIEW" size="sm" />}
+                        {p.status === 'APPROVED' && <StatusBadge status="APPROVED" size="sm" />}
                         {p.status === 'REJECTED' && (
                           <div className="space-y-1">
-                            <span className="inline-block px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-bold text-[10px] border border-destructive/20">
-                              {isEn ? 'Rejected' : 'Bị từ chối'}
-                            </span>
+                            <StatusBadge status="REJECTED" size="sm" />
                             {p.reject_reason && (
                               <p className="text-[10px] text-destructive/90 truncate max-w-[140px]" title={p.reject_reason}>
                                 {p.reject_reason}
@@ -2444,440 +2581,27 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Tab 7: Cấu Hình Hạn Mức & Giai Đoạn 2 */}
+      {/* Tab 7: Cấu Hình Hạn Mức & Giai Đoạn 2 (Lazy-split 4-group panel with dirty tracking & sticky save bar) */}
       {activeTab === 'config' && (
-        <div className="p-5 bg-card border border-border rounded-2xl shadow-sm space-y-4">
-          <div>
-            <h3 className="text-sm font-bold flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-primary" /> Thiết Lập Hạn Mức & Tài Chính Sàn TMĐT
-            </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Cấu hình hạn mức thử việc, tỷ lệ phí sàn, thời gian giữ tiền và ngưỡng rút duyệt tay.
-            </p>
-          </div>
-
-          <form onSubmit={handleSaveConfig} className="space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block font-semibold mb-1">Giới Hạn Sản Phẩm Thử Việc (TRIAL)</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={50}
-                  value={trialProductLimit}
-                  onChange={(e) => setTrialProductLimit(parseInt(e.target.value, 10))}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background font-bold focus:outline-none focus:border-primary"
-                />
-                <span className="text-[10px] text-muted-foreground mt-1 block">
-                  Gian hàng thử việc chỉ được đăng tối đa {trialProductLimit} sản phẩm.
-                </span>
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">Giá Trị Tối Đa Mỗi Sản Phẩm TRIAL (Core)</label>
-                <input
-                  type="number"
-                  min={10}
-                  max={5000}
-                  value={trialOrderMax}
-                  onChange={(e) => setTrialOrderMax(parseInt(e.target.value, 10))}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background font-bold focus:outline-none focus:border-primary"
-                />
-                <span className="text-[10px] text-muted-foreground mt-1 block">
-                  Sản phẩm gian hàng TRIAL không được đặt giá vượt quá {trialOrderMax.toLocaleString('vi-VN')} Core.
-                </span>
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">Tỷ Lệ Lỗi Tối Đa Của Lô Mã Code</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min={0.05}
-                  max={1}
-                  value={batchFreezeErrorRate}
-                  onChange={(e) => setBatchFreezeErrorRate(parseFloat(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background font-bold focus:outline-none focus:border-primary"
-                />
-                <span className="text-[10px] text-muted-foreground mt-1 block">
-                  Nếu tỷ lệ lỗi đạt {Math.round(batchFreezeErrorRate * 100)}%, tự động đóng băng các mã còn lại trong lô.
-                </span>
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">Quy Mô Lô Tối Thiểu Để Xét Đóng Băng</label>
-                <input
-                  type="number"
-                  min={2}
-                  max={50}
-                  value={minBatchSize}
-                  onChange={(e) => setMinBatchSize(parseInt(e.target.value, 10))}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background font-bold focus:outline-none focus:border-primary"
-                />
-                <span className="text-[10px] text-muted-foreground mt-1 block">
-                  Lô nạp phải có từ {minBatchSize} mã trở lên mới áp dụng công thức đóng băng.
-                </span>
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">Thời Gian Giữ Tiền Chung (Giờ) (§6.1)</label>
-                <input
-                  type="number"
-                  min={0}
-                  max={720}
-                  value={holdHours}
-                  onChange={(e) => setHoldHours(parseInt(e.target.value, 10))}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background font-bold focus:outline-none focus:border-primary"
-                />
-                <span className="text-[10px] text-muted-foreground mt-1 block">
-                  Mặc định kế hoạch: 168 giờ (7 ngày). Tiền sẽ tự giải ngân sang số dư khả dụng khi hết hạn.
-                </span>
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">Tỷ Lệ Phí Sàn Chế Độ A (§6.3)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min={0}
-                  max={0.5}
-                  value={feeRate}
-                  onChange={(e) => setFeeRate(parseFloat(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background font-bold focus:outline-none focus:border-primary"
-                />
-                <span className="text-[10px] text-muted-foreground mt-1 block">
-                  Mặc định kế hoạch: 0.05 ({Math.round(feeRate * 100)}%). Khấu trừ lúc giải ngân vào sổ cái.
-                </span>
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">Ngưỡng Rút Tiền Cần Duyệt Tay (Core) (§8)</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={100000}
-                  value={withdrawThreshold}
-                  onChange={(e) => setWithdrawThreshold(parseInt(e.target.value, 10))}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background font-bold focus:outline-none focus:border-primary"
-                />
-                <span className="text-[10px] text-muted-foreground mt-1 block">
-                  Yêu cầu rút vượt mức {withdrawThreshold.toLocaleString('vi-VN')} Core sẽ yêu cầu Quản trị viên duyệt thủ công.
-                </span>
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">Nhóm Gian Hàng Thử Nghiệm Tiền Thật (§1.11)</label>
-                <input
-                  type="text"
-                  value={testSellerIds}
-                  onChange={(e) => setTestSellerIds(e.target.value)}
-                  placeholder="sel_xxx, sel_yyy"
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background font-mono focus:outline-none focus:border-primary"
-                />
-                <span className="text-[10px] text-muted-foreground mt-1 block">
-                  Chỉ các gian hàng này mới mở bán bằng tiền thật QR. Các gian hàng khác chỉ bán bằng ví Core.
-                </span>
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">Ngưỡng Khiếu Nại Bị Từ Chối Để Gắn Cờ Lạm Dụng (30 Ngày) (§B)</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={maxRejectedDisputes30d}
-                  onChange={(e) => setMaxRejectedDisputes30d(parseInt(e.target.value, 10))}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background font-bold focus:outline-none focus:border-primary"
-                />
-                <span className="text-[10px] text-muted-foreground mt-1 block">
-                  Người mua có từ {maxRejectedDisputes30d} khiếu nại bị từ chối trong 30 ngày sẽ tự động bị gắn cờ lạm dụng và xem xét đặc biệt.
-                </span>
-              </div>
+        <Suspense
+          fallback={
+            <div className="p-8 bg-card border border-border rounded-2xl flex items-center justify-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="w-4 h-4 animate-spin text-violet-500" aria-hidden="true" />
+              <span>{isEn ? 'Loading platform configuration...' : 'Đang tải cấu hình sàn TMĐT...'}</span>
             </div>
-
-            {/* Khối Tùy Chỉnh Giao Diện & Thông Báo Cổng Người Bán (/seller) */}
-            <div className="mt-5 pt-5 border-t border-border space-y-4">
-              <div>
-                <h4 className="text-sm font-bold text-foreground">{t('sellerPortal.adminTheme.sectionTitle')}</h4>
-                <p className="text-[11px] text-muted-foreground mt-0.5">{t('sellerPortal.adminTheme.sectionDesc')}</p>
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-2">{t('sellerPortal.adminTheme.presetLabel')}</label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                  {([
-                    { id: 'shopee_orange', hex: '#ee4d2d', labelKey: 'sellerPortal.adminTheme.presetShopeeOrange' },
-                    { id: 'enterprise_indigo', hex: '#2563eb', labelKey: 'sellerPortal.adminTheme.presetEnterpriseIndigo' },
-                    { id: 'emerald_fintech', hex: '#059669', labelKey: 'sellerPortal.adminTheme.presetEmeraldFintech' },
-                    { id: 'royal_violet', hex: '#7c3aed', labelKey: 'sellerPortal.adminTheme.presetRoyalViolet' },
-                  ] as const).map((preset) => {
-                    const selected = sellerPortalThemePreset === preset.id;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => setSellerPortalThemePreset(preset.id)}
-                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition cursor-pointer ${
-                          selected
-                            ? 'border-primary bg-primary/10 ring-1 ring-primary font-bold text-foreground'
-                            : 'border-border bg-background hover:bg-muted/60 text-muted-foreground font-medium'
-                        }`}
-                      >
-                        <span
-                          className="w-5 h-5 rounded-full shrink-0 border border-black/15 shadow-sm"
-                          style={{ backgroundColor: preset.hex }}
-                        />
-                        <span className="text-xs truncate">{t(preset.labelKey)}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={sellerPortalAllowDarkMode}
-                  onChange={(e) => setSellerPortalAllowDarkMode(e.target.checked)}
-                  className="w-4 h-4 rounded border-border accent-primary"
-                />
-                <span className="font-semibold text-foreground">{t('sellerPortal.adminTheme.allowDarkModeLabel')}</span>
-              </label>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-semibold mb-1">{t('sellerPortal.adminTheme.bannerViLabel')}</label>
-                  <input
-                    type="text"
-                    maxLength={300}
-                    value={sellerPortalBannerVi}
-                    onChange={(e) => setSellerPortalBannerVi(e.target.value)}
-                    placeholder={t('sellerPortal.adminTheme.bannerPlaceholderVi')}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">{t('sellerPortal.adminTheme.bannerEnLabel')}</label>
-                  <input
-                    type="text"
-                    maxLength={300}
-                    value={sellerPortalBannerEn}
-                    onChange={(e) => setSellerPortalBannerEn(e.target.value)}
-                    placeholder={t('sellerPortal.adminTheme.bannerPlaceholderEn')}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Khối Cấu Hình Ngưỡng Chống Cày Điểm Uy Tín 2 Chiều (Mục #516) */}
-            <div className="mt-5 pt-5 border-t border-border space-y-4">
-              <div>
-                <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                  <span>{t('trust.adminConfig.sectionTitle')}</span>
-                </h4>
-                <p className="text-[11px] text-muted-foreground mt-0.5">{t('trust.adminConfig.sectionDesc')}</p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-semibold mb-1">{t('trust.adminConfig.minOrderCoreLabel')}</label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={10000000}
-                    step={1000}
-                    value={trustMinOrderCore}
-                    onChange={(e) => setTrustMinOrderCore(parseInt(e.target.value || '0', 10))}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-background font-bold focus:outline-none focus:border-primary"
-                  />
-                  <span className="text-[10px] text-muted-foreground mt-1 block">{t('trust.adminConfig.minOrderCoreHint')}</span>
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">{t('trust.adminConfig.dailyBillingMinLabel')}</label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={10000000}
-                    step={1000}
-                    value={trustDailyBillingMinVnd}
-                    onChange={(e) => setTrustDailyBillingMinVnd(parseInt(e.target.value || '0', 10))}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-background font-bold focus:outline-none focus:border-primary"
-                  />
-                  <span className="text-[10px] text-muted-foreground mt-1 block">{t('trust.adminConfig.dailyBillingMinHint')}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Khối Điều Khiển & Hẹn Lịch Giao Diện Lễ Hội Toàn Sàn (Mục #518) */}
-            {(() => {
-              const gatePreview = evaluateAdminHolidayGate({
-                holiday_themes_enabled: holidayThemesEnabled,
-                holiday_schedule_mode: holidayScheduleMode,
-                holiday_active_from: datetimeLocalToIso(holidayActiveFrom),
-                holiday_active_until: datetimeLocalToIso(holidayActiveUntil),
-                holiday_allowed_presets: holidayAllowedPresets,
-              });
-              const statusText = !gatePreview.allowed
-                ? gatePreview.reason === 'BEFORE_SCHEDULE'
-                  ? t('holidayThemes.admin.statusScheduledWait', { from: holidayActiveFrom.replace('T', ' ') })
-                  : gatePreview.reason === 'AFTER_SCHEDULE'
-                  ? t('holidayThemes.admin.statusEnded', { until: holidayActiveUntil.replace('T', ' ') })
-                  : t('holidayThemes.admin.statusDisabled')
-                : gatePreview.reason === 'IN_SCHEDULE_WINDOW'
-                ? t('holidayThemes.admin.statusScheduledOpen')
-                : t('holidayThemes.admin.statusOpen');
-
-              return (
-                <div className="mt-5 pt-5 border-t border-border space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                        <Sliders className="w-4 h-4 text-amber-500" />
-                        <span>{t('holidayThemes.admin.sectionTitle')}</span>
-                      </h4>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">{t('holidayThemes.admin.sectionDesc')}</p>
-                    </div>
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 w-fit ${
-                        gatePreview.allowed
-                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
-                      }`}
-                    >
-                      {statusText}
-                    </span>
-                  </div>
-
-                  <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={holidayThemesEnabled}
-                      onChange={(e) => setHolidayThemesEnabled(e.target.checked)}
-                      className="w-4 h-4 rounded border-border accent-primary"
-                    />
-                    <span className="font-semibold text-foreground">{t('holidayThemes.admin.enableToggle')}</span>
-                  </label>
-
-                  <div className="space-y-2">
-                    <label className="block font-semibold">{t('holidayThemes.admin.modeLabel')}</label>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                      {([
-                        { id: 'always', labelKey: 'holidayThemes.admin.modeAlways' },
-                        { id: 'scheduled', labelKey: 'holidayThemes.admin.modeScheduled' },
-                        { id: 'off', labelKey: 'holidayThemes.admin.modeOff' },
-                      ] as const).map((m) => (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => setHolidayScheduleMode(m.id)}
-                          className={`px-3 py-2.5 rounded-xl border text-left text-xs transition cursor-pointer ${
-                            holidayScheduleMode === m.id
-                              ? 'border-primary bg-primary/10 ring-1 ring-primary font-bold text-foreground'
-                              : 'border-border bg-background hover:bg-muted/60 text-muted-foreground font-medium'
-                          }`}
-                        >
-                          {t(m.labelKey)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {holidayScheduleMode === 'scheduled' && (
-                    <div className="p-3.5 rounded-xl bg-muted/40 border border-border space-y-3">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div>
-                          <label className="block font-semibold mb-1">{t('holidayThemes.admin.activeFromLabel')}</label>
-                          <input
-                            type="datetime-local"
-                            value={holidayActiveFrom}
-                            onChange={(e) => setHolidayActiveFrom(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-semibold mb-1">{t('holidayThemes.admin.activeUntilLabel')}</label>
-                          <input
-                            type="datetime-local"
-                            value={holidayActiveUntil}
-                            onChange={(e) => setHolidayActiveUntil(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
-                          />
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const now = new Date();
-                            const end = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-                            setHolidayActiveFrom(isoToDatetimeLocal(now.toISOString()));
-                            setHolidayActiveUntil(isoToDatetimeLocal(end.toISOString()));
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/25 text-[11px] font-bold hover:bg-primary/20 cursor-pointer"
-                        >
-                          {t('holidayThemes.admin.quick7Days')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHolidayActiveFrom('');
-                            setHolidayActiveUntil('');
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-background border border-border text-muted-foreground text-[11px] font-semibold hover:text-foreground cursor-pointer"
-                        >
-                          {t('holidayThemes.admin.clearSchedule')}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <label className="block font-semibold">{t('holidayThemes.admin.allowedPresetsLabel')}</label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {HOLIDAY_BANNER_PRESETS.map((hp) => {
-                        const checked = holidayAllowedPresets.includes(hp.id as HolidayBannerPresetId);
-                        return (
-                          <label
-                            key={hp.id}
-                            className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs cursor-pointer transition ${
-                              checked
-                                ? 'border-primary/50 bg-primary/5 font-semibold text-foreground'
-                                : 'border-border bg-background text-muted-foreground'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={(e) => {
-                                const id = hp.id as HolidayBannerPresetId;
-                                setHolidayAllowedPresets((prev) =>
-                                  e.target.checked ? Array.from(new Set([...prev, id])) : prev.filter((x) => x !== id)
-                                );
-                              }}
-                              className="w-3.5 h-3.5 rounded accent-primary"
-                            />
-                            <span className="truncate">{isEn ? hp.labelEn : hp.labelVi}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-
-            <div className="pt-4">
-              <button
-                type="submit"
-                disabled={savingConfig}
-                className="px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold shadow-sm disabled:opacity-50"
-              >
-                {savingConfig ? 'Đang lưu...' : 'Lưu Thiết Lập Sàn TMĐT'}
-              </button>
-            </div>
-          </form>
-        </div>
+          }
+        >
+          <SellerMarketplaceConfigPanel
+            values={currentConfigValues}
+            savedSnapshot={savedConfigSnapshot}
+            savingConfig={savingConfig}
+            onUpdateField={updateConfigField}
+            onResetToSaved={resetConfigToSaved}
+            onSubmitConfig={handleSaveConfig}
+            isoToDatetimeLocal={isoToDatetimeLocal}
+            datetimeLocalToIso={datetimeLocalToIso}
+          />
+        </Suspense>
       )}
 
       {/* Modal: Từ Chối Gian Hàng */}

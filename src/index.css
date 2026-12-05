@@ -22,17 +22,28 @@
     --color-muted-foreground: #94A3B8;
     --color-border: #232D4B;
     --color-glow: rgba(139, 92, 246, 0.25);
+    --color-success: #10B981;
+    --color-warning: #F59E0B;
+    --color-danger: #F43F5E;
+    --color-info: #0EA5E9;
+    --target-size: 24px;
+  }
+
+  @media (pointer: coarse) {
+    :root {
+      --target-size: 44px;
+    }
   }
 
   :root.light, html.light, .light {
     color-scheme: light;
-    --color-background: #FFFFFF;
+    --color-background: #F8FAFC;
     --color-foreground: #0F172A;
     --color-card: #FFFFFF;
     --color-card-hover: #F1F5F9;
     --color-card-foreground: #0F172A;
-    --color-primary: #8B5CF6;
-    --color-primary-hover: #7C3AED;
+    --color-primary: #7C3AED;
+    --color-primary-hover: #6D28D9;
     --color-primary-light: #A78BFA;
     --color-on-primary: #FFFFFF;
     --color-secondary: #06B6D4;
@@ -43,7 +54,11 @@
     --color-muted: #E2E8F0;
     --color-muted-foreground: #475569;
     --color-border: #E2E8F0;
-    --color-glow: rgba(139, 92, 246, 0.15);
+    --color-glow: rgba(124, 58, 237, 0.16);
+    --color-success: #059669;
+    --color-warning: #D97706;
+    --color-danger: #E11D48;
+    --color-info: #0284C7;
   }
 
   html.light .wallpaper-layer,
@@ -110,15 +125,71 @@
     position: relative;
   }
 
-  /* Modern Web Guidance (dialog): prevent background scroll chaining without locking html/body */
+  /* Accessible high-contrast focus ring (WCAG 2.4.7 / 1.4.11) */
+  :where(a:any-link, button, input, select, textarea, [role="button"], [role="switch"], [role="tab"]):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  /* Modern Web Guidance (dialog & prevent-page-scroll-under-modal-dialog):
+     Scope display strictly to [open] so closed <dialog> stays hidden. */
   dialog:modal {
     overscroll-behavior: contain;
   }
   dialog::backdrop {
     overflow: hidden;
     overscroll-behavior: contain;
-    background: rgba(15, 23, 42, 0.62);
-    backdrop-filter: blur(3px);
+    background: rgba(15, 23, 42, 0.68);
+    backdrop-filter: blur(4px);
+  }
+  .accessible-modal-dialog[open] {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    width: 100dvw;
+    height: 100dvh;
+    max-width: 100dvw;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    overflow: hidden;
+  }
+  .accessible-modal-backdrop-dark::backdrop {
+    background: rgba(2, 6, 23, 0.78);
+    backdrop-filter: blur(6px);
+  }
+  .accessible-modal-backdrop-subtle::backdrop {
+    background: rgba(15, 23, 42, 0.56);
+    backdrop-filter: blur(2px);
+  }
+
+  /* Native manual popover styling for top-layer ToastContainer (above open <dialog>) */
+  .toast-popover-layer[popover] {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: visible;
+    max-width: min(420px, calc(100vw - 24px));
+  }
+  .toast-popover-layer[popover]:not(:popover-open) {
+    display: none;
+  }
+
+  /* Touch-friendly hit targets on mobile/coarse pointers */
+  .touch-target-44 {
+    min-width: max(44px, var(--target-size));
+    min-height: max(44px, var(--target-size));
+  }
+  .mobile-sticky-cta-bar {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  }
+  .modal-scroll-with-bottom-cta {
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
   }
 }
 

@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { useModalEscape } from '../../hooks/useModalEscape';
+import { FormModal } from '../components/ui/FormModal';
 import {
   fetchAdminDigitalAuditLogs,
   fetchAdminDigitalCatalogItems,
@@ -40,6 +40,7 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string>('');
   const [features, setFeatures] = useState<AdminDigitalFeatureItem[]>([]);
+  const [loadError, setLoadError] = useState<string>('');
   const [conflictNotice, setConflictNotice] = useState<string>('');
   const [catalogItems, setCatalogItems] = useState<any[]>([]);
   const [offerLinks, setOfferLinks] = useState<any[]>([]);
@@ -73,17 +74,18 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
     is_reseller_mirror: false,
   });
 
-  useModalEscape(Boolean(detailTarget), () => setDetailTarget(null));
-  useModalEscape(showCatalogModal, () => setShowCatalogModal(false));
-  useModalEscape(showLinkModal, () => setShowLinkModal(false));
-
   const loadFlags = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     const res = await fetchAdminDigitalFeatures();
     if (res.ok) {
       setFeatures(res.features);
-    } else if (res.error) {
-      onShowToast(t('digitalFeatures.admin.pageTitle'), res.error, 'error');
+    } else {
+      const errMsg = res.error || t('digitalFeatures.admin.toggleErrorFallback');
+      setLoadError(errMsg);
+      if (res.error) {
+        onShowToast(t('digitalFeatures.admin.pageTitle'), res.error, 'error');
+      }
     }
     setLoading(false);
   }, [onShowToast, t]);
@@ -359,6 +361,26 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
         </div>
       </div>
 
+      {loadError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="text-xs text-rose-700 dark:text-rose-300 font-medium break-words">{loadError}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadFlags()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shrink-0 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t('digitalFeatures.admin.refreshBtn')}</span>
+          </button>
+        </div>
+      )}
+
       {conflictNotice && (
         <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 flex items-start justify-between gap-3">
           <div className="flex items-start gap-2 min-w-0">
@@ -433,17 +455,20 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
                     <td className="px-2 py-2.5 align-middle">
                       {!item.supported ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                          <Lock className="w-2.5 h-2.5 shrink-0" />
+                          <Lock className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
                           <span className="truncate">{t('digitalFeatures.admin.statusLocked')}</span>
+                          <span id={`df-lock-${item.key}`} className="sr-only">
+                            {t('digitalFeatures.admin.roadmapLockedHint')}
+                          </span>
                         </span>
                       ) : item.effective_enabled ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                          <CheckCircle2 className="w-3 h-3 shrink-0" />
+                          <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                           <span className="truncate">{t('digitalFeatures.admin.statusOn')}</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-muted text-muted-foreground">
-                          <XCircle className="w-3 h-3 shrink-0" />
+                          <XCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
                           <span className="truncate">{t('digitalFeatures.admin.statusOff')}</span>
                         </span>
                       )}
@@ -452,10 +477,10 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
                       <div className="truncate text-[11px] font-medium text-foreground" title={item.updated_by || ''}>
                         {item.updated_by || '—'}
                       </div>
-                      <div className="truncate text-[10px] text-muted-foreground">{formatTime(item.updated_at)}</div>
+                      <div className="truncate text-[10px] text-muted-foreground tabular-nums">{formatTime(item.updated_at)}</div>
                     </td>
                     <td className="px-3 py-2.5 align-middle">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           role="switch"
@@ -465,29 +490,38 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
                               ? `${t('digitalFeatures.admin.toggleOffAria')}: ${displayName}`
                               : `${t('digitalFeatures.admin.toggleOnAria')}: ${displayName}`
                           }
+                          aria-describedby={!item.supported ? `df-lock-${item.key}` : undefined}
                           disabled={!item.supported || isBusy}
                           title={!item.supported ? t('digitalFeatures.admin.roadmapLockedHint') : displayName}
                           onClick={() => handleToggle(item)}
-                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-                            !item.supported
-                              ? 'bg-muted cursor-not-allowed opacity-50'
-                              : item.effective_enabled
-                                ? 'bg-emerald-500 cursor-pointer'
-                                : 'bg-slate-300 dark:bg-slate-700 cursor-pointer'
+                          className={`inline-flex min-h-[36px] min-w-[44px] items-center justify-center rounded-lg px-1.5 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
+                            !item.supported ? 'cursor-not-allowed opacity-55' : 'cursor-pointer hover:bg-muted/60'
                           }`}
                         >
                           <span
-                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
-                              item.effective_enabled ? 'translate-x-4' : 'translate-x-1'
+                            aria-hidden="true"
+                            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                              !item.supported
+                                ? 'bg-muted'
+                                : item.effective_enabled
+                                  ? 'bg-emerald-500'
+                                  : 'bg-slate-300 dark:bg-slate-700'
                             }`}
-                          />
+                          >
+                            <span
+                              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                                item.effective_enabled ? 'translate-x-4' : 'translate-x-1'
+                              }`}
+                            />
+                          </span>
                         </button>
                         <button
                           type="button"
                           onClick={() => openDetailModal(item)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-medium text-foreground shrink-0"
+                          aria-label={`${t('digitalFeatures.admin.detailBtn')}: ${displayName}`}
+                          className="inline-flex min-h-[32px] items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-medium text-foreground shrink-0 cursor-pointer"
                         >
-                          <Settings2 className="w-3 h-3" />
+                          <Settings2 className="w-3 h-3" aria-hidden="true" />
                           <span>{t('digitalFeatures.admin.detailBtn')}</span>
                         </button>
                       </div>
@@ -671,35 +705,48 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
         </div>
       )}
 
-      {/* Detail Config Modal */}
-      {detailTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-          onClick={() => setDetailTarget(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl bg-card border border-border shadow-xl p-5 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-foreground truncate">
-                {t('digitalFeatures.admin.detailModalTitle', {
-                  name: isEn ? detailTarget.name_en : detailTarget.name_vi,
-                })}
-              </h3>
+      {/* Detail Config Modal — Native <dialog> Top Layer via FormModal */}
+      <FormModal
+        isOpen={Boolean(detailTarget)}
+        onClose={() => setDetailTarget(null)}
+        title={
+          detailTarget
+            ? t('digitalFeatures.admin.detailModalTitle', {
+                name: isEn ? detailTarget.name_en : detailTarget.name_vi,
+              })
+            : ''
+        }
+        subtitle={detailTarget ? (isEn ? detailTarget.desc_en : detailTarget.desc_vi) : undefined}
+        maxWidth="md"
+        footer={
+          detailTarget && (
+            <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDetailTarget(null)}
-                className="p-1 rounded-lg hover:bg-muted text-muted-foreground"
-                aria-label={t('digitalFeatures.admin.closeBtn')}
+                className="px-3.5 py-2 rounded-lg border border-border text-xs font-medium text-foreground hover:bg-muted cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                {t('digitalFeatures.admin.closeBtn')}
               </button>
+              {detailTarget.supported && (
+                <button
+                  type="button"
+                  disabled={savingDetail}
+                  onClick={handleSaveDetailConfig}
+                  className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {savingDetail ? t('digitalFeatures.admin.savingBtn') : t('digitalFeatures.admin.saveConfigBtn')}
+                </button>
+              )}
             </div>
-
+          )
+        }
+      >
+        {detailTarget && (
+          <div className="space-y-4">
             <div className="rounded-xl bg-muted/40 border border-border/60 p-3 text-xs space-y-1">
               <div className="font-semibold text-foreground">{t('digitalFeatures.admin.whenOffLabel')}</div>
-              <div className="text-muted-foreground">{isEn ? detailTarget.when_off_en : detailTarget.when_off_vi}</div>
+              <div className="text-muted-foreground leading-relaxed">{isEn ? detailTarget.when_off_en : detailTarget.when_off_vi}</div>
             </div>
 
             {detailTarget.key === 'offer_compare' && (
@@ -712,7 +759,7 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
                     max={10}
                     value={Number(configDraft.min_offers_to_display ?? 2)}
                     onChange={(e) => setConfigDraft((p) => ({ ...p, min_offers_to_display: Number(e.target.value) }))}
-                    className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-1.5 text-foreground"
+                    className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground tabular-nums"
                   />
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -736,7 +783,7 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
                     max={100}
                     value={Number(configDraft.max_rules_per_user ?? 30)}
                     onChange={(e) => setConfigDraft((p) => ({ ...p, max_rules_per_user: Number(e.target.value) }))}
-                    className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-1.5 text-foreground"
+                    className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground tabular-nums"
                   />
                 </label>
                 <label className="block">
@@ -747,7 +794,7 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
                     max={200}
                     value={Number(configDraft.batch_limit ?? 50)}
                     onChange={(e) => setConfigDraft((p) => ({ ...p, batch_limit: Number(e.target.value) }))}
-                    className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-1.5 text-foreground"
+                    className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground tabular-nums"
                   />
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -771,7 +818,7 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
                     max={60}
                     value={Number(configDraft.quote_ttl_minutes ?? 15)}
                     onChange={(e) => setConfigDraft((p) => ({ ...p, quote_ttl_minutes: Number(e.target.value) }))}
-                    className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-1.5 text-foreground"
+                    className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground tabular-nums"
                   />
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -787,234 +834,184 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
 
             {!detailTarget.supported && (
               <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2">
-                <Lock className="w-4 h-4 shrink-0" />
+                <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{t('digitalFeatures.admin.roadmapLockedHint')}</span>
               </div>
             )}
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-              <button
-                type="button"
-                onClick={() => setDetailTarget(null)}
-                className="px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-foreground hover:bg-muted"
-              >
-                {t('digitalFeatures.admin.closeBtn')}
-              </button>
-              {detailTarget.supported && (
-                <button
-                  type="button"
-                  disabled={savingDetail}
-                  onClick={handleSaveDetailConfig}
-                  className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold disabled:opacity-50"
-                >
-                  {savingDetail ? t('digitalFeatures.admin.savingBtn') : t('digitalFeatures.admin.saveConfigBtn')}
-                </button>
-              )}
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </FormModal>
 
-      {/* Catalog Item Modal */}
-      {showCatalogModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-          onClick={() => setShowCatalogModal(false)}
-        >
-          <form
-            onSubmit={handleSaveCatalogItem}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-card border border-border shadow-xl p-5 space-y-3 text-xs"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-foreground">{t('digitalFeatures.admin.catalogModalTitle')}</h3>
-              <button
-                type="button"
-                onClick={() => setShowCatalogModal(false)}
-                className="p-1 text-muted-foreground hover:text-foreground"
-                aria-label={t('digitalFeatures.admin.closeBtn')}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      {/* Catalog Item Modal — Native <dialog> Top Layer via FormModal */}
+      <FormModal
+        isOpen={showCatalogModal}
+        onClose={() => setShowCatalogModal(false)}
+        title={t('digitalFeatures.admin.catalogModalTitle')}
+        maxWidth="md"
+      >
+        <form onSubmit={handleSaveCatalogItem} className="space-y-3 text-xs">
+          <label className="block">
+            <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldTitleVi')}</span>
+            <input
+              required
+              value={catalogForm.title_vi}
+              onChange={(e) => setCatalogForm((p) => ({ ...p, title_vi: e.target.value }))}
+              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-1.5 text-foreground"
+            />
+          </label>
+          <label className="block">
+            <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldTitleEn')}</span>
+            <input
+              value={catalogForm.title_en}
+              onChange={(e) => setCatalogForm((p) => ({ ...p, title_en: e.target.value }))}
+              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-1.5 text-foreground"
+            />
+          </label>
+          <div className="grid grid-cols-3 gap-2">
             <label className="block">
-              <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldTitleVi')}</span>
+              <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldEdition')}</span>
+              <input
+                value={catalogForm.edition}
+                onChange={(e) => setCatalogForm((p) => ({ ...p, edition: e.target.value }))}
+                className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
+              />
+            </label>
+            <label className="block">
+              <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldRegion')}</span>
+              <input
+                value={catalogForm.region}
+                onChange={(e) => setCatalogForm((p) => ({ ...p, region: e.target.value }))}
+                className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
+              />
+            </label>
+            <label className="block">
+              <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldPlatform')}</span>
+              <input
+                value={catalogForm.platform}
+                onChange={(e) => setCatalogForm((p) => ({ ...p, platform: e.target.value }))}
+                className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
+              />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldDuration')}</span>
+              <input
+                type="number"
+                min={1}
+                value={catalogForm.duration_days}
+                onChange={(e) => setCatalogForm((p) => ({ ...p, duration_days: e.target.value }))}
+                className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground tabular-nums"
+              />
+            </label>
+            <label className="block">
+              <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldPublisher')}</span>
+              <input
+                value={catalogForm.publisher}
+                onChange={(e) => setCatalogForm((p) => ({ ...p, publisher: e.target.value }))}
+                className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
+              />
+            </label>
+          </div>
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <button
+              type="button"
+              onClick={() => setShowCatalogModal(false)}
+              className="px-3.5 py-2 rounded-lg border border-border text-foreground hover:bg-muted cursor-pointer"
+            >
+              {t('digitalFeatures.admin.closeBtn')}
+            </button>
+            <button type="submit" className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-semibold cursor-pointer">
+              {t('digitalFeatures.admin.saveConfigBtn')}
+            </button>
+          </div>
+        </form>
+      </FormModal>
+
+      {/* Offer Link Modal — Native <dialog> Top Layer via FormModal */}
+      <FormModal
+        isOpen={showLinkModal}
+        onClose={() => setShowLinkModal(false)}
+        title={t('digitalFeatures.admin.linkModalTitle')}
+        maxWidth="md"
+      >
+        <form onSubmit={handleSaveOfferLink} className="space-y-3 text-xs">
+          <label className="block">
+            <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldCatalogSelect')}</span>
+            <select
+              required
+              value={linkForm.catalog_item_id}
+              onChange={(e) => setLinkForm((p) => ({ ...p, catalog_item_id: e.target.value }))}
+              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-1.5 text-foreground"
+            >
+              <option value="">--</option>
+              {catalogItems.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {isEn ? c.title_en : c.title_vi} ({c.edition}/{c.region})
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldSellerId')}</span>
               <input
                 required
-                value={catalogForm.title_vi}
-                onChange={(e) => setCatalogForm((p) => ({ ...p, title_vi: e.target.value }))}
-                className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-1.5 text-foreground"
+                value={linkForm.seller_id}
+                onChange={(e) => setLinkForm((p) => ({ ...p, seller_id: e.target.value }))}
+                className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
               />
             </label>
             <label className="block">
-              <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldTitleEn')}</span>
+              <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldProductId')}</span>
               <input
-                value={catalogForm.title_en}
-                onChange={(e) => setCatalogForm((p) => ({ ...p, title_en: e.target.value }))}
-                className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-1.5 text-foreground"
-              />
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              <label className="block">
-                <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldEdition')}</span>
-                <input
-                  value={catalogForm.edition}
-                  onChange={(e) => setCatalogForm((p) => ({ ...p, edition: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
-                />
-              </label>
-              <label className="block">
-                <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldRegion')}</span>
-                <input
-                  value={catalogForm.region}
-                  onChange={(e) => setCatalogForm((p) => ({ ...p, region: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
-                />
-              </label>
-              <label className="block">
-                <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldPlatform')}</span>
-                <input
-                  value={catalogForm.platform}
-                  onChange={(e) => setCatalogForm((p) => ({ ...p, platform: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
-                />
-              </label>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block">
-                <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldDuration')}</span>
-                <input
-                  type="number"
-                  min={1}
-                  value={catalogForm.duration_days}
-                  onChange={(e) => setCatalogForm((p) => ({ ...p, duration_days: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
-                />
-              </label>
-              <label className="block">
-                <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldPublisher')}</span>
-                <input
-                  value={catalogForm.publisher}
-                  onChange={(e) => setCatalogForm((p) => ({ ...p, publisher: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
-                />
-              </label>
-            </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-border">
-              <button
-                type="button"
-                onClick={() => setShowCatalogModal(false)}
-                className="px-3 py-1.5 rounded-lg border border-border text-foreground"
-              >
-                {t('digitalFeatures.admin.closeBtn')}
-              </button>
-              <button type="submit" className="px-3 py-1.5 rounded-lg bg-violet-600 text-white font-semibold">
-                {t('digitalFeatures.admin.saveConfigBtn')}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Offer Link Modal */}
-      {showLinkModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-          onClick={() => setShowLinkModal(false)}
-        >
-          <form
-            onSubmit={handleSaveOfferLink}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-card border border-border shadow-xl p-5 space-y-3 text-xs"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-foreground">{t('digitalFeatures.admin.linkModalTitle')}</h3>
-              <button
-                type="button"
-                onClick={() => setShowLinkModal(false)}
-                className="p-1 text-muted-foreground hover:text-foreground"
-                aria-label={t('digitalFeatures.admin.closeBtn')}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <label className="block">
-              <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldCatalogSelect')}</span>
-              <select
                 required
-                value={linkForm.catalog_item_id}
-                onChange={(e) => setLinkForm((p) => ({ ...p, catalog_item_id: e.target.value }))}
-                className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-1.5 text-foreground"
-              >
-                <option value="">--</option>
-                {catalogItems.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {isEn ? c.title_en : c.title_vi} ({c.edition}/{c.region})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block">
-                <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldSellerId')}</span>
-                <input
-                  required
-                  value={linkForm.seller_id}
-                  onChange={(e) => setLinkForm((p) => ({ ...p, seller_id: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
-                />
-              </label>
-              <label className="block">
-                <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldProductId')}</span>
-                <input
-                  required
-                  value={linkForm.product_id}
-                  onChange={(e) => setLinkForm((p) => ({ ...p, product_id: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
-                />
-              </label>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block">
-                <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldVariantKey')}</span>
-                <input
-                  value={linkForm.variant_key}
-                  onChange={(e) => setLinkForm((p) => ({ ...p, variant_key: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
-                />
-              </label>
-              <label className="block">
-                <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldSourceKey')}</span>
-                <input
-                  value={linkForm.source_inventory_key}
-                  onChange={(e) => setLinkForm((p) => ({ ...p, source_inventory_key: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
-                />
-              </label>
-            </div>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={linkForm.is_reseller_mirror}
-                onChange={(e) => setLinkForm((p) => ({ ...p, is_reseller_mirror: e.target.checked }))}
+                value={linkForm.product_id}
+                onChange={(e) => setLinkForm((p) => ({ ...p, product_id: e.target.value }))}
+                className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
               />
-              <span>{t('digitalFeatures.admin.fieldIsMirror')}</span>
             </label>
-            <div className="flex justify-end gap-2 pt-2 border-t border-border">
-              <button
-                type="button"
-                onClick={() => setShowLinkModal(false)}
-                className="px-3 py-1.5 rounded-lg border border-border text-foreground"
-              >
-                {t('digitalFeatures.admin.closeBtn')}
-              </button>
-              <button type="submit" className="px-3 py-1.5 rounded-lg bg-violet-600 text-white font-semibold">
-                {t('digitalFeatures.admin.saveConfigBtn')}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldVariantKey')}</span>
+              <input
+                value={linkForm.variant_key}
+                onChange={(e) => setLinkForm((p) => ({ ...p, variant_key: e.target.value }))}
+                className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
+              />
+            </label>
+            <label className="block">
+              <span className="text-muted-foreground">{t('digitalFeatures.admin.fieldSourceKey')}</span>
+              <input
+                value={linkForm.source_inventory_key}
+                onChange={(e) => setLinkForm((p) => ({ ...p, source_inventory_key: e.target.value }))}
+                className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-foreground"
+              />
+            </label>
+          </div>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={linkForm.is_reseller_mirror}
+              onChange={(e) => setLinkForm((p) => ({ ...p, is_reseller_mirror: e.target.checked }))}
+            />
+            <span>{t('digitalFeatures.admin.fieldIsMirror')}</span>
+          </label>
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <button
+              type="button"
+              onClick={() => setShowLinkModal(false)}
+              className="px-3.5 py-2 rounded-lg border border-border text-foreground hover:bg-muted cursor-pointer"
+            >
+              {t('digitalFeatures.admin.closeBtn')}
+            </button>
+            <button type="submit" className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-semibold cursor-pointer">
+              {t('digitalFeatures.admin.saveConfigBtn')}
+            </button>
+          </div>
+        </form>
+      </FormModal>
     </div>
   );
 };

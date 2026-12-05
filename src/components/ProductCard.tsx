@@ -3,6 +3,8 @@ import { MapPin, ShieldCheck, Star, Truck, Zap } from 'lucide-react';
 import type { UniversalProduct } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage } from '../utils/safeImageUrl';
+import { presentStorefrontProductCard } from '../utils/productCardPresenter';
+import { dataService } from '../services/dataService';
 
 interface ProductCardProps {
   product: UniversalProduct;
@@ -16,8 +18,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   onQuickBuy,
 }) => {
   const { formatCurrency, t, language } = useLanguage();
-  const isPhysical = product.product_type === 'physical';
-  const isOutOfStock = typeof product.stock_quantity === 'number' && product.stock_quantity <= 0;
+  const brand = dataService.getWebsiteBranding();
+  const presented = presentStorefrontProductCard(product as any, {
+    language,
+    currencyMode: brand?.currencyMode,
+    coreUnitName: brand?.coreUnitName,
+    formatCurrency,
+    buttonBehavior: 'buy_now',
+  });
+  const isPhysical = presented.isPhysical;
+  const isOutOfStock = presented.isOutOfStock;
   const shipOrigin = (product as any).warehouse_address || (product as any).origin || t('shopeePhysical.warehouseDefault');
   const rawCoverSrc = resolveProductCoverImage(product, '/package-placeholder.svg');
   const coverSrc = rawCoverSrc.includes('test-game.webp') ? '/package-placeholder.svg' : rawCoverSrc;
@@ -58,36 +68,35 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           }`}
         />
 
-        {/* Top-left Shopee Mall / Preferred Ribbon */}
+        {/* Top-left Unified Trust Badge Ribbon */}
         <div className="absolute top-2 left-0 flex flex-col gap-1 items-start z-10">
-          <span className="bg-[#d0011b] text-white text-[10px] leading-none font-bold px-1.5 py-1 rounded-r-xs shadow-xs tracking-tight">
-            {t('shopeePhysical.mallBadge')}
+          <span
+            className={`text-white text-[10px] leading-none font-bold px-1.5 py-1 rounded-r-xs shadow-xs tracking-tight ${
+              presented.trustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
+            }`}
+          >
+            {presented.trustBadge.label}
           </span>
-          {product.badge && (
-            <span className="bg-[#ee4d2d] text-white text-[9px] leading-none font-bold px-1.5 py-0.5 rounded-r-xs shadow-xs">
-              {product.badge}
-            </span>
-          )}
         </div>
 
         {/* Top-right Shopee Yellow Discount Flag */}
-        {product.discount_percent > 0 && (
+        {presented.discountPercent > 0 && (
           <div className="absolute top-0 right-0 bg-[#ffe97a] text-[#ee4d2d] font-extrabold text-[11px] leading-tight px-1.5 py-1 rounded-bl-xs shadow-xs z-10 text-center">
-            -{product.discount_percent}%
+            -{presented.discountPercent}%
           </div>
         )}
 
-        {/* Bottom-left Instant / Nationwide Strip */}
+        {/* Bottom-left Unified Fulfillment Strip */}
         <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between px-1.5 py-1 bg-gradient-to-t from-black/55 via-black/20 to-transparent">
           {isPhysical ? (
             <span className="bg-[#00bfa5] text-white text-[9px] leading-none font-extrabold px-1.5 py-1 rounded-xs flex items-center gap-1 tracking-tight shadow-xs">
               <Truck className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-              <span>{t('shopeePhysical.nationwideShip')}</span>
+              <span>{presented.fulfillmentBadge}</span>
             </span>
           ) : (
             <span className="bg-violet-600/95 text-white text-[9px] leading-none font-bold px-1.5 py-1 rounded-xs flex items-center gap-1 shadow-xs">
               <Zap className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-              <span>{t('shopeePhysical.instant0s')}</span>
+              <span>{presented.fulfillmentBadge}</span>
             </span>
           )}
         </div>
@@ -115,12 +124,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         <div className="space-y-1.5">
           {/* Price Row */}
           <div className="flex items-baseline gap-1.5 flex-wrap">
-            <span className="text-[#ee4d2d] font-bold text-sm sm:text-[15px] leading-none">
-              {formatCurrency(product.current_price)}
+            <span className="text-[#ee4d2d] font-bold text-sm sm:text-[15px] leading-none tabular-nums">
+              {presented.formattedCurrentPrice}
             </span>
-            {product.original_price > product.current_price && (
-              <span className="text-slate-500 dark:text-slate-400 text-[11px] line-through leading-none">
-                {formatCurrency(product.original_price)}
+            {presented.formattedOriginalPrice && (
+              <span className="text-slate-500 dark:text-slate-400 text-[11px] line-through leading-none tabular-nums">
+                {presented.formattedOriginalPrice}
               </span>
             )}
           </div>

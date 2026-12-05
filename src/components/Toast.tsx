@@ -90,10 +90,50 @@ export const ToastContainer: React.FC<ToastProps> = ({
   position = 'bottom-right',
   maxVisible = 3,
 }) => {
-  if (toasts.length === 0) return null;
+  const { language } = useLanguage();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const supportsPopover =
+    typeof HTMLElement !== 'undefined' && Object.hasOwn(HTMLElement.prototype, 'popover');
 
   // Take at most maxVisible latest toasts to prevent flooding
   const visibleToasts = toasts.slice(-maxVisible);
+
+  useEffect(() => {
+    const el = containerRef.current as (HTMLDivElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
+    if (!el || !supportsPopover) return;
+    if (visibleToasts.length > 0) {
+      try {
+        if (!el.matches(':popover-open')) {
+          el.showPopover?.();
+        }
+      } catch {}
+    } else {
+      try {
+        if (el.matches(':popover-open')) {
+          el.hidePopover?.();
+        }
+      } catch {}
+    }
+  }, [visibleToasts.length, supportsPopover]);
+
+  // Re-promote toast popover above newly opened <dialog> top-layer modals
+  useEffect(() => {
+    if (!supportsPopover || typeof window === 'undefined') return;
+    const handleTopLayerChange = () => {
+      const el = containerRef.current as (HTMLDivElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
+      if (!el || visibleToasts.length === 0) return;
+      try {
+        if (el.matches(':popover-open')) {
+          el.hidePopover?.();
+        }
+        el.showPopover?.();
+      } catch {}
+    };
+    window.addEventListener('pine_top_layer_modal_change', handleTopLayerChange);
+    return () => window.removeEventListener('pine_top_layer_modal_change', handleTopLayerChange);
+  }, [supportsPopover, visibleToasts.length]);
+
+  if (visibleToasts.length === 0) return null;
 
   let positionClasses = 'fixed top-3 left-3 right-3 sm:top-auto sm:left-auto sm:right-5 sm:bottom-5 items-center sm:items-end';
   if (position === 'top-center') {
@@ -106,7 +146,10 @@ export const ToastContainer: React.FC<ToastProps> = ({
 
   return (
     <div
-      className={`${positionClasses} z-[9999] flex flex-col gap-2 pointer-events-none box-border transition-all duration-200 w-[calc(100vw-24px)] sm:w-auto max-w-[420px]`}
+      ref={containerRef}
+      {...(supportsPopover ? ({ popover: 'manual' } as Record<string, unknown>) : {})}
+      aria-live="polite"
+      className={`${supportsPopover ? 'toast-popover-layer ' : ''}${positionClasses} z-[9999] flex flex-col gap-2 pointer-events-none box-border transition-all duration-200 w-[calc(100vw-24px)] sm:w-auto max-w-[420px]`}
     >
       {visibleToasts.length > 1 && (
         <div className="flex justify-end w-full pr-1">
@@ -115,7 +158,7 @@ export const ToastContainer: React.FC<ToastProps> = ({
             onClick={() => visibleToasts.forEach((t) => onDismiss(t.id))}
             className="pointer-events-auto text-[10px] font-medium text-slate-400 hover:text-white bg-slate-900/90 hover:bg-slate-800 border border-slate-700/60 px-2 py-0.5 rounded-full shadow-sm backdrop-blur-sm cursor-pointer transition-all active:scale-95"
           >
-            Đóng tất cả ({visibleToasts.length})
+            {language === 'en' ? `Dismiss all (${visibleToasts.length})` : `Đóng tất cả (${visibleToasts.length})`}
           </button>
         </div>
       )}

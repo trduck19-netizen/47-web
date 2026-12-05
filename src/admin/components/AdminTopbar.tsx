@@ -10,6 +10,8 @@ import {
   ShieldCheck,
   RefreshCw,
   Plus,
+  MoreHorizontal,
+  ExternalLink,
 } from 'lucide-react';
 import { AdminUser } from '../types/adminTypes';
 import { AdminModuleTab } from './AdminSidebar';
@@ -196,168 +198,74 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
   const isEn = language === 'en';
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white/80 px-3.5 sm:px-6 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/80">
-      {/* Left: Mobile Toggle & Page Title */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+    <header className="sticky top-0 z-30 flex min-h-[64px] w-full items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-3.5 py-2 sm:px-6 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90">
+      {/* Left: Mobile Toggle & Priority Page Title (generous width on 1280x720 with sidebar open) */}
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         <button
+          type="button"
           onClick={onToggleMobileSidebar}
-          className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 lg:hidden dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 shrink-0"
+          className="min-w-[40px] min-h-[40px] touch-target-44 flex items-center justify-center rounded-xl p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white shrink-0 cursor-pointer"
           title={isEn ? 'Open navigation menu' : 'Mở menu điều hướng'}
+          aria-label={isEn ? 'Open navigation menu' : 'Mở menu điều hướng'}
         >
-          <Menu className="h-5 w-5" />
+          <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
 
-        <div className="min-w-0 flex items-center gap-2">
-          <div className="min-w-0">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white sm:text-base truncate max-w-[130px] xs:max-w-[190px] sm:max-w-none">
+        <div className="min-w-0 flex-1 flex items-center gap-2.5">
+          <div className="min-w-0 flex-1" data-testid="admin-topbar-title-region">
+            <h1
+              className="text-base sm:text-[19px] font-bold text-slate-900 dark:text-white leading-snug line-clamp-2"
+              title={meta.title}
+            >
               <span className="sm:hidden">{shortTabTitles[currentTab] || meta.title}</span>
               <span className="hidden sm:inline">{meta.title}</span>
-            </h2>
-            <p className="hidden text-xs text-slate-500 dark:text-slate-400 md:block truncate">
+            </h1>
+            <p className="hidden xl:block text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
               {meta.subtitle}
             </p>
           </div>
           {typeof window !== 'undefined' && window.location.hostname.includes('test') && (
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-extrabold rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-sm shrink-0">
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-              {isEn ? 'TEST PORTAL (ISOLATED)' : 'QUẢN TRỊ BẢN TEST (ĐỘC LẬP)'}
+            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-extrabold rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-sm shrink-0">
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" aria-hidden="true"></span>
+              {isEn ? 'TEST PORTAL' : 'BẢN TEST'}
             </span>
           )}
         </div>
       </div>
 
-      {/* Right: Quick actions, Notifications, Theme, Profile */}
+      {/* Right: Core Utilities (Language, Theme, Bell, Profile) + Compact "More" Overflow Menu */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {/* Quick Action Button */}
-        <div className="relative shrink-0" ref={quickActionRef}>
-          <button
-            onClick={() => setIsQuickActionOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 transition-all cursor-pointer"
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            <span className="hidden sm:inline">{isEn ? 'Quick Create' : 'Tạo Nhanh'}</span>
-          </button>
-
-          {isQuickActionOpen && (
-            <div className="absolute right-0 mt-2 w-48 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900 animate-in fade-in duration-100 z-50">
-              <button
-                onClick={() => {
-                  setIsQuickActionOpen(false);
-                  onQuickAction?.('add-game');
-                }}
-                className="flex w-full items-center px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-indigo-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-indigo-400 cursor-pointer"
-              >
-                {isEn ? '+ Add New Game' : '+ Thêm Game Mới'}
-              </button>
-              <button
-                onClick={() => {
-                  setIsQuickActionOpen(false);
-                  onQuickAction?.('add-free-code');
-                }}
-                className="flex w-full items-center px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-indigo-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-indigo-400 cursor-pointer"
-              >
-                {isEn ? '+ Add Free Code' : '+ Thêm Code Miễn Phí'}
-              </button>
-              <button
-                onClick={() => {
-                  setIsQuickActionOpen(false);
-                  onQuickAction?.('issue-private-code');
-                }}
-                className="flex w-full items-center px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-indigo-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-indigo-400 cursor-pointer"
-              >
-                {isEn ? '+ Issue VIP Code' : '+ Cấp Code Riêng VIP'}
-              </button>
-              <button
-                onClick={() => {
-                  setIsQuickActionOpen(false);
-                  onQuickAction?.('adjust-wallet');
-                }}
-                className="flex w-full items-center px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-indigo-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-indigo-400 cursor-pointer"
-              >
-                {isEn ? '+ Adjust Balance' : '+ Điều Chỉnh Số Dư Ví'}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Manual Direct Cloudflare Sync Button */}
-        <button
-          onClick={async () => {
-            setIsSyncing(true);
-            try {
-              // 1. Push local admin edits & stock status to Cloudflare D1 first
-              await adminDataService.pushFullStateToKV(true);
-              // 2. Pull latest server data (members, transactions, new orders)
-              await adminDataService.fetchFromCloudflareKV();
-              const count = adminDataService.getMembers().length;
-              setSyncFeedback(isEn ? `Synced (${count} users)` : `Đã đồng bộ (${count} TV)`);
-              window.dispatchEvent(new CustomEvent('pine_admin_data_updated', { detail: { type: 'KV_DATA_PULLED' } }));
-            } catch {
-              setSyncFeedback(isEn ? 'Synced!' : 'Đã đồng bộ!');
-            } finally {
-              setIsSyncing(false);
-              setTimeout(() => setSyncFeedback(null), 3000);
-            }
-          }}
-          disabled={isSyncing}
-          className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300 transition-all cursor-pointer disabled:opacity-50"
-          title={isEn ? 'Bi-directional sync members, wallet, orders from Cloudflare D1' : 'Đồng bộ hai chiều toàn bộ thành viên, ví, đơn hàng và sản phẩm từ Cloudflare D1'}
-        >
-          <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
-          <span className="hidden sm:inline">{syncFeedback || (isEn ? 'Sync D1' : 'Đồng Bộ')}</span>
-        </button>
-
-        {/* View Client Website Link */}
-        {onGoToClientSite && (
-          <button
-            onClick={onGoToClientSite}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300 transition-all cursor-pointer"
-            title={isEn ? 'Open client website (universal-mall-shop.pages.dev)' : 'Mở website khách hàng (universal-mall-shop.pages.dev)'}
-          >
-            <span className="hidden sm:inline">{isEn ? 'Client Store' : 'Xem Web Khách'}</span>
-            <span className="text-[11px]">↗</span>
-          </button>
-        )}
-
         {/* Language Selector (Admin i18n switcher) */}
         <LanguageSelector variant="admin" />
 
-        {/* Pseudo i18n Test Mode Toggle (Internal QA) */}
-        <button
-          type="button"
-          onClick={() => setIsPseudo(!isPseudo)}
-          className={`px-2 py-1.5 rounded-lg border text-[10px] font-mono font-bold transition-all cursor-pointer ${
-            isPseudo
-              ? 'bg-amber-500 text-black border-amber-400 shadow-sm animate-pulse'
-              : 'bg-neutral-900 text-neutral-400 border-neutral-800 hover:text-neutral-200'
-          }`}
-          title={
-            isPseudo
-              ? (isEn ? 'Pseudolocalization ACTIVE (Strings extended ~30%). Click to turn OFF' : 'Chế độ chữ giả ĐANG BẬT (kéo dài ~30% chuỗi để soi tràn khung). Nhấp để TẮT')
-              : (isEn ? 'Turn ON Pseudolocalization to test UI overflow & unlocalized strings' : 'Bật chế độ chữ giả để kiểm tra tràn khung và phát hiện chữ ghi cứng')
-          }
-        >
-          PSEUDO: {isPseudo ? 'ON' : 'OFF'}
-        </button>
-
         {/* Theme Toggle */}
         <button
+          type="button"
           onClick={onToggleTheme}
-          className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 hover:text-indigo-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400 cursor-pointer"
+          aria-label={isEn ? (isDarkMode ? 'Switch to light mode' : 'Switch to dark mode') : (isDarkMode ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối')}
+          className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 hover:text-violet-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-violet-400 cursor-pointer transition-colors"
           title={isEn ? (isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode') : (isDarkMode ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối')}
         >
-          {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          {isDarkMode ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
         </button>
 
         {/* Notification Bell */}
         <div className="relative" ref={notifRef}>
           <button
+            type="button"
             onClick={() => setIsNotificationOpen((prev) => !prev)}
-            className="relative rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 hover:text-indigo-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400 cursor-pointer"
+            aria-label={
+              isEn
+                ? `System notifications${pendingCount > 0 ? ` (${pendingCount} pending)` : ''}`
+                : `Thông báo hệ thống${pendingCount > 0 ? ` (${pendingCount} chờ duyệt)` : ''}`
+            }
+            aria-expanded={isNotificationOpen}
+            aria-haspopup="menu"
+            className="relative min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 hover:text-violet-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-violet-400 cursor-pointer transition-colors"
           >
-            <Bell className="h-4 w-4" />
+            <Bell className="h-4 w-4" aria-hidden="true" />
             {pendingCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white ring-2 ring-white dark:ring-slate-900">
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white ring-2 ring-white dark:ring-slate-900">
                 {pendingCount}
               </span>
             )}
@@ -369,21 +277,22 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
                 <span className="text-xs font-bold text-slate-900 dark:text-white">
                   {isEn ? 'System Notifications' : 'Thông báo hệ thống'}
                 </span>
-                <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+                <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-600 dark:bg-violet-950 dark:text-violet-300">
                   {isEn ? `${pendingCount} pending` : `${pendingCount} chờ duyệt`}
                 </span>
               </div>
               <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                 {pendingCount > 0 ? (
-                  <div
+                  <button
+                    type="button"
                     onClick={() => {
                       setIsNotificationOpen(false);
                       onSelectTab('giftcodes');
                     }}
-                    className="flex cursor-pointer items-start gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+                    className="w-full text-left flex cursor-pointer items-start gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
                   >
                     <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600">
-                      <Clock className="h-4 w-4" />
+                      <Clock className="h-4 w-4" aria-hidden="true" />
                     </div>
                     <div>
                       <p className="font-semibold text-slate-800 dark:text-slate-200">
@@ -393,19 +302,19 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
                         {isEn ? 'Click to open moderation list now.' : 'Nhấn để mở danh sách kiểm duyệt ngay.'}
                       </p>
                     </div>
-                  </div>
+                  </button>
                 ) : null}
 
                 <div className="flex items-start gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/60">
                   <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
-                    <ShieldCheck className="h-4 w-4" />
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div>
                     <p className="font-semibold text-slate-800 dark:text-slate-200">
                       {isEn ? 'System operational' : 'Hệ thống hoạt động bình thường'}
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {isEn ? 'Cloudflare KV & SePay Webhook operating normally.' : 'Cloudflare KV & Webhook SePay đang kết nối ổn định.'}
+                      {isEn ? 'Cloudflare D1 & SePay Webhook operating normally.' : 'Cloudflare D1 & Webhook SePay đang kết nối ổn định.'}
                     </p>
                   </div>
                 </div>
@@ -414,22 +323,175 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
           )}
         </div>
 
+        {/* Overflow "More" Tools Menu (Quick Create, D1 Sync, Client Store, PSEUDO QA) */}
+        <div className="relative shrink-0" ref={quickActionRef}>
+          <button
+            type="button"
+            onClick={() => setIsQuickActionOpen((prev) => !prev)}
+            aria-label={isEn ? 'More admin tools & quick actions' : 'Thêm công cụ quản trị & tạo nhanh'}
+            aria-expanded={isQuickActionOpen}
+            aria-haspopup="menu"
+            className={`inline-flex items-center gap-1.5 min-h-[38px] whitespace-nowrap shrink-0 rounded-xl border px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+              isQuickActionOpen || isPseudo || Boolean(syncFeedback)
+                ? 'border-violet-500/50 bg-violet-600 text-white shadow-sm'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-violet-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-violet-300'
+            }`}
+          >
+            <MoreHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">{syncFeedback || (isEn ? 'More' : 'Thêm')}</span>
+          </button>
+
+          {isQuickActionOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white py-2 shadow-2xl dark:border-slate-800 dark:bg-slate-900 animate-in fade-in duration-100 z-50"
+            >
+              <div className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                {isEn ? 'Quick Create' : 'Tạo Nhanh'}
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsQuickActionOpen(false);
+                  onQuickAction?.('add-game');
+                }}
+                className="flex w-full items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-violet-300 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 text-violet-500 shrink-0" aria-hidden="true" />
+                <span>{isEn ? 'Add New Game' : 'Thêm Game Mới'}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsQuickActionOpen(false);
+                  onQuickAction?.('add-free-code');
+                }}
+                className="flex w-full items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-violet-300 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 text-violet-500 shrink-0" aria-hidden="true" />
+                <span>{isEn ? 'Add Free Code' : 'Thêm Code Miễn Phí'}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsQuickActionOpen(false);
+                  onQuickAction?.('issue-private-code');
+                }}
+                className="flex w-full items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-violet-300 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 text-violet-500 shrink-0" aria-hidden="true" />
+                <span>{isEn ? 'Issue VIP Code' : 'Cấp Code Riêng VIP'}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsQuickActionOpen(false);
+                  onQuickAction?.('adjust-wallet');
+                }}
+                className="flex w-full items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-violet-300 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 text-violet-500 shrink-0" aria-hidden="true" />
+                <span>{isEn ? 'Adjust Wallet Balance' : 'Điều Chỉnh Số Dư Ví'}</span>
+              </button>
+
+              <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
+              <div className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                {isEn ? 'System Tools' : 'Công Cụ Hệ Thống'}
+              </div>
+
+              <button
+                type="button"
+                role="menuitem"
+                disabled={isSyncing}
+                onClick={async () => {
+                  setIsSyncing(true);
+                  try {
+                    await adminDataService.pushFullStateToKV(true);
+                    await adminDataService.fetchFromCloudflareKV();
+                    const count = adminDataService.getMembers().length;
+                    setSyncFeedback(isEn ? `Synced (${count})` : `Đã đồng bộ (${count})`);
+                    window.dispatchEvent(new CustomEvent('pine_admin_data_updated', { detail: { type: 'KV_DATA_PULLED' } }));
+                  } catch {
+                    setSyncFeedback(isEn ? 'Synced!' : 'Đã đồng bộ!');
+                  } finally {
+                    setIsSyncing(false);
+                    setIsQuickActionOpen(false);
+                    setTimeout(() => setSyncFeedback(null), 3000);
+                  }
+                }}
+                className="flex w-full items-start gap-2.5 px-3.5 py-2 text-left hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 mt-0.5 text-emerald-600 dark:text-emerald-400 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    {isSyncing ? (isEn ? 'Syncing D1...' : 'Đang đồng bộ D1...') : (isEn ? 'Bi-directional Sync D1' : 'Đồng Bộ D1 Hai Chiều')}
+                  </div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {isEn ? 'Push local edits & pull fresh users, orders, stock' : 'Đẩy chỉnh sửa cục bộ & kéo dữ liệu mới nhất từ D1'}
+                  </div>
+                </div>
+              </button>
+
+              {onGoToClientSite && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsQuickActionOpen(false);
+                    onGoToClientSite();
+                  }}
+                  className="flex w-full items-center justify-between px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <span>{isEn ? 'Open Client Store' : 'Mở Web Khách'}</span>
+                  <ExternalLink className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => setIsPseudo(!isPseudo)}
+                className="flex w-full items-center justify-between px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <span>{isEn ? 'Pseudo i18n QA' : 'Chế độ chữ giả (QA)'}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
+                    isPseudo
+                      ? 'bg-amber-500 text-black'
+                      : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                  }`}
+                >
+                  {isPseudo ? 'ON' : 'OFF'}
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+
         {/* User Profile Menu */}
         <div className="relative" ref={userMenuRef}>
           <button
+            type="button"
             onClick={() => setIsUserMenuOpen((prev) => !prev)}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            aria-label={isEn ? 'Admin account menu' : 'Menu tài khoản quản trị'}
+            aria-expanded={isUserMenuOpen}
+            aria-haspopup="menu"
+            className="flex items-center gap-2 min-h-[38px] rounded-xl border border-slate-200 bg-white p-1.5 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <img
               src={currentUser?.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=Admin'}
-              alt="Admin"
+              alt=""
               className="h-7 w-7 rounded-lg object-cover"
             />
-            <div className="hidden text-left lg:block pr-1.5">
+            <div className="hidden text-left xl:block pr-1.5">
               <p className="text-xs font-bold leading-none text-slate-800 dark:text-slate-200">
                 {currentUser?.displayName || 'Admin'}
               </p>
-              <p className="text-[10px] text-slate-400 mt-0.5 capitalize">
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 capitalize">
                 {currentUser?.role || 'Super Admin'}
               </p>
             </div>
