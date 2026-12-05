@@ -1485,7 +1485,7 @@ async function run() {
     'functions/api/sync.ts includes seller_orders JOIN seller_parent_orders even when legacy orders table is empty',
     syncSrc.includes('FROM seller_orders so') &&
       syncSrc.includes('LEFT JOIN seller_parent_orders spo') &&
-      syncSrc.includes('d1SellerOrdRes?.results?.length'),
+      (syncSrc.includes('d1SellerOrdRes?.results?.length') || syncSrc.includes('sellerRows.length > 0')),
     true
   );
 

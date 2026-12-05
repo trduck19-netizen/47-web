@@ -568,7 +568,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
           {isSyncErr ? (
             <div className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-amber-700 dark:text-amber-300">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">
+              <span className="break-words whitespace-normal leading-snug">
                 {isEn
                   ? `Order sync issue (${serverPageError || syncMeta.errors.join('; ') || syncMeta.state}) — keeping last verified snapshot`
                   : `Lỗi đồng bộ đơn hàng (${serverPageError || syncMeta.errors.join('; ') || syncMeta.state}) — giữ nguyên dữ liệu gần nhất`}
