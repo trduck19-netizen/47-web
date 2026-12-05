@@ -4,7 +4,7 @@
 
 ================================================================================
 🛡️  LEAN GUARD SCANNER — HỆ THỐNG GIÁM SÁT NGÂN SÁCH KÍCH THƯỚC DỰ ÁN
-   Chế độ kiểm tra: [ALL] | Thư mục gốc: C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-JrocWd\repo
+   Chế độ kiểm tra: [ALL] | Thư mục gốc: C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-BQVx9r\repo
 ================================================================================
 
 🔍 [STAGE: PRE-BUILD] Đang quét tài nguyên Media & Dữ liệu tĩnh...
@@ -18,10 +18,10 @@
 🔍 [STAGE: POST-BUILD] Đang quét đầu ra Vite & Cloudflare Edge Worker bundle...
    ✅ [Check 6.1 PASS] Chunk AdminApp (587.96 KB) duy trì mức tối ưu (< 600 KB).
    ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).
-   ⚡ Edge Worker Bundle (dist/_worker.js): 6.57 MB
-   ✅ [Check 7 PASS] Edge Worker Bundle (6.57 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
-   📦 Tổng dung lượng thư mục phân phối dist/: 70.08 MB
-   ✅ [Check 8 PASS] Thư mục dist/ (70.08 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
+   ⚡ Edge Worker Bundle (dist/_worker.js): 6.60 MB
+   ✅ [Check 7 PASS] Edge Worker Bundle (6.60 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
+   📦 Tổng dung lượng thư mục phân phối dist/: 70.21 MB
+   ✅ [Check 8 PASS] Thư mục dist/ (70.21 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
 
 --------------------------------------------------------------------------------
 📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
@@ -33,5 +33,5 @@
 ================================================================================
 
 ---
-VERIFIED_SHA=74df820 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-05T07:53:03.424Z FINISHED_AT=2026-12-05T07:53:04.045Z
+VERIFIED_SHA=c4e6d01 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-05T08:24:26.188Z FINISHED_AT=2026-12-05T08:24:26.862Z
 LEAN_EXIT=0
