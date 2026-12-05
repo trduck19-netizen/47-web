@@ -67,15 +67,56 @@ async function ensureCorePayAttemptsSchema(db: D1Database): Promise<void> {
   ensuredAttemptsDbs.add(db as any);
 }
 
-async function hasWalletTransactionsTable(db: D1Database): Promise<boolean> {
+async function getWalletTransactionColumns(db: D1Database): Promise<Set<string>> {
   try {
-    const row = await db
-      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'wallet_transactions' LIMIT 1")
-      .first<any>();
-    return Boolean(row?.name);
+    const info = await db.prepare('PRAGMA table_info(wallet_transactions)').all<{ name: string }>();
+    return new Set((info?.results || []).map((c) => String(c.name || '').toLowerCase()).filter(Boolean));
   } catch {
-    return false;
+    return new Set<string>();
   }
+}
+
+function buildWalletTxInsert(
+  db: D1Database,
+  cols: Set<string>,
+  tx: {
+    id: string;
+    memberId: string;
+    memberEmail: string;
+    orderId: string;
+    type: string;
+    status: string;
+    amount: number;
+    balanceBefore: number;
+    balanceAfter: number;
+    description: string;
+    createdAt: string;
+  }
+): D1PreparedStatement | null {
+  if (cols.size === 0) return null;
+  const fields: string[] = [];
+  const values: any[] = [];
+  const push = (col: string, val: any) => {
+    if (cols.has(col)) {
+      fields.push(col);
+      values.push(val);
+    }
+  };
+  push('id', tx.id);
+  push('member_id', tx.memberId);
+  push('member_email', tx.memberEmail || '');
+  push('order_id', tx.orderId);
+  push('type', tx.type);
+  push('status', tx.status);
+  push('amount', tx.amount);
+  push('balance_before', tx.balanceBefore);
+  push('balance_after', tx.balanceAfter);
+  push('description', tx.description);
+  push('note', tx.description);
+  push('created_at', tx.createdAt);
+  if (fields.length === 0) return null;
+  const placeholders = fields.map(() => '?').join(', ');
+  return db.prepare(`INSERT INTO wallet_transactions (${fields.join(', ')}) VALUES (${placeholders})`).bind(...values);
 }
 
 function parseJsonStringArray(raw: unknown): string[] {
@@ -124,12 +165,14 @@ async function compensateDebitedAttempt(params: {
   attempt: any;
   parentOrderId: string;
   buyerId: string;
+  buyerEmail?: string;
   childOrders: any[];
   reason: string;
-  hasWalletTx: boolean;
+  walletTxCols: Set<string>;
   skipClaimTransition?: boolean;
 }): Promise<{ ok: boolean; error?: string }> {
-  const { db, attempt, parentOrderId, buyerId, childOrders, reason, hasWalletTx, skipClaimTransition } = params;
+  const { db, attempt, parentOrderId, buyerId, buyerEmail = '', childOrders, reason, walletTxCols, skipClaimTransition } = params;
+  const hasWalletTx = walletTxCols.size > 0;
   const nowIso = new Date().toISOString();
   const attemptId = String(attempt.id);
   const amountToRefund = Number(attempt.amount_core || 0);
@@ -186,27 +229,33 @@ async function compensateDebitedAttempt(params: {
     }
 
     if (!alreadyRefunded && amountToRefund > 0) {
+      const preRefundMember = await db
+        .prepare('SELECT balance, email FROM members WHERE id = ? LIMIT 1')
+        .bind(buyerId)
+        .first<{ balance?: number; email?: string }>()
+        .catch(() => null);
+      const balBefore = Number(preRefundMember?.balance ?? 0);
+      const balAfter = balBefore + amountToRefund;
       compStmts.push(
         db
           .prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
           .bind(amountToRefund, nowIso, buyerId)
       );
       if (hasWalletTx) {
-        compStmts.push(
-          db
-            .prepare(`
-              INSERT INTO wallet_transactions (id, member_id, order_id, type, status, amount, note, created_at)
-              VALUES (?, ?, ?, 'ORDER_REFUND', 'COMPLETED', ?, ?, ?)
-            `)
-            .bind(
-              refundTxId,
-              buyerId,
-              parentOrderId,
-              amountToRefund,
-              `Hoàn tiền tự động do lỗi giao đơn đa gian hàng (${parentOrderId})`,
-              nowIso
-            )
-        );
+        const refStmt = buildWalletTxInsert(db, walletTxCols, {
+          id: refundTxId,
+          memberId: buyerId,
+          memberEmail: buyerEmail || String(preRefundMember?.email || ''),
+          orderId: parentOrderId,
+          type: 'ORDER_REFUND',
+          status: 'COMPLETED',
+          amount: amountToRefund,
+          balanceBefore: balBefore,
+          balanceAfter: balAfter,
+          description: `Hoàn tiền tự động do lỗi giao đơn đa gian hàng (${parentOrderId})`,
+          createdAt: nowIso,
+        });
+        if (refStmt) compStmts.push(refStmt);
       }
     }
 
@@ -277,7 +326,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     const buyer = auth.member;
-    const hasWalletTx = await hasWalletTransactionsTable(env.DB);
+    const walletTxCols = await getWalletTransactionColumns(env.DB);
+    const hasWalletTx = walletTxCols.size > 0;
 
     // 2. Tìm đơn cha
     let parentOrder = await env.DB.prepare(`
@@ -445,6 +495,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .bind(buyer.id)
         .first<{ balance: number }>();
 
+      const latestBalance = Number(latestMember?.balance ?? 0);
+      const deliveredResults = buildDeliveredResultsFromChildren(settledChildren);
+
       return new Response(
         JSON.stringify({
           success: true,
@@ -453,11 +506,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           parent_order_code: parentOrder.parent_order_code,
           attempt_id: attemptRow.id,
           recovered: recoveredFlag,
+          total_paid: paidTotalCore,
           total_paid_core: paidTotalCore,
+          new_balance: latestBalance,
+          remaining_balance: latestBalance,
           platform_voucher_code: platVoucherCode || null,
           platform_discount_core: platDiscountCore,
-          remaining_balance: Number(latestMember?.balance ?? 0),
-          orders: buildDeliveredResultsFromChildren(settledChildren),
+          child_orders: deliveredResults,
+          orders: deliveredResults,
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -683,9 +739,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           attempt: recheckAttempt || attemptRow,
           parentOrderId: parentOrder.id,
           buyerId: buyer.id,
+          buyerEmail: String(buyer.email || ''),
           childOrders: pendingChildren,
           reason: String(fulfillErr?.message || 'Phase 3 fulfillment batch error'),
-          hasWalletTx,
+          walletTxCols,
         });
         throw fulfillErr;
       }
@@ -719,7 +776,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return await finalizeHoldAndSettle(
           activeAttempt,
           allChildren,
-          Number(activeAttempt.amount_core || parentOrder.total_amount_core || 0),
+          Number(activeAttempt.amount_core || parentOrder.total_amount || parentOrder.total_amount_core || 0),
           activeAttempt.voucher_code || parentOrder.platform_voucher_code || null,
           activeAttempt.voucher_id || null,
           Number(activeAttempt.voucher_discount_core || parentOrder.platform_discount_core || 0),
@@ -839,9 +896,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             attempt: recoveredAttempt,
             parentOrderId: parentOrder.id,
             buyerId: buyer.id,
+            buyerEmail: String(buyer.email || ''),
             childOrders: allChildren,
             reason: 'STALE_COMPENSATION_RESUMED',
-            hasWalletTx,
+            walletTxCols,
             skipClaimTransition: true,
           });
           parentOrder = { ...parentOrder, status: 'PENDING_PAYMENT' };
@@ -1021,19 +1079,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     ];
 
     if (hasWalletTx) {
-      debitBatchStmts.push(
-        env.DB.prepare(`
-          INSERT INTO wallet_transactions (id, member_id, order_id, type, status, amount, note, created_at)
-          VALUES (?, ?, ?, 'ORDER_PAYMENT', 'COMPLETED', ?, ?, ?)
-        `).bind(
-          `wtx_core_debit_${attemptId}`,
-          buyer.id,
-          parentOrder.id,
-          -totalToPay,
-          `Thanh toán đơn đa gian hàng ${parentOrder.parent_order_code || parentOrder.id}`,
-          nowIso
-        )
-      );
+      const debitTxStmt = buildWalletTxInsert(env.DB, walletTxCols, {
+        id: `wtx_core_debit_${attemptId}`,
+        memberId: buyer.id,
+        memberEmail: String(buyer.email || ''),
+        orderId: parentOrder.id,
+        type: 'ORDER_PAYMENT',
+        status: 'COMPLETED',
+        amount: -totalToPay,
+        balanceBefore: currentBalance,
+        balanceAfter: Math.max(0, currentBalance - totalToPay),
+        description: `Thanh toán đơn đa gian hàng ${parentOrder.parent_order_code || parentOrder.id}`,
+        createdAt: nowIso,
+      });
+      if (debitTxStmt) debitBatchStmts.push(debitTxStmt);
     }
 
     let debitSucceeded = false;
