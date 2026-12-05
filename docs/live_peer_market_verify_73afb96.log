@@ -1,0 +1,115 @@
+{
+  "verifiedAtUtc": "2026-12-05T05:20:57.790Z",
+  "expectedSha": "73afb96",
+  "apiChecks": {
+    "config": {
+      "http": 200,
+      "enabled": false,
+      "allow_create": false,
+      "platform_fee_vnd": 0,
+      "cacheControl": "no-store, no-cache, must-revalidate, max-age=0"
+    },
+    "publicListings": {
+      "http": 200,
+      "count": 0
+    },
+    "postListingUnauth": {
+      "http": 401
+    },
+    "adminConfigUnauth": {
+      "http": 401
+    },
+    "htmlVi": {
+      "http": 200,
+      "xBuildId": "73afb96"
+    },
+    "htmlEn": {
+      "http": 200,
+      "xBuildId": "73afb96"
+    },
+    "adminOverviewAuthed": {
+      "http": 200,
+      "enabled": false,
+      "allow_create": false
+    }
+  },
+  "keySystemMaster": {
+    "before": {
+      "id": "key_system_master",
+      "key_prefix": "wcg_adm_34b3••••••••••••••••••••e6eb",
+      "scope": "ADMIN_FULL",
+      "is_active": 1,
+      "created_at": "2026-12-04T14:11:31.528Z"
+    },
+    "after": {
+      "id": "key_system_master",
+      "key_prefix": "wcg_adm_34b3••••••••••••••••••••e6eb",
+      "scope": "ADMIN_FULL",
+      "is_active": 1,
+      "created_at": "2026-12-04T14:11:31.528Z"
+    },
+    "unchanged": true
+  },
+  "visuals": [
+    {
+      "file": "peer_client_vi_1280x720.webp",
+      "bytes": 60654,
+      "path": "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\visuals_73afb96\\peer_client_vi_1280x720.webp",
+      "viewport": "1280x720",
+      "lang": "vi",
+      "metrics": {
+        "scrollWidth": 1270,
+        "clientWidth": 1270,
+        "overflowPx": 0,
+        "lang": "vi",
+        "hasPilotNotice": true
+      }
+    },
+    {
+      "file": "peer_client_en_1280x720.webp",
+      "bytes": 57276,
+      "path": "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\visuals_73afb96\\peer_client_en_1280x720.webp",
+      "viewport": "1280x720",
+      "lang": "en",
+      "metrics": {
+        "scrollWidth": 1270,
+        "clientWidth": 1270,
+        "overflowPx": 0,
+        "lang": "en",
+        "hasEnNotice": true
+      }
+    },
+    {
+      "file": "peer_admin_vi_1366x768.webp",
+      "bytes": 72668,
+      "path": "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\visuals_73afb96\\peer_admin_vi_1366x768.webp",
+      "viewport": "1366x768",
+      "lang": "vi",
+      "metrics": {
+        "pageOverflowPx": 0,
+        "tableClass": "table-fixed w-full border-collapse text-xs",
+        "tableOverflowPx": 0,
+        "hasTableFixed": true
+      }
+    },
+    {
+      "file": "peer_admin_en_1280x720.webp",
+      "bytes": 66270,
+      "path": "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\visuals_73afb96\\peer_admin_en_1280x720.webp",
+      "viewport": "1280x720",
+      "lang": "en",
+      "metrics": {
+        "pageOverflowPx": 0,
+        "tableOverflowPx": 0,
+        "hasTableFixed": true
+      }
+    }
+  ],
+  "cleanup": {
+    "ephemeralMemberId": "__TEST_VERIFY__peer_admin_mx9ysk35",
+    "residualMembers": 0,
+    "residualPeerListings": 0,
+    "pilotStillOff": true
+  },
+  "browserErrors": []
+}
