@@ -10,6 +10,16 @@
 
 ## 1. DANH MỤC LỖI & CÁC BẪY ĐÃ THẤT BẠI (DO NOT REPEAT)
 
+### ISSUE-387: Vị Trí Tài Trợ & Đấu Giá Theo Ngày (`3aa639a`) — Bẫy Tên Cột Thực `seller_products.name/cover_url` & `sellers.owner_member_id`, Tồn Kho Thật `seller_codes` Cho Sản Phẩm `AUTO_VAULT`, & Kiểm Tra Chữ Ký `gemini_ai_service.ts` Qua `tscPass2` (05/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 549)**:
+  1. *Tên cột thực tế trên Cloudflare D1 production (`47webdanganh`) khác với bản SQLite mock tối giản*:
+     - Bảng `seller_products` dùng **`name`** và **`cover_url`** (KHÔNG có `title` hay `image_url`), còn bảng `sellers` dùng **`owner_member_id`** (KHÔNG có `member_id`). Nếu bộ test unit chỉ khởi tạo DDL mock với `p.title` / `sellers.member_id`, bộ test vẫn PASS nhưng `GET /api/sponsored/active` trên live D1 sẽ trả `D1_ERROR: no such column: p.title`. **Quy chuẩn bắt buộc**: Mọi harness test SQLite mới PHẢI đối chiếu `SELECT sql FROM sqlite_master` từ D1 thật và dùng đúng tên cột sản xuất (`owner_member_id`, `name`, `cover_url`, `is_paused`, `seller_codes`).
+  2. *Tồn kho thực tế của sản phẩm số `AUTO_VAULT` trong D1 production*:
+     - Trên D1 live, các gói số giao mã tự động (như `sprod_1795767321621_14zva` Shadow Fight 4 VIP) có `seller_products.stock_quantity = 0` trong khi tồn kho thật là số bản ghi `status = 'IN_STOCK'` trong `seller_codes` (`2` mã). Mọi bộ lọc OOS / hiển thị sản phẩm tài trợ (`getActiveSponsoredSlots`, `syncOosPauseAndAutoRenew`, `/api/sponsored/my`, `/api/admin/sponsored/overview`) BẮT BUỘC tính tồn kho hiệu lực `EFFECTIVE_PRODUCT_STOCK_SQL` ưu tiên `seller_codes IN_STOCK` khi sản phẩm có kho mã và trả `0` khi `is_paused = 1`.
+  3. *Đối soát chữ ký `runDeterministicProductRules` & `checkProductTextAgainstScamReports` qua `tscPass2`*:
+     - `runDeterministicProductRules` yêu cầu `{ name, description, priceCore, productType }` và trả `flags`/`reasonVi`/`reasonEn` (không phải `title`/`code`/`reason`); `checkProductTextAgainstScamReports` yêu cầu `{ db, env, name, description }` (không phải `rawText`). `tscPass1` (`tsconfig.homepage.json`) không quét sâu `functions/services/`, nên luôn chạy đủ `run-release-verification.mjs` (`tscPass2`) để bắt triệt để lỗi kiểu trước khi triển khai.
+  4. *Mọi bài test liên quan số lượng tab Seller Portal*: Khi thêm tab mới vào `ALL_SELLER_TABS` (`13 → 14` với tab `'sponsored'`), cần cập nhật đồng thời cả `hash_format_roundtrip_all_14_tabs` lẫn `rbac_owner_gets_all_14_tabs` trong `scripts/tests/test_seller_portal_standalone.ts`.
+
 ### ISSUE-386: Chuẩn Hóa Pháp Lý Bộ Công Thương & 6 Trang Chính Sách (`c4e6d01`) — Link Xác Minh `online.gov.vn` Hỗ Trợ Cả HTTP/HTTPS, Giữ Nguyên Đường Dẫn `/ho-tro` Song Song `/ho-tro-truc-tuyen` & Lưu Ý Tệp Untracked Khác Phiên Khi Chạy `--require-clean` (05/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 548)**:
   1. *Email duyệt chính thức của Bộ Công Thương (`online.gov.vn`) cấp mã nhúng có thể dùng `http://online.gov.vn/Home/WebDetails/...` hoặc `https://online.gov.vn/...`*: Do đó `isValidMoitVerificationUrl()` chấp nhận cả `http:` và `https:` nhưng khóa chặt hostname `=== 'online.gov.vn' || endsWith('.online.gov.vn')`, đồng thời chặn tuyệt đối `ftp:`, `javascript:`, tên miền giả mạo (`fake-online.gov.vn.evil.com`) và ảnh huy hiệu dạng `data:image/svg+xml`.

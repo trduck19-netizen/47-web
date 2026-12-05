@@ -1,9 +1,9 @@
 {
-  "sha": "c4e6d01",
+  "sha": "3aa639a",
   "dirtyFiles": 0,
   "cleanWorktree": true,
-  "totalTestSuites": 39,
-  "timestamp": "2026-12-05T08:23:56.447Z",
+  "totalTestSuites": 40,
+  "timestamp": "2026-12-05T09:14:53.973Z",
   "checks": {
     "tscPass1": {
       "exitCode": 0,
@@ -14,9 +14,9 @@
       "exitCode": 2,
       "logFile": "docs/tsc_full_check.log",
       "dirtyFiles": 0,
-      "totalErrors": 1607,
+      "totalErrors": 1610,
       "baselineA3f59aa": 1612,
-      "deltaVsA3f59aa": -5,
+      "deltaVsA3f59aa": -2,
       "ts7016Migration0073": 0,
       "ts2339CodeInventory": 0,
       "topFiles": [
@@ -30,7 +30,7 @@
         ],
         [
           "src/components/seller/SellerCenterView.tsx",
-          83
+          86
         ],
         [
           "functions/api/sync.ts",
@@ -92,7 +92,7 @@
         ],
         [
           "TS7006",
-          39
+          40
         ],
         [
           "TS2304",
@@ -123,8 +123,8 @@
       "exitCode": 0,
       "logFile": "docs/test_suite_full.log",
       "dirtyFiles": 1,
-      "suitesCount": 39,
-      "checkmarksPassed": 136,
+      "suitesCount": 40,
+      "checkmarksPassed": 146,
       "checkmarksFailed": 0
     },
     "cartRiskBrowser": {
