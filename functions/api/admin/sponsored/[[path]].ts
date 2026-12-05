@@ -96,7 +96,14 @@ export async function handleAdminSponsoredRequest(
       const campsRes = await env.DB
         .prepare(
           `SELECT c.*, s.name AS seller_name, s.slug AS seller_slug,
-                  p.title AS product_title, p.stock_quantity AS product_stock,
+                  p.name AS product_title,
+                  CASE
+                    WHEN p.id IS NULL THEN NULL
+                    WHEN COALESCE(p.is_paused, 0) = 1 THEN 0
+                    WHEN (SELECT COUNT(*) FROM seller_codes sc_all WHERE sc_all.product_id = p.id AND sc_all.deleted_at IS NULL) > 0
+                      THEN (SELECT COUNT(*) FROM seller_codes sc_in WHERE sc_in.product_id = p.id AND sc_in.status = 'IN_STOCK' AND sc_in.deleted_at IS NULL)
+                    ELSE COALESCE(p.stock_quantity, 0)
+                  END AS product_stock,
                   m.email AS owner_email
            FROM sponsored_campaigns c
            LEFT JOIN sellers s ON s.id = c.seller_id

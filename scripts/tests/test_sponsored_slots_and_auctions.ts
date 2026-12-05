@@ -121,7 +121,7 @@ function bootstrapDb(): { sqlite: DatabaseSync; db: D1Database } {
     );
     CREATE TABLE sellers (
       id TEXT PRIMARY KEY,
-      member_id TEXT NOT NULL,
+      owner_member_id TEXT NOT NULL,
       name TEXT NOT NULL,
       slug TEXT NOT NULL,
       avatar_url TEXT DEFAULT '',
@@ -150,7 +150,7 @@ function bootstrapDb(): { sqlite: DatabaseSync; db: D1Database } {
     CREATE TABLE seller_products (
       id TEXT PRIMARY KEY,
       seller_id TEXT NOT NULL,
-      title TEXT NOT NULL,
+      name TEXT NOT NULL,
       description TEXT DEFAULT '',
       price_core INTEGER NOT NULL DEFAULT 100000,
       original_price_core INTEGER NOT NULL DEFAULT 120000,
@@ -158,8 +158,17 @@ function bootstrapDb(): { sqlite: DatabaseSync; db: D1Database } {
       product_type TEXT NOT NULL DEFAULT 'digital',
       status TEXT NOT NULL DEFAULT 'APPROVED',
       industry_id TEXT NOT NULL DEFAULT 'digital_accounts',
-      image_url TEXT DEFAULT '/logo.webp',
+      cover_url TEXT DEFAULT '/logo.webp',
+      is_paused INTEGER NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now')),
+      deleted_at TEXT
+    );
+    CREATE TABLE seller_codes (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      code_encrypted TEXT NOT NULL DEFAULT 'enc',
+      status TEXT NOT NULL DEFAULT 'IN_STOCK',
       deleted_at TEXT
     );
     CREATE TABLE shop_risk_assessments (
@@ -219,8 +228,8 @@ async function main() {
   await runTest('T3: Dual-wallet atomic debit, Admin seller-revenue toggle, Ad Voucher & ledger parity', async () => {
     const { sqlite, db } = bootstrapDb();
     sqlite.prepare("INSERT INTO members (id, email, balance) VALUES ('m1', 'shop1@example.com', 500000)").run();
-    sqlite.prepare("INSERT INTO sellers (id, member_id, name, slug, status, reputation_score, available_balance_core) VALUES ('s1', 'm1', 'Shop Alpha', 'shop-alpha', 'ACTIVE', 80, 300000)").run();
-    sqlite.prepare("INSERT INTO seller_products (id, seller_id, title, stock_quantity) VALUES ('p1', 's1', 'Cloud License Pro', 5)").run();
+    sqlite.prepare("INSERT INTO sellers (id, owner_member_id, name, slug, status, reputation_score, available_balance_core) VALUES ('s1', 'm1', 'Shop Alpha', 'shop-alpha', 'ACTIVE', 80, 300000)").run();
+    sqlite.prepare("INSERT INTO seller_products (id, seller_id, name, stock_quantity) VALUES ('p1', 's1', 'Cloud License Pro', 5)").run();
     sqlite.prepare("INSERT INTO sponsored_ad_vouchers (code, discount_pct, max_discount_core, max_uses, allowed_advertiser_type) VALUES ('ADS20', 20, 50000, 10, 'ALL')").run();
 
     // 1. Purchase 3-day FLASH_SALE_TOP using SELLER_REVENUE wallet + ADS20 voucher
@@ -281,7 +290,7 @@ async function main() {
   await runTest('T4: Eligibility (SAFE + Trust >= 60, TRIAL toggle) & Anti-Monopoly cap (<= 2 slots)', async () => {
     const { sqlite, db } = bootstrapDb();
     sqlite.prepare("INSERT INTO members (id, email, balance) VALUES ('m_trial', 't@example.com', 500000), ('m_low', 'l@example.com', 500000), ('m_ok', 'o@example.com', 900000)").run();
-    sqlite.prepare("INSERT INTO sellers (id, member_id, name, slug, status, reputation_score) VALUES ('s_trial', 'm_trial', 'Trial Shop', 'trial-shop', 'TRIAL', 80), ('s_low', 'm_low', 'Low Rep', 'low-rep', 'ACTIVE', 45), ('s_ok', 'm_ok', 'Good Shop', 'good-shop', 'ACTIVE', 88)").run();
+    sqlite.prepare("INSERT INTO sellers (id, owner_member_id, name, slug, status, reputation_score) VALUES ('s_trial', 'm_trial', 'Trial Shop', 'trial-shop', 'TRIAL', 80), ('s_low', 'm_low', 'Low Rep', 'low-rep', 'ACTIVE', 45), ('s_ok', 'm_ok', 'Good Shop', 'good-shop', 'ACTIVE', 88)").run();
 
     // TRIAL blocked by default
     const tBlocked = await purchaseFixedSponsoredSlot({
@@ -331,8 +340,8 @@ async function main() {
     // Limit FLASH_SALE_TOP to max 2 slots so 3rd bidder gets outbid & refunded 100%
     await updateSponsoredZone(db, 'FLASH_SALE_TOP', { max_slots: 2 });
     sqlite.prepare("INSERT INTO members (id, email, balance) VALUES ('u1', 'u1@example.com', 300000), ('u2', 'u2@example.com', 300000), ('u3', 'u3@example.com', 300000)").run();
-    sqlite.prepare("INSERT INTO sellers (id, member_id, name, slug, status, reputation_score) VALUES ('s1', 'u1', 'Shop1', 'shop1', 'ACTIVE', 80), ('s2', 'u2', 'Shop2', 'shop2', 'ACTIVE', 80), ('s3', 'u3', 'Shop3', 'shop3', 'ACTIVE', 80)").run();
-    sqlite.prepare("INSERT INTO seller_products (id, seller_id, title, stock_quantity) VALUES ('p1', 's1', 'Item 1', 5), ('p2', 's2', 'Item 2', 5), ('p3', 's3', 'Item 3', 5)").run();
+    sqlite.prepare("INSERT INTO sellers (id, owner_member_id, name, slug, status, reputation_score) VALUES ('s1', 'u1', 'Shop1', 'shop1', 'ACTIVE', 80), ('s2', 'u2', 'Shop2', 'shop2', 'ACTIVE', 80), ('s3', 'u3', 'Shop3', 'shop3', 'ACTIVE', 80)").run();
+    sqlite.prepare("INSERT INTO seller_products (id, seller_id, name, stock_quantity) VALUES ('p1', 's1', 'Item 1', 5), ('p2', 's2', 'Item 2', 5), ('p3', 's3', 'Item 3', 5)").run();
 
     const date = '2026-12-06';
     const b1 = await placeOrRaiseAuctionBid({
@@ -429,8 +438,9 @@ async function main() {
   await runTest('T7: Real-Time OOS Auto-Pause/Restore, 30-min Anti-F5 Click Dedup & Order Attribution', async () => {
     const { sqlite, db } = bootstrapDb();
     sqlite.prepare("INSERT INTO members (id, email, balance) VALUES ('m1', 's@example.com', 500000)").run();
-    sqlite.prepare("INSERT INTO sellers (id, member_id, name, slug, status, reputation_score) VALUES ('s1', 'm1', 'Shop OOS', 'shop-oos', 'ACTIVE', 85)").run();
-    sqlite.prepare("INSERT INTO seller_products (id, seller_id, title, stock_quantity) VALUES ('p1', 's1', 'Game Card 100K', 2)").run();
+    sqlite.prepare("INSERT INTO sellers (id, owner_member_id, name, slug, status, reputation_score) VALUES ('s1', 'm1', 'Shop OOS', 'shop-oos', 'ACTIVE', 85)").run();
+    sqlite.prepare("INSERT INTO seller_products (id, seller_id, name, stock_quantity) VALUES ('p1', 's1', 'Game Card 100K', 2), ('p_vault', 's1', 'Shadow Fight Vault', 0)").run();
+    sqlite.prepare("INSERT INTO seller_codes (id, seller_id, product_id, status) VALUES ('sc1', 's1', 'p_vault', 'IN_STOCK'), ('sc2', 's1', 'p_vault', 'IN_STOCK')").run();
 
     const buy = await purchaseFixedSponsoredSlot({
       db, memberId: 'm1', memberEmail: 's@example.com', advertiserType: 'INTERNAL_SHOP',
@@ -457,6 +467,16 @@ async function main() {
     live = await getActiveSponsoredSlots(db);
     assert.equal(live.zones.FLASH_SALE_TOP.length, 1);
 
+    // Auto-vault digital product with stock_quantity=0 but 2 IN_STOCK seller_codes must remain visible!
+    const vaultBuy = await purchaseFixedSponsoredSlot({
+      db, memberId: 'm1', memberEmail: 's@example.com', advertiserType: 'INTERNAL_SHOP',
+      zoneId: 'CATEGORY_SEARCH_TOP', productId: 'p_vault', durationDays: 1, walletSource: 'MEMBER_CORE',
+    });
+    assert.equal(vaultBuy.ok, true);
+    live = await getActiveSponsoredSlots(db);
+    assert.equal(live.zones.CATEGORY_SEARCH_TOP.length, 1);
+    assert.equal(live.zones.CATEGORY_SEARCH_TOP[0].product_stock, 2);
+
     // Anti-F5 click dedup: same fingerprint twice within 30m counts only ONCE
     const c1 = await trackSponsoredEvent({ db, campaignId: buy.campaign.id, eventType: 'click', actorFingerprint: 'fp_user_1' });
     const c2 = await trackSponsoredEvent({ db, campaignId: buy.campaign.id, eventType: 'click', actorFingerprint: 'fp_user_1' });
@@ -476,7 +496,7 @@ async function main() {
     const jwtSecret = 'test_sponsored_jwt_secret_32bytes_len';
     const memberTok = await createSignedToken({ userId: 'm1', role: 'USER', email: 'm1@example.com' }, jwtSecret);
     sqlite.prepare("INSERT INTO members (id, email, balance, session_token) VALUES ('m1', 'm1@example.com', 100000, ?)").run(memberTok);
-    sqlite.prepare("INSERT INTO sellers (id, member_id, name, slug, status, reputation_score) VALUES ('s1', 'm1', 'Seed Shop', 'seed-shop', 'ACTIVE', 75)").run();
+    sqlite.prepare("INSERT INTO sellers (id, owner_member_id, name, slug, status, reputation_score) VALUES ('s1', 'm1', 'Seed Shop', 'seed-shop', 'ACTIVE', 75)").run();
 
     const grant = await adminGrantFreeSlot({
       db, advertiserType: 'INTERNAL_SHOP', sellerId: 's1', zoneId: 'FEATURED_STORES_STRIP', durationDays: 7, actor: 'Owner',

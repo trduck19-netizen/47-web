@@ -185,7 +185,7 @@ export async function handleSponsoredRequest(
       const sellerRow = await env.DB
         .prepare(
           `SELECT id, name, slug, status, fraud_banned, reputation_score, available_balance_core, pending_balance_core
-           FROM sellers WHERE member_id = ? AND deleted_at IS NULL LIMIT 1`
+           FROM sellers WHERE owner_member_id = ? AND deleted_at IS NULL LIMIT 1`
         )
         .bind(memberId)
         .first<any>();
@@ -202,10 +202,17 @@ export async function handleSponsoredRequest(
         } catch {}
         const pRes = await env.DB
           .prepare(
-            `SELECT id, title, price_core, stock_quantity, industry_id, status, image_url
-             FROM seller_products
-             WHERE seller_id = ? AND deleted_at IS NULL AND status IN ('APPROVED', 'ACTIVE')
-             ORDER BY created_at DESC LIMIT 80`
+            `SELECT p.id, p.name AS title, p.price_core,
+                    CASE
+                      WHEN COALESCE(p.is_paused, 0) = 1 THEN 0
+                      WHEN (SELECT COUNT(*) FROM seller_codes sc_all WHERE sc_all.product_id = p.id AND sc_all.deleted_at IS NULL) > 0
+                        THEN (SELECT COUNT(*) FROM seller_codes sc_in WHERE sc_in.product_id = p.id AND sc_in.status = 'IN_STOCK' AND sc_in.deleted_at IS NULL)
+                      ELSE COALESCE(p.stock_quantity, 0)
+                    END AS stock_quantity,
+                    p.industry_id, p.status, p.cover_url AS image_url
+             FROM seller_products p
+             WHERE p.seller_id = ? AND p.deleted_at IS NULL AND p.status IN ('APPROVED', 'ACTIVE')
+             ORDER BY p.created_at DESC LIMIT 80`
           )
           .bind(sellerRow.id)
           .all<any>();
@@ -214,7 +221,14 @@ export async function handleSponsoredRequest(
 
       const campRes = await env.DB
         .prepare(
-          `SELECT c.*, p.title AS product_title, p.stock_quantity AS product_stock
+          `SELECT c.*, p.name AS product_title,
+                  CASE
+                    WHEN p.id IS NULL THEN NULL
+                    WHEN COALESCE(p.is_paused, 0) = 1 THEN 0
+                    WHEN (SELECT COUNT(*) FROM seller_codes sc_all WHERE sc_all.product_id = p.id AND sc_all.deleted_at IS NULL) > 0
+                      THEN (SELECT COUNT(*) FROM seller_codes sc_in WHERE sc_in.product_id = p.id AND sc_in.status = 'IN_STOCK' AND sc_in.deleted_at IS NULL)
+                    ELSE COALESCE(p.stock_quantity, 0)
+                  END AS product_stock
            FROM sponsored_campaigns c
            LEFT JOIN seller_products p ON p.id = c.product_id
            WHERE c.owner_member_id = ?

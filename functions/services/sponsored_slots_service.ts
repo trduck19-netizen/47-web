@@ -930,6 +930,15 @@ export async function runSponsoredContentModeration(params: {
   };
 }
 
+const EFFECTIVE_PRODUCT_STOCK_SQL = `
+  CASE
+    WHEN COALESCE(p.is_paused, 0) = 1 THEN 0
+    WHEN (SELECT COUNT(*) FROM seller_codes sc_all WHERE sc_all.product_id = p.id AND sc_all.deleted_at IS NULL) > 0
+      THEN (SELECT COUNT(*) FROM seller_codes sc_in WHERE sc_in.product_id = p.id AND sc_in.status = 'IN_STOCK' AND sc_in.deleted_at IS NULL)
+    ELSE COALESCE(p.stock_quantity, 0)
+  END
+`;
+
 async function verifyInternalShopEligibility(
   db: D1Database,
   memberId: string,
@@ -941,8 +950,8 @@ async function verifyInternalShopEligibility(
 > {
   const seller = await db
     .prepare(
-      `SELECT id, member_id, name, slug, status, fraud_banned, reputation_score, available_balance_core
-       FROM sellers WHERE member_id = ? AND deleted_at IS NULL LIMIT 1`
+      `SELECT id, owner_member_id, name, slug, status, fraud_banned, reputation_score, available_balance_core
+       FROM sellers WHERE owner_member_id = ? AND deleted_at IS NULL LIMIT 1`
     )
     .bind(memberId)
     .first<any>();
@@ -992,8 +1001,10 @@ async function verifyInternalShopEligibility(
   if (productId) {
     product = await db
       .prepare(
-        `SELECT id, seller_id, title, description, price_core, original_price_core, stock_quantity, product_type, status, industry_id, image_url
-         FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1`
+        `SELECT p.id, p.seller_id, p.name AS title, p.description, p.price_core, p.original_price_core,
+                (${EFFECTIVE_PRODUCT_STOCK_SQL}) AS stock_quantity,
+                p.product_type, p.status, p.industry_id, p.cover_url AS image_url
+         FROM seller_products p WHERE p.id = ? AND p.seller_id = ? AND p.deleted_at IS NULL LIMIT 1`
       )
       .bind(productId, seller.id)
       .first<any>();
@@ -1730,7 +1741,7 @@ export async function syncOosPauseAndAutoRenew(db: D1Database): Promise<{
   const nowIso = new Date().toISOString();
   const config = await getSponsoredGlobalConfig(db);
 
-  // 1. Pause ACTIVE internal product campaigns when stock == 0
+  // 1. Pause ACTIVE internal product campaigns when effective stock == 0 or paused/deleted
   const pauseRes = await db
     .prepare(
       `UPDATE sponsored_campaigns
@@ -1739,13 +1750,13 @@ export async function syncOosPauseAndAutoRenew(db: D1Database): Promise<{
          AND EXISTS (
            SELECT 1 FROM seller_products p
            WHERE p.id = sponsored_campaigns.product_id
-             AND (p.stock_quantity <= 0 OR p.deleted_at IS NOT NULL OR p.status NOT IN ('APPROVED', 'ACTIVE'))
+             AND ((${EFFECTIVE_PRODUCT_STOCK_SQL}) <= 0 OR p.deleted_at IS NOT NULL OR p.status NOT IN ('APPROVED', 'ACTIVE'))
          )`
     )
     .bind(nowIso)
     .run();
 
-  // 2. Restore PAUSED_OOS campaigns when stock > 0 and still within active window
+  // 2. Restore PAUSED_OOS campaigns when effective stock > 0 and still within active window
   const restoreRes = await db
     .prepare(
       `UPDATE sponsored_campaigns
@@ -1755,7 +1766,7 @@ export async function syncOosPauseAndAutoRenew(db: D1Database): Promise<{
          AND EXISTS (
            SELECT 1 FROM seller_products p
            WHERE p.id = sponsored_campaigns.product_id
-             AND p.stock_quantity > 0 AND p.deleted_at IS NULL AND p.status IN ('APPROVED', 'ACTIVE')
+             AND (${EFFECTIVE_PRODUCT_STOCK_SQL}) > 0 AND p.deleted_at IS NULL AND p.status IN ('APPROVED', 'ACTIVE')
          )`
     )
     .bind(nowIso, nowIso)
@@ -2105,15 +2116,15 @@ export async function adminGrantFreeSlot(params: {
   if (params.advertiserType === 'INTERNAL_SHOP') {
     if (!params.sellerId) return { ok: false, error: 'Vui lòng chọn gian hàng để tặng Slot 0đ.' };
     const seller = await params.db
-      .prepare('SELECT id, member_id, name FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1')
+      .prepare('SELECT id, owner_member_id, name FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1')
       .bind(params.sellerId)
       .first<any>();
     if (!seller) return { ok: false, error: 'Không tìm thấy gian hàng.' };
     sellerId = seller.id;
-    ownerMemberId = String(seller.member_id || 'admin_grant');
+    ownerMemberId = String(seller.owner_member_id || 'admin_grant');
     if (params.productId) {
       const p = await params.db
-        .prepare('SELECT id, title, description FROM seller_products WHERE id = ? AND seller_id = ? LIMIT 1')
+        .prepare('SELECT id, name AS title, description FROM seller_products WHERE id = ? AND seller_id = ? LIMIT 1')
         .bind(params.productId, seller.id)
         .first<any>();
       if (p) {
@@ -2207,9 +2218,9 @@ export async function getActiveSponsoredSlots(
       c.ext_image_url, c.ext_target_url, c.ext_domain, c.starts_at, c.ends_at,
       s.slug AS seller_slug, s.name AS seller_name, s.avatar_url AS seller_avatar_url,
       s.reputation_score AS seller_reputation_score, s.status AS seller_status, s.fraud_banned AS seller_fraud_banned,
-      p.title AS product_title, p.image_url AS product_image_url, p.price_core AS product_price,
+      p.name AS product_title, p.cover_url AS product_image_url, p.price_core AS product_price,
       p.original_price_core AS product_original_price, p.product_type AS product_type,
-      p.stock_quantity AS product_stock, p.status AS product_status, p.deleted_at AS product_deleted_at
+      (${EFFECTIVE_PRODUCT_STOCK_SQL}) AS product_stock, p.status AS product_status, p.deleted_at AS product_deleted_at
     FROM sponsored_campaigns c
     LEFT JOIN sellers s ON s.id = c.seller_id AND s.deleted_at IS NULL
     LEFT JOIN seller_products p ON p.id = c.product_id AND p.deleted_at IS NULL
