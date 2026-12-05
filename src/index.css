@@ -925,4 +925,90 @@ dialog::backdrop {
   display: block;
 }
 
-    
+/* =========================================================================
+   Terms of Service: Scrollspy TOC, Native <details> FAQ & Print A4 Layout
+   (Modern Web Guidance: scrollspy, accordion, search-hidden-content)
+   ========================================================================= */
+.terms-toc-nav {
+  scroll-target-group: auto;
+}
+
+.terms-toc-nav a:is(:target-current, .target-current) {
+  color: #ee4d2d;
+  border-left-color: #ee4d2d;
+  background-color: rgba(238, 77, 45, 0.08);
+  font-weight: 700;
+}
+
+.terms-faq-item > summary {
+  list-style: none;
+}
+
+.terms-faq-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+.terms-faq-item > summary::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  margin-top: 0.25rem;
+  flex-shrink: 0;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  rotate: -45deg;
+  opacity: 0.7;
+}
+
+.terms-faq-item[open] > summary::before {
+  rotate: 45deg;
+  color: #ee4d2d;
+  opacity: 1;
+}
+
+.terms-faq-item::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.terms-faq-item:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .terms-faq-item > summary::before {
+    transition: rotate 0.2s ease;
+  }
+  .terms-faq-item::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.25s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+@media print {
+  .shopee-sticky-header,
+  .terms-no-print,
+  footer,
+  nav[aria-label],
+  .floating-announcement-bar {
+    display: none !important;
+  }
+  body,
+  .terms-page-root {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .terms-article-card {
+    break-inside: avoid;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
+  }
+  [data-terms-panel] {
+    display: block !important;
+    content-visibility: visible !important;
+  }
+}

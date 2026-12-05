@@ -47,6 +47,7 @@ import { HolidayEmblemSvg } from '../seller/StorefrontHolidayFx';
 
 const MessagesCenterView = lazyWithRetry(() => import('../chat/MessagesCenterView'));
 const PeerMarketView = lazyWithRetry(() => import('../peer-market/PeerMarketView'));
+const TermsOfServiceView = lazyWithRetry(() => import('../legal/TermsOfServiceView'));
 
 export type MallSubView =
   | 'home'
@@ -3549,20 +3550,33 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </div>
         )}
 
-        {/* SUBVIEW 10: ĐIỀU KHOẢN DỊCH VỤ */}
+        {/* SUBVIEW 10: ĐIỀU KHOẢN DỊCH VỤ (LAZY-LOADED 22-ARTICLE BILINGUAL TERMS) */}
         {subView === 'terms' && (
-          <div className="rounded-xl overflow-hidden shadow-sm p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-            <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <FileText className="w-6 h-6 text-[#ee4d2d]" />
-              <span>{isEn ? `${shopBrand.name} Terms of Service` : `Điều Khoản Dịch Vụ Sàn ${shopBrand.name}`}</span>
-            </h3>
-            <div className="text-xs text-slate-600 dark:text-slate-300 space-y-3 leading-relaxed">
-              <p><strong>{isEn ? '1. General Provisions:' : '1. Quy định chung:'}</strong> {isEn ? `All giftcodes and vouchers on ${shopBrand.name} are distributed free or from official publishers holding valid licenses.` : `Toàn bộ giftcode và mã quà tặng trên sàn ${shopBrand.name} được chia sẻ hoàn toàn miễn phí hoặc phân phối từ các đối tác chính thức.`}</p>
-              <p><strong>{isEn ? '2. 168-Hour Escrow Protection:' : '2. Cơ chế bảo chứng 168 giờ:'}</strong> {isEn ? 'For buyer security, all payment funds are safely held in escrow for 168 hours (7 days). Within this window, buyers can request a 100% refund or 1-tap exchange if any issue arises.' : 'Đối với các giao dịch tài khoản, thẻ nạp và tiện ích qua sàn, số tiền thanh toán của người mua được hệ thống tạm giữ an toàn trong 168 giờ (7 ngày). Trong khoảng thời gian này, nếu phát sinh lỗi mã hoặc tranh chấp, người mua có quyền yêu cầu hoàn tiền 100% hoặc đổi mã 1-chạm.'}</p>
-              <p><strong>{isEn ? '3. Anti-Fraud & Self-Dealing:' : '3. Chống gian lận và tự mua:'}</strong> {isEn ? 'Self-purchasing, fake orders, and automated bot actions interfering with system resources are strictly prohibited.' : 'Hệ thống nghiêm cấm mọi hành vi tự mua hàng của chính gian hàng mình, spam tạo đơn ảo hoặc dùng công cụ tự động can thiệp vào tài nguyên máy chủ.'}</p>
-              <p><strong>{isEn ? '4. Management Rights:' : '4. Quyền của Ban Quản Trị:'}</strong> {isEn ? 'The administration reserves the right to update terms to protect gamers and merchants.' : 'Ban Quản Trị có quyền cập nhật và bổ sung các điều khoản nhằm bảo vệ tối đa quyền lợi chính đáng của cộng đồng game thủ và các gian hàng đối tác.'}</p>
-            </div>
-          </div>
+          <Suspense
+            fallback={
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-pulse">
+                <div className="h-7 w-64 rounded-lg bg-slate-200 dark:bg-slate-800" />
+                <div className="h-20 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+                <div className="h-14 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+                <div className="h-14 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+              </div>
+            }
+          >
+            <TermsOfServiceView
+              currentUser={currentUser}
+              onBackHome={() => {
+                setSubView('home');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigatePrivacy={() => {
+                setSubView('privacy');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onOpenSupport={() => setIsSupportOpen(true)}
+              onOpenGuarantee={() => setIsGuaranteeOpen(true)}
+              onShowToast={onShowToast}
+            />
+          </Suspense>
         )}
 
         {/* SUBVIEW 11: CHÍNH SÁCH BẢO MẬT */}
@@ -3689,12 +3703,26 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       </button>
                     </li>
                     <li>
-                      <button type="button" onClick={() => setSubView('terms')} className="hover:text-[#ee4d2d] transition cursor-pointer text-left">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubView('terms');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="hover:text-[#ee4d2d] transition cursor-pointer text-left"
+                      >
                         {t('mall.footer.terms')}
                       </button>
                     </li>
                     <li>
-                      <button type="button" onClick={() => setSubView('privacy')} className="hover:text-[#ee4d2d] transition cursor-pointer text-left">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubView('privacy');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="hover:text-[#ee4d2d] transition cursor-pointer text-left"
+                      >
                         {t('mall.footer.privacy')}
                       </button>
                     </li>

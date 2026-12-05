@@ -66,6 +66,7 @@ const IN_SCOPE_UI_FILES = [
   'src/components/peer-market/PeerMarketView.tsx',
   'src/components/peer-market/PeerOfferChatCard.tsx',
   'src/admin/modules/PeerMarketModule.tsx',
+  'src/components/legal/TermsOfServiceView.tsx',
 ];
 
 // Danh mục toàn bộ các thư mục giao diện UI (khi chạy ở chế độ audit toàn sàn --all)

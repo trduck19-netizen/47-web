@@ -972,7 +972,14 @@ export const App: React.FC = () => {
       if (window.location.pathname !== expectedSolutionsPath || window.location.hash) {
         window.history.replaceState(null, '', expectedSolutionsPath);
       }
-    } else if (mallSubView === 'account' || mallSubView === 'a-z' || mallSubView === 'upcoming' || mallSubView === 'terms' || mallSubView === 'privacy') {
+    } else if (mallSubView === 'terms') {
+      document.title = t('termsPage.browserTitle');
+      const expectedTermsPath = getPathForMallSubView('terms');
+      if (window.location.pathname !== expectedTermsPath) {
+        const preservedHash = window.location.hash || '';
+        window.history.replaceState(null, '', `${expectedTermsPath}${preservedHash}`);
+      }
+    } else if (mallSubView === 'account' || mallSubView === 'a-z' || mallSubView === 'upcoming' || mallSubView === 'privacy') {
       document.title = t('mall.pageTitles.home');
       const expectedSubPath = getPathForMallSubView(mallSubView);
       if (window.location.pathname !== expectedSubPath) {

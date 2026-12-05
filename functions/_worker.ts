@@ -171,6 +171,8 @@ import * as adminScamRiskLogsApi from './api/admin/scam-risk/logs';
 import * as adminScamRiskSyncQueueApi from './api/admin/scam-risk/sync-queue';
 import * as peerMarketApi from './api/peer-market/_router';
 import * as adminPeerMarketApi from './api/admin/peer-market/[[path]]';
+import * as legalTermsConfigApi from './api/legal/terms-config';
+import * as legalTermsAcceptanceApi from './api/legal/terms-acceptance';
 import * as marketplaceShopRiskApi from './api/marketplace/shop-risk';
 import * as sellerScamRiskIndexApi from './api/seller/scam-risk/index';
 import * as sellerScamRiskRefreshApi from './api/seller/scam-risk/refresh';
@@ -2952,6 +2954,18 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return await adminPeerMarketApi.handleAdminPeerMarketRequest({ request, env: env as any }, segs);
       }
 
+      if (pathname === '/api/legal/terms-config') {
+        if (method === 'OPTIONS') return await legalTermsConfigApi.onRequestOptions(context as any);
+        if (method === 'GET') return await legalTermsConfigApi.onRequestGet(context as any);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/legal/terms-acceptance') {
+        if (method === 'OPTIONS') return await legalTermsAcceptanceApi.onRequestOptions(context as any);
+        if (method === 'POST') return await legalTermsAcceptanceApi.onRequestPost(context as any);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
       if (pathname === '/api/marketplace/shop-risk') {
         if (method === 'OPTIONS') return await marketplaceShopRiskApi.onRequestOptions(context as any);
         if (method === 'GET') return await marketplaceShopRiskApi.onRequestGet(context);
@@ -3521,6 +3535,22 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname.startsWith('/peer-market/') ||
         pathname === '/en/peer-market' ||
         pathname.startsWith('/en/peer-market/') ||
+        pathname === '/dieu-khoan' ||
+        pathname === '/dieu-khoan/' ||
+        pathname === '/terms' ||
+        pathname === '/terms/' ||
+        pathname === '/en/dieu-khoan' ||
+        pathname === '/en/dieu-khoan/' ||
+        pathname === '/en/terms' ||
+        pathname === '/en/terms/' ||
+        pathname === '/bao-mat' ||
+        pathname === '/bao-mat/' ||
+        pathname === '/privacy' ||
+        pathname === '/privacy/' ||
+        pathname === '/en/bao-mat' ||
+        pathname === '/en/bao-mat/' ||
+        pathname === '/en/privacy' ||
+        pathname === '/en/privacy/' ||
         pathname.startsWith('/gian-hang/') ||
         pathname.startsWith('/en/gian-hang/');
 
@@ -4256,6 +4286,10 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
   addEntry({ loc: `${BASE_URL}/giveaways`, priority: '0.9', changefreq: 'daily', lastmod: gwIndexLastmod });
   addEntry({ loc: `${BASE_URL}/store`, priority: '0.9', changefreq: 'daily', lastmod: '2026-11-06' });
   addEntry({ loc: `${BASE_URL}/utilities`, priority: '0.9', changefreq: 'daily', lastmod: '2026-10-27' });
+  addEntry({ loc: `${BASE_URL}/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/en/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/bao-mat`, priority: '0.6', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/en/bao-mat`, priority: '0.6', changefreq: 'monthly', lastmod: '2026-12-05' });
 
   // 2. Chuyên Mục Thể Loại (Topic Clusters)
   for (const c of TOPIC_CLUSTERS) {
@@ -4802,6 +4836,102 @@ async function renderSeoHtml(
     const title = `Tin Nhắn & Hỗ Trợ Trực Tiếp | ${brandName}`;
     const description = `Nhắn tin trực tiếp với Gian hàng và đội ngũ CSKH ngay trên sàn ${brandName}.`;
     replaceTitleAndMeta(title, description, '/messages', '/og-image.jpg');
+  } else if (pathname === '/en/dieu-khoan' || pathname === '/en/dieu-khoan/' || pathname === '/en/terms' || pathname === '/en/terms/') {
+    const title = `Terms of Service (22 Articles) | ${brandName}`;
+    const description = `Official Terms of Service of ${brandName}: 48h/168h multi-tier escrow, ${coreUnit} Wallet, Direct SePay/MoMo, Zero-Fee Direct Peer Trading, Trust Score, Scam Risk, prohibited items & dispute resolution.`;
+    const termsEnSchema = [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": title,
+        "description": description,
+        "url": `${origin}/en/dieu-khoan`,
+        "inLanguage": "en-US"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` },
+          { "@type": "ListItem", "position": 2, "name": "Terms of Service", "item": `${origin}/en/dieu-khoan` }
+        ]
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How does multi-tier escrow protection (48h / 168h) work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": `Standard marketplace orders on ${brandName} hold funds for 48 hours by default for digital products and 168 hours (7 days) for physical goods until buyer confirmation or hold expiry without dispute.`
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Zero-Fee Direct Peer Trading hold escrow funds?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Zero-Fee Direct Peer Trading charges 0 VND platform fees and is strictly non-custodial; buyers and sellers settle directly off-platform with atomic item hold and two-way confirmation."
+            }
+          }
+        ]
+      }
+    ];
+    replaceTitleAndMeta(title, description, '/en/dieu-khoan', '/og-image.jpg', termsEnSchema);
+  } else if (pathname === '/dieu-khoan' || pathname === '/dieu-khoan/' || pathname === '/terms' || pathname === '/terms/') {
+    const title = `Điều Khoản Sử Dụng (22 Điều) | ${brandName}`;
+    const description = `Điều Khoản Sử Dụng chính thức của ${brandName}: bảo chứng giữ tiền 48h/168h, Ví ${coreUnit}, Direct SePay/MoMo, Mua bán trực tiếp 0 ₫, Điểm Uy Tín, Cảnh báo Scam Risk, hàng hóa bị cấm và giải quyết tranh chấp.`;
+    const termsViSchema = [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": title,
+        "description": description,
+        "url": `${origin}/dieu-khoan`,
+        "inLanguage": "vi-VN"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
+          { "@type": "ListItem", "position": 2, "name": "Điều Khoản Sử Dụng", "item": `${origin}/dieu-khoan` }
+        ]
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Cơ chế bảo chứng giữ tiền (48 giờ / 168 giờ) hoạt động như thế nào?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": `Đơn hàng qua quỹ bảo chứng trên ${brandName} được tạm giữ an toàn 48 giờ mặc định cho hàng số và 168 giờ (7 ngày) cho hàng vật lý cho đến khi người mua xác nhận nhận hàng hoặc hết hạn không phát sinh tranh chấp.`
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Khu vực Mua bán trực tiếp 0 ₫ phí sàn có giữ tiền hộ không?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Không. Khu vực Mua bán trực tiếp 0 ₫ thu 0 ₫ phí sàn và không giữ tiền hộ; hai bên tự thanh toán trực tiếp với cơ chế giữ món nguyên tử và xác nhận 2 chiều."
+            }
+          }
+        ]
+      }
+    ];
+    replaceTitleAndMeta(title, description, '/dieu-khoan', '/og-image.jpg', termsViSchema);
+  } else if (pathname === '/en/bao-mat' || pathname === '/en/bao-mat/' || pathname === '/en/privacy' || pathname === '/en/privacy/') {
+    const title = `Privacy Policy & Data Security | ${brandName}`;
+    const description = `Privacy Policy and cryptographic data security practices of ${brandName} on Cloudflare Edge Network.`;
+    replaceTitleAndMeta(title, description, '/en/bao-mat', '/og-image.jpg');
+  } else if (pathname === '/bao-mat' || pathname === '/bao-mat/' || pathname === '/privacy' || pathname === '/privacy/') {
+    const title = `Chính Sách Bảo Mật & An Toàn Thông Tin | ${brandName}`;
+    const description = `Chính sách bảo mật dữ liệu cá nhân và tiêu chuẩn mã hóa an toàn thông tin của ${brandName} trên hạ tầng Cloudflare Edge.`;
+    replaceTitleAndMeta(title, description, '/bao-mat', '/og-image.jpg');
   } else if (pathname === '/en/seller' || pathname.startsWith('/en/seller/')) {
     const title = `Seller Portal & Store Management | ${brand.sellerPortalName}`;
     const description = `Manage your storefront, digital & physical products, instant code vault, and payouts directly on ${brandName}.`;

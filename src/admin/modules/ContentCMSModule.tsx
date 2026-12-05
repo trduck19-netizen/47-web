@@ -168,10 +168,22 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   // ==========================================
   // 7. LEGAL & POLICIES (ĐIỀU KHOẢN & BẢO MẬT)
   // ==========================================
-  const [termsTitle, setTermsTitle] = useState('Điều Khoản Sử Dụng Dịch Vụ');
+  const [termsTitle, setTermsTitle] = useState('Điều Khoản Sử Dụng');
   const [termsContent, setTermsContent] = useState(
-    '1. Quy định chung: Toàn bộ giftcode và mã quà tặng trên website được chia sẻ hoàn toàn miễn phí hoặc từ các đối tác phân phối chính thức.\n2. Người dùng cam kết không sử dụng công cụ tự động spam, phá hoại hoặc lạm dụng tài nguyên hệ thống.\n3. Ban Quản Trị có quyền cập nhật, hiệu chỉnh các điều khoản sử dụng nhằm đảm bảo quyền lợi chung cho cộng đồng game thủ.'
+    'Bộ khung 22 Điều Khoản Sử Dụng song ngữ VI/EN đang được kích hoạt tự động trên /dieu-khoan và /en/dieu-khoan. Mọi ghi chú phụ lục bên dưới sẽ hiển thị bổ sung trực tiếp trên trang.'
   );
+  const [termsVersion, setTermsVersion] = useState('v2.0');
+  const [termsEffectiveDate, setTermsEffectiveDate] = useState('2026-12-05');
+  const [termsLastUpdatedVi, setTermsLastUpdatedVi] = useState('Tháng 12, 2026');
+  const [termsLastUpdatedEn, setTermsLastUpdatedEn] = useState('December 2026');
+  const [termsEntityNameVi, setTermsEntityNameVi] = useState('');
+  const [termsEntityNameEn, setTermsEntityNameEn] = useState('');
+  const [termsEntityAddress, setTermsEntityAddress] = useState('');
+  const [termsLegalEmail, setTermsLegalEmail] = useState('');
+  const [termsCustomNoticeVi, setTermsCustomNoticeVi] = useState('');
+  const [termsCustomNoticeEn, setTermsCustomNoticeEn] = useState('');
+  const [termsCustomAddendumVi, setTermsCustomAddendumVi] = useState('');
+  const [termsCustomAddendumEn, setTermsCustomAddendumEn] = useState('');
   const [privacyTitle, setPrivacyTitle] = useState('Chính Sách Bảo Mật Quyền Riêng Tư');
   const [privacyContent, setPrivacyContent] = useState(
     '1. Chúng tôi tôn trọng và cam kết bảo vệ thông tin tài khoản và dữ liệu cá nhân của người dùng.\n2. Thông tin số dư và mã giao dịch ví được bảo vệ và lưu trữ mã hóa trên hạ tầng bảo mật Cloudflare Edge Network.\n3. Chúng tôi tuyệt đối không bán hoặc cung cấp thông tin của bạn cho bên thứ ba vì bất kỳ mục đích thương mại nào.'
@@ -379,6 +391,20 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
     if (terms) {
       if (terms.title !== undefined) setTermsTitle(terms.title);
       if (terms.content !== undefined) setTermsContent(terms.content);
+      if (terms.extraData) {
+        if (terms.extraData.version !== undefined) setTermsVersion(String(terms.extraData.version || 'v2.0'));
+        if (terms.extraData.effectiveDate !== undefined) setTermsEffectiveDate(String(terms.extraData.effectiveDate || '2026-12-05'));
+        if (terms.extraData.lastUpdatedLabelVi !== undefined) setTermsLastUpdatedVi(String(terms.extraData.lastUpdatedLabelVi || 'Tháng 12, 2026'));
+        if (terms.extraData.lastUpdatedLabelEn !== undefined) setTermsLastUpdatedEn(String(terms.extraData.lastUpdatedLabelEn || 'December 2026'));
+        if (terms.extraData.legalEntityNameVi !== undefined) setTermsEntityNameVi(String(terms.extraData.legalEntityNameVi || ''));
+        if (terms.extraData.legalEntityNameEn !== undefined) setTermsEntityNameEn(String(terms.extraData.legalEntityNameEn || ''));
+        if (terms.extraData.legalEntityAddress !== undefined) setTermsEntityAddress(String(terms.extraData.legalEntityAddress || ''));
+        if (terms.extraData.legalEmail !== undefined) setTermsLegalEmail(String(terms.extraData.legalEmail || ''));
+        if (terms.extraData.customNoticeVi !== undefined) setTermsCustomNoticeVi(String(terms.extraData.customNoticeVi || ''));
+        if (terms.extraData.customNoticeEn !== undefined) setTermsCustomNoticeEn(String(terms.extraData.customNoticeEn || ''));
+        if (terms.extraData.customAddendumVi !== undefined) setTermsCustomAddendumVi(String(terms.extraData.customAddendumVi || ''));
+        if (terms.extraData.customAddendumEn !== undefined) setTermsCustomAddendumEn(String(terms.extraData.customAddendumEn || ''));
+      }
     }
 
     const privacy = items.find((i) => i.key === 'privacy_policy');
@@ -680,10 +706,24 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         case 'legal':
           adminDataService.saveContentItem({
             key: 'terms_of_service',
-            title: termsTitle.trim(),
+            title: termsTitle.trim() || 'Điều Khoản Sử Dụng',
             content: termsContent.trim(),
             isActive: true,
             type: 'TERMS',
+            extraData: {
+              version: termsVersion.trim() || 'v2.0',
+              effectiveDate: termsEffectiveDate.trim() || '2026-12-05',
+              lastUpdatedLabelVi: termsLastUpdatedVi.trim() || 'Tháng 12, 2026',
+              lastUpdatedLabelEn: termsLastUpdatedEn.trim() || 'December 2026',
+              legalEntityNameVi: termsEntityNameVi.trim(),
+              legalEntityNameEn: termsEntityNameEn.trim(),
+              legalEntityAddress: termsEntityAddress.trim(),
+              legalEmail: termsLegalEmail.trim(),
+              customNoticeVi: termsCustomNoticeVi.trim(),
+              customNoticeEn: termsCustomNoticeEn.trim(),
+              customAddendumVi: termsCustomAddendumVi.trim(),
+              customAddendumEn: termsCustomAddendumEn.trim(),
+            },
           });
           adminDataService.saveContentItem({
             key: 'privacy_policy',
@@ -852,10 +892,24 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
       // 7. Terms & Privacy
       adminDataService.saveContentItem({
         key: 'terms_of_service',
-        title: termsTitle.trim(),
+        title: termsTitle.trim() || 'Điều Khoản Sử Dụng',
         content: termsContent.trim(),
         isActive: true,
         type: 'TERMS',
+        extraData: {
+          version: termsVersion.trim() || 'v2.0',
+          effectiveDate: termsEffectiveDate.trim() || '2026-12-05',
+          lastUpdatedLabelVi: termsLastUpdatedVi.trim() || 'Tháng 12, 2026',
+          lastUpdatedLabelEn: termsLastUpdatedEn.trim() || 'December 2026',
+          legalEntityNameVi: termsEntityNameVi.trim(),
+          legalEntityNameEn: termsEntityNameEn.trim(),
+          legalEntityAddress: termsEntityAddress.trim(),
+          legalEmail: termsLegalEmail.trim(),
+          customNoticeVi: termsCustomNoticeVi.trim(),
+          customNoticeEn: termsCustomNoticeEn.trim(),
+          customAddendumVi: termsCustomAddendumVi.trim(),
+          customAddendumEn: termsCustomAddendumEn.trim(),
+        },
       });
 
       adminDataService.saveContentItem({
@@ -1927,28 +1981,186 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Terms */}
               <div className="space-y-3 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-indigo-500" />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">
-                    Điều Khoản Sử Dụng Dịch Vụ (Terms of Service)
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-indigo-500" />
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      Điều Khoản Sử Dụng — 22 Điều Chuẩn VI/EN
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <a
+                      href="https://universal-mall-shop.pages.dev/dieu-khoan"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2 py-1 rounded-lg text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100"
+                    >
+                      Xem VI
+                    </a>
+                    <a
+                      href="https://universal-mall-shop.pages.dev/en/dieu-khoan"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
+                    >
+                      View EN
+                    </a>
+                  </div>
                 </div>
-                <div>
-                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Tiêu đề</label>
-                  <input
-                    type="text"
-                    value={termsTitle}
-                    onChange={(e) => setTermsTitle(e.target.value)}
-                    className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                  />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Tiêu đề trang (VI)</label>
+                    <input
+                      type="text"
+                      value={termsTitle}
+                      onChange={(e) => setTermsTitle(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Phiên bản & Ngày hiệu lực</label>
+                    <div className="mt-0.5 flex gap-2">
+                      <input
+                        type="text"
+                        value={termsVersion}
+                        onChange={(e) => setTermsVersion(e.target.value)}
+                        placeholder="v2.0"
+                        className="w-20 rounded-xl border border-slate-200 bg-white p-2 text-xs font-mono text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                      <input
+                        type="text"
+                        value={termsEffectiveDate}
+                        onChange={(e) => setTermsEffectiveDate(e.target.value)}
+                        placeholder="2026-12-05"
+                        className="flex-1 min-w-0 rounded-xl border border-slate-200 bg-white p-2 text-xs font-mono text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                    </div>
+                  </div>
                 </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Nhãn cập nhật (VI)</label>
+                    <input
+                      type="text"
+                      value={termsLastUpdatedVi}
+                      onChange={(e) => setTermsLastUpdatedVi(e.target.value)}
+                      placeholder="Tháng 12, 2026"
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Last Updated Label (EN)</label>
+                    <input
+                      type="text"
+                      value={termsLastUpdatedEn}
+                      onChange={(e) => setTermsLastUpdatedEn(e.target.value)}
+                      placeholder="December 2026"
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Đơn vị vận hành / Pháp nhân (VI)</label>
+                    <input
+                      type="text"
+                      value={termsEntityNameVi}
+                      onChange={(e) => setTermsEntityNameVi(e.target.value)}
+                      placeholder="Mặc định dùng tên thương hiệu sàn"
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Operator / Legal Entity (EN)</label>
+                    <input
+                      type="text"
+                      value={termsEntityNameEn}
+                      onChange={(e) => setTermsEntityNameEn(e.target.value)}
+                      placeholder="Defaults to platform brand name"
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Địa chỉ liên hệ pháp lý (tùy chọn)</label>
+                    <input
+                      type="text"
+                      value={termsEntityAddress}
+                      onChange={(e) => setTermsEntityAddress(e.target.value)}
+                      placeholder="VD: TP. Hồ Chí Minh, Việt Nam"
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Email pháp lý (tùy chọn)</label>
+                    <input
+                      type="email"
+                      value={termsLegalEmail}
+                      onChange={(e) => setTermsLegalEmail(e.target.value)}
+                      placeholder="legal@example.com"
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Thông báo cập nhật ghim đầu trang (VI)</label>
+                    <textarea
+                      rows={2}
+                      value={termsCustomNoticeVi}
+                      onChange={(e) => setTermsCustomNoticeVi(e.target.value)}
+                      placeholder="Để trống nếu không cần thông báo nổi bật..."
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Pinned Update Notice (EN)</label>
+                    <textarea
+                      rows={2}
+                      value={termsCustomNoticeEn}
+                      onChange={(e) => setTermsCustomNoticeEn(e.target.value)}
+                      placeholder="Leave blank if no pinned notice is needed..."
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Phụ lục / Điều khoản bổ sung (VI)</label>
+                    <textarea
+                      rows={3}
+                      value={termsCustomAddendumVi}
+                      onChange={(e) => setTermsCustomAddendumVi(e.target.value)}
+                      placeholder="Hiển thị ngay sau Điều 22 trên bản Tiếng Việt..."
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Supplementary Addendum (EN)</label>
+                    <textarea
+                      rows={3}
+                      value={termsCustomAddendumEn}
+                      onChange={(e) => setTermsCustomAddendumEn(e.target.value)}
+                      placeholder="Rendered after Article 22 on English page..."
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                </div>
+
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Nội dung chi tiết</label>
+                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Ghi chú tóm tắt nội bộ CMS</label>
                   <textarea
-                    rows={6}
+                    rows={2}
                     value={termsContent}
                     onChange={(e) => setTermsContent(e.target.value)}
-                    className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white font-sans leading-relaxed"
+                    className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white font-sans leading-relaxed"
                   />
                 </div>
               </div>

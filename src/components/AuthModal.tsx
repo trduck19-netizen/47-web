@@ -838,7 +838,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 />
                 <span className="text-xs text-muted-foreground leading-tight">
                   {t('authStrict.k56')}
-                  <strong className="text-foreground">{t('authStrict.k57')}</strong>
+                  <a
+                    href={language === 'en' ? '/en/dieu-khoan' : '/dieu-khoan'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="font-bold text-primary hover:underline"
+                  >
+                    {t('authStrict.k57')}
+                  </a>
                   {t('authStrict.k58')}
                 </span>
               </label>
