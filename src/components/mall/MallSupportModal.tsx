@@ -9,6 +9,7 @@ interface MallSupportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenReceivedCodes?: () => void;
+  onOpenSupportPage?: () => void;
   onShowToast: (msg: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
 }
 
@@ -16,6 +17,7 @@ export const MallSupportModal: React.FC<MallSupportModalProps> = ({
   isOpen,
   onClose,
   onOpenReceivedCodes,
+  onOpenSupportPage,
   onShowToast
 }) => {
   const { t } = useLanguage();
@@ -177,7 +179,21 @@ export const MallSupportModal: React.FC<MallSupportModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+        <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          {onOpenSupportPage ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenSupportPage();
+              }}
+              className="text-[#ee4d2d] hover:underline font-bold text-xs cursor-pointer"
+            >
+              {t('mall.supportModal.fullCenterLink')}
+            </button>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={onClose}

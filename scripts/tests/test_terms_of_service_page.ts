@@ -167,13 +167,18 @@ async function main() {
   });
 
   await runTest('T4: Modern Web Guidance patterns, Print CSS & AuthModal clickable Terms link', () => {
-    const viewSrc = fs.readFileSync(
+    const termsViewSrc = fs.readFileSync(
       path.join(REPO_ROOT, 'src/components/legal/TermsOfServiceView.tsx'),
+      'utf8'
+    );
+    const viewSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'src/components/legal/LegalDocumentShell.tsx'),
       'utf8'
     );
     const cssSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/index.css'), 'utf8');
     const authSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/AuthModal.tsx'), 'utf8');
 
+    assert.ok(termsViewSrc.includes('LegalDocumentShell'), 'TermsOfServiceView must delegate to LegalDocumentShell');
     // Custom heading accordion + hidden="until-found" + beforematch + Safari fallback
     assert.ok(viewSrc.includes("setAttribute('hidden', 'until-found')"));
     assert.ok(viewSrc.includes("addEventListener('beforematch'"));

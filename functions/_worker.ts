@@ -3551,6 +3551,34 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/en/bao-mat/' ||
         pathname === '/en/privacy' ||
         pathname === '/en/privacy/' ||
+        pathname === '/quy-dinh-nguoi-ban' ||
+        pathname === '/quy-dinh-nguoi-ban/' ||
+        pathname === '/rules' ||
+        pathname === '/rules/' ||
+        pathname === '/en/quy-dinh-nguoi-ban' ||
+        pathname === '/en/quy-dinh-nguoi-ban/' ||
+        pathname === '/en/rules' ||
+        pathname === '/en/rules/' ||
+        pathname === '/ho-tro' ||
+        pathname === '/ho-tro/' ||
+        pathname === '/support' ||
+        pathname === '/support/' ||
+        pathname === '/trung-tam-ho-tro' ||
+        pathname === '/trung-tam-ho-tro/' ||
+        pathname === '/en/ho-tro' ||
+        pathname === '/en/ho-tro/' ||
+        pathname === '/en/support' ||
+        pathname === '/en/support/' ||
+        pathname === '/en/trung-tam-ho-tro' ||
+        pathname === '/en/trung-tam-ho-tro/' ||
+        pathname === '/san-pham-cam-ban' ||
+        pathname === '/san-pham-cam-ban/' ||
+        pathname === '/prohibited-items' ||
+        pathname === '/prohibited-items/' ||
+        pathname === '/en/san-pham-cam-ban' ||
+        pathname === '/en/san-pham-cam-ban/' ||
+        pathname === '/en/prohibited-items' ||
+        pathname === '/en/prohibited-items/' ||
         pathname.startsWith('/gian-hang/') ||
         pathname.startsWith('/en/gian-hang/');
 
@@ -4288,8 +4316,12 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
   addEntry({ loc: `${BASE_URL}/utilities`, priority: '0.9', changefreq: 'daily', lastmod: '2026-10-27' });
   addEntry({ loc: `${BASE_URL}/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/quy-dinh-nguoi-ban`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/en/quy-dinh-nguoi-ban`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/bao-mat`, priority: '0.6', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/bao-mat`, priority: '0.6', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/ho-tro`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/en/ho-tro`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' });
 
   // 2. Chuyên Mục Thể Loại (Topic Clusters)
   for (const c of TOPIC_CLUSTERS) {
@@ -4924,14 +4956,190 @@ async function renderSeoHtml(
       }
     ];
     replaceTitleAndMeta(title, description, '/dieu-khoan', '/og-image.jpg', termsViSchema);
+  } else if (pathname === '/en/san-pham-cam-ban' || pathname === '/en/san-pham-cam-ban/' || pathname === '/en/prohibited-items' || pathname === '/en/prohibited-items/') {
+    const title = `Prohibited Goods & Restricted Items (Article 09) | ${brandName}`;
+    const description = `List of strictly prohibited goods, third-party accounts, personal data (PII), financial accounts, malware, counterfeits, and unlicensed services on ${brandName}.`;
+    replaceTitleAndMeta(title, description, '/en/dieu-khoan', '/og-image.jpg');
+  } else if (pathname === '/san-pham-cam-ban' || pathname === '/san-pham-cam-ban/' || pathname === '/prohibited-items' || pathname === '/prohibited-items/') {
+    const title = `Sản Phẩm Cấm Bán & Hành Vi Nghiêm Cấm (Điều 09) | ${brandName}`;
+    const description = `Danh mục hàng hóa, tài khoản, dữ liệu cá nhân, tài khoản ngân hàng, phần mềm độc hại, hàng giả và dịch vụ không phép bị cấm giao dịch trên ${brandName}.`;
+    replaceTitleAndMeta(title, description, '/dieu-khoan', '/og-image.jpg');
+  } else if (pathname === '/en/quy-dinh-nguoi-ban' || pathname === '/en/quy-dinh-nguoi-ban/' || pathname === '/en/rules' || pathname === '/en/rules/') {
+    const title = `Seller & Platform Rules (8 Sections) | ${brandName}`;
+    const description = `Official Seller Rules on ${brandName}: real inventory standards, AES-256-GCM AUTO_VAULT, GHTK/GHN/Viettel Post fulfillment, 48h/168h escrow, Direct SePay/MoMo 0%, Trust Score 75 & 4-level sanctions.`;
+    const rulesEnSchema = [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": title,
+        "description": description,
+        "url": `${origin}/en/quy-dinh-nguoi-ban`,
+        "inLanguage": "en-US"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` },
+          { "@type": "ListItem", "position": 2, "name": "Seller Rules", "item": `${origin}/en/quy-dinh-nguoi-ban` }
+        ]
+      }
+    ];
+    replaceTitleAndMeta(title, description, '/en/quy-dinh-nguoi-ban', '/og-image.jpg', rulesEnSchema);
+  } else if (pathname === '/quy-dinh-nguoi-ban' || pathname === '/quy-dinh-nguoi-ban/' || pathname === '/rules' || pathname === '/rules/') {
+    const title = `Quy Định Người Bán & Nền Tảng (8 Mục) | ${brandName}`;
+    const description = `Quy định chính thức cho Gian hàng trên ${brandName}: tồn kho thật, kho mã AUTO_VAULT AES-256-GCM, giao vận GHTK/GHN/Viettel Post, bảo chứng 48h/168h, Direct SePay/MoMo 0%, Điểm Uy Tín 75 và chế tài 4 cấp độ.`;
+    const rulesViSchema = [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": title,
+        "description": description,
+        "url": `${origin}/quy-dinh-nguoi-ban`,
+        "inLanguage": "vi-VN"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
+          { "@type": "ListItem", "position": 2, "name": "Quy Định Người Bán", "item": `${origin}/quy-dinh-nguoi-ban` }
+        ]
+      }
+    ];
+    replaceTitleAndMeta(title, description, '/quy-dinh-nguoi-ban', '/og-image.jpg', rulesViSchema);
+  } else if (pathname === '/en/ho-tro' || pathname === '/en/ho-tro/' || pathname === '/en/support' || pathname === '/en/support/' || pathname === '/en/trung-tam-ho-tro' || pathname === '/en/trung-tam-ho-tro/') {
+    const title = `Support Center & FAQ | ${brandName}`;
+    const description = `24/7 Support Center and searchable FAQ for buyers and sellers on ${brandName}: 0s Code Vault, 48h/168h escrow, GHTK/GHN/Viettel Post shipping, ${coreUnit} Wallet, SePay/MoMo, and live support chat.`;
+    const supportEnSchema = [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": title,
+        "description": description,
+        "url": `${origin}/en/ho-tro`,
+        "inLanguage": "en-US"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` },
+          { "@type": "ListItem", "position": 2, "name": "Support Center", "item": `${origin}/en/ho-tro` }
+        ]
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Where do I receive purchased digital codes or accounts?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Automated digital items (AUTO_VAULT) decrypt and appear instantly inside My Code Vault / Orders right after payment."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "When do the 48-hour digital and 168-hour physical escrow holds start?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The 48-hour hold starts on digital Vault delivery and the 168-hour hold starts once the courier marks the physical parcel delivered."
+            }
+          }
+        ]
+      }
+    ];
+    replaceTitleAndMeta(title, description, '/en/ho-tro', '/og-image.jpg', supportEnSchema);
+  } else if (pathname === '/ho-tro' || pathname === '/ho-tro/' || pathname === '/support' || pathname === '/support/' || pathname === '/trung-tam-ho-tro' || pathname === '/trung-tam-ho-tro/') {
+    const title = `Trung Tâm Hỗ Trợ & Câu Hỏi Thường Gặp | ${brandName}`;
+    const description = `Trung Tâm Hỗ Trợ 24/7 và kho câu hỏi thường gặp của ${brandName}: Tủ Mã 0s, bảo chứng 48h/168h, vận đơn GHTK/GHN/Viettel Post, Ví ${coreUnit}, Direct SePay/MoMo và Chat CSKH trực tiếp.`;
+    const supportViSchema = [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": title,
+        "description": description,
+        "url": `${origin}/ho-tro`,
+        "inLanguage": "vi-VN"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
+          { "@type": "ListItem", "position": 2, "name": "Trung Tâm Hỗ Trợ", "item": `${origin}/ho-tro` }
+        ]
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Tôi nhận mã thẻ hoặc tài khoản số đã mua ở đâu?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Sản phẩm số giao tự động (AUTO_VAULT) được giải mã và giao tức thì 0 giây vào mục Tủ Mã / Đơn hàng ngay sau khi thanh toán."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Thời hạn bảo chứng 48 giờ và 168 giờ được tính từ lúc nào?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Mốc 48 giờ tính từ lúc giao mã vào Tủ Mã đối với hàng số, và mốc 168 giờ (7 ngày) tính từ khi đơn vị vận chuyển giao thành công đối với hàng vật lý."
+            }
+          }
+        ]
+      }
+    ];
+    replaceTitleAndMeta(title, description, '/ho-tro', '/og-image.jpg', supportViSchema);
   } else if (pathname === '/en/bao-mat' || pathname === '/en/bao-mat/' || pathname === '/en/privacy' || pathname === '/en/privacy/') {
-    const title = `Privacy Policy & Data Security | ${brandName}`;
-    const description = `Privacy Policy and cryptographic data security practices of ${brandName} on Cloudflare Edge Network.`;
-    replaceTitleAndMeta(title, description, '/en/bao-mat', '/og-image.jpg');
+    const title = `Privacy Policy & Data Security (9 Sections) | ${brandName}`;
+    const description = `Privacy Policy of ${brandName} under Decree 13/2023/ND-CP & PDPL 2025: server-side peppered passwords, AES-256-GCM AUTO_VAULT, SHA-256+Pepper Scam Risk, and hash-only API keys on Cloudflare Edge.`;
+    const privacyEnSchema = [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": title,
+        "description": description,
+        "url": `${origin}/en/bao-mat`,
+        "inLanguage": "en-US"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` },
+          { "@type": "ListItem", "position": 2, "name": "Privacy Policy", "item": `${origin}/en/bao-mat` }
+        ]
+      }
+    ];
+    replaceTitleAndMeta(title, description, '/en/bao-mat', '/og-image.jpg', privacyEnSchema);
   } else if (pathname === '/bao-mat' || pathname === '/bao-mat/' || pathname === '/privacy' || pathname === '/privacy/') {
-    const title = `Chính Sách Bảo Mật & An Toàn Thông Tin | ${brandName}`;
-    const description = `Chính sách bảo mật dữ liệu cá nhân và tiêu chuẩn mã hóa an toàn thông tin của ${brandName} trên hạ tầng Cloudflare Edge.`;
-    replaceTitleAndMeta(title, description, '/bao-mat', '/og-image.jpg');
+    const title = `Chính Sách Bảo Mật & An Toàn Thông Tin (9 Mục) | ${brandName}`;
+    const description = `Chính sách bảo mật dữ liệu cá nhân theo NĐ 13/2023 & Luật BVDLCN 2025 của ${brandName}: băm mật khẩu kèm Pepper máy chủ, kho mã AES-256-GCM, Scam Risk SHA-256 và khóa API chỉ lưu mã băm trên Cloudflare Edge.`;
+    const privacyViSchema = [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": title,
+        "description": description,
+        "url": `${origin}/bao-mat`,
+        "inLanguage": "vi-VN"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
+          { "@type": "ListItem", "position": 2, "name": "Chính Sách Bảo Mật", "item": `${origin}/bao-mat` }
+        ]
+      }
+    ];
+    replaceTitleAndMeta(title, description, '/bao-mat', '/og-image.jpg', privacyViSchema);
   } else if (pathname === '/en/seller' || pathname.startsWith('/en/seller/')) {
     const title = `Seller Portal & Store Management | ${brand.sellerPortalName}`;
     const description = `Manage your storefront, digital & physical products, instant code vault, and payouts directly on ${brandName}.`;

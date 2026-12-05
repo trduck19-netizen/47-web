@@ -112,7 +112,21 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
   if (path === '/tai-khoan' || path.startsWith('/tai-khoan/') || path === '/account' || path.startsWith('/account/')) return 'account';
   if (path === '/a-z' || path.startsWith('/a-z/') || path === '/muc-luc-a-z' || path.startsWith('/muc-luc-a-z/')) return 'a-z';
   if (path === '/sap-ra-mat' || path.startsWith('/sap-ra-mat/') || path === '/upcoming' || path.startsWith('/upcoming/')) return 'upcoming';
-  if (path === '/dieu-khoan' || path.startsWith('/dieu-khoan/') || path === '/terms' || path.startsWith('/terms/')) return 'terms';
+  if (
+    path === '/dieu-khoan' || path.startsWith('/dieu-khoan/') ||
+    path === '/terms' || path.startsWith('/terms/') ||
+    path === '/san-pham-cam-ban' || path.startsWith('/san-pham-cam-ban/') ||
+    path === '/prohibited-items' || path.startsWith('/prohibited-items/')
+  ) return 'terms';
+  if (
+    path === '/quy-dinh-nguoi-ban' || path.startsWith('/quy-dinh-nguoi-ban/') ||
+    path === '/rules' || path.startsWith('/rules/')
+  ) return 'seller-rules';
+  if (
+    path === '/ho-tro' || path.startsWith('/ho-tro/') ||
+    path === '/support' || path.startsWith('/support/') ||
+    path === '/trung-tam-ho-tro' || path.startsWith('/trung-tam-ho-tro/')
+  ) return 'support';
   if (path === '/bao-mat' || path.startsWith('/bao-mat/') || path === '/privacy' || path.startsWith('/privacy/')) return 'privacy';
 
   return 'home';
@@ -796,6 +810,10 @@ export const App: React.FC = () => {
         return withLangPrefix('/sap-ra-mat', isEnMode);
       case 'terms':
         return withLangPrefix('/dieu-khoan', isEnMode);
+      case 'seller-rules':
+        return withLangPrefix('/quy-dinh-nguoi-ban', isEnMode);
+      case 'support':
+        return withLangPrefix('/ho-tro', isEnMode);
       case 'privacy':
         return withLangPrefix('/bao-mat', isEnMode);
       case 'news':
@@ -810,7 +828,7 @@ export const App: React.FC = () => {
 
   const handleSelectMallView = useCallback((
     sub: MallSubView,
-    extra?: { storeSlug?: string; storeCategory?: string; newsSlug?: string | null; utilityId?: string | null; giveawayId?: string | null; missionId?: string | null }
+    extra?: { storeSlug?: string; storeCategory?: string; newsSlug?: string | null; utilityId?: string | null; giveawayId?: string | null; missionId?: string | null; hash?: string }
   ) => {
     // Kênh Người Bán mở sang tab trình duyệt riêng (Shopee Seller Centre UX)
     if (sub === 'seller') {
@@ -835,10 +853,19 @@ export const App: React.FC = () => {
     setMallSubView(sub);
 
     const targetPath = getPathForMallSubView(sub, extra?.storeSlug);
-    if (window.location.pathname !== targetPath || window.location.hash) {
-      window.history.pushState(null, '', targetPath);
+    const normalizedHash = extra?.hash
+      ? extra.hash.startsWith('#')
+        ? extra.hash
+        : `#${extra.hash}`
+      : '';
+    const targetFullUrl = `${targetPath}${normalizedHash}`;
+    if (window.location.pathname !== targetPath || window.location.hash !== normalizedHash) {
+      window.history.pushState(null, '', targetFullUrl);
+      if (normalizedHash) {
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      }
     }
-  }, [getPathForMallSubView]);
+  }, [getPathForMallSubView, language]);
 
   const handleFilterStoreByGame = useCallback((slug: string) => {
     setStoreCategoryFilter(slug || 'all');
@@ -975,11 +1002,39 @@ export const App: React.FC = () => {
     } else if (mallSubView === 'terms') {
       document.title = t('termsPage.browserTitle');
       const expectedTermsPath = getPathForMallSubView('terms');
-      if (window.location.pathname !== expectedTermsPath) {
-        const preservedHash = window.location.hash || '';
+      const isProhibitedAlias =
+        cleanCurPathLower === '/san-pham-cam-ban' ||
+        cleanCurPathLower.startsWith('/san-pham-cam-ban/') ||
+        cleanCurPathLower === '/prohibited-items' ||
+        cleanCurPathLower.startsWith('/prohibited-items/');
+      const preservedHash = window.location.hash || (isProhibitedAlias ? '#san-pham-cam-ban' : '');
+      if (window.location.pathname !== expectedTermsPath || (isProhibitedAlias && !window.location.hash)) {
         window.history.replaceState(null, '', `${expectedTermsPath}${preservedHash}`);
+        if (isProhibitedAlias) {
+          window.dispatchEvent(new HashChangeEvent('hashchange'));
+        }
       }
-    } else if (mallSubView === 'account' || mallSubView === 'a-z' || mallSubView === 'upcoming' || mallSubView === 'privacy') {
+    } else if (mallSubView === 'seller-rules') {
+      document.title = t('sellerRulesPage.browserTitle');
+      const expectedRulesPath = getPathForMallSubView('seller-rules');
+      if (window.location.pathname !== expectedRulesPath) {
+        const preservedHash = window.location.hash || '';
+        window.history.replaceState(null, '', `${expectedRulesPath}${preservedHash}`);
+      }
+    } else if (mallSubView === 'privacy') {
+      document.title = t('privacyPage.browserTitle');
+      const expectedPrivacyPath = getPathForMallSubView('privacy');
+      if (window.location.pathname !== expectedPrivacyPath) {
+        const preservedHash = window.location.hash || '';
+        window.history.replaceState(null, '', `${expectedPrivacyPath}${preservedHash}`);
+      }
+    } else if (mallSubView === 'support') {
+      document.title = t('supportCenterPage.browserTitle');
+      const expectedSupportPath = getPathForMallSubView('support');
+      if (window.location.pathname !== expectedSupportPath || window.location.hash) {
+        window.history.replaceState(null, '', expectedSupportPath);
+      }
+    } else if (mallSubView === 'account' || mallSubView === 'a-z' || mallSubView === 'upcoming') {
       document.title = t('mall.pageTitles.home');
       const expectedSubPath = getPathForMallSubView(mallSubView);
       if (window.location.pathname !== expectedSubPath) {

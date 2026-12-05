@@ -13,6 +13,12 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
 
+const DOC_ACTION_MAP: Record<string, { action: string; prefix: string }> = {
+  terms: { action: 'TERMS_ACCEPTED', prefix: 'terms_acc' },
+  seller_rules: { action: 'SELLER_RULES_ACCEPTED', prefix: 'rules_acc' },
+  privacy: { action: 'PRIVACY_POLICY_ACCEPTED', prefix: 'priv_acc' },
+};
+
 function generateCryptoId(prefix: string): string {
   const bytes = new Uint8Array(10);
   crypto.getRandomValues(bytes);
@@ -24,8 +30,9 @@ export const onRequestOptions: PagesFunction = async () =>
   new Response(null, { status: 204, headers: CORS_HEADERS });
 
 /**
- * Authenticated member Terms acceptance audit recorder.
- * Writes a `TERMS_ACCEPTED` audit entry into existing `security_logs` table (no new D1 migration needed).
+ * Authenticated member Legal Document acceptance audit recorder.
+ * Supports `doc_type: 'terms' | 'seller_rules' | 'privacy'` (defaults to `'terms'`).
+ * Writes an audit entry into existing `security_logs` table (no new D1 migration needed).
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -55,9 +62,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const payload = (bodyRead.data && typeof bodyRead.data === 'object' ? bodyRead.data : {}) as Record<string, unknown>;
-    const version = String(payload.version || 'v2.0').replace(/[<>]/g, '').trim().slice(0, 32) || 'v2.0';
-    const effectiveDate = String(payload.effectiveDate || '').replace(/[<>]/g, '').trim().slice(0, 32);
+    const payload = (
+      bodyRead.data && typeof bodyRead.data === 'object' ? bodyRead.data : {}
+    ) as Record<string, unknown>;
+    const rawDocType = String(payload.doc_type || 'terms').trim().toLowerCase();
+    const docType = Object.prototype.hasOwnProperty.call(DOC_ACTION_MAP, rawDocType)
+      ? rawDocType
+      : 'terms';
+    const docSpec = DOC_ACTION_MAP[docType];
+
+    const version =
+      String(payload.version || 'v2.0')
+        .replace(/[<>]/g, '')
+        .trim()
+        .slice(0, 32) || 'v2.0';
+    const effectiveDate = String(payload.effectiveDate || '')
+      .replace(/[<>]/g, '')
+      .trim()
+      .slice(0, 32);
     const lang = payload.lang === 'en' ? 'en' : 'vi';
     const acceptedAt = new Date().toISOString();
 
@@ -68,7 +90,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const logId = generateCryptoId('terms_acc');
+    const logId = generateCryptoId(docSpec.prefix);
     const clientIp =
       request.headers.get('cf-connecting-ip') ||
       request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
@@ -76,15 +98,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await env.DB.prepare(
       `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
-       VALUES (?, ?, ?, 'TERMS_ACCEPTED', ?, ?, 'INFO', ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, 'INFO', ?, ?)`
     )
       .bind(
         logId,
         String(auth.member.display_name || auth.member.username || auth.member.id).slice(0, 120),
         String(auth.member.email || '').slice(0, 160),
+        docSpec.action,
         String(auth.member.id).slice(0, 120),
         clientIp.slice(0, 64),
-        JSON.stringify({ version, effectiveDate, lang, acceptedAt }),
+        JSON.stringify({ docType, version, effectiveDate, lang, acceptedAt }),
         acceptedAt
       )
       .run();
@@ -94,6 +117,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         success: true,
         recorded: true,
         id: logId,
+        doc_type: docType,
+        action: docSpec.action,
         version,
         lang,
         accepted_at: acceptedAt,

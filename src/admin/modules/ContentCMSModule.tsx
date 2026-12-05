@@ -184,10 +184,28 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   const [termsCustomNoticeEn, setTermsCustomNoticeEn] = useState('');
   const [termsCustomAddendumVi, setTermsCustomAddendumVi] = useState('');
   const [termsCustomAddendumEn, setTermsCustomAddendumEn] = useState('');
-  const [privacyTitle, setPrivacyTitle] = useState('Chính Sách Bảo Mật Quyền Riêng Tư');
+  const [privacyTitle, setPrivacyTitle] = useState('Chính Sách Bảo Mật & An Toàn Thông Tin');
   const [privacyContent, setPrivacyContent] = useState(
-    '1. Chúng tôi tôn trọng và cam kết bảo vệ thông tin tài khoản và dữ liệu cá nhân của người dùng.\n2. Thông tin số dư và mã giao dịch ví được bảo vệ và lưu trữ mã hóa trên hạ tầng bảo mật Cloudflare Edge Network.\n3. Chúng tôi tuyệt đối không bán hoặc cung cấp thông tin của bạn cho bên thứ ba vì bất kỳ mục đích thương mại nào.'
+    'Bộ khung 9 mục Chính Sách Bảo Mật song ngữ VI/EN đang được kích hoạt tự động trên /bao-mat và /en/bao-mat.'
   );
+  const [privacyVersion, setPrivacyVersion] = useState('v2.0');
+  const [privacyEffectiveDate, setPrivacyEffectiveDate] = useState('2026-12-05');
+  const [privacyCustomNoticeVi, setPrivacyCustomNoticeVi] = useState('');
+  const [privacyCustomNoticeEn, setPrivacyCustomNoticeEn] = useState('');
+  const [privacyCustomAddendumVi, setPrivacyCustomAddendumVi] = useState('');
+  const [privacyCustomAddendumEn, setPrivacyCustomAddendumEn] = useState('');
+
+  const [sellerRulesTitle, setSellerRulesTitle] = useState('Quy Định Người Bán & Nền Tảng');
+  const [sellerRulesVersion, setSellerRulesVersion] = useState('v2.0');
+  const [sellerRulesEffectiveDate, setSellerRulesEffectiveDate] = useState('2026-12-05');
+  const [sellerRulesNoticeVi, setSellerRulesNoticeVi] = useState('');
+  const [sellerRulesNoticeEn, setSellerRulesNoticeEn] = useState('');
+  const [sellerRulesAddendumVi, setSellerRulesAddendumVi] = useState('');
+  const [sellerRulesAddendumEn, setSellerRulesAddendumEn] = useState('');
+
+  const [supportVideoUrl, setSupportVideoUrl] = useState('');
+  const [supportNoticeVi, setSupportNoticeVi] = useState('');
+  const [supportNoticeEn, setSupportNoticeEn] = useState('');
 
   // ==========================================
   // 10. PRODUCT CATEGORIES & INDUSTRY PRESETS STATE
@@ -411,6 +429,34 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
     if (privacy) {
       if (privacy.title !== undefined) setPrivacyTitle(privacy.title);
       if (privacy.content !== undefined) setPrivacyContent(privacy.content);
+      if (privacy.extraData) {
+        if (privacy.extraData.version !== undefined) setPrivacyVersion(String(privacy.extraData.version || 'v2.0'));
+        if (privacy.extraData.effectiveDate !== undefined) setPrivacyEffectiveDate(String(privacy.extraData.effectiveDate || '2026-12-05'));
+        if (privacy.extraData.customNoticeVi !== undefined) setPrivacyCustomNoticeVi(String(privacy.extraData.customNoticeVi || ''));
+        if (privacy.extraData.customNoticeEn !== undefined) setPrivacyCustomNoticeEn(String(privacy.extraData.customNoticeEn || ''));
+        if (privacy.extraData.customAddendumVi !== undefined) setPrivacyCustomAddendumVi(String(privacy.extraData.customAddendumVi || ''));
+        if (privacy.extraData.customAddendumEn !== undefined) setPrivacyCustomAddendumEn(String(privacy.extraData.customAddendumEn || ''));
+      }
+    }
+
+    const sellerRules = items.find((i) => i.key === 'seller_rules');
+    if (sellerRules) {
+      if (sellerRules.title !== undefined) setSellerRulesTitle(sellerRules.title);
+      if (sellerRules.extraData) {
+        if (sellerRules.extraData.version !== undefined) setSellerRulesVersion(String(sellerRules.extraData.version || 'v2.0'));
+        if (sellerRules.extraData.effectiveDate !== undefined) setSellerRulesEffectiveDate(String(sellerRules.extraData.effectiveDate || '2026-12-05'));
+        if (sellerRules.extraData.customNoticeVi !== undefined) setSellerRulesNoticeVi(String(sellerRules.extraData.customNoticeVi || ''));
+        if (sellerRules.extraData.customNoticeEn !== undefined) setSellerRulesNoticeEn(String(sellerRules.extraData.customNoticeEn || ''));
+        if (sellerRules.extraData.customAddendumVi !== undefined) setSellerRulesAddendumVi(String(sellerRules.extraData.customAddendumVi || ''));
+        if (sellerRules.extraData.customAddendumEn !== undefined) setSellerRulesAddendumEn(String(sellerRules.extraData.customAddendumEn || ''));
+      }
+    }
+
+    const supportCenter = items.find((i) => i.key === 'support_center');
+    if (supportCenter?.extraData) {
+      if (supportCenter.extraData.videoGuideUrl !== undefined) setSupportVideoUrl(String(supportCenter.extraData.videoGuideUrl || ''));
+      if (supportCenter.extraData.customNoticeVi !== undefined) setSupportNoticeVi(String(supportCenter.extraData.customNoticeVi || ''));
+      if (supportCenter.extraData.customNoticeEn !== undefined) setSupportNoticeEn(String(supportCenter.extraData.customNoticeEn || ''));
     }
 
     // 10. Product Categories & Industry Presets
@@ -727,10 +773,45 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
           });
           adminDataService.saveContentItem({
             key: 'privacy_policy',
-            title: privacyTitle.trim(),
+            title: privacyTitle.trim() || 'Chính Sách Bảo Mật & An Toàn Thông Tin',
             content: privacyContent.trim(),
             isActive: true,
             type: 'PRIVACY',
+            extraData: {
+              version: privacyVersion.trim() || 'v2.0',
+              effectiveDate: privacyEffectiveDate.trim() || '2026-12-05',
+              customNoticeVi: privacyCustomNoticeVi.trim(),
+              customNoticeEn: privacyCustomNoticeEn.trim(),
+              customAddendumVi: privacyCustomAddendumVi.trim(),
+              customAddendumEn: privacyCustomAddendumEn.trim(),
+            },
+          });
+          adminDataService.saveContentItem({
+            key: 'seller_rules',
+            title: sellerRulesTitle.trim() || 'Quy Định Người Bán & Nền Tảng',
+            content: '8-section bilingual seller rules active on /quy-dinh-nguoi-ban',
+            isActive: true,
+            type: 'RULES',
+            extraData: {
+              version: sellerRulesVersion.trim() || 'v2.0',
+              effectiveDate: sellerRulesEffectiveDate.trim() || '2026-12-05',
+              customNoticeVi: sellerRulesNoticeVi.trim(),
+              customNoticeEn: sellerRulesNoticeEn.trim(),
+              customAddendumVi: sellerRulesAddendumVi.trim(),
+              customAddendumEn: sellerRulesAddendumEn.trim(),
+            },
+          });
+          adminDataService.saveContentItem({
+            key: 'support_center',
+            title: 'Trung Tâm Hỗ Trợ',
+            content: 'Bilingual support center active on /ho-tro',
+            isActive: true,
+            type: 'SUPPORT',
+            extraData: {
+              videoGuideUrl: supportVideoUrl.trim(),
+              customNoticeVi: supportNoticeVi.trim(),
+              customNoticeEn: supportNoticeEn.trim(),
+            },
           });
           break;
 
@@ -914,10 +995,47 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
 
       adminDataService.saveContentItem({
         key: 'privacy_policy',
-        title: privacyTitle.trim(),
+        title: privacyTitle.trim() || 'Chính Sách Bảo Mật & An Toàn Thông Tin',
         content: privacyContent.trim(),
         isActive: true,
         type: 'PRIVACY',
+        extraData: {
+          version: privacyVersion.trim() || 'v2.0',
+          effectiveDate: privacyEffectiveDate.trim() || '2026-12-05',
+          customNoticeVi: privacyCustomNoticeVi.trim(),
+          customNoticeEn: privacyCustomNoticeEn.trim(),
+          customAddendumVi: privacyCustomAddendumVi.trim(),
+          customAddendumEn: privacyCustomAddendumEn.trim(),
+        },
+      });
+
+      adminDataService.saveContentItem({
+        key: 'seller_rules',
+        title: sellerRulesTitle.trim() || 'Quy Định Người Bán & Nền Tảng',
+        content: '8-section bilingual seller rules active on /quy-dinh-nguoi-ban',
+        isActive: true,
+        type: 'RULES',
+        extraData: {
+          version: sellerRulesVersion.trim() || 'v2.0',
+          effectiveDate: sellerRulesEffectiveDate.trim() || '2026-12-05',
+          customNoticeVi: sellerRulesNoticeVi.trim(),
+          customNoticeEn: sellerRulesNoticeEn.trim(),
+          customAddendumVi: sellerRulesAddendumVi.trim(),
+          customAddendumEn: sellerRulesAddendumEn.trim(),
+        },
+      });
+
+      adminDataService.saveContentItem({
+        key: 'support_center',
+        title: 'Trung Tâm Hỗ Trợ',
+        content: 'Bilingual support center active on /ho-tro',
+        isActive: true,
+        type: 'SUPPORT',
+        extraData: {
+          videoGuideUrl: supportVideoUrl.trim(),
+          customNoticeVi: supportNoticeVi.trim(),
+          customNoticeEn: supportNoticeEn.trim(),
+        },
       });
 
       // 10. Product Categories Config
@@ -2167,29 +2285,222 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
 
               {/* Privacy */}
               <div className="space-y-3 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Lock className="w-4 h-4 text-emerald-500" />
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      Chính Sách Bảo Mật — 9 Mục (/bao-mat & /en/bao-mat)
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    NĐ 13/2023 • BVDLCN 2025
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Tiêu đề (VI)</label>
+                    <input
+                      type="text"
+                      value={privacyTitle}
+                      onChange={(e) => setPrivacyTitle(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Phiên bản</label>
+                    <input
+                      type="text"
+                      value={privacyVersion}
+                      onChange={(e) => setPrivacyVersion(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Ngày hiệu lực</label>
+                    <input
+                      type="text"
+                      value={privacyEffectiveDate}
+                      onChange={(e) => setPrivacyEffectiveDate(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Thông báo ghim (VI)</label>
+                    <textarea
+                      rows={2}
+                      value={privacyCustomNoticeVi}
+                      onChange={(e) => setPrivacyCustomNoticeVi(e.target.value)}
+                      placeholder="Để trống nếu không cần thông báo nổi bật..."
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Pinned Notice (EN)</label>
+                    <textarea
+                      rows={2}
+                      value={privacyCustomNoticeEn}
+                      onChange={(e) => setPrivacyCustomNoticeEn(e.target.value)}
+                      placeholder="Leave blank if no pinned notice..."
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Phụ lục bổ sung (VI)</label>
+                    <textarea
+                      rows={2}
+                      value={privacyCustomAddendumVi}
+                      onChange={(e) => setPrivacyCustomAddendumVi(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Supplementary Addendum (EN)</label>
+                    <textarea
+                      rows={2}
+                      value={privacyCustomAddendumEn}
+                      onChange={(e) => setPrivacyCustomAddendumEn(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Ghi chú tóm tắt nội bộ CMS</label>
+                  <textarea
+                    rows={2}
+                    value={privacyContent}
+                    onChange={(e) => setPrivacyContent(e.target.value)}
+                    className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white font-sans leading-relaxed"
+                  />
+                </div>
+              </div>
+
+              {/* Seller Rules */}
+              <div className="space-y-3 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-amber-500" />
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      Quy Định Người Bán — 8 Mục (/quy-dinh-nguoi-ban & /en/quy-dinh-nguoi-ban)
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                    Bản Song Ngữ
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Tiêu đề (VI)</label>
+                    <input
+                      type="text"
+                      value={sellerRulesTitle}
+                      onChange={(e) => setSellerRulesTitle(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Phiên bản</label>
+                    <input
+                      type="text"
+                      value={sellerRulesVersion}
+                      onChange={(e) => setSellerRulesVersion(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Ngày hiệu lực</label>
+                    <input
+                      type="text"
+                      value={sellerRulesEffectiveDate}
+                      onChange={(e) => setSellerRulesEffectiveDate(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Thông báo ghim (VI)</label>
+                    <textarea
+                      rows={2}
+                      value={sellerRulesNoticeVi}
+                      onChange={(e) => setSellerRulesNoticeVi(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Pinned Notice (EN)</label>
+                    <textarea
+                      rows={2}
+                      value={sellerRulesNoticeEn}
+                      onChange={(e) => setSellerRulesNoticeEn(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Phụ lục bổ sung (VI)</label>
+                    <textarea
+                      rows={2}
+                      value={sellerRulesAddendumVi}
+                      onChange={(e) => setSellerRulesAddendumVi(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Supplementary Addendum (EN)</label>
+                    <textarea
+                      rows={2}
+                      value={sellerRulesAddendumEn}
+                      onChange={(e) => setSellerRulesAddendumEn(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Support Center CMS */}
+              <div className="space-y-3 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
                 <div className="flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-emerald-500" />
+                  <Sparkles className="w-4 h-4 text-blue-500" />
                   <span className="text-xs font-bold text-slate-900 dark:text-white">
-                    Chính Sách Bảo Mật Quyền Riêng Tư (Privacy Policy)
+                    Trung Tâm Hỗ Trợ (/ho-tro & /en/ho-tro) — Video Hướng Dẫn & Thông Báo
                   </span>
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Tiêu đề</label>
+                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                    Link Video YouTube Hướng Dẫn Người Bán (tùy chọn — để trống sẽ hiển thị thẻ Lộ trình 3 bước)
+                  </label>
                   <input
-                    type="text"
-                    value={privacyTitle}
-                    onChange={(e) => setPrivacyTitle(e.target.value)}
-                    className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    type="url"
+                    value={supportVideoUrl}
+                    onChange={(e) => setSupportVideoUrl(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
-                <div>
-                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Nội dung chi tiết</label>
-                  <textarea
-                    rows={6}
-                    value={privacyContent}
-                    onChange={(e) => setPrivacyContent(e.target.value)}
-                    className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white font-sans leading-relaxed"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Thông báo hỗ trợ ghim (VI)</label>
+                    <textarea
+                      rows={2}
+                      value={supportNoticeVi}
+                      onChange={(e) => setSupportNoticeVi(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Pinned Support Notice (EN)</label>
+                    <textarea
+                      rows={2}
+                      value={supportNoticeEn}
+                      onChange={(e) => setSupportNoticeEn(e.target.value)}
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
                 </div>
               </div>
             </div>

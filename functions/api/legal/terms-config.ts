@@ -14,22 +14,56 @@ function cleanStr(val: unknown, maxLen: number): string {
   return val.replace(/[<>]/g, '').trim().slice(0, maxLen);
 }
 
+function cleanHttpsUrl(val: unknown, maxLen: number): string {
+  const s = cleanStr(val, maxLen);
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'https:') return u.toString();
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+const DOC_KEY_MAP: Record<string, string> = {
+  terms: 'terms_of_service',
+  privacy: 'privacy_policy',
+  seller_rules: 'seller_rules',
+  support: 'support_center',
+};
+
 export const onRequestOptions: PagesFunction = async () =>
   new Response(null, { status: 204, headers: CORS_HEADERS });
 
 /**
- * Public read-only Terms of Service CMS metadata endpoint (Edge-cached, zero migrations on read).
- * Selective projection: returns ONLY public legal metadata & optional CMS notices/addenda.
+ * Public read-only Legal & Support CMS metadata endpoint (Edge-cached, zero migrations on read).
+ * Supports `?doc=terms|privacy|seller_rules|support` (defaults to `terms` for full backward compatibility).
+ * Selective projection: returns ONLY public legal/support metadata & optional CMS notices/addenda.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
-  const { env } = context;
+  const { request, env } = context;
 
-  const fallback = {
+  let docParam = 'terms';
+  try {
+    const parsedUrl = new URL(request.url);
+    const rawDoc = String(parsedUrl.searchParams.get('doc') || 'terms')
+      .trim()
+      .toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(DOC_KEY_MAP, rawDoc)) {
+      docParam = rawDoc;
+    }
+  } catch {}
+
+  const targetCmsKey = DOC_KEY_MAP[docParam] || 'terms_of_service';
+
+  const fallback: Record<string, string> = {
     version: 'v2.0',
     effectiveDate: '2026-12-05',
     lastUpdatedLabelVi: 'Tháng 12, 2026',
     lastUpdatedLabelEn: 'December 2026',
     title: '',
+    content: '',
     legalEntityNameVi: '',
     legalEntityNameEn: '',
     legalEntityAddress: '',
@@ -38,6 +72,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     customNoticeEn: '',
     customAddendumVi: '',
     customAddendumEn: '',
+    videoGuideUrl: '',
   };
 
   if (env?.DB) {
@@ -49,22 +84,50 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       if (row?.value) {
         const items = JSON.parse(row.value);
         if (Array.isArray(items)) {
-          const terms = items.find((i: any) => i && i.key === 'terms_of_service');
-          if (terms) {
-            const extra = terms.extraData && typeof terms.extraData === 'object' ? terms.extraData : {};
-            fallback.title = cleanStr(terms.title, 160);
+          const termsBase = items.find((i: any) => i && i.key === 'terms_of_service');
+          const termsBaseExtra =
+            termsBase?.extraData && typeof termsBase.extraData === 'object'
+              ? termsBase.extraData
+              : {};
+
+          const target = items.find((i: any) => i && i.key === targetCmsKey);
+          if (target) {
+            const extra =
+              target.extraData && typeof target.extraData === 'object' ? target.extraData : {};
+            fallback.title = cleanStr(target.title, 160);
+            if (docParam === 'privacy') {
+              fallback.content = cleanStr(target.content, 4000);
+            }
             fallback.version = cleanStr(extra.version, 32) || fallback.version;
             fallback.effectiveDate = cleanStr(extra.effectiveDate, 32) || fallback.effectiveDate;
-            fallback.lastUpdatedLabelVi = cleanStr(extra.lastUpdatedLabelVi, 80) || fallback.lastUpdatedLabelVi;
-            fallback.lastUpdatedLabelEn = cleanStr(extra.lastUpdatedLabelEn, 80) || fallback.lastUpdatedLabelEn;
-            fallback.legalEntityNameVi = cleanStr(extra.legalEntityNameVi, 160);
-            fallback.legalEntityNameEn = cleanStr(extra.legalEntityNameEn, 160);
-            fallback.legalEntityAddress = cleanStr(extra.legalEntityAddress, 240);
-            fallback.legalEmail = cleanStr(extra.legalEmail, 160);
+            fallback.lastUpdatedLabelVi =
+              cleanStr(extra.lastUpdatedLabelVi, 80) || fallback.lastUpdatedLabelVi;
+            fallback.lastUpdatedLabelEn =
+              cleanStr(extra.lastUpdatedLabelEn, 80) || fallback.lastUpdatedLabelEn;
+            fallback.legalEntityNameVi =
+              cleanStr(extra.legalEntityNameVi, 160) ||
+              cleanStr(termsBaseExtra.legalEntityNameVi, 160);
+            fallback.legalEntityNameEn =
+              cleanStr(extra.legalEntityNameEn, 160) ||
+              cleanStr(termsBaseExtra.legalEntityNameEn, 160);
+            fallback.legalEntityAddress =
+              cleanStr(extra.legalEntityAddress, 240) ||
+              cleanStr(termsBaseExtra.legalEntityAddress, 240);
+            fallback.legalEmail =
+              cleanStr(extra.legalEmail, 160) || cleanStr(termsBaseExtra.legalEmail, 160);
             fallback.customNoticeVi = cleanStr(extra.customNoticeVi, 1500);
             fallback.customNoticeEn = cleanStr(extra.customNoticeEn, 1500);
             fallback.customAddendumVi = cleanStr(extra.customAddendumVi, 4000);
             fallback.customAddendumEn = cleanStr(extra.customAddendumEn, 4000);
+            if (docParam === 'support') {
+              fallback.videoGuideUrl = cleanHttpsUrl(extra.videoGuideUrl, 300);
+            }
+          } else if (docParam !== 'terms' && termsBase) {
+            // Inherit shared operator legal identity even if specific doc has no override yet
+            fallback.legalEntityNameVi = cleanStr(termsBaseExtra.legalEntityNameVi, 160);
+            fallback.legalEntityNameEn = cleanStr(termsBaseExtra.legalEntityNameEn, 160);
+            fallback.legalEntityAddress = cleanStr(termsBaseExtra.legalEntityAddress, 240);
+            fallback.legalEmail = cleanStr(termsBaseExtra.legalEmail, 160);
           }
         }
       }
@@ -76,6 +139,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   return new Response(
     JSON.stringify({
       success: true,
+      doc: docParam,
       data: fallback,
     }),
     {

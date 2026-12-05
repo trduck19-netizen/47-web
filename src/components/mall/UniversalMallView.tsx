@@ -26,6 +26,8 @@ import { homepageSectionsService } from '../../services/homepageSectionsService'
 import { getDefaultSubsectionsForParent } from '../../config/homepageSections';
 import { MallGuaranteeModal } from './MallGuaranteeModal';
 import { MallSupportModal } from './MallSupportModal';
+import { SafeShoppingStepsStrip } from './SafeShoppingStepsStrip';
+import { MallFooter } from './MallFooter';
 import { ShopeeCouponModal } from '../voucher/ShopeeCouponModal';
 
 // Subview components from codebase
@@ -48,6 +50,9 @@ import { HolidayEmblemSvg } from '../seller/StorefrontHolidayFx';
 const MessagesCenterView = lazyWithRetry(() => import('../chat/MessagesCenterView'));
 const PeerMarketView = lazyWithRetry(() => import('../peer-market/PeerMarketView'));
 const TermsOfServiceView = lazyWithRetry(() => import('../legal/TermsOfServiceView'));
+const SellerRulesView = lazyWithRetry(() => import('../legal/SellerRulesView'));
+const PrivacyPolicyView = lazyWithRetry(() => import('../legal/PrivacyPolicyView'));
+const SupportCenterView = lazyWithRetry(() => import('../legal/SupportCenterView'));
 
 export type MallSubView =
   | 'home'
@@ -68,6 +73,8 @@ export type MallSubView =
   | 'platform-solutions'
   | 'a-z'
   | 'terms'
+  | 'seller-rules'
+  | 'support'
   | 'privacy';
 
 interface UniversalMallViewProps {
@@ -83,7 +90,7 @@ interface UniversalMallViewProps {
   initialMissionId?: string | null;
   onSubViewChange?: (
     sub: MallSubView,
-    extra?: { storeSlug?: string; storeCategory?: string; newsSlug?: string | null; utilityId?: string | null; giveawayId?: string | null; missionId?: string | null }
+    extra?: { storeSlug?: string; storeCategory?: string; newsSlug?: string | null; utilityId?: string | null; giveawayId?: string | null; missionId?: string | null; hash?: string }
   ) => void;
   onStoreCategoryChange?: (category: string) => void;
   onClearInitialGiveawayId?: () => void;
@@ -261,7 +268,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
   const setSubView = (
     nextSub: MallSubView,
-    extra?: { storeSlug?: string; storeCategory?: string; newsSlug?: string | null; utilityId?: string | null; giveawayId?: string | null; missionId?: string | null }
+    extra?: { storeSlug?: string; storeCategory?: string; newsSlug?: string | null; utilityId?: string | null; giveawayId?: string | null; missionId?: string | null; hash?: string }
   ) => {
     setSubViewState(nextSub);
     if (onSubViewChange) {
@@ -1041,9 +1048,15 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       else onShowToast(language === 'en' ? 'Open Lucky Wheel' : 'Mở Vòng Quay Xu', 'info');
     } else if (url === '#/guarantee' || url === '/guarantee') {
       setIsGuaranteeOpen(true);
-    } else if (url === '#/terms' || url === '/terms') {
+    } else if (url === '#/terms' || url === '/terms' || url === '/dieu-khoan') {
       setSubView('terms');
-    } else if (url === '#/privacy' || url === '/privacy') {
+    } else if (url === '/san-pham-cam-ban' || url === '/prohibited-items' || url === '/dieu-khoan#san-pham-cam-ban' || url === '/terms#san-pham-cam-ban') {
+      setSubView('terms', { hash: 'san-pham-cam-ban' });
+    } else if (url === '#/rules' || url === '/rules' || url === '/quy-dinh-nguoi-ban') {
+      setSubView('seller-rules');
+    } else if (url === '#/support' || url === '/support' || url === '/ho-tro' || url === '/trung-tam-ho-tro') {
+      setSubView('support');
+    } else if (url === '#/privacy' || url === '/privacy' || url === '/bao-mat') {
       setSubView('privacy');
     } else if (url.startsWith('#')) {
       window.location.hash = url;
@@ -2974,8 +2987,13 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       </div>
       )}
 
-      {/* 2.2. BREADCRUMB QUAY LẠI TRANG CHỦ SÀN (KHI ĐANG XEM SUBVIEW KHÁC NGOÀI /messages) */}
-      {subView !== 'home' && !isMessagesAppShell && (
+      {/* 2.2. BREADCRUMB QUAY LẠI TRANG CHỦ SÀN (KHI ĐANG XEM SUBVIEW KHÁC NGOÀI /messages & CÁC TRANG PHÁP LÝ CÓ BREADCRUMB RIÊNG) */}
+      {subView !== 'home' &&
+        !isMessagesAppShell &&
+        subView !== 'terms' &&
+        subView !== 'seller-rules' &&
+        subView !== 'privacy' &&
+        subView !== 'support' && (
         <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2">
           <div className={`${subView === 'seller' ? 'max-w-[1600px]' : 'max-w-6xl'} mx-auto flex items-center justify-between`}>
             <div className="flex items-center gap-2 text-xs">
@@ -3600,8 +3618,16 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 setSubView('home');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
+              onNavigateSellerRules={() => {
+                setSubView('seller-rules');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               onNavigatePrivacy={() => {
                 setSubView('privacy');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigateSupport={() => {
+                setSubView('support');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               onOpenSupport={() => setIsSupportOpen(true)}
@@ -3611,19 +3637,116 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </Suspense>
         )}
 
-        {/* SUBVIEW 11: CHÍNH SÁCH BẢO MẬT */}
+        {/* SUBVIEW 10.5: QUY ĐỊNH NGƯỜI BÁN (LAZY-LOADED 8-SECTION BILINGUAL SELLER RULES) */}
+        {subView === 'seller-rules' && (
+          <Suspense
+            fallback={
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-pulse">
+                <div className="h-7 w-64 rounded-lg bg-slate-200 dark:bg-slate-800" />
+                <div className="h-20 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+                <div className="h-14 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+              </div>
+            }
+          >
+            <SellerRulesView
+              currentUser={currentUser}
+              onBackHome={() => {
+                setSubView('home');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigateTerms={() => {
+                setSubView('terms');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigatePrivacy={() => {
+                setSubView('privacy');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigateSupport={() => {
+                setSubView('support');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onOpenSupport={() => setIsSupportOpen(true)}
+              onOpenGuarantee={() => setIsGuaranteeOpen(true)}
+              onShowToast={onShowToast}
+            />
+          </Suspense>
+        )}
+
+        {/* SUBVIEW 11: CHÍNH SÁCH BẢO MẬT (LAZY-LOADED 9-SECTION BILINGUAL PRIVACY POLICY) */}
         {subView === 'privacy' && (
-          <div className="rounded-xl overflow-hidden shadow-sm p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-            <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <ShieldCheck className="w-6 h-6 text-emerald-500" />
-              <span>{isEn ? 'Privacy Policy & Information Security' : 'Chính Sách Bảo Mật & An Toàn Thông Tin'}</span>
-            </h3>
-            <div className="text-xs text-slate-600 dark:text-slate-300 space-y-3 leading-relaxed">
-              <p><strong>{isEn ? '1. Personal Data Protection:' : '1. Bảo vệ dữ liệu cá nhân:'}</strong> {isEn ? 'We commit to strict confidentiality of account, email, and phone info according to cybersecurity standards.' : 'Chúng tôi cam kết tuyệt đối bảo mật thông tin tài khoản, email và số điện thoại của người dùng theo tiêu chuẩn an toàn thông tin mạng.'}</p>
-              <p><strong>{isEn ? '2. Cryptographic Security:' : '2. Mã hóa giao dịch ví và kho mã:'}</strong> {isEn ? 'All giftcodes and ledger transactions are encrypted with AES-GCM Web Crypto on the Cloudflare Edge Network.' : `Toàn bộ mã giftcode trong kho và lịch sử biến động số dư ví ${shopBrand.coreUnitName} được mã hóa bằng thuật toán AES-GCM Web Crypto trên mạng lưới Cloudflare Edge Network.`}</p>
-              <p><strong>{isEn ? '3. Zero Third-Party Sharing:' : '3. Không chia sẻ cho bên thứ ba:'}</strong> {isEn ? 'We never sell, rent, or disclose personal data to third parties for commercial gain.' : 'Chúng tôi không bán, cho thuê hay tiết lộ bất kỳ thông tin cá nhân nào của bạn cho bên thứ ba vì bất kỳ mục đích thương mại nào.'}</p>
-            </div>
-          </div>
+          <Suspense
+            fallback={
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-pulse">
+                <div className="h-7 w-64 rounded-lg bg-slate-200 dark:bg-slate-800" />
+                <div className="h-20 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+                <div className="h-14 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+              </div>
+            }
+          >
+            <PrivacyPolicyView
+              currentUser={currentUser}
+              onBackHome={() => {
+                setSubView('home');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigateTerms={() => {
+                setSubView('terms');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigateSellerRules={() => {
+                setSubView('seller-rules');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigateSupport={() => {
+                setSubView('support');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onOpenSupport={() => setIsSupportOpen(true)}
+              onOpenGuarantee={() => setIsGuaranteeOpen(true)}
+              onShowToast={onShowToast}
+            />
+          </Suspense>
+        )}
+
+        {/* SUBVIEW 12: TRUNG TÂM HỖ TRỢ & CÂU HỎI THƯỜNG GẶP (LAZY-LOADED BILINGUAL SUPPORT CENTER) */}
+        {subView === 'support' && (
+          <Suspense
+            fallback={
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-pulse">
+                <div className="h-7 w-64 rounded-lg bg-slate-200 dark:bg-slate-800" />
+                <div className="h-24 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+                <div className="h-16 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+              </div>
+            }
+          >
+            <SupportCenterView
+              onBackHome={() => {
+                setSubView('home');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onOpenSellerPortal={() => setSubView('seller')}
+              onOpenReceivedCodes={
+                onOpenReceivedCodes ? () => onOpenReceivedCodes('marketplace') : undefined
+              }
+              onNavigateTerms={() => {
+                setSubView('terms');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigateProhibited={() => {
+                setSubView('terms', { hash: 'san-pham-cam-ban' });
+              }}
+              onNavigateSellerRules={() => {
+                setSubView('seller-rules');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigatePrivacy={() => {
+                setSubView('privacy');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onShowToast={onShowToast}
+            />
+          </Suspense>
         )}
 
         {/* ========================================================================= */}
@@ -3666,233 +3789,101 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
       </div>
 
-      {/* 3.6. SHOPEE-STYLE FULL-BLEED LIGHT-GRAY FOOTER (5 COLUMNS + PAYMENT & SHIPPING BADGES) */}
+      {/* 3.5. DẢI "MUA SẮM AN TOÀN TRONG 3 BƯỚC" NGAY PHÍA TRÊN CHÂN TRANG (TRANG CHỦ) */}
+      {!isMessagesAppShell && subView === 'home' && isSectionEnabled('footer') && (
+        <SafeShoppingStepsStrip
+          coreUnitName={shopBrand.coreUnitName || 'Core'}
+          isDark={isShopeeDark}
+        />
+      )}
+
+      {/* 3.6. CHÂN TRANG 2 TẦNG CHUẨN HÓA (4 CỘT VAI TRÒ + DẢI THANH TOÁN/VẬN CHUYỂN + TRÁCH NHIỆM PHÁP LÝ) */}
       {!isMessagesAppShell && isSectionEnabled('footer') && (() => {
         const footerSection = orderedSections.find((s) => s.id === 'footer');
-        const customFooterTitle = isEn ? footerSection?.title_en : footerSection?.title_vi;
+        const customFooterTitle = language === 'en' ? footerSection?.title_en : footerSection?.title_vi;
         const footerLinkUrl = footerSection?.link_url;
         const footerLinkTarget = footerSection?.link_target || '_self';
         const footerLinkType = footerSection?.link_type || 'internal';
+        const bannerAlt =
+          language === 'en'
+            ? (footerSection?.image_alt_en || customFooterTitle || shopBrand.name)
+            : (footerSection?.image_alt_vi || customFooterTitle || shopBrand.name);
 
         return (
-          <footer className={`w-full border-t-4 border-[#ee4d2d] mt-10 pb-14 sm:pb-10 text-xs ${isShopeeDark ? 'bg-slate-900 border-b border-slate-800 text-slate-300' : 'bg-[#fbfbfb] border-b border-slate-200 text-slate-600'}`}>
-            <div className="max-w-6xl mx-auto px-4 py-8 sm:py-10 space-y-6">
-              {/* Banner Chân Trang hoặc Logo Đối tác tùy chỉnh nếu admin cấu hình */}
-              {footerSection?.image_url && (
-                <div
-                  onClick={() => footerLinkUrl && handleNavigation(footerLinkUrl, footerLinkTarget, footerLinkType)}
-                  className={`rounded-xl overflow-hidden shadow-xs mb-4 ${footerLinkUrl ? 'cursor-pointer hover:opacity-95' : ''}`}
-                >
-                  <img
-                    src={footerSection.image_url}
-                    srcSet={getResponsiveSrcSet(footerSection.image_url, [480, 800, 1200])}
-                    sizes="(max-width: 768px) 100vw, 1200px"
-                    width={1200}
-                    height={160}
-                    loading="lazy"
-                    alt={isEn ? (footerSection.image_alt_en || customFooterTitle || 'Footer Partner Banner') : (footerSection.image_alt_vi || customFooterTitle || 'Banner Chân Trang')}
-                    className="w-full h-auto max-h-[140px] sm:max-h-[180px] object-cover"
-                  />
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
-                {/* Cột 1: Về Universal Mall */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-lg bg-[#ee4d2d] flex items-center justify-center text-white font-black text-xs shrink-0 overflow-hidden">
-                      {shopBrand.logoUrl && shopBrand.logoUrl !== '/logo.png' ? (
-                        <img src={shopBrand.logoUrl} alt={shopBrand.name} className="w-full h-full object-contain bg-white p-0.5" />
-                      ) : (
-                        '🛍️'
-                      )}
-                    </div>
-                    <h4 className="font-extrabold text-slate-900 dark:text-white uppercase tracking-wider text-xs">
-                      {shopBrand.name}
-                    </h4>
-                  </div>
-                  <p className="text-slate-600 dark:text-slate-400 text-[11px] leading-relaxed">
-                    {t('mall.footer.aboutDesc')}
-                  </p>
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                    <span>{t('mall.footer.edgeNetwork')}</span>
-                    <span>•</span>
-                    <span>{t('mall.footer.operating247')}</span>
-                    <span>•</span>
-                    <span>{t('mall.footer.escrow168h')}</span>
-                  </div>
-                </div>
-
-                {/* Cột 2: Chăm Sóc Khách Hàng & Pháp Lý */}
-                <div className="space-y-2.5">
-                  <h4 className="font-extrabold text-slate-900 dark:text-white uppercase tracking-wider text-xs">
-                    {t('mall.footer.customerCare')}
-                  </h4>
-                  <ul className="space-y-2 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                    <li>
-                      <button type="button" onClick={() => setIsGuaranteeOpen(true)} className="hover:text-[#ee4d2d] transition cursor-pointer text-left">
-                        {t('mall.footer.escrowPolicy')}
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSubView('terms');
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="hover:text-[#ee4d2d] transition cursor-pointer text-left"
-                      >
-                        {t('mall.footer.terms')}
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSubView('privacy');
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="hover:text-[#ee4d2d] transition cursor-pointer text-left"
-                      >
-                        {t('mall.footer.privacy')}
-                      </button>
-                    </li>
-                    <li>
-                      <button type="button" onClick={() => setIsSupportOpen(true)} className="hover:text-[#ee4d2d] transition cursor-pointer text-left">
-                        {t('mall.footer.supportCenter')}
-                      </button>
-                    </li>
-                    <li>
-                      <button type="button" onClick={() => onShowToast(t('mall.toasts.hotlineInfo', { number: shopBrand.hotline }), 'info')} className="hover:text-[#ee4d2d] transition cursor-pointer text-left">
-                        {t('mall.footer.hotline', { number: shopBrand.hotline })}
-                      </button>
-                    </li>
-                  </ul>
-                </div>
-
-                {/* Cột 3: Chuyên Mục Hàng Đầu */}
-                <div className="space-y-2.5">
-                  <h4 className="font-extrabold text-slate-900 dark:text-white uppercase tracking-wider text-xs">
-                    {t('mall.footer.topCategories')}
-                  </h4>
-                  <ul className="space-y-2 text-[11px] font-medium">
-                    {(categoriesConfig.categories.length > 1 ? categoriesConfig.categories.slice(1) : categoriesConfig.categories).map((cat) => (
-                      <li key={cat.id}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            syncSelectedCategory(cat.id);
-                            setSubView('home');
-                            const el = document.getElementById('shopee-products-grid');
-                            if (el) el.scrollIntoView({ behavior: 'smooth' });
-                          }}
-                          className="text-slate-600 dark:text-slate-300 hover:text-[#ee4d2d] transition text-left cursor-pointer flex items-center gap-1.5"
-                        >
-                          <span>{cat.icon || '📦'}</span>
-                          <span>{(t.mall?.categories as any)?.[cat.id] || contentTranslationService.translateField('category', cat.id, 'name', cat.label, language)}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Cột 4: Thanh Toán & Đơn Vị Vận Chuyển (Shopee Signature Badges) */}
-                <div className="space-y-3">
-                  <div>
-                    <h4 className="font-extrabold text-slate-900 dark:text-white uppercase tracking-wider text-xs mb-2">
-                      {t('mall.footer.paymentMethods')}
-                    </h4>
-                    <div className="flex flex-wrap gap-1.5">
-                      {[
-                        { label: 'VietQR', cls: 'text-blue-700 dark:text-blue-300' },
-                        { label: 'SePay', cls: 'text-emerald-700 dark:text-emerald-300' },
-                        { label: t('mall.footer.walletCore'), cls: 'text-[#ee4d2d]' },
-                        { label: t('mall.footer.cod'), cls: 'text-slate-700 dark:text-slate-200' },
-                      ].map((badge) => (
-                        <span
-                          key={badge.label}
-                          className={`px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs text-[10px] font-extrabold tracking-tight ${badge.cls}`}
-                        >
-                          {badge.label}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <h4 className="font-extrabold text-slate-900 dark:text-white uppercase tracking-wider text-xs mb-2">
-                      {t('mall.footer.shippingPartners')}
-                    </h4>
-                    <div className="flex flex-wrap gap-1.5">
-                      {[
-                        { label: 'GHTK', cls: 'text-emerald-700 dark:text-emerald-300' },
-                        { label: 'GHN', cls: 'text-orange-600 dark:text-orange-300' },
-                        { label: 'Viettel Post', cls: 'text-red-600 dark:text-red-400' },
-                      ].map((carrier) => (
-                        <span
-                          key={carrier.label}
-                          className={`px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs text-[10px] font-extrabold tracking-tight ${carrier.cls}`}
-                        >
-                          {carrier.label}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Cột 5: Kết Nối & Tải Ứng Dụng */}
-                <div className="space-y-2.5">
-                  <h4 className="font-extrabold text-slate-900 dark:text-white uppercase tracking-wider text-xs">
-                    {t('mall.footer.connectAndApp')}
-                  </h4>
-                  <div className="space-y-2 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setSubView('telegram')}
-                      className="w-full py-1.5 px-3 rounded-md bg-blue-500 hover:bg-blue-600 text-white font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs text-[11px]"
-                    >
-                      <Send className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t('mall.footer.telegramChannel')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onOpenDownloadApp}
-                      className="w-full py-1.5 px-3 rounded-md bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs text-[11px]"
-                    >
-                      <Smartphone className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t('mall.footer.downloadApk')}</span>
-                    </button>
-                  </div>
-
-                  {/* Ngôn ngữ Footer */}
-                  <div className="pt-1">
-                    <span className="text-[11px] text-slate-700 dark:text-slate-300 font-bold block mb-1">
-                      {t('mall.footer.displayLanguage')}
-                    </span>
-                    <LanguageSelector variant="footer" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Bottom Legal & Back-to-Top Bar */}
-              <div className="pt-5 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400 text-center sm:text-left">
-                  {t('mall.footer.copyright', { name: shopBrand.copyrightHolder || shopBrand.name })}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSubView('home');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="inline-flex items-center gap-1.5 bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold text-[11px] px-4 py-1.5 rounded-full shadow-xs transition cursor-pointer shrink-0"
-                >
-                  <Store className="w-3.5 h-3.5" />
-                  <span>{t('mall.footer.backToTop')}</span>
-                </button>
-              </div>
-            </div>
-          </footer>
+          <MallFooter
+            isDark={isShopeeDark}
+            shopBrand={shopBrand}
+            banner={
+              footerSection?.image_url
+                ? {
+                    imageUrl: footerSection.image_url,
+                    imageSrcSet: getResponsiveSrcSet(footerSection.image_url, [480, 800, 1200]),
+                    imageAlt: bannerAlt,
+                    linkUrl: footerLinkUrl,
+                    linkTarget: footerLinkTarget,
+                    linkType: footerLinkType,
+                  }
+                : undefined
+            }
+            showPeerMarketNav={showPeerMarketNav}
+            onBannerClick={() =>
+              footerLinkUrl && handleNavigation(footerLinkUrl, footerLinkTarget, footerLinkType)
+            }
+            onNavigateHome={() => {
+              setSubView('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onNavigateStore={() => {
+              setSubView('store');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenWallet={onOpenWallet}
+            onNavigateMissions={() => {
+              setSubView('missions');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onNavigateUtilities={() => {
+              setSubView('utilities');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onNavigatePeerMarket={() => {
+              setSubView('peer-market');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenSellerPortal={() => setSubView('seller')}
+            onNavigateSellerRules={() => {
+              setSubView('seller-rules');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onNavigateProhibited={() => {
+              setSubView('terms', { hash: 'san-pham-cam-ban' });
+            }}
+            onNavigatePlatformSolutions={() => {
+              setSubView('platform-solutions');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onNavigateSupport={() => {
+              setSubView('support');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onNavigateTerms={() => {
+              setSubView('terms');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onNavigatePrivacy={() => {
+              setSubView('privacy');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenGuarantee={() => setIsGuaranteeOpen(true)}
+            onShowHotline={() =>
+              onShowToast(t('mall.toasts.hotlineInfo', { number: shopBrand.hotline }), 'info')
+            }
+            onNavigateTelegram={() => {
+              setSubView('telegram');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenDownloadApp={onOpenDownloadApp}
+          />
         );
       })()}
 
@@ -3906,6 +3897,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         isOpen={isSupportOpen}
         onClose={() => setIsSupportOpen(false)}
         onOpenReceivedCodes={() => onOpenReceivedCodes ? onOpenReceivedCodes('marketplace') : null}
+        onOpenSupportPage={() => {
+          setSubView('support');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         onShowToast={onShowToast}
       />
 
