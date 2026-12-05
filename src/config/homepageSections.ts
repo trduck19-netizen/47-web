@@ -268,13 +268,23 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
     icon: 'Ticket',
   },
   {
+    id: 'featured_stores_strip',
+    nameVi: 'Gian hàng & Đối tác nổi bật (Tài trợ)',
+    nameEn: 'Featured Stores & Partners (Sponsored)',
+    descriptionVi: 'Dải 6 thẻ thương hiệu gian hàng uy tín & đối tác đã kiểm duyệt nằm ngay trên kệ sản phẩm chính.',
+    descriptionEn: 'Horizontal strip of up to 6 verified featured stores and sponsored partners right above the main product shelf.',
+    defaultEnabled: true,
+    defaultOrder: 6,
+    icon: 'Sparkles',
+  },
+  {
     id: 'games_and_codes',
     nameVi: 'Khu Vực Game & Code',
     nameEn: 'Game Zone & Giftcodes',
     descriptionVi: 'Kệ hàng đa ngành nằm tại thân trang, phân loại sản phẩm vật lý, tài khoản số và danh mục Game Zone có bản quyền.',
     descriptionEn: 'Multi-industry merchandise showcase in the page body, categorizing physical goods, digital accounts, and licensed games.',
     defaultEnabled: true,
-    defaultOrder: 6,
+    defaultOrder: 7,
     icon: 'Gamepad2',
   },
   {
@@ -284,7 +294,7 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
     descriptionVi: 'Khối tin tức nằm gần chân trang, cập nhật các bài viết sự kiện, tin tức game và cẩm nang mua sắm mới nhất.',
     descriptionEn: 'Featured news section positioned near the footer, highlighting event updates, gaming articles, and shopping guides.',
     defaultEnabled: true,
-    defaultOrder: 7,
+    defaultOrder: 8,
     icon: 'Newspaper',
   },
   {
@@ -294,7 +304,7 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
     descriptionVi: 'Cửa sổ thông báo ghim tại góc dưới màn hình, hiển thị đơn hàng thành công theo thời gian thực và hỗ trợ sao chép mã nhanh.',
     descriptionEn: 'Floating popup pinned to the corner of the screen, showcasing real-time order alerts and enabling quick code copying.',
     defaultEnabled: true,
-    defaultOrder: 8,
+    defaultOrder: 9,
     icon: 'BellRing',
   },
   {
@@ -304,7 +314,7 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
     descriptionVi: 'Khối chân trang ghim ở đáy website, chứa thông tin pháp lý sàn, chính sách bảo chứng giao dịch và liên hệ hỗ trợ.',
     descriptionEn: 'Four-column footer anchored at the bottom of the page, presenting platform credentials, escrow policy, and support links.',
     defaultEnabled: true,
-    defaultOrder: 9,
+    defaultOrder: 10,
     icon: 'PanelBottom',
   },
 ] as const;

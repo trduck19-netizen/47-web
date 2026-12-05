@@ -47,6 +47,16 @@ import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage, safeGameIconUrl, 
 import { getStorefrontBannerPreset, isHolidayPresetId } from '../seller/storefrontThemes';
 import { HolidayEmblemSvg } from '../seller/StorefrontHolidayFx';
 import type { CommercePolicyType } from '../../data/commercePoliciesData';
+import {
+  fetchActiveSponsoredSlots,
+  type ActiveSponsoredPayload,
+} from '../../services/sponsoredService';
+import {
+  ExternalSponsoredLeaveDialog,
+  type ExternalSponsoredTarget,
+} from '../sponsored/ExternalSponsoredLeaveDialog';
+import { FeaturedStoresStrip } from '../sponsored/FeaturedStoresStrip';
+import { SponsoredSlotCard } from '../sponsored/SponsoredSlotCard';
 
 const MessagesCenterView = lazyWithRetry(() => import('../chat/MessagesCenterView'));
 const PeerMarketView = lazyWithRetry(() => import('../peer-market/PeerMarketView'));
@@ -55,6 +65,7 @@ const SellerRulesView = lazyWithRetry(() => import('../legal/SellerRulesView'));
 const PrivacyPolicyView = lazyWithRetry(() => import('../legal/PrivacyPolicyView'));
 const SupportCenterView = lazyWithRetry(() => import('../legal/SupportCenterView'));
 const CommercePolicyView = lazyWithRetry(() => import('../legal/CommercePolicyView'));
+const SponsoredAdsPortalView = lazyWithRetry(() => import('../sponsored/SponsoredAdsPortalView'));
 
 export type MallSubView =
   | 'home'
@@ -82,7 +93,8 @@ export type MallSubView =
   | 'policy-payment'
   | 'policy-delivery-refund'
   | 'policy-complaint'
-  | 'policy-restrictions';
+  | 'policy-restrictions'
+  | 'sponsored-ads';
 
 interface UniversalMallViewProps {
   allGames: GameItem[];
@@ -341,6 +353,24 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   const [onlyInstantDealsFilter, setOnlyInstantDealsFilter] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>(controlledStoreCategory || 'all');
   const [sortOrder, setSortOrder] = useState<'latest' | 'codes' | 'licensed'>('latest');
+  const [sponsoredPayload, setSponsoredPayload] = useState<ActiveSponsoredPayload>({
+    enabled: false,
+    zones: { FLASH_SALE_TOP: [], CATEGORY_SEARCH_TOP: [], FEATURED_STORES_STRIP: [] },
+  });
+  const [externalLeaveTarget, setExternalLeaveTarget] = useState<ExternalSponsoredTarget | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetchActiveSponsoredSlots({
+      industry: selectedCategory !== 'all' ? selectedCategory : undefined,
+      q: searchKeyword.trim() || undefined,
+    }).then((res) => {
+      if (alive) setSponsoredPayload(res);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [selectedCategory, searchKeyword]);
 
   useEffect(() => {
     if (controlledStoreCategory !== undefined) {
@@ -1087,6 +1117,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       setSubView('policy-complaint');
     } else if (url === '/dieu-kien-han-che-cung-cap' || url === '/service-restrictions') {
       setSubView('policy-restrictions');
+    } else if (url === '/quang-cao' || url === '/ads') {
+      setSubView('sponsored-ads');
     } else if (url.startsWith('#')) {
       window.location.hash = url;
     } else {
@@ -1872,7 +1904,27 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
-                  {(currentStoreProducts && currentStoreProducts.length > 0 ? currentStoreProducts : storeProducts).slice(0, 6).map((prod) => {
+                  {/* ZONE 1: FLASH_SALE_TOP (Max 4 Sponsored Slots Pinned Left) */}
+                  {sponsoredPayload.enabled &&
+                    sponsoredPayload.zones.FLASH_SALE_TOP.slice(0, 4).map((slot) => (
+                      <SponsoredSlotCard
+                        key={slot.campaign_id}
+                        slot={slot}
+                        isDark={isShopeeDark}
+                        onSelectProductById={onSelectProductById}
+                        onOpenStoreSlug={(slug) => setSubView('store-detail', { storeSlug: slug })}
+                        onOpenExternalTarget={setExternalLeaveTarget}
+                      />
+                    ))}
+                  {(() => {
+                    const sponsoredFlashProdIds = new Set(
+                      sponsoredPayload.zones.FLASH_SALE_TOP.map((s) => s.product_id).filter(Boolean)
+                    );
+                    const organicCap = Math.max(2, 6 - Math.min(4, sponsoredPayload.zones.FLASH_SALE_TOP.length));
+                    return (currentStoreProducts && currentStoreProducts.length > 0 ? currentStoreProducts : storeProducts)
+                      .filter((p) => !sponsoredFlashProdIds.has(p.id))
+                      .slice(0, organicCap);
+                  })().map((prod) => {
                     const flashCardImg = resolveSafeCardImage(prod);
                     const isFlashPlaceholder = flashCardImg.includes('package-placeholder.svg');
                     const isFlashPhysical = prod.product_type === 'physical';
@@ -2025,6 +2077,26 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </>
         );
       }
+      case 'featured_stores_strip': {
+        if (!sponsoredPayload.enabled || sponsoredPayload.zones.FEATURED_STORES_STRIP.length === 0) {
+          return null;
+        }
+        return (
+          <FeaturedStoresStrip
+            slots={sponsoredPayload.zones.FEATURED_STORES_STRIP}
+            isDark={isShopeeDark}
+            onOpenStoreSlug={(slug) => {
+              setSubView('store-detail', { storeSlug: slug });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenExternalTarget={setExternalLeaveTarget}
+            onOpenAdsPortal={() => {
+              setSubView('sponsored-ads');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        );
+      }
       case 'games_and_codes': {
         const gamesSection = orderedSections.find((s) => s.id === 'games_and_codes');
         const customGamesTitle = isEn ? gamesSection?.title_en : gamesSection?.title_vi;
@@ -2173,7 +2245,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
 
               {/* LƯỚI SẢN PHẨM SÀN ĐA NGÀNH HOẶC EMPTY STATE */}
-              {currentMallProducts.length === 0 ? (
+              {currentMallProducts.length === 0 && sponsoredPayload.zones.CATEGORY_SEARCH_TOP.length === 0 ? (
                 <div className="py-16 text-center bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-800 p-8 my-4">
                   <div className="w-16 h-16 rounded-2xl bg-orange-500/10 text-[#ee4d2d] border border-[#ee4d2d]/20 flex items-center justify-center mx-auto mb-3 text-2xl">
                     🛍️
@@ -2187,7 +2259,26 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
-                  {paginatedMallProducts.map((prod) => {
+                  {/* ZONE 2: CATEGORY_SEARCH_TOP (Max 4 Sponsored Slots Pinned Top) */}
+                  {sponsoredPayload.enabled &&
+                    sponsoredPayload.zones.CATEGORY_SEARCH_TOP.slice(0, 4).map((slot) => (
+                      <SponsoredSlotCard
+                        key={slot.campaign_id}
+                        slot={slot}
+                        isDark={isShopeeDark}
+                        onSelectProductById={onSelectProductById}
+                        onOpenStoreSlug={(slug) => setSubView('store-detail', { storeSlug: slug })}
+                        onOpenExternalTarget={setExternalLeaveTarget}
+                      />
+                    ))}
+                  {paginatedMallProducts
+                    .filter(
+                      (p) =>
+                        !sponsoredPayload.zones.CATEGORY_SEARCH_TOP.some(
+                          (s) => s.product_id && s.product_id === p.id
+                        )
+                    )
+                    .map((prod) => {
                     const isOutOfStock = (prod.stock_quantity ?? 0) <= 0;
                     const rawFirstPrice = prod.first_purchase_price ? Number(prod.first_purchase_price) : 0;
                     const hasFirstOffer = rawFirstPrice > 0 && rawFirstPrice < Number(prod.current_price || 0);
@@ -3023,6 +3114,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         subView !== 'seller-rules' &&
         subView !== 'privacy' &&
         subView !== 'support' &&
+        subView !== 'sponsored-ads' &&
         !subView.startsWith('policy-') && (
         <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2">
           <div className={`${subView === 'seller' ? 'max-w-[1600px]' : 'max-w-6xl'} mx-auto flex items-center justify-between`}>
@@ -3839,6 +3931,34 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </Suspense>
         )}
 
+        {/* SUBVIEW 14: CỔNG QUẢNG CÁO ĐỐI TÁC WEB NGOÀI (/quang-cao & /en/ads — LAZY-LOADED) */}
+        {subView === 'sponsored-ads' && (
+          <Suspense
+            fallback={
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-pulse">
+                <div className="h-7 w-64 rounded-lg bg-slate-200 dark:bg-slate-800" />
+                <div className="h-24 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+                <div className="h-32 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+              </div>
+            }
+          >
+            <SponsoredAdsPortalView
+              currentUser={currentUser}
+              onBackHome={() => {
+                setSubView('home');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onOpenAuth={onOpenAuth}
+              onOpenWallet={onOpenWallet}
+              onOpenSellerSponsored={() => {
+                const target = language === 'en' ? '/en/seller#/sponsored' : '/seller#/sponsored';
+                window.open(target, '_blank', 'noopener,noreferrer');
+              }}
+              onShowToast={onShowToast}
+            />
+          </Suspense>
+        )}
+
         {/* ========================================================================= */}
         {/* SUBVIEW CHÍNH: HOME STOREFRONT SHOPEE MALL (DYNAMIC ORDERED SECTIONS)     */}
         {/* ========================================================================= */}
@@ -3848,7 +3968,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               .filter(
                 (s) =>
                   s.enabled &&
-                  ['main_hero_banner', 'categories_grid', 'flash_sale', 'vouchers_section', 'games_and_codes', 'news_section'].includes(
+                  ['main_hero_banner', 'categories_grid', 'flash_sale', 'vouchers_section', 'featured_stores_strip', 'games_and_codes', 'news_section'].includes(
                     s.id
                   )
               )
@@ -3861,7 +3981,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             {orderedSections.filter(
               (s) =>
                 s.enabled &&
-                ['main_hero_banner', 'categories_grid', 'flash_sale', 'vouchers_section', 'games_and_codes', 'news_section'].includes(
+                ['main_hero_banner', 'categories_grid', 'flash_sale', 'vouchers_section', 'featured_stores_strip', 'games_and_codes', 'news_section'].includes(
                   s.id
                 )
             ).length === 0 && (
@@ -3952,6 +4072,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               setSubView('platform-solutions');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+            onNavigateSponsoredAds={() => {
+              setSubView('sponsored-ads');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             onNavigateSupport={() => {
               setSubView('support');
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3979,6 +4103,11 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       })()}
 
       {/* 6. MODALS TÍCH HỢP */}
+      <ExternalSponsoredLeaveDialog
+        target={externalLeaveTarget}
+        onClose={() => setExternalLeaveTarget(null)}
+      />
+
       <MallGuaranteeModal
         isOpen={isGuaranteeOpen}
         onClose={() => setIsGuaranteeOpen(false)}

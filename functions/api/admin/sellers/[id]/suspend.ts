@@ -1,6 +1,7 @@
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
 import { enqueueScamRiskJob, reassessCrossLinkedShopsForSeller } from '../../../../services/scam_risk_service';
+import { forfeitSellerSponsoredCampaigns } from '../../../../services/sponsored_slots_service';
 
 interface Env {
   DB: D1Database;
@@ -67,6 +68,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       )
       .bind(...(fraudBan ? [banReason, nowIso, sellerId] : [nowIso, sellerId]))
       .run();
+
+    // Instant 0s Sponsored Slots termination (0 refund on suspension / fraud ban per Decision #7)
+    await forfeitSellerSponsoredCampaigns(
+      env.DB,
+      sellerId,
+      fraudBan
+        ? `Gian hàng bị khóa vĩnh viễn do gian lận (${banReason || 'fraud_ban'}) — thu hồi Slot Tài Trợ 0 hoàn tiền.`
+        : `Gian hàng bị tạm khóa — hạ khẩn cấp Slot Tài Trợ.`
+    ).catch(() => {});
 
     const riskCross = await reassessCrossLinkedShopsForSeller({
       db: env.DB,

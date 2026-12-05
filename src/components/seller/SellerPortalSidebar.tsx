@@ -18,6 +18,7 @@ import {
   Lock,
   Ticket,
   MessageSquare,
+  Sparkles,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
@@ -105,6 +106,11 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
           id: 'vouchers',
           labelKey: 'sellerPortal.sidebar.vouchers',
           icon: Ticket,
+        },
+        {
+          id: 'sponsored',
+          labelKey: 'sponsored.seller.sidebarLabel',
+          icon: Sparkles,
         },
         {
           id: 'codes',

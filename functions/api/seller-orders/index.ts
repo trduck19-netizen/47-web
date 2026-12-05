@@ -14,6 +14,7 @@ import {
   computeClientIpHash,
   enforceBuyerCheckoutRiskGate,
 } from '../../services/scam_risk_service';
+import { attributeOrderToSponsored } from '../../services/sponsored_slots_service';
 import {
   getVoucherPolicy,
   validateSellerVoucherForItems,
@@ -742,6 +743,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (isPhysical && currentPhysicalStock - 1 <= 0) {
       backgroundPromises.push(
         syncAffiliatePriceAndStock(env.DB, sourceProductId, 'STOCK_CHANGE', { newStock: 0 }).catch(() => {})
+      );
+    }
+
+    if (typeof body?.sponsored_campaign_id === 'string' && body.sponsored_campaign_id.trim()) {
+      backgroundPromises.push(
+        attributeOrderToSponsored({
+          db: env.DB,
+          campaignId: body.sponsored_campaign_id.trim(),
+          orderAmountCore: buyerPayCore,
+        })
       );
     }
 

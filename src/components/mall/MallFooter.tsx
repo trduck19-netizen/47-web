@@ -38,6 +38,7 @@ export interface MallFooterProps {
   onNavigateSellerRules: () => void;
   onNavigateProhibited: () => void;
   onNavigatePlatformSolutions: () => void;
+  onNavigateSponsoredAds?: () => void;
   onNavigateSupport: () => void;
   onNavigateTerms: () => void;
   onNavigatePrivacy: () => void;
@@ -64,6 +65,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
   onNavigateSellerRules,
   onNavigateProhibited,
   onNavigatePlatformSolutions,
+  onNavigateSponsoredAds,
   onNavigateSupport,
   onNavigateTerms,
   onNavigatePrivacy,
@@ -284,6 +286,15 @@ export const MallFooter: React.FC<MallFooterProps> = ({
                   className={linkClass}
                 >
                   {t('mall.footer.platformSolutionsLink')}
+                </a>
+              </li>
+              <li>
+                <a
+                  href={language === 'en' ? '/en/ads' : '/quang-cao'}
+                  onClick={handleSpaLink(() => onNavigateSponsoredAds?.())}
+                  className={linkClass}
+                >
+                  {t('sponsored.footer.adsPortalLink')}
                 </a>
               </li>
             </ul>

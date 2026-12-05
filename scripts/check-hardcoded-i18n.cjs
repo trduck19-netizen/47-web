@@ -73,6 +73,12 @@ const IN_SCOPE_UI_FILES = [
   'src/components/legal/SupportCenterView.tsx',
   'src/components/legal/LegalEntityIdentityBlock.tsx',
   'src/components/legal/CommercePolicyView.tsx',
+  'src/components/sponsored/ExternalSponsoredLeaveDialog.tsx',
+  'src/components/sponsored/FeaturedStoresStrip.tsx',
+  'src/components/sponsored/SponsoredSlotCard.tsx',
+  'src/components/sponsored/SponsoredAdsPortalView.tsx',
+  'src/admin/modules/SponsoredSlotsModule.tsx',
+  'src/components/seller/SellerSponsoredManager.tsx',
   'src/components/mall/MallFooter.tsx',
   'src/components/mall/SafeShoppingStepsStrip.tsx',
 ];

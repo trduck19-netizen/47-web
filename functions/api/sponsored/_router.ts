@@ -1,0 +1,428 @@
+import { verifyMemberAuth } from '../../services/mission_service';
+import { readJsonBodyWithLimit } from '../../services/security_utils';
+import {
+  adminCancelCampaignProRata,
+  getActiveSponsoredSlots,
+  getSponsoredGlobalConfig,
+  getVietnamDateStr,
+  isValidZoneId,
+  listSponsoredZones,
+  placeOrRaiseAuctionBid,
+  previewAdVoucher,
+  purchaseFixedSponsoredSlot,
+  trackSponsoredEvent,
+  type SponsoredAdvertiserType,
+  type SponsoredZoneId,
+} from '../../services/sponsored_slots_service';
+
+export interface SponsoredEnv {
+  DB: D1Database;
+  JWT_SECRET?: string;
+  GEMINI_API_KEY?: string;
+  PEPPER_SALT?: string;
+}
+
+const CORS_HEADERS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
+
+function jsonRes(body: unknown, status = 200, cacheControl = 'no-store'): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      ...CORS_HEADERS,
+      'Cache-Control': cacheControl,
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+async function computeFingerprint(request: Request): Promise<string> {
+  const ip =
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'unknown';
+  const ua = (request.headers.get('user-agent') || '').slice(0, 80);
+  const data = new TextEncoder().encode(`${ip}|${ua}`);
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(hash).slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function handleSponsoredRequest(
+  ctx: { request: Request; env: SponsoredEnv },
+  segments: string[]
+): Promise<Response> {
+  const { request, env } = ctx;
+  const method = request.method.toUpperCase();
+  if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+  if (!env?.DB) return jsonRes({ success: false, error: 'Database unavailable.' }, 503);
+
+  const sub = segments.join('/').toLowerCase();
+  const url = new URL(request.url);
+
+  try {
+    // 1. GET /api/sponsored/active — Public Edge-cached active slots for 3 storefront zones
+    if (method === 'GET' && (sub === 'active' || sub === '')) {
+      const zoneParam = String(url.searchParams.get('zone') || '').trim().toUpperCase();
+      const zoneId = isValidZoneId(zoneParam) ? (zoneParam as SponsoredZoneId) : undefined;
+      const industryId = String(url.searchParams.get('industry') || '').trim();
+      const q = String(url.searchParams.get('q') || '').trim();
+      const data = await getActiveSponsoredSlots(env.DB, { zoneId, industryId, q });
+      return jsonRes(
+        { success: true, ...data },
+        200,
+        'public, max-age=15, s-maxage=30, stale-while-revalidate=60'
+      );
+    }
+
+    // 2. GET /api/sponsored/zones — Public pricing catalog, live occupancy & tomorrow's auction top bids
+    if (method === 'GET' && sub === 'zones') {
+      const config = await getSponsoredGlobalConfig(env.DB);
+      const zones = await listSponsoredZones(env.DB);
+      const nowIso = new Date().toISOString();
+      const tomorrowVn = getVietnamDateStr(1);
+
+      const occRes = await env.DB
+        .prepare(
+          `SELECT zone_id, COUNT(*) AS active_cnt
+           FROM sponsored_campaigns
+           WHERE status = 'ACTIVE' AND moderation_status = 'APPROVED' AND (ends_at IS NULL OR ends_at > ?)
+           GROUP BY zone_id`
+        )
+        .bind(nowIso)
+        .all<{ zone_id: string; active_cnt: number }>();
+      const occMap = new Map((occRes.results || []).map((r) => [r.zone_id, Number(r.active_cnt || 0)]));
+
+      const bidsRes = await env.DB
+        .prepare(
+          `SELECT zone_id, COUNT(*) AS bids_cnt, MAX(bid_amount_core) AS top_bid_core
+           FROM sponsored_auction_bids
+           WHERE auction_date = ? AND hold_status = 'HELD'
+           GROUP BY zone_id`
+        )
+        .bind(tomorrowVn)
+        .all<{ zone_id: string; bids_cnt: number; top_bid_core: number }>();
+      const bidMap = new Map((bidsRes.results || []).map((r) => [r.zone_id, r]));
+
+      return jsonRes(
+        {
+          success: true,
+          config,
+          tomorrow_auction_date: tomorrowVn,
+          zones: zones.map((z) => {
+            const activeSlots = occMap.get(z.zone_id) || 0;
+            const bInfo = bidMap.get(z.zone_id);
+            return {
+              ...z,
+              active_slots: activeSlots,
+              available_fixed_slots: Math.max(0, z.max_slots - activeSlots),
+              tomorrow_bids_count: Number(bInfo?.bids_cnt || 0),
+              tomorrow_top_bid_core: Number(bInfo?.top_bid_core || 0),
+            };
+          }),
+        },
+        200,
+        'public, max-age=15, s-maxage=30'
+      );
+    }
+
+    // 3. POST /api/sponsored/track — 30-min anti-F5 deduped impression & click tracker
+    if (method === 'POST' && sub === 'track') {
+      const read = await readJsonBodyWithLimit(request, 4096);
+      if (!read.ok) return jsonRes({ success: false, error: read.error }, read.status);
+      const body = (read.data && typeof read.data === 'object' ? read.data : {}) as Record<string, any>;
+      const campaignId = String(body.campaign_id || '').trim();
+      const eventType = body.event_type === 'click' ? 'click' : 'impression';
+      if (!campaignId) return jsonRes({ success: false, error: 'Missing campaign_id.' }, 400);
+      const fp = await computeFingerprint(request);
+      const res = await trackSponsoredEvent({
+        db: env.DB,
+        campaignId,
+        eventType,
+        actorFingerprint: fp,
+      });
+      return jsonRes({ success: true, ...res });
+    }
+
+    // 4. POST /api/sponsored/vouchers/preview — Preview promotional ad voucher
+    if (method === 'POST' && sub === 'vouchers/preview') {
+      const read = await readJsonBodyWithLimit(request, 4096);
+      if (!read.ok) return jsonRes({ success: false, error: read.error }, read.status);
+      const body = (read.data && typeof read.data === 'object' ? read.data : {}) as Record<string, any>;
+      const advType: SponsoredAdvertiserType =
+        body.advertiser_type === 'EXTERNAL_PARTNER' ? 'EXTERNAL_PARTNER' : 'INTERNAL_SHOP';
+      const subtotal = Math.max(0, Math.round(Number(body.subtotal_core) || 0));
+      const preview = await previewAdVoucher(env.DB, String(body.code || ''), subtotal, advType);
+      if (!preview.ok) return jsonRes({ success: false, code: preview.code, error: preview.error }, 400);
+      return jsonRes({ success: true, ...preview });
+    }
+
+    // ---- AUTHENTICATED MEMBER / SELLER ENDPOINTS BELOW ----
+    const auth = await verifyMemberAuth(request, env as any);
+    if (!auth.authorized || !auth.member) {
+      return jsonRes(
+        { success: false, code: 'UNAUTHORIZED', error: 'Vui lòng đăng nhập tài khoản để quản lý Slot Tài Trợ.' },
+        401
+      );
+    }
+    const memberId = String(auth.member.id);
+    const memberEmail = String(auth.member.email || '');
+
+    // 5. GET /api/sponsored/my — Member & Seller dashboard snapshot
+    if (method === 'GET' && sub === 'my') {
+      const config = await getSponsoredGlobalConfig(env.DB);
+      const zones = await listSponsoredZones(env.DB);
+      const tomorrowVn = getVietnamDateStr(1);
+
+      const memRow = await env.DB
+        .prepare('SELECT id, username, display_name, email, balance FROM members WHERE id = ? LIMIT 1')
+        .bind(memberId)
+        .first<any>();
+
+      const sellerRow = await env.DB
+        .prepare(
+          `SELECT id, name, slug, status, fraud_banned, reputation_score, available_balance_core, pending_balance_core
+           FROM sellers WHERE member_id = ? AND deleted_at IS NULL LIMIT 1`
+        )
+        .bind(memberId)
+        .first<any>();
+
+      let sellerRiskTier = 'SAFE';
+      let sellerProducts: any[] = [];
+      if (sellerRow?.id) {
+        try {
+          const r = await env.DB
+            .prepare('SELECT risk_tier FROM shop_risk_assessments WHERE seller_id = ? LIMIT 1')
+            .bind(sellerRow.id)
+            .first<{ risk_tier?: string }>();
+          if (r?.risk_tier) sellerRiskTier = r.risk_tier;
+        } catch {}
+        const pRes = await env.DB
+          .prepare(
+            `SELECT id, title, price_core, stock_quantity, industry_id, status, image_url
+             FROM seller_products
+             WHERE seller_id = ? AND deleted_at IS NULL AND status IN ('APPROVED', 'ACTIVE')
+             ORDER BY created_at DESC LIMIT 80`
+          )
+          .bind(sellerRow.id)
+          .all<any>();
+        sellerProducts = pRes.results || [];
+      }
+
+      const campRes = await env.DB
+        .prepare(
+          `SELECT c.*, p.title AS product_title, p.stock_quantity AS product_stock
+           FROM sponsored_campaigns c
+           LEFT JOIN seller_products p ON p.id = c.product_id
+           WHERE c.owner_member_id = ?
+           ORDER BY c.created_at DESC LIMIT 60`
+        )
+        .bind(memberId)
+        .all<any>();
+
+      const bidRes = await env.DB
+        .prepare(
+          `SELECT * FROM sponsored_auction_bids
+           WHERE owner_member_id = ?
+           ORDER BY auction_date DESC, created_at DESC LIMIT 40`
+        )
+        .bind(memberId)
+        .all<any>();
+
+      // Compute current projected rank for own HELD bids
+      const bidsWithRank = [];
+      for (const b of bidRes.results || []) {
+        let projectedRank = b.rank_final;
+        if (b.hold_status === 'HELD') {
+          const higher = await env.DB
+            .prepare(
+              `SELECT COUNT(*) AS cnt FROM sponsored_auction_bids
+               WHERE auction_date = ? AND zone_id = ? AND target_industry_id = ? AND hold_status = 'HELD'
+                 AND (bid_amount_core > ? OR (bid_amount_core = ? AND created_at < ?))`
+            )
+            .bind(b.auction_date, b.zone_id, b.target_industry_id, b.bid_amount_core, b.bid_amount_core, b.created_at)
+            .first<{ cnt?: number }>();
+          projectedRank = Number(higher?.cnt || 0) + 1;
+        }
+        bidsWithRank.push({ ...b, projected_rank: projectedRank });
+      }
+
+      return jsonRes({
+        success: true,
+        config,
+        tomorrow_auction_date: tomorrowVn,
+        zones,
+        member: {
+          id: memberId,
+          display_name: memRow?.display_name || memRow?.username || '',
+          email: memRow?.email || memberEmail,
+          balance_core: Number(memRow?.balance || 0),
+        },
+        seller: sellerRow
+          ? {
+              id: sellerRow.id,
+              name: sellerRow.name,
+              slug: sellerRow.slug,
+              status: sellerRow.status,
+              fraud_banned: Number(sellerRow.fraud_banned || 0) === 1,
+              reputation_score: Number(sellerRow.reputation_score ?? 75),
+              risk_tier: sellerRiskTier,
+              available_balance_core: Number(sellerRow.available_balance_core || 0),
+              products: sellerProducts,
+            }
+          : null,
+        campaigns: campRes.results || [],
+        bids: bidsWithRank,
+      });
+    }
+
+    // 6. POST /api/sponsored/purchase — Buy Fixed Package (1/3/7/30d)
+    if (method === 'POST' && sub === 'purchase') {
+      const read = await readJsonBodyWithLimit(request, 260000);
+      if (!read.ok) return jsonRes({ success: false, error: read.error }, read.status);
+      const body = (read.data && typeof read.data === 'object' ? read.data : {}) as Record<string, any>;
+      const zoneId = String(body.zone_id || '').trim().toUpperCase();
+      if (!isValidZoneId(zoneId)) {
+        return jsonRes({ success: false, error: 'Khu vực quảng cáo (zone_id) không hợp lệ.' }, 400);
+      }
+      const advType: SponsoredAdvertiserType =
+        body.advertiser_type === 'EXTERNAL_PARTNER' ? 'EXTERNAL_PARTNER' : 'INTERNAL_SHOP';
+      const walletSource =
+        body.wallet_source === 'SELLER_REVENUE' ? 'SELLER_REVENUE' : 'MEMBER_CORE';
+
+      const result = await purchaseFixedSponsoredSlot({
+        db: env.DB,
+        env,
+        memberId,
+        memberEmail,
+        advertiserType: advType,
+        zoneId,
+        targetIndustryId: String(body.target_industry_id || ''),
+        productId: body.product_id ? String(body.product_id) : null,
+        durationDays: Number(body.duration_days || 1),
+        walletSource,
+        autoRenew: Boolean(body.auto_renew),
+        voucherCode: body.voucher_code ? String(body.voucher_code) : undefined,
+        extTitleVi: body.ext_title_vi,
+        extTitleEn: body.ext_title_en,
+        extDescVi: body.ext_desc_vi,
+        extDescEn: body.ext_desc_en,
+        extImageUrl: body.ext_image_url,
+        extTargetUrl: body.ext_target_url,
+      });
+      if (!result.ok) {
+        return jsonRes({ success: false, code: result.code, error: result.error }, 400);
+      }
+      return jsonRes({
+        success: true,
+        campaign: result.campaign,
+        balance_after: result.balanceAfter,
+      });
+    }
+
+    // 7. POST /api/sponsored/bids — Place new or raise existing Daily Auction bid
+    if (method === 'POST' && sub === 'bids') {
+      const read = await readJsonBodyWithLimit(request, 260000);
+      if (!read.ok) return jsonRes({ success: false, error: read.error }, read.status);
+      const body = (read.data && typeof read.data === 'object' ? read.data : {}) as Record<string, any>;
+      const zoneId = String(body.zone_id || '').trim().toUpperCase();
+      if (!isValidZoneId(zoneId)) {
+        return jsonRes({ success: false, error: 'Khu vực đấu giá không hợp lệ.' }, 400);
+      }
+      const advType: SponsoredAdvertiserType =
+        body.advertiser_type === 'EXTERNAL_PARTNER' ? 'EXTERNAL_PARTNER' : 'INTERNAL_SHOP';
+      const walletSource =
+        body.wallet_source === 'SELLER_REVENUE' ? 'SELLER_REVENUE' : 'MEMBER_CORE';
+
+      const result = await placeOrRaiseAuctionBid({
+        db: env.DB,
+        env,
+        memberId,
+        memberEmail,
+        advertiserType: advType,
+        zoneId,
+        targetIndustryId: String(body.target_industry_id || ''),
+        productId: body.product_id ? String(body.product_id) : null,
+        bidAmountCore: Number(body.bid_amount_core || 0),
+        auctionDate: body.auction_date ? String(body.auction_date) : undefined,
+        walletSource,
+        existingBidId: body.existing_bid_id ? String(body.existing_bid_id) : undefined,
+        extTitleVi: body.ext_title_vi,
+        extTitleEn: body.ext_title_en,
+        extDescVi: body.ext_desc_vi,
+        extDescEn: body.ext_desc_en,
+        extImageUrl: body.ext_image_url,
+        extTargetUrl: body.ext_target_url,
+      });
+      if (!result.ok) {
+        return jsonRes({ success: false, code: result.code, error: result.error }, 400);
+      }
+      return jsonRes({
+        success: true,
+        bid: result.bid,
+        campaign: result.campaign,
+        projected_rank: result.projectedRank,
+        max_slots: result.maxSlots,
+        balance_after: result.balanceAfter,
+      });
+    }
+
+    // 8. POST /api/sponsored/campaigns/:id/toggle-renew
+    if (method === 'POST' && segments[0] === 'campaigns' && segments[1] && segments[2] === 'toggle-renew') {
+      const campId = segments[1];
+      const camp = await env.DB
+        .prepare('SELECT id, owner_member_id, auto_renew FROM sponsored_campaigns WHERE id = ? LIMIT 1')
+        .bind(campId)
+        .first<any>();
+      if (!camp || String(camp.owner_member_id) !== memberId) {
+        return jsonRes({ success: false, error: 'Không tìm thấy chiến dịch của bạn.' }, 404);
+      }
+      const nextVal = Number(camp.auto_renew) === 1 ? 0 : 1;
+      await env.DB
+        .prepare("UPDATE sponsored_campaigns SET auto_renew = ?, updated_at = datetime('now') WHERE id = ?")
+        .bind(nextVal, campId)
+        .run();
+      return jsonRes({ success: true, auto_renew: nextVal === 1 });
+    }
+
+    // 9. POST /api/sponsored/campaigns/:id/cancel — Owner self-cancel (only while PENDING_REVIEW or SCHEDULED before live)
+    if (method === 'POST' && segments[0] === 'campaigns' && segments[1] && segments[2] === 'cancel') {
+      const campId = segments[1];
+      const camp = await env.DB
+        .prepare('SELECT id, owner_member_id, status, moderation_status FROM sponsored_campaigns WHERE id = ? LIMIT 1')
+        .bind(campId)
+        .first<any>();
+      if (!camp || String(camp.owner_member_id) !== memberId) {
+        return jsonRes({ success: false, error: 'Không tìm thấy chiến dịch của bạn.' }, 404);
+      }
+      if (camp.status === 'ACTIVE') {
+        return jsonRes(
+          {
+            success: false,
+            code: 'CANNOT_SELF_CANCEL_ACTIVE',
+            error: 'Chiến dịch đang hiển thị không thể tự hủy trực tiếp; vui lòng liên hệ Quản trị viên để hỗ trợ hoàn Pro-rata nếu cần.',
+          },
+          400
+        );
+      }
+      const res = await adminCancelCampaignProRata({
+        db: env.DB,
+        campaignId: campId,
+        reason: 'Nhà quảng cáo tự hủy trước khi lên sóng',
+        actor: memberEmail || memberId,
+      });
+      if (!res.ok) return jsonRes({ success: false, error: res.error }, 400);
+      return jsonRes({ success: true, campaign: res.campaign, refunded_core: res.refundedCore });
+    }
+
+    return jsonRes({ success: false, error: 'Sponsored API route not found.' }, 404);
+  } catch (err: any) {
+    return jsonRes(
+      { success: false, error: err?.message || 'Lỗi xử lý Slot Tài Trợ.' },
+      500
+    );
+  }
+}

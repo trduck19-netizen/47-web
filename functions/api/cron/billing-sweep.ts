@@ -1,6 +1,7 @@
 import { evaluateAndSweepBillingState } from '../../services/billing_service';
 import { runPeerMarketExpirationSweep } from '../../services/peer_trade_service';
 import { timingSafeEqualStr } from '../../services/seller_sepay_service';
+import { settleDailyAuctions, syncOosPauseAndAutoRenew } from '../../services/sponsored_slots_service';
 
 interface Env {
   DB: D1Database;
@@ -87,8 +88,29 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     };
   }
 
+  // Sponsored Slots: settle today's daily auctions + sync OOS pause/restore + auto-renew + prune dedup logs
+  let sponsoredSweep: Record<string, any> = { ok: true, skipped: true };
+  try {
+    const hasSpTables = await env.DB.prepare(
+      "SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name IN ('sponsored_campaigns','sponsored_auction_bids','sponsored_zones_config')"
+    ).first<{ cnt?: number }>();
+    if (Number(hasSpTables?.cnt || 0) >= 3) {
+      const settlement = await settleDailyAuctions(env.DB);
+      const sync = await syncOosPauseAndAutoRenew(env.DB);
+      sponsoredSweep = { ok: true, settlement, sync };
+    }
+  } catch (err: any) {
+    sponsoredSweep = { ok: false, error: String(err?.message || 'Sponsored slots sweep failed') };
+  }
+
   return new Response(
-    JSON.stringify({ success: true, ...result, peer_market_sweep: peerMarketSweep, timestamp: new Date().toISOString() }),
+    JSON.stringify({
+      success: true,
+      ...result,
+      peer_market_sweep: peerMarketSweep,
+      sponsored_sweep: sponsoredSweep,
+      timestamp: new Date().toISOString(),
+    }),
     { status: 200, headers: CORS_HEADERS }
   );
 };

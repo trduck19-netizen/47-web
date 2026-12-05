@@ -10,6 +10,7 @@ export type SellerPortalTabId =
   | 'dashboard'
   | 'products'
   | 'vouchers'
+  | 'sponsored'
   | 'codes'
   | 'orders'
   | 'disputes'
@@ -117,6 +118,7 @@ export const ALL_SELLER_TABS: SellerPortalTabId[] = [
   'dashboard',
   'products',
   'vouchers',
+  'sponsored',
   'codes',
   'orders',
   'disputes',
@@ -155,6 +157,7 @@ const HASH_TO_TAB: Record<string, SellerPortalTabId> = {
   dashboard: 'dashboard',
   products: 'products',
   vouchers: 'vouchers',
+  sponsored: 'sponsored',
   codes: 'codes',
   orders: 'orders',
   disputes: 'disputes',
@@ -172,6 +175,7 @@ const TAB_TO_HASH: Record<SellerPortalTabId, string> = {
   dashboard: '#/dashboard',
   products: '#/products',
   vouchers: '#/vouchers',
+  sponsored: '#/sponsored',
   codes: '#/codes',
   orders: '#/orders',
   disputes: '#/disputes',

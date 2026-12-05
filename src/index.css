@@ -109,6 +109,17 @@
     max-width: 100%;
     position: relative;
   }
+
+  /* Modern Web Guidance (dialog): prevent background scroll chaining without locking html/body */
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: rgba(15, 23, 42, 0.62);
+    backdrop-filter: blur(3px);
+  }
 }
 
 /* Safe area insets for mobile devices with notches and home bars */

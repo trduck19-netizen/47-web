@@ -1336,6 +1336,29 @@ export async function assessShopRisk(params: {
     });
   }
 
+  // Instant 0s termination of Sponsored Slots when seller escalates to HIGH or BLOCKED risk tier
+  if (riskTier === 'HIGH' || riskTier === 'BLOCKED') {
+    await params.db
+      .prepare(
+        `UPDATE sponsored_campaigns
+         SET status = 'FORFEITED_VIOLATION', moderation_status = 'REJECTED',
+             ai_review_note = ?, auto_renew = 0, updated_at = ?
+         WHERE seller_id = ? AND status IN ('ACTIVE', 'SCHEDULED', 'PAUSED_OOS')`
+      )
+      .bind(`Tự động hạ Slot Tài Trợ do Scam Risk đạt mức ${riskTier} (${riskScore}đ).`, nowIso, params.sellerId)
+      .run()
+      .catch(() => {});
+    await params.db
+      .prepare(
+        `UPDATE sponsored_auction_bids
+         SET hold_status = 'FORFEITED', settled_at = ?, updated_at = ?
+         WHERE seller_id = ? AND hold_status = 'HELD'`
+      )
+      .bind(nowIso, nowIso, params.sellerId)
+      .run()
+      .catch(() => {});
+  }
+
   return {
     seller_id: params.sellerId,
     risk_score: riskScore,

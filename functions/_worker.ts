@@ -171,6 +171,8 @@ import * as adminScamRiskLogsApi from './api/admin/scam-risk/logs';
 import * as adminScamRiskSyncQueueApi from './api/admin/scam-risk/sync-queue';
 import * as peerMarketApi from './api/peer-market/_router';
 import * as adminPeerMarketApi from './api/admin/peer-market/[[path]]';
+import * as sponsoredApi from './api/sponsored/_router';
+import * as adminSponsoredApi from './api/admin/sponsored/[[path]]';
 import * as legalTermsConfigApi from './api/legal/terms-config';
 import * as legalTermsAcceptanceApi from './api/legal/terms-acceptance';
 import * as marketplaceShopRiskApi from './api/marketplace/shop-risk';
@@ -2954,6 +2956,18 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return await adminPeerMarketApi.handleAdminPeerMarketRequest({ request, env: env as any }, segs);
       }
 
+      if (pathname === '/api/sponsored' || pathname.startsWith('/api/sponsored/')) {
+        const sub = pathname.slice('/api/sponsored'.length).replace(/^\/+/, '');
+        const segs = sub ? sub.split('/').filter(Boolean) : [];
+        return await sponsoredApi.handleSponsoredRequest({ request, env: env as any }, segs);
+      }
+
+      if (pathname === '/api/admin/sponsored' || pathname.startsWith('/api/admin/sponsored/')) {
+        const sub = pathname.slice('/api/admin/sponsored'.length).replace(/^\/+/, '');
+        const segs = sub ? sub.split('/').filter(Boolean) : [];
+        return await adminSponsoredApi.handleAdminSponsoredRequest({ request, env: env as any }, segs);
+      }
+
       if (pathname === '/api/legal/terms-config') {
         if (method === 'OPTIONS') return await legalTermsConfigApi.onRequestOptions(context as any);
         if (method === 'GET') return await legalTermsConfigApi.onRequestGet(context as any);
@@ -3627,6 +3641,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/en/dieu-kien-han-che-cung-cap/' ||
         pathname === '/en/service-restrictions' ||
         pathname === '/en/service-restrictions/' ||
+        pathname === '/quang-cao' ||
+        pathname === '/quang-cao/' ||
+        pathname === '/ads' ||
+        pathname === '/ads/' ||
+        pathname === '/en/quang-cao' ||
+        pathname === '/en/quang-cao/' ||
+        pathname === '/en/ads' ||
+        pathname === '/en/ads/' ||
         pathname.startsWith('/gian-hang/') ||
         pathname.startsWith('/en/gian-hang/');
 
@@ -4382,6 +4404,8 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
   addEntry({ loc: `${BASE_URL}/en/chinh-sach-khieu-nai`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/dieu-kien-han-che-cung-cap`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/dieu-kien-han-che-cung-cap`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/quang-cao`, priority: '0.75', changefreq: 'weekly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/en/ads`, priority: '0.75', changefreq: 'weekly', lastmod: '2026-12-05' });
 
   // 2. Chuyên Mục Thể Loại (Topic Clusters)
   for (const c of TOPIC_CLUSTERS) {
@@ -5322,6 +5346,28 @@ async function renderSeoHtml(
       { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Điều Kiện Hạn Chế Cung Cấp", "item": `${origin}/dieu-kien-han-che-cung-cap` }] }
     ];
     replaceTitleAndMeta(title, description, '/dieu-kien-han-che-cung-cap', '/og-image.jpg', schema);
+  } else if (
+    pathname === '/en/ads' || pathname === '/en/ads/' ||
+    pathname === '/en/quang-cao' || pathname === '/en/quang-cao/'
+  ) {
+    const title = `Sponsored Slots & Daily Auction Portal | ${brandName}`;
+    const description = `Self-serve Sponsored Slots & Daily Auction for verified external partners and stores on ${brandName}: Flash Sale Top, Category & Search Top, and Featured Stores Strip with transparent Core Wallet checkout.`;
+    const schema = [
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/en/ads`, "inLanguage": "en-US" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` }, { "@type": "ListItem", "position": 2, "name": "Sponsored Ads Portal", "item": `${origin}/en/ads` }] }
+    ];
+    replaceTitleAndMeta(title, description, '/en/ads', '/og-image.jpg', schema);
+  } else if (
+    pathname === '/quang-cao' || pathname === '/quang-cao/' ||
+    pathname === '/ads' || pathname === '/ads/'
+  ) {
+    const title = `Cổng Quảng Cáo Slot Tài Trợ & Đấu Giá Vị Trí Nổi Bật | ${brandName}`;
+    const description = `Đặt mua Gói Ngày hoặc Đấu Giá Phiên Ngày lên Top Flash Sale, Kệ Ngành Hàng/Tìm Kiếm và Dải Gian Hàng Nổi Bật trên ${brandName} — tự phục vụ 24/7 bằng Ví ${coreUnit}.`;
+    const schema = [
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/quang-cao`, "inLanguage": "vi-VN" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Quảng Cáo Slot Tài Trợ", "item": `${origin}/quang-cao` }] }
+    ];
+    replaceTitleAndMeta(title, description, '/quang-cao', '/og-image.jpg', schema);
   } else if (pathname === '/en/seller' || pathname.startsWith('/en/seller/')) {
     const title = `Seller Portal & Store Management | ${brand.sellerPortalName}`;
     const description = `Manage your storefront, digital & physical products, instant code vault, and payouts directly on ${brandName}.`;

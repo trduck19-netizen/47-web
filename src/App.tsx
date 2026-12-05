@@ -72,6 +72,7 @@ const ADMIN_HASH_PREFIXES = [
   '#/content',
   '#/messages',
   '#/security-logs',
+  '#/sponsored-slots',
   '#/profile',
 ];
 
@@ -150,6 +151,10 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
     path === '/dieu-kien-han-che-cung-cap' || path.startsWith('/dieu-kien-han-che-cung-cap/') ||
     path === '/service-restrictions' || path.startsWith('/service-restrictions/')
   ) return 'policy-restrictions';
+  if (
+    path === '/quang-cao' || path.startsWith('/quang-cao/') ||
+    path === '/ads' || path.startsWith('/ads/')
+  ) return 'sponsored-ads';
 
   return 'home';
 };
@@ -848,6 +853,8 @@ export const App: React.FC = () => {
         return withLangPrefix('/chinh-sach-khieu-nai', isEnMode);
       case 'policy-restrictions':
         return withLangPrefix('/dieu-kien-han-che-cung-cap', isEnMode);
+      case 'sponsored-ads':
+        return isEnMode ? '/en/ads' : '/quang-cao';
       case 'news':
       case 'giveaways':
       case 'utilities':
@@ -1092,6 +1099,12 @@ export const App: React.FC = () => {
       if (window.location.pathname !== expectedPolicyPath) {
         const preservedHash = window.location.hash || '';
         window.history.replaceState(null, '', `${expectedPolicyPath}${preservedHash}`);
+      }
+    } else if (mallSubView === 'sponsored-ads') {
+      document.title = t('sponsored.portal.browserTitle');
+      const expectedAdsPath = getPathForMallSubView('sponsored-ads');
+      if (window.location.pathname !== expectedAdsPath || window.location.hash) {
+        window.history.replaceState(null, '', expectedAdsPath);
       }
     } else if (mallSubView === 'account' || mallSubView === 'a-z' || mallSubView === 'upcoming') {
       document.title = t('mall.pageTitles.home');

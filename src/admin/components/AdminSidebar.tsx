@@ -69,6 +69,7 @@ export type AdminModuleTab =
   | 'marketplace'
   | 'scam-risk'
   | 'peer-market'
+  | 'sponsored-slots'
   | 'intershop-affiliate'
   | 'seller-sepay'
   | 'messages'
@@ -313,6 +314,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           badge: '0₫',
           badgeColor: 'bg-emerald-500 text-neutral-950 font-bold',
           keywords: ['peer', 'direct', 'used', 'mua ban truc tiep', 'do cu', '0d', 'pilot', 'dispute', 'su co'],
+        },
+        {
+          id: 'sponsored-slots',
+          label: t('sponsored.admin.menuLabel'),
+          icon: Sparkles,
+          badge: 'ADS',
+          badgeColor: 'bg-orange-500 text-white font-bold',
+          keywords: ['sponsored', 'slot', 'ads', 'quang cao', 'dau gia', 'auction', 'tai tro', 'top'],
         },
         {
           id: 'intershop-affiliate',

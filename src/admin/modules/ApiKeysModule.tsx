@@ -113,6 +113,7 @@ export type ApiKeyScope =
   | 'SCAM_RISK_MANAGE'
   | 'PEER_MARKET_MANAGE'
   | 'PEER_MARKET_DISPUTES_MANAGE'
+  | 'SPONSORED_SLOTS_MANAGE'
   | 'SYNC_FULL' 
   | 'API_KEYS_FULL'
   | 'HISTORY_FULL'
@@ -132,6 +133,17 @@ export interface ScopeOption {
 }
 
 export const ALL_API_SCOPES: ScopeOption[] = [
+  {
+    id: 'SPONSORED_SLOTS_MANAGE',
+    name: 'Slot Tài Trợ & Đấu Giá Vị Trí Nổi Bật (Sponsored Slots & Auctions)',
+    category: 'Sàn TMĐT',
+    description: 'Quản trị cấu hình 3 khu vực quảng cáo (/api/admin/sponsored/overview, /config, /zones/:id), duyệt/từ chối/AI thẩm định chiến dịch (/campaigns/:id/review, /ai-review), chốt phiên đấu giá (/auctions/settle), tặng Slot 0đ (/grant-free), Allowlist tên miền ngoài & Voucher Quảng Cáo.',
+    color: 'orange',
+    badgeBg: 'bg-orange-500/10',
+    badgeText: 'text-orange-500',
+    badgeBorder: 'border-orange-500/20',
+    icon: Sparkles,
+  },
   {
     id: 'PEER_MARKET_MANAGE',
     name: 'Mua Bán Trực Tiếp 0 ₫ (Cấu Hình Thí Điểm & Theo Dõi Phễu)',
@@ -2967,6 +2979,28 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/peer-market/repor
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
   -d '{"status": "RESOLVED_REOPEN_LISTING", "admin_resolution": "Xác nhận hai bên chưa giao hàng, mở lại tin đăng."}'`}
+                </pre>
+              </div>
+
+              {/* Mẫu 14c: Quản Trị Slot Tài Trợ & Đấu Giá Vị Trí Nổi Bật (Scope: SPONSORED_SLOTS_MANAGE) */}
+              <div>
+                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-orange-400" />
+                  Mẫu 14c: Quản Trị Slot Tài Trợ &amp; Đấu Giá Vị Trí (Scope: SPONSORED_SLOTS_MANAGE)
+                </h4>
+                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
+{`# 1. Xem tổng quan doanh thu Core, cấu hình 3 khu vực, hàng chờ duyệt & phiên đấu giá
+curl -X GET "https://admin-universal-mall.pages.dev/api/admin/sponsored/overview" \\
+  -H "Authorization: Bearer YOUR_API_KEY_HERE"
+
+# 2. Tặng Slot 0đ cho Gian hàng nội bộ hoặc chốt phiên đấu giá hằng ngày
+curl -X POST "https://admin-universal-mall.pages.dev/api/admin/sponsored/grant-free" \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
+  -d '{"advertiser_type": "INTERNAL_SHOP", "seller_id": "sel_xxx", "zone_id": "FEATURED_STORES_STRIP", "duration_days": 3}'
+curl -X POST "https://admin-universal-mall.pages.dev/api/admin/sponsored/auctions/settle" \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer YOUR_API_KEY_HERE" -d '{}'`}
                 </pre>
               </div>
 

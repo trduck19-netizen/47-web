@@ -56,6 +56,8 @@ import { SellerSepayManager } from './SellerSepayManager';
 import { SellerStorefrontStudio } from './SellerStorefrontStudio';
 import { SellerProductEditorModal } from './SellerProductEditorModal';
 import { SellerVouchersManager } from './SellerVouchersManager';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+const SellerSponsoredManager = lazyWithRetry(() => import('./SellerSponsoredManager'));
 import type { SellerPortalConfigData, SellerPortalTabId, SellerSubRole } from './sellerPortalTheme';
 import type { SellerSepayTopbarSummary } from './SellerPortalTopbar';
 
@@ -2287,6 +2289,20 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           onSellerUpdated={(nextSeller) => setSellerData(nextSeller)}
           onNotify={(msg) => setSuccessMsg(msg)}
         />
+      )}
+
+      {/* Tab 2c: Self-Serve Sponsored Slots & Daily Auction (Lazy-Loaded) */}
+      {activeTab === 'sponsored' && (
+        <React.Suspense
+          fallback={
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 animate-pulse space-y-3">
+              <div className="h-6 w-56 rounded bg-slate-200 dark:bg-slate-800" />
+              <div className="h-28 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+            </div>
+          }
+        >
+          <SellerSponsoredManager onNotify={(msg) => setSuccessMsg(msg)} />
+        </React.Suspense>
       )}
 
       {/* Tab 3: Codes & Restock (§5.2) */}
