@@ -31,6 +31,11 @@ const DOC_KEY_MAP: Record<string, string> = {
   privacy: 'privacy_policy',
   seller_rules: 'seller_rules',
   support: 'support_center',
+  pricing: 'policy_pricing',
+  payment: 'policy_payment',
+  delivery_refund: 'policy_delivery_refund',
+  complaint: 'policy_complaint',
+  service_restrictions: 'policy_restrictions',
 };
 
 export const onRequestOptions: PagesFunction = async () =>

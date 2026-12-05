@@ -46,6 +46,7 @@ import { groupStoreProductsByGame } from '../../utils/productPackageUtils';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage, safeGameIconUrl, sanitizeImageUrl } from '../../utils/safeImageUrl';
 import { getStorefrontBannerPreset, isHolidayPresetId } from '../seller/storefrontThemes';
 import { HolidayEmblemSvg } from '../seller/StorefrontHolidayFx';
+import type { CommercePolicyType } from '../../data/commercePoliciesData';
 
 const MessagesCenterView = lazyWithRetry(() => import('../chat/MessagesCenterView'));
 const PeerMarketView = lazyWithRetry(() => import('../peer-market/PeerMarketView'));
@@ -53,6 +54,7 @@ const TermsOfServiceView = lazyWithRetry(() => import('../legal/TermsOfServiceVi
 const SellerRulesView = lazyWithRetry(() => import('../legal/SellerRulesView'));
 const PrivacyPolicyView = lazyWithRetry(() => import('../legal/PrivacyPolicyView'));
 const SupportCenterView = lazyWithRetry(() => import('../legal/SupportCenterView'));
+const CommercePolicyView = lazyWithRetry(() => import('../legal/CommercePolicyView'));
 
 export type MallSubView =
   | 'home'
@@ -75,7 +77,12 @@ export type MallSubView =
   | 'terms'
   | 'seller-rules'
   | 'support'
-  | 'privacy';
+  | 'privacy'
+  | 'policy-pricing'
+  | 'policy-payment'
+  | 'policy-delivery-refund'
+  | 'policy-complaint'
+  | 'policy-restrictions';
 
 interface UniversalMallViewProps {
   allGames: GameItem[];
@@ -274,6 +281,18 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     if (onSubViewChange) {
       onSubViewChange(nextSub, extra);
     }
+  };
+
+  const navigateCommercePolicy = (policyType: CommercePolicyType) => {
+    const map: Record<CommercePolicyType, MallSubView> = {
+      pricing: 'policy-pricing',
+      payment: 'policy-payment',
+      delivery_refund: 'policy-delivery-refund',
+      complaint: 'policy-complaint',
+      service_restrictions: 'policy-restrictions',
+    };
+    setSubView(map[policyType]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Theme state synced with localStorage['wcg_shopee_theme']
@@ -1054,10 +1073,20 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       setSubView('terms', { hash: 'san-pham-cam-ban' });
     } else if (url === '#/rules' || url === '/rules' || url === '/quy-dinh-nguoi-ban') {
       setSubView('seller-rules');
-    } else if (url === '#/support' || url === '/support' || url === '/ho-tro' || url === '/trung-tam-ho-tro') {
+    } else if (url === '#/support' || url === '/support' || url === '/ho-tro' || url === '/trung-tam-ho-tro' || url === '/ho-tro-truc-tuyen' || url === '/online-support') {
       setSubView('support');
     } else if (url === '#/privacy' || url === '/privacy' || url === '/bao-mat') {
       setSubView('privacy');
+    } else if (url === '/chinh-sach-gia' || url === '/pricing-policy') {
+      setSubView('policy-pricing');
+    } else if (url === '/chinh-sach-thanh-toan' || url === '/payment-policy') {
+      setSubView('policy-payment');
+    } else if (url === '/chinh-sach-cung-cap-hoan-tien' || url === '/delivery-refund-policy') {
+      setSubView('policy-delivery-refund');
+    } else if (url === '/chinh-sach-khieu-nai' || url === '/complaint-policy') {
+      setSubView('policy-complaint');
+    } else if (url === '/dieu-kien-han-che-cung-cap' || url === '/service-restrictions') {
+      setSubView('policy-restrictions');
     } else if (url.startsWith('#')) {
       window.location.hash = url;
     } else {
@@ -2993,7 +3022,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         subView !== 'terms' &&
         subView !== 'seller-rules' &&
         subView !== 'privacy' &&
-        subView !== 'support' && (
+        subView !== 'support' &&
+        !subView.startsWith('policy-') && (
         <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2">
           <div className={`${subView === 'seller' ? 'max-w-[1600px]' : 'max-w-6xl'} mx-auto flex items-center justify-between`}>
             <div className="flex items-center gap-2 text-xs">
@@ -3630,6 +3660,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 setSubView('support');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
+              onNavigatePolicy={navigateCommercePolicy}
               onOpenSupport={() => setIsSupportOpen(true)}
               onOpenGuarantee={() => setIsGuaranteeOpen(true)}
               onShowToast={onShowToast}
@@ -3666,6 +3697,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 setSubView('support');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
+              onNavigatePolicy={navigateCommercePolicy}
               onOpenSupport={() => setIsSupportOpen(true)}
               onOpenGuarantee={() => setIsGuaranteeOpen(true)}
               onShowToast={onShowToast}
@@ -3702,6 +3734,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 setSubView('support');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
+              onNavigatePolicy={navigateCommercePolicy}
               onOpenSupport={() => setIsSupportOpen(true)}
               onOpenGuarantee={() => setIsGuaranteeOpen(true)}
               onShowToast={onShowToast}
@@ -3744,6 +3777,63 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 setSubView('privacy');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
+              onNavigatePolicy={navigateCommercePolicy}
+              onShowToast={onShowToast}
+            />
+          </Suspense>
+        )}
+
+        {/* SUBVIEW 13: 5 TRANG CHÍNH SÁCH GIAO DỊCH ĐỘC LẬP CHUẨN BCT (LAZY-LOADED) */}
+        {(subView === 'policy-pricing' ||
+          subView === 'policy-payment' ||
+          subView === 'policy-delivery-refund' ||
+          subView === 'policy-complaint' ||
+          subView === 'policy-restrictions') && (
+          <Suspense
+            fallback={
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-pulse">
+                <div className="h-7 w-64 rounded-lg bg-slate-200 dark:bg-slate-800" />
+                <div className="h-20 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+                <div className="h-14 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+              </div>
+            }
+          >
+            <CommercePolicyView
+              policyType={
+                subView === 'policy-pricing'
+                  ? 'pricing'
+                  : subView === 'policy-payment'
+                  ? 'payment'
+                  : subView === 'policy-delivery-refund'
+                  ? 'delivery_refund'
+                  : subView === 'policy-complaint'
+                  ? 'complaint'
+                  : 'service_restrictions'
+              }
+              currentUser={currentUser}
+              onBackHome={() => {
+                setSubView('home');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigateTerms={() => {
+                setSubView('terms');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigateSellerRules={() => {
+                setSubView('seller-rules');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigatePrivacy={() => {
+                setSubView('privacy');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigateSupport={() => {
+                setSubView('support');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigatePolicy={navigateCommercePolicy}
+              onOpenSupport={() => setIsSupportOpen(true)}
+              onOpenGuarantee={() => setIsGuaranteeOpen(true)}
               onShowToast={onShowToast}
             />
           </Suspense>
@@ -3874,6 +3964,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               setSubView('privacy');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+            onNavigatePolicy={navigateCommercePolicy}
             onOpenGuarantee={() => setIsGuaranteeOpen(true)}
             onShowHotline={() =>
               onShowToast(t('mall.toasts.hotlineInfo', { number: shopBrand.hotline }), 'info')

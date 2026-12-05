@@ -31,6 +31,8 @@ import {
   toSafeYoutubeEmbedUrl,
   type SupportCategoryGroup,
 } from '../../data/supportCenterData';
+import type { CommercePolicyType } from '../../data/commercePoliciesData';
+import { LegalEntityIdentityBlock } from './LegalEntityIdentityBlock';
 
 export interface SupportCenterViewProps {
   onBackHome: () => void;
@@ -40,6 +42,7 @@ export interface SupportCenterViewProps {
   onNavigateProhibited: () => void;
   onNavigateSellerRules: () => void;
   onNavigatePrivacy: () => void;
+  onNavigatePolicy?: (type: CommercePolicyType) => void;
   onShowToast?: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
 
@@ -69,6 +72,7 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   onNavigateProhibited,
   onNavigateSellerRules,
   onNavigatePrivacy,
+  onNavigatePolicy,
   onShowToast,
 }) => {
   const { t, language } = useLanguage();
@@ -474,6 +478,31 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
             <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-500 shrink-0" aria-hidden="true" />
           </a>
         </div>
+        {onNavigatePolicy && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-1">
+            {(
+              [
+                ['pricing', '/chinh-sach-gia', 'commercePolicies.pricingLink'],
+                ['payment', '/chinh-sach-thanh-toan', 'commercePolicies.paymentLink'],
+                ['delivery_refund', '/chinh-sach-cung-cap-hoan-tien', 'commercePolicies.deliveryRefundLink'],
+                ['complaint', '/chinh-sach-khieu-nai', 'commercePolicies.complaintLink'],
+                ['service_restrictions', '/dieu-kien-han-che-cung-cap', 'commercePolicies.restrictionsLink'],
+              ] as const
+            ).map(([pKey, pathVi, labelKey]) => (
+              <a
+                key={pKey}
+                href={`${langPrefix}${pathVi}`}
+                onClick={makeSpaLinkHandler(() => onNavigatePolicy(pKey))}
+                className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#ee4d2d]/50 px-3.5 py-2.5 flex items-center justify-between gap-2 transition group"
+              >
+                <span className="text-[11.5px] font-bold text-slate-700 dark:text-slate-200 truncate">
+                  {t(labelKey)}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#ee4d2d] shrink-0" aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Bottom Escalation Banner */}
@@ -520,6 +549,9 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
           )}
         </div>
       </section>
+
+      {/* Unified SSOT Legal Entity Block (exact character-for-character match with Footer & MOIT Filing) */}
+      <LegalEntityIdentityBlock variant="policy-page" />
     </div>
   );
 };

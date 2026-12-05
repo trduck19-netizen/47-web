@@ -124,10 +124,32 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
   ) return 'seller-rules';
   if (
     path === '/ho-tro' || path.startsWith('/ho-tro/') ||
+    path === '/ho-tro-truc-tuyen' || path.startsWith('/ho-tro-truc-tuyen/') ||
     path === '/support' || path.startsWith('/support/') ||
+    path === '/online-support' || path.startsWith('/online-support/') ||
     path === '/trung-tam-ho-tro' || path.startsWith('/trung-tam-ho-tro/')
   ) return 'support';
   if (path === '/bao-mat' || path.startsWith('/bao-mat/') || path === '/privacy' || path.startsWith('/privacy/')) return 'privacy';
+  if (
+    path === '/chinh-sach-gia' || path.startsWith('/chinh-sach-gia/') ||
+    path === '/pricing-policy' || path.startsWith('/pricing-policy/')
+  ) return 'policy-pricing';
+  if (
+    path === '/chinh-sach-thanh-toan' || path.startsWith('/chinh-sach-thanh-toan/') ||
+    path === '/payment-policy' || path.startsWith('/payment-policy/')
+  ) return 'policy-payment';
+  if (
+    path === '/chinh-sach-cung-cap-hoan-tien' || path.startsWith('/chinh-sach-cung-cap-hoan-tien/') ||
+    path === '/delivery-refund-policy' || path.startsWith('/delivery-refund-policy/')
+  ) return 'policy-delivery-refund';
+  if (
+    path === '/chinh-sach-khieu-nai' || path.startsWith('/chinh-sach-khieu-nai/') ||
+    path === '/complaint-policy' || path.startsWith('/complaint-policy/')
+  ) return 'policy-complaint';
+  if (
+    path === '/dieu-kien-han-che-cung-cap' || path.startsWith('/dieu-kien-han-che-cung-cap/') ||
+    path === '/service-restrictions' || path.startsWith('/service-restrictions/')
+  ) return 'policy-restrictions';
 
   return 'home';
 };
@@ -816,6 +838,16 @@ export const App: React.FC = () => {
         return withLangPrefix('/ho-tro', isEnMode);
       case 'privacy':
         return withLangPrefix('/bao-mat', isEnMode);
+      case 'policy-pricing':
+        return withLangPrefix('/chinh-sach-gia', isEnMode);
+      case 'policy-payment':
+        return withLangPrefix('/chinh-sach-thanh-toan', isEnMode);
+      case 'policy-delivery-refund':
+        return withLangPrefix('/chinh-sach-cung-cap-hoan-tien', isEnMode);
+      case 'policy-complaint':
+        return withLangPrefix('/chinh-sach-khieu-nai', isEnMode);
+      case 'policy-restrictions':
+        return withLangPrefix('/dieu-kien-han-che-cung-cap', isEnMode);
       case 'news':
       case 'giveaways':
       case 'utilities':
@@ -1030,9 +1062,36 @@ export const App: React.FC = () => {
       }
     } else if (mallSubView === 'support') {
       document.title = t('supportCenterPage.browserTitle');
-      const expectedSupportPath = getPathForMallSubView('support');
+      const baseSupportPath =
+        cleanCurPathLower === '/ho-tro-truc-tuyen' || cleanCurPathLower === '/online-support'
+          ? '/ho-tro-truc-tuyen'
+          : '/ho-tro';
+      const expectedSupportPath = withLangPrefix(baseSupportPath, isEnMode);
       if (window.location.pathname !== expectedSupportPath || window.location.hash) {
         window.history.replaceState(null, '', expectedSupportPath);
+      }
+    } else if (
+      mallSubView === 'policy-pricing' ||
+      mallSubView === 'policy-payment' ||
+      mallSubView === 'policy-delivery-refund' ||
+      mallSubView === 'policy-complaint' ||
+      mallSubView === 'policy-restrictions'
+    ) {
+      const policyTitleMap: Record<
+        'policy-pricing' | 'policy-payment' | 'policy-delivery-refund' | 'policy-complaint' | 'policy-restrictions',
+        string
+      > = {
+        'policy-pricing': 'commercePolicies.pricingBrowserTitle',
+        'policy-payment': 'commercePolicies.paymentBrowserTitle',
+        'policy-delivery-refund': 'commercePolicies.deliveryRefundBrowserTitle',
+        'policy-complaint': 'commercePolicies.complaintBrowserTitle',
+        'policy-restrictions': 'commercePolicies.restrictionsBrowserTitle',
+      };
+      document.title = t(policyTitleMap[mallSubView]);
+      const expectedPolicyPath = getPathForMallSubView(mallSubView);
+      if (window.location.pathname !== expectedPolicyPath) {
+        const preservedHash = window.location.hash || '';
+        window.history.replaceState(null, '', `${expectedPolicyPath}${preservedHash}`);
       }
     } else if (mallSubView === 'account' || mallSubView === 'a-z' || mallSubView === 'upcoming') {
       document.title = t('mall.pageTitles.home');

@@ -38,6 +38,8 @@ import {
   type LegalDocumentBundle,
   type LegalLang,
 } from '../../data/legalTypes';
+import type { CommercePolicyType } from '../../data/commercePoliciesData';
+import { LegalEntityIdentityBlock } from './LegalEntityIdentityBlock';
 
 interface StoredAcceptance {
   version: string;
@@ -74,6 +76,7 @@ export interface LegalDocumentShellProps {
   onNavigateSellerRules?: () => void;
   onNavigatePrivacy?: () => void;
   onNavigateSupport?: () => void;
+  onNavigatePolicy?: (type: CommercePolicyType) => void;
   onOpenSupport: () => void;
   onOpenGuarantee?: () => void;
   onShowToast?: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -136,6 +139,7 @@ export const LegalDocumentShell: React.FC<LegalDocumentShellProps> = ({
   onNavigateSellerRules,
   onNavigatePrivacy,
   onNavigateSupport,
+  onNavigatePolicy,
   onOpenSupport,
   onOpenGuarantee,
   onShowToast,
@@ -173,6 +177,12 @@ export const LegalDocumentShell: React.FC<LegalDocumentShellProps> = ({
       zaloUrl: brand.zaloUrl || '',
       telegramUrl: brand.telegramUrl || '',
       siteUrl,
+      legalEntityName: brand.legalEntityName || '',
+      taxCode: brand.taxCode || '',
+      businessLicenseIssuer: brand.businessLicenseIssuer || '',
+      businessLicenseDate: brand.businessLicenseDate || '',
+      legalAddress: brand.legalAddress || '',
+      legalRepresentative: brand.legalRepresentative || '',
     };
   }, [brand]);
 
@@ -810,6 +820,32 @@ export const LegalDocumentShell: React.FC<LegalDocumentShellProps> = ({
               </button>
             )}
 
+            {onNavigatePolicy && (
+              <div className="pt-1.5 mt-1.5 border-t border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+                {(
+                  [
+                    ['pricing', 'commercePolicies.pricingLink'],
+                    ['payment', 'commercePolicies.paymentLink'],
+                    ['delivery_refund', 'commercePolicies.deliveryRefundLink'],
+                    ['complaint', 'commercePolicies.complaintLink'],
+                    ['service_restrictions', 'commercePolicies.restrictionsLink'],
+                  ] as const
+                )
+                  .filter(([pKey]) => pKey !== docType)
+                  .map(([pKey, labelKey]) => (
+                    <button
+                      key={pKey}
+                      type="button"
+                      onClick={() => onNavigatePolicy(pKey)}
+                      className="w-full py-1.5 px-2.5 rounded-lg bg-white dark:bg-slate-800 hover:border-[#ee4d2d]/50 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 transition cursor-pointer"
+                    >
+                      <span className="truncate">{t(labelKey)}</span>
+                      <ExternalLink className="w-3 h-3 text-slate-400 shrink-0" aria-hidden="true" />
+                    </button>
+                  ))}
+              </div>
+            )}
+
             {onOpenGuarantee && (
               <button
                 type="button"
@@ -1009,36 +1045,13 @@ export const LegalDocumentShell: React.FC<LegalDocumentShellProps> = ({
             </section>
           )}
 
-          {/* Operator / Legal Entity Metadata Footer Strip */}
-          <section className="rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-4 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
-            <div className="font-extrabold text-slate-800 dark:text-slate-100">
-              {t('termsPage.operatorSectionTitle')}
-            </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-1 text-[11px] sm:text-xs">
-              <span>
-                {t('termsPage.operatorNameLabel')}:{' '}
-                <strong className="text-slate-900 dark:text-white">{doc.legalEntityName}</strong>
-              </span>
-              {doc.legalEntityAddress && (
-                <span>
-                  {t('termsPage.operatorAddressLabel')}:{' '}
-                  <strong className="text-slate-900 dark:text-white">
-                    {doc.legalEntityAddress}
-                  </strong>
-                </span>
-              )}
-              <span>
-                {t('termsPage.hotlineLabel')}:{' '}
-                <strong className="text-slate-900 dark:text-white">{brandVars.hotline}</strong>
-              </span>
-              {doc.legalEmail && (
-                <span>
-                  {t('termsPage.emailLabel')}:{' '}
-                  <strong className="text-slate-900 dark:text-white">{doc.legalEmail}</strong>
-                </span>
-              )}
-            </div>
-          </section>
+          {/* Unified SSOT Legal Entity Block — exact character-for-character match with Footer & MOIT Filing */}
+          <LegalEntityIdentityBlock
+            variant="policy-page"
+            fallbackEntityName={doc.legalEntityName}
+            fallbackAddress={doc.legalEntityAddress}
+            fallbackEmail={doc.legalEmail}
+          />
 
           {/* Acceptance Box */}
           <section className="terms-no-print rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#ee4d2d]/30 shadow-xs p-5 space-y-3.5">

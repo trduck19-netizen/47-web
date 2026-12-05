@@ -2,6 +2,8 @@ import React from 'react';
 import { Send, Smartphone, Store } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { LanguageSelector } from '../LanguageSelector';
+import type { CommercePolicyType } from '../../data/commercePoliciesData';
+import { LegalEntityIdentityBlock } from '../legal/LegalEntityIdentityBlock';
 
 export interface MallFooterBrandInfo {
   name: string;
@@ -39,6 +41,7 @@ export interface MallFooterProps {
   onNavigateSupport: () => void;
   onNavigateTerms: () => void;
   onNavigatePrivacy: () => void;
+  onNavigatePolicy?: (type: CommercePolicyType) => void;
   onOpenGuarantee: () => void;
   onShowHotline: () => void;
   onNavigateTelegram: () => void;
@@ -64,6 +67,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
   onNavigateSupport,
   onNavigateTerms,
   onNavigatePrivacy,
+  onNavigatePolicy,
   onOpenGuarantee,
   onShowHotline,
   onNavigateTelegram,
@@ -343,6 +347,72 @@ export const MallFooter: React.FC<MallFooterProps> = ({
           </nav>
         </div>
 
+        {/* TIER 1.5: 6 Independent MOIT Commerce Policy Pages Strip */}
+        <nav
+          aria-label={t('mall.footer.commercePoliciesNavAria')}
+          className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-x-4 gap-y-2"
+        >
+          <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 shrink-0">
+            {t('mall.footer.commercePoliciesHeading')}:
+          </span>
+          <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 list-none p-0 m-0 text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">
+            <li>
+              <a
+                href={`${langPrefix}/chinh-sach-gia`}
+                onClick={handleSpaLink(() => onNavigatePolicy?.('pricing'))}
+                className={linkClass}
+              >
+                {t('commercePolicies.pricingNavLabel')}
+              </a>
+            </li>
+            <li>
+              <a
+                href={`${langPrefix}/chinh-sach-thanh-toan`}
+                onClick={handleSpaLink(() => onNavigatePolicy?.('payment'))}
+                className={linkClass}
+              >
+                {t('commercePolicies.paymentNavLabel')}
+              </a>
+            </li>
+            <li>
+              <a
+                href={`${langPrefix}/chinh-sach-cung-cap-hoan-tien`}
+                onClick={handleSpaLink(() => onNavigatePolicy?.('delivery_refund'))}
+                className={linkClass}
+              >
+                {t('commercePolicies.deliveryRefundNavLabel')}
+              </a>
+            </li>
+            <li>
+              <a
+                href={`${langPrefix}/chinh-sach-khieu-nai`}
+                onClick={handleSpaLink(() => onNavigatePolicy?.('complaint'))}
+                className={linkClass}
+              >
+                {t('commercePolicies.complaintNavLabel')}
+              </a>
+            </li>
+            <li>
+              <a
+                href={`${langPrefix}/dieu-kien-han-che-cung-cap`}
+                onClick={handleSpaLink(() => onNavigatePolicy?.('service_restrictions'))}
+                className={linkClass}
+              >
+                {t('commercePolicies.restrictionsNavLabel')}
+              </a>
+            </li>
+            <li>
+              <a
+                href={`${langPrefix}/ho-tro-truc-tuyen`}
+                onClick={handleSpaLink(onNavigateSupport)}
+                className={linkClass}
+              >
+                {t('mall.footer.onlineSupportLink')}
+              </a>
+            </li>
+          </ul>
+        </nav>
+
         {/* TIER 2: Compact Payment, Logistics & Connect Strip */}
         <div className="pt-5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
@@ -397,8 +467,10 @@ export const MallFooter: React.FC<MallFooterProps> = ({
           </div>
         </div>
 
-        {/* TIER 3: Legal Responsibility Disclaimer + Copyright & Back-to-Top */}
+        {/* TIER 3: Legal Entity SSOT + Responsibility Disclaimer + Copyright & Back-to-Top */}
         <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
+          <LegalEntityIdentityBlock variant="footer" />
+
           <p className="m-0 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 text-center sm:text-left">
             {t('mall.footer.legalResponsibility')}
           </p>

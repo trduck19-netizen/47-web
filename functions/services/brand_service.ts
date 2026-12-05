@@ -19,6 +19,7 @@ export const BRAND_IDENTITY_SETTING_KEY = 'wcg_brand_identity_v1';
 
 export type BrandThemeAccent = 'orange' | 'blue' | 'red' | 'green' | 'purple';
 export type BrandCurrencyMode = 'VND' | 'CORE';
+export type BrandMoitStatus = 'NONE' | 'NOTIFIED' | 'REGISTERED';
 
 export interface BrandIdentityConfig {
   brandName: string;
@@ -40,6 +41,17 @@ export interface BrandIdentityConfig {
   themeAccent: BrandThemeAccent;
   currencyMode: BrandCurrencyMode;
   syncOfficialStoreName: boolean;
+  // Single Source of Truth (SSOT) cho Hồ sơ Pháp lý Doanh nghiệp (khớp từng ký tự: Chân trang = Chính sách = Tờ khai)
+  legalEntityName: string;
+  taxCode: string;
+  businessLicenseIssuer: string;
+  businessLicenseDate: string;
+  legalAddress: string;
+  legalRepresentative: string;
+  // Rào chắn Logo Bộ Công Thương (MẶC ĐỊNH TẮT — nghiêm cấm gắn logo tự tạo khi chưa được online.gov.vn phê duyệt)
+  moitStatus: BrandMoitStatus;
+  moitVerificationUrl: string;
+  moitBadgeImageUrl: string;
   updatedAt?: string;
 }
 
@@ -63,9 +75,43 @@ export const DEFAULT_BRAND_IDENTITY: BrandIdentityConfig = {
   themeAccent: 'orange',
   currencyMode: 'VND',
   syncOfficialStoreName: true,
+  legalEntityName: '',
+  taxCode: '',
+  businessLicenseIssuer: '',
+  businessLicenseDate: '',
+  legalAddress: '',
+  legalRepresentative: '',
+  moitStatus: 'NONE',
+  moitVerificationUrl: '',
+  moitBadgeImageUrl: '',
 };
 
 const VALID_ACCENTS: BrandThemeAccent[] = ['orange', 'blue', 'red', 'green', 'purple'];
+const VALID_MOIT_STATUSES: BrandMoitStatus[] = ['NONE', 'NOTIFIED', 'REGISTERED'];
+
+export function isValidMoitVerificationUrl(raw?: string | null): boolean {
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === 'online.gov.vn' || host.endsWith('.online.gov.vn');
+  } catch {
+    return false;
+  }
+}
+
+export function shouldRenderMoitBadge(brand?: Partial<BrandIdentityConfig> | null): boolean {
+  if (!brand) return false;
+  const approvedStatus = brand.moitStatus === 'NOTIFIED' || brand.moitStatus === 'REGISTERED';
+  if (!approvedStatus) return false;
+  if (!isValidMoitVerificationUrl(brand.moitVerificationUrl)) return false;
+  const img = String(brand.moitBadgeImageUrl || '').trim();
+  if (!img || /^javascript:/i.test(img) || img.startsWith('data:image/svg+xml')) return false;
+  return img.startsWith('https://') || img.startsWith('http://') || img.startsWith('/') || img.startsWith('data:image/');
+}
 
 function sanitizeText(val: unknown, maxLen: number): string {
   if (typeof val !== 'string') return '';
@@ -213,6 +259,48 @@ export function normalizeBrandIdentity(
       ? Boolean(src.syncOfficialStoreName)
       : (base.syncOfficialStoreName !== false);
 
+  const legalEntityName =
+    src.legalEntityName !== undefined
+      ? sanitizeText(src.legalEntityName, 180)
+      : (base.legalEntityName || '');
+  const taxCode =
+    src.taxCode !== undefined
+      ? sanitizeText(src.taxCode, 40)
+      : (base.taxCode || '');
+  const businessLicenseIssuer =
+    src.businessLicenseIssuer !== undefined
+      ? sanitizeText(src.businessLicenseIssuer, 160)
+      : (base.businessLicenseIssuer || '');
+  const businessLicenseDate =
+    src.businessLicenseDate !== undefined
+      ? sanitizeText(src.businessLicenseDate, 40)
+      : (base.businessLicenseDate || '');
+  const legalAddress =
+    src.legalAddress !== undefined
+      ? sanitizeText(src.legalAddress, 260)
+      : (base.legalAddress || '');
+  const legalRepresentative =
+    src.legalRepresentative !== undefined
+      ? sanitizeText(src.legalRepresentative, 120)
+      : (base.legalRepresentative || '');
+
+  const rawMoitStatus = src.moitStatus !== undefined ? src.moitStatus : base.moitStatus;
+  const moitStatus: BrandMoitStatus = VALID_MOIT_STATUSES.includes(rawMoitStatus as BrandMoitStatus)
+    ? (rawMoitStatus as BrandMoitStatus)
+    : 'NONE';
+
+  const rawMoitUrl =
+    src.moitVerificationUrl !== undefined
+      ? String(src.moitVerificationUrl || '').trim().slice(0, 300)
+      : (base.moitVerificationUrl || '');
+  const moitVerificationUrl = isValidMoitVerificationUrl(rawMoitUrl) ? rawMoitUrl : '';
+
+  const rawMoitImg =
+    src.moitBadgeImageUrl !== undefined
+      ? sanitizeAssetUrl(src.moitBadgeImageUrl, '')
+      : (base.moitBadgeImageUrl || '');
+  const moitBadgeImageUrl = rawMoitImg.startsWith('data:image/svg+xml') ? '' : rawMoitImg;
+
   return {
     brandName,
     shortName,
@@ -233,6 +321,15 @@ export function normalizeBrandIdentity(
     themeAccent,
     currencyMode,
     syncOfficialStoreName,
+    legalEntityName,
+    taxCode,
+    businessLicenseIssuer,
+    businessLicenseDate,
+    legalAddress,
+    legalRepresentative,
+    moitStatus,
+    moitVerificationUrl,
+    moitBadgeImageUrl,
     updatedAt: typeof src.updatedAt === 'string' ? src.updatedAt : base.updatedAt,
   };
 }

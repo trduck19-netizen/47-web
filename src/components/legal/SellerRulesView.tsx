@@ -5,6 +5,7 @@ import {
   buildSellerRulesDocument,
   buildSellerRulesOfflineHtml,
 } from '../../data/sellerRulesData';
+import type { CommercePolicyType } from '../../data/commercePoliciesData';
 import { LegalDocumentShell } from './LegalDocumentShell';
 
 export interface SellerRulesViewProps {
@@ -13,6 +14,7 @@ export interface SellerRulesViewProps {
   onNavigateTerms: () => void;
   onNavigatePrivacy: () => void;
   onNavigateSupport?: () => void;
+  onNavigatePolicy?: (type: CommercePolicyType) => void;
   onOpenSupport: () => void;
   onOpenGuarantee?: () => void;
   onShowToast?: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -24,6 +26,7 @@ const SellerRulesView: React.FC<SellerRulesViewProps> = ({
   onNavigateTerms,
   onNavigatePrivacy,
   onNavigateSupport,
+  onNavigatePolicy,
   onOpenSupport,
   onOpenGuarantee,
   onShowToast,
@@ -50,6 +53,7 @@ const SellerRulesView: React.FC<SellerRulesViewProps> = ({
       onNavigateTerms={onNavigateTerms}
       onNavigatePrivacy={onNavigatePrivacy}
       onNavigateSupport={onNavigateSupport}
+      onNavigatePolicy={onNavigatePolicy}
       onOpenSupport={onOpenSupport}
       onOpenGuarantee={onOpenGuarantee}
       onShowToast={onShowToast}

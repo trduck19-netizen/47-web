@@ -5,7 +5,15 @@
 
 export type LegalLang = 'vi' | 'en';
 
-export type LegalDocKey = 'terms' | 'seller_rules' | 'privacy';
+export type LegalDocKey =
+  | 'terms'
+  | 'seller_rules'
+  | 'privacy'
+  | 'pricing'
+  | 'payment'
+  | 'delivery_refund'
+  | 'complaint'
+  | 'service_restrictions';
 
 export interface LegalBrandVars {
   brandName: string;
@@ -15,6 +23,12 @@ export interface LegalBrandVars {
   zaloUrl?: string;
   telegramUrl?: string;
   siteUrl: string;
+  legalEntityName?: string;
+  taxCode?: string;
+  businessLicenseIssuer?: string;
+  businessLicenseDate?: string;
+  legalAddress?: string;
+  legalRepresentative?: string;
 }
 
 export interface LegalCmsOverride {
@@ -69,6 +83,7 @@ export interface LegalDocumentBundle {
   articles: LegalArticle[];
   faqs: LegalFaqItem[];
   legalEntityName: string;
+  taxCode?: string;
   legalEntityAddress: string;
   legalEmail: string;
   customNotice: string;
@@ -154,6 +169,23 @@ export function buildLegalOfflineHtml(
       </section>`
     : '';
 
+  const resolvedEntityName = (vars.legalEntityName || doc.legalEntityName || vars.brandName).trim();
+  const resolvedAddress = (vars.legalAddress || doc.legalEntityAddress || '').trim();
+  const resolvedEmail = (vars.supportEmail || doc.legalEmail || '').trim();
+  const resolvedTaxCode = (vars.taxCode || '').trim();
+  const resolvedIssuer = (vars.businessLicenseIssuer || '').trim();
+  const resolvedDate = (vars.businessLicenseDate || '').trim();
+  const resolvedRep = (vars.legalRepresentative || '').trim();
+
+  const taxMetaHtml = resolvedTaxCode
+    ? `<br/>${isEn ? 'Tax ID / Business License' : 'Mã số thuế / Số ĐKKD'}: <strong>${escapeLegalHtml(resolvedTaxCode)}</strong>${
+        resolvedDate ? ` (${isEn ? 'Issued' : 'Ngày cấp'}: ${escapeLegalHtml(resolvedDate)})` : ''
+      }${resolvedIssuer ? ` — ${escapeLegalHtml(resolvedIssuer)}` : ''}`
+    : '';
+  const repMetaHtml = resolvedRep
+    ? `<br/>${isEn ? 'Legal Representative' : 'Người đại diện pháp luật'}: ${escapeLegalHtml(resolvedRep)}`
+    : '';
+
   return `<!DOCTYPE html>
 <html lang="${isEn ? 'en' : 'vi'}">
 <head>
@@ -163,7 +195,7 @@ export function buildLegalOfflineHtml(
   <style>
     body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; max-width: 820px; margin: 28px auto; padding: 0 20px; color: #0f172a; background: #fff; }
     header { border-bottom: 2px solid #ee4d2d; padding-bottom: 14px; margin-bottom: 20px; }
-    .meta { font-size: 12.5px; color: #475569; margin-top: 6px; }
+    .meta { font-size: 12.5px; color: #475569; margin-top: 6px; line-height: 1.55; }
     .summary { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 12px 14px; margin-bottom: 22px; font-size: 13.5px; line-height: 1.55; }
     @media print { body { margin: 0; padding: 10mm; } }
   </style>
@@ -175,7 +207,8 @@ export function buildLegalOfflineHtml(
       ${isEn ? 'Version' : 'Phiên bản'}: <strong>${escapeLegalHtml(doc.version)}</strong> |
       ${isEn ? 'Effective Date' : 'Ngày hiệu lực'}: <strong>${escapeLegalHtml(doc.effectiveDate)}</strong> |
       ${isEn ? 'Last Updated' : 'Cập nhật lần cuối'}: ${escapeLegalHtml(doc.lastUpdatedLabel)}<br/>
-      ${isEn ? 'Operator' : 'Đơn vị vận hành'}: ${escapeLegalHtml(doc.legalEntityName)}${doc.legalEntityAddress ? ` — ${escapeLegalHtml(doc.legalEntityAddress)}` : ''}<br/>
+      ${isEn ? 'Operator' : 'Đơn vị vận hành'}: <strong>${escapeLegalHtml(resolvedEntityName)}</strong>${resolvedAddress ? ` — ${escapeLegalHtml(resolvedAddress)}` : ''}${taxMetaHtml}${repMetaHtml}<br/>
+      ${isEn ? 'Phone' : 'Điện thoại'}: ${escapeLegalHtml(vars.hotline)}${resolvedEmail ? ` | Email: ${escapeLegalHtml(resolvedEmail)}` : ''}<br/>
       URL: <a href="${escapeLegalHtml(canonicalUrl)}">${escapeLegalHtml(canonicalUrl)}</a>
     </div>
   </header>
@@ -187,7 +220,7 @@ export function buildLegalOfflineHtml(
     ${addendumHtml}
   </main>
   <footer style="margin-top:28px;border-top:1px solid #e2e8f0;padding-top:12px;font-size:12px;color:#64748b;">
-    © ${new Date().getFullYear()} ${escapeLegalHtml(vars.brandName)} — Hotline: ${escapeLegalHtml(vars.hotline)}${doc.legalEmail ? ` | Email: ${escapeLegalHtml(doc.legalEmail)}` : ''}
+    © ${new Date().getFullYear()} ${escapeLegalHtml(resolvedEntityName)} — ${isEn ? 'Phone' : 'SĐT'}: ${escapeLegalHtml(vars.hotline)}${resolvedEmail ? ` | Email: ${escapeLegalHtml(resolvedEmail)}` : ''}
   </footer>
 </body>
 </html>`;

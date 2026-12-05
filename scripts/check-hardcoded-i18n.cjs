@@ -71,6 +71,8 @@ const IN_SCOPE_UI_FILES = [
   'src/components/legal/SellerRulesView.tsx',
   'src/components/legal/PrivacyPolicyView.tsx',
   'src/components/legal/SupportCenterView.tsx',
+  'src/components/legal/LegalEntityIdentityBlock.tsx',
+  'src/components/legal/CommercePolicyView.tsx',
   'src/components/mall/MallFooter.tsx',
   'src/components/mall/SafeShoppingStepsStrip.tsx',
 ];

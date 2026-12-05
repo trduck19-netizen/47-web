@@ -3561,14 +3561,22 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/en/rules/' ||
         pathname === '/ho-tro' ||
         pathname === '/ho-tro/' ||
+        pathname === '/ho-tro-truc-tuyen' ||
+        pathname === '/ho-tro-truc-tuyen/' ||
         pathname === '/support' ||
         pathname === '/support/' ||
+        pathname === '/online-support' ||
+        pathname === '/online-support/' ||
         pathname === '/trung-tam-ho-tro' ||
         pathname === '/trung-tam-ho-tro/' ||
         pathname === '/en/ho-tro' ||
         pathname === '/en/ho-tro/' ||
+        pathname === '/en/ho-tro-truc-tuyen' ||
+        pathname === '/en/ho-tro-truc-tuyen/' ||
         pathname === '/en/support' ||
         pathname === '/en/support/' ||
+        pathname === '/en/online-support' ||
+        pathname === '/en/online-support/' ||
         pathname === '/en/trung-tam-ho-tro' ||
         pathname === '/en/trung-tam-ho-tro/' ||
         pathname === '/san-pham-cam-ban' ||
@@ -3579,6 +3587,46 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/en/san-pham-cam-ban/' ||
         pathname === '/en/prohibited-items' ||
         pathname === '/en/prohibited-items/' ||
+        pathname === '/chinh-sach-gia' ||
+        pathname === '/chinh-sach-gia/' ||
+        pathname === '/pricing-policy' ||
+        pathname === '/pricing-policy/' ||
+        pathname === '/en/chinh-sach-gia' ||
+        pathname === '/en/chinh-sach-gia/' ||
+        pathname === '/en/pricing-policy' ||
+        pathname === '/en/pricing-policy/' ||
+        pathname === '/chinh-sach-thanh-toan' ||
+        pathname === '/chinh-sach-thanh-toan/' ||
+        pathname === '/payment-policy' ||
+        pathname === '/payment-policy/' ||
+        pathname === '/en/chinh-sach-thanh-toan' ||
+        pathname === '/en/chinh-sach-thanh-toan/' ||
+        pathname === '/en/payment-policy' ||
+        pathname === '/en/payment-policy/' ||
+        pathname === '/chinh-sach-cung-cap-hoan-tien' ||
+        pathname === '/chinh-sach-cung-cap-hoan-tien/' ||
+        pathname === '/delivery-refund-policy' ||
+        pathname === '/delivery-refund-policy/' ||
+        pathname === '/en/chinh-sach-cung-cap-hoan-tien' ||
+        pathname === '/en/chinh-sach-cung-cap-hoan-tien/' ||
+        pathname === '/en/delivery-refund-policy' ||
+        pathname === '/en/delivery-refund-policy/' ||
+        pathname === '/chinh-sach-khieu-nai' ||
+        pathname === '/chinh-sach-khieu-nai/' ||
+        pathname === '/complaint-policy' ||
+        pathname === '/complaint-policy/' ||
+        pathname === '/en/chinh-sach-khieu-nai' ||
+        pathname === '/en/chinh-sach-khieu-nai/' ||
+        pathname === '/en/complaint-policy' ||
+        pathname === '/en/complaint-policy/' ||
+        pathname === '/dieu-kien-han-che-cung-cap' ||
+        pathname === '/dieu-kien-han-che-cung-cap/' ||
+        pathname === '/service-restrictions' ||
+        pathname === '/service-restrictions/' ||
+        pathname === '/en/dieu-kien-han-che-cung-cap' ||
+        pathname === '/en/dieu-kien-han-che-cung-cap/' ||
+        pathname === '/en/service-restrictions' ||
+        pathname === '/en/service-restrictions/' ||
         pathname.startsWith('/gian-hang/') ||
         pathname.startsWith('/en/gian-hang/');
 
@@ -4322,6 +4370,18 @@ async function generateDynamicSitemapXml(env: Env): Promise<string> {
   addEntry({ loc: `${BASE_URL}/en/bao-mat`, priority: '0.6', changefreq: 'monthly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/ho-tro`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' });
   addEntry({ loc: `${BASE_URL}/en/ho-tro`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/ho-tro-truc-tuyen`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/en/ho-tro-truc-tuyen`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/chinh-sach-gia`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/en/chinh-sach-gia`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/chinh-sach-thanh-toan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/en/chinh-sach-thanh-toan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/chinh-sach-cung-cap-hoan-tien`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/en/chinh-sach-cung-cap-hoan-tien`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/chinh-sach-khieu-nai`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/en/chinh-sach-khieu-nai`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/dieu-kien-han-che-cung-cap`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
+  addEntry({ loc: `${BASE_URL}/en/dieu-kien-han-che-cung-cap`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' });
 
   // 2. Chuyên Mục Thể Loại (Topic Clusters)
   for (const c of TOPIC_CLUSTERS) {
@@ -5008,7 +5068,13 @@ async function renderSeoHtml(
       }
     ];
     replaceTitleAndMeta(title, description, '/quy-dinh-nguoi-ban', '/og-image.jpg', rulesViSchema);
-  } else if (pathname === '/en/ho-tro' || pathname === '/en/ho-tro/' || pathname === '/en/support' || pathname === '/en/support/' || pathname === '/en/trung-tam-ho-tro' || pathname === '/en/trung-tam-ho-tro/') {
+  } else if (
+    pathname === '/en/ho-tro' || pathname === '/en/ho-tro/' ||
+    pathname === '/en/ho-tro-truc-tuyen' || pathname === '/en/ho-tro-truc-tuyen/' ||
+    pathname === '/en/support' || pathname === '/en/support/' ||
+    pathname === '/en/online-support' || pathname === '/en/online-support/' ||
+    pathname === '/en/trung-tam-ho-tro' || pathname === '/en/trung-tam-ho-tro/'
+  ) {
     const title = `Support Center & FAQ | ${brandName}`;
     const description = `24/7 Support Center and searchable FAQ for buyers and sellers on ${brandName}: 0s Code Vault, 48h/168h escrow, GHTK/GHN/Viettel Post shipping, ${coreUnit} Wallet, SePay/MoMo, and live support chat.`;
     const supportEnSchema = [
@@ -5052,7 +5118,13 @@ async function renderSeoHtml(
       }
     ];
     replaceTitleAndMeta(title, description, '/en/ho-tro', '/og-image.jpg', supportEnSchema);
-  } else if (pathname === '/ho-tro' || pathname === '/ho-tro/' || pathname === '/support' || pathname === '/support/' || pathname === '/trung-tam-ho-tro' || pathname === '/trung-tam-ho-tro/') {
+  } else if (
+    pathname === '/ho-tro' || pathname === '/ho-tro/' ||
+    pathname === '/ho-tro-truc-tuyen' || pathname === '/ho-tro-truc-tuyen/' ||
+    pathname === '/support' || pathname === '/support/' ||
+    pathname === '/online-support' || pathname === '/online-support/' ||
+    pathname === '/trung-tam-ho-tro' || pathname === '/trung-tam-ho-tro/'
+  ) {
     const title = `Trung Tâm Hỗ Trợ & Câu Hỏi Thường Gặp | ${brandName}`;
     const description = `Trung Tâm Hỗ Trợ 24/7 và kho câu hỏi thường gặp của ${brandName}: Tủ Mã 0s, bảo chứng 48h/168h, vận đơn GHTK/GHN/Viettel Post, Ví ${coreUnit}, Direct SePay/MoMo và Chat CSKH trực tiếp.`;
     const supportViSchema = [
@@ -5140,6 +5212,116 @@ async function renderSeoHtml(
       }
     ];
     replaceTitleAndMeta(title, description, '/bao-mat', '/og-image.jpg', privacyViSchema);
+  } else if (
+    pathname === '/en/chinh-sach-gia' || pathname === '/en/chinh-sach-gia/' ||
+    pathname === '/en/pricing-policy' || pathname === '/en/pricing-policy/'
+  ) {
+    const title = `Pricing & Fee Schedule Policy | ${brandName}`;
+    const description = `Transparent VND & ${coreUnit} Wallet (1 ${coreUnit} = 1 VND) pricing, two-tier Shopee-style vouchers, shipping fees, and seller fee structure on ${brandName}.`;
+    const schema = [
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/en/chinh-sach-gia`, "inLanguage": "en-US" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` }, { "@type": "ListItem", "position": 2, "name": "Pricing Policy", "item": `${origin}/en/chinh-sach-gia` }] }
+    ];
+    replaceTitleAndMeta(title, description, '/en/chinh-sach-gia', '/og-image.jpg', schema);
+  } else if (
+    pathname === '/chinh-sach-gia' || pathname === '/chinh-sach-gia/' ||
+    pathname === '/pricing-policy' || pathname === '/pricing-policy/'
+  ) {
+    const title = `Chính Sách Giá & Biểu Phí Minh Bạch | ${brandName}`;
+    const description = `Chính sách niêm yết giá VNĐ và Ví ${coreUnit} (1 ${coreUnit} = 1 VNĐ), voucher 2 tầng, cước vận chuyển GHTK/GHN/Viettel Post và biểu phí người bán tại ${brandName}.`;
+    const schema = [
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/chinh-sach-gia`, "inLanguage": "vi-VN" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Chính Sách Giá", "item": `${origin}/chinh-sach-gia` }] }
+    ];
+    replaceTitleAndMeta(title, description, '/chinh-sach-gia', '/og-image.jpg', schema);
+  } else if (
+    pathname === '/en/chinh-sach-thanh-toan' || pathname === '/en/chinh-sach-thanh-toan/' ||
+    pathname === '/en/payment-policy' || pathname === '/en/payment-policy/'
+  ) {
+    const title = `Payment & Transaction Security Policy | ${brandName}`;
+    const description = `Official payment methods on ${brandName}: ${coreUnit} Wallet, VietQR / SePay instant bank transfer, MoMo Direct, COD, and 48h/168h escrow safety.`;
+    const schema = [
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/en/chinh-sach-thanh-toan`, "inLanguage": "en-US" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` }, { "@type": "ListItem", "position": 2, "name": "Payment Policy", "item": `${origin}/en/chinh-sach-thanh-toan` }] }
+    ];
+    replaceTitleAndMeta(title, description, '/en/chinh-sach-thanh-toan', '/og-image.jpg', schema);
+  } else if (
+    pathname === '/chinh-sach-thanh-toan' || pathname === '/chinh-sach-thanh-toan/' ||
+    pathname === '/payment-policy' || pathname === '/payment-policy/'
+  ) {
+    const title = `Chính Sách Thanh Toán & An Toàn Giao Dịch | ${brandName}`;
+    const description = `Hướng dẫn các phương thức thanh toán trên ${brandName}: Ví ${coreUnit}, VietQR / SePay đối soát tức thì, MoMo Direct, COD và cơ chế bảo chứng 48h/168h.`;
+    const schema = [
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/chinh-sach-thanh-toan`, "inLanguage": "vi-VN" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Chính Sách Thanh Toán", "item": `${origin}/chinh-sach-thanh-toan` }] }
+    ];
+    replaceTitleAndMeta(title, description, '/chinh-sach-thanh-toan', '/og-image.jpg', schema);
+  } else if (
+    pathname === '/en/chinh-sach-cung-cap-hoan-tien' || pathname === '/en/chinh-sach-cung-cap-hoan-tien/' ||
+    pathname === '/en/delivery-refund-policy' || pathname === '/en/delivery-refund-policy/'
+  ) {
+    const title = `Fulfillment, Delivery & Refund Policy | ${brandName}`;
+    const description = `Instant 0s AUTO_VAULT digital delivery, GHTK/GHN/Viettel Post physical shipping, 48h/168h escrow windows, and transparent refund conditions on ${brandName}.`;
+    const schema = [
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/en/chinh-sach-cung-cap-hoan-tien`, "inLanguage": "en-US" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` }, { "@type": "ListItem", "position": 2, "name": "Delivery & Refund Policy", "item": `${origin}/en/chinh-sach-cung-cap-hoan-tien` }] }
+    ];
+    replaceTitleAndMeta(title, description, '/en/chinh-sach-cung-cap-hoan-tien', '/og-image.jpg', schema);
+  } else if (
+    pathname === '/chinh-sach-cung-cap-hoan-tien' || pathname === '/chinh-sach-cung-cap-hoan-tien/' ||
+    pathname === '/delivery-refund-policy' || pathname === '/delivery-refund-policy/'
+  ) {
+    const title = `Chính Sách Cung Cấp, Giao Nhận & Hoàn Tiền | ${brandName}`;
+    const description = `Quy trình giao mã số tự động 0 giây (AUTO_VAULT), vận chuyển hàng vật lý GHTK/GHN/Viettel Post, bảo chứng 48h/168h và điều kiện hoàn tiền tại ${brandName}.`;
+    const schema = [
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/chinh-sach-cung-cap-hoan-tien`, "inLanguage": "vi-VN" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Cung Cấp & Hoàn Tiền", "item": `${origin}/chinh-sach-cung-cap-hoan-tien` }] }
+    ];
+    replaceTitleAndMeta(title, description, '/chinh-sach-cung-cap-hoan-tien', '/og-image.jpg', schema);
+  } else if (
+    pathname === '/en/chinh-sach-khieu-nai' || pathname === '/en/chinh-sach-khieu-nai/' ||
+    pathname === '/en/complaint-policy' || pathname === '/en/complaint-policy/'
+  ) {
+    const title = `Complaint & Dispute Resolution Policy | ${brandName}`;
+    const description = `Step-by-step complaint reception, 24h SLA response, evidence review, escrow freeze, and impartial dispute mediation process on ${brandName}.`;
+    const schema = [
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/en/chinh-sach-khieu-nai`, "inLanguage": "en-US" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` }, { "@type": "ListItem", "position": 2, "name": "Complaint Policy", "item": `${origin}/en/chinh-sach-khieu-nai` }] }
+    ];
+    replaceTitleAndMeta(title, description, '/en/chinh-sach-khieu-nai', '/og-image.jpg', schema);
+  } else if (
+    pathname === '/chinh-sach-khieu-nai' || pathname === '/chinh-sach-khieu-nai/' ||
+    pathname === '/complaint-policy' || pathname === '/complaint-policy/'
+  ) {
+    const title = `Chính Sách Giải Quyết Khiếu Nại & Tranh Chấp | ${brandName}`;
+    const description = `Quy trình 4 bước tiếp nhận, đóng băng bảo chứng, đối chất bằng chứng và xử lý khiếu nại công bằng giữa người mua và người bán tại ${brandName}.`;
+    const schema = [
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/chinh-sach-khieu-nai`, "inLanguage": "vi-VN" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Giải Quyết Khiếu Nại", "item": `${origin}/chinh-sach-khieu-nai` }] }
+    ];
+    replaceTitleAndMeta(title, description, '/chinh-sach-khieu-nai', '/og-image.jpg', schema);
+  } else if (
+    pathname === '/en/dieu-kien-han-che-cung-cap' || pathname === '/en/dieu-kien-han-che-cung-cap/' ||
+    pathname === '/en/service-restrictions' || pathname === '/en/service-restrictions/'
+  ) {
+    const title = `Conditions & Limitations on Supply of Goods & Services | ${brandName}`;
+    const description = `Geographic coverage, service hours, purchase limits, prohibited categories, age requirements, and force majeure conditions on ${brandName}.`;
+    const schema = [
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/en/dieu-kien-han-che-cung-cap`, "inLanguage": "en-US" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` }, { "@type": "ListItem", "position": 2, "name": "Supply Conditions & Limitations", "item": `${origin}/en/dieu-kien-han-che-cung-cap` }] }
+    ];
+    replaceTitleAndMeta(title, description, '/en/dieu-kien-han-che-cung-cap', '/og-image.jpg', schema);
+  } else if (
+    pathname === '/dieu-kien-han-che-cung-cap' || pathname === '/dieu-kien-han-che-cung-cap/' ||
+    pathname === '/service-restrictions' || pathname === '/service-restrictions/'
+  ) {
+    const title = `Điều Kiện & Hạn Chế Cung Cấp Dịch Vụ, Hàng Hóa | ${brandName}`;
+    const description = `Phạm vi địa lý giao nhận, giới hạn định mức, điều kiện độ tuổi, danh mục hàng hóa hạn chế/cấm kinh doanh và bất khả kháng tại ${brandName}.`;
+    const schema = [
+      { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/dieu-kien-han-che-cung-cap`, "inLanguage": "vi-VN" },
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Điều Kiện Hạn Chế Cung Cấp", "item": `${origin}/dieu-kien-han-che-cung-cap` }] }
+    ];
+    replaceTitleAndMeta(title, description, '/dieu-kien-han-che-cung-cap', '/og-image.jpg', schema);
   } else if (pathname === '/en/seller' || pathname.startsWith('/en/seller/')) {
     const title = `Seller Portal & Store Management | ${brand.sellerPortalName}`;
     const description = `Manage your storefront, digital & physical products, instant code vault, and payouts directly on ${brandName}.`;

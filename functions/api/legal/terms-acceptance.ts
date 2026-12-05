@@ -17,6 +17,11 @@ const DOC_ACTION_MAP: Record<string, { action: string; prefix: string }> = {
   terms: { action: 'TERMS_ACCEPTED', prefix: 'terms_acc' },
   seller_rules: { action: 'SELLER_RULES_ACCEPTED', prefix: 'rules_acc' },
   privacy: { action: 'PRIVACY_POLICY_ACCEPTED', prefix: 'priv_acc' },
+  pricing: { action: 'PRICING_POLICY_ACCEPTED', prefix: 'price_acc' },
+  payment: { action: 'PAYMENT_POLICY_ACCEPTED', prefix: 'pay_acc' },
+  delivery_refund: { action: 'DELIVERY_REFUND_POLICY_ACCEPTED', prefix: 'deliv_acc' },
+  complaint: { action: 'COMPLAINT_POLICY_ACCEPTED', prefix: 'comp_acc' },
+  service_restrictions: { action: 'SERVICE_RESTRICTIONS_ACCEPTED', prefix: 'restr_acc' },
 };
 
 function generateCryptoId(prefix: string): string {

@@ -2180,50 +2180,21 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Đơn vị vận hành / Pháp nhân (VI)</label>
-                    <input
-                      type="text"
-                      value={termsEntityNameVi}
-                      onChange={(e) => setTermsEntityNameVi(e.target.value)}
-                      placeholder="Mặc định dùng tên thương hiệu sàn"
-                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                    />
+                {/* Legal Entity SSOT Notice (Single Source of Truth lives in BrandIdentityModule) */}
+                <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 space-y-1">
+                  <div className="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-200">
+                    Nguồn chuẩn duy nhất (SSOT) cho Tên công ty, MST, Địa chỉ, SĐT &amp; Email
                   </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Operator / Legal Entity (EN)</label>
-                    <input
-                      type="text"
-                      value={termsEntityNameEn}
-                      onChange={(e) => setTermsEntityNameEn(e.target.value)}
-                      placeholder="Defaults to platform brand name"
-                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Địa chỉ liên hệ pháp lý (tùy chọn)</label>
-                    <input
-                      type="text"
-                      value={termsEntityAddress}
-                      onChange={(e) => setTermsEntityAddress(e.target.value)}
-                      placeholder="VD: TP. Hồ Chí Minh, Việt Nam"
-                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Email pháp lý (tùy chọn)</label>
-                    <input
-                      type="email"
-                      value={termsLegalEmail}
-                      onChange={(e) => setTermsLegalEmail(e.target.value)}
-                      placeholder="legal@example.com"
-                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                    />
-                  </div>
+                  <p className="text-[11px] text-emerald-700 dark:text-emerald-300 leading-relaxed m-0">
+                    Để đảm bảo thông tin pháp nhân giống nhau từng ký tự giữa Chân trang, Tờ khai Bộ Công Thương (online.gov.vn) và toàn bộ 6 trang chính sách, vui lòng cập nhật tại mục{' '}
+                    <a
+                      href="#/brand-identity"
+                      className="font-bold underline hover:text-emerald-900 dark:hover:text-white"
+                    >
+                      Nhận Diện Thương Hiệu → Hồ sơ Pháp lý Doanh nghiệp (SSOT)
+                    </a>
+                    . Các ghi đè cũ (nếu có) chỉ dùng làm dự phòng khi hồ sơ SSOT chưa điền.
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

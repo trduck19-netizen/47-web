@@ -10,6 +10,7 @@
 
 export type BrandThemeAccent = 'orange' | 'blue' | 'red' | 'green' | 'purple';
 export type BrandCurrencyMode = 'VND' | 'CORE';
+export type BrandMoitStatus = 'NONE' | 'NOTIFIED' | 'REGISTERED';
 
 export interface BrandIdentityConfig {
   brandName: string;
@@ -31,6 +32,17 @@ export interface BrandIdentityConfig {
   themeAccent: BrandThemeAccent;
   currencyMode: BrandCurrencyMode;
   syncOfficialStoreName: boolean;
+  // Legal Entity Single Source of Truth (SSOT) — exact character-for-character match across Footer, Policies & MOIT Filing
+  legalEntityName: string;
+  taxCode: string;
+  businessLicenseIssuer: string;
+  businessLicenseDate: string;
+  legalAddress: string;
+  legalRepresentative: string;
+  // MOIT Badge Guard — OFF by default; strictly requires official online.gov.vn verification URL & official badge image
+  moitStatus: BrandMoitStatus;
+  moitVerificationUrl: string;
+  moitBadgeImageUrl: string;
   updatedAt?: string;
 }
 
@@ -57,9 +69,67 @@ export const DEFAULT_BRAND_IDENTITY: BrandIdentityConfig = {
   themeAccent: 'orange',
   currencyMode: 'VND',
   syncOfficialStoreName: true,
+  legalEntityName: '',
+  taxCode: '',
+  businessLicenseIssuer: '',
+  businessLicenseDate: '',
+  legalAddress: '',
+  legalRepresentative: '',
+  moitStatus: 'NONE',
+  moitVerificationUrl: '',
+  moitBadgeImageUrl: '',
 };
 
 const VALID_ACCENTS: BrandThemeAccent[] = ['orange', 'blue', 'red', 'green', 'purple'];
+const VALID_MOIT_STATUSES: BrandMoitStatus[] = ['NONE', 'NOTIFIED', 'REGISTERED'];
+
+export function isValidMoitVerificationUrl(raw?: string | null): boolean {
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === 'online.gov.vn' || host.endsWith('.online.gov.vn');
+  } catch {
+    return false;
+  }
+}
+
+export function shouldRenderMoitBadge(brand?: Partial<BrandIdentityConfig> | null): boolean {
+  if (!brand) return false;
+  const approvedStatus = brand.moitStatus === 'NOTIFIED' || brand.moitStatus === 'REGISTERED';
+  if (!approvedStatus) return false;
+  if (!isValidMoitVerificationUrl(brand.moitVerificationUrl)) return false;
+  const img = String(brand.moitBadgeImageUrl || '').trim();
+  if (!img || /^javascript:/i.test(img) || img.startsWith('data:image/svg+xml')) return false;
+  return img.startsWith('https://') || img.startsWith('http://') || img.startsWith('/') || img.startsWith('data:image/');
+}
+
+/**
+ * Formats exact character-for-character business registration lines for copying directly
+ * into the Vietnam MOIT (online.gov.vn) filing form so Footer = Policies = Filing 100%.
+ */
+export function formatMoitFilingCopyText(brand: Partial<BrandIdentityConfig>): string {
+  const lines: string[] = [];
+  if (brand.legalEntityName) lines.push(`Tên đơn vị / Công ty: ${brand.legalEntityName}`);
+  if (brand.taxCode) lines.push(`Mã số thuế / Số ĐKKD: ${brand.taxCode}`);
+  if (brand.businessLicenseIssuer || brand.businessLicenseDate) {
+    const details = [
+      brand.businessLicenseDate ? `Ngày cấp: ${brand.businessLicenseDate}` : '',
+      brand.businessLicenseIssuer ? `Nơi cấp: ${brand.businessLicenseIssuer}` : '',
+    ]
+      .filter(Boolean)
+      .join(' — ');
+    if (details) lines.push(`Thông tin cấp phép: ${details}`);
+  }
+  if (brand.legalRepresentative) lines.push(`Người đại diện pháp luật: ${brand.legalRepresentative}`);
+  if (brand.legalAddress) lines.push(`Địa chỉ trụ sở: ${brand.legalAddress}`);
+  if (brand.supportHotline) lines.push(`Số điện thoại: ${brand.supportHotline}`);
+  if (brand.supportEmail) lines.push(`Email: ${brand.supportEmail}`);
+  return lines.join('\n');
+}
 
 function sanitizeText(val: unknown, maxLen: number): string {
   if (typeof val !== 'string') return '';
@@ -191,6 +261,52 @@ export function normalizeBrandIdentityClient(
       ? Boolean(src.syncOfficialStoreName)
       : base.syncOfficialStoreName !== false;
 
+  const legalEntityName =
+    src.legalEntityName !== undefined
+      ? sanitizeText(src.legalEntityName, 180)
+      : (base.legalEntityName || '');
+  const taxCode =
+    src.taxCode !== undefined
+      ? sanitizeText(src.taxCode, 40)
+      : (base.taxCode || '');
+  const businessLicenseIssuer =
+    src.businessLicenseIssuer !== undefined
+      ? sanitizeText(src.businessLicenseIssuer, 160)
+      : (base.businessLicenseIssuer || '');
+  const businessLicenseDate =
+    src.businessLicenseDate !== undefined
+      ? sanitizeText(src.businessLicenseDate, 40)
+      : (base.businessLicenseDate || '');
+  const legalAddress =
+    src.legalAddress !== undefined
+      ? sanitizeText(src.legalAddress, 260)
+      : (base.legalAddress || '');
+  const legalRepresentative =
+    src.legalRepresentative !== undefined
+      ? sanitizeText(src.legalRepresentative, 120)
+      : (base.legalRepresentative || '');
+
+  const rawMoitStatus = src.moitStatus !== undefined ? src.moitStatus : base.moitStatus;
+  const moitStatus: BrandMoitStatus = VALID_MOIT_STATUSES.includes(rawMoitStatus as BrandMoitStatus)
+    ? (rawMoitStatus as BrandMoitStatus)
+    : 'NONE';
+
+  const rawMoitUrl =
+    src.moitVerificationUrl !== undefined
+      ? String(src.moitVerificationUrl || '').trim().slice(0, 300)
+      : (base.moitVerificationUrl || '');
+  const moitVerificationUrl = isValidMoitVerificationUrl(rawMoitUrl) ? rawMoitUrl : '';
+
+  const rawMoitImg =
+    src.moitBadgeImageUrl !== undefined
+      ? typeof src.moitBadgeImageUrl === 'string' &&
+        src.moitBadgeImageUrl.trim() &&
+        !/^(javascript|vbscript):/i.test(src.moitBadgeImageUrl.trim())
+        ? src.moitBadgeImageUrl.trim().slice(0, 65000)
+        : ''
+      : (base.moitBadgeImageUrl || '');
+  const moitBadgeImageUrl = rawMoitImg.startsWith('data:image/svg+xml') ? '' : rawMoitImg;
+
   return {
     brandName,
     shortName,
@@ -211,6 +327,15 @@ export function normalizeBrandIdentityClient(
     themeAccent,
     currencyMode,
     syncOfficialStoreName,
+    legalEntityName,
+    taxCode,
+    businessLicenseIssuer,
+    businessLicenseDate,
+    legalAddress,
+    legalRepresentative,
+    moitStatus,
+    moitVerificationUrl,
+    moitBadgeImageUrl,
     updatedAt: typeof src.updatedAt === 'string' ? src.updatedAt : base.updatedAt,
   };
 }

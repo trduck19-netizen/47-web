@@ -5,6 +5,7 @@ import {
   buildPrivacyPolicyDocument,
   buildPrivacyPolicyOfflineHtml,
 } from '../../data/privacyPolicyData';
+import type { CommercePolicyType } from '../../data/commercePoliciesData';
 import { LegalDocumentShell } from './LegalDocumentShell';
 
 export interface PrivacyPolicyViewProps {
@@ -13,6 +14,7 @@ export interface PrivacyPolicyViewProps {
   onNavigateTerms: () => void;
   onNavigateSellerRules?: () => void;
   onNavigateSupport?: () => void;
+  onNavigatePolicy?: (type: CommercePolicyType) => void;
   onOpenSupport: () => void;
   onOpenGuarantee?: () => void;
   onShowToast?: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -24,6 +26,7 @@ const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
   onNavigateTerms,
   onNavigateSellerRules,
   onNavigateSupport,
+  onNavigatePolicy,
   onOpenSupport,
   onOpenGuarantee,
   onShowToast,
@@ -50,6 +53,7 @@ const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
       onNavigateTerms={onNavigateTerms}
       onNavigateSellerRules={onNavigateSellerRules}
       onNavigateSupport={onNavigateSupport}
+      onNavigatePolicy={onNavigatePolicy}
       onOpenSupport={onOpenSupport}
       onOpenGuarantee={onOpenGuarantee}
       onShowToast={onShowToast}

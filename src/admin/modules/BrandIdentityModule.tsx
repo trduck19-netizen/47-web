@@ -19,15 +19,25 @@ import {
   Layers,
   Image as ImageIcon,
   Wand2,
+  Building2,
+  Copy,
+  Check,
+  AlertTriangle,
+  ShieldAlert,
+  ExternalLink,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
 import {
   DEFAULT_BRAND_IDENTITY,
   type BrandIdentityConfig,
+  type BrandMoitStatus,
   type BrandThemeAccent,
   deriveShortName,
   extractPrimaryBrandWord,
+  formatMoitFilingCopyText,
+  isValidMoitVerificationUrl,
+  shouldRenderMoitBadge,
 } from '../../utils/brandRuntime';
 import { ImageUploadInput } from '../components/ui/ImageUploadInput';
 import { adminDataService } from '../services/adminDataService';
@@ -72,6 +82,21 @@ export const BrandIdentityModule: React.FC<BrandIdentityModuleProps> = ({ onShow
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [lastSyncInfo, setLastSyncInfo] = useState<{ epoch?: string; ms?: number } | null>(null);
+  const [copiedFiling, setCopiedFiling] = useState<boolean>(false);
+
+  const handleCopyMoitFiling = async () => {
+    const filingText = formatMoitFilingCopyText(form);
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(filingText);
+      }
+      setCopiedFiling(true);
+      onShowToast(t('brandIdentity.legalCopySuccessTitle'), t('brandIdentity.legalCopySuccessDesc'), 'success');
+      setTimeout(() => setCopiedFiling(false), 2500);
+    } catch {
+      onShowToast(t('brandIdentity.toastErrorTitle'), t('brandIdentity.legalCopyErrorDesc'), 'error');
+    }
+  };
 
   const loadFromServer = useCallback(async () => {
     setIsLoading(true);
@@ -259,8 +284,30 @@ export const BrandIdentityModule: React.FC<BrandIdentityModuleProps> = ({ onShow
         preview: `Bot ${previewBrand}`,
         scope: t('brandIdentity.channelTelegramScope'),
       },
+      {
+        channel: t('brandIdentity.channelLegal'),
+        preview: [form.legalEntityName.trim() || previewBrand, form.taxCode.trim()].filter(Boolean).join(' • '),
+        scope: t('brandIdentity.channelLegalScope'),
+      },
     ],
-    [t, previewBrand, form.brandBadge, previewShort, previewUnit, previewSeller, previewAdmin, previewAi]
+    [t, previewBrand, form.brandBadge, form.legalEntityName, form.taxCode, previewShort, previewUnit, previewSeller, previewAdmin, previewAi]
+  );
+
+  const moitFilingText = useMemo(() => formatMoitFilingCopyText(form), [form]);
+  const moitUrlValid = useMemo(
+    () => isValidMoitVerificationUrl(form.moitVerificationUrl),
+    [form.moitVerificationUrl]
+  );
+  const moitWillRender = useMemo(() => shouldRenderMoitBadge(form), [form]);
+  const moitChecklistItems = useMemo(
+    () => [
+      { key: 'entity', label: t('brandIdentity.legalEntityNameLabel'), ok: form.legalEntityName.trim().length > 0 },
+      { key: 'tax', label: t('brandIdentity.legalTaxCodeLabel'), ok: form.taxCode.trim().length > 0 },
+      { key: 'address', label: t('brandIdentity.legalAddressLabel'), ok: form.legalAddress.trim().length > 0 },
+      { key: 'phone', label: t('brandIdentity.hotlineLabel'), ok: form.supportHotline.trim().length > 0 },
+      { key: 'email', label: t('brandIdentity.supportEmailLabel'), ok: form.supportEmail.trim().length > 0 },
+    ],
+    [t, form.legalEntityName, form.taxCode, form.legalAddress, form.supportHotline, form.supportEmail]
   );
 
   return (
@@ -669,6 +716,242 @@ export const BrandIdentityModule: React.FC<BrandIdentityModuleProps> = ({ onShow
                 {t('brandIdentity.syncOfficialStoreLabel', { brand: previewBrand })}
               </span>
             </label>
+          </div>
+
+          {/* Card 4: Legal Entity SSOT (Footer + 6 Policy Pages + MOIT Filing Parity) */}
+          <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/50 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2 min-w-0">
+                <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <h4 className="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
+                  {t('brandIdentity.legalSectionTitle')}
+                </h4>
+              </div>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                {t('brandIdentity.legalSsotBadge')}
+              </span>
+            </div>
+
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed m-0">
+              {t('brandIdentity.legalSectionDesc')}
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  {t('brandIdentity.legalEntityNameLabel')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={140}
+                  value={form.legalEntityName}
+                  onChange={(e) => setForm((p) => ({ ...p, legalEntityName: e.target.value }))}
+                  placeholder={t('brandIdentity.legalEntityNamePlaceholder')}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:border-emerald-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  {t('brandIdentity.legalTaxCodeLabel')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={form.taxCode}
+                  onChange={(e) => setForm((p) => ({ ...p, taxCode: e.target.value }))}
+                  placeholder={t('brandIdentity.legalTaxCodePlaceholder')}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white focus:border-emerald-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  {t('brandIdentity.legalLicenseDateLabel')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={32}
+                  value={form.businessLicenseDate}
+                  onChange={(e) => setForm((p) => ({ ...p, businessLicenseDate: e.target.value }))}
+                  placeholder={t('brandIdentity.legalLicenseDatePlaceholder')}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:border-emerald-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  {t('brandIdentity.legalLicenseIssuerLabel')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={140}
+                  value={form.businessLicenseIssuer}
+                  onChange={(e) => setForm((p) => ({ ...p, businessLicenseIssuer: e.target.value }))}
+                  placeholder={t('brandIdentity.legalLicenseIssuerPlaceholder')}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-emerald-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  {t('brandIdentity.legalRepresentativeLabel')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={form.legalRepresentative}
+                  onChange={(e) => setForm((p) => ({ ...p, legalRepresentative: e.target.value }))}
+                  placeholder={t('brandIdentity.legalRepresentativePlaceholder')}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-emerald-500 outline-none"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  {t('brandIdentity.legalAddressLabel')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={220}
+                  value={form.legalAddress}
+                  onChange={(e) => setForm((p) => ({ ...p, legalAddress: e.target.value }))}
+                  placeholder={t('brandIdentity.legalAddressPlaceholder')}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-emerald-500 outline-none"
+                />
+              </div>
+            </div>
+
+            {/* MOIT 5-field Checklist + 1-Click Filing Copy Box */}
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100">
+                  {t('brandIdentity.legalChecklistTitle')}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyMoitFiling}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition cursor-pointer"
+                >
+                  {copiedFiling ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>
+                    {copiedFiling ? t('brandIdentity.legalCopiedBtn') : t('brandIdentity.legalCopyBtn')}
+                  </span>
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {moitChecklistItems.map((item) => (
+                  <span
+                    key={item.key}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                      item.ok
+                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                        : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                    }`}
+                  >
+                    {item.ok ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+                    <span>{item.label}</span>
+                  </span>
+                ))}
+              </div>
+              <pre className="m-0 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-2.5 text-[10.5px] font-mono text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed">
+                {moitFilingText}
+              </pre>
+            </div>
+          </div>
+
+          {/* Card 5: Anti-Fake MOIT Badge Guard (Fail-Closed OFF by Default) */}
+          <div className="rounded-2xl border border-rose-200/80 dark:border-rose-900/50 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2 min-w-0">
+                <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                <h4 className="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
+                  {t('brandIdentity.moitSectionTitle')}
+                </h4>
+              </div>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                  moitWillRender
+                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                {moitWillRender
+                  ? t('brandIdentity.moitLiveActiveBadge')
+                  : form.moitStatus === 'NONE'
+                  ? t('brandIdentity.moitLiveOffSafeBadge')
+                  : t('brandIdentity.moitLiveBlockedBadge')}
+              </span>
+            </div>
+
+            <div className="rounded-xl bg-rose-50/90 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 p-3 text-[11px] text-rose-800 dark:text-rose-200 leading-relaxed flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+              <span>{t('brandIdentity.moitLegalWarning')}</span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                {t('brandIdentity.moitStatusLabel')}
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(['NONE', 'NOTIFIED', 'REGISTERED'] as BrandMoitStatus[]).map((statusOption) => (
+                  <button
+                    key={statusOption}
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, moitStatus: statusOption }))}
+                    className={`px-3 py-2 rounded-xl border text-xs font-bold text-left cursor-pointer transition ${
+                      form.moitStatus === statusOption
+                        ? statusOption === 'NONE'
+                          ? 'border-slate-500 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
+                          : 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {statusOption === 'NONE'
+                      ? t('brandIdentity.moitStatusNone')
+                      : statusOption === 'NOTIFIED'
+                      ? t('brandIdentity.moitStatusNotified')
+                      : t('brandIdentity.moitStatusRegistered')}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {form.moitStatus !== 'NONE' && (
+              <div className="space-y-3.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div>
+                  <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    <ExternalLink className="w-3.5 h-3.5 text-blue-500" />
+                    <span>{t('brandIdentity.moitUrlLabel')}</span>
+                  </label>
+                  <input
+                    type="url"
+                    maxLength={250}
+                    value={form.moitVerificationUrl}
+                    onChange={(e) => setForm((p) => ({ ...p, moitVerificationUrl: e.target.value }))}
+                    placeholder="https://online.gov.vn/Home/WebDetails/..."
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:border-blue-500 outline-none"
+                  />
+                  {form.moitVerificationUrl.trim().length > 0 && !moitUrlValid && (
+                    <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 m-0">
+                      {t('brandIdentity.moitUrlInvalidHint')}
+                    </p>
+                  )}
+                </div>
+
+                <ImageUploadInput
+                  label={t('brandIdentity.moitBadgeImageLabel')}
+                  value={form.moitBadgeImageUrl}
+                  onChange={(val) => setForm((p) => ({ ...p, moitBadgeImageUrl: val }))}
+                  maxWidth={480}
+                  maxHeight={220}
+                  quality={0.92}
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0">
+                  {t('brandIdentity.moitBadgeImageHelp')}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
