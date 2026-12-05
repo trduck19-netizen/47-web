@@ -70,6 +70,7 @@ export type AdminModuleTab =
   | 'scam-risk'
   | 'peer-market'
   | 'sponsored-slots'
+  | 'digital-features'
   | 'intershop-affiliate'
   | 'seller-sepay'
   | 'messages'
@@ -322,6 +323,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           badge: 'ADS',
           badgeColor: 'bg-orange-500 text-white font-bold',
           keywords: ['sponsored', 'slot', 'ads', 'quang cao', 'dau gia', 'auction', 'tai tro', 'top'],
+        },
+        {
+          id: 'digital-features',
+          label: t('digitalFeatures.admin.navLabel'),
+          icon: SlidersHorizontal,
+          badge: '7',
+          badgeColor: 'bg-violet-600 text-white font-bold',
+          keywords: ['digital', 'feature', 'flag', 'hang so', 'cong tac', 'offer compare', 'so sanh', 'watch', 'san ma', 'bundle', 'combo'],
         },
         {
           id: 'intershop-affiliate',

@@ -48,6 +48,7 @@ const SupplierConnectorsModule = React.lazy(() => import('./modules/SupplierConn
 const ScamRiskModule = React.lazy(() => import('./modules/ScamRiskModule').then((m) => ({ default: m.ScamRiskModule })));
 const PeerMarketModule = React.lazy(() => import('./modules/PeerMarketModule').then((m) => ({ default: m.PeerMarketModule })));
 const SponsoredSlotsModule = React.lazy(() => import('./modules/SponsoredSlotsModule').then((m) => ({ default: m.SponsoredSlotsModule })));
+const DigitalFeaturesModule = React.lazy(() => import('./modules/DigitalFeaturesModule').then((m) => ({ default: m.DigitalFeaturesModule })));
 import { MarketingNotificationToast } from '../components/MarketingNotificationToast';
 import { LanguageProvider, useLanguage } from '../context/LanguageContext';
 import { BrandProvider, useBrand } from '../context/BrandContext';
@@ -96,6 +97,7 @@ const tabTitlesVi: Record<AdminModuleTab, string> = {
   'scam-risk': 'Cảnh Báo Lừa Đảo & Chấm Điểm Rủi Ro',
   'peer-market': 'Mua Bán Trực Tiếp 0 ₫ (Pilot)',
   'sponsored-slots': 'Slot Tài Trợ & Đấu Giá Vị Trí',
+  'digital-features': 'Tính Năng Hàng Số (Công Tắc)',
   'intershop-affiliate': 'Liên Kết Gian Hàng Nội Bộ',
   'seller-sepay': 'Cổng Thanh Toán Gian Hàng',
   messages: 'Trung Tâm Nhắn Tin & CSKH',
@@ -138,6 +140,7 @@ const tabTitlesEn: Record<AdminModuleTab, string> = {
   'scam-risk': 'Scam Risk Radar & Scoring',
   'peer-market': 'Direct Peer Market 0 ₫ (Pilot)',
   'sponsored-slots': 'Sponsored Slots & Daily Auction',
+  'digital-features': 'Digital Features Control Center',
   'intershop-affiliate': 'Inter-Shop Affiliate',
   'seller-sepay': 'Store Payment Gateways',
   messages: 'Live Messaging & Customer Support',
@@ -190,6 +193,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
       'scam-risk',
       'peer-market',
       'sponsored-slots',
+      'digital-features',
       'intershop-affiliate',
       'seller-sepay',
       'messages',
@@ -493,6 +497,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
       'scam-risk',
       'peer-market',
       'sponsored-slots',
+      'digital-features',
       'intershop-affiliate',
       'seller-sepay',
       'messages',
@@ -778,6 +783,10 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
 
         {currentTab === 'sponsored-slots' && (
           <SponsoredSlotsModule onShowToast={showToast} />
+        )}
+
+        {currentTab === 'digital-features' && (
+          <DigitalFeaturesModule onShowToast={showToast} />
         )}
 
         {currentTab === 'platform-leads' && (

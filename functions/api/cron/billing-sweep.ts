@@ -3,6 +3,7 @@ import { reapOrphanPayCoreAndSoldCodes } from '../../services/pay_core_reaper_se
 import { runPeerMarketExpirationSweep } from '../../services/peer_trade_service';
 import { timingSafeEqualStr } from '../../services/seller_sepay_service';
 import { settleDailyAuctions, syncOosPauseAndAutoRenew } from '../../services/sponsored_slots_service';
+import { evaluateDigitalWatchRules } from '../../services/digital_watch_service';
 
 interface Env {
   DB: D1Database;
@@ -72,8 +73,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     billingPhase = { ok: false, error: String(err?.message || 'Billing sweep threw error') };
   }
 
-  // 2. Pay-Core Orphan SOLD Code & Stale Attempt Reaper Phase (Koda §2)
-  const payCoreReaper = await reapOrphanPayCoreAndSoldCodes(env.DB, { limit: 30, graceMinutes: 10 });
+  // 2. Pay-Core Orphan SOLD Code & Stale Attempt Reaper Phase (Koda §2 / §4 try/catch)
+  let payCoreReaper: Record<string, any>;
+  try {
+    payCoreReaper = await reapOrphanPayCoreAndSoldCodes(env.DB, { limit: 30, graceMinutes: 10 });
+  } catch (err: any) {
+    payCoreReaper = {
+      ok: false,
+      recovered_locked: 0,
+      compensated_debited: 0,
+      settled_fulfilled: 0,
+      reaped_sold_to_instock: 0,
+      reaped_sold_to_reserved: 0,
+      needs_reconciliation: 0,
+      total_reaped: 0,
+      error: String(err?.message || 'Pay-core orphan reaper threw unexpected error'),
+    };
+  }
 
   // 3. Anti P2: Controlled batch expiration sweep for peer market offers & unconfirmed holds (off public GET path)
   let peerMarketSweep: {
@@ -123,11 +139,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     sponsoredSweep = { ok: false, error: String(err?.message || 'Sponsored slots sweep failed') };
   }
 
+  // 5. Digital Watch: batch sweep active restock / price-drop rules (default OFF -> instant skip)
+  let digitalWatchSweep: Record<string, any> = { ok: true, skipped: true };
+  try {
+    const hasWatchTable = await env.DB.prepare(
+      "SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name = 'digital_watch_rules'"
+    ).first<{ cnt?: number }>();
+    if (Number(hasWatchTable?.cnt || 0) >= 1) {
+      digitalWatchSweep = await evaluateDigitalWatchRules(env.DB, { limit: 50 });
+    }
+  } catch (err: any) {
+    digitalWatchSweep = { ok: false, error: String(err?.message || 'Digital watch sweep failed') };
+  }
+
   const failedPhases: string[] = [];
   if (!billingPhase.ok) failedPhases.push('billing_sweep');
   if (!payCoreReaper.ok) failedPhases.push('pay_core_reaper');
   if (!peerMarketSweep.ok) failedPhases.push('peer_market_sweep');
   if (!sponsoredSweep.ok) failedPhases.push('sponsored_sweep');
+  if (!digitalWatchSweep.ok) failedPhases.push('digital_watch_sweep');
   const allOk = failedPhases.length === 0;
 
   return new Response(
@@ -140,6 +170,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       pay_core_reaper: payCoreReaper,
       peer_market_sweep: peerMarketSweep,
       sponsored_sweep: sponsoredSweep,
+      digital_watch_sweep: digitalWatchSweep,
       timestamp: new Date().toISOString(),
     }),
     { status: allOk ? 200 : 500, headers: CORS_HEADERS }

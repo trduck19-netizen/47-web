@@ -1,5 +1,6 @@
-import { ensureSchemaUpgrades, getSettingD1 } from '../../../services/d1_service';
+import { ensureSchemaUpgrades } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
+import { resolveUnifiedCatalogStats } from '../../../services/catalog_stats_service';
 import {
   KPI_CURRENCY,
   KPI_DEPOSIT_UNIT,
@@ -173,55 +174,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         : Promise.resolve(null),
     ]);
 
-    const settingsGames = tableSet.has('system_settings')
-      ? await getSettingD1<any[]>(env.DB, 'wcg_admin_games_v5', null, false).catch(() => null)
-      : null;
-    const settingsCodes = tableSet.has('system_settings')
-      ? await getSettingD1<any[]>(env.DB, 'wcg_admin_free_codes_v5', null, false).catch(() => null)
-      : null;
-
-    const effectiveGames = Array.isArray(settingsGames) && settingsGames.length > 0
-      ? settingsGames
-      : (sqlGamesRes?.results || []);
-    const activeGames = effectiveGames.filter((g: any) => {
-      const st = String(g?.status || 'ACTIVE').trim().toUpperCase();
-      return st === 'ACTIVE' || st === 'HOT' || st === 'PUBLISHED';
-    }).length;
-
-    const effectiveCodes = Array.isArray(settingsCodes) && settingsCodes.length > 0
-      ? settingsCodes
-      : (sqlCodesRes?.results || []);
-    let totalCodesCount = effectiveCodes.length;
-    let activeCodes = effectiveCodes.filter(
-      (c: any) => String(c?.status || '').trim().toUpperCase() === 'ACTIVE'
-    ).length;
-    let expiredCodes = effectiveCodes.filter(
-      (c: any) => String(c?.status || '').trim().toUpperCase() === 'EXPIRED'
-    ).length;
-    let catalogCodesSource =
-      Array.isArray(settingsCodes) && settingsCodes.length > 0
-        ? 'system_settings.wcg_admin_free_codes_v5'
-        : 'd1.codes';
-    let codesSourceTag: string =
-      Array.isArray(settingsCodes) && settingsCodes.length > 0 ? 'SETTINGS_CATALOG' : 'SQL_CODES';
-
-    if (totalCodesCount === 0 && Array.isArray(settingsGames) && settingsGames.length > 0) {
-      let sumTotal = 0;
-      let sumActive = 0;
-      for (const g of settingsGames) {
-        const activeCnt = Math.max(0, Number(g?.active_codes_count ?? g?.codes_count ?? g?.free_codes_count ?? 0) || 0);
-        const totalCnt = Math.max(activeCnt, Number(g?.total_codes_count ?? g?.codes_count ?? 0) || 0);
-        sumActive += activeCnt;
-        sumTotal += totalCnt;
-      }
-      if (sumTotal > 0) {
-        totalCodesCount = sumTotal;
-        activeCodes = sumActive;
-        expiredCodes = Math.max(0, sumTotal - sumActive);
-        catalogCodesSource = 'system_settings.wcg_admin_games_v5.aggregated_counts';
-        codesSourceTag = 'SETTINGS_GAMES_AGGREGATED';
-      }
-    }
+    const catalogStats = await resolveUnifiedCatalogStats(env.DB, {
+      timeoutMs: 2500,
+      waitUntil: typeof context.waitUntil === 'function' ? (p) => context.waitUntil(p) : undefined,
+      tableSet,
+      sqlGamesRows: sqlGamesRes?.results || [],
+      sqlCodesRows: sqlCodesRes?.results || [],
+    });
 
     // 5. Chuỗi thời gian chuẩn UTC+7 (tách riêng revenue VND, deposits Core & đối soát SePay VND)
     const dateWindow = buildVnDateWindow(requestedDays, nowMs);
@@ -247,12 +206,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           revenueStatuses: ['COMPLETED', 'DELIVERED'],
           revenueSources: ['orders', 'seller_orders'],
           depositsExcludedFromRevenue: true,
-          // Koda §1(b) architectural decision: system_settings.wcg_admin_games_v5 (593 games) &
-          // wcg_admin_free_codes_v5 (3,150 free codes) are the active live storefront catalog;
-          // SQL `games` only retains 7 legacy crawler records until a full catalog migration is scheduled.
-          catalogGamesSource: Array.isArray(settingsGames) && settingsGames.length > 0 ? 'system_settings.wcg_admin_games_v5' : 'd1.games',
-          catalogCodesSource,
-          sqlGamesCount: (sqlGamesRes?.results || []).length,
+          catalogGamesSource: catalogStats.catalogGamesSource,
+          catalogCodesSource: catalogStats.catalogCodesSource,
+          catalogStale: catalogStats.stale,
+          catalogDegraded: catalogStats.degraded,
+          sqlGamesCount: catalogStats.sqlGamesCount,
           days: requestedDays,
         },
         stats: {
@@ -293,15 +251,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             },
           },
           catalog: {
-            totalGames: effectiveGames.length,
-            activeGames,
-            sqlGamesCount: (sqlGamesRes?.results || []).length,
-            gamesSource: Array.isArray(settingsGames) && settingsGames.length > 0 ? 'SETTINGS_CATALOG' : 'SQL_GAMES',
-            totalCodes: totalCodesCount,
-            activeCodes,
-            availableFreeCodes: activeCodes,
-            expiredCodes,
-            codesSource: codesSourceTag,
+            totalGames: catalogStats.totalGames,
+            activeGames: catalogStats.activeGames,
+            sqlGamesCount: catalogStats.sqlGamesCount,
+            gamesSource: catalogStats.gamesSourceTag,
+            totalCodes: catalogStats.totalCodes,
+            activeCodes: catalogStats.activeFreeCodes,
+            availableFreeCodes: catalogStats.activeFreeCodes,
+            expiredCodes: catalogStats.expiredCodes,
+            codesSource: catalogStats.codesSourceTag,
+            stale: catalogStats.stale,
+            degraded: catalogStats.degraded,
             totalUtilities: Number(utilRes?.total || 0),
           },
           inventory: {

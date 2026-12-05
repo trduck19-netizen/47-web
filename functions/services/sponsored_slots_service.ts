@@ -703,25 +703,70 @@ export function buildSponsoredCorsHeaders(
 
 async function logSponsoredAudit(
   db: D1Database,
-  params: { actor: string; action: string; targetId: string; details: string }
+  params: { actor: string; action: string; targetId: string; details: string; severity?: 'INFO' | 'WARN' | 'CRITICAL' }
 ): Promise<void> {
+  const id = generateId('aud_sp');
+  const actor = sanitizeText(params.actor, 80);
+  const action = sanitizeText(params.action, 80);
+  const targetId = sanitizeText(params.targetId, 120);
+  const details = sanitizeText(params.details, 500);
+  const severity = params.severity || 'INFO';
+  try {
+    await db
+      .prepare(
+        `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)
+         VALUES (?, ?, '', ?, ?, ?, ?, datetime('now'))`
+      )
+      .bind(id, actor, action, targetId, severity, details)
+      .run();
+    return;
+  } catch {
+    // Fallback to admin_audit_logs only in minimal SQLite harnesses lacking security_logs
+  }
   try {
     await db
       .prepare(
         `INSERT INTO admin_audit_logs (id, actor_name, action, target_id, details, created_at)
          VALUES (?, ?, ?, ?, ?, datetime('now'))`
       )
-      .bind(
-        generateId('aud_sp'),
-        sanitizeText(params.actor, 80),
-        sanitizeText(params.action, 80),
-        sanitizeText(params.targetId, 120),
-        sanitizeText(params.details, 500)
-      )
+      .bind(id, actor, action, targetId, details)
       .run();
-  } catch {
-    // admin_audit_logs optional in ultra-minimal harnesses
+  } catch (err: any) {
+    console.error('[SponsoredSlots] Audit write failed:', action, targetId, err?.message || err);
   }
+}
+
+export async function logSponsoredRoasSyncError(
+  db: D1Database,
+  context: {
+    operation: 'record_pending' | 'credit' | 'reverse';
+    source: string;
+    orderId?: string | null;
+    parentOrderId?: string | null;
+    campaignId?: string | null;
+  },
+  err: unknown
+): Promise<void> {
+  const errMsg = sanitizeText((err as any)?.message || String(err || 'Unknown ROAS sync error'), 300);
+  const targetId = String(context.orderId || context.parentOrderId || context.campaignId || 'unknown');
+  console.error(
+    `[SponsoredROAS] ${context.operation} failed (${context.source}) target=${targetId}:`,
+    errMsg
+  );
+  await logSponsoredAudit(db, {
+    actor: `ROAS_SYNC:${context.source}`,
+    action: 'SPONSORED_ROAS_SYNC_ERROR',
+    targetId,
+    severity: 'WARN',
+    details: JSON.stringify({
+      operation: context.operation,
+      source: context.source,
+      order_id: context.orderId || null,
+      parent_order_id: context.parentOrderId || null,
+      campaign_id: context.campaignId || null,
+      error: errMsg,
+    }),
+  });
 }
 
 async function getWalletTxColumns(db: D1Database): Promise<Set<string>> {

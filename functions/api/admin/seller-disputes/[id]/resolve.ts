@@ -3,7 +3,7 @@ import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
 import { recordLedgerTransaction } from '../../../../services/marketplace_service';
 import { applyTrustScoreChange, logTrustHookFailure } from '../../../../services/trust_service';
-import { reverseOrderSponsoredAttribution } from '../../../../services/sponsored_slots_service';
+import { reverseOrderSponsoredAttribution, logSponsoredRoasSyncError } from '../../../../services/sponsored_slots_service';
 
 interface Env {
   DB: D1Database;
@@ -232,7 +232,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .bind(finalResolutionNote, nowIso, nowIso, dispute.order_id)
         .run();
 
-      await reverseOrderSponsoredAttribution(env.DB, String(dispute.order_id)).catch(() => {});
+      await reverseOrderSponsoredAttribution(env.DB, String(dispute.order_id)).catch((err) =>
+        logSponsoredRoasSyncError(env.DB, { operation: 'reverse', source: 'admin_dispute_resolve', orderId: String(dispute.order_id) }, err)
+      );
 
       // Cập nhật khiếu nại sang RESOLVED_REFUNDED
       await env.DB

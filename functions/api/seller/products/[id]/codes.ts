@@ -3,6 +3,7 @@ import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_
 import { encryptCode, decryptCode, hashCode, maskCode } from '../../../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../../../services/store_api_service';
 import { syncAffiliatePriceAndStock } from '../../../../services/seller_affiliate_service';
+import { evaluateDigitalWatchRules } from '../../../../services/digital_watch_service';
 
 interface Env {
   DB: D1Database;
@@ -292,6 +293,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           .first<{ cnt: number }>();
         const totalStock = Number(totalStockRes?.cnt) || 0;
         await syncAffiliatePriceAndStock(env.DB, product.id, 'STOCK_CHANGE', { newStock: totalStock });
+        await evaluateDigitalWatchRules(env.DB, { productId: product.id, sellerId: product.seller_id, limit: 50 }).catch((err) =>
+          console.warn('[DigitalWatch] Restock evaluate warning:', err?.message || err)
+        );
       }
     }
 

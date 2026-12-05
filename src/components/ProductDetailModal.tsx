@@ -37,6 +37,7 @@ import {
   MapPin,
   Ticket,
   Check,
+  BellRing,
 } from 'lucide-react';
 import type { StoreProduct, UtilityProduct, UserProfile, ProductPackageVariant } from '../types/game';
 import { formatCore } from '../utils/textUtils';
@@ -54,6 +55,21 @@ import { PackageShareModal } from './PackageShareModal';
 import { ProductReviewsSection } from './ProductReviewsSection';
 import { ShopRiskBanner, ShopRiskRetry } from './ShopRiskBanner';
 import { useShopRiskCheck } from '../hooks/useShopRiskCheck';
+import {
+  DEFAULT_PUBLIC_DIGITAL_FEATURES,
+  fetchPublicDigitalFeatures,
+  type PublicDigitalFeaturesState,
+} from '../services/digitalFeaturesService';
+
+const OfferComparePanel = React.lazy(() =>
+  import('./digital/OfferComparePanel').then((m) => ({ default: m.OfferComparePanel }))
+);
+const DigitalWatchModal = React.lazy(() =>
+  import('./digital/DigitalWatchModal').then((m) => ({ default: m.DigitalWatchModal }))
+);
+const PickBundleModal = React.lazy(() =>
+  import('./digital/PickBundleModal').then((m) => ({ default: m.PickBundleModal }))
+);
 
 export interface ProductDetailModalProps {
   product: StoreProduct | UtilityProduct | null;
@@ -79,6 +95,28 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const { t, formatCurrency } = useLanguage();
   const [storeSyncVersion, setStoreSyncVersion] = useState(0);
   const [fetchedDetail, setFetchedDetail] = useState<any | null>(null);
+  const [digitalFlags, setDigitalFlags] = useState<PublicDigitalFeaturesState>(DEFAULT_PUBLIC_DIGITAL_FEATURES);
+  const [showWatchModal, setShowWatchModal] = useState(false);
+  const [showBundleModal, setShowBundleModal] = useState(false);
+
+  useEffect(() => {
+    if (!rawProduct) return;
+    let active = true;
+    const refreshFlags = () => {
+      fetchPublicDigitalFeatures().then((res) => {
+        if (active) setDigitalFlags(res);
+      });
+    };
+    refreshFlags();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') refreshFlags();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [rawProduct]);
   useEffect(() => {
     const handleSync = () => setStoreSyncVersion((v) => v + 1);
     window.addEventListener('pine_store_products_updated', handleSync);
@@ -1483,8 +1521,96 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         ? (t('productDetailModal.physicalDeliveryGuarantee'))
                         : (t('productDetailModal.digitalDeliveryGuarantee'))}
                     </p>
+                    {(product as any).product_type !== 'physical' &&
+                      (digitalFlags.features.digital_watch || digitalFlags.features.pick_bundle) && (
+                        <div className="flex flex-wrap items-center gap-2 pt-2">
+                          {digitalFlags.features.digital_watch && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!currentUser && onOpenAuth) {
+                                  onOpenAuth();
+                                  return;
+                                }
+                                setShowWatchModal(true);
+                              }}
+                              className="flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-violet-500/40 bg-violet-500/10 hover:bg-violet-500/20 text-violet-700 dark:text-violet-300 text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              <BellRing className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{t('digitalFeatures.watch.triggerBtn')}</span>
+                            </button>
+                          )}
+                          {digitalFlags.features.pick_bundle && (
+                            <button
+                              type="button"
+                              onClick={() => setShowBundleModal(true)}
+                              className="flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              <Package className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{t('digitalFeatures.bundle.openBtn')}</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
                   </div>
                 </div>
+
+                {(product as any).product_type !== 'physical' && digitalFlags.features.offer_compare && product?.id && (
+                  <React.Suspense fallback={null}>
+                    <OfferComparePanel
+                      productId={String(product.id)}
+                      currentSellerId={(product as any).seller_id}
+                      onSelectOffer={(offer) => {
+                        onBuyNow(
+                          {
+                            ...product,
+                            id: offer.product_id,
+                            seller_id: offer.seller_id,
+                            seller_name: offer.seller_name,
+                            name: offer.product_title,
+                            title: offer.product_title,
+                            price_core: offer.price_core,
+                            current_price: offer.price_core,
+                            stock_quantity: offer.available_stock,
+                          },
+                          undefined,
+                          1
+                        );
+                      }}
+                    />
+                  </React.Suspense>
+                )}
+
+                {showWatchModal && product?.id && (
+                  <React.Suspense fallback={null}>
+                    <DigitalWatchModal
+                      isOpen={showWatchModal}
+                      onClose={() => setShowWatchModal(false)}
+                      productId={String(product.id)}
+                      sellerId={(product as any).seller_id}
+                      productTitle={String((product as any).name || (product as any).title || '')}
+                      currentPriceCore={Number((product as any).price_core ?? (product as any).current_price ?? 0)}
+                      currentStock={Number((product as any).stock_quantity ?? 0)}
+                    />
+                  </React.Suspense>
+                )}
+
+                {showBundleModal && (
+                  <React.Suspense fallback={null}>
+                    <PickBundleModal
+                      isOpen={showBundleModal}
+                      onClose={() => setShowBundleModal(false)}
+                      sellerId={(product as any).seller_id}
+                      onOrderCreated={() => {
+                        onShowToast?.(
+                          t('digitalFeatures.bundle.modalTitle'),
+                          t('digitalFeatures.bundle.orderCreatedSuccess'),
+                          'success'
+                        );
+                      }}
+                    />
+                  </React.Suspense>
+                )}
 
                 {/* Banner Gợi Ý Cho Khách Chưa Đăng Nhập */}
                 {!currentUser && offerData.campaign?.enabled && Number(offerData.campaign?.offer_price) > 0 && (

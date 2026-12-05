@@ -29,7 +29,11 @@ import {
   releaseSellerVoucherRedemptionsByOrder,
   validatePlatformVoucher,
 } from '../../services/voucher_helper';
-import { recordPendingOrderAttribution } from '../../services/sponsored_slots_service';
+import { recordPendingOrderAttribution, logSponsoredRoasSyncError } from '../../services/sponsored_slots_service';
+import {
+  validateDigitalBundleQuoteForOrder,
+  ValidatedBundleCheckoutQuote,
+} from '../../services/digital_bundle_service';
 
 interface Env {
   DB: D1Database;
@@ -74,25 +78,68 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
     const buyer = auth.member;
 
-    // 2. Phân tích danh sách sản phẩm (hỗ trợ quantity trên từng item)
+    // 2. Phân tích danh sách sản phẩm (hỗ trợ quantity trên từng item HOẶC bundle_quote_id từ Combo tự chọn)
     const body = (await request.json().catch(() => ({}))) as any;
     const rawShopVouchers = body?.shop_vouchers && typeof body.shop_vouchers === 'object' ? body.shop_vouchers : {};
     const reqPlatformVoucherCode = String(body?.platform_voucher_code || '').toUpperCase().trim();
     const paymentPreference = String(body?.payment_preference || '').toUpperCase().trim(); // 'CORE' | 'QR' | ''
     const singleFallbackShopVoucher = String(body?.voucher_code || '').toUpperCase().trim();
-    const rawItems = Array.isArray(body?.items)
-      ? body.items
-      : body?.product_id
-        ? [{ product_id: body.product_id, quantity: body.quantity || 1 }]
-        : [];
+    const bundleQuoteId = String(body?.bundle_quote_id || '').trim();
 
-    const expandedItems: Array<{ product_id: string }> = [];
-    for (const entry of rawItems) {
-      const prodId = String(entry?.product_id || entry?.productId || '').trim();
-      if (!prodId) continue;
-      const qty = Math.max(1, Math.min(20, Math.floor(Number(entry?.quantity) || 1)));
-      for (let q = 0; q < qty; q++) {
-        expandedItems.push({ product_id: prodId });
+    let validatedBundle: ValidatedBundleCheckoutQuote | null = null;
+    const expandedItems: Array<{
+      product_id: string;
+      bundle_allocated_price_core?: number;
+      bundle_allocated_discount_core?: number;
+      bundle_campaign_id?: string;
+      bundle_quote_id?: string;
+    }> = [];
+
+    if (bundleQuoteId) {
+      const hasShopVoucherInput =
+        Boolean(singleFallbackShopVoucher) ||
+        Object.values(rawShopVouchers).some((v) => String(v || '').trim().length > 0);
+      const bVal = await validateDigitalBundleQuoteForOrder(env.DB, {
+        quoteId: bundleQuoteId,
+        buyerId: buyer.id,
+        hasShopVoucher: hasShopVoucherInput,
+        hasPlatformVoucher: Boolean(reqPlatformVoucherCode),
+      });
+      if (!bVal.ok || !bVal.units) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: bVal.code || 'BUNDLE_QUOTE_INVALID',
+            error: bVal.error || 'Báo giá combo không còn hợp lệ.',
+            error_en: bVal.error_en,
+          }),
+          { status: bVal.status || 400, headers: CORS_HEADERS }
+        );
+      }
+      validatedBundle = bVal;
+      for (const u of bVal.units) {
+        expandedItems.push({
+          product_id: u.product_id,
+          bundle_allocated_price_core: u.allocated_price_core,
+          bundle_allocated_discount_core: u.allocated_discount_core,
+          bundle_campaign_id: bVal.campaignId,
+          bundle_quote_id: bVal.quoteId,
+        });
+      }
+    } else {
+      const rawItems = Array.isArray(body?.items)
+        ? body.items
+        : body?.product_id
+          ? [{ product_id: body.product_id, quantity: body.quantity || 1 }]
+          : [];
+
+      for (const entry of rawItems) {
+        const prodId = String(entry?.product_id || entry?.productId || '').trim();
+        if (!prodId) continue;
+        const qty = Math.max(1, Math.min(20, Math.floor(Number(entry?.quantity) || 1)));
+        for (let q = 0; q < qty; q++) {
+          expandedItems.push({ product_id: prodId });
+        }
       }
     }
 
@@ -432,8 +479,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         availableCode = (codesRes?.results || []).find((c) => !pickedCodeIdsInRequest.has(c.id)) || null;
         if (!availableCode) {
           return new Response(
-            JSON.stringify({ success: false, error: `Sản phẩm "${product.name}" đã tạm hết mã trong kho.` }),
-            { status: 400, headers: CORS_HEADERS }
+            JSON.stringify({
+              success: false,
+              code: validatedBundle ? 'BUNDLE_INSUFFICIENT_STOCK' : 'OUT_OF_STOCK',
+              error: validatedBundle
+                ? `Món "${product.name}" trong combo vừa hết mã khả dụng. Vui lòng chọn món khác.`
+                : `Sản phẩm "${product.name}" đã tạm hết mã trong kho.`,
+            }),
+            { status: validatedBundle ? 409 : 400, headers: CORS_HEADERS }
           );
         }
         pickedCodeIdsInRequest.add(availableCode.id);
@@ -441,7 +494,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       const childOrderId = `sord_${now}_${childOrdersToInsert.length}_${Math.random().toString(36).substring(2, 6)}`;
       const childOrderCode = `ORD-QR-S-${now.toString().slice(-6)}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
-      const priceCore = Number(product.price_core) || 0;
+      const grossPriceCore = Number(product.price_core) || 0;
+      const isBundleItem = item.bundle_allocated_price_core !== undefined;
+      const priceCore = isBundleItem ? Number(item.bundle_allocated_price_core) : grossPriceCore;
+      const bundleDiscountCore = isBundleItem ? Math.max(0, Number(item.bundle_allocated_discount_core || 0)) : 0;
       totalAmount += priceCore;
 
       const sellerPrefix = sepayCfg?.payment_prefix || 'SHP';
@@ -479,11 +535,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         supplier_seller_id: supplierSellerId,
         affiliate_wholesale_reserved_core: affiliateWholesaleToReserve,
         shop_category: product.shop_category || product.game_slug || '',
-        gross_price_core: priceCore,
-        discount_core: 0,
+        gross_price_core: grossPriceCore,
+        discount_core: bundleDiscountCore,
         voucher_code: null as string | null,
         platform_voucher_code: null as string | null,
         platform_discount_core: 0,
+        bundle_campaign_id: item.bundle_campaign_id || null,
+        bundle_quote_id: item.bundle_quote_id || null,
       });
 
       itemsToReserve.push({
@@ -861,8 +919,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              error: `Mã kho của sản phẩm "${item.productName}" vừa được khách khác giữ. Vui lòng thử lại.`,
-              code: 'STOCK_RACE_CONFLICT',
+              error: validatedBundle
+                ? `Mã kho của món "${item.productName}" trong combo vừa được khách khác giữ. Toàn bộ giữ chỗ đã được giải phóng, vui lòng chọn lại.`
+                : `Mã kho của sản phẩm "${item.productName}" vừa được khách khác giữ. Vui lòng thử lại.`,
+              code: validatedBundle ? 'BUNDLE_INSUFFICIENT_STOCK' : 'STOCK_RACE_CONFLICT',
             }),
             { status: 409, headers: CORS_HEADERS }
           );
@@ -951,44 +1011,122 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     ];
 
     for (const co of childOrdersToInsert) {
+      if (validatedBundle) {
+        batchStatements.push(
+          env.DB.prepare(`
+            INSERT INTO seller_orders (
+              id, order_code, parent_order_id, buyer_member_id, buyer_name, buyer_email,
+              seller_id, product_id, product_name, game_slug, code_id,
+              price_core, payment_method, payment_channel, shop_qr_group_code, product_type, status, expires_at, created_at, updated_at,
+              is_affiliate_order, affiliate_breakdown, supplier_seller_id, affiliate_wholesale_reserved_core,
+              discount_core, voucher_code, platform_voucher_code, platform_discount_core,
+              bundle_campaign_id, bundle_quote_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            co.id,
+            co.order_code,
+            parentOrderId,
+            buyer.id,
+            buyer.username || buyer.email,
+            buyer.email,
+            co.seller_id,
+            co.product_id,
+            co.product_name,
+            co.game_slug,
+            co.code_id,
+            co.price_core,
+            co.payment_method,
+            co.payment_channel,
+            co.shop_qr_group_code,
+            co.product_type || 'digital',
+            expiresAt,
+            nowIso,
+            nowIso,
+            co.is_affiliate_order || 0,
+            co.affiliate_breakdown || null,
+            co.supplier_seller_id || null,
+            co.affiliate_wholesale_reserved_core || 0,
+            co.discount_core || 0,
+            co.voucher_code || null,
+            co.platform_voucher_code || null,
+            co.platform_discount_core || 0,
+            co.bundle_campaign_id || null,
+            co.bundle_quote_id || null
+          )
+        );
+      } else {
+        batchStatements.push(
+          env.DB.prepare(`
+            INSERT INTO seller_orders (
+              id, order_code, parent_order_id, buyer_member_id, buyer_name, buyer_email,
+              seller_id, product_id, product_name, game_slug, code_id,
+              price_core, payment_method, payment_channel, shop_qr_group_code, product_type, status, expires_at, created_at, updated_at,
+              is_affiliate_order, affiliate_breakdown, supplier_seller_id, affiliate_wholesale_reserved_core,
+              discount_core, voucher_code, platform_voucher_code, platform_discount_core
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            co.id,
+            co.order_code,
+            parentOrderId,
+            buyer.id,
+            buyer.username || buyer.email,
+            buyer.email,
+            co.seller_id,
+            co.product_id,
+            co.product_name,
+            co.game_slug,
+            co.code_id,
+            co.price_core,
+            co.payment_method,
+            co.payment_channel,
+            co.shop_qr_group_code,
+            co.product_type || 'digital',
+            expiresAt,
+            nowIso,
+            nowIso,
+            co.is_affiliate_order || 0,
+            co.affiliate_breakdown || null,
+            co.supplier_seller_id || null,
+            co.affiliate_wholesale_reserved_core || 0,
+            co.discount_core || 0,
+            co.voucher_code || null,
+            co.platform_voucher_code || null,
+            co.platform_discount_core || 0
+          )
+        );
+      }
+    }
+
+    // Atomic Bundle Quote CAS + live pick_bundle feature flag barrier + campaign quota increment inside ONE db.batch()!
+    if (validatedBundle?.quoteId && validatedBundle?.campaignId) {
       batchStatements.push(
         env.DB.prepare(`
-          INSERT INTO seller_orders (
-            id, order_code, parent_order_id, buyer_member_id, buyer_name, buyer_email,
-            seller_id, product_id, product_name, game_slug, code_id,
-            price_core, payment_method, payment_channel, shop_qr_group_code, product_type, status, expires_at, created_at, updated_at,
-            is_affiliate_order, affiliate_breakdown, supplier_seller_id, affiliate_wholesale_reserved_core,
-            discount_core, voucher_code, platform_voucher_code, platform_discount_core
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).bind(
-          co.id,
-          co.order_code,
-          parentOrderId,
-          buyer.id,
-          buyer.username || buyer.email,
-          buyer.email,
-          co.seller_id,
-          co.product_id,
-          co.product_name,
-          co.game_slug,
-          co.code_id,
-          co.price_core,
-          co.payment_method,
-          co.payment_channel,
-          co.shop_qr_group_code,
-          co.product_type || 'digital',
-          expiresAt,
-          nowIso,
-          nowIso,
-          co.is_affiliate_order || 0,
-          co.affiliate_breakdown || null,
-          co.supplier_seller_id || null,
-          co.affiliate_wholesale_reserved_core || 0,
-          co.discount_core || 0,
-          co.voucher_code || null,
-          co.platform_voucher_code || null,
-          co.platform_discount_core || 0
-        )
+          UPDATE digital_bundle_quotes
+          SET status = CASE
+                WHEN status = 'OPEN'
+                 AND expires_at > ?
+                 AND EXISTS (
+                   SELECT 1 FROM system_settings
+                   WHERE key = 'digital_feature.pick_bundle'
+                     AND json_extract(value, '$.enabled') = 1
+                 )
+                THEN 'CONVERTED'
+                ELSE NULL
+              END,
+              parent_order_id = ?,
+              updated_at = ?
+          WHERE id = ?
+        `).bind(nowIso, parentOrderId, nowIso, validatedBundle.quoteId),
+        env.DB.prepare(`
+          UPDATE digital_bundle_campaigns
+          SET used_count = CASE
+                WHEN status = 'ACTIVE' AND (total_quota IS NULL OR used_count < total_quota)
+                THEN used_count + 1
+                ELSE NULL
+              END,
+              updated_at = ?
+          WHERE id = ?
+        `).bind(nowIso, validatedBundle.campaignId)
       );
     }
 
@@ -1013,6 +1151,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     } catch (batchErr: any) {
       await releaseSellerVoucherRedemptionsByOrder(env.DB, parentOrderId);
       await rollbackReservedItems();
+      if (validatedBundle && /not null|constraint|check/i.test(String(batchErr?.message || ''))) {
+        const flagRow = await env.DB.prepare("SELECT json_extract(value, '$.enabled') AS en FROM system_settings WHERE key = 'digital_feature.pick_bundle' LIMIT 1")
+          .first<{ en?: number | boolean }>()
+          .catch(() => null);
+        const flagStillOn = flagRow?.en === 1 || flagRow?.en === true;
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: flagStillOn ? 'BUNDLE_QUOTE_CONFLICT' : 'FEATURE_DISABLED',
+            error: flagStillOn
+              ? 'Báo giá combo vừa hết hạn, đã được sử dụng hoặc hết lượt ưu đãi. Toàn bộ giữ mã đã được giải phóng.'
+              : 'Tính năng Combo tự chọn vừa bị Quản trị viên tạm tắt. Toàn bộ giữ mã đã được giải phóng.',
+          }),
+          { status: flagStillOn ? 409 : 403, headers: CORS_HEADERS }
+        );
+      }
       throw batchErr;
     }
 
@@ -1044,7 +1198,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             sellerId: String(co.seller_id),
             productId: co.product_id ? String(co.product_id) : null,
             orderAmountCore: Number(co.price_core || 0),
-          }).catch(() => {});
+          }).catch((err) =>
+            logSponsoredRoasSyncError(
+              env.DB,
+              {
+                operation: 'record_pending',
+                source: 'seller_orders_multi',
+                orderId: String(co.id),
+                parentOrderId,
+                campaignId: matchedCampId,
+              },
+              err
+            )
+          );
         }
       }
     }

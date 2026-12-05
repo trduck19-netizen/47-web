@@ -13,7 +13,7 @@ import {
 } from './marketplace_service';
 import { checkAndExpireSellerOrdersD1, ensureMarketplaceSchema } from './d1_service';
 import { dispatchSupplierFulfillmentWebhook } from './supplier_connector_service';
-import { creditOrderSponsoredAttribution } from './sponsored_slots_service';
+import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from './sponsored_slots_service';
 
 export class SellerSepayConfigError extends Error {
   code: string;
@@ -1007,7 +1007,9 @@ export async function settleDirectSepayTransfer(
       ...settlementStatements,
     ]);
     for (const po of pendingOrders) {
-      await creditOrderSponsoredAttribution({ db, orderId: String(po.id) }).catch(() => {});
+      await creditOrderSponsoredAttribution({ db, orderId: String(po.id) }).catch((err) =>
+        logSponsoredRoasSyncError(db, { operation: 'credit', source: 'seller_sepay_service', orderId: String(po.id), parentOrderId }, err)
+      );
     }
   } catch (error) {
     const settled = await findExistingTx();

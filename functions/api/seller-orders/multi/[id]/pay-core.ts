@@ -9,7 +9,7 @@ import {
   claimPlatformVoucherSlot,
   recordPlatformVoucherSubsidy,
 } from '../../../../services/voucher_helper';
-import { creditOrderSponsoredAttribution } from '../../../../services/sponsored_slots_service';
+import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from '../../../../services/sponsored_slots_service';
 
 interface Env {
   DB: D1Database;
@@ -52,6 +52,8 @@ async function ensureCorePayAttemptsSchema(db: D1Database): Promise<void> {
         settled_at TEXT DEFAULT NULL,
         compensated_at TEXT DEFAULT NULL,
         lease_expires_at TEXT NOT NULL,
+        lease_owner_token TEXT DEFAULT NULL,
+        voucher_released_at TEXT DEFAULT NULL,
         hold_recorded_order_ids_json TEXT NOT NULL DEFAULT '[]',
         last_error TEXT DEFAULT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -59,6 +61,18 @@ async function ensureCorePayAttemptsSchema(db: D1Database): Promise<void> {
       )
     `)
     .run();
+  try {
+    const info = await db.prepare('PRAGMA table_info(seller_core_payment_attempts)').all<{ name?: string }>();
+    const existingCols = new Set((info?.results || []).map((c) => String(c.name || '').toLowerCase()));
+    if (!existingCols.has('lease_owner_token')) {
+      await db.prepare('ALTER TABLE seller_core_payment_attempts ADD COLUMN lease_owner_token TEXT DEFAULT NULL').run().catch(() => {});
+    }
+    if (!existingCols.has('voucher_released_at')) {
+      await db.prepare('ALTER TABLE seller_core_payment_attempts ADD COLUMN voucher_released_at TEXT DEFAULT NULL').run().catch(() => {});
+    }
+  } catch {
+    // ignore PRAGMA fallback
+  }
   await db
     .prepare(
       "CREATE UNIQUE INDEX IF NOT EXISTS uq_core_pay_active_parent ON seller_core_payment_attempts(parent_order_id) WHERE status IN ('LOCKED', 'DEBITED', 'FULFILLED', 'COMPENSATING')"
@@ -134,32 +148,38 @@ async function releaseVoucherByMeta(
   parentOrderId: string,
   voucherCode?: string | null,
   voucherId?: string | null
-): Promise<void> {
+): Promise<{ ok: boolean; released: boolean; error?: string }> {
   const cleanCode = String(voucherCode || '').trim().toUpperCase();
-  if (!cleanCode) return;
-  const delRes: any = await db
-    .prepare('DELETE FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?')
-    .bind(parentOrderId, cleanCode)
-    .run()
-    .catch(() => null);
-  const deleted = Number(delRes?.meta?.changes || 0);
-  if (deleted > 0 && voucherId) {
-    await db
-      .prepare('UPDATE vouchers SET usage_count = MAX(0, usage_count - 1) WHERE id = ?')
-      .bind(voucherId)
-      .run()
-      .catch(() => {});
+  if (!cleanCode) return { ok: true, released: false };
+  try {
+    const delRes: any = await db
+      .prepare('DELETE FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?')
+      .bind(parentOrderId, cleanCode)
+      .run();
+    const deleted = Number(delRes?.meta?.changes || 0);
+    if (deleted > 0 && voucherId) {
+      await db
+        .prepare('UPDATE vouchers SET usage_count = MAX(0, usage_count - ?) WHERE id = ?')
+        .bind(deleted, voucherId)
+        .run();
+    }
+    return { ok: true, released: deleted > 0 };
+  } catch (err: any) {
+    if (/no such table/i.test(String(err?.message || ''))) {
+      return { ok: true, released: false };
+    }
+    return { ok: false, released: false, error: String(err?.message || 'Voucher release failed') };
   }
 }
 
 /**
  * Full durable compensation for a DEBITED (or partially COMPENSATING) attempt when Phase 3 fulfillment
- * did NOT commit. Idempotently:
+ * did NOT commit. Strictly bound to `ownerToken` (`lease_owner_token`) so a lost lease aborts atomically:
  * 1) Releases any SOLD seller_codes belonging to child orders back to RESERVED (Koda §2)
  * 2) Reverts partially updated child seller_orders back to PENDING_PAYMENT
- * 3) Refunds buyer Core balance ONCE (guarded by unique wallet_transactions refund ID + status='COMPENSATING')
- * 4) Releases claimed platform voucher slot
- * 5) Restores seller_parent_orders to PENDING_PAYMENT & marks attempt COMPENSATED (or NEEDS_RECONCILIATION on error)
+ * 3) Refunds buyer Core balance ONCE (guarded by unique wallet_transactions refund ID + compensated_at)
+ * 4) Durably releases claimed platform voucher slot (tracks voucher_released_at; if release fails, stays COMPENSATING for Reaper retry without double refund)
+ * 5) Restores seller_parent_orders to PENDING_PAYMENT & marks attempt COMPENSATED (error fallback NEVER overwrites SETTLED/COMPENSATED)
  */
 async function compensateDebitedAttempt(params: {
   db: D1Database;
@@ -170,9 +190,11 @@ async function compensateDebitedAttempt(params: {
   childOrders: any[];
   reason: string;
   walletTxCols: Set<string>;
+  ownerToken?: string | null;
   skipClaimTransition?: boolean;
-}): Promise<{ ok: boolean; error?: string }> {
+}): Promise<{ ok: boolean; lostLease?: boolean; error?: string }> {
   const { db, attempt, parentOrderId, buyerId, buyerEmail = '', childOrders, reason, walletTxCols, skipClaimTransition } = params;
+  const ownerToken = String(params.ownerToken || attempt?.lease_owner_token || '').trim() || null;
   const hasWalletTx = walletTxCols.size > 0;
   const nowIso = new Date().toISOString();
   const attemptId = String(attempt.id);
@@ -180,20 +202,43 @@ async function compensateDebitedAttempt(params: {
 
   try {
     if (!skipClaimTransition) {
-      const claimComp: any = await db
-        .prepare(`
-          UPDATE seller_core_payment_attempts
-          SET status = 'COMPENSATING', last_error = ?, updated_at = ?
-          WHERE id = ? AND status = 'DEBITED'
-        `)
-        .bind(reason.slice(0, 500), nowIso, attemptId)
-        .run();
+      const claimComp: any = ownerToken
+        ? await db
+            .prepare(`
+              UPDATE seller_core_payment_attempts
+              SET status = 'COMPENSATING', last_error = ?, updated_at = ?
+              WHERE id = ? AND status = 'DEBITED' AND (lease_owner_token IS NULL OR lease_owner_token = ?)
+            `)
+            .bind(reason.slice(0, 500), nowIso, attemptId, ownerToken)
+            .run()
+        : await db
+            .prepare(`
+              UPDATE seller_core_payment_attempts
+              SET status = 'COMPENSATING', last_error = ?, updated_at = ?
+              WHERE id = ? AND status = 'DEBITED'
+            `)
+            .bind(reason.slice(0, 500), nowIso, attemptId)
+            .run();
       if (Number(claimComp?.meta?.changes || 0) !== 1) {
-        return { ok: false, error: 'Attempt already claimed for compensation or state changed.' };
+        return { ok: false, lostLease: true, error: 'Attempt already claimed for compensation or lease lost.' };
       }
     }
 
     const compStmts: any[] = [];
+
+    // 0. Rào NOT NULL chủ sở hữu lease: nếu Reaper/request khác đã chiếm lease_owner_token thì rollback toàn batch!
+    if (ownerToken) {
+      compStmts.push(
+        db
+          .prepare(`
+            UPDATE seller_core_payment_attempts
+            SET status = CASE WHEN status = 'COMPENSATING' AND (lease_owner_token IS NULL OR lease_owner_token = ?) THEN 'COMPENSATING' ELSE NULL END,
+                updated_at = ?
+            WHERE id = ?
+          `)
+          .bind(ownerToken, nowIso, attemptId)
+      );
+    }
 
     // 1. Nhả toàn bộ mã đã chuyển SOLD về lại RESERVED cho các đơn con của đơn cha này
     for (const co of childOrders) {
@@ -260,38 +305,97 @@ async function compensateDebitedAttempt(params: {
       }
     }
 
-    // 3. Khôi phục đơn cha về PENDING_PAYMENT và chốt COMPENSATED
+    // Đánh dấu mốc compensated_at trước bước nhả voucher để retry không bao giờ hoàn tiền 2 lần
     compStmts.push(
+      ownerToken
+        ? db
+            .prepare(`
+              UPDATE seller_core_payment_attempts
+              SET compensated_at = COALESCE(compensated_at, ?), updated_at = ?
+              WHERE id = ? AND status = 'COMPENSATING' AND (lease_owner_token IS NULL OR lease_owner_token = ?)
+            `)
+            .bind(nowIso, nowIso, attemptId, ownerToken)
+        : db
+            .prepare(`
+              UPDATE seller_core_payment_attempts
+              SET compensated_at = COALESCE(compensated_at, ?), updated_at = ?
+              WHERE id = ? AND status = 'COMPENSATING'
+            `)
+            .bind(nowIso, nowIso, attemptId)
+    );
+
+    await db.batch(compStmts);
+
+    // 3. Nhả mã voucher bền vững: nếu lỗi tạm thời, giữ status = COMPENSATING để Reaper nhả lại mà không hoàn tiền lần 2
+    let voucherReleasedIso: string | null = attempt.voucher_released_at || null;
+    if (attempt.voucher_code && !voucherReleasedIso) {
+      const vr = await releaseVoucherByMeta(db, parentOrderId, attempt.voucher_code, attempt.voucher_id);
+      if (!vr.ok) {
+        await db
+          .prepare(`
+            UPDATE seller_core_payment_attempts
+            SET last_error = ?, lease_expires_at = ?, updated_at = ?
+            WHERE id = ? AND status = 'COMPENSATING' AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
+          `)
+          .bind(`VOUCHER_RELEASE_RETRY: ${String(vr.error || 'failed').slice(0, 260)}`, nowIso, nowIso, attemptId, ownerToken, ownerToken)
+          .run()
+          .catch(() => {});
+        return { ok: false, error: vr.error || 'Voucher release failed; queued for reaper retry.' };
+      }
+      voucherReleasedIso = nowIso;
+    }
+
+    // 4. Khôi phục đơn cha về PENDING_PAYMENT và chốt COMPENSATED nguyên tử dưới cùng rào ownership
+    await db.batch([
+      db
+        .prepare(`
+          UPDATE seller_core_payment_attempts
+          SET status = CASE WHEN status = 'COMPENSATING' AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?) THEN 'COMPENSATED' ELSE NULL END,
+              compensated_at = COALESCE(compensated_at, ?),
+              voucher_released_at = COALESCE(voucher_released_at, ?),
+              last_error = ?,
+              updated_at = ?
+          WHERE id = ?
+        `)
+        .bind(ownerToken, ownerToken, nowIso, voucherReleasedIso, reason.slice(0, 500), nowIso, attemptId),
       db
         .prepare(`
           UPDATE seller_parent_orders
           SET status = 'PENDING_PAYMENT', updated_at = ?
           WHERE id = ? AND status = 'PAYING_CORE'
+            AND EXISTS (
+              SELECT 1 FROM seller_core_payment_attempts
+              WHERE id = ? AND status = 'COMPENSATED'
+                AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
+            )
         `)
-        .bind(nowIso, parentOrderId)
-    );
-    compStmts.push(
-      db
-        .prepare(`
-          UPDATE seller_core_payment_attempts
-          SET status = 'COMPENSATED', compensated_at = ?, last_error = ?, updated_at = ?
-          WHERE id = ? AND status = 'COMPENSATING'
-        `)
-        .bind(nowIso, reason.slice(0, 500), nowIso, attemptId)
-    );
-
-    await db.batch(compStmts);
-    await releaseVoucherByMeta(db, parentOrderId, attempt.voucher_code, attempt.voucher_id);
+        .bind(nowIso, parentOrderId, attemptId, ownerToken, ownerToken),
+    ]);
     return { ok: true };
   } catch (compErr: any) {
     const compMsg = String(compErr?.message || 'Compensation failed').slice(0, 500);
+    // Tuyệt đối không ghi đè trạng thái kết thúc (SETTLED / COMPENSATED) và bắt buộc khớp lease_owner_token!
+    const currentAtt = await db
+      .prepare('SELECT status, lease_owner_token FROM seller_core_payment_attempts WHERE id = ? LIMIT 1')
+      .bind(attemptId)
+      .first<{ status?: string; lease_owner_token?: string | null }>()
+      .catch(() => null);
+    if (
+      currentAtt &&
+      (currentAtt.status === 'SETTLED' ||
+        currentAtt.status === 'COMPENSATED' ||
+        (ownerToken && currentAtt.lease_owner_token && currentAtt.lease_owner_token !== ownerToken))
+    ) {
+      return { ok: false, lostLease: true, error: 'Lease lost or attempt already finalized.' };
+    }
     await db
       .prepare(`
         UPDATE seller_core_payment_attempts
         SET status = 'NEEDS_RECONCILIATION', last_error = ?, updated_at = ?
         WHERE id = ? AND status IN ('DEBITED', 'COMPENSATING')
+          AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
       `)
-      .bind(`COMPENSATION_ERROR: ${compMsg}`, new Date().toISOString(), attemptId)
+      .bind(`COMPENSATION_ERROR: ${compMsg}`, new Date().toISOString(), attemptId, ownerToken, ownerToken)
       .run()
       .catch(() => {});
     return { ok: false, error: compMsg };
@@ -466,6 +570,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
 
       const settledIso = new Date().toISOString();
+      const attemptOwner = String(attemptRow.lease_owner_token || '').trim() || null;
       await env.DB.prepare(`
         UPDATE seller_core_payment_attempts
         SET status = 'SETTLED',
@@ -474,15 +579,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             last_error = NULL,
             updated_at = ?
         WHERE id = ? AND status IN ('FULFILLED', 'DEBITED')
+          AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
       `)
-        .bind(settledIso, JSON.stringify(Array.from(recordedIds)), settledIso, attemptRow.id)
+        .bind(settledIso, JSON.stringify(Array.from(recordedIds)), settledIso, attemptRow.id, attemptOwner, attemptOwner)
         .run();
 
       // P2 #4: Idempotently credit verified ROAS attribution for paid child orders (1x per order_id)
       await creditOrderSponsoredAttribution({
         db: env.DB,
         parentOrderId: parentOrder.id,
-      }).catch(() => {});
+      }).catch((err) =>
+        logSponsoredRoasSyncError(env.DB, { operation: 'credit', source: 'pay_core', parentOrderId: parentOrder.id }, err)
+      );
 
       await logAdminAudit(env.DB, {
         actorName: buyer.username || buyer.email,
@@ -670,7 +778,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
 
         // Chốt đơn cha từ PAYING_CORE -> PAID & đánh dấu attempt -> FULFILLED trong cùng batch
-        // Nếu bất kỳ mã kho nào mất trạng thái RESERVED trước khi batch chạy, ràng buộc NOT NULL tự hủy toàn bộ batch!
+        // Nếu bất kỳ mã kho nào mất trạng thái RESERVED HOẶC mất quyền sở hữu lease_owner_token, ràng buộc NOT NULL tự hủy toàn bộ batch!
+        const phase3Owner = String(attemptRow.lease_owner_token || '').trim() || null;
         batchStatements.push(
           env.DB.prepare(`
             UPDATE seller_parent_orders
@@ -686,25 +795,38 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           batchStatements.push(
             env.DB.prepare(`
               UPDATE seller_core_payment_attempts
-              SET status = CASE WHEN ${existsClauses} THEN 'FULFILLED' ELSE NULL END,
+              SET status = CASE
+                    WHEN status = 'DEBITED'
+                     AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
+                     AND ${existsClauses}
+                    THEN 'FULFILLED'
+                    ELSE NULL
+                  END,
                   fulfilled_at = ?,
                   updated_at = ?
-              WHERE id = ? AND status = 'DEBITED'
-            `).bind(...checkBinds, nowIso, nowIso, attemptRow.id)
+              WHERE id = ?
+            `).bind(phase3Owner, phase3Owner, ...checkBinds, nowIso, nowIso, attemptRow.id)
           );
         } else {
           batchStatements.push(
             env.DB.prepare(`
               UPDATE seller_core_payment_attempts
-              SET status = 'FULFILLED', fulfilled_at = ?, updated_at = ?
-              WHERE id = ? AND status = 'DEBITED'
-            `).bind(nowIso, nowIso, attemptRow.id)
+              SET status = CASE
+                    WHEN status = 'DEBITED'
+                     AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
+                    THEN 'FULFILLED'
+                    ELSE NULL
+                  END,
+                  fulfilled_at = ?,
+                  updated_at = ?
+              WHERE id = ?
+            `).bind(phase3Owner, phase3Owner, nowIso, nowIso, attemptRow.id)
           );
         }
 
         await env.DB.batch(batchStatements);
       } catch (fulfillErr: any) {
-        // Anti P1 #1: Trước khi hoàn tiền, LUÔN đọc lại trạng thái thực tế trong D1 phòng trường hợp commit đã thành công nhưng kết nối rớt!
+        // Anti P1 #1 + Muse P1: Trước khi hoàn tiền, LUÔN đọc lại trạng thái & lease_owner_token thực tế trong D1!
         const recheckParent = await env.DB.prepare('SELECT status FROM seller_parent_orders WHERE id = ? LIMIT 1')
           .bind(parentOrder.id)
           .first<{ status?: string }>()
@@ -740,7 +862,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           );
         }
 
-        // Chưa commit -> thực thi bù nguyên tử đầy đủ (nhả mã SOLD -> RESERVED + hoàn đơn + hoàn Core 1 lần + nhả voucher)
+        const expectedOwner = String(attemptRow.lease_owner_token || '').trim() || null;
+        if (
+          expectedOwner &&
+          recheckAttempt?.lease_owner_token &&
+          String(recheckAttempt.lease_owner_token) !== expectedOwner
+        ) {
+          // Đã mất lease cho Reaper hoặc luồng phục hồi mới hơn -> tuyệt đối KHÔNG hoàn tiền đè!
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'ORDER_PAYMENT_IN_PROGRESS',
+              error: 'Phiên thanh toán đã được chuyển giao cho tiến trình phục hồi an toàn. Vui lòng kiểm tra lại đơn hàng.',
+            }),
+            { status: 409, headers: CORS_HEADERS }
+          );
+        }
+
+        // Chưa commit & vẫn giữ quyền lease -> thực thi bù nguyên tử đầy đủ (nhả mã SOLD -> RESERVED + hoàn đơn + hoàn Core 1 lần + nhả voucher)
         await compensateDebitedAttempt({
           db: env.DB,
           attempt: recheckAttempt || attemptRow,
@@ -750,6 +889,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           childOrders: pendingChildren,
           reason: String(fulfillErr?.message || 'Phase 3 fulfillment batch error'),
           walletTxCols,
+          ownerToken: expectedOwner,
         });
         throw fulfillErr;
       }
@@ -818,14 +958,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           { status: 409, headers: CORS_HEADERS }
         );
       } else {
-        // Lease đã hết hạn -> giành quyền phục hồi nguyên tử (chống 2 retry giành phục hồi cùng lúc)
+        // Lease đã hết hạn -> giành quyền phục hồi nguyên tử + cấp lease_owner_token mới (chống 2 retry / Reaper giành cùng lúc)
         const renewedLeaseIso = new Date(Date.now() + CORE_PAY_LEASE_MS).toISOString();
+        const takeoverOwnerToken = genCryptoId('cpay_own');
         const takeoverRes: any = await env.DB.prepare(`
           UPDATE seller_core_payment_attempts
-          SET lease_expires_at = ?, updated_at = ?
-          WHERE id = ? AND status = ? AND lease_expires_at = ?
+          SET lease_expires_at = ?, lease_owner_token = ?, updated_at = ?
+          WHERE id = ? AND status = ? AND lease_expires_at = ? AND lease_expires_at <= ?
         `)
-          .bind(renewedLeaseIso, checkNowIso, activeAttempt.id, activeAttempt.status, activeAttempt.lease_expires_at)
+          .bind(renewedLeaseIso, takeoverOwnerToken, checkNowIso, activeAttempt.id, activeAttempt.status, activeAttempt.lease_expires_at, checkNowIso)
           .run();
 
         if (Number(takeoverRes?.meta?.changes || 0) !== 1) {
@@ -835,20 +976,35 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           );
         }
 
-        const recoveredAttempt = { ...activeAttempt, lease_expires_at: renewedLeaseIso };
+        const recoveredAttempt = {
+          ...activeAttempt,
+          lease_expires_at: renewedLeaseIso,
+          lease_owner_token: takeoverOwnerToken,
+        };
         const allChildren = await loadAllChildOrders();
 
         if (recoveredAttempt.status === 'LOCKED') {
-          // Dừng ngay sau lock (chưa trừ ví) -> đóng attempt về COMPENSATED và mở lại đơn để thanh toán tiếp ngay
+          // Dừng ngay sau lock (chưa trừ ví) -> nhả voucher bền vững + đóng attempt về COMPENSATED và mở lại đơn dưới cùng lease_owner_token
+          let vRelIso: string | null = recoveredAttempt.voucher_released_at || null;
+          if (recoveredAttempt.voucher_code && !vRelIso) {
+            const vr = await releaseVoucherByMeta(env.DB, parentOrder.id, recoveredAttempt.voucher_code, recoveredAttempt.voucher_id);
+            if (vr.ok) vRelIso = checkNowIso;
+          }
           await env.DB.batch([
             env.DB.prepare(
-              "UPDATE seller_core_payment_attempts SET status = 'COMPENSATED', compensated_at = ?, last_error = 'STALE_LOCK_RECOVERED', updated_at = ? WHERE id = ? AND status = 'LOCKED'"
-            ).bind(checkNowIso, checkNowIso, recoveredAttempt.id),
+              `UPDATE seller_core_payment_attempts
+               SET status = CASE WHEN status = 'LOCKED' AND lease_owner_token = ? THEN 'COMPENSATED' ELSE NULL END,
+                   compensated_at = ?, voucher_released_at = COALESCE(voucher_released_at, ?),
+                   last_error = 'STALE_LOCK_RECOVERED', updated_at = ?
+               WHERE id = ?`
+            ).bind(takeoverOwnerToken, checkNowIso, vRelIso, checkNowIso, recoveredAttempt.id),
             env.DB.prepare(
-              "UPDATE seller_parent_orders SET status = 'PENDING_PAYMENT', updated_at = ? WHERE id = ? AND status = 'PAYING_CORE'"
-            ).bind(checkNowIso, parentOrder.id),
+              `UPDATE seller_parent_orders
+               SET status = 'PENDING_PAYMENT', updated_at = ?
+               WHERE id = ? AND status = 'PAYING_CORE'
+                 AND EXISTS (SELECT 1 FROM seller_core_payment_attempts WHERE id = ? AND lease_owner_token = ? AND status = 'COMPENSATED')`
+            ).bind(checkNowIso, parentOrder.id, recoveredAttempt.id, takeoverOwnerToken),
           ]);
-          await releaseVoucherByMeta(env.DB, parentOrder.id, recoveredAttempt.voucher_code, recoveredAttempt.voucher_id);
           parentOrder = { ...parentOrder, status: 'PENDING_PAYMENT' };
         } else if (recoveredAttempt.status === 'FULFILLED') {
           // Đã chốt giao mã xong nhưng treo trước khi chốt SETTLED -> hoàn tất Pha 4
@@ -874,8 +1030,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             await env.DB.batch([
               env.DB.prepare("UPDATE seller_parent_orders SET status = 'PAID', updated_at = ? WHERE id = ? AND status = 'PAYING_CORE'")
                 .bind(checkNowIso, parentOrder.id),
-              env.DB.prepare("UPDATE seller_core_payment_attempts SET status = 'FULFILLED', fulfilled_at = ?, updated_at = ? WHERE id = ? AND status = 'DEBITED'")
-                .bind(checkNowIso, checkNowIso, recoveredAttempt.id),
+              env.DB.prepare(
+                "UPDATE seller_core_payment_attempts SET status = CASE WHEN status = 'DEBITED' AND lease_owner_token = ? THEN 'FULFILLED' ELSE NULL END, fulfilled_at = ?, updated_at = ? WHERE id = ?"
+              ).bind(takeoverOwnerToken, checkNowIso, checkNowIso, recoveredAttempt.id),
             ]);
             return await finalizeHoldAndSettle(
               { ...recoveredAttempt, status: 'FULFILLED' },
@@ -907,6 +1064,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             childOrders: allChildren,
             reason: 'STALE_COMPENSATION_RESUMED',
             walletTxCols,
+            ownerToken: takeoverOwnerToken,
             skipClaimTransition: true,
           });
           parentOrder = { ...parentOrder, status: 'PENDING_PAYMENT' };
@@ -1017,16 +1175,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const nowIso = new Date().toISOString();
     const leaseExpiresIso = new Date(Date.now() + CORE_PAY_LEASE_MS).toISOString();
     const attemptId = genCryptoId('cpay');
+    const attemptOwnerToken = genCryptoId('cpay_own');
     const voucherCodeVal = claimedPlatformVoucherObj?.voucher?.code || null;
     const voucherIdVal = claimedPlatformVoucherObj?.voucher?.id || null;
 
     const releaseClaimedVoucher = async () => {
       if (claimedPlatformVoucherObj?.voucher && !claimedPlatformVoucherObj.alreadyRedeemed) {
-        await releaseVoucherByMeta(env.DB, parentOrder.id, voucherCodeVal, voucherIdVal);
+        return await releaseVoucherByMeta(env.DB, parentOrder.id, voucherCodeVal, voucherIdVal);
       }
+      return { ok: true, released: false };
     };
 
-    // 5A. PHA 1 — Tạo bản ghi lần thanh toán bền vững (LOCKED) + Khóa đơn cha (PENDING_PAYMENT -> PAYING_CORE) nguyên tử
+    // 5A. PHA 1 — Tạo bản ghi lần thanh toán bền vững (LOCKED + lease_owner_token) + Khóa đơn cha nguyên tử
     let lockChanges = 0;
     try {
       const lockBatch: any[] = await env.DB.batch([
@@ -1034,8 +1194,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           INSERT INTO seller_core_payment_attempts (
             id, parent_order_id, buyer_member_id, amount_core, status,
             voucher_code, voucher_id, voucher_discount_core,
-            lease_expires_at, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, 'LOCKED', ?, ?, ?, ?, ?, ?)
+            lease_expires_at, lease_owner_token, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, 'LOCKED', ?, ?, ?, ?, ?, ?, ?)
         `).bind(
           attemptId,
           parentOrder.id,
@@ -1045,6 +1205,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           voucherIdVal,
           effectivePlatDiscount,
           leaseExpiresIso,
+          attemptOwnerToken,
           nowIso,
           nowIso
         ),
@@ -1068,16 +1229,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 5B. PHA 2 — Trừ ví Core + Đánh dấu attempt DEBITED + Ghi wallet_transactions trong ĐÚNG 1 db.batch() nguyên tử!
-    // Rào NOT NULL trên seller_core_payment_attempts.status hủy sạch cả transaction nếu balance < totalToPay.
+    // 5B. PHA 2 — Trừ ví Core + Đánh dấu attempt DEBITED (yêu cầu khớp lease_owner_token) + Ghi wallet_transactions trong 1 db.batch()
+    // Rào NOT NULL trên seller_core_payment_attempts.status hủy sạch cả transaction nếu balance < totalToPay hoặc mất lease.
     const debitBatchStmts: any[] = [
       env.DB.prepare(`
         UPDATE seller_core_payment_attempts
-        SET status = CASE WHEN (SELECT balance FROM members WHERE id = ?) >= ? THEN 'DEBITED' ELSE NULL END,
+        SET status = CASE
+              WHEN status = 'LOCKED'
+               AND lease_owner_token = ?
+               AND (SELECT balance FROM members WHERE id = ?) >= ?
+              THEN 'DEBITED'
+              ELSE NULL
+            END,
             debited_at = ?,
             updated_at = ?
-        WHERE id = ? AND status = 'LOCKED'
-      `).bind(buyer.id, totalToPay, nowIso, nowIso, attemptId),
+        WHERE id = ?
+      `).bind(attemptOwnerToken, buyer.id, totalToPay, nowIso, nowIso, attemptId),
       env.DB.prepare(`
         UPDATE members
         SET balance = balance - ?, updated_at = ?
@@ -1123,19 +1290,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!debitSucceeded) {
       const failIso = new Date().toISOString();
+      const vr = await releaseClaimedVoucher();
+      const voucherRelIso = vr.ok && voucherCodeVal ? failIso : null;
       await env.DB.batch([
         env.DB.prepare(`
           UPDATE seller_core_payment_attempts
-          SET status = 'COMPENSATED', compensated_at = ?, last_error = ?, updated_at = ?
-          WHERE id = ? AND status = 'LOCKED'
-        `).bind(failIso, (debitErrMessage || 'INSUFFICIENT_BALANCE_OR_RACE').slice(0, 500), failIso, attemptId),
+          SET status = CASE WHEN status = 'LOCKED' AND lease_owner_token = ? THEN 'COMPENSATED' ELSE NULL END,
+              compensated_at = ?, voucher_released_at = COALESCE(voucher_released_at, ?),
+              last_error = ?, updated_at = ?
+          WHERE id = ?
+        `).bind(attemptOwnerToken, failIso, voucherRelIso, (debitErrMessage || 'INSUFFICIENT_BALANCE_OR_RACE').slice(0, 500), failIso, attemptId),
         env.DB.prepare(`
           UPDATE seller_parent_orders
           SET status = 'PENDING_PAYMENT', updated_at = ?
           WHERE id = ? AND status = 'PAYING_CORE'
-        `).bind(failIso, parentOrder.id),
+            AND EXISTS (SELECT 1 FROM seller_core_payment_attempts WHERE id = ? AND lease_owner_token = ? AND status = 'COMPENSATED')
+        `).bind(failIso, parentOrder.id, attemptId, attemptOwnerToken),
       ]).catch(() => {});
-      await releaseClaimedVoucher();
 
       const isConstraintAbort = /not null|constraint|check/i.test(debitErrMessage) || !debitErrMessage;
       return new Response(
@@ -1160,6 +1331,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       voucher_code: voucherCodeVal,
       voucher_id: voucherIdVal,
       voucher_discount_core: effectivePlatDiscount,
+      lease_owner_token: attemptOwnerToken,
       debited_at: nowIso,
       hold_recorded_order_ids_json: '[]',
     };

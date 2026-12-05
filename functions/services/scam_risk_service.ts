@@ -1378,16 +1378,36 @@ export async function assessShopRisk(params: {
           .prepare("UPDATE sponsored_campaigns SET needs_manual_forfeit = 1, updated_at = ? WHERE seller_id = ? AND status IN ('ACTIVE', 'SCHEDULED', 'PAUSED_OOS')")
           .bind(nowIso, params.sellerId)
           .run();
-      } catch {}
+      } catch (flagErr: any) {
+        console.error('[ScamRisk] Failed to mark needs_manual_forfeit=1:', params.sellerId, flagErr?.message || flagErr);
+      }
+      const auditDetails = JSON.stringify({
+        sellerId: params.sellerId,
+        riskTier,
+        forfeitErr: String(forfeitErr || '').slice(0, 300),
+      });
       try {
         await params.db
           .prepare(
-            `INSERT INTO admin_audit_logs (id, actor_name, action, target_id, details, created_at)
-             VALUES (?, 'SCAM_RISK_ENGINE', 'SPONSORED_FORFEIT_FAILED', ?, ?, datetime('now'))`
+            `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)
+             VALUES (?, 'SCAM_RISK_ENGINE', '', 'SPONSORED_FORFEIT_FAILED', ?, 'CRITICAL', ?, datetime('now'))`
           )
-          .bind(`aud_srf_${Date.now()}`, params.sellerId, `Thu hồi Slot Tài Trợ thất bại (${riskTier}): ${forfeitErr}`.slice(0, 480))
+          .bind(`aud_srf_${Date.now()}`, params.sellerId, auditDetails)
           .run();
-      } catch {}
+      } catch (secLogErr: any) {
+        console.error('[ScamRisk] security_logs write failed during forfeit fallback:', params.sellerId, secLogErr?.message || secLogErr);
+        try {
+          await params.db
+            .prepare(
+              `INSERT INTO admin_audit_logs (id, actor_name, action, target_id, details, created_at)
+               VALUES (?, 'SCAM_RISK_ENGINE', 'SPONSORED_FORFEIT_FAILED', ?, ?, datetime('now'))`
+            )
+            .bind(`aud_srf_${Date.now()}`, params.sellerId, `Thu hồi Slot Tài Trợ thất bại (${riskTier}): ${forfeitErr}`.slice(0, 480))
+            .run();
+        } catch (fallbackLogErr: any) {
+          console.error('[ScamRisk] admin_audit_logs fallback also failed:', params.sellerId, fallbackLogErr?.message || fallbackLogErr);
+        }
+      }
     }
   }
 

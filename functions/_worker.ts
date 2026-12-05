@@ -173,6 +173,11 @@ import * as peerMarketApi from './api/peer-market/_router';
 import * as adminPeerMarketApi from './api/admin/peer-market/[[path]]';
 import * as sponsoredApi from './api/sponsored/_router';
 import * as adminSponsoredApi from './api/admin/sponsored/[[path]]';
+import * as digitalPublicApi from './api/digital/_router';
+import * as adminDigitalFeaturesApi from './api/admin/digital-features/[[path]]';
+import * as sellerDigitalBundlesIndexApi from './api/seller/digital-bundles/index';
+import * as sellerDigitalBundlesIdApi from './api/seller/digital-bundles/[id]';
+import * as sellerDigitalWatchSummaryApi from './api/seller/digital-watch-summary';
 import * as legalTermsConfigApi from './api/legal/terms-config';
 import * as legalTermsAcceptanceApi from './api/legal/terms-acceptance';
 import * as marketplaceShopRiskApi from './api/marketplace/shop-risk';
@@ -2966,6 +2971,37 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         const sub = pathname.slice('/api/admin/sponsored'.length).replace(/^\/+/, '');
         const segs = sub ? sub.split('/').filter(Boolean) : [];
         return await adminSponsoredApi.handleAdminSponsoredRequest({ request, env: env as any }, segs);
+      }
+
+      if (pathname === '/api/digital' || pathname.startsWith('/api/digital/')) {
+        const sub = pathname.slice('/api/digital'.length).replace(/^\/+/, '');
+        return await digitalPublicApi.handleDigitalPublicRequest(request, env as any, sub);
+      }
+
+      if (pathname === '/api/admin/digital-features' || pathname.startsWith('/api/admin/digital-features/')) {
+        const sub = pathname.slice('/api/admin/digital-features'.length).replace(/^\/+/, '');
+        return await adminDigitalFeaturesApi.handleAdminDigitalFeaturesRequest(request, env as any, sub);
+      }
+
+      if (pathname === '/api/seller/digital-bundles') {
+        if (method === 'OPTIONS') return await sellerDigitalBundlesIndexApi.onRequestOptions(context as any);
+        if (method === 'GET') return await sellerDigitalBundlesIndexApi.onRequestGet(context as any);
+        if (method === 'POST') return await sellerDigitalBundlesIndexApi.onRequestPost(context as any);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      const sellerDigitalBundleMatch = pathname.match(/^\/api\/seller\/digital-bundles\/([^/]+)$/);
+      if (sellerDigitalBundleMatch) {
+        const ctxWithId = { ...context, params: { ...(context.params || {}), id: decodeURIComponent(sellerDigitalBundleMatch[1]) } };
+        if (method === 'OPTIONS') return await sellerDigitalBundlesIdApi.onRequestOptions(ctxWithId as any);
+        if (method === 'PATCH') return await sellerDigitalBundlesIdApi.onRequestPatch(ctxWithId as any);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/seller/digital-watch-summary') {
+        if (method === 'OPTIONS') return await sellerDigitalWatchSummaryApi.onRequestOptions(context as any);
+        if (method === 'GET') return await sellerDigitalWatchSummaryApi.onRequestGet(context as any);
+        return new Response('Method Not Allowed', { status: 405 });
       }
 
       if (pathname === '/api/legal/terms-config') {

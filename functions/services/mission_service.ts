@@ -186,6 +186,8 @@ export function hasScope(scopeStr: string | undefined | null, requiredScope: str
   if (target === 'PEER_MARKET_MANAGE' && (scopes.includes('PEER_MARKET_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
   if (target === 'PEER_MARKET_DISPUTES_MANAGE' && (scopes.includes('PEER_MARKET_DISPUTES_MANAGE') || scopes.includes('PEER_MARKET_MANAGE') || scopes.includes('MARKETPLACE_DISPUTES_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
   if (target === 'SPONSORED_SLOTS_MANAGE' && (scopes.includes('SPONSORED_SLOTS_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
+  if (target === 'DIGITAL_FEATURES_READ' && (scopes.includes('DIGITAL_FEATURES_READ') || scopes.includes('DIGITAL_FEATURES_MANAGE') || scopes.includes('SYSTEM_SETTINGS_READ') || scopes.includes('SYSTEM_SETTINGS_FULL') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
+  if (target === 'DIGITAL_FEATURES_MANAGE' && (scopes.includes('DIGITAL_FEATURES_MANAGE') || scopes.includes('SYSTEM_SETTINGS_FULL') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
   if ((target === 'SELLER_MEDIA_MANAGE' || target === 'SELLER_VOUCHERS_MANAGE') && (scopes.includes('SELLER_MEDIA_MANAGE') || scopes.includes('SELLER_VOUCHERS_MANAGE') || scopes.includes('ADMIN_SELLER_VOUCHERS_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('PRODUCTS_FULL') || scopes.includes('VOUCHERS_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
   if ((target === 'ADMIN_SELLER_VOUCHERS_MANAGE' || target === 'ADMIN_SELLER_VOUCHERS_VIEW') && (scopes.includes('ADMIN_SELLER_VOUCHERS_MANAGE') || scopes.includes('ADMIN_SELLER_VOUCHERS_VIEW') || scopes.includes('VOUCHERS_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
   if ((target === 'MESSAGES_MANAGE' || target === 'MESSAGES_FULL') && (scopes.includes('MESSAGES_MANAGE') || scopes.includes('MESSAGES_FULL') || scopes.includes('MESSAGES_OVERSIGHT') || scopes.includes('MARKETPLACE_DISPUTES_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
@@ -340,6 +342,8 @@ const ADMIN_DEFAULT_OPERATIONAL_SCOPES = new Set<string>([
   'PEER_MARKET_MANAGE',
   'PEER_MARKET_DISPUTES_MANAGE',
   'SPONSORED_SLOTS_MANAGE',
+  'DIGITAL_FEATURES_READ',
+  'DIGITAL_FEATURES_MANAGE',
 ]);
 
 /**

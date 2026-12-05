@@ -2,7 +2,7 @@ import { verifyMemberAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
 import { decryptCode, checkAndFreezeBatchIfHighErrorRate } from '../../../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../../../services/store_api_service';
-import { reverseOrderSponsoredAttribution } from '../../../../services/sponsored_slots_service';
+import { reverseOrderSponsoredAttribution, logSponsoredRoasSyncError } from '../../../../services/sponsored_slots_service';
 
 interface Env {
   DB: D1Database;
@@ -233,7 +233,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
 
       // Đảo ngược ghi nhận doanh thu ROAS nếu đơn này từng được quy nguồn cho chiến dịch tài trợ
-      await reverseOrderSponsoredAttribution(env.DB, String(order.id)).catch(() => {});
+      await reverseOrderSponsoredAttribution(env.DB, String(order.id)).catch((err) =>
+        logSponsoredRoasSyncError(env.DB, { operation: 'reverse', source: 'seller_resolve_report', orderId: String(order.id) }, err)
+      );
 
       // Tự động kiểm tra tỷ lệ lỗi lô của mã cũ và đóng băng nếu cần
       if (order.original_batch_id) {

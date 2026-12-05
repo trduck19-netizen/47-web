@@ -8,8 +8,18 @@ import {
   ExternalLink,
   ShoppingBag,
   Sparkles,
+  BellRing,
 } from 'lucide-react';
 import { wishlistService, type WishlistRecord } from '../../services/wishlistService';
+import {
+  DEFAULT_PUBLIC_DIGITAL_FEATURES,
+  deleteDigitalWatchRule,
+  fetchMyWatchList,
+  fetchPublicDigitalFeatures,
+  markDigitalWatchNotificationRead,
+  updateDigitalWatchRule,
+  type PublicDigitalFeaturesState,
+} from '../../services/digitalFeaturesService';
 import { cartService } from '../../services/cartService';
 import type { UserProfile } from '../../types/game';
 import { formatCore } from '../../utils/textUtils';
@@ -33,9 +43,32 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
   onOpenCart,
   onNavigateDetail,
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const pickLocaleText = (enText: string, viText: string) => (language === 'en' ? enText : viText);
   const [items, setItems] = useState<WishlistRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<'wishlist' | 'watch'>('wishlist');
+  const [watchRules, setWatchRules] = useState<any[]>([]);
+  const [watchNotifs, setWatchNotifs] = useState<any[]>([]);
+  const [watchUnread, setWatchUnread] = useState(0);
+  const [digitalFlags, setDigitalFlags] = useState<PublicDigitalFeaturesState>(DEFAULT_PUBLIC_DIGITAL_FEATURES);
+
+  const loadWatchData = async () => {
+    const flags = await fetchPublicDigitalFeatures();
+    setDigitalFlags(flags);
+    if (!currentUser) {
+      setWatchRules([]);
+      setWatchNotifs([]);
+      setWatchUnread(0);
+      return;
+    }
+    const res = await fetchMyWatchList();
+    if (res.ok) {
+      setWatchRules(res.rules);
+      setWatchNotifs(res.notifications);
+      setWatchUnread(res.unread_count);
+    }
+  };
 
   const loadItems = async () => {
     setIsLoading(true);
@@ -50,6 +83,7 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       loadItems();
+      loadWatchData();
     }
   }, [isOpen, currentUser]);
 
@@ -169,9 +203,150 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
           </div>
         )}
 
+        {/* Tab Switch: Wishlist vs Watch Rules (always allows viewing/canceling saved watches even when flag OFF) */}
+        {(digitalFlags.features.digital_watch || watchRules.length > 0 || watchNotifs.length > 0) && (
+          <div className="px-4 pt-3 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setDrawerTab('wishlist')}
+              className={`flex-1 py-1.5 px-3 rounded-xl text-xs font-bold border transition-colors ${
+                drawerTab === 'wishlist'
+                  ? 'bg-rose-500/15 border-rose-500/40 text-rose-500'
+                  : 'bg-muted/40 border-border text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {t('wishlist.title')} ({items.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawerTab('watch')}
+              className={`flex-1 py-1.5 px-3 rounded-xl text-xs font-bold border transition-colors inline-flex items-center justify-center gap-1.5 ${
+                drawerTab === 'watch'
+                  ? 'bg-violet-500/15 border-violet-500/40 text-violet-500'
+                  : 'bg-muted/40 border-border text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <BellRing className="w-3.5 h-3.5" />
+              <span>{t('digitalFeatures.watch.drawerTabRules', { count: String(watchRules.length) })}</span>
+              {watchUnread > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-violet-600 text-white text-[10px]">{watchUnread}</span>
+              )}
+            </button>
+          </div>
+        )}
+
         {/* Content list */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          {isLoading ? (
+          {drawerTab === 'watch' ? (
+            <div className="space-y-4 text-xs">
+              {!digitalFlags.features.digital_watch && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-700 dark:text-amber-300">
+                  {t('digitalFeatures.watch.featureOffBanner')}
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <h4 className="font-bold text-foreground">
+                  {t('digitalFeatures.watch.drawerNotifsTitle', { unread: String(watchUnread) })}
+                </h4>
+                {watchNotifs.length === 0 ? (
+                  <p className="text-muted-foreground text-[11px]">{t('digitalFeatures.watch.emptyNotifs')}</p>
+                ) : (
+                  watchNotifs.map((n: any) => (
+                    <div
+                      key={n.id}
+                      className={`p-3 rounded-xl border ${
+                        n.read_at ? 'bg-muted/20 border-border/60' : 'bg-violet-500/10 border-violet-500/30'
+                      } space-y-1`}
+                    >
+                      <div className="font-bold text-foreground">{pickLocaleText(n.title_en, n.title_vi)}</div>
+                      <p className="text-[11px] text-muted-foreground">{pickLocaleText(n.body_en, n.body_vi)}</p>
+                      {!n.read_at && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await markDigitalWatchNotificationRead(n.id);
+                            loadWatchData();
+                          }}
+                          className="text-[11px] font-semibold text-violet-600 hover:underline"
+                        >
+                          {t('digitalFeatures.watch.markReadBtn')}
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <h4 className="font-bold text-foreground">{t('digitalFeatures.watch.drawerRulesTitle')}</h4>
+                {watchRules.length === 0 ? (
+                  <p className="text-muted-foreground text-[11px]">{t('digitalFeatures.watch.emptyRules')}</p>
+                ) : (
+                  watchRules.map((rule: any) => (
+                    <div
+                      key={rule.id}
+                      className="p-3 rounded-xl border border-border bg-muted/20 space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold text-foreground truncate">
+                            {rule.product_title || rule.product_id}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {rule.seller_name} • {rule.condition_type}
+                            {rule.target_price_core ? ` ≤ ${Number(rule.target_price_core).toLocaleString()} Core` : ''}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-muted text-foreground shrink-0">
+                          {rule.status === 'ACTIVE'
+                            ? t('digitalFeatures.watch.statusActive')
+                            : t('digitalFeatures.watch.statusPaused')}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {rule.status === 'ACTIVE' ? (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await updateDigitalWatchRule(rule.id, { status: 'PAUSED' });
+                              loadWatchData();
+                            }}
+                            className="px-2.5 py-1 rounded-lg border border-border text-[11px] font-medium hover:bg-muted"
+                          >
+                            {t('digitalFeatures.watch.pauseBtn')}
+                          </button>
+                        ) : (
+                          digitalFlags.features.digital_watch && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await updateDigitalWatchRule(rule.id, { status: 'ACTIVE' });
+                                loadWatchData();
+                              }}
+                              className="px-2.5 py-1 rounded-lg border border-violet-500/40 text-violet-600 text-[11px] font-medium hover:bg-violet-500/10"
+                            >
+                              {t('digitalFeatures.watch.resumeBtn')}
+                            </button>
+                          )
+                        )}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await deleteDigitalWatchRule(rule.id);
+                            loadWatchData();
+                          }}
+                          className="px-2.5 py-1 rounded-lg border border-rose-500/30 text-rose-500 text-[11px] font-medium hover:bg-rose-500/10"
+                        >
+                          {t('digitalFeatures.watch.deleteBtn')}
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          ) : isLoading ? (
             <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
               <div className="w-10 h-10 rounded-full border-2 border-rose-500 border-t-transparent animate-spin" />
               <p className="text-xs text-muted-foreground font-medium">{t('wishlist.loading')}</p>

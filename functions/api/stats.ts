@@ -7,6 +7,7 @@ import {
   loadAllGiveawaysD1,
   withD1Timeout,
 } from '../services/d1_service';
+import { resolveUnifiedCatalogStats } from '../services/catalog_stats_service';
 
 interface Env {
   DB: D1Database;
@@ -160,81 +161,24 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
   }
 
-  // 4. Live Catalog SSOT counts matching Admin Dashboard (/api/admin/dashboard/stats)
-  let totalGames = 0;
-  let activeGames = 0;
-  let totalCodes = 0;
-  let activeFreeCodes = 0;
-  let catalogGamesSource = 'd1.games';
-  let catalogCodesSource = 'd1.codes';
-  if (env.DB) {
-    try {
-      const [settingsGames, settingsCodes] = await Promise.all([
-        withD1Timeout(getSettingD1<any[]>(env.DB, 'wcg_admin_games_v5', null, false), 1000, null),
-        withD1Timeout(getSettingD1<any[]>(env.DB, 'wcg_admin_free_codes_v5', null, false), 1000, null),
-      ]);
-      if (Array.isArray(settingsGames) && settingsGames.length > 0) {
-        catalogGamesSource = 'system_settings.wcg_admin_games_v5';
-        totalGames = settingsGames.length;
-        activeGames = settingsGames.filter((g: any) => {
-          const st = String(g?.status || 'ACTIVE').trim().toUpperCase();
-          return st === 'ACTIVE' || st === 'HOT' || st === 'PUBLISHED';
-        }).length;
-      } else {
-        const gRow = await withD1Timeout(
-          env.DB.prepare('SELECT COUNT(*) AS cnt FROM games').first<{ cnt?: number }>(),
-          1000,
-          { cnt: 0 }
-        );
-        totalGames = Number(gRow?.cnt || 0);
-        activeGames = totalGames;
-      }
-
-      if (Array.isArray(settingsCodes) && settingsCodes.length > 0) {
-        catalogCodesSource = 'system_settings.wcg_admin_free_codes_v5';
-        totalCodes = settingsCodes.length;
-        activeFreeCodes = settingsCodes.filter(
-          (c: any) => String(c?.status || '').trim().toUpperCase() === 'ACTIVE'
-        ).length;
-      } else {
-        const cRow = await withD1Timeout(
-          env.DB.prepare('SELECT COUNT(*) AS cnt FROM codes').first<{ cnt?: number }>(),
-          1000,
-          { cnt: 0 }
-        );
-        const sqlCodesCnt = Number(cRow?.cnt || 0);
-        if (sqlCodesCnt > 0) {
-          catalogCodesSource = 'd1.codes';
-          totalCodes = sqlCodesCnt;
-          activeFreeCodes = sqlCodesCnt;
-        } else if (Array.isArray(settingsGames) && settingsGames.length > 0) {
-          // Tier 3 SSOT (matching /api/admin/dashboard/stats): live D1 stores per-game giftcode counts on wcg_admin_games_v5
-          catalogCodesSource = 'system_settings.wcg_admin_games_v5.aggregated_counts';
-          let sumTotal = 0;
-          let sumActive = 0;
-          for (const g of settingsGames) {
-            const activeCnt = Math.max(0, Number(g?.active_codes_count ?? g?.codes_count ?? g?.free_codes_count ?? 0) || 0);
-            const totalCnt = Math.max(activeCnt, Number(g?.total_codes_count ?? g?.codes_count ?? 0) || 0);
-            sumActive += activeCnt;
-            sumTotal += totalCnt;
-          }
-          totalCodes = sumTotal;
-          activeFreeCodes = sumActive;
-        }
-      }
-    } catch (catErr: any) {
-      console.warn('[Stats] Live catalog count warning:', catErr?.message);
-    }
-  }
+  // 4. Shared 3-Tier Live Catalog SSOT (Muse P2 + Koda §3: 2500ms timeout, SQL conditional status counts, anti-blink checkpoint & stale flag)
+  const catalogStats = await resolveUnifiedCatalogStats(env.DB, {
+    timeoutMs: 2500,
+    waitUntil: typeof context.waitUntil === 'function' ? (p) => context.waitUntil(p) : undefined,
+  });
 
   // Không trả client_ip trong phản hồi /api/stats đang bật public CDN cache (tránh lộ IP người dùng A sang người dùng B)
   const responseData = {
-    total_games: totalGames,
-    active_games: activeGames,
-    total_codes: totalCodes,
-    active_free_codes: activeFreeCodes,
-    catalog_games_source: catalogGamesSource,
-    catalog_codes_source: catalogCodesSource,
+    total_games: catalogStats.totalGames,
+    active_games: catalogStats.activeGames,
+    total_codes: catalogStats.totalCodes,
+    active_free_codes: catalogStats.activeFreeCodes,
+    expired_codes: catalogStats.expiredCodes,
+    catalog_games_source: catalogStats.catalogGamesSource,
+    catalog_codes_source: catalogStats.catalogCodesSource,
+    stale: catalogStats.stale,
+    degraded: catalogStats.degraded,
+    ...(catalogStats.readWarning ? { catalog_read_warning: catalogStats.readWarning } : {}),
     edge_region: (request as any).cf?.colo || 'SGN',
     edge_country: (request as any).cf?.country || 'VN',
     total_community_votes: totalVotes,
@@ -255,7 +199,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   return new Response(JSON.stringify(responseData), {
     headers: {
       'Content-Type': 'application/json',
-      'Cache-Control': 'public, max-age=15, s-maxage=30, stale-while-revalidate=60',
+      'Cache-Control':
+        catalogStats.stale || catalogStats.degraded
+          ? 'no-store, no-cache, must-revalidate, max-age=0'
+          : 'public, max-age=15, s-maxage=30, stale-while-revalidate=60',
       'Access-Control-Allow-Origin': '*',
     },
   });

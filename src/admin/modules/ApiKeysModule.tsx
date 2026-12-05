@@ -115,6 +115,8 @@ export type ApiKeyScope =
   | 'PEER_MARKET_MANAGE'
   | 'PEER_MARKET_DISPUTES_MANAGE'
   | 'SPONSORED_SLOTS_MANAGE'
+  | 'DIGITAL_FEATURES_READ'
+  | 'DIGITAL_FEATURES_MANAGE'
   | 'SYNC_FULL' 
   | 'API_KEYS_FULL'
   | 'HISTORY_FULL'
@@ -134,6 +136,28 @@ export interface ScopeOption {
 }
 
 export const ALL_API_SCOPES: ScopeOption[] = [
+  {
+    id: 'DIGITAL_FEATURES_READ',
+    name: 'Tính Năng Hàng Số — Chỉ Đọc (Digital Features Read)',
+    category: 'Sàn TMĐT',
+    description: 'Đọc trạng thái 7 cờ tính năng hàng số (/api/admin/digital-features), danh mục so sánh chuẩn hóa (/catalog-items), liên kết chào giá (/offer-links) và nhật ký audit cấu hình (/audit).',
+    color: 'sky',
+    badgeBg: 'bg-sky-500/10',
+    badgeText: 'text-sky-500',
+    badgeBorder: 'border-sky-500/20',
+    icon: Shield,
+  },
+  {
+    id: 'DIGITAL_FEATURES_MANAGE',
+    name: 'Tính Năng Hàng Số — Quản Trị & Công Tắc (Digital Features Manage)',
+    category: 'Sàn TMĐT',
+    description: 'Bật/tắt 7 công tắc tính năng hàng số có kiểm soát phiên bản (PATCH /api/admin/digital-features/:key), tạo/cập nhật danh mục so sánh chuẩn hóa và duyệt/từ chối liên kết chào giá giữa các shop.',
+    color: 'violet',
+    badgeBg: 'bg-violet-500/10',
+    badgeText: 'text-violet-500',
+    badgeBorder: 'border-violet-500/20',
+    icon: Zap,
+  },
   {
     id: 'SPONSORED_SLOTS_MANAGE',
     name: 'Slot Tài Trợ & Đấu Giá Vị Trí Nổi Bật (Sponsored Slots & Auctions)',
@@ -3017,6 +3041,29 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/sponsored/grant-f
 curl -X POST "https://admin-universal-mall.pages.dev/api/admin/sponsored/auctions/settle" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" -d '{}'`}
+                </pre>
+              </div>
+
+              {/* Mẫu 14d: Trung Tâm Công Tắc Tính Năng Hàng Số (Scope: DIGITAL_FEATURES_READ / DIGITAL_FEATURES_MANAGE) */}
+              <div>
+                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-violet-400" />
+                  Mẫu 14d: Trung Tâm Công Tắc Tính Năng Hàng Số (Scope: DIGITAL_FEATURES_READ / DIGITAL_FEATURES_MANAGE)
+                </h4>
+                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
+{`# 1. Đọc 7 cờ tính năng hàng số & phiên bản hiện hành (Scope: DIGITAL_FEATURES_READ)
+curl -X GET "https://admin-universal-mall.pages.dev/api/admin/digital-features" \\
+  -H "Authorization: Bearer YOUR_API_KEY_HERE"
+
+# 2. Bật/tắt công tắc có chống ghi đè đồng thời expectedVersion (Scope: DIGITAL_FEATURES_MANAGE)
+curl -X PATCH "https://admin-universal-mall.pages.dev/api/admin/digital-features/offer_compare" \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
+  -d '{"enabled": true, "expectedVersion": 1}'
+
+# 3. Xem nhật ký audit bật/tắt cờ & duyệt chào giá (Scope: DIGITAL_FEATURES_READ)
+curl -X GET "https://admin-universal-mall.pages.dev/api/admin/digital-features/audit?limit=30" \\
+  -H "Authorization: Bearer YOUR_API_KEY_HERE"`}
                 </pre>
               </div>
 

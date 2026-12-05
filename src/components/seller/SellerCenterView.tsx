@@ -58,6 +58,9 @@ import { SellerProductEditorModal } from './SellerProductEditorModal';
 import { SellerVouchersManager } from './SellerVouchersManager';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 const SellerSponsoredManager = lazyWithRetry(() => import('./SellerSponsoredManager'));
+const SellerDigitalBundlesPanel = lazyWithRetry(() =>
+  import('./SellerDigitalBundlesPanel').then((m) => ({ default: m.SellerDigitalBundlesPanel }))
+);
 import type { SellerPortalConfigData, SellerPortalTabId, SellerSubRole } from './sellerPortalTheme';
 import type { SellerSepayTopbarSummary } from './SellerPortalTopbar';
 
@@ -2281,14 +2284,19 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         </div>
       )}
 
-      {/* Tab 2b: Shop Vouchers & Custom Storefront Collections */}
+      {/* Tab 2b: Shop Vouchers & Custom Storefront Collections + Digital Pick-Your-Own Bundles */}
       {activeTab === 'vouchers' && (
-        <SellerVouchersManager
-          seller={sellerData}
-          getHeaders={getHeaders}
-          onSellerUpdated={(nextSeller) => setSellerData(nextSeller)}
-          onNotify={(msg) => setSuccessMsg(msg)}
-        />
+        <div className="space-y-6">
+          <SellerVouchersManager
+            seller={sellerData}
+            getHeaders={getHeaders}
+            onSellerUpdated={(nextSeller) => setSellerData(nextSeller)}
+            onNotify={(msg) => setSuccessMsg(msg)}
+          />
+          <React.Suspense fallback={null}>
+            <SellerDigitalBundlesPanel products={products as any} />
+          </React.Suspense>
+        </div>
       )}
 
       {/* Tab 2c: Self-Serve Sponsored Slots & Daily Auction (Lazy-Loaded) */}

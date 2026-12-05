@@ -81,6 +81,11 @@ const IN_SCOPE_UI_FILES = [
   'src/components/seller/SellerSponsoredManager.tsx',
   'src/components/mall/MallFooter.tsx',
   'src/components/mall/SafeShoppingStepsStrip.tsx',
+  'src/admin/modules/DigitalFeaturesModule.tsx',
+  'src/components/digital/OfferComparePanel.tsx',
+  'src/components/digital/DigitalWatchModal.tsx',
+  'src/components/digital/PickBundleModal.tsx',
+  'src/components/seller/SellerDigitalBundlesPanel.tsx',
 ];
 
 // Danh mục toàn bộ các thư mục giao diện UI (khi chạy ở chế độ audit toàn sàn --all)

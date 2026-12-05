@@ -6,7 +6,7 @@
  */
 import { ensureMarketplaceSchema } from './d1_service';
 import { getMarketplaceConfig, MarketplaceConfig } from './marketplace_service';
-import { creditOrderSponsoredAttribution } from './sponsored_slots_service';
+import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from './sponsored_slots_service';
 import {
   SellerGatewayConfigError,
   decryptGatewaySecret,
@@ -863,7 +863,9 @@ export async function processMomoIpnWebhook(params: {
     note,
   });
   for (const po of pendingOrders) {
-    await creditOrderSponsoredAttribution({ db, orderId: String(po.id) }).catch(() => {});
+    await creditOrderSponsoredAttribution({ db, orderId: String(po.id) }).catch((err) =>
+      logSponsoredRoasSyncError(db, { operation: 'credit', source: 'seller_momo_service', orderId: String(po.id), parentOrderId }, err)
+    );
   }
 
   return {

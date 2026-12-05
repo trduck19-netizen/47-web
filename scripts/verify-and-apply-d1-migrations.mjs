@@ -123,6 +123,7 @@ function main() {
       PRAGMA table_info(shop_risk_assessments);
       PRAGMA table_info(scam_expire_recompute_jobs);
       PRAGMA table_info(sponsored_campaigns);
+      PRAGMA table_info(seller_core_payment_attempts);
     `,
   });
 
@@ -146,6 +147,7 @@ function main() {
   const sraCols = new Set((inspectRes[13]?.results || []).map((r) => String(r.name || '')));
   const serjCols = new Set((inspectRes[14]?.results || []).map((r) => String(r.name || '')));
   const spCampCols = new Set((inspectRes[15]?.results || []).map((r) => String(r.name || '')));
+  const corePayAttemptCols = new Set((inspectRes[16]?.results || []).map((r) => String(r.name || '')));
   const statementsToApply = [];
 
   if (!memberCols.has('trust_score')) {
@@ -930,6 +932,164 @@ function main() {
       statementsToApply.push('ALTER TABLE sponsored_campaigns ADD COLUMN needs_manual_forfeit INTEGER NOT NULL DEFAULT 0;');
     }
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0078_sponsored_hardening_and_reaper_v1');`);
+
+    // Migration 0079: Post-fb59add Pay-Core Lease Ownership + Digital Commerce Feature Flags & Phase-1 Tables
+    if (corePayAttemptCols.size > 0 && !corePayAttemptCols.has('lease_owner_token')) {
+      statementsToApply.push('ALTER TABLE seller_core_payment_attempts ADD COLUMN lease_owner_token TEXT DEFAULT NULL;');
+    }
+    if (corePayAttemptCols.size > 0 && !corePayAttemptCols.has('voucher_released_at')) {
+      statementsToApply.push('ALTER TABLE seller_core_payment_attempts ADD COLUMN voucher_released_at TEXT DEFAULT NULL;');
+    }
+    if (soCols.size > 0 && !soCols.has('bundle_campaign_id')) {
+      statementsToApply.push('ALTER TABLE seller_orders ADD COLUMN bundle_campaign_id TEXT DEFAULT NULL;');
+    }
+    if (soCols.size > 0 && !soCols.has('bundle_quote_id')) {
+      statementsToApply.push('ALTER TABLE seller_orders ADD COLUMN bundle_quote_id TEXT DEFAULT NULL;');
+    }
+    statementsToApply.push(`INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES
+      ('digital_feature.offer_compare', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now')),
+      ('digital_feature.digital_watch', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{"max_rules_per_user":30,"batch_limit":50}}', datetime('now')),
+      ('digital_feature.pick_bundle', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{"quote_ttl_minutes":15,"allow_voucher_stacking":false}}', datetime('now')),
+      ('digital_feature.renewal_reminder', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now')),
+      ('digital_feature.gift_choice', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now')),
+      ('digital_feature.group_buy', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now')),
+      ('digital_feature.denomination_mix', '{"enabled":false,"version":1,"updated_at":null,"updated_by":null,"config":{}}', datetime('now'));`);
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS digital_catalog_items (
+      id TEXT PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      industry_id TEXT NOT NULL DEFAULT 'digital_accounts',
+      code_type TEXT NOT NULL DEFAULT 'GIFTCODE',
+      publisher TEXT NOT NULL DEFAULT '',
+      platform TEXT NOT NULL DEFAULT 'ALL',
+      region TEXT NOT NULL DEFAULT 'VN',
+      region_exceptions_json TEXT NOT NULL DEFAULT '[]',
+      edition TEXT NOT NULL DEFAULT 'STANDARD',
+      denomination_label TEXT NOT NULL DEFAULT '',
+      currency_code TEXT NOT NULL DEFAULT 'CORE',
+      duration_days INTEGER DEFAULT NULL,
+      device_scope TEXT NOT NULL DEFAULT '',
+      activation_method TEXT NOT NULL DEFAULT 'CODE_REDEEM',
+      title_vi TEXT NOT NULL,
+      title_en TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'ARCHIVED')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`);
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_digital_catalog_norm ON digital_catalog_items(industry_id, publisher, platform, region, edition, status);');
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS digital_offer_links (
+      id TEXT PRIMARY KEY,
+      catalog_item_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      variant_key TEXT NOT NULL DEFAULT 'default',
+      source_inventory_key TEXT DEFAULT NULL,
+      is_reseller_mirror INTEGER NOT NULL DEFAULT 0,
+      approval_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (approval_status IN ('PENDING', 'APPROVED', 'REJECTED')),
+      approved_by TEXT DEFAULT NULL,
+      approved_at TEXT DEFAULT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(seller_id, product_id, variant_key)
+    );`);
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_digital_offer_links_catalog ON digital_offer_links(catalog_item_id, approval_status);');
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_digital_offer_links_product ON digital_offer_links(product_id, seller_id);');
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS digital_watch_rules (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      variant_key TEXT NOT NULL DEFAULT 'default',
+      condition_type TEXT NOT NULL CHECK (condition_type IN ('RESTOCK', 'PRICE_DROP', 'BOTH')),
+      target_price_core INTEGER DEFAULT NULL,
+      currency_code TEXT NOT NULL DEFAULT 'CORE',
+      notify_in_app INTEGER NOT NULL DEFAULT 1,
+      notify_email INTEGER NOT NULL DEFAULT 0,
+      consent_given_at TEXT NOT NULL DEFAULT (datetime('now')),
+      status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'PAUSED', 'CANCELLED')),
+      last_condition_met INTEGER NOT NULL DEFAULT 0,
+      last_matched_epoch INTEGER NOT NULL DEFAULT 0,
+      last_notified_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(user_id, seller_id, product_id, variant_key, condition_type)
+    );`);
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_digital_watch_rules_user ON digital_watch_rules(user_id, status, updated_at DESC);');
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_digital_watch_rules_product ON digital_watch_rules(product_id, seller_id, status);');
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS digital_watch_notifications (
+      id TEXT PRIMARY KEY,
+      rule_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      variant_key TEXT NOT NULL DEFAULT 'default',
+      match_epoch INTEGER NOT NULL,
+      channel TEXT NOT NULL DEFAULT 'IN_APP' CHECK (channel IN ('IN_APP', 'EMAIL')),
+      snapshot_price_core INTEGER NOT NULL DEFAULT 0,
+      snapshot_stock INTEGER NOT NULL DEFAULT 0,
+      title_vi TEXT NOT NULL,
+      title_en TEXT NOT NULL,
+      body_vi TEXT NOT NULL,
+      body_en TEXT NOT NULL,
+      read_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(rule_id, match_epoch, channel)
+    );`);
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_digital_watch_notifs_user ON digital_watch_notifications(user_id, created_at DESC);');
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS digital_bundle_campaigns (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      title_vi TEXT NOT NULL,
+      title_en TEXT NOT NULL,
+      description_vi TEXT NOT NULL DEFAULT '',
+      description_en TEXT NOT NULL DEFAULT '',
+      required_pick_count INTEGER NOT NULL DEFAULT 3 CHECK (required_pick_count >= 2 AND required_pick_count <= 10),
+      discount_type TEXT NOT NULL DEFAULT 'PERCENT' CHECK (discount_type IN ('PERCENT', 'FIXED_CORE', 'FIXED_BUNDLE_PRICE')),
+      discount_value INTEGER NOT NULL DEFAULT 10 CHECK (discount_value >= 0),
+      allow_voucher_stacking INTEGER NOT NULL DEFAULT 0,
+      max_uses_per_buyer INTEGER NOT NULL DEFAULT 5,
+      total_quota INTEGER DEFAULT NULL,
+      used_count INTEGER NOT NULL DEFAULT 0,
+      starts_at TEXT DEFAULT NULL,
+      ends_at TEXT DEFAULT NULL,
+      status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'ACTIVE', 'PAUSED', 'ENDED')),
+      version INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`);
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_digital_bundle_campaigns_seller ON digital_bundle_campaigns(seller_id, status, updated_at DESC);');
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS digital_bundle_items (
+      id TEXT PRIMARY KEY,
+      campaign_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      variant_key TEXT NOT NULL DEFAULT 'default',
+      max_qty_per_bundle INTEGER NOT NULL DEFAULT 1 CHECK (max_qty_per_bundle >= 1 AND max_qty_per_bundle <= 5),
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(campaign_id, product_id, variant_key)
+    );`);
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_digital_bundle_items_campaign ON digital_bundle_items(campaign_id, is_active, sort_order ASC);');
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS digital_bundle_quotes (
+      id TEXT PRIMARY KEY,
+      campaign_id TEXT NOT NULL,
+      campaign_version INTEGER NOT NULL DEFAULT 1,
+      seller_id TEXT NOT NULL,
+      buyer_member_id TEXT NOT NULL,
+      items_json TEXT NOT NULL,
+      subtotal_core INTEGER NOT NULL DEFAULT 0,
+      discount_core INTEGER NOT NULL DEFAULT 0,
+      total_payable_core INTEGER NOT NULL DEFAULT 0,
+      currency_code TEXT NOT NULL DEFAULT 'CORE',
+      status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'CONVERTED', 'EXPIRED', 'CANCELLED')),
+      parent_order_id TEXT DEFAULT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`);
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_digital_bundle_quotes_buyer ON digital_bundle_quotes(buyer_member_id, status, expires_at DESC);');
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0079_post_fb59add_and_digital_features_v1');`);
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
@@ -971,7 +1131,8 @@ function main() {
         MAX(CASE WHEN id = '0075_peer_direct_market_v1' THEN 1 ELSE 0 END) AS has_0075,
         MAX(CASE WHEN id = '0076_post_audit_durability' THEN 1 ELSE 0 END) AS has_0076,
         MAX(CASE WHEN id = '0077_sponsored_slots_and_auctions_v1' THEN 1 ELSE 0 END) AS has_0077,
-        MAX(CASE WHEN id = '0078_sponsored_hardening_and_reaper_v1' THEN 1 ELSE 0 END) AS has_0078
+        MAX(CASE WHEN id = '0078_sponsored_hardening_and_reaper_v1' THEN 1 ELSE 0 END) AS has_0078,
+        MAX(CASE WHEN id = '0079_post_fb59add_and_digital_features_v1' THEN 1 ELSE 0 END) AS has_0079
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -994,6 +1155,11 @@ function main() {
       SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table'
         AND name IN ('sponsored_financial_ops', 'sponsored_auction_settlements', 'sponsored_order_attributions');
       PRAGMA table_info(sponsored_campaigns);
+      PRAGMA table_info(seller_core_payment_attempts);
+      PRAGMA table_info(seller_orders);
+      SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table'
+        AND name IN ('digital_catalog_items', 'digital_offer_links', 'digital_watch_rules', 'digital_watch_notifications', 'digital_bundle_campaigns', 'digital_bundle_items', 'digital_bundle_quotes');
+      SELECT COUNT(*) AS cnt FROM system_settings WHERE key LIKE 'digital_feature.%';
     `,
   });
 
@@ -1018,6 +1184,7 @@ function main() {
   const has0076 = Number(verifyRes[6]?.results?.[0]?.has_0076 || 0) === 1;
   const has0077 = Number(verifyRes[6]?.results?.[0]?.has_0077 || 0) === 1;
   const has0078 = Number(verifyRes[6]?.results?.[0]?.has_0078 || 0) === 1;
+  const has0079 = Number(verifyRes[6]?.results?.[0]?.has_0079 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -1035,7 +1202,15 @@ function main() {
   const sponsoredTablesCount = Number(verifyRes[21]?.results?.[0]?.cnt || 0);
   const sponsoredHardeningTablesCount = Number(verifyRes[22]?.results?.[0]?.cnt || 0);
   const postSpCampCols = new Set((verifyRes[23]?.results || []).map((r) => String(r.name || '')));
+  const postAttemptCols = new Set((verifyRes[24]?.results || []).map((r) => String(r.name || '')));
+  const postSoCols = new Set((verifyRes[25]?.results || []).map((r) => String(r.name || '')));
+  const digitalTablesCount = Number(verifyRes[26]?.results?.[0]?.cnt || 0);
+  const digitalFlagsCount = Number(verifyRes[27]?.results?.[0]?.cnt || 0);
   const hasSpForfeitCol = postSpCampCols.size === 0 || postSpCampCols.has('needs_manual_forfeit');
+  const hasAttemptLeaseOwnerCol =
+    postAttemptCols.size === 0 || (postAttemptCols.has('lease_owner_token') && postAttemptCols.has('voucher_released_at'));
+  const hasSoBundleCols =
+    postSoCols.size === 0 || (postSoCols.has('bundle_campaign_id') && postSoCols.has('bundle_quote_id'));
   const has0074ExpireCols =
     postSirCols.size === 0 ||
     (postSirCols.has('expire_audit_id') && postSirCols.has('expired_at') && postSirCols.has('expire_reason'));
@@ -1053,6 +1228,9 @@ function main() {
   const has0078State =
     !tableSet.has('sellers') ||
     (sponsoredHardeningTablesCount === 3 && hasSpForfeitCol && has0078);
+  const has0079State =
+    !tableSet.has('sellers') ||
+    (digitalTablesCount === 7 && digitalFlagsCount >= 7 && hasAttemptLeaseOwnerCol && hasSoBundleCols && has0079);
   const hasSellerSuspensionState =
     !tableSet.has('sellers') || (postSellerCols.has('suspended_from_status') && hasSellerSuspensionTrigger);
 
@@ -1084,8 +1262,8 @@ function main() {
   log(`PASS | seller_momo_config=${hasSellerMomoConfig} seller_momo_transactions=${hasSellerMomoTx}`);
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
-  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol}`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078}`);
+  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079}`);
 
   if (
     !hasMemberTrustScore ||
@@ -1106,9 +1284,10 @@ function main() {
     !has0076State ||
     !has0077State ||
     !has0078State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078))
+    !has0079State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0078 columns/table/trigger/index/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0079 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

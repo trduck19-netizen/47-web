@@ -2,6 +2,7 @@ import { ensureMarketplaceSchema } from '../../../services/d1_service';
 import { getMarketplaceConfig } from '../../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { syncAffiliatePriceAndStock } from '../../../services/seller_affiliate_service';
+import { evaluateDigitalWatchRules } from '../../../services/digital_watch_service';
 import { bumpCatalogEpoch } from '../../../services/cache_service';
 import { validateProductBillingConfig } from '../../../services/billing_service';
 import {
@@ -471,6 +472,11 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
 
     await bumpCatalogEpoch(env.DB).catch(() => {});
+    if (newStatus === 'APPROVED') {
+      await evaluateDigitalWatchRules(env.DB, { productId, sellerId, limit: 50 }).catch((err) =>
+        console.warn('[DigitalWatch] Product PUT evaluate warning:', err?.message || err)
+      );
+    }
 
     if (editRuleOutcome.hardReject) {
       await recordDeterministicRejectIfNeeded({
@@ -610,6 +616,11 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     }
 
     await bumpCatalogEpoch(env.DB).catch(() => {});
+    if (targetStatus === 'APPROVED' && nextPaused === 0) {
+      await evaluateDigitalWatchRules(env.DB, { productId, sellerId, limit: 50 }).catch((err) =>
+        console.warn('[DigitalWatch] Product PATCH evaluate warning:', err?.message || err)
+      );
+    }
 
     return new Response(
       JSON.stringify({
