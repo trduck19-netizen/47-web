@@ -339,37 +339,52 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
             .bind(...spBinds)
             .all<any>();
 
-          const existingIds = new Set(results.products.map((p) => p.id));
-          const spMatched = (spRes?.results || [])
-            .filter((r: any) => !existingIds.has(String(r.id)))
-            .filter((r: any) => {
-              if (!rawQ) return true;
+          const existingIndexById = new Map<string, number>();
+          results.products.forEach((p, idx) => existingIndexById.set(p.id, idx));
+          const spToAppend: SearchResultItem[] = [];
+          for (const r of spRes?.results || []) {
+            const idStr = String(r.id);
+            const existingIdx = existingIndexById.get(idStr);
+            if (existingIdx === undefined && rawQ) {
               const hay = removeVietnameseTones(
                 `${r.title || ''} ${r.game_name || ''} ${r.game_slug || ''} ${r.description || ''} ${r.seller_name || ''}`
               ).toLowerCase();
-              return hay.includes(normQ) || hay.includes(slugQ);
-            })
-            .map((r: any) => {
-              let firstImg = r.cover_url || '';
-              if (!firstImg && r.images_json) {
-                try {
-                  const arr = JSON.parse(r.images_json);
-                  if (Array.isArray(arr) && arr[0]) firstImg = String(arr[0]);
-                } catch {}
-              }
-              return mapStoreProductRow({
-                ...r,
-                cover_url: firstImg,
-                game_icon_url: firstImg,
-                avg_rating: 5,
-              });
+              if (!hay.includes(normQ) && !hay.includes(slugQ)) continue;
+            }
+            let firstImg = r.cover_url || '';
+            if (!firstImg && r.images_json) {
+              try {
+                const arr = JSON.parse(r.images_json);
+                if (Array.isArray(arr) && arr[0]) firstImg = String(arr[0]);
+              } catch {}
+            }
+            const mapped = mapStoreProductRow({
+              ...r,
+              cover_url: firstImg,
+              game_icon_url: firstImg,
+              avg_rating: 5,
             });
+            if (existingIdx !== undefined) {
+              // Authoritative seller_products overrides stale store_products mirror (live seller_codes IN_STOCK & seller_id)
+              const prev = results.products[existingIdx];
+              results.products[existingIdx] = {
+                ...prev,
+                ...mapped,
+                coverUrl: mapped.coverUrl || prev.coverUrl,
+                cover_image_url: mapped.cover_image_url || prev.cover_image_url,
+                game_icon_url: mapped.game_icon_url || prev.game_icon_url,
+                rating: prev.rating,
+              };
+            } else {
+              spToAppend.push(mapped);
+            }
+          }
 
-          if (spMatched.length > 0) {
-            totalProducts += spMatched.length;
+          if (spToAppend.length > 0) {
+            totalProducts += spToAppend.length;
             const remaining = Math.max(0, limit - results.products.length);
             if (remaining > 0) {
-              results.products.push(...spMatched.slice(0, remaining));
+              results.products.push(...spToAppend.slice(0, remaining));
             }
           }
         } catch {

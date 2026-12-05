@@ -1308,17 +1308,22 @@ async function run() {
     assert.equal(body.sepayLogs, null, 'Failed sepay_transactions probe must return null, not silent empty array');
   });
 
-  await test('T5.3: Shadow Fight search suggestion returns real price (9) & stock (5) + /api/products/:id resolves store_products', async () => {
+  await test('T5.3: Shadow Fight search suggestion returns real price (9) & authoritative seller_codes stock (2) + /api/products/:id resolves store_products', async () => {
     const { db, raw } = createSqliteD1();
-    raw.prepare(`INSERT INTO store_products (id, title, game_slug, game_name, original_price, current_price, discount_percent, stock_quantity, sold_count, cover_image_url, is_active) VALUES ('sprod_1795767321621_14zva', 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP', 'shadow-fight-4-arena-vtc-game', 'Shadow Fight 4: Arena-VTC Game', 99, 9, 0, 5, 1, '/game_icons/shadow-fight-4-arena-vtc-game.webp', 1)`).run();
+    // Stale mirror row in store_products (stock_quantity=0) + authoritative seller_products row with 2 IN_STOCK seller_codes
+    raw.prepare(`INSERT INTO sellers (id, owner_member_id, name, slug, status) VALUES ('sel_anh', 'mem_anh', 'anhlinh', 'anhlinh', 'ACTIVE')`).run();
+    raw.prepare(`INSERT INTO store_products (id, title, game_slug, game_name, original_price, current_price, discount_percent, stock_quantity, sold_count, cover_image_url, is_active) VALUES ('sprod_1795767321621_14zva', 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP', 'shadow-fight-4-arena-vtc-game', 'Shadow Fight 4: Arena-VTC Game', 99, 9, 0, 0, 0, '/game_icons/shadow-fight-4-arena-vtc-game.webp', 1)`).run();
+    raw.prepare(`INSERT INTO seller_products (id, seller_id, name, game_slug, game_name, price_core, original_price_core, product_type, fulfillment_mode, cover_url, status, is_paused) VALUES ('sprod_1795767321621_14zva', 'sel_anh', 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP', 'shadow-fight-4-arena-vtc-game', 'Shadow Fight 4: Arena-VTC Game', 9, 99, 'digital', 'AUTO_VAULT', '/game_icons/shadow-fight-4-arena-vtc-game.webp', 'APPROVED', 0)`).run();
+    raw.prepare(`INSERT INTO seller_codes (id, seller_id, product_id, code_encrypted, code_hash, status) VALUES ('sc_sf_1', 'sel_anh', 'sprod_1795767321621_14zva', 'enc1', 'h1', 'IN_STOCK'), ('sc_sf_2', 'sel_anh', 'sprod_1795767321621_14zva', 'enc2', 'h2', 'IN_STOCK')`).run();
 
     const searchRes = await searchUnified(db, { q: 'Shadow', type: 'all' });
     assert.equal(searchRes.results.products.length, 1);
     const item = searchRes.results.products[0];
     assert.equal(item.priceCore, 9);
     assert.equal(item.current_price, 9);
-    assert.equal(item.stockQuantity, 5);
-    assert.equal(item.stock_quantity, 5);
+    assert.equal(item.stockQuantity, 2, 'Authoritative seller_products IN_STOCK count must override stale store_products=0');
+    assert.equal(item.stock_quantity, 2);
+    assert.equal(item.seller_id, 'sel_anh');
     assert.equal(item.game_slug, 'shadow-fight-4-arena-vtc-game');
 
     const prodRes = await productIdGet({
@@ -1330,7 +1335,7 @@ async function run() {
     const prodJson: any = await prodRes.json();
     assert.equal(prodJson.success, true);
     assert.equal(prodJson.data.current_price, 9);
-    assert.equal(prodJson.data.stock_quantity, 5);
+    assert.equal(prodJson.data.stock_quantity, 2);
 
     // Static contract check on UniversalMallView & ProductDetailModal
     const mallSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'components', 'mall', 'UniversalMallView.tsx'), 'utf8');
