@@ -404,10 +404,11 @@ async function runSuite() {
       remainingCartIds
     );
 
+    // Koda §4: dead DELETE FROM seller_product_media removed (prod D1 stores media in seller_media_assets, verified 0 orphans)
     const remainingMediaIds = (sqlite.prepare('SELECT id FROM seller_product_media ORDER BY id').all() as any[]).map((r) => r.id);
     check(
-      'Migration 0073 deletes orphan seller_product_media while keeping valid media',
-      JSON.stringify(remainingMediaIds) === JSON.stringify(['m_valid']),
+      'Migration 0073 does not run dead seller_product_media DELETE (Koda §4)',
+      JSON.stringify(remainingMediaIds) === JSON.stringify(['m_orphan', 'm_valid']),
       remainingMediaIds
     );
 

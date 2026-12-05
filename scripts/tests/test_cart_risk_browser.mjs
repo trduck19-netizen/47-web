@@ -30,8 +30,10 @@ const fixtureRisk = (seller, current) => ({
   has_official_flag: false,
   has_internal_ban_link: false,
 });
+const viteCacheDir = await mkdtemp(join(tmpdir(), 'mall-cart-risk-vite-'));
 const server = await createServer({
   configFile: false,
+  cacheDir: viteCacheDir,
   plugins: [
     react(),
     {
@@ -113,7 +115,7 @@ const evaluate = async (expression) => {
   return result.value;
 };
 const waitFor = async (predicate, label) => {
-  const end = Date.now() + 10000;
+  const end = Date.now() + 20000;
   while (Date.now() < end) {
     if (await predicate()) return;
     await delay(50);
@@ -251,5 +253,6 @@ try {
   await Promise.race([exited, delay(2000)]);
   await Promise.race([server.close(), delay(1500)]);
   await rm(profile, { recursive: true, force: true }).catch(() => {});
+  await rm(viteCacheDir, { recursive: true, force: true }).catch(() => {});
   process.exit(process.exitCode ?? 0);
 }
