@@ -1,15 +1,19 @@
 {
-  "sha": "66dfb63",
-  "dirtyFiles": 5,
-  "timestamp": "2026-12-05T02:16:30.606Z",
+  "sha": "ef82583",
+  "dirtyFiles": 0,
+  "cleanWorktree": true,
+  "totalTestSuites": 33,
+  "timestamp": "2026-12-05T04:14:40.656Z",
   "checks": {
     "tscPass1": {
       "exitCode": 0,
-      "logFile": "docs/tsc_check_success.log"
+      "logFile": "docs/tsc_check_success.log",
+      "dirtyFiles": 0
     },
     "tscPass2": {
       "exitCode": 2,
       "logFile": "docs/tsc_full_check.log",
+      "dirtyFiles": 0,
       "totalErrors": 1609,
       "baselineA3f59aa": 1612,
       "deltaVsA3f59aa": -3,
@@ -102,25 +106,31 @@
     },
     "rule10": {
       "exitCode": 0,
-      "logFile": "docs/rule10_secrets_check.log"
+      "logFile": "docs/rule10_secrets_check.log",
+      "dirtyFiles": 0
     },
     "i18n": {
       "exitCode": 0,
-      "logFile": "docs/i18n_check.log"
+      "logFile": "docs/i18n_check.log",
+      "dirtyFiles": 0
     },
     "lean": {
       "exitCode": 0,
-      "logFile": "docs/lean_check.log"
+      "logFile": "docs/lean_check.log",
+      "dirtyFiles": 0
     },
     "fullTestSuite": {
       "exitCode": 0,
       "logFile": "docs/test_suite_full.log",
-      "checkmarksPassed": 69,
+      "dirtyFiles": 1,
+      "suitesCount": 33,
+      "checkmarksPassed": 78,
       "checkmarksFailed": 0
     },
     "cartRiskBrowser": {
       "exitCode": 0,
-      "logFile": "docs/cart_risk_browser.log"
+      "logFile": "docs/cart_risk_browser.log",
+      "dirtyFiles": 1
     }
   }
 }

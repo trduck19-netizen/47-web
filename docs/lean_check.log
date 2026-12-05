@@ -4,7 +4,7 @@
 
 ================================================================================
 🛡️  LEAN GUARD SCANNER — HỆ THỐNG GIÁM SÁT NGÂN SÁCH KÍCH THƯỚC DỰ ÁN
-   Chế độ kiểm tra: [ALL] | Thư mục gốc: C:\4 Antigravity all\47 web da nganh
+   Chế độ kiểm tra: [ALL] | Thư mục gốc: C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-dI6ZxV\repo
 ================================================================================
 
 🔍 [STAGE: PRE-BUILD] Đang quét tài nguyên Media & Dữ liệu tĩnh...
@@ -16,24 +16,22 @@
    ✅ [Check 5 PASS] Không có tệp dữ liệu tĩnh nặng trái phép trong src/data/.
 
 🔍 [STAGE: POST-BUILD] Đang quét đầu ra Vite & Cloudflare Edge Worker bundle...
-   ✅ [Check 6.1 PASS] Chunk AdminApp (586.32 KB) duy trì mức tối ưu (< 600 KB).
+   ✅ [Check 6.1 PASS] Chunk AdminApp (586.95 KB) duy trì mức tối ưu (< 600 KB).
    ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).
-   ⚡ Edge Worker Bundle (dist/_worker.js): 8.01 MB
-   📦 Tổng dung lượng thư mục phân phối dist/: 70.92 MB
-   ✅ [Check 8 PASS] Thư mục dist/ (70.92 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
+   ⚡ Edge Worker Bundle (dist/_worker.js): 6.35 MB
+   ✅ [Check 7 PASS] Edge Worker Bundle (6.35 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
+   📦 Tổng dung lượng thư mục phân phối dist/: 69.91 MB
+   ✅ [Check 8 PASS] Thư mục dist/ (69.91 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
 
 --------------------------------------------------------------------------------
 📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
    - Bài kiểm tra đạt (PASS): 9
-   - Cảnh báo (WARNINGS):   1
+   - Cảnh báo (WARNINGS):   0
    - Vi phạm chặn (FAILURES): 0
-
-⚠️  DANH SÁCH CẢNH BÁO:
-   [Check 7 WARN] dist/_worker.js (8.01 MB) tiệm cận ngưỡng 8 MB.
 
 🎉 [LEAN GUARD PASSED] Toàn bộ ngân sách kích thước hệ thống đạt chuẩn 100%!
 ================================================================================
 
 ---
-VERIFIED_SHA=66dfb63 DIRTY_FILES=9 STARTED_AT=2026-12-05T02:16:58.952Z FINISHED_AT=2026-12-05T02:16:59.696Z
+VERIFIED_SHA=ef82583 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-05T04:15:06.979Z FINISHED_AT=2026-12-05T04:15:07.653Z
 LEAN_EXIT=0

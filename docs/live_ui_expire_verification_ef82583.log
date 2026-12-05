@@ -1,0 +1,30 @@
+[2026-12-05T04:23:17.219Z] SAFEGUARD | key_system_master snapshot before test: present=true prefix=wcg_adm_34b3••••••••••••••••••••e6eb
+[2026-12-05T04:23:28.302Z] SETUP | Obtained genuine live SUPER_ADMIN JWT for ephemeral member usr_1796444606360_mejd
+[2026-12-05T04:23:28.857Z] LIVE_API | me=200(role=admin) stats=200(build=ef82583) depositsSource=wallet_transactions(DEPOSIT+DEPOSIT_REVERSAL/COMPLETED) orders=200(build=ef82583) engine=D1_SQL_CTE summaryScope=ALL_MATCHING_FILTER expireJobsGet=200(total=0)
+[2026-12-05T04:23:29.413Z] RULE7_SEED | Live CSV imported TEST_EXPIRE_LIVE_0512 ok
+[2026-12-05T04:23:30.568Z] RULE7_SEED | Seeded report id=sir_mx9wqjk5_0_64l7 status=REPORTED
+[2026-12-05T04:23:34.206Z] RULE7_SEED | Seeded linked test shop sel_test_expire_live_0512 at CAUTION (40)
+[2026-12-05T04:23:37.269Z] OVERFLOW | CodeInventory VI 1280x720: doc=1270/1270 (0px) main=1014/1014
+[2026-12-05T04:23:37.392Z] SCREENSHOT | code_inventory_live_vi_1280x720.webp (70.4 KB, <=350KB=true)
+[2026-12-05T04:23:39.439Z] OVERFLOW | OrdersModule Server Mode VI 1280x720: doc=1270/1270 (0px) main=1014/1014
+[2026-12-05T04:23:39.552Z] SCREENSHOT | orders_live_server_vi_1280x720.webp (53.5 KB, <=350KB=true)
+[2026-12-05T04:23:41.418Z] OVERFLOW | ApiKeys Scope Catalog VI 1280x720: doc=1270/1270 (0px) main=1014/1014
+[2026-12-05T04:23:41.555Z] SCREENSHOT | apikeys_scope_catalog_orders_full_vi_1280x720.webp (69.3 KB, <=350KB=true)
+[2026-12-05T04:23:43.990Z] OVERFLOW | ScamRisk Lookup Before EXPIRE VI 1366x768: doc=1356/1356 (0px) main=1100/1100
+[2026-12-05T04:23:44.111Z] SCREENSHOT | scam_risk_live_before_expire_vi_1366x768.webp (81.8 KB, <=350KB=true)
+[2026-12-05T04:23:44.115Z] LIVE_UI_EXPIRE | Clicked live row EXPIRE button: "Đánh dấu hết hạn"
+[2026-12-05T04:23:44.534Z] SCREENSHOT | scam_risk_live_expire_modal_vi_1366x768.webp (50.8 KB, <=350KB=true)
+[2026-12-05T04:23:47.081Z] OVERFLOW | ScamRisk Lookup After EXPIRE VI 1366x768: doc=1356/1356 (0px) main=1100/1100
+[2026-12-05T04:23:47.213Z] SCREENSHOT | scam_risk_live_after_expire_vi_1366x768.webp (81.8 KB, <=350KB=true)
+[2026-12-05T04:23:53.153Z] LIVE_EXPIRE_D1_PROOF | report.status=EXPIRED expire_audit_id=rlog_exp_mx9wqvnq_1wbqy95 active_reported_cnt=0
+[2026-12-05T04:23:53.153Z] LIVE_EXPIRE_D1_PROOF | audit_logs_count=1 event=IDENTIFIER_EXPIRED_MANUAL
+[2026-12-05T04:23:53.153Z] LIVE_EXPIRE_D1_PROOF | recompute_job status=COMPLETED phase=DONE completed=["sel_test_expire_live_0512"]
+[2026-12-05T04:23:53.153Z] LIVE_EXPIRE_D1_PROOF | linked_shop risk_tier=SAFE risk_score=0
+[2026-12-05T04:23:54.962Z] OVERFLOW | CodeInventory EN 1280x720: doc=1270/1270 (0px) main=1014/1014
+[2026-12-05T04:23:55.069Z] SCREENSHOT | code_inventory_live_en_1280x720.webp (70.5 KB, <=350KB=true)
+[2026-12-05T04:23:57.005Z] OVERFLOW | OrdersModule Server Mode EN 1280x720: doc=1270/1270 (0px) main=1014/1014
+[2026-12-05T04:23:57.132Z] SCREENSHOT | orders_live_server_en_1280x720.webp (52.3 KB, <=350KB=true)
+[2026-12-05T04:23:57.133Z] LIVE_UI_EXPIRE_VERIFICATION_PASS=1
+[2026-12-05T04:24:09.913Z] RULE7_CLEANUP | residuals={"test_members":0,"test_reports":0,"test_jobs":0,"test_rlogs":0,"test_links":0,"test_assess":0,"test_sellers":0} totalResiduals=0
+[2026-12-05T04:24:09.913Z] SAFEGUARD | key_system_master unchanged=true prefix=wcg_adm_34b3••••••••••••••••••••e6eb
+VERIFIED_SHA=ef82583 LIVE_UI_EXPIRE_EXIT=0
