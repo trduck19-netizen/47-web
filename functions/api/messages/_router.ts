@@ -325,6 +325,7 @@ export async function handlePortalMessagingRequest(
             messageType: body.message_type,
             contextProductId: body.context_product_id || body.product_id,
             contextOrderId: body.context_order_id || body.order_id,
+            contextPeerOfferId: body.context_peer_offer_id || body.peer_offer_id,
           });
           if (!outcome.ok) {
             return jsonNoStore(

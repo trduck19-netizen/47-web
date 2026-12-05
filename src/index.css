@@ -905,4 +905,24 @@ html.light .custom-scrollbar, .light .custom-scrollbar {
         .wcg-fest-rise-2 { animation: wcgFestRise 5.6s ease-out 1.4s infinite; }
         .wcg-fest-rise-3 { animation: wcgFestRise 4.4s ease-out 2.2s infinite; }
       }
+
+/* Native <dialog> scroll containment & post-interaction validation (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(15, 23, 42, 0.6);
+}
+.peer-field-error {
+  display: none;
+}
+.peer-form :is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) {
+  border-color: #e11d48;
+}
+.peer-form :is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) + .peer-field-error {
+  display: block;
+}
+
     

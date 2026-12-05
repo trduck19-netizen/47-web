@@ -1,0 +1,140 @@
+import { verifyAdminAuth, verifyMemberAuth } from '../../../services/mission_service';
+import {
+  PEER_NO_STORE_HEADERS,
+  ensurePeerMarketSchemaReady,
+  getAdminPeerMarketOverview,
+  getPeerMarketConfig,
+  listAdminPeerReports,
+  peerJson,
+  resolveAdminPeerReport,
+  savePeerMarketConfig,
+} from '../../../services/peer_trade_service';
+
+export interface AdminPeerMarketEnv {
+  DB: D1Database;
+  JWT_SECRET?: string;
+  ADMIN_API_KEY?: string;
+  PINE_API_KEY?: string;
+  MUSE_API_KEY?: string;
+  SYNC_SECRET?: string;
+}
+
+export async function handleAdminPeerMarketRequest(
+  context: { request: Request; env: AdminPeerMarketEnv },
+  segments: string[]
+): Promise<Response> {
+  const { request, env } = context;
+  const method = request.method.toUpperCase();
+
+  if (method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: PEER_NO_STORE_HEADERS });
+  }
+
+  try {
+    if (!env.DB) {
+      return peerJson({ success: false, error_code: 'DB_UNAVAILABLE', error: 'D1 Database chưa sẵn sàng.' }, 500);
+    }
+
+    const [seg0 = '', seg1 = '', seg2 = ''] = segments.map((s) => decodeURIComponent(String(s || '')).trim());
+    const requiredScope = seg0 === 'reports' ? 'PEER_MARKET_DISPUTES_MANAGE' : 'PEER_MARKET_MANAGE';
+
+    const adminAuth = await verifyAdminAuth(request, env as any, requiredScope);
+    if (!adminAuth.authorized) {
+      let status = adminAuth.statusCode || 401;
+      let errCode = status === 403 ? 'FORBIDDEN_ADMIN_SCOPE' : 'ADMIN_UNAUTHORIZED';
+      if (status !== 403 && (request.headers.get('Authorization') || '').trim()) {
+        const memberCheck = await verifyMemberAuth(request, env as any).catch(() => ({ authorized: false }));
+        if (memberCheck.authorized) {
+          status = 403;
+          errCode = 'FORBIDDEN_ADMIN_ROLE';
+        }
+      }
+      return peerJson(
+        {
+          success: false,
+          error_code: errCode,
+          error: adminAuth.error || `Yêu cầu quyền Quản trị viên (${requiredScope}).`,
+        },
+        status
+      );
+    }
+
+    await ensurePeerMarketSchemaReady(env.DB);
+    const url = new URL(request.url);
+
+    // GET /api/admin/peer-market/config or /overview
+    if ((seg0 === 'config' || seg0 === 'overview' || !seg0) && !seg1 && method === 'GET') {
+      const overview = await getAdminPeerMarketOverview(env.DB);
+      return peerJson({ success: true, ...overview.data }, 200);
+    }
+
+    // POST/PUT /api/admin/peer-market/config
+    if (seg0 === 'config' && !seg1 && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
+      const body = (await request.json().catch(() => ({}))) as any;
+      const patch: Record<string, any> = {};
+      if (body.enabled !== undefined) patch.enabled = Boolean(body.enabled);
+      if (body.allow_create !== undefined) patch.allow_create = Boolean(body.allow_create);
+      if (body.pilot_open_all_sellers !== undefined) patch.pilot_open_all_sellers = Boolean(body.pilot_open_all_sellers);
+      if (Array.isArray(body.pilot_seller_ids)) patch.pilot_seller_ids = body.pilot_seller_ids;
+      if (body.default_hold_hours !== undefined) patch.default_hold_hours = Number(body.default_hold_hours);
+      if (body.default_offer_ttl_hours !== undefined) patch.default_offer_ttl_hours = Number(body.default_offer_ttl_hours);
+
+      const saved = await savePeerMarketConfig(env.DB, patch, String(adminAuth.adminName || adminAuth.adminId || 'admin'));
+      return peerJson({ success: true, config: saved }, 200);
+    }
+
+    // GET /api/admin/peer-market/reports
+    if (seg0 === 'reports' && !seg1 && method === 'GET') {
+      const res = await listAdminPeerReports(env.DB, {
+        status: url.searchParams.get('status') || 'ALL',
+        limit: Number(url.searchParams.get('limit') || 50),
+      });
+      return peerJson({ success: true, ...res.data }, res.status);
+    }
+
+    // POST /api/admin/peer-market/reports/:id/resolve
+    if (seg0 === 'reports' && seg1 && (seg2 === 'resolve' || !seg2) && (method === 'POST' || method === 'PATCH')) {
+      const body = (await request.json().catch(() => ({}))) as any;
+      const res = await resolveAdminPeerReport(
+        env.DB,
+        seg1,
+        { id: String(adminAuth.adminId || 'admin'), name: String(adminAuth.adminName || 'Admin') },
+        body
+      );
+      return peerJson(
+        res.ok ? { success: true, ...res.data } : { success: false, error_code: res.error_code, error: res.error },
+        res.status
+      );
+    }
+
+    // GET /api/admin/peer-market/pilot-sellers (helper list of ACTIVE/TRIAL sellers for Admin selector)
+    if (seg0 === 'pilot-sellers' && method === 'GET') {
+      const [sellersRes, config] = await Promise.all([
+        env.DB.prepare(
+          `SELECT s.id, s.name, s.slug, s.status, s.owner_member_id, COALESCE(m.display_name, m.username) AS owner_name
+           FROM sellers s
+           LEFT JOIN members m ON m.id = s.owner_member_id
+           WHERE s.status IN ('ACTIVE', 'TRIAL') AND (s.deleted_at IS NULL OR s.deleted_at = '')
+           ORDER BY s.created_at DESC LIMIT 100`
+        ).all<any>(),
+        getPeerMarketConfig(env.DB),
+      ]);
+      return peerJson({ success: true, sellers: sellersRes?.results || [], pilot_seller_ids: config.pilot_seller_ids }, 200);
+    }
+
+    return peerJson({ success: false, error_code: 'ENDPOINT_NOT_FOUND', error: 'Endpoint quản trị Mua bán trực tiếp không tồn tại.' }, 404);
+  } catch (err: any) {
+    console.error('[AdminPeerMarket API error]', err);
+    return peerJson({ success: false, error_code: 'INTERNAL_ERROR', error: err?.message || 'Lỗi quản trị Mua bán trực tiếp.' }, 500);
+  }
+}
+
+export const onRequest: PagesFunction<AdminPeerMarketEnv> = async (context) => {
+  const rawPath = context.params.path;
+  const segments = Array.isArray(rawPath)
+    ? rawPath.map(String)
+    : typeof rawPath === 'string' && rawPath
+      ? rawPath.split('/').filter(Boolean)
+      : [];
+  return handleAdminPeerMarketRequest({ request: context.request, env: context.env }, segments);
+};

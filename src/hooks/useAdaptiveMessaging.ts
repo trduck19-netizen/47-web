@@ -3,7 +3,7 @@ import { broadcastCrossTabEvent, subscribeCrossTabEvents } from '../utils/crossT
 
 export type ClientChatChannelType = 'BUYER_SELLER' | 'BUYER_ADMIN' | 'SELLER_ADMIN';
 export type ClientChatActorRole = 'BUYER' | 'SELLER' | 'ADMIN';
-export type ClientChatMessageType = 'TEXT' | 'PRODUCT_CARD' | 'ORDER_CARD' | 'SYSTEM';
+export type ClientChatMessageType = 'TEXT' | 'PRODUCT_CARD' | 'ORDER_CARD' | 'PEER_OFFER_CARD' | 'SYSTEM';
 
 export interface ChatConversationItem {
   id: string;

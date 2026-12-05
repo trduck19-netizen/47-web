@@ -59,6 +59,7 @@ const tabTitles: Record<AdminModuleTab, { title: string; subtitle: string }> = {
   profile: { title: 'Thông Tin Tài Khoản & Bảo Mật', subtitle: 'Cập nhật hồ sơ cá nhân, đổi mật khẩu và xác thực 2 lớp (2FA)' },
   marketplace: { title: 'Sàn TMĐT & Gian Hàng Người Bán', subtitle: 'Quản lý người bán, sản phẩm đa ngành và xét duyệt đối tác' },
   'scam-risk': { title: 'Cảnh Báo Lừa Đảo & Chấm Điểm Rủi Ro', subtitle: 'Chuẩn hóa, băm PEPPER_SALT, import CSV cộng đồng và kiểm tra chéo định danh gian hàng' },
+  'peer-market': { title: 'Mua Bán Trực Tiếp 0 ₫ (Pilot)', subtitle: 'Bật/tắt pilot, danh sách gian hàng thí điểm, chỉ số phễu tách riêng và xử lý sự cố' },
   'intershop-affiliate': { title: 'Liên Kết Gian Hàng Nội Bộ', subtitle: 'Quản trị chính sách, duyệt cặp liên kết và giám sát sản phẩm bán lại liên shop' },
   'seller-sepay': { title: 'Cổng Thanh Toán Gian Hàng', subtitle: 'Giám sát SePay VietQR, Ví MoMo Business trực tiếp từng shop, chính sách phí và khóa khẩn cấp' },
   'platform-leads': { title: 'Khách Thuê / Mua Sàn (Leads)', subtitle: 'Quản lý hồ sơ đối tác đăng ký thuê sàn SaaS hoặc mua đứt mã nguồn trọn gói' },
@@ -83,6 +84,7 @@ const tabTitlesEn: Record<string, { title: string; subtitle: string }> = {
   orders: { title: 'Orders & Fulfillment', subtitle: 'Track automated digital delivery & nationwide courier shipping' },
   marketplace: { title: 'E-Commerce Marketplace', subtitle: 'Merchant moderation, multi-industry products, and vendor payouts' },
   'scam-risk': { title: 'Scam Risk Radar & Scoring', subtitle: 'SHA-256 PEPPER_SALT normalization, CSV community import, lookup, and shop risk scoring' },
+  'peer-market': { title: 'Direct Peer Market 0 ₫ (Pilot)', subtitle: 'Server pilot kill-switch, pilot seller allowlist, isolated funnel metrics, and incident reports' },
   'intershop-affiliate': { title: 'Inter-Shop Affiliate', subtitle: 'Manage global policies, approve shop partnerships, and oversee reseller listings' },
   'seller-sepay': { title: 'Store Payment Gateways', subtitle: 'Oversee per-shop Direct SePay VietQR, MoMo Business, fee policies, and emergency locks' },
   'platform-leads': { title: 'Platform SaaS Leads & Inquiries', subtitle: 'Manage tenant leads interested in renting SaaS or buying full source code' },
@@ -128,6 +130,7 @@ const shortTabTitles: Record<AdminModuleTab, string> = {
   profile: 'Hồ Sơ Admin',
   'intershop-affiliate': 'Liên Kết Nội Bộ',
   'scam-risk': 'Cảnh Báo Lừa Đảo',
+  'peer-market': 'Mua Bán Trực Tiếp 0 ₫',
   'seller-sepay': 'SePay Gian Hàng',
 };
 

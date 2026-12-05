@@ -111,6 +111,8 @@ export type ApiKeyScope =
   | 'MESSAGES_OVERSIGHT'
   | 'AI_AUTOMATION_MANAGE'
   | 'SCAM_RISK_MANAGE'
+  | 'PEER_MARKET_MANAGE'
+  | 'PEER_MARKET_DISPUTES_MANAGE'
   | 'SYNC_FULL' 
   | 'API_KEYS_FULL'
   | 'HISTORY_FULL'
@@ -130,6 +132,28 @@ export interface ScopeOption {
 }
 
 export const ALL_API_SCOPES: ScopeOption[] = [
+  {
+    id: 'PEER_MARKET_MANAGE',
+    name: 'Mua Bán Trực Tiếp 0 ₫ (Cấu Hình Thí Điểm & Theo Dõi Phễu)',
+    category: 'Sàn TMĐT',
+    description: 'Quản lý cờ thí điểm (/api/admin/peer-market/config), danh sách người bán thí điểm (/pilot-sellers) và số liệu phễu Mua bán trực tiếp 0 ₫ phí sàn (tách biệt hoàn toàn khỏi doanh thu đơn shop/Core).',
+    color: 'emerald',
+    badgeBg: 'bg-emerald-500/10',
+    badgeText: 'text-emerald-500',
+    badgeBorder: 'border-emerald-500/20',
+    icon: ShoppingBag,
+  },
+  {
+    id: 'PEER_MARKET_DISPUTES_MANAGE',
+    name: 'Xử Lý Sự Cố Mua Bán Trực Tiếp 0 ₫ (Peer Trade Reports)',
+    category: 'Sàn TMĐT',
+    description: 'Xem danh sách báo cáo sự cố (/api/admin/peer-market/reports) và ghi kết quả xử lý có kiểm toán (/api/admin/peer-market/reports/:id/resolve) kèm giữ/mở lại tin đăng.',
+    color: 'rose',
+    badgeBg: 'bg-rose-500/10',
+    badgeText: 'text-rose-500',
+    badgeBorder: 'border-rose-500/20',
+    icon: ShieldAlert,
+  },
   {
     id: 'SCAM_RISK_MANAGE',
     name: 'Cảnh Báo Lừa Đảo (Chấm Điểm Rủi Ro, Queues & Import CSV)',
@@ -2916,6 +2940,33 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/admin/orders/ORD-1793366
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
   -d '{"reason": "Khách mua nhầm gói, hoàn tiền theo yêu cầu"}'`}
+                </pre>
+              </div>
+
+              {/* Mẫu 14b: Mua Bán Trực Tiếp 0 ₫ (Peer Direct Market API) */}
+              <div>
+                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <ShoppingBag className="w-4 h-4 text-emerald-400" />
+                  Mẫu 14b: Quản Trị Mua Bán Trực Tiếp 0 ₫ & Xử Lý Sự Cố (Scope: PEER_MARKET_MANAGE / PEER_MARKET_DISPUTES_MANAGE)
+                </h4>
+                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
+{`# 1. Xem cấu hình cờ thí điểm & số liệu phễu Mua bán trực tiếp (0 ₫ phí sàn)
+curl -X GET "https://admin-universal-mall.pages.dev/api/admin/peer-market/config" \\
+  -H "Authorization: Bearer YOUR_API_KEY_HERE"
+
+# 2. Bật/tắt cờ thí điểm & danh sách người bán thí điểm (tạm dừng allow_create không ảnh hưởng giao dịch đang chạy)
+curl -X POST "https://admin-universal-mall.pages.dev/api/admin/peer-market/config" \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
+  -d '{"enabled": true, "allow_create": false, "pilot_seller_ids": ["sel_pilot_01"], "default_hold_hours": 24}'
+
+# 3. Xem danh sách báo cáo sự cố & ghi kết quả xử lý
+curl -X GET "https://admin-universal-mall.pages.dev/api/admin/peer-market/reports?status=OPEN" \\
+  -H "Authorization: Bearer YOUR_API_KEY_HERE"
+curl -X POST "https://admin-universal-mall.pages.dev/api/admin/peer-market/reports/prep_xxx/resolve" \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer YOUR_API_KEY_HERE" \\
+  -d '{"status": "RESOLVED_REOPEN_LISTING", "admin_resolution": "Xác nhận hai bên chưa giao hàng, mở lại tin đăng."}'`}
                 </pre>
               </div>
 

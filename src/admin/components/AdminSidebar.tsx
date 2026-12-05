@@ -37,6 +37,7 @@ import {
   Link2,
   QrCode,
   MessageSquare,
+  Handshake,
 } from 'lucide-react';
 import { AdminUser } from '../types/adminTypes';
 import { normalizeVietnamese } from '../../utils/textUtils';
@@ -67,6 +68,7 @@ export type AdminModuleTab =
   | 'orders'
   | 'marketplace'
   | 'scam-risk'
+  | 'peer-market'
   | 'intershop-affiliate'
   | 'seller-sepay'
   | 'messages'
@@ -303,6 +305,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           badge: 'RADAR',
           badgeColor: 'bg-amber-500 text-neutral-950 font-bold',
           keywords: ['scam', 'risk', 'fraud', 'lua dao', 'pepper', 'queue', 'csv', 'radar', 'ai'],
+        },
+        {
+          id: 'peer-market',
+          label: t('peerMarket.menuLabel'),
+          icon: Handshake,
+          badge: '0₫',
+          badgeColor: 'bg-emerald-500 text-neutral-950 font-bold',
+          keywords: ['peer', 'direct', 'used', 'mua ban truc tiep', 'do cu', '0d', 'pilot', 'dispute', 'su co'],
         },
         {
           id: 'intershop-affiliate',

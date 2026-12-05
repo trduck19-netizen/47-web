@@ -17,7 +17,7 @@ import {
 
 export type ChatChannelType = 'BUYER_SELLER' | 'BUYER_ADMIN' | 'SELLER_ADMIN';
 export type ChatActorRole = 'BUYER' | 'SELLER' | 'ADMIN';
-export type ChatMessageType = 'TEXT' | 'PRODUCT_CARD' | 'ORDER_CARD' | 'SYSTEM';
+export type ChatMessageType = 'TEXT' | 'PRODUCT_CARD' | 'ORDER_CARD' | 'PEER_OFFER_CARD' | 'SYSTEM';
 export type ChatUnreadColumn = 'buyer_unread_count' | 'seller_unread_count' | 'admin_unread_count';
 
 export const MESSAGING_OVERSIGHT_SETTING_KEY = 'wcg_messaging_owner_oversight_v1';
@@ -953,6 +953,7 @@ export interface SendMessageInput {
   messageType?: ChatMessageType;
   contextProductId?: string;
   contextOrderId?: string;
+  contextPeerOfferId?: string;
 }
 
 export async function sendChatMessage(
@@ -1049,9 +1050,61 @@ export async function sendChatMessage(
     sellerId: conv.seller_id || undefined,
   });
 
+  let verifiedPeerOffer: Record<string, any> | null = null;
+  if (input.contextPeerOfferId && typeof input.contextPeerOfferId === 'string') {
+    const cleanOfferId = input.contextPeerOfferId.trim().slice(0, 80);
+    if (cleanOfferId) {
+      try {
+        const offerRow = await db
+          .prepare(
+            `SELECT o.id, o.listing_id, o.conversation_id, o.sender_member_id, o.recipient_member_id,
+                    o.offered_price_vnd, o.shipping_fee_vnd, o.shipping_payer, o.delivery_method,
+                    o.hold_hours, o.expires_at, o.status,
+                    l.title AS listing_title, l.status AS listing_status,
+                    t.id AS trade_id, t.trade_code, t.status AS trade_status
+             FROM peer_offers o
+             JOIN peer_listings l ON l.id = o.listing_id
+             LEFT JOIN peer_trades t ON t.accepted_offer_id = o.id
+             WHERE o.id = ? AND o.conversation_id = ? LIMIT 1`
+          )
+          .bind(cleanOfferId, conversationId)
+          .first<any>();
+        if (
+          offerRow &&
+          (String(offerRow.sender_member_id) === actor.memberId ||
+            String(offerRow.recipient_member_id) === actor.memberId ||
+            actor.role === 'ADMIN')
+        ) {
+          verifiedPeerOffer = {
+            offer_id: String(offerRow.id),
+            listing_id: String(offerRow.listing_id),
+            trade_id: offerRow.trade_id ? String(offerRow.trade_id) : null,
+            trade_code: offerRow.trade_code ? String(offerRow.trade_code) : null,
+            trade_status: offerRow.trade_status ? String(offerRow.trade_status) : null,
+            title: String(offerRow.listing_title || ''),
+            listing_status: String(offerRow.listing_status || ''),
+            offered_price_vnd: Number(offerRow.offered_price_vnd || 0),
+            platform_fee_vnd: 0,
+            shipping_fee_vnd: offerRow.shipping_fee_vnd === null || offerRow.shipping_fee_vnd === undefined ? null : Number(offerRow.shipping_fee_vnd),
+            shipping_payer: String(offerRow.shipping_payer || 'MEETUP'),
+            delivery_method: String(offerRow.delivery_method || 'MEETUP'),
+            hold_hours: Number(offerRow.hold_hours || 24),
+            expires_at: String(offerRow.expires_at || ''),
+            sender_member_id: String(offerRow.sender_member_id),
+            recipient_member_id: String(offerRow.recipient_member_id),
+            status: String(offerRow.status || 'PENDING'),
+          };
+        }
+      } catch {}
+    }
+  }
+
   let finalType: ChatMessageType = 'TEXT';
   const metaObj: Record<string, any> = {};
-  if (verifiedOrder) {
+  if (verifiedPeerOffer) {
+    finalType = 'PEER_OFFER_CARD';
+    metaObj.peer_offer = verifiedPeerOffer;
+  } else if (verifiedOrder) {
     finalType = 'ORDER_CARD';
     metaObj.order = verifiedOrder;
   } else if (verifiedProduct) {
@@ -1219,6 +1272,79 @@ export async function listConversationMessages(
     const descRows = res.results || [];
     hasMoreOlder = descRows.length > limit;
     rows = descRows.slice(0, limit).reverse();
+  }
+
+  // Hydrate authoritative D1 state for any PEER_OFFER_CARD messages (reload & multi-device consistency)
+  const peerOfferIds: string[] = [];
+  for (const r of rows) {
+    if (r.message_type === 'PEER_OFFER_CARD' && r.metadata_json) {
+      try {
+        const parsed = JSON.parse(r.metadata_json);
+        const oid = String(parsed?.peer_offer?.offer_id || '').trim();
+        if (oid) peerOfferIds.push(oid);
+      } catch {}
+    }
+  }
+  if (peerOfferIds.length > 0) {
+    try {
+      const uniq = Array.from(new Set(peerOfferIds)).slice(0, 40);
+      const placeholders = uniq.map(() => '?').join(',');
+      const nowIso = new Date().toISOString();
+      const liveOffersRes = await db
+        .prepare(
+          `SELECT o.id, o.listing_id, o.sender_member_id, o.recipient_member_id,
+                  o.offered_price_vnd, o.shipping_fee_vnd, o.shipping_payer, o.delivery_method,
+                  o.hold_hours, o.expires_at, o.status,
+                  l.title AS listing_title, l.status AS listing_status,
+                  t.id AS trade_id, t.trade_code, t.status AS trade_status
+           FROM peer_offers o
+           LEFT JOIN peer_listings l ON l.id = o.listing_id
+           LEFT JOIN peer_trades t ON t.accepted_offer_id = o.id
+           WHERE o.id IN (${placeholders})`
+        )
+        .bind(...uniq)
+        .all<any>();
+      const offerMap = new Map<string, any>();
+      for (const lr of liveOffersRes?.results || []) {
+        offerMap.set(String(lr.id), lr);
+      }
+      rows = rows.map((r) => {
+        if (r.message_type !== 'PEER_OFFER_CARD' || !r.metadata_json) return r;
+        try {
+          const parsed = JSON.parse(r.metadata_json);
+          const oid = String(parsed?.peer_offer?.offer_id || '').trim();
+          const live = oid ? offerMap.get(oid) : null;
+          if (!live) return r;
+          const effectiveStatus =
+            live.status === 'PENDING' && live.expires_at && String(live.expires_at) <= nowIso
+              ? 'EXPIRED'
+              : String(live.status);
+          parsed.peer_offer = {
+            ...parsed.peer_offer,
+            offer_id: String(live.id),
+            listing_id: String(live.listing_id),
+            title: String(live.listing_title || parsed.peer_offer.title || ''),
+            listing_status: String(live.listing_status || ''),
+            offered_price_vnd: Number(live.offered_price_vnd || parsed.peer_offer.offered_price_vnd || 0),
+            platform_fee_vnd: 0,
+            shipping_fee_vnd: live.shipping_fee_vnd === null || live.shipping_fee_vnd === undefined ? null : Number(live.shipping_fee_vnd),
+            shipping_payer: String(live.shipping_payer || parsed.peer_offer.shipping_payer || 'MEETUP'),
+            delivery_method: String(live.delivery_method || parsed.peer_offer.delivery_method || 'MEETUP'),
+            hold_hours: Number(live.hold_hours || 24),
+            expires_at: String(live.expires_at || ''),
+            sender_member_id: String(live.sender_member_id || ''),
+            recipient_member_id: String(live.recipient_member_id || ''),
+            status: effectiveStatus,
+            trade_id: live.trade_id ? String(live.trade_id) : null,
+            trade_code: live.trade_code ? String(live.trade_code) : null,
+            trade_status: live.trade_status ? String(live.trade_status) : null,
+          };
+          return { ...r, metadata_json: JSON.stringify(parsed) };
+        } catch {
+          return r;
+        }
+      });
+    } catch {}
   }
 
   return {

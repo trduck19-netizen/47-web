@@ -10,7 +10,7 @@ import {
   ShoppingBag, Package, User, Plus, 
   Layers, Clock, Send, Rocket,
   Calendar, Newspaper, Store, List, FileText, ArrowUpDown, 
-  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap
+  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { broadcastCrossTabEvent } from '../../utils/crossTabSync';
@@ -46,6 +46,7 @@ import { getStorefrontBannerPreset, isHolidayPresetId } from '../seller/storefro
 import { HolidayEmblemSvg } from '../seller/StorefrontHolidayFx';
 
 const MessagesCenterView = lazyWithRetry(() => import('../chat/MessagesCenterView'));
+const PeerMarketView = lazyWithRetry(() => import('../peer-market/PeerMarketView'));
 
 export type MallSubView =
   | 'home'
@@ -56,6 +57,7 @@ export type MallSubView =
   | 'store'
   | 'store-detail'
   | 'messages'
+  | 'peer-market'
   | 'seller'
   | 'account'
   | 'missions'
@@ -111,6 +113,7 @@ interface UniversalMallViewProps {
   initialMessageIntent?: QuickChatIntent | null;
   onClearInitialMessageIntent?: () => void;
   onUnreadMessagesChanged?: (count: number) => void;
+  onOpenChatConversation?: (conversationId: string) => void;
 }
 
 // Tạo danh sách biến thể độ phân giải responsive srcSet cho ảnh tối ưu hóa (480w cho mobile, 800w cho tablet, 1200w cho desktop)
@@ -241,6 +244,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   initialMessageIntent,
   onClearInitialMessageIntent,
   onUnreadMessagesChanged,
+  onOpenChatConversation,
 }) => {
   const { t, language } = useLanguage();
   const isEn = language === 'en';
@@ -341,6 +345,34 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   const [isGuaranteeOpen, setIsGuaranteeOpen] = useState(false);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
+  const [showPeerMarketNav, setShowPeerMarketNav] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || ''
+        : '';
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    fetch('/api/peer-market/config', { headers, cache: 'no-store', signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: any) => {
+        if (!active || !payload?.success) return;
+        const visible = Boolean(
+          payload.config?.enabled ||
+          payload.viewer?.has_existing_trades ||
+          payload.viewer?.has_own_listings
+        );
+        setShowPeerMarketNav(visible);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [currentUser?.id]);
 
   const dismissOpenStorefrontModalsForSearch = () => {
     setIsGuaranteeOpen(false);
@@ -2519,6 +2551,22 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               {!isMessagesAppShell && <span className="sm:hidden">{t('mall.topNav.myVault')}</span>}
             </button>
 
+            {/* Mua bán trực tiếp 0 ₫ (/peer-market) — chỉ hiện khi bật pilot hoặc tài khoản đã có giao dịch/tin */}
+            {(showPeerMarketNav || subView === 'peer-market') && (
+              <button
+                type="button"
+                onClick={() => setSubView('peer-market')}
+                className={`hover:opacity-80 transition cursor-pointer ${isMessagesAppShell ? 'hidden sm:flex' : 'flex'} items-center gap-1 px-2 py-0.5 rounded font-medium text-[11px] sm:text-xs whitespace-nowrap ${
+                  subView === 'peer-market' ? 'bg-white text-[#ee4d2d] font-bold' : 'bg-white/15'
+                }`}
+                title={t('peerMarket.navLabel')}
+                aria-label={t('peerMarket.navLabel')}
+              >
+                <Handshake className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden md:inline">{t('peerMarket.navLabel')}</span>
+              </button>
+            )}
+
             {/* Trung tâm Nhắn tin (/messages) */}
             <button
               type="button"
@@ -3137,6 +3185,26 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               initialIntent={initialMessageIntent}
               onClearInitialIntent={onClearInitialMessageIntent}
               onUnreadChanged={onUnreadMessagesChanged}
+            />
+          </Suspense>
+        )}
+
+        {/* SUBVIEW 5.56: MUA BÁN TRỰC TIẾP 0 ₫ (/peer-market & /en/peer-market) */}
+        {subView === 'peer-market' && (
+          <Suspense
+            fallback={
+              <div className="rounded-xl p-10 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
+                {t('peerMarket.loading')}
+              </div>
+            }
+          >
+            <PeerMarketView
+              currentUser={currentUser}
+              onOpenAuth={onOpenAuth}
+              onShowToast={(title: string, msg?: string, type?: 'success' | 'error' | 'info' | 'warning') =>
+                onShowToast(msg ? `${title}: ${msg}` : title, type)
+              }
+              onOpenChatConversation={onOpenChatConversation}
             />
           </Suspense>
         )}

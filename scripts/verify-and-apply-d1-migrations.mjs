@@ -647,6 +647,143 @@ function main() {
     statementsToApply.push(
       `INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0074_scam_risk_expire_recompute_jobs');`
     );
+
+    // Migration 0075: Peer-to-Peer Direct Market (0 VND Platform Fee, Pilot-Gated)
+    if (!tableSet.has('peer_listings')) {
+      statementsToApply.push(`CREATE TABLE IF NOT EXISTS peer_listings (
+        id TEXT PRIMARY KEY,
+        seller_member_id TEXT NOT NULL,
+        seller_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        condition_code TEXT NOT NULL DEFAULT 'GOOD',
+        price_vnd INTEGER NOT NULL CHECK (price_vnd >= 1000 AND price_vnd <= 500000000),
+        area_label TEXT NOT NULL DEFAULT '',
+        delivery_options_json TEXT NOT NULL DEFAULT '["MEETUP"]',
+        images_json TEXT NOT NULL DEFAULT '[]',
+        status TEXT NOT NULL DEFAULT 'DRAFT',
+        allow_reopen_after_release INTEGER NOT NULL DEFAULT 1,
+        active_trade_id TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );`);
+    }
+    if (!tableSet.has('peer_offers')) {
+      statementsToApply.push(`CREATE TABLE IF NOT EXISTS peer_offers (
+        id TEXT PRIMARY KEY,
+        listing_id TEXT NOT NULL,
+        conversation_id TEXT NOT NULL,
+        sender_member_id TEXT NOT NULL,
+        recipient_member_id TEXT NOT NULL,
+        parent_offer_id TEXT DEFAULT NULL,
+        offered_price_vnd INTEGER NOT NULL CHECK (offered_price_vnd >= 1000 AND offered_price_vnd <= 500000000),
+        shipping_fee_vnd INTEGER DEFAULT NULL CHECK (shipping_fee_vnd IS NULL OR (shipping_fee_vnd >= 0 AND shipping_fee_vnd <= 50000000)),
+        shipping_payer TEXT NOT NULL DEFAULT 'MEETUP',
+        delivery_method TEXT NOT NULL DEFAULT 'MEETUP',
+        hold_hours INTEGER NOT NULL DEFAULT 24 CHECK (hold_hours >= 1 AND hold_hours <= 168),
+        note TEXT DEFAULT NULL,
+        expires_at TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );`);
+    }
+    if (!tableSet.has('peer_trades')) {
+      statementsToApply.push(`CREATE TABLE IF NOT EXISTS peer_trades (
+        id TEXT PRIMARY KEY,
+        trade_code TEXT NOT NULL UNIQUE,
+        listing_id TEXT NOT NULL,
+        accepted_offer_id TEXT NOT NULL UNIQUE,
+        seller_member_id TEXT NOT NULL,
+        seller_id TEXT NOT NULL,
+        buyer_member_id TEXT NOT NULL,
+        conversation_id TEXT NOT NULL,
+        item_title_snapshot TEXT NOT NULL,
+        item_condition_snapshot TEXT NOT NULL DEFAULT 'GOOD',
+        item_area_snapshot TEXT NOT NULL DEFAULT '',
+        item_image_snapshot TEXT DEFAULT NULL,
+        item_price_vnd INTEGER NOT NULL CHECK (item_price_vnd >= 1000 AND item_price_vnd <= 500000000),
+        platform_fee_vnd INTEGER NOT NULL DEFAULT 0 CHECK (platform_fee_vnd = 0),
+        shipping_fee_vnd INTEGER DEFAULT NULL CHECK (shipping_fee_vnd IS NULL OR (shipping_fee_vnd >= 0 AND shipping_fee_vnd <= 50000000)),
+        shipping_payer TEXT NOT NULL DEFAULT 'MEETUP',
+        delivery_method TEXT NOT NULL DEFAULT 'MEETUP',
+        meeting_details_private TEXT DEFAULT NULL,
+        hold_hours INTEGER NOT NULL DEFAULT 24,
+        hold_expires_at TEXT NOT NULL,
+        locked_at TEXT NOT NULL,
+        seller_confirmed_delivered_at TEXT DEFAULT NULL,
+        buyer_confirmed_received_at TEXT DEFAULT NULL,
+        canceled_by_member_id TEXT DEFAULT NULL,
+        cancel_reason TEXT DEFAULT NULL,
+        status TEXT NOT NULL DEFAULT 'RESERVED',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );`);
+    }
+    if (!tableSet.has('peer_trade_events')) {
+      statementsToApply.push(`CREATE TABLE IF NOT EXISTS peer_trade_events (
+        id TEXT PRIMARY KEY,
+        listing_id TEXT NOT NULL,
+        offer_id TEXT DEFAULT NULL,
+        trade_id TEXT DEFAULT NULL,
+        actor_member_id TEXT DEFAULT NULL,
+        actor_role TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        details_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );`);
+    }
+    if (!tableSet.has('peer_trade_reports')) {
+      statementsToApply.push(`CREATE TABLE IF NOT EXISTS peer_trade_reports (
+        id TEXT PRIMARY KEY,
+        reporter_member_id TEXT NOT NULL,
+        reporter_role TEXT NOT NULL,
+        listing_id TEXT NOT NULL,
+        offer_id TEXT DEFAULT NULL,
+        trade_id TEXT NOT NULL,
+        event_id TEXT DEFAULT NULL,
+        reason_code TEXT NOT NULL,
+        reason_detail TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'OPEN',
+        admin_resolution TEXT DEFAULT NULL,
+        resolved_by TEXT DEFAULT NULL,
+        resolved_by_name TEXT DEFAULT NULL,
+        resolved_at TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );`);
+    }
+    if (!tableSet.has('peer_media_assets')) {
+      statementsToApply.push(`CREATE TABLE IF NOT EXISTS peer_media_assets (
+        id TEXT PRIMARY KEY,
+        owner_member_id TEXT NOT NULL,
+        sha256_hash TEXT NOT NULL,
+        content_type TEXT NOT NULL DEFAULT 'image/webp',
+        size_bytes INTEGER NOT NULL DEFAULT 0,
+        width INTEGER DEFAULT NULL,
+        height INTEGER DEFAULT NULL,
+        image_base64 TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );`);
+    }
+    statementsToApply.push(
+      `CREATE INDEX IF NOT EXISTS idx_peer_listings_status_updated ON peer_listings(status, updated_at DESC);`,
+      `CREATE INDEX IF NOT EXISTS idx_peer_listings_seller_member ON peer_listings(seller_member_id, updated_at DESC);`,
+      `CREATE INDEX IF NOT EXISTS idx_peer_listings_area_cond ON peer_listings(status, area_label, condition_code);`,
+      `CREATE INDEX IF NOT EXISTS idx_peer_offers_listing_status ON peer_offers(listing_id, status, created_at DESC);`,
+      `CREATE INDEX IF NOT EXISTS idx_peer_offers_conv ON peer_offers(conversation_id, created_at DESC);`,
+      `CREATE INDEX IF NOT EXISTS idx_peer_offers_recipient ON peer_offers(recipient_member_id, status, expires_at);`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS idx_peer_trades_single_active_hold ON peer_trades(listing_id) WHERE status IN ('RESERVED', 'DISPUTED');`,
+      `CREATE INDEX IF NOT EXISTS idx_peer_trades_buyer ON peer_trades(buyer_member_id, updated_at DESC);`,
+      `CREATE INDEX IF NOT EXISTS idx_peer_trades_seller ON peer_trades(seller_member_id, updated_at DESC);`,
+      `CREATE INDEX IF NOT EXISTS idx_peer_trades_status_hold ON peer_trades(status, hold_expires_at);`,
+      `CREATE INDEX IF NOT EXISTS idx_peer_trade_events_trade ON peer_trade_events(trade_id, created_at ASC);`,
+      `CREATE INDEX IF NOT EXISTS idx_peer_trade_events_listing ON peer_trade_events(listing_id, created_at DESC);`,
+      `CREATE INDEX IF NOT EXISTS idx_peer_trade_reports_status ON peer_trade_reports(status, created_at DESC);`,
+      `CREATE INDEX IF NOT EXISTS idx_peer_trade_reports_trade ON peer_trade_reports(trade_id, created_at DESC);`,
+      `CREATE INDEX IF NOT EXISTS idx_peer_media_owner_sha ON peer_media_assets(owner_member_id, sha256_hash);`,
+      `INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0075_peer_direct_market_v1');`
+    );
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
@@ -684,7 +821,8 @@ function main() {
         MAX(CASE WHEN id = '0071_scam_risk_dot2_appeals_and_sync' THEN 1 ELSE 0 END) AS has_0071,
         MAX(CASE WHEN id = '0072_seller_suspension_prior_status' THEN 1 ELSE 0 END) AS has_0072,
         MAX(CASE WHEN id = '0073_purge_unverified_sepay_and_orphan_carts' THEN 1 ELSE 0 END) AS has_0073,
-        MAX(CASE WHEN id = '0074_scam_risk_expire_recompute_jobs' THEN 1 ELSE 0 END) AS has_0074
+        MAX(CASE WHEN id = '0074_scam_risk_expire_recompute_jobs' THEN 1 ELSE 0 END) AS has_0074,
+        MAX(CASE WHEN id = '0075_peer_direct_market_v1' THEN 1 ELSE 0 END) AS has_0075
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -696,6 +834,9 @@ function main() {
       SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'sellers'
         AND name = 'trg_sellers_clear_suspension_prior_status';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'scam_expire_recompute_jobs';
+      SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table'
+        AND name IN ('peer_listings', 'peer_offers', 'peer_trades', 'peer_trade_events', 'peer_trade_reports', 'peer_media_assets');
+      SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_peer_trades_single_active_hold';
     `,
   });
 
@@ -716,6 +857,7 @@ function main() {
   const has0072 = Number(verifyRes[6]?.results?.[0]?.has_0072 || 0) === 1;
   const has0073 = Number(verifyRes[6]?.results?.[0]?.has_0073 || 0) === 1;
   const has0074 = Number(verifyRes[6]?.results?.[0]?.has_0074 || 0) === 1;
+  const has0075 = Number(verifyRes[6]?.results?.[0]?.has_0075 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -725,10 +867,13 @@ function main() {
   const hasAppealsTable = (verifyRes[13]?.results || []).length === 1;
   const hasSellerSuspensionTrigger = (verifyRes[14]?.results || []).length === 1;
   const hasExpireRecomputeJobsTable = (verifyRes[15]?.results || []).length === 1;
+  const peerTablesCount = Number(verifyRes[16]?.results?.[0]?.cnt || 0);
+  const hasPeerSingleHoldIndex = (verifyRes[17]?.results || []).length === 1;
   const has0074ExpireCols =
     postSirCols.size === 0 ||
     (postSirCols.has('expire_audit_id') && postSirCols.has('expired_at') && postSirCols.has('expire_reason'));
   const has0074State = !tableSet.has('sellers') || (hasExpireRecomputeJobsTable && has0074ExpireCols);
+  const has0075State = !tableSet.has('sellers') || (peerTablesCount === 6 && hasPeerSingleHoldIndex && has0075);
   const hasSellerSuspensionState =
     !tableSet.has('sellers') || (postSellerCols.has('suspended_from_status') && hasSellerSuspensionTrigger);
 
@@ -760,8 +905,8 @@ function main() {
   log(`PASS | seller_momo_config=${hasSellerMomoConfig} seller_momo_transactions=${hasSellerMomoTx}`);
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
-  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State}`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074}`);
+  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075}`);
 
   if (
     !hasMemberTrustScore ||
@@ -778,9 +923,10 @@ function main() {
     !hasDot2AppealsCols ||
     !hasSellerSuspensionState ||
     !has0074State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074))
+    !has0075State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0074 columns/table/trigger/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0075 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

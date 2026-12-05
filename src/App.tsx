@@ -99,6 +99,7 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
 
   if (isSellerPortalPathname(path) || hash.includes('ban-hang')) return 'seller';
   if (path === '/messages' || path.startsWith('/messages/') || hash === '#messages' || hash.startsWith('#/messages')) return 'messages';
+  if (path === '/peer-market' || path.startsWith('/peer-market/') || hash === '#peer-market' || hash.startsWith('#/peer-market')) return 'peer-market';
   if (hash.includes('gian-hang') || path.startsWith('/gian-hang/')) return 'store-detail';
   if (hash.includes('ma-hom-nay') || hash.includes('today') || path === '/ma-hom-nay' || path.startsWith('/ma-hom-nay/')) return 'today-codes';
   if (hash.includes('su-kien') || hash.includes('events') || path === '/su-kien' || path.startsWith('/su-kien/') || path === '/events' || path.startsWith('/events/')) return 'events';
@@ -777,6 +778,8 @@ export const App: React.FC = () => {
         return withLangPrefix(`/gian-hang/${storeSlugOverride || currentStoreSlug}`, isEnMode);
       case 'messages':
         return withLangPrefix('/messages', isEnMode);
+      case 'peer-market':
+        return withLangPrefix('/peer-market', isEnMode);
       case 'missions':
         return withLangPrefix('/nhiem-vu', isEnMode);
       case 'today-codes':
@@ -1487,6 +1490,8 @@ export const App: React.FC = () => {
   const activeSeoTitle =
     mallSubView === 'messages'
       ? t('messaging.pageTitle')
+      : mallSubView === 'peer-market'
+      ? t('peerMarket.pageTitle')
       : mallSubView === 'seller'
       ? t('mall.pageTitles.seller')
       : mallSubView === 'store'
@@ -1619,6 +1624,10 @@ export const App: React.FC = () => {
               initialMessageIntent={initialMessageIntent}
               onClearInitialMessageIntent={() => setInitialMessageIntent(null)}
               onUnreadMessagesChanged={setUnreadMessagesCount}
+              onOpenChatConversation={(conversationId: string) => {
+                setInitialMessageIntent({ conversationId, openFullPage: true });
+                handleSelectMallView('messages');
+              }}
             />
           </Suspense>
         </main>

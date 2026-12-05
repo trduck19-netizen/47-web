@@ -183,6 +183,8 @@ export function hasScope(scopeStr: string | undefined | null, requiredScope: str
   if ((target === 'SELLER_SEPAY_MANAGE' || target === 'SELLER_GATEWAYS_MANAGE') && (scopes.includes('SELLER_SEPAY_MANAGE') || scopes.includes('SELLER_GATEWAYS_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('MARKETPLACE_FINANCE_MANAGE') || scopes.includes('SEPAY_FULL') || scopes.includes('STORE_FULL') || scopes.includes('UNIVERSAL_MALL_FULL'))) return true;
   if (target === 'AI_AUTOMATION_MANAGE' && (scopes.includes('AI_AUTOMATION_MANAGE') || scopes.includes('SYSTEM_SETTINGS_FULL') || scopes.includes('SYSTEM_SETTINGS_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('NOTIFICATIONS_FULL') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
   if (target === 'SCAM_RISK_MANAGE' && (scopes.includes('SCAM_RISK_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
+  if (target === 'PEER_MARKET_MANAGE' && (scopes.includes('PEER_MARKET_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
+  if (target === 'PEER_MARKET_DISPUTES_MANAGE' && (scopes.includes('PEER_MARKET_DISPUTES_MANAGE') || scopes.includes('PEER_MARKET_MANAGE') || scopes.includes('MARKETPLACE_DISPUTES_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
   if ((target === 'SELLER_MEDIA_MANAGE' || target === 'SELLER_VOUCHERS_MANAGE') && (scopes.includes('SELLER_MEDIA_MANAGE') || scopes.includes('SELLER_VOUCHERS_MANAGE') || scopes.includes('ADMIN_SELLER_VOUCHERS_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('PRODUCTS_FULL') || scopes.includes('VOUCHERS_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
   if ((target === 'ADMIN_SELLER_VOUCHERS_MANAGE' || target === 'ADMIN_SELLER_VOUCHERS_VIEW') && (scopes.includes('ADMIN_SELLER_VOUCHERS_MANAGE') || scopes.includes('ADMIN_SELLER_VOUCHERS_VIEW') || scopes.includes('VOUCHERS_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
   if ((target === 'MESSAGES_MANAGE' || target === 'MESSAGES_FULL') && (scopes.includes('MESSAGES_MANAGE') || scopes.includes('MESSAGES_FULL') || scopes.includes('MESSAGES_OVERSIGHT') || scopes.includes('MARKETPLACE_DISPUTES_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
@@ -334,6 +336,8 @@ const ADMIN_DEFAULT_OPERATIONAL_SCOPES = new Set<string>([
   'TELEGRAM_FULL',
   'AI_AUTOMATION_MANAGE',
   'SCAM_RISK_MANAGE',
+  'PEER_MARKET_MANAGE',
+  'PEER_MARKET_DISPUTES_MANAGE',
 ]);
 
 /**

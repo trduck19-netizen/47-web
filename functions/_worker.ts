@@ -169,6 +169,8 @@ import * as adminScamRiskQueueApi from './api/admin/scam-risk/queue';
 import * as adminScamRiskBackfillApi from './api/admin/scam-risk/backfill';
 import * as adminScamRiskLogsApi from './api/admin/scam-risk/logs';
 import * as adminScamRiskSyncQueueApi from './api/admin/scam-risk/sync-queue';
+import * as peerMarketApi from './api/peer-market/_router';
+import * as adminPeerMarketApi from './api/admin/peer-market/[[path]]';
 import * as marketplaceShopRiskApi from './api/marketplace/shop-risk';
 import * as sellerScamRiskIndexApi from './api/seller/scam-risk/index';
 import * as sellerScamRiskRefreshApi from './api/seller/scam-risk/refresh';
@@ -2900,6 +2902,18 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return new Response('Method Not Allowed', { status: 405 });
       }
 
+      if (pathname === '/api/peer-market' || pathname.startsWith('/api/peer-market/')) {
+        const sub = pathname.slice('/api/peer-market'.length).replace(/^\/+/, '');
+        const segs = sub ? sub.split('/').filter(Boolean) : [];
+        return await peerMarketApi.handlePeerMarketRequest({ request, env: env as any }, segs);
+      }
+
+      if (pathname === '/api/admin/peer-market' || pathname.startsWith('/api/admin/peer-market/')) {
+        const sub = pathname.slice('/api/admin/peer-market'.length).replace(/^\/+/, '');
+        const segs = sub ? sub.split('/').filter(Boolean) : [];
+        return await adminPeerMarketApi.handleAdminPeerMarketRequest({ request, env: env as any }, segs);
+      }
+
       if (pathname === '/api/marketplace/shop-risk') {
         if (method === 'OPTIONS') return await marketplaceShopRiskApi.onRequestOptions(context as any);
         if (method === 'GET') return await marketplaceShopRiskApi.onRequestGet(context);
@@ -3465,6 +3479,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/messages/' ||
         pathname === '/en/messages' ||
         pathname === '/en/messages/' ||
+        pathname === '/peer-market' ||
+        pathname.startsWith('/peer-market/') ||
+        pathname === '/en/peer-market' ||
+        pathname.startsWith('/en/peer-market/') ||
         pathname.startsWith('/gian-hang/') ||
         pathname.startsWith('/en/gian-hang/');
 

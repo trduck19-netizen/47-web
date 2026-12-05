@@ -31,6 +31,7 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { formatCore } from '../../utils/textUtils';
 import { sanitizeImageUrl } from '../../utils/safeImageUrl';
+import { PeerOfferChatCard } from '../peer-market/PeerOfferChatCard';
 import {
   openPublicProductPage,
   type ChatConversationItem,
@@ -885,6 +886,23 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
                             </div>
                           </div>
                         </div>
+                      )}
+
+                      {/* Server-verified Peer Direct Offer / Trade Card (0 VND Platform Fee) */}
+                      {meta?.peer_offer && (
+                        <PeerOfferChatCard
+                          meta={meta.peer_offer}
+                          isOwn={isOwn}
+                          currentMemberId={
+                            viewerRole === 'ADMIN'
+                              ? undefined
+                              : isOwn
+                                ? msg.sender_member_id
+                                : String(meta.peer_offer.sender_member_id) === String(msg.sender_member_id)
+                                  ? meta.peer_offer.recipient_member_id
+                                  : meta.peer_offer.sender_member_id
+                          }
+                        />
                       )}
 
                       <span>{isModerated ? t('messaging.moderatedBodyLabel') : msg.body}</span>
