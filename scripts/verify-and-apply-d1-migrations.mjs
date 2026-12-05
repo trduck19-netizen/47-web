@@ -934,10 +934,11 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0078_sponsored_hardening_and_reaper_v1');`);
 
     // Migration 0079: Post-fb59add Pay-Core Lease Ownership + Digital Commerce Feature Flags & Phase-1 Tables
-    if (corePayAttemptCols.size > 0 && !corePayAttemptCols.has('lease_owner_token')) {
+    // Note: Migration 0076 above guarantees `seller_core_payment_attempts` exists before these ALTERs execute.
+    if (!corePayAttemptCols.has('lease_owner_token')) {
       statementsToApply.push('ALTER TABLE seller_core_payment_attempts ADD COLUMN lease_owner_token TEXT DEFAULT NULL;');
     }
-    if (corePayAttemptCols.size > 0 && !corePayAttemptCols.has('voucher_released_at')) {
+    if (!corePayAttemptCols.has('voucher_released_at')) {
       statementsToApply.push('ALTER TABLE seller_core_payment_attempts ADD COLUMN voucher_released_at TEXT DEFAULT NULL;');
     }
     if (soCols.size > 0 && !soCols.has('bundle_campaign_id')) {

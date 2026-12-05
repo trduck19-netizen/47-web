@@ -187,7 +187,7 @@ try {
 
     await matches(contains(caution, locale === 'vi'
       ? 'Gian hàng này có 1 báo cáo lừa đảo trên các nguồn chống lừa đảo. Hãy kiểm tra kỹ thông tin trước khi thanh toán.'
-      : 'This shop has 1 scam reports in anti-fraud sources. Check the details carefully before paying.'));
+      : 'This shop has 1 scam report in anti-fraud sources. Check the details carefully before paying.'));
     await matches(`${proceeding}?.disabled === false`);
     await screen(`cart-risk-caution-${locale}`);
 
