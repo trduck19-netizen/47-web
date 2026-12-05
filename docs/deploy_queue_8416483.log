@@ -1,0 +1,21 @@
+
+> universal-commerce-platform@1.0.0 deploy:queue
+> wrangler deploy --config wrangler.queue.toml
+
+
+ ⛅️ wrangler 4.163.0 (update available 4.171.0)
+───────────────────────────────────────────────
+Total Upload: 246.13 KiB / gzip: 48.96 KiB
+Your Worker has access to the following bindings:
+Binding                                               Resource                  
+env.SCAM_SYNC_QUEUE (inherited)                       Queue                     
+env.DB (47webdanganh)                                 D1 Database               
+env.WORKER_SERVICE ("scam-risk-queue-consumer")       Environment Variable      
+
+Uploaded scam-risk-queue-consumer (2.79 sec)
+Deployed scam-risk-queue-consumer triggers (1.68 sec)
+  https://scam-risk-queue-consumer.synqpe.workers.dev
+  schedule: 0 */6 * * *
+  Producer for scam-risk-sync-queue
+  Consumer for scam-risk-sync-queue
+Current Version ID: 54abf6f9-b325-4403-a33b-17bc2b7eff1f

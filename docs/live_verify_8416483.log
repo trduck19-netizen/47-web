@@ -1,0 +1,379 @@
+{
+  "timestamp": "2026-12-05T07:12:57.132Z",
+  "expectedBuild": "8416483",
+  "brandShop": {
+    "url": "https://universal-mall-shop.pages.dev/api/brand?_v=8416483",
+    "status": 200,
+    "ms": 563,
+    "buildId": "8416483",
+    "cacheControl": "public, max-age=0, must-revalidate",
+    "json": {
+      "success": true,
+      "catalogEpoch": "1796444615902_c20v",
+      "brand": {
+        "brandName": "Pine Universal Mall",
+        "shortName": "Pine Mall",
+        "brandBadge": "MALL",
+        "sellerPortalName": "Pine Seller Center",
+        "adminPortalName": "Pine Universal Mall Admin",
+        "aiBrandName": "Pine AI",
+        "coreUnitName": "Core",
+        "taglineVi": "Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng",
+        "taglineEn": "Official Multi-Industry E-Commerce Marketplace",
+        "copyrightHolder": "Pine Universal Mall",
+        "logoUrl": "/logo.webp",
+        "faviconUrl": "/logo.webp",
+        "supportHotline": "0386.767.888",
+        "supportEmail": "",
+        "telegramUrl": "",
+        "zaloUrl": "https://zalo.me/0559556448",
+        "themeAccent": "green",
+        "currencyMode": "VND",
+        "syncOfficialStoreName": true,
+        "updatedAt": "2026-11-28T08:49:39.008Z"
+      }
+    }
+  },
+  "brandAdmin": {
+    "url": "https://admin-universal-mall.pages.dev/api/brand?_v=8416483",
+    "status": 200,
+    "ms": 750,
+    "buildId": "8416483",
+    "cacheControl": "public, max-age=0, must-revalidate",
+    "json": {
+      "success": true,
+      "catalogEpoch": "1796444615902_c20v",
+      "brand": {
+        "brandName": "Pine Universal Mall",
+        "shortName": "Pine Mall",
+        "brandBadge": "MALL",
+        "sellerPortalName": "Pine Seller Center",
+        "adminPortalName": "Pine Universal Mall Admin",
+        "aiBrandName": "Pine AI",
+        "coreUnitName": "Core",
+        "taglineVi": "Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng",
+        "taglineEn": "Official Multi-Industry E-Commerce Marketplace",
+        "copyrightHolder": "Pine Universal Mall",
+        "logoUrl": "/logo.webp",
+        "faviconUrl": "/logo.webp",
+        "supportHotline": "0386.767.888",
+        "supportEmail": "",
+        "telegramUrl": "",
+        "zaloUrl": "https://zalo.me/0559556448",
+        "themeAccent": "green",
+        "currencyMode": "VND",
+        "syncOfficialStoreName": true,
+        "updatedAt": "2026-11-28T08:49:39.008Z"
+      }
+    }
+  },
+  "healthShop": {
+    "url": "https://universal-mall-shop.pages.dev/api/health?_v=8416483",
+    "status": 200,
+    "ms": 340,
+    "buildId": "8416483",
+    "cacheControl": "no-store, no-cache, must-revalidate",
+    "json": {
+      "ok": true,
+      "status": "healthy",
+      "service": "universal-mall-shop",
+      "build_id": "8416483",
+      "d1_ok": true,
+      "d1_ms": 7,
+      "timestamp": "2026-12-05T07:12:58.767Z"
+    }
+  },
+  "healthAdmin": {
+    "url": "https://admin-universal-mall.pages.dev/api/health?_v=8416483",
+    "status": 200,
+    "ms": 72,
+    "buildId": "8416483",
+    "cacheControl": "no-store, no-cache, must-revalidate",
+    "json": {
+      "ok": true,
+      "status": "healthy",
+      "service": "admin-universal-mall",
+      "build_id": "8416483",
+      "d1_ok": true,
+      "d1_ms": 7,
+      "timestamp": "2026-12-05T07:12:58.837Z"
+    }
+  },
+  "queueHealth": {
+    "url": "https://scam-risk-queue-consumer.synqpe.workers.dev/health",
+    "status": 200,
+    "ms": 457,
+    "buildId": null,
+    "cacheControl": "no-store",
+    "json": {
+      "ok": true,
+      "service": "scam-risk-queue-consumer",
+      "worker_revision": "2026-12-05-lease-single-retry",
+      "supports_resume_expire_recompute": true,
+      "supports_atomic_lease": true,
+      "pepper_configured": true,
+      "pepper_fingerprint": "598598ed",
+      "queue_producer_bound": true
+    }
+  },
+  "adminVouchersUnauth": {
+    "url": "https://admin-universal-mall.pages.dev/api/admin/vouchers",
+    "status": 401,
+    "ms": 89,
+    "buildId": "8416483",
+    "cacheControl": "no-store, no-cache, must-revalidate, max-age=0",
+    "json": {
+      "success": false,
+      "error_code": "ADMIN_UNAUTHORIZED",
+      "message": "Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."
+    }
+  },
+  "peerConfig": {
+    "url": "https://universal-mall-shop.pages.dev/api/peer-market/config",
+    "status": 200,
+    "ms": 97,
+    "buildId": "8416483",
+    "cacheControl": "no-store, no-cache, must-revalidate, max-age=0",
+    "json": {
+      "success": true,
+      "config": {
+        "enabled": false,
+        "allow_create": false,
+        "platform_fee_vnd": 0,
+        "default_hold_hours": 24,
+        "default_offer_ttl_hours": 24
+      },
+      "viewer": {
+        "authenticated": false,
+        "can_create_listing": false,
+        "has_existing_trades": false,
+        "has_own_listings": false
+      }
+    }
+  },
+  "peerListings": {
+    "url": "https://universal-mall-shop.pages.dev/api/peer-market/listings",
+    "status": 200,
+    "ms": 90,
+    "buildId": "8416483",
+    "cacheControl": "no-store, no-cache, must-revalidate, max-age=0",
+    "json": {
+      "success": true,
+      "listings": [],
+      "pagination": {
+        "page": 1,
+        "limit": 20,
+        "total": 0,
+        "totalPages": 1
+      }
+    }
+  },
+  "searchShadow": {
+    "url": "https://universal-mall-shop.pages.dev/api/search?q=Shadow",
+    "status": 200,
+    "ms": 144,
+    "buildId": "8416483",
+    "cacheControl": null,
+    "json": {
+      "success": true,
+      "query": "Shadow",
+      "results": {
+        "products": [
+          {
+            "id": "sprod_1795767321621_14zva",
+            "title": "Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP",
+            "gameSlug": "shadow-fight-4-arena-vtc-game",
+            "gameName": "Shadow Fight 4: Arena-VTC Game",
+            "game_slug": "shadow-fight-4-arena-vtc-game",
+            "game_name": "Shadow Fight 4: Arena-VTC Game",
+            "priceCore": 9,
+            "current_price": 9,
+            "originalPrice": 99,
+            "original_price": 99,
+            "discountPercent": 0,
+            "discount_percent": 0,
+            "stockQuantity": 2,
+            "stock_quantity": 2,
+            "productType": "digital",
+            "product_type": "digital",
+            "coverUrl": "/game_icons/shadow-fight-4-arena-vtc-game.webp",
+            "cover_image_url": "/game_icons/shadow-fight-4-arena-vtc-game.webp",
+            "game_icon_url": "/game_icons/shadow-fight-4-arena-vtc-game.webp",
+            "sellerId": "sel_1795766960320_2612w",
+            "seller_id": "sel_1795766960320_2612w",
+            "sellerName": "anhlinh",
+            "seller_name": "anhlinh",
+            "soldCount": 0,
+            "sold_count": 0,
+            "rating": 5,
+            "itemType": "product"
+          }
+        ],
+        "games": [
+          {
+            "id": "gm_shadow-fight-4-arena-vtc-game",
+            "title": "Shadow Fight 4: Arena-VTC Game",
+            "slug": "shadow-fight-4-arena-vtc-game",
+            "gameSlug": "shadow-fight-4-arena-vtc-game",
+            "gameName": "Shadow Fight 4: Arena-VTC Game",
+            "priceCore": 0,
+            "coverUrl": "/game_icons/shadow-fight-4-arena-vtc-game.webp",
+            "rating": 5,
+            "itemType": "game"
+          }
+        ]
+      },
+      "pagination": {
+        "page": 1,
+        "limit": 20,
+        "totalProducts": 1,
+        "totalGames": 1,
+        "totalPages": 1
+      }
+    }
+  },
+  "productShadow": {
+    "url": "https://universal-mall-shop.pages.dev/api/products/sprod_1795767321621_14zva",
+    "status": 200,
+    "ms": 106,
+    "buildId": "8416483",
+    "cacheControl": null,
+    "json": {
+      "success": true,
+      "data": {
+        "id": "sprod_1795767321621_14zva",
+        "slug": "sprod_1795767321621_14zva",
+        "title": "Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP",
+        "name": "Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP",
+        "game_slug": "shadow-fight-4-arena-vtc-game",
+        "game_name": "Shadow Fight 4: Arena-VTC Game",
+        "industry_id": "other",
+        "category_id": "other",
+        "category_name": "Shadow Fight 4: Arena-VTC Game",
+        "product_type": "digital",
+        "fulfillment_mode": "AUTO_VAULT",
+        "delivery_type": "AUTO",
+        "current_price": 9,
+        "price_core": 9,
+        "original_price": 99,
+        "original_price_core": 99,
+        "discount_percent": 0,
+        "stock_quantity": 2,
+        "sold_count": 0,
+        "thumbnail_url": "/game_icons/shadow-fight-4-arena-vtc-game.webp",
+        "cover_image_url": "/game_icons/shadow-fight-4-arena-vtc-game.webp",
+        "cover_url": "/game_icons/shadow-fight-4-arena-vtc-game.webp",
+        "game_icon_url": "/game_icons/shadow-fight-4-arena-vtc-game.webp",
+        "images": [
+          "/game_icons/shadow-fight-4-arena-vtc-game.webp"
+        ],
+        "product_images": [
+          "/game_icons/shadow-fight-4-arena-vtc-game.webp"
+        ],
+        "description": "k",
+        "weight_grams": null,
+        "warehouse_address": "",
+        "warranty_type": "24H",
+        "warranty_hours": 24,
+        "billing_mode": "ONE_TIME",
+        "billing_interval_hours": 24,
+        "billing_unit_price_core": null,
+        "billing_deposit_core": 0,
+        "billing_grace_minutes": 60,
+        "buyer_note_prompt": "",
+        "seller_id": "sel_1795766960320_2612w",
+        "seller_slug": "anhlinh",
+        "seller_name": "anhlinh",
+        "brand_name": "anhlinh",
+        "brand": "anhlinh",
+        "origin": "",
+        "specifications": {},
+        "variants": [],
+        "is_affiliate": false,
+        "origin_product_id": null,
+        "is_active": 1,
+        "created_at": "2026-11-27T08:15:21.621Z",
+        "updated_at": "2026-11-27T08:15:21.621Z"
+      }
+    }
+  },
+  "htmlHeaders": {
+    "shopVi": {
+      "url": "https://universal-mall-shop.pages.dev/",
+      "status": 200,
+      "ms": 83,
+      "buildId": "8416483",
+      "csp": true,
+      "xfo": "DENY",
+      "hsts": true,
+      "coop": "same-origin-allow-popups",
+      "xcto": "nosniff",
+      "referrer": "strict-origin-when-cross-origin"
+    },
+    "shopEn": {
+      "url": "https://universal-mall-shop.pages.dev/en/",
+      "status": 200,
+      "ms": 384,
+      "buildId": "8416483",
+      "csp": true,
+      "xfo": "DENY",
+      "hsts": true,
+      "coop": "same-origin-allow-popups",
+      "xcto": "nosniff",
+      "referrer": "strict-origin-when-cross-origin"
+    },
+    "shopTerms": {
+      "url": "https://universal-mall-shop.pages.dev/dieu-khoan",
+      "status": 200,
+      "ms": 440,
+      "buildId": "8416483",
+      "csp": true,
+      "xfo": "DENY",
+      "hsts": true,
+      "coop": "same-origin-allow-popups",
+      "xcto": "nosniff",
+      "referrer": "strict-origin-when-cross-origin"
+    },
+    "adminPanel": {
+      "url": "https://admin-universal-mall.pages.dev/admin",
+      "status": 200,
+      "ms": 535,
+      "buildId": "8416483",
+      "csp": true,
+      "xfo": "DENY",
+      "hsts": true,
+      "coop": "same-origin-allow-popups",
+      "xcto": "nosniff",
+      "referrer": "strict-origin-when-cross-origin"
+    },
+    "syncBridge": {
+      "url": "https://universal-mall-shop.pages.dev/sync-bridge",
+      "status": 200,
+      "ms": 113,
+      "buildId": "8416483",
+      "csp": true,
+      "xfo": null,
+      "hsts": true,
+      "coop": null,
+      "xcto": "nosniff",
+      "referrer": "strict-origin-when-cross-origin"
+    }
+  },
+  "checks": {
+    "shop_build_id": true,
+    "admin_build_id": true,
+    "queue_ok": true,
+    "queue_atomic_lease": true,
+    "queue_resume_recompute": true,
+    "admin_vouchers_unauth_401": true,
+    "peer_pilot_still_off": true,
+    "peer_listings_200": true,
+    "shadow_search_has_price_and_stock": true,
+    "shadow_product_api_200": true,
+    "html_shop_vi_headers": true,
+    "html_shop_en_headers": true,
+    "html_admin_headers": true,
+    "html_bridge_no_xfo": true
+  },
+  "allPassed": true
+}
