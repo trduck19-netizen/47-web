@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useModalEscape } from '../../hooks/useModalEscape';
 import {
   Zap,
   Send,
@@ -60,6 +61,7 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
   const [testingServiceId, setTestingServiceId] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, { success: boolean; message: string; latencyMs: number }>>({});
   const [selectedServiceForConfig, setSelectedServiceForConfig] = useState<AutomationService | null>(null);
+  useModalEscape(Boolean(selectedServiceForConfig), () => setSelectedServiceForConfig(null));
   const [isTogglingId, setIsTogglingId] = useState<string | null>(null);
 
   // Helper fetch with timeout (Rule 11)

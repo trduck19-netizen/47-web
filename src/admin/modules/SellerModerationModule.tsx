@@ -42,6 +42,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface SellerModerationModuleProps {
   onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -169,6 +170,22 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const savedRestoreStatus = pendingSuspendTarget?.seller?.suspended_from_status;
   const needsRestoreStatus = Boolean(pendingSuspendTarget && !pendingSuspendTarget.isSuspending
     && savedRestoreStatus !== 'ACTIVE' && savedRestoreStatus !== 'TRIAL');
+
+  useModalEscape(Boolean(rejectingSeller), () => setRejectingSeller(null));
+  useModalEscape(Boolean(requestingInfoSeller), () => setRequestingInfoSeller(null));
+  useModalEscape(Boolean(rejectingProduct), () => setRejectingProduct(null));
+  useModalEscape(Boolean(resolvingEx), () => setResolvingEx(null));
+  useModalEscape(Boolean(rejectingWithdrawal), () => setRejectingWithdrawal(null));
+  useModalEscape(Boolean(payingWithdrawal), () => setPayingWithdrawal(null));
+  useModalEscape(Boolean(rejectingRating), () => {
+    if (!isSubmittingRatingMod) setRejectingRating(null);
+  });
+  useModalEscape(Boolean(resolvingDispute), () => {
+    if (!isSubmittingDisputeResolve) setResolvingDispute(null);
+  });
+  useModalEscape(Boolean(pendingSuspendTarget), () => {
+    if (!submittingSuspend) setPendingSuspendTarget(null);
+  });
 
   const isoToDatetimeLocal = (isoStr: string): string => {
     if (!isoStr) return '';

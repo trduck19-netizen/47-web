@@ -13,6 +13,7 @@ import {
 } from './marketplace_service';
 import { checkAndExpireSellerOrdersD1, ensureMarketplaceSchema } from './d1_service';
 import { dispatchSupplierFulfillmentWebhook } from './supplier_connector_service';
+import { creditOrderSponsoredAttribution } from './sponsored_slots_service';
 
 export class SellerSepayConfigError extends Error {
   code: string;
@@ -1005,6 +1006,9 @@ export async function settleDirectSepayTransfer(
       }, true),
       ...settlementStatements,
     ]);
+    for (const po of pendingOrders) {
+      await creditOrderSponsoredAttribution({ db, orderId: String(po.id) }).catch(() => {});
+    }
   } catch (error) {
     const settled = await findExistingTx();
     if (settled && terminalStatuses.includes(settled.status)) return duplicateResult();

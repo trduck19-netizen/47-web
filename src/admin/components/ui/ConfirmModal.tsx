@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, Info, CheckCircle2, X } from 'lucide-react';
+import { useModalEscape } from '../../../hooks/useModalEscape';
 
 export interface ConfirmModalProps {
   isOpen: boolean;
@@ -24,6 +25,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   variant = 'danger',
   isLoading = false,
 }) => {
+  useModalEscape(isOpen, onClose);
   if (!isOpen) return null;
 
   const variantStyles = {

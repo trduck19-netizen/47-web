@@ -160,10 +160,64 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
   }
 
+  // 4. Live Catalog SSOT counts matching Admin Dashboard (/api/admin/dashboard/stats)
+  let totalGames = 0;
+  let activeGames = 0;
+  let totalCodes = 0;
+  let activeFreeCodes = 0;
+  let catalogGamesSource = 'd1.games';
+  let catalogCodesSource = 'd1.codes';
+  if (env.DB) {
+    try {
+      const [settingsGames, settingsCodes] = await Promise.all([
+        withD1Timeout(getSettingD1<any[]>(env.DB, 'wcg_admin_games_v5', null, false), 1000, null),
+        withD1Timeout(getSettingD1<any[]>(env.DB, 'wcg_admin_free_codes_v5', null, false), 1000, null),
+      ]);
+      if (Array.isArray(settingsGames) && settingsGames.length > 0) {
+        catalogGamesSource = 'system_settings.wcg_admin_games_v5';
+        totalGames = settingsGames.length;
+        activeGames = settingsGames.filter((g: any) => {
+          const st = String(g?.status || 'ACTIVE').trim().toUpperCase();
+          return st === 'ACTIVE' || st === 'HOT' || st === 'PUBLISHED';
+        }).length;
+      } else {
+        const gRow = await withD1Timeout(
+          env.DB.prepare('SELECT COUNT(*) AS cnt FROM games').first<{ cnt?: number }>(),
+          1000,
+          { cnt: 0 }
+        );
+        totalGames = Number(gRow?.cnt || 0);
+        activeGames = totalGames;
+      }
+
+      if (Array.isArray(settingsCodes) && settingsCodes.length > 0) {
+        catalogCodesSource = 'system_settings.wcg_admin_free_codes_v5';
+        totalCodes = settingsCodes.length;
+        activeFreeCodes = settingsCodes.filter(
+          (c: any) => String(c?.status || '').trim().toUpperCase() === 'ACTIVE'
+        ).length;
+      } else {
+        const cRow = await withD1Timeout(
+          env.DB.prepare('SELECT COUNT(*) AS cnt FROM codes').first<{ cnt?: number }>(),
+          1000,
+          { cnt: 0 }
+        );
+        totalCodes = Number(cRow?.cnt || 0);
+        activeFreeCodes = totalCodes;
+      }
+    } catch (catErr: any) {
+      console.warn('[Stats] Live catalog count warning:', catErr?.message);
+    }
+  }
+
   // Không trả client_ip trong phản hồi /api/stats đang bật public CDN cache (tránh lộ IP người dùng A sang người dùng B)
   const responseData = {
-    total_games: 469,
-    total_codes: 6111,
+    total_games: totalGames,
+    active_games: activeGames,
+    total_codes: totalCodes,
+    active_free_codes: activeFreeCodes,
+    catalog_games_source: catalogGamesSource,
+    catalog_codes_source: catalogCodesSource,
     edge_region: (request as any).cf?.colo || 'SGN',
     edge_country: (request as any).cf?.country || 'VN',
     total_community_votes: totalVotes,

@@ -55,7 +55,11 @@ export const SponsoredSlotCard: React.FC<SponsoredSlotCardProps> = ({
       : 0;
 
   const handleClick = () => {
-    trackSponsoredEventClient(slot.campaign_id, 'click');
+    trackSponsoredEventClient(slot.campaign_id, 'click', {
+      sellerId: slot.seller_id,
+      productId: slot.product_id,
+      advertiserType: slot.advertiser_type,
+    });
     if (isExternal) {
       onOpenExternalTarget({
         campaignId: slot.campaign_id,

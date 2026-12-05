@@ -32,6 +32,7 @@ import QRCode from 'qrcode';
 import { ShopRiskBanner, ShopRiskRetry } from '../ShopRiskBanner';
 import { prefetchShopRisk, useShopRiskCheck } from '../../hooks/useShopRiskCheck';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { getActiveSponsoredAttributions } from '../../services/sponsoredService';
 
 interface CartDrawerModalProps {
   isOpen: boolean;
@@ -528,6 +529,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
               ? selectedPlatformCode.trim().toUpperCase()
               : undefined,
           payment_preference: checkoutChannel,
+          sponsored_attributions: getActiveSponsoredAttributions(),
           risk_acknowledged_seller_ids: Object.keys(riskAckBySeller).filter(
             (sid) => riskAckBySeller[sid] && !blockedSellerIdSet.has(sid)
           ),

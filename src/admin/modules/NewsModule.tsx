@@ -61,6 +61,7 @@ import { compressImageFile, optimizeImageUrl, formatBytes } from '../../utils/im
 import { isSpamOrAdArticle } from '../../utils/newsFilterUtils';
 import { AdminGameEventsSubModule } from './AdminGameEventsSubModule';
 import { gameEventService } from '../../services/gameEventService';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface NewsModuleProps {
   onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -267,6 +268,12 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
   // Spam Cleanup state
   const [isCleaningSpam, setIsCleaningSpam] = useState(false);
   const [isSpamConfirmModalOpen, setIsSpamConfirmModalOpen] = useState(false);
+
+  useModalEscape(isEditorOpen, () => setIsEditorOpen(false));
+  useModalEscape(isAiModalOpen, () => setIsAiModalOpen(false));
+  useModalEscape(isAutomationModalOpen, () => setIsAutomationModalOpen(false));
+  useModalEscape(isSpamConfirmModalOpen, () => setIsSpamConfirmModalOpen(false));
+  useModalEscape(isPreviewOpen, () => setIsPreviewOpen(false));
 
   // Load initial data
   const loadData = () => {

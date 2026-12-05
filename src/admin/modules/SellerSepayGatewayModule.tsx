@@ -15,6 +15,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 const AdminDailyBillingSubPanel = React.lazy(() => import('./AdminDailyBillingSubPanel'));
 const AdminMomoGatewayPanel = React.lazy(() =>
@@ -32,6 +33,10 @@ export const SellerSepayGatewayModule: React.FC<SellerSepayGatewayModuleProps> =
   const [lockingId, setLockingId] = useState<string | null>(null);
   const [lockModalRow, setLockModalRow] = useState<any | null>(null);
   const [lockReasonInput, setLockReasonInput] = useState<string>('');
+
+  useModalEscape(Boolean(lockModalRow), () => {
+    if (!lockingId) setLockModalRow(null);
+  });
   const [activeGateway, setActiveGateway] = useState<'sepay' | 'momo'>('sepay');
   const [activeSubTab, setActiveSubTab] = useState<'gateways' | 'transactions' | 'billing_subs' | 'billing_alerts'>('gateways');
   const [txFilter, setTxFilter] = useState<'all' | 'exceptions' | 'success'>('all');

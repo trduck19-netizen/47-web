@@ -46,14 +46,68 @@ export interface ActiveSponsoredPayload {
 }
 
 const ATTRIBUTION_KEY = 'wcg_last_sponsored_campaign_v1';
+const ATTRIBUTION_LIST_KEY = 'wcg_sponsored_attributions_v2';
+const ATTRIBUTION_TTL_MS = 24 * 3600 * 1000;
 const sentImpressionsSession = new Set<string>();
 
-export function recordSponsoredAttribution(campaignId: string): void {
+export interface StoredSponsoredAttribution {
+  campaign_id: string;
+  seller_id?: string;
+  product_id?: string;
+  ts: number;
+}
+
+export function recordSponsoredAttribution(
+  campaignOrMeta:
+    | string
+    | {
+        campaignId: string;
+        sellerId?: string | null;
+        productId?: string | null;
+        advertiserType?: 'INTERNAL_SHOP' | 'EXTERNAL_PARTNER';
+      }
+): void {
   try {
-    sessionStorage.setItem(
-      ATTRIBUTION_KEY,
-      JSON.stringify({ campaignId, ts: Date.now() })
+    const meta =
+      typeof campaignOrMeta === 'string'
+        ? { campaignId: campaignOrMeta }
+        : campaignOrMeta;
+    // External partner sites are never attributed to on-platform marketplace order revenue
+    if (meta.advertiserType === 'EXTERNAL_PARTNER') return;
+    const campaignId = String(meta.campaignId || '').trim();
+    if (!campaignId) return;
+    const now = Date.now();
+    sessionStorage.setItem(ATTRIBUTION_KEY, JSON.stringify({ campaignId, ts: now }));
+
+    let list: StoredSponsoredAttribution[] = [];
+    try {
+      const raw = sessionStorage.getItem(ATTRIBUTION_LIST_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          list = parsed.filter(
+            (e) => e && typeof e.campaign_id === 'string' && now - Number(e.ts || 0) <= ATTRIBUTION_TTL_MS
+          );
+        }
+      }
+    } catch {}
+
+    const nextEntry: StoredSponsoredAttribution = {
+      campaign_id: campaignId,
+      ...(meta.sellerId ? { seller_id: String(meta.sellerId) } : {}),
+      ...(meta.productId ? { product_id: String(meta.productId) } : {}),
+      ts: now,
+    };
+    const filtered = list.filter(
+      (e) =>
+        !(
+          e.campaign_id === nextEntry.campaign_id &&
+          (e.product_id || '') === (nextEntry.product_id || '') &&
+          (e.seller_id || '') === (nextEntry.seller_id || '')
+        )
     );
+    filtered.unshift(nextEntry);
+    sessionStorage.setItem(ATTRIBUTION_LIST_KEY, JSON.stringify(filtered.slice(0, 20)));
   } catch {}
 }
 
@@ -63,11 +117,39 @@ export function getActiveSponsoredAttribution(): string | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed?.campaignId || !parsed?.ts) return null;
-    // 24-hour attribution window
-    if (Date.now() - Number(parsed.ts) > 24 * 3600 * 1000) return null;
+    if (Date.now() - Number(parsed.ts) > ATTRIBUTION_TTL_MS) return null;
     return String(parsed.campaignId);
   } catch {
     return null;
+  }
+}
+
+export function getActiveSponsoredAttributions(): Array<{
+  campaign_id: string;
+  seller_id?: string;
+  product_id?: string;
+}> {
+  try {
+    const now = Date.now();
+    const raw = sessionStorage.getItem(ATTRIBUTION_LIST_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const valid = parsed
+          .filter((e) => e && typeof e.campaign_id === 'string' && now - Number(e.ts || 0) <= ATTRIBUTION_TTL_MS)
+          .slice(0, 20)
+          .map((e) => ({
+            campaign_id: String(e.campaign_id),
+            ...(e.seller_id ? { seller_id: String(e.seller_id) } : {}),
+            ...(e.product_id ? { product_id: String(e.product_id) } : {}),
+          }));
+        if (valid.length > 0) return valid;
+      }
+    }
+    const legacy = getActiveSponsoredAttribution();
+    return legacy ? [{ campaign_id: legacy }] : [];
+  } catch {
+    return [];
   }
 }
 
@@ -134,14 +216,24 @@ export async function fetchActiveSponsoredSlots(params?: {
 
 export function trackSponsoredEventClient(
   campaignId: string,
-  eventType: 'impression' | 'click'
+  eventType: 'impression' | 'click',
+  meta?: {
+    sellerId?: string | null;
+    productId?: string | null;
+    advertiserType?: 'INTERNAL_SHOP' | 'EXTERNAL_PARTNER';
+  }
 ): void {
   if (!campaignId) return;
   if (eventType === 'impression') {
     if (sentImpressionsSession.has(campaignId)) return;
     sentImpressionsSession.add(campaignId);
   } else {
-    recordSponsoredAttribution(campaignId);
+    recordSponsoredAttribution({
+      campaignId,
+      sellerId: meta?.sellerId,
+      productId: meta?.productId,
+      advertiserType: meta?.advertiserType,
+    });
   }
   try {
     fetch('/api/sponsored/track', {

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useModalEscape } from '../../hooks/useModalEscape';
 import {
   Sparkles,
   Tag,
@@ -95,6 +96,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
 
   // Form Reset Offer Modal state
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  useModalEscape(isResetModalOpen, () => setIsResetModalOpen(false));
   const [resetTargetEmail, setResetTargetEmail] = useState('');
   const [resetTargetProductId, setResetTargetProductId] = useState('');
   const [resetReason, setResetReason] = useState('Hỗ trợ khách hàng / giải quyết khiếu nại');

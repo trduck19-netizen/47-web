@@ -34,6 +34,7 @@ import type {
   MissionRewardCode,
 } from '../../types/mission';
 import { missionService } from '../../services/missionService';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 export const MissionsModule: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'missions' | 'submissions' | 'pools' | 'ai_keys'>('missions');
@@ -73,6 +74,9 @@ export const MissionsModule: React.FC = () => {
   const [generatedRawKey, setGeneratedRawKey] = useState<string | null>(null);
   const [auditLogs, setAuditLogs] = useState<MissionAuditLog[]>([]);
   const [isCopiedKey, setIsCopiedKey] = useState(false);
+
+  useModalEscape(isMissionModalOpen, () => setIsMissionModalOpen(false));
+  useModalEscape(Boolean(rejectingSubId), () => setRejectingSubId(null));
 
   const showNotification = (type: 'success' | 'error', message: string) => {
     setNotification({ type, message });

@@ -10,6 +10,7 @@ import { AdminSidebar, AdminModuleTab } from './AdminSidebar';
 import { AdminTopbar } from './AdminTopbar';
 import { AdminUser } from '../types/adminTypes';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface AdminLayoutProps {
   currentTab: AdminModuleTab;
@@ -42,6 +43,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const isEn = language === 'en';
   const [collapsed, setCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  useModalEscape(isMobileSidebarOpen, () => setIsMobileSidebarOpen(false));
 
   const isMessagesTab = currentTab === 'messages';
 

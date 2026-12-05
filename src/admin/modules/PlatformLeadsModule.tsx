@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { adminDataService } from '../services/adminDataService';
 import type { TenantLeadRecord } from '../types/adminTypes';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface PlatformLeadsModuleProps {
   onShowToast?: (type: 'success' | 'error' | 'info' | 'warning', message: string) => void;
@@ -50,6 +51,9 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
   const [newNote, setNewNote] = useState('');
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useModalEscape(Boolean(editingLead), () => setEditingLead(null));
+  useModalEscape(isAddModalOpen, () => setIsAddModalOpen(false));
 
   const loadLeads = () => {
     const data = adminDataService.getTenantLeads();

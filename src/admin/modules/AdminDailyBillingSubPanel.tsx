@@ -11,6 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface AdminDailyBillingSubPanelProps {
   mode: 'subscriptions' | 'alerts';
@@ -52,6 +53,10 @@ export const AdminDailyBillingSubPanel: React.FC<AdminDailyBillingSubPanelProps>
   } | null>(null);
   const [actionNote, setActionNote] = useState<string>('');
   const [updatingStatus, setUpdatingStatus] = useState<boolean>(false);
+
+  useModalEscape(Boolean(pendingAction), () => {
+    if (!updatingStatus) setPendingAction(null);
+  });
 
   const loadBilling = useCallback(
     async (opts?: { status?: string; eventType?: string; q?: string }) => {

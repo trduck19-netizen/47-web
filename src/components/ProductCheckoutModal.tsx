@@ -43,6 +43,7 @@ import { offerService } from '../services/offerService';
 import { generateVietQrEmvCo } from '../utils/vietQrUtils';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { useModalEscape } from '../hooks/useModalEscape';
+import { getActiveSponsoredAttributions } from '../services/sponsoredService';
 import { marketingService } from '../services/marketingService';
 import { useLanguage } from '../context/LanguageContext';
 import { formatCore } from '../utils/textUtils';
@@ -1015,6 +1016,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           ],
           voucher_code: selectedShopVoucher?.code || undefined,
           payment_preference: 'MOMO',
+          sponsored_attributions: getActiveSponsoredAttributions(),
           acknowledge_high_risk: riskAckChecked,
           risk_acknowledged_seller_ids: riskAckChecked && sellerIdForLookup ? [sellerIdForLookup] : [],
         }),
@@ -1199,6 +1201,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           },
           body: JSON.stringify({
             items: [{ product_id: effectiveTargetId, quantity: safeQty }],
+            sponsored_attributions: getActiveSponsoredAttributions(),
             acknowledge_high_risk: riskAckChecked,
             risk_acknowledged_seller_ids: riskAckChecked && sellerIdForLookup ? [sellerIdForLookup] : [],
           }),
@@ -1410,6 +1413,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
             voucher_code: selectedShopVoucher?.code || undefined,
             platform_voucher_code: selectedPlatformVoucher?.code || undefined,
             payment_preference: 'CORE',
+            sponsored_attributions: getActiveSponsoredAttributions(),
             acknowledge_high_risk: riskAckChecked,
             risk_acknowledged_seller_ids: riskAckChecked && sellerIdForLookup ? [sellerIdForLookup] : [],
           }),

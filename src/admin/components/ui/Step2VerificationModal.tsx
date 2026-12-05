@@ -15,6 +15,7 @@ import {
   checkStep2RateLimit,
   recordStep2Attempt,
 } from '../../services/step2AuthService';
+import { useModalEscape } from '../../../hooks/useModalEscape';
 
 export interface Step2VerificationModalProps {
   isOpen: boolean;
@@ -44,6 +45,7 @@ export const Step2VerificationModal: React.FC<Step2VerificationModalProps> = ({
   const [lockCountdown, setLockCountdown] = useState(0);
   const [remainingAttempts, setRemainingAttempts] = useState(5);
   const inputRef = useRef<HTMLInputElement>(null);
+  useModalEscape(isOpen, onClose);
 
   // Check rate limit status on open
   useEffect(() => {

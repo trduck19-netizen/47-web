@@ -2,6 +2,8 @@ import { verifyMemberAuth } from '../../services/mission_service';
 import { readJsonBodyWithLimit } from '../../services/security_utils';
 import {
   adminCancelCampaignProRata,
+  buildSponsoredCorsHeaders,
+  checkSponsoredRateLimit,
   getActiveSponsoredSlots,
   getSponsoredGlobalConfig,
   getVietnamDateStr,
@@ -22,20 +24,19 @@ export interface SponsoredEnv {
   PEPPER_SALT?: string;
 }
 
-const CORS_HEADERS = {
-  'Content-Type': 'application/json; charset=utf-8',
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-};
-
-function jsonRes(body: unknown, status = 200, cacheControl = 'no-store'): Response {
+function makeJsonRes(
+  request: Request,
+  body: unknown,
+  status = 200,
+  opts: { cacheControl?: string; allowPublicWildcard?: boolean; extraHeaders?: Record<string, string> } = {}
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
-      ...CORS_HEADERS,
-      'Cache-Control': cacheControl,
+      ...buildSponsoredCorsHeaders(request, { allowPublicWildcard: Boolean(opts.allowPublicWildcard) }),
+      'Cache-Control': opts.cacheControl || 'no-store',
       'X-Content-Type-Options': 'nosniff',
+      ...(opts.extraHeaders || {}),
     },
   });
 }
@@ -57,10 +58,29 @@ export async function handleSponsoredRequest(
 ): Promise<Response> {
   const { request, env } = ctx;
   const method = request.method.toUpperCase();
-  if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+  const sub = segments.join('/').toLowerCase();
+  const isPublicReadRoute = method === 'GET' && (sub === 'active' || sub === '' || sub === 'zones');
+  const jsonRes = (
+    body: unknown,
+    status = 200,
+    cacheControl = 'no-store',
+    extraHeaders?: Record<string, string>
+  ) =>
+    makeJsonRes(request, body, status, {
+      cacheControl,
+      allowPublicWildcard: isPublicReadRoute,
+      extraHeaders,
+    });
+
+  if (method === 'OPTIONS') {
+    const isPublicPreflight = sub === 'active' || sub === '' || sub === 'zones';
+    return new Response(null, {
+      status: 204,
+      headers: buildSponsoredCorsHeaders(request, { allowPublicWildcard: isPublicPreflight }),
+    });
+  }
   if (!env?.DB) return jsonRes({ success: false, error: 'Database unavailable.' }, 503);
 
-  const sub = segments.join('/').toLowerCase();
   const url = new URL(request.url);
 
   try {
@@ -129,15 +149,19 @@ export async function handleSponsoredRequest(
       );
     }
 
-    // 3. POST /api/sponsored/track — 30-min anti-F5 deduped impression & click tracker
+    // 3. POST /api/sponsored/track — 30-min anti-F5 deduped impression & click tracker + 429 anti-flood rate limit
     if (method === 'POST' && sub === 'track') {
+      const fp = await computeFingerprint(request);
+      const rl = await checkSponsoredRateLimit(env.DB, `fp:${fp}`, 'SPONSORED_TRACK');
+      if (!rl.ok) {
+        return jsonRes({ success: false, code: rl.code, error: rl.error }, rl.status, 'no-store', rl.headers);
+      }
       const read = await readJsonBodyWithLimit(request, 4096);
       if (!read.ok) return jsonRes({ success: false, error: read.error }, read.status);
       const body = (read.data && typeof read.data === 'object' ? read.data : {}) as Record<string, any>;
       const campaignId = String(body.campaign_id || '').trim();
       const eventType = body.event_type === 'click' ? 'click' : 'impression';
       if (!campaignId) return jsonRes({ success: false, error: 'Missing campaign_id.' }, 400);
-      const fp = await computeFingerprint(request);
       const res = await trackSponsoredEvent({
         db: env.DB,
         campaignId,
@@ -147,8 +171,13 @@ export async function handleSponsoredRequest(
       return jsonRes({ success: true, ...res });
     }
 
-    // 4. POST /api/sponsored/vouchers/preview — Preview promotional ad voucher
+    // 4. POST /api/sponsored/vouchers/preview — Preview promotional ad voucher (rate-limited)
     if (method === 'POST' && sub === 'vouchers/preview') {
+      const fp = await computeFingerprint(request);
+      const rl = await checkSponsoredRateLimit(env.DB, `fp:${fp}`, 'SPONSORED_MUTATE');
+      if (!rl.ok) {
+        return jsonRes({ success: false, code: rl.code, error: rl.error }, rl.status, 'no-store', rl.headers);
+      }
       const read = await readJsonBodyWithLimit(request, 4096);
       if (!read.ok) return jsonRes({ success: false, error: read.error }, read.status);
       const body = (read.data && typeof read.data === 'object' ? read.data : {}) as Record<string, any>;
@@ -293,8 +322,12 @@ export async function handleSponsoredRequest(
       });
     }
 
-    // 6. POST /api/sponsored/purchase — Buy Fixed Package (1/3/7/30d)
+    // 6. POST /api/sponsored/purchase — Buy Fixed Package (1/3/7/30d) [Rate-limited 10/h + Idempotency-Key]
     if (method === 'POST' && sub === 'purchase') {
+      const rl = await checkSponsoredRateLimit(env.DB, `usr:${memberId}`, 'SPONSORED_PURCHASE');
+      if (!rl.ok) {
+        return jsonRes({ success: false, code: rl.code, error: rl.error }, rl.status, 'no-store', rl.headers);
+      }
       const read = await readJsonBodyWithLimit(request, 260000);
       if (!read.ok) return jsonRes({ success: false, error: read.error }, read.status);
       const body = (read.data && typeof read.data === 'object' ? read.data : {}) as Record<string, any>;
@@ -306,6 +339,8 @@ export async function handleSponsoredRequest(
         body.advertiser_type === 'EXTERNAL_PARTNER' ? 'EXTERNAL_PARTNER' : 'INTERNAL_SHOP';
       const walletSource =
         body.wallet_source === 'SELLER_REVENUE' ? 'SELLER_REVENUE' : 'MEMBER_CORE';
+      const idempotencyKey =
+        String(request.headers.get('Idempotency-Key') || body.idempotency_key || '').trim() || undefined;
 
       const result = await purchaseFixedSponsoredSlot({
         db: env.DB,
@@ -320,6 +355,7 @@ export async function handleSponsoredRequest(
         walletSource,
         autoRenew: Boolean(body.auto_renew),
         voucherCode: body.voucher_code ? String(body.voucher_code) : undefined,
+        idempotencyKey,
         extTitleVi: body.ext_title_vi,
         extTitleEn: body.ext_title_en,
         extDescVi: body.ext_desc_vi,
@@ -337,8 +373,12 @@ export async function handleSponsoredRequest(
       });
     }
 
-    // 7. POST /api/sponsored/bids — Place new or raise existing Daily Auction bid
+    // 7. POST /api/sponsored/bids — Place new or raise existing Daily Auction bid [Rate-limited 30/h + Idempotency-Key]
     if (method === 'POST' && sub === 'bids') {
+      const rl = await checkSponsoredRateLimit(env.DB, `usr:${memberId}`, 'SPONSORED_BID');
+      if (!rl.ok) {
+        return jsonRes({ success: false, code: rl.code, error: rl.error }, rl.status, 'no-store', rl.headers);
+      }
       const read = await readJsonBodyWithLimit(request, 260000);
       if (!read.ok) return jsonRes({ success: false, error: read.error }, read.status);
       const body = (read.data && typeof read.data === 'object' ? read.data : {}) as Record<string, any>;
@@ -350,6 +390,8 @@ export async function handleSponsoredRequest(
         body.advertiser_type === 'EXTERNAL_PARTNER' ? 'EXTERNAL_PARTNER' : 'INTERNAL_SHOP';
       const walletSource =
         body.wallet_source === 'SELLER_REVENUE' ? 'SELLER_REVENUE' : 'MEMBER_CORE';
+      const idempotencyKey =
+        String(request.headers.get('Idempotency-Key') || body.idempotency_key || '').trim() || undefined;
 
       const result = await placeOrRaiseAuctionBid({
         db: env.DB,
@@ -364,6 +406,7 @@ export async function handleSponsoredRequest(
         auctionDate: body.auction_date ? String(body.auction_date) : undefined,
         walletSource,
         existingBidId: body.existing_bid_id ? String(body.existing_bid_id) : undefined,
+        idempotencyKey,
         extTitleVi: body.ext_title_vi,
         extTitleEn: body.ext_title_en,
         extDescVi: body.ext_desc_vi,
@@ -384,8 +427,12 @@ export async function handleSponsoredRequest(
       });
     }
 
-    // 8. POST /api/sponsored/campaigns/:id/toggle-renew
+    // 8. POST /api/sponsored/campaigns/:id/toggle-renew [Rate-limited 20/h]
     if (method === 'POST' && segments[0] === 'campaigns' && segments[1] && segments[2] === 'toggle-renew') {
+      const rl = await checkSponsoredRateLimit(env.DB, `usr:${memberId}`, 'SPONSORED_MUTATE');
+      if (!rl.ok) {
+        return jsonRes({ success: false, code: rl.code, error: rl.error }, rl.status, 'no-store', rl.headers);
+      }
       const campId = segments[1];
       const camp = await env.DB
         .prepare('SELECT id, owner_member_id, auto_renew FROM sponsored_campaigns WHERE id = ? LIMIT 1')
@@ -402,8 +449,12 @@ export async function handleSponsoredRequest(
       return jsonRes({ success: true, auto_renew: nextVal === 1 });
     }
 
-    // 9. POST /api/sponsored/campaigns/:id/cancel — Owner self-cancel (only while PENDING_REVIEW or SCHEDULED before live)
+    // 9. POST /api/sponsored/campaigns/:id/cancel — Owner self-cancel (only while PENDING_REVIEW or SCHEDULED before live) [Rate-limited 20/h]
     if (method === 'POST' && segments[0] === 'campaigns' && segments[1] && segments[2] === 'cancel') {
+      const rl = await checkSponsoredRateLimit(env.DB, `usr:${memberId}`, 'SPONSORED_MUTATE');
+      if (!rl.ok) {
+        return jsonRes({ success: false, code: rl.code, error: rl.error }, rl.status, 'no-store', rl.headers);
+      }
       const campId = segments[1];
       const camp = await env.DB
         .prepare('SELECT id, owner_member_id, status, moderation_status FROM sponsored_campaigns WHERE id = ? LIMIT 1')

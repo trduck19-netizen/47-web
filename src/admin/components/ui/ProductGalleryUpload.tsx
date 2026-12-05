@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { compressImage } from '../../../utils/imageCompressor';
+import { useModalEscape } from '../../../hooks/useModalEscape';
 
 interface ProductGalleryUploadProps {
   label?: string;
@@ -30,6 +31,7 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
   const [isCompressing, setIsCompressing] = useState(false);
   const [compressStatus, setCompressStatus] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+  useModalEscape(Boolean(previewImage), () => setPreviewImage(null));
   const [activeTab, setActiveTab] = useState<'upload' | 'url'>('upload');
   const fileInputRef = useRef<HTMLInputElement>(null);
 

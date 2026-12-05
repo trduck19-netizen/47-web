@@ -18,7 +18,9 @@ import { spawn, spawnSync } from 'node:child_process';
 const PORT = 8794;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const ROOT_DIR = process.cwd();
-const LOG_PATH = path.join(ROOT_DIR, 'docs', 'trust_visual_check.log');
+const LOG_PATH = process.env.TRUST_E2E_LOG_PATH
+  ? path.resolve(process.env.TRUST_E2E_LOG_PATH)
+  : path.join(ROOT_DIR, 'docs', 'trust_visual_check.log');
 
 const logLines = [];
 function record(line) {

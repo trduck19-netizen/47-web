@@ -4928,6 +4928,7 @@
       "bidRaised": "Đã nâng giá thầu lên {amount} {unit}!",
       "campaignsTableTitle": "Chiến Dịch Của Gian Hàng & Chuyển Đổi ROAS",
       "colRoas": "Xem → Bấm → Đơn (ROAS)",
+      "noAttributedOrders": "Chưa có đơn quy nguồn",
       "emptyCampaigns": "Gian hàng chưa chạy chiến dịch Slot Tài Trợ nào.",
       "myBidsTitle": "Lượt Đấu Giá Phiên Ngày Của Bạn"
     },
@@ -4961,6 +4962,8 @@
       "previewDefaultTitle": "Tiêu đề thẻ quảng cáo đối tác của bạn",
       "testLeaveDialogBtn": "Thử hộp thoại cảnh báo rời sàn",
       "safetySummaryNote": "Mọi thẻ đối tác ngoài sàn luôn hiển thị nhãn 'Tài trợ • Web ngoài ↗' và mở hộp xác nhận miễn trừ Bảo chứng 168 giờ trước khi chuyển hướng khỏi {brand}.",
+      "urlPlaceholder": "https://ten-mien-cua-ban.com/uu-dai",
+      "externalClicksOnly": "Chỉ đo lượt bấm (Web ngoài)",
       "submitFixedSuccess": "Đã gửi chiến dịch quảng cáo thành công! Kiểm tra trạng thái duyệt bên dưới."
     }
   }

@@ -1,5 +1,6 @@
 import React from 'react';
 import { X } from 'lucide-react';
+import { useModalEscape } from '../../../hooks/useModalEscape';
 
 export interface FormModalProps {
   isOpen: boolean;
@@ -18,6 +19,7 @@ export const FormModal: React.FC<FormModalProps> = ({
   children,
   maxWidth = 'lg',
 }) => {
+  useModalEscape(isOpen, onClose);
   if (!isOpen) return null;
 
   const widthClasses = {

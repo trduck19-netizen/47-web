@@ -752,6 +752,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           db: env.DB,
           campaignId: body.sponsored_campaign_id.trim(),
           orderAmountCore: buyerPayCore,
+          orderId,
+          sellerId: String(product.seller_id),
+          productId: String(product.id),
         })
       );
     }

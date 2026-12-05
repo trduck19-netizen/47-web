@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useModalEscape } from '../../hooks/useModalEscape';
 import {
   Bot,
   CheckCircle2,
@@ -437,6 +438,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
     upcomingGamesCount?: number;
   }>>([]);
   const [isShowSnapshotsModal, setIsShowSnapshotsModal] = useState(false);
+  useModalEscape(isShowSnapshotsModal, () => setIsShowSnapshotsModal(false));
   const [isCreatingSnapshot, setIsCreatingSnapshot] = useState(false);
   const [isRestoringSnapshot, setIsRestoringSnapshot] = useState(false);
 

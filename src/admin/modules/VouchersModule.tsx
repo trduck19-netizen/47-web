@@ -29,6 +29,7 @@ import {
 } from '../../services/voucherService';
 import { formatCurrency } from '../../utils/formatUtils';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface VouchersModuleProps {
   onShowToast?: (type: 'success' | 'error' | 'info' | 'warning', message: string) => void;
@@ -58,6 +59,10 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
 
   const [editingVoucher, setEditingVoucher] = useState<VoucherItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  useModalEscape(isModalOpen, () => {
+    if (!saving) setIsModalOpen(false);
+  });
   const [formData, setFormData] = useState<Partial<VoucherItem>>({
     code: '',
     title: '',

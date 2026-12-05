@@ -36,6 +36,7 @@ import type {
 } from '../../types/template';
 import type { GiveawayCampaign, UtilityProduct, StoreProduct } from '../../types/game';
 import { formatFullDateTime } from '../../utils/textUtils';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface UniversalTemplateModalProps {
   isOpen: boolean;
@@ -68,6 +69,9 @@ export const UniversalTemplateModal: React.FC<UniversalTemplateModalProps> = ({
   const [previewDiffs, setPreviewDiffs] = useState<Array<{ id: string; title: string; scope: string; changes: Array<{ field: string; before: string; after: string }> }>>([]);
   const [isApplying, setIsApplying] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  useModalEscape(isOpen, onClose);
+  useModalEscape(Boolean(isOpen && previewScope), () => setPreviewScope(null));
 
   useEffect(() => {
     if (isOpen) {

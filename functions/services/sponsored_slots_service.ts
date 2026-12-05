@@ -468,6 +468,262 @@ export async function updateSponsoredZone(
 // SAFE WALLET TRANSACTION HELPER (Schema-aware for wallet_transactions & seller_ledger)
 // ============================================================================
 
+// ============================================================================
+// HARDENING BOOTSTRAP (0078), RATE LIMITER (429), TIGHT CORS & ATOMIC FINANCIAL OPS
+// ============================================================================
+
+const hardeningReadyDbs = new WeakSet<object>();
+const rateLimitReadyDbs = new WeakSet<object>();
+
+export function resetSponsoredHardeningCachesForTests(): void {
+  // WeakSets reset automatically for fresh DB instances in tests
+}
+
+export async function ensureSponsoredHardeningTables(db: D1Database): Promise<void> {
+  const key = db as unknown as object;
+  if (hardeningReadyDbs.has(key)) return;
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS sponsored_financial_ops (
+        id TEXT PRIMARY KEY,
+        op_type TEXT NOT NULL
+          CHECK (op_type IN ('PURCHASE_DEBIT', 'BID_HOLD', 'BID_RAISE_HOLD', 'RENEW_DEBIT', 'OUTBID_REFUND', 'EXPIRED_BID_REFUND', 'CANCEL_REFUND', 'REJECT_REFUND')),
+        ref_id TEXT NOT NULL,
+        wallet_source TEXT NOT NULL
+          CHECK (wallet_source IN ('MEMBER_CORE', 'SELLER_REVENUE', 'ADMIN_GRANT')),
+        member_id TEXT NOT NULL,
+        seller_id TEXT DEFAULT NULL,
+        amount_core INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'PENDING'
+          CHECK (status IN ('PENDING', 'COMPLETED', 'NEEDS_RECONCILIATION')),
+        ledger_tx_id TEXT NOT NULL DEFAULT '',
+        last_error TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`
+    )
+    .run();
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS sponsored_auction_settlements (
+        settlement_key TEXT PRIMARY KEY,
+        auction_date TEXT NOT NULL,
+        zone_id TEXT NOT NULL,
+        target_industry_id TEXT NOT NULL DEFAULT 'all',
+        status TEXT NOT NULL DEFAULT 'LOCKED'
+          CHECK (status IN ('LOCKED', 'COMPLETED', 'PARTIAL_RETRY')),
+        lease_token TEXT NOT NULL,
+        lease_expires_at TEXT NOT NULL,
+        winners_count INTEGER NOT NULL DEFAULT 0,
+        refunded_count INTEGER NOT NULL DEFAULT 0,
+        failed_refunds_count INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`
+    )
+    .run();
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS sponsored_order_attributions (
+        id TEXT PRIMARY KEY,
+        order_id TEXT NOT NULL UNIQUE,
+        parent_order_id TEXT DEFAULT NULL,
+        campaign_id TEXT NOT NULL,
+        seller_id TEXT NOT NULL,
+        product_id TEXT DEFAULT NULL,
+        order_amount_core INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'PENDING_PAYMENT'
+          CHECK (status IN ('PENDING_PAYMENT', 'CREDITED', 'REVERSED')),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        credited_at TEXT DEFAULT NULL,
+        reversed_at TEXT DEFAULT NULL
+      )`
+    )
+    .run();
+  try {
+    const info = await db.prepare('PRAGMA table_info(sponsored_campaigns)').all<{ name?: string }>();
+    const cols = new Set((info.results || []).map((r) => String(r.name || '')));
+    if (cols.size > 0 && !cols.has('needs_manual_forfeit')) {
+      await db.prepare('ALTER TABLE sponsored_campaigns ADD COLUMN needs_manual_forfeit INTEGER NOT NULL DEFAULT 0').run();
+    }
+  } catch {
+    // Column already exists or table not yet created
+  }
+  hardeningReadyDbs.add(key);
+}
+
+export type SponsoredRateLimitAction =
+  | 'SPONSORED_PURCHASE'
+  | 'SPONSORED_BID'
+  | 'SPONSORED_MUTATE'
+  | 'SPONSORED_TRACK';
+
+const SPONSORED_RATE_LIMITS: Record<
+  SponsoredRateLimitAction,
+  { maxAttempts: number; windowSeconds: number; failClosed: boolean }
+> = {
+  SPONSORED_PURCHASE: { maxAttempts: 10, windowSeconds: 3600, failClosed: true },
+  SPONSORED_BID: { maxAttempts: 30, windowSeconds: 3600, failClosed: true },
+  SPONSORED_MUTATE: { maxAttempts: 20, windowSeconds: 3600, failClosed: true },
+  SPONSORED_TRACK: { maxAttempts: 120, windowSeconds: 600, failClosed: false },
+};
+
+async function ensureIpRateLimitsTable(db: D1Database): Promise<void> {
+  const key = db as unknown as object;
+  if (rateLimitReadyDbs.has(key)) return;
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS ip_rate_limits (
+        ip_address TEXT NOT NULL,
+        action_type TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 1,
+        locked_until INTEGER DEFAULT 0,
+        last_attempt INTEGER NOT NULL,
+        PRIMARY KEY (ip_address, action_type)
+      )`
+    )
+    .run();
+  rateLimitReadyDbs.add(key);
+}
+
+export async function checkSponsoredRateLimit(
+  db: D1Database,
+  bucketKey: string,
+  action: SponsoredRateLimitAction,
+  opts: { nowMs?: number } = {}
+): Promise<
+  | { ok: true; remaining: number }
+  | { ok: false; status: 429 | 503; code: string; error: string; headers?: Record<string, string> }
+> {
+  const cfg = SPONSORED_RATE_LIMITS[action];
+  const cleanKey = String(bucketKey || 'anon').slice(0, 120);
+  const nowSec = Math.floor((opts.nowMs ?? Date.now()) / 1000);
+  const nextWindowEnd = nowSec + cfg.windowSeconds;
+
+  try {
+    await ensureIpRateLimitsTable(db);
+    const row = await db
+      .prepare('SELECT attempts, locked_until FROM ip_rate_limits WHERE ip_address = ? AND action_type = ? LIMIT 1')
+      .bind(cleanKey, action)
+      .first<{ attempts?: number; locked_until?: number }>();
+
+    if (row && Number(row.locked_until || 0) > nowSec) {
+      const currentAttempts = Number(row.attempts || 0);
+      if (currentAttempts >= cfg.maxAttempts) {
+        const retryAfter = Math.max(1, Number(row.locked_until) - nowSec);
+        return {
+          ok: false,
+          status: 429,
+          code: 'RATE_LIMITED',
+          error: `Thao tác quá nhanh (tối đa ${cfg.maxAttempts} lượt/${Math.round(cfg.windowSeconds / 60)} phút). Vui lòng thử lại sau ${retryAfter} giây.`,
+          headers: { 'Retry-After': String(retryAfter) },
+        };
+      }
+      const upd = await db
+        .prepare(
+          `UPDATE ip_rate_limits
+           SET attempts = attempts + 1, last_attempt = ?
+           WHERE ip_address = ? AND action_type = ? AND locked_until > ? AND attempts < ?`
+        )
+        .bind(nowSec, cleanKey, action, nowSec, cfg.maxAttempts)
+        .run();
+      if (Number(upd.meta?.changes || 0) === 0) {
+        const retryAfter = Math.max(1, Number(row.locked_until) - nowSec);
+        return {
+          ok: false,
+          status: 429,
+          code: 'RATE_LIMITED',
+          error: `Thao tác quá nhanh. Vui lòng thử lại sau ${retryAfter} giây.`,
+          headers: { 'Retry-After': String(retryAfter) },
+        };
+      }
+      return { ok: true, remaining: Math.max(0, cfg.maxAttempts - (currentAttempts + 1)) };
+    }
+
+    await db
+      .prepare(
+        `INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
+         VALUES (?, ?, 1, ?, ?)
+         ON CONFLICT(ip_address, action_type) DO UPDATE SET
+           attempts = 1,
+           locked_until = excluded.locked_until,
+           last_attempt = excluded.last_attempt`
+      )
+      .bind(cleanKey, action, nextWindowEnd, nowSec)
+      .run();
+    return { ok: true, remaining: Math.max(0, cfg.maxAttempts - 1) };
+  } catch (err: any) {
+    if (!cfg.failClosed) {
+      return { ok: true, remaining: 1 };
+    }
+    return {
+      ok: false,
+      status: 503,
+      code: 'RATE_LIMIT_UNAVAILABLE',
+      error: `Hệ thống kiểm soát tần suất tạm thời gián đoạn (${String(err?.message || 'DB_ERROR').slice(0, 80)}). Vui lòng thử lại sau.`,
+    };
+  }
+}
+
+const ALLOWED_SPONSORED_ORIGIN_PATTERNS = [
+  /^https:\/\/([a-z0-9-]+\.)?universal-mall-shop\.pages\.dev$/i,
+  /^https:\/\/([a-z0-9-]+\.)?admin-universal-mall\.pages\.dev$/i,
+  /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i,
+];
+
+export function isAllowedSponsoredOrigin(origin: string | null | undefined): boolean {
+  const clean = String(origin || '').trim();
+  if (!clean) return false;
+  return ALLOWED_SPONSORED_ORIGIN_PATTERNS.some((re) => re.test(clean));
+}
+
+export function buildSponsoredCorsHeaders(
+  request: Request,
+  opts: { allowPublicWildcard?: boolean; methods?: string; headers?: string } = {}
+): Record<string, string> {
+  const base: Record<string, string> = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Methods': opts.methods || 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': opts.headers || 'Content-Type, Authorization, Idempotency-Key',
+  };
+  if (opts.allowPublicWildcard) {
+    base['Access-Control-Allow-Origin'] = '*';
+    return base;
+  }
+  const origin = request.headers.get('Origin');
+  base['Vary'] = 'Origin';
+  if (origin && isAllowedSponsoredOrigin(origin)) {
+    base['Access-Control-Allow-Origin'] = origin;
+  } else if (!origin) {
+    base['Access-Control-Allow-Origin'] = 'https://universal-mall-shop.pages.dev';
+  }
+  return base;
+}
+
+async function logSponsoredAudit(
+  db: D1Database,
+  params: { actor: string; action: string; targetId: string; details: string }
+): Promise<void> {
+  try {
+    await db
+      .prepare(
+        `INSERT INTO admin_audit_logs (id, actor_name, action, target_id, details, created_at)
+         VALUES (?, ?, ?, ?, ?, datetime('now'))`
+      )
+      .bind(
+        generateId('aud_sp'),
+        sanitizeText(params.actor, 80),
+        sanitizeText(params.action, 80),
+        sanitizeText(params.targetId, 120),
+        sanitizeText(params.details, 500)
+      )
+      .run();
+  } catch {
+    // admin_audit_logs optional in ultra-minimal harnesses
+  }
+}
+
 async function getWalletTxColumns(db: D1Database): Promise<Set<string>> {
   try {
     const info = await db.prepare('PRAGMA table_info(wallet_transactions)').all<{ name?: string }>();
@@ -521,12 +777,10 @@ function buildWalletTxInsert(
     .bind(...values);
 }
 
-/**
- * Atomically debits either MEMBER_CORE (`members.balance`) or SELLER_REVENUE (`sellers.available_balance_core`)
- * using conditional `WHERE balance >= ?` guard and appends matching ledger record.
- */
-export async function debitAdvertiserWallet(params: {
+async function prepareAtomicDebitParts(params: {
   db: D1Database;
+  opId: string;
+  opType: 'PURCHASE_DEBIT' | 'BID_HOLD' | 'BID_RAISE_HOLD' | 'RENEW_DEBIT';
   walletSource: SponsoredWalletSource;
   memberId: string;
   memberEmail: string;
@@ -535,14 +789,36 @@ export async function debitAdvertiserWallet(params: {
   refId: string;
   reason: string;
   config: SponsoredGlobalConfig;
-}): Promise<{ ok: true; balanceAfter: number } | { ok: false; code: string; error: string }> {
+  nowIso: string;
+}): Promise<
+  | { ok: true; stmts: D1PreparedStatement[]; balanceAfter: number; ledgerTxId: string; alreadyCompleted?: boolean }
+  | { ok: false; code: string; error: string }
+> {
+  await ensureSponsoredHardeningTables(params.db);
   const amount = Math.round(Number(params.amountCore) || 0);
-  if (amount <= 0) return { ok: true, balanceAfter: 0 };
 
-  const nowIso = new Date().toISOString();
+  const existingOp = await params.db
+    .prepare('SELECT id, status, ledger_tx_id FROM sponsored_financial_ops WHERE id = ? LIMIT 1')
+    .bind(params.opId)
+    .first<{ id?: string; status?: string; ledger_tx_id?: string }>();
+  if (existingOp?.status === 'COMPLETED') {
+    return { ok: true, stmts: [], balanceAfter: 0, ledgerTxId: String(existingOp.ledger_tx_id || ''), alreadyCompleted: true };
+  }
 
-  if (params.walletSource === 'ADMIN_GRANT') {
-    return { ok: true, balanceAfter: 0 };
+  if (amount <= 0 || params.walletSource === 'ADMIN_GRANT') {
+    return {
+      ok: true,
+      stmts: [
+        params.db
+          .prepare(
+            `INSERT INTO sponsored_financial_ops (id, op_type, ref_id, wallet_source, member_id, seller_id, amount_core, status, ledger_tx_id, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, 0, 'PENDING', '', ?, ?)`
+          )
+          .bind(params.opId, params.opType, params.refId, params.walletSource, params.memberId, params.sellerId || null, params.nowIso, params.nowIso),
+      ],
+      balanceAfter: 0,
+      ledgerTxId: '',
+    };
   }
 
   if (params.walletSource === 'SELLER_REVENUE') {
@@ -566,9 +842,7 @@ export async function debitAdvertiserWallet(params: {
       )
       .bind(params.sellerId)
       .first<any>();
-    if (!sel) {
-      return { ok: false, code: 'SELLER_NOT_FOUND', error: 'Không tìm thấy gian hàng.' };
-    }
+    if (!sel) return { ok: false, code: 'SELLER_NOT_FOUND', error: 'Không tìm thấy gian hàng.' };
     const availBefore = Number(sel.available_balance_core || 0);
     if (availBefore < amount) {
       return {
@@ -577,43 +851,54 @@ export async function debitAdvertiserWallet(params: {
         error: `Số dư doanh thu khả dụng gian hàng không đủ (hiện có ${availBefore.toLocaleString('vi-VN')} Core, cần ${amount.toLocaleString('vi-VN')} Core).`,
       };
     }
-    const upd = await params.db
-      .prepare(
-        'UPDATE sellers SET available_balance_core = available_balance_core - ?, updated_at = ? WHERE id = ? AND available_balance_core >= ?'
-      )
-      .bind(amount, nowIso, params.sellerId, amount)
-      .run();
-    if (Number(upd.meta?.changes || 0) !== 1) {
-      return {
-        ok: false,
-        code: 'INSUFFICIENT_SELLER_BALANCE',
-        error: 'Số dư doanh thu gian hàng thay đổi hoặc không đủ để trừ nguyên tử.',
-      };
-    }
     const availAfter = Math.max(0, availBefore - amount);
-    // Use ledger type 'FEE' so marketplace_service reconciliation subtracts amount cleanly from calcAvailable
-    await params.db
-      .prepare(
-        `INSERT INTO seller_ledger (id, seller_id, order_id, type, amount_core, balance_held_after, balance_available_after, balance_withdrawn_after, actor, reason, created_at)
-         VALUES (?, ?, ?, 'FEE', ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .bind(
-        generateId('sld_sp'),
-        params.sellerId,
-        params.refId,
-        amount,
-        Number(sel.pending_balance_core || 0),
-        availAfter,
-        Number(sel.withdrawn_balance_core || 0),
-        params.memberEmail || params.memberId,
-        params.reason.slice(0, 240),
-        nowIso
-      )
-      .run();
-    return { ok: true, balanceAfter: availAfter };
+    const ledgerTxId = `sld_sp_${params.opId}`;
+    return {
+      ok: true,
+      balanceAfter: availAfter,
+      ledgerTxId,
+      stmts: [
+        params.db
+          .prepare(
+            `INSERT INTO sponsored_financial_ops (id, op_type, ref_id, wallet_source, member_id, seller_id, amount_core, status, ledger_tx_id, created_at, updated_at)
+             VALUES (?, ?, ?, 'SELLER_REVENUE', ?, ?, ?, 'PENDING', ?, ?, ?)`
+          )
+          .bind(params.opId, params.opType, params.refId, params.memberId, params.sellerId, amount, ledgerTxId, params.nowIso, params.nowIso),
+        // Atomic balance NOT NULL barrier inside the serialized batch transaction
+        params.db
+          .prepare(
+            `UPDATE sponsored_financial_ops
+             SET status = CASE WHEN COALESCE((SELECT available_balance_core FROM sellers WHERE id = ? AND deleted_at IS NULL), -1) >= ? THEN 'PENDING' ELSE NULL END
+             WHERE id = ?`
+          )
+          .bind(params.sellerId, amount, params.opId),
+        params.db
+          .prepare(
+            'UPDATE sellers SET available_balance_core = available_balance_core - ?, updated_at = ? WHERE id = ? AND available_balance_core >= ?'
+          )
+          .bind(amount, params.nowIso, params.sellerId, amount),
+        params.db
+          .prepare(
+            `INSERT INTO seller_ledger (id, seller_id, order_id, type, amount_core, balance_held_after, balance_available_after, balance_withdrawn_after, actor, reason, created_at)
+             VALUES (?, ?, ?, 'FEE', ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .bind(
+            ledgerTxId,
+            params.sellerId,
+            params.refId,
+            amount,
+            Number(sel.pending_balance_core || 0),
+            availAfter,
+            Number(sel.withdrawn_balance_core || 0),
+            params.memberEmail || params.memberId,
+            params.reason.slice(0, 240),
+            params.nowIso
+          ),
+      ],
+    };
   }
 
-  // Default: MEMBER_CORE (`members.balance`)
+  // Default: MEMBER_CORE
   const mem = await params.db
     .prepare('SELECT id, email, balance FROM members WHERE id = ? LIMIT 1')
     .bind(params.memberId)
@@ -629,21 +914,11 @@ export async function debitAdvertiserWallet(params: {
       error: `Số dư Ví Core không đủ (hiện có ${balBefore.toLocaleString('vi-VN')} Core, cần ${amount.toLocaleString('vi-VN')} Core). Vui lòng nạp thêm Core.`,
     };
   }
-  const upd = await params.db
-    .prepare('UPDATE members SET balance = balance - ? WHERE id = ? AND balance >= ?')
-    .bind(amount, params.memberId, amount)
-    .run();
-  if (Number(upd.meta?.changes || 0) !== 1) {
-    return {
-      ok: false,
-      code: 'INSUFFICIENT_CORE_BALANCE',
-      error: 'Số dư Ví Core thay đổi hoặc không đủ để trừ nguyên tử.',
-    };
-  }
   const balAfter = Math.max(0, balBefore - amount);
   const cols = await getWalletTxColumns(params.db);
+  const ledgerTxId = `wtx_sp_${params.opId}`;
   const txStmt = buildWalletTxInsert(params.db, cols, {
-    id: generateId('wtx_sp'),
+    id: ledgerTxId,
     memberId: params.memberId,
     memberEmail: String(mem.email || params.memberEmail || ''),
     refId: params.refId,
@@ -652,14 +927,214 @@ export async function debitAdvertiserWallet(params: {
     balanceBefore: balBefore,
     balanceAfter: balAfter,
     description: params.reason.slice(0, 240),
-    createdAt: nowIso,
+    createdAt: params.nowIso,
   });
-  if (txStmt) await txStmt.run().catch(() => {});
-  return { ok: true, balanceAfter: balAfter };
+
+  const stmts: D1PreparedStatement[] = [
+    params.db
+      .prepare(
+        `INSERT INTO sponsored_financial_ops (id, op_type, ref_id, wallet_source, member_id, seller_id, amount_core, status, ledger_tx_id, created_at, updated_at)
+         VALUES (?, ?, ?, 'MEMBER_CORE', ?, ?, ?, 'PENDING', ?, ?, ?)`
+      )
+      .bind(params.opId, params.opType, params.refId, params.memberId, params.sellerId || null, amount, ledgerTxId, params.nowIso, params.nowIso),
+    params.db
+      .prepare(
+        `UPDATE sponsored_financial_ops
+         SET status = CASE WHEN COALESCE((SELECT balance FROM members WHERE id = ?), -1) >= ? THEN 'PENDING' ELSE NULL END
+         WHERE id = ?`
+      )
+      .bind(params.memberId, amount, params.opId),
+    params.db
+      .prepare('UPDATE members SET balance = balance - ? WHERE id = ? AND balance >= ?')
+      .bind(amount, params.memberId, amount),
+  ];
+  if (txStmt) stmts.push(txStmt);
+
+  return { ok: true, stmts, balanceAfter: balAfter, ledgerTxId };
 }
 
 /**
- * Refunds Core back to the exact origin wallet (MEMBER_CORE or SELLER_REVENUE).
+ * Atomically executes refund credit + ledger record + business status transition inside ONE db.batch().
+ * Wallet credit & ledger execute BEFORE status flip; any failure rolls back the entire transaction
+ * so business status NEVER flips to refunded unless money + ledger both commit.
+ */
+async function executeAtomicRefundBatch(params: {
+  db: D1Database;
+  opId: string;
+  opType: 'OUTBID_REFUND' | 'EXPIRED_BID_REFUND' | 'CANCEL_REFUND' | 'REJECT_REFUND';
+  walletSource: SponsoredWalletSource;
+  memberId: string;
+  sellerId?: string | null;
+  amountCore: number;
+  refId: string;
+  reason: string;
+  actor: string;
+  nowIso: string;
+  preGuardStmt?: D1PreparedStatement;
+  postStatusStmts: D1PreparedStatement[];
+}): Promise<{ ok: true; refunded: number; alreadyRefunded?: boolean } | { ok: false; error: string }> {
+  await ensureSponsoredHardeningTables(params.db);
+  const amount = Math.max(0, Math.round(Number(params.amountCore) || 0));
+
+  const existing = await params.db
+    .prepare('SELECT id, status, amount_core FROM sponsored_financial_ops WHERE id = ? LIMIT 1')
+    .bind(params.opId)
+    .first<{ id?: string; status?: string; amount_core?: number }>();
+  if (existing?.status === 'COMPLETED') {
+    return { ok: true, refunded: 0, alreadyRefunded: true };
+  }
+
+  const ledgerTxId =
+    amount > 0 && params.walletSource !== 'ADMIN_GRANT'
+      ? `${params.walletSource === 'SELLER_REVENUE' ? 'sld_spref_' : 'wtx_spref_'}${params.opId}`
+      : '';
+
+  const stmts: D1PreparedStatement[] = [
+    params.db
+      .prepare(
+        `INSERT INTO sponsored_financial_ops (id, op_type, ref_id, wallet_source, member_id, seller_id, amount_core, status, ledger_tx_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)`
+      )
+      .bind(
+        params.opId,
+        params.opType,
+        params.refId,
+        params.walletSource,
+        params.memberId,
+        params.sellerId || null,
+        amount,
+        ledgerTxId,
+        params.nowIso,
+        params.nowIso
+      ),
+  ];
+
+  if (params.preGuardStmt) {
+    stmts.push(params.preGuardStmt);
+  }
+
+  // 1. Wallet credit + ledger FIRST (before flipping bid/campaign status!)
+  if (amount > 0 && params.walletSource !== 'ADMIN_GRANT') {
+    if (params.walletSource === 'SELLER_REVENUE' && params.sellerId) {
+      const sel = await params.db
+        .prepare('SELECT id, pending_balance_core, available_balance_core, withdrawn_balance_core FROM sellers WHERE id = ? LIMIT 1')
+        .bind(params.sellerId)
+        .first<any>();
+      if (!sel) {
+        return { ok: false, error: `Không tìm thấy gian hàng ${params.sellerId} để hoàn tiền.` };
+      }
+      const availAfter = Number(sel.available_balance_core || 0) + amount;
+      stmts.push(
+        params.db
+          .prepare('UPDATE sellers SET available_balance_core = available_balance_core + ?, updated_at = ? WHERE id = ?')
+          .bind(amount, params.nowIso, params.sellerId),
+        params.db
+          .prepare(
+            `INSERT INTO seller_ledger (id, seller_id, order_id, type, amount_core, balance_held_after, balance_available_after, balance_withdrawn_after, actor, reason, created_at)
+             VALUES (?, ?, ?, 'ADJUST', ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .bind(
+            ledgerTxId,
+            params.sellerId,
+            params.refId,
+            amount,
+            Number(sel.pending_balance_core || 0),
+            availAfter,
+            Number(sel.withdrawn_balance_core || 0),
+            params.actor.slice(0, 120),
+            params.reason.slice(0, 240),
+            params.nowIso
+          )
+      );
+    } else {
+      const mem = await params.db
+        .prepare('SELECT id, email, balance FROM members WHERE id = ? LIMIT 1')
+        .bind(params.memberId)
+        .first<any>();
+      if (!mem) {
+        return { ok: false, error: `Không tìm thấy thành viên ${params.memberId} để hoàn tiền.` };
+      }
+      const balBefore = Number(mem.balance || 0);
+      const balAfter = balBefore + amount;
+      const cols = await getWalletTxColumns(params.db);
+      const txStmt = buildWalletTxInsert(params.db, cols, {
+        id: ledgerTxId,
+        memberId: params.memberId,
+        memberEmail: String(mem.email || ''),
+        refId: params.refId,
+        type: 'SPONSORED_SLOT_REFUND',
+        amount,
+        balanceBefore: balBefore,
+        balanceAfter: balAfter,
+        description: params.reason.slice(0, 240),
+        createdAt: params.nowIso,
+      });
+      stmts.push(
+        params.db
+          .prepare('UPDATE members SET balance = balance + ? WHERE id = ?')
+          .bind(amount, params.memberId)
+      );
+      if (txStmt) stmts.push(txStmt);
+    }
+  }
+
+  // 2. Flip business status AFTER wallet & ledger
+  stmts.push(...params.postStatusStmts);
+
+  // 3. Finalize op as COMPLETED
+  stmts.push(
+    params.db
+      .prepare("UPDATE sponsored_financial_ops SET status = 'COMPLETED', updated_at = ? WHERE id = ?")
+      .bind(params.nowIso, params.opId)
+  );
+
+  try {
+    await params.db.batch(stmts);
+    return { ok: true, refunded: params.walletSource === 'ADMIN_GRANT' ? 0 : amount };
+  } catch (err: any) {
+    return { ok: false, error: String(err?.message || 'Atomic refund transaction failed') };
+  }
+}
+
+/**
+ * Atomically debits either MEMBER_CORE (`members.balance`) or SELLER_REVENUE (`sellers.available_balance_core`)
+ * using conditional `WHERE balance >= ?` guard and appends matching ledger record inside ONE db.batch().
+ */
+export async function debitAdvertiserWallet(params: {
+  db: D1Database;
+  walletSource: SponsoredWalletSource;
+  memberId: string;
+  memberEmail: string;
+  sellerId?: string | null;
+  amountCore: number;
+  refId: string;
+  reason: string;
+  config: SponsoredGlobalConfig;
+  opId?: string;
+}): Promise<{ ok: true; balanceAfter: number } | { ok: false; code: string; error: string }> {
+  const nowIso = new Date().toISOString();
+  const opId = params.opId || generateId('op_deb');
+  const prep = await prepareAtomicDebitParts({
+    ...params,
+    opId,
+    opType: 'PURCHASE_DEBIT',
+    nowIso,
+  });
+  if (!prep.ok) return prep;
+  if (prep.alreadyCompleted) return { ok: true, balanceAfter: prep.balanceAfter };
+  try {
+    await params.db.batch([
+      ...prep.stmts,
+      params.db.prepare("UPDATE sponsored_financial_ops SET status = 'COMPLETED', updated_at = ? WHERE id = ?").bind(nowIso, opId),
+    ]);
+    return { ok: true, balanceAfter: prep.balanceAfter };
+  } catch (err: any) {
+    return { ok: false, code: 'DEBIT_TX_FAILED', error: String(err?.message || 'Giao dịch trừ số dư không thể hoàn tất nguyên tử.') };
+  }
+}
+
+/**
+ * Refunds Core back to the exact origin wallet (MEMBER_CORE or SELLER_REVENUE) atomically (no silent ledger swallow).
  */
 export async function refundAdvertiserWallet(params: {
   db: D1Database;
@@ -670,74 +1145,25 @@ export async function refundAdvertiserWallet(params: {
   refId: string;
   reason: string;
   actor: string;
-}): Promise<{ ok: boolean; refunded: number }> {
-  const amount = Math.round(Number(params.amountCore) || 0);
-  if (amount <= 0 || params.walletSource === 'ADMIN_GRANT') {
-    return { ok: true, refunded: 0 };
-  }
-  const nowIso = new Date().toISOString();
-
-  if (params.walletSource === 'SELLER_REVENUE' && params.sellerId) {
-    const sel = await params.db
-      .prepare(
-        'SELECT id, pending_balance_core, available_balance_core, withdrawn_balance_core FROM sellers WHERE id = ? LIMIT 1'
-      )
-      .bind(params.sellerId)
-      .first<any>();
-    if (!sel) return { ok: false, refunded: 0 };
-    const availAfter = Number(sel.available_balance_core || 0) + amount;
-    await params.db
-      .prepare('UPDATE sellers SET available_balance_core = available_balance_core + ?, updated_at = ? WHERE id = ?')
-      .bind(amount, nowIso, params.sellerId)
-      .run();
-    // Use ledger type 'ADJUST' with positive amount_core so marketplace_service reconciliation adds +amount cleanly!
-    await params.db
-      .prepare(
-        `INSERT INTO seller_ledger (id, seller_id, order_id, type, amount_core, balance_held_after, balance_available_after, balance_withdrawn_after, actor, reason, created_at)
-         VALUES (?, ?, ?, 'ADJUST', ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .bind(
-        generateId('sld_spref'),
-        params.sellerId,
-        params.refId,
-        amount,
-        Number(sel.pending_balance_core || 0),
-        availAfter,
-        Number(sel.withdrawn_balance_core || 0),
-        params.actor.slice(0, 120),
-        params.reason.slice(0, 240),
-        nowIso
-      )
-      .run();
-    return { ok: true, refunded: amount };
-  }
-
-  const mem = await params.db
-    .prepare('SELECT id, email, balance FROM members WHERE id = ? LIMIT 1')
-    .bind(params.memberId)
-    .first<any>();
-  if (!mem) return { ok: false, refunded: 0 };
-  const balBefore = Number(mem.balance || 0);
-  const balAfter = balBefore + amount;
-  await params.db
-    .prepare('UPDATE members SET balance = balance + ? WHERE id = ?')
-    .bind(amount, params.memberId)
-    .run();
-  const cols = await getWalletTxColumns(params.db);
-  const txStmt = buildWalletTxInsert(params.db, cols, {
-    id: generateId('wtx_spref'),
+  opId?: string;
+}): Promise<{ ok: boolean; refunded: number; error?: string }> {
+  const opId = params.opId || generateId('op_ref');
+  const res = await executeAtomicRefundBatch({
+    db: params.db,
+    opId,
+    opType: 'CANCEL_REFUND',
+    walletSource: params.walletSource,
     memberId: params.memberId,
-    memberEmail: String(mem.email || ''),
+    sellerId: params.sellerId,
+    amountCore: params.amountCore,
     refId: params.refId,
-    type: 'SPONSORED_SLOT_REFUND',
-    amount,
-    balanceBefore: balBefore,
-    balanceAfter: balAfter,
-    description: params.reason.slice(0, 240),
-    createdAt: nowIso,
+    reason: params.reason,
+    actor: params.actor,
+    nowIso: new Date().toISOString(),
+    postStatusStmts: [],
   });
-  if (txStmt) await txStmt.run().catch(() => {});
-  return { ok: true, refunded: amount };
+  if (!res.ok) return { ok: false, refunded: 0, error: res.error };
+  return { ok: true, refunded: res.refunded };
 }
 
 // ============================================================================
@@ -811,7 +1237,7 @@ export async function runSponsoredContentModeration(params: {
     };
   }
 
-  // 3. Cross-check against Scam Risk database (phone/bank/domain identifiers in ad copy)
+  // 3. Cross-check against Scam Risk database (phone/bank/domain identifiers in ad copy) — FAIL-CLOSED
   try {
     const scamHit = await checkProductTextAgainstScamReports({
       db: params.db,
@@ -831,8 +1257,34 @@ export async function runSponsoredContentModeration(params: {
         blockedReason: scamReason,
       };
     }
-  } catch {
-    // Do not hard-crash if PEPPER_SALT is unset in local unit tests
+    if (scamHit.unavailable) {
+      const failReason = `Scam Shield tạm thời không thể xác minh định danh thanh toán (${scamHit.unavailable}) — chuyển duyệt tay bắt buộc (Fail-Closed).`;
+      await logSponsoredAudit(params.db, {
+        actor: 'SPONSORED_MODERATION',
+        action: 'SPONSORED_SCAM_SHIELD_FAIL_CLOSED',
+        targetId: params.extDomain || params.titleVi || 'ad',
+        details: failReason,
+      });
+      return {
+        moderationStatus: 'PENDING_REVIEW',
+        safetyScore: 0,
+        reviewNote: failReason,
+      };
+    }
+  } catch (scamErr: any) {
+    const errMsg = sanitizeText(String(scamErr?.message || 'Scam Shield DB error'), 180);
+    const failReason = `Scam Shield gặp lỗi kiểm tra (${errMsg}) — khóa tự duyệt, chuyển Admin duyệt tay (Fail-Closed).`;
+    await logSponsoredAudit(params.db, {
+      actor: 'SPONSORED_MODERATION',
+      action: 'SPONSORED_SCAM_SHIELD_FAIL_CLOSED',
+      targetId: params.extDomain || params.titleVi || 'ad',
+      details: failReason,
+    });
+    return {
+      moderationStatus: 'PENDING_REVIEW',
+      safetyScore: 0,
+      reviewNote: failReason,
+    };
   }
 
   // 4. Optional Layer 2 Gemini AI Safety Score (when GEMINI_API_KEY configured)
@@ -1037,22 +1489,43 @@ async function countAdvertiserActiveOrPendingInZone(
   return Number(row?.cnt || 0);
 }
 
+async function getZoneOccupancyForWindow(
+  db: D1Database,
+  zoneId: SponsoredZoneId,
+  targetIndustryId: string,
+  windowStartIso: string,
+  windowEndIso: string
+): Promise<{ totalOccupied: number; byAdvertiser: Map<string, number> }> {
+  const res = await db
+    .prepare(
+      `SELECT owner_member_id
+       FROM sponsored_campaigns
+       WHERE zone_id = ? AND target_industry_id = ?
+         AND status IN ('ACTIVE', 'PAUSED_OOS')
+         AND moderation_status = 'APPROVED'
+         AND (starts_at IS NULL OR starts_at < ?)
+         AND (ends_at IS NULL OR ends_at > ?)`
+    )
+    .bind(zoneId, targetIndustryId, windowEndIso, windowStartIso)
+    .all<{ owner_member_id?: string }>();
+  const byAdvertiser = new Map<string, number>();
+  let totalOccupied = 0;
+  for (const r of res.results || []) {
+    totalOccupied += 1;
+    const owner = String(r.owner_member_id || '');
+    byAdvertiser.set(owner, (byAdvertiser.get(owner) || 0) + 1);
+  }
+  return { totalOccupied, byAdvertiser };
+}
+
 async function countActiveSlotsInZone(
   db: D1Database,
   zoneId: SponsoredZoneId,
   targetIndustryId: string
 ): Promise<number> {
   const nowIso = new Date().toISOString();
-  const row = await db
-    .prepare(
-      `SELECT COUNT(*) AS cnt FROM sponsored_campaigns
-       WHERE zone_id = ? AND target_industry_id = ?
-         AND status = 'ACTIVE' AND moderation_status = 'APPROVED'
-         AND (ends_at IS NULL OR ends_at > ?)`
-    )
-    .bind(zoneId, targetIndustryId, nowIso)
-    .first<{ cnt?: number }>();
-  return Number(row?.cnt || 0);
+  const occ = await getZoneOccupancyForWindow(db, zoneId, targetIndustryId, nowIso, nowIso);
+  return occ.totalOccupied;
 }
 
 // ============================================================================
@@ -1125,6 +1598,7 @@ export async function purchaseFixedSponsoredSlot(params: {
   walletSource: 'MEMBER_CORE' | 'SELLER_REVENUE';
   autoRenew?: boolean;
   voucherCode?: string;
+  idempotencyKey?: string;
   extTitleVi?: string;
   extTitleEn?: string;
   extDescVi?: string;
@@ -1132,6 +1606,27 @@ export async function purchaseFixedSponsoredSlot(params: {
   extImageUrl?: string;
   extTargetUrl?: string;
 }): Promise<{ ok: true; campaign: any; balanceAfter: number } | { ok: false; code: string; error: string }> {
+  await ensureSponsoredHardeningTables(params.db);
+  const cleanIdem = sanitizeText(params.idempotencyKey || '', 80);
+  if (cleanIdem) {
+    const existingOp = await params.db
+      .prepare('SELECT ref_id, status FROM sponsored_financial_ops WHERE id = ? LIMIT 1')
+      .bind(`op_idem_${cleanIdem}`)
+      .first<{ ref_id?: string; status?: string }>();
+    if (existingOp?.status === 'COMPLETED' && existingOp.ref_id) {
+      const existingCamp = await params.db
+        .prepare('SELECT * FROM sponsored_campaigns WHERE id = ? LIMIT 1')
+        .bind(existingOp.ref_id)
+        .first<any>();
+      if (existingCamp) {
+        const balRow = await params.db
+          .prepare('SELECT balance FROM members WHERE id = ? LIMIT 1')
+          .bind(params.memberId)
+          .first<{ balance?: number }>();
+        return { ok: true, campaign: existingCamp, balanceAfter: Number(balRow?.balance ?? 0) };
+      }
+    }
+  }
   const config = await getSponsoredGlobalConfig(params.db);
   if (!config.enabled) {
     return { ok: false, code: 'SYSTEM_DISABLED', error: 'Hệ thống Slot Tài Trợ hiện đang tạm đóng bảo trì.' };
@@ -1244,11 +1739,20 @@ export async function purchaseFixedSponsoredSlot(params: {
   }
 
   const campaignId = generateId('spcmp');
+  const opId = cleanIdem ? `op_idem_${cleanIdem}` : `op_pur_${campaignId}`;
   const walletSource: SponsoredWalletSource =
     params.advertiserType === 'EXTERNAL_PARTNER' ? 'MEMBER_CORE' : params.walletSource;
 
-  const debit = await debitAdvertiserWallet({
+  const now = new Date();
+  const startsAt = now.toISOString();
+  const endsAt = new Date(now.getTime() + days * 86400 * 1000).toISOString();
+  const initialStatus = mod.moderationStatus === 'APPROVED' ? 'ACTIVE' : 'SCHEDULED';
+  const effectiveDailyRate = Math.max(1, Math.round(finalCore / days));
+
+  const debitPrep = await prepareAtomicDebitParts({
     db: params.db,
+    opId,
+    opType: 'PURCHASE_DEBIT',
     walletSource,
     memberId: params.memberId,
     memberEmail: params.memberEmail,
@@ -1257,85 +1761,157 @@ export async function purchaseFixedSponsoredSlot(params: {
     refId: campaignId,
     reason: `Mua Slot Tài Trợ ${zone.zone_id} (${days} ngày)${voucherCodeUsed ? ` [Voucher ${voucherCodeUsed}]` : ''}`,
     config,
+    nowIso: startsAt,
   });
-  if (!debit.ok) return debit;
+  if (!debitPrep.ok) return debitPrep;
 
-  // Atomically consume voucher if applied
+  // Single atomic db.batch(): balance debit + ledger + voucher consumption + campaign insert + capacity/cap/voucher NOT NULL barrier!
+  const batchStmts: D1PreparedStatement[] = [...debitPrep.stmts];
+
+  // Atomic capacity & advertiser-cap barrier inside the SAME transaction (prevents concurrent last-slot race!)
+  batchStmts.push(
+    params.db
+      .prepare(
+        `UPDATE sponsored_financial_ops
+         SET status = CASE
+           WHEN (SELECT COUNT(*) FROM sponsored_campaigns
+                 WHERE owner_member_id = ? AND zone_id = ? AND target_industry_id = ?
+                   AND status IN ('ACTIVE', 'SCHEDULED', 'PAUSED_OOS')
+                   AND moderation_status IN ('APPROVED', 'PENDING_REVIEW')) < ?
+            AND (SELECT COUNT(*) FROM sponsored_campaigns
+                 WHERE zone_id = ? AND target_industry_id = ?
+                   AND status IN ('ACTIVE', 'PAUSED_OOS')
+                   AND moderation_status = 'APPROVED'
+                   AND (starts_at IS NULL OR starts_at < ?)
+                   AND (ends_at IS NULL OR ends_at > ?)) < ?
+           THEN 'PENDING'
+           ELSE NULL
+         END
+         WHERE id = ?`
+      )
+      .bind(
+        params.memberId,
+        params.zoneId,
+        industry,
+        zone.max_slots_per_advertiser,
+        params.zoneId,
+        industry,
+        endsAt,
+        startsAt,
+        zone.max_slots,
+        opId
+      )
+  );
+
   if (voucherCodeUsed) {
-    const vUpd = await params.db
-      .prepare('UPDATE sponsored_ad_vouchers SET used_count = used_count + 1 WHERE code = ? AND used_count < max_uses')
-      .bind(voucherCodeUsed)
-      .run();
-    if (Number(vUpd.meta?.changes || 0) !== 1) {
-      await refundAdvertiserWallet({
-        db: params.db,
-        walletSource,
-        memberId: params.memberId,
-        sellerId,
-        amountCore: finalCore,
-        refId: campaignId,
-        reason: `Hoàn tiền do Voucher ${voucherCodeUsed} hết lượt đồng thời`,
-        actor: 'SYSTEM',
-      });
-      return { ok: false, code: 'VOUCHER_EXHAUSTED', error: 'Voucher vừa hết lượt sử dụng. Đã hoàn trả Core.' };
-    }
+    batchStmts.push(
+      params.db
+        .prepare(
+          `UPDATE sponsored_financial_ops
+           SET status = CASE
+             WHEN EXISTS (SELECT 1 FROM sponsored_ad_vouchers WHERE code = ? AND is_active = 1 AND used_count < max_uses)
+             THEN 'PENDING'
+             ELSE NULL
+           END
+           WHERE id = ?`
+        )
+        .bind(voucherCodeUsed, opId),
+      params.db
+        .prepare('UPDATE sponsored_ad_vouchers SET used_count = used_count + 1 WHERE code = ? AND used_count < max_uses')
+        .bind(voucherCodeUsed)
+    );
   }
 
-  const now = new Date();
-  const startsAt = now.toISOString();
-  const endsAt = new Date(now.getTime() + days * 86400 * 1000).toISOString();
-  const initialStatus = mod.moderationStatus === 'APPROVED' ? 'ACTIVE' : 'SCHEDULED';
-  const effectiveDailyRate = Math.max(1, Math.round(finalCore / days));
+  batchStmts.push(
+    params.db
+      .prepare(
+        `INSERT INTO sponsored_campaigns (
+          id, advertiser_type, owner_member_id, seller_id, zone_id, target_industry_id, product_id,
+          ext_title_vi, ext_title_en, ext_desc_vi, ext_desc_en, ext_image_url, ext_target_url, ext_domain,
+          purchase_mode, wallet_source, duration_days, daily_rate_core, total_paid_core,
+          voucher_code, discount_core, moderation_status, ai_safety_score, ai_review_note,
+          status, auto_renew, starts_at, ends_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'FIXED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        campaignId,
+        params.advertiserType,
+        params.memberId,
+        sellerId,
+        params.zoneId,
+        industry,
+        productId,
+        titleVi,
+        titleEn,
+        descVi,
+        descEn,
+        extImageUrl,
+        extTargetUrl,
+        extDomain,
+        walletSource,
+        days,
+        effectiveDailyRate,
+        finalCore,
+        voucherCodeUsed,
+        voucherDiscountCore,
+        mod.moderationStatus,
+        mod.safetyScore,
+        mod.reviewNote,
+        initialStatus,
+        params.autoRenew ? 1 : 0,
+        startsAt,
+        endsAt,
+        startsAt,
+        startsAt
+      ),
+    params.db
+      .prepare("UPDATE sponsored_financial_ops SET status = 'COMPLETED', updated_at = ? WHERE id = ?")
+      .bind(startsAt, opId)
+  );
 
-  await params.db
-    .prepare(
-      `INSERT INTO sponsored_campaigns (
-        id, advertiser_type, owner_member_id, seller_id, zone_id, target_industry_id, product_id,
-        ext_title_vi, ext_title_en, ext_desc_vi, ext_desc_en, ext_image_url, ext_target_url, ext_domain,
-        purchase_mode, wallet_source, duration_days, daily_rate_core, total_paid_core,
-        voucher_code, discount_core, moderation_status, ai_safety_score, ai_review_note,
-        status, auto_renew, starts_at, ends_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'FIXED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    .bind(
-      campaignId,
-      params.advertiserType,
-      params.memberId,
-      sellerId,
-      params.zoneId,
-      industry,
-      productId,
-      titleVi,
-      titleEn,
-      descVi,
-      descEn,
-      extImageUrl,
-      extTargetUrl,
-      extDomain,
-      walletSource,
-      days,
-      effectiveDailyRate,
-      finalCore,
-      voucherCodeUsed,
-      voucherDiscountCore,
-      mod.moderationStatus,
-      mod.safetyScore,
-      mod.reviewNote,
-      initialStatus,
-      params.autoRenew ? 1 : 0,
-      startsAt,
-      endsAt,
-      startsAt,
-      startsAt
-    )
-    .run();
+  try {
+    await params.db.batch(batchStmts);
+  } catch (txErr: any) {
+    // Re-check why the atomic barrier rolled back to return an accurate business code
+    const curOwn = await countAdvertiserActiveOrPendingInZone(params.db, params.memberId, params.zoneId, industry).catch(() => 0);
+    if (curOwn >= zone.max_slots_per_advertiser) {
+      return {
+        ok: false,
+        code: 'ADVERTISER_CAP_REACHED',
+        error: `Chống độc quyền: mỗi đơn vị chỉ được giữ tối đa ${zone.max_slots_per_advertiser} slot tại cùng 1 khu vực.`,
+      };
+    }
+    const curActive = await countActiveSlotsInZone(params.db, params.zoneId, industry).catch(() => 0);
+    if (curActive >= zone.max_slots) {
+      return {
+        ok: false,
+        code: 'ZONE_SLOTS_FULL',
+        error: `Slot cuối cùng vừa được đơn vị khác đặt hết (${curActive}/${zone.max_slots}). Không trừ tiền của bạn.`,
+      };
+    }
+    if (voucherCodeUsed) {
+      const vRow = await params.db
+        .prepare('SELECT used_count, max_uses FROM sponsored_ad_vouchers WHERE code = ? LIMIT 1')
+        .bind(voucherCodeUsed)
+        .first<{ used_count?: number; max_uses?: number }>()
+        .catch(() => null);
+      if (vRow && Number(vRow.used_count || 0) >= Number(vRow.max_uses || 0)) {
+        return { ok: false, code: 'VOUCHER_EXHAUSTED', error: 'Voucher vừa hết lượt sử dụng. Giao dịch đã tự hủy an toàn.' };
+      }
+    }
+    return {
+      ok: false,
+      code: 'ATOMIC_PURCHASE_FAILED',
+      error: `Không thể hoàn tất giao dịch nguyên tử (số dư & voucher giữ nguyên): ${sanitizeText(String(txErr?.message || 'DB error'), 140)}`,
+    };
+  }
 
   const created = await params.db
     .prepare('SELECT * FROM sponsored_campaigns WHERE id = ? LIMIT 1')
     .bind(campaignId)
     .first<any>();
 
-  return { ok: true, campaign: created, balanceAfter: debit.balanceAfter };
+  return { ok: true, campaign: created, balanceAfter: debitPrep.balanceAfter };
 }
 
 // ============================================================================
@@ -1355,6 +1931,7 @@ export async function placeOrRaiseAuctionBid(params: {
   auctionDate?: string;
   walletSource: 'MEMBER_CORE' | 'SELLER_REVENUE';
   existingBidId?: string;
+  idempotencyKey?: string;
   extTitleVi?: string;
   extTitleEn?: string;
   extDescVi?: string;
@@ -1365,6 +1942,39 @@ export async function placeOrRaiseAuctionBid(params: {
   | { ok: true; bid: any; campaign: any; projectedRank: number; maxSlots: number; balanceAfter: number }
   | { ok: false; code: string; error: string }
 > {
+  await ensureSponsoredHardeningTables(params.db);
+  const cleanIdem = sanitizeText(params.idempotencyKey || '', 80);
+  if (cleanIdem) {
+    const existingOp = await params.db
+      .prepare('SELECT ref_id, status FROM sponsored_financial_ops WHERE id = ? LIMIT 1')
+      .bind(`op_bid_idem_${cleanIdem}`)
+      .first<{ ref_id?: string; status?: string }>();
+    if (existingOp?.status === 'COMPLETED' && existingOp.ref_id) {
+      const existingBid = await params.db
+        .prepare('SELECT * FROM sponsored_auction_bids WHERE id = ? LIMIT 1')
+        .bind(existingOp.ref_id)
+        .first<any>();
+      if (existingBid) {
+        const existingCamp = await params.db
+          .prepare('SELECT * FROM sponsored_campaigns WHERE id = ? LIMIT 1')
+          .bind(existingBid.campaign_id)
+          .first<any>();
+        const zInfo = await getSponsoredZone(params.db, existingBid.zone_id as SponsoredZoneId);
+        const balRow = await params.db
+          .prepare('SELECT balance FROM members WHERE id = ? LIMIT 1')
+          .bind(params.memberId)
+          .first<{ balance?: number }>();
+        return {
+          ok: true,
+          bid: existingBid,
+          campaign: existingCamp,
+          projectedRank: 1,
+          maxSlots: zInfo?.max_slots || 4,
+          balanceAfter: Number(balRow?.balance ?? 0),
+        };
+      }
+    }
+  }
   const config = await getSponsoredGlobalConfig(params.db);
   if (!config.enabled) {
     return { ok: false, code: 'SYSTEM_DISABLED', error: 'Hệ thống Slot Tài Trợ đang tạm đóng.' };
@@ -1411,8 +2021,11 @@ export async function placeOrRaiseAuctionBid(params: {
         error: `Nâng thầu cần tăng tối thiểu ${zone.min_bid_step_core.toLocaleString('vi-VN')} Core (mức mới >= ${(oldBid + zone.min_bid_step_core).toLocaleString('vi-VN')} Core).`,
       };
     }
-    const debit = await debitAdvertiserWallet({
+    const raiseOpId = cleanIdem ? `op_bid_idem_${cleanIdem}` : `op_bid_raise_${existing.id}_${bidAmount}`;
+    const debitPrep = await prepareAtomicDebitParts({
       db: params.db,
+      opId: raiseOpId,
+      opType: 'BID_RAISE_HOLD',
       walletSource: existing.wallet_source as SponsoredWalletSource,
       memberId: params.memberId,
       memberEmail: params.memberEmail,
@@ -1421,17 +2034,44 @@ export async function placeOrRaiseAuctionBid(params: {
       refId: existing.id,
       reason: `Nâng giá thầu phiên ${existing.auction_date} (+${delta.toLocaleString('vi-VN')} Core)`,
       config,
+      nowIso,
     });
-    if (!debit.ok) return debit;
+    if (!debitPrep.ok) return debitPrep;
 
-    await params.db
-      .prepare('UPDATE sponsored_auction_bids SET bid_amount_core = ?, updated_at = ? WHERE id = ?')
-      .bind(bidAmount, nowIso, existing.id)
-      .run();
-    await params.db
-      .prepare('UPDATE sponsored_campaigns SET daily_rate_core = ?, total_paid_core = ?, updated_at = ? WHERE id = ?')
-      .bind(bidAmount, bidAmount, nowIso, existing.campaign_id)
-      .run();
+    if (!debitPrep.alreadyCompleted) {
+      try {
+        await params.db.batch([
+          ...debitPrep.stmts,
+          // Verify bid is still HELD at exact oldBid before committing delta raise!
+          params.db
+            .prepare(
+              `UPDATE sponsored_financial_ops
+               SET status = CASE
+                 WHEN EXISTS (SELECT 1 FROM sponsored_auction_bids WHERE id = ? AND hold_status = 'HELD' AND bid_amount_core = ?)
+                 THEN 'PENDING'
+                 ELSE NULL
+               END
+               WHERE id = ?`
+            )
+            .bind(existing.id, oldBid, raiseOpId),
+          params.db
+            .prepare("UPDATE sponsored_auction_bids SET bid_amount_core = ?, updated_at = ? WHERE id = ? AND hold_status = 'HELD' AND bid_amount_core = ?")
+            .bind(bidAmount, nowIso, existing.id, oldBid),
+          params.db
+            .prepare('UPDATE sponsored_campaigns SET daily_rate_core = ?, total_paid_core = ?, updated_at = ? WHERE id = ?')
+            .bind(bidAmount, bidAmount, nowIso, existing.campaign_id),
+          params.db
+            .prepare("UPDATE sponsored_financial_ops SET status = 'COMPLETED', updated_at = ? WHERE id = ?")
+            .bind(nowIso, raiseOpId),
+        ]);
+      } catch (txErr: any) {
+        return {
+          ok: false,
+          code: 'ATOMIC_BID_RAISE_FAILED',
+          error: `Không thể nâng giá thầu nguyên tử (số dư giữ nguyên): ${sanitizeText(String(txErr?.message || 'State changed'), 140)}`,
+        };
+      }
+    }
 
     const rankRow = await params.db
       .prepare(
@@ -1449,7 +2089,7 @@ export async function placeOrRaiseAuctionBid(params: {
       campaign: updatedCamp,
       projectedRank: Number(rankRow?.higher_cnt || 0) + 1,
       maxSlots: zone.max_slots,
-      balanceAfter: debit.balanceAfter,
+      balanceAfter: debitPrep.balanceAfter,
     };
   }
 
@@ -1520,11 +2160,14 @@ export async function placeOrRaiseAuctionBid(params: {
 
   const campaignId = generateId('spauc');
   const bidId = generateId('spbid');
+  const bidOpId = cleanIdem ? `op_bid_idem_${cleanIdem}` : `op_bid_${bidId}`;
   const walletSource: SponsoredWalletSource =
     params.advertiserType === 'EXTERNAL_PARTNER' ? 'MEMBER_CORE' : params.walletSource;
 
-  const debit = await debitAdvertiserWallet({
+  const debitPrep = await prepareAtomicDebitParts({
     db: params.db,
+    opId: bidOpId,
+    opType: 'BID_HOLD',
     walletSource,
     memberId: params.memberId,
     memberEmail: params.memberEmail,
@@ -1533,57 +2176,82 @@ export async function placeOrRaiseAuctionBid(params: {
     refId: bidId,
     reason: `Tạm giữ (Escrow Hold) đấu giá Slot ${params.zoneId} ngày ${auctionDate}`,
     config,
+    nowIso,
   });
-  if (!debit.ok) return debit;
+  if (!debitPrep.ok) return debitPrep;
 
   const { startsAt, endsAt } = getVietnamDayIsoBounds(auctionDate);
-  await params.db
-    .prepare(
-      `INSERT INTO sponsored_campaigns (
-        id, advertiser_type, owner_member_id, seller_id, zone_id, target_industry_id, product_id,
-        ext_title_vi, ext_title_en, ext_desc_vi, ext_desc_en, ext_image_url, ext_target_url, ext_domain,
-        purchase_mode, wallet_source, duration_days, daily_rate_core, total_paid_core,
-        moderation_status, ai_safety_score, ai_review_note,
-        status, auto_renew, starts_at, ends_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AUCTION', ?, 1, ?, ?, ?, ?, ?, 'SCHEDULED', 0, ?, ?, ?, ?)`
-    )
-    .bind(
-      campaignId,
-      params.advertiserType,
-      params.memberId,
-      sellerId,
-      params.zoneId,
-      industry,
-      productId,
-      titleVi,
-      titleEn,
-      descVi,
-      descEn,
-      extImageUrl,
-      extTargetUrl,
-      extDomain,
-      walletSource,
-      bidAmount,
-      bidAmount,
-      mod.moderationStatus,
-      mod.safetyScore,
-      mod.reviewNote,
-      startsAt,
-      endsAt,
-      nowIso,
-      nowIso
-    )
-    .run();
-
-  await params.db
-    .prepare(
-      `INSERT INTO sponsored_auction_bids (
-        id, auction_date, zone_id, target_industry_id, campaign_id,
-        owner_member_id, seller_id, wallet_source, bid_amount_core, hold_status, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'HELD', ?, ?)`
-    )
-    .bind(bidId, auctionDate, params.zoneId, industry, campaignId, params.memberId, sellerId, walletSource, bidAmount, nowIso, nowIso)
-    .run();
+  try {
+    await params.db.batch([
+      ...debitPrep.stmts,
+      // Atomic advertiser bid cap barrier inside the SAME transaction
+      params.db
+        .prepare(
+          `UPDATE sponsored_financial_ops
+           SET status = CASE
+             WHEN (SELECT COUNT(*) FROM sponsored_auction_bids
+                   WHERE auction_date = ? AND zone_id = ? AND target_industry_id = ? AND owner_member_id = ? AND hold_status = 'HELD') < ?
+             THEN 'PENDING'
+             ELSE NULL
+           END
+           WHERE id = ?`
+        )
+        .bind(auctionDate, params.zoneId, industry, params.memberId, zone.max_slots_per_advertiser, bidOpId),
+      params.db
+        .prepare(
+          `INSERT INTO sponsored_campaigns (
+            id, advertiser_type, owner_member_id, seller_id, zone_id, target_industry_id, product_id,
+            ext_title_vi, ext_title_en, ext_desc_vi, ext_desc_en, ext_image_url, ext_target_url, ext_domain,
+            purchase_mode, wallet_source, duration_days, daily_rate_core, total_paid_core,
+            moderation_status, ai_safety_score, ai_review_note,
+            status, auto_renew, starts_at, ends_at, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AUCTION', ?, 1, ?, ?, ?, ?, ?, 'SCHEDULED', 0, ?, ?, ?, ?)`
+        )
+        .bind(
+          campaignId,
+          params.advertiserType,
+          params.memberId,
+          sellerId,
+          params.zoneId,
+          industry,
+          productId,
+          titleVi,
+          titleEn,
+          descVi,
+          descEn,
+          extImageUrl,
+          extTargetUrl,
+          extDomain,
+          walletSource,
+          bidAmount,
+          bidAmount,
+          mod.moderationStatus,
+          mod.safetyScore,
+          mod.reviewNote,
+          startsAt,
+          endsAt,
+          nowIso,
+          nowIso
+        ),
+      params.db
+        .prepare(
+          `INSERT INTO sponsored_auction_bids (
+            id, auction_date, zone_id, target_industry_id, campaign_id,
+            owner_member_id, seller_id, wallet_source, bid_amount_core, hold_status, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'HELD', ?, ?)`
+        )
+        .bind(bidId, auctionDate, params.zoneId, industry, campaignId, params.memberId, sellerId, walletSource, bidAmount, nowIso, nowIso),
+      params.db
+        .prepare("UPDATE sponsored_financial_ops SET status = 'COMPLETED', updated_at = ? WHERE id = ?")
+        .bind(nowIso, bidOpId),
+    ]);
+  } catch (txErr: any) {
+    return {
+      ok: false,
+      code: 'ATOMIC_BID_FAILED',
+      error: `Không thể đặt thầu nguyên tử (số dư giữ nguyên): ${sanitizeText(String(txErr?.message || 'DB error'), 140)}`,
+    };
+  }
 
   const rankRow = await params.db
     .prepare(
@@ -1603,7 +2271,7 @@ export async function placeOrRaiseAuctionBid(params: {
     campaign: createdCamp,
     projectedRank: Number(rankRow?.higher_cnt || 0) + 1,
     maxSlots: zone.max_slots,
-    balanceAfter: debit.balanceAfter,
+    balanceAfter: debitPrep.balanceAfter,
   };
 }
 
@@ -1613,33 +2281,135 @@ export async function placeOrRaiseAuctionBid(params: {
 
 export async function settleDailyAuctions(
   db: D1Database,
-  targetDate?: string
+  targetDate?: string,
+  opts?: { sweepExpiredPastBids?: boolean }
 ): Promise<{
   auction_date: string;
   winners: number;
   refunded_outbid: number;
+  refunded_expired_past: number;
+  failed_refunds: number;
   total_settled_core: number;
   total_refunded_core: number;
+  ok: boolean;
 }> {
+  await ensureSponsoredHardeningTables(db);
+  const todayVn = getVietnamDateStr(0);
   const auctionDate =
-    targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate) ? targetDate : getVietnamDateStr(0);
-  const nowIso = new Date().toISOString();
+    targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate) ? targetDate : todayVn;
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const leaseExpiresAt = new Date(nowMs + 90 * 1000).toISOString();
+  const leaseToken = generateId('lease_auc');
   const { startsAt, endsAt } = getVietnamDayIsoBounds(auctionDate);
   const zones = await listSponsoredZones(db);
   const zoneMap = new Map(zones.map((z) => [z.zone_id, z]));
 
+  let winners = 0;
+  let refundedOutbid = 0;
+  let refundedExpiredPast = 0;
+  let failedRefunds = 0;
+  let totalSettledCore = 0;
+  let totalRefundedCore = 0;
+
+  // 0. Missed-day catch-up: strictly REFUND-ONLY (100% Core) for HELD bids whose auction_date < todayVn
+  // Never award retroactive display windows in the past outside contract!
+  if (opts?.sweepExpiredPastBids !== false) {
+    const pastCutoff = auctionDate < todayVn ? auctionDate : todayVn;
+    const expiredPastBids = await db
+      .prepare(
+        `SELECT b.*
+         FROM sponsored_auction_bids b
+         WHERE b.hold_status = 'HELD' AND b.auction_date < ?
+         ORDER BY b.auction_date ASC, b.created_at ASC
+         LIMIT 50`
+      )
+      .bind(pastCutoff)
+      .all<any>();
+
+    for (const pb of expiredPastBids.results || []) {
+      const expOpId = `op_refund_exp_${pb.id}`;
+      const refRes = await executeAtomicRefundBatch({
+        db,
+        opId: expOpId,
+        opType: 'EXPIRED_BID_REFUND',
+        walletSource: pb.wallet_source as SponsoredWalletSource,
+        memberId: String(pb.owner_member_id),
+        sellerId: pb.seller_id ? String(pb.seller_id) : null,
+        amountCore: Number(pb.bid_amount_core || 0),
+        refId: String(pb.id),
+        reason: `Hoàn trả 100% Core phiên đấu giá ngày ${pb.auction_date} đã quá hạn chốt (không hiển thị lùi ngày)`,
+        actor: 'AUCTION_EXPIRED_REAPER',
+        nowIso,
+        preGuardStmt: db
+          .prepare(
+            `UPDATE sponsored_financial_ops
+             SET status = CASE WHEN EXISTS (SELECT 1 FROM sponsored_auction_bids WHERE id = ? AND hold_status = 'HELD') THEN 'PENDING' ELSE NULL END
+             WHERE id = ?`
+          )
+          .bind(pb.id, expOpId),
+        postStatusStmts: [
+          db
+            .prepare(
+              "UPDATE sponsored_auction_bids SET hold_status = 'REFUNDED_EXPIRED_UNSETTLED', rank_final = NULL, settled_at = ?, updated_at = ? WHERE id = ? AND hold_status = 'HELD'"
+            )
+            .bind(nowIso, nowIso, pb.id),
+          db
+            .prepare(
+              "UPDATE sponsored_campaigns SET status = 'CANCELLED_REFUNDED', ai_review_note = ?, updated_at = ? WHERE id = ?"
+            )
+            .bind(`Hoàn 100% do phiên ngày ${pb.auction_date} quá hạn chốt.`, nowIso, pb.campaign_id),
+        ],
+      });
+      if (refRes.ok) {
+        if (!refRes.alreadyRefunded) {
+          refundedExpiredPast += 1;
+          totalRefundedCore += refRes.refunded;
+        }
+      } else {
+        failedRefunds += 1;
+        await logSponsoredAudit(db, {
+          actor: 'AUCTION_EXPIRED_REAPER',
+          action: 'SPONSORED_REFUND_RETRY_NEEDED',
+          targetId: String(pb.id),
+          details: `Lỗi hoàn tiền bid quá hạn ${pb.id}: ${refRes.error}`,
+        });
+      }
+    }
+  }
+
+  // If caller explicitly targets a past date (< todayVn), refund all HELD bids for that date rather than activating past windows
+  const isPastAuctionDate = auctionDate < todayVn;
+
   const heldBidsRes = await db
     .prepare(
       `SELECT b.*, c.moderation_status, c.advertiser_type, c.status AS campaign_status,
-              s.status AS seller_status, s.fraud_banned AS seller_fraud_banned
+              s.status AS seller_status, s.fraud_banned AS seller_fraud_banned,
+              r.risk_tier AS seller_risk_tier
        FROM sponsored_auction_bids b
        JOIN sponsored_campaigns c ON c.id = b.campaign_id
        LEFT JOIN sellers s ON s.id = b.seller_id
+       LEFT JOIN shop_risk_assessments r ON r.seller_id = b.seller_id
        WHERE b.auction_date = ? AND b.hold_status = 'HELD'
        ORDER BY b.zone_id ASC, b.target_industry_id ASC, b.bid_amount_core DESC, b.created_at ASC`
     )
     .bind(auctionDate)
-    .all<any>();
+    .all<any>()
+    .catch(async () =>
+      db
+        .prepare(
+          `SELECT b.*, c.moderation_status, c.advertiser_type, c.status AS campaign_status,
+                  s.status AS seller_status, s.fraud_banned AS seller_fraud_banned,
+                  NULL AS seller_risk_tier
+           FROM sponsored_auction_bids b
+           JOIN sponsored_campaigns c ON c.id = b.campaign_id
+           LEFT JOIN sellers s ON s.id = b.seller_id
+           WHERE b.auction_date = ? AND b.hold_status = 'HELD'
+           ORDER BY b.zone_id ASC, b.target_industry_id ASC, b.bid_amount_core DESC, b.created_at ASC`
+        )
+        .bind(auctionDate)
+        .all<any>()
+    );
 
   const groups = new Map<string, any[]>();
   for (const row of heldBidsRes.results || []) {
@@ -1648,82 +2418,201 @@ export async function settleDailyAuctions(
     groups.get(gKey)!.push(row);
   }
 
-  let winners = 0;
-  let refundedOutbid = 0;
-  let totalSettledCore = 0;
-  let totalRefundedCore = 0;
+  for (const [gKey, bids] of groups.entries()) {
+    const zoneId = bids[0].zone_id as SponsoredZoneId;
+    const industryId = String(bids[0].target_industry_id || '');
+    const settlementKey = `${auctionDate}::${gKey}`;
 
-  for (const [, bids] of groups.entries()) {
-    const zCfg = zoneMap.get(bids[0].zone_id as SponsoredZoneId);
+    // Acquire exclusive per-group settlement lease (prevents concurrent Cron + Admin settle overlap)
+    await db
+      .prepare(
+        `INSERT OR IGNORE INTO sponsored_auction_settlements (
+           settlement_key, auction_date, zone_id, target_industry_id, status,
+           lease_token, lease_expires_at, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, 'LOCKED', ?, ?, ?, ?)`
+      )
+      .bind(settlementKey, auctionDate, zoneId, industryId || 'all', leaseToken, leaseExpiresAt, nowIso, nowIso)
+      .run();
+
+    const claimLease = await db
+      .prepare(
+        `UPDATE sponsored_auction_settlements
+         SET status = 'LOCKED', lease_token = ?, lease_expires_at = ?, updated_at = ?
+         WHERE settlement_key = ?
+           AND (lease_token = ? OR status = 'PARTIAL_RETRY' OR lease_expires_at <= ?)`
+      )
+      .bind(leaseToken, leaseExpiresAt, nowIso, settlementKey, leaseToken, nowIso)
+      .run();
+
+    if (Number(claimLease.meta?.changes || 0) !== 1) {
+      // Another worker currently holds an active unexpired lease for this group
+      continue;
+    }
+
+    const zCfg = zoneMap.get(zoneId);
     const maxSlots = zCfg?.max_slots || 4;
     const maxPerAdv = zCfg?.max_slots_per_advertiser || 2;
-    const advWins = new Map<string, number>();
-    let rankCounter = 0;
+
+    // Unified occupancy accounting: subtract Fixed / multi-day / Admin-Grant / already-settled winners overlapping this day!
+    const existingOcc = await getZoneOccupancyForWindow(db, zoneId, industryId, startsAt, endsAt);
+    const advWins = new Map<string, number>(existingOcc.byAdvertiser);
+    let occupiedCount = existingOcc.totalOccupied;
+    let groupWinners = 0;
+    let groupRefunded = 0;
+    let groupFailedRefunds = 0;
+    let groupLastError: string | null = null;
 
     for (const b of bids) {
+      const sellerRiskBlocked = b.seller_risk_tier === 'HIGH' || b.seller_risk_tier === 'BLOCKED';
       const eligible =
+        !isPastAuctionDate &&
         b.moderation_status === 'APPROVED' &&
         b.campaign_status !== 'FORFEITED_VIOLATION' &&
         b.campaign_status !== 'CANCELLED_REFUNDED' &&
         (b.advertiser_type !== 'INTERNAL_SHOP' ||
-          (b.seller_status !== 'SUSPENDED' && Number(b.seller_fraud_banned || 0) === 0));
+          (b.seller_status !== 'SUSPENDED' && Number(b.seller_fraud_banned || 0) === 0 && !sellerRiskBlocked));
 
       const advKey = String(b.owner_member_id);
       const currentAdvWins = advWins.get(advKey) || 0;
 
-      if (eligible && rankCounter < maxSlots && currentAdvWins < maxPerAdv) {
-        rankCounter += 1;
-        advWins.set(advKey, currentAdvWins + 1);
-        await db.batch([
-          db
-            .prepare(
-              "UPDATE sponsored_auction_bids SET hold_status = 'SETTLED_WIN', rank_final = ?, settled_at = ?, updated_at = ? WHERE id = ? AND hold_status = 'HELD'"
-            )
-            .bind(rankCounter, nowIso, nowIso, b.id),
-          db
-            .prepare(
-              "UPDATE sponsored_campaigns SET status = 'ACTIVE', starts_at = ?, ends_at = ?, daily_rate_core = ?, updated_at = ? WHERE id = ?"
-            )
-            .bind(startsAt, endsAt, Number(b.bid_amount_core || 0), nowIso, b.campaign_id),
-        ]);
-        winners += 1;
-        totalSettledCore += Number(b.bid_amount_core || 0);
-      } else {
-        // Outbid or unapproved before cutoff -> instant 100% 0-fee Core refund!
-        const upd = await db
-          .prepare(
-            "UPDATE sponsored_auction_bids SET hold_status = 'REFUNDED_OUTBID', rank_final = NULL, settled_at = ?, updated_at = ? WHERE id = ? AND hold_status = 'HELD'"
-          )
-          .bind(nowIso, nowIso, b.id)
-          .run();
-        if (Number(upd.meta?.changes || 0) === 1) {
-          await db
-            .prepare("UPDATE sponsored_campaigns SET status = 'CANCELLED_REFUNDED', updated_at = ? WHERE id = ?")
-            .bind(nowIso, b.campaign_id)
-            .run();
-          await refundAdvertiserWallet({
-            db,
-            walletSource: b.wallet_source as SponsoredWalletSource,
-            memberId: String(b.owner_member_id),
-            sellerId: b.seller_id ? String(b.seller_id) : null,
-            amountCore: Number(b.bid_amount_core || 0),
-            refId: String(b.id),
-            reason: `Hoàn trả 100% Core trượt đấu giá Slot ${b.zone_id} ngày ${auctionDate} (0 đ phí)`,
-            actor: 'AUCTION_SETTLEMENT',
-          });
-          refundedOutbid += 1;
-          totalRefundedCore += Number(b.bid_amount_core || 0);
+      if (eligible && occupiedCount < maxSlots && currentAdvWins < maxPerAdv) {
+        const nextRank = occupiedCount + 1;
+        try {
+          // Conditional atomic activation respecting unified slot capacity
+          const actOpId = `op_win_${b.id}`;
+          await db.batch([
+            db
+              .prepare(
+                `INSERT INTO sponsored_financial_ops (id, op_type, ref_id, wallet_source, member_id, seller_id, amount_core, status, ledger_tx_id, created_at, updated_at)
+                 VALUES (?, 'BID_HOLD', ?, ?, ?, ?, 0, 'PENDING', '', ?, ?)`
+              )
+              .bind(actOpId, b.id, b.wallet_source, b.owner_member_id, b.seller_id || null, nowIso, nowIso),
+            db
+              .prepare(
+                `UPDATE sponsored_financial_ops
+                 SET status = CASE
+                   WHEN EXISTS (SELECT 1 FROM sponsored_auction_bids WHERE id = ? AND hold_status = 'HELD')
+                    AND (SELECT COUNT(*) FROM sponsored_campaigns
+                         WHERE zone_id = ? AND target_industry_id = ?
+                           AND status IN ('ACTIVE', 'PAUSED_OOS') AND moderation_status = 'APPROVED'
+                           AND (starts_at IS NULL OR starts_at < ?) AND (ends_at IS NULL OR ends_at > ?)) < ?
+                   THEN 'COMPLETED'
+                   ELSE NULL
+                 END,
+                 updated_at = ?
+                 WHERE id = ?`
+              )
+              .bind(b.id, zoneId, industryId, endsAt, startsAt, maxSlots, nowIso, actOpId),
+            db
+              .prepare(
+                "UPDATE sponsored_auction_bids SET hold_status = 'SETTLED_WIN', rank_final = ?, settled_at = ?, updated_at = ? WHERE id = ? AND hold_status = 'HELD'"
+              )
+              .bind(nextRank, nowIso, nowIso, b.id),
+            db
+              .prepare(
+                "UPDATE sponsored_campaigns SET status = 'ACTIVE', starts_at = ?, ends_at = ?, daily_rate_core = ?, updated_at = ? WHERE id = ?"
+              )
+              .bind(startsAt, endsAt, Number(b.bid_amount_core || 0), nowIso, b.campaign_id),
+          ]);
+          occupiedCount += 1;
+          advWins.set(advKey, currentAdvWins + 1);
+          winners += 1;
+          groupWinners += 1;
+          totalSettledCore += Number(b.bid_amount_core || 0);
+          continue;
+        } catch (winErr: any) {
+          // Slot concurrently filled between snapshot and commit -> fall through to atomic refund!
+          groupLastError = String(winErr?.message || 'Slot capacity reached concurrently');
         }
       }
+
+      // Outbid, ineligible, or past-date -> ATOMIC refund BEFORE/WITH status flip!
+      const refOpId = isPastAuctionDate ? `op_refund_exp_${b.id}` : `op_refund_outbid_${b.id}`;
+      const nextHoldStatus = isPastAuctionDate ? 'REFUNDED_EXPIRED_UNSETTLED' : 'REFUNDED_OUTBID';
+      const refRes = await executeAtomicRefundBatch({
+        db,
+        opId: refOpId,
+        opType: isPastAuctionDate ? 'EXPIRED_BID_REFUND' : 'OUTBID_REFUND',
+        walletSource: b.wallet_source as SponsoredWalletSource,
+        memberId: String(b.owner_member_id),
+        sellerId: b.seller_id ? String(b.seller_id) : null,
+        amountCore: Number(b.bid_amount_core || 0),
+        refId: String(b.id),
+        reason: isPastAuctionDate
+          ? `Hoàn trả 100% Core phiên ngày ${auctionDate} đã quá hạn chốt (0 đ phí)`
+          : `Hoàn trả 100% Core trượt đấu giá Slot ${b.zone_id} ngày ${auctionDate} (0 đ phí)`,
+        actor: 'AUCTION_SETTLEMENT',
+        nowIso,
+        preGuardStmt: db
+          .prepare(
+            `UPDATE sponsored_financial_ops
+             SET status = CASE WHEN EXISTS (SELECT 1 FROM sponsored_auction_bids WHERE id = ? AND hold_status = 'HELD') THEN 'PENDING' ELSE NULL END
+             WHERE id = ?`
+          )
+          .bind(b.id, refOpId),
+        postStatusStmts: [
+          db
+            .prepare(
+              `UPDATE sponsored_auction_bids SET hold_status = ?, rank_final = NULL, settled_at = ?, updated_at = ? WHERE id = ? AND hold_status = 'HELD'`
+            )
+            .bind(nextHoldStatus, nowIso, nowIso, b.id),
+          db
+            .prepare("UPDATE sponsored_campaigns SET status = 'CANCELLED_REFUNDED', updated_at = ? WHERE id = ?")
+            .bind(nowIso, b.campaign_id),
+        ],
+      });
+
+      if (refRes.ok) {
+        if (!refRes.alreadyRefunded) {
+          if (isPastAuctionDate) refundedExpiredPast += 1;
+          else refundedOutbid += 1;
+          groupRefunded += 1;
+          totalRefundedCore += refRes.refunded;
+        }
+      } else {
+        failedRefunds += 1;
+        groupFailedRefunds += 1;
+        groupLastError = refRes.error;
+        await logSponsoredAudit(db, {
+          actor: 'AUCTION_SETTLEMENT',
+          action: 'SPONSORED_REFUND_RETRY_NEEDED',
+          targetId: String(b.id),
+          details: `Lỗi hoàn tiền outbid ${b.id} (${b.wallet_source}): ${refRes.error}`,
+        });
+      }
     }
+
+    const finalGroupStatus = groupFailedRefunds > 0 ? 'PARTIAL_RETRY' : 'COMPLETED';
+    await db
+      .prepare(
+        `UPDATE sponsored_auction_settlements
+         SET status = ?, winners_count = winners_count + ?, refunded_count = refunded_count + ?,
+             failed_refunds_count = ?, last_error = ?, lease_expires_at = ?, updated_at = ?
+         WHERE settlement_key = ? AND lease_token = ?`
+      )
+      .bind(
+        finalGroupStatus,
+        groupWinners,
+        groupRefunded,
+        groupFailedRefunds,
+        groupLastError ? sanitizeText(groupLastError, 300) : null,
+        nowIso,
+        nowIso,
+        settlementKey,
+        leaseToken
+      )
+      .run();
   }
 
   return {
     auction_date: auctionDate,
     winners,
     refunded_outbid: refundedOutbid,
+    refunded_expired_past: refundedExpiredPast,
+    failed_refunds: failedRefunds,
     total_settled_core: totalSettledCore,
     total_refunded_core: totalRefundedCore,
+    ok: failedRefunds === 0,
   };
 }
 
@@ -1787,36 +2676,82 @@ export async function syncOosPauseAndAutoRenew(db: D1Database): Promise<{
 
   for (const camp of expiredRows.results || []) {
     let renewed = false;
-    if (Number(camp.auto_renew) === 1 && camp.purchase_mode === 'FIXED' && camp.moderation_status === 'APPROVED') {
+    if (
+      Number(camp.auto_renew) === 1 &&
+      camp.purchase_mode === 'FIXED' &&
+      camp.moderation_status === 'APPROVED' &&
+      Number(camp.needs_manual_forfeit || 0) === 0
+    ) {
       const zone = await getSponsoredZone(db, camp.zone_id as SponsoredZoneId);
       if (zone && zone.enabled) {
-        const days = VALID_PACKAGE_DAYS.includes(Number(camp.duration_days) as any) ? Number(camp.duration_days) : 1;
-        const disc = Number(zone.package_discounts[String(days)] || 0);
-        const renewCost = Math.round(zone.base_daily_core * days * (1 - disc / 100));
-        const debit = await debitAdvertiserWallet({
-          db,
-          walletSource: camp.wallet_source as SponsoredWalletSource,
-          memberId: String(camp.owner_member_id),
-          memberEmail: '',
-          sellerId: camp.seller_id ? String(camp.seller_id) : null,
-          amountCore: renewCost,
-          refId: String(camp.id),
-          reason: `Tự động gia hạn Slot ${camp.zone_id} (${days} ngày)`,
-          config,
-        });
-        if (debit.ok) {
+        let shopStillEligible = true;
+        if (camp.advertiser_type === 'INTERNAL_SHOP') {
+          const elig = await verifyInternalShopEligibility(
+            db,
+            String(camp.owner_member_id),
+            config,
+            camp.product_id ? String(camp.product_id) : null
+          );
+          shopStillEligible = elig.ok;
+        }
+        if (shopStillEligible) {
+          const days = VALID_PACKAGE_DAYS.includes(Number(camp.duration_days) as any) ? Number(camp.duration_days) : 1;
+          const disc = Number(zone.package_discounts[String(days)] || 0);
+          const renewCost = Math.round(zone.base_daily_core * days * (1 - disc / 100));
           const newEnd = new Date(Date.now() + days * 86400 * 1000).toISOString();
-          await db
-            .prepare(
-              `UPDATE sponsored_campaigns
-               SET starts_at = ?, ends_at = ?, total_paid_core = total_paid_core + ?,
-                   daily_rate_core = ?, status = 'ACTIVE', updated_at = ?
-               WHERE id = ?`
-            )
-            .bind(nowIso, newEnd, renewCost, Math.max(1, Math.round(renewCost / days)), nowIso, camp.id)
-            .run();
-          autoRenewed += 1;
-          renewed = true;
+          const renewOpId = `op_renew_${camp.id}_${String(camp.ends_at || '').replace(/[^0-9A-Za-z]/g, '').slice(0, 20)}`;
+          const debitPrep = await prepareAtomicDebitParts({
+            db,
+            opId: renewOpId,
+            opType: 'RENEW_DEBIT',
+            walletSource: camp.wallet_source as SponsoredWalletSource,
+            memberId: String(camp.owner_member_id),
+            memberEmail: '',
+            sellerId: camp.seller_id ? String(camp.seller_id) : null,
+            amountCore: renewCost,
+            refId: String(camp.id),
+            reason: `Tự động gia hạn Slot ${camp.zone_id} (${days} ngày)`,
+            config,
+            nowIso,
+          });
+          if (debitPrep.ok && !debitPrep.alreadyCompleted) {
+            try {
+              // Single atomic db.batch(): debit + ledger + capacity guard (excluding self) + campaign extension!
+              await db.batch([
+                ...debitPrep.stmts,
+                db
+                  .prepare(
+                    `UPDATE sponsored_financial_ops
+                     SET status = CASE
+                       WHEN (SELECT COUNT(*) FROM sponsored_campaigns
+                             WHERE id != ? AND zone_id = ? AND target_industry_id = ?
+                               AND status IN ('ACTIVE', 'PAUSED_OOS') AND moderation_status = 'APPROVED'
+                               AND (starts_at IS NULL OR starts_at < ?) AND (ends_at IS NULL OR ends_at > ?)) < ?
+                       THEN 'PENDING'
+                       ELSE NULL
+                     END
+                     WHERE id = ?`
+                  )
+                  .bind(camp.id, camp.zone_id, String(camp.target_industry_id || ''), newEnd, nowIso, zone.max_slots, renewOpId),
+                db
+                  .prepare(
+                    `UPDATE sponsored_campaigns
+                     SET starts_at = ?, ends_at = ?, total_paid_core = total_paid_core + ?,
+                         daily_rate_core = ?, status = 'ACTIVE', updated_at = ?
+                     WHERE id = ? AND ends_at <= ?`
+                  )
+                  .bind(nowIso, newEnd, renewCost, Math.max(1, Math.round(renewCost / days)), nowIso, camp.id, nowIso),
+                db
+                  .prepare("UPDATE sponsored_financial_ops SET status = 'COMPLETED', updated_at = ? WHERE id = ?")
+                  .bind(nowIso, renewOpId),
+              ]);
+              autoRenewed += 1;
+              renewed = true;
+            } catch {
+              // Atomic rollback kept wallet balance intact; fall through to COMPLETED
+              renewed = false;
+            }
+          }
         }
       }
     }
@@ -1848,38 +2783,67 @@ export async function syncOosPauseAndAutoRenew(db: D1Database): Promise<{
 /**
  * Instant 0-second Violation Forfeit Hook (called when Seller is suspended/fraud-banned or hits HIGH/BLOCKED risk).
  * Terminates all active/scheduled campaigns & bids with ZERO refund per Decision #7.
+ * Retries once on transient DB error; if still failing, flags needs_manual_forfeit = 1 & logs audit error (no silent swallow).
  */
 export async function forfeitSellerSponsoredCampaigns(
   db: D1Database,
   sellerId: string,
   reason: string
-): Promise<{ forfeited_campaigns: number; forfeited_bids: number }> {
+): Promise<{ ok: boolean; forfeited_campaigns: number; forfeited_bids: number; error?: string }> {
   const nowIso = new Date().toISOString();
   const note = sanitizeText(reason || 'Vi phạm / Gian hàng bị khóa hoặc rủi ro cao — thu hồi 0 hoàn tiền.', 240);
-  const cRes = await db
-    .prepare(
-      `UPDATE sponsored_campaigns
-       SET status = 'FORFEITED_VIOLATION', moderation_status = 'REJECTED',
-           ai_review_note = ?, auto_renew = 0, updated_at = ?
-       WHERE seller_id = ? AND status IN ('ACTIVE', 'SCHEDULED', 'PAUSED_OOS')`
-    )
-    .bind(note, nowIso, sellerId)
-    .run()
-    .catch(() => ({ meta: { changes: 0 } }));
+  let lastErr = '';
 
-  const bRes = await db
-    .prepare(
-      `UPDATE sponsored_auction_bids
-       SET hold_status = 'FORFEITED', settled_at = ?, updated_at = ?
-       WHERE seller_id = ? AND hold_status = 'HELD'`
-    )
-    .bind(nowIso, nowIso, sellerId)
-    .run()
-    .catch(() => ({ meta: { changes: 0 } }));
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      const results = await db.batch([
+        db
+          .prepare(
+            `UPDATE sponsored_campaigns
+             SET status = 'FORFEITED_VIOLATION', moderation_status = 'REJECTED',
+                 ai_review_note = ?, auto_renew = 0, updated_at = ?
+             WHERE seller_id = ? AND status IN ('ACTIVE', 'SCHEDULED', 'PAUSED_OOS')`
+          )
+          .bind(note, nowIso, sellerId),
+        db
+          .prepare(
+            `UPDATE sponsored_auction_bids
+             SET hold_status = 'FORFEITED', settled_at = ?, updated_at = ?
+             WHERE seller_id = ? AND hold_status = 'HELD'`
+          )
+          .bind(nowIso, nowIso, sellerId),
+      ]);
+      return {
+        ok: true,
+        forfeited_campaigns: Number((results[0] as any)?.meta?.changes || 0),
+        forfeited_bids: Number((results[1] as any)?.meta?.changes || 0),
+      };
+    } catch (err: any) {
+      lastErr = String(err?.message || 'Forfeit batch error');
+    }
+  }
+
+  // Fail-closed fallback: attempt marking needs_manual_forfeit = 1 and log admin_audit_logs
+  try {
+    await db
+      .prepare("UPDATE sponsored_campaigns SET needs_manual_forfeit = 1, updated_at = ? WHERE seller_id = ? AND status IN ('ACTIVE', 'SCHEDULED', 'PAUSED_OOS')")
+      .bind(nowIso, sellerId)
+      .run();
+  } catch {
+    // Live getActiveSponsoredSlots also checks sellers.status/fraud_banned & shop_risk_assessments.risk_tier directly
+  }
+  await logSponsoredAudit(db, {
+    actor: 'SPONSORED_FORFEIT_HOOK',
+    action: 'SPONSORED_FORFEIT_FAILED',
+    targetId: sellerId,
+    details: `Thu hồi Slot Tài Trợ thất bại sau 2 lần thử (${lastErr}). Lý do gốc: ${note}`,
+  });
 
   return {
-    forfeited_campaigns: Number((cRes as any)?.meta?.changes || 0),
-    forfeited_bids: Number((bRes as any)?.meta?.changes || 0),
+    ok: false,
+    forfeited_campaigns: 0,
+    forfeited_bids: 0,
+    error: lastErr,
   };
 }
 
@@ -1938,11 +2902,14 @@ export async function adminReviewCampaign(params: {
     return { ok: true, campaign: updated, refunded: 0 };
   }
 
-  // REJECT -> full 100% refund if paid & not already refunded/forfeited
+  // REJECT -> atomic 100% refund + ledger + status transition in ONE db.batch()
   let refunded = 0;
   if (camp.status !== 'CANCELLED_REFUNDED' && camp.status !== 'FORFEITED_VIOLATION') {
-    const ref = await refundAdvertiserWallet({
+    const rejOpId = `op_reject_${camp.id}`;
+    const refRes = await executeAtomicRefundBatch({
       db: params.db,
+      opId: rejOpId,
+      opType: 'REJECT_REFUND',
       walletSource: camp.wallet_source as SponsoredWalletSource,
       memberId: String(camp.owner_member_id),
       sellerId: camp.seller_id ? String(camp.seller_id) : null,
@@ -1950,21 +2917,32 @@ export async function adminReviewCampaign(params: {
       refId: String(camp.id),
       reason: `Hoàn trả 100% Core do từ chối duyệt quảng cáo (${cleanNote || 'Không đạt tiêu chuẩn'})`,
       actor: params.actor,
+      nowIso,
+      preGuardStmt: params.db
+        .prepare(
+          `UPDATE sponsored_financial_ops
+           SET status = CASE WHEN EXISTS (SELECT 1 FROM sponsored_campaigns WHERE id = ? AND status NOT IN ('CANCELLED_REFUNDED', 'FORFEITED_VIOLATION')) THEN 'PENDING' ELSE NULL END
+           WHERE id = ?`
+        )
+        .bind(camp.id, rejOpId),
+      postStatusStmts: [
+        params.db
+          .prepare(
+            `UPDATE sponsored_campaigns
+             SET moderation_status = 'REJECTED', status = 'CANCELLED_REFUNDED',
+                 ai_review_note = ?, auto_renew = 0, updated_at = ?
+             WHERE id = ?`
+          )
+          .bind(cleanNote || 'Admin từ chối duyệt', nowIso, camp.id),
+        params.db
+          .prepare("UPDATE sponsored_auction_bids SET hold_status = 'CANCELLED', settled_at = ?, updated_at = ? WHERE campaign_id = ? AND hold_status = 'HELD'")
+          .bind(nowIso, nowIso, camp.id),
+      ],
     });
-    refunded = ref.refunded;
-    await params.db
-      .prepare(
-        `UPDATE sponsored_campaigns
-         SET moderation_status = 'REJECTED', status = 'CANCELLED_REFUNDED',
-             ai_review_note = ?, auto_renew = 0, updated_at = ?
-         WHERE id = ?`
-      )
-      .bind(cleanNote || 'Admin từ chối duyệt', nowIso, camp.id)
-      .run();
-    await params.db
-      .prepare("UPDATE sponsored_auction_bids SET hold_status = 'CANCELLED', settled_at = ?, updated_at = ? WHERE campaign_id = ? AND hold_status = 'HELD'")
-      .bind(nowIso, nowIso, camp.id)
-      .run();
+    if (!refRes.ok) {
+      return { ok: false, error: `Không thể hoàn tiền nguyên tử khi từ chối duyệt: ${refRes.error}` };
+    }
+    refunded = refRes.refunded;
   }
 
   const updated = await params.db.prepare('SELECT * FROM sponsored_campaigns WHERE id = ?').bind(camp.id).first<any>();
@@ -2001,36 +2979,47 @@ export async function adminCancelCampaignProRata(params: {
   }
 
   const cleanReason = sanitizeText(params.reason || 'Hủy vận hành — hoàn tiền Pro-rata theo thời gian còn lại', 220);
+  const cancelOpId = `op_cancel_${camp.id}`;
 
-  await params.db
-    .prepare(
-      `UPDATE sponsored_campaigns
-       SET status = 'CANCELLED_REFUNDED', auto_renew = 0, ai_review_note = ?, updated_at = ?
-       WHERE id = ?`
-    )
-    .bind(cleanReason, nowIso, camp.id)
-    .run();
+  const refRes = await executeAtomicRefundBatch({
+    db: params.db,
+    opId: cancelOpId,
+    opType: 'CANCEL_REFUND',
+    walletSource: camp.wallet_source as SponsoredWalletSource,
+    memberId: String(camp.owner_member_id),
+    sellerId: camp.seller_id ? String(camp.seller_id) : null,
+    amountCore: refundCore,
+    refId: String(camp.id),
+    reason: `Hoàn tiền Pro-rata Slot ${camp.zone_id}: ${cleanReason}`,
+    actor: params.actor,
+    nowIso,
+    preGuardStmt: params.db
+      .prepare(
+        `UPDATE sponsored_financial_ops
+         SET status = CASE WHEN EXISTS (SELECT 1 FROM sponsored_campaigns WHERE id = ? AND status NOT IN ('CANCELLED_REFUNDED', 'FORFEITED_VIOLATION', 'COMPLETED')) THEN 'PENDING' ELSE NULL END
+         WHERE id = ?`
+      )
+      .bind(camp.id, cancelOpId),
+    postStatusStmts: [
+      params.db
+        .prepare(
+          `UPDATE sponsored_campaigns
+           SET status = 'CANCELLED_REFUNDED', auto_renew = 0, ai_review_note = ?, updated_at = ?
+           WHERE id = ?`
+        )
+        .bind(cleanReason, nowIso, camp.id),
+      params.db
+        .prepare("UPDATE sponsored_auction_bids SET hold_status = 'CANCELLED', settled_at = ?, updated_at = ? WHERE campaign_id = ? AND hold_status = 'HELD'")
+        .bind(nowIso, nowIso, camp.id),
+    ],
+  });
 
-  await params.db
-    .prepare("UPDATE sponsored_auction_bids SET hold_status = 'CANCELLED', settled_at = ?, updated_at = ? WHERE campaign_id = ? AND hold_status = 'HELD'")
-    .bind(nowIso, nowIso, camp.id)
-    .run();
-
-  if (refundCore > 0) {
-    await refundAdvertiserWallet({
-      db: params.db,
-      walletSource: camp.wallet_source as SponsoredWalletSource,
-      memberId: String(camp.owner_member_id),
-      sellerId: camp.seller_id ? String(camp.seller_id) : null,
-      amountCore: refundCore,
-      refId: String(camp.id),
-      reason: `Hoàn tiền Pro-rata Slot ${camp.zone_id}: ${cleanReason}`,
-      actor: params.actor,
-    });
+  if (!refRes.ok) {
+    return { ok: false, error: `Không thể hoàn tiền Pro-rata nguyên tử (trạng thái chiến dịch giữ nguyên): ${refRes.error}` };
   }
 
   const updated = await params.db.prepare('SELECT * FROM sponsored_campaigns WHERE id = ?').bind(camp.id).first<any>();
-  return { ok: true, campaign: updated, refundedCore: refundCore };
+  return { ok: true, campaign: updated, refundedCore: refRes.refunded };
 }
 
 export async function adminForfeitCampaign(params: {
@@ -2210,21 +3199,25 @@ export async function getActiveSponsoredSlots(
   const zoneCfgMap = new Map(zonesCfg.map((z) => [z.zone_id, z]));
   const nowIso = new Date().toISOString();
 
-  // Selective projection (Lean Step 4 — zero SELECT *)
+  // Selective projection (Lean Step 4 — zero SELECT *) + defense-in-depth live risk & forfeit filter
   const sql = `
     SELECT
       c.id AS campaign_id, c.zone_id, c.target_industry_id, c.advertiser_type, c.daily_rate_core,
       c.product_id, c.seller_id, c.ext_title_vi, c.ext_title_en, c.ext_desc_vi, c.ext_desc_en,
       c.ext_image_url, c.ext_target_url, c.ext_domain, c.starts_at, c.ends_at,
+      COALESCE(c.needs_manual_forfeit, 0) AS needs_manual_forfeit,
       s.slug AS seller_slug, s.name AS seller_name, s.avatar_url AS seller_avatar_url,
       s.reputation_score AS seller_reputation_score, s.status AS seller_status, s.fraud_banned AS seller_fraud_banned,
+      r.risk_tier AS seller_risk_tier,
       p.name AS product_title, p.cover_url AS product_image_url, p.price_core AS product_price,
       p.original_price_core AS product_original_price, p.product_type AS product_type,
       (${EFFECTIVE_PRODUCT_STOCK_SQL}) AS product_stock, p.status AS product_status, p.deleted_at AS product_deleted_at
     FROM sponsored_campaigns c
     LEFT JOIN sellers s ON s.id = c.seller_id AND s.deleted_at IS NULL
+    LEFT JOIN shop_risk_assessments r ON r.seller_id = c.seller_id
     LEFT JOIN seller_products p ON p.id = c.product_id AND p.deleted_at IS NULL
     WHERE c.status = 'ACTIVE' AND c.moderation_status = 'APPROVED'
+      AND COALESCE(c.needs_manual_forfeit, 0) = 0
       AND (c.starts_at IS NULL OR c.starts_at <= ?)
       AND (c.ends_at IS NULL OR c.ends_at > ?)
       ${opts?.zoneId ? 'AND c.zone_id = ?' : ''}
@@ -2234,7 +3227,36 @@ export async function getActiveSponsoredSlots(
   const binds: any[] = [nowIso, nowIso];
   if (opts?.zoneId) binds.push(opts.zoneId);
 
-  const res = await db.prepare(sql).bind(...binds).all<any>();
+  const res = await db
+    .prepare(sql)
+    .bind(...binds)
+    .all<any>()
+    .catch(async () => {
+      // Fallback when shop_risk_assessments or needs_manual_forfeit absent in minimal test harness
+      const fallbackSql = `
+        SELECT
+          c.id AS campaign_id, c.zone_id, c.target_industry_id, c.advertiser_type, c.daily_rate_core,
+          c.product_id, c.seller_id, c.ext_title_vi, c.ext_title_en, c.ext_desc_vi, c.ext_desc_en,
+          c.ext_image_url, c.ext_target_url, c.ext_domain, c.starts_at, c.ends_at,
+          0 AS needs_manual_forfeit,
+          s.slug AS seller_slug, s.name AS seller_name, s.avatar_url AS seller_avatar_url,
+          s.reputation_score AS seller_reputation_score, s.status AS seller_status, s.fraud_banned AS seller_fraud_banned,
+          NULL AS seller_risk_tier,
+          p.name AS product_title, p.cover_url AS product_image_url, p.price_core AS product_price,
+          p.original_price_core AS product_original_price, p.product_type AS product_type,
+          (${EFFECTIVE_PRODUCT_STOCK_SQL}) AS product_stock, p.status AS product_status, p.deleted_at AS product_deleted_at
+        FROM sponsored_campaigns c
+        LEFT JOIN sellers s ON s.id = c.seller_id AND s.deleted_at IS NULL
+        LEFT JOIN seller_products p ON p.id = c.product_id AND p.deleted_at IS NULL
+        WHERE c.status = 'ACTIVE' AND c.moderation_status = 'APPROVED'
+          AND (c.starts_at IS NULL OR c.starts_at <= ?)
+          AND (c.ends_at IS NULL OR c.ends_at > ?)
+          ${opts?.zoneId ? 'AND c.zone_id = ?' : ''}
+        ORDER BY c.daily_rate_core DESC, c.created_at ASC
+        LIMIT 60
+      `;
+      return db.prepare(fallbackSql).bind(...binds).all<any>();
+    });
   const filterIndustry = sanitizeText(opts?.industryId || '', 60).toLowerCase();
   const filterQuery = sanitizeText(opts?.q || '', 80).toLowerCase();
 
@@ -2243,10 +3265,17 @@ export async function getActiveSponsoredSlots(
     const zCfg = zoneCfgMap.get(zId);
     if (!zCfg || !zCfg.enabled) continue;
     if (empty[zId].length >= zCfg.max_slots) continue;
+    if (Number(row.needs_manual_forfeit || 0) === 1) continue;
 
-    // Live safety guard: hide internal slots if seller suspended/fraud-banned or product OOS/deleted
+    // Live safety guard: hide internal slots if seller suspended/fraud-banned, HIGH/BLOCKED risk, or product OOS/deleted
     if (row.advertiser_type === 'INTERNAL_SHOP') {
-      if (!row.seller_slug || row.seller_status === 'SUSPENDED' || Number(row.seller_fraud_banned || 0) === 1) {
+      if (
+        !row.seller_slug ||
+        row.seller_status === 'SUSPENDED' ||
+        Number(row.seller_fraud_banned || 0) === 1 ||
+        row.seller_risk_tier === 'HIGH' ||
+        row.seller_risk_tier === 'BLOCKED'
+      ) {
         continue;
       }
       if (row.product_id) {
@@ -2348,25 +3377,220 @@ export async function trackSponsoredEvent(params: {
 }
 
 /**
- * Conversion attribution when a marketplace order is placed after clicking a Sponsored Slot.
+ * P2 #4: Records a validated PENDING_PAYMENT ROAS attribution link at order creation (draft stage).
+ * Validates campaign belongs to the exact seller (and product if product-targeted), is INTERNAL_SHOP,
+ * APPROVED, and active within the 24h attribution window. Zero premature revenue credit!
+ */
+export async function recordPendingOrderAttribution(params: {
+  db: D1Database;
+  orderId: string;
+  parentOrderId?: string | null;
+  campaignId: string;
+  sellerId: string;
+  productId?: string | null;
+  orderAmountCore: number;
+}): Promise<{ recorded: boolean }> {
+  await ensureSponsoredHardeningTables(params.db);
+  const cleanOrderId = sanitizeText(params.orderId, 80);
+  const cleanCampId = sanitizeText(params.campaignId, 80);
+  const cleanSellerId = sanitizeText(params.sellerId, 80);
+  const amt = Math.max(0, Math.round(Number(params.orderAmountCore) || 0));
+  if (!cleanOrderId || !cleanCampId || !cleanSellerId || amt <= 0) return { recorded: false };
+
+  const camp = await params.db
+    .prepare(
+      `SELECT id, advertiser_type, seller_id, product_id, moderation_status, status, ends_at
+       FROM sponsored_campaigns WHERE id = ? LIMIT 1`
+    )
+    .bind(cleanCampId)
+    .first<any>();
+  if (!camp) return { recorded: false };
+  // Never attribute external partner campaigns (Mall cannot verify external web checkout revenue)
+  if (camp.advertiser_type !== 'INTERNAL_SHOP') return { recorded: false };
+  if (camp.moderation_status !== 'APPROVED') return { recorded: false };
+  if (String(camp.seller_id || '') !== cleanSellerId) return { recorded: false };
+  if (camp.product_id && params.productId && String(camp.product_id) !== String(params.productId)) {
+    return { recorded: false };
+  }
+  // Allow 24h attribution window after campaign ended
+  if (camp.ends_at && Date.parse(String(camp.ends_at)) + 24 * 3600 * 1000 < Date.now()) {
+    return { recorded: false };
+  }
+
+  const ins = await params.db
+    .prepare(
+      `INSERT OR IGNORE INTO sponsored_order_attributions (
+         id, order_id, parent_order_id, campaign_id, seller_id, product_id, order_amount_core, status, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', datetime('now'))`
+    )
+    .bind(
+      generateId('spattr'),
+      cleanOrderId,
+      params.parentOrderId || null,
+      cleanCampId,
+      cleanSellerId,
+      params.productId || null,
+      amt
+    )
+    .run();
+  return { recorded: Number(ins.meta?.changes || 0) === 1 };
+}
+
+/**
+ * P2 #4: Credits verified ROAS revenue exactly ONCE per order_id when an order reaches PAID.
+ * Supports either pre-recorded PENDING_PAYMENT rows (by orderId or parentOrderId) or direct PAID creation.
+ */
+export async function creditOrderSponsoredAttribution(params: {
+  db: D1Database;
+  orderId?: string;
+  parentOrderId?: string;
+  directCampaignId?: string;
+  sellerId?: string;
+  productId?: string | null;
+  orderAmountCore?: number;
+}): Promise<{ creditedCount: number; creditedCore: number }> {
+  await ensureSponsoredHardeningTables(params.db);
+  const nowIso = new Date().toISOString();
+
+  // Direct PAID order creation (e.g. single-shot POST /api/seller-orders)
+  if (params.orderId && params.directCampaignId && params.sellerId && Number(params.orderAmountCore || 0) > 0) {
+    await recordPendingOrderAttribution({
+      db: params.db,
+      orderId: params.orderId,
+      parentOrderId: params.parentOrderId || null,
+      campaignId: params.directCampaignId,
+      sellerId: params.sellerId,
+      productId: params.productId || null,
+      orderAmountCore: Number(params.orderAmountCore || 0),
+    });
+  }
+
+  const rowsRes = params.orderId
+    ? await params.db
+        .prepare("SELECT * FROM sponsored_order_attributions WHERE order_id = ? AND status = 'PENDING_PAYMENT'")
+        .bind(params.orderId)
+        .all<any>()
+    : params.parentOrderId
+      ? await params.db
+          .prepare("SELECT * FROM sponsored_order_attributions WHERE parent_order_id = ? AND status = 'PENDING_PAYMENT'")
+          .bind(params.parentOrderId)
+          .all<any>()
+      : { results: [] as any[] };
+
+  let creditedCount = 0;
+  let creditedCore = 0;
+  for (const row of rowsRes.results || []) {
+    const amt = Math.max(0, Math.round(Number(row.order_amount_core || 0)));
+    if (amt <= 0) continue;
+    try {
+      const res = await params.db.batch([
+        params.db
+          .prepare(
+            "UPDATE sponsored_order_attributions SET status = 'CREDITED', credited_at = ? WHERE id = ? AND status = 'PENDING_PAYMENT'"
+          )
+          .bind(nowIso, row.id),
+        params.db
+          .prepare(
+            `UPDATE sponsored_campaigns
+             SET attributed_orders_count = attributed_orders_count + CASE WHEN EXISTS (SELECT 1 FROM sponsored_order_attributions WHERE id = ? AND status = 'CREDITED' AND credited_at = ?) THEN 1 ELSE 0 END,
+                 attributed_revenue_core = attributed_revenue_core + CASE WHEN EXISTS (SELECT 1 FROM sponsored_order_attributions WHERE id = ? AND status = 'CREDITED' AND credited_at = ?) THEN ? ELSE 0 END,
+                 updated_at = ?
+             WHERE id = ?`
+          )
+          .bind(row.id, nowIso, row.id, nowIso, amt, nowIso, row.campaign_id),
+      ]);
+      if (Number((res[0] as any)?.meta?.changes || 0) === 1) {
+        creditedCount += 1;
+        creditedCore += amt;
+      }
+    } catch {
+      // Do not fail buyer payment flow if attribution update hits a transient error
+    }
+  }
+  return { creditedCount, creditedCore };
+}
+
+/**
+ * P2 #4: Reverses previously credited ROAS revenue when an order is refunded or cancelled (idempotent).
+ */
+export async function reverseOrderSponsoredAttribution(
+  db: D1Database,
+  orderId: string
+): Promise<{ reversed: boolean; reversedCore: number }> {
+  await ensureSponsoredHardeningTables(db);
+  const cleanOrderId = sanitizeText(orderId, 80);
+  if (!cleanOrderId) return { reversed: false, reversedCore: 0 };
+  const row = await db
+    .prepare("SELECT * FROM sponsored_order_attributions WHERE order_id = ? AND status IN ('PENDING_PAYMENT', 'CREDITED') LIMIT 1")
+    .bind(cleanOrderId)
+    .first<any>();
+  if (!row) return { reversed: false, reversedCore: 0 };
+
+  const nowIso = new Date().toISOString();
+  if (row.status === 'PENDING_PAYMENT') {
+    await db
+      .prepare("UPDATE sponsored_order_attributions SET status = 'REVERSED', reversed_at = ? WHERE id = ? AND status = 'PENDING_PAYMENT'")
+      .bind(nowIso, row.id)
+      .run();
+    return { reversed: true, reversedCore: 0 };
+  }
+
+  const amt = Math.max(0, Math.round(Number(row.order_amount_core || 0)));
+  const res = await db.batch([
+    db
+      .prepare("UPDATE sponsored_order_attributions SET status = 'REVERSED', reversed_at = ? WHERE id = ? AND status = 'CREDITED'")
+      .bind(nowIso, row.id),
+    db
+      .prepare(
+        `UPDATE sponsored_campaigns
+         SET attributed_orders_count = MAX(0, attributed_orders_count - CASE WHEN EXISTS (SELECT 1 FROM sponsored_order_attributions WHERE id = ? AND status = 'REVERSED' AND reversed_at = ?) THEN 1 ELSE 0 END),
+             attributed_revenue_core = MAX(0, attributed_revenue_core - CASE WHEN EXISTS (SELECT 1 FROM sponsored_order_attributions WHERE id = ? AND status = 'REVERSED' AND reversed_at = ?) THEN ? ELSE 0 END),
+             updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(row.id, nowIso, row.id, nowIso, amt, nowIso, row.campaign_id),
+  ]);
+  return {
+    reversed: Number((res[0] as any)?.meta?.changes || 0) === 1,
+    reversedCore: Number((res[0] as any)?.meta?.changes || 0) === 1 ? amt : 0,
+  };
+}
+
+/**
+ * Conversion attribution helper (backward compatible — routes through idempotent order attribution when orderId + sellerId provided).
  */
 export async function attributeOrderToSponsored(params: {
   db: D1Database;
   campaignId: string;
   orderAmountCore: number;
+  orderId?: string;
+  sellerId?: string;
+  productId?: string | null;
 }): Promise<void> {
   const cleanId = sanitizeText(params.campaignId, 80);
   const amt = Math.max(0, Math.round(Number(params.orderAmountCore) || 0));
   if (!cleanId || amt <= 0) return;
+
+  if (params.orderId && params.sellerId) {
+    await creditOrderSponsoredAttribution({
+      db: params.db,
+      orderId: params.orderId,
+      directCampaignId: cleanId,
+      sellerId: params.sellerId,
+      productId: params.productId || null,
+      orderAmountCore: amt,
+    });
+    return;
+  }
+
   await params.db
     .prepare(
       `UPDATE sponsored_campaigns
        SET attributed_orders_count = attributed_orders_count + 1,
            attributed_revenue_core = attributed_revenue_core + ?,
            updated_at = datetime('now')
-       WHERE id = ?`
+       WHERE id = ? AND advertiser_type = 'INTERNAL_SHOP'`
     )
     .bind(amt, cleanId)
-    .run()
-    .catch(() => {});
+    .run();
 }

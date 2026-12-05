@@ -1,4 +1,5 @@
 import { evaluateAndSweepBillingState } from '../../services/billing_service';
+import { reapOrphanPayCoreAndSoldCodes } from '../../services/pay_core_reaper_service';
 import { runPeerMarketExpirationSweep } from '../../services/peer_trade_service';
 import { timingSafeEqualStr } from '../../services/seller_sepay_service';
 import { settleDailyAuctions, syncOosPauseAndAutoRenew } from '../../services/sponsored_slots_service';
@@ -59,9 +60,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   }
 
-  const result = await evaluateAndSweepBillingState(env.DB, env);
+  // 1. Billing Sweep Phase
+  let billingResult: Record<string, any> = {};
+  let billingPhase: { ok: boolean; error?: string } = { ok: true };
+  try {
+    billingResult = (await evaluateAndSweepBillingState(env.DB, env)) as any;
+    if ((billingResult as any)?.ok === false || (billingResult as any)?.success === false) {
+      billingPhase = { ok: false, error: String((billingResult as any)?.error || 'Billing sweep reported failure') };
+    }
+  } catch (err: any) {
+    billingPhase = { ok: false, error: String(err?.message || 'Billing sweep threw error') };
+  }
 
-  // Anti P2: Controlled batch expiration sweep for peer market offers & unconfirmed holds (off public GET path)
+  // 2. Pay-Core Orphan SOLD Code & Stale Attempt Reaper Phase (Koda §2)
+  const payCoreReaper = await reapOrphanPayCoreAndSoldCodes(env.DB, { limit: 30, graceMinutes: 10 });
+
+  // 3. Anti P2: Controlled batch expiration sweep for peer market offers & unconfirmed holds (off public GET path)
   let peerMarketSweep: {
     ok: boolean;
     expired_offers: number;
@@ -88,7 +102,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     };
   }
 
-  // Sponsored Slots: settle today's daily auctions + sync OOS pause/restore + auto-renew + prune dedup logs
+  // 4. Sponsored Slots: missed-day expired bid refund + settle today's auctions + OOS pause/restore + auto-renew + prune dedup logs
   let sponsoredSweep: Record<string, any> = { ok: true, skipped: true };
   try {
     const hasSpTables = await env.DB.prepare(
@@ -97,20 +111,37 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (Number(hasSpTables?.cnt || 0) >= 3) {
       const settlement = await settleDailyAuctions(env.DB);
       const sync = await syncOosPauseAndAutoRenew(env.DB);
-      sponsoredSweep = { ok: true, settlement, sync };
+      const phaseOk = settlement.ok !== false && Number(settlement.failed_refunds || 0) === 0;
+      sponsoredSweep = {
+        ok: phaseOk,
+        settlement,
+        sync,
+        ...(phaseOk ? {} : { error: `Auction settlement has ${settlement.failed_refunds} failed refund(s) pending retry.` }),
+      };
     }
   } catch (err: any) {
     sponsoredSweep = { ok: false, error: String(err?.message || 'Sponsored slots sweep failed') };
   }
 
+  const failedPhases: string[] = [];
+  if (!billingPhase.ok) failedPhases.push('billing_sweep');
+  if (!payCoreReaper.ok) failedPhases.push('pay_core_reaper');
+  if (!peerMarketSweep.ok) failedPhases.push('peer_market_sweep');
+  if (!sponsoredSweep.ok) failedPhases.push('sponsored_sweep');
+  const allOk = failedPhases.length === 0;
+
   return new Response(
     JSON.stringify({
-      success: true,
-      ...result,
+      ...billingResult,
+      success: allOk,
+      ok: allOk,
+      failed_phases: failedPhases,
+      billing_sweep: billingPhase,
+      pay_core_reaper: payCoreReaper,
       peer_market_sweep: peerMarketSweep,
       sponsored_sweep: sponsoredSweep,
       timestamp: new Date().toISOString(),
     }),
-    { status: 200, headers: CORS_HEADERS }
+    { status: allOk ? 200 : 500, headers: CORS_HEADERS }
   );
 };

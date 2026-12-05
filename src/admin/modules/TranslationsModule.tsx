@@ -17,6 +17,7 @@ import {
   Info,
 } from 'lucide-react';
 import { contentTranslationService, type ContentTranslationRecord } from '../../services/contentTranslationService';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface TranslationsModuleProps {
   onShowToast?: (type: 'success' | 'error' | 'info' | 'warning', message: string) => void;
@@ -34,6 +35,10 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
   const [modalReviewer, setModalReviewer] = useState('Admin QA');
   const [modalStatus, setModalStatus] = useState<string>('approved');
   const [isSaving, setIsSaving] = useState(false);
+
+  useModalEscape(Boolean(editingRecord), () => {
+    if (!isSaving) setEditingRecord(null);
+  });
 
   const loadData = () => {
     setTranslations(contentTranslationService.getAllTranslations());

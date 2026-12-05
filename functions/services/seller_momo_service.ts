@@ -6,6 +6,7 @@
  */
 import { ensureMarketplaceSchema } from './d1_service';
 import { getMarketplaceConfig, MarketplaceConfig } from './marketplace_service';
+import { creditOrderSponsoredAttribution } from './sponsored_slots_service';
 import {
   SellerGatewayConfigError,
   decryptGatewaySecret,
@@ -861,6 +862,9 @@ export async function processMomoIpnWebhook(params: {
     feeVnd: gatewayFeeVnd,
     note,
   });
+  for (const po of pendingOrders) {
+    await creditOrderSponsoredAttribution({ db, orderId: String(po.id) }).catch(() => {});
+  }
 
   return {
     status: outcome.anyManualCode ? 'PENDING_MANUAL_CODE' : 'COMPLETED',

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { History, Loader2, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { getClientTrustTier } from '../../utils/trustTier';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface TrustLogItem {
   id: string;
@@ -60,6 +61,7 @@ export const AdminTrustDrawer: React.FC<AdminTrustDrawerProps> = ({
   const [reason, setReason] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
   const [forbiddenMsg, setForbiddenMsg] = useState<string>('');
+  useModalEscape(isOpen, onClose);
 
   const loadOverview = async () => {
     if (!entityId) return;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useModalEscape } from '../../hooks/useModalEscape';
 import {
   Zap,
   Plus,
@@ -51,6 +52,7 @@ export const AdminGameEventsSubModule: React.FC<AdminGameEventsSubModuleProps> =
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  useModalEscape(isModalOpen, () => setIsModalOpen(false));
   const [editingEvent, setEditingEvent] = useState<Partial<GameEventItem>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [previewActive, setPreviewActive] = useState(false);

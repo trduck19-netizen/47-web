@@ -17,6 +17,7 @@ import { adminDataService } from '../services/adminDataService';
 import { LanguageSelector } from '../../components/LanguageSelector';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface AdminTopbarProps {
   currentTab: AdminModuleTab;
@@ -160,6 +161,10 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
   const notifRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const quickActionRef = useRef<HTMLDivElement>(null);
+
+  useModalEscape(isNotificationOpen, () => setIsNotificationOpen(false));
+  useModalEscape(isUserMenuOpen, () => setIsUserMenuOpen(false));
+  useModalEscape(isQuickActionOpen, () => setIsQuickActionOpen(false));
 
   // Close dropdowns on click outside
   useEffect(() => {

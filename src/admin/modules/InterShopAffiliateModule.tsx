@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useModalEscape } from '../../hooks/useModalEscape';
 import {
   Link2,
   RefreshCw,
@@ -207,6 +208,8 @@ export const InterShopAffiliateModule: React.FC<InterShopAffiliateModuleProps> =
 
   // Edit listing modal
   const [editingListing, setEditingListing] = useState<ListingItem | null>(null);
+  useModalEscape(showCreateModal, () => setShowCreateModal(false));
+  useModalEscape(Boolean(editingListing), () => setEditingListing(null));
   const [editForm, setEditForm] = useState({
     price_mode: 'FORMULA' as 'FORMULA' | 'LOCKED',
     markup_type: 'PERCENT' as 'PERCENT' | 'FIXED',

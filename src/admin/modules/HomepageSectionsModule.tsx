@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useModalEscape } from '../../hooks/useModalEscape';
 import {
   GripVertical,
   Pencil,
@@ -151,6 +152,9 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
 
   // Modal Xác nhận xóa
   const [deletingSub, setDeletingSub] = useState<{ parentId: string; sub: HomepageSubsectionConfig } | null>(null);
+  useModalEscape(Boolean(editingItem), () => setEditingItem(null));
+  useModalEscape(isAddingSub, () => setIsAddingSub(false));
+  useModalEscape(Boolean(deletingSub), () => setDeletingSub(null));
 
   // Trạng thái xử lý ảnh (Đợt 2/3 - Nhóm 1, 2, 3)
   const [imageUploading, setImageUploading] = useState<boolean>(false);

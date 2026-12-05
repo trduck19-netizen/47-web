@@ -122,6 +122,7 @@ function main() {
       PRAGMA table_info(risk_admin_overrides);
       PRAGMA table_info(shop_risk_assessments);
       PRAGMA table_info(scam_expire_recompute_jobs);
+      PRAGMA table_info(sponsored_campaigns);
     `,
   });
 
@@ -144,6 +145,7 @@ function main() {
   const raoCols = new Set((inspectRes[12]?.results || []).map((r) => String(r.name || '')));
   const sraCols = new Set((inspectRes[13]?.results || []).map((r) => String(r.name || '')));
   const serjCols = new Set((inspectRes[14]?.results || []).map((r) => String(r.name || '')));
+  const spCampCols = new Set((inspectRes[15]?.results || []).map((r) => String(r.name || '')));
   const statementsToApply = [];
 
   if (!memberCols.has('trust_score')) {
@@ -870,6 +872,64 @@ function main() {
         statementsToApply.push(mig0077Sql);
       }
     }
+
+    // Migration 0078: Sponsored Slots Financial Atomicity, Auction Settlement Locks, ROAS Attributions & Forfeit Flag
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS sponsored_financial_ops (
+      id TEXT PRIMARY KEY,
+      op_type TEXT NOT NULL
+        CHECK (op_type IN ('PURCHASE_DEBIT', 'BID_HOLD', 'BID_RAISE_HOLD', 'RENEW_DEBIT', 'OUTBID_REFUND', 'EXPIRED_BID_REFUND', 'CANCEL_REFUND', 'REJECT_REFUND')),
+      ref_id TEXT NOT NULL,
+      wallet_source TEXT NOT NULL
+        CHECK (wallet_source IN ('MEMBER_CORE', 'SELLER_REVENUE', 'ADMIN_GRANT')),
+      member_id TEXT NOT NULL,
+      seller_id TEXT DEFAULT NULL,
+      amount_core INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('PENDING', 'COMPLETED', 'NEEDS_RECONCILIATION')),
+      ledger_tx_id TEXT NOT NULL DEFAULT '',
+      last_error TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`);
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_sponsored_fin_ops_ref ON sponsored_financial_ops(ref_id, op_type);');
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_sponsored_fin_ops_status ON sponsored_financial_ops(status, updated_at DESC);');
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS sponsored_auction_settlements (
+      settlement_key TEXT PRIMARY KEY,
+      auction_date TEXT NOT NULL,
+      zone_id TEXT NOT NULL,
+      target_industry_id TEXT NOT NULL DEFAULT 'all',
+      status TEXT NOT NULL DEFAULT 'LOCKED'
+        CHECK (status IN ('LOCKED', 'COMPLETED', 'PARTIAL_RETRY')),
+      lease_token TEXT NOT NULL,
+      lease_expires_at TEXT NOT NULL,
+      winners_count INTEGER NOT NULL DEFAULT 0,
+      refunded_count INTEGER NOT NULL DEFAULT 0,
+      failed_refunds_count INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );`);
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_sponsored_settlements_date ON sponsored_auction_settlements(auction_date, status);');
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS sponsored_order_attributions (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL UNIQUE,
+      parent_order_id TEXT DEFAULT NULL,
+      campaign_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      product_id TEXT DEFAULT NULL,
+      order_amount_core INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'PENDING_PAYMENT'
+        CHECK (status IN ('PENDING_PAYMENT', 'CREDITED', 'REVERSED')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      credited_at TEXT DEFAULT NULL,
+      reversed_at TEXT DEFAULT NULL
+    );`);
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_sponsored_attr_campaign ON sponsored_order_attributions(campaign_id, status);');
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_sponsored_attr_parent ON sponsored_order_attributions(parent_order_id, status);');
+    if (!spCampCols.has('needs_manual_forfeit')) {
+      statementsToApply.push('ALTER TABLE sponsored_campaigns ADD COLUMN needs_manual_forfeit INTEGER NOT NULL DEFAULT 0;');
+    }
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0078_sponsored_hardening_and_reaper_v1');`);
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
@@ -910,7 +970,8 @@ function main() {
         MAX(CASE WHEN id = '0074_scam_risk_expire_recompute_jobs' THEN 1 ELSE 0 END) AS has_0074,
         MAX(CASE WHEN id = '0075_peer_direct_market_v1' THEN 1 ELSE 0 END) AS has_0075,
         MAX(CASE WHEN id = '0076_post_audit_durability' THEN 1 ELSE 0 END) AS has_0076,
-        MAX(CASE WHEN id = '0077_sponsored_slots_and_auctions_v1' THEN 1 ELSE 0 END) AS has_0077
+        MAX(CASE WHEN id = '0077_sponsored_slots_and_auctions_v1' THEN 1 ELSE 0 END) AS has_0077,
+        MAX(CASE WHEN id = '0078_sponsored_hardening_and_reaper_v1' THEN 1 ELSE 0 END) AS has_0078
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -930,6 +991,9 @@ function main() {
       PRAGMA table_info(scam_expire_recompute_jobs);
       SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table'
         AND name IN ('sponsored_zones_config', 'sponsored_campaigns', 'sponsored_auction_bids', 'sponsored_external_domain_allowlist', 'sponsored_click_dedup_logs', 'sponsored_ad_vouchers');
+      SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table'
+        AND name IN ('sponsored_financial_ops', 'sponsored_auction_settlements', 'sponsored_order_attributions');
+      PRAGMA table_info(sponsored_campaigns);
     `,
   });
 
@@ -953,6 +1017,7 @@ function main() {
   const has0075 = Number(verifyRes[6]?.results?.[0]?.has_0075 || 0) === 1;
   const has0076 = Number(verifyRes[6]?.results?.[0]?.has_0076 || 0) === 1;
   const has0077 = Number(verifyRes[6]?.results?.[0]?.has_0077 || 0) === 1;
+  const has0078 = Number(verifyRes[6]?.results?.[0]?.has_0078 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -968,6 +1033,9 @@ function main() {
   const hasShippingWebhookEventsTable = (verifyRes[19]?.results || []).length === 1;
   const postSerjCols = new Set((verifyRes[20]?.results || []).map((r) => String(r.name || '')));
   const sponsoredTablesCount = Number(verifyRes[21]?.results?.[0]?.cnt || 0);
+  const sponsoredHardeningTablesCount = Number(verifyRes[22]?.results?.[0]?.cnt || 0);
+  const postSpCampCols = new Set((verifyRes[23]?.results || []).map((r) => String(r.name || '')));
+  const hasSpForfeitCol = postSpCampCols.size === 0 || postSpCampCols.has('needs_manual_forfeit');
   const has0074ExpireCols =
     postSirCols.size === 0 ||
     (postSirCols.has('expire_audit_id') && postSirCols.has('expired_at') && postSirCols.has('expire_reason'));
@@ -982,6 +1050,9 @@ function main() {
   const has0077State =
     !tableSet.has('sellers') ||
     (sponsoredTablesCount === 6 && has0077);
+  const has0078State =
+    !tableSet.has('sellers') ||
+    (sponsoredHardeningTablesCount === 3 && hasSpForfeitCol && has0078);
   const hasSellerSuspensionState =
     !tableSet.has('sellers') || (postSellerCols.has('suspended_from_status') && hasSellerSuspensionTrigger);
 
@@ -1013,8 +1084,8 @@ function main() {
   log(`PASS | seller_momo_config=${hasSellerMomoConfig} seller_momo_transactions=${hasSellerMomoTx}`);
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
-  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077}`);
+  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078}`);
 
   if (
     !hasMemberTrustScore ||
@@ -1034,9 +1105,10 @@ function main() {
     !has0075State ||
     !has0076State ||
     !has0077State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077))
+    !has0078State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0077 columns/table/trigger/index/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0078 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useModalEscape } from '../../hooks/useModalEscape';
 import {
   Table,
   LayoutGrid,
@@ -916,6 +917,21 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
   } | null>(null);
   const [isCreatingMaster, setIsCreatingMaster] = useState(false);
   const [isProcessingConfirm, setIsProcessingConfirm] = useState(false);
+
+  // Escape-to-close in strict LIFO order across all 5 ApiKeys modals
+  useModalEscape(Boolean(permissionModalKey), () => {
+    if (!isSavingPermissions) setPermissionModalKey(null);
+  });
+  useModalEscape(isCreateModalOpen, () => {
+    if (!isCreating) setIsCreateModalOpen(false);
+  });
+  useModalEscape(Boolean(extendingKey), () => {
+    if (!isExtending) setExtendingKey(null);
+  });
+  useModalEscape(Boolean(generatedKeyResult), () => setGeneratedKeyResult(null));
+  useModalEscape(Boolean(confirmActionModal), () => {
+    if (!isProcessingConfirm) setConfirmActionModal(null);
+  });
 
   // Active sub-tab
   const [activeTab, setActiveTab] = useState<'keys' | 'permissions' | 'docs'>('keys');

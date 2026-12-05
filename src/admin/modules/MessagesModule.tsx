@@ -15,6 +15,7 @@ import {
   User,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 import {
   ChatConversationItem,
   getConversationCardClassName,
@@ -108,20 +109,21 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
   const [draftingAi, setDraftingAi] = useState<boolean>(false);
   const [externalDraft, setExternalDraft] = useState<{ nonce: number; text: string } | null>(null);
 
+  useModalEscape(showPermsPopover, () => setShowPermsPopover(false));
+  useModalEscape(
+    Boolean(showContextPanel && typeof window !== 'undefined' && window.innerWidth < 1280),
+    () => setShowContextPanel(false)
+  );
+
   useEffect(() => {
     if (!showPermsPopover) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowPermsPopover(false);
-    };
     const onPointerDown = (e: PointerEvent) => {
       if (permsWrapRef.current && !permsWrapRef.current.contains(e.target as Node)) {
         setShowPermsPopover(false);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
     window.addEventListener('pointerdown', onPointerDown);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('pointerdown', onPointerDown);
     };
   }, [showPermsPopover]);

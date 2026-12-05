@@ -5,6 +5,7 @@ import {
   DollarSign, Layers, Check, ShoppingBag, Eye,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface CategoryItem {
   id: string;
@@ -53,6 +54,10 @@ export const ProductsModule: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useModalEscape(isModalOpen, () => {
+    if (!isSubmitting) setIsModalOpen(false);
+  });
 
   // Form Fields
   const [formTitle, setFormTitle] = useState('');

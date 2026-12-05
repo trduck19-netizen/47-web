@@ -434,7 +434,7 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
               required
               value={extTargetUrl}
               onChange={(e) => setExtTargetUrl(e.target.value)}
-              placeholder="https://ten-mien-cua-ban.com/uu-dai"
+              placeholder={t('sponsored.portal.urlPlaceholder')}
               className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono"
             />
             <p className="m-0 mt-1 text-[11px] text-slate-500">{t('sponsored.portal.targetUrlHint')}</p>
@@ -641,7 +641,7 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
                     {Number(c.total_paid_core || 0).toLocaleString('vi-VN')} {unit}
                   </td>
                   <td className="px-2 py-2 text-right tabular-nums">
-                    {c.impressions_count}v / {c.clicks_count}c
+                    {c.impressions_count}v / {c.clicks_count}c ({t('sponsored.portal.externalClicksOnly')})
                   </td>
                 </tr>
               ))}

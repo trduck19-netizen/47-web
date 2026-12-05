@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useModalEscape } from '../../hooks/useModalEscape';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -30,6 +31,8 @@ export const AdminMomoGatewayPanel: React.FC<AdminMomoGatewayPanelProps> = ({
   const [lockReasonInput, setLockReasonInput] = useState('');
 
   const [txActionModal, setTxActionModal] = useState<{ tx: any; mode: 'refund' | 'resolve' } | null>(null);
+  useModalEscape(Boolean(lockModalRow), () => setLockModalRow(null));
+  useModalEscape(Boolean(txActionModal), () => setTxActionModal(null));
   const [txActionNote, setTxActionNote] = useState('');
   const [processingTxId, setProcessingTxId] = useState<string | null>(null);
 

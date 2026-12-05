@@ -79,7 +79,11 @@ export const FeaturedStoresStrip: React.FC<FeaturedStoresStripProps> = ({
             : slot.seller_avatar_url || slot.product_image_url || '/logo.webp';
 
           const handleClick = () => {
-            trackSponsoredEventClient(slot.campaign_id, 'click');
+            trackSponsoredEventClient(slot.campaign_id, 'click', {
+              sellerId: slot.seller_id,
+              productId: slot.product_id,
+              advertiserType: slot.advertiser_type,
+            });
             if (isExternal) {
               onOpenExternalTarget({
                 campaignId: slot.campaign_id,

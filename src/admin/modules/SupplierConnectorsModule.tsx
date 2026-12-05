@@ -21,6 +21,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface SupplierConnectorsModuleProps {
   onShowToast?: (message: string, type: 'success' | 'error' | 'info' | 'warning') => void;
@@ -208,6 +209,16 @@ export const SupplierConnectorsModule: React.FC<SupplierConnectorsModuleProps> =
   const [settleNote, setSettleNote] = useState('');
   const [savingSettle, setSavingSettle] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  useModalEscape(showSupplierModal, () => {
+    if (!savingSupplier) setShowSupplierModal(false);
+  });
+  useModalEscape(showWebhookModal, () => {
+    if (!savingWebhook) setShowWebhookModal(false);
+  });
+  useModalEscape(Boolean(settleTarget), () => {
+    if (!savingSettle) setSettleTarget(null);
+  });
 
   const apiFetch = useCallback(async (url: string, options: RequestInit = {}) => {
     const controller = new AbortController();

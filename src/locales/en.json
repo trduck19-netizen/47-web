@@ -4928,6 +4928,7 @@
       "bidRaised": "Bid raised to {amount} {unit}!",
       "campaignsTableTitle": "Store Campaigns & ROAS Attribution",
       "colRoas": "Views → Clicks → Orders (ROAS)",
+      "noAttributedOrders": "No verified orders yet",
       "emptyCampaigns": "Your store has no sponsored campaigns yet.",
       "myBidsTitle": "Your Daily Auction Bids"
     },
@@ -4961,6 +4962,8 @@
       "previewDefaultTitle": "Your External Partner Ad Headline",
       "testLeaveDialogBtn": "Preview 168h External Leave Dialog",
       "safetySummaryNote": "All external partner cards display a 'Sponsored • External Site ↗' badge and require a 1-tap 168-Hour Escrow disclaimer confirmation before leaving {brand}.",
+      "urlPlaceholder": "https://your-domain.com/deals",
+      "externalClicksOnly": "Clicks only (External site)",
       "submitFixedSuccess": "Ad campaign submitted successfully! Check review status below."
     }
   }

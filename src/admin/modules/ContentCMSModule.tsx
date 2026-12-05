@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useModalEscape } from '../../hooks/useModalEscape';
 import {
   Globe,
   Save,
@@ -221,6 +222,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   );
   const [editingCategory, setEditingCategory] = useState<ProductCategoryItem | null>(null);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  useModalEscape(isCategoryModalOpen, () => setIsCategoryModalOpen(false));
   const [catFormLabel, setCatFormLabel] = useState('');
   const [catFormIcon, setCatFormIcon] = useState('📦');
   const [catFormId, setCatFormId] = useState('');

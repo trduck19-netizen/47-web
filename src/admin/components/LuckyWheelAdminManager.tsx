@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { growthService, DEFAULT_WHEEL_SLICES } from '../../services/growthService';
 import type { WheelSlice, GrowthConfig } from '../../types/growth';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface LuckyWheelAdminManagerProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -36,6 +37,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
 
   // Modal quản lý danh sách mã cho từng ô GIFTCODE
   const [editingSliceCodesIdx, setEditingSliceCodesIdx] = useState<number | null>(null);
+  useModalEscape(editingSliceCodesIdx !== null, () => setEditingSliceCodesIdx(null));
   const [bulkCodesInput, setBulkCodesInput] = useState('');
   const [copiedCodeIdx, setCopiedCodeIdx] = useState<number | null>(null);
 

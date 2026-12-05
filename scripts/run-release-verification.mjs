@@ -241,6 +241,9 @@ function main() {
         args: ['test'],
         logFile: 'test_suite_full.log',
         exitLabel: 'FULL_SUITE_EXIT',
+        envExtra: {
+          TRUST_E2E_LOG_PATH: path.join(OUT_DOCS_DIR, 'trust_visual_check.log'),
+        },
         timeoutMs: 600000,
       });
       const passCount = (tests.rawOutput.match(/✅/g) || []).length;

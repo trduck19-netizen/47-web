@@ -1,11 +1,13 @@
 import { verifyAdminAuth } from '../../../services/mission_service';
 import { logAdminAudit } from '../../../services/d1_service';
 import { readJsonBodyWithLimit } from '../../../services/security_utils';
+import { hasGeminiKeyConfigured } from '../../../services/gemini_ai_service';
 import {
   adminCancelCampaignProRata,
   adminForfeitCampaign,
   adminGrantFreeSlot,
   adminReviewCampaign,
+  buildSponsoredCorsHeaders,
   getSponsoredGlobalConfig,
   getVietnamDateStr,
   isValidZoneId,
@@ -29,23 +31,7 @@ export interface AdminSponsoredEnv {
   PEPPER_SALT?: string;
 }
 
-const CORS_HEADERS = {
-  'Content-Type': 'application/json; charset=utf-8',
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key',
-};
-
-function jsonRes(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      ...CORS_HEADERS,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
-}
+const ADMIN_CORS_HEADERS_LIST = 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key';
 
 export async function handleAdminSponsoredRequest(
   ctx: { request: Request; env: AdminSponsoredEnv },
@@ -53,7 +39,20 @@ export async function handleAdminSponsoredRequest(
 ): Promise<Response> {
   const { request, env } = ctx;
   const method = request.method.toUpperCase();
-  if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+  const cors = buildSponsoredCorsHeaders(request, {
+    allowPublicWildcard: false,
+    headers: ADMIN_CORS_HEADERS_LIST,
+  });
+  const jsonRes = (body: unknown, status = 200): Response =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: {
+        ...cors,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  if (method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (!env?.DB) return jsonRes({ success: false, error: 'Database unavailable.' }, 503);
 
   const auth = await verifyAdminAuth(request, env as any, 'SPONSORED_SLOTS_MANAGE');
@@ -143,6 +142,7 @@ export async function handleAdminSponsoredRequest(
 
       return jsonRes({
         success: true,
+        gemini_configured: hasGeminiKeyConfigured(env as any),
         tomorrow_auction_date: getVietnamDateStr(1),
         today_auction_date: getVietnamDateStr(0),
         kpi: {

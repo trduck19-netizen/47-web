@@ -518,7 +518,19 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
                       </span>
                     </td>
                     <td className="px-2 py-2 tabular-nums text-[11px]">
-                      {c.impressions_count} → {c.clicks_count} → {c.attributed_orders_count} (ROAS {roas}x)
+                      {c.advertiser_type === 'EXTERNAL_PARTNER' ? (
+                        <span>
+                          {c.impressions_count} → {c.clicks_count} · {t('sponsored.portal.externalClicksOnly')}
+                        </span>
+                      ) : Number(c.attributed_orders_count || 0) > 0 ? (
+                        <span>
+                          {c.impressions_count} → {c.clicks_count} → {c.attributed_orders_count} (ROAS {roas}x)
+                        </span>
+                      ) : (
+                        <span>
+                          {c.impressions_count} → {c.clicks_count} · {t('sponsored.seller.noAttributedOrders')}
+                        </span>
+                      )}
                     </td>
                     <td className="px-2 py-2 text-right">
                       {c.purchase_mode === 'FIXED' && (

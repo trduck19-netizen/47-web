@@ -29,6 +29,7 @@ import {
   releaseSellerVoucherRedemptionsByOrder,
   validatePlatformVoucher,
 } from '../../services/voucher_helper';
+import { recordPendingOrderAttribution } from '../../services/sponsored_slots_service';
 
 interface Env {
   DB: D1Database;
@@ -1013,6 +1014,39 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await releaseSellerVoucherRedemptionsByOrder(env.DB, parentOrderId);
       await rollbackReservedItems();
       throw batchErr;
+    }
+
+    // P2 #4: Record validated PENDING_PAYMENT ROAS attribution links per child order (credited ONLY upon PAID)
+    const rawSponsoredAttrs = Array.isArray(body?.sponsored_attributions)
+      ? body.sponsored_attributions
+      : typeof body?.sponsored_campaign_id === 'string' && body.sponsored_campaign_id.trim()
+        ? [{ campaign_id: body.sponsored_campaign_id.trim() }]
+        : [];
+    if (rawSponsoredAttrs.length > 0) {
+      for (const co of childOrdersToInsert) {
+        const matched = rawSponsoredAttrs.find((a: any) => {
+          const cid = String(a?.campaign_id || a?.campaignId || '').trim();
+          if (!cid) return false;
+          const aProd = String(a?.product_id || a?.productId || '').trim();
+          const aSeller = String(a?.seller_id || a?.sellerId || '').trim();
+          if (aProd && aProd === String(co.product_id || '')) return true;
+          if (!aProd && aSeller && aSeller === String(co.seller_id || '')) return true;
+          if (!aProd && !aSeller) return true;
+          return false;
+        });
+        const matchedCampId = matched ? String(matched.campaign_id || matched.campaignId || '').trim() : '';
+        if (matchedCampId) {
+          await recordPendingOrderAttribution({
+            db: env.DB,
+            orderId: co.id,
+            parentOrderId,
+            campaignId: matchedCampId,
+            sellerId: String(co.seller_id),
+            productId: co.product_id ? String(co.product_id) : null,
+            orderAmountCore: Number(co.price_core || 0),
+          }).catch(() => {});
+        }
+      }
     }
 
     await logAdminAudit(env.DB, {

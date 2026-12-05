@@ -9,6 +9,7 @@ import {
   claimPlatformVoucherSlot,
   recordPlatformVoucherSubsidy,
 } from '../../../../services/voucher_helper';
+import { creditOrderSponsoredAttribution } from '../../../../services/sponsored_slots_service';
 
 interface Env {
   DB: D1Database;
@@ -476,6 +477,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       `)
         .bind(settledIso, JSON.stringify(Array.from(recordedIds)), settledIso, attemptRow.id)
         .run();
+
+      // P2 #4: Idempotently credit verified ROAS attribution for paid child orders (1x per order_id)
+      await creditOrderSponsoredAttribution({
+        db: env.DB,
+        parentOrderId: parentOrder.id,
+      }).catch(() => {});
 
       await logAdminAudit(env.DB, {
         actorName: buyer.username || buyer.email,

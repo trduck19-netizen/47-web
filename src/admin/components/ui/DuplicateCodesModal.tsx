@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, X, Check, Copy, Layers, ShieldAlert } from 'lucide-react';
+import { useModalEscape } from '../../../hooks/useModalEscape';
 
 export interface DuplicateCodeItem {
   code: string;
@@ -30,6 +31,7 @@ export const DuplicateCodesModal: React.FC<DuplicateCodesModalProps> = ({
   newCount,
 }) => {
   const [copied, setCopied] = useState(false);
+  useModalEscape(isOpen, onClose);
 
   if (!isOpen) return null;
 
