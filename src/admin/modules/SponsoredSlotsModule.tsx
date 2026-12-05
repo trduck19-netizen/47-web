@@ -973,7 +973,7 @@ export const SponsoredSlotsModule: React.FC<SponsoredSlotsModuleProps> = ({ onSh
                 value={vCode}
                 onChange={(e) => setVCode(e.target.value.toUpperCase())}
                 placeholder="ADS20"
-                className="col-span-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 font-mono font-bold uppercase"
+                className="col-span-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 font-mono font-bold uppercase"
               />
               <input
                 type="number"
@@ -992,10 +992,19 @@ export const SponsoredSlotsModule: React.FC<SponsoredSlotsModuleProps> = ({ onSh
                 placeholder="Max"
                 className="col-span-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 font-mono"
               />
+              <input
+                type="number"
+                min={1}
+                max={100000}
+                value={vMaxUses}
+                onChange={(e) => setVMaxUses(Number(e.target.value))}
+                placeholder="Uses"
+                className="col-span-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 font-mono"
+              />
               <select
                 value={vGroup}
                 onChange={(e) => setVGroup(e.target.value as any)}
-                className="col-span-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-1.5"
+                className="col-span-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-1.5"
               >
                 <option value="ALL">ALL</option>
                 <option value="INTERNAL_SHOP">INTERNAL_SHOP</option>

@@ -785,29 +785,29 @@ export async function runSponsoredContentModeration(params: {
   // 2. Layer 1 Deterministic Rule Engine (prohibited content / scam patterns)
   // Note: For external partners, external URLs are expected, so only enforce prohibited goods / scam phrases
   const ruleCheck = runDeterministicProductRules({
-    title: params.titleVi || params.titleEn || params.extDomain || 'Sponsored Ad',
+    name: params.titleVi || params.titleEn || params.extDomain || 'Sponsored Ad',
     description: `${params.descVi} ${params.descEn}`,
-    category: 'sponsored',
+    priceCore: 1000,
+    productType: 'sponsored',
   });
 
-  if (
-    !ruleCheck.passed &&
-    ruleCheck.code &&
-    ruleCheck.code !== 'OFF_PLATFORM_LURE'
-  ) {
+  const nonOffPlatformFlags = (ruleCheck.flags || []).filter((f) => f !== 'OFF_PLATFORM_LURE');
+  if (!ruleCheck.passed && nonOffPlatformFlags.length > 0) {
+    const ruleReason = ruleCheck.reasonVi || ruleCheck.reasonEn || 'Nội dung quảng cáo vi phạm quy định hàng cấm của sàn.';
     return {
       moderationStatus: 'REJECTED',
       safetyScore: 15,
-      reviewNote: `Rule Engine chặn: ${ruleCheck.reason}`,
-      blockedReason: ruleCheck.reason,
+      reviewNote: `Rule Engine chặn: ${ruleReason}`,
+      blockedReason: ruleReason,
     };
   }
-  if (!ruleCheck.passed && params.advertiserType === 'INTERNAL_SHOP' && ruleCheck.code === 'OFF_PLATFORM_LURE') {
+  if (!ruleCheck.passed && params.advertiserType === 'INTERNAL_SHOP' && (ruleCheck.flags || []).includes('OFF_PLATFORM_LURE')) {
+    const lureReason = ruleCheck.reasonVi || ruleCheck.reasonEn || 'Nội dung có dấu hiệu lôi kéo giao dịch ngoài sàn.';
     return {
       moderationStatus: 'REJECTED',
       safetyScore: 20,
-      reviewNote: `Rule Engine chặn (lôi kéo giao dịch ngoài sàn): ${ruleCheck.reason}`,
-      blockedReason: ruleCheck.reason,
+      reviewNote: `Rule Engine chặn (lôi kéo giao dịch ngoài sàn): ${lureReason}`,
+      blockedReason: lureReason,
     };
   }
 
@@ -816,14 +816,19 @@ export async function runSponsoredContentModeration(params: {
     const scamHit = await checkProductTextAgainstScamReports({
       db: params.db,
       env: params.env as any,
-      rawText: combinedText,
+      name: params.titleVi || params.titleEn || params.extDomain || 'Sponsored Ad',
+      description: combinedText,
     });
     if (scamHit.matched) {
+      const scamReason =
+        scamHit.reasonVi ||
+        scamHit.reasonEn ||
+        'Nội dung quảng cáo chứa định danh trùng khớp cảnh báo lừa đảo.';
       return {
         moderationStatus: 'REJECTED',
         safetyScore: 5,
-        reviewNote: `Scam Shield phát hiện trùng khớp cảnh báo lừa đảo: ${scamHit.reason || 'High-risk identifier'}`,
-        blockedReason: scamHit.reason || 'Nội dung quảng cáo chứa định danh trùng khớp cảnh báo lừa đảo.',
+        reviewNote: `Scam Shield phát hiện trùng khớp cảnh báo lừa đảo: ${scamReason}`,
+        blockedReason: scamReason,
       };
     }
   } catch {

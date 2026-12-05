@@ -272,7 +272,7 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
               <Wallet className="w-4 h-4" aria-hidden="true" />
               <span>
                 {t('sponsored.portal.topupCoreBtn', {
-                  balance: Number(mySnapshot?.member?.balance_core ?? currentUser.balance ?? 0).toLocaleString('vi-VN'),
+                  balance: Number(mySnapshot?.member?.balance_core ?? currentUser.wallet_balance ?? 0).toLocaleString('vi-VN'),
                   unit,
                 })}
               </span>
