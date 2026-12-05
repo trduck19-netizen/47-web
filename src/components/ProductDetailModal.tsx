@@ -338,7 +338,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         price: product.current_price,
         original_price: product.original_price,
         stock_quantity: product.stock_quantity,
-        note: t('productDetailModal.standardProcessing'),
+        note: pickPolicyText(resolveProductFulfillmentAndEscrow(product as any, 'CORE_WALLET').fulfillment.badge, language),
         description: product.description,
       }
     );
@@ -1909,7 +1909,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
                                 {isPkgEscalating
                                   ? t('productDetailModal.purchaseLadderTurn', { count: Number(pkgEscData.completed_count) + 1 })
-                                  : (pkg.note || t('productDetailModal.standardProcessing'))}
+                                  : (!pkg.note || /^(standard processing|xử lý tiêu chuẩn)$/i.test(pkg.note.trim())
+                                      ? pickPolicyText(productPolicy.fulfillment.badge, language)
+                                      : pkg.note)}
                               </span>
                               {isSoldVisible && (pkg as any).show_sold_count !== false && (
                                 <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono shrink-0">

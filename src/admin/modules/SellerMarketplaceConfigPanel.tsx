@@ -299,20 +299,20 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
     : t('holidayThemes.admin.statusOpen');
 
   return (
-    <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden text-slate-900 dark:text-slate-100">
       {/* Panel Header + 4-Group Accessible Tablist */}
-      <div className="p-4 sm:p-5 border-b border-border space-y-3">
+      <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-violet-500 shrink-0" aria-hidden="true" />
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Sliders className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" aria-hidden="true" />
               <span>
                 {isEn
                   ? 'Marketplace Limits, Finance & Portal Configuration'
                   : 'Cấu Hình Hạn Mức, Tài Chính & Giao Diện Sàn TMĐT'}
               </span>
             </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               {isEn
                 ? 'Settings are organized into 4 focused groups. Unsaved edits persist while switching tabs until saved.'
                 : 'Các thông số được chia thành 4 nhóm rõ ràng. Thay đổi chưa lưu được giữ nguyên khi chuyển qua lại giữa các nhóm.'}
@@ -352,7 +352,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
                   selected
                     ? 'bg-violet-600 text-white shadow-sm'
-                    : 'bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted'
+                    : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-700'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -395,7 +395,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
             >
               <div>
-                <label htmlFor="cfg-trial-product-limit" className="block font-semibold mb-1 text-foreground">
+                <label htmlFor="cfg-trial-product-limit" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                   {isEn ? 'Trial Store Product Limit (TRIAL)' : 'Giới Hạn Sản Phẩm Thử Việc (TRIAL)'}
                 </label>
                 <div className="relative flex items-center">
@@ -406,13 +406,13 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     max={50}
                     value={Number.isNaN(values.trialProductLimit) ? '' : values.trialProductLimit}
                     onChange={(e) => onUpdateField('trialProductLimit', parseInt(e.target.value, 10))}
-                    className="w-full pl-3 pr-14 py-2 rounded-xl border border-border bg-background font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                    className="w-full pl-3 pr-14 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                   />
-                  <span className="absolute right-3 text-[11px] font-semibold text-muted-foreground pointer-events-none">
+                  <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
                     {isEn ? 'items' : 'SP'}
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground mt-1 block">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
                   {isEn
                     ? `TRIAL stores may list up to ${values.trialProductLimit || 0} products.`
                     : `Gian hàng thử việc chỉ được đăng tối đa ${values.trialProductLimit || 0} sản phẩm.`}
@@ -420,7 +420,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
               </div>
 
               <div>
-                <label htmlFor="cfg-trial-order-max" className="block font-semibold mb-1 text-foreground">
+                <label htmlFor="cfg-trial-order-max" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                   {isEn ? 'Max Product Price for TRIAL' : 'Giá Trị Tối Đa Mỗi Sản Phẩm TRIAL'}
                 </label>
                 <div className="relative flex items-center">
@@ -431,13 +431,13 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     max={5000}
                     value={Number.isNaN(values.trialOrderMax) ? '' : values.trialOrderMax}
                     onChange={(e) => onUpdateField('trialOrderMax', parseInt(e.target.value, 10))}
-                    className="w-full pl-3 pr-14 py-2 rounded-xl border border-border bg-background font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                    className="w-full pl-3 pr-14 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                   />
-                  <span className="absolute right-3 text-[11px] font-semibold text-muted-foreground pointer-events-none">
+                  <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
                     Core
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground mt-1 block">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
                   {isEn
                     ? `TRIAL listings cannot exceed ${(values.trialOrderMax || 0).toLocaleString('en-US')} Core.`
                     : `Sản phẩm gian hàng TRIAL không được đặt giá vượt quá ${(values.trialOrderMax || 0).toLocaleString('vi-VN')} Core.`}
@@ -445,7 +445,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
               </div>
 
               <div>
-                <label htmlFor="cfg-batch-freeze-rate" className="block font-semibold mb-1 text-foreground">
+                <label htmlFor="cfg-batch-freeze-rate" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                   {isEn ? 'Code Batch Auto-Freeze Error Ratio' : 'Tỷ Lệ Lỗi Đóng Băng Lô Mã Code'}
                 </label>
                 <div className="relative flex items-center">
@@ -457,13 +457,13 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     max={1}
                     value={Number.isNaN(values.batchFreezeErrorRate) ? '' : values.batchFreezeErrorRate}
                     onChange={(e) => onUpdateField('batchFreezeErrorRate', parseFloat(e.target.value))}
-                    className="w-full pl-3 pr-16 py-2 rounded-xl border border-border bg-background font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                    className="w-full pl-3 pr-16 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                   />
                   <span className="absolute right-3 text-[11px] font-semibold text-violet-600 dark:text-violet-400 tabular-nums pointer-events-none">
                     {Math.round((values.batchFreezeErrorRate || 0) * 100)}%
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground mt-1 block">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
                   {isEn
                     ? `Auto-freezes remaining codes when batch error rate hits ${Math.round((values.batchFreezeErrorRate || 0) * 100)}%.`
                     : `Đạt tỷ lệ lỗi ${Math.round((values.batchFreezeErrorRate || 0) * 100)}% sẽ tự động đóng băng mã còn lại.`}
@@ -471,7 +471,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
               </div>
 
               <div>
-                <label htmlFor="cfg-min-batch-size" className="block font-semibold mb-1 text-foreground">
+                <label htmlFor="cfg-min-batch-size" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                   {isEn ? 'Minimum Batch Size for Freeze Check' : 'Quy Mô Lô Tối Thiểu Để Xét Đóng Băng'}
                 </label>
                 <div className="relative flex items-center">
@@ -482,13 +482,13 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     max={50}
                     value={Number.isNaN(values.minBatchSize) ? '' : values.minBatchSize}
                     onChange={(e) => onUpdateField('minBatchSize', parseInt(e.target.value, 10))}
-                    className="w-full pl-3 pr-14 py-2 rounded-xl border border-border bg-background font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                    className="w-full pl-3 pr-14 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                   />
-                  <span className="absolute right-3 text-[11px] font-semibold text-muted-foreground pointer-events-none">
+                  <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
                     {isEn ? 'codes' : 'mã'}
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground mt-1 block">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
                   {isEn
                     ? `Applies freeze protection to batches with at least ${values.minBatchSize || 0} codes.`
                     : `Áp dụng cho lô nạp có từ ${values.minBatchSize || 0} mã trở lên.`}
@@ -496,7 +496,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
               </div>
 
               <div>
-                <label htmlFor="cfg-hold-hours" className="block font-semibold mb-1 text-foreground">
+                <label htmlFor="cfg-hold-hours" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                   {isEn ? 'Default Escrow Hold Window (§6.1)' : 'Thời Gian Giữ Tiền Chung (§6.1)'}
                 </label>
                 <div className="relative flex items-center">
@@ -507,13 +507,13 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     max={720}
                     value={Number.isNaN(values.holdHours) ? '' : values.holdHours}
                     onChange={(e) => onUpdateField('holdHours', parseInt(e.target.value, 10))}
-                    className="w-full pl-3 pr-14 py-2 rounded-xl border border-border bg-background font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                    className="w-full pl-3 pr-14 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                   />
-                  <span className="absolute right-3 text-[11px] font-semibold text-muted-foreground pointer-events-none">
+                  <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
                     {isEn ? 'hrs' : 'giờ'}
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground mt-1 block">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
                   {isEn
                     ? 'Baseline: 168 hrs (7 days). Auto-releases into available balance upon expiry.'
                     : 'Mặc định: 168 giờ (7 ngày). Tự động giải ngân sang số dư khả dụng khi hết hạn.'}
@@ -521,7 +521,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
               </div>
 
               <div>
-                <label htmlFor="cfg-fee-rate" className="block font-semibold mb-1 text-foreground">
+                <label htmlFor="cfg-fee-rate" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                   {isEn ? 'Platform Fee Ratio — Mode A (§6.3)' : 'Tỷ Lệ Phí Sàn Chế Độ A (§6.3)'}
                 </label>
                 <div className="relative flex items-center">
@@ -533,13 +533,13 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     max={0.5}
                     value={Number.isNaN(values.feeRate) ? '' : values.feeRate}
                     onChange={(e) => onUpdateField('feeRate', parseFloat(e.target.value))}
-                    className="w-full pl-3 pr-16 py-2 rounded-xl border border-border bg-background font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                    className="w-full pl-3 pr-16 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                   />
                   <span className="absolute right-3 text-[11px] font-semibold text-violet-600 dark:text-violet-400 tabular-nums pointer-events-none">
                     {Math.round((values.feeRate || 0) * 100)}%
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground mt-1 block">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
                   {isEn
                     ? `Baseline: 0.05 (${Math.round((values.feeRate || 0) * 100)}%). Deducted upon ledger release.`
                     : `Mặc định: 0.05 (${Math.round((values.feeRate || 0) * 100)}%). Khấu trừ lúc giải ngân vào sổ cái.`}
@@ -547,7 +547,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
               </div>
 
               <div>
-                <label htmlFor="cfg-withdraw-threshold" className="block font-semibold mb-1 text-foreground">
+                <label htmlFor="cfg-withdraw-threshold" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                   {isEn ? 'Manual Withdrawal Review Threshold (§8)' : 'Ngưỡng Rút Tiền Cần Duyệt Tay (§8)'}
                 </label>
                 <div className="relative flex items-center">
@@ -558,13 +558,13 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     max={100000}
                     value={Number.isNaN(values.withdrawThreshold) ? '' : values.withdrawThreshold}
                     onChange={(e) => onUpdateField('withdrawThreshold', parseInt(e.target.value, 10))}
-                    className="w-full pl-3 pr-14 py-2 rounded-xl border border-border bg-background font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                    className="w-full pl-3 pr-14 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                   />
-                  <span className="absolute right-3 text-[11px] font-semibold text-muted-foreground pointer-events-none">
+                  <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
                     Core
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground mt-1 block">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
                   {isEn
                     ? `Withdrawals above ${(values.withdrawThreshold || 0).toLocaleString('en-US')} Core require manual admin review.`
                     : `Yêu cầu rút vượt ${(values.withdrawThreshold || 0).toLocaleString('vi-VN')} Core cần Admin duyệt thủ công.`}
@@ -572,7 +572,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
               </div>
 
               <div>
-                <label htmlFor="cfg-max-rejected-disputes" className="block font-semibold mb-1 text-foreground">
+                <label htmlFor="cfg-max-rejected-disputes" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                   {isEn ? 'Rejected Dispute Abuse Flag (30d) (§B)' : 'Ngưỡng Khiếu Nại Từ Chối Gắn Cờ (30 Ngày)'}
                 </label>
                 <div className="relative flex items-center">
@@ -583,13 +583,13 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     max={20}
                     value={Number.isNaN(values.maxRejectedDisputes30d) ? '' : values.maxRejectedDisputes30d}
                     onChange={(e) => onUpdateField('maxRejectedDisputes30d', parseInt(e.target.value, 10))}
-                    className="w-full pl-3 pr-16 py-2 rounded-xl border border-border bg-background font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                    className="w-full pl-3 pr-16 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                   />
-                  <span className="absolute right-3 text-[11px] font-semibold text-muted-foreground pointer-events-none">
+                  <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
                     {isEn ? 'cases' : 'lần'}
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground mt-1 block">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
                   {isEn
                     ? `Flags buyers with ${values.maxRejectedDisputes30d || 0}+ rejected disputes in 30 days.`
                     : `Tự động gắn cờ lạm dụng khi người mua có từ ${values.maxRejectedDisputes30d || 0} khiếu nại bị từ chối trong 30 ngày.`}
@@ -597,7 +597,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
               </div>
 
               <div>
-                <label htmlFor="cfg-test-seller-ids" className="block font-semibold mb-1 text-foreground">
+                <label htmlFor="cfg-test-seller-ids" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                   {isEn ? 'Direct Real-Money Pilot Seller IDs (§1.11)' : 'Gian Hàng Thử Nghiệm Tiền Thật QR (§1.11)'}
                 </label>
                 <input
@@ -606,9 +606,9 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                   value={values.testSellerIds}
                   onChange={(e) => onUpdateField('testSellerIds', e.target.value)}
                   placeholder="sel_xxx, sel_yyy"
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background font-mono focus:outline-none focus:border-violet-500"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-violet-500"
                 />
-                <span className="text-[11px] text-muted-foreground mt-1 block">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
                   {isEn
                     ? 'Comma-separated seller IDs enabled for direct QR checkout; others use Core Wallet.'
                     : 'Chỉ các gian hàng trong danh sách này mới mở thanh toán QR tiền thật; các shop khác bán qua ví Core.'}
@@ -626,12 +626,12 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
               className="space-y-4"
             >
               <div>
-                <h4 className="text-sm font-bold text-foreground">{t('sellerPortal.adminTheme.sectionTitle')}</h4>
-                <p className="text-xs text-muted-foreground mt-0.5">{t('sellerPortal.adminTheme.sectionDesc')}</p>
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">{t('sellerPortal.adminTheme.sectionTitle')}</h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('sellerPortal.adminTheme.sectionDesc')}</p>
               </div>
 
               <div>
-                <label className="block font-semibold mb-2 text-foreground">{t('sellerPortal.adminTheme.presetLabel')}</label>
+                <label className="block font-semibold mb-2 text-slate-800 dark:text-slate-200">{t('sellerPortal.adminTheme.presetLabel')}</label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                   {([
                     { id: 'shopee_orange', hex: '#ee4d2d', labelKey: 'sellerPortal.adminTheme.presetShopeeOrange' },
@@ -647,8 +647,8 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                         onClick={() => onUpdateField('sellerPortalThemePreset', preset.id)}
                         className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition cursor-pointer ${
                           selected
-                            ? 'border-violet-500 bg-violet-500/10 ring-1 ring-violet-500 font-bold text-foreground'
-                            : 'border-border bg-background hover:bg-muted/60 text-muted-foreground font-medium'
+                            ? 'border-violet-500 bg-violet-500/10 ring-1 ring-violet-500 font-bold text-slate-900 dark:text-white'
+                            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium'
                         }`}
                       >
                         <span
@@ -668,14 +668,14 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                   type="checkbox"
                   checked={values.sellerPortalAllowDarkMode}
                   onChange={(e) => onUpdateField('sellerPortalAllowDarkMode', e.target.checked)}
-                  className="w-4 h-4 rounded border-border accent-violet-600"
+                  className="w-4 h-4 rounded border-slate-300 dark:border-slate-700 accent-violet-600"
                 />
-                <span className="font-semibold text-foreground">{t('sellerPortal.adminTheme.allowDarkModeLabel')}</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">{t('sellerPortal.adminTheme.allowDarkModeLabel')}</span>
               </label>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="cfg-seller-banner-vi" className="block font-semibold mb-1 text-foreground">
+                  <label htmlFor="cfg-seller-banner-vi" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                     {t('sellerPortal.adminTheme.bannerViLabel')}
                   </label>
                   <input
@@ -685,11 +685,11 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     value={values.sellerPortalBannerVi}
                     onChange={(e) => onUpdateField('sellerPortalBannerVi', e.target.value)}
                     placeholder={t('sellerPortal.adminTheme.bannerPlaceholderVi')}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-violet-500"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-violet-500"
                   />
                 </div>
                 <div>
-                  <label htmlFor="cfg-seller-banner-en" className="block font-semibold mb-1 text-foreground">
+                  <label htmlFor="cfg-seller-banner-en" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                     {t('sellerPortal.adminTheme.bannerEnLabel')}
                   </label>
                   <input
@@ -699,7 +699,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                     value={values.sellerPortalBannerEn}
                     onChange={(e) => onUpdateField('sellerPortalBannerEn', e.target.value)}
                     placeholder={t('sellerPortal.adminTheme.bannerPlaceholderEn')}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-violet-500"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-violet-500"
                   />
                 </div>
               </div>
@@ -715,15 +715,15 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
               className="space-y-4"
             >
               <div>
-                <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-500" aria-hidden="true" />
                   <span>{t('trust.adminConfig.sectionTitle')}</span>
                 </h4>
-                <p className="text-xs text-muted-foreground mt-0.5">{t('trust.adminConfig.sectionDesc')}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('trust.adminConfig.sectionDesc')}</p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="cfg-trust-min-order" className="block font-semibold mb-1 text-foreground">
+                  <label htmlFor="cfg-trust-min-order" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                     {t('trust.adminConfig.minOrderCoreLabel')}
                   </label>
                   <div className="relative flex items-center">
@@ -735,18 +735,18 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                       step={1000}
                       value={Number.isNaN(values.trustMinOrderCore) ? '' : values.trustMinOrderCore}
                       onChange={(e) => onUpdateField('trustMinOrderCore', parseInt(e.target.value || '0', 10))}
-                      className="w-full pl-3 pr-14 py-2 rounded-xl border border-border bg-background font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                      className="w-full pl-3 pr-14 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                     />
-                    <span className="absolute right-3 text-[11px] font-semibold text-muted-foreground pointer-events-none">
+                    <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
                       Core
                     </span>
                   </div>
-                  <span className="text-[11px] text-muted-foreground mt-1 block">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
                     {t('trust.adminConfig.minOrderCoreHint')}
                   </span>
                 </div>
                 <div>
-                  <label htmlFor="cfg-trust-daily-billing" className="block font-semibold mb-1 text-foreground">
+                  <label htmlFor="cfg-trust-daily-billing" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                     {t('trust.adminConfig.dailyBillingMinLabel')}
                   </label>
                   <div className="relative flex items-center">
@@ -758,13 +758,13 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                       step={1000}
                       value={Number.isNaN(values.trustDailyBillingMinVnd) ? '' : values.trustDailyBillingMinVnd}
                       onChange={(e) => onUpdateField('trustDailyBillingMinVnd', parseInt(e.target.value || '0', 10))}
-                      className="w-full pl-3 pr-14 py-2 rounded-xl border border-border bg-background font-bold tabular-nums focus:outline-none focus:border-violet-500"
+                      className="w-full pl-3 pr-14 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:border-violet-500"
                     />
-                    <span className="absolute right-3 text-[11px] font-semibold text-muted-foreground pointer-events-none">
+                    <span className="absolute right-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
                       {isEn ? 'VND' : 'VNĐ'}
                     </span>
                   </div>
-                  <span className="text-[11px] text-muted-foreground mt-1 block">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
                     {t('trust.adminConfig.dailyBillingMinHint')}
                   </span>
                 </div>
@@ -782,11 +782,11 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4 text-amber-500" aria-hidden="true" />
                     <span>{t('holidayThemes.admin.sectionTitle')}</span>
                   </h4>
-                  <p className="text-xs text-muted-foreground mt-0.5">{t('holidayThemes.admin.sectionDesc')}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('holidayThemes.admin.sectionDesc')}</p>
                 </div>
                 <span
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 w-fit ${
@@ -804,13 +804,13 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                   type="checkbox"
                   checked={values.holidayThemesEnabled}
                   onChange={(e) => onUpdateField('holidayThemesEnabled', e.target.checked)}
-                  className="w-4 h-4 rounded border-border accent-violet-600"
+                  className="w-4 h-4 rounded border-slate-300 dark:border-slate-700 accent-violet-600"
                 />
-                <span className="font-semibold text-foreground">{t('holidayThemes.admin.enableToggle')}</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">{t('holidayThemes.admin.enableToggle')}</span>
               </label>
 
               <div className="space-y-2">
-                <label className="block font-semibold text-foreground">{t('holidayThemes.admin.modeLabel')}</label>
+                <label className="block font-semibold text-slate-800 dark:text-slate-200">{t('holidayThemes.admin.modeLabel')}</label>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                   {([
                     { id: 'always', labelKey: 'holidayThemes.admin.modeAlways' },
@@ -823,8 +823,8 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                       onClick={() => onUpdateField('holidayScheduleMode', m.id)}
                       className={`px-3 py-2.5 rounded-xl border text-left text-xs transition cursor-pointer ${
                         values.holidayScheduleMode === m.id
-                          ? 'border-violet-500 bg-violet-500/10 ring-1 ring-violet-500 font-bold text-foreground'
-                          : 'border-border bg-background hover:bg-muted/60 text-muted-foreground font-medium'
+                          ? 'border-violet-500 bg-violet-500/10 ring-1 ring-violet-500 font-bold text-slate-900 dark:text-white'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium'
                       }`}
                     >
                       {t(m.labelKey)}
@@ -834,10 +834,10 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
               </div>
 
               {values.holidayScheduleMode === 'scheduled' && (
-                <div className="p-3.5 rounded-xl bg-muted/40 border border-border space-y-3">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label htmlFor="cfg-holiday-from" className="block font-semibold mb-1 text-foreground">
+                      <label htmlFor="cfg-holiday-from" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                         {t('holidayThemes.admin.activeFromLabel')}
                       </label>
                       <input
@@ -845,11 +845,11 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                         type="datetime-local"
                         value={values.holidayActiveFrom}
                         onChange={(e) => onUpdateField('holidayActiveFrom', e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-violet-500"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:border-violet-500"
                       />
                     </div>
                     <div>
-                      <label htmlFor="cfg-holiday-until" className="block font-semibold mb-1 text-foreground">
+                      <label htmlFor="cfg-holiday-until" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                         {t('holidayThemes.admin.activeUntilLabel')}
                       </label>
                       <input
@@ -857,7 +857,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                         type="datetime-local"
                         value={values.holidayActiveUntil}
                         onChange={(e) => onUpdateField('holidayActiveUntil', e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-violet-500"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:border-violet-500"
                       />
                     </div>
                   </div>
@@ -880,7 +880,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                         onUpdateField('holidayActiveFrom', '');
                         onUpdateField('holidayActiveUntil', '');
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-background border border-border text-muted-foreground text-[11px] font-semibold hover:text-foreground cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-semibold hover:text-slate-900 dark:hover:text-white cursor-pointer"
                     >
                       {t('holidayThemes.admin.clearSchedule')}
                     </button>
@@ -889,7 +889,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
               )}
 
               <div className="space-y-2">
-                <label className="block font-semibold text-foreground">{t('holidayThemes.admin.allowedPresetsLabel')}</label>
+                <label className="block font-semibold text-slate-800 dark:text-slate-200">{t('holidayThemes.admin.allowedPresetsLabel')}</label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {HOLIDAY_BANNER_PRESETS.map((hp) => {
                     const checked = values.holidayAllowedPresets.includes(hp.id as HolidayBannerPresetId);
@@ -898,8 +898,8 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                         key={hp.id}
                         className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs cursor-pointer transition ${
                           checked
-                            ? 'border-violet-500/50 bg-violet-500/5 font-semibold text-foreground'
-                            : 'border-border bg-background text-muted-foreground'
+                            ? 'border-violet-500/50 bg-violet-500/5 font-semibold text-slate-900 dark:text-white'
+                            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400'
                         }`}
                       >
                         <input
@@ -929,10 +929,10 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
           className={`sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 sm:px-5 transition-colors ${
             totalDirtyCount > 0
               ? 'border-violet-500/35 bg-violet-50/95 dark:bg-slate-900/95 backdrop-blur-sm'
-              : 'border-border bg-muted/40'
+              : 'border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80'
           }`}
         >
-          <div className="text-xs text-muted-foreground">
+          <div className="text-xs text-slate-600 dark:text-slate-400">
             {totalDirtyCount > 0 ? (
               <span className="font-semibold text-violet-700 dark:text-violet-300">
                 {isEn
@@ -956,7 +956,7 @@ const SellerMarketplaceConfigPanel: React.FC<SellerMarketplaceConfigPanelProps> 
                   setValidationError(null);
                   onResetToSaved();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{isEn ? 'Discard' : 'Hoàn tác'}</span>

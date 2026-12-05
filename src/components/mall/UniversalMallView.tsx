@@ -1560,7 +1560,21 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                         {customHeroTitle || t.mall?.hero?.slide0Title || (language === 'en' ? 'OFFICIAL MULTI-INDUSTRY MARKETPLACE' : 'SÀN THƯƠNG MẠI ĐA NGÀNH CHÍNH HÃNG')}
                       </h2>
                       <p className="text-xs sm:text-sm text-white/90 mt-1 max-w-md">
-                        {customHeroDesc || t.mall?.hero?.slide0Desc || (language === 'en' ? 'Fashion • Beauty • Digital Devices • Services • Gaming • Courier Shipping & Instant 0s Delivery' : 'Thời trang • Mỹ phẩm • Thiết bị số • Dịch vụ • Gaming • Giao hàng bưu chính & Giao mã tự động 0s')}
+                        {(() => {
+                          const rawDesc =
+                            customHeroDesc ||
+                            t.mall?.hero?.slide0Desc ||
+                            (language === 'en'
+                              ? 'Fashion • Beauty • Digital Devices • Services • Gaming • Courier Shipping & Instant 0s Delivery'
+                              : 'Thời trang • Mỹ phẩm • Thiết bị số • Dịch vụ • Gaming • Giao hàng bưu chính & Giao mã tự động 0s');
+                          if (language === 'en' && /168-hour verified escrow/i.test(rawDesc)) {
+                            return rawDesc.replace(/168-hour verified escrow protection/i, '48h digital & 168h physical Core Wallet escrow protection');
+                          }
+                          if (language !== 'en' && /bảo chứng giao dịch 168 giờ/i.test(rawDesc)) {
+                            return rawDesc.replace(/bảo chứng giao dịch 168 giờ/i, 'Bảo chứng Ví Core 48h hàng số & 168h hàng vật lý');
+                          }
+                          return rawDesc;
+                        })()}
                       </p>
                     </>
                   )}
@@ -1674,10 +1688,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   </div>
                   <div className="mt-2">
                     <div className="font-bold text-xs sm:text-sm">
-                      {t.mall?.hero?.side1Title || (language === 'en' ? '168-Hour Escrow Hold' : 'Giữ Tiền 168 Giờ')}
+                      {t.mall?.hero?.side1Title || (language === 'en' ? '48H–168H Escrow Hold' : 'Bảo Chứng 48H–168H')}
                     </div>
                     <div className="text-[10px] text-white/80">
-                      {t.mall?.hero?.side1Desc || (language === 'en' ? '100% refund for defective codes' : 'Hoàn tiền 100% nếu mã lỗi')}
+                      {t.mall?.hero?.side1Desc || (language === 'en' ? '48h digital • 168h physical parcels' : '48h hàng số • 168h hàng vật lý')}
                     </div>
                   </div>
                 </div>
