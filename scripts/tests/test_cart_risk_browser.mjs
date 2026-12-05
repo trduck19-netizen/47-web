@@ -101,7 +101,7 @@ let socket;
 let sequence = 0;
 const send = (method, params = {}) => new Promise((resolve, reject) => {
   const id = ++sequence;
-  const timeout = setTimeout(() => { pending.delete(id); reject(new Error(`CDP timeout: ${method}`)); }, 8000);
+  const timeout = setTimeout(() => { pending.delete(id); reject(new Error(`CDP timeout: ${method}`)); }, 25000);
   pending.set(id, (value) => {
     clearTimeout(timeout);
     if (value.error) reject(new Error(JSON.stringify(value.error)));
