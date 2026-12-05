@@ -13,7 +13,6 @@ import {
   Activity,
   Wallet,
   Clock,
-  ShieldCheck,
 } from 'lucide-react';
 import { StatusBadge } from './ui/StatusBadge';
 import { WalletTransaction } from '../types/adminTypes';

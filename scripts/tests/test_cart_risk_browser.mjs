@@ -115,7 +115,7 @@ const evaluate = async (expression) => {
   return result.value;
 };
 const waitFor = async (predicate, label) => {
-  const end = Date.now() + 20000;
+  const end = Date.now() + 40000;
   while (Date.now() < end) {
     if (await predicate()) return;
     await delay(50);

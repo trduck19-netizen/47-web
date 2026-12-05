@@ -8,6 +8,7 @@ export interface FormModalProps {
   onClose: () => void;
   title: string;
   subtitle?: string;
+  description?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '4xl';
@@ -19,6 +20,7 @@ export const FormModal: React.FC<FormModalProps> = ({
   onClose,
   title,
   subtitle,
+  description,
   children,
   footer,
   maxWidth = 'lg',
@@ -27,6 +29,7 @@ export const FormModal: React.FC<FormModalProps> = ({
   const titleId = useId();
   const { language } = useLanguage();
   const isEn = language === 'en';
+  const resolvedSubtitle = subtitle || description;
 
   if (!isOpen) return null;
 
@@ -54,9 +57,9 @@ export const FormModal: React.FC<FormModalProps> = ({
           <h1 id={titleId} className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug break-words">
             {title}
           </h1>
-          {subtitle && (
+          {resolvedSubtitle && (
             <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-              {subtitle}
+              {resolvedSubtitle}
             </p>
           )}
         </div>

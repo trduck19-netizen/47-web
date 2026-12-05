@@ -123,7 +123,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 }) => {
   const { language, t } = useLanguage();
   const { brand } = useBrand();
-  const isEn = language === 'en';
   const [navSearch, setNavSearch] = useState('');
   const activeNavBtnRef = useRef<HTMLButtonElement | null>(null);
 

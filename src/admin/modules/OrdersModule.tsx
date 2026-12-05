@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   ShoppingCart,
-  CheckCircle2,
   RefreshCw,
   Eye,
   Copy,
@@ -10,14 +9,8 @@ import {
   Truck,
   Package,
   MapPin,
-  Phone,
-  User,
-  FileText,
-  Clock,
-  Layers,
   Settings,
   ShieldCheck,
-  X,
   AlertTriangle,
   Database,
   ChevronLeft,
@@ -30,11 +23,9 @@ import { FormModal } from '../components/ui/FormModal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { adminDataService } from '../services/adminDataService';
 import { AdminOrderRecord, OrdersSyncMeta } from '../types/adminTypes';
-import { formatFullDateTime } from '../../utils/textUtils';
 import {
   shippingService,
   CarrierApiConfig,
-  CARRIERS,
   CarrierCode,
   ShippingOrderRecord,
 } from '../../services/shippingService';
