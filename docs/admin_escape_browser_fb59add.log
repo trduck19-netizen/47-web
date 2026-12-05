@@ -1,0 +1,11 @@
+ADMIN_ESCAPE_DIST_VERIFY_UTC=2026-12-05T12:18:11.536Z
+BUILT_DIST_ORIGIN=http://127.0.0.1:64575 VIEWPORT=1366x768
+PASS | Real built dist/ AdminApp + AdminTopbar + ApiKeysModule mounted at 1366x768
+PASS | Check 1a: AdminTopbar "Tạo Nhanh" dropdown opened
+PASS | Check 1b: AdminTopbar "Tạo Nhanh" dropdown CLOSED on 1x real Escape key
+PASS | Check 2a: ApiKeysModule "Cài Đặt Phân Quyền Cho Khóa API" modal opened
+PASS | Check 2b: ApiKeysModule "Cài Đặt Phân Quyền Cho Khóa API" modal CLOSED on 1x real Escape key
+PASS | Check 3a: ApiKeysModule "Tạo Khóa API Mới" modal opened
+PASS | Check 3b: ApiKeysModule "Tạo Khóa API Mới" modal CLOSED on 1x real Escape key
+PASS | Check 4: /admin#/sponsored-slots horizontal overflow = 0px, uncaught pageErrors = 0
+ADMIN_ESCAPE_BROWSER_EXIT=0

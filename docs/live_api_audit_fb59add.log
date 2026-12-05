@@ -1,0 +1,10 @@
+LIVE_API_AUDIT_UTC=2026-12-05T12:11:17.468Z
+STATS_STATUS=200 X_BUILD_ID=fb59add
+STATS_DATA={"total_games":593,"active_games":593,"total_codes":14370,"active_free_codes":12026,"catalog_games_source":"system_settings.wcg_admin_games_v5","catalog_codes_source":"system_settings.wcg_admin_games_v5.aggregated_counts","has_client_ip":false}
+SPONSORED_MY_EVIL_ORIGIN status=401 acao=null vary="Origin"
+SPONSORED_MY_OK_ORIGIN status=401 acao="https://universal-mall-shop.pages.dev" vary="Origin"
+ADMIN_SPONSORED_EVIL_ORIGIN status=401 acao=null vary="Origin"
+SPONSORED_ACTIVE status=200 acao="*" enabled=true counts={"flash":0,"cat":0,"strip":0}
+PEER_MARKET_CONFIG status=200 enabled=false allow_create=false
+CRON_UNAUTH status=401
+LIVE_API_AUDIT_ALL_OK=true

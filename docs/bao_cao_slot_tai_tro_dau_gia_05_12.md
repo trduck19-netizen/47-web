@@ -40,15 +40,15 @@
 
 | Cổng Kiểm Chứng | Kết Quả Thực Tế | Tệp Log Thô Trong Repo |
 | --- | --- | --- |
-| Clean Worktree & Git Status | `dirtyFiles=0`, `cleanWorktree=true`, `SHA=3aa639a` | `docs/release_verification_summary.json` |
+| Clean Worktree & Git Status | `dirtyFiles=0` ở đầu phiên (`cleanWorktree=true`, `SHA=3aa639a`). *Đính chính hậu kiểm §3 #5*: tại `3aa639a`, cổng 6/7 & 7/7 ghi `DIRTY_FILES=1` do `e2e_wrangler_trust_visual.mjs` ghi `docs/trust_visual_check.log` vào temp worktree — đã vá triệt để ở Đợt #550 (`fb59add`, đạt `DIRTY_FILES=0` xuyên suốt 7/7 cổng). | `docs/release_verification_summary.json` |
 | TypeScript Pass 1 (`tsconfig.homepage.json`) | `exitCode=0` (`0` lỗi) | `docs/tsc_check_success.log` |
 | TypeScript Pass 2 (`tsconfig.json`) | `1,610` lỗi vs mốc `1,612` (`delta=-2`, `0` lỗi ở tệp Sponsored) | `docs/tsc_full_check.log` |
 | Rule 10 Security Scan | `exitCode=0`, `TOTAL_VIOLATIONS=0` | `docs/rule10_secrets_check.log` |
 | i18n Hardcoded Guard (`check:i18n`) | `exitCode=0`, **`68/68` tệp PASS** (`0` chuỗi cứng) | `docs/i18n_check.log` |
-| Lean Architecture Guard (`check:lean`) | `exitCode=0`, **`9/9 PASS`**, `0` cảnh báo (`AdminApp 588.99 KB < 600 KB`, `dist/_worker.js 6.71 MB <= 10 MB`, `dist/ 70.43 MB <= 85 MB`) | `docs/lean_check.log` |
-| Full Regression Suite (`npm test`) | `exitCode=0`, **`40/40` suite PASS** (`146` checkmarks passed, `0` failed; gồm `test:sponsored-slots` `10/10 PASS`, `test:seller-portal` `47/47 PASS`) | `docs/test_suite_full.log` |
-| Cart Risk Browser Smoke | `exitCode=0` | `docs/cart_risk_browser.log` |
-| Remote D1 Migration `0077` & Deploy All | `schema_migrations total=77`, `has_0077=true`, `sponsored_tables=6/6`, `DIRTY_PRE=0`, `DIRTY_WARNINGS=0`, `DIRTY_POST=0`, `DEPLOY_ALL_EXIT=0` | `docs/deploy_all_3aa639a.log` |
+| Lean Architecture Guard (`check:lean`) | `exitCode=0`, **`9/9 PASS`**, `0` cảnh báo (`AdminApp 588.99 KB < 600 KB`, `dist/_worker.js 6.71 MB <= 10 MB`, `dist/ 70.43 MB <= 85 MB`) | `docs/deploy_all_3aa639a.log` |
+| Full Regression Suite (`npm test`) | `exitCode=0`, **`40/40` suite PASS** (`146` checkmarks passed, `0` failed; gồm `test:sponsored-slots` `10/10 PASS`, `test:seller-portal` `47/47 PASS`) | `docs/test_suite_full.log` (rolling) |
+| Cart Risk Browser Smoke | `exitCode=0` | `docs/cart_risk_browser.log` (rolling) |
+| Remote D1 Migration `0077` & Deploy All | `schema_migrations total=77`, `has_0077=true`, `sponsored_tables=6/6`, `DIRTY_PRE=0`, `DIRTY_WARNINGS=0`, `DIRTY_POST=0`, `DEPLOY_ALL_EXIT=0`. *Giải thích §5.6*: `DEPLOY_SHOP_UPLOADED=0`/`DEPLOY_ADMIN_UPLOADED=0` trên `3aa639a` là do toàn bộ **`109` tệp frontend mới** (nâng tổng lên `2561` tệp) đã được tải lên 8 phút trước ở commit `aa249b4` (`docs/deploy_all_aa249b4.log`, deployments `7301c87c` / `f8d33e45`), còn `3aa639a` chỉ sửa 3 tệp backend Worker `.ts` + 1 tệp test nên Wrangler chỉ biên dịch & triển khai `_worker.js` mới (`6bc1b685` / `70e52d17`). *Ghi chú minh bạch §6*: `GEMINI_API_KEY` hiện chưa cấu hình trên Cloudflare Pages nên lớp AI kiểm duyệt mặc định dùng các lớp xác định (allowlist + rule engine + scam DB). | `docs/deploy_all_aa249b4.log`, `docs/deploy_all_3aa639a.log` |
 | Production Health & Policy Links Audit | `PRODUCTION_VERIFY_EXIT=0` (D1 Shop `7–10 ms`, Admin `7–8 ms`); **`36/36` route chính sách HTTP `200 OK`** (`X-Build-Id=3aa639a`); `/sitemap.xml` có `/quang-cao` & `/en/ads` | `docs/prod_verify_3aa639a.log`, `docs/policy_links_verify_3aa639a.log` |
 
 ---
