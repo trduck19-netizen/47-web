@@ -164,6 +164,7 @@ import * as adminAiLogsApi from './api/admin/ai/logs';
 import * as adminScamRiskConfigApi from './api/admin/scam-risk/config';
 import * as adminScamRiskImportCsvApi from './api/admin/scam-risk/import-csv';
 import * as adminScamRiskLookupApi from './api/admin/scam-risk/lookup';
+import * as adminScamRiskExpireIdentifierApi from './api/admin/scam-risk/expire-identifier';
 import * as adminScamRiskQueueApi from './api/admin/scam-risk/queue';
 import * as adminScamRiskBackfillApi from './api/admin/scam-risk/backfill';
 import * as adminScamRiskLogsApi from './api/admin/scam-risk/logs';
@@ -2863,6 +2864,12 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       if (pathname === '/api/admin/scam-risk/lookup') {
         if (method === 'OPTIONS') return await adminScamRiskLookupApi.onRequestOptions(context as any);
         if (method === 'POST') return await adminScamRiskLookupApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/scam-risk/expire-identifier') {
+        if (method === 'OPTIONS') return await adminScamRiskExpireIdentifierApi.onRequestOptions(context as any);
+        if (method === 'POST') return await adminScamRiskExpireIdentifierApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
 

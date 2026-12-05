@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   DollarSign,
   Gamepad2,
@@ -32,43 +32,85 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const lastServerStatsRef = useRef<any>(null);
 
   const loadDashboardData = useCallback((serverStatsOverride?: any) => {
+    if (serverStatsOverride?.stats) {
+      lastServerStatsRef.current = serverStatsOverride;
+    }
+    const effectiveServerStats = serverStatsOverride?.stats ? serverStatsOverride : lastServerStatsRef.current;
     const baseMetrics = adminDataService.getDashboardMetrics();
-    const merged: DashboardMetrics = serverStatsOverride?.stats
+    const merged: DashboardMetrics = effectiveServerStats?.stats
       ? {
           ...baseMetrics,
-          totalRevenue: Number(serverStatsOverride.stats.orders?.totalRevenue ?? baseMetrics.totalRevenue),
-          revenueCurrent7Days: Number(serverStatsOverride.stats.orders?.revenueLast7Days ?? baseMetrics.revenueCurrent7Days ?? 0),
-          revenuePrevious7Days: Number(serverStatsOverride.stats.orders?.revenuePrevious7Days ?? baseMetrics.revenuePrevious7Days ?? 0),
+          totalRevenue: Number(effectiveServerStats.stats.orders?.totalRevenue ?? baseMetrics.totalRevenue),
+          revenueCurrent7Days: Number(effectiveServerStats.stats.orders?.revenueLast7Days ?? baseMetrics.revenueCurrent7Days ?? 0),
+          revenuePrevious7Days: Number(effectiveServerStats.stats.orders?.revenuePrevious7Days ?? baseMetrics.revenuePrevious7Days ?? 0),
           revenueChangePercent:
-            serverStatsOverride.stats.orders?.revenueChangePercent !== undefined
-              ? serverStatsOverride.stats.orders.revenueChangePercent
+            effectiveServerStats.stats.orders?.revenueChangePercent !== undefined
+              ? effectiveServerStats.stats.orders.revenueChangePercent
               : baseMetrics.revenueChangePercent,
-          totalDeposits: Number(serverStatsOverride.stats.deposits?.totalAmount ?? baseMetrics.totalDeposits ?? 0),
-          depositsToday: Number(serverStatsOverride.stats.deposits?.amountToday ?? baseMetrics.depositsToday ?? 0),
-          totalMembers: Number(serverStatsOverride.stats.members?.total ?? baseMetrics.totalMembers),
-          totalOrders: Number(serverStatsOverride.stats.orders?.total ?? baseMetrics.totalOrders),
-          completedOrders: Number(serverStatsOverride.stats.orders?.completed ?? baseMetrics.completedOrders),
+          totalDeposits: Number(
+            effectiveServerStats.stats.deposits?.totalCreditedCore ??
+              effectiveServerStats.stats.deposits?.totalAmount ??
+              baseMetrics.totalDeposits ??
+              0
+          ),
+          depositsToday: Number(
+            effectiveServerStats.stats.deposits?.creditedCoreToday ??
+              effectiveServerStats.stats.deposits?.amountToday ??
+              baseMetrics.depositsToday ??
+              0
+          ),
+          totalDepositsCreditedCore: Number(
+            effectiveServerStats.stats.deposits?.totalCreditedCore ??
+              effectiveServerStats.stats.deposits?.totalAmount ??
+              baseMetrics.totalDeposits ??
+              0
+          ),
+          depositsTodayCreditedCore: Number(
+            effectiveServerStats.stats.deposits?.creditedCoreToday ??
+              effectiveServerStats.stats.deposits?.amountToday ??
+              baseMetrics.depositsToday ??
+              0
+          ),
+          sepayReceivedVnd: Number(
+            effectiveServerStats.stats.deposits?.sepayReconciliation?.receivedVnd ?? 0
+          ),
+          sepayReceivedTodayVnd: Number(
+            effectiveServerStats.stats.deposits?.sepayReconciliation?.receivedTodayVnd ?? 0
+          ),
+          sepayMatchedDepositCount: Number(
+            effectiveServerStats.stats.deposits?.sepayReconciliation?.matchedCount ?? 0
+          ),
+          totalMembers: Number(effectiveServerStats.stats.members?.total ?? baseMetrics.totalMembers),
+          totalOrders: Number(effectiveServerStats.stats.orders?.total ?? baseMetrics.totalOrders),
+          completedOrders: Number(effectiveServerStats.stats.orders?.completed ?? baseMetrics.completedOrders),
           totalGames:
-            Number(serverStatsOverride.stats.catalog?.totalGames) > 0
-              ? Number(serverStatsOverride.stats.catalog.totalGames)
+            Number(effectiveServerStats.stats.catalog?.totalGames) > 0
+              ? Number(effectiveServerStats.stats.catalog.totalGames)
               : baseMetrics.totalGames,
           activeGames:
-            serverStatsOverride.stats.catalog?.activeGames !== undefined &&
-            Number(serverStatsOverride.stats.catalog?.totalGames) > 0
-              ? Number(serverStatsOverride.stats.catalog.activeGames)
+            effectiveServerStats.stats.catalog?.activeGames !== undefined &&
+            Number(effectiveServerStats.stats.catalog?.totalGames) > 0
+              ? Number(effectiveServerStats.stats.catalog.activeGames)
               : baseMetrics.activeGames,
+          gamesSource: effectiveServerStats.stats.catalog?.gamesSource || baseMetrics.gamesSource,
+          sqlGamesCount:
+            effectiveServerStats.stats.catalog?.sqlGamesCount !== undefined
+              ? Number(effectiveServerStats.stats.catalog.sqlGamesCount)
+              : baseMetrics.sqlGamesCount,
           totalGiftcodes:
-            Number(serverStatsOverride.stats.catalog?.totalCodes) > 0
-              ? Number(serverStatsOverride.stats.catalog.totalCodes)
+            Number(effectiveServerStats.stats.catalog?.totalCodes) > 0
+              ? Number(effectiveServerStats.stats.catalog.totalCodes)
               : baseMetrics.totalGiftcodes,
           activeFreeCodes:
-            serverStatsOverride.stats.catalog?.availableFreeCodes !== undefined &&
-            Number(serverStatsOverride.stats.catalog?.totalCodes) > 0
-              ? Number(serverStatsOverride.stats.catalog.availableFreeCodes)
+            effectiveServerStats.stats.catalog?.availableFreeCodes !== undefined &&
+            Number(effectiveServerStats.stats.catalog?.totalCodes) > 0
+              ? Number(effectiveServerStats.stats.catalog.availableFreeCodes)
               : baseMetrics.activeFreeCodes,
-          lastSyncedAt: serverStatsOverride.timestamp || baseMetrics.lastSyncedAt,
+          codesSource: effectiveServerStats.stats.catalog?.codesSource || baseMetrics.codesSource,
+          lastSyncedAt: effectiveServerStats.timestamp || baseMetrics.lastSyncedAt,
         }
       : baseMetrics;
 
@@ -142,6 +184,10 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
   };
 
+  const formatCore = (val: number) => {
+    return `${Math.round(Number(val) || 0).toLocaleString(isEn ? 'en-US' : 'vi-VN')} Core`;
+  };
+
   if (!metrics) {
     return (
       <div className="flex h-96 items-center justify-center">
@@ -169,18 +215,40 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           }
         : undefined;
 
+  const creditedCore = Number(metrics.totalDepositsCreditedCore ?? metrics.totalDeposits ?? 0);
+  const sepayVnd = Number(metrics.sepayReceivedVnd ?? 0);
+  const depositSubPart =
+    sepayVnd > 0
+      ? isEn
+        ? `Credited: ${formatCore(creditedCore)} (SePay: ${formatVnd(sepayVnd)})`
+        : `Nạp ví: ${formatCore(creditedCore)} (SePay: ${formatVnd(sepayVnd)})`
+      : isEn
+        ? `Credited: ${formatCore(creditedCore)}`
+        : `Nạp ví: ${formatCore(creditedCore)}`;
+
   const revenueSubtext =
     !revenueChangeBadge
       ? isEn
-        ? `${metrics.completedOrders} completed orders · Deposits: ${formatVnd(metrics.totalDeposits ?? 0)}`
-        : `${metrics.completedOrders} đơn hoàn tất · Nạp ví: ${formatVnd(metrics.totalDeposits ?? 0)}`
+        ? `${metrics.completedOrders} completed orders · ${depositSubPart}`
+        : `${metrics.completedOrders} đơn hoàn tất · ${depositSubPart}`
       : undefined;
+
+  const gamesSubtext =
+    metrics.gamesSource === 'SETTINGS_CATALOG' &&
+    typeof metrics.sqlGamesCount === 'number' &&
+    metrics.sqlGamesCount !== metrics.totalGames
+      ? isEn
+        ? `${metrics.activeGames} active · Catalog (${metrics.sqlGamesCount} SQL)`
+        : `${metrics.activeGames} hoạt động · Danh mục (${metrics.sqlGamesCount} SQL)`
+      : isEn
+        ? `${metrics.activeGames} active`
+        : `${metrics.activeGames} đang hoạt động`;
 
   const giftcodeSubtext =
     metrics.activeFreeCodes !== undefined
       ? isEn
-        ? `${metrics.activeFreeCodes.toLocaleString('en-US')} active codes`
-        : `${metrics.activeFreeCodes.toLocaleString('vi-VN')} mã đang hoạt động`
+        ? `${metrics.activeFreeCodes.toLocaleString('en-US')} active free codes`
+        : `${metrics.activeFreeCodes.toLocaleString('vi-VN')} mã miễn phí hoạt động`
       : undefined;
 
   return (
@@ -241,11 +309,11 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           value={metrics.totalGames}
           icon={Gamepad2}
           color="indigo"
-          subtext={isEn ? `${metrics.activeGames} active` : `${metrics.activeGames} đang hoạt động`}
+          subtext={gamesSubtext}
           onClick={() => onNavigate('games')}
         />
         <StatCard
-          title={isEn ? 'Total Giftcodes' : 'Tổng Giftcode'}
+          title={isEn ? 'Free Giftcodes' : 'Giftcode Công Khai'}
           value={metrics.totalGiftcodes}
           icon={Gift}
           color="sky"

@@ -25,6 +25,7 @@ import {
   RotateCcw,
   History,
   AlertTriangle,
+  RefreshCw,
 } from 'lucide-react';
 import { FormModal } from '../components/ui/FormModal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
@@ -40,9 +41,11 @@ import { adminDataService } from '../services/adminDataService';
 import { marketingService } from '../../services/marketingService';
 import { InventoryItem, GameAdminRecord } from '../types/adminTypes';
 import { formatCore, formatCurrencyVND, smartVietnameseMatch } from '../../utils/textUtils';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   computeGroupAvailableStock,
   computeGroupSoldCodeCount,
+  computeInventoryScopeBreakdown,
   countProductInventoryByStatus,
   isSellerOrManualProduct,
   matchesInventoryItemToProduct,
@@ -55,9 +58,18 @@ interface CodeInventoryModuleProps {
 }
 
 export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShowToast }) => {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
   const [storeProducts, setStoreProducts] = useState<StoreProduct[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [games, setGames] = useState<GameAdminRecord[]>([]);
+  const [lastInventoryLoadedAt, setLastInventoryLoadedAt] = useState<string | null>(
+    () => adminDataService.getInventorySyncStatus().lastLoadedAt
+  );
+  const [inventorySyncError, setInventorySyncError] = useState<string | null>(
+    () => adminDataService.getInventorySyncStatus().error
+  );
+  const [isRefreshingInventory, setIsRefreshingInventory] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGameFilter, setSelectedGameFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
@@ -201,6 +213,20 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
 
     const cats = adminDataService.getStoreCategories();
     setCategoriesList(cats);
+
+    const invStatus = adminDataService.getInventorySyncStatus();
+    setLastInventoryLoadedAt(invStatus.lastLoadedAt);
+    setInventorySyncError(invStatus.error);
+  };
+
+  const handleRefreshInventory = async () => {
+    setIsRefreshingInventory(true);
+    try {
+      await adminDataService.fetchFromCloudflareKV();
+      loadData();
+    } finally {
+      setIsRefreshingInventory(false);
+    }
   };
 
   const handleCopy = (val: string, id: string) => {
@@ -352,7 +378,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       if (res.ok && data?.success) {
         onShowToast('Thành công', `Đã đặt lại thang giá cho ${resetModalProduct.title} về mức ban đầu.`, 'success');
         setResetModalProduct(null);
-        await adminDataService.refreshFromServer();
+        await adminDataService.fetchFromCloudflareKV();
         setStoreProducts([...adminDataService.getStoreProducts()]);
       } else {
         onShowToast('Lỗi', data?.message || 'Không thể đặt lại thang giá.', 'error');
@@ -795,11 +821,47 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     return 0; // NEWEST default
   });
 
-  const totalAvailableStock = inventory.filter((i) => i.status === 'AVAILABLE').length;
-  const totalSoldStock = inventory.filter((i) => i.status === 'SOLD').length;
+  const stockBreakdown = computeInventoryScopeBreakdown(storeProducts as any[], inventory);
+  const totalSoldAllCodes = stockBreakdown.platformSoldCodes + stockBreakdown.sellerAutoVaultSoldCodes;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {/* P2.1 Dedicated Inventory Sync Status Strip (Strictly separate from Dashboard KPI lastSyncedAt) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        {inventorySyncError ? (
+          <div className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-amber-700 dark:text-amber-300">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              {isEn
+                ? `Inventory sync issue (${inventorySyncError}) — displaying last loaded snapshot`
+                : `Lỗi đồng bộ kho mã (${inventorySyncError}) — đang hiển thị bản chụp gần nhất`}
+            </span>
+          </div>
+        ) : (
+          <span className="text-slate-500 dark:text-slate-400">
+            {isEn ? 'Inventory vault synced: ' : 'Đồng bộ kho mã (UTC+7): '}
+            <strong className="font-mono">
+              {lastInventoryLoadedAt
+                ? new Date(lastInventoryLoadedAt).toLocaleTimeString(isEn ? 'en-US' : 'vi-VN')
+                : '—'}
+            </strong>
+          </span>
+        )}
+        <button
+          type="button"
+          disabled={isRefreshingInventory}
+          onClick={() => void handleRefreshInventory()}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+        >
+          <RefreshCw className={`h-3 w-3 ${isRefreshingInventory ? 'animate-spin' : ''}`} />
+          <span>
+            {isRefreshingInventory
+              ? isEn ? 'Syncing vault...' : 'Đang đồng bộ kho...'
+              : isEn ? 'Sync Inventory' : 'Đồng bộ kho mã'}
+          </span>
+        </button>
+      </div>
+
       {/* Top Header Card */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-100 pb-5 dark:border-slate-800">
@@ -1037,23 +1099,66 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
           </button>
         </div>
 
-        {/* Mini KPI Bar */}
-        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+        {/* Mini KPI Bar (P2.1: Strictly separate Platform Vault vs Seller AUTO_VAULT vs Manual/Physical Units) */}
+        <div className="mt-4 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 text-xs">
           <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 block text-[11px]">Tổng Gói Bán:</span>
-            <strong className="text-slate-800 dark:text-slate-200 font-mono text-sm">{storeProducts.length}</strong>
+            <span className="text-slate-400 block text-[11px]">
+              {isEn ? 'Total Store Packages:' : 'Tổng Gói Bán:'}
+            </span>
+            <strong className="text-slate-800 dark:text-slate-200 font-mono text-sm">
+              {stockBreakdown.totalPackages}
+            </strong>
+            <span className="block text-[10px] text-slate-400 mt-0.5">
+              {isEn
+                ? `Platform: ${stockBreakdown.platformPackageCount} · Seller: ${stockBreakdown.sellerAutoVaultPackageCount}`
+                : `Sàn: ${stockBreakdown.platformPackageCount} · Gian hàng: ${stockBreakdown.sellerAutoVaultPackageCount}`}
+            </span>
           </div>
           <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 block text-[11px]">Mã Sẵn Bán (Available):</span>
-            <strong className="text-emerald-600 dark:text-emerald-400 font-mono text-sm">{totalAvailableStock} mã</strong>
+            <span className="text-slate-400 block text-[11px]">
+              {isEn ? 'Platform Vault Available:' : 'Mã Sẵn Bán Kho Sàn:'}
+            </span>
+            <strong className="text-emerald-600 dark:text-emerald-400 font-mono text-sm">
+              {stockBreakdown.platformAvailableCodes} {isEn ? 'codes' : 'mã'}
+            </strong>
+            <span className="block text-[10px] text-slate-400 mt-0.5">
+              {isEn ? 'Scope: inventory_codes' : 'Nguồn: inventory_codes'}
+            </span>
+          </div>
+          <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-emerald-200/60 dark:border-emerald-900/40">
+            <span className="text-slate-400 block text-[11px]">
+              {isEn ? 'Seller AUTO_VAULT Available:' : 'Mã Gian Hàng (AUTO_VAULT):'}
+            </span>
+            <strong className="text-teal-600 dark:text-teal-400 font-mono text-sm">
+              {stockBreakdown.sellerAutoVaultAvailableCodes} {isEn ? 'codes' : 'mã'}
+            </strong>
+            <span className="block text-[10px] text-slate-400 mt-0.5">
+              {isEn ? 'Scope: seller_codes (IN_STOCK)' : 'Nguồn: seller_codes (IN_STOCK)'}
+            </span>
           </div>
           <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 block text-[11px]">Mã Đã Bán (Sold):</span>
-            <strong className="text-indigo-600 dark:text-indigo-400 font-mono text-sm">{totalSoldStock} mã</strong>
+            <span className="text-slate-400 block text-[11px]">
+              {isEn ? 'Manual / Physical Units:' : 'Tồn Giao Tay / Vật Lý:'}
+            </span>
+            <strong className="text-amber-600 dark:text-amber-400 font-mono text-sm">
+              {stockBreakdown.manualOrPhysicalUnits} {isEn ? 'units' : 'SP'}
+            </strong>
+            <span className="block text-[10px] text-slate-400 mt-0.5">
+              {isEn ? 'Tracked separately from codes' : 'Tách riêng khỏi kho mã'}
+            </span>
           </div>
-          <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 block text-[11px]">Quy Đổi Tiền Tệ:</span>
-            <strong className="text-purple-600 dark:text-purple-400 font-bold text-xs">1 VNĐ = 1 Core</strong>
+          <div className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800 col-span-2 md:col-span-1">
+            <span className="text-slate-400 block text-[11px]">
+              {isEn ? 'Sold Codes (Total):' : 'Mã Đã Xuất (Tổng):'}
+            </span>
+            <strong className="text-indigo-600 dark:text-indigo-400 font-mono text-sm">
+              {totalSoldAllCodes} {isEn ? 'codes' : 'mã'}
+            </strong>
+            <span className="block text-[10px] text-slate-400 mt-0.5">
+              {isEn
+                ? `Platform: ${stockBreakdown.platformSoldCodes} · Seller: ${stockBreakdown.sellerAutoVaultSoldCodes}`
+                : `Sàn: ${stockBreakdown.platformSoldCodes} · Gian hàng: ${stockBreakdown.sellerAutoVaultSoldCodes}`}
+            </span>
           </div>
         </div>
       </div>

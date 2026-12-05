@@ -374,25 +374,33 @@ async function main() {
     assert.equal(declineSummary.revenueChangePercent, -50);
   });
 
-  await test('B3.1c: aggregateDepositKpis separates wallet deposits & SePay from ORDER_PAYMENT and deduplicates by ref', () => {
+  await test('B3.1c: aggregateDepositKpis uses canonical wallet DEPOSIT ledger (CORE) and separates linked SePay VND reconciliation', () => {
     const nowMs = Date.parse('2026-12-04T12:00:00+07:00');
     const sepayTxs = [
-      // Same transaction_id as wtx_1.order_id -> must NOT double-count!
+      // Linked SePay deposit matching TX-DEP-9001 (real sepay.ts shape: order_id=NULL) -> NOT double-counted!
       { id: 1, transaction_id: 9001, amount_in: 250_000, status: 'SUCCESS', created_at: '2026-12-04T03:00:00.000Z' },
-      // Distinct SePay deposit
+      // Unlinked SePay SUCCESS row (e.g. seller order payment sepay.ts:656) -> MUST NOT inflate wallet deposits!
       { id: 2, transaction_id: 9002, amount_in: 150_000, status: 'SUCCESS', created_at: '2026-12-03T03:00:00.000Z' },
     ];
     const walletTxs = [
-      { id: 'wtx_1', type: 'DEPOSIT', status: 'COMPLETED', amount: 250_000, order_id: '9001', created_at: '2026-12-04T03:00:00.000Z' },
+      { id: 'TX-DEP-9001', type: 'DEPOSIT', status: 'COMPLETED', amount: 250_000, order_id: null, created_at: '2026-12-04T03:00:00.000Z' },
       { id: 'wtx_2', type: 'ORDER_PAYMENT', status: 'COMPLETED', amount: -137_189, order_id: 'ORD_OLD_1', created_at: '2026-11-20T03:00:00.000Z' },
       { id: 'wtx_3', type: 'DEPOSIT', status: 'PENDING', amount: 999_000, order_id: '9999', created_at: '2026-12-04T04:00:00.000Z' },
       { id: 'wtx_4', type: 'DEPOSIT', status: 'COMPLETED', amount: 50_000, order_id: null, created_at: '2026-12-04T04:30:00.000Z' },
     ];
 
     const dep = aggregateDepositKpis(sepayTxs, walletTxs, nowMs);
-    assert.equal(dep.totalAmount, 450_000); // 250k + 150k + 50k, zero ORDER_PAYMENT or PENDING or duplicate 9001
-    assert.equal(dep.amountToday, 300_000); // 250k + 50k
-    assert.equal(dep.totalCount, 3);
+    assert.equal(dep.unit, 'CORE');
+    assert.equal(dep.totalCreditedCore, 300_000); // 250k + 50k canonical wallet deposits only
+    assert.equal(dep.totalAmount, 300_000);
+    assert.equal(dep.creditedCoreToday, 300_000);
+    assert.equal(dep.amountToday, 300_000);
+    assert.equal(dep.totalDepositCount, 2);
+    assert.equal(dep.totalCount, 2);
+    assert.equal(dep.sepayUnit, 'VND');
+    assert.equal(dep.sepayReceivedVnd, 250_000); // Only linked TX-DEP-9001; unlinked 9002 excluded!
+    assert.equal(dep.sepayMatchedDepositCount, 1);
+    assert.equal(dep.sepayUnmatchedCount, 1);
   });
 
   await test('B3.1d: GET /api/admin/dashboard/stats returns unified KPIs (never double-counts parent orders, separates deposits, preserves 0 activeGames)', async () => {
@@ -487,7 +495,7 @@ async function main() {
       staleOrders.push({ id: `old_${i}`, status: 'COMPLETED', amount: 4_730, createdAt: '2026-11-10T05:00:00.000Z' });
     }
     staleOrders.push({ id: 'old_28', status: 'COMPLETED', amount: 4_749, createdAt: '2026-11-20T05:00:00.000Z' });
-    staleOrders.push({ id: 'pending_local_1', status: 'PENDING', amount: 25_000, _pendingLocalSync: true, createdAt: '2026-12-04T05:00:00.000Z' });
+    staleOrders.push({ id: 'pending_local_1', status: 'PENDING', amount: 25_000, _pendingLocalSync: true, createdAt: new Date().toISOString() });
     store.set('pine_admin_orders_v4', JSON.stringify(staleOrders));
     store.set('pine_auth_token', 'test_admin_session_token_pr3');
 

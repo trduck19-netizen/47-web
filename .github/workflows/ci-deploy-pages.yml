@@ -112,11 +112,36 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN != '' && secrets.CLOUDFLARE_D1_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           D1_MIGRATE_LOG_PATH: /tmp/d1_migration_verify.log
+          USING_DEDICATED_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN != '' && 'true' || 'false' }}
         run: |
           set -euo pipefail
-          echo "=== Step: D1 Migrate & Verify Gate (47webdanganh) ==="
-          npm run d1:migrate-verify
+          {
+            echo "=== Step: D1 Migrate & Verify Gate (47webdanganh) ==="
+            echo "Timestamp UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "Commit SHA: ${{ github.sha }}"
+            echo "Dedicated CLOUDFLARE_D1_API_TOKEN configured: ${USING_DEDICATED_D1_TOKEN}"
+          } | tee /tmp/ci_d1_step_output.log
+          set +e
+          npm run d1:migrate-verify 2>&1 | sed -E 's/Bearer [A-Za-z0-9._-]+/Bearer [REDACTED]/g; s/wcg_[a-z]+_[0-9a-f]{16,}/wcg_[REDACTED]/gi' | tee -a /tmp/ci_d1_step_output.log
+          d1_exit=${PIPESTATUS[0]}
+          set -e
+          echo "D1_GATE_EXIT=${d1_exit}" | tee -a /tmp/ci_d1_step_output.log
+          if [ "$d1_exit" -ne 0 ]; then
+            echo "::error::Shared D1 schema gate failed (exit=${d1_exit}); halting BEFORE any Pages upload. Inspect artifact d1-schema-gate-logs-${{ github.run_id }} for masked Wrangler/D1 error details."
+            exit "$d1_exit"
+          fi
           echo "PASS: Shared D1 schema verified before any Pages upload."
+
+      - name: Upload D1 schema gate logs (always, including on failure)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d1-schema-gate-logs-${{ github.run_id }}
+          path: |
+            /tmp/d1_migration_verify.log
+            /tmp/ci_d1_step_output.log
+          retention-days: 14
+          if-no-files-found: warn
 
       - name: Download verified dist artifact
         uses: actions/download-artifact@v4

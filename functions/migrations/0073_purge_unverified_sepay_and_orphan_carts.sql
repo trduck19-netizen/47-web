@@ -1,3 +1,17 @@
+-- =============================================================================
+-- HISTORICAL / FROZEN SQL ARTIFACT — DO NOT EXECUTE DIRECTLY IN DEPLOY PIPELINE
+-- =============================================================================
+-- Canonical execution path for Migration 0073 is strictly:
+--   1. scripts/verify-and-apply-d1-migrations.mjs (CLI & CI Gate)
+--   2. functions/services/d1_service.ts (Edge Worker atomic db.batch())
+-- Both consumers import functions/migrations/migration_0073_spec.mjs (+ .d.ts),
+-- which checks schema_migrations first (0 writes if already applied) and gates
+-- table-dependent statements via live sqlite_master tableSet.
+--
+-- Schema note (05/12/2026): Production D1 (47webdanganh) uses `seller_media_assets`
+-- keyed by `seller_id` (not `product_id`), and does NOT have `seller_product_media`.
+-- Do NOT mechanically rename `seller_product_media` to `seller_media_assets` here.
+-- =============================================================================
 -- Migration 0073: Purge unverified/seeded platform SePay credentials & orphan test cart/media/seller_sepay rows
 DELETE FROM system_settings
 WHERE key IN ('wcg_admin_sepay_private_v1', 'wcg_sepay_config_v1')

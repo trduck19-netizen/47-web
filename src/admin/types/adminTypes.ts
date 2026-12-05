@@ -22,10 +22,18 @@ export interface DashboardMetrics {
   revenueChangePercent?: number | null;
   totalDeposits?: number;
   depositsToday?: number;
+  totalDepositsCreditedCore?: number;
+  depositsTodayCreditedCore?: number;
+  sepayReceivedVnd?: number;
+  sepayReceivedTodayVnd?: number;
+  sepayMatchedDepositCount?: number;
   totalGames: number;
   activeGames: number;
+  gamesSource?: 'SETTINGS_CATALOG' | 'SQL_GAMES' | string;
+  sqlGamesCount?: number;
   totalGiftcodes: number;
   activeFreeCodes?: number;
+  codesSource?: 'SETTINGS_CATALOG' | 'SQL_CODES' | string;
   pendingSubmissions: number;
   totalMembers: number;
   totalOrders: number;
@@ -177,6 +185,27 @@ export interface InventoryItem {
   soldAt?: string;
   orderId?: string;
   createdAt?: string;
+}
+
+export type OrdersSyncState =
+  | 'IDLE'
+  | 'COMPLETE_EMPTY'
+  | 'COMPLETE_ALL'
+  | 'WINDOW_TRUNCATED'
+  | 'PARTIAL_ERROR'
+  | 'TOTAL_ERROR';
+
+export interface OrdersSyncMeta {
+  state: OrdersSyncState;
+  platformOk: boolean;
+  sellerOk: boolean;
+  platformCount: number;
+  sellerCount: number;
+  platformHasMore: boolean;
+  sellerHasMore: boolean;
+  windowLimitPerSource: number;
+  errors: string[];
+  fetchedAt: string | null;
 }
 
 export interface AdminOrderRecord {

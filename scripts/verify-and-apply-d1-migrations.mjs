@@ -21,6 +21,28 @@ const persistArg = args.find((a) => a.startsWith('--persist-to='));
 const logOutArg = args.find((a) => a.startsWith('--log='));
 const ROOT_DIR = process.cwd();
 
+function redactSensitiveText(input) {
+  return String(input || '')
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')
+    .replace(/wcg_[a-z]+_[0-9a-f]{16,}/gi, 'wcg_[REDACTED]')
+    .replace(/CLOUDFLARE_API_TOKEN\s*=\s*\S+/gi, 'CLOUDFLARE_API_TOKEN=[REDACTED]')
+    .replace(/[A-Za-z0-9_-]{36,}/g, (m) => (/^[a-f0-9-]{36}$/i.test(m) ? m : '[REDACTED_TOKEN]'));
+}
+
+function extractWranglerErrorSummary(raw) {
+  const clean = redactSensitiveText(raw);
+  const codeMatches = Array.from(clean.matchAll(/\[code:\s*(\d+)\]/gi)).map((m) => m[1]);
+  const uniqCodes = Array.from(new Set(codeMatches));
+  const codeTag = uniqCodes.length > 0 ? `cf_codes=${uniqCodes.join(',')}` : 'cf_codes=none';
+  const concise = clean
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('🪵'))
+    .slice(0, 12)
+    .join(' | ');
+  return `${codeTag} | ${concise.slice(0, 600)}`;
+}
+
 function executeD1Batch({ sql, filePath }) {
   const wranglerArgs = ['-y', 'wrangler', 'd1', 'execute', '47webdanganh'];
   if (isLocal) {
@@ -43,14 +65,30 @@ function executeD1Batch({ sql, filePath }) {
       : spawnSync('npx', wranglerArgs, { cwd: ROOT_DIR, encoding: 'utf8', timeout: 60000 });
 
   if (res.status !== 0) {
-    throw new Error(`D1 execute failed: ${res.stderr || res.stdout}`);
+    const summary = extractWranglerErrorSummary(`${res.stderr || ''}\n${res.stdout || ''}`);
+    throw new Error(`D1 execute failed (exit=${res.status ?? 1}): ${summary}`);
   }
   // File imports can emit progress lines even with --json. The caller verifies the schema separately.
   if (filePath) return;
 
   const stdout = String(res.stdout || '').trim();
-  const parsed = JSON.parse(stdout);
+  const idx = stdout.indexOf('[');
+  const parsed = JSON.parse(idx >= 0 ? stdout.slice(idx) : stdout);
   return Array.isArray(parsed) ? parsed : [parsed];
+}
+
+function writeD1LogFile(lines) {
+  const resolvedLogTarget =
+    process.env.D1_MIGRATE_LOG_PATH !== undefined
+      ? process.env.D1_MIGRATE_LOG_PATH
+      : logOutArg
+        ? logOutArg.slice('--log='.length)
+        : '';
+  if (resolvedLogTarget) {
+    const outPath = path.resolve(ROOT_DIR, resolvedLogTarget);
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(outPath, `${lines.join('\n')}\n`, 'utf8');
+  }
 }
 
 function main() {
@@ -60,7 +98,8 @@ function main() {
     lines.push(msg);
   };
 
-  log(`[D1-MIGRATE-VERIFY] Mode=${isLocal ? 'LOCAL' : 'REMOTE'} UTC=${new Date().toISOString()}`);
+  log(`[D1-MIGRATE-VERIFY] Mode=${isLocal ? 'LOCAL' : 'REMOTE'} VerifyOnly=${isVerifyOnly} UTC=${new Date().toISOString()}`);
+  try {
 
   // 1. Inspect current schema in a single D1 call
   const inspectRes = executeD1Batch({
@@ -686,17 +725,21 @@ function main() {
     throw new Error('Post-migration verification failed: required 0063-0073 columns/table/trigger/record missing.');
   }
 
-  const resolvedLogTarget =
-    process.env.D1_MIGRATE_LOG_PATH !== undefined
-      ? process.env.D1_MIGRATE_LOG_PATH
-      : logOutArg
-        ? logOutArg.slice('--log='.length)
-        : '';
-  if (resolvedLogTarget) {
-    const outPath = path.resolve(ROOT_DIR, resolvedLogTarget);
-    fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    fs.writeFileSync(outPath, `${lines.join('\n')}\n`, 'utf8');
+  log(`D1_MIGRATE_VERIFY_EXIT=0`);
+  } catch (err) {
+    const msg = redactSensitiveText(err?.message || err);
+    const errLine = `FAIL | ${msg}`;
+    console.error(errLine);
+    lines.push(errLine);
+    lines.push('D1_MIGRATE_VERIFY_EXIT=1');
+    throw err;
+  } finally {
+    writeD1LogFile(lines);
   }
 }
 
-main();
+try {
+  main();
+} catch {
+  process.exit(1);
+}

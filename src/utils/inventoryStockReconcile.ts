@@ -13,6 +13,49 @@ export interface StoreProductStockLike {
   delivery_type?: string | null;
   fulfillment_mode?: string | null;
   stock_quantity?: number | null;
+  in_stock_count?: number | null;
+  sold_count?: number | null;
+  is_active?: boolean | number | null;
+  is_paused?: boolean | number | null;
+  deleted_at?: string | null;
+  status?: string | null;
+}
+
+export interface InventoryScopeBreakdown {
+  totalPackages: number;
+  platformPackageCount: number;
+  platformAvailableCodes: number;
+  platformReservedCodes: number;
+  platformSoldCodes: number;
+  sellerAutoVaultPackageCount: number;
+  sellerAutoVaultAvailableCodes: number;
+  sellerAutoVaultSoldCodes: number;
+  manualOrPhysicalPackageCount: number;
+  manualOrPhysicalUnits: number;
+}
+
+export function isPhysicalOrManualProduct(prod: StoreProductStockLike | null | undefined): boolean {
+  if (!prod) return false;
+  const productTypeLower = String(prod.product_type || '').trim().toLowerCase();
+  const deliveryTypeLower = String(prod.delivery_type || prod.fulfillment_mode || '').trim().toLowerCase();
+  return (
+    productTypeLower === 'physical' ||
+    deliveryTypeLower === 'manual' ||
+    deliveryTypeLower === 'manual_service' ||
+    deliveryTypeLower === 'physical'
+  );
+}
+
+/**
+ * Returns true strictly for seller-owned digital AUTO_VAULT products whose sellable stock
+ * is backed by `seller_codes` (IN_STOCK) rather than platform `inventory_codes`.
+ */
+export function isSellerAutoVaultProduct(prod: StoreProductStockLike | null | undefined): boolean {
+  if (!prod) return false;
+  const prodId = String(prod.id || '').trim();
+  const isSellerOwned = Boolean(prod.seller_id || prodId.startsWith('sprod_'));
+  if (!isSellerOwned) return false;
+  return !isPhysicalOrManualProduct(prod);
 }
 
 /**
@@ -23,13 +66,77 @@ export function isSellerOrManualProduct(prod: StoreProductStockLike | null | und
   if (!prod) return false;
   const prodId = String(prod.id || '').trim();
   const isSellerOwned = Boolean(prod.seller_id || prodId.startsWith('sprod_'));
-  const productTypeLower = String(prod.product_type || '').trim().toLowerCase();
-  const deliveryTypeLower = String(prod.delivery_type || prod.fulfillment_mode || '').trim().toLowerCase();
-  const isPhysicalOrManual =
-    productTypeLower === 'physical' ||
-    deliveryTypeLower === 'manual' ||
-    deliveryTypeLower === 'physical';
-  return isSellerOwned || isPhysicalOrManual;
+  return isSellerOwned || isPhysicalOrManualProduct(prod);
+}
+
+/**
+ * P2.1: Computes explicit, non-overlapping stock metrics across 3 distinct scopes:
+ * 1) Platform Code Vault (`inventory_codes`, status='AVAILABLE' | 'RESERVED'/'HOLD' | 'SOLD')
+ * 2) Seller AUTO_VAULT Digital Codes (`seller_codes` IN_STOCK/SOLD on active seller AUTO_VAULT listings)
+ * 3) Manual / Physical Product Units (tracked separately as units, NEVER summed into code counts)
+ * Does NOT mutate any product's raw `stock_quantity`.
+ */
+export function computeInventoryScopeBreakdown(
+  products: StoreProductStockLike[],
+  inventory: InventorySkuLike[]
+): InventoryScopeBreakdown {
+  let platformAvailableCodes = 0;
+  let platformReservedCodes = 0;
+  let platformSoldCodes = 0;
+
+  for (const item of inventory || []) {
+    if (!item) continue;
+    const st = String(item.status || '').trim().toUpperCase();
+    if (st === 'AVAILABLE') platformAvailableCodes += 1;
+    else if (st === 'SOLD') platformSoldCodes += 1;
+    else if (st === 'RESERVED' || st === 'HOLD') platformReservedCodes += 1;
+  }
+
+  let platformPackageCount = 0;
+  let sellerAutoVaultPackageCount = 0;
+  let sellerAutoVaultAvailableCodes = 0;
+  let sellerAutoVaultSoldCodes = 0;
+  let manualOrPhysicalPackageCount = 0;
+  let manualOrPhysicalUnits = 0;
+
+  const validProducts = (products || []).filter((p) => Boolean(p && p.id && !String(p.id).startsWith('ut_')));
+  for (const p of validProducts) {
+    if (p.deleted_at) continue;
+    const isInactive = p.is_active === false || p.is_active === 0 || p.is_paused === true || p.is_paused === 1;
+    const statusUp = String(p.status || '').trim().toUpperCase();
+    const isRejectedOrDeleted = statusUp === 'REJECTED' || statusUp === 'DELETED' || statusUp === 'SUSPENDED';
+
+    if (isPhysicalOrManualProduct(p)) {
+      manualOrPhysicalPackageCount += 1;
+      if (!isInactive && !isRejectedOrDeleted) {
+        manualOrPhysicalUnits += Math.max(0, Number(p.stock_quantity ?? 0) || 0);
+      }
+    } else if (isSellerAutoVaultProduct(p)) {
+      sellerAutoVaultPackageCount += 1;
+      if (!isInactive && !isRejectedOrDeleted) {
+        const avail = p.in_stock_count !== undefined && p.in_stock_count !== null
+          ? Number(p.in_stock_count)
+          : Number(p.stock_quantity ?? 0);
+        sellerAutoVaultAvailableCodes += Math.max(0, avail || 0);
+        sellerAutoVaultSoldCodes += Math.max(0, Number(p.sold_count ?? 0) || 0);
+      }
+    } else {
+      platformPackageCount += 1;
+    }
+  }
+
+  return {
+    totalPackages: validProducts.length,
+    platformPackageCount,
+    platformAvailableCodes,
+    platformReservedCodes,
+    platformSoldCodes,
+    sellerAutoVaultPackageCount,
+    sellerAutoVaultAvailableCodes,
+    sellerAutoVaultSoldCodes,
+    manualOrPhysicalPackageCount,
+    manualOrPhysicalUnits,
+  };
 }
 
 /**

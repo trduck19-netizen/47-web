@@ -38,6 +38,7 @@ import { SEED_GAME_EVENTS } from '../../src/data/seedGameEvents';
 import { DEFAULT_UPCOMING_GAMES as fallbackUpcomingGames } from '../../src/types/game';
 import { DEFAULT_MARKETING_CONFIG } from '../../src/services/marketingService';
 import { computeSha256, hasScope } from '../services/mission_service';
+import { timingSafeEqualStr } from '../services/security_utils';
 import canonicalBackupState from '../data/compact_canonical_state.json';
 import { isDummySepayApiKey, isUnverifiedSepayAccountNumber, DEFAULT_SEPAY_CONFIG } from './admin/sepay/config';
 import { filterAndNormalizeNewsArticles } from '../services/news_visibility_service';
@@ -86,6 +87,7 @@ function buildSanitizedSepayPayload(raw: any, includeMaskedKey: boolean = false)
 
 interface Env {
   SYNC_SECRET?: string;
+  ADMIN_API_KEY?: string;
   JWT_SECRET?: string;
   DB: D1Database;
 }
@@ -105,34 +107,45 @@ interface AuthResult {
 
 /**
  * Strict Server-Side Authorization for Sync Endpoints.
- * FAIL CLOSED: If env.SYNC_SECRET is not configured or empty, secret header auth is disabled.
- * Differentiates 401 Unauthorized (unauthenticated / bad token) vs 403 Forbidden (authenticated non-admin).
+ * Auth Precedence (P2.4 unified with mission_service/auth_service):
+ *   1. env.SYNC_SECRET (>= 16 chars, constant-time) via X-Sync-Key or Authorization Bearer
+ *   2. env.ADMIN_API_KEY (>= 16 chars, constant-time) via X-Sync-Key, X-Admin-Key, X-Api-Key, or Authorization Bearer
+ *   3. Temporary 2h audit token `wcg_audit_temp_*` (GET/HEAD/OPTIONS read-only)
+ *   4. D1 `mission_ai_api_keys` active key with scope `SYNC_FULL` (includes `ADMIN_FULL` / `key_system_master`)
+ *   5. Authenticated Admin/SUPER_ADMIN JWT session token (`pine_edge_tok_*` / `wcg_edge_tok_*`)
+ * FAIL CLOSED: Differentiates 401 Unauthorized vs 403 Forbidden.
  */
 async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
   const configuredSecret = (env.SYNC_SECRET || '').trim();
+  const configuredAdminApiKey = (env.ADMIN_API_KEY || '').trim();
   const authHeader = request.headers.get('Authorization') || '';
   const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
+  const adminKeyHeader = request.headers.get('X-Admin-Key') || '';
+  const apiKeyHeader = request.headers.get('X-Api-Key') || request.headers.get('x-api-key') || '';
+  const cleanBearer = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const incomingAuthToken = (
+    syncKeyHeader ||
+    adminKeyHeader ||
+    apiKeyHeader ||
+    cleanBearer
+  ).trim();
 
-  // 1. Secret Key Authentication
+  // 1. Env Secret Key Authentication (SYNC_SECRET & ADMIN_API_KEY parity — constant-time)
   if (configuredSecret && configuredSecret.length >= 16) {
-    if (syncKeyHeader && syncKeyHeader === configuredSecret) {
+    if (syncKeyHeader && timingSafeEqualStr(syncKeyHeader.trim(), configuredSecret)) {
       return { authorized: true, status: 200 };
     }
-    const cleanAuth = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (cleanAuth === configuredSecret) {
+    if (cleanBearer && timingSafeEqualStr(cleanBearer, configuredSecret)) {
+      return { authorized: true, status: 200 };
+    }
+  }
+  if (configuredAdminApiKey && configuredAdminApiKey.length >= 16 && incomingAuthToken) {
+    if (timingSafeEqualStr(incomingAuthToken, configuredAdminApiKey)) {
       return { authorized: true, status: 200 };
     }
   }
 
   // 1.5. Khóa Kiểm Toán Tạm Thời (Tự hủy sau 2 giờ - CHỈ CHO PHÉP ĐỌC GET)
-  const adminKeyHeader = request.headers.get('X-Admin-Key') || '';
-  const apiKeyHeader = request.headers.get('X-Api-Key') || request.headers.get('x-api-key') || '';
-  const incomingAuthToken = (
-    syncKeyHeader ||
-    adminKeyHeader ||
-    apiKeyHeader ||
-    authHeader.replace(/^Bearer\s+/i, '')
-  ).trim();
   if (incomingAuthToken.startsWith('wcg_audit_temp_')) {
     const candidateSecrets = [env.JWT_SECRET].filter(Boolean) as string[];
     const auditCheck = await verifyTemporaryAuditToken(incomingAuthToken, candidateSecrets, env.DB);
@@ -1114,13 +1127,22 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       responsePayload.members = [];
 
       // Query authoritative inventory, orders, transactions, members directly from Cloudflare D1
+      // P1.3: Never swallow D1 errors into fake authoritative empty arrays; detect 500-row window truncation via LIMIT 501.
+      const ORDER_SYNC_WINDOW_LIMIT = 500;
+      const TX_SYNC_WINDOW_LIMIT = 500;
+      const syncFetchedAt = new Date().toISOString();
+
       if (env.DB) {
         try {
-          const [d1InvRes, d1OrdRes, d1SellerOrdRes, d1TxRes, d1Members, d1SepayRes] = await Promise.all([
-            env.DB.prepare("SELECT * FROM inventory_codes ORDER BY created_at DESC LIMIT 5000").all().catch((e: any) => {
-              console.warn('[Sync D1 Inv Err]', e?.message);
-              return { results: [] as any[] };
-            }),
+          const [invProbe, ordProbe, sellerOrdProbe, txProbe, d1Members, d1SepayRes] = await Promise.all([
+            env.DB.prepare("SELECT * FROM inventory_codes ORDER BY created_at DESC LIMIT 5000")
+              .all()
+              .then((r: any) => ({ ok: true as const, results: (r?.results || []) as any[], error: null as string | null }))
+              .catch((e: any) => {
+                const msg = e?.message || 'inventory_codes query failed';
+                console.warn('[Sync D1 Inv Err]', msg);
+                return { ok: false as const, results: [] as any[], error: msg };
+              }),
             env.DB.prepare(`
               SELECT 
                 o.*,
@@ -1128,11 +1150,21 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               FROM orders o
               LEFT JOIN members m ON o.member_id = m.id
               ORDER BY o.created_at DESC 
-              LIMIT 500
-            `).all().catch(async (e: any) => {
-              console.warn('[Sync D1 Orders Join Err, fallback simple SELECT *]', e?.message);
-              return env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 500").all().catch(() => ({ results: [] as any[] }));
-            }),
+              LIMIT ${ORDER_SYNC_WINDOW_LIMIT + 1}
+            `)
+              .all()
+              .then((r: any) => ({ ok: true as const, results: (r?.results || []) as any[], error: null as string | null }))
+              .catch(async (e: any) => {
+                console.warn('[Sync D1 Orders Join Err, fallback simple SELECT *]', e?.message);
+                return env.DB.prepare(`SELECT * FROM orders ORDER BY created_at DESC LIMIT ${ORDER_SYNC_WINDOW_LIMIT + 1}`)
+                  .all()
+                  .then((r: any) => ({ ok: true as const, results: (r?.results || []) as any[], error: null as string | null }))
+                  .catch((e2: any) => {
+                    const msg = e2?.message || e?.message || 'orders query failed';
+                    console.warn('[Sync D1 Orders Fallback Err]', msg);
+                    return { ok: false as const, results: [] as any[], error: msg };
+                  });
+              }),
             env.DB.prepare(`
               SELECT
                 so.*,
@@ -1143,20 +1175,41 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               LEFT JOIN members m ON so.buyer_member_id = m.id
               WHERE so.deleted_at IS NULL
               ORDER BY so.created_at DESC
-              LIMIT 500
-            `).all().catch((e: any) => {
-              console.warn('[Sync D1 Seller Orders Err]', e?.message);
-              return { results: [] as any[] };
-            }),
-            env.DB.prepare("SELECT * FROM wallet_transactions ORDER BY created_at DESC LIMIT 500").all().catch((e: any) => {
-              console.warn('[Sync D1 Tx Err]', e?.message);
-              return { results: [] as any[] };
-            }),
+              LIMIT ${ORDER_SYNC_WINDOW_LIMIT + 1}
+            `)
+              .all()
+              .then((r: any) => ({ ok: true as const, results: (r?.results || []) as any[], error: null as string | null }))
+              .catch(async (e: any) => {
+                console.warn('[Sync D1 Seller Orders Join Err, fallback simple SELECT *]', e?.message);
+                return env.DB.prepare(`SELECT * FROM seller_orders WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT ${ORDER_SYNC_WINDOW_LIMIT + 1}`)
+                  .all()
+                  .then((r: any) => ({ ok: true as const, results: (r?.results || []) as any[], error: null as string | null }))
+                  .catch((e2: any) => {
+                    const msg = e2?.message || e?.message || 'seller_orders query failed';
+                    console.warn('[Sync D1 Seller Orders Fallback Err]', msg);
+                    return { ok: false as const, results: [] as any[], error: msg };
+                  });
+              }),
+            env.DB.prepare(`SELECT * FROM wallet_transactions ORDER BY created_at DESC LIMIT ${TX_SYNC_WINDOW_LIMIT + 1}`)
+              .all()
+              .then((r: any) => ({ ok: true as const, results: (r?.results || []) as any[], error: null as string | null }))
+              .catch((e: any) => {
+                const msg = e?.message || 'wallet_transactions query failed';
+                console.warn('[Sync D1 Tx Err]', msg);
+                return { ok: false as const, results: [] as any[], error: msg };
+              }),
             loadAllMembersD1(env.DB, true).catch(() => []),
             env.DB.prepare("SELECT id, transaction_id as transactionId, gateway, account_number as accountNumber, amount_in as transferAmount, transaction_content as content, member_id as memberId, order_id as orderId, status, note, created_at as processedAt FROM sepay_transactions ORDER BY created_at DESC LIMIT 200").all().catch(() => ({ results: [] as any[] })),
           ]);
-          if (d1InvRes && d1InvRes.results) {
-            responsePayload.inventory = d1InvRes.results.map((i: any) => ({
+
+          responsePayload.inventorySyncMeta = {
+            ok: invProbe.ok,
+            error: invProbe.error,
+            count: invProbe.ok ? invProbe.results.length : 0,
+            fetchedAt: syncFetchedAt,
+          };
+          if (invProbe.ok) {
+            responsePayload.inventory = invProbe.results.map((i: any) => ({
               id: String(i.id),
               sku: String(i.product_id || i.sku || ''),
               codeValue: String(i.code_content || i.codeValue || ''),
@@ -1167,11 +1220,50 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             })).filter((i: any) =>
               i && i.sku && !deletedStoreSet.has(i.sku) && !deletedUtilSet.has(i.sku)
             );
+          } else {
+            responsePayload.inventory = null;
           }
-          if ((d1OrdRes?.results?.length ?? 0) > 0 || (d1SellerOrdRes?.results?.length ?? 0) > 0) {
+
+          // P1.3: Explicit order sync state machine (COMPLETE_EMPTY | COMPLETE_ALL | WINDOW_TRUNCATED | PARTIAL_ERROR | TOTAL_ERROR)
+          const platformHasMore = ordProbe.ok && ordProbe.results.length > ORDER_SYNC_WINDOW_LIMIT;
+          const sellerHasMore = sellerOrdProbe.ok && sellerOrdProbe.results.length > ORDER_SYNC_WINDOW_LIMIT;
+          const platformRows = ordProbe.ok ? ordProbe.results.slice(0, ORDER_SYNC_WINDOW_LIMIT) : [];
+          const sellerRows = sellerOrdProbe.ok ? sellerOrdProbe.results.slice(0, ORDER_SYNC_WINDOW_LIMIT) : [];
+          const orderSyncErrors: string[] = [];
+          if (!ordProbe.ok && ordProbe.error) orderSyncErrors.push(`orders: ${ordProbe.error}`);
+          if (!sellerOrdProbe.ok && sellerOrdProbe.error) orderSyncErrors.push(`seller_orders: ${sellerOrdProbe.error}`);
+
+          const ordersSyncState: 'COMPLETE_EMPTY' | 'COMPLETE_ALL' | 'WINDOW_TRUNCATED' | 'PARTIAL_ERROR' | 'TOTAL_ERROR' =
+            !ordProbe.ok && !sellerOrdProbe.ok
+              ? 'TOTAL_ERROR'
+              : !ordProbe.ok || !sellerOrdProbe.ok
+                ? 'PARTIAL_ERROR'
+                : platformHasMore || sellerHasMore
+                  ? 'WINDOW_TRUNCATED'
+                  : platformRows.length === 0 && sellerRows.length === 0
+                    ? 'COMPLETE_EMPTY'
+                    : 'COMPLETE_ALL';
+
+          responsePayload.ordersSyncMeta = {
+            state: ordersSyncState,
+            platformOk: ordProbe.ok,
+            sellerOk: sellerOrdProbe.ok,
+            platformCount: platformRows.length,
+            sellerCount: sellerRows.length,
+            platformHasMore,
+            sellerHasMore,
+            windowLimitPerSource: ORDER_SYNC_WINDOW_LIMIT,
+            errors: orderSyncErrors,
+            fetchedAt: syncFetchedAt,
+          };
+
+          if (ordersSyncState === 'TOTAL_ERROR') {
+            responsePayload.orders = null;
+            responsePayload.ordersAuthoritative = false;
+          } else if (platformRows.length > 0 || sellerRows.length > 0) {
             const invMap = new Map<string, string[]>();
-            if (d1InvRes && d1InvRes.results) {
-              for (const inv of d1InvRes.results) {
+            if (invProbe.ok) {
+              for (const inv of invProbe.results) {
                 const oid = inv.order_id || inv.orderId;
                 const cval = inv.code_content || inv.codeValue;
                 if (oid && cval) {
@@ -1181,7 +1273,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 }
               }
             }
-            responsePayload.orders = (d1OrdRes?.results || []).map((o: any) => {
+            responsePayload.orders = platformRows.map((o: any) => {
               let delCodes: string[] = [];
               try {
                 delCodes = typeof o.delivered_codes === 'string' ? JSON.parse(o.delivered_codes) : (Array.isArray(o.delivered_codes) ? o.delivered_codes : []);
@@ -1194,6 +1286,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               return {
                 id: String(o.id),
                 orderCode: String(o.id),
+                orderSource: 'PLATFORM',
                 memberId: String(o.member_id || o.memberId || ''),
                 buyerName: String(o.buyer_display_name || o.buyer_name || o.buyerName || o.buyer_email || o.buyerEmail || 'Khách hàng'),
                 buyerEmail: String(o.buyer_email || o.buyerEmail || ''),
@@ -1227,7 +1320,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               };
             });
             responsePayload.orders.push(
-              ...((d1SellerOrdRes?.results || []).map((so: any) => {
+              ...(sellerRows.map((so: any) => {
                 const rawStatus = String(so.status || 'PENDING_PAYMENT').toUpperCase();
                 const isPhys = String(so.product_type || '').toLowerCase() === 'physical';
                 const isQrOrMomoChannel =
@@ -1296,14 +1389,40 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             responsePayload.orders.sort(
               (a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
             );
-            responsePayload.ordersAuthoritative = true;
+            responsePayload.ordersAuthoritative = ordersSyncState === 'COMPLETE_ALL';
           } else {
-            // B3.1: D1 orders & seller_orders are authoritative; empty D1 means 0 orders (do NOT revive stale legacy snapshots)
+            // Only authoritative empty when BOTH orders and seller_orders queries succeeded with 0 rows
             responsePayload.orders = [];
-            responsePayload.ordersAuthoritative = true;
+            responsePayload.ordersAuthoritative = ordersSyncState === 'COMPLETE_EMPTY';
           }
-          if (d1TxRes && d1TxRes.results && d1TxRes.results.length > 0) {
-            responsePayload.transactions = d1TxRes.results.map((tx: any) => {
+
+          // P1.3: Transactions sync state machine
+          const txHasMore = txProbe.ok && txProbe.results.length > TX_SYNC_WINDOW_LIMIT;
+          const txRows = txProbe.ok ? txProbe.results.slice(0, TX_SYNC_WINDOW_LIMIT) : [];
+          const txSyncState: 'COMPLETE_EMPTY' | 'COMPLETE_ALL' | 'WINDOW_TRUNCATED' | 'TOTAL_ERROR' =
+            !txProbe.ok
+              ? 'TOTAL_ERROR'
+              : txHasMore
+                ? 'WINDOW_TRUNCATED'
+                : txRows.length === 0
+                  ? 'COMPLETE_EMPTY'
+                  : 'COMPLETE_ALL';
+
+          responsePayload.transactionsSyncMeta = {
+            state: txSyncState,
+            ok: txProbe.ok,
+            count: txRows.length,
+            hasMore: txHasMore,
+            windowLimit: TX_SYNC_WINDOW_LIMIT,
+            error: txProbe.error,
+            fetchedAt: syncFetchedAt,
+          };
+
+          if (!txProbe.ok) {
+            responsePayload.transactions = null;
+            responsePayload.transactionsAuthoritative = false;
+          } else if (txRows.length > 0) {
+            responsePayload.transactions = txRows.map((tx: any) => {
               const refId = tx.order_id || tx.orderId || tx.reference_id || tx.referenceId || (tx.id ? `TX-${String(tx.id).slice(-8).toUpperCase()}` : 'GD-VI');
               return {
                 id: String(tx.id || `tx_${Math.random()}`),
@@ -1319,7 +1438,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 createdAt: tx.created_at || tx.createdAt || new Date().toISOString(),
               };
             });
-            responsePayload.transactionsAuthoritative = true;
+            responsePayload.transactionsAuthoritative = txSyncState === 'COMPLETE_ALL';
           } else {
             responsePayload.transactions = [];
             responsePayload.transactionsAuthoritative = true;
@@ -1358,6 +1477,31 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           if (d1SepayRes && d1SepayRes.results) responsePayload.sepayLogs = d1SepayRes.results;
         } catch (d1QueryErr: any) {
           console.warn('[Sync GET D1 Query Error]', d1QueryErr?.message);
+          responsePayload.orders = null;
+          responsePayload.ordersAuthoritative = false;
+          responsePayload.ordersSyncMeta = {
+            state: 'TOTAL_ERROR',
+            platformOk: false,
+            sellerOk: false,
+            platformCount: 0,
+            sellerCount: 0,
+            platformHasMore: false,
+            sellerHasMore: false,
+            windowLimitPerSource: ORDER_SYNC_WINDOW_LIMIT,
+            errors: [d1QueryErr?.message || 'D1 query batch failed'],
+            fetchedAt: syncFetchedAt,
+          };
+          responsePayload.transactions = null;
+          responsePayload.transactionsAuthoritative = false;
+          responsePayload.transactionsSyncMeta = {
+            state: 'TOTAL_ERROR',
+            ok: false,
+            count: 0,
+            hasMore: false,
+            windowLimit: TX_SYNC_WINDOW_LIMIT,
+            error: d1QueryErr?.message || 'D1 query batch failed',
+            fetchedAt: syncFetchedAt,
+          };
         }
       } else {
         const safeMembers = (masterState.members || []).map((m: any) => {

@@ -15,8 +15,11 @@ import {
   ShieldAlert,
   ShieldCheck,
   Upload,
+  Clock,
+  X,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface ScamRiskModuleProps {
   onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -163,6 +166,16 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
   const [lookupValue, setLookupValue] = useState<string>('');
   const [lookingUp, setLookingUp] = useState<boolean>(false);
   const [lookupResult, setLookupResult] = useState<any>(null);
+  const [expiringReport, setExpiringReport] = useState<any>(null);
+  const [expireReason, setExpireReason] = useState<string>('');
+  const [submittingExpire, setSubmittingExpire] = useState<boolean>(false);
+
+  useModalEscape(Boolean(expiringReport), () => {
+    if (!submittingExpire) {
+      setExpiringReport(null);
+      setExpireReason('');
+    }
+  });
 
   const [savingConfig, setSavingConfig] = useState<boolean>(false);
   const [logs, setLogs] = useState<any[]>([]);
@@ -423,6 +436,55 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
       notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
     } finally {
       setLookingUp(false);
+    }
+  };
+
+  const handleConfirmExpireIdentifier = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!expiringReport?.id) return;
+    const trimmedReason = expireReason.trim();
+    if (trimmedReason.length < 3) return;
+    setSubmittingExpire(true);
+    try {
+      const res = await fetch('/api/admin/scam-risk/expire-identifier', {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({
+          report_id: expiringReport.id,
+          reason: trimmedReason,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        notify('Error', json?.error || t('scamRisk.errorGeneric'), 'error');
+        return;
+      }
+      const affectedCount = Number(json?.result?.affected_shops_count ?? 0);
+      notify(
+        'OK',
+        t('scamRisk.expireSuccessToast', {
+          preview: String(expiringReport.raw_preview || lookupResult?.masked_value || '••••'),
+          source: String(expiringReport.source || ''),
+          count: String(affectedCount),
+        }),
+        'success'
+      );
+      setLookupResult((prev: any) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          reports: (prev.reports || []).map((r: any) =>
+            r.id === expiringReport.id ? { ...r, status: 'EXPIRED', updated_at: json?.result?.updated_at || new Date().toISOString() } : r
+          ),
+        };
+      });
+      setExpiringReport(null);
+      setExpireReason('');
+      await loadAllData(true);
+    } catch (err: any) {
+      notify('Error', err?.message || t('scamRisk.errorGeneric'), 'error');
+    } finally {
+      setSubmittingExpire(false);
     }
   };
 
@@ -1171,24 +1233,47 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                         <table className="table-fixed w-full text-left border-collapse">
                           <thead className="bg-neutral-950 text-[11px] uppercase text-neutral-400">
                             <tr>
-                              <th className="w-[45%] px-3 py-2">{t('scamRisk.colReportSource')}</th>
-                              <th className="w-[25%] px-3 py-2">{t('scamRisk.colReportCount')}</th>
-                              <th className="w-[30%] px-3 py-2">{t('scamRisk.colReportLast')}</th>
+                              <th className="w-[36%] px-3 py-2">{t('scamRisk.colReportSource')}</th>
+                              <th className="w-[14%] px-3 py-2">{t('scamRisk.colReportCount')}</th>
+                              <th className="w-[24%] px-3 py-2">{t('scamRisk.colReportLast')}</th>
+                              <th className="w-[26%] px-3 py-2 text-right">{t('scamRisk.colReportAction')}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-neutral-800 text-xs">
-                            {(lookupResult.reports || []).map((r: any) => (
-                              <tr key={r.id}>
-                                <td className="px-3 py-2 truncate">
-                                  <span className="font-semibold text-white">{r.source}</span> ·{' '}
-                                  <span className={Number(r.is_official) === 1 ? 'text-rose-400 font-bold' : 'text-amber-300'}>
-                                    {r.severity}
-                                  </span>
-                                </td>
-                                <td className="px-3 py-2 font-bold text-white">{r.report_count}</td>
-                                <td className="px-3 py-2 text-neutral-400 truncate">{formatDateCompact(r.last_reported_at)}</td>
-                              </tr>
-                            ))}
+                            {(lookupResult.reports || []).map((r: any) => {
+                              const isExpired = String(r.status || 'REPORTED').toUpperCase() === 'EXPIRED';
+                              return (
+                                <tr key={r.id}>
+                                  <td className="px-3 py-2 truncate" title={`${r.source} · ${r.severity}`}>
+                                    <span className="font-semibold text-white">{r.source}</span> ·{' '}
+                                    <span className={Number(r.is_official) === 1 ? 'text-rose-400 font-bold' : 'text-amber-300'}>
+                                      {r.severity}
+                                    </span>
+                                  </td>
+                                  <td className="px-3 py-2 font-bold text-white">{r.report_count}</td>
+                                  <td className="px-3 py-2 text-neutral-400 truncate">{formatDateCompact(r.last_reported_at)}</td>
+                                  <td className="px-3 py-2 text-right">
+                                    {isExpired ? (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-800 text-neutral-400 border border-neutral-700">
+                                        {t('scamRisk.reportStatusExpired')}
+                                      </span>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setExpiringReport(r);
+                                          setExpireReason('');
+                                        }}
+                                        className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold bg-amber-600/20 hover:bg-amber-600/35 text-amber-300 border border-amber-500/35 cursor-pointer"
+                                      >
+                                        <Clock className="w-3 h-3 shrink-0" />
+                                        <span className="truncate">{t('scamRisk.btnExpireIdentifier')}</span>
+                                      </button>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -1360,6 +1445,7 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
                   <option value="OVERRIDE_CLEARED">OVERRIDE_CLEARED</option>
                   <option value="OVERRIDE_CONFIRMED">OVERRIDE_CONFIRMED</option>
                   <option value="OVERRIDE_BLOCKED">OVERRIDE_BLOCKED</option>
+                  <option value="IDENTIFIER_EXPIRED_MANUAL">IDENTIFIER_EXPIRED_MANUAL</option>
                   <option value="CONFIG_UPDATED">CONFIG_UPDATED</option>
                 </select>
               </div>
@@ -1416,6 +1502,92 @@ export const ScamRiskModule: React.FC<ScamRiskModuleProps> = ({ onShowToast }) =
             </div>
           )}
         </>
+      )}
+
+      {/* P2.2 Audited Single-Identifier EXPIRE Modal (Zero Hard Delete, Reason Required) */}
+      {expiringReport && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          onClick={() => {
+            if (!submittingExpire) {
+              setExpiringReport(null);
+              setExpireReason('');
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-amber-500/35 bg-neutral-900 p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+                  <Clock className="w-4 h-4 text-amber-400" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-white truncate">{t('scamRisk.expireModalTitle')}</h3>
+                  <p className="text-[11px] font-mono text-amber-300 truncate">
+                    {expiringReport.id_type} · {expiringReport.raw_preview || lookupResult?.masked_value || '••••'} ({expiringReport.source})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={submittingExpire}
+                onClick={() => {
+                  setExpiringReport(null);
+                  setExpireReason('');
+                }}
+                className="rounded-lg p-1 text-neutral-400 hover:bg-neutral-800 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs text-amber-200 leading-relaxed">
+              {t('scamRisk.expireModalAuditHint')}
+            </div>
+
+            <form onSubmit={handleConfirmExpireIdentifier} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-neutral-200 mb-1.5">
+                  {t('scamRisk.expireModalReasonLabel')} <span className="text-rose-400">*</span>
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  minLength={3}
+                  maxLength={500}
+                  value={expireReason}
+                  onChange={(e) => setExpireReason(e.target.value)}
+                  placeholder={t('scamRisk.expireModalReasonPlaceholder')}
+                  className="w-full rounded-xl border border-neutral-700 bg-neutral-950 p-2.5 text-xs text-white placeholder:text-neutral-500 focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={submittingExpire}
+                  onClick={() => {
+                    setExpiringReport(null);
+                    setExpireReason('');
+                  }}
+                  className="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-1.5 text-xs font-semibold text-neutral-200 hover:bg-neutral-700 cursor-pointer"
+                >
+                  {t('scamRisk.expireModalCancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingExpire || expireReason.trim().length < 3}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-neutral-950 disabled:opacity-40 cursor-pointer"
+                >
+                  {submittingExpire && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{submittingExpire ? t('scamRisk.expireModalSubmitting') : t('scamRisk.expireModalConfirm')}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

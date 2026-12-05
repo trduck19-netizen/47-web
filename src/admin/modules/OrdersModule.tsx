@@ -18,6 +18,10 @@ import {
   Settings,
   ShieldCheck,
   X,
+  AlertTriangle,
+  Database,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { DataTable, Column } from '../components/ui/DataTable';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -25,7 +29,7 @@ import { StatCard } from '../components/ui/StatCard';
 import { FormModal } from '../components/ui/FormModal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { adminDataService } from '../services/adminDataService';
-import { AdminOrderRecord } from '../types/adminTypes';
+import { AdminOrderRecord, OrdersSyncMeta } from '../types/adminTypes';
 import { formatFullDateTime } from '../../utils/textUtils';
 import {
   shippingService,
@@ -72,6 +76,18 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [hasInitialLoaded, setHasInitialLoaded] = useState(false);
 
+  // P1.3: Explicit Order Sync Status & Server Paginated Mode (GET /api/admin/orders)
+  const [syncMeta, setSyncMeta] = useState<OrdersSyncMeta>(() => adminDataService.getOrdersSyncStatus().meta);
+  const [lastOrdersSyncedAt, setLastOrdersSyncedAt] = useState<string | null>(
+    () => adminDataService.getOrdersSyncStatus().lastSyncedAt
+  );
+  const [serverPageMode, setServerPageMode] = useState(false);
+  const [serverPage, setServerPage] = useState(1);
+  const [serverTotal, setServerTotal] = useState(0);
+  const [serverTotalPages, setServerTotalPages] = useState(1);
+  const [serverSearchQuery, setServerSearchQuery] = useState('');
+  const [serverPageError, setServerPageError] = useState<string | null>(null);
+
   // Carrier API & Tracking States
   const [isCarrierConfigOpen, setIsCarrierConfigOpen] = useState(false);
   const [carrierConfig, setCarrierConfig] = useState<CarrierApiConfig>(() => shippingService.getConfig());
@@ -104,9 +120,44 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       });
     }
     setOrders(data);
+    const statusInfo = adminDataService.getOrdersSyncStatus();
+    setSyncMeta(statusInfo.meta);
+    setLastOrdersSyncedAt(statusInfo.lastSyncedAt);
   }, [statusFilter, methodFilter, typeFilter]);
 
+  const fetchServerOrdersPage = React.useCallback(
+    async (pageNum: number = serverPage, queryStr: string = serverSearchQuery) => {
+      setIsLoading(true);
+      setServerPageError(null);
+      const res = await adminDataService.fetchPaginatedOrdersFromServer({
+        page: pageNum,
+        limit: 25,
+        status: statusFilter,
+        paymentMethod: methodFilter,
+        orderType: typeFilter,
+        q: queryStr,
+      });
+      if (res.ok) {
+        setOrders(res.orders);
+        setServerPage(res.page);
+        setServerTotal(res.total);
+        setServerTotalPages(res.totalPages);
+        setLastOrdersSyncedAt(res.timestamp);
+      } else {
+        // Never wipe cached orders on server query failure
+        setServerPageError(res.error);
+      }
+      setHasInitialLoaded(true);
+      setIsLoading(false);
+    },
+    [serverPage, serverSearchQuery, statusFilter, methodFilter, typeFilter]
+  );
+
   const loadOrders = () => {
+    if (serverPageMode) {
+      void fetchServerOrdersPage(serverPage, serverSearchQuery);
+      return;
+    }
     applyOrderFilters();
     setIsLoading(false);
   };
@@ -163,12 +214,15 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     };
   }, []);
 
-  // Re-apply local filters instantaneously when filter dropdowns change
+  // Re-apply local filters or fetch server page when filters/mode change
   useEffect(() => {
-    if (hasInitialLoaded) {
+    if (!hasInitialLoaded) return;
+    if (serverPageMode) {
+      void fetchServerOrdersPage(1, serverSearchQuery);
+    } else {
       applyOrderFilters();
     }
-  }, [applyOrderFilters, hasInitialLoaded]);
+  }, [applyOrderFilters, hasInitialLoaded, serverPageMode, statusFilter, methodFilter, typeFilter]);
 
   // Fetch encrypted carrier configuration from D1 whenever modal opens
   const handleOpenCarrierConfig = async () => {
@@ -185,11 +239,39 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
   const handleManualRefresh = async () => {
     setIsLoading(true);
     try {
+      if (serverPageMode) {
+        await fetchServerOrdersPage(serverPage, serverSearchQuery);
+        onShowToast(
+          isEn ? 'Server page refreshed' : 'Đã làm mới dữ liệu',
+          isEn ? 'Paginated orders reloaded from Cloudflare D1.' : 'Danh sách đơn hàng phân trang đã được đồng bộ từ Cloudflare D1.',
+          'success'
+        );
+        return;
+      }
       await adminDataService.fetchFromCloudflareKV();
-      loadOrders();
-      onShowToast('Đã làm mới dữ liệu', 'Danh sách đơn hàng đã được đồng bộ mới nhất từ Cloudflare D1.', 'success');
+      applyOrderFilters();
+      const st = adminDataService.getOrdersSyncStatus().meta;
+      if (st.state === 'PARTIAL_ERROR' || st.state === 'TOTAL_ERROR') {
+        onShowToast(
+          isEn ? 'Order sync incomplete' : 'Đồng bộ đơn hàng gặp lỗi',
+          isEn
+            ? `Retained last verified snapshot (${st.errors.join('; ') || st.state}).`
+            : `Đang giữ nguyên bản chụp gần nhất (${st.errors.join('; ') || st.state}).`,
+          'error'
+        );
+      } else {
+        onShowToast(
+          isEn ? 'Orders refreshed' : 'Đã làm mới dữ liệu',
+          isEn ? 'Orders synchronized cleanly from Cloudflare D1.' : 'Danh sách đơn hàng đã được đồng bộ mới nhất từ Cloudflare D1.',
+          'success'
+        );
+      }
     } catch {
-      onShowToast('Lỗi đồng bộ', 'Không thể kết nối đến máy chủ.', 'error');
+      onShowToast(
+        isEn ? 'Sync failed' : 'Lỗi đồng bộ',
+        isEn ? 'Could not reach server; retained cached orders.' : 'Không thể kết nối máy chủ; giữ nguyên dữ liệu gần nhất.',
+        'error'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -339,7 +421,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     {
       key: 'productTitle',
       header: isEn ? 'Product & Variant' : 'Sản Phẩm & Biến Thể',
-      width: '28%',
+      width: '25%',
       render: (item) => {
         const isPhys = item.orderType === 'PHYSICAL' || (item as any).order_type === 'physical' || Boolean(item.shippingAddress);
         return (
@@ -412,7 +494,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     {
       key: 'status',
       header: isEn ? 'Status & Actions' : 'Trạng Thái & Thao Tác',
-      width: '16%',
+      width: '19%',
       align: 'right',
       render: (item) => {
         const pStatus = (item as any).payment_status || (item as any).paymentStatus;
@@ -475,8 +557,129 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     },
   ];
 
+  const isSyncErr = syncMeta.state === 'PARTIAL_ERROR' || syncMeta.state === 'TOTAL_ERROR' || Boolean(serverPageError);
+  const isTruncatedWindow = !serverPageMode && syncMeta.state === 'WINDOW_TRUNCATED';
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-200">
+      {/* P1.3 Honest Order Sync Status Strip & Error/Truncation Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          {isSyncErr ? (
+            <div className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-amber-700 dark:text-amber-300">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">
+                {isEn
+                  ? `Order sync issue (${serverPageError || syncMeta.errors.join('; ') || syncMeta.state}) — keeping last verified snapshot`
+                  : `Lỗi đồng bộ đơn hàng (${serverPageError || syncMeta.errors.join('; ') || syncMeta.state}) — giữ nguyên dữ liệu gần nhất`}
+              </span>
+            </div>
+          ) : isTruncatedWindow ? (
+            <div className="flex items-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-3 py-1.5 text-indigo-700 dark:text-indigo-300">
+              <Database className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {isEn
+                  ? `Showing newest ${syncMeta.windowLimitPerSource}/source window — switch to Server Pagination for full archive`
+                  : `Đang hiển thị tối đa ${syncMeta.windowLimitPerSource} đơn/nguồn — bật Phân Trang Máy Chủ để xem toàn bộ`}
+              </span>
+            </div>
+          ) : (
+            <span className="text-slate-500 dark:text-slate-400">
+              {serverPageMode
+                ? isEn
+                  ? `Server paginated query (${serverTotal} total) · Synced: `
+                  : `Tra cứu phân trang máy chủ (tổng ${serverTotal} đơn) · Cập nhật: `
+                : isEn
+                  ? `Orders synced (${syncMeta.state}): `
+                  : `Đồng bộ đơn hàng (${syncMeta.state}): `}
+              <strong className="font-mono">
+                {lastOrdersSyncedAt
+                  ? new Date(lastOrdersSyncedAt).toLocaleTimeString(isEn ? 'en-US' : 'vi-VN')
+                  : '—'}
+              </strong>
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              const next = !serverPageMode;
+              setServerPageMode(next);
+              if (next) {
+                setServerPage(1);
+                void fetchServerOrdersPage(1, serverSearchQuery);
+              } else {
+                setServerPageError(null);
+                applyOrderFilters();
+              }
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+              serverPageMode
+                ? 'border-indigo-500 bg-indigo-600 text-white'
+                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Database className="h-3 w-3" />
+            <span>
+              {serverPageMode
+                ? isEn ? 'Server Mode (ON)' : 'Phân Trang Máy Chủ (BẬT)'
+                : isEn ? 'Server Pagination' : 'Phân Trang Máy Chủ'}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* Server Pagination Search & Pager Controls (when enabled) */}
+      {serverPageMode && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/50 dark:bg-indigo-950/20 px-3 py-2 text-xs">
+          <form
+            className="flex items-center gap-2 flex-1 min-w-[200px]"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void fetchServerOrdersPage(1, serverSearchQuery);
+            }}
+          >
+            <input
+              type="text"
+              value={serverSearchQuery}
+              onChange={(e) => setServerSearchQuery(e.target.value)}
+              placeholder={isEn ? 'Search full D1 archive (order code, email, product)...' : 'Tìm toàn bộ kho D1 (mã đơn, email, sản phẩm)...'}
+              className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-bold text-white hover:bg-indigo-700 cursor-pointer"
+            >
+              {isEn ? 'Search D1' : 'Tìm D1'}
+            </button>
+          </form>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={serverPage <= 1 || isLoading}
+              onClick={() => void fetchServerOrdersPage(Math.max(1, serverPage - 1), serverSearchQuery)}
+              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 disabled:opacity-40 cursor-pointer"
+              title={isEn ? 'Previous page' : 'Trang trước'}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
+              {isEn ? `Page ${serverPage}/${serverTotalPages}` : `Trang ${serverPage}/${serverTotalPages}`}
+            </span>
+            <button
+              type="button"
+              disabled={serverPage >= serverTotalPages || isLoading}
+              onClick={() => void fetchServerOrdersPage(Math.min(serverTotalPages, serverPage + 1), serverSearchQuery)}
+              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 disabled:opacity-40 cursor-pointer"
+              title={isEn ? 'Next page' : 'Trang sau'}
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-3">
         <StatCard

@@ -2,9 +2,14 @@
  * Single Source of Truth for Migration 0073 (`0073_purge_unverified_sepay_and_orphan_carts`)
  *
  * Shared by:
- * - functions/services/d1_service.ts (Edge Worker atomic db.batch execution)
- * - scripts/verify-and-apply-d1-migrations.mjs (CLI/CI migration gate)
- * - functions/migrations/0073_purge_unverified_sepay_and_orphan_carts.sql (SQL artifact)
+ * - functions/services/d1_service.ts (Edge Worker atomic db.batch execution; typed via migration_0073_spec.d.ts)
+ * - scripts/verify-and-apply-d1-migrations.mjs (Canonical CLI/CI migration gate)
+ *
+ * Note: functions/migrations/0073_purge_unverified_sepay_and_orphan_carts.sql is kept
+ * strictly as a frozen historical SQL artifact and is NOT executed by CI/deploy.
+ * On production D1 (47webdanganh), media lives in `seller_media_assets(id, seller_id, ...)`
+ * rather than `seller_product_media(product_id)`; `tableSet` ensures the legacy
+ * `seller_product_media` DELETE runs ONLY on historical schemas containing that table.
  *
  * Guarantees identical cleanup statements across all entry points and places the
  * `schema_migrations` completion marker strictly as the FINAL statement inside the

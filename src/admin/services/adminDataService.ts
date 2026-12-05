@@ -10,6 +10,7 @@ import {
   PrivateCodeIssue,
   InventoryItem,
   AdminOrderRecord,
+  OrdersSyncMeta,
   SePayConfig,
   SePayWebhookLog,
   ContentItem,
@@ -1216,10 +1217,22 @@ class AdminDataService {
               hasUpdates = true;
             }
 
-            // 2. Transactions (Authoritative server replacement when transactionsAuthoritative !== false; keep only _pendingLocalSync drafts)
-            if (json.transactions && Array.isArray(json.transactions)) {
+            // 2. Transactions (P1.3: Preserve cached snapshot on TOTAL_ERROR / non-authoritative; prune expired _pendingLocalSync drafts)
+            const incomingTxMeta = json.transactionsSyncMeta;
+            const txState: string = incomingTxMeta?.state
+              || (json.transactionsAuthoritative === false ? 'TOTAL_ERROR' : 'COMPLETE_ALL');
+            this.transactionsSyncMeta = {
+              state: txState,
+              ok: incomingTxMeta?.ok !== undefined ? Boolean(incomingTxMeta.ok) : txState !== 'TOTAL_ERROR',
+              error: incomingTxMeta?.error || null,
+              fetchedAt: incomingTxMeta?.fetchedAt || new Date().toISOString(),
+            };
+            if (txState === 'TOTAL_ERROR' || json.transactions === null) {
+              // Preserve existing walletTransactions cache; do NOT wipe to []
+            } else if (json.transactions && Array.isArray(json.transactions)) {
               const incomingTx: any[] = json.transactions;
               const mergedMap = new Map<string, WalletTransaction>();
+              const nowMs = Date.now();
 
               incomingTx.forEach((tx: any) => {
                 if (tx && (tx.id || tx.referenceId || tx.reference_id || tx.orderId)) {
@@ -1241,9 +1254,10 @@ class AdminDataService {
                 }
               });
 
-              const keepLocalOnly = json.transactionsAuthoritative === false;
+              const keepLocalOnly = json.transactionsAuthoritative === false && txState !== 'WINDOW_TRUNCATED';
               (this.walletTransactions || []).forEach((localTx: any) => {
-                if (localTx && (localTx.id || localTx.referenceId) && (keepLocalOnly || localTx._pendingLocalSync === true)) {
+                const isValidDraft = this.isPendingLocalDraftValid(localTx, nowMs);
+                if (localTx && (localTx.id || localTx.referenceId) && (keepLocalOnly || isValidDraft)) {
                   const key = localTx.id || localTx.referenceId;
                   if (!mergedMap.has(key)) {
                     mergedMap.set(key, localTx);
@@ -1258,10 +1272,43 @@ class AdminDataService {
               hasUpdates = true;
             }
 
-            // 3. Orders (B3.1: Authoritative full server list replaces stale localStorage cache; empty [] clears old KPIs)
-            if (json.orders && Array.isArray(json.orders)) {
+            // 3. Orders (P1.3: Explicit state machine — NEVER wipe cache on PARTIAL_ERROR / TOTAL_ERROR;
+            //    authoritatively replace on COMPLETE_EMPTY / COMPLETE_ALL / WINDOW_TRUNCATED keeping only non-expired _pendingLocalSync drafts)
+            const incomingOrdMeta = json.ordersSyncMeta;
+            const resolvedOrderState: OrdersSyncMeta['state'] =
+              incomingOrdMeta?.state ||
+              (json.ordersAuthoritative === false
+                ? 'PARTIAL_ERROR'
+                : Array.isArray(json.orders) && json.orders.length === 0
+                  ? 'COMPLETE_EMPTY'
+                  : 'COMPLETE_ALL');
+
+            this.ordersSyncMeta = {
+              state: resolvedOrderState,
+              platformOk: incomingOrdMeta?.platformOk !== undefined ? Boolean(incomingOrdMeta.platformOk) : resolvedOrderState !== 'TOTAL_ERROR',
+              sellerOk: incomingOrdMeta?.sellerOk !== undefined ? Boolean(incomingOrdMeta.sellerOk) : resolvedOrderState !== 'TOTAL_ERROR',
+              platformCount: Number(incomingOrdMeta?.platformCount ?? 0),
+              sellerCount: Number(incomingOrdMeta?.sellerCount ?? 0),
+              platformHasMore: Boolean(incomingOrdMeta?.platformHasMore),
+              sellerHasMore: Boolean(incomingOrdMeta?.sellerHasMore),
+              windowLimitPerSource: Number(incomingOrdMeta?.windowLimitPerSource ?? 500),
+              errors: Array.isArray(incomingOrdMeta?.errors) ? incomingOrdMeta.errors : [],
+              fetchedAt: incomingOrdMeta?.fetchedAt || new Date().toISOString(),
+            };
+
+            const isOrdersSyncError =
+              resolvedOrderState === 'PARTIAL_ERROR' ||
+              resolvedOrderState === 'TOTAL_ERROR' ||
+              json.orders === null;
+
+            if (isOrdersSyncError) {
+              // Strictly retain last verified orders snapshot; never wipe to [] on DB/network partial error
+              this.lastSyncError =
+                this.ordersSyncMeta.errors.join('; ') || 'Partial or total order sync error';
+            } else if (json.orders && Array.isArray(json.orders)) {
               const incomingOrders: any[] = json.orders;
               const mergedMap = new Map<string, AdminOrderRecord>();
+              const nowMs = Date.now();
 
               incomingOrders.forEach((o: any) => {
                 if (o && (o.id || o.orderCode)) {
@@ -1270,10 +1317,9 @@ class AdminDataService {
                 }
               });
 
-              // Only preserve local items if the response is explicitly non-authoritative or item is pending local sync
-              const keepAllLocal = json.ordersAuthoritative === false;
+              // Only preserve local items that are explicitly valid non-expired _pendingLocalSync drafts
               (this.orders || []).forEach((localOrder: any) => {
-                if (localOrder && (localOrder.id || localOrder.orderCode) && (keepAllLocal || localOrder._pendingLocalSync === true)) {
+                if (localOrder && (localOrder.id || localOrder.orderCode) && this.isPendingLocalDraftValid(localOrder, nowMs)) {
                   const key = localOrder.id || localOrder.orderCode;
                   if (!mergedMap.has(key)) {
                     mergedMap.set(key, localOrder);
@@ -1283,10 +1329,13 @@ class AdminDataService {
 
               this.orders = Array.from(mergedMap.values());
               this.safeSetItem(this.KEYS.ORDERS, JSON.stringify(this.orders));
+              this.lastOrdersSyncedAt = this.ordersSyncMeta.fetchedAt || new Date().toISOString();
               hasUpdates = true;
             }
-            this.lastSyncedAt = new Date().toISOString();
-            this.lastSyncError = null;
+            if (!isOrdersSyncError) {
+              this.lastSyncedAt = new Date().toISOString();
+              this.lastSyncError = null;
+            }
 
             // 4. SePay Config & Logs & Security Logs
             if (json.sepay && typeof json.sepay === 'object') {
@@ -1332,8 +1381,10 @@ class AdminDataService {
               hasUpdates = true;
             }
 
-            // 6. Inventory (Smart Merge)
-            if (json.inventory && Array.isArray(json.inventory)) {
+            // 6. Inventory (P2.1: Track dedicated inventory sync timestamp & preserve snapshot on error)
+            if (json.inventorySyncMeta && json.inventorySyncMeta.ok === false) {
+              this.inventorySyncError = json.inventorySyncMeta.error || 'Inventory sync failed';
+            } else if (json.inventory && Array.isArray(json.inventory)) {
               const incomingInv: any[] = json.inventory;
               const mergedMap = new Map<string, InventoryItem>();
 
@@ -1374,6 +1425,8 @@ class AdminDataService {
 
               this.inventory = Array.from(mergedMap.values());
               this.safeSetItem(this.KEYS.INVENTORY, JSON.stringify(this.inventory));
+              this.lastInventoryLoadedAt = json.inventorySyncMeta?.fetchedAt || new Date().toISOString();
+              this.inventorySyncError = null;
               hasUpdates = true;
             }
 
@@ -1724,9 +1777,32 @@ class AdminDataService {
               break;
             }
           }
+        } else {
+          const httpErr = `HTTP ${res.status} fetching /api/sync`;
+          this.lastSyncError = httpErr;
+          this.ordersSyncMeta = {
+            ...this.ordersSyncMeta,
+            state: 'TOTAL_ERROR',
+            platformOk: false,
+            sellerOk: false,
+            errors: [httpErr],
+            fetchedAt: new Date().toISOString(),
+          };
+          this.inventorySyncError = httpErr;
         }
       } catch (err: any) {
-        console.warn(`[Admin KV Sync] Error fetching from ${baseUrl}:`, err?.message || err);
+        const netErr = err?.message || String(err);
+        console.warn(`[Admin KV Sync] Error fetching from ${baseUrl}:`, netErr);
+        this.lastSyncError = netErr;
+        this.ordersSyncMeta = {
+          ...this.ordersSyncMeta,
+          state: 'TOTAL_ERROR',
+          platformOk: false,
+          sellerOk: false,
+          errors: [netErr],
+          fetchedAt: new Date().toISOString(),
+        };
+        this.inventorySyncError = netErr;
       }
     }
   }
@@ -1903,6 +1979,127 @@ class AdminDataService {
   // --- MODULE 1: DASHBOARD METRICS (Unified B3.1-B3.3 KPI Contract, Asia/Ho_Chi_Minh UTC+7) ---
   public lastSyncedAt: string | null = null;
   public lastSyncError: string | null = null;
+  public lastOrdersSyncedAt: string | null = null;
+  public lastInventoryLoadedAt: string | null = null;
+  public inventorySyncError: string | null = null;
+  public ordersSyncMeta: OrdersSyncMeta = {
+    state: 'IDLE',
+    platformOk: true,
+    sellerOk: true,
+    platformCount: 0,
+    sellerCount: 0,
+    platformHasMore: false,
+    sellerHasMore: false,
+    windowLimitPerSource: 500,
+    errors: [],
+    fetchedAt: null,
+  };
+  public transactionsSyncMeta: {
+    state: string;
+    ok: boolean;
+    error: string | null;
+    fetchedAt: string | null;
+  } = {
+    state: 'IDLE',
+    ok: true,
+    error: null,
+    fetchedAt: null,
+  };
+
+  private static readonly PENDING_LOCAL_SYNC_TTL_MS = 30 * 60 * 1000;
+
+  private isPendingLocalDraftValid(item: any, nowMs: number = Date.now()): boolean {
+    if (!item || item._pendingLocalSync !== true) return false;
+    if (item._pendingLocalSyncExpiresAt !== undefined && item._pendingLocalSyncExpiresAt !== null) {
+      const exp =
+        typeof item._pendingLocalSyncExpiresAt === 'number'
+          ? item._pendingLocalSyncExpiresAt
+          : Date.parse(String(item._pendingLocalSyncExpiresAt));
+      return Number.isFinite(exp) && exp > nowMs;
+    }
+    const createdRaw = item._pendingLocalSyncAt || item.createdAt;
+    if (!createdRaw) return false;
+    const createdMs = typeof createdRaw === 'number' ? createdRaw : Date.parse(String(createdRaw));
+    if (!Number.isFinite(createdMs)) return false;
+    return nowMs - createdMs <= AdminDataService.PENDING_LOCAL_SYNC_TTL_MS;
+  }
+
+  public getOrdersSyncStatus(): { meta: OrdersSyncMeta; lastSyncedAt: string | null } {
+    return {
+      meta: { ...this.ordersSyncMeta, errors: [...this.ordersSyncMeta.errors] },
+      lastSyncedAt: this.lastOrdersSyncedAt,
+    };
+  }
+
+  public getInventorySyncStatus(): { lastLoadedAt: string | null; error: string | null } {
+    return {
+      lastLoadedAt: this.lastInventoryLoadedAt,
+      error: this.inventorySyncError,
+    };
+  }
+
+  public async fetchPaginatedOrdersFromServer(params: {
+    page?: number;
+    limit?: number;
+    source?: 'ALL' | 'PLATFORM' | 'MARKETPLACE';
+    status?: string;
+    paymentMethod?: string;
+    orderType?: string;
+    q?: string;
+  } = {}): Promise<
+    | {
+        ok: true;
+        orders: AdminOrderRecord[];
+        page: number;
+        limit: number;
+        total: number;
+        totalPages: number;
+        sources: { platformTotal: number; sellerTotal: number };
+        timestamp: string;
+      }
+    | { ok: false; error: string }
+  > {
+    if (!this.hasActiveAdminCredentials()) {
+      return { ok: false, error: 'Missing admin credentials' };
+    }
+    try {
+      const qs = new URLSearchParams();
+      if (params.page) qs.set('page', String(params.page));
+      if (params.limit) qs.set('limit', String(params.limit));
+      if (params.source && params.source !== 'ALL') qs.set('source', params.source);
+      if (params.status && params.status !== 'ALL') qs.set('status', params.status);
+      if (params.paymentMethod && params.paymentMethod !== 'ALL') qs.set('paymentMethod', params.paymentMethod);
+      if (params.orderType && params.orderType !== 'ALL') qs.set('orderType', params.orderType);
+      if (params.q && params.q.trim()) qs.set('q', params.q.trim());
+      qs.set('t', String(Date.now()));
+
+      const headers: Record<string, string> = { ...this.getAuthHeaders() };
+      delete headers['Cache-Control'];
+
+      const res = await fetch(`/api/admin/orders?${qs.toString()}`, {
+        cache: 'no-store',
+        headers,
+        signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(12000) : undefined,
+      });
+      const json: any = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        return { ok: false, error: json?.error || `HTTP ${res.status}` };
+      }
+      this.lastOrdersSyncedAt = json.timestamp || new Date().toISOString();
+      return {
+        ok: true,
+        orders: Array.isArray(json.orders) ? json.orders : [],
+        page: Number(json.page || 1),
+        limit: Number(json.limit || 25),
+        total: Number(json.total || 0),
+        totalPages: Number(json.totalPages || 1),
+        sources: json.sources || { platformTotal: 0, sellerTotal: 0 },
+        timestamp: json.timestamp || new Date().toISOString(),
+      };
+    } catch (e: any) {
+      return { ok: false, error: e?.message || 'Network error fetching paginated orders' };
+    }
+  }
 
   private toVnDateKey(raw: string | number | Date | null | undefined): string | null {
     if (raw === null || raw === undefined || raw === '') return null;
@@ -2038,6 +2235,8 @@ class AdminDataService {
       revenueChangePercent,
       totalDeposits,
       depositsToday,
+      totalDepositsCreditedCore: totalDeposits,
+      depositsTodayCreditedCore: depositsToday,
       totalGames: this.games.length,
       activeGames,
       totalGiftcodes: this.freeCodes.length,

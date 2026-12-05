@@ -1796,6 +1796,120 @@ export async function lookupIdentifierRisk(params: {
   };
 }
 
+// ==================== AUDITED SINGLE-IDENTIFIER EXPIRE (P2.2: NO HARD DELETE) ====================
+
+export async function expireScamIdentifierReport(params: {
+  db: D1Database;
+  reportId: string;
+  reason: string;
+  actorId?: string | null;
+  actorName?: string | null;
+  nowIso?: string;
+}): Promise<{
+  report_id: string;
+  id_type: string;
+  source: string;
+  raw_preview: string;
+  previous_status: string;
+  status: 'EXPIRED';
+  reason: string;
+  updated_at: string;
+  affected_shops_count: number;
+  recomputed_shops: Array<{ seller_id: string; risk_tier: string; risk_score: number }>;
+}> {
+  await ensureScamRiskTables(params.db);
+  const reportId = String(params.reportId || '').trim();
+  const reason = String(params.reason || '').trim();
+  const nowIso = params.nowIso || new Date().toISOString();
+
+  if (!reportId) {
+    throw new ScamRiskConfigError('Thiếu report_id của bản ghi định danh cần đánh dấu hết hạn.', 400, 'MISSING_REPORT_ID');
+  }
+  if (reason.length < 3 || reason.length > 500) {
+    throw new ScamRiskConfigError('Lý do đánh dấu hết hạn (EXPIRED) là bắt buộc (3–500 ký tự).', 400, 'INVALID_EXPIRE_REASON');
+  }
+
+  const row = await params.db
+    .prepare(
+      'SELECT id, id_hash, id_type, source, raw_preview, report_count, severity, status FROM scam_identifier_reports WHERE id = ? LIMIT 1'
+    )
+    .bind(reportId)
+    .first<any>();
+
+  if (!row) {
+    throw new ScamRiskConfigError('Không tìm thấy bản ghi định danh rủi ro tương ứng.', 404, 'REPORT_NOT_FOUND');
+  }
+
+  const previousStatus = String(row.status || 'REPORTED').trim().toUpperCase();
+  if (previousStatus === 'EXPIRED') {
+    throw new ScamRiskConfigError('Bản ghi định danh này đã ở trạng thái EXPIRED trước đó.', 409, 'ALREADY_EXPIRED');
+  }
+
+  await params.db
+    .prepare(
+      "UPDATE scam_identifier_reports SET status = 'EXPIRED', updated_at = ? WHERE id = ? AND UPPER(COALESCE(status, 'REPORTED')) != 'EXPIRED'"
+    )
+    .bind(nowIso, reportId)
+    .run();
+
+  const linkedRes = await params.db
+    .prepare('SELECT DISTINCT seller_id FROM shop_identifier_links WHERE id_hash = ? AND id_type = ?')
+    .bind(row.id_hash, row.id_type)
+    .all<{ seller_id: string }>()
+    .catch(() => ({ results: [] as Array<{ seller_id: string }> }));
+
+  const recomputedShops: Array<{ seller_id: string; risk_tier: string; risk_score: number }> = [];
+  for (const linkRow of linkedRes?.results || []) {
+    const sid = String(linkRow?.seller_id || '').trim();
+    if (!sid) continue;
+    const assessment = await assessShopRisk({
+      db: params.db,
+      sellerId: sid,
+      computedBy: 'ADMIN_EXPIRE_IDENTIFIER',
+      actorId: params.actorId || null,
+      actorName: params.actorName || 'Admin',
+      nowIso,
+      holdShopIfBlocked: false,
+    });
+    recomputedShops.push({
+      seller_id: sid,
+      risk_tier: assessment.risk_tier,
+      risk_score: assessment.risk_score,
+    });
+  }
+
+  await recordRiskDecisionLog(params.db, {
+    sellerId: recomputedShops.length === 1 ? recomputedShops[0].seller_id : null,
+    actorId: params.actorId || null,
+    actorName: params.actorName || 'Admin',
+    eventType: 'IDENTIFIER_EXPIRED_MANUAL',
+    details: {
+      report_id: reportId,
+      id_type: String(row.id_type || ''),
+      source: String(row.source || ''),
+      raw_preview: String(row.raw_preview || '••••'),
+      previous_status: previousStatus,
+      new_status: 'EXPIRED',
+      reason,
+      affected_shops_count: recomputedShops.length,
+      recomputed_shops: recomputedShops.slice(0, 20),
+    },
+  });
+
+  return {
+    report_id: reportId,
+    id_type: String(row.id_type || ''),
+    source: String(row.source || ''),
+    raw_preview: String(row.raw_preview || '••••'),
+    previous_status: previousStatus,
+    status: 'EXPIRED',
+    reason,
+    updated_at: nowIso,
+    affected_shops_count: recomputedShops.length,
+    recomputed_shops: recomputedShops,
+  };
+}
+
 // ==================== QUEUE OVERRIDE RESOLUTION (CLEARED / CONFIRMED / BLOCKED) ====================
 
 export async function resolveReviewQueueItem(params: {

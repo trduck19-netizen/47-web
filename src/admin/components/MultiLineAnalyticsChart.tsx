@@ -48,13 +48,13 @@ const METRIC_CONFIGS: MetricConfig[] = [
   },
   {
     key: 'deposits',
-    label: 'Tiền Nạp Ví',
-    enLabel: 'Wallet Deposits',
+    label: 'Nạp Ví (Core)',
+    enLabel: 'Wallet Deposits (Core)',
     color: '#6366F1', // Indigo
     gradientId: 'grad-deposits',
     icon: Wallet,
-    unit: 'VNĐ',
-    formatter: (v) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(v),
+    unit: 'Core',
+    formatter: (v) => `${Math.round(v).toLocaleString('vi-VN')} Core`,
     defaultVisible: true,
   },
   {
@@ -139,8 +139,11 @@ function buildSvgPath(points: Array<{ x: number; y: number }>): string {
 
 
 function formatMetricValue(key: string, val: number, isEn: boolean): string {
-  if (key === 'revenue' || key === 'deposits') {
+  if (key === 'revenue') {
     return isEn ? formatCurrencyVND(val, 'en') : formatCurrencyVND(val, 'vi');
+  }
+  if (key === 'deposits') {
+    return `${Math.round(val).toLocaleString(isEn ? 'en-US' : 'vi-VN')} Core`;
   }
   const formattedNum = val.toLocaleString(isEn ? 'en-US' : 'vi-VN');
   switch (key) {

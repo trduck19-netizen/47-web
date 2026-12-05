@@ -6,19 +6,28 @@
  * - DashboardModule, MultiLineAnalyticsChart, OrdersModule
  *
  * Contract:
- * - Currency unit: VND (1 Core = 1 VND)
+ * - Order Revenue currency unit: VND (1 Core = 1 VND nominal catalog pricing)
  * - Timezone for daily bucketing & 7d/30d windows: Asia/Ho_Chi_Minh (UTC+7, fixed +420m)
  * - Recognized Order Revenue: union of platform `orders` + `seller_orders` (excluding
  *   deleted_at IS NOT NULL, deduplicated by id, NEVER double-counting `seller_parent_orders`),
  *   counting ONLY recognized completed/delivered statuses (`COMPLETED`, `DELIVERED`, or
  *   digital `PAID` orders) and excluding `PENDING`, `CANCELLED`, `EXPIRED`, `REFUNDED`.
- * - Deposits: tracked strictly separately (`sepay_transactions` with status='SUCCESS' +
- *   `wallet_transactions` with type='DEPOSIT' and status='COMPLETED', deduplicated by ref).
- *   Deposits are NEVER summed into Order Revenue.
+ * - Deposits (P1.2 Canonical Split):
+ *   - Canonical credited wallet deposits (`totalCreditedCore`, unit `CORE`) come strictly
+ *     from `wallet_transactions` (`type='DEPOSIT'`, `status='COMPLETED'`, `amount > 0`,
+ *     minus any completed `DEPOSIT_REVERSAL` / negative deposit adjustment), deduplicated by `id`.
+ *   - Separate SePay cash reconciliation (`sepayReceivedVnd`, unit `VND`) comes ONLY from
+ *     `sepay_transactions` (`status='SUCCESS'`, `amount_in > 0`) structurally linked to a
+ *     completed deposit row (`TX-DEP-<txId>`, `TX-MANUAL-<txId>`, or `order_id == <txId>`),
+ *     ensuring seller-order SePay payments are NEVER mixed into deposits and VND is NEVER
+ *     summed directly into Core when `autoCreditRatio !== 1`.
+ *   - Deposits are NEVER summed into Order Revenue.
  */
 
 export const KPI_TIMEZONE = 'Asia/Ho_Chi_Minh';
 export const KPI_CURRENCY = 'VND';
+export const KPI_DEPOSIT_UNIT = 'CORE';
+export const KPI_SEPAY_UNIT = 'VND';
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 export const RECOGNIZED_REVENUE_STATUSES = new Set(['COMPLETED', 'DELIVERED']);
@@ -244,70 +253,188 @@ export function aggregateOrderKpis(
 }
 
 export interface DepositKpiSummary {
+  // Canonical wallet ledger credited deposits (unit: CORE)
+  unit: 'CORE';
+  totalDepositCount: number;
+  totalCreditedCore: number;
+  creditedCoreToday: number;
+  dailyCreditedCoreMap: Record<string, number>;
+  // Separate bank-cash reconciliation from structurally linked SePay deposits (unit: VND)
+  sepayUnit: 'VND';
+  sepayMatchedDepositCount: number;
+  sepayReceivedVnd: number;
+  sepayReceivedTodayVnd: number;
+  sepayUnmatchedCount: number;
+  dailySepayVndMap: Record<string, number>;
+  // Backward-compatible aliases (strictly bound to canonical credited Core, never VND+Core sum)
   totalCount: number;
   totalAmount: number;
   amountToday: number;
   dailyDepositsMap: Record<string, number>;
 }
 
+function extractLinkedSepayRefFromWalletRow(w: { id?: string; order_id?: string | null }): string[] {
+  const refs: string[] = [];
+  const rawId = String(w?.id || '').trim();
+  if (rawId.startsWith('TX-DEP-')) {
+    const ref = rawId.slice('TX-DEP-'.length).trim();
+    if (ref) refs.push(ref);
+  } else if (rawId.startsWith('TX-MANUAL-')) {
+    const ref = rawId.slice('TX-MANUAL-'.length).trim();
+    if (ref) refs.push(ref);
+  }
+  const rawOrderId = w?.order_id !== null && w?.order_id !== undefined ? String(w.order_id).trim() : '';
+  if (rawOrderId) {
+    refs.push(rawOrderId);
+    if (rawOrderId.startsWith('TX-DEP-')) refs.push(rawOrderId.slice('TX-DEP-'.length).trim());
+    if (rawOrderId.startsWith('TX-MANUAL-')) refs.push(rawOrderId.slice('TX-MANUAL-'.length).trim());
+  }
+  return refs.filter(Boolean);
+}
+
 /**
- * Aggregate verified wallet deposits strictly separately from order revenue.
- * Deduplicates across sepay_transactions (SUCCESS) and wallet_transactions (DEPOSIT/COMPLETED)
- * using transaction/reference key so a SePay deposit recorded in both tables is counted once.
+ * Aggregate wallet deposits using a single canonical ledger + separate SePay VND reconciliation:
+ * - `totalCreditedCore` (CORE): strictly from `wallet_transactions` (`DEPOSIT` + `COMPLETED`,
+ *   deduplicated by `id`, net of any completed `DEPOSIT_REVERSAL` / negative deposit rows).
+ * - `sepayReceivedVnd` (VND): strictly from `sepay_transactions` (`SUCCESS`, `amount_in > 0`,
+ *   deduplicated by `transaction_id`) that structurally link to an active completed deposit row
+ *   (`TX-DEP-<txId>`, `TX-MANUAL-<txId>`, or `order_id === <txId>`). Unlinked SePay rows (such as
+ *   direct seller-order SePay payments in `sepay.ts`) are never counted as wallet deposits.
  */
 export function aggregateDepositKpis(
   sepayRows: Array<{ id?: string | number; transaction_id?: string | number; amount_in?: number; status?: string; created_at?: string }>,
   walletDepositRows: Array<{ id?: string; order_id?: string | null; type?: string; status?: string; amount?: number; created_at?: string }>,
   nowMs: number = Date.now()
 ): DepositKpiSummary {
-  const dedup = new Map<string, NormalizedKpiDeposit>();
+  const walletDepositsDedup = new Map<string, NormalizedKpiDeposit>();
+  const walletReversalsDedup = new Map<string, { id: string; amount: number; createdAt: string; refs: string[] }>();
+  const linkedSepayRefs = new Set<string>();
+  const reversedSepayRefs = new Set<string>();
 
-  for (const s of sepayRows || []) {
-    if (String(s?.status || '').toUpperCase() !== 'SUCCESS') continue;
-    const amt = Math.max(0, Number(s?.amount_in ?? 0) || 0);
-    if (amt <= 0) continue;
-    const refKey = s?.transaction_id ? `sepay:${String(s.transaction_id)}` : `sepay_row:${String(s?.id ?? dedup.size)}`;
-    dedup.set(refKey, {
-      id: String(s?.id ?? refKey),
-      referenceKey: refKey,
-      amount: amt,
-      createdAt: String(s?.created_at || ''),
-    });
+  for (let i = 0; i < (walletDepositRows || []).length; i++) {
+    const w = walletDepositRows[i];
+    if (!w) continue;
+    const txType = String(w.type || '').trim().toUpperCase();
+    const txStatus = String(w.status || '').trim().toUpperCase();
+    if (txStatus !== 'COMPLETED') continue;
+
+    const rawAmt = Number(w.amount ?? 0) || 0;
+    const rowId = String(w.id || `wallet_row_${i}`).trim();
+
+    if (txType === 'DEPOSIT' && rawAmt > 0) {
+      if (!walletDepositsDedup.has(rowId)) {
+        walletDepositsDedup.set(rowId, {
+          id: rowId,
+          referenceKey: `wallet:${rowId}`,
+          amount: rawAmt,
+          createdAt: String(w.created_at || ''),
+        });
+        for (const ref of extractLinkedSepayRefFromWalletRow(w)) {
+          linkedSepayRefs.add(ref);
+        }
+      }
+    } else if (txType === 'DEPOSIT_REVERSAL' || (txType === 'DEPOSIT' && rawAmt < 0)) {
+      const absAmt = Math.abs(rawAmt);
+      if (absAmt > 0 && !walletReversalsDedup.has(rowId)) {
+        const refs = extractLinkedSepayRefFromWalletRow(w);
+        walletReversalsDedup.set(rowId, {
+          id: rowId,
+          amount: absAmt,
+          createdAt: String(w.created_at || ''),
+          refs,
+        });
+        for (const ref of refs) {
+          reversedSepayRefs.add(ref);
+        }
+      }
+    }
   }
 
-  for (const w of walletDepositRows || []) {
-    if (String(w?.type || '').toUpperCase() !== 'DEPOSIT') continue;
-    if (String(w?.status || '').toUpperCase() !== 'COMPLETED') continue;
-    const amt = Math.max(0, Number(w?.amount ?? 0) || 0);
-    if (amt <= 0) continue;
-    const sepayRef = w?.order_id ? `sepay:${String(w.order_id)}` : '';
-    if (sepayRef && dedup.has(sepayRef)) continue;
-    const refKey = `wallet:${String(w?.id || dedup.size)}`;
-    if (!dedup.has(refKey)) {
-      dedup.set(refKey, {
-        id: String(w?.id || refKey),
-        referenceKey: refKey,
-        amount: amt,
-        createdAt: String(w?.created_at || ''),
+  for (const revRef of reversedSepayRefs) {
+    linkedSepayRefs.delete(revRef);
+  }
+
+  const todayKey = buildVnDateWindow(1, nowMs)[0];
+  let totalDepositCount = 0;
+  let totalCreditedCore = 0;
+  let creditedCoreToday = 0;
+  const dailyCreditedCoreMap: Record<string, number> = {};
+
+  for (const dep of walletDepositsDedup.values()) {
+    totalDepositCount += 1;
+    totalCreditedCore += dep.amount;
+    const dKey = toVnDateKey(dep.createdAt);
+    if (dKey) {
+      dailyCreditedCoreMap[dKey] = (dailyCreditedCoreMap[dKey] || 0) + dep.amount;
+      if (dKey === todayKey) creditedCoreToday += dep.amount;
+    }
+  }
+
+  for (const rev of walletReversalsDedup.values()) {
+    totalCreditedCore = Math.max(0, totalCreditedCore - rev.amount);
+    const dKey = toVnDateKey(rev.createdAt);
+    if (dKey) {
+      dailyCreditedCoreMap[dKey] = Math.max(0, (dailyCreditedCoreMap[dKey] || 0) - rev.amount);
+      if (dKey === todayKey) creditedCoreToday = Math.max(0, creditedCoreToday - rev.amount);
+    }
+  }
+
+  // Separate SePay VND cash reconciliation (structurally linked deposit rows only)
+  const sepayDedup = new Map<string, { txId: string; amountIn: number; createdAt: string }>();
+  for (let i = 0; i < (sepayRows || []).length; i++) {
+    const s = sepayRows[i];
+    if (!s) continue;
+    if (String(s.status || '').trim().toUpperCase() !== 'SUCCESS') continue;
+    const amtIn = Math.max(0, Number(s.amount_in ?? 0) || 0);
+    if (amtIn <= 0) continue;
+    const txId =
+      s.transaction_id !== undefined && s.transaction_id !== null && String(s.transaction_id).trim() !== ''
+        ? String(s.transaction_id).trim()
+        : `sepay_row_${String(s.id ?? i)}`;
+    if (!sepayDedup.has(txId)) {
+      sepayDedup.set(txId, {
+        txId,
+        amountIn: amtIn,
+        createdAt: String(s.created_at || ''),
       });
     }
   }
 
-  const todayKey = buildVnDateWindow(1, nowMs)[0];
-  let totalCount = 0;
-  let totalAmount = 0;
-  let amountToday = 0;
-  const dailyDepositsMap: Record<string, number> = {};
+  let sepayMatchedDepositCount = 0;
+  let sepayReceivedVnd = 0;
+  let sepayReceivedTodayVnd = 0;
+  let sepayUnmatchedCount = 0;
+  const dailySepayVndMap: Record<string, number> = {};
 
-  for (const dep of dedup.values()) {
-    totalCount += 1;
-    totalAmount += dep.amount;
-    const dKey = toVnDateKey(dep.createdAt);
+  for (const sp of sepayDedup.values()) {
+    if (!linkedSepayRefs.has(sp.txId)) {
+      sepayUnmatchedCount += 1;
+      continue;
+    }
+    sepayMatchedDepositCount += 1;
+    sepayReceivedVnd += sp.amountIn;
+    const dKey = toVnDateKey(sp.createdAt);
     if (dKey) {
-      dailyDepositsMap[dKey] = (dailyDepositsMap[dKey] || 0) + dep.amount;
-      if (dKey === todayKey) amountToday += dep.amount;
+      dailySepayVndMap[dKey] = (dailySepayVndMap[dKey] || 0) + sp.amountIn;
+      if (dKey === todayKey) sepayReceivedTodayVnd += sp.amountIn;
     }
   }
 
-  return { totalCount, totalAmount, amountToday, dailyDepositsMap };
+  return {
+    unit: KPI_DEPOSIT_UNIT,
+    totalDepositCount,
+    totalCreditedCore,
+    creditedCoreToday,
+    dailyCreditedCoreMap,
+    sepayUnit: KPI_SEPAY_UNIT,
+    sepayMatchedDepositCount,
+    sepayReceivedVnd,
+    sepayReceivedTodayVnd,
+    sepayUnmatchedCount,
+    dailySepayVndMap,
+    totalCount: totalDepositCount,
+    totalAmount: totalCreditedCore,
+    amountToday: creditedCoreToday,
+    dailyDepositsMap: dailyCreditedCoreMap,
+  };
 }

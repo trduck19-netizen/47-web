@@ -2,6 +2,8 @@ import { ensureSchemaUpgrades, getSettingD1 } from '../../../services/d1_service
 import { verifyAdminAuth } from '../../../services/mission_service';
 import {
   KPI_CURRENCY,
+  KPI_DEPOSIT_UNIT,
+  KPI_SEPAY_UNIT,
   KPI_TIMEZONE,
   aggregateOrderKpis,
   aggregateDepositKpis,
@@ -106,7 +108,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       nowMs
     );
 
-    // 3. Tiền nạp ví tách riêng khỏi doanh thu đơn hàng
+    // 3. Tiền nạp ví tách riêng khỏi doanh thu đơn hàng (P1.2: tách rõ Core đã cộng từ wallet_transactions vs VND đối soát từ sepay_transactions)
     const sepayRes = tableSet.has('sepay_transactions')
       ? await env.DB.prepare(
           'SELECT id, transaction_id, COALESCE(amount_in, 0) AS amount_in, status, created_at FROM sepay_transactions'
@@ -114,7 +116,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       : { results: [] as any[] };
     const walletDepositRes = tableSet.has('wallet_transactions')
       ? await env.DB.prepare(
-          "SELECT id, order_id, type, status, COALESCE(amount, 0) AS amount, created_at FROM wallet_transactions WHERE type = 'DEPOSIT' AND status = 'COMPLETED'"
+          "SELECT id, order_id, type, status, COALESCE(amount, 0) AS amount, created_at FROM wallet_transactions WHERE type IN ('DEPOSIT', 'DEPOSIT_REVERSAL') AND status = 'COMPLETED'"
         ).all<any>()
       : { results: [] as any[] };
 
@@ -180,13 +182,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       (c: any) => String(c?.status || '').trim().toUpperCase() === 'EXPIRED'
     ).length;
 
-    // 5. Chuỗi thời gian chuẩn UTC+7 (tách riêng revenue & deposits)
+    // 5. Chuỗi thời gian chuẩn UTC+7 (tách riêng revenue VND, deposits Core & đối soát SePay VND)
     const dateWindow = buildVnDateWindow(requestedDays, nowMs);
     const timeline = dateWindow.map((dateKey) => ({
       dateKey,
       revenue: orderKpis.dailyRevenueMap[dateKey] || 0,
       orders: orderKpis.dailyCompletedOrdersMap[dateKey] || 0,
-      deposits: depositKpis.dailyDepositsMap[dateKey] || 0,
+      deposits: depositKpis.dailyCreditedCoreMap[dateKey] || 0,
+      sepayReceivedVnd: depositKpis.dailySepayVndMap[dateKey] || 0,
       newMembers: dailyMembersMap[dateKey] || 0,
     }));
 
@@ -196,10 +199,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         timestamp: new Date(nowMs).toISOString(),
         meta: {
           currency: KPI_CURRENCY,
+          depositsUnit: KPI_DEPOSIT_UNIT,
+          sepayReconciliationUnit: KPI_SEPAY_UNIT,
+          depositsSource: 'wallet_transactions(DEPOSIT/COMPLETED)',
           timezone: KPI_TIMEZONE,
           revenueStatuses: ['COMPLETED', 'DELIVERED'],
           revenueSources: ['orders', 'seller_orders'],
           depositsExcludedFromRevenue: true,
+          catalogGamesSource: Array.isArray(settingsGames) && settingsGames.length > 0 ? 'system_settings.wcg_admin_games_v5' : 'd1.games',
+          catalogCodesSource: Array.isArray(settingsCodes) && settingsCodes.length > 0 ? 'system_settings.wcg_admin_free_codes_v5' : 'd1.codes',
+          sqlGamesCount: (sqlGamesRes?.results || []).length,
           days: requestedDays,
         },
         stats: {
@@ -223,17 +232,30 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             revenueLast30Days: orderKpis.revenueLast30Days,
           },
           deposits: {
-            totalCount: depositKpis.totalCount,
-            totalAmount: depositKpis.totalAmount,
-            amountToday: depositKpis.amountToday,
+            unit: depositKpis.unit,
+            totalCount: depositKpis.totalDepositCount,
+            totalCreditedCore: depositKpis.totalCreditedCore,
+            creditedCoreToday: depositKpis.creditedCoreToday,
+            totalAmount: depositKpis.totalCreditedCore,
+            amountToday: depositKpis.creditedCoreToday,
+            sepayReconciliation: {
+              unit: depositKpis.sepayUnit,
+              matchedCount: depositKpis.sepayMatchedDepositCount,
+              receivedVnd: depositKpis.sepayReceivedVnd,
+              receivedTodayVnd: depositKpis.sepayReceivedTodayVnd,
+              unmatchedCount: depositKpis.sepayUnmatchedCount,
+            },
           },
           catalog: {
             totalGames: effectiveGames.length,
             activeGames,
+            sqlGamesCount: (sqlGamesRes?.results || []).length,
+            gamesSource: Array.isArray(settingsGames) && settingsGames.length > 0 ? 'SETTINGS_CATALOG' : 'SQL_GAMES',
             totalCodes: effectiveCodes.length,
             activeCodes,
             availableFreeCodes: activeCodes,
             expiredCodes,
+            codesSource: Array.isArray(settingsCodes) && settingsCodes.length > 0 ? 'SETTINGS_CATALOG' : 'SQL_CODES',
             totalUtilities: Number(utilRes?.total || 0),
           },
           inventory: {

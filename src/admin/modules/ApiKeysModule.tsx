@@ -4651,10 +4651,12 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                   <Sparkles className="w-6 h-6 animate-pulse" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-foreground">Khởi Tạo Khóa API Thành Công!</h3>
+                  <h3 className="text-lg font-bold text-foreground">
+                    {isEn ? 'API Key Generated Successfully!' : 'Khởi Tạo Khóa API Thành Công!'}
+                  </h3>
                   <div className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
                     <span>
-                      Khóa: <strong>{generatedKeyResult.key_name}</strong>
+                      {isEn ? 'Key:' : 'Khóa:'} <strong>{generatedKeyResult.key_name}</strong>
                     </span>
                   </div>
                 </div>
