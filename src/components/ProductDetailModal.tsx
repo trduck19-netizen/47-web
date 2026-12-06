@@ -112,6 +112,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [digitalFlags, setDigitalFlags] = useState<PublicDigitalFeaturesState>(DEFAULT_PUBLIC_DIGITAL_FEATURES);
   const [showWatchModal, setShowWatchModal] = useState(false);
   const [showBundleModal, setShowBundleModal] = useState(false);
+  const addingToCartRef = useRef(false);
 
   useEffect(() => {
     if (!rawProduct) return;
@@ -745,9 +746,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     }
   };
 
-  const handleAddToCart = (e: React.MouseEvent) => {
+  const handleAddToCart = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isRiskChecking) return;
+    if (isRiskChecking || addingToCartRef.current) return;
     if (isRiskBlocked) {
       if (onShowToast) {
         onShowToast(
@@ -762,38 +763,47 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       if (onShowToast) onShowToast(t('productDetailModal.outOfStockToast'), t('productDetailModal.outOfStockProductDesc'), 'error');
       return;
     }
-    const finalSafeQty = isSelectedEscalating ? 1 : (realStock > 0 ? Math.min(Math.max(1, quantity), realStock) : 1);
-    const defaultPlatformBrand = getActiveBrandIdentity().brandName;
-    const sellerDisplayName = (product as any).store_name || (product as any).seller_name || (product as any).brand || defaultPlatformBrand;
-    const result = cartService.addToCart({
-      productId: product.id,
-      productName: product.title,
-      priceCore: displayCurrentPrice,
-      sellerId: sellerIdForRisk || 'admin_store',
-      sellerName: sellerDisplayName,
-      sellerSlug: (product as any).seller_slug || (sellerDisplayName ? sellerDisplayName.toLowerCase().replace(/\s+/g, '-') : 'universal-mall'),
-      gameSlug: (product as any).game_slug,
-      gameName: (product as any).brand || (product as any).game_name,
-      coverUrl: product.cover_image_url || product.product_images?.[0],
-      variantId: selectedPackage.id,
-      variantName: selectedPackage.name,
-      attributes: (selectedPackage as any).attributes,
-      quantity: finalSafeQty,
-      productType: isPhysicalProduct ? 'physical' : 'digital',
-      weightGrams: Number((product as any).weight_grams || 0) || undefined,
-      warehouseAddress: isPhysicalProduct ? ((product as any).warehouse_address || (product as any).origin || undefined) : undefined,
-    });
-    if (result.success) {
-      if (onShowToast) onShowToast(t('productDetailModal.success'), result.message, 'success');
-      try {
-        confetti({
-          particleCount: 25,
-          spread: 50,
-          origin: { x: e.clientX / window.innerWidth, y: e.clientY / window.innerHeight }
-        });
-      } catch {}
-    } else {
-      if (onShowToast) onShowToast(t('productDetailModal.notice'), result.message, 'info');
+    addingToCartRef.current = true;
+    try {
+      const finalSafeQty = isSelectedEscalating ? 1 : (realStock > 0 ? Math.min(Math.max(1, quantity), realStock) : 1);
+      const defaultPlatformBrand = getActiveBrandIdentity().brandName;
+      const sellerDisplayName = (product as any).store_name || (product as any).seller_name || (product as any).brand || defaultPlatformBrand;
+      const clickX = e.clientX;
+      const clickY = e.clientY;
+      const result = await cartService.addToCartDurable({
+        productId: product.id,
+        productName: product.title,
+        priceCore: displayCurrentPrice,
+        sellerId: sellerIdForRisk || 'admin_store',
+        sellerName: sellerDisplayName,
+        sellerSlug: (product as any).seller_slug || (sellerDisplayName ? sellerDisplayName.toLowerCase().replace(/\s+/g, '-') : 'universal-mall'),
+        gameSlug: (product as any).game_slug,
+        gameName: (product as any).brand || (product as any).game_name,
+        coverUrl: product.cover_image_url || product.product_images?.[0],
+        variantId: selectedPackage.id,
+        variantName: selectedPackage.name,
+        attributes: (selectedPackage as any).attributes,
+        quantity: finalSafeQty,
+        productType: isPhysicalProduct ? 'physical' : 'digital',
+        weightGrams: Number((product as any).weight_grams || 0) || undefined,
+        warehouseAddress: isPhysicalProduct ? ((product as any).warehouse_address || (product as any).origin || undefined) : undefined,
+      });
+      if (result.success && result.committed) {
+        if (onShowToast) onShowToast(t('productDetailModal.success'), result.message, 'success');
+        try {
+          confetti({
+            particleCount: 25,
+            spread: 50,
+            origin: { x: clickX / window.innerWidth, y: clickY / window.innerHeight }
+          });
+        } catch {}
+      } else if (result.storageError) {
+        if (onShowToast) onShowToast(t('productDetailModal.notice'), t('cart.storageSaveFailedToast'), 'error');
+      } else {
+        if (onShowToast) onShowToast(t('productDetailModal.notice'), result.message, 'info');
+      }
+    } finally {
+      addingToCartRef.current = false;
     }
   };
 
@@ -1722,6 +1732,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
+                          data-testid="product-detail-add-to-cart-btn"
                           disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
                           onClick={handleAddToCart}
                           className="flex-1 px-3 min-h-[44px] h-[46px] rounded-lg font-bold text-xs sm:text-sm border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
@@ -2282,6 +2293,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </button>
               <button
                 type="button"
+                data-testid="product-detail-mobile-add-to-cart-btn"
                 disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
                 onClick={handleAddToCart}
                 className="min-h-[44px] px-3 rounded-xl font-bold text-xs border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"

@@ -559,7 +559,21 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    cartService.setActiveAccount(currentUser?.id ?? null, currentUser?.session_token);
+    let cancelled = false;
+    cartService
+      .setActiveAccountDurable(currentUser?.id ?? null, currentUser?.session_token)
+      .then(() => {
+        if (!cancelled && currentUser?.id) {
+          return cartService.syncWithServer({
+            memberId: currentUser.id,
+            token: currentUser.session_token,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [currentUser?.id, currentUser?.session_token]);
 
   const handleAuthModalSuccess = useCallback(

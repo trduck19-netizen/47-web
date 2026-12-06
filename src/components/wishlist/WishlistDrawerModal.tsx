@@ -120,11 +120,11 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
     }
   };
 
-  const handleAddToCart = (record: WishlistRecord) => {
+  const handleAddToCart = async (record: WishlistRecord) => {
     const meta = record.metadata;
     if (!meta) return;
 
-    cartService.addItem({
+    const res = await cartService.addToCartDurable({
       product_id: record.target_id,
       title: meta.title || 'Sản phẩm',
       price: meta.price || 0,
@@ -132,6 +132,10 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
       category: meta.category || 'MALL',
       product_type: (record.target_type === 'game' ? 'game' : 'digital') as any,
     });
+
+    if (res.storageError) {
+      return;
+    }
 
     onClose();
     onOpenCart();

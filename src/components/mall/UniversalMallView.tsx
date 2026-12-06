@@ -981,7 +981,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       } catch {}
     }
 
-    const result = cartService.addToCart({
+    const clickX = e.clientX;
+    const clickY = e.clientY;
+    const result = await cartService.addToCartDurable({
       productId: prod.id,
       productName: prod.title,
       priceCore: prod.current_price,
@@ -993,15 +995,17 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       coverUrl: resolveSafeCardImage(prod)
     });
 
-    if (result.success) {
+    if (result.success && result.committed) {
       onShowToast(t('mall.toasts.addedToCart', { title: prod.title }), 'success');
       try {
         confetti({
           particleCount: 20,
           spread: 45,
-          origin: { x: e.clientX / window.innerWidth, y: e.clientY / window.innerHeight }
+          origin: { x: clickX / window.innerWidth, y: clickY / window.innerHeight }
         });
       } catch {}
+    } else if (result.storageError) {
+      onShowToast(t('cart.storageSaveFailedToast'), 'error');
     } else {
       onShowToast(result.message, 'warning');
     }

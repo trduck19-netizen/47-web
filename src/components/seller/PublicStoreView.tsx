@@ -505,12 +505,12 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     }
   };
 
-  const handleAddToCart = (p: any, variantOverride?: ProductVariantItem | null) => {
+  const handleAddToCart = async (p: any, variantOverride?: ProductVariantItem | null) => {
     const chosenPrice =
       variantOverride && Number(variantOverride.price_core) > 0
         ? Number(variantOverride.price_core)
         : Number(p.price_core || 0);
-    const res = cartService.addToCart({
+    const res = await cartService.addToCartDurable({
       productId: p.id,
       productName: p.name,
       priceCore: chosenPrice,
@@ -527,7 +527,10 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       weightGrams: Number(p.weight_grams || 0) || undefined,
       warehouseAddress: p.product_type === 'physical' ? p.warehouse_address || undefined : undefined,
     });
-    setCartToast({ message: res.message, success: res.success });
+    setCartToast({
+      message: res.storageError ? t('cart.storageSaveFailedToast') : res.message,
+      success: Boolean(res.success && res.committed),
+    });
     setTimeout(() => setCartToast(null), 3000);
   };
 

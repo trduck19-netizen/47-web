@@ -22,7 +22,12 @@ import {
   Zap,
   Smartphone,
 } from 'lucide-react';
-import { cartService, type CartItem, type StoreCartGroup } from '../../services/cartService';
+import {
+  cartService,
+  type CartItem,
+  type CartSnapshotWithVersion,
+  type StoreCartGroup,
+} from '../../services/cartService';
 import { dataService } from '../../services/dataService';
 import { voucherService, type VoucherItem } from '../../services/voucherService';
 import type { UserProfile } from '../../types/game';
@@ -54,8 +59,15 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   onNavigateStore,
 }) => {
   const { t, language, formatCurrency } = useLanguage();
-  const [cartItems, setCartItems] = useState<CartItem[]>(() => cartService.getCart());
+  const [renderedCart, setRenderedCart] = useState<CartSnapshotWithVersion>(() =>
+    cartService.getCartSnapshot(currentUser?.id, currentUser?.session_token)
+  );
+  const cartItems = renderedCart.items;
+  const unmergedLocalCount = renderedCart.unmergedLocalItems.length;
+  const legacyUnscopedMerge = renderedCart.legacyUnscopedPendingMerge;
+  const rejectedOpNotices = renderedCart.rejectedOpNotices;
   const [isSyncingCart, setIsSyncingCart] = useState(false);
+  const [isHandlingLegacyMerge, setIsHandlingLegacyMerge] = useState(false);
 
   const totalItemCount = useMemo(
     () => cartItems.reduce((sum, item) => sum + Math.max(1, Number(item.quantity) || 1), 0),
@@ -112,7 +124,9 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   const [checkoutError, setCheckoutError] = useState<string>('');
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [clearConfirmSnapshot, setClearConfirmSnapshot] = useState<{
+    ownerId: string | null;
     items: CartItem[];
+    itemsDigest: string;
     serverVersion: number | null;
     clearOpId?: string;
   } | null>(null);
@@ -122,17 +136,23 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   const [clearFeedback, setClearFeedback] = useState<
     | {
         kind: 'unverified' | 'rejected' | 'conflict' | 'reload_required' | 'status';
+        reconcileStatus?: string;
         message: string;
         retryClearOpId?: string;
         retryBaseVersion?: number | null;
       }
     | null
   >(null);
-  const [unmergedLocalCount, setUnmergedLocalCount] = useState<number>(0);
   const clearTriggerBtnRef = useRef<HTMLButtonElement | null>(null);
   const clearCancelBtnRef = useRef<HTMLButtonElement | null>(null);
   const clearLockRef = useRef(false);
   const recheckLockRef = useRef(false);
+  const drawerSessionSeqRef = useRef(0);
+  const clearIntentNonceRef = useRef(0);
+  const showClearConfirmRef = useRef(showClearConfirm);
+  showClearConfirmRef.current = showClearConfirm;
+  const clearConfirmSnapshotRef = useRef(clearConfirmSnapshot);
+  clearConfirmSnapshotRef.current = clearConfirmSnapshot;
   const [riskAckBySeller, setRiskAckBySeller] = useState<Record<string, boolean>>({});
   const [activeParentOrder, setActiveParentOrder] = useState<any | null>(null);
   const [activeChildOrders, setActiveChildOrders] = useState<any[]>([]);
@@ -158,65 +178,107 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
   const pollingTimerRef = useRef<any>(null);
 
-  // Sync cart from service & events (single snapshot so count, groups and totals never diverge)
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  // Sync atomic cart snapshot from service & events (items, version, digest, ownerId never diverge)
   const syncCartState = useCallback(() => {
     const snap = cartService.getCartSnapshot(currentUser?.id, currentUser?.session_token);
-    setCartItems(snap.items);
-    setUnmergedLocalCount(snap.unmergedLocalItems.length);
+    setRenderedCart(snap);
+
+    // If Clear Confirmation dialog is currently open and another tab/session mutated the cart underneath it,
+    // invalidate the stale confirmation immediately so user sees the latest list and never deletes unseen items!
+    const bound = clearConfirmSnapshotRef.current;
+    if (showClearConfirmRef.current && bound && !clearLockRef.current) {
+      const ownerChanged = bound.ownerId !== snap.ownerId;
+      const digestChanged = bound.itemsDigest !== snap.itemsDigest;
+      const versionChanged =
+        bound.serverVersion !== null &&
+        snap.serverVersion !== null &&
+        bound.serverVersion !== snap.serverVersion;
+      if (ownerChanged || digestChanged || versionChanged) {
+        clearIntentNonceRef.current += 1;
+        setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setClearFeedback({
+          kind: 'conflict',
+          message: ownerChanged
+            ? tRef.current('cart.clearOwnerChangedBanner')
+            : bound.ownerId === null
+              ? tRef.current('cart.clearGuestChangedBanner')
+              : tRef.current('cart.clearStaleListUpdatedNotice'),
+        });
+      }
+    }
   }, [currentUser?.id, currentUser?.session_token]);
 
   useEffect(() => {
-    cartService.setActiveAccount(currentUser?.id ?? null, currentUser?.session_token);
-    syncCartState();
+    drawerSessionSeqRef.current += 1;
+    clearIntentNonceRef.current += 1;
+    setIsPreparingClear(false);
     let cancelled = false;
 
-    const pendingClear = currentUser
-      ? cartService.getPendingClearOperation(currentUser.id, currentUser.session_token)
-      : null;
+    const bootstrapDrawer = async () => {
+      await cartService.ready();
+      if (cancelled) return;
+      await cartService.setActiveAccountDurable(currentUser?.id ?? null, currentUser?.session_token);
+      if (cancelled) return;
+      syncCartState();
 
-    if (isOpen && pendingClear) {
-      setShowClearConfirm(false);
-      setClearConfirmSnapshot(null);
-      setClearFeedback((prev) =>
-        prev?.kind === 'rejected' && prev.retryClearOpId === pendingClear.clearOpId
-          ? prev
-          : { kind: 'unverified', message: t('cart.clearUnverifiedBanner') }
-      );
-      setIsSyncingCart(false);
-    } else if (isOpen && currentUser) {
-      const snap = cartService.getCartSnapshot(currentUser.id, currentUser.session_token);
-      const activeOwner = cartService.resolveStableOwnerId(currentUser.id, currentUser.session_token);
-      const shouldHydrateOrMerge =
-        snap.items.length === 0 ||
-        snap.ownerId === null ||
-        snap.ownerId === 'legacy_unproven' ||
-        (activeOwner !== null && snap.ownerId !== activeOwner);
+      const pendingClear = currentUser
+        ? cartService.getPendingClearOperation(currentUser.id, currentUser.session_token)
+        : null;
 
-      if (shouldHydrateOrMerge) {
-        setIsSyncingCart(true);
-        cartService
-          .syncWithServer({ memberId: currentUser.id, token: currentUser.session_token })
-          .then(() => {
+      if (isOpen && pendingClear) {
+        setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setClearFeedback((prev) =>
+          prev?.kind === 'rejected' && prev.retryClearOpId === pendingClear.clearOpId
+            ? prev
+            : { kind: 'unverified', message: tRef.current('cart.clearUnverifiedBanner') }
+        );
+        setIsSyncingCart(false);
+      } else if (isOpen && currentUser) {
+        const snap = cartService.getCartSnapshot(currentUser.id, currentUser.session_token);
+        const activeOwner = cartService.resolveLiveActiveOwnerId() || cartService.resolveStableOwnerId(currentUser.id, currentUser.session_token);
+        const shouldHydrateOrMerge =
+          snap.items.length === 0 ||
+          snap.serverVersion === null ||
+          snap.hasPendingGuestMerge ||
+          snap.hasPendingItemOps ||
+          snap.ownerId === null ||
+          snap.ownerId === 'legacy_unproven' ||
+          (activeOwner !== null && snap.ownerId !== activeOwner);
+
+        if (shouldHydrateOrMerge) {
+          setIsSyncingCart(true);
+          try {
+            await cartService.syncWithServer({ memberId: currentUser.id, token: currentUser.session_token });
             if (!cancelled) syncCartState();
-          })
-          .catch(() => {})
-          .finally(() => {
+          } catch {
+            // Keep current local projection visible
+          } finally {
             if (!cancelled) setIsSyncingCart(false);
-          });
+          }
+        } else {
+          setIsSyncingCart(false);
+        }
       } else {
         setIsSyncingCart(false);
       }
-    } else {
-      setIsSyncingCart(false);
-    }
+    };
 
-    const handleCartUpdated = () => syncCartState();
+    void bootstrapDrawer();
+
+    const handleCartUpdated = () => {
+      if (!cancelled) syncCartState();
+    };
     window.addEventListener('pine_cart_updated', handleCartUpdated);
     return () => {
       cancelled = true;
       window.removeEventListener('pine_cart_updated', handleCartUpdated);
     };
-  }, [isOpen, currentUser?.id, currentUser?.session_token, syncCartState, t]);
+  }, [isOpen, currentUser?.id, currentUser?.session_token, syncCartState]);
 
   // Gợi ý mua kèm hàng số cùng gian hàng khi giỏ có hàng vật lý (§4)
   const [crossSellMap, setCrossSellMap] = useState<Record<string, any[]>>({});
@@ -262,7 +324,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   }, [isOpen, cartItems, groupedStores]);
 
   const handleAddCrossSell = (prod: any, store: StoreCartGroup) => {
-    cartService.addToCart({
+    void cartService.addToCartDurable({
       productId: prod.id,
       productName: prod.name,
       priceCore: prod.price_core,
@@ -273,7 +335,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       gameName: prod.game_name,
       coverUrl: prod.cover_url,
       productType: 'digital',
-    });
+    }).then(() => syncCartState());
   };
 
   // Generate QR code data URLs for shop groups & child orders
@@ -375,22 +437,25 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   }, [activeParentOrder, secondsLeft]);
 
   const handleRemoveItem = (prodId: string, variantId?: string) => {
-    cartService.removeFromCart(prodId, variantId);
-    syncCartState();
+    void cartService.removeFromCartDurable(prodId, variantId).then(() => syncCartState());
   };
 
   const handleRemoveStoreItems = (sellerId: string) => {
     const grp = groupedStores.find((g) => g.sellerId === sellerId);
     if (!grp) return;
-    for (const item of grp.items) {
-      cartService.removeFromCart(item.productId, item.variantId);
-    }
-    syncCartState();
+    void (async () => {
+      for (const item of grp.items) {
+        await cartService.removeFromCartDurable(item.productId, item.variantId);
+      }
+      syncCartState();
+    })();
   };
 
-  // Keep pendingClearOp persisted across close/reopen (§1); only reset transient confirm panel when drawer closes
+  // Keep pendingClearOp persisted across close/reopen (§1); invalidate any pending clear-prepare nonce when drawer closes
   useEffect(() => {
     if (!isOpen) {
+      clearIntentNonceRef.current += 1;
+      setIsPreparingClear(false);
       setShowClearConfirm(false);
       setClearConfirmSnapshot(null);
       setClearFeedback((prev) => (prev?.kind === 'unverified' ? prev : null));
@@ -410,8 +475,23 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
   const handleRequestClearCart = async () => {
     if (isClearingCart || isReconcilingCart || isPreparingClear) return;
-    if (currentUser) {
-      const pending = cartService.getPendingClearOperation(currentUser.id, currentUser.session_token);
+
+    const displayed = renderedCart;
+    const myDrawerSeq = drawerSessionSeqRef.current;
+    const myIntentNonce = ++clearIntentNonceRef.current;
+    const liveOwner = cartService.resolveLiveActiveOwnerId();
+
+    const isStillActiveIntent = () =>
+      drawerSessionSeqRef.current === myDrawerSeq && clearIntentNonceRef.current === myIntentNonce;
+
+    if (liveOwner !== displayed.ownerId) {
+      syncCartState();
+      setClearFeedback({ kind: 'conflict', message: t('cart.clearOwnerChangedBanner') });
+      return;
+    }
+
+    if (liveOwner !== null) {
+      const pending = cartService.getPendingClearOperation(currentUser?.id, currentUser?.session_token);
       if (pending) {
         setShowClearConfirm(false);
         setClearConfirmSnapshot(null);
@@ -419,45 +499,114 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
         return;
       }
 
-      const snap = cartService.getCartSnapshot(currentUser.id, currentUser.session_token);
-      if (snap.serverVersion === null) {
+      // Check latest storage BEFORE opening confirm: if another tab already updated storage underneath our rendered list,
+      // refresh the displayed list and CANCEL clear intent (`0` DELETE) even when item counts are identical!
+      const latestSnap = cartService.getCartSnapshot(currentUser?.id, currentUser?.session_token);
+      if (latestSnap.ownerId !== liveOwner) {
+        setRenderedCart(latestSnap);
+        setClearFeedback({ kind: 'conflict', message: t('cart.clearOwnerChangedBanner') });
+        return;
+      }
+      if (
+        latestSnap.itemsDigest !== displayed.itemsDigest ||
+        (displayed.serverVersion !== null && latestSnap.serverVersion !== displayed.serverVersion)
+      ) {
+        setRenderedCart(latestSnap);
+        setClearFeedback({ kind: 'conflict', message: t('cart.clearStaleListUpdatedNotice') });
+        return;
+      }
+
+      // If there are pending local ops/merge OR displayed.serverVersion === null, sync/fetch first and verify EXACT digest match
+      if (displayed.hasPendingGuestMerge || displayed.hasPendingItemOps || displayed.serverVersion === null) {
         setIsPreparingClear(true);
         setClearFeedback(null);
         try {
-          await cartService.refreshFromServer({ memberId: currentUser.id, token: currentUser.session_token });
-          syncCartState();
-          const freshSnap = cartService.getCartSnapshot(currentUser.id, currentUser.session_token);
+          if (displayed.hasPendingGuestMerge || displayed.hasPendingItemOps) {
+            await cartService.syncWithServer({ memberId: currentUser?.id, token: currentUser?.session_token });
+          } else {
+            await cartService.refreshFromServer({ memberId: currentUser?.id, token: currentUser?.session_token });
+          }
+          if (!isStillActiveIntent()) return;
+
+          const currentLiveOwner = cartService.resolveLiveActiveOwnerId();
+          if (currentLiveOwner !== liveOwner) {
+            syncCartState();
+            setClearFeedback({ kind: 'conflict', message: t('cart.clearOwnerChangedBanner') });
+            return;
+          }
+
+          const freshSnap = cartService.getCartSnapshot(currentUser?.id, currentUser?.session_token);
+          if (freshSnap.hasPendingGuestMerge || freshSnap.hasPendingItemOps) {
+            setRenderedCart(freshSnap);
+            setClearFeedback({ kind: 'unverified', message: t('cart.clearPendingOpsSyncingNotice') });
+            return;
+          }
           if (freshSnap.serverVersion === null) {
+            setRenderedCart(freshSnap);
             setClearFeedback({ kind: 'unverified', message: t('cart.clearLoadVersionFailed') });
             return;
           }
           if (freshSnap.items.length === 0) {
-            setClearFeedback({ kind: 'status', message: t('cart.cartCurrentlyEmptyNotice') });
+            setRenderedCart(freshSnap);
+            setClearFeedback({
+              kind: 'status',
+              reconcileStatus: 'cart_currently_empty',
+              message: t('cart.cartCurrentlyEmptyNotice'),
+            });
             return;
           }
+          // Verify same owner + valid version + exact same items, variants, quantities, and prices
+          if (freshSnap.ownerId !== liveOwner || freshSnap.itemsDigest !== displayed.itemsDigest) {
+            setRenderedCart(freshSnap);
+            setClearFeedback({ kind: 'conflict', message: t('cart.clearStaleListUpdatedNotice') });
+            return;
+          }
+
+          setRenderedCart(freshSnap);
           setClearConfirmSnapshot({
+            ownerId: liveOwner,
             items: [...freshSnap.items],
+            itemsDigest: freshSnap.itemsDigest,
             serverVersion: freshSnap.serverVersion,
           });
           setShowClearConfirm(true);
         } finally {
-          setIsPreparingClear(false);
+          if (isStillActiveIntent()) {
+            setIsPreparingClear(false);
+          }
         }
         return;
       }
 
       setClearFeedback(null);
       setClearConfirmSnapshot({
-        items: [...snap.items],
-        serverVersion: snap.serverVersion,
+        ownerId: liveOwner,
+        items: [...displayed.items],
+        itemsDigest: displayed.itemsDigest,
+        serverVersion: displayed.serverVersion,
       });
       setShowClearConfirm(true);
       return;
     }
 
+    // Guest cart flow: check latest IDB snapshot first so Tab B edits are never silently overwritten
+    const latestGuestSnap = cartService.getCartSnapshot();
+    if (latestGuestSnap.ownerId !== null) {
+      setRenderedCart(latestGuestSnap);
+      setClearFeedback({ kind: 'conflict', message: t('cart.clearOwnerChangedBanner') });
+      return;
+    }
+    if (latestGuestSnap.itemsDigest !== displayed.itemsDigest) {
+      setRenderedCart(latestGuestSnap);
+      setClearFeedback({ kind: 'conflict', message: t('cart.clearGuestChangedBanner') });
+      return;
+    }
+
     setClearFeedback(null);
     setClearConfirmSnapshot({
-      items: [...cartItems],
+      ownerId: null,
+      items: [...displayed.items],
+      itemsDigest: displayed.itemsDigest,
       serverVersion: null,
     });
     setShowClearConfirm(true);
@@ -465,6 +614,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
   const handleCancelClearCart = () => {
     if (isClearingCart) return;
+    clearIntentNonceRef.current += 1;
     setShowClearConfirm(false);
     setClearConfirmSnapshot(null);
     setClearFeedback((prev) => (prev?.kind === 'unverified' ? prev : null));
@@ -483,18 +633,58 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     setIsClearingCart(true);
     try {
       const boundSnapshot = clearConfirmSnapshot;
+      const liveOwner = cartService.resolveLiveActiveOwnerId();
+
+      // Verify owner at final Confirm click (blocks cross-account clear even when items & version match!)
+      if (boundSnapshot && boundSnapshot.ownerId !== liveOwner) {
+        setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setClearFeedback({ kind: 'conflict', message: t('cart.clearOwnerChangedBanner') });
+        syncCartState();
+        return;
+      }
+
+      // Guest atomic compare-and-clear inside 1 IDB transaction (`0` network DELETEs!)
+      if (liveOwner === null) {
+        const expectedDigest = boundSnapshot?.itemsDigest || renderedCart.itemsDigest;
+        const guestResult = await cartService.clearGuestCartIfMatching(expectedDigest);
+        if (guestResult.ok) {
+          setShowClearConfirm(false);
+          setClearConfirmSnapshot(null);
+          setClearFeedback(null);
+          setSelectedShopVouchers({});
+          setSelectedPlatformCode('');
+          syncCartState();
+        } else {
+          setShowClearConfirm(false);
+          setClearConfirmSnapshot(null);
+          setClearFeedback({
+            kind: 'conflict',
+            message:
+              guestResult.errorCode === 'CART_OWNER_CHANGED'
+                ? t('cart.clearOwnerChangedBanner')
+                : t('cart.clearGuestChangedBanner'),
+          });
+          syncCartState();
+        }
+        return;
+      }
+
       const expectedVersion =
         override?.expectedVersion !== undefined
           ? override.expectedVersion
           : boundSnapshot
             ? boundSnapshot.serverVersion
-            : cartService.getCartSnapshot(currentUser?.id, currentUser?.session_token).serverVersion;
-      const snapshotItems = override?.snapshotItems || boundSnapshot?.items || cartItems;
+            : renderedCart.serverVersion;
+      const snapshotItems = override?.snapshotItems || boundSnapshot?.items || renderedCart.items;
+      const expectedItemsDigest = override ? undefined : boundSnapshot?.itemsDigest;
 
       const result = await cartService.clearCartVerified({
         token: currentUser?.session_token,
         memberId: currentUser?.id,
+        expectedOwnerId: boundSnapshot ? boundSnapshot.ownerId : liveOwner,
         expectedVersion,
+        expectedItemsDigest,
         clearOpId: override?.clearOpId || boundSnapshot?.clearOpId,
         snapshotItems,
       });
@@ -519,6 +709,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
         setClearConfirmSnapshot(null);
         setClearFeedback({
           kind: 'conflict',
+          reconcileStatus: result.idempotentReplay ? 'cleared_then_changed' : undefined,
           message: result.idempotentReplay
             ? t('cart.clearRecheckClearedThenChanged')
             : t('cart.clearConflictChangedBanner'),
@@ -538,6 +729,14 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
         setClearFeedback({
           kind: 'unverified',
           message: t('cart.clearLoadVersionFailed'),
+        });
+        syncCartState();
+      } else if (result.errorCode === 'CART_OWNER_CHANGED') {
+        setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setClearFeedback({
+          kind: 'conflict',
+          message: t('cart.clearOwnerChangedBanner'),
         });
         syncCartState();
       } else {
@@ -579,6 +778,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       if (!res.ok || res.status === 'still_unverified') {
         setClearFeedback({
           kind: 'unverified',
+          reconcileStatus: 'still_unverified',
           message: t('cart.clearUnverifiedBanner'),
         });
       } else if (res.status === 'confirmed_op_cleared') {
@@ -588,6 +788,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
         setSelectedPlatformCode('');
         setClearFeedback({
           kind: 'status',
+          reconcileStatus: 'confirmed_op_cleared',
           message: t('cart.clearRecheckConfirmedEmpty'),
         });
       } else if (res.status === 'cart_currently_empty') {
@@ -597,6 +798,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
         setSelectedPlatformCode('');
         setClearFeedback({
           kind: 'status',
+          reconcileStatus: 'cart_currently_empty',
           message: t('cart.cartCurrentlyEmptyNotice'),
         });
       } else if (res.status === 'cleared_then_changed') {
@@ -604,6 +806,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
         setClearConfirmSnapshot(null);
         setClearFeedback({
           kind: 'conflict',
+          reconcileStatus: 'cleared_then_changed',
           message: t('cart.clearRecheckClearedThenChanged'),
         });
       } else if (res.status === 'cart_changed_review_required') {
@@ -611,6 +814,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
         setClearConfirmSnapshot(null);
         setClearFeedback({
           kind: 'conflict',
+          reconcileStatus: 'cart_changed_review_required',
           message: t('cart.clearConflictChangedBanner'),
         });
       } else if (res.status === 'unchanged_at_base_version') {
@@ -618,6 +822,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
         setClearConfirmSnapshot(null);
         setClearFeedback({
           kind: 'rejected',
+          reconcileStatus: 'unchanged_at_base_version',
           message: t('cart.clearRecheckUnchangedCanRetry'),
           retryClearOpId: res.retryClearOpId,
           retryBaseVersion: res.retryBaseVersion,
@@ -628,6 +833,28 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     } finally {
       recheckLockRef.current = false;
       setIsReconcilingCart(false);
+    }
+  };
+
+  const handleConfirmLegacyMerge = async () => {
+    if (isHandlingLegacyMerge) return;
+    setIsHandlingLegacyMerge(true);
+    try {
+      await cartService.confirmLegacyMergeIntoCurrentAccount();
+      syncCartState();
+    } finally {
+      setIsHandlingLegacyMerge(false);
+    }
+  };
+
+  const handleDismissLegacyMerge = async () => {
+    if (isHandlingLegacyMerge) return;
+    setIsHandlingLegacyMerge(true);
+    try {
+      await cartService.dismissLegacyMerge();
+      syncCartState();
+    } finally {
+      setIsHandlingLegacyMerge(false);
     }
   };
 
@@ -1126,6 +1353,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                 clearFeedback.kind === 'status' ? 'cart-clear-status-banner' : 'cart-clear-error-banner'
               }
               data-clear-outcome={clearFeedback.kind}
+              data-reconcile-status={clearFeedback.reconcileStatus || ''}
               role={clearFeedback.kind === 'status' ? 'status' : 'alert'}
               className={`flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border text-xs ${
                 clearFeedback.kind === 'status'
@@ -1178,6 +1406,73 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
             </div>
           )}
 
+          {!activeParentOrder && legacyUnscopedMerge && (
+            <div
+              data-testid="cart-legacy-merge-review-banner"
+              role="region"
+              aria-label={t('cart.legacyMergeBannerTitle', { count: legacyUnscopedMerge.items.length })}
+              className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-xs text-amber-900 dark:text-amber-200 space-y-2"
+            >
+              <div className="font-bold">
+                {t('cart.legacyMergeBannerTitle', { count: legacyUnscopedMerge.items.length })}
+              </div>
+              <p className="text-[11px] leading-relaxed">
+                {t('cart.legacyMergeBannerDesc')}
+              </p>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  data-testid="cart-legacy-merge-dismiss-btn"
+                  disabled={isHandlingLegacyMerge}
+                  onClick={handleDismissLegacyMerge}
+                  className="px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-200 font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {t('cart.legacyMergeDismissBtn')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="cart-legacy-merge-confirm-btn"
+                  disabled={isHandlingLegacyMerge}
+                  onClick={handleConfirmLegacyMerge}
+                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {t('cart.legacyMergeConfirmBtn')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!activeParentOrder && rejectedOpNotices.length > 0 && (
+            <div
+              data-testid="cart-rejected-ops-banner"
+              role="alert"
+              className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold">{t('cart.rejectedOpBannerTitle')}</span>
+                <button
+                  type="button"
+                  data-testid="cart-rejected-ops-dismiss-btn"
+                  onClick={() => {
+                    void cartService.dismissRejectedOpNotices().then(() => syncCartState());
+                  }}
+                  className="px-2 py-0.5 rounded-md border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 text-[11px] font-semibold cursor-pointer shrink-0"
+                >
+                  {t('cart.dismissNoticeBtn')}
+                </button>
+              </div>
+              <ul className="space-y-1 text-[11px] list-disc pl-4">
+                {rejectedOpNotices.map((n) => (
+                  <li key={n.opId} data-rejected-reason={n.reason}>
+                    {n.reason === 'reconcile_required'
+                      ? t('cart.rejectedOpReconcileRequired', { product: n.productName })
+                      : t('cart.rejectedOpServerDenied', { product: n.productName })}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {!activeParentOrder && unmergedLocalCount > 0 && (
             <div
               data-testid="cart-unmerged-local-banner"
@@ -1191,7 +1486,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                 type="button"
                 onClick={() => {
                   cartService.clearUnmergedLocalItems();
-                  setUnmergedLocalCount(0);
+                  syncCartState();
                 }}
                 className="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-semibold cursor-pointer shrink-0"
               >
@@ -1994,8 +2289,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                     disabled={isStoreBlocked}
                                     onClick={() => {
                                       const newQty = (item.quantity || 1) - 1;
-                                      cartService.updateQuantity(item.productId, newQty, item.variantId);
-                                      syncCartState();
+                                      void cartService.updateQuantityDurable(item.productId, newQty, item.variantId).then(() => syncCartState());
                                     }}
                                     className="w-6 h-6 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                     title={t('checkoutModal.decreaseQtyAria')}
@@ -2011,8 +2305,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                     disabled={isStoreBlocked}
                                     onClick={() => {
                                       const newQty = (item.quantity || 1) + 1;
-                                      cartService.updateQuantity(item.productId, newQty, item.variantId);
-                                      syncCartState();
+                                      void cartService.updateQuantityDurable(item.productId, newQty, item.variantId).then(() => syncCartState());
                                     }}
                                     className="w-6 h-6 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                     title={t('checkoutModal.increaseQtyAria')}
