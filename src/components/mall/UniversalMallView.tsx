@@ -844,8 +844,11 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
   // Đếm chính xác số thẻ game hiển thị trong Cửa hàng đa ngành (đã gom nhóm theo game & đồng bộ động theo bộ lọc StoreView)
   const groupedStoreProductsCount = useMemo(() => {
-    return groupStoreProductsByGame(currentStoreProducts && currentStoreProducts.length > 0 ? currentStoreProducts : (storeProducts || [])).length;
-  }, [currentStoreProducts, storeProducts]);
+    return groupStoreProductsByGame(
+      currentStoreProducts && currentStoreProducts.length > 0 ? currentStoreProducts : (storeProducts || []),
+      language
+    ).length;
+  }, [currentStoreProducts, storeProducts, language]);
 
   const [storeFilteredCount, setStoreFilteredCount] = useState<number | null>(null);
 
@@ -2980,7 +2983,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="text-xs font-semibold text-slate-900 truncate">{prod.title}</div>
-                          <div className="text-[11px] font-bold text-[#ee4d2d]">{formatCore(prod.priceCore)}</div>
+                          <div className="text-[11px] font-bold text-[#ee4d2d]">{formatCore(prod.priceCore, language)}</div>
                         </div>
                       </div>
                     ))}

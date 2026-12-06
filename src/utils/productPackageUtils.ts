@@ -10,7 +10,10 @@ import type {
 
 type ProductPackageLocaleKey = keyof typeof viLocale.productPackage;
 
-function isEnglishActive(): boolean {
+function isEnglishActive(langOverride?: string): boolean {
+  if (typeof langOverride === 'string' && langOverride.trim()) {
+    return langOverride.trim().toLowerCase().startsWith('en');
+  }
   if (typeof window !== 'undefined') {
     try {
       const path = window.location.pathname.toLowerCase();
@@ -29,8 +32,12 @@ function isEnglishActive(): boolean {
   return false;
 }
 
-function pkgText(key: ProductPackageLocaleKey, params?: Record<string, string | number>): string {
-  const dict = isEnglishActive() ? enLocale.productPackage : viLocale.productPackage;
+function pkgText(
+  key: ProductPackageLocaleKey,
+  params?: Record<string, string | number>,
+  langOverride?: string
+): string {
+  const dict = isEnglishActive(langOverride) ? enLocale.productPackage : viLocale.productPackage;
   const raw = dict[key] || viLocale.productPackage[key] || key;
   if (!params) return raw;
   return raw.replace(/\{(\w+)\}/g, (match, k) => (params[k] !== undefined ? String(params[k]) : match));
@@ -48,12 +55,12 @@ const KNOWN_DEFAULT_NOTE_KEYS: Array<{
   { key: 'forMembers', aliases: ['dành cho thành viên', 'for members'] },
 ];
 
-export function localizePackageNote(note?: string): string | undefined {
+export function localizePackageNote(note?: string, langOverride?: string): string | undefined {
   if (!note) return note;
   const norm = note.trim().toLowerCase();
   for (const entry of KNOWN_DEFAULT_NOTE_KEYS) {
     if (entry.aliases.includes(norm)) {
-      return pkgText(entry.key);
+      return pkgText(entry.key, undefined, langOverride);
     }
   }
   return note;
@@ -63,13 +70,16 @@ export function localizePackageNote(note?: string): string | undefined {
  * Lấy danh sách các gói con của một sản phẩm (StoreProduct hoặc UtilityProduct).
  * Nếu sản phẩm chưa có mảng `packages`, tự động tạo một gói mặc định tương thích ngược 100%.
  */
-export function getProductPackages(product: StoreProduct | UtilityProduct): ProductPackageVariant[] {
+export function getProductPackages(
+  product: StoreProduct | UtilityProduct,
+  langOverride?: string
+): ProductPackageVariant[] {
   if (!product) return [];
 
   if (Array.isArray(product.packages) && product.packages.length > 0) {
     return product.packages.map((pkg) => ({
       ...pkg,
-      note: localizePackageNote(pkg.note),
+      note: localizePackageNote(pkg.note, langOverride),
       first_purchase_enabled: pkg.first_purchase_enabled !== undefined ? pkg.first_purchase_enabled : (product as any).first_purchase_enabled,
       first_purchase_price: pkg.first_purchase_price !== undefined ? pkg.first_purchase_price : (product as any).first_purchase_price,
       first_purchase_max_price: pkg.first_purchase_max_price !== undefined ? pkg.first_purchase_max_price : (product as any).first_purchase_max_price,
@@ -88,7 +98,7 @@ export function getProductPackages(product: StoreProduct | UtilityProduct): Prod
         stock_quantity: v.stock_quantity ?? product.stock_quantity ?? 0,
         sold_count: v.sold_count || 0,
         badge: v.attributes ? Object.values(v.attributes).join(' / ') : undefined,
-        note: v.sku ? `SKU: ${v.sku}` : pkgText('official'),
+        note: v.sku ? `SKU: ${v.sku}` : pkgText('official', undefined, langOverride),
         description: product.description,
         is_active: v.is_active !== false,
         sale_mode: 'normal',
@@ -109,7 +119,7 @@ export function getProductPackages(product: StoreProduct | UtilityProduct): Prod
       stock_quantity: typeof product.stock_quantity === 'number' ? product.stock_quantity : 0,
       sold_count: product.sold_count || 0,
       badge: (product as any).badge || undefined,
-      note: pkgText('standardProcessing'),
+      note: pkgText('standardProcessing', undefined, langOverride),
       description: product.description,
       is_active: product.is_active !== false,
       sale_mode: (product as any).sale_mode || 'normal',
@@ -180,13 +190,16 @@ export function getProductTotalSold(product: StoreProduct | UtilityProduct): num
  * Lấy danh sách các gói quà tặng của một chiến dịch Giveaway.
  * Nếu chưa có packages, fallback gói chính từ campaign.
  */
-export function getGiveawayPackages(campaign: GiveawayCampaign): GiveawayRewardPackage[] {
+export function getGiveawayPackages(
+  campaign: GiveawayCampaign,
+  langOverride?: string
+): GiveawayRewardPackage[] {
   if (!campaign) return [];
 
   if (Array.isArray(campaign.packages) && campaign.packages.length > 0) {
     return campaign.packages.map((pkg) => ({
       ...pkg,
-      note: localizePackageNote(pkg.note),
+      note: localizePackageNote(pkg.note, langOverride),
     }));
   }
 
@@ -199,14 +212,14 @@ export function getGiveawayPackages(campaign: GiveawayCampaign): GiveawayRewardP
   return [
     {
       id: campaign.id,
-      name: campaign.title || pkgText('defaultGiftcode'),
-      rewards: campaign.rewards || pkgText('exclusiveGiftcode'),
+      name: campaign.title || pkgText('defaultGiftcode', undefined, langOverride),
+      rewards: campaign.rewards || pkgText('exclusiveGiftcode', undefined, langOverride),
       total_codes: campaign.total_codes || 0,
       claimed_codes: campaign.claimed_codes || 0,
       remaining_codes: poolCount,
       codes_pool: campaign.codes_pool || [],
       is_active: !(campaign.is_active === false || campaign.is_active === 0 || campaign.is_active === '0' || campaign.status === 'PAUSED'),
-      note: pkgText('forAllMembers'),
+      note: pkgText('forAllMembers', undefined, langOverride),
     },
   ];
 }
@@ -216,16 +229,25 @@ export function getGiveawayPackages(campaign: GiveawayCampaign): GiveawayRewardP
  * Giúp mỗi game chỉ hiển thị 1 thẻ đại diện ngoài sàn,
  * khi ấn vào mở modal chọn các gói nạp tương ứng.
  */
-export function groupStoreProductsByGame(products: StoreProduct[]): StoreProduct[] {
+export function groupStoreProductsByGame(
+  products: StoreProduct[],
+  langOverride?: string
+): StoreProduct[] {
   if (!Array.isArray(products) || products.length === 0) return [];
 
   const gameMap = new Map<string, StoreProduct[]>();
   const results: StoreProduct[] = [];
 
   for (const prod of products) {
-    // Nếu sản phẩm đã có mảng packages riêng (đã là sản phẩm cha), giữ nguyên
+    // Nếu sản phẩm đã có mảng packages riêng (đã là sản phẩm cha), chỉ chuẩn hóa note theo ngôn ngữ hiện hành
     if (Array.isArray(prod.packages) && prod.packages.length > 1) {
-      results.push(prod);
+      results.push({
+        ...prod,
+        packages: prod.packages.map((pkg) => ({
+          ...pkg,
+          note: localizePackageNote(pkg.note, langOverride),
+        })),
+      });
       continue;
     }
 
@@ -251,7 +273,7 @@ export function groupStoreProductsByGame(products: StoreProduct[]): StoreProduct
         sold_count: item.sold_count || 0,
         virtual_sold_count: item.virtual_sold_count || 0,
         badge: item.badge,
-        note: localizePackageNote(item.package_type) || pkgText('gameTopupPack'),
+        note: localizePackageNote(item.package_type, langOverride) || pkgText('gameTopupPack', undefined, langOverride),
         description: item.description,
         is_active: item.is_active !== false,
         sale_mode: item.sale_mode || 'normal',
@@ -280,7 +302,7 @@ export function groupStoreProductsByGame(products: StoreProduct[]): StoreProduct
       const parentProduct: StoreProduct = {
         ...lead,
         id: lead.id,
-        title: pkgText('parentStoreTitle', { name: lead.game_name }),
+        title: pkgText('parentStoreTitle', { name: lead.game_name }, langOverride),
         current_price: minPrice,
         stock_quantity: totalStock,
         sold_count: totalSold,

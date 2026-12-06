@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { focusRestoredAuthTrigger } from '../../utils/authReturnContext';
 
 let openTopLayerModalCount = 0;
 
@@ -43,6 +44,8 @@ export interface AccessibleModalShellProps {
   disableDismiss?: boolean;
   /** Optional priority list of CSS selectors to focus when the dialog opens (first visible, enabled match wins). */
   initialFocusSelectors?: string[];
+  /** Strictly scoped post-AuthModal flag: apply visible focus ring marker when focusing an initialFocusSelectors match. */
+  restoreFocusRingOnInitialFocus?: boolean;
   children: React.ReactNode;
 }
 
@@ -71,6 +74,7 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
   closeOnBackdrop = true,
   disableDismiss = false,
   initialFocusSelectors,
+  restoreFocusRingOnInitialFocus = false,
   children,
 }) => {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -78,12 +82,15 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
   const onCloseRef = useRef(onClose);
   const disableDismissRef = useRef(disableDismiss);
   const initialFocusSelectorsRef = useRef(initialFocusSelectors);
+  const restoreFocusRingOnInitialFocusRef = useRef(restoreFocusRingOnInitialFocus);
+  const cleanupRestoredFocusRingRef = useRef<(() => void) | null>(null);
   const pressedOutsideRef = useRef(false);
   const prevFocusedRef = useRef<HTMLElement | null>(null);
 
   onCloseRef.current = onClose;
   disableDismissRef.current = disableDismiss;
   initialFocusSelectorsRef.current = initialFocusSelectors;
+  restoreFocusRingOnInitialFocusRef.current = restoreFocusRingOnInitialFocus;
 
   useLayoutEffect(() => {
     if (!isOpen || typeof document === 'undefined') return;
@@ -121,7 +128,12 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
       }
     }
     if (preferredTarget && typeof preferredTarget.focus === 'function') {
-      preferredTarget.focus({ preventScroll: true });
+      if (restoreFocusRingOnInitialFocusRef.current) {
+        cleanupRestoredFocusRingRef.current?.();
+        cleanupRestoredFocusRingRef.current = focusRestoredAuthTrigger(preferredTarget);
+      } else {
+        preferredTarget.focus({ preventScroll: true });
+      }
     } else {
       const active = document.activeElement;
       if (!active || !dialog.contains(active)) {
@@ -137,6 +149,8 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
     }
 
     return () => {
+      cleanupRestoredFocusRingRef.current?.();
+      cleanupRestoredFocusRingRef.current = null;
       updateTopLayerModalState(-1);
       if (dialog.open && typeof dialog.close === 'function') {
         try {

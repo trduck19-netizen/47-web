@@ -138,6 +138,45 @@ function interpolate(template: string, params?: Record<string, any>): string {
   });
 }
 
+function safeSetLanguageStorage(lang: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+    }
+  } catch {}
+}
+
+function safeGetLanguageStorage(): string | null {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    }
+  } catch {}
+  return null;
+}
+
+/**
+ * Xác định ngôn ngữ tường minh từ URL (?lang= hoặc tiền tố /en, /vi).
+ * Trả null nếu URL không chứa chỉ thị ngôn ngữ tường minh.
+ */
+export function detectExplicitLanguageFromUrl(pathname: string, search = ''): string | null {
+  try {
+    const params = new URLSearchParams(search || '');
+    const qLang = params.get('lang')?.toLowerCase();
+    if (qLang && ACTIVE_LANGUAGES.some((l) => l.code === qLang)) {
+      return qLang;
+    }
+  } catch {}
+
+  const path = String(pathname || '').toLowerCase();
+  for (const l of ACTIVE_LANGUAGES) {
+    if (path === `/${l.code}` || path.startsWith(`/${l.code}/`)) {
+      return l.code;
+    }
+  }
+  return null;
+}
+
 /**
  * Phát hiện ngôn ngữ ban đầu theo thứ tự ưu tiên:
  * 1. Tham số truy vấn URL (?lang=en hoặc ?lang=vi)
@@ -145,43 +184,65 @@ function interpolate(template: string, params?: Record<string, any>): string {
  * 3. Lựa chọn đã lưu của user trong localStorage (tôn trọng khi tải lại trang hoặc mở tab mới)
  * 4. Ngôn ngữ của trình duyệt (navigator.language)
  * 5. Mặc định là Tiếng Việt (DEFAULT_LANGUAGE = 'vi')
+ *
+ * Mọi thao tác localStorage đều bọc try/catch độc lập để lỗi storage (ví dụ trình duyệt chặn cookie/storage)
+ * không bao giờ làm rơi đường dẫn /en/* về 'vi'.
  */
-function detectInitialLanguage(): string {
-  if (typeof window === 'undefined') return DEFAULT_LANGUAGE;
+export function detectInitialLanguage(overrides?: {
+  pathname?: string;
+  search?: string;
+  savedLang?: string | null;
+  browserLang?: string;
+}): string {
+  const hasWindow = typeof window !== 'undefined';
+  if (!hasWindow && !overrides) return DEFAULT_LANGUAGE;
 
-  try {
-    // 1. Tham số URL query: ?lang=en hoặc ?lang=vi
-    const params = new URLSearchParams(window.location.search);
-    const qLang = params.get('lang')?.toLowerCase();
-    if (qLang && ACTIVE_LANGUAGES.some((l) => l.code === qLang)) {
-      localStorage.setItem(LANGUAGE_STORAGE_KEY, qLang);
-      return qLang;
-    }
+  const pathname = overrides?.pathname ?? (hasWindow ? window.location.pathname : '/');
+  const search = overrides?.search ?? (hasWindow ? window.location.search : '');
 
-    // 2. Tiền tố URL path: /en/, /en, /vi/, /vi
-    const path = window.location.pathname.toLowerCase();
-    for (const l of ACTIVE_LANGUAGES) {
-      if (path === `/${l.code}` || path.startsWith(`/${l.code}/`)) {
-        localStorage.setItem(LANGUAGE_STORAGE_KEY, l.code);
-        return l.code;
+  // 1 & 2. Tham số URL query hoặc tiền tố URL path (/en/, /vi/)
+  const urlLang = detectExplicitLanguageFromUrl(pathname, search);
+  if (urlLang) {
+    if (!overrides) {
+      safeSetLanguageStorage(urlLang);
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = urlLang;
       }
     }
+    return urlLang;
+  }
 
-    // 3. Lựa chọn đã lưu của user trong localStorage
-    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (saved && ACTIVE_LANGUAGES.some((l) => l.code === saved)) {
-      return saved;
+  // 3. Lựa chọn đã lưu của user trong localStorage
+  const saved = overrides && 'savedLang' in overrides ? overrides.savedLang : safeGetLanguageStorage();
+  if (saved && ACTIVE_LANGUAGES.some((l) => l.code === saved)) {
+    if (!overrides && typeof document !== 'undefined') {
+      document.documentElement.lang = saved;
     }
+    return saved;
+  }
 
-    // 4. Ngôn ngữ trình duyệt
-    if (typeof navigator !== 'undefined' && navigator.language) {
-      const browserLang = navigator.language.toLowerCase();
-      const match = ACTIVE_LANGUAGES.find((l) => browserLang.startsWith(l.code));
-      if (match) return match.code;
+  // 4. Ngôn ngữ trình duyệt
+  const rawBrowserLang =
+    overrides && 'browserLang' in overrides
+      ? overrides.browserLang
+      : typeof navigator !== 'undefined'
+        ? navigator.language
+        : '';
+  if (rawBrowserLang) {
+    const browserLang = rawBrowserLang.toLowerCase();
+    const match = ACTIVE_LANGUAGES.find((l) => browserLang.startsWith(l.code));
+    if (match) {
+      if (!overrides && typeof document !== 'undefined') {
+        document.documentElement.lang = match.code;
+      }
+      return match.code;
     }
-  } catch {}
+  }
 
   // 5. Mặc định là Tiếng Việt
+  if (!overrides && typeof document !== 'undefined') {
+    document.documentElement.lang = DEFAULT_LANGUAGE;
+  }
   return DEFAULT_LANGUAGE;
 }
 
@@ -248,15 +309,15 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     const targetLang = isValid ? newLang : DEFAULT_LANGUAGE;
     setLanguageState(targetLang);
 
+    safeSetLanguageStorage(targetLang);
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = targetLang;
+    }
+
+    // Chuẩn hóa và đồng bộ URL tức thì mà không reload trang (Việc 2)
+    syncUrlWithLanguage(targetLang);
+
     try {
-      localStorage.setItem(LANGUAGE_STORAGE_KEY, targetLang);
-      if (typeof document !== 'undefined') {
-        document.documentElement.lang = targetLang;
-      }
-
-      // Chuẩn hóa và đồng bộ URL tức thì mà không reload trang (Việc 2)
-      syncUrlWithLanguage(targetLang);
-
       window.dispatchEvent(new CustomEvent('pine_language_changed', { detail: targetLang }));
     } catch {}
   }, []);
@@ -273,13 +334,36 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       if (e.key === LANGUAGE_STORAGE_KEY && e.newValue) {
         if (ACTIVE_LANGUAGES.some((l) => l.code === e.newValue)) {
           setLanguageState(e.newValue);
+          if (typeof document !== 'undefined') {
+            document.documentElement.lang = e.newValue;
+          }
           syncUrlWithLanguage(e.newValue);
         }
       }
     };
 
+    const handlePopState = () => {
+      if (typeof window === 'undefined') return;
+      const explicitLang = detectExplicitLanguageFromUrl(window.location.pathname, window.location.search);
+      const nextLang = explicitLang || DEFAULT_LANGUAGE;
+      if (nextLang !== language) {
+        safeSetLanguageStorage(nextLang);
+        if (typeof document !== 'undefined') {
+          document.documentElement.lang = nextLang;
+        }
+        setLanguageState(nextLang);
+        try {
+          window.dispatchEvent(new CustomEvent('pine_language_changed', { detail: nextLang }));
+        } catch {}
+      }
+    };
+
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('popstate', handlePopState);
+    };
   }, [language]);
 
   // Lấy meta của ngôn ngữ hiện tại

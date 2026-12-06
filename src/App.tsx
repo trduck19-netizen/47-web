@@ -1209,7 +1209,12 @@ export const App: React.FC = () => {
       const cleanPathLower = cleanPath.toLowerCase();
       const hash = window.location.hash.toLowerCase();
       const host = window.location.hostname.toLowerCase();
-      const popIsEn = path === '/en' || path.startsWith('/en/') || localStorage.getItem('pine_language') === 'en';
+      const popParamsInit = new URLSearchParams(window.location.search);
+      const popQueryLang = popParamsInit.get('lang')?.toLowerCase();
+      const popIsEn =
+        popQueryLang === 'en' ||
+        (popQueryLang !== 'vi' && (path === '/en' || path.startsWith('/en/')));
+      const popLang = popIsEn ? 'en' : 'vi';
 
       // 0. Dedicated Seller Portal or Admin domain/route
       const isAdminDomain = host.includes('admin-universal-mall') || host.startsWith('admin.');
@@ -1265,7 +1270,7 @@ export const App: React.FC = () => {
         const popPkg = popParams.get('pkg') || popParams.get('package') || popParams.get('product') || popParams.get('prod');
         if (popGame || popPkg) {
           const storeProducts = dataService.getStoreProducts();
-          const grouped = groupStoreProductsByGame(storeProducts);
+          const grouped = groupStoreProductsByGame(storeProducts, popLang);
           let found = null;
           if (popGame) {
             const cleanSlug = popGame.toLowerCase().trim();
@@ -1287,7 +1292,7 @@ export const App: React.FC = () => {
           if (found) {
             setSelectedProduct(found);
             if (popPkg) {
-              const allPkgs = getProductPackages(found);
+              const allPkgs = getProductPackages(found, popLang);
               const pkgExists = allPkgs.some((pkg) => pkg.id.toLowerCase() === popPkg.toLowerCase());
               if (pkgExists) {
                 setSelectedPackageIdParam(popPkg);

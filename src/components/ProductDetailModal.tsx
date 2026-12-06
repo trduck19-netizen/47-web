@@ -5,6 +5,7 @@ import { AccessibleModalShell } from './ui/AccessibleModalShell';
 import { resolveProductFulfillmentAndEscrow, pickPolicyText } from '../utils/fulfillmentAndEscrowPolicy';
 import { resolveStorefrontPromoBadge, resolveStorefrontTrustBadge } from '../utils/productCardPresenter';
 import {
+  focusRestoredAuthTrigger,
   getProductRestoreFocusSelectors,
   type ProductAuthTriggerSlot,
   type ProductRestoreFocusRequest,
@@ -247,11 +248,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     [product]
   );
 
-  // Danh sách các gói tùy chọn
+  // Danh sách các gói tùy chọn (truyền language tường minh để đổi nhãn tức thì khi đổi VI <-> EN)
   const packages: ProductPackageVariant[] = useMemo(() => {
     if (!product) return [];
-    return getProductPackages(product);
-  }, [product]);
+    return getProductPackages(product, language);
+  }, [product, language]);
 
   const getInitialPkgId = () => {
     if (initialPackageId && packages.some((p) => p.id === initialPackageId)) {
@@ -352,7 +353,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         description: product.description,
       }
     );
-  }, [packages, selectedPackageId, product]);
+  }, [packages, selectedPackageId, product, language]);
 
   // Lấy mô tả tương ứng theo gói đang chọn (ưu tiên gói con, fallback sản phẩm gốc)
   const currentDescription = useMemo(() => {
@@ -407,6 +408,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     state: 'loading',
   });
   const userMovedFocusRef = useRef(false);
+  const cleanupRestoredFocusRingRef = useRef<(() => void) | null>(null);
 
   const handleReviewsLoadStateChange = useCallback(
     (info: { productId: string; state: ProductReviewsLoadState }) => {
@@ -421,27 +423,40 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       (!restoreFocusRequest.productId || restoreFocusRequest.productId === product.id)
   );
 
-  // Reset user-moved-focus guard on each new product open / auth-return nonce, and detect manual Tab/pointer moves inside <dialog>
+  // Scope manual-interaction listeners strictly to THIS ProductDetailModal <dialog> instance & restore nonce
+  // (respects genuinely fast clicks inside the newly mounted modal while ignoring events from a prior AuthModal dialog).
   useEffect(() => {
     userMovedFocusRef.current = false;
+    cleanupRestoredFocusRingRef.current?.();
+    cleanupRestoredFocusRingRef.current = null;
     if (!product || !isMatchingRestoreReq || typeof document === 'undefined') return;
+
+    const productDialog = document
+      .getElementById('product-detail-modal-title')
+      ?.closest('dialog');
+    if (!productDialog) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Tab' || e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         userMovedFocusRef.current = true;
+        cleanupRestoredFocusRingRef.current?.();
+        cleanupRestoredFocusRingRef.current = null;
       }
     };
     const onPointerDown = (e: PointerEvent) => {
-      const dialog = document.querySelector('dialog[open]');
-      if (dialog && e.target instanceof Node && dialog.contains(e.target)) {
+      if (e.target instanceof Node && productDialog.contains(e.target)) {
         userMovedFocusRef.current = true;
+        cleanupRestoredFocusRingRef.current?.();
+        cleanupRestoredFocusRingRef.current = null;
       }
     };
-    document.addEventListener('keydown', onKeyDown, true);
-    document.addEventListener('pointerdown', onPointerDown, true);
+    productDialog.addEventListener('keydown', onKeyDown, true);
+    productDialog.addEventListener('pointerdown', onPointerDown, true);
     return () => {
-      document.removeEventListener('keydown', onKeyDown, true);
-      document.removeEventListener('pointerdown', onPointerDown, true);
+      productDialog.removeEventListener('keydown', onKeyDown, true);
+      productDialog.removeEventListener('pointerdown', onPointerDown, true);
+      cleanupRestoredFocusRingRef.current?.();
+      cleanupRestoredFocusRingRef.current = null;
     };
   }, [product?.id, restoreFocusRequest?.nonce, isMatchingRestoreReq]);
 
@@ -487,8 +502,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         onRestoreFocusApplied?.();
         return;
       }
+      const productDialog = document
+        .getElementById('product-detail-modal-title')
+        ?.closest('dialog');
+      if (!productDialog || !productDialog.open) return;
+
       for (const sel of selectors) {
-        const el = document.querySelector<HTMLElement>(`dialog[open] ${sel}`);
+        const el = productDialog.querySelector<HTMLElement>(sel);
         if (!el || (el as HTMLButtonElement).disabled) continue;
         const rects = el.getClientRects();
         if (rects.length > 0 && (el.offsetWidth > 0 || el.offsetHeight > 0)) {
@@ -497,9 +517,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               el.scrollIntoView({ block: 'nearest' });
             } catch {}
           }
-          try {
-            el.focus({ preventScroll: true });
-          } catch {}
+          cleanupRestoredFocusRingRef.current?.();
+          cleanupRestoredFocusRingRef.current = focusRestoredAuthTrigger(el);
           onRestoreFocusApplied?.();
           return;
         }
@@ -555,7 +574,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   const isPhysicalProduct = (product as any).product_type === 'physical';
   const isVnd = isPhysicalProduct || dataService.getWebsiteBranding()?.currencyMode === 'VND' || (product as any)?.industry !== 'gaming';
-  const formatPriceVal = (amount: number) => (isVnd ? formatCurrency(amount) : formatCore(amount));
+  const formatPriceVal = (amount: number) => (isVnd ? formatCurrency(amount) : formatCore(amount, language));
 
   const currentPrice = selectedPackage.price;
   const originalPrice = (typeof selectedPackage.original_price === 'number' && selectedPackage.original_price > 0)
@@ -883,6 +902,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       onClose={onClose}
       labelledBy="product-detail-modal-title"
       initialFocusSelectors={restoreFocusSelectors}
+      restoreFocusRingOnInitialFocus={isMatchingRestoreReq}
       backdropTone="dark"
       containerClassName="items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
       panelClassName="w-full max-w-5xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[92dvh] sm:h-auto max-h-[92dvh] sm:max-h-[90dvh]"

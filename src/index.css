@@ -125,8 +125,9 @@
     position: relative;
   }
 
-  /* Accessible high-contrast focus ring (WCAG 2.4.7 / 1.4.11) */
-  :where(a:any-link, button, input, select, textarea, [role="button"], [role="switch"], [role="tab"]):focus-visible {
+  /* Accessible high-contrast focus ring (WCAG 2.4.7 / 1.4.11) + post-AuthModal focus restoration */
+  :where(a:any-link, button, input, select, textarea, [role="button"], [role="switch"], [role="tab"]):focus-visible,
+  [data-auth-trigger][data-auth-focus-restored="true"]:focus {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }

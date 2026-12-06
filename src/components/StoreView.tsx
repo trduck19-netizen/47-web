@@ -59,7 +59,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
   const formatProductPrice = (amount: number, prod?: StoreProduct) =>
     isVndMode || (prod as any)?.product_type === 'physical' || (prod as any)?.industry !== 'gaming'
       ? formatCurrency(amount)
-      : formatCore(amount);
+      : formatCore(amount, language);
   const [products, setProducts] = useState<StoreProduct[]>(() => dataService.getStoreProducts().map((p) => templateService.resolveStoreProduct(p)));
   const [categoriesList, setCategoriesList] = useState(() => dataService.getStoreCategories());
   const [filterType, setFilterType] = useState<string>('all');
@@ -158,7 +158,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
       return;
     }
 
-    const packages = getProductPackages(product);
+    const packages = getProductPackages(product, language);
     const hasMultiplePackages = Array.isArray(packages) && packages.length > 1;
 
     if (hasMultiplePackages) {
@@ -186,8 +186,11 @@ export const StoreView: React.FC<StoreViewProps> = ({
     [categoriesList, language]
   );
 
-  // Gom nhóm các gói nạp theo từng Tựa Game thành sản phẩm đại diện
-  const groupedProducts = useMemo(() => groupStoreProductsByGame(products), [products]);
+  // Gom nhóm các gói nạp theo từng Tựa Game thành sản phẩm đại diện (truyền tường minh language)
+  const groupedProducts = useMemo(
+    () => groupStoreProductsByGame(products, language),
+    [products, language]
+  );
 
   // Filter & sort products (Mặc định ưu tiên hàng còn lên trên đầu)
   const filtered = groupedProducts
@@ -417,7 +420,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
               ? 0
               : (isFlashSaleLive && flashSale.event.discount_percent ? flashSale.event.discount_percent : product.discount_percent);
 
-            const packages = getProductPackages(product);
+            const packages = getProductPackages(product, language);
             const hasMultiplePackages = Array.isArray(packages) && packages.length > 1;
             const displayPrice = hasMultiplePackages ? getProductMinPrice(product) : effectivePrice;
             const rawCoverSrc = resolveProductCoverImage(product, '/package-placeholder.svg');
@@ -626,7 +629,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
               ? 0
               : (isFlashSaleLive && flashSale.event.discount_percent ? flashSale.event.discount_percent : product.discount_percent);
 
-            const packages = getProductPackages(product);
+            const packages = getProductPackages(product, language);
             const hasMultiplePackages = Array.isArray(packages) && packages.length > 1;
             const displayPrice = hasMultiplePackages ? getProductMinPrice(product) : effectivePrice;
             const rawCoverSrc = resolveProductCoverImage(product, '/package-placeholder.svg');

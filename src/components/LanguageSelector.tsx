@@ -253,7 +253,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
               title={lang.nativeName}
             >
               <span className="text-sm leading-none" aria-hidden="true">{lang.flag}</span>
-              <span>{lang.nativeName}</span>
+              <span translate="no">{lang.nativeName}</span>
             </button>
           );
         })}
@@ -319,10 +319,10 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
                   {item.flag}
                 </span>
                 {isAdmin ? (
-                  <span>{item.nativeName}</span>
+                  <span translate="no">{item.nativeName}</span>
                 ) : (
                   <div className="flex flex-col">
-                    <span className="text-xs font-semibold leading-tight">{item.nativeName}</span>
+                    <span translate="no" className="text-xs font-semibold leading-tight">{item.nativeName}</span>
                     <span className="text-[10px] text-muted-foreground leading-tight">{item.name}</span>
                   </div>
                 )}
@@ -368,6 +368,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
           {currentLanguageMeta.flag}
         </span>
         <span
+          translate="no"
           className={
             isAdmin
               ? 'uppercase font-mono text-[11px] text-amber-400'
