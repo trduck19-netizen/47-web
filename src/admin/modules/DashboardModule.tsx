@@ -243,11 +243,11 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
   const depositSummaryLabel =
     sepayVnd > 0
       ? isEn
-        ? `Wallet Top-ups: ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}`
-        : `Nạp ví: ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}`
+        ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}`
+        : `Nạp ví (lũy kế): ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}`
       : isEn
-        ? `Wallet Top-ups: ${formatCore(creditedCore)}`
-        : `Nạp ví: ${formatCore(creditedCore)}`;
+        ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)}`
+        : `Nạp ví (lũy kế): ${formatCore(creditedCore)}`;
 
   const revenueSubtext = !revenueChangeBadge
     ? isEn
@@ -329,8 +329,13 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
             </span>
           )}
           <span
+            data-testid="dashboard-deposits-alltime-chip"
             className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/20 bg-violet-500/5 px-2.5 py-1 text-[11px] font-semibold text-violet-700 dark:text-violet-300 tabular-nums"
-            title={isEn ? 'Wallet top-ups are tracked separately from VND order revenue' : 'Tiền nạp ví Core được tách riêng với Doanh thu đơn hàng VNĐ'}
+            title={
+              isEn
+                ? 'All-time wallet top-ups (Core), tracked separately from VND order revenue and period chart totals'
+                : 'Tổng tiền nạp ví Core lũy kế toàn thời gian, tách riêng với Doanh thu đơn hàng VNĐ và tổng theo kỳ của biểu đồ'
+            }
           >
             {depositSummaryLabel}
           </span>

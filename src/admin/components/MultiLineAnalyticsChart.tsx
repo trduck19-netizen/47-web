@@ -404,6 +404,7 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
           >
             <button
               type="button"
+              data-testid="chart-range-7d"
               aria-pressed={timeRange === 7}
               onClick={() => setTimeRange(7)}
               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
@@ -416,6 +417,7 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
             </button>
             <button
               type="button"
+              data-testid="chart-range-14d"
               aria-pressed={timeRange === 14}
               onClick={() => setTimeRange(14)}
               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
@@ -428,6 +430,7 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
             </button>
             <button
               type="button"
+              data-testid="chart-range-30d"
               aria-pressed={timeRange === 30}
               onClick={() => setTimeRange(30)}
               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
@@ -681,6 +684,7 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
               <button
                 key={config.key}
                 type="button"
+                data-testid={`chart-metric-card-${config.key}`}
                 onClick={() => toggleSeries(config.key)}
                 className={`flex flex-col p-2 rounded-xl border text-left transition-all cursor-pointer active:scale-95 ${
                   isVisible
@@ -707,10 +711,19 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
                 </div>
 
                 <div className="flex items-baseline justify-between gap-1 flex-wrap mt-auto">
-                  <span className="text-xs font-mono font-extrabold break-words leading-tight" style={{ color: isVisible ? config.color : '#94A3B8' }}>
+                  <span
+                    data-testid={`chart-metric-value-${config.key}`}
+                    className="text-xs font-mono font-extrabold break-words leading-tight"
+                    style={{ color: isVisible ? config.color : '#94A3B8' }}
+                  >
                     {formatMetricValue(config.key, totalVal, isEn)}
                   </span>
-                  <span className="text-[9px] text-slate-400 uppercase font-sans">{isEn ? 'Total' : 'Tổng'}</span>
+                  <span
+                    data-testid={`chart-metric-period-${config.key}`}
+                    className="text-[9px] text-slate-400 uppercase font-sans"
+                  >
+                    {isEn ? `${timeRange}d Total` : `Tổng ${timeRange} ngày`}
+                  </span>
                 </div>
               </button>
             );

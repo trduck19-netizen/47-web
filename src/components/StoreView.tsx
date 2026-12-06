@@ -290,7 +290,10 @@ export const StoreView: React.FC<StoreViewProps> = ({
       <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 sm:p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
         {/* Type tabs - Horizontal scrollable on mobile */}
         <div className="relative flex-1 min-w-0 overflow-hidden w-full max-w-full">
-          <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap scrollbar-none sm:flex-wrap pb-1 sm:pb-0 w-full max-w-full">
+          <div
+            data-testid="store-category-tabs"
+            className="flex items-center gap-1.5 overflow-x-auto flex-nowrap scrollbar-none sm:flex-wrap pb-1 sm:pb-0 w-full max-w-full"
+          >
             {gameFilter !== 'all' && (
               <button
                 type="button"
@@ -309,6 +312,8 @@ export const StoreView: React.FC<StoreViewProps> = ({
               <button
                 key={tab.id}
                 type="button"
+                data-testid="store-category-tab"
+                data-category-id={tab.id}
                 aria-pressed={filterType === tab.id}
                 onClick={() => setFilterType(tab.id)}
                 className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 cursor-pointer active:scale-95 ${
