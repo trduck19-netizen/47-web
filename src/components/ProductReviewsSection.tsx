@@ -1,13 +1,16 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Star, MessageSquare, CheckCircle, ShieldAlert, Send, LogIn, ThumbsUp } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Star, MessageSquare, CheckCircle, ShieldAlert, Send, LogIn, ThumbsUp, RefreshCw } from 'lucide-react';
 import type { UserProfile } from '../types/game';
 import { useLanguage } from '../context/LanguageContext';
+
+export type ProductReviewsLoadState = 'loading' | 'ready' | 'error';
 
 export interface ProductReviewsSectionProps {
   productId: string;
   currentUser?: UserProfile | null;
   onOpenAuth?: () => void;
   onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
+  onLoadStateChange?: (info: { productId: string; state: ProductReviewsLoadState }) => void;
 }
 
 interface ReviewItem {
@@ -35,40 +38,121 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
   currentUser,
   onOpenAuth,
   onShowToast,
+  onLoadStateChange,
 }) => {
   const [data, setData] = useState<ReviewSummaryData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [ratingInput, setRatingInput] = useState(5);
   const [commentInput, setCommentInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [hoverRating, setHoverRating] = useState<number | null>(null);
   const { t } = useLanguage();
 
-  const fetchReviews = useCallback(async () => {
-    if (!productId) return;
-    try {
-      setLoading(true);
-      const token = localStorage.getItem('pine_auth_token') || '';
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+  const abortRef = useRef<AbortController | null>(null);
+  const requestSeqRef = useRef(0);
+  const sectionRootRef = useRef<HTMLDivElement | null>(null);
+  const pendingRetryFocusRef = useRef(false);
+  const onLoadStateChangeRef = useRef(onLoadStateChange);
+  onLoadStateChangeRef.current = onLoadStateChange;
 
-      const res = await fetch(`/api/products/${productId}/reviews`, { headers });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success) {
-          setData(json);
-        }
+  const fetchReviews = useCallback(
+    async (opts?: { isRetryFromButton?: boolean }) => {
+      if (!productId) return;
+      requestSeqRef.current += 1;
+      const seq = requestSeqRef.current;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      if (opts?.isRetryFromButton) {
+        pendingRetryFocusRef.current = true;
       }
-    } catch (err) {
-      console.warn('[Fetch reviews error]', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [productId]);
+
+      setLoading(true);
+      setLoadError(false);
+      onLoadStateChangeRef.current?.({ productId, state: 'loading' });
+
+      try {
+        const token = localStorage.getItem('pine_auth_token') || '';
+        const headers: Record<string, string> = {};
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        const res = await fetch(`/api/products/${productId}/reviews`, {
+          headers,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+          if (json && json.success) {
+            setData(json);
+            setLoadError(false);
+            setLoading(false);
+            onLoadStateChangeRef.current?.({ productId, state: 'ready' });
+            return;
+          }
+        }
+        setLoadError(true);
+        setLoading(false);
+        onLoadStateChangeRef.current?.({ productId, state: 'error' });
+      } catch (err: any) {
+        if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+        console.warn('[Fetch reviews error]', err);
+        setLoadError(true);
+        setLoading(false);
+        onLoadStateChangeRef.current?.({ productId, state: 'error' });
+      }
+    },
+    [productId]
+  );
 
   useEffect(() => {
+    setData(null);
+    pendingRetryFocusRef.current = false;
     fetchReviews();
-  }, [fetchReviews]);
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [fetchReviews, currentUser?.id]);
+
+  // If user clicked the inline Retry button and hasn't manually moved focus elsewhere while reloading,
+  // restore focus inside the reviews section once retry settles (`ready` or `error`).
+  useEffect(() => {
+    if (loading || !pendingRetryFocusRef.current || typeof document === 'undefined') return;
+    const active = document.activeElement as HTMLElement | null;
+    const dialog = sectionRootRef.current?.closest('dialog[open]');
+    const userMovedElsewhere =
+      Boolean(active) &&
+      active !== document.body &&
+      active !== dialog &&
+      !sectionRootRef.current?.contains(active);
+    pendingRetryFocusRef.current = false;
+    if (userMovedElsewhere) return;
+
+    const raf = window.requestAnimationFrame(() => {
+      const root = sectionRootRef.current;
+      if (!root) return;
+      const candidates = [
+        '[data-auth-trigger="reviews-input"]',
+        '[data-auth-trigger="reviews"]',
+        '[data-auth-trigger="reviews-retry"]',
+        '[data-auth-trigger="reviews-heading"]',
+      ];
+      for (const sel of candidates) {
+        const el = root.querySelector<HTMLElement>(sel);
+        if (el && !(el as HTMLButtonElement).disabled) {
+          try {
+            el.focus({ preventScroll: true });
+          } catch {}
+          break;
+        }
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [loading, loadError, data]);
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,13 +200,25 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
   const totalReviews = data?.totalReviews || 0;
   const averageRating = data?.averageRating;
 
+  const currentSectionState: ProductReviewsLoadState =
+    loading && !data ? 'loading' : loadError && !data ? 'error' : 'ready';
+
   return (
-    <div className="mt-6 pt-5 border-t border-border/80 space-y-4">
+    <div
+      ref={sectionRootRef}
+      data-reviews-section="true"
+      data-reviews-state={currentSectionState}
+      className="mt-6 pt-5 border-t border-border/80 space-y-4"
+    >
       {/* Header khu vực Đánh giá */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <MessageSquare className="w-4 h-4 text-secondary" />
-          <h4 className="text-sm font-bold text-foreground uppercase tracking-wider">
+          <MessageSquare className="w-4 h-4 text-secondary" aria-hidden="true" />
+          <h4
+            data-auth-trigger="reviews-heading"
+            tabIndex={-1}
+            className="text-sm font-bold text-foreground uppercase tracking-wider rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+          >
             {t('productReviews.reviewsTitle')}
           </h4>
         </div>
@@ -136,6 +232,26 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
       {loading && !data ? (
         <div className="py-4 text-center text-xs text-muted-foreground animate-pulse">
           {t('productReviews.loadingReviews')}
+        </div>
+      ) : loadError && !data ? (
+        <div
+          role="alert"
+          data-testid="product-reviews-error"
+          className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-400"
+        >
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{t('productReviews.loadReviewsError')}</span>
+          </div>
+          <button
+            type="button"
+            data-auth-trigger="reviews-retry"
+            onClick={() => fetchReviews({ isRetryFromButton: true })}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer shrink-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t('productReviews.retryLoadBtn')}</span>
+          </button>
         </div>
       ) : (
         <div className="space-y-4">

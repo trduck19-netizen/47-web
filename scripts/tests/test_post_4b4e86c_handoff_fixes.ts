@@ -226,12 +226,21 @@ async function main() {
       getProductRestoreFocusSelectors('desktop-buy')[0] === '[data-auth-trigger="desktop-buy"]',
       'desktop-buy prioritizes desktop CTA'
     );
-    const revSelectors = getProductRestoreFocusSelectors('reviews');
+    const revCancelSelectors = getProductRestoreFocusSelectors('reviews', 'cancel');
+    const revSuccessSelectors = getProductRestoreFocusSelectors('reviews', 'success');
     assert(
-      revSelectors[0] === '[data-auth-trigger="reviews"]' &&
-        revSelectors.includes('[data-auth-trigger="reviews-input"]') &&
-        revSelectors.includes('[data-auth-trigger="desktop-buy"]'),
-      'reviews focus chain must include guest button, post-login input, and buy CTA fallback'
+      revCancelSelectors[0] === '[data-auth-trigger="reviews"]' &&
+        revCancelSelectors.includes('[data-auth-trigger="reviews-retry"]') &&
+        revCancelSelectors.includes('[data-auth-trigger="reviews-heading"]') &&
+        !revCancelSelectors.includes('[data-auth-trigger="desktop-buy"]') &&
+        !revCancelSelectors.includes('[data-auth-trigger="mobile-buy"]'),
+      'reviews cancel focus chain must stay strictly inside reviews region (never fall back to buy CTA)'
+    );
+    assert(
+      revSuccessSelectors[0] === '[data-auth-trigger="reviews-input"]' &&
+        revSuccessSelectors.includes('[data-auth-trigger="reviews-heading"]') &&
+        !revSuccessSelectors.includes('[data-auth-trigger="desktop-buy"]'),
+      'reviews success focus chain must prioritize reviews-input then reviews-heading without buy CTA fallback'
     );
   });
 

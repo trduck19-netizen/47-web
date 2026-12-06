@@ -13,6 +13,7 @@ export interface ProductAuthReturnContext<TProduct = any> {
 }
 
 export interface ProductRestoreFocusRequest {
+  productId?: string;
   slot: ProductAuthTriggerSlot;
   nonce: number;
   outcome: 'cancel' | 'success';
@@ -81,8 +82,14 @@ export function createAuthReturnController<TProduct = any>(): AuthReturnStateCon
  * Returns candidate CSS selectors in priority order to restore focus inside ProductDetailModal
  * once its native <dialog> mounts (handling responsive desktop vs mobile CTA visibility and
  * post-login UI changes such as hidden guest banners).
+ *
+ * For `slot === 'reviews'` (Muse #1 / §5): NEVER fall back to `desktop-buy` or `mobile-buy`,
+ * because reviews load asynchronously and premature buy-button fallback discards the reviews focus intent.
  */
-export function getProductRestoreFocusSelectors(slot: ProductAuthTriggerSlot): string[] {
+export function getProductRestoreFocusSelectors(
+  slot: ProductAuthTriggerSlot,
+  outcome: 'cancel' | 'success' = 'cancel'
+): string[] {
   switch (slot) {
     case 'mobile-buy':
       return ['[data-auth-trigger="mobile-buy"]', '[data-auth-trigger="desktop-buy"]'];
@@ -101,11 +108,18 @@ export function getProductRestoreFocusSelectors(slot: ProductAuthTriggerSlot): s
         '[data-auth-trigger="mobile-buy"]',
       ];
     case 'reviews':
-      return [
-        '[data-auth-trigger="reviews"]',
-        '[data-auth-trigger="reviews-input"]',
-        '[data-auth-trigger="desktop-buy"]',
-        '[data-auth-trigger="mobile-buy"]',
-      ];
+      return outcome === 'success'
+        ? [
+            '[data-auth-trigger="reviews-input"]',
+            '[data-auth-trigger="reviews-retry"]',
+            '[data-auth-trigger="reviews-heading"]',
+            '[data-auth-trigger="reviews"]',
+          ]
+        : [
+            '[data-auth-trigger="reviews"]',
+            '[data-auth-trigger="reviews-retry"]',
+            '[data-auth-trigger="reviews-heading"]',
+            '[data-auth-trigger="reviews-input"]',
+          ];
   }
 }

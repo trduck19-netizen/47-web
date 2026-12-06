@@ -1,5 +1,5 @@
 import confetti from 'canvas-confetti';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage, sanitizeImageUrl } from '../utils/safeImageUrl';
 import { AccessibleModalShell } from './ui/AccessibleModalShell';
 import { resolveProductFulfillmentAndEscrow, pickPolicyText } from '../utils/fulfillmentAndEscrowPolicy';
@@ -57,7 +57,7 @@ import { getProductPackages } from '../utils/productPackageUtils';
 import { GuideLinksBanner } from './GuideLinksBanner';
 import { useLanguage } from '../context/LanguageContext';
 import { PackageShareModal } from './PackageShareModal';
-import { ProductReviewsSection } from './ProductReviewsSection';
+import { ProductReviewsSection, type ProductReviewsLoadState } from './ProductReviewsSection';
 import { ShopRiskBanner, ShopRiskRetry } from './ShopRiskBanner';
 import { useShopRiskCheck } from '../hooks/useShopRiskCheck';
 import {
@@ -402,21 +402,101 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     }
   }, [realStock, selectedPackage?.id]);
 
-  const restoreFocusSelectors = useMemo(
-    () => (restoreFocusRequest ? getProductRestoreFocusSelectors(restoreFocusRequest.slot) : undefined),
-    [restoreFocusRequest]
+  const [reviewsLoadInfo, setReviewsLoadInfo] = useState<{ productId: string; state: ProductReviewsLoadState }>({
+    productId: '',
+    state: 'loading',
+  });
+  const userMovedFocusRef = useRef(false);
+
+  const handleReviewsLoadStateChange = useCallback(
+    (info: { productId: string; state: ProductReviewsLoadState }) => {
+      setReviewsLoadInfo(info);
+    },
+    []
   );
 
-  // Re-apply focus once async risk-check enables the buy button after remounting from AuthModal (Muse #5)
+  const isMatchingRestoreReq = Boolean(
+    product &&
+      restoreFocusRequest &&
+      (!restoreFocusRequest.productId || restoreFocusRequest.productId === product.id)
+  );
+
+  // Reset user-moved-focus guard on each new product open / auth-return nonce, and detect manual Tab/pointer moves inside <dialog>
   useEffect(() => {
-    if (!product || !selectedPackage || !restoreFocusRequest || isRiskChecking || typeof document === 'undefined') return;
-    const selectors = getProductRestoreFocusSelectors(restoreFocusRequest.slot);
+    userMovedFocusRef.current = false;
+    if (!product || !isMatchingRestoreReq || typeof document === 'undefined') return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Tab' || e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        userMovedFocusRef.current = true;
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const dialog = document.querySelector('dialog[open]');
+      if (dialog && e.target instanceof Node && dialog.contains(e.target)) {
+        userMovedFocusRef.current = true;
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [product?.id, restoreFocusRequest?.nonce, isMatchingRestoreReq]);
+
+  const restoreFocusSelectors = useMemo(() => {
+    if (!product || !isMatchingRestoreReq || !restoreFocusRequest) return undefined;
+    if (restoreFocusRequest.slot === 'reviews') {
+      if (reviewsLoadInfo.productId !== product.id || reviewsLoadInfo.state === 'loading') {
+        return undefined;
+      }
+      return getProductRestoreFocusSelectors('reviews', restoreFocusRequest.outcome);
+    }
+    return getProductRestoreFocusSelectors(restoreFocusRequest.slot, restoreFocusRequest.outcome);
+  }, [
+    product?.id,
+    isMatchingRestoreReq,
+    restoreFocusRequest?.slot,
+    restoreFocusRequest?.outcome,
+    reviewsLoadInfo.productId,
+    reviewsLoadInfo.state,
+  ]);
+
+  // Re-apply focus once async risk-check (for buy/watch/offer slots) OR async reviews fetch (for reviews slot) settles (Muse #1 / #5)
+  useEffect(() => {
+    if (!product || !selectedPackage || !isMatchingRestoreReq || !restoreFocusRequest || typeof document === 'undefined') {
+      return;
+    }
+    if (restoreFocusRequest.slot === 'reviews') {
+      if (reviewsLoadInfo.productId !== product.id || reviewsLoadInfo.state === 'loading') {
+        return;
+      }
+    } else if (isRiskChecking) {
+      return;
+    }
+
+    if (userMovedFocusRef.current) {
+      onRestoreFocusApplied?.();
+      return;
+    }
+
+    const selectors = getProductRestoreFocusSelectors(restoreFocusRequest.slot, restoreFocusRequest.outcome);
     const raf = window.requestAnimationFrame(() => {
+      if (userMovedFocusRef.current) {
+        onRestoreFocusApplied?.();
+        return;
+      }
       for (const sel of selectors) {
         const el = document.querySelector<HTMLElement>(`dialog[open] ${sel}`);
         if (!el || (el as HTMLButtonElement).disabled) continue;
         const rects = el.getClientRects();
         if (rects.length > 0 && (el.offsetWidth > 0 || el.offsetHeight > 0)) {
+          if (restoreFocusRequest.slot === 'reviews') {
+            try {
+              el.scrollIntoView({ block: 'nearest' });
+            } catch {}
+          }
           try {
             el.focus({ preventScroll: true });
           } catch {}
@@ -426,7 +506,18 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       }
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [product, selectedPackage, restoreFocusRequest?.nonce, restoreFocusRequest?.slot, isRiskChecking, onRestoreFocusApplied]);
+  }, [
+    product,
+    selectedPackage,
+    isMatchingRestoreReq,
+    restoreFocusRequest?.nonce,
+    restoreFocusRequest?.slot,
+    restoreFocusRequest?.outcome,
+    isRiskChecking,
+    reviewsLoadInfo.productId,
+    reviewsLoadInfo.state,
+    onRestoreFocusApplied,
+  ]);
 
   if (!product || !selectedPackage) return null;
 
@@ -2091,6 +2182,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     currentUser={currentUser}
                     onOpenAuth={onOpenAuth ? () => requestAuthForSlot('reviews') : undefined}
                     onShowToast={onShowToast}
+                    onLoadStateChange={handleReviewsLoadStateChange}
                   />
                 )}
 

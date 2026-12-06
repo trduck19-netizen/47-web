@@ -1492,6 +1492,8 @@
     "reviewsTitle": "Product Reviews",
     "verifiedReviews": "{count} verified reviews",
     "loadingReviews": "Loading product reviews...",
+    "loadReviewsError": "Unable to load product reviews right now.",
+    "retryLoadBtn": "Retry",
     "noReviews": "No reviews yet",
     "firstToReview": "Be the first to experience and leave a review for this product!",
     "totalReviewsCount": "{count} ratings",

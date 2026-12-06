@@ -1492,6 +1492,8 @@
     "reviewsTitle": "Đánh giá sản phẩm",
     "verifiedReviews": "{count} đánh giá đã xác thực",
     "loadingReviews": "Đang tải đánh giá sản phẩm...",
+    "loadReviewsError": "Không thể tải danh sách đánh giá lúc này.",
+    "retryLoadBtn": "Thử lại",
     "noReviews": "Chưa có đánh giá",
     "firstToReview": "Hãy là người đầu tiên trải nghiệm và để lại nhận xét cho sản phẩm này!",
     "totalReviewsCount": "{count} lượt đánh giá",

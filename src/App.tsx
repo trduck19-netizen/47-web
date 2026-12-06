@@ -560,6 +560,7 @@ export const App: React.FC = () => {
         setSelectedProduct(ctx.product);
         setSelectedPackageIdParam(ctx.packageId);
         setProductRestoreFocusReq({
+          productId: String(ctx.product?.id || ''),
           slot: ctx.triggerSlot,
           nonce: restoreFocusNonceRef.current,
           outcome: 'success',
@@ -577,6 +578,7 @@ export const App: React.FC = () => {
       setSelectedProduct(ctx.product);
       setSelectedPackageIdParam(ctx.packageId);
       setProductRestoreFocusReq({
+        productId: String(ctx.product?.id || ''),
         slot: ctx.triggerSlot,
         nonce: restoreFocusNonceRef.current,
         outcome: 'cancel',
