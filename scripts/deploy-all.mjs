@@ -216,6 +216,9 @@ function main() {
       });
     }
 
+    const relDist = path.relative(process.cwd(), deployDistDir).replace(/\\/g, '/');
+    const wranglerDistArg = relDist && !relDist.startsWith('..') && !/\s/.test(relDist) ? relDist : `"${deployDistDir}"`;
+
     steps.push(
       {
         key: 'd1',
@@ -225,12 +228,12 @@ function main() {
       {
         key: 'shop',
         label: 'Deploy universal-mall-shop (Client Storefront)',
-        cmd: `npx wrangler pages deploy "${deployDistDir}" --project-name=universal-mall-shop --branch=main`,
+        cmd: `npx wrangler pages deploy ${wranglerDistArg} --project-name=universal-mall-shop --branch=main`,
       },
       {
         key: 'admin',
         label: 'Deploy admin-universal-mall (Admin Console)',
-        cmd: `npx wrangler pages deploy "${deployDistDir}" --project-name=admin-universal-mall --branch=main`,
+        cmd: `npx wrangler pages deploy ${wranglerDistArg} --project-name=admin-universal-mall --branch=main`,
       }
     );
 
