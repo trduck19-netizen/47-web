@@ -38,6 +38,7 @@ export default defineConfig({
           if (id.includes('newsService')) return 'news-service';
           if (id.includes('growthService')) return 'growth-service';
           if (id.includes('authService')) return 'auth-service';
+          if (id.includes('cartService') || id.includes('cartStorage')) return 'cart-service';
           if (id.includes('node_modules/lucide-react')) {
             return 'lucide-icons';
           }
