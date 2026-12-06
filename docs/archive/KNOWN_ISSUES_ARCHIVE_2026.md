@@ -1,4 +1,10 @@
-# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-299)
+# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-376)
+
+### ISSUE-376: Đồng Bộ Xác Thực `authenticateAdmin()` Cho Khóa `ADMIN_API_KEY` Băm SHA-256 Trong D1, Chặn `SET raw_key = ?` Khi Xoay Khóa & Rào Đặc Quyền `SUPER_ADMIN` (04/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 538)**:
+  1. *`authenticateAdmin()` (`functions/services/auth_service.ts`) phải kiểm tra cả `mission_ai_api_keys`*: Khi mở khóa tạo `ADMIN_API_KEY` trực tiếp từ Web Quản Trị (lưu băm SHA-256 trong D1), nếu chỉ `verifyAdminAuth()` kiểm tra `mission_ai_api_keys` thì các endpoint gọi `authenticateAdmin()` (`/api/db-status`, `/api/init-database`, `/api/admin/reviews/*`, `/api/admin/temporary-token`, `/api/admin/audit-counters`...) sẽ trả `401`/`403`. Bắt buộc đối chiếu SHA-256 trên cả 2 hàm xác thực quản trị.
+  2. *Tuyệt đối không lưu `raw_key` thô khi xoay khóa (`functions/api/api-keys/[id].ts`)*: Mọi thao tác `INSERT` và `UPDATE` xoay khóa trong `mission_ai_api_keys` bắt buộc gán `raw_key = ''` (Rule 10.1), chỉ trả `raw_key` duy nhất 1 lần tại HTTP response để hiển thị trên Modal sao chép 1 lần của Admin.
+  3. *Rào chống leo thang đặc quyền (`ADMIN` -> `ADMIN_FULL`)*: Mọi thao tác tạo mới, xoay, thu hồi `key_system_master` hoặc gán quyền `ADMIN_FULL` bắt buộc yêu cầu `SUPER_ADMIN`, `OWNER_MASTER` hoặc khóa `ADMIN_FULL` hợp lệ (`HTTP 403` với `ADMIN` thường).
 
 ### ISSUE-299: Đấu Nối Tự Động API Vận Chuyển (GHTK / GHN / Viettel Post) & Hệ Thống Voucher Đa Tầng Shopee-Style Chuẩn Single-Screen First (Rule 9)
 - **Triệu chứng & Rủi ro**:

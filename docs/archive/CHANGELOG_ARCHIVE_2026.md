@@ -1,4 +1,19 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 537)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 538)
+
+### 538. Mở Khóa Tạm Thời Khởi Tạo, Xoay & Thu Hồi **`ADMIN_API_KEY` (Toàn Quyền Quản Trị Tối Cao)** Trực Tiếp Trong Trang Quản Trị (`ApiKeysModule.tsx`, `/api/api-keys*`, D1 `SHA-256` Zero Raw Key) (04/12/2026)
+- **Mục tiêu & Nguyên nhân gốc rễ (Root Cause)**:
+  - Trước đây, thẻ Spotlight **`ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao)`** trong `src/admin/modules/ApiKeysModule.tsx` bị khóa cứng ở chế độ chỉ đọc (`Cloudflare Pages Secret`), đồng thời `functions/api/api-keys/[id].ts` chặn `400` với `key_system_master`, `functions/services/auth_service.ts` (`authenticateAdmin`) chưa kiểm tra khóa `ADMIN_FULL`/`key_system_master` băm SHA-256 trong D1 `mission_ai_api_keys`, và `[id].ts` còn lỗi tiềm ẩn `SET raw_key = ?` khi xoay khóa.
+- **Giải pháp áp dụng (Solution)**:
+  1. **Mở khóa vòng đời `ADMIN_API_KEY` chuẩn Rule 10 trên Backend (`functions/api/api-keys/index.ts`, `[id].ts`, `set-permissions.ts`, `mission_service.ts`, `auth_service.ts`)**:
+     - Cho phép tài khoản `SUPER_ADMIN` (Chủ sàn) hoặc `OWNER_MASTER` khởi tạo mới (`POST /api/api-keys` với `is_master: true`), tạo lại/xoay khóa (`PATCH /api/api-keys/key_system_master`), bật/tắt hiệu lực và thu hồi sạch khỏi D1 (`DELETE /api/api-keys/key_system_master`) khi sau này chuyển sang biến môi trường Cloudflare Pages Secret; chặn `403 Forbidden` đối với tài khoản `ADMIN` thường để ngăn leo thang đặc quyền (Rule 10.3).
+     - Sinh khóa 24 bytes (`48` ký tự hex) bằng WebCrypto CSPRNG (`crypto.getRandomValues`), chỉ trả `raw_key` duy nhất 1 lần tại response tạo/xoay và lưu `raw_key = ''` (0 ký tự thô) kèm `api_key_hash` SHA-256 trong `mission_ai_api_keys` (đồng thời vá dứt điểm `SET raw_key = ''` cho thao tác xoay khóa thường tại `[id].ts` và ghi nhật ký `MASTER_ADMIN_API_KEY_GENERATED`/`ROTATED`/`REVOKED` vào `security_logs`).
+     - Đồng bộ toàn quyền `OWNER_MASTER` / `isMasterSecret: true` cho `key_system_master` và `ADMIN_FULL` xuyên suốt `verifyAdminAuth()`, `authenticateAdmin()`, `/api/sync`, `/api/admin/temporary-token`, `/api/admin/audit-counters`, `/api/notifications/logs`, `/api/notifications/subscribers` và `/api/giveaways/simulate`.
+  2. **Mở khóa Giao diện Quản trị Song ngữ VI/EN & Modal Xác Nhận Nội Bộ (`src/admin/modules/ApiKeysModule.tsx`, `src/locales/vi.json`, `src/locales/en.json`)**:
+     - Nâng cấp thẻ Spotlight **`ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao)`** với huy hiệu **`Mở Khóa Tạm Thời (Web Admin)`**, nút **`+ Tạo Mới ADMIN_API_KEY`**, **`Tạo Lại Khóa Mới`**, công tắc **Bật/Tắt**, nút **Thu Hồi (khi chuyển sang Cloudflare)**, nút tạo nhanh 1-click ở thanh Presets và mở khóa chọn `ADMIN_FULL` trong Modal Tạo/Set Quyền; thay thế `window.confirm` bằng Modal xác nhận React nội bộ kèm hộp thoại hiển thị mã gốc 1 lần.
+- **Kiểm chứng & Bằng chứng trong repo**:
+  - Suite mới [`scripts/tests/test_master_admin_api_key_unlock.ts`](scripts/tests/test_master_admin_api_key_unlock.ts) (`npm run test:master-api-key`): **`8/8 PASS`** trên `node:sqlite`.
+  - Bộ test tổng thể `npm test` ([`docs/test_suite_full.log`](docs/test_suite_full.log)): **`exit 0` — 25/25 suite PASS**.
+  - Kiểm tra bảo mật & chất lượng: `check:rule10` ([`docs/rule10_scan.log`](docs/rule10_scan.log), `TOTAL_VIOLATIONS=0`), `check:i18n` (`50/50 PASSED`), `tsc` ([`docs/tsc_full_check.log`](docs/tsc_full_check.log), `homepage_tsc_exit=0`, baseline toàn repo giảm từ `1.636` xuống **`1.619`** lỗi, `0` lỗi ở toàn bộ file chỉnh sửa), `npm run build` ([`docs/build_success.log`](docs/build_success.log), `exit 0`, Lean Guard PASS: `AdminApp 572.18 KB`, `dist/_worker.js 7.95 MB`, `dist/ 70.81 MB`).
 
 ### 537. Xử Lý Toàn Diện Kiểm Toán Cloudflare + Live **Universal Mall** (`A1–A8`, `B1–B14`, `C-A2..C-B5`), Chuẩn Hóa Luồng Cắm-Là-Chạy **Bank/SePay & Vận Chuyển GHTK/GHN/Viettel Post** & Dọn Sạch Dữ Liệu Test D1 (04/12/2026)
 - **Mục tiêu & Phạm vi**:

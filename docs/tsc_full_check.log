@@ -900,29 +900,29 @@ src/admin/services/adminDataService.ts(4674,51): error TS2367: This comparison a
 src/admin/services/adminDataService.ts(4683,11): error TS2322: Type '"HOLD"' is not assignable to type '"AVAILABLE" | "SOLD" | "RESERVED"'.
 src/admin/services/adminDataService.ts(5143,42): error TS6133: 'forceReset' is declared but its value is never read.
 src/admin/services/adminDataService.ts(6081,18): error TS2551: Property 'saveGame' does not exist on type 'AdminDataService'. Did you mean 'saveGames'?
-src/App.tsx(1606,29): error TS2339: Property 'image_url' does not exist on type 'UtilityProduct'.
-src/App.tsx(1606,50): error TS2339: Property 'icon' does not exist on type 'UtilityProduct'.
-src/App.tsx(1806,33): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(1815,34): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(1815,40): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
-src/App.tsx(1913,24): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(1913,30): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
-src/App.tsx(1913,35): error TS7006: Parameter 'qty' implicitly has an 'any' type.
-src/App.tsx(1953,23): error TS7006: Parameter '_slug' implicitly has an 'any' type.
-src/App.tsx(1953,30): error TS7006: Parameter 'code' implicitly has an 'any' type.
-src/App.tsx(1964,30): error TS7006: Parameter 'id' implicitly has an 'any' type.
-src/App.tsx(1965,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(1989,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(2078,35): error TS7006: Parameter 'initialTab' implicitly has an 'any' type.
-src/App.tsx(2082,31): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(2102,32): error TS7006: Parameter 'id' implicitly has an 'any' type.
-src/App.tsx(2102,36): error TS7006: Parameter 'type' implicitly has an 'any' type.
-src/App.tsx(2128,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(2129,28): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(2142,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(2144,31): error TS7006: Parameter 'utilityId' implicitly has an 'any' type.
-src/App.tsx(2148,32): error TS7006: Parameter 'giveawayId' implicitly has an 'any' type.
-src/App.tsx(2158,51): error TS7006: Parameter 'tab' implicitly has an 'any' type.
+src/App.tsx(1619,29): error TS2339: Property 'image_url' does not exist on type 'UtilityProduct'.
+src/App.tsx(1619,50): error TS2339: Property 'icon' does not exist on type 'UtilityProduct'.
+src/App.tsx(1819,33): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(1829,34): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(1829,40): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
+src/App.tsx(1929,24): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(1929,30): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
+src/App.tsx(1929,35): error TS7006: Parameter 'qty' implicitly has an 'any' type.
+src/App.tsx(1970,23): error TS7006: Parameter '_slug' implicitly has an 'any' type.
+src/App.tsx(1970,30): error TS7006: Parameter 'code' implicitly has an 'any' type.
+src/App.tsx(1981,30): error TS7006: Parameter 'id' implicitly has an 'any' type.
+src/App.tsx(1982,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(2006,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(2095,35): error TS7006: Parameter 'initialTab' implicitly has an 'any' type.
+src/App.tsx(2099,31): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(2119,32): error TS7006: Parameter 'id' implicitly has an 'any' type.
+src/App.tsx(2119,36): error TS7006: Parameter 'type' implicitly has an 'any' type.
+src/App.tsx(2145,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(2146,28): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(2159,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(2161,31): error TS7006: Parameter 'utilityId' implicitly has an 'any' type.
+src/App.tsx(2165,32): error TS7006: Parameter 'giveawayId' implicitly has an 'any' type.
+src/App.tsx(2175,51): error TS7006: Parameter 'tab' implicitly has an 'any' type.
 src/components/AllUpcomingGamesModal.tsx(114,56): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
 src/components/AllUpcomingGamesModal.tsx(276,82): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
 src/components/AuthModal.tsx(64,40): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
@@ -1082,16 +1082,16 @@ src/components/ProductCheckoutModal.tsx(1488,9): error TS2353: Object literal ma
 src/components/ProductDetailModal.tsx(25,3): error TS6133: 'ExternalLink' is declared but its value is never read.
 src/components/ProductDetailModal.tsx(37,3): error TS6133: 'Lock' is declared but its value is never read.
 src/components/ProductDetailModal.tsx(38,3): error TS6133: 'TrendingUp' is declared but its value is never read.
-src/components/ProductDetailModal.tsx(590,101): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(592,33): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(622,5): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
-src/components/ProductDetailModal.tsx(628,29): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
-src/components/ProductDetailModal.tsx(890,9): error TS2353: Object literal may only specify known properties, and 'isFirstPurchaseOffer' does not exist in type 'ProductPackageVariant'.
-src/components/ProductDetailModal.tsx(1872,131): error TS2339: Property 'require_verified_email' does not exist on type '{ enabled: boolean; offer_price: number; }'.
-src/components/ProductDetailModal.tsx(1965,99): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(1966,51): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(1988,25): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
-src/components/ProductDetailModal.tsx(1994,49): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
+src/components/ProductDetailModal.tsx(597,101): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(599,33): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(629,5): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
+src/components/ProductDetailModal.tsx(635,29): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
+src/components/ProductDetailModal.tsx(898,9): error TS2353: Object literal may only specify known properties, and 'isFirstPurchaseOffer' does not exist in type 'ProductPackageVariant'.
+src/components/ProductDetailModal.tsx(1884,131): error TS2339: Property 'require_verified_email' does not exist on type '{ enabled: boolean; offer_price: number; }'.
+src/components/ProductDetailModal.tsx(1977,99): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(1978,51): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(2000,25): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
+src/components/ProductDetailModal.tsx(2006,49): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
 src/components/ProductModal.tsx(2,39): error TS6133: 'RotateCcw' is declared but its value is never read.
 src/components/ProductModal.tsx(2,70): error TS6133: 'Zap' is declared but its value is never read.
 src/components/ProductReviewsSection.tsx(2,70): error TS6133: 'ThumbsUp' is declared but its value is never read.
@@ -1302,7 +1302,7 @@ src/components/UtilitiesView.tsx(855,76): error TS2339: Property 'getUtilities' 
 src/components/UtilitiesView.tsx(864,76): error TS2339: Property 'getUtilities' does not exist on type 'DataService'.
 src/components/wishlist/WishlistDrawerModal.tsx(8,3): error TS6133: 'ExternalLink' is declared but its value is never read.
 src/components/wishlist/WishlistDrawerModal.tsx(10,3): error TS6133: 'Sparkles' is declared but its value is never read.
-src/components/wishlist/WishlistDrawerModal.tsx(127,17): error TS2339: Property 'addItem' does not exist on type 'CartService'.
+src/components/wishlist/WishlistDrawerModal.tsx(128,7): error TS2561: Object literal may only specify known properties, but 'product_id' does not exist in type 'Omit<CartItem, "addedAt">'. Did you mean to write 'productId'?
 src/data/defaultUpcomingGames.ts(72,5): error TS2353: Object literal may only specify known properties, and '"rolloverStatus"' does not exist in type 'UpcomingGame'.
 src/data/defaultUpcomingGames.ts(101,5): error TS2353: Object literal may only specify known properties, and '"rolloverStatus"' does not exist in type 'UpcomingGame'.
 src/data/defaultUpcomingGames.ts(132,5): error TS2353: Object literal may only specify known properties, and '"rolloverStatus"' does not exist in type 'UpcomingGame'.
@@ -1769,6 +1769,6 @@ src/utils/productPackageUtils.ts(523,113): error TS2339: Property 'status' does 
 src/utils/productPackageUtils.ts(532,9): error TS2353: Object literal may only specify known properties, and 'status' does not exist in type 'GiveawayCampaign'.
 
 ---
-VERIFIED_SHA=5b082f0 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-06T08:36:39.494Z FINISHED_AT=2026-12-06T08:37:05.218Z
+VERIFIED_SHA=075637c DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-06T13:25:41.074Z FINISHED_AT=2026-12-06T13:26:06.313Z
 PASS2_EXIT=2
-TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1601,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":0,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-11,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",130],["src/components/seller/SellerCenterView.tsx",86],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",39],["src/admin/services/adminDataService.ts",37],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",414],["TS2339",287],["TS2353",286],["TS2554",130],["TS2322",123],["TS2345",101],["TS2367",47],["TS7006",40],["TS2304",30],["TS2551",29]],"perFileRatchet":{"effectiveMaxTotal":1601,"totalCeilingPassed":true,"checkedChangedTsFiles":2,"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":false}}
+TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1601,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":0,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-11,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",130],["src/components/seller/SellerCenterView.tsx",86],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",39],["src/admin/services/adminDataService.ts",37],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",414],["TS2339",286],["TS2353",286],["TS2554",130],["TS2322",123],["TS2345",101],["TS2367",47],["TS7006",40],["TS2304",30],["TS2551",29]],"perFileRatchet":{"effectiveMaxTotal":1601,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"b8f7b2d","scopeLimited":false,"checkedChangedTsFiles":26,"checkedChangedTsFileList":["functions/api/admin/peer-market/[[path]].ts","functions/api/cart/index.ts","functions/api/cart/items/[id].ts","functions/api/cart/items/index.ts","functions/api/cart/sync.ts","functions/services/cart_service.ts","functions/services/d1_service.ts","functions/services/peer_trade_service.ts","scripts/tests/fixtures/post-a199188-browser-fixture.tsx","scripts/tests/test_engineering_guardrails_v1.ts","scripts/tests/test_post_2460494_sepay_cart.ts","scripts/tests/test_post_387393f_handoff_fixes.ts","scripts/tests/test_post_5b082f0_handoff_fixes.ts","src/App.tsx","src/admin/modules/PeerMarketModule.tsx","src/admin/utils/peerMarketAdminState.ts","src/components/LanguageSelector.tsx","src/components/ProductDetailModal.tsx","src/components/StoreView.tsx","src/components/cart/CartDrawerModal.tsx","src/components/mall/UniversalMallView.tsx","src/components/ui/AccessibleModalShell.tsx","src/context/LanguageContext.tsx","src/services/cartService.ts","src/utils/authReturnContext.ts","src/utils/productPackageUtils.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":false}}

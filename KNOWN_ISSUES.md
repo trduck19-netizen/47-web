@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-375` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-376` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,14 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-395 → ISSUE-376)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-396 → ISSUE-377)
+
+### ISSUE-396: Hậu Kiểm `5b082f0` / `abe8f43` (`075637c`, Mục 558) — Phiên Bản Giỏ Hàng Máy Chủ + `DELETE` Có Điều Kiện & Đối Soát Mất Phản Hồi, Cứng Hóa P2P Admin (`config_version` Bắt Buộc + Timeout + Làm Mới), Reset Pha Render `isDescExpanded` Trên `ProductDetailModal` & Cổng TSC `baselineSha` + CI `fetch-depth: 0` (06/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Xóa giỏ mất phản hồi, xung đột đa tab, lệch đồng hồ & đọc/tỉa mồ côi tách rời (`Muse #1`, `#3`, `§1`–`§3`)*: Tuyệt đối không dùng mốc thời gian đồng hồ máy khách hay khóa có TTL ngắn cho giỏ hàng. PHẢI dùng phiên bản đơn điệu phía máy chủ `wcg_cart_state_v1:<userId>` + biên lai bền thuần `INSERT` (`wcg_cart_clear_op_v1:*`, `wcg_cart_merge_op_v1:*`) trong cùng `db.batch()`, đọc snapshot 1 câu CTE (`readCartSnapshotConsistent`), giữ `GET /api/cart` thuần đọc khi `0` mồ côi (tỉa mồ côi CAS tăng `cart_version + 1`), bắt buộc `expected_version` (`0` hợp lệ khi server cấp) + `clear_op_id` trên `DELETE /api/cart` (`428`/`400`/`409`), tách `rejected_before_write` (`rollback_confirmed: true`) khỏi `500` mơ hồ, và phía client dùng định danh `member:<id>` bền qua xoay token (cô lập A → B), lưu bền `pendingClearOpsByOwner` qua đóng/mở ngăn giỏ khi `GET` lỗi, chỉ gửi `GET ?check_clear_op_id=...` khi mất phản hồi (tuyệt đối không mở Retry mù).
+  2. *P2P Admin phân loại lỗi mạng/500 mơ hồ sang Retry mù & thiếu `config_version` (`Muse #2`, `§4`)*: Mọi 2xx thiếu trường, lỗi mạng (`TypeError`), timeout (`AbortController` `12000ms`), và HTTP `500` không mang mã `PEER_CONFIG_WRITE_FAILED` PHẢI đi vào `unverified` (khóa Save & toàn bộ ô nhập, chỉ mở nút **Kiểm tra lại từ D1** với `0` POST thêm), nối nút **Làm mới** qua `handleRecheckConfigFromD1` khi có bản lưu treo, và luôn truyền `{ requireVersion: true }` trên đường trình duyệt.
+  3. *Nháy 1 frame `isDescExpanded` khi đổi sản phẩm tại chỗ trong `ProductDetailModal.tsx` (`Koda §5b`)*: Bảo toàn `descExpanded` qua `authReturnContext.ts` + `App.tsx` (cả `X`, `Escape`, Đăng nhập thành công và trạng thái thu gọn), đồng thời dùng mẫu điều chỉnh state ngay pha render (`trackedProductId !== product?.id`) để khi mở sản phẩm khác không nháy 1 frame trạng thái mở rộng cũ trước khi `useEffect` chạy.
+  4. *Cổng TSC `Per-File Diff-Zero` chỉ so `HEAD~1..HEAD` bỏ sót commit giữa (`Koda §1`)*: `collectChangedFilesForDiffGate` PHẢI đối chiếu từ `baselineSha` (`b8f7b2d`) với kiểm tra `git merge-base --is-ancestor`, fail-closed trên shallow clone, đặt `fetch-depth: 0` trong CI và đồng bộ trần `KNOWN_ISSUES.md <= 350` dòng (`<= 20` ISSUE) giữa `AGENTS.md` và `pre-commit-guard.mjs`.
 
 ### ISSUE-395: Hậu Kiểm `387393f` / `b8f7b2d` (`5b082f0`, Mục 557) — Đường Ghi CAS/OCC P2P & Khôi Phục 5 Nhánh, Rào Chống Race Xóa Giỏ D1 (`wcg_cart_clear_guards_v1`), Bẫy `transition-all` & `restoreFocusRequest` Cleanup Trên Viền Focus Khôi Phục, Race `popstate` Back/Forward Trong `App.tsx` + `LanguageContext.tsx` & Bẫy Selector `dialog[open] input` Trong CDP Harness (06/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -187,12 +194,6 @@
   3. *Khoảng lùi đỉnh `173px` cho Modal/Drawer Web Khách ở `1366×768` & Ngăn xếp LIFO `useModalEscape`*: Thanh topbar (`32px`) + `.shopee-sticky-header` (`141px`, `z-[70]`) cao tổng cộng `173px`. Mọi modal trên sàn phải dùng `z-40`/`z-50`/`z-[60]` (`< z-[70]`), `sm:items-start sm:pt-[180px]` (`sm:pt-[174px]` cho drawer) kèm `useModalEscape` đặt phía trên mọi câu lệnh `return null` sớm để tiêu đề và nút `[X]` không bị thanh Search che khuất và thanh Search luôn bấm được trực tiếp.
   4. *Xác thực Admin liên miền bằng `X-Internal-Auth-Hop-Proof` & `! Content-Security-Policy` trên `/sync-bridge*`*: Khi 2 project Cloudflare Pages giữ `PASSWORD_PEPPER` riêng, hop ủy quyền nội bộ cho `ADMIN`/`SUPER_ADMIN` bắt buộc ký `X-Internal-Auth-Hop-Proof` từ bản ghi D1 dùng chung (`<= 30s`, timeout `5s`, chống đệ quy, không ghi trùng `LOGIN_FAILED`), còn `/sync-bridge*` trong `public/_headers` phải có cả `! X-Frame-Options` và `! Content-Security-Policy` để không xếp chồng 2 header CSP.
   5. *Giữ cây Git sạch `100%` xuyên suốt `deploy:all` (`D1_MIGRATE_LOG_PATH`)*: Lệnh `npm run d1:migrate-verify` ghi timestamp mới vào `docs/d1_migration_verify.log` ngay trước `wrangler pages deploy` sẽ làm bẩn working tree; khi chạy clean-tree deploy cần trỏ `D1_MIGRATE_LOG_PATH` ra thư mục tạm ngoài Git rồi mới gom vào commit tài liệu `[skip ci]`.
-
-### ISSUE-376: Đồng Bộ Xác Thực `authenticateAdmin()` Cho Khóa `ADMIN_API_KEY` Băm SHA-256 Trong D1, Chặn `SET raw_key = ?` Khi Xoay Khóa & Rào Đặc Quyền `SUPER_ADMIN` (04/12/2026)
-- **Nguyên nhân gốc rễ & Bài học (Mục 538)**:
-  1. *`authenticateAdmin()` (`functions/services/auth_service.ts`) phải kiểm tra cả `mission_ai_api_keys`*: Khi mở khóa tạo `ADMIN_API_KEY` trực tiếp từ Web Quản Trị (lưu băm SHA-256 trong D1), nếu chỉ `verifyAdminAuth()` kiểm tra `mission_ai_api_keys` thì các endpoint gọi `authenticateAdmin()` (`/api/db-status`, `/api/init-database`, `/api/admin/reviews/*`, `/api/admin/temporary-token`, `/api/admin/audit-counters`...) sẽ trả `401`/`403`. Bắt buộc đối chiếu SHA-256 trên cả 2 hàm xác thực quản trị.
-  2. *Tuyệt đối không lưu `raw_key` thô khi xoay khóa (`functions/api/api-keys/[id].ts`)*: Mọi thao tác `INSERT` và `UPDATE` xoay khóa trong `mission_ai_api_keys` bắt buộc gán `raw_key = ''` (Rule 10.1), chỉ trả `raw_key` duy nhất 1 lần tại HTTP response để hiển thị trên Modal sao chép 1 lần của Admin.
-  3. *Rào chống leo thang đặc quyền (`ADMIN` -> `ADMIN_FULL`)*: Mọi thao tác tạo mới, xoay, thu hồi `key_system_master` hoặc gán quyền `ADMIN_FULL` bắt buộc yêu cầu `SUPER_ADMIN`, `OWNER_MASTER` hoặc khóa `ADMIN_FULL` hợp lệ (`HTTP 403` với `ADMIN` thường).
 
 ---
 

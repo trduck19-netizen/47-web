@@ -96,6 +96,7 @@
 - **Số liệu Synthetic thuộc riêng phần Fixture ([`visual_cdp_fixture_5b082f0.log`](visual_cdp_fixture_5b082f0.log), `VISUAL_CDP_VERIFY_EXIT=0`, `consoleErrors = []`)**:
   - `a7FixtureSyntheticData` (`fixtureGeneratedData = true`, nguồn `fixture_synthetic_deposits_15k_65k` từ 2 khoản nạp giả lập `15.000` và `65.000` Core trong `verify-visual-cdp.mjs`): `days7Core = 0`, `days14Core = 15000`, `days30Core = 80000`, `cumulativeAllTimeCore = 80000` (KHÔNG phải số nạp ví production live).
   - Toàn bộ ca P1 (`write500`, `networkDropDoubleClickSentExactOnePost`, `unverified503RecheckZeroDuplicatePosts`, `conflict409BlockedStaleOverwrite`, `forbidden403AndValidation400Distinct`, `overflowPxVi1280 = 0`), Giỏ hàng (`guestCancel/Confirm`, `loggedInDelete500`, `loggedInLateSyncDiscarded`) và M5 (`8/8` ca) đều **PASS**.
+  - **Danh sách đầy đủ `8` tên kịch bản M5 trong [`visual_cdp_fixture_5b082f0.log`](visual_cdp_fixture_5b082f0.log) (bổ sung minh bạch theo Koda §3)**: `reviews_x_close_vi_1366x768`, `desktop_buy_x_close_en_1366x768`, `desktop_buy_escape_en_1366x768`, `mobile_buy_x_close_en_390x844`, `fast_click_in_new_modal_honored_immediately`, `login_success_purchased_reviews_input`, `login_success_unpurchased_reviews_heading`, `reviews_500_retry_recovery`.
 
 ### 4.4. Hiện Trạng `K2` (Lựa Chọn `A` — `--dry-run`, `0` Ghi D1 Live)
 - Log [`k2_update_descriptions_06_12_preview.log`](k2_update_descriptions_06_12_preview.log) (`2026-12-06T08:47:01.144Z`, `K2_PREVIEW_EXIT=0`, `mutations_executed = 0`):

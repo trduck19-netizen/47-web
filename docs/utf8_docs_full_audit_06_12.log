@@ -1,0 +1,36 @@
+{
+  "auditedAtUtc": "2026-12-06T13:42:30.959Z",
+  "sha": "075637c",
+  "scopes": {
+    "scratchCleanWorktreeGateLogs": {
+      "dir": "scratch/gate_logs_075637c",
+      "count": 10,
+      "failed": 0
+    },
+    "monitoredReleaseLogs_checkUtf8Logs": {
+      "script": "scripts/check-docs-logs-utf8.mjs",
+      "count": 75,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "topLevelDocsLogs_preCommitGuard": {
+      "glob": "docs/*.log (non-recursive)",
+      "count": 186,
+      "preCommitGuardReportedCount": 186,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "recursiveDocsLogs_all": {
+      "glob": "docs/**/*.log (recursive)",
+      "count": 201,
+      "failed": 0
+    }
+  },
+  "historicalNote_ae9f75f": {
+    "commit": "ae9f75f",
+    "scamerLogTranscoded": "docs/scamer_live_verify.log (04/12 build b1618d1, UTF-16LE CRLF 1378 B -> UTF-8 LF 658 B, encoding/line-ending transcode only, zero semantic change)",
+    "scopeClarification": "At ae9f75f: check:utf8-logs checked 65 monitored release logs; pre-commit-guard checked 173 top-level docs/*.log; historical guardrails_upgrade_verify_06_12.log captured check:utf8-logs (65)."
+  },
+  "UTF8_FULL_AUDIT_EXIT": 0
+}
+UTF8_DOCS_FULL_AUDIT_EXIT=0

@@ -1474,10 +1474,10 @@ async function runFixtureSuite() {
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-all-btn"]'))`), 'Guest cart open with Clear All');
     await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-panel"]'))`), 'In-app clear confirm panel visible');
-    const cancelFocusedByDefault = await cdp.evaluate(
-      `document.activeElement?.getAttribute('data-testid') === 'cart-clear-cancel-btn'`
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.activeElement?.getAttribute('data-testid') === 'cart-clear-cancel-btn'`),
+      'Safe Cancel button focused by default inside destructive confirm panel'
     );
-    assert.equal(cancelFocusedByDefault, true, 'Safe Cancel button focused by default inside destructive confirm panel');
     const sCartConfirm = await cdp.screenshot('fixture_cart_clear_confirm_1366x768.png');
     if (sCartConfirm) shots.push(sCartConfirm);
     await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-cancel-btn"]').click()`);
