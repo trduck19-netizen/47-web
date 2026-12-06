@@ -467,7 +467,6 @@ export async function releasePlatformVoucherAtomic(
   const finalizeCompensated = Boolean(params.finalizeCompensated);
   const shouldInspectVoucher = Boolean(cleanCode) && !params.skipVoucherDecrement && !params.alreadyReleasedAt;
 
-  let hasVoucherTables = false;
   let redRows: Array<{ id: string; voucher_id: string | null }> = [];
   const targetVoucherIds: string[] = [];
 
@@ -477,7 +476,6 @@ export async function releasePlatformVoucherAtomic(
         .prepare('SELECT id, voucher_id FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?')
         .bind(params.parentOrderId, cleanCode)
         .all<{ id: string; voucher_id: string | null }>();
-      hasVoucherTables = true;
       redRows = redRes?.results || [];
       const seenVids = new Set<string>();
       for (const row of redRows) {
@@ -495,7 +493,7 @@ export async function releasePlatformVoucherAtomic(
         }
       }
       if (targetVoucherIds.length > 0) {
-        // Verify vouchers table exists so minimal mocks without vouchers table do not silently swallow missing rows
+        // Verify vouchers table & target rows exist before any mutation
         const vCheck = await db
           .prepare(`SELECT id FROM vouchers WHERE id IN (${targetVoucherIds.map(() => '?').join(', ')})`)
           .bind(...targetVoucherIds)
@@ -511,21 +509,18 @@ export async function releasePlatformVoucherAtomic(
         }
       }
     } catch (err: any) {
-      if (/no such table/i.test(String(err?.message || ''))) {
-        hasVoucherTables = false;
-        redRows = [];
-      } else {
-        return {
-          ok: false,
-          released: false,
-          error: String(err?.message || 'Failed inspecting voucher redemptions'),
-        };
-      }
+      // Fail-closed (Muse #3): ANY query or schema error (including `no such table` on vouchers or voucher_redemptions)
+      // when voucher inspection is required MUST abort as retryable instead of stamping voucher_released_at / COMPENSATED.
+      return {
+        ok: false,
+        released: false,
+        error: String(err?.message || 'Failed inspecting voucher redemptions'),
+      };
     }
   }
 
   // Fast no-op when called without an attempt and there are no voucher redemptions to release
-  if (!attemptId && (!hasVoucherTables || redRows.length === 0)) {
+  if (!attemptId && (!shouldInspectVoucher || redRows.length === 0)) {
     return { ok: true, released: false };
   }
 
@@ -556,7 +551,7 @@ export async function releasePlatformVoucherAtomic(
       ];
       const barrierBinds: any[] = [...allowedStatuses, ownerToken, ownerToken];
 
-      if (hasVoucherTables && shouldInspectVoucher) {
+      if (shouldInspectVoucher) {
         if (targetVoucherIds.length > 0) {
           for (const vid of targetVoucherIds) {
             barrierConds.push('EXISTS (SELECT 1 FROM vouchers WHERE id = ?)');
@@ -582,7 +577,7 @@ export async function releasePlatformVoucherAtomic(
     }
 
     // Statement 2..N: Decrement `vouchers.usage_count` STRICTLY by this order's live redemption count BEFORE DELETE
-    if (hasVoucherTables && shouldInspectVoucher && targetVoucherIds.length > 0) {
+    if (shouldInspectVoucher && targetVoucherIds.length > 0) {
       for (const vid of targetVoucherIds) {
         stmts.push(
           db
@@ -679,7 +674,7 @@ export async function releasePlatformVoucherAtomic(
       await db.batch(stmts);
     }
 
-    return { ok: true, released: hasVoucherTables && redRows.length > 0 };
+    return { ok: true, released: shouldInspectVoucher && redRows.length > 0 };
   } catch (err: any) {
     const errMsg = String(err?.message || 'Atomic voucher release failed');
     if (attemptId) {

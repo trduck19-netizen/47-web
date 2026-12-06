@@ -675,6 +675,173 @@ async function runAll() {
   });
 
   // =========================================================================
+  // M1.4 (Muse #3 - 06/12): Missing vouchers OR voucher_redemptions table MUST fail-closed (retryable),
+  // across helper, checkout pay-core.ts, and Reaper; never stamp voucher_released_at/COMPENSATED prematurely.
+  // =========================================================================
+  await test('M1.4 (Muse #3): Missing vouchers or voucher_redemptions table fails closed across helper, checkout & Reaper; retry decrements strictly once', async () => {
+    // Sub-case A: Helper + Reaper with `vouchers` table unavailable (simulated no such table) while redemption row stays intact
+    {
+      let hideVouchersTable = true;
+      const db = createSqliteD1({
+        onBeforeRun(sql) {
+          if (hideVouchersTable && /\bFROM\s+vouchers\b|\bUPDATE\s+vouchers\b/i.test(sql)) {
+            throw new Error('D1_ERROR: no such table: vouchers');
+          }
+        },
+      });
+      bootstrapSchema(db.sqlite);
+      const s = db.sqlite as DatabaseSync;
+
+      s.prepare("INSERT INTO members (id, username, email, balance) VALUES ('b_m3a', 'bm3a', 'bm3a@example.com', 0)").run();
+      s.prepare("INSERT INTO sellers (id, owner_member_id, name, slug, status) VALUES ('sel_m3a', 'b_m3a', 'ShopM3A', 'shop-m3a', 'ACTIVE')").run();
+      s.prepare("INSERT INTO vouchers (id, code, usage_count, usage_limit, is_active) VALUES ('v_m3a', 'M3A20', 1, 10, 1)").run();
+      s.prepare("INSERT INTO voucher_redemptions (id, voucher_id, code, order_id, member_id) VALUES ('vr_m3a', 'v_m3a', 'M3A20', 'po_m3a', 'b_m3a')").run();
+      s.prepare("INSERT INTO seller_parent_orders (id, parent_order_code, buyer_member_id, total_amount, status, platform_voucher_code, platform_discount_core) VALUES ('po_m3a', 'PO-M3A', 'b_m3a', 100, 'PAYING_CORE', 'M3A20', 20)").run();
+      s.prepare("INSERT INTO seller_core_payment_attempts (id, parent_order_id, buyer_member_id, amount_core, status, voucher_code, voucher_id, voucher_discount_core, compensated_at, lease_expires_at, lease_owner_token) VALUES ('att_m3a', 'po_m3a', 'b_m3a', 80, 'COMPENSATING', 'M3A20', 'v_m3a', 20, '2026-12-06T01:00:00Z', '2026-01-01T00:00:00Z', 'own_m3a')").run();
+
+      // Direct helper call MUST fail-closed (retryable) without stamping voucher_released_at or COMPENSATED
+      const hFail = await releasePlatformVoucherAtomic(db, {
+        parentOrderId: 'po_m3a',
+        voucherCode: 'M3A20',
+        voucherId: 'v_m3a',
+        attemptId: 'att_m3a',
+        ownerToken: 'own_m3a',
+        allowedStatuses: ['COMPENSATING'],
+        finalizeCompensated: true,
+      });
+      assert(!hFail.ok && !hFail.released && !hFail.alreadyTerminal, `Expected retryable failure when vouchers table unavailable (got ${JSON.stringify(hFail)})`);
+      const attAfterH = s.prepare("SELECT status, voucher_released_at FROM seller_core_payment_attempts WHERE id = 'att_m3a'").get() as any;
+      const redAfterH = (s.prepare("SELECT COUNT(*) AS c FROM voucher_redemptions WHERE id = 'vr_m3a'").get() as any).c;
+      const usageAfterH = (s.prepare("SELECT usage_count FROM vouchers WHERE id = 'v_m3a'").get() as any).usage_count;
+      assert(attAfterH.status === 'COMPENSATING' && !attAfterH.voucher_released_at, 'Attempt must stay COMPENSATING with voucher_released_at NULL');
+      assert(redAfterH === 1 && usageAfterH === 1, 'Redemption and voucher quota must remain untouched');
+
+      // Reaper path with `vouchers` table still unavailable MUST leave attempt retryable (needs_reconciliation)
+      const reapFail = await reapOrphanPayCoreAndSoldCodes(db, { nowMs: Date.now() });
+      assert(!reapFail.ok && reapFail.needs_reconciliation === 1, `Reaper must fail retryably when vouchers table missing (got ${JSON.stringify(reapFail)})`);
+      const attAfterReapFail = s.prepare("SELECT status, voucher_released_at FROM seller_core_payment_attempts WHERE id = 'att_m3a'").get() as any;
+      assert(attAfterReapFail.status === 'COMPENSATING' && !attAfterReapFail.voucher_released_at, 'Reaper must not finalize COMPENSATED on missing vouchers table');
+      assert((s.prepare("SELECT COUNT(*) AS c FROM voucher_redemptions WHERE id = 'vr_m3a'").get() as any).c === 1, 'Redemption still intact after failed Reaper sweep');
+
+      // Restore `vouchers` table and retry TWICE: 1st releases voucher once; 2nd distinguishes alreadyTerminal
+      hideVouchersTable = false;
+      const attBeforeRetry = s.prepare("SELECT lease_owner_token FROM seller_core_payment_attempts WHERE id = 'att_m3a'").get() as any;
+      const retry1 = await releasePlatformVoucherAtomic(db, {
+        parentOrderId: 'po_m3a',
+        voucherCode: 'M3A20',
+        voucherId: 'v_m3a',
+        attemptId: 'att_m3a',
+        ownerToken: attBeforeRetry.lease_owner_token,
+        allowedStatuses: ['COMPENSATING'],
+        finalizeCompensated: true,
+      });
+      assert(retry1.ok && retry1.released === true && !retry1.alreadyTerminal, `First retry after restore must release voucher once (got ${JSON.stringify(retry1)})`);
+      const usageAfter1 = (s.prepare("SELECT usage_count FROM vouchers WHERE id = 'v_m3a'").get() as any).usage_count;
+      const redAfter1 = (s.prepare("SELECT COUNT(*) AS c FROM voucher_redemptions WHERE id = 'vr_m3a'").get() as any).c;
+      const attAfter1 = s.prepare("SELECT status, voucher_released_at, compensated_at FROM seller_core_payment_attempts WHERE id = 'att_m3a'").get() as any;
+      assert(usageAfter1 === 0 && redAfter1 === 0, `Quota decremented 1->0 and redemption removed (usage=${usageAfter1}, red=${redAfter1})`);
+      assert(attAfter1.status === 'COMPENSATED' && Boolean(attAfter1.voucher_released_at) && attAfter1.compensated_at === '2026-12-06T01:00:00Z', 'Attempt finalized COMPENSATED preserving compensated_at');
+
+      const retry2 = await releasePlatformVoucherAtomic(db, {
+        parentOrderId: 'po_m3a',
+        voucherCode: 'M3A20',
+        voucherId: 'v_m3a',
+        attemptId: 'att_m3a',
+        ownerToken: attBeforeRetry.lease_owner_token,
+        allowedStatuses: ['COMPENSATING'],
+        finalizeCompensated: true,
+      });
+      assert(!retry2.ok && retry2.alreadyTerminal === true && !retry2.released, `Second retry must report alreadyTerminal without releasing again (got ${JSON.stringify(retry2)})`);
+      assert((s.prepare("SELECT usage_count FROM vouchers WHERE id = 'v_m3a'").get() as any).usage_count === 0, 'Quota strictly decremented once');
+    }
+
+    // Sub-case B: Separate fixture with `voucher_redemptions` table unavailable + Checkout `pay-core.ts` debit-fail path
+    {
+      let hideRedemptionsTable = false;
+      const db = createSqliteD1({
+        onBeforeRun(sql) {
+          if (hideRedemptionsTable && /\bFROM\s+voucher_redemptions\b|\bDELETE\s+FROM\s+voucher_redemptions\b/i.test(sql)) {
+            throw new Error('D1_ERROR: no such table: voucher_redemptions');
+          }
+        },
+      });
+      bootstrapSchema(db.sqlite);
+      const s = db.sqlite as DatabaseSync;
+
+      s.prepare("INSERT INTO members (id, username, email, role, balance, status) VALUES ('owner_m3b', 'om3b', 'om3b@example.com', 'member', 500, 'ACTIVE'), ('buyer_m3b', 'bm3b', 'bm3b@example.com', 'member', 100, 'ACTIVE')").run();
+      s.prepare("INSERT INTO sellers (id, owner_member_id, name, slug, status) VALUES ('sel_m3b', 'owner_m3b', 'ShopM3B', 'shop-m3b', 'ACTIVE')").run();
+      s.prepare("INSERT INTO seller_products (id, seller_id, game_slug, name, price_core, status, product_type, fulfillment_mode) VALUES ('pm3b', 'sel_m3b', 'g1', 'Pack M3B', 100, 'APPROVED', 'digital', 'AUTO_VAULT')").run();
+      const encB = await encryptCode('CODE-M3B-1', TEST_CODE_KEY);
+      s.prepare("INSERT INTO seller_codes (id, seller_id, product_id, code_encrypted, status, order_id) VALUES ('sc_m3b', 'sel_m3b', 'pm3b', ?, 'RESERVED', 'so_m3b')").run(encB);
+      s.prepare("INSERT INTO vouchers (id, code, voucher_type, discount_type, discount_value, max_discount_amount, min_order_amount, usage_limit, usage_count, per_user_limit, is_active) VALUES ('v_m3b', 'M3B20', 'platform', 'FIXED', 20, 20, 0, 10, 0, 5, 1)").run();
+      s.prepare("INSERT INTO seller_parent_orders (id, parent_order_code, buyer_member_id, buyer_email, total_amount, status, platform_voucher_code, platform_discount_core, expires_at) VALUES ('po_m3b', 'PO-M3B', 'buyer_m3b', 'bm3b@example.com', 100, 'PENDING_PAYMENT', 'M3B20', 20, '2099-01-01T00:00:00Z')").run();
+      s.prepare("INSERT INTO seller_orders (id, order_code, parent_order_id, buyer_member_id, seller_id, product_id, product_name, code_id, price_core, seller_receive_core, status, product_type) VALUES ('so_m3b', 'SO-M3B', 'po_m3b', 'buyer_m3b', 'sel_m3b', 'pm3b', 'Pack M3B', 'sc_m3b', 100, 95, 'PENDING_PAYMENT', 'digital')").run();
+
+      // Drain balance right before Phase 2 debit AND hide voucher_redemptions during debit-fail cleanup
+      const origBatch = db.batch.bind(db);
+      let drainedOnce = false;
+      db.batch = async (stmts: any[]) => {
+        if (!drainedOnce && stmts.some((st) => /SET\s+status\s*=\s*CASE[\s\S]*THEN\s+'DEBITED'/i.test(st._sql))) {
+          drainedOnce = true;
+          s.prepare("UPDATE members SET balance = 5 WHERE id = 'buyer_m3b'").run();
+          hideRedemptionsTable = true;
+        }
+        return origBatch(stmts);
+      };
+
+      const token = await createSignedToken('buyer_m3b', TEST_JWT_SECRET);
+      const req = new Request('https://universal-mall-shop.pages.dev/api/seller-orders/multi/po_m3b/pay-core', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({}),
+      });
+      const res = await payCorePost({
+        request: req,
+        params: { id: 'po_m3b' },
+        env: { DB: db, JWT_SECRET: TEST_JWT_SECRET, MARKETPLACE_CODE_KEY: TEST_CODE_KEY },
+      } as any);
+      const resBody = (await res.json()) as any;
+      assert(res.status === 500 && resBody.code === 'VOUCHER_RELEASE_PENDING', `Checkout must return 500 VOUCHER_RELEASE_PENDING when voucher_redemptions unavailable (got ${res.status} ${JSON.stringify(resBody)})`);
+
+      // Attempt MUST remain LOCKED (retryable) with voucher_released_at NULL, NOT COMPENSATED
+      const attAfterCheckout = s.prepare("SELECT id, status, voucher_released_at FROM seller_core_payment_attempts WHERE parent_order_id = 'po_m3b'").get() as any;
+      assert(attAfterCheckout && attAfterCheckout.status === 'LOCKED' && !attAfterCheckout.voucher_released_at, `Checkout must stay LOCKED retryable when voucher_redemptions unavailable (got ${JSON.stringify(attAfterCheckout)})`);
+      assert((s.prepare("SELECT usage_count FROM vouchers WHERE id = 'v_m3b'").get() as any).usage_count === 1, 'Voucher usage_count still 1 until real release');
+      assert((s.prepare("SELECT COUNT(*) AS c FROM voucher_redemptions WHERE order_id = 'po_m3b'").get() as any).c === 1, 'Redemption row preserved while table fault active');
+
+      // Direct helper check with voucher_redemptions still hidden MUST fail-closed
+      const directFail = await releasePlatformVoucherAtomic(db, {
+        parentOrderId: 'po_m3b',
+        voucherCode: 'M3B20',
+        voucherId: 'v_m3b',
+        attemptId: attAfterCheckout.id,
+        allowedStatuses: ['LOCKED'],
+        finalizeCompensated: true,
+      });
+      assert(!directFail.ok && !directFail.released, 'Direct helper must fail-closed when voucher_redemptions table missing');
+
+      // Restore table and run Reaper -> releases voucher once and restores order
+      hideRedemptionsTable = false;
+      db.batch = origBatch;
+      s.prepare("UPDATE seller_core_payment_attempts SET lease_expires_at = '2026-01-01T00:00:00Z' WHERE id = ?").run(attAfterCheckout.id);
+      const reapOk = await reapOrphanPayCoreAndSoldCodes(db, { nowMs: Date.now() + 5000 });
+      assert(reapOk.ok && reapOk.recovered_locked === 1, `Reaper recovers LOCKED attempt cleanly after table restore (got ${JSON.stringify(reapOk)})`);
+      assert((s.prepare("SELECT usage_count FROM vouchers WHERE id = 'v_m3b'").get() as any).usage_count === 0, 'Voucher quota returned to 0');
+      assert((s.prepare("SELECT COUNT(*) AS c FROM voucher_redemptions WHERE order_id = 'po_m3b'").get() as any).c === 0, 'Redemption deleted cleanly');
+      const attFinal = s.prepare("SELECT status, voucher_released_at FROM seller_core_payment_attempts WHERE id = ?").get(attAfterCheckout.id) as any;
+      assert(attFinal.status === 'COMPENSATED' && Boolean(attFinal.voucher_released_at), 'Attempt finalized COMPENSATED after real release');
+
+      // Second Reaper run -> idempotent no-op (0 recovered, quota stays 0)
+      const reapSecond = await reapOrphanPayCoreAndSoldCodes(db, { nowMs: Date.now() + 10000 });
+      assert(
+        reapSecond.ok && reapSecond.recovered_locked === 0 && reapSecond.compensated_debited === 0 && reapSecond.total_reaped === 0,
+        `Second Reaper run must be a no-op on already-terminal attempt (got ${JSON.stringify(reapSecond)})`
+      );
+      assert((s.prepare("SELECT usage_count FROM vouchers WHERE id = 'v_m3b'").get() as any).usage_count === 0, 'Quota strictly decremented once');
+    }
+  });
+
+  // =========================================================================
   // M2: Real `.github/workflows/billing-sweep-cron.yml` inline parser verification
   // =========================================================================
   await test('M2: billing-sweep-cron.yml strictly validates all 5 phases (skipped OK, HTTP 200 missing phase FAIL, HTTP 500 phase-5 FAIL)', async () => {
