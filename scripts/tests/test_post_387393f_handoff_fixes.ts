@@ -486,9 +486,9 @@ async function main() {
   });
 
   // -------------------------------------------------------------------------
-  // 5. C1.1 — Cart Clear Verified on Real D1 + Anti-Race Sync Guard
+  // 5. C1.1 — Cart Clear Verified on Real D1 + Versioned Anti-Race Sync Guard
   // -------------------------------------------------------------------------
-  await test('C1.1: DELETE /api/cart verifies D1 clear, fails honestly on D1 error, blocks late & concurrent POST /api/cart/sync', async () => {
+  await test('C1.1: DELETE /api/cart verifies D1 clear with expected_version+clear_op_id, fails honestly on D1 error, blocks stale & concurrent POST /api/cart/sync', async () => {
     const { db, raw } = createProdSchemaD1Harness();
     const userId = 'usr_cart_fixture_1';
     const userTok = await mintEdgeToken(userId);
@@ -508,18 +508,7 @@ async function main() {
               ('prod_c2', 'sel_cart_1', 'shadow-fight-4', 'Pack Beta', '/package-placeholder.svg', 80, 10, 'APPROVED', ?, ?)`
     ).run(nowIso, nowIso, nowIso, nowIso);
 
-    // Seed an expired guard + another active user guard in system_settings to test atomic TTL pruning
-    const expiredTs = Date.now() - CART_CLEAR_GUARD_TTL_MS - 60_000;
-    const activeOtherTs = Date.now() - 10_000;
-    raw.prepare(
-      `INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, ?)`
-    ).run(
-      CART_CLEAR_GUARDS_KEY,
-      JSON.stringify({ usr_expired_old: expiredTs, usr_other_active: activeOtherTs }),
-      nowIso
-    );
-
-    // Add 2 items
+    // Add 2 items (each mutation bumps server cartVersion atomically: 0 -> 1 -> 2)
     await addCartItem(db as any, userId, {
       productId: 'prod_c1',
       productName: 'Pack Alpha',
@@ -534,35 +523,43 @@ async function main() {
       sellerId: 'sel_cart_1',
       quantity: 2,
     });
-    assert.equal((await getCartForUser(db as any, userId)).items.length, 2, '2 items seeded in cart_items');
+    const beforeClear = await getCartForUser(db as any, userId);
+    assert.equal(beforeClear.items.length, 2, '2 items seeded in cart_items');
+    assert.equal(beforeClear.cartVersion, 2, 'cartVersion bumped atomically to 2');
 
-    // A) DELETE /api/cart when D1 batch fails -> HTTP 500, items preserved intact!
+    // A) DELETE /api/cart when D1 batch fails -> HTTP 500 with rollback_confirmed, items preserved intact!
     const failingDeleteDb = wrapD1WithFaults(db, {
       onBeforeBatch() {
         throw new Error('INJECTED_CART_DELETE_FAILURE');
       },
     });
     const failDelRes = await deleteCartEndpoint({
-      request: new Request('https://shop.test/api/cart', {
+      request: new Request('https://shop.test/api/cart?expected_version=2&clear_op_id=clear_op_fail_01', {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${userTok}` },
+        headers: {
+          Authorization: `Bearer ${userTok}`,
+          'X-Cart-Expected-Version': '2',
+          'X-Idempotency-Key': 'clear_op_fail_01',
+        },
       }),
       env: { DB: failingDeleteDb as any, JWT_SECRET },
     } as any);
     assert.equal(failDelRes.status, 500);
     const failDelJson: any = await failDelRes.json();
     assert.equal(failDelJson.success, false);
-    assert.equal(failDelJson.error_code, 'CART_CLEAR_FAILED');
+    assert.equal(failDelJson.error_code, 'CART_CLEAR_REJECTED');
+    assert.equal(failDelJson.rollback_confirmed, true);
     assert.equal((await getCartForUser(db as any, userId)).items.length, 2, 'Items remain intact after failed DELETE');
 
-    // B) Capture timestamp of an in-flight sync started BEFORE clear
-    const staleSyncStartMs = Date.now() - 2500;
-
-    // C) DELETE /api/cart succeeds -> 0 items + guard updated + expired entry pruned + other active user preserved
+    // B) DELETE /api/cart succeeds with matching expected_version=2 -> 0 items + cart_version=3 + receipt persisted
     const okDelRes = await deleteCartEndpoint({
-      request: new Request('https://shop.test/api/cart', {
+      request: new Request('https://shop.test/api/cart?expected_version=2&clear_op_id=clear_op_ok_0001', {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${userTok}` },
+        headers: {
+          Authorization: `Bearer ${userTok}`,
+          'X-Cart-Expected-Version': '2',
+          'X-Idempotency-Key': 'clear_op_ok_0001',
+        },
       }),
       env: { DB: db as any, JWT_SECRET },
     } as any);
@@ -570,23 +567,17 @@ async function main() {
     const okDelJson: any = await okDelRes.json();
     assert.equal(okDelJson.success, true);
     assert.equal(okDelJson.totalCount, 0);
-    assert.ok(Number(okDelJson.cleared_at_ms) > staleSyncStartMs);
+    assert.equal(okDelJson.cart_version, 3);
+    assert.ok(Number(okDelJson.cleared_at_ms) > 0);
+    assert.ok((await readUserCartClearedAtMs(db as any, userId)) > 0);
 
-    const guardRow = raw
-      .prepare('SELECT value FROM system_settings WHERE key = ?')
-      .get(CART_CLEAR_GUARDS_KEY) as any;
-    const guards = JSON.parse(guardRow.value);
-    assert.equal(guards.usr_expired_old, undefined, 'Expired TTL guard pruned automatically');
-    assert.equal(guards.usr_other_active, activeOtherTs, 'Active guard for other user preserved');
-    assert.ok(guards[userId] > staleSyncStartMs, 'Guard timestamp recorded for cleared user');
-
-    // D) Late POST /api/cart/sync arrives carrying old client items with stale client_started_at_ms -> discarded!
+    // C) Late POST /api/cart/sync carrying stale base_version=2 -> discarded!
     const lateSyncRes = await syncCartEndpoint({
       request: new Request('https://shop.test/api/cart/sync', {
         method: 'POST',
         headers: { Authorization: `Bearer ${userTok}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          client_started_at_ms: staleSyncStartMs,
+          base_version: 2,
           items: [
             { productId: 'prod_c1', productName: 'Pack Alpha', priceCore: 50, sellerId: 'sel_cart_1', quantity: 1 },
           ],
@@ -598,6 +589,7 @@ async function main() {
     const lateSyncJson: any = await lateSyncRes.json();
     assert.equal(lateSyncJson.stale_sync_discarded, true, 'Late sync must be flagged stale_sync_discarded');
     assert.equal(lateSyncJson.items.length, 0, 'Late sync must NOT resurrect deleted items');
+    assert.equal(lateSyncJson.cart_version, 3);
 
     // Reload via GET /api/cart confirms 0 items on D1
     const reloadRes = await getCartEndpoint({
@@ -608,17 +600,15 @@ async function main() {
     } as any);
     const reloadJson: any = await reloadRes.json();
     assert.equal(reloadJson.items.length, 0, 'GET /api/cart after reload must still be 0');
+    assert.equal(reloadJson.cart_version, 3);
 
-    // E) Mid-flight concurrent race: syncCartForUser passes pre-check, then clearCart commits right before sync's db.batch()!
-    const concurrentStartMs = (await readUserCartClearedAtMs(db as any, userId)) + 1;
+    // D) Mid-flight concurrent race: syncCartForUser passes pre-check at version=3, then clearCart commits 3->4 before sync's db.batch()!
     let clearedMidFlight = false;
     const raceSyncDb = wrapD1WithFaults(db, {
       async onBeforeBatch() {
         if (!clearedMidFlight) {
           clearedMidFlight = true;
-          // Ensure clearCart timestamp is strictly greater than concurrentStartMs
-          await new Promise((r) => setTimeout(r, 10));
-          await clearCart(db as any, userId);
+          await clearCart(db as any, userId, { expectedVersion: 3, clearOpId: 'clear_op_race_01' });
         }
       },
     });
@@ -626,22 +616,23 @@ async function main() {
       raceSyncDb as any,
       userId,
       [{ productId: 'prod_c1', productName: 'Pack Alpha', priceCore: 50, sellerId: 'sel_cart_1', quantity: 1 }],
-      { syncStartedAtMs: concurrentStartMs }
+      { baseVersion: 3 }
     );
     assert.equal(raceSyncSummary.staleSyncDiscarded, true, 'Mid-flight concurrent clear must abort sync batch atomically');
     assert.equal(raceSyncSummary.items.length, 0);
     assert.equal((await getCartForUser(db as any, userId)).items.length, 0, 'D1 cart_items remains 0 after rolled-back sync');
+    assert.equal((await getCartForUser(db as any, userId)).cartVersion, 4);
 
-    // F) Genuine new item added & synced AFTER clear (t > clearedAtMs) succeeds normally
-    await new Promise((r) => setTimeout(r, 10));
+    // E) Genuine fresh versioned sync AFTER clear (baseVersion === current 4) succeeds normally
     const freshSync = await syncCartForUser(
       db as any,
       userId,
       [{ productId: 'prod_c2', productName: 'Pack Beta', priceCore: 80, sellerId: 'sel_cart_1', quantity: 1 }],
-      { syncStartedAtMs: Date.now() }
+      { baseVersion: 4 }
     );
     assert.equal(Boolean(freshSync.staleSyncDiscarded), false);
     assert.equal(freshSync.items.length, 1, 'Fresh sync after clear persists new item normally');
+    assert.equal(freshSync.cartVersion, 5);
   });
 
   // -------------------------------------------------------------------------

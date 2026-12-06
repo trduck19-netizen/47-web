@@ -313,9 +313,10 @@ async function runFixtureSuite() {
   let reviewsHasReviewed = false;
 
   // Versioned P1 fixture server state
-  let peerConfigMode = 'string_false';
-  let peerSaveFaultMode = 'ok'; // 'ok' | 'write_500' | 'unverified_503' | 'network_drop' | 'forbidden_403' | 'validation_400' | 'slow_ok'
+  let peerConfigMode = 'string_false'; // 'valid' | 'string_false' | 'missing_fields' | 'bad_ids' | 'missing_version' | 'fail_500'
+  let peerSaveFaultMode = 'ok'; // 'ok' | 'write_500' | 'opaque_500' | 'unverified_503' | 'network_drop' | 'forbidden_403' | 'validation_400' | 'slow_ok'
   let peerConfigPostCount = 0;
+  let peerConfigGetCount = 0;
   let peerConfigVersionNum = 1;
   let peerStoredConfig = {
     enabled: false,
@@ -327,13 +328,19 @@ async function runFixtureSuite() {
   };
   const currentPeerVersionToken = () => `v${peerConfigVersionNum}:fixture`;
 
-  // Server-backed Cart fixture state (persists across page reloads!)
+  // Versioned Server-backed Cart fixture state (persists across page reloads!)
   let cartServerItems = [];
-  let cartClearedAtMs = 0;
-  let cartDeleteFaultMode = 'ok'; // 'ok' | 'fail_500'
+  let cartServerVersion = 0;
+  let cartClearReceipts = new Map(); // clear_op_id -> { base_version, resulting_version }
+  let cartDeleteFaultMode = 'ok'; // 'ok' | 'fail_500_confirmed' | 'fail_500_opaque'
+  let cartGetFaultMode = 'ok'; // 'ok' | 'fail_500'
+  let cartGetDelayMs = 0;
   let cartSyncDelayMs = 0;
   let cartDeleteCalls = 0;
+  let cartDeleteBatchesExecuted = 0;
+  let cartGetCalls = 0;
   let cartSyncCalls = 0;
+  let lastDeleteMeta = null;
 
   const cumulativeDepositsCore = 80000;
   const fixtureHtml =
@@ -440,36 +447,182 @@ async function runFixtureSuite() {
             if (url.pathname === '/api/cart') {
               if (req.method === 'DELETE') {
                 cartDeleteCalls += 1;
-                if (cartDeleteFaultMode === 'fail_500') {
-                  res.statusCode = 500;
+                let rawBody = '';
+                for await (const ch of req) rawBody += ch;
+                const bodyObj = rawBody ? JSON.parse(rawBody) : {};
+                const rawVer =
+                  bodyObj.expected_version !== undefined
+                    ? bodyObj.expected_version
+                    : url.searchParams.get('expected_version') ?? req.headers['x-cart-expected-version'];
+                const rawOpId =
+                  bodyObj.clear_op_id ||
+                  url.searchParams.get('clear_op_id') ||
+                  req.headers['x-cart-clear-op-id'] ||
+                  '';
+                const parsedVer = Number(rawVer);
+                const clearOpId = String(rawOpId).trim();
+                lastDeleteMeta = { expected_version: parsedVer, clear_op_id: clearOpId };
+
+                if (rawVer === undefined || rawVer === null || rawVer === '' || !clearOpId) {
+                  res.statusCode = 428;
                   res.end(
                     JSON.stringify({
                       success: false,
-                      error_code: 'CART_CLEAR_FAILED',
-                      message: 'Simulated D1 DELETE /api/cart rejection',
+                      outcome: 'precondition_required',
+                      error_code: 'CART_CLEAR_PRECONDITION_REQUIRED',
+                      reload_required: true,
+                      message: 'expected_version and clear_op_id are required',
                     })
                   );
                   return;
                 }
-                cartClearedAtMs = Date.now();
+                if (!Number.isInteger(parsedVer) || parsedVer < 0) {
+                  res.statusCode = 400;
+                  res.end(
+                    JSON.stringify({
+                      success: false,
+                      outcome: 'invalid_request',
+                      error_code: 'CART_CLEAR_INVALID_REQUEST',
+                      message: 'Invalid expected_version',
+                    })
+                  );
+                  return;
+                }
+
+                // Idempotent replay lookup BEFORE executing any batch!
+                const existingReceipt = cartClearReceipts.get(clearOpId);
+                if (existingReceipt) {
+                  if (cartServerVersion === existingReceipt.resulting_version && cartServerItems.length === 0) {
+                    res.end(
+                      JSON.stringify({
+                        success: true,
+                        outcome: 'cleared',
+                        idempotent_replay: true,
+                        clear_op_id: clearOpId,
+                        cart_version: cartServerVersion,
+                        items: [],
+                        groups: [],
+                        totalCount: 0,
+                        subtotal: 0,
+                      })
+                    );
+                    return;
+                  }
+                  res.statusCode = 409;
+                  res.end(
+                    JSON.stringify({
+                      success: false,
+                      outcome: 'conflict',
+                      idempotent_replay: true,
+                      error_code: 'CART_VERSION_CONFLICT',
+                      clear_op_id: clearOpId,
+                      cart_version: cartServerVersion,
+                      items: cartServerItems,
+                      totalCount: cartServerItems.length,
+                      message: 'Clear already succeeded earlier and cart was later modified',
+                    })
+                  );
+                  return;
+                }
+
+                if (cartDeleteFaultMode === 'fail_500_confirmed') {
+                  res.statusCode = 500;
+                  res.end(
+                    JSON.stringify({
+                      success: false,
+                      outcome: 'rejected_before_write',
+                      rollback_confirmed: true,
+                      error_code: 'CART_CLEAR_FAILED',
+                      message: 'Simulated D1 DELETE /api/cart rejection before commit',
+                    })
+                  );
+                  return;
+                }
+                if (cartDeleteFaultMode === 'fail_500_opaque') {
+                  res.statusCode = 500;
+                  res.end(
+                    JSON.stringify({
+                      success: false,
+                      message: 'Simulated opaque gateway 500',
+                    })
+                  );
+                  return;
+                }
+
+                if (parsedVer !== cartServerVersion) {
+                  res.statusCode = 409;
+                  res.end(
+                    JSON.stringify({
+                      success: false,
+                      outcome: 'conflict',
+                      error_code: 'CART_VERSION_CONFLICT',
+                      cart_version: cartServerVersion,
+                      items: cartServerItems,
+                      totalCount: cartServerItems.length,
+                      message: 'Cart version changed on server',
+                    })
+                  );
+                  return;
+                }
+
+                cartDeleteBatchesExecuted += 1;
+                const baseVer = cartServerVersion;
                 cartServerItems = [];
+                cartServerVersion += 1;
+                cartClearReceipts.set(clearOpId, {
+                  base_version: baseVer,
+                  resulting_version: cartServerVersion,
+                });
                 res.end(
                   JSON.stringify({
                     success: true,
+                    outcome: 'cleared',
+                    idempotent_replay: false,
+                    clear_op_id: clearOpId,
+                    cart_version: cartServerVersion,
                     items: [],
                     groups: [],
                     totalCount: 0,
                     subtotal: 0,
-                    cleared_at_ms: cartClearedAtMs,
                   })
                 );
                 return;
               }
+
+              cartGetCalls += 1;
+              if (cartGetDelayMs > 0) {
+                const snapItems = [...cartServerItems];
+                const snapVer = cartServerVersion;
+                await delay(cartGetDelayMs);
+                res.end(
+                  JSON.stringify({
+                    success: true,
+                    items: snapItems,
+                    totalCount: snapItems.length,
+                    cart_version: snapVer,
+                  })
+                );
+                return;
+              }
+              if (cartGetFaultMode === 'fail_500') {
+                res.statusCode = 500;
+                res.end(JSON.stringify({ success: false, message: 'Simulated GET /api/cart 500' }));
+                return;
+              }
+              const checkOpId = String(url.searchParams.get('check_clear_op_id') || '').trim();
+              const receipt = checkOpId ? cartClearReceipts.get(checkOpId) : null;
               res.end(
                 JSON.stringify({
                   success: true,
                   items: cartServerItems,
                   totalCount: cartServerItems.length,
+                  cart_version: cartServerVersion,
+                  ...(checkOpId
+                    ? {
+                        clear_op_status: receipt ? 'confirmed_cleared' : 'not_found',
+                        clear_op_receipt: receipt || null,
+                      }
+                    : {}),
                 })
               );
               return;
@@ -480,28 +633,40 @@ async function runFixtureSuite() {
               let rawBody = '';
               for await (const ch of req) rawBody += ch;
               const parsed = rawBody ? JSON.parse(rawBody) : {};
-              const startedMs = Number(parsed.client_started_at_ms || Date.now());
+              const baseVer = Number.isInteger(Number(parsed.base_version)) ? Number(parsed.base_version) : null;
+              const mergeIntent =
+                parsed.merge_intent === 'guest_login' || parsed.mode === 'guest_login'
+                  ? 'guest_login'
+                  : 'hydrate';
               if (cartSyncDelayMs > 0) {
                 await delay(cartSyncDelayMs);
               }
-              if (cartClearedAtMs > startedMs) {
+              if (baseVer !== null && cartServerVersion > baseVer) {
                 res.end(
                   JSON.stringify({
                     success: true,
                     stale_sync_discarded: true,
+                    cart_version: cartServerVersion,
                     items: cartServerItems,
                     totalCount: cartServerItems.length,
                   })
                 );
                 return;
               }
-              if (Array.isArray(parsed.items) && parsed.items.length > 0 && cartServerItems.length === 0) {
+              if (
+                mergeIntent === 'guest_login' &&
+                Array.isArray(parsed.items) &&
+                parsed.items.length > 0 &&
+                cartServerItems.length === 0
+              ) {
                 cartServerItems = parsed.items;
+                cartServerVersion += 1;
               }
               res.end(
                 JSON.stringify({
                   success: true,
                   stale_sync_discarded: false,
+                  cart_version: cartServerVersion,
                   items: cartServerItems,
                   totalCount: cartServerItems.length,
                 })
@@ -529,6 +694,16 @@ async function runFixtureSuite() {
                       outcome: 'write_failed',
                       error_code: 'PEER_CONFIG_WRITE_FAILED',
                       error: 'Simulated D1 write rejection',
+                    })
+                  );
+                  return;
+                }
+                if (peerSaveFaultMode === 'opaque_500') {
+                  res.statusCode = 500;
+                  res.end(
+                    JSON.stringify({
+                      success: false,
+                      error: 'Simulated opaque gateway 500 without trusted pre-write error code',
                     })
                   );
                   return;
@@ -605,6 +780,22 @@ async function runFixtureSuite() {
                 );
                 return;
               }
+              peerConfigGetCount += 1;
+              if (peerConfigMode === 'fail_500') {
+                res.statusCode = 500;
+                res.end(JSON.stringify({ success: false, error: 'Simulated GET /api/admin/peer-market/config 500' }));
+                return;
+              }
+              if (peerConfigMode === 'missing_version') {
+                res.end(
+                  JSON.stringify({
+                    success: true,
+                    config: peerStoredConfig,
+                    metrics: { listings_by_status: {}, offers_by_status: {}, trades_by_status: {}, reports_by_status: {} },
+                  })
+                );
+                return;
+              }
               if (peerConfigMode === 'string_false') {
                 res.end(
                   JSON.stringify({
@@ -617,12 +808,19 @@ async function runFixtureSuite() {
                       default_hold_hours: 24,
                       default_offer_ttl_hours: 24,
                     },
+                    config_version: currentPeerVersionToken(),
                   })
                 );
                 return;
               }
               if (peerConfigMode === 'missing_fields') {
-                res.end(JSON.stringify({ success: true, config: { enabled: false, allow_create: false, pilot_seller_ids: [] } }));
+                res.end(
+                  JSON.stringify({
+                    success: true,
+                    config: { enabled: false, allow_create: false, pilot_seller_ids: [] },
+                    config_version: currentPeerVersionToken(),
+                  })
+                );
                 return;
               }
               if (peerConfigMode === 'bad_ids') {
@@ -637,6 +835,7 @@ async function runFixtureSuite() {
                       default_hold_hours: 24,
                       default_offer_ttl_hours: 24,
                     },
+                    config_version: currentPeerVersionToken(),
                   })
                 );
                 return;
@@ -898,6 +1097,102 @@ async function runFixtureSuite() {
     await cdp.waitFor(() => cdp.evaluate(`document.activeElement?.getAttribute('data-auth-trigger') === 'reviews'`), 'Retry -> reviews');
     m5Scenarios.push({ name: 'reviews_500_retry_recovery', pass: true });
 
+    // Scenario 6 (Koda §5b + Supplement §4): ProductDetailModal isDescExpanded preserved across X, Escape, Login Success, collapsed, and reset on another product
+    await cdp.evaluate(`document.querySelector('#fx-open-pa').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]'))`), 'pA desc toggle visible');
+    assert.equal(
+      await cdp.evaluate(`document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]')?.getAttribute('aria-expanded')`),
+      'false',
+      'pA description defaults to collapsed'
+    );
+    await cdp.evaluate(`document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]')?.getAttribute('aria-expanded') === 'true'`),
+      'pA description expanded before AuthModal'
+    );
+    // 6a: Close AuthModal via X -> expanded state AND focus ring preserved
+    await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-auth-trigger="desktop-buy"]')`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] input'))`), 'AuthModal open for desc X test');
+    await cdp.clickMouseByJs(
+      `Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.getAttribute('aria-label') || b.querySelector('svg'))`
+    );
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.activeElement?.getAttribute('data-auth-trigger') === 'desktop-buy'`),
+      'Returned to desktop-buy after X close (desc expanded)'
+    );
+    assert.equal(
+      await cdp.evaluate(`document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]')?.getAttribute('aria-expanded')`),
+      'true',
+      'isDescExpanded preserved as true after AuthModal X close'
+    );
+    assert.equal(
+      await cdp.evaluate(`document.querySelector('dialog[open] [data-testid="product-desc-toggle-package"]')?.getAttribute('aria-expanded')`),
+      'true',
+      'Package desc toggle also preserved as true after AuthModal X close'
+    );
+    // 6b: Close AuthModal via Escape -> expanded state preserved
+    await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-auth-trigger="desktop-buy"]')`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] input'))`), 'AuthModal open for desc Escape test');
+    await cdp.pressKey('Escape', 'Escape', 27);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.activeElement?.getAttribute('data-auth-trigger') === 'desktop-buy'`),
+      'Returned to desktop-buy after Escape (desc expanded)'
+    );
+    assert.equal(
+      await cdp.evaluate(`document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]')?.getAttribute('aria-expanded')`),
+      'true',
+      'isDescExpanded preserved as true after AuthModal Escape'
+    );
+    // 6c: Login Success -> expanded state preserved
+    await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-auth-trigger="desktop-buy"]')`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] input'))`), 'AuthModal open for desc Login test');
+    await cdp.evaluate(`document.querySelector('#fx-sim-login-success').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`Boolean(document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]'))`),
+      'Returned to ProductDetailModal after Login Success'
+    );
+    assert.equal(
+      await cdp.evaluate(`document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]')?.getAttribute('aria-expanded')`),
+      'true',
+      'isDescExpanded preserved as true after Login Success'
+    );
+    // 6d: Collapsed state stays collapsed after AuthModal cancel
+    await cdp.evaluate(`document.querySelector('#fx-logout').click()`);
+    await cdp.evaluate(`document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]')?.getAttribute('aria-expanded') === 'false'`),
+      'Collapsed pA description'
+    );
+    await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-auth-trigger="desktop-buy"]')`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] input'))`), 'AuthModal open while collapsed');
+    await cdp.pressKey('Escape', 'Escape', 27);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.activeElement?.getAttribute('data-auth-trigger') === 'desktop-buy'`),
+      'Returned to desktop-buy while collapsed'
+    );
+    assert.equal(
+      await cdp.evaluate(`document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]')?.getAttribute('aria-expanded')`),
+      'false',
+      'Collapsed description stays false after AuthModal return'
+    );
+    // 6e: Expanding pA then opening pB resets description to default collapsed
+    await cdp.evaluate(`document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]')?.getAttribute('aria-expanded') === 'true'`),
+      'Re-expanded pA description'
+    );
+    await cdp.evaluate(`document.querySelector('#fx-open-pb').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('dialog[open] #product-detail-modal-title')?.textContent?.includes('Shadow Fight 4')`),
+      'Opened pB'
+    );
+    assert.equal(
+      await cdp.evaluate(`document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]')?.getAttribute('aria-expanded')`),
+      'false',
+      'Opening another product resets isDescExpanded to false'
+    );
+    m5Scenarios.push({ name: 'desc_expanded_preserved_across_auth_return', pass: true });
+
     // Back/Forward popstate locale check in fixture
     await cdp.evaluate(`window.history.pushState(null, '', '/en/fixture-app?mode=m5')`);
     await cdp.evaluate(`window.history.pushState(null, '', '/fixture-app?mode=m5')`);
@@ -966,7 +1261,8 @@ async function runFixtureSuite() {
     assert.equal(await cdp.evaluate(`Number(document.querySelector('[data-testid="peer-hold-hours-input"]')?.value)`), 36, 'Draft 36h preserved after 500');
     assert.equal(peerStoredConfig.default_hold_hours, 24, 'D1 remains 24h after 500');
 
-    // P1 Case B: Real offline network error (CDP emulateNetworkConditions) preserves draft & shows write_failed
+    // P1 Case B: Real offline network error (CDP emulateNetworkConditions) routes to unverified (never blind retry!),
+    // then bringing network back online and clicking Re-check D1 detects unchanged 24h -> transitions to write_failed with Retry!
     await cdp.send('Network.enable');
     await cdp.send('Network.emulateNetworkConditions', {
       offline: true,
@@ -975,19 +1271,25 @@ async function runFixtureSuite() {
       uploadThroughput: 0,
     });
     await cdp.evaluate(`document.querySelector('[data-testid="peer-save-retry-btn"]').click()`);
-    await delay(250);
-    assert.equal(
-      await cdp.evaluate(`document.querySelector('[data-testid="peer-save-error-banner"]')?.getAttribute('data-error-kind')`),
-      'write_failed',
-      'Offline network failure classified as write_failed with Retry button'
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('[data-testid="peer-save-error-banner"]')?.getAttribute('data-error-kind') === 'unverified'`),
+      'Offline network failure classified fail-closed as unverified (Re-check required, no blind retry)'
     );
     assert.equal(await cdp.evaluate(`Number(document.querySelector('[data-testid="peer-hold-hours-input"]')?.value)`), 36, 'Draft 36h preserved after network drop');
+    assert.equal(await cdp.evaluate(`document.querySelector('[data-testid="peer-hold-hours-input"]')?.disabled`), true, 'Inputs locked while save outcome unverified');
     await cdp.send('Network.emulateNetworkConditions', {
       offline: false,
       latency: 0,
       downloadThroughput: -1,
       uploadThroughput: -1,
     });
+    const postsBeforeOfflineRecheck = peerConfigPostCount;
+    await cdp.evaluate(`document.querySelector('[data-testid="peer-recheck-config-btn"]').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('[data-testid="peer-save-error-banner"]')?.getAttribute('data-error-kind') === 'write_failed'`),
+      'Re-check after offline drop saw unchanged 24h -> safely unlocked Retry'
+    );
+    assert.equal(peerConfigPostCount, postsBeforeOfflineRecheck, '0 POSTs during offline Re-check');
 
     // P1 Case B2: Rapid triple-click double-submit guard during slow 250ms POST sends exact 1 POST!
     const postsBeforeTriple = peerConfigPostCount;
@@ -1028,9 +1330,80 @@ async function runFixtureSuite() {
     assert.equal(peerConfigPostCount, postsBeforeRecheck, 'ZERO duplicate POSTs sent during D1 re-check recovery!');
     assert.equal(peerStoredConfig.default_hold_hours, 36, 'D1 holds confirmed 36h');
 
-    // P1 Case D: Two-session 409 conflict (Session B turns enabled=true while this tab has stale draft)
+    // P1 Case C2 (Muse #2 + Supplement §4): Client-boundary lost response AFTER server commits 48h (exact 1 click, 1 POST),
+    // Refresh race guard while GET fails, then Re-check D1 confirms 48h with 0 extra POSTs!
+    peerSaveFaultMode = 'ok';
+    await setHoldHours(48);
+    const postsBeforeClientDrop = peerConfigPostCount;
+    await cdp.evaluate(`window.__dropNextResponseFor = { method: 'POST', pathname: '/api/admin/peer-market/config' }; true`);
+    await cdp.evaluate(`document.querySelector('[data-testid="peer-save-config-btn"]').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('[data-testid="peer-save-error-banner"]')?.getAttribute('data-error-kind') === 'unverified'`),
+      'Client-boundary lost response entered unverified state'
+    );
+    const p2pLostResponsePostDelta = peerConfigPostCount - postsBeforeClientDrop;
+    assert.equal(p2pLostResponsePostDelta, 1, 'Client-boundary lost response sent exact 1 POST for 1 click');
+    assert.equal(peerStoredConfig.default_hold_hours, 48, 'Server actually persisted 48h before client-boundary response drop');
+    assert.equal(await cdp.evaluate(`document.querySelector('[data-testid="peer-save-config-btn"]')?.disabled`), true, 'Save locked during client-drop unverified');
+    assert.equal(await cdp.evaluate(`document.querySelector('[data-testid="peer-hold-hours-input"]')?.disabled`), true, 'Inputs locked during client-drop unverified');
+    const sP2pDrop = await cdp.screenshot('fixture_p2p_lost_response_recheck_en_1280x720.png');
+    if (sP2pDrop) shots.push(sP2pDrop);
+
+    // Refresh button while unverified routes through handleRecheckConfigFromD1 and survives GET 500 without wiping pending state!
+    peerConfigMode = 'fail_500';
+    await cdp.evaluate(`document.querySelector('[data-testid="peer-refresh-all-btn"]').click()`);
+    await delay(180);
+    assert.equal(
+      await cdp.evaluate(`document.querySelector('[data-testid="peer-save-error-banner"]')?.getAttribute('data-error-kind')`),
+      'unverified',
+      'Refresh while unverified + GET 500 keeps unverified state intact'
+    );
+    peerConfigMode = 'valid';
+    await cdp.evaluate(`document.querySelector('[data-testid="peer-recheck-config-btn"]').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="peer-recheck-confirmed-banner"]'))`), 'Re-check after client drop confirmed 48h');
+    assert.equal(peerConfigPostCount - postsBeforeClientDrop, 1, 'Total POSTs stayed exact 1 after lost-response + Refresh + Re-check!');
+    assert.equal(await cdp.evaluate(`Number(document.querySelector('[data-testid="peer-hold-hours-input"]')?.value)`), 48, 'UI reflects confirmed 48h');
+
+    // P1 Case C3: Opaque 500 (missing trusted PEER_CONFIG_WRITE_FAILED code) routes fail-closed to unverified (NOT blind Retry!)
+    await setHoldHours(54);
+    peerSaveFaultMode = 'opaque_500';
+    await cdp.evaluate(`document.querySelector('[data-testid="peer-save-config-btn"]').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('[data-testid="peer-save-error-banner"]')?.getAttribute('data-error-kind') === 'unverified'`),
+      'Opaque 500 classified fail-closed as unverified'
+    );
+    assert.equal(await cdp.evaluate(`Boolean(document.querySelector('[data-testid="peer-save-retry-btn"]'))`), false, 'No blind Retry button on opaque 500');
+    await cdp.evaluate(`document.querySelector('[data-testid="peer-recheck-config-btn"]').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('[data-testid="peer-save-error-banner"]')?.getAttribute('data-error-kind') === 'write_failed'`),
+      'Re-check after opaque 500 saw unchanged D1 -> safely transitions to write_failed'
+    );
+
+    // P1 Case C4: Browser GET missing config_version locks Save (0 POSTs) in VI 1280x720
     await cdp.evaluate(`document.querySelector('#fx-lang-vi').click()`);
     await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-lang')?.textContent === 'vi'`), 'Switched P1 UI to VI');
+    const postsBeforeMissingVer = peerConfigPostCount;
+    peerConfigMode = 'missing_version';
+    await cdp.evaluate(`document.querySelector('[data-testid="peer-refresh-all-btn"]').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('[data-testid="peer-config-error-banner"]')?.getAttribute('data-missing-version') === 'true'`),
+      'Missing config_version banner displayed in VI'
+    );
+    assert.equal(await cdp.evaluate(`document.querySelector('[data-testid="peer-save-config-btn"]')?.disabled`), true, 'Save locked when config_version missing');
+    assert.equal(peerConfigPostCount, postsBeforeMissingVer, '0 POSTs when config_version missing');
+    const sP2pMissingVer = await cdp.screenshot('fixture_p2p_missing_version_vi_1280x720.png');
+    if (sP2pMissingVer) shots.push(sP2pMissingVer);
+    peerConfigMode = 'valid';
+    await cdp.evaluate(`document.querySelector('[data-testid="peer-config-retry-btn"]').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`document.querySelector('[data-testid="peer-save-config-btn"]')?.disabled === false`), 'Recovered valid config_version');
+
+    // Reset stored hold hours to 36h before Case D two-session conflict
+    peerStoredConfig = { ...peerStoredConfig, default_hold_hours: 36 };
+    peerConfigVersionNum += 1;
+    await cdp.evaluate(`document.querySelector('[data-testid="peer-refresh-all-btn"]').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`Number(document.querySelector('[data-testid="peer-hold-hours-input"]')?.value) === 36`), 'Synced 36h before Case D');
+
+    // P1 Case D: Two-session 409 conflict (Session B turns enabled=true while this tab has stale draft)
     // Simulate Session B committing enabled=true on D1 behind the scenes
     peerStoredConfig = { ...peerStoredConfig, enabled: true };
     peerConfigVersionNum += 1;
@@ -1040,6 +1413,11 @@ async function runFixtureSuite() {
     await cdp.waitFor(
       () => cdp.evaluate(`document.querySelector('[data-testid="peer-save-error-banner"]')?.getAttribute('data-error-kind') === 'conflict'`),
       'VI 409 conflict banner shown when stale draft submitted'
+    );
+    assert.equal(
+      await cdp.evaluate(`Boolean(document.querySelector('[data-testid="peer-conflict-live-preview"]')?.textContent?.includes('true'))`),
+      true,
+      '409 conflict banner shows live D1 preview'
     );
     assert.equal(peerStoredConfig.enabled, true, 'Stale draft did NOT overwrite Session B enabled=true toggle');
     assert.equal(peerStoredConfig.default_hold_hours, 36, 'D1 hold hours preserved at 36h');
@@ -1081,17 +1459,25 @@ async function runFixtureSuite() {
     assert.ok(k7OverflowEn <= 0, `Rule 9 violated in PeerMarketModule after reload: overflow=${k7OverflowEn}px`);
 
     // =========================================================================
-    // 3. Cart Clear All Fixture (Guest + Logged-In, Cancel, DELETE 500, Late Sync Race + Reload)
+    // 3. Cart Clear All Fixture (Guest + Logged-In, Cancel, Confirmed 500, Late Sync,
+    //    Client-Boundary Lost-Response + Close/Reopen + Tab 2 Add + Re-check,
+    //    Tab A@N vs Tab B@N+1 409, Opaque 500 -> Unchanged Retry Reuse, Transport Replay)
     // =========================================================================
     await cdp.setViewport(1366, 768, false);
     await cdp.send('Page.navigate', { url: `${origin}/fixture-app?mode=cart` });
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('#fx-cart-seed-2'))`), 'Cart fixture mounted');
+    await cdp.evaluate(`document.querySelector('#fx-lang-vi').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-lang')?.textContent === 'vi'`), 'Cart fixture VI active');
 
-    // 3A: Guest Cart — Cancel preserves 2 items, Confirm clears to 0 + reload 0
+    // 3A: Guest Cart — Cancel focused & preserves 2 items, Confirm clears to 0 + reload 0
     await cdp.evaluate(`document.querySelector('#fx-cart-guest').click(); document.querySelector('#fx-cart-seed-2').click(); document.querySelector('#fx-cart-open').click();`);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-all-btn"]'))`), 'Guest cart open with Clear All');
     await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-panel"]'))`), 'In-app clear confirm panel visible');
+    const cancelFocusedByDefault = await cdp.evaluate(
+      `document.activeElement?.getAttribute('data-testid') === 'cart-clear-cancel-btn'`
+    );
+    assert.equal(cancelFocusedByDefault, true, 'Safe Cancel button focused by default inside destructive confirm panel');
     const sCartConfirm = await cdp.screenshot('fixture_cart_clear_confirm_1366x768.png');
     if (sCartConfirm) shots.push(sCartConfirm);
     await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-cancel-btn"]').click()`);
@@ -1107,43 +1493,241 @@ async function runFixtureSuite() {
       'Guest cart remains 0 after reload'
     );
 
-    // 3B: Logged-In Cart — DELETE 500 preserves items + error banner
-    cartServerItems = [
-      { productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', quantity: 1 },
-      { productId: 'sprod_1795767321621_14zva', productName: 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP', priceCore: 9, sellerId: 'sel_1795766960320_2612w', quantity: 1 },
-    ];
-    cartClearedAtMs = 0;
-    cartDeleteFaultMode = 'fail_500';
-    await cdp.evaluate(`document.querySelector('#fx-cart-login').click(); document.querySelector('#fx-cart-seed-2').click(); document.querySelector('#fx-cart-open').click();`);
-    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-all-btn"]'))`), 'Logged-in cart open');
-    await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
-    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-btn"]'))`), 'Confirm button ready for 500 test');
-    await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-confirm-btn"]').click()`);
-    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-error-banner"]'))`), 'DELETE 500 error banner displayed');
-    assert.equal(await cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim()`), '2', 'Badge stays 2 when DELETE fails');
-    assert.equal(cartServerItems.length, 2, 'Server cart items untouched when DELETE fails');
+    // Helper: seed 2 items on mock server & hydrate logged-in cart cleanly
+    const seedTwoServerCartItems = (ver) => {
+      cartServerItems = [
+        {
+          productId: 'sprod_1795767222488_bfar8',
+          productName: 'Bộ Giftcode Hiệp Khách Hành VIP',
+          priceCore: 90,
+          sellerId: 'sel_1795766960320_2612w',
+          sellerName: 'anhlinh',
+          sellerSlug: 'anhlinh',
+          quantity: 1,
+          productType: 'digital',
+        },
+        {
+          productId: 'sprod_1795767321621_14zva',
+          productName: 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP',
+          priceCore: 9,
+          sellerId: 'sel_1795766960320_2612w',
+          sellerName: 'anhlinh',
+          sellerSlug: 'anhlinh',
+          quantity: 1,
+          productType: 'digital',
+        },
+      ];
+      cartServerVersion = ver;
+    };
 
-    // 3C: Logged-In Cart — Late POST /api/cart/sync arrives AFTER DELETE 200 -> discarded, reload stays 0!
+    // 3B: Logged-In Cart — Confirmed pre-write DELETE 500 preserves items + Retry banner
+    seedTwoServerCartItems(1);
+    cartClearReceipts = new Map();
+    cartDeleteFaultMode = 'fail_500_confirmed';
+    cartGetFaultMode = 'ok';
+    await cdp.evaluate(`document.querySelector('#fx-cart-login').click(); document.querySelector('#fx-cart-refresh').click(); document.querySelector('#fx-cart-open').click();`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2' && Boolean(document.querySelector('[data-testid="cart-clear-all-btn"]'))`),
+      'Logged-in cart hydrated with 2 items at v1'
+    );
+    await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-btn"]'))`), 'Confirm button ready for confirmed 500 test');
+    await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-confirm-btn"]').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'rejected'`),
+      'Confirmed DELETE 500 displays rejected banner with Retry button'
+    );
+    assert.equal(await cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim()`), '2', 'Badge stays 2 when DELETE rejected before write');
+    assert.equal(cartServerItems.length, 2, 'Server cart items untouched when DELETE rejected');
+
+    // 3C: Logged-In Cart — Late GET /api/cart (started BEFORE DELETE with stale v1 snapshot) arrives AFTER DELETE 200 -> discarded, reload stays 0!
     cartDeleteFaultMode = 'ok';
-    cartSyncDelayMs = 550;
-    // Start slow POST /api/cart/sync in background carrying the 2 items
+    cartGetDelayMs = 550;
     await cdp.evaluate(`document.querySelector('#fx-cart-trigger-sync').click()`);
     await delay(80);
-    // Immediately click Retry Clear (DELETE /api/cart succeeds while sync is in flight)
     await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-retry-btn"]').click()`);
     await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '0'`), 'Logged-in DELETE 200 cleared badge to 0');
-    // Wait for late sync to settle -> must NOT resurrect items locally OR on server!
-    await delay(750);
-    assert.equal(await cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim()`), '0', 'Late sync did NOT resurrect local badge');
-    assert.equal(cartServerItems.length, 0, 'Late sync did NOT resurrect server cart_items');
-    cartSyncDelayMs = 0;
-    await cdp.reloadAndWait(
-      `Boolean(document.querySelector('#fx-cart-open'))`,
-      'Cart fixture reloaded'
-    );
+    await delay(700);
+    assert.equal(await cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim()`), '0', 'Late stale v1 GET did NOT resurrect local badge');
+    assert.equal(cartServerItems.length, 0, 'Late stale GET did NOT resurrect server cart_items');
+    cartGetDelayMs = 0;
+    await cdp.reloadAndWait(`Boolean(document.querySelector('#fx-cart-open'))`, 'Cart fixture reloaded after 3C');
     await cdp.evaluate(`document.querySelector('#fx-cart-open').click()`);
     await delay(150);
     assert.equal(await cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim()`), '0', 'Logged-in cart remains 0 after reload');
+    await cdp.evaluate(`document.querySelector('#fx-cart-close').click()`);
+
+    // 3D (Muse #1 + Supplement §1): Client-boundary lost response AFTER server commits clear (1 click, 1 DELETE, 1 batch)
+    //    -> unverified banner (NO Retry) -> GET fails + drawer close/reopen keeps unverified -> Tab 2 adds new item
+    //    -> Re-check x3 sends 0 extra DELETEs & 0 extra batches -> badge & reload preserve Tab 2's new item!
+    await cdp.evaluate(`document.querySelector('#fx-lang-vi').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-lang')?.textContent === 'vi'`), 'VI active for 3D');
+    seedTwoServerCartItems(5);
+    await cdp.evaluate(`document.querySelector('#fx-cart-refresh').click(); document.querySelector('#fx-cart-open').click();`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2' && Boolean(document.querySelector('[data-testid="cart-clear-all-btn"]'))`),
+      'Hydrated 2 items at v5 for lost-response test'
+    );
+    await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-btn"]'))`), 'Confirm panel bound to v5');
+
+    const delCallsBeforeDrop = cartDeleteCalls;
+    const delBatchesBeforeDrop = cartDeleteBatchesExecuted;
+    await cdp.evaluate(`window.__dropNextResponseFor = { method: 'DELETE', pathname: '/api/cart' }; true`);
+    await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-confirm-btn"]').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'unverified'`),
+      'Client-boundary dropped DELETE entered unverified state'
+    );
+    const lostRespDeleteOpId = lastDeleteMeta?.clear_op_id || '';
+    assert.ok(lostRespDeleteOpId.length > 0, 'Captured clear_op_id from lost-response DELETE');
+    assert.equal(cartDeleteCalls - delCallsBeforeDrop, 1, '1 click sent exact 1 DELETE HTTP request');
+    assert.equal(cartDeleteBatchesExecuted - delBatchesBeforeDrop, 1, 'Server executed exact 1 delete batch');
+    assert.equal(cartServerVersion, 6, 'Server advanced to v6 after commit');
+    assert.equal(await cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-recheck-btn"]'))`), true, 'Shows Re-check Cart button');
+    assert.equal(await cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-retry-btn"]'))`), false, 'Does NOT expose blind Retry while unverified');
+    assert.equal(await cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim()`), '2', 'Badge stays 2 while unverified');
+    const sCartLost = await cdp.screenshot('fixture_cart_lost_response_recheck_vi_1366x768.png');
+    if (sCartLost) shots.push(sCartLost);
+
+    // GET fails + close & reopen drawer -> pendingClearOp persists & banner STILL visible!
+    cartGetFaultMode = 'fail_500';
+    await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-recheck-btn"]').click()`);
+    await delay(180);
+    assert.equal(
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome')`),
+      'unverified',
+      'Stays unverified when GET fails'
+    );
+    await cdp.evaluate(`document.querySelector('#fx-cart-close').click()`);
+    await delay(120);
+    await cdp.evaluate(`document.querySelector('#fx-cart-open').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'unverified' && Boolean(document.querySelector('[data-testid="cart-clear-recheck-btn"]'))`),
+      'Pending clear unverified banner survived drawer close & reopen'
+    );
+
+    // Tab 2 adds a brand new item on server (v6 -> v7) before Re-check succeeds
+    cartServerItems = [
+      {
+        productId: 'sprod_tab2_new_item',
+        productName: 'Gói Tab 2 Mới Thêm',
+        priceCore: 199,
+        sellerId: 'sel_1795766960320_2612w',
+        sellerName: 'anhlinh',
+        sellerSlug: 'anhlinh',
+        quantity: 1,
+        productType: 'digital',
+      },
+    ];
+    cartServerVersion = 7;
+    cartGetFaultMode = 'ok';
+    // Rapid-click Re-check x3 -> 0 extra DELETEs, 0 extra batches, UI reconciles to Tab 2's 1 new item!
+    await cdp.evaluate(`(() => {
+      const btn = document.querySelector('[data-testid="cart-clear-recheck-btn"]');
+      btn.click(); btn.click(); btn.click();
+    })()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '1' && document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'conflict'`),
+      'Re-check reconciled cleared_then_changed and preserved Tab 2 new item'
+    );
+    assert.equal(cartDeleteCalls - delCallsBeforeDrop, 1, 'Re-check x3 sent ZERO additional DELETE requests');
+    assert.equal(cartDeleteBatchesExecuted - delBatchesBeforeDrop, 1, 'Server executed ZERO additional delete batches');
+    assert.equal(cartServerItems.length, 1, 'Tab 2 new item preserved on server');
+
+    // Reload page -> Tab 2 new item persists cleanly!
+    await cdp.reloadAndWait(`Boolean(document.querySelector('#fx-cart-open'))`, 'Reloaded after 3D reconcile');
+    await cdp.evaluate(`document.querySelector('#fx-cart-open').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '1'`),
+      'After reload, Tab 2 item remains at badge 1'
+    );
+
+    // 3E: Tab A confirms at v7 while Tab B adds a 2nd item (v8) -> 409 conflict (0 delete batches, both items preserved!)
+    await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-btn"]'))`), 'Confirm panel bound to v7');
+    cartServerItems = [
+      ...cartServerItems,
+      {
+        productId: 'sprod_tabb_second_item',
+        productName: 'Gói Tab B Thêm Vào',
+        priceCore: 250,
+        sellerId: 'sel_1795766960320_2612w',
+        sellerName: 'anhlinh',
+        sellerSlug: 'anhlinh',
+        quantity: 1,
+        productType: 'digital',
+      },
+    ];
+    cartServerVersion = 8;
+    const batchesBefore409 = cartDeleteBatchesExecuted;
+    await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-confirm-btn"]').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'conflict' && document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2'`),
+      'Tab A@v7 vs Tab B@v8 returned 409 conflict and refreshed badge to 2'
+    );
+    assert.equal(cartDeleteBatchesExecuted, batchesBefore409, '409 conflict executed 0 delete batches');
+
+    // 3F: Opaque 500 (DELETE did not execute) -> unverified -> Re-check sees unchanged v8 -> Retry reuses EXACT same clear_op_id & baseVersion!
+    cartDeleteFaultMode = 'fail_500_opaque';
+    await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-btn"]'))`), 'Confirm panel bound to v8');
+    await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-confirm-btn"]').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'unverified'`),
+      'Opaque 500 entered unverified state (no blind Retry)'
+    );
+    const opaqueOpId = lastDeleteMeta?.clear_op_id;
+    assert.ok(opaqueOpId, 'Captured clear_op_id from opaque 500 attempt');
+    await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-recheck-btn"]').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'rejected' && Boolean(document.querySelector('[data-testid="cart-clear-retry-btn"]'))`),
+      'Re-check saw unchanged v8 -> unlocked Retry bound to same clear_op_id'
+    );
+    cartDeleteFaultMode = 'ok';
+    await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-retry-btn"]').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '0'`), 'Retry cleared cart to 0');
+    assert.equal(lastDeleteMeta?.clear_op_id, opaqueOpId, 'Retry reused exact same clear_op_id');
+    assert.equal(lastDeleteMeta?.expected_version, 8, 'Retry reused exact base expected_version=8');
+
+    // 3G: Separate transport-layer duplicate DELETE replay (same clear_op_id from 3D after new item added) -> 409 idempotent_replay, 0 delete batches!
+    cartServerItems = [
+      {
+        productId: 'sprod_after_replay_guard',
+        productName: 'Gói Bảo Vệ Replay',
+        priceCore: 300,
+        sellerId: 'sel_1795766960320_2612w',
+        quantity: 1,
+      },
+    ];
+    cartServerVersion = 10;
+    const batchesBeforeReplay = cartDeleteBatchesExecuted;
+    const replayStatus = await cdp.evaluate(`(async () => {
+      const r = await fetch('/api/cart', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer pine_edge_tok_usr_fixture_cart_1a_r1_0123456789abcdef' },
+        body: JSON.stringify({ expected_version: 5, clear_op_id: ${JSON.stringify(lostRespDeleteOpId)} }),
+      });
+      const d = await r.json();
+      return { status: r.status, idempotent_replay: Boolean(d.idempotent_replay), itemsLen: Array.isArray(d.items) ? d.items.length : -1 };
+    })()`);
+    assert.equal(replayStatus.status, 409, 'Transport duplicate DELETE replay returned 409 conflict');
+    assert.equal(replayStatus.idempotent_replay, true, 'Transport replay marked idempotent_replay=true');
+    assert.equal(replayStatus.itemsLen, 1, 'Transport replay preserved newly added item');
+    assert.equal(cartDeleteBatchesExecuted, batchesBeforeReplay, 'Transport duplicate DELETE replay executed 0 delete batches');
+
+    // 3H: Genuine guest-to-login merge executes POST /api/cart/sync (verifies real guest_login mode end-to-end)
+    cartServerItems = [];
+    cartServerVersion = 11;
+    const syncCallsBeforeGuestMerge = cartSyncCalls;
+    await cdp.evaluate(`document.querySelector('#fx-cart-close').click(); document.querySelector('#fx-cart-guest').click(); document.querySelector('#fx-cart-seed-2').click();`);
+    await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2'`), 'Guest seeded 2 items before login');
+    await cdp.evaluate(`document.querySelector('#fx-cart-login').click(); document.querySelector('#fx-cart-trigger-sync').click();`);
+    await cdp.waitFor(
+      () => Promise.resolve(cartSyncCalls > syncCallsBeforeGuestMerge && cartServerItems.length === 2),
+      'Genuine guest_login POST /api/cart/sync merged 2 guest items into server'
+    );
+    assert.equal(cartSyncCalls - syncCallsBeforeGuestMerge, 1, 'Guest login merge sent exact 1 POST /api/cart/sync');
 
     // =========================================================================
     // 4. A6 Fixture: 9 deterministic category tabs + click Digital Goods
@@ -1199,20 +1783,38 @@ async function runFixtureSuite() {
         pass: true,
         malformedLockedPostCount: 0,
         write500PreservedDraftAndD1: true,
+        offlineDropRoutedUnverifiedAndRecheckRecovered: true,
         networkDropDoubleClickSentExactOnePost: true,
         unverified503RecheckZeroDuplicatePosts: true,
-        conflict409BlockedStaleOverwrite: true,
+        clientBoundaryLostResponseExactClicks: 1,
+        clientBoundaryLostResponseExactPosts: p2pLostResponsePostDelta,
+        refreshWhileUnverifiedSurvivedGet500: true,
+        opaque500RoutedFailClosedUnverified: true,
+        missingVersionLockedSaveZeroPosts: true,
+        conflict409BlockedStaleOverwriteWithPreview: true,
         forbidden403AndValidation400Distinct: true,
         reloadPersisted36hAndToggle: true,
+        peerConfigPostCountTotal: peerConfigPostCount,
+        peerConfigGetCountTotal: peerConfigGetCount,
         overflowPxVi1280: k7OverflowVi,
         overflowPxReload1280: k7OverflowEn,
       },
       cartFixtureChecks: {
         pass: true,
-        guestCancelPreservedAndConfirmClearedReload0: true,
-        loggedInDelete500PreservedItemsAndBanner: true,
+        guestCancelFocusedAndPreservedReload0: true,
+        loggedInDelete500ConfirmedPreservedItemsAndBanner: true,
         loggedInLateSyncDiscardedAndReload0: true,
+        clientBoundaryLostResponseExactClicks: 1,
+        clientBoundaryLostResponseExactDeleteRequests: 1,
+        clientBoundaryLostResponseExactDeleteBatches: 1,
+        pendingClearSurvivedDrawerCloseReopenOnGetFail: true,
+        recheckX3PreservedTab2NewItemAndReload1: true,
+        tabAConfirmVsTabBAddReturned409ZeroBatches: true,
+        opaque500RecheckUnchangedRetryReusedOpIdAndVersion: true,
+        transportDuplicateReplayReturned409ZeroBatches: true,
         cartDeleteCalls,
+        cartDeleteBatchesExecuted,
+        cartGetCalls,
         cartSyncCalls,
       },
       i18nFixtureChecks: {
@@ -1358,8 +1960,26 @@ async function runLiveSuite(expectedSha) {
     const liveSf4FirstOpenEn = await cdp.evaluate(`({
       title: document.querySelector('dialog[open] #product-detail-modal-title')?.textContent?.trim() || '',
       hasVerifiedBadge: document.querySelector('dialog[open]')?.innerText?.includes('Verified') || false,
+      hasDescToggleFull: Boolean(document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]')),
+      hasDescTogglePackage: Boolean(document.querySelector('dialog[open] [data-testid="product-desc-toggle-package"]')),
     })`);
     assert.equal(liveSf4FirstOpenEn.hasVerifiedBadge, true, 'Live EN SF4 modal shows Verified badge');
+
+    // Expand description before opening AuthModal -> verify BOTH focus ring AND isDescExpanded preserved on return (Koda §5b)
+    const liveDescToggleSelector = liveSf4FirstOpenEn.hasDescToggleFull
+      ? 'dialog[open] [data-testid="product-desc-toggle-full"]'
+      : liveSf4FirstOpenEn.hasDescTogglePackage
+        ? 'dialog[open] [data-testid="product-desc-toggle-package"]'
+        : null;
+    let liveDescExpandedPreservedX = null;
+    let liveDescExpandedPreservedEsc = null;
+    if (liveDescToggleSelector) {
+      await cdp.evaluate(`document.querySelector('${liveDescToggleSelector}').click()`);
+      await cdp.waitFor(
+        () => cdp.evaluate(`document.querySelector('${liveDescToggleSelector}')?.getAttribute('aria-expanded') === 'true'`),
+        'Live EN SF4 description expanded before AuthModal'
+      );
+    }
 
     await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-auth-trigger="desktop-buy"]')`);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] #auth-modal-title'))`), 'Live EN AuthModal open from SF4 desktop-buy');
@@ -1376,6 +1996,12 @@ async function runLiveSuite(expectedSha) {
       true,
       `Live EN SF4 X-close must show visible --color-primary focus ring, got ${JSON.stringify(liveDesktopBuyXRing)}`
     );
+    if (liveDescToggleSelector) {
+      liveDescExpandedPreservedX = await cdp.evaluate(
+        `document.querySelector('${liveDescToggleSelector}')?.getAttribute('aria-expanded') === 'true'`
+      );
+      assert.equal(liveDescExpandedPreservedX, true, 'Live EN SF4 X-close must preserve expanded description');
+    }
     const sLiveBuyX = await cdp.screenshot(`live_${expectedSha}_focus_ring_sf4_x_en_1366x768.png`);
     if (sLiveBuyX) shots.push(sLiveBuyX);
 
@@ -1388,6 +2014,12 @@ async function runLiveSuite(expectedSha) {
     );
     const liveDesktopBuyEscRing = await cdp.measureFocusRing();
     assert.equal(liveDesktopBuyEscRing?.outlineMatchesPrimaryToken, true, 'Live EN SF4 Escape shows --color-primary focus ring');
+    if (liveDescToggleSelector) {
+      liveDescExpandedPreservedEsc = await cdp.evaluate(
+        `document.querySelector('${liveDescToggleSelector}')?.getAttribute('aria-expanded') === 'true'`
+      );
+      assert.equal(liveDescExpandedPreservedEsc, true, 'Live EN SF4 Escape must preserve expanded description');
+    }
 
     // 4. Live M5 on VI Desktop 1366x768: Hiệp Khách Hành VIP reviews X-close + Verified badge
     await cdp.send('Page.navigate', { url: `${shopBase}/vi/store` });
@@ -1471,6 +2103,8 @@ async function runLiveSuite(expectedSha) {
           pass: true,
           enDesktop1366Sf4DesktopBuyCloseX: liveDesktopBuyXRing,
           enDesktop1366Sf4DesktopBuyEscape: liveDesktopBuyEscRing,
+          enDesktop1366Sf4DescExpandedPreservedX: liveDescExpandedPreservedX,
+          enDesktop1366Sf4DescExpandedPreservedEscape: liveDescExpandedPreservedEsc,
           viDesktop1366HkhReviewsCloseX: liveReviewsViXRing,
           enMobile390Sf4MobileBuyCloseX: liveMobileBuyXRing,
         },
