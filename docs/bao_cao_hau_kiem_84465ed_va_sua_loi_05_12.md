@@ -3,8 +3,8 @@
 ## 1. Tóm Tắt Phát Hành & Ranh Giới An Toàn
 - **Commit mã đã xác minh & triển khai:** `b536537` → **`4b4e86c`** (đẩy lên `origin/main` TRƯỚC khi triển khai live).
 - **Môi trường Production (Cloudflare Pages):**
-  - Web Khách: `https://universal-mall-shop.pages.dev` (bản `be63536a`, `X-Build-Id: 4b4e86c`, `DEPLOY_SHOP_UPLOADED=104`, D1 health `9–15 ms`)
-  - Web Quản Trị: `https://admin-universal-mall.pages.dev` (bản `d522dc8f`, `X-Build-Id: 4b4e86c`, `DEPLOY_ADMIN_UPLOADED=104`, D1 health `8–18 ms`)
+  - Web Khách: `https://universal-mall-shop.pages.dev` (bản `be63536a`, `X-Build-Id: 4b4e86c`, `DEPLOY_SHOP_UPLOADED=104`, D1 health `15–21 ms` — *đính chính 06/12 theo đúng mẫu `[20,21,15,16,16]` trong `docs/verify_pages_release_4b4e86c.log`*)
+  - Web Quản Trị: `https://admin-universal-mall.pages.dev` (bản `d522dc8f`, `X-Build-Id: 4b4e86c`, `DEPLOY_ADMIN_UPLOADED=104`, D1 health `7–12 ms` — *đính chính 06/12 theo đúng mẫu `[12,10,7,11,7]` trong `docs/verify_pages_release_4b4e86c.log`*)
   - D1 Shared: `schema_migrations total=79` (`0` migration D1 mới, `D1_MIGRATE_VERIFY_EXIT=0`)
 - **Ranh giới an toàn được bảo toàn tuyệt đối:**
   - `0` chỉnh sửa trong `apps/scamer/**`.
@@ -46,7 +46,8 @@
   - `7/7 cartRiskBrowser`: `exitCode=0`, `PASS vi` & `PASS en` ([`docs/cart_risk_browser.log`](cart_risk_browser.log))
 - **Triển khai & Hậu kiểm Live (100% log UTF-8):**
   - Deploy: [`docs/deploy_all_4b4e86c.log`](deploy_all_4b4e86c.log) (`DIRTY_PRE=0`, `DIRTY_WARNINGS=0`, `DEPLOY_SHOP_UPLOADED=104`, `DEPLOY_ADMIN_UPLOADED=104`, `DIRTY_POST=0`, `DEPLOY_ALL_EXIT=0`, `AdminApp 594.48 KB | AdminApp-B0JsFxMs.js | 608743 B`, `dist/_worker.js 6.94 MB`, `dist/ 70.60 MB`, `D1_MIGRATE_VERIFY_EXIT=0`)
-  - Release Verify: [`docs/verify_pages_release_4b4e86c.log`](verify_pages_release_4b4e86c.log) (`PRODUCTION_VERIFY_EXIT=0`, `X-Build-Id=4b4e86c`, `shop_health` D1 `9–15 ms`, `admin_health` D1 `8–18 ms`, Queue `/health` `200`)
+  - Release Verify: [`docs/verify_pages_release_4b4e86c.log`](verify_pages_release_4b4e86c.log) (`PRODUCTION_VERIFY_EXIT=0`, `X-Build-Id=4b4e86c`, `shop_health` D1 `15–21 ms [20,21,15,16,16]`, `admin_health` D1 `7–12 ms [12,10,7,11,7]` *(đính chính 06/12)*, Queue `/health` `200`)
+  - *Đính chính phạm vi 06/12 (K3 & K4):* (a) Kết luận `K3` chỉ khẳng định chưa thấy bằng chứng sửa giá `99 → 199` trong các bảng D1 đã kiểm (`seller_products`, `store_products`, `wcg_admin_store_products_v4`, `security_logs` — đã làm sạch PII trong bản cập nhật 06/12 của `docs/k3_hkh_price_d1_forensics.log`); (b) trường `digitalCount: 0` trong `docs/visual_cdp_verify_e698a7a.log` đo thanh sub-nav đầu trang, không phải danh sách thẻ danh mục của `StoreView` (đã khắc phục bằng phép đo trực tiếp `storeCategoryTabLabels` / `digitalGoodsTabCount=1` trong `docs/visual_cdp_verify_a199188.log`).
   - Policy Links: [`docs/verify_policy_links_4b4e86c.log`](verify_policy_links_4b4e86c.log) (`36/36` HTTP `200 OK`)
   - Public Artifacts Audit: [`docs/audit_public_test_artifacts_4b4e86c.log`](audit_public_test_artifacts_4b4e86c.log) (`0` sản phẩm test công khai)
   - Live API Ground-Truth: [`docs/live_api_audit_4b4e86c.log`](live_api_audit_4b4e86c.log) (`LIVE_API_AUDIT_ALL_OK=true`, `LIVE_API_AUDIT_EXIT=0`)

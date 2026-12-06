@@ -1,0 +1,101 @@
+{
+  "expectedSha": "a199188",
+  "timestampUtc": "2026-12-06T03:50:25.715Z",
+  "allParityPassed": true,
+  "parityC1toC10": {
+    "C1_health_build_parity": {
+      "pass": true,
+      "shopBuildId": "a199188",
+      "adminBuildId": "a199188",
+      "shopD1Ms": null,
+      "adminD1Ms": null
+    },
+    "C2_catalog_stats_counts": {
+      "pass": true,
+      "total_games": 593,
+      "total_codes": 14370,
+      "active_free_codes": 12026,
+      "stale": false,
+      "degraded": false
+    },
+    "C3_zero_public_test_artifacts": {
+      "pass": true,
+      "publicProductCount": 2,
+      "strayTestProductCount": 0
+    },
+    "C4_all_7_digital_flags_off": {
+      "pass": true,
+      "features": {
+        "offer_compare": false,
+        "digital_watch": false,
+        "pick_bundle": false,
+        "renewal_reminder": false,
+        "gift_choice": false,
+        "group_buy": false,
+        "denomination_mix": false
+      }
+    },
+    "C5_all_3_p2p_toggles_off": {
+      "pass": true,
+      "config": {
+        "enabled": false,
+        "allow_create": false,
+        "pilot_open_all_sellers": "private_admin_only"
+      }
+    },
+    "C6_real_products_trust_badges_and_stage_a_zero_writes": {
+      "pass": true,
+      "hkh": {
+        "id": "sprod_1795767222488_bfar8",
+        "price": 90,
+        "original_price": 99,
+        "description": "a",
+        "seller_status": "ACTIVE",
+        "seller_verified": true,
+        "is_official": false,
+        "list_seller_status": "ACTIVE",
+        "list_seller_verified": true,
+        "list_is_official": false
+      },
+      "sf4": {
+        "id": "sprod_1795767321621_14zva",
+        "price": 9,
+        "original_price": 99,
+        "description": "k",
+        "seller_status": "ACTIVE",
+        "seller_verified": true,
+        "is_official": false,
+        "list_seller_status": "ACTIVE",
+        "list_seller_verified": true,
+        "list_is_official": false
+      }
+    },
+    "C7_partner_store_anhlinh": {
+      "pass": true,
+      "store": {
+        "id": "sel_1795766960320_2612w",
+        "name": "anhlinh",
+        "status": "ACTIVE",
+        "reputation_score": 100
+      }
+    },
+    "C8_homepage_sections_and_sponsored_api": {
+      "pass": true,
+      "homepageSectionsStatus": 200,
+      "sponsoredActiveStatus": 200
+    },
+    "C9_bilingual_store_routes": {
+      "pass": true,
+      "viStatus": 200,
+      "enStatus": 200
+    },
+    "C10_legal_and_policy_routes": {
+      "pass": true,
+      "terms": 200,
+      "privacy": 200,
+      "commerce": 200
+    },
+    "scamer_scope_note": "apps/scamer/** explicitly excluded from §C scope per approved Plan v2 (0 commits/edits in apps/scamer/**)."
+  }
+}
+LIVE_API_AUDIT_EXIT=0

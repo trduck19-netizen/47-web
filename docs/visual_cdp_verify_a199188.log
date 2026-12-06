@@ -1,0 +1,74 @@
+{
+  "sha": "a199188",
+  "timestampUtc": "2026-12-06T03:54:22.836Z",
+  "shopBase": "https://universal-mall-shop.pages.dev",
+  "checks": {
+    "m7": {
+      "pass": true,
+      "m7EnShortcut": "🛡️\n48h / 168h Protection",
+      "m7ViShortcut": "🛡️\nBảo hộ 48h / 168h"
+    },
+    "k4": {
+      "pass": true,
+      "en": {
+        "storeCategoryTabLabels": [
+          "🏷️\nDigital Goods"
+        ],
+        "digitalGoodsTabCount": 1
+      },
+      "vi": {
+        "storeCategoryTabLabels": [
+          "📦\nTất cả gói",
+          "📦\nGói nạp",
+          "🎁\nCode VIP",
+          "🏷️\nHàng số",
+          "🏷️\nDịch vụ số"
+        ],
+        "digitalGoodsTabCount": 1
+      }
+    },
+    "m6": {
+      "pass": true,
+      "m6EnList": {
+        "trustLabel": "Verified",
+        "trustTone": "verified",
+        "hasVerified": true,
+        "hasHardcodedMall": false
+      },
+      "m6EnModal": {
+        "badgeText": "Verified",
+        "badgeTone": "verified"
+      },
+      "m6ViList": {
+        "trustLabel": "Đã xác minh",
+        "trustTone": "verified",
+        "hasVerifiedVi": true,
+        "hasHardcodedMall": false
+      }
+    },
+    "m5": {
+      "pass": true,
+      "desktopEn": {
+        "openDialogs": 1,
+        "hasTitle": true,
+        "activeTrigger": "desktop-buy",
+        "activeTag": "BUTTON"
+      },
+      "mobileEn": {
+        "openDialogs": 1,
+        "hasTitle": true,
+        "activeTrigger": "mobile-buy",
+        "activeTag": "BUTTON"
+      }
+    }
+  },
+  "screenshots": [
+    "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\live_a199188_m7_escrow_en.png",
+    "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\live_a199188_m7_escrow_vi.png",
+    "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\live_a199188_m6_k4_store_en.png",
+    "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\live_a199188_m5_desktop_en.png",
+    "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\live_a199188_m5_mobile_en.png"
+  ],
+  "consoleErrors": []
+}
+VISUAL_CDP_VERIFY_EXIT=0

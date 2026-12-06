@@ -1,0 +1,5 @@
+[UTF-8 Log Guard] Dir=C:\4 Antigravity all\47 web da nganh\docs
+[UTF-8 Log Guard] Scanned 51 monitored release log file(s) (excluding self log while writing).
+---
+VERIFIED_SHA=a199188 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-06T03:48:46.507Z FINISHED_AT=2026-12-06T03:48:46.541Z
+UTF8_LOG_GUARD_EXIT=0 (checked=51, failed=0)
