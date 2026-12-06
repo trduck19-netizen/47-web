@@ -9,7 +9,7 @@ import { resolveProductCoverImage, safeGameIconUrl, sanitizeImageUrl } from './u
 import { CyberLoader } from './components/CyberLoader';
 import { ToastContainer, type ToastMessage } from './components/Toast';
 import { LanguageSeoHead } from './components/seo/LanguageSeoHead';
-import { useLanguage } from './context/LanguageContext';
+import { detectExplicitLanguageFromUrl, useLanguage } from './context/LanguageContext';
 import { BRAND_UPDATED_EVENT } from './utils/brandRuntime';
 import { homepageSectionsService } from './services/homepageSectionsService';
 import type { MallSubView } from './components/mall/UniversalMallView';
@@ -191,7 +191,9 @@ async function fetchPublicProductById(productId: string): Promise<StoreProduct |
 }
 
 export const App: React.FC = () => {
-  const { language, t } = useLanguage();
+  const { language, syncLanguageFromUrl, t } = useLanguage();
+  const syncLanguageFromUrlRef = useRef(syncLanguageFromUrl);
+  syncLanguageFromUrlRef.current = syncLanguageFromUrl;
   const isEn = language === 'en';
 
   // Navigation Tab State (Dedicated Admin vs Dedicated Seller Portal vs Universal Mall Client Shell)
@@ -1019,6 +1021,11 @@ export const App: React.FC = () => {
     if (currentTab === 'admin' || currentTab === 'seller') return;
     if (!isInitialLoadDone) return;
 
+    // Never clobber a browser Back/Forward popped URL with a stale language prefix before LanguageContext finishes syncing
+    const urlDerivedLang =
+      detectExplicitLanguageFromUrl(window.location.pathname, window.location.search) || 'vi';
+    if (urlDerivedLang !== language) return;
+
     const isEnMode = language === 'en';
     const cleanCurPath = stripLangPrefix(window.location.pathname);
     const cleanCurPathLower = cleanCurPath.toLowerCase();
@@ -1203,6 +1210,8 @@ export const App: React.FC = () => {
   // Handle browser popstate and hashchange navigation (Back / Forward buttons & anchors)
   useEffect(() => {
     const handlePopState = () => {
+      // Sync LanguageContext from the popped URL first in the same React batch (prevents App URL-sync from clobbering Back/Forward language)
+      syncLanguageFromUrlRef.current();
       const rawPath = window.location.pathname;
       const path = rawPath.toLowerCase();
       const cleanPath = stripLangPrefix(rawPath);

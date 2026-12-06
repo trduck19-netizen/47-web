@@ -160,9 +160,16 @@ async function launchCdpBrowser(width = 1366, height = 768) {
   const waitFor = async (fn, label, timeoutMs = 25000) => {
     const end = Date.now() + timeoutMs;
     while (Date.now() < end) {
-      const val = await fn();
-      if (val) return val;
-      await delay(50);
+      try {
+        const val = await fn();
+        if (val) return val;
+      } catch (err) {
+        const msg = String(err?.message || err || '');
+        if (!/Execution context was destroyed|Cannot find context|Inspected target navigated/i.test(msg)) {
+          throw err;
+        }
+      }
+      await delay(60);
     }
     throw new Error(`Timed out waiting for: ${label}`);
   };
@@ -188,6 +195,7 @@ async function launchCdpBrowser(width = 1366, height = 768) {
 
   // Real CDP mouse click at element center (faithfully reproduces Blink pointer focus-visible behavior)
   const clickMouseByJs = async (findElExpr) => {
+    await delay(120);
     const rect = await evaluate(`(() => {
       const el = (${findElExpr});
       if (!el) return null;
@@ -1272,15 +1280,27 @@ async function runLiveSuite(expectedSha) {
       enRoutesCheck.push({ route: routePath, ...info });
     }
 
-    // Check Back/Forward popstate between /dieu-khoan (VI) and /en/dieu-khoan (EN)
-    await cdp.send('Page.navigate', { url: `${shopBase}/dieu-khoan` });
-    await cdp.waitFor(() => cdp.evaluate(`document.documentElement.lang === 'vi'`), 'Live /dieu-khoan in VI');
-    await cdp.send('Page.navigate', { url: `${shopBase}/en/dieu-khoan` });
-    await cdp.waitFor(() => cdp.evaluate(`document.documentElement.lang === 'en'`), 'Live /en/dieu-khoan in EN');
-    await cdp.evaluate(`window.history.back()`);
-    await cdp.waitFor(() => cdp.evaluate(`document.documentElement.lang === 'vi'`), 'Live Back to /dieu-khoan restored html.lang=vi');
-    await cdp.evaluate(`window.history.forward()`);
-    await cdp.waitFor(() => cdp.evaluate(`document.documentElement.lang === 'en'`), 'Live Forward to /en/dieu-khoan restored html.lang=en');
+    // Check live SPA Back/Forward popstate between /dieu-khoan (VI) and /en/bao-mat (EN)
+    await cdp.send('Page.navigate', { url: `${shopBase}/vi/dieu-khoan` });
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.documentElement.lang === 'vi' && window.location.pathname === '/dieu-khoan' && /điều khoản/i.test(document.querySelector('h1')?.textContent || '')`),
+      'Live /dieu-khoan hydrated in VI'
+    );
+    await cdp.evaluate(`window.history.pushState(null, '', '/en/bao-mat'); window.dispatchEvent(new PopStateEvent('popstate')); true`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.documentElement.lang === 'en' && window.location.pathname === '/en/bao-mat' && /privacy/i.test(document.querySelector('h1')?.textContent || '')`),
+      'Live SPA pushState + popstate to /en/bao-mat switched to EN'
+    );
+    await cdp.evaluate(`window.history.back(); true`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.documentElement.lang === 'vi' && window.location.pathname === '/dieu-khoan' && /điều khoản/i.test(document.querySelector('h1')?.textContent || '')`),
+      'Live SPA Back to /dieu-khoan restored html.lang=vi and Vietnamese H1'
+    );
+    await cdp.evaluate(`window.history.forward(); true`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.documentElement.lang === 'en' && window.location.pathname === '/en/bao-mat' && /privacy/i.test(document.querySelector('h1')?.textContent || '')`),
+      'Live SPA Forward to /en/bao-mat restored html.lang=en and English H1'
+    );
 
     // 2. Live A6 StoreView tabs VI/EN parity + immediate 1st open of Shadow Fight 4 VIP after VI->EN switch
     await cdp.send('Page.navigate', { url: `${shopBase}/vi/store` });

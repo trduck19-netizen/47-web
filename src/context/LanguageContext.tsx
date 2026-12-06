@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode, useCallback } from 'react';
 import viLocale from '../locales/vi.json';
 import enLocale from '../locales/en.json';
 import thLocale from '../locales/th.json';
@@ -19,6 +19,8 @@ export type TranslationDict = typeof viLocale;
 interface LanguageContextType {
   language: string;
   setLanguage: (lang: string) => void;
+  /** Đồng bộ ngôn ngữ từ URL hiện tại mà không ghi đè history (dùng cho popstate Back/Forward). */
+  syncLanguageFromUrl: () => string;
   /**
    * Hàm dịch hỗ trợ cả 2 cách gọi:
    * 1. t('nav.catalog')
@@ -284,6 +286,8 @@ function syncUrlWithLanguage(targetLang: string) {
 
 export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [language, setLanguageState] = useState<string>(detectInitialLanguage);
+  const languageRef = useRef<string>(language);
+  languageRef.current = language;
   const [isPseudo, setIsPseudoState] = useState<boolean>(detectInitialPseudoMode);
   const [brandVersion, setBrandVersion] = useState<number>(0);
 
@@ -303,10 +307,31 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     } catch {}
   }, []);
 
+  const syncLanguageFromUrl = useCallback((): string => {
+    if (typeof window === 'undefined') return languageRef.current;
+    const explicitLang = detectExplicitLanguageFromUrl(window.location.pathname, window.location.search);
+    const nextLang = explicitLang || DEFAULT_LANGUAGE;
+    if (nextLang !== languageRef.current) {
+      languageRef.current = nextLang;
+      safeSetLanguageStorage(nextLang);
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = nextLang;
+      }
+      setLanguageState(nextLang);
+      try {
+        window.dispatchEvent(new CustomEvent('pine_language_changed', { detail: nextLang }));
+      } catch {}
+    } else if (typeof document !== 'undefined' && document.documentElement.lang !== nextLang) {
+      document.documentElement.lang = nextLang;
+    }
+    return nextLang;
+  }, []);
+
   const setLanguage = useCallback((newLang: string) => {
     // Nhận bất kỳ ngôn ngữ nào trong ACTIVE_LANGUAGES, mặc định về DEFAULT_LANGUAGE ('vi')
     const isValid = ACTIVE_LANGUAGES.some((l) => l.code === newLang);
     const targetLang = isValid ? newLang : DEFAULT_LANGUAGE;
+    languageRef.current = targetLang;
     setLanguageState(targetLang);
 
     safeSetLanguageStorage(targetLang);
@@ -322,17 +347,17 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     } catch {}
   }, []);
 
+  // Đồng bộ thẻ <html lang> và chuẩn hóa URL ban đầu (?lang=en -> /en/, /vi/* -> /*) đúng 1 lần khi mount
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      document.documentElement.lang = language;
+      document.documentElement.lang = languageRef.current;
     }
-
-    // Chuẩn hóa URL ban đầu (xử lý ?lang=en thành /en/, ?lang=vi thành /)
-    syncUrlWithLanguage(language);
+    syncUrlWithLanguage(languageRef.current);
 
     const handleStorage = (e: StorageEvent) => {
       if (e.key === LANGUAGE_STORAGE_KEY && e.newValue) {
         if (ACTIVE_LANGUAGES.some((l) => l.code === e.newValue)) {
+          languageRef.current = e.newValue;
           setLanguageState(e.newValue);
           if (typeof document !== 'undefined') {
             document.documentElement.lang = e.newValue;
@@ -343,19 +368,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     };
 
     const handlePopState = () => {
-      if (typeof window === 'undefined') return;
-      const explicitLang = detectExplicitLanguageFromUrl(window.location.pathname, window.location.search);
-      const nextLang = explicitLang || DEFAULT_LANGUAGE;
-      if (nextLang !== language) {
-        safeSetLanguageStorage(nextLang);
-        if (typeof document !== 'undefined') {
-          document.documentElement.lang = nextLang;
-        }
-        setLanguageState(nextLang);
-        try {
-          window.dispatchEvent(new CustomEvent('pine_language_changed', { detail: nextLang }));
-        } catch {}
-      }
+      syncLanguageFromUrl();
     };
 
     window.addEventListener('storage', handleStorage);
@@ -364,6 +377,12 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('popstate', handlePopState);
     };
+  }, [syncLanguageFromUrl]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = language;
+    }
   }, [language]);
 
   // Lấy meta của ngôn ngữ hiện tại
@@ -474,6 +493,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     () => ({
       language,
       setLanguage,
+      syncLanguageFromUrl,
       t,
       formatCurrency: handleFormatCurrency,
       formatDateTime: handleFormatDateTime,
@@ -487,6 +507,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     [
       language,
       setLanguage,
+      syncLanguageFromUrl,
       t,
       handleFormatCurrency,
       handleFormatDateTime,
@@ -515,6 +536,7 @@ export const useLanguage = (): LanguageContextType => {
     return {
       language: 'vi',
       setLanguage: () => {},
+      syncLanguageFromUrl: () => 'vi',
       t: fallbackTranslate as any,
       formatCurrency: (amount) => formatCurrency(amount, 'vi'),
       formatDateTime: (date, opt) => formatDateTime(date, 'vi', opt),
