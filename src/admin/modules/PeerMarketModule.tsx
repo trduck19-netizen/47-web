@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   Flag,
@@ -11,6 +12,16 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatPeerVnd } from '../../components/peer-market/PeerOfferChatCard';
+import {
+  canEditPeerConfigFields,
+  canEditPeerPilotSellers,
+  canSavePeerConfig,
+  validatePeerConfigResponse,
+  validatePeerReportsResponse,
+  validatePeerSellersResponse,
+  type PeerMarketConfigPayload,
+  type PeerSliceState,
+} from '../utils/peerMarketAdminState';
 
 interface PeerMarketModuleProps {
   onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -33,13 +44,15 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
   const resolveHeadingId = useId();
   const tableCaptionId = useId();
 
-  const [loading, setLoading] = useState(true);
+  const [configSlice, setConfigSlice] = useState<PeerSliceState>({ status: 'loading' });
+  const [sellersSlice, setSellersSlice] = useState<PeerSliceState>({ status: 'loading' });
+  const [reportsSlice, setReportsSlice] = useState<PeerSliceState>({ status: 'loading' });
   const [saving, setSaving] = useState(false);
-  const [config, setConfig] = useState({
+  const [config, setConfig] = useState<PeerMarketConfigPayload>({
     enabled: false,
     allow_create: false,
     pilot_open_all_sellers: false,
-    pilot_seller_ids: [] as string[],
+    pilot_seller_ids: [],
     default_hold_hours: 24,
     default_offer_ttl_hours: 24,
   });
@@ -59,40 +72,79 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
   const [resolveNote, setResolveNote] = useState('');
   const [resolving, setResolving] = useState(false);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
+  const loadConfigSlice = useCallback(async () => {
+    setConfigSlice({ status: 'loading' });
     try {
-      const headers = getAdminHeaders();
-      const [cfgRes, sellersRes, reportsRes] = await Promise.all([
-        fetch('/api/admin/peer-market/config', { headers }),
-        fetch('/api/admin/peer-market/pilot-sellers', { headers }),
-        fetch('/api/admin/peer-market/reports?status=ALL&limit=50', { headers }),
-      ]);
-      const [cfgJson, sellersJson, reportsJson]: any[] = await Promise.all([
-        cfgRes.json().catch(() => ({})),
-        sellersRes.json().catch(() => ({})),
-        reportsRes.json().catch(() => ({})),
-      ]);
-      if (cfgRes.ok && cfgJson.success) {
-        if (cfgJson.config) setConfig(cfgJson.config);
-        if (cfgJson.metrics) setMetrics(cfgJson.metrics);
+      const res = await fetch('/api/admin/peer-market/config', { headers: getAdminHeaders() });
+      const json: any = await res.json().catch(() => null);
+      const parsed = validatePeerConfigResponse(res.ok, json);
+      if (parsed.ok) {
+        setConfig(parsed.config);
+        if (parsed.metrics) setMetrics(parsed.metrics);
+        setConfigSlice({ status: 'ready' });
+      } else {
+        setConfigSlice({ status: 'error', error: parsed.error });
       }
-      if (sellersRes.ok && sellersJson.success) {
-        setPilotSellers(sellersJson.sellers || []);
-      }
-      if (reportsRes.ok && reportsJson.success) {
-        setReports(reportsJson.reports || []);
-      }
-    } finally {
-      setLoading(false);
+    } catch (err: any) {
+      setConfigSlice({ status: 'error', error: String(err?.message || 'Network error') });
     }
   }, []);
+
+  const loadSellersSlice = useCallback(async () => {
+    setSellersSlice({ status: 'loading' });
+    try {
+      const res = await fetch('/api/admin/peer-market/pilot-sellers', { headers: getAdminHeaders() });
+      const json: any = await res.json().catch(() => null);
+      const parsed = validatePeerSellersResponse(res.ok, json);
+      if (parsed.ok) {
+        setPilotSellers(parsed.sellers);
+        setSellersSlice({ status: 'ready' });
+      } else {
+        setSellersSlice({ status: 'error', error: parsed.error });
+      }
+    } catch (err: any) {
+      setSellersSlice({ status: 'error', error: String(err?.message || 'Network error') });
+    }
+  }, []);
+
+  const loadReportsSlice = useCallback(async () => {
+    setReportsSlice({ status: 'loading' });
+    try {
+      const res = await fetch('/api/admin/peer-market/reports?status=ALL&limit=50', { headers: getAdminHeaders() });
+      const json: any = await res.json().catch(() => null);
+      const parsed = validatePeerReportsResponse(res.ok, json);
+      if (parsed.ok) {
+        setReports(parsed.reports);
+        setReportsSlice({ status: 'ready' });
+      } else {
+        setReportsSlice({ status: 'error', error: parsed.error });
+      }
+    } catch (err: any) {
+      setReportsSlice({ status: 'error', error: String(err?.message || 'Network error') });
+    }
+  }, []);
+
+  const loadAll = useCallback(async () => {
+    await Promise.all([loadConfigSlice(), loadSellersSlice(), loadReportsSlice()]);
+  }, [loadConfigSlice, loadSellersSlice, loadReportsSlice]);
+
+  const loading =
+    configSlice.status === 'loading' ||
+    sellersSlice.status === 'loading' ||
+    reportsSlice.status === 'loading';
+  const configEditable = canEditPeerConfigFields(configSlice);
+  const sellersEditable = canEditPeerPilotSellers(configSlice, sellersSlice);
+  const saveAllowed = canSavePeerConfig(configSlice, sellersSlice, saving);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
 
   const handleSaveConfig = async () => {
+    // Hard runtime guard (K7 / Appendix §1): never POST default/unloaded config if required slices are not ready
+    if (!canSavePeerConfig(configSlice, sellersSlice, saving)) {
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch('/api/admin/peer-market/config', {
@@ -101,11 +153,12 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
         body: JSON.stringify(config),
       });
       const json: any = await res.json().catch(() => ({}));
-      if (res.ok && json.success) {
-        if (json.config) setConfig(json.config);
+      const parsed = validatePeerConfigResponse(res.ok, json);
+      if (parsed.ok) {
+        setConfig(parsed.config);
         onShowToast?.(t('peerMarket.admin.configSaved'), '', 'success');
       } else {
-        onShowToast?.(t('peerMarket.actionFailed'), json?.error || '', 'error');
+        onShowToast?.(t('peerMarket.actionFailed'), parsed.error || '', 'error');
       }
     } finally {
       setSaving(false);
@@ -153,6 +206,7 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
   };
 
   const togglePilotSeller = (sellerId: string) => {
+    if (!sellersEditable) return;
     setConfig((prev) => {
       const has = prev.pilot_seller_ids.includes(sellerId);
       return {
@@ -165,6 +219,8 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
   };
 
   const openReportsCount = Number(metrics?.reports_by_status?.OPEN || 0) + Number(metrics?.reports_by_status?.IN_REVIEW || 0);
+  const kpiValue = (val: number) =>
+    configSlice.status === 'ready' ? val : configSlice.status === 'loading' ? '…' : '—';
 
   return (
     <div className="space-y-4">
@@ -197,30 +253,30 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
         <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
           <div className="text-[11px] text-slate-500">{t('peerMarket.admin.kpiActiveListings')}</div>
           <div className="text-xl font-extrabold mt-1 text-emerald-600 dark:text-emerald-400">
-            {Number(metrics?.listings_by_status?.ACTIVE || 0)}
+            {kpiValue(Number(metrics?.listings_by_status?.ACTIVE || 0))}
           </div>
         </div>
         <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
           <div className="text-[11px] text-slate-500">{t('peerMarket.admin.kpiPendingOffers')}</div>
           <div className="text-xl font-extrabold mt-1 text-amber-600 dark:text-amber-400">
-            {Number(metrics?.offers_by_status?.PENDING || 0)}
+            {kpiValue(Number(metrics?.offers_by_status?.PENDING || 0))}
           </div>
         </div>
         <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
           <div className="text-[11px] text-slate-500">{t('peerMarket.admin.kpiReservedTrades')}</div>
           <div className="text-xl font-extrabold mt-1 text-sky-600 dark:text-sky-400">
-            {Number(metrics?.trades_by_status?.RESERVED || 0)}
+            {kpiValue(Number(metrics?.trades_by_status?.RESERVED || 0))}
           </div>
         </div>
         <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
           <div className="text-[11px] text-slate-500">{t('peerMarket.admin.kpiCompletedTrades')}</div>
           <div className="text-xl font-extrabold mt-1 text-emerald-700 dark:text-emerald-300">
-            {Number(metrics?.trades_by_status?.COMPLETED || 0)}
+            {kpiValue(Number(metrics?.trades_by_status?.COMPLETED || 0))}
           </div>
         </div>
         <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
           <div className="text-[11px] text-slate-500">{t('peerMarket.admin.kpiOpenReports')}</div>
-          <div className="text-xl font-extrabold mt-1 text-rose-600 dark:text-rose-400">{openReportsCount}</div>
+          <div className="text-xl font-extrabold mt-1 text-rose-600 dark:text-rose-400">{kpiValue(openReportsCount)}</div>
         </div>
       </div>
 
@@ -233,28 +289,52 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
           </h3>
           <button
             type="button"
-            disabled={saving}
+            data-testid="peer-save-config-btn"
+            disabled={!saveAllowed}
             onClick={handleSaveConfig}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Save className="w-3.5 h-3.5" />
             <span>{saving ? t('peerMarket.admin.saving') : t('peerMarket.admin.saveConfigBtn')}</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-          <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 cursor-pointer">
+        {configSlice.status === 'error' && (
+          <div
+            data-testid="peer-config-error-banner"
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{t('peerMarket.admin.configLoadError')}</span>
+            </div>
+            <button
+              type="button"
+              data-testid="peer-config-retry-btn"
+              onClick={loadConfigSlice}
+              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer shrink-0"
+            >
+              {t('peerMarket.admin.retryBtn')}
+            </button>
+          </div>
+        )}
+
+        <div className={`grid grid-cols-1 md:grid-cols-2 gap-3 text-xs ${!configEditable ? 'opacity-60' : ''}`}>
+          <label className={`flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 ${configEditable ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
             <input
               type="checkbox"
+              disabled={!configEditable}
               checked={config.enabled}
               onChange={(e) => setConfig((p) => ({ ...p, enabled: e.target.checked }))}
               className="mt-0.5"
             />
             <span className="font-semibold">{t('peerMarket.admin.flagEnabled')}</span>
           </label>
-          <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 cursor-pointer">
+          <label className={`flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 ${configEditable ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
             <input
               type="checkbox"
+              disabled={!configEditable}
               checked={config.allow_create}
               onChange={(e) => setConfig((p) => ({ ...p, allow_create: e.target.checked }))}
               className="mt-0.5"
@@ -266,10 +346,11 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
           </label>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-          <label className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
+        <div className={`grid grid-cols-1 md:grid-cols-3 gap-3 text-xs ${!configEditable ? 'opacity-60' : ''}`}>
+          <label className={`flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 ${configEditable ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
             <input
               type="checkbox"
+              disabled={!configEditable}
               checked={config.pilot_open_all_sellers}
               onChange={(e) => setConfig((p) => ({ ...p, pilot_open_all_sellers: e.target.checked }))}
             />
@@ -281,9 +362,10 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
               type="number"
               min={1}
               max={168}
+              disabled={!configEditable}
               value={config.default_hold_hours}
               onChange={(e) => setConfig((p) => ({ ...p, default_hold_hours: Number(e.target.value) || 24 }))}
-              className="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              className="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
             />
           </div>
           <div className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
@@ -292,9 +374,10 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
               type="number"
               min={1}
               max={72}
+              disabled={!configEditable}
               value={config.default_offer_ttl_hours}
               onChange={(e) => setConfig((p) => ({ ...p, default_offer_ttl_hours: Number(e.target.value) || 24 }))}
-              className="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              className="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
             />
           </div>
         </div>
@@ -304,19 +387,53 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
             <span>{t('peerMarket.admin.pilotSellersLabel')}</span>
             <span
               data-testid="peer-pilot-sellers-count"
-              className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 tabular-nums"
+              data-sellers-status={sellersSlice.status}
+              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border tabular-nums ${
+                sellersSlice.status === 'error'
+                  ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+              }`}
             >
-              {t('peerMarket.admin.pilotSellersSummary', {
-                selected: config.pilot_seller_ids.length,
-                total: pilotSellers.length,
-              })}
+              {sellersSlice.status === 'loading' || configSlice.status === 'loading'
+                ? t('peerMarket.admin.pilotSellersLoading')
+                : sellersSlice.status === 'error'
+                  ? t('peerMarket.admin.pilotSellersErrorBadge')
+                  : t('peerMarket.admin.pilotSellersSummary', {
+                      selected: config.pilot_seller_ids.length,
+                      total: pilotSellers.length,
+                    })}
             </span>
           </div>
-          {pilotSellers.length === 0 ? (
-            <div className="text-xs text-slate-500">{t('peerMarket.admin.pilotSellersEmpty')}</div>
+          {sellersSlice.status === 'loading' ? (
+            <div data-testid="peer-pilot-sellers-loading" className="text-xs text-slate-500 dark:text-slate-400">
+              {t('peerMarket.admin.pilotSellersLoadingList')}
+            </div>
+          ) : sellersSlice.status === 'error' ? (
+            <div
+              data-testid="peer-sellers-error-banner"
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{t('peerMarket.admin.pilotSellersLoadError')}</span>
+              </div>
+              <button
+                type="button"
+                data-testid="peer-sellers-retry-btn"
+                onClick={loadSellersSlice}
+                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer shrink-0"
+              >
+                {t('peerMarket.admin.retryBtn')}
+              </button>
+            </div>
+          ) : pilotSellers.length === 0 ? (
+            <div data-testid="peer-pilot-sellers-empty" className="text-xs text-slate-500">
+              {t('peerMarket.admin.pilotSellersEmpty')}
+            </div>
           ) : (
             <div className="space-y-2">
-              {config.pilot_seller_ids.length === 0 && (
+              {configEditable && config.pilot_seller_ids.length === 0 && (
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   {t('peerMarket.admin.pilotSellersNoneSelectedHint')}
                 </p>
@@ -328,10 +445,13 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
                     <button
                       key={s.id}
                       type="button"
+                      disabled={!sellersEditable}
                       aria-pressed={selected}
                       data-pilot-selected={selected ? 'true' : 'false'}
                       onClick={() => togglePilotSeller(s.id)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                        sellersEditable ? 'cursor-pointer' : 'cursor-not-allowed'
+                      } ${
                         selected
                           ? 'bg-emerald-600 text-white border-emerald-600'
                           : 'bg-slate-50 dark:bg-slate-800/70 border-dashed border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-400'
@@ -363,10 +483,33 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
 
       {/* Incident Reports Table — Rule 9 Single-Screen First (table-fixed w-full, total 100%, 0px overflow) */}
       <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
-        <h3 id={tableCaptionId} className="text-sm font-extrabold flex items-center gap-2">
-          <Flag className="w-4 h-4 text-rose-500" />
-          <span>{t('peerMarket.admin.reportsTableTitle')}</span>
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id={tableCaptionId} className="text-sm font-extrabold flex items-center gap-2">
+            <Flag className="w-4 h-4 text-rose-500" />
+            <span>{t('peerMarket.admin.reportsTableTitle')}</span>
+          </h3>
+          {reportsSlice.status === 'error' && (
+            <button
+              type="button"
+              data-testid="peer-reports-retry-btn"
+              onClick={loadReportsSlice}
+              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+            >
+              {t('peerMarket.admin.retryBtn')}
+            </button>
+          )}
+        </div>
+
+        {reportsSlice.status === 'error' && (
+          <div
+            data-testid="peer-reports-error-banner"
+            role="alert"
+            className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300"
+          >
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{t('peerMarket.admin.reportsLoadError')}</span>
+          </div>
+        )}
 
         <div tabIndex={0} role="region" aria-labelledby={tableCaptionId} className="w-full overflow-x-auto">
           <table className="table-fixed w-full border-collapse text-xs">
@@ -381,7 +524,19 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {reports.length === 0 ? (
+              {reportsSlice.status === 'loading' ? (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-slate-500">
+                    {t('peerMarket.admin.reportsLoading')}
+                  </td>
+                </tr>
+              ) : reportsSlice.status === 'error' ? (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-rose-600 dark:text-rose-400">
+                    {t('peerMarket.admin.reportsLoadError')}
+                  </td>
+                </tr>
+              ) : reports.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-slate-500">
                     {t('peerMarket.admin.reportsEmpty')}
