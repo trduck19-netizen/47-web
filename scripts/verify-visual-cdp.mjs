@@ -30,6 +30,7 @@
  *    - Live A6 category tabs parity & Digital Goods filter, M6 Verified badge, Admin CSP header, empty guest cart (0 mutations).
  */
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import dns from 'node:dns';
 import fs from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -97,187 +98,239 @@ async function launchCdpBrowser(width = 1366, height = 768) {
   }
   if (!port) throw new Error('Timed out waiting for Chrome DevToolsActivePort');
 
-  const targets = await fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.json());
-  const socket = new WebSocket(targets[0].webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    socket.addEventListener('open', resolve, { once: true });
-    socket.addEventListener('error', reject, { once: true });
-  });
-
-  const pending = new Map();
   const consoleErrors = [];
-  let seq = 0;
+  const openSockets = new Set();
 
-  socket.addEventListener('message', ({ data }) => {
-    const frame = JSON.parse(data);
-    if (frame.method === 'Runtime.exceptionThrown') {
-      const desc =
-        frame.params?.exceptionDetails?.exception?.description || frame.params?.exceptionDetails?.text || 'Uncaught exception';
-      consoleErrors.push(desc);
-    }
-    if (pending.has(frame.id)) {
-      pending.get(frame.id)(frame);
-      pending.delete(frame.id);
-    }
-  });
-
-  const send = (method, params = {}) =>
-    new Promise((resolve, reject) => {
-      const id = ++seq;
-      const timer = setTimeout(() => {
-        pending.delete(id);
-        reject(new Error(`CDP timeout: ${method}`));
-      }, 25000);
-      pending.set(id, (frame) => {
-        clearTimeout(timer);
-        if (frame.error) reject(new Error(JSON.stringify(frame.error)));
-        else resolve(frame.result);
-      });
-      socket.send(JSON.stringify({ id, method, params }));
-    });
-
-  const evaluate = async (expression) => {
-    const { result, exceptionDetails } = await send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true,
-    });
-    if (exceptionDetails) {
-      throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
-    }
-    return result?.value;
-  };
-
-  const setViewport = async (w, h, mobile = false) => {
-    await send('Emulation.setDeviceMetricsOverride', {
-      width: w,
-      height: h,
-      deviceScaleFactor: 1,
-      mobile,
-    });
-  };
-
-  const waitFor = async (fn, label, timeoutMs = 25000) => {
-    const end = Date.now() + timeoutMs;
-    while (Date.now() < end) {
+  const attachTarget = async (targetInfo) => {
+    let socket = null;
+    let lastWsErr = null;
+    for (let wsTry = 0; wsTry < 4; wsTry++) {
       try {
-        const val = await fn();
-        if (val) return val;
+        const candidate = new WebSocket(targetInfo.webSocketDebuggerUrl);
+        await new Promise((resolve, reject) => {
+          candidate.addEventListener('open', resolve, { once: true });
+          candidate.addEventListener('error', reject, { once: true });
+        });
+        socket = candidate;
+        break;
       } catch (err) {
-        const msg = String(err?.message || err || '');
-        if (!/Execution context was destroyed|Cannot find context|Inspected target navigated/i.test(msg)) {
-          throw err;
-        }
+        lastWsErr = err;
+        await delay(150);
       }
-      await delay(60);
     }
-    throw new Error(`Timed out waiting for: ${label}`);
-  };
+    if (!socket) throw lastWsErr || new Error('Failed to open CDP WebSocket');
+    openSockets.add(socket);
 
-  const pressKey = async (key, code, windowsVirtualKeyCode, modifiers = 0) => {
-    await send('Input.dispatchKeyEvent', {
-      type: 'keyDown',
-      key,
-      code,
-      modifiers,
-      windowsVirtualKeyCode,
-      nativeVirtualKeyCode: windowsVirtualKeyCode,
+    const pending = new Map();
+    let seq = 0;
+
+    socket.addEventListener('message', ({ data }) => {
+      const frame = JSON.parse(data);
+      if (frame.method === 'Runtime.exceptionThrown') {
+        const desc =
+          frame.params?.exceptionDetails?.exception?.description || frame.params?.exceptionDetails?.text || 'Uncaught exception';
+        consoleErrors.push(desc);
+      }
+      if (pending.has(frame.id)) {
+        pending.get(frame.id)(frame);
+        pending.delete(frame.id);
+      }
     });
-    await send('Input.dispatchKeyEvent', {
-      type: 'keyUp',
-      key,
-      code,
-      modifiers,
-      windowsVirtualKeyCode,
-      nativeVirtualKeyCode: windowsVirtualKeyCode,
-    });
+
+    const send = (method, params = {}) =>
+      new Promise((resolve, reject) => {
+        const id = ++seq;
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          reject(new Error(`CDP timeout: ${method}`));
+        }, 25000);
+        pending.set(id, (frame) => {
+          clearTimeout(timer);
+          if (frame.error) reject(new Error(JSON.stringify(frame.error)));
+          else resolve(frame.result);
+        });
+        socket.send(JSON.stringify({ id, method, params }));
+      });
+
+    const evaluate = async (expression) => {
+      const { result, exceptionDetails } = await send('Runtime.evaluate', {
+        expression,
+        returnByValue: true,
+        awaitPromise: true,
+      });
+      if (exceptionDetails) {
+        throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
+      }
+      return result?.value;
+    };
+
+    const setViewport = async (w, h, mobile = false) => {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width: w,
+        height: h,
+        deviceScaleFactor: 1,
+        mobile,
+      });
+    };
+
+    const waitFor = async (fn, label, timeoutMs = 25000) => {
+      const end = Date.now() + timeoutMs;
+      while (Date.now() < end) {
+        try {
+          const val = await fn();
+          if (val) return val;
+        } catch (err) {
+          const msg = String(err?.message || err || '');
+          if (!/Execution context was destroyed|Cannot find context|Inspected target navigated/i.test(msg)) {
+            throw err;
+          }
+        }
+        await delay(60);
+      }
+      throw new Error(`Timed out waiting for: ${label}`);
+    };
+
+    const pressKey = async (key, code, windowsVirtualKeyCode, modifiers = 0) => {
+      await send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key,
+        code,
+        modifiers,
+        windowsVirtualKeyCode,
+        nativeVirtualKeyCode: windowsVirtualKeyCode,
+      });
+      await send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        key,
+        code,
+        modifiers,
+        windowsVirtualKeyCode,
+        nativeVirtualKeyCode: windowsVirtualKeyCode,
+      });
+    };
+
+    const clickMouseByJs = async (findElExpr) => {
+      await delay(120);
+      const rect = await evaluate(`(() => {
+        const el = (${findElExpr});
+        if (!el) return null;
+        el.scrollIntoView({ block: 'center', inline: 'center' });
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+      })()`);
+      if (!rect || rect.w <= 0 || rect.h <= 0) {
+        throw new Error(`Element not clickable via mouse: ${findElExpr}`);
+      }
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rect.x, y: rect.y, button: 'none' });
+      await send('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        x: rect.x,
+        y: rect.y,
+        button: 'left',
+        clickCount: 1,
+      });
+      await send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x: rect.x,
+        y: rect.y,
+        button: 'left',
+        clickCount: 1,
+      });
+    };
+
+    const measureFocusRing = async () =>
+      evaluate(`(() => {
+        const el = document.activeElement;
+        if (!el || !(el instanceof HTMLElement)) return null;
+        const cs = getComputedStyle(el);
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--color-primary)';
+        probe.style.position = 'fixed';
+        probe.style.visibility = 'hidden';
+        document.body.appendChild(probe);
+        const primaryTokenColor = getComputedStyle(probe).color;
+        probe.remove();
+        const outlineWidthPx = parseFloat(cs.outlineWidth || '0') || 0;
+        const outlineStyle = cs.outlineStyle || 'none';
+        const outlineColor = cs.outlineColor || '';
+        return {
+          activeTrigger: el.getAttribute('data-auth-trigger') || 'none',
+          hasFocusRestoredAttr: el.getAttribute('data-auth-focus-restored') === 'true',
+          matchesFocusVisible: (() => { try { return el.matches(':focus-visible'); } catch { return false; } })(),
+          outlineStyle,
+          outlineWidthPx,
+          outlineColor,
+          primaryTokenColor,
+          outlineMatchesPrimaryToken:
+            outlineStyle === 'solid' && outlineWidthPx >= 1.5 && outlineColor === primaryTokenColor,
+        };
+      })()`);
+
+    const screenshot = async (fileName) => {
+      if (!screenshotDirArg) return null;
+      await delay(260);
+      await mkdir(screenshotDirArg, { recursive: true });
+      const full = path.join(screenshotDirArg, fileName);
+      const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+      await writeFile(full, Buffer.from(shot.data, 'base64'));
+      return path.basename(full);
+    };
+
+    const reloadAndWait = async (readyExpr, label) => {
+      await evaluate(`window.__umPreReloadMarker = 'stale'; true`);
+      await send('Page.reload');
+      await waitFor(
+        () => evaluate(`window.__umPreReloadMarker !== 'stale' && Boolean(${readyExpr})`),
+        label
+      );
+    };
+
+    await send('Page.enable');
+    await send('Runtime.enable');
+
+    const closeTab = async () => {
+      try {
+        socket.close();
+      } catch {}
+      openSockets.delete(socket);
+      try {
+        await fetch(`http://127.0.0.1:${port}/json/close/${targetInfo.id}`);
+      } catch {}
+    };
+
+    return {
+      targetId: targetInfo.id,
+      send,
+      evaluate,
+      setViewport,
+      waitFor,
+      pressKey,
+      clickMouseByJs,
+      measureFocusRing,
+      reloadAndWait,
+      screenshot,
+      closeTab,
+    };
   };
 
-  // Real CDP mouse click at element center (faithfully reproduces Blink pointer focus-visible behavior)
-  const clickMouseByJs = async (findElExpr) => {
-    await delay(120);
-    const rect = await evaluate(`(() => {
-      const el = (${findElExpr});
-      if (!el) return null;
-      el.scrollIntoView({ block: 'center', inline: 'center' });
-      const r = el.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
-    })()`);
-    if (!rect || rect.w <= 0 || rect.h <= 0) {
-      throw new Error(`Element not clickable via mouse: ${findElExpr}`);
-    }
-    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rect.x, y: rect.y, button: 'none' });
-    await send('Input.dispatchMouseEvent', {
-      type: 'mousePressed',
-      x: rect.x,
-      y: rect.y,
-      button: 'left',
-      clickCount: 1,
-    });
-    await send('Input.dispatchMouseEvent', {
-      type: 'mouseReleased',
-      x: rect.x,
-      y: rect.y,
-      button: 'left',
-      clickCount: 1,
-    });
+  const targets = await fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.json());
+  const primary = await attachTarget(targets[0]);
+
+  const openTab = async (w = width, h = height) => {
+    const res = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' });
+    const targetInfo = await res.json();
+    const tab = await attachTarget(targetInfo);
+    await tab.setViewport(w, h, false);
+    return tab;
   };
-
-  // Measure active element focus ring against resolved CSS token --color-primary (never brittle "2px" equality)
-  const measureFocusRing = async () =>
-    evaluate(`(() => {
-      const el = document.activeElement;
-      if (!el || !(el instanceof HTMLElement)) return null;
-      const cs = getComputedStyle(el);
-      const probe = document.createElement('span');
-      probe.style.color = 'var(--color-primary)';
-      probe.style.position = 'fixed';
-      probe.style.visibility = 'hidden';
-      document.body.appendChild(probe);
-      const primaryTokenColor = getComputedStyle(probe).color;
-      probe.remove();
-      const outlineWidthPx = parseFloat(cs.outlineWidth || '0') || 0;
-      const outlineStyle = cs.outlineStyle || 'none';
-      const outlineColor = cs.outlineColor || '';
-      return {
-        activeTrigger: el.getAttribute('data-auth-trigger') || 'none',
-        hasFocusRestoredAttr: el.getAttribute('data-auth-focus-restored') === 'true',
-        matchesFocusVisible: (() => { try { return el.matches(':focus-visible'); } catch { return false; } })(),
-        outlineStyle,
-        outlineWidthPx,
-        outlineColor,
-        primaryTokenColor,
-        outlineMatchesPrimaryToken:
-          outlineStyle === 'solid' && outlineWidthPx >= 1.5 && outlineColor === primaryTokenColor,
-      };
-    })()`);
-
-  const screenshot = async (fileName) => {
-    if (!screenshotDirArg) return null;
-    await delay(260);
-    await mkdir(screenshotDirArg, { recursive: true });
-    const full = path.join(screenshotDirArg, fileName);
-    const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-    await writeFile(full, Buffer.from(shot.data, 'base64'));
-    return path.basename(full);
-  };
-
-  const reloadAndWait = async (readyExpr, label) => {
-    await evaluate(`window.__umPreReloadMarker = 'stale'; true`);
-    await send('Page.reload');
-    await waitFor(
-      () => evaluate(`window.__umPreReloadMarker !== 'stale' && Boolean(${readyExpr})`),
-      label
-    );
-  };
-
-  await send('Page.enable');
-  await send('Runtime.enable');
 
   const close = async () => {
-    try {
-      socket.close();
-    } catch {}
+    for (const sock of openSockets) {
+      try {
+        sock.close();
+      } catch {}
+    }
+    openSockets.clear();
     const exited = new Promise((r) => chrome.once('exit', r));
     try {
       chrome.kill();
@@ -287,15 +340,8 @@ async function launchCdpBrowser(width = 1366, height = 768) {
   };
 
   return {
-    send,
-    evaluate,
-    setViewport,
-    waitFor,
-    pressKey,
-    clickMouseByJs,
-    measureFocusRing,
-    reloadAndWait,
-    screenshot,
+    ...primary,
+    openTab,
     consoleErrors,
     close,
   };
@@ -328,18 +374,59 @@ async function runFixtureSuite() {
   };
   const currentPeerVersionToken = () => `v${peerConfigVersionNum}:fixture`;
 
-  // Versioned Server-backed Cart fixture state (persists across page reloads!)
-  let cartServerItems = [];
-  let cartServerVersion = 0;
-  let cartClearReceipts = new Map(); // clear_op_id -> { base_version, resulting_version }
+  // Versioned Mock Fixture Cart state (simulates real API contract — NOT SQLite db.batch())
+  const mockCartByUser = new Map();
+  const getMockUserCart = (userId = 'usr_fixture_cart') => {
+    if (!mockCartByUser.has(userId)) {
+      mockCartByUser.set(userId, {
+        items: [],
+        version: 0,
+        clearReceipts: new Map(),
+        mergeReceipts: new Map(),
+        itemReceipts: new Map(),
+      });
+    }
+    return mockCartByUser.get(userId);
+  };
+  const resolveMockCartUserId = (req) => {
+    const auth = String(req.headers?.authorization || '');
+    const tok = auth.replace(/^Bearer\s+/i, '').trim();
+    if (tok.startsWith('pine_edge_tok_usr_fixture_cart_2_')) return 'usr_fixture_cart_2';
+    return 'usr_fixture_cart';
+  };
+  const mockSha256Hex = (str) => crypto.createHash('sha256').update(str, 'utf8').digest('hex');
+  const mockItemPayloadHash = ({ kind, productId, variantId = '', quantity = 0 }) =>
+    mockSha256Hex(
+      `item_op_v1|${kind}|${String(productId || '').trim()}|${String(variantId || '').trim()}|${kind === 'remove' ? 0 : Math.max(0, Math.floor(Number(quantity) || 0))}`
+    );
+  const mockMergePayloadHash = (items) => {
+    const map = new Map();
+    for (const it of Array.isArray(items) ? items : []) {
+      const pid = String(it?.productId || it?.product_id || '').trim();
+      if (!pid) continue;
+      const vid = String(it?.variantId || it?.variant_id || '').trim();
+      const key = `${pid}::${vid}`;
+      map.set(key, (map.get(key) || 0) + Math.max(1, Math.floor(Number(it?.quantity) || 1)));
+    }
+    const sorted = Array.from(map.entries())
+      .map(([k, q]) => `${k}::${q}`)
+      .sort();
+    return mockSha256Hex(`merge_op_v1|${sorted.join(',')}`);
+  };
+
   let cartDeleteFaultMode = 'ok'; // 'ok' | 'fail_500_confirmed' | 'fail_500_opaque'
   let cartGetFaultMode = 'ok'; // 'ok' | 'fail_500'
+  let cartItemsOfflineMode = false;
   let cartGetDelayMs = 0;
   let cartSyncDelayMs = 0;
-  let cartDeleteCalls = 0;
-  let cartDeleteBatchesExecuted = 0;
-  let cartGetCalls = 0;
-  let cartSyncCalls = 0;
+  let cartVersionFloor = 0;
+  let fixtureServerHttpDeleteCalls = 0;
+  let fixtureServerSimulatedDeleteOps = 0;
+  let fixtureServerHttpGetCalls = 0;
+  let fixtureServerHttpSyncCalls = 0;
+  let fixtureServerSimulatedMergeOps = 0;
+  let fixtureServerHttpItemCalls = 0;
+  let fixtureServerSimulatedItemOps = 0;
   let lastDeleteMeta = null;
 
   const cumulativeDepositsCore = 80000;
@@ -420,6 +507,7 @@ async function runFixtureSuite() {
                   product_sellers: {
                     sprod_1795767222488_bfar8: 'sel_1795766960320_2612w',
                     sprod_1795767321621_14zva: 'sel_1795766960320_2612w',
+                    sprod_fixture_item_c: 'sel_1795766960320_2612w',
                   },
                 })
               );
@@ -445,8 +533,12 @@ async function runFixtureSuite() {
             }
 
             if (url.pathname === '/api/cart') {
+              const uid = resolveMockCartUserId(req);
+              const uCart = getMockUserCart(uid);
+              const effVer = () => Math.max(uCart.version, cartVersionFloor);
+
               if (req.method === 'DELETE') {
-                cartDeleteCalls += 1;
+                fixtureServerHttpDeleteCalls += 1;
                 let rawBody = '';
                 for await (const ch of req) rawBody += ch;
                 const bodyObj = rawBody ? JSON.parse(rawBody) : {};
@@ -457,11 +549,12 @@ async function runFixtureSuite() {
                 const rawOpId =
                   bodyObj.clear_op_id ||
                   url.searchParams.get('clear_op_id') ||
+                  req.headers['x-idempotency-key'] ||
                   req.headers['x-cart-clear-op-id'] ||
                   '';
                 const parsedVer = Number(rawVer);
                 const clearOpId = String(rawOpId).trim();
-                lastDeleteMeta = { expected_version: parsedVer, clear_op_id: clearOpId };
+                lastDeleteMeta = { expected_version: parsedVer, clear_op_id: clearOpId, user_id: uid };
 
                 if (rawVer === undefined || rawVer === null || rawVer === '' || !clearOpId) {
                   res.statusCode = 428;
@@ -489,17 +582,20 @@ async function runFixtureSuite() {
                   return;
                 }
 
-                // Idempotent replay lookup BEFORE executing any batch!
-                const existingReceipt = cartClearReceipts.get(clearOpId);
+                const existingReceipt = uCart.clearReceipts.get(clearOpId);
                 if (existingReceipt) {
-                  if (cartServerVersion === existingReceipt.resulting_version && cartServerItems.length === 0) {
+                  if (effVer() === existingReceipt.resulting_version && uCart.items.length === 0) {
                     res.end(
                       JSON.stringify({
                         success: true,
-                        outcome: 'cleared',
+                        outcome: 'already_cleared',
                         idempotent_replay: true,
+                        cart_changed_since_clear: false,
                         clear_op_id: clearOpId,
-                        cart_version: cartServerVersion,
+                        owner_id: uid,
+                        cart_version: effVer(),
+                        cart_version_floor: cartVersionFloor,
+                        cart_capabilities: { item_op_receipts: true, version_floor: true },
                         items: [],
                         groups: [],
                         totalCount: 0,
@@ -514,11 +610,15 @@ async function runFixtureSuite() {
                       success: false,
                       outcome: 'conflict',
                       idempotent_replay: true,
+                      cart_changed_since_clear: uCart.items.length > 0,
                       error_code: 'CART_VERSION_CONFLICT',
                       clear_op_id: clearOpId,
-                      cart_version: cartServerVersion,
-                      items: cartServerItems,
-                      totalCount: cartServerItems.length,
+                      owner_id: uid,
+                      cart_version: effVer(),
+                      cart_version_floor: cartVersionFloor,
+                      cart_capabilities: { item_op_receipts: true, version_floor: true },
+                      items: uCart.items,
+                      totalCount: uCart.items.reduce((s, i) => s + (i.quantity || 1), 0),
                       message: 'Clear already succeeded earlier and cart was later modified',
                     })
                   );
@@ -540,46 +640,48 @@ async function runFixtureSuite() {
                 }
                 if (cartDeleteFaultMode === 'fail_500_opaque') {
                   res.statusCode = 500;
-                  res.end(
-                    JSON.stringify({
-                      success: false,
-                      message: 'Simulated opaque gateway 500',
-                    })
-                  );
+                  res.end(JSON.stringify({ success: false, message: 'Simulated opaque gateway 500' }));
                   return;
                 }
 
-                if (parsedVer !== cartServerVersion) {
+                if (parsedVer !== effVer()) {
                   res.statusCode = 409;
                   res.end(
                     JSON.stringify({
                       success: false,
                       outcome: 'conflict',
                       error_code: 'CART_VERSION_CONFLICT',
-                      cart_version: cartServerVersion,
-                      items: cartServerItems,
-                      totalCount: cartServerItems.length,
+                      owner_id: uid,
+                      cart_version: effVer(),
+                      cart_version_floor: cartVersionFloor,
+                      cart_capabilities: { item_op_receipts: true, version_floor: true },
+                      items: uCart.items,
+                      totalCount: uCart.items.reduce((s, i) => s + (i.quantity || 1), 0),
                       message: 'Cart version changed on server',
                     })
                   );
                   return;
                 }
 
-                cartDeleteBatchesExecuted += 1;
-                const baseVer = cartServerVersion;
-                cartServerItems = [];
-                cartServerVersion += 1;
-                cartClearReceipts.set(clearOpId, {
+                fixtureServerSimulatedDeleteOps += 1;
+                const baseVer = effVer();
+                uCart.items = [];
+                uCart.version = baseVer + 1;
+                uCart.clearReceipts.set(clearOpId, {
                   base_version: baseVer,
-                  resulting_version: cartServerVersion,
+                  resulting_version: uCart.version,
                 });
                 res.end(
                   JSON.stringify({
                     success: true,
                     outcome: 'cleared',
                     idempotent_replay: false,
+                    cart_changed_since_clear: false,
                     clear_op_id: clearOpId,
-                    cart_version: cartServerVersion,
+                    owner_id: uid,
+                    cart_version: effVer(),
+                    cart_version_floor: cartVersionFloor,
+                    cart_capabilities: { item_op_receipts: true, version_floor: true },
                     items: [],
                     groups: [],
                     totalCount: 0,
@@ -589,17 +691,20 @@ async function runFixtureSuite() {
                 return;
               }
 
-              cartGetCalls += 1;
+              fixtureServerHttpGetCalls += 1;
               if (cartGetDelayMs > 0) {
-                const snapItems = [...cartServerItems];
-                const snapVer = cartServerVersion;
+                const snapItems = [...uCart.items];
+                const snapVer = effVer();
                 await delay(cartGetDelayMs);
                 res.end(
                   JSON.stringify({
                     success: true,
+                    owner_id: uid,
                     items: snapItems,
-                    totalCount: snapItems.length,
+                    totalCount: snapItems.reduce((s, i) => s + (i.quantity || 1), 0),
                     cart_version: snapVer,
+                    cart_version_floor: cartVersionFloor,
+                    cart_capabilities: { item_op_receipts: true, version_floor: true },
                   })
                 );
                 return;
@@ -609,18 +714,39 @@ async function runFixtureSuite() {
                 res.end(JSON.stringify({ success: false, message: 'Simulated GET /api/cart 500' }));
                 return;
               }
-              const checkOpId = String(url.searchParams.get('check_clear_op_id') || '').trim();
-              const receipt = checkOpId ? cartClearReceipts.get(checkOpId) : null;
+              const checkClearOpId = String(url.searchParams.get('check_clear_op_id') || '').trim();
+              const checkMergeOpId = String(url.searchParams.get('check_merge_op_id') || '').trim();
+              const checkItemOpId = String(url.searchParams.get('check_item_op_id') || '').trim();
+              const clearReceipt = checkClearOpId ? uCart.clearReceipts.get(checkClearOpId) : null;
+              const mergeReceipt = checkMergeOpId ? uCart.mergeReceipts.get(checkMergeOpId) : null;
+              const itemReceipt = checkItemOpId ? uCart.itemReceipts.get(checkItemOpId) : null;
               res.end(
                 JSON.stringify({
                   success: true,
-                  items: cartServerItems,
-                  totalCount: cartServerItems.length,
-                  cart_version: cartServerVersion,
-                  ...(checkOpId
+                  owner_id: uid,
+                  items: uCart.items,
+                  totalCount: uCart.items.reduce((s, i) => s + (i.quantity || 1), 0),
+                  cart_version: effVer(),
+                  cart_version_floor: cartVersionFloor,
+                  cart_capabilities: { item_op_receipts: true, version_floor: true },
+                  ...(checkClearOpId
                     ? {
-                        clear_op_status: receipt ? 'confirmed_cleared' : 'not_found',
-                        clear_op_receipt: receipt || null,
+                        clear_op_status: clearReceipt ? 'applied' : 'not_found',
+                        clear_op_applied_version: clearReceipt ? clearReceipt.resulting_version : null,
+                      }
+                    : {}),
+                  ...(checkMergeOpId
+                    ? {
+                        merge_op_status: mergeReceipt ? 'applied' : 'not_found',
+                        merge_op_applied_version: mergeReceipt ? mergeReceipt.applied_version : null,
+                        merge_op_payload_hash: mergeReceipt ? mergeReceipt.payload_hash : null,
+                      }
+                    : {}),
+                  ...(checkItemOpId
+                    ? {
+                        item_op_status: itemReceipt ? 'applied' : 'not_found',
+                        item_op_applied_version: itemReceipt ? itemReceipt.applied_version : null,
+                        item_op_payload_hash: itemReceipt ? itemReceipt.payload_hash : null,
                       }
                     : {}),
                 })
@@ -629,46 +755,274 @@ async function runFixtureSuite() {
             }
 
             if (url.pathname === '/api/cart/sync' && req.method === 'POST') {
-              cartSyncCalls += 1;
+              const uid = resolveMockCartUserId(req);
+              const uCart = getMockUserCart(uid);
+              const effVer = () => Math.max(uCart.version, cartVersionFloor);
+              fixtureServerHttpSyncCalls += 1;
+              if (cartItemsOfflineMode) {
+                res.statusCode = 503;
+                res.end(JSON.stringify({ success: false, message: 'Simulated offline sync 503' }));
+                return;
+              }
               let rawBody = '';
               for await (const ch of req) rawBody += ch;
               const parsed = rawBody ? JSON.parse(rawBody) : {};
-              const baseVer = Number.isInteger(Number(parsed.base_version)) ? Number(parsed.base_version) : null;
+              const baseVer = parsed.base_version !== undefined && parsed.base_version !== null && Number.isInteger(Number(parsed.base_version)) ? Number(parsed.base_version) : null;
               const mergeIntent =
                 parsed.merge_intent === 'guest_login' || parsed.mode === 'guest_login'
                   ? 'guest_login'
-                  : 'hydrate';
+                  : 'sync';
+              const mergeOpId = String(parsed.merge_op_id || req.headers['x-idempotency-key'] || '').trim();
               if (cartSyncDelayMs > 0) {
                 await delay(cartSyncDelayMs);
               }
-              if (baseVer !== null && cartServerVersion > baseVer) {
+              if (mergeIntent === 'guest_login' && Array.isArray(parsed.items) && parsed.items.length > 0) {
+                if (!mergeOpId) {
+                  res.statusCode = 400;
+                  res.end(JSON.stringify({ success: false, error_code: 'CART_MERGE_OP_ID_REQUIRED', message: 'Missing merge_op_id' }));
+                  return;
+                }
+                const payloadHash = mockMergePayloadHash(parsed.items);
+                const existingMerge = uCart.mergeReceipts.get(mergeOpId);
+                if (existingMerge) {
+                  if (existingMerge.payload_hash !== payloadHash) {
+                    res.statusCode = 409;
+                    res.end(
+                      JSON.stringify({
+                        success: false,
+                        outcome: 'op_payload_mismatch',
+                        error_code: 'CART_OP_ID_PAYLOAD_MISMATCH',
+                        op_id: mergeOpId,
+                        batch_executed: false,
+                        message: 'Merge op_id reused with different payload',
+                      })
+                    );
+                    return;
+                  }
+                  res.end(
+                    JSON.stringify({
+                      success: true,
+                      owner_id: uid,
+                      merge_already_applied: true,
+                      idempotent_replay: true,
+                      batch_executed: false,
+                      cart_version: effVer(),
+                      cart_version_floor: cartVersionFloor,
+                      cart_capabilities: { item_op_receipts: true, version_floor: true },
+                      items: uCart.items,
+                      totalCount: uCart.items.reduce((s, i) => s + (i.quantity || 1), 0),
+                    })
+                  );
+                  return;
+                }
+                fixtureServerSimulatedMergeOps += 1;
+                for (const incoming of parsed.items) {
+                  const idx = uCart.items.findIndex(
+                    (it) => it.productId === incoming.productId && (it.variantId || '') === (incoming.variantId || '')
+                  );
+                  if (idx >= 0) {
+                    uCart.items[idx] = {
+                      ...uCart.items[idx],
+                      quantity: (uCart.items[idx].quantity || 1) + Math.max(1, Number(incoming.quantity) || 1),
+                    };
+                  } else {
+                    uCart.items.push({ ...incoming, quantity: Math.max(1, Number(incoming.quantity) || 1) });
+                  }
+                }
+                uCart.version = effVer() + 1;
+                uCart.mergeReceipts.set(mergeOpId, {
+                  applied_version: uCart.version,
+                  payload_hash: payloadHash,
+                });
                 res.end(
                   JSON.stringify({
                     success: true,
-                    stale_sync_discarded: true,
-                    cart_version: cartServerVersion,
-                    items: cartServerItems,
-                    totalCount: cartServerItems.length,
+                    owner_id: uid,
+                    merge_already_applied: false,
+                    idempotent_replay: false,
+                    batch_executed: true,
+                    cart_version: effVer(),
+                    cart_version_floor: cartVersionFloor,
+                    cart_capabilities: { item_op_receipts: true, version_floor: true },
+                    items: uCart.items,
+                    totalCount: uCart.items.reduce((s, i) => s + (i.quantity || 1), 0),
                   })
                 );
                 return;
               }
-              if (
-                mergeIntent === 'guest_login' &&
-                Array.isArray(parsed.items) &&
-                parsed.items.length > 0 &&
-                cartServerItems.length === 0
-              ) {
-                cartServerItems = parsed.items;
-                cartServerVersion += 1;
+              if (baseVer !== null && effVer() > baseVer) {
+                res.end(
+                  JSON.stringify({
+                    success: true,
+                    owner_id: uid,
+                    stale_sync_discarded: true,
+                    cart_version: effVer(),
+                    cart_version_floor: cartVersionFloor,
+                    cart_capabilities: { item_op_receipts: true, version_floor: true },
+                    items: uCart.items,
+                    totalCount: uCart.items.reduce((s, i) => s + (i.quantity || 1), 0),
+                  })
+                );
+                return;
               }
               res.end(
                 JSON.stringify({
                   success: true,
+                  owner_id: uid,
                   stale_sync_discarded: false,
-                  cart_version: cartServerVersion,
-                  items: cartServerItems,
-                  totalCount: cartServerItems.length,
+                  cart_version: effVer(),
+                  cart_version_floor: cartVersionFloor,
+                  cart_capabilities: { item_op_receipts: true, version_floor: true },
+                  items: uCart.items,
+                  totalCount: uCart.items.reduce((s, i) => s + (i.quantity || 1), 0),
+                })
+              );
+              return;
+            }
+
+            if (url.pathname === '/api/cart/items' && req.method === 'POST') {
+              const uid = resolveMockCartUserId(req);
+              const uCart = getMockUserCart(uid);
+              const effVer = () => Math.max(uCart.version, cartVersionFloor);
+              fixtureServerHttpItemCalls += 1;
+              if (cartItemsOfflineMode) {
+                res.statusCode = 503;
+                res.end(JSON.stringify({ success: false, message: 'Simulated offline add item 503' }));
+                return;
+              }
+              let rawBody = '';
+              for await (const ch of req) rawBody += ch;
+              const body = rawBody ? JSON.parse(rawBody) : {};
+              const opId = String(body.op_id || body.opId || req.headers['x-idempotency-key'] || '').trim();
+              const pid = String(body.productId || body.product_id || '').trim();
+              const vid = String(body.variantId || body.variant_id || '').trim();
+              const qty = Math.max(1, Math.floor(Number(body.quantity) || 1));
+              const payloadHash = opId ? mockItemPayloadHash({ kind: 'add', productId: pid, variantId: vid, quantity: qty }) : null;
+              if (opId && uCart.itemReceipts.has(opId)) {
+                const existing = uCart.itemReceipts.get(opId);
+                if (existing.payload_hash !== payloadHash) {
+                  res.statusCode = 409;
+                  res.end(JSON.stringify({ success: false, error_code: 'CART_OP_ID_PAYLOAD_MISMATCH', batch_executed: false }));
+                  return;
+                }
+                res.end(
+                  JSON.stringify({
+                    success: true,
+                    owner_id: uid,
+                    idempotent_replay: true,
+                    batch_executed: false,
+                    cart_version: effVer(),
+                    cart_version_floor: cartVersionFloor,
+                    cart_capabilities: { item_op_receipts: true, version_floor: true },
+                    items: uCart.items,
+                    totalCount: uCart.items.reduce((s, i) => s + (i.quantity || 1), 0),
+                  })
+                );
+                return;
+              }
+              fixtureServerSimulatedItemOps += 1;
+              const idx = uCart.items.findIndex((i) => i.productId === pid && (i.variantId || '') === vid);
+              if (idx >= 0) {
+                uCart.items[idx] = { ...uCart.items[idx], quantity: (uCart.items[idx].quantity || 1) + qty };
+              } else {
+                uCart.items.push({
+                  productId: pid,
+                  productName: body.productName || 'Sản phẩm',
+                  priceCore: Number(body.priceCore || 0),
+                  sellerId: body.sellerId || 'sel_1795766960320_2612w',
+                  sellerName: body.sellerName || 'anhlinh',
+                  sellerSlug: body.sellerSlug || 'anhlinh',
+                  ...(vid ? { variantId: vid } : {}),
+                  ...(body.variantName ? { variantName: body.variantName } : {}),
+                  quantity: qty,
+                  productType: body.productType || 'digital',
+                });
+              }
+              uCart.version = effVer() + 1;
+              if (opId) {
+                uCart.itemReceipts.set(opId, { applied_version: uCart.version, payload_hash: payloadHash });
+              }
+              res.end(
+                JSON.stringify({
+                  success: true,
+                  owner_id: uid,
+                  idempotent_replay: false,
+                  batch_executed: true,
+                  cart_version: effVer(),
+                  cart_version_floor: cartVersionFloor,
+                  cart_capabilities: { item_op_receipts: true, version_floor: true },
+                  items: uCart.items,
+                  totalCount: uCart.items.reduce((s, i) => s + (i.quantity || 1), 0),
+                })
+              );
+              return;
+            }
+
+            if (url.pathname.startsWith('/api/cart/items/') && (req.method === 'PUT' || req.method === 'DELETE')) {
+              const uid = resolveMockCartUserId(req);
+              const uCart = getMockUserCart(uid);
+              const effVer = () => Math.max(uCart.version, cartVersionFloor);
+              fixtureServerHttpItemCalls += 1;
+              if (cartItemsOfflineMode) {
+                res.statusCode = 503;
+                res.end(JSON.stringify({ success: false, message: 'Simulated offline mutate item 503' }));
+                return;
+              }
+              const pid = decodeURIComponent(url.pathname.slice('/api/cart/items/'.length));
+              let rawBody = '';
+              for await (const ch of req) rawBody += ch;
+              const body = rawBody ? JSON.parse(rawBody) : {};
+              const opId = String(body.op_id || body.opId || url.searchParams.get('op_id') || req.headers['x-idempotency-key'] || '').trim();
+              const vid = String(body.variantId || url.searchParams.get('variantId') || '').trim();
+              const isDelete = req.method === 'DELETE';
+              const qty = isDelete ? 0 : Math.max(0, Math.floor(Number(body.quantity) || 0));
+              const kind = isDelete ? 'remove' : 'update_qty';
+              const payloadHash = opId ? mockItemPayloadHash({ kind, productId: pid, variantId: vid, quantity: qty }) : null;
+              if (opId && uCart.itemReceipts.has(opId)) {
+                const existing = uCart.itemReceipts.get(opId);
+                if (existing.payload_hash !== payloadHash) {
+                  res.statusCode = 409;
+                  res.end(JSON.stringify({ success: false, error_code: 'CART_OP_ID_PAYLOAD_MISMATCH', batch_executed: false }));
+                  return;
+                }
+                res.end(
+                  JSON.stringify({
+                    success: true,
+                    owner_id: uid,
+                    idempotent_replay: true,
+                    batch_executed: false,
+                    cart_version: effVer(),
+                    cart_version_floor: cartVersionFloor,
+                    cart_capabilities: { item_op_receipts: true, version_floor: true },
+                    items: uCart.items,
+                    totalCount: uCart.items.reduce((s, i) => s + (i.quantity || 1), 0),
+                  })
+                );
+                return;
+              }
+              fixtureServerSimulatedItemOps += 1;
+              if (qty <= 0) {
+                uCart.items = uCart.items.filter((i) => !(i.productId === pid && (vid ? (i.variantId || '') === vid : true)));
+              } else {
+                uCart.items = uCart.items.map((i) =>
+                  i.productId === pid && (vid ? (i.variantId || '') === vid : true) ? { ...i, quantity: qty } : i
+                );
+              }
+              uCart.version = effVer() + 1;
+              if (opId) {
+                uCart.itemReceipts.set(opId, { applied_version: uCart.version, payload_hash: payloadHash });
+              }
+              res.end(
+                JSON.stringify({
+                  success: true,
+                  owner_id: uid,
+                  idempotent_replay: false,
+                  batch_executed: true,
+                  cart_version: effVer(),
+                  cart_version_floor: cartVersionFloor,
+                  cart_capabilities: { item_op_receipts: true, version_floor: true },
+                  items: uCart.items,
+                  totalCount: uCart.items.reduce((s, i) => s + (i.quantity || 1), 0),
                 })
               );
               return;
@@ -1459,9 +1813,11 @@ async function runFixtureSuite() {
     assert.ok(k7OverflowEn <= 0, `Rule 9 violated in PeerMarketModule after reload: overflow=${k7OverflowEn}px`);
 
     // =========================================================================
-    // 3. Cart Clear All Fixture (Guest + Logged-In, Cancel, Confirmed 500, Late Sync,
-    //    Client-Boundary Lost-Response + Close/Reopen + Tab 2 Add + Re-check,
-    //    Tab A@N vs Tab B@N+1 409, Opaque 500 -> Unchanged Retry Reuse, Transport Replay)
+    // 3. Cart Clear All & 2-Tab Chromium Fixture (Guest + Logged-In, Cancel, Confirmed 500, Late Sync,
+    //    Client-Boundary Lost-Response + All 3 Reconcile Messages VI/EN, 2 Real Chromium Tabs Web Locks Off,
+    //    P1 #1 Same-Count Swapped-Item Pre/Post Confirm + Guest Interleaved + Slow-GET Close/Reopen,
+    //    P1 #2 Real ProductDetailModal Add-to-Cart C + Double-Click + Lost C + Qty/Remove During Merge
+    //    + 2-Tab Login + Account Switch + 075637c Unscoped Legacy Migration)
     // =========================================================================
     await cdp.setViewport(1366, 768, false);
     await cdp.send('Page.navigate', { url: `${origin}/fixture-app?mode=cart` });
@@ -1469,8 +1825,15 @@ async function runFixtureSuite() {
     await cdp.evaluate(`document.querySelector('#fx-lang-vi').click()`);
     await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-lang')?.textContent === 'vi'`), 'Cart fixture VI active');
 
+    const defaultMockCart = getMockUserCart('usr_fixture_cart');
+    const user2MockCart = getMockUserCart('usr_fixture_cart_2');
+
     // 3A: Guest Cart — Cancel focused & preserves 2 items, Confirm clears to 0 + reload 0
-    await cdp.evaluate(`document.querySelector('#fx-cart-guest').click(); document.querySelector('#fx-cart-seed-2').click(); document.querySelector('#fx-cart-open').click();`);
+    await cdp.evaluate(`(async () => { await window.__umResetCartAll(); document.querySelector('#fx-cart-guest').click(); })()`);
+    await delay(120);
+    await cdp.evaluate(`document.querySelector('#fx-cart-seed-2').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2'`), 'Guest seeded 2 items in IDB');
+    await cdp.evaluate(`document.querySelector('#fx-cart-open').click()`);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-all-btn"]'))`), 'Guest cart open with Clear All');
     await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-panel"]'))`), 'In-app clear confirm panel visible');
@@ -1493,9 +1856,8 @@ async function runFixtureSuite() {
       'Guest cart remains 0 after reload'
     );
 
-    // Helper: seed 2 items on mock server & hydrate logged-in cart cleanly
     const seedTwoServerCartItems = (ver) => {
-      cartServerItems = [
+      defaultMockCart.items = [
         {
           productId: 'sprod_1795767222488_bfar8',
           productName: 'Bộ Giftcode Hiệp Khách Hành VIP',
@@ -1517,15 +1879,17 @@ async function runFixtureSuite() {
           productType: 'digital',
         },
       ];
-      cartServerVersion = ver;
+      defaultMockCart.version = ver;
     };
 
     // 3B: Logged-In Cart — Confirmed pre-write DELETE 500 preserves items + Retry banner
     seedTwoServerCartItems(1);
-    cartClearReceipts = new Map();
+    defaultMockCart.clearReceipts = new Map();
     cartDeleteFaultMode = 'fail_500_confirmed';
     cartGetFaultMode = 'ok';
-    await cdp.evaluate(`document.querySelector('#fx-cart-login').click(); document.querySelector('#fx-cart-refresh').click(); document.querySelector('#fx-cart-open').click();`);
+    await cdp.evaluate(`document.querySelector('#fx-cart-login').click();`);
+    await delay(120);
+    await cdp.evaluate(`document.querySelector('#fx-cart-refresh').click(); document.querySelector('#fx-cart-open').click();`);
     await cdp.waitFor(
       () => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2' && Boolean(document.querySelector('[data-testid="cart-clear-all-btn"]'))`),
       'Logged-in cart hydrated with 2 items at v1'
@@ -1538,7 +1902,7 @@ async function runFixtureSuite() {
       'Confirmed DELETE 500 displays rejected banner with Retry button'
     );
     assert.equal(await cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim()`), '2', 'Badge stays 2 when DELETE rejected before write');
-    assert.equal(cartServerItems.length, 2, 'Server cart items untouched when DELETE rejected');
+    assert.equal(defaultMockCart.items.length, 2, 'Server cart items untouched when DELETE rejected');
 
     // 3C: Logged-In Cart — Late GET /api/cart (started BEFORE DELETE with stale v1 snapshot) arrives AFTER DELETE 200 -> discarded, reload stays 0!
     cartDeleteFaultMode = 'ok';
@@ -1549,7 +1913,7 @@ async function runFixtureSuite() {
     await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '0'`), 'Logged-in DELETE 200 cleared badge to 0');
     await delay(700);
     assert.equal(await cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim()`), '0', 'Late stale v1 GET did NOT resurrect local badge');
-    assert.equal(cartServerItems.length, 0, 'Late stale GET did NOT resurrect server cart_items');
+    assert.equal(defaultMockCart.items.length, 0, 'Late stale GET did NOT resurrect server cart_items');
     cartGetDelayMs = 0;
     await cdp.reloadAndWait(`Boolean(document.querySelector('#fx-cart-open'))`, 'Cart fixture reloaded after 3C');
     await cdp.evaluate(`document.querySelector('#fx-cart-open').click()`);
@@ -1557,9 +1921,9 @@ async function runFixtureSuite() {
     assert.equal(await cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim()`), '0', 'Logged-in cart remains 0 after reload');
     await cdp.evaluate(`document.querySelector('#fx-cart-close').click()`);
 
-    // 3D (Muse #1 + Supplement §1): Client-boundary lost response AFTER server commits clear (1 click, 1 DELETE, 1 batch)
+    // 3D: Client-boundary lost response AFTER server commits clear (1 click, 1 HTTP DELETE, 1 simulated op)
     //    -> unverified banner (NO Retry) -> GET fails + drawer close/reopen keeps unverified -> Tab 2 adds new item
-    //    -> Re-check x3 sends 0 extra DELETEs & 0 extra batches -> badge & reload preserve Tab 2's new item!
+    //    -> Re-check x3 sends 0 extra DELETEs & 0 extra simulated ops -> badge & reload preserve Tab 2's new item!
     await cdp.evaluate(`document.querySelector('#fx-lang-vi').click()`);
     await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-lang')?.textContent === 'vi'`), 'VI active for 3D');
     seedTwoServerCartItems(5);
@@ -1571,8 +1935,8 @@ async function runFixtureSuite() {
     await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-btn"]'))`), 'Confirm panel bound to v5');
 
-    const delCallsBeforeDrop = cartDeleteCalls;
-    const delBatchesBeforeDrop = cartDeleteBatchesExecuted;
+    const delCallsBeforeDrop = fixtureServerHttpDeleteCalls;
+    const delOpsBeforeDrop = fixtureServerSimulatedDeleteOps;
     await cdp.evaluate(`window.__dropNextResponseFor = { method: 'DELETE', pathname: '/api/cart' }; true`);
     await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-confirm-btn"]').click()`);
     await cdp.waitFor(
@@ -1581,9 +1945,9 @@ async function runFixtureSuite() {
     );
     const lostRespDeleteOpId = lastDeleteMeta?.clear_op_id || '';
     assert.ok(lostRespDeleteOpId.length > 0, 'Captured clear_op_id from lost-response DELETE');
-    assert.equal(cartDeleteCalls - delCallsBeforeDrop, 1, '1 click sent exact 1 DELETE HTTP request');
-    assert.equal(cartDeleteBatchesExecuted - delBatchesBeforeDrop, 1, 'Server executed exact 1 delete batch');
-    assert.equal(cartServerVersion, 6, 'Server advanced to v6 after commit');
+    assert.equal(fixtureServerHttpDeleteCalls - delCallsBeforeDrop, 1, '1 click sent exact 1 DELETE HTTP request');
+    assert.equal(fixtureServerSimulatedDeleteOps - delOpsBeforeDrop, 1, 'Mock fixture simulated exact 1 delete op');
+    assert.equal(defaultMockCart.version, 6, 'Mock server advanced to v6 after commit');
     assert.equal(await cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-recheck-btn"]'))`), true, 'Shows Re-check Cart button');
     assert.equal(await cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-retry-btn"]'))`), false, 'Does NOT expose blind Retry while unverified');
     assert.equal(await cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim()`), '2', 'Badge stays 2 while unverified');
@@ -1607,8 +1971,8 @@ async function runFixtureSuite() {
       'Pending clear unverified banner survived drawer close & reopen'
     );
 
-    // Tab 2 adds a brand new item on server (v6 -> v7) before Re-check succeeds
-    cartServerItems = [
+    // Tab 2 adds a brand new item on server (v6 -> v7) before Re-check succeeds -> `cleared_then_changed`!
+    defaultMockCart.items = [
       {
         productId: 'sprod_tab2_new_item',
         productName: 'Gói Tab 2 Mới Thêm',
@@ -1620,20 +1984,20 @@ async function runFixtureSuite() {
         productType: 'digital',
       },
     ];
-    cartServerVersion = 7;
+    defaultMockCart.version = 7;
     cartGetFaultMode = 'ok';
-    // Rapid-click Re-check x3 -> 0 extra DELETEs, 0 extra batches, UI reconciles to Tab 2's 1 new item!
     await cdp.evaluate(`(() => {
       const btn = document.querySelector('[data-testid="cart-clear-recheck-btn"]');
       btn.click(); btn.click(); btn.click();
     })()`);
     await cdp.waitFor(
-      () => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '1' && document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'conflict'`),
+      () => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '1' && document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-reconcile-status') === 'cleared_then_changed'`),
       'Re-check reconciled cleared_then_changed and preserved Tab 2 new item'
     );
-    assert.equal(cartDeleteCalls - delCallsBeforeDrop, 1, 'Re-check x3 sent ZERO additional DELETE requests');
-    assert.equal(cartDeleteBatchesExecuted - delBatchesBeforeDrop, 1, 'Server executed ZERO additional delete batches');
-    assert.equal(cartServerItems.length, 1, 'Tab 2 new item preserved on server');
+    const msgClearedThenChangedVi = await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.textContent?.trim()`);
+    assert.equal(fixtureServerHttpDeleteCalls - delCallsBeforeDrop, 1, 'Re-check x3 sent ZERO additional DELETE requests');
+    assert.equal(fixtureServerSimulatedDeleteOps - delOpsBeforeDrop, 1, 'Mock fixture simulated ZERO additional delete ops');
+    assert.equal(defaultMockCart.items.length, 1, 'Tab 2 new item preserved on server');
 
     // Reload page -> Tab 2 new item persists cleanly!
     await cdp.reloadAndWait(`Boolean(document.querySelector('#fx-cart-open'))`, 'Reloaded after 3D reconcile');
@@ -1643,11 +2007,11 @@ async function runFixtureSuite() {
       'After reload, Tab 2 item remains at badge 1'
     );
 
-    // 3E: Tab A confirms at v7 while Tab B adds a 2nd item (v8) -> 409 conflict (0 delete batches, both items preserved!)
+    // 3E: Tab A confirms at v7 while server adds a 2nd item (v8) -> 409 conflict (0 simulated deletes, both items preserved!)
     await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-btn"]'))`), 'Confirm panel bound to v7');
-    cartServerItems = [
-      ...cartServerItems,
+    defaultMockCart.items = [
+      ...defaultMockCart.items,
       {
         productId: 'sprod_tabb_second_item',
         productName: 'Gói Tab B Thêm Vào',
@@ -1659,16 +2023,16 @@ async function runFixtureSuite() {
         productType: 'digital',
       },
     ];
-    cartServerVersion = 8;
-    const batchesBefore409 = cartDeleteBatchesExecuted;
+    defaultMockCart.version = 8;
+    const opsBefore409 = fixtureServerSimulatedDeleteOps;
     await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-confirm-btn"]').click()`);
     await cdp.waitFor(
       () => cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'conflict' && document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2'`),
-      'Tab A@v7 vs Tab B@v8 returned 409 conflict and refreshed badge to 2'
+      'Tab A@v7 vs server@v8 returned 409 conflict and refreshed badge to 2'
     );
-    assert.equal(cartDeleteBatchesExecuted, batchesBefore409, '409 conflict executed 0 delete batches');
+    assert.equal(fixtureServerSimulatedDeleteOps, opsBefore409, '409 conflict simulated 0 delete ops');
 
-    // 3F: Opaque 500 (DELETE did not execute) -> unverified -> Re-check sees unchanged v8 -> Retry reuses EXACT same clear_op_id & baseVersion!
+    // 3F: Opaque 500 -> unverified -> Re-check sees unchanged v8 -> Retry reuses EXACT same clear_op_id & baseVersion!
     cartDeleteFaultMode = 'fail_500_opaque';
     await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-btn"]'))`), 'Confirm panel bound to v8');
@@ -1690,8 +2054,8 @@ async function runFixtureSuite() {
     assert.equal(lastDeleteMeta?.clear_op_id, opaqueOpId, 'Retry reused exact same clear_op_id');
     assert.equal(lastDeleteMeta?.expected_version, 8, 'Retry reused exact base expected_version=8');
 
-    // 3G: Separate transport-layer duplicate DELETE replay (same clear_op_id from 3D after new item added) -> 409 idempotent_replay, 0 delete batches!
-    cartServerItems = [
+    // 3G: Transport-layer duplicate DELETE replay -> 409 idempotent_replay, 0 simulated deletes!
+    defaultMockCart.items = [
       {
         productId: 'sprod_after_replay_guard',
         productName: 'Gói Bảo Vệ Replay',
@@ -1700,8 +2064,8 @@ async function runFixtureSuite() {
         quantity: 1,
       },
     ];
-    cartServerVersion = 10;
-    const batchesBeforeReplay = cartDeleteBatchesExecuted;
+    defaultMockCart.version = 10;
+    const opsBeforeReplay = fixtureServerSimulatedDeleteOps;
     const replayStatus = await cdp.evaluate(`(async () => {
       const r = await fetch('/api/cart', {
         method: 'DELETE',
@@ -1714,20 +2078,432 @@ async function runFixtureSuite() {
     assert.equal(replayStatus.status, 409, 'Transport duplicate DELETE replay returned 409 conflict');
     assert.equal(replayStatus.idempotent_replay, true, 'Transport replay marked idempotent_replay=true');
     assert.equal(replayStatus.itemsLen, 1, 'Transport replay preserved newly added item');
-    assert.equal(cartDeleteBatchesExecuted, batchesBeforeReplay, 'Transport duplicate DELETE replay executed 0 delete batches');
+    assert.equal(fixtureServerSimulatedDeleteOps, opsBeforeReplay, 'Transport duplicate DELETE replay simulated 0 delete ops');
 
-    // 3H: Genuine guest-to-login merge executes POST /api/cart/sync (verifies real guest_login mode end-to-end)
-    cartServerItems = [];
-    cartServerVersion = 11;
-    const syncCallsBeforeGuestMerge = cartSyncCalls;
-    await cdp.evaluate(`document.querySelector('#fx-cart-close').click(); document.querySelector('#fx-cart-guest').click(); document.querySelector('#fx-cart-seed-2').click();`);
+    // 3H: Genuine guest-to-login merge executes POST /api/cart/sync
+    defaultMockCart.items = [];
+    defaultMockCart.version = 11;
+    defaultMockCart.mergeReceipts = new Map();
+    const mergesBefore3H = fixtureServerSimulatedMergeOps;
+    await cdp.evaluate(`document.querySelector('#fx-cart-close').click(); document.querySelector('#fx-cart-guest').click();`);
+    await delay(120);
+    await cdp.evaluate(`document.querySelector('#fx-cart-seed-2').click()`);
     await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2'`), 'Guest seeded 2 items before login');
-    await cdp.evaluate(`document.querySelector('#fx-cart-login').click(); document.querySelector('#fx-cart-trigger-sync').click();`);
+    await cdp.evaluate(`document.querySelector('#fx-cart-login').click();`);
+    await delay(120);
+    await cdp.evaluate(`document.querySelector('#fx-cart-trigger-sync').click();`);
     await cdp.waitFor(
-      () => Promise.resolve(cartSyncCalls > syncCallsBeforeGuestMerge && cartServerItems.length === 2),
+      () => Promise.resolve(fixtureServerSimulatedMergeOps > mergesBefore3H && defaultMockCart.items.length === 2),
       'Genuine guest_login POST /api/cart/sync merged 2 guest items into server'
     );
-    assert.equal(cartSyncCalls - syncCallsBeforeGuestMerge, 1, 'Guest login merge sent exact 1 POST /api/cart/sync');
+    assert.equal(fixtureServerSimulatedMergeOps - mergesBefore3H, 1, 'Guest login merge simulated exact 1 merge op');
+
+    // 3I: Verify ALL 3 distinct reconcile UI messages in VI & EN (`confirmed_op_cleared`, `cart_currently_empty`, `cleared_then_changed`)
+    const reconcileMessages = { vi: { cleared_then_changed: msgClearedThenChangedVi }, en: {} };
+    for (const lang of ['vi', 'en']) {
+      await cdp.evaluate(`document.querySelector('#fx-lang-${lang}').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-lang')?.textContent === '${lang}'`), `Switched reconcile test to ${lang}`);
+
+      // (a) `confirmed_op_cleared` (clear_op_status = 'applied' & items = [])
+      const verA = defaultMockCart.version + 1;
+      seedTwoServerCartItems(verA);
+      await cdp.evaluate(`document.querySelector('#fx-cart-refresh').click(); document.querySelector('#fx-cart-open').click();`);
+      await cdp.waitFor(
+        () => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2' && window.__umCartService.getCartSnapshot().serverVersion === ${verA} && Boolean(document.querySelector('[data-testid="cart-clear-all-btn"]'))`),
+        `3I-a hydrated @v${verA} (${lang})`
+      );
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-btn"]'))`), `3I-a confirm (${lang})`);
+      await cdp.evaluate(`window.__dropNextResponseFor = { method: 'DELETE', pathname: '/api/cart' }; true`);
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-confirm-btn"]').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'unverified'`), `3I-a unverified (${lang})`);
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-recheck-btn"]').click()`);
+      await cdp.waitFor(
+        () => cdp.evaluate(`document.querySelector('[data-testid="cart-clear-status-banner"]')?.getAttribute('data-reconcile-status') === 'confirmed_op_cleared'`),
+        `3I-a confirmed_op_cleared (${lang})`
+      );
+      reconcileMessages[lang].confirmed_op_cleared = await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-status-banner"]')?.textContent?.trim()`);
+
+      // (b) `cart_currently_empty` (clear_op_status = 'not_found' & items = [] — cleared by another tab)
+      const verB = defaultMockCart.version + 1;
+      seedTwoServerCartItems(verB);
+      await cdp.evaluate(`document.querySelector('#fx-cart-refresh').click()`);
+      await cdp.waitFor(
+        () => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2' && window.__umCartService.getCartSnapshot().serverVersion === ${verB}`),
+        `3I-b hydrated @v${verB} (${lang})`
+      );
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-btn"]'))`), `3I-b confirm (${lang})`);
+      cartDeleteFaultMode = 'fail_500_opaque';
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-confirm-btn"]').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'unverified'`), `3I-b unverified (${lang})`);
+      cartDeleteFaultMode = 'ok';
+      // Another tab emptied cart via a different op -> our op is `not_found` and items = []
+      defaultMockCart.items = [];
+      defaultMockCart.version += 1;
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-recheck-btn"]').click()`);
+      await cdp.waitFor(
+        () => cdp.evaluate(`document.querySelector('[data-testid="cart-clear-status-banner"]')?.getAttribute('data-reconcile-status') === 'cart_currently_empty'`),
+        `3I-b cart_currently_empty (${lang})`
+      );
+      reconcileMessages[lang].cart_currently_empty = await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-status-banner"]')?.textContent?.trim()`);
+
+      // (c) `cleared_then_changed` in EN (VI already verified in 3D)
+      if (lang === 'en') {
+        const verC = defaultMockCart.version + 1;
+        seedTwoServerCartItems(verC);
+        await cdp.evaluate(`document.querySelector('#fx-cart-refresh').click()`);
+        await cdp.waitFor(
+          () => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2' && window.__umCartService.getCartSnapshot().serverVersion === ${verC}`),
+          `3I-c hydrated @v${verC} (en)`
+        );
+        await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
+        await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-btn"]'))`), '3I-c confirm (en)');
+        await cdp.evaluate(`window.__dropNextResponseFor = { method: 'DELETE', pathname: '/api/cart' }; true`);
+        await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-confirm-btn"]').click()`);
+        await cdp.waitFor(() => cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'unverified'`), '3I-c unverified (en)');
+        defaultMockCart.items = [{ productId: 'sprod_en_after', productName: 'New Item After Clear', priceCore: 50, sellerId: 'sel_1795766960320_2612w', quantity: 1 }];
+        defaultMockCart.version += 1;
+        await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-recheck-btn"]').click()`);
+        await cdp.waitFor(
+          () => cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-reconcile-status') === 'cleared_then_changed'`),
+          '3I-c cleared_then_changed (en)'
+        );
+        reconcileMessages.en.cleared_then_changed = await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.textContent?.trim()`);
+      }
+      assert.notEqual(reconcileMessages[lang].confirmed_op_cleared, reconcileMessages[lang].cart_currently_empty, `Distinct confirmed vs empty message in ${lang}`);
+      assert.notEqual(reconcileMessages[lang].confirmed_op_cleared, reconcileMessages[lang].cleared_then_changed, `Distinct confirmed vs changed message in ${lang}`);
+    }
+    await cdp.evaluate(`document.querySelector('#fx-lang-vi').click(); document.querySelector('#fx-cart-close').click();`);
+
+    // =========================================================================
+    // 3J–3L: REAL 2-TAB CHROMIUM TESTS (Same Origin, Same Profile, Same IndexedDB + BroadcastChannel)
+    // =========================================================================
+    const tab2 = await cdp.openTab(1366, 768);
+    let twoTabAfterFixProofs = {};
+    try {
+      // 3J: Disable Web Locks (`navigator.locks = undefined`) on BOTH real tabs -> concurrent guest add pA & pB -> reload keeps BOTH!
+      const disableLocksDoc = `Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });`;
+      const { identifier: lockScriptId1 } = await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: disableLocksDoc });
+      const { identifier: lockScriptId2 } = await tab2.send('Page.addScriptToEvaluateOnNewDocument', { source: disableLocksDoc });
+      await Promise.all([
+        cdp.send('Page.navigate', { url: `${origin}/fixture-app?mode=cart` }),
+        tab2.send('Page.navigate', { url: `${origin}/fixture-app?mode=cart` }),
+      ]);
+      await Promise.all([
+        cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('#fx-cart-add-pa'))`), 'Tab 1 ready (no Web Locks)'),
+        tab2.waitFor(() => tab2.evaluate(`Boolean(document.querySelector('#fx-cart-add-pb'))`), 'Tab 2 ready (no Web Locks)'),
+      ]);
+      assert.equal(await cdp.evaluate(`navigator.locks === undefined`), true, 'Tab 1 Web Locks disabled');
+      assert.equal(await tab2.evaluate(`navigator.locks === undefined`), true, 'Tab 2 Web Locks disabled');
+      assert.equal(await cdp.evaluate(`window.__umCartService.getStorageBackendKind()`), 'indexeddb', 'Browser uses real IndexedDB backend');
+
+      await cdp.evaluate(`(async () => { localStorage.removeItem('pine_auth_token'); await window.__umResetCartAll(); })()`);
+      await tab2.evaluate(`window.__umCartService.reloadFromStorageAndNotify()`);
+      await Promise.all([
+        cdp.evaluate(`document.querySelector('#fx-cart-add-pa').click()`),
+        tab2.evaluate(`document.querySelector('#fx-cart-add-pb').click()`),
+      ]);
+      await delay(300);
+      await Promise.all([
+        cdp.reloadAndWait(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2'`, 'Tab 1 reload sees both guest items without Web Locks'),
+        tab2.reloadAndWait(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2'`, 'Tab 2 reload sees both guest items without Web Locks'),
+      ]);
+      const noLocksNames = await cdp.evaluate(`window.__umCartService.getCart().map(i => i.productId).sort()`);
+      assert.deepEqual(noLocksNames, ['sprod_1795767222488_bfar8', 'sprod_1795767321621_14zva']);
+      await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: lockScriptId1 });
+      await tab2.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: lockScriptId2 });
+
+      // 3K: Real 2-Tab P1 #1 AFTER-Fix Proofs (same count = 2, swapped item name, pre/post confirm, guest interleaved, slow-GET close/reopen)
+      defaultMockCart.items = [
+        { productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
+        { productId: 'sprod_1795767321621_14zva', productName: 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP', priceCore: 9, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
+      ];
+      defaultMockCart.version = 20;
+      await cdp.evaluate(`(async () => { await window.__umResetCartAll(); document.querySelector('#fx-lang-vi').click(); document.querySelector('#fx-cart-login').click(); })()`);
+      await delay(120);
+      await cdp.evaluate(`document.querySelector('#fx-cart-refresh').click(); document.querySelector('#fx-cart-open').click();`);
+      await cdp.waitFor(() => cdp.evaluate(`document.body.textContent?.includes('Shadow Fight 4') && Boolean(document.querySelector('[data-testid="cart-clear-all-btn"]'))`), 'Tab 1 showing HKH + Shadow Fight 4 @v20');
+      await tab2.evaluate(`document.querySelector('#fx-cart-login').click()`);
+      await delay(100);
+
+      const tabADisplayedBeforeSwap = await cdp.evaluate(`window.__umCartService.getCart().map(i => i.productName)`);
+      // Open Confirm panel in Tab 1 bound to v20 `[HKH, Shadow Fight 4]`, then Tab 2 swaps item 2 on server to v21 `[HKH, Gói Mới Thay Thế]` (count STILL 2!)
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-panel"]'))`), 'Tab 1 confirm panel bound to v20');
+      defaultMockCart.items = [
+        { productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
+        { productId: 'sprod_new_unseen_v21', productName: 'Gói Mới Thay Thế (Chưa Từng Thấy Ở Tab A)', priceCore: 9, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
+      ];
+      defaultMockCart.version = 21;
+      const opsBeforeP1K = fixtureServerSimulatedDeleteOps;
+      await tab2.evaluate(`document.querySelector('#fx-cart-refresh').click()`);
+      // Tab 1 MUST auto-invalidate stale confirm dialog via cross-tab IDB event and show Gói Mới Thay Thế with 0 deletes!
+      await cdp.waitFor(
+        () => cdp.evaluate(`!document.querySelector('[data-testid="cart-clear-confirm-panel"]') && document.body.textContent?.includes('Gói Mới Thay Thế') && document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'conflict'`),
+        'Tab 1 auto-invalidated stale confirm when Tab 2 swapped item 2 (same count=2) -> 0 DELETEs!'
+      );
+      assert.equal(fixtureServerSimulatedDeleteOps, opsBeforeP1K, 'P1 #1 cross-tab drift executed 0 server deletes');
+      assert.equal(defaultMockCart.items.some((i) => i.productId === 'sprod_new_unseen_v21'), true, 'Unseen swapped item preserved on server');
+      const sAfterP1 = await cdp.screenshot('fixture_after_p1_2tab_clear_blocked_vi_1366x768.png');
+      if (sAfterP1) shots.push(sAfterP1);
+
+      // Post-confirm server swap WITHOUT Tab 2 refreshing IDB: Tab 1 confirms v21 while server is v22 -> sends expected_version=21 -> 409 conflict, 0 deletes!
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-btn"]'))`), 'Tab 1 confirm bound to v21');
+      defaultMockCart.items = [
+        { productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
+        { productId: 'sprod_new_unseen_v22', productName: 'Gói Thứ 3 (Sau Confirm)', priceCore: 9, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
+      ];
+      defaultMockCart.version = 22;
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-confirm-btn"]').click()`);
+      await cdp.waitFor(
+        () => cdp.evaluate(`document.body.textContent?.includes('Gói Thứ 3') && document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'conflict'`),
+        'Post-confirm server swap returned 409 conflict (0 deletes)'
+      );
+      assert.equal(lastDeleteMeta?.expected_version, 21, 'Tab 1 sent bound version 21 (never 22)');
+      assert.equal(fixtureServerSimulatedDeleteOps, opsBeforeP1K, 'Post-confirm 409 executed 0 server deletes');
+
+      // 3K-guest: Guest cart Tab 1 opens Clear Confirm on [pA], Tab 2 adds pB -> 0 HTTP DELETEs & Tab 2's pB preserved!
+      const delHttpBeforeGuestInterleave = fixtureServerHttpDeleteCalls;
+      await cdp.evaluate(`document.querySelector('#fx-cart-close').click(); document.querySelector('#fx-cart-guest').click();`);
+      await delay(120);
+      await cdp.evaluate(`document.querySelector('#fx-cart-add-pa').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '1'`), 'Guest Tab 1 has pA');
+      await cdp.evaluate(`document.querySelector('#fx-cart-open').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-all-btn"]'))`), 'Guest Tab 1 drawer open');
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-panel"]'))`), 'Guest Tab 1 confirm open');
+      await tab2.evaluate(`document.querySelector('#fx-cart-add-pb').click()`);
+      await cdp.waitFor(
+        () => cdp.evaluate(`!document.querySelector('[data-testid="cart-clear-confirm-panel"]') && document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2'`),
+        'Guest Tab 1 invalidated stale confirm & preserved Tab 2 pB'
+      );
+      assert.equal(fixtureServerHttpDeleteCalls, delHttpBeforeGuestInterleave, 'Guest clear guard sent 0 network DELETEs');
+
+      // 3K-nonce: Account drawer close/reopen during slow GET (serverVersion=null) -> stale confirm MUST NOT pop up!
+      defaultMockCart.items = [{ productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', quantity: 1 }];
+      defaultMockCart.version = 25;
+      await cdp.evaluate(`(async () => { await window.__umResetCartAll(); document.querySelector('#fx-cart-add-pa').click(); })()`);
+      await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '1'`), 'Seeded 1 item before slow GET');
+      cartGetDelayMs = 600;
+      cartSyncDelayMs = 600;
+      await cdp.evaluate(`document.querySelector('#fx-cart-login').click();`);
+      await delay(100);
+      await cdp.evaluate(`document.querySelector('#fx-cart-open').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-all-btn"]'))`), 'Drawer open with serverVersion=null');
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
+      await delay(80);
+      // Close and immediately reopen drawer BEFORE slow GET/sync resolves!
+      await cdp.evaluate(`document.querySelector('#fx-cart-close').click()`);
+      await delay(80);
+      await cdp.evaluate(`document.querySelector('#fx-cart-open').click()`);
+      await delay(750);
+      assert.equal(
+        await cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-panel"]'))`),
+        false,
+        'Stale confirm panel MUST NOT pop up after closing & reopening drawer during slow GET'
+      );
+      cartGetDelayMs = 0;
+      cartSyncDelayMs = 0;
+      await cdp.evaluate(`document.querySelector('#fx-cart-close').click()`);
+
+      // 3L: Real <ProductDetailModal> "Thêm vào giỏ hàng" + 2 Real Chromium Tabs — P1 #2 AFTER-Fix Proofs!
+      // (L1) Guest seeds pA+pB -> login (empty server cart) -> BEFORE opening drawer, open real ProductDetailModal for pC
+      //      and click REAL `[data-testid="product-detail-add-to-cart-btn"]` -> UI, server, reload ALL have A+B+C (1 merge)!
+      defaultMockCart.items = [];
+      defaultMockCart.version = 30;
+      defaultMockCart.mergeReceipts = new Map();
+      defaultMockCart.itemReceipts = new Map();
+      const mergesBeforeL1 = fixtureServerSimulatedMergeOps;
+      await cdp.evaluate(`(async () => { localStorage.removeItem('pine_auth_token'); await window.__umResetCartAll(); document.querySelector('#fx-cart-guest').click(); })()`);
+      await delay(120);
+      await cdp.evaluate(`document.querySelector('#fx-cart-seed-2').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2'`), 'L1 guest seeded A+B');
+      await cdp.evaluate(`document.querySelector('#fx-cart-login').click();`);
+      await delay(80);
+      // Open REAL ProductDetailModal for Product C BEFORE opening CartDrawerModal!
+      await cdp.evaluate(`document.querySelector('#fx-open-pc').click()`);
+      await cdp.waitFor(
+        () => cdp.evaluate(`Boolean(document.querySelector('[data-testid="product-detail-add-to-cart-btn"]')) && !document.querySelector('[data-testid="product-detail-add-to-cart-btn"]').disabled`),
+        'Real ProductDetailModal for Product C ready'
+      );
+      // Fast double-click on REAL "Thêm vào giỏ hàng" button (also tests L2 double-click guard!)
+      await cdp.evaluate(`(() => { const b = document.querySelector('[data-testid="product-detail-add-to-cart-btn"]'); b.click(); b.click(); })()`);
+      await cdp.waitFor(
+        () => Promise.resolve(defaultMockCart.items.length === 3 && fixtureServerSimulatedMergeOps - mergesBeforeL1 === 1),
+        'L1+L2: Real ProductDetailModal Add-to-Cart C drained guest merge(A+B) THEN add(C) -> server has A+B+C (1 merge!)'
+      );
+      assert.equal(defaultMockCart.items.find((i) => i.productId === 'sprod_fixture_item_c')?.quantity, 1, 'Double-click C stayed qty=1');
+      assert.equal(await cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim()`), '3', 'Badge shows 3 (A+B+C)');
+      // Close ProductDetailModal, open CartDrawerModal & capture AFTER P1 #2 screenshot!
+      await cdp.pressKey('Escape', 'Escape', 27);
+      await delay(150);
+      await cdp.evaluate(`document.querySelector('#fx-cart-open').click()`);
+      await cdp.waitFor(
+        () => cdp.evaluate(`document.body.textContent?.includes('Hiệp Khách Hành') && document.body.textContent?.includes('Shadow Fight 4') && document.body.textContent?.includes('Liên Quân Mobile')`),
+        'CartDrawer displays all 3 items A+B+C'
+      );
+      const sAfterP2 = await cdp.screenshot('fixture_after_p2_real_modal_add_c_vi_1366x768.png');
+      if (sAfterP2) shots.push(sAfterP2);
+      // Full page reload -> badge & server STILL have A+B+C qty=1!
+      await cdp.reloadAndWait(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '3'`, 'L1 reload preserves all 3 items A+B+C');
+
+      // (L3) Lost response on POST /api/cart/items for C + full page reload -> reconciles via GET ?check_item_op_id= (0 re-POST, qty=1)
+      defaultMockCart.items = defaultMockCart.items.filter((i) => i.productId !== 'sprod_fixture_item_c');
+      defaultMockCart.version += 1;
+      await cdp.evaluate(`document.querySelector('#fx-cart-refresh').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2'`), 'L3 reset to A+B');
+      await cdp.evaluate(`document.querySelector('#fx-open-pc').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="product-detail-add-to-cart-btn"]')) && !document.querySelector('[data-testid="product-detail-add-to-cart-btn"]').disabled`), 'L3 modal C open');
+      const itemCallsBeforeL3 = fixtureServerHttpItemCalls;
+      await cdp.evaluate(`window.__dropNextResponseFor = { method: 'POST', pathname: '/api/cart/items' }; true`);
+      await cdp.evaluate(`document.querySelector('[data-testid="product-detail-add-to-cart-btn"]').click()`);
+      await cdp.waitFor(() => Promise.resolve(defaultMockCart.items.length === 3), 'L3 server committed C while response dropped');
+      await delay(150);
+      const itemCallsAfterDropL3 = fixtureServerHttpItemCalls;
+      assert.equal(itemCallsAfterDropL3 - itemCallsBeforeL3, 1, 'L3 sent 1 POST /api/cart/items');
+      await cdp.reloadAndWait(`Boolean(document.querySelector('#fx-cart-trigger-sync'))`, 'L3 reloaded after lost C response');
+      await cdp.evaluate(`document.querySelector('#fx-cart-trigger-sync').click()`);
+      await delay(300);
+      assert.equal(fixtureServerHttpItemCalls, itemCallsAfterDropL3, 'L3 reload reconciled via GET ?check_item_op_id= with 0 re-POST');
+      assert.equal(defaultMockCart.items.find((i) => i.productId === 'sprod_fixture_item_c')?.quantity, 1, 'L3 C remains qty=1');
+
+      // (L4) Qty increase (A: 1->3) & remove (B) while guest merge is delayed -> server lands A=3 (not 4), B removed!
+      defaultMockCart.items = [];
+      defaultMockCart.version += 1;
+      defaultMockCart.mergeReceipts = new Map();
+      await cdp.evaluate(`(async () => { localStorage.removeItem('pine_auth_token'); await window.__umResetCartAll(); document.querySelector('#fx-cart-guest').click(); })()`);
+      await delay(100);
+      await cdp.evaluate(`document.querySelector('#fx-cart-seed-2').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2'`), 'L4 guest A+B seeded');
+      cartSyncDelayMs = 450;
+      await cdp.evaluate(`document.querySelector('#fx-cart-login').click();`);
+      await delay(60);
+      await cdp.evaluate(`document.querySelector('#fx-cart-trigger-sync').click();`);
+      await delay(50);
+      await cdp.evaluate(`(async () => {
+        await window.__umCartService.updateQuantityDurable('sprod_1795767222488_bfar8', 3);
+        await window.__umCartService.removeFromCartDurable('sprod_1795767321621_14zva');
+      })()`);
+      await cdp.waitFor(
+        () => Promise.resolve(defaultMockCart.items.length === 1 && defaultMockCart.items[0].productId === 'sprod_1795767222488_bfar8' && defaultMockCart.items[0].quantity === 3),
+        'L4 qty 1->3 and remove B during pending merge landed cleanly as A=3, B removed'
+      );
+      cartSyncDelayMs = 0;
+
+      // (L5) 2 real tabs simultaneous login on [pA, pB] -> exact 1 simulated merge op, A=1 B=1!
+      defaultMockCart.items = [];
+      defaultMockCart.version += 1;
+      defaultMockCart.mergeReceipts = new Map();
+      const mergesBeforeL5 = fixtureServerSimulatedMergeOps;
+      await cdp.evaluate(`(async () => { localStorage.removeItem('pine_auth_token'); await window.__umResetCartAll(); document.querySelector('#fx-cart-guest').click(); })()`);
+      await delay(100);
+      await cdp.evaluate(`document.querySelector('#fx-cart-seed-2').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '2'`), 'L5 guest seeded');
+      await tab2.evaluate(`window.__umCartService.reloadFromStorageAndNotify()`);
+      await Promise.all([
+        cdp.evaluate(`document.querySelector('#fx-cart-login').click(); document.querySelector('#fx-cart-trigger-sync').click();`),
+        tab2.evaluate(`document.querySelector('#fx-cart-login').click(); document.querySelector('#fx-cart-trigger-sync').click();`),
+      ]);
+      await cdp.waitFor(() => Promise.resolve(defaultMockCart.items.length === 2), 'L5 2-tab simultaneous login merged');
+      await delay(250);
+      assert.equal(fixtureServerSimulatedMergeOps - mergesBeforeL5, 1, 'L5 2 real tabs simultaneous login executed exact 1 simulated merge op');
+      assert.equal(defaultMockCart.items.every((i) => i.quantity === 1), true, 'L5 neither item doubled');
+
+      // (L6) Account switch usr_1 -> usr_2 while pC queued offline for usr_1 -> usr_2 stays 0, return to usr_1 drains pC!
+      defaultMockCart.items = [];
+      defaultMockCart.version += 1;
+      const verL6 = defaultMockCart.version;
+      user2MockCart.items = [];
+      user2MockCart.version = 1;
+      await cdp.evaluate(`(async () => { await window.__umResetCartAll(); document.querySelector('#fx-cart-login').click(); })()`);
+      await delay(100);
+      // Hydrate usr_1 online first (learns serverVersion & cart_capabilities.item_op_receipts=true) BEFORE going offline!
+      await cdp.evaluate(`document.querySelector('#fx-cart-refresh').click()`);
+      await cdp.waitFor(
+        () => cdp.evaluate(`window.__umCartService.getCartSnapshot().serverVersion === ${verL6}`),
+        `L6 usr_1 hydrated online @v${verL6} before going offline`
+      );
+      cartItemsOfflineMode = true;
+      await cdp.evaluate(`document.querySelector('#fx-open-pc').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="product-detail-add-to-cart-btn"]')) && !document.querySelector('[data-testid="product-detail-add-to-cart-btn"]').disabled`), 'L6 modal C ready');
+      await cdp.evaluate(`document.querySelector('[data-testid="product-detail-add-to-cart-btn"]').click()`);
+      await delay(180);
+      // Go online & switch to user 2
+      cartItemsOfflineMode = false;
+      await cdp.pressKey('Escape', 'Escape', 27);
+      await cdp.evaluate(`document.querySelector('#fx-cart-login-user2').click();`);
+      await delay(100);
+      await cdp.evaluate(`document.querySelector('#fx-cart-trigger-sync').click();`);
+      await delay(250);
+      assert.equal(user2MockCart.items.length, 0, 'L6 User 2 received 0 items from User 1 queued pC');
+      // Switch back to user 1 -> drains pC!
+      await cdp.evaluate(`document.querySelector('#fx-cart-login').click();`);
+      await delay(100);
+      await cdp.evaluate(`document.querySelector('#fx-cart-trigger-sync').click();`);
+      await cdp.waitFor(() => Promise.resolve(defaultMockCart.items.some((i) => i.productId === 'sprod_fixture_item_c')), 'L6 returning to User 1 drained queued pC');
+
+      // (L7) 075637c unscoped migration (`candidateOwnerId = null`, `not_found`) -> manual review banner -> Confirm preserves exact mergeOpId!
+      defaultMockCart.items = [];
+      defaultMockCart.version += 1;
+      defaultMockCart.mergeReceipts = new Map();
+      const mergesBeforeL7 = fixtureServerSimulatedMergeOps;
+      await cdp.evaluate(`(async () => {
+        localStorage.removeItem('pine_auth_token');
+        await window.__umResetCartAll();
+        await window.__umDeleteSingletonForMigrationTest();
+        localStorage.setItem('pine_marketplace_cart_v1', JSON.stringify([{ productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 }]));
+        localStorage.setItem('pine_marketplace_cart_meta_v1', JSON.stringify({
+          ownerId: null,
+          serverVersion: null,
+          pendingClearOpsByOwner: {},
+          pendingGuestMerge: { mergeOpId: 'merge_legacy_cdp_01', items: [{ productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 }], createdAtMs: Date.now() },
+        }));
+        localStorage.setItem('pine_auth_token', 'pine_edge_tok_usr_fixture_cart_1a_r1_0123456789abcdef');
+      })()`);
+      await cdp.reloadAndWait(`Boolean(document.querySelector('#fx-cart-open'))`, 'L7 reloaded into migrated 075637c state');
+      await cdp.evaluate(`document.querySelector('#fx-cart-open').click()`);
+      await cdp.waitFor(
+        () => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-legacy-merge-review-banner"]'))`),
+        'L7 CartDrawer shows legacy unscoped merge review banner (not auto-merged)'
+      );
+      assert.equal(fixtureServerSimulatedMergeOps, mergesBeforeL7, 'L7 did NOT auto-merge unknown-owner legacy cart');
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-legacy-merge-confirm-btn"]').click()`);
+      await cdp.waitFor(
+        () => Promise.resolve(defaultMockCart.mergeReceipts.has('merge_legacy_cdp_01') && defaultMockCart.items.length === 1),
+        'L7 Manual confirm merged using EXACT original merge_legacy_cdp_01'
+      );
+
+      twoTabAfterFixProofs = {
+        storageBackendKind: 'indexeddb',
+        webLocksDisabledConcurrent2TabGuestAdd: { pass: true, reloadedItemsBothTabs: noLocksNames },
+        p1AfterFix: {
+          pass: true,
+          tabADisplayedBeforeSwap,
+          crossTabAutoInvalidatedZeroDeletes: true,
+          postConfirmSentBoundVersion: 21,
+          postConfirmServerVersion: 22,
+          postConfirmHttpStatus: 409,
+          postConfirmSimulatedDeleteOpsDelta: 0,
+          guestInterleavedTabBPreservedZeroHttpDeletes: true,
+          slowGetCloseReopenSuppressedStaleConfirm: true,
+        },
+        p2AfterFix: {
+          pass: true,
+          realProductDetailModalAddCWithGuestAB: true,
+          fastDoubleClickStayedQty1: true,
+          lostResponseCReloadZeroRePostQty1: true,
+          qtyUpdateAndRemoveDuringPendingMergeAccurate: true,
+          twoTabSimultaneousLoginExactOneMergeOp: true,
+          accountSwitchIsolatedAndResumed: true,
+          legacy075637cUnscopedManualConfirmPreservedOpId: true,
+        },
+        reconcileMessagesViEn: reconcileMessages,
+      };
+    } finally {
+      await tab2.closeTab();
+    }
 
     // =========================================================================
     // 4. A6 Fixture: 9 deterministic category tabs + click Digital Goods
@@ -1801,21 +2577,26 @@ async function runFixtureSuite() {
       },
       cartFixtureChecks: {
         pass: true,
+        mockContractEnvironment: 'vite_fixture_mock_server_not_sqlite_d1_batch',
         guestCancelFocusedAndPreservedReload0: true,
         loggedInDelete500ConfirmedPreservedItemsAndBanner: true,
         loggedInLateSyncDiscardedAndReload0: true,
         clientBoundaryLostResponseExactClicks: 1,
-        clientBoundaryLostResponseExactDeleteRequests: 1,
-        clientBoundaryLostResponseExactDeleteBatches: 1,
+        clientBoundaryLostResponseExactHttpDeleteRequests: 1,
+        clientBoundaryLostResponseExactSimulatedDeleteOps: 1,
         pendingClearSurvivedDrawerCloseReopenOnGetFail: true,
         recheckX3PreservedTab2NewItemAndReload1: true,
-        tabAConfirmVsTabBAddReturned409ZeroBatches: true,
+        tabAConfirmVsServerAddReturned409ZeroSimulatedOps: true,
         opaque500RecheckUnchangedRetryReusedOpIdAndVersion: true,
-        transportDuplicateReplayReturned409ZeroBatches: true,
-        cartDeleteCalls,
-        cartDeleteBatchesExecuted,
-        cartGetCalls,
-        cartSyncCalls,
+        transportDuplicateReplayReturned409ZeroSimulatedOps: true,
+        fixtureServerHttpDeleteCalls,
+        fixtureServerSimulatedDeleteOps,
+        fixtureServerHttpGetCalls,
+        fixtureServerHttpSyncCalls,
+        fixtureServerSimulatedMergeOps,
+        fixtureServerHttpItemCalls,
+        fixtureServerSimulatedItemOps,
+        twoTabAfterFixProofs,
       },
       i18nFixtureChecks: {
         pass: true,
@@ -1836,6 +2617,15 @@ async function runFixtureSuite() {
       consoleErrors: cdp.consoleErrors,
       screenshots: shots,
     };
+  } catch (err) {
+    if (cdp.consoleErrors.length > 0) {
+      console.error('FIXTURE_CDP_CONSOLE_ERRORS:', JSON.stringify(cdp.consoleErrors));
+    }
+    try {
+      const diag = await cdp.evaluate(`({ url: location.href, bodyLen: document.body?.innerText?.length || 0, head: (document.body?.innerText || '').slice(0, 300) })`);
+      console.error('FIXTURE_CDP_DOM_DIAG:', JSON.stringify(diag));
+    } catch {}
+    throw err;
   } finally {
     await cdp.close();
     await Promise.race([server.close(), delay(1500)]);
@@ -2117,6 +2907,15 @@ async function runLiveSuite(expectedSha) {
       screenshots: shots,
       consoleErrors: cdp.consoleErrors,
     };
+  } catch (err) {
+    if (cdp.consoleErrors.length > 0) {
+      console.error('FIXTURE_CDP_CONSOLE_ERRORS:', JSON.stringify(cdp.consoleErrors));
+    }
+    try {
+      const diag = await cdp.evaluate(`({ url: location.href, bodyLen: document.body?.innerText?.length || 0, head: (document.body?.innerText || '').slice(0, 300) })`);
+      console.error('FIXTURE_CDP_DOM_DIAG:', JSON.stringify(diag));
+    } catch {}
+    throw err;
   } finally {
     await cdp.close();
   }

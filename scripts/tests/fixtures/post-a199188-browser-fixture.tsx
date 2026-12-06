@@ -11,6 +11,13 @@ import { PeerMarketModule } from '../../../src/admin/modules/PeerMarketModule';
 import { DashboardModule } from '../../../src/admin/modules/DashboardModule';
 import { cartService } from '../../../src/services/cartService';
 import {
+  CART_IDB_DB_NAME,
+  CART_IDB_SINGLETON_KEY,
+  CART_IDB_STORE_NAME,
+  IndexedDbCartStorage,
+  createEmptyAtomicCartRecord,
+} from '../../../src/services/cartStorage';
+import {
   createAuthReturnController,
   type ProductAuthTriggerSlot,
   type ProductRestoreFocusRequest,
@@ -18,6 +25,52 @@ import {
 import type { StoreProduct, UserProfile } from '../../../src/types/game';
 
 const FIXTURE_CART_USER_TOKEN = 'pine_edge_tok_usr_fixture_cart_1a_r1_0123456789abcdef';
+const FIXTURE_CART_USER2_TOKEN = 'pine_edge_tok_usr_fixture_cart_2_1b_r2_fedcba9876543210';
+
+if (typeof window !== 'undefined') {
+  (window as any).__umCartService = cartService;
+  (window as any).__umResetCartAll = async () => {
+    try {
+      localStorage.removeItem('pine_marketplace_cart_v1');
+      localStorage.removeItem('pine_marketplace_cart_meta_v1');
+      localStorage.removeItem('pine_marketplace_cart_v1_mirror_meta');
+    } catch {}
+    const storage = new IndexedDbCartStorage(CART_IDB_DB_NAME);
+    await storage.runTransaction(false, () => ({
+      next: createEmptyAtomicCartRecord(),
+      result: true,
+      changed: true,
+    }));
+    storage.close();
+    cartService.setStorageBackendForTest(new IndexedDbCartStorage(CART_IDB_DB_NAME));
+    await cartService.ready();
+    await cartService.reloadFromStorageAndNotify();
+  };
+  (window as any).__umDeleteSingletonForMigrationTest = async () => {
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open(CART_IDB_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(CART_IDB_STORE_NAME)) {
+          req.result.createObjectStore(CART_IDB_STORE_NAME);
+        }
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction([CART_IDB_STORE_NAME], 'readwrite');
+        tx.objectStore(CART_IDB_STORE_NAME).delete(CART_IDB_SINGLETON_KEY);
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => {
+          db.close();
+          reject(tx.error);
+        };
+      };
+      req.onerror = () => reject(req.error);
+    });
+  };
+}
 
 // Deterministic client-boundary response drop hook for CDP lost-response tests:
 // lets the real HTTP request reach and commit on the mock server, then drops the
@@ -115,6 +168,37 @@ const FIXTURE_PRODUCTS: Record<string, StoreProduct> = {
       },
     ],
   } as any,
+  pC: {
+    id: 'sprod_fixture_item_c',
+    title: 'Bộ Giftcode Liên Quân Mobile VIP (Gói C)',
+    game_slug: 'lien-quan-mobile',
+    game_name: 'Liên Quân Mobile',
+    category: 'digital',
+    category_label: 'Hàng số',
+    current_price: 120,
+    original_price: 150,
+    stock_quantity: 10,
+    is_active: true,
+    seller_id: 'sel_1795766960320_2612w',
+    seller_name: 'anhlinh',
+    seller_slug: 'anhlinh',
+    seller_status: 'ACTIVE',
+    seller_verified: true,
+    is_official: false,
+    product_type: 'digital',
+    fulfillment_mode: 'AUTO_VAULT',
+    description: 'Bộ Giftcode Liên Quân Mobile VIP giao tự động 0 giây qua Kho Vault Universal Mall.',
+    packages: [
+      {
+        id: 'lq_pkg_1',
+        name: 'Gói Quân Huy VIP (120)',
+        price: 120,
+        original_price: 150,
+        stock_quantity: 10,
+        note: 'Gói nạp game',
+      },
+    ],
+  } as any,
 };
 
 type FixtureMode = 'm5' | 'k7' | 'a6' | 'a7' | 'cart';
@@ -127,7 +211,18 @@ function AppFixture() {
 
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
     try {
-      const tok = localStorage.getItem('pine_auth_token');
+      const tok = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token');
+      if (tok && tok.startsWith('pine_edge_tok_usr_fixture_cart_2_')) {
+        return {
+          id: 'usr_fixture_cart_2',
+          username: 'fixturecart2',
+          email: 'cart2@example.com',
+          name: 'Fixture Cart User 2',
+          role: 'member',
+          wallet_balance: 500,
+          session_token: tok,
+        } as any;
+      }
       if (tok && tok.startsWith('pine_edge_tok_usr_fixture_cart_')) {
         return {
           id: 'usr_fixture_cart',
@@ -156,11 +251,20 @@ function AppFixture() {
   const nonceRef = useRef(0);
 
   useEffect(() => {
-    cartService.setActiveAccount(currentUser?.id ?? null, currentUser?.session_token);
-    setCartBadgeCount(cartService.getCartCount());
+    let cancelled = false;
+    cartService
+      .setActiveAccountDurable(currentUser?.id ?? null, currentUser?.session_token)
+      .then(() => {
+        if (!cancelled) setCartBadgeCount(cartService.getCartCount());
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [currentUser?.id, currentUser?.session_token]);
 
   useEffect(() => {
+    cartService.ready().then(() => setCartBadgeCount(cartService.getCartCount())).catch(() => {});
     const onCartUpdate = () => setCartBadgeCount(cartService.getCartCount());
     window.addEventListener('pine_cart_updated', onCartUpdate);
     return () => window.removeEventListener('pine_cart_updated', onCartUpdate);
@@ -289,14 +393,27 @@ function AppFixture() {
           Simulate Login Success
         </button>
         <button
-          id="fx-cart-guest"
+          id="fx-open-pc"
           type="button"
           onClick={() => {
+            setRestoreReq(null);
+            setSelectedDescExpanded(false);
+            setSelectedProduct(FIXTURE_PRODUCTS.pC);
+            setSelectedPkgId('lq_pkg_1');
+          }}
+        >
+          Open pC
+        </button>
+        <button
+          id="fx-cart-guest"
+          type="button"
+          onClick={async () => {
             localStorage.removeItem('pine_auth_token');
-            localStorage.removeItem('pine_marketplace_cart_v1');
-            localStorage.removeItem('pine_marketplace_cart_meta_v1');
-            cartService.setActiveAccount(null, null);
+            sessionStorage.removeItem('pine_auth_token');
             setCurrentUser(null);
+            await cartService.setActiveAccountDurable(null);
+            await cartService.clearCartVerified();
+            setCartBadgeCount(cartService.getCartCount());
           }}
         >
           Cart Guest
@@ -304,9 +421,8 @@ function AppFixture() {
         <button
           id="fx-cart-login"
           type="button"
-          onClick={() => {
+          onClick={async () => {
             localStorage.setItem('pine_auth_token', FIXTURE_CART_USER_TOKEN);
-            cartService.setActiveAccount('usr_fixture_cart', FIXTURE_CART_USER_TOKEN);
             setCurrentUser({
               id: 'usr_fixture_cart',
               username: 'fixturecart',
@@ -316,17 +432,37 @@ function AppFixture() {
               wallet_balance: 500,
               session_token: FIXTURE_CART_USER_TOKEN,
             } as any);
+            await cartService.setActiveAccountDurable('usr_fixture_cart', FIXTURE_CART_USER_TOKEN);
+            setCartBadgeCount(cartService.getCartCount());
           }}
         >
           Cart Login
         </button>
         <button
-          id="fx-cart-seed-2"
+          id="fx-cart-login-user2"
           type="button"
-          onClick={() => {
-            localStorage.removeItem('pine_marketplace_cart_v1');
-            localStorage.removeItem('pine_marketplace_cart_meta_v1');
-            cartService.addToCart({
+          onClick={async () => {
+            localStorage.setItem('pine_auth_token', FIXTURE_CART_USER2_TOKEN);
+            setCurrentUser({
+              id: 'usr_fixture_cart_2',
+              username: 'fixturecart2',
+              email: 'cart2@example.com',
+              name: 'Fixture Cart User 2',
+              role: 'member',
+              wallet_balance: 500,
+              session_token: FIXTURE_CART_USER2_TOKEN,
+            } as any);
+            await cartService.setActiveAccountDurable('usr_fixture_cart_2', FIXTURE_CART_USER2_TOKEN);
+            setCartBadgeCount(cartService.getCartCount());
+          }}
+        >
+          Cart Login User 2
+        </button>
+        <button
+          id="fx-cart-add-pa"
+          type="button"
+          onClick={async () => {
+            await cartService.addToCartDurable({
               productId: FIXTURE_PRODUCTS.pA.id,
               productName: FIXTURE_PRODUCTS.pA.title,
               priceCore: 90,
@@ -336,7 +472,45 @@ function AppFixture() {
               quantity: 1,
               productType: 'digital',
             });
-            cartService.addToCart({
+            setCartBadgeCount(cartService.getCartCount());
+          }}
+        >
+          Add pA
+        </button>
+        <button
+          id="fx-cart-add-pb"
+          type="button"
+          onClick={async () => {
+            await cartService.addToCartDurable({
+              productId: FIXTURE_PRODUCTS.pB.id,
+              productName: FIXTURE_PRODUCTS.pB.title,
+              priceCore: 9,
+              sellerId: 'sel_1795766960320_2612w',
+              sellerName: 'anhlinh',
+              sellerSlug: 'anhlinh',
+              quantity: 1,
+              productType: 'digital',
+            });
+            setCartBadgeCount(cartService.getCartCount());
+          }}
+        >
+          Add pB
+        </button>
+        <button
+          id="fx-cart-seed-2"
+          type="button"
+          onClick={async () => {
+            await cartService.addToCartDurable({
+              productId: FIXTURE_PRODUCTS.pA.id,
+              productName: FIXTURE_PRODUCTS.pA.title,
+              priceCore: 90,
+              sellerId: 'sel_1795766960320_2612w',
+              sellerName: 'anhlinh',
+              sellerSlug: 'anhlinh',
+              quantity: 1,
+              productType: 'digital',
+            });
+            await cartService.addToCartDurable({
               productId: FIXTURE_PRODUCTS.pB.id,
               productName: FIXTURE_PRODUCTS.pB.title,
               priceCore: 9,
@@ -465,14 +639,30 @@ function AppFixture() {
       {mode === 'a7' && <DashboardModule onNavigate={() => {}} onShowToast={() => {}} />}
 
       {mode === 'cart' && (
-        <CartDrawerModal
-          isOpen={isCartOpen}
-          onClose={() => setIsCartOpen(false)}
-          currentUser={currentUser}
-          onOpenLogin={() => {}}
-          onOpenWallet={() => {}}
-          onOpenReceivedCodes={() => {}}
-        />
+        <>
+          <CartDrawerModal
+            isOpen={isCartOpen}
+            onClose={() => setIsCartOpen(false)}
+            currentUser={currentUser}
+            onOpenLogin={() => {}}
+            onOpenWallet={() => {}}
+            onOpenReceivedCodes={() => {}}
+          />
+          {selectedProduct && (
+            <ProductDetailModal
+              product={selectedProduct}
+              initialPackageId={selectedPkgId || undefined}
+              currentUser={currentUser}
+              onOpenAuth={openAuthFromProduct}
+              onClose={() => {
+                setSelectedProduct(null);
+                setSelectedPkgId(null);
+              }}
+              onBuyNow={() => {}}
+              onShowToast={() => {}}
+            />
+          )}
+        </>
       )}
     </div>
   );
@@ -493,7 +683,7 @@ localStorage.setItem('wcg_admin_store_categories_v4', JSON.stringify(EIGHT_STORE
 localStorage.setItem('pine_admin_store_categories_v1', JSON.stringify(EIGHT_STORE_CATEGORIES));
 localStorage.setItem(
   'pine_store_products_v4',
-  JSON.stringify([FIXTURE_PRODUCTS.pA, FIXTURE_PRODUCTS.pB])
+  JSON.stringify([FIXTURE_PRODUCTS.pA, FIXTURE_PRODUCTS.pB, FIXTURE_PRODUCTS.pC])
 );
 {
   const initMode = new URLSearchParams(window.location.search).get('mode') || 'm5';

@@ -710,50 +710,77 @@ async function main() {
       assert.equal(afterLegacy.length, 0);
       assert.equal(cartService.getCartSnapshot('usrA', tokA1).unmergedLocalItems.length, 1, 'Old local item kept separate for user notice');
 
-      // 3) Out-of-order optimistic add/update responses: request #1 finishes AFTER request #2 -> #1 ignored!
-      let resolveReq1!: (v: any) => void;
-      let resolveReq2!: (v: any) => void;
-      let mutCalls = 0;
-      globalThis.fetch = ((input: any) => {
-        mutCalls += 1;
-        const callIdx = mutCalls;
-        return new Promise((resolve) => {
-          if (callIdx === 1) resolveReq1 = resolve;
-          else resolveReq2 = resolve;
-        });
+      // 3) Strict FIFO mutation ordering + stale lower-version refresh rejection:
+      //    Queue add(p1) then updateQuantity(p1, 3): PUT MUST wait for POST (strict FIFO),
+      //    and a stale GET returning version=3 after version=4 MUST NOT downgrade version 4 -> 3!
+      const sentUrls: string[] = [];
+      let resolveAddReq!: (v: any) => void;
+      let resolvePutReq!: (v: any) => void;
+      globalThis.fetch = ((input: any, init?: any) => {
+        const url = String(input);
+        const method = String(init?.method || 'GET').toUpperCase();
+        sentUrls.push(`${method} ${url}`);
+        if (method === 'POST' && url.includes('/api/cart/items')) {
+          return new Promise((resolve) => {
+            resolveAddReq = resolve;
+          });
+        }
+        if (method === 'PUT' && url.includes('/api/cart/items/p1')) {
+          return new Promise((resolve) => {
+            resolvePutReq = resolve;
+          });
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              success: true,
+              cart_version: 3,
+              owner_id: 'usrA',
+              items: [{ productId: 'p1', productName: 'P1', priceCore: 10, sellerId: 'sel_1', sellerName: 'S', addedAt: '2026-01-01', quantity: 1 }],
+            }),
+            { status: 200 }
+          )
+        );
       }) as any;
 
-      cartService.addToCart({ productId: 'p1', productName: 'P1', priceCore: 10, sellerId: 'sel_1', sellerName: 'S', quantity: 1 });
-      cartService.updateQuantity('p1', 3);
-
-      // Resolve #2 (newer, qty=3, version=4) FIRST, then resolve #1 (older, qty=1, version=3) SECOND!
-      resolveReq2(
-        new Response(
-          JSON.stringify({
-            success: true,
-            cart_version: 4,
-            owner_id: 'usrA',
-            items: [{ productId: 'p1', productName: 'P1', priceCore: 10, sellerId: 'sel_1', sellerName: 'S', addedAt: '2026-01-01', quantity: 3 }],
-          }),
-          { status: 200 }
-        )
-      );
+      await cartService.addToCartDurable({ productId: 'p1', productName: 'P1', priceCore: 10, sellerId: 'sel_1', sellerName: 'S', quantity: 1 });
+      await cartService.updateQuantityDurable('p1', 3);
       await new Promise((r) => setTimeout(r, 15));
-      resolveReq1(
+      assert.equal(sentUrls.filter((u) => u.startsWith('PUT')).length, 0, 'FIFO queue MUST NOT dispatch PUT before POST completes');
+
+      resolveAddReq(
         new Response(
           JSON.stringify({
             success: true,
             cart_version: 3,
             owner_id: 'usrA',
+            cart_capabilities: { item_op_receipts: true, version_floor: true },
             items: [{ productId: 'p1', productName: 'P1', priceCore: 10, sellerId: 'sel_1', sellerName: 'S', addedAt: '2026-01-01', quantity: 1 }],
           }),
           { status: 200 }
         )
       );
-      await new Promise((r) => setTimeout(r, 15));
+      await new Promise((r) => setTimeout(r, 20));
+      assert.equal(typeof resolvePutReq, 'function', 'PUT dispatches immediately after POST commits');
 
+      resolvePutReq(
+        new Response(
+          JSON.stringify({
+            success: true,
+            cart_version: 4,
+            owner_id: 'usrA',
+            cart_capabilities: { item_op_receipts: true, version_floor: true },
+            items: [{ productId: 'p1', productName: 'P1', priceCore: 10, sellerId: 'sel_1', sellerName: 'S', addedAt: '2026-01-01', quantity: 3 }],
+          }),
+          { status: 200 }
+        )
+      );
+      await new Promise((r) => setTimeout(r, 20));
+
+      // Now a stale GET returns older version=3 (qty=1) -> MUST NOT downgrade version 4 -> 3!
+      await cartService.refreshFromServer({ memberId: 'usrA', token: tokA1 });
       const snapAfterOoo = cartService.getCartSnapshot('usrA', tokA1);
-      assert.equal(snapAfterOoo.serverVersion, 4, 'Stale out-of-order response #1 must NOT downgrade version 4 -> 3');
+      assert.equal(snapAfterOoo.serverVersion, 4, 'Stale lower-version response must NOT downgrade version 4 -> 3');
       assert.equal(snapAfterOoo.items[0]?.quantity, 3, 'Drawer/badge state must retain newer quantity=3');
 
       // 4) Lost DELETE response for usrA -> switch to usrB (isolated!), then re-login usrA with rotated tokA2 -> pendingClearOp preserved!
