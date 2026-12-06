@@ -343,7 +343,8 @@ async function main() {
     sqlite.prepare("INSERT INTO sellers (id, owner_member_id, name, slug, status, reputation_score) VALUES ('s1', 'u1', 'Shop1', 'shop1', 'ACTIVE', 80), ('s2', 'u2', 'Shop2', 'shop2', 'ACTIVE', 80), ('s3', 'u3', 'Shop3', 'shop3', 'ACTIVE', 80)").run();
     sqlite.prepare("INSERT INTO seller_products (id, seller_id, name, stock_quantity) VALUES ('p1', 's1', 'Item 1', 5), ('p2', 's2', 'Item 2', 5), ('p3', 's3', 'Item 3', 5)").run();
 
-    const date = '2026-12-06';
+    // Always use tomorrow UTC+7 so T5 never expires after midnight rollover
+    const date = new Date(Date.now() + 7 * 3600_000 + 24 * 3600_000).toISOString().slice(0, 10);
     const b1 = await placeOrRaiseAuctionBid({
       db, memberId: 'u1', memberEmail: 'u1@example.com', advertiserType: 'INTERNAL_SHOP',
       zoneId: 'FLASH_SALE_TOP', productId: 'p1', bidAmountCore: 60000, auctionDate: date, walletSource: 'MEMBER_CORE',
