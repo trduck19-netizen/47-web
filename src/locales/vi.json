@@ -4647,7 +4647,7 @@
       "retryBtn": "Thử lại",
       "pilotSellersNoneSelectedHint": "Chưa cấp quyền thí điểm cho gian hàng nào. Bấm vào thẻ ứng viên bên dưới để bật/tắt.",
       "pilotSellerBadgeAllowed": "Đã cấp quyền",
-      "pilotSellerBadgeCandidate": "Chưa chọn",
+      "pilotSellerBadgeCandidate": "Chưa cấp quyền",
       "pilotSellersEmpty": "Chưa có gian hàng ACTIVE/TRIAL nào trong hệ thống.",
       "saveConfigBtn": "Lưu cấu hình thí điểm",
       "saving": "Đang lưu...",

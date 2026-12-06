@@ -392,45 +392,318 @@ function genTradeCode(): string {
   return `PM-${tail}-${hex.slice(0, 6)}`;
 }
 
-export function normalizePeerConfig(raw: any): PeerMarketConfig {
-  if (!raw || typeof raw !== 'object') return { ...DEFAULT_PEER_MARKET_CONFIG };
-  const pilotIds: string[] = Array.isArray(raw.pilot_seller_ids)
-    ? Array.from(
-        new Set<string>(
-          raw.pilot_seller_ids
-            .map((v: unknown) => String(v || '').trim())
-            .filter((v: string) => v.length > 0 && v.length <= 120)
-        )
-      )
-    : [];
-  const holdRaw = Number(raw.default_hold_hours);
-  const ttlRaw = Number(raw.default_offer_ttl_hours);
+export function validateFullPeerConfigStrict(
+  raw: any
+): { ok: true; config: PeerMarketConfig } | { ok: false; error_code: string; error: string } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {
+      ok: false,
+      error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+      error: 'Cấu hình Mua bán trực tiếp phải là đối tượng JSON hợp lệ.',
+    };
+  }
+  if (
+    typeof raw.enabled !== 'boolean' ||
+    typeof raw.allow_create !== 'boolean' ||
+    typeof raw.pilot_open_all_sellers !== 'boolean'
+  ) {
+    return {
+      ok: false,
+      error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+      error: 'Các công tắc enabled, allow_create và pilot_open_all_sellers phải có kiểu boolean thật.',
+    };
+  }
+  if (
+    typeof raw.default_hold_hours !== 'number' ||
+    !Number.isInteger(raw.default_hold_hours) ||
+    raw.default_hold_hours < PEER_MIN_HOLD_HOURS ||
+    raw.default_hold_hours > PEER_MAX_HOLD_HOURS
+  ) {
+    return {
+      ok: false,
+      error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+      error: `Thời hạn giữ món (default_hold_hours) phải là số nguyên từ ${PEER_MIN_HOLD_HOURS} đến ${PEER_MAX_HOLD_HOURS} giờ.`,
+    };
+  }
+  if (
+    typeof raw.default_offer_ttl_hours !== 'number' ||
+    !Number.isInteger(raw.default_offer_ttl_hours) ||
+    raw.default_offer_ttl_hours < PEER_MIN_OFFER_TTL_HOURS ||
+    raw.default_offer_ttl_hours > PEER_MAX_OFFER_TTL_HOURS
+  ) {
+    return {
+      ok: false,
+      error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+      error: `Thời hạn đề nghị (default_offer_ttl_hours) phải là số nguyên từ ${PEER_MIN_OFFER_TTL_HOURS} đến ${PEER_MAX_OFFER_TTL_HOURS} giờ.`,
+    };
+  }
+  if (!Array.isArray(raw.pilot_seller_ids)) {
+    return {
+      ok: false,
+      error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+      error: 'Danh sách pilot_seller_ids phải là mảng các mã gian hàng.',
+    };
+  }
+  const pilotIds: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw.pilot_seller_ids) {
+    if (typeof item !== 'string') {
+      return {
+        ok: false,
+        error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+        error: 'Mỗi phần tử trong pilot_seller_ids phải là chuỗi ID hợp lệ.',
+      };
+    }
+    const trimmed = item.trim();
+    if (trimmed.length < 1 || trimmed.length > 120) {
+      return {
+        ok: false,
+        error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+        error: 'Mã gian hàng trong pilot_seller_ids không được rỗng hoặc vượt quá 120 ký tự.',
+      };
+    }
+    if (!seen.has(trimmed)) {
+      seen.add(trimmed);
+      pilotIds.push(trimmed);
+    }
+  }
+
   return {
-    enabled: Boolean(raw.enabled),
-    allow_create: Boolean(raw.allow_create),
-    pilot_seller_ids: pilotIds,
-    pilot_open_all_sellers: Boolean(raw.pilot_open_all_sellers),
-    default_hold_hours:
-      Number.isInteger(holdRaw) && holdRaw >= PEER_MIN_HOLD_HOURS && holdRaw <= PEER_MAX_HOLD_HOURS
-        ? holdRaw
-        : DEFAULT_PEER_MARKET_CONFIG.default_hold_hours,
-    default_offer_ttl_hours:
-      Number.isInteger(ttlRaw) && ttlRaw >= PEER_MIN_OFFER_TTL_HOURS && ttlRaw <= PEER_MAX_OFFER_TTL_HOURS
-        ? ttlRaw
-        : DEFAULT_PEER_MARKET_CONFIG.default_offer_ttl_hours,
-    updated_at: typeof raw.updated_at === 'string' ? raw.updated_at : null,
-    updated_by: typeof raw.updated_by === 'string' ? raw.updated_by : null,
+    ok: true,
+    config: {
+      enabled: raw.enabled,
+      allow_create: raw.allow_create,
+      pilot_seller_ids: pilotIds,
+      pilot_open_all_sellers: raw.pilot_open_all_sellers,
+      default_hold_hours: raw.default_hold_hours,
+      default_offer_ttl_hours: raw.default_offer_ttl_hours,
+      updated_at: typeof raw.updated_at === 'string' ? raw.updated_at : null,
+      updated_by: typeof raw.updated_by === 'string' ? raw.updated_by : null,
+    },
+  };
+}
+
+export function validatePeerConfigPatchStrict(
+  body: any
+): { ok: true; patch: Partial<PeerMarketConfig>; hasAllSixFields: boolean } | { ok: false; error_code: string; error: string } {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return {
+      ok: false,
+      error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+      error: 'Payload cập nhật cấu hình phải là đối tượng JSON hợp lệ.',
+    };
+  }
+  const patch: Partial<PeerMarketConfig> = {};
+  for (const boolKey of ['enabled', 'allow_create', 'pilot_open_all_sellers'] as const) {
+    if (body[boolKey] !== undefined) {
+      if (typeof body[boolKey] !== 'boolean') {
+        return {
+          ok: false,
+          error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+          error: `Trường ${boolKey} phải có kiểu boolean thật (true/false).`,
+        };
+      }
+      patch[boolKey] = body[boolKey];
+    }
+  }
+  if (body.default_hold_hours !== undefined) {
+    if (
+      typeof body.default_hold_hours !== 'number' ||
+      !Number.isInteger(body.default_hold_hours) ||
+      body.default_hold_hours < PEER_MIN_HOLD_HOURS ||
+      body.default_hold_hours > PEER_MAX_HOLD_HOURS
+    ) {
+      return {
+        ok: false,
+        error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+        error: `Trường default_hold_hours phải là số nguyên từ ${PEER_MIN_HOLD_HOURS} đến ${PEER_MAX_HOLD_HOURS}.`,
+      };
+    }
+    patch.default_hold_hours = body.default_hold_hours;
+  }
+  if (body.default_offer_ttl_hours !== undefined) {
+    if (
+      typeof body.default_offer_ttl_hours !== 'number' ||
+      !Number.isInteger(body.default_offer_ttl_hours) ||
+      body.default_offer_ttl_hours < PEER_MIN_OFFER_TTL_HOURS ||
+      body.default_offer_ttl_hours > PEER_MAX_OFFER_TTL_HOURS
+    ) {
+      return {
+        ok: false,
+        error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+        error: `Trường default_offer_ttl_hours phải là số nguyên từ ${PEER_MIN_OFFER_TTL_HOURS} đến ${PEER_MAX_OFFER_TTL_HOURS}.`,
+      };
+    }
+    patch.default_offer_ttl_hours = body.default_offer_ttl_hours;
+  }
+  if (body.pilot_seller_ids !== undefined) {
+    if (!Array.isArray(body.pilot_seller_ids)) {
+      return {
+        ok: false,
+        error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+        error: 'Trường pilot_seller_ids phải là mảng các chuỗi ID gian hàng.',
+      };
+    }
+    const cleanIds: string[] = [];
+    const seen = new Set<string>();
+    for (const item of body.pilot_seller_ids) {
+      if (typeof item !== 'string') {
+        return {
+          ok: false,
+          error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+          error: 'Mỗi phần tử trong pilot_seller_ids phải là chuỗi ID hợp lệ.',
+        };
+      }
+      const trimmed = item.trim();
+      if (trimmed.length < 1 || trimmed.length > 120) {
+        return {
+          ok: false,
+          error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+          error: 'Mã gian hàng trong pilot_seller_ids không được rỗng hoặc vượt quá 120 ký tự.',
+        };
+      }
+      if (!seen.has(trimmed)) {
+        seen.add(trimmed);
+        cleanIds.push(trimmed);
+      }
+    }
+    patch.pilot_seller_ids = cleanIds;
+  }
+
+  const hasAllSixFields =
+    patch.enabled !== undefined &&
+    patch.allow_create !== undefined &&
+    patch.pilot_open_all_sellers !== undefined &&
+    patch.pilot_seller_ids !== undefined &&
+    patch.default_hold_hours !== undefined &&
+    patch.default_offer_ttl_hours !== undefined;
+
+  return { ok: true, patch, hasAllSixFields };
+}
+
+export async function readPeerMarketConfigState(
+  db: D1Database
+): Promise<
+  | { ok: true; state: 'UNINITIALIZED' | 'READY'; config: PeerMarketConfig }
+  | { ok: false; state: 'READ_ERROR' | 'CORRUPT_DATA'; error_code: string; error: string }
+> {
+  let row: { value?: string | null } | null = null;
+  try {
+    // Bypass any isolate setting cache so emergency kill-switches take effect immediately
+    row = await db
+      .prepare('SELECT value FROM system_settings WHERE key = ? LIMIT 1')
+      .bind(PEER_MARKET_CONFIG_KEY)
+      .first<{ value?: string | null }>();
+  } catch (err: any) {
+    console.error('[PeerMarket] Failed reading config from system_settings:', err?.message || err);
+    return {
+      ok: false,
+      state: 'READ_ERROR',
+      error_code: 'PEER_CONFIG_READ_FAILED',
+      error: 'Không thể đọc cấu hình Mua bán trực tiếp từ cơ sở dữ liệu.',
+    };
+  }
+
+  // Genuine uninitialized state: config key has never been written yet
+  if (!row || row.value === null || row.value === undefined) {
+    return { ok: true, state: 'UNINITIALIZED', config: { ...DEFAULT_PEER_MARKET_CONFIG } };
+  }
+
+  let parsed: any = null;
+  try {
+    parsed = typeof row.value === 'string' ? JSON.parse(row.value) : row.value;
+  } catch {
+    return {
+      ok: false,
+      state: 'CORRUPT_DATA',
+      error_code: 'CORRUPT_PEER_MARKET_CONFIG',
+      error: 'Dữ liệu cấu hình Mua bán trực tiếp trong kho không phải JSON hợp lệ.',
+    };
+  }
+
+  const strict = validateFullPeerConfigStrict(parsed);
+  if (!strict.ok) {
+    return {
+      ok: false,
+      state: 'CORRUPT_DATA',
+      error_code: 'CORRUPT_PEER_MARKET_CONFIG',
+      error: strict.error,
+    };
+  }
+  return { ok: true, state: 'READY', config: strict.config };
+}
+
+export function normalizePeerConfig(raw: any): PeerMarketConfig {
+  const strict = validateFullPeerConfigStrict(raw);
+  if (strict.ok) return strict.config;
+  return {
+    ...DEFAULT_PEER_MARKET_CONFIG,
+    enabled: false,
+    allow_create: false,
+    pilot_open_all_sellers: false,
+    pilot_seller_ids: [],
   };
 }
 
 export async function getPeerMarketConfig(db: D1Database): Promise<PeerMarketConfig> {
-  try {
-    // Always bypass in-memory setting cache so Admin pilot kill-switch / pause takes effect immediately across edge isolates.
-    const raw = await getSettingD1<any>(db, PEER_MARKET_CONFIG_KEY, null, true);
-    return normalizePeerConfig(raw);
-  } catch {
-    return { ...DEFAULT_PEER_MARKET_CONFIG };
+  const stateRes = await readPeerMarketConfigState(db);
+  if (stateRes.ok) {
+    return stateRes.config;
   }
+  // Public & sweep callers fail-closed when storage is unreadable or corrupt (never coerce string "false" to true)
+  return {
+    ...DEFAULT_PEER_MARKET_CONFIG,
+    enabled: false,
+    allow_create: false,
+    pilot_open_all_sellers: false,
+    pilot_seller_ids: [],
+  };
+}
+
+export async function savePeerMarketConfigStrict(
+  db: D1Database,
+  rawPatchBody: any,
+  actorName: string
+): Promise<
+  | { ok: true; status: 200; config: PeerMarketConfig }
+  | { ok: false; status: number; error_code: string; error: string }
+> {
+  const checkedPatch = validatePeerConfigPatchStrict(rawPatchBody);
+  if (!checkedPatch.ok) {
+    return { ok: false, status: 400, error_code: checkedPatch.error_code, error: checkedPatch.error };
+  }
+
+  const currentState = await readPeerMarketConfigState(db);
+  if (!currentState.ok) {
+    if (currentState.state === 'READ_ERROR') {
+      return { ok: false, status: 500, error_code: currentState.error_code, error: currentState.error };
+    }
+    // CORRUPT_DATA: refuse partial patches so corrupt fields are never silently substituted with defaults;
+    // only allow an explicit full 6-field valid replacement payload to repair storage.
+    if (!checkedPatch.hasAllSixFields) {
+      return {
+        ok: false,
+        status: 409,
+        error_code: currentState.error_code,
+        error: `${currentState.error} Cần gửi đủ cả 6 trường hợp lệ để khôi phục cấu hình.`,
+      };
+    }
+  }
+
+  const baseConfig = currentState.ok ? currentState.config : { ...DEFAULT_PEER_MARKET_CONFIG };
+  const mergedCandidate = {
+    ...baseConfig,
+    ...checkedPatch.patch,
+    updated_at: new Date().toISOString(),
+    updated_by: String(actorName || 'admin').slice(0, 120),
+  };
+  const verifiedFull = validateFullPeerConfigStrict(mergedCandidate);
+  if (!verifiedFull.ok) {
+    return { ok: false, status: 400, error_code: verifiedFull.error_code, error: verifiedFull.error };
+  }
+
+  await setSettingD1(db, PEER_MARKET_CONFIG_KEY, verifiedFull.config);
+  return { ok: true, status: 200, config: verifiedFull.config };
 }
 
 export async function savePeerMarketConfig(
@@ -438,15 +711,11 @@ export async function savePeerMarketConfig(
   patch: Partial<PeerMarketConfig>,
   actorName: string
 ): Promise<PeerMarketConfig> {
-  const current = await getPeerMarketConfig(db);
-  const merged = normalizePeerConfig({
-    ...current,
-    ...patch,
-    updated_at: new Date().toISOString(),
-    updated_by: String(actorName || 'admin').slice(0, 120),
-  });
-  await setSettingD1(db, PEER_MARKET_CONFIG_KEY, merged);
-  return merged;
+  const res = await savePeerMarketConfigStrict(db, patch, actorName);
+  if (!res.ok) {
+    throw new Error(`${res.error_code}: ${res.error}`);
+  }
+  return res.config;
 }
 
 export function validateStrictIntegerVnd(
@@ -2821,14 +3090,23 @@ export async function resolveAdminPeerReport(
 export async function getAdminPeerMarketOverview(db: D1Database): Promise<PeerServiceResult> {
   await ensurePeerMarketSchemaReady(db);
   // Zero global D1 write sweep on admin GET overview (Anti P2).
-
-  const [config, listingsStats, offersStats, tradesStats, reportsStats] = await Promise.all([
-    getPeerMarketConfig(db),
+  // Distinguish genuine UNINITIALIZED config from READ_ERROR / CORRUPT_DATA so Admin UI locks Save on storage errors (Muse §2 K7).
+  const [cfgState, listingsStats, offersStats, tradesStats, reportsStats] = await Promise.all([
+    readPeerMarketConfigState(db),
     db.prepare('SELECT status, COUNT(*) AS cnt FROM peer_listings GROUP BY status').all<{ status: string; cnt: number }>(),
     db.prepare('SELECT status, COUNT(*) AS cnt FROM peer_offers GROUP BY status').all<{ status: string; cnt: number }>(),
     db.prepare('SELECT status, COUNT(*) AS cnt FROM peer_trades GROUP BY status').all<{ status: string; cnt: number }>(),
     db.prepare('SELECT status, COUNT(*) AS cnt FROM peer_trade_reports GROUP BY status').all<{ status: string; cnt: number }>(),
   ]);
+
+  if (!cfgState.ok) {
+    return {
+      ok: false,
+      status: 500,
+      error_code: cfgState.error_code,
+      error: cfgState.error,
+    };
+  }
 
   const toMap = (res: any) => {
     const m: Record<string, number> = {};
@@ -2840,7 +3118,8 @@ export async function getAdminPeerMarketOverview(db: D1Database): Promise<PeerSe
     ok: true,
     status: 200,
     data: {
-      config,
+      config: cfgState.config,
+      config_state: cfgState.state,
       metrics: {
         platform_fee_vnd: 0,
         listings_by_status: toMap(listingsStats),

@@ -7,7 +7,7 @@ import {
   listAdminPeerReports,
   peerJson,
   resolveAdminPeerReport,
-  savePeerMarketConfig,
+  savePeerMarketConfigStrict,
 } from '../../../services/peer_trade_service';
 
 export interface AdminPeerMarketEnv {
@@ -70,10 +70,16 @@ export async function handleAdminPeerMarketRequest(
     // GET /api/admin/peer-market/config or /overview
     if ((seg0 === 'config' || seg0 === 'overview' || !seg0) && !seg1 && method === 'GET') {
       const overview = await getAdminPeerMarketOverview(env.DB);
+      if (!overview.ok) {
+        return peerJson(
+          { success: false, error_code: overview.error_code, error: overview.error },
+          overview.status
+        );
+      }
       return peerJson({ success: true, ...overview.data, viewer_can_edit_config: canMutatePilotConfig }, 200);
     }
 
-    // POST/PUT/PATCH /api/admin/peer-market/config — strictly locked to SUPER_ADMIN / OWNER_MASTER / ADMIN_FULL (Koda §3.3)
+    // POST/PUT/PATCH /api/admin/peer-market/config — strictly locked to SUPER_ADMIN / OWNER_MASTER / ADMIN_FULL (Koda §3.3 + Muse §2 K7)
     if (seg0 === 'config' && !seg1 && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
       if (!canMutatePilotConfig) {
         return peerJson(
@@ -85,17 +91,29 @@ export async function handleAdminPeerMarketRequest(
           403
         );
       }
-      const body = (await request.json().catch(() => ({}))) as any;
-      const patch: Record<string, any> = {};
-      if (body.enabled !== undefined) patch.enabled = Boolean(body.enabled);
-      if (body.allow_create !== undefined) patch.allow_create = Boolean(body.allow_create);
-      if (body.pilot_open_all_sellers !== undefined) patch.pilot_open_all_sellers = Boolean(body.pilot_open_all_sellers);
-      if (Array.isArray(body.pilot_seller_ids)) patch.pilot_seller_ids = body.pilot_seller_ids;
-      if (body.default_hold_hours !== undefined) patch.default_hold_hours = Number(body.default_hold_hours);
-      if (body.default_offer_ttl_hours !== undefined) patch.default_offer_ttl_hours = Number(body.default_offer_ttl_hours);
+      let body: any = null;
+      try {
+        body = await request.json();
+      } catch {
+        return peerJson(
+          {
+            success: false,
+            error_code: 'INVALID_JSON_BODY',
+            error: 'Payload cấu hình Mua bán trực tiếp không phải JSON hợp lệ.',
+          },
+          400
+        );
+      }
 
-      const saved = await savePeerMarketConfig(env.DB, patch, String(adminAuth.adminName || adminAuth.adminId || 'admin'));
-      return peerJson({ success: true, config: saved }, 200);
+      const saved = await savePeerMarketConfigStrict(
+        env.DB,
+        body,
+        String(adminAuth.adminName || adminAuth.adminId || 'admin')
+      );
+      if (!saved.ok) {
+        return peerJson({ success: false, error_code: saved.error_code, error: saved.error }, saved.status);
+      }
+      return peerJson({ success: true, config: saved.config }, 200);
     }
 
     // GET /api/admin/peer-market/reports

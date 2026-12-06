@@ -14,6 +14,78 @@ export interface PeerMarketConfigPayload {
   default_offer_ttl_hours: number;
 }
 
+export const PEER_CONFIG_MIN_HOLD_HOURS = 1;
+export const PEER_CONFIG_MAX_HOLD_HOURS = 168;
+export const PEER_CONFIG_MIN_OFFER_TTL_HOURS = 1;
+export const PEER_CONFIG_MAX_OFFER_TTL_HOURS = 72;
+
+export function validatePeerConfigPayloadStrict(
+  c: any
+): { ok: true; config: PeerMarketConfigPayload } | { ok: false; error: string } {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) {
+    return { ok: false, error: 'Invalid peer market configuration object' };
+  }
+  if (
+    typeof c.enabled !== 'boolean' ||
+    typeof c.allow_create !== 'boolean' ||
+    typeof c.pilot_open_all_sellers !== 'boolean'
+  ) {
+    return { ok: false, error: 'Invalid peer market boolean flags in configuration schema' };
+  }
+  if (
+    typeof c.default_hold_hours !== 'number' ||
+    !Number.isInteger(c.default_hold_hours) ||
+    c.default_hold_hours < PEER_CONFIG_MIN_HOLD_HOURS ||
+    c.default_hold_hours > PEER_CONFIG_MAX_HOLD_HOURS
+  ) {
+    return {
+      ok: false,
+      error: `default_hold_hours must be an integer between ${PEER_CONFIG_MIN_HOLD_HOURS} and ${PEER_CONFIG_MAX_HOLD_HOURS}`,
+    };
+  }
+  if (
+    typeof c.default_offer_ttl_hours !== 'number' ||
+    !Number.isInteger(c.default_offer_ttl_hours) ||
+    c.default_offer_ttl_hours < PEER_CONFIG_MIN_OFFER_TTL_HOURS ||
+    c.default_offer_ttl_hours > PEER_CONFIG_MAX_OFFER_TTL_HOURS
+  ) {
+    return {
+      ok: false,
+      error: `default_offer_ttl_hours must be an integer between ${PEER_CONFIG_MIN_OFFER_TTL_HOURS} and ${PEER_CONFIG_MAX_OFFER_TTL_HOURS}`,
+    };
+  }
+  if (!Array.isArray(c.pilot_seller_ids)) {
+    return { ok: false, error: 'pilot_seller_ids must be an array of valid seller IDs' };
+  }
+  const cleanIds: string[] = [];
+  const seen = new Set<string>();
+  for (const id of c.pilot_seller_ids) {
+    if (typeof id !== 'string') {
+      return { ok: false, error: 'Every entry in pilot_seller_ids must be a string' };
+    }
+    const trimmed = id.trim();
+    if (trimmed.length < 1 || trimmed.length > 120) {
+      return { ok: false, error: 'Every entry in pilot_seller_ids must be 1..120 characters' };
+    }
+    if (!seen.has(trimmed)) {
+      seen.add(trimmed);
+      cleanIds.push(trimmed);
+    }
+  }
+
+  return {
+    ok: true,
+    config: {
+      enabled: c.enabled,
+      allow_create: c.allow_create,
+      pilot_open_all_sellers: c.pilot_open_all_sellers,
+      pilot_seller_ids: cleanIds,
+      default_hold_hours: c.default_hold_hours,
+      default_offer_ttl_hours: c.default_offer_ttl_hours,
+    },
+  };
+}
+
 export function validatePeerConfigResponse(
   resOk: boolean,
   json: any
@@ -21,24 +93,13 @@ export function validatePeerConfigResponse(
   if (!resOk || !json || json.success !== true || !json.config || typeof json.config !== 'object') {
     return { ok: false, error: String(json?.error || 'Failed to load peer market configuration') };
   }
-  const c = json.config;
-  if (
-    typeof c.enabled !== 'boolean' ||
-    typeof c.allow_create !== 'boolean' ||
-    !Array.isArray(c.pilot_seller_ids)
-  ) {
-    return { ok: false, error: 'Invalid peer market configuration schema' };
+  const checked = validatePeerConfigPayloadStrict(json.config);
+  if (!checked.ok) {
+    return { ok: false, error: checked.error };
   }
   return {
     ok: true,
-    config: {
-      enabled: c.enabled,
-      allow_create: c.allow_create,
-      pilot_open_all_sellers: Boolean(c.pilot_open_all_sellers),
-      pilot_seller_ids: c.pilot_seller_ids.map((id: any) => String(id)).filter(Boolean),
-      default_hold_hours: Number(c.default_hold_hours || 24),
-      default_offer_ttl_hours: Number(c.default_offer_ttl_hours || 24),
-    },
+    config: checked.config,
     metrics: json.metrics,
   };
 }

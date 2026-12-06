@@ -16,6 +16,7 @@ import {
   canEditPeerConfigFields,
   canEditPeerPilotSellers,
   canSavePeerConfig,
+  validatePeerConfigPayloadStrict,
   validatePeerConfigResponse,
   validatePeerReportsResponse,
   validatePeerSellersResponse,
@@ -145,12 +146,17 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
     if (!canSavePeerConfig(configSlice, sellersSlice, saving)) {
       return;
     }
+    const localValidated = validatePeerConfigPayloadStrict(config);
+    if (!localValidated.ok) {
+      onShowToast?.(t('peerMarket.errorTitle'), localValidated.error, 'error');
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch('/api/admin/peer-market/config', {
         method: 'POST',
         headers: getAdminHeaders(),
-        body: JSON.stringify(config),
+        body: JSON.stringify(localValidated.config),
       });
       const json: any = await res.json().catch(() => ({}));
       const parsed = validatePeerConfigResponse(res.ok, json);
@@ -364,7 +370,12 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
               max={168}
               disabled={!configEditable}
               value={config.default_hold_hours}
-              onChange={(e) => setConfig((p) => ({ ...p, default_hold_hours: Number(e.target.value) || 24 }))}
+              onChange={(e) =>
+                setConfig((p) => ({
+                  ...p,
+                  default_hold_hours: e.target.value === '' ? 0 : Number(e.target.value),
+                }))
+              }
               className="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
             />
           </div>
@@ -376,7 +387,12 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
               max={72}
               disabled={!configEditable}
               value={config.default_offer_ttl_hours}
-              onChange={(e) => setConfig((p) => ({ ...p, default_offer_ttl_hours: Number(e.target.value) || 24 }))}
+              onChange={(e) =>
+                setConfig((p) => ({
+                  ...p,
+                  default_offer_ttl_hours: e.target.value === '' ? 0 : Number(e.target.value),
+                }))
+              }
               className="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
             />
           </div>
