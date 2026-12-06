@@ -48,6 +48,7 @@ export function evaluateTscPerFileDiffAndRatchet({
   changedFiles = [],
   baselineData = null,
   hardCeiling = TSC_PASS2_BASELINE_CURRENT,
+  diffGateResult = null,
 }) {
   const effectiveMaxTotal =
     baselineData && typeof baselineData.maxTotalErrors === 'number'
@@ -82,14 +83,20 @@ export function evaluateTscPerFileDiffAndRatchet({
     }
   }
 
-  const perFileDiffZeroPassed = perFileRegressions.length === 0;
+  const diffGateOk = !diffGateResult || diffGateResult.ok !== false;
+  const perFileDiffZeroPassed = diffGateOk && perFileRegressions.length === 0;
   const ratchetGatePassed = totalCeilingPassed && perFileDiffZeroPassed;
   const canRatchetDown = ratchetGatePassed && totalErrors < effectiveMaxTotal;
 
   return {
     effectiveMaxTotal,
     totalCeilingPassed,
+    diffBaseMode: diffGateResult?.diffBaseMode || 'explicit_list',
+    diffBaseSha: diffGateResult?.diffBaseSha || null,
+    scopeLimited: Boolean(diffGateResult?.scopeLimited),
+    ...(diffGateResult?.error ? { diffGateError: diffGateResult.error } : {}),
     checkedChangedTsFiles: tsChangedFiles.length,
+    checkedChangedTsFileList: tsChangedFiles,
     perFileDiffZeroPassed,
     perFileRegressions,
     ratchetGatePassed,
@@ -97,23 +104,100 @@ export function evaluateTscPerFileDiffAndRatchet({
   };
 }
 
-function collectChangedFilesForDiffGate(cwd) {
+/**
+ * Collects all changed files for Per-File Diff-Zero from `baselineSha` (in `scripts/tsc-baseline.json`)
+ * through `HEAD` plus working-tree modifications and untracked files.
+ *
+ * Strictly verifies `baselineSha` exists AND is an ancestor of `HEAD` and checks every git exit code
+ * (fail-closed on shallow clones or git failures unless explicit diagnostic fallback is opted in).
+ */
+export function collectChangedFilesForDiffGate(cwd, options = {}) {
+  const baselineSha = typeof options?.baselineSha === 'string' ? options.baselineSha.trim() : '';
+  const diagnosticHeadFallback = Boolean(options?.diagnosticHeadFallback);
+  const runGitChecked = (args) => {
+    const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+    return {
+      ok: r.status === 0,
+      status: r.status,
+      stdout: String(r.stdout || ''),
+      stderr: String(r.stderr || '').trim(),
+    };
+  };
+
+  let diffRangeArgs = null;
+  let diffBaseMode = 'baselineSha';
+  let diffBaseSha = baselineSha || null;
+  let scopeLimited = false;
+
+  if (baselineSha) {
+    const verifyCommit = runGitChecked(['rev-parse', '--verify', `${baselineSha}^{commit}`]);
+    const isAncestor = verifyCommit.ok
+      ? runGitChecked(['merge-base', '--is-ancestor', baselineSha, 'HEAD'])
+      : { ok: false, stderr: verifyCommit.stderr };
+
+    if (verifyCommit.ok && isAncestor.ok) {
+      diffRangeArgs = ['diff', '--name-only', baselineSha, 'HEAD'];
+    } else if (!diagnosticHeadFallback) {
+      return {
+        ok: false,
+        files: [],
+        diffBaseMode: 'baseline_missing',
+        diffBaseSha: baselineSha,
+        scopeLimited: true,
+        error: `TSC_BASELINE_ANCESTOR_MISSING: baselineSha "${baselineSha}" is not an ancestor of HEAD (shallow clone or missing history). Fetch full history (git fetch --unshallow / actions/checkout fetch-depth: 0) before release verification.`,
+      };
+    }
+  } else if (!diagnosticHeadFallback) {
+    return {
+      ok: false,
+      files: [],
+      diffBaseMode: 'baseline_missing',
+      diffBaseSha: null,
+      scopeLimited: true,
+      error: 'TSC_BASELINE_SHA_MISSING: scripts/tsc-baseline.json must specify a valid baselineSha.',
+    };
+  }
+
+  if (!diffRangeArgs) {
+    const hasParent = runGitChecked(['rev-parse', '--verify', 'HEAD~1^{commit}']);
+    diffBaseMode = hasParent.ok ? 'HEAD~1_diagnostic_limited' : 'working_tree_only_diagnostic_limited';
+    diffBaseSha = hasParent.ok ? 'HEAD~1' : 'HEAD';
+    scopeLimited = true;
+    diffRangeArgs = hasParent.ok ? ['diff', '--name-only', 'HEAD~1', 'HEAD'] : null;
+  }
+
   const out = new Set();
   const cmds = [
-    ['diff', '--name-only', 'HEAD~1', 'HEAD'],
+    ...(diffRangeArgs ? [diffRangeArgs] : []),
     ['diff', '--name-only', 'HEAD'],
     ['ls-files', '--others', '--exclude-standard'],
   ];
+
   for (const args of cmds) {
-    const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
-    if (r.status === 0 && r.stdout) {
-      for (const line of r.stdout.split(/\r?\n/)) {
-        const clean = line.trim().replace(/\\/g, '/');
-        if (clean) out.add(clean);
-      }
+    const r = runGitChecked(args);
+    if (!r.ok) {
+      return {
+        ok: false,
+        files: [],
+        diffBaseMode,
+        diffBaseSha,
+        scopeLimited: true,
+        error: `GIT_DIFF_GATE_FAILED: git ${args.join(' ')} exited with status ${r.status}: ${r.stderr}`,
+      };
+    }
+    for (const line of r.stdout.split(/\r?\n/)) {
+      const clean = line.trim().replace(/\\/g, '/');
+      if (clean) out.add(clean);
     }
   }
-  return Array.from(out).sort();
+
+  return {
+    ok: true,
+    files: Array.from(out).sort(),
+    diffBaseMode,
+    diffBaseSha,
+    scopeLimited,
+  };
 }
 
 export function analyzeTscErrors(rawOutput) {
@@ -395,13 +479,17 @@ function main() {
     const baselineData = fs.existsSync(baselineJsonPath)
       ? JSON.parse(fs.readFileSync(baselineJsonPath, 'utf8'))
       : null;
-    const changedFiles = collectChangedFilesForDiffGate(execRoot);
+    const diffGateResult = collectChangedFilesForDiffGate(execRoot, {
+      baselineSha: baselineData?.baselineSha || '',
+      diagnosticHeadFallback: ARGS.has('--diagnostic-head-diff'),
+    });
     const ratchetEval = evaluateTscPerFileDiffAndRatchet({
       totalErrors: tsc2Stats.totalErrors,
       byFile: tsc2ByFile,
-      changedFiles,
+      changedFiles: diffGateResult.files,
       baselineData,
       hardCeiling: TSC_PASS2_BASELINE_CURRENT,
+      diffGateResult,
     });
 
     if (ARGS.has('--ratchet') && ratchetEval.canRatchetDown) {

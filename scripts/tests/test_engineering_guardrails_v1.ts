@@ -20,6 +20,7 @@ import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
 import { runPreCommitGuard } from '../pre-commit-guard.mjs';
 import {
   TSC_PASS2_BASELINE_CURRENT,
+  collectChangedFilesForDiffGate,
   evaluateTscPass2Baseline,
   evaluateTscPerFileDiffAndRatchet,
 } from '../run-release-verification.mjs';
@@ -62,12 +63,12 @@ async function main() {
     }
   });
 
-  // 2. Topic-Structured KNOWN_ISSUES.md + Archive
-  await runCase('2. KNOWN_ISSUES.md has Topic Invariants A-D, <= 20 active issues, <= 400 lines, and lossless archive', () => {
+  // 2. Topic-Structured KNOWN_ISSUES.md + Archive (<= 350 lines per AGENTS.md)
+  await runCase('2. KNOWN_ISSUES.md has Topic Invariants A-D, <= 20 active issues, <= 350 lines, and lossless archive', () => {
     const kiText = fs.readFileSync(path.join(ROOT, 'KNOWN_ISSUES.md'), 'utf8');
     const kiLines = kiText.split(/\r?\n/).length;
     const activeIssues = (kiText.match(/^###\s+ISSUE-\d+/gm) || []).length;
-    assert.ok(kiLines <= 400, `KNOWN_ISSUES.md lines=${kiLines} exceeds 400`);
+    assert.ok(kiLines <= 350, `KNOWN_ISSUES.md lines=${kiLines} exceeds 350 (AGENTS.md limit)`);
     assert.ok(activeIssues > 0 && activeIssues <= 20, `Active issues=${activeIssues} must be 1..20`);
     for (const h of ['### A.', '### B.', '### C.', '### D.']) {
       assert.equal(kiText.includes(h), true, `KNOWN_ISSUES.md missing ${h}`);
@@ -76,6 +77,18 @@ async function main() {
     const archiveText = fs.readFileSync(path.join(ROOT, 'docs', 'archive', 'KNOWN_ISSUES_ARCHIVE_2026.md'), 'utf8');
     assert.match(archiveText, /### ISSUE-375:/, 'Archive must contain ISSUE-375');
     assert.match(archiveText, /### ISSUE-300:/, 'Archive must contain ISSUE-300');
+
+    // Verify pre-commit guard rejects 351-line KNOWN_ISSUES.md
+    const tmpKiDir = fs.mkdtempSync(path.join(os.tmpdir(), 'guardrail-ki350-'));
+    try {
+      const longKi = ['### A.', '### B.', '### C.', '### D.', '### ISSUE-1: test', ...Array(346).fill('line')].join('\n');
+      fs.writeFileSync(path.join(tmpKiDir, 'KNOWN_ISSUES.md'), longKi, 'utf8');
+      const res351 = runPreCommitGuard({ rootDir: tmpKiDir, skipRule10Process: true });
+      assert.equal(res351.ok, false);
+      assert.ok(res351.errors.some((e: string) => e.includes('351 lines (max 350')));
+    } finally {
+      fs.rmSync(tmpKiDir, { recursive: true, force: true });
+    }
   });
 
   // 3. Authoritative D1 Schema Snapshot (`schema/d1_prod_schema.sql`)
@@ -246,7 +259,88 @@ async function main() {
     }
   });
 
-  console.log(`\n🎉 All ${passed}/6 Engineering Guardrail test suites PASSED!`);
+  // 7. Multi-commit baselineSha diff gate & shallow-clone fail-closed verification (§5 / Koda §1)
+  await runCase('7. collectChangedFilesForDiffGate catches middle-commit files from baselineSha AND fails closed on shallow clones', () => {
+    const runGit = (cwd: string, args: string[]) => {
+      const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+      assert.equal(r.status, 0, `git ${args.join(' ')} failed: ${r.stderr || r.stdout}`);
+      return String(r.stdout || '').trim();
+    };
+
+    const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'guardrail-diffgate-'));
+    const repoA = path.join(tmpBase, 'origin-repo');
+    const shallowB = path.join(tmpBase, 'shallow-clone');
+    try {
+      fs.mkdirSync(path.join(repoA, 'src'), { recursive: true });
+      runGit(repoA, ['init']);
+      runGit(repoA, ['config', 'user.email', 'test@example.com']);
+      runGit(repoA, ['config', 'user.name', 'Test']);
+
+      fs.writeFileSync(path.join(repoA, 'src', 'base.ts'), 'export const a = 1;\n', 'utf8');
+      runGit(repoA, ['add', '.']);
+      runGit(repoA, ['commit', '-m', 'base']);
+      const baseSha = runGit(repoA, ['rev-parse', '--short', 'HEAD']);
+
+      // Middle commit modifies src/mid.ts (would be MISSED by HEAD~1!)
+      fs.writeFileSync(path.join(repoA, 'src', 'mid.ts'), 'export const m = 2;\n', 'utf8');
+      runGit(repoA, ['add', '.']);
+      runGit(repoA, ['commit', '-m', 'middle commit touching mid.ts']);
+
+      // Final commit modifies ONLY src/last.ts
+      fs.writeFileSync(path.join(repoA, 'src', 'last.ts'), 'export const l = 3;\n', 'utf8');
+      runGit(repoA, ['add', '.']);
+      runGit(repoA, ['commit', '-m', 'last commit touching last.ts']);
+
+      const fullDiff = collectChangedFilesForDiffGate(repoA, { baselineSha: baseSha });
+      assert.equal(fullDiff.ok, true, `Expected baselineSha diff to succeed: ${fullDiff.error || ''}`);
+      assert.equal(fullDiff.diffBaseMode, 'baselineSha');
+      assert.equal(fullDiff.scopeLimited, false);
+      assert.ok(fullDiff.files.includes('src/mid.ts'), `Must include middle-commit file src/mid.ts, got ${JSON.stringify(fullDiff.files)}`);
+      assert.ok(fullDiff.files.includes('src/last.ts'), `Must include final-commit file src/last.ts`);
+
+      // Regression check on middle-commit file MUST fail ratchet even though last commit didn't touch it
+      const midReg = evaluateTscPerFileDiffAndRatchet({
+        totalErrors: 1601,
+        byFile: { 'src/mid.ts': 1 },
+        changedFiles: fullDiff.files,
+        baselineData: { maxTotalErrors: 1601, byFile: {} },
+        diffGateResult: fullDiff,
+      });
+      assert.equal(midReg.ratchetGatePassed, false, 'Middle-commit TS regression MUST fail ratchet');
+      assert.deepEqual(midReg.checkedChangedTsFileList, ['src/last.ts', 'src/mid.ts']);
+
+      // Shallow clone with depth=1 (contains ONLY HEAD, missing baselineSha)
+      const fileUrl = `file:///${repoA.replace(/\\/g, '/')}`;
+      runGit(tmpBase, ['clone', '--depth', '1', fileUrl, shallowB]);
+
+      const strictShallow = collectChangedFilesForDiffGate(shallowB, { baselineSha: baseSha });
+      assert.equal(strictShallow.ok, false, 'Strict baseline diff MUST fail closed on shallow clone missing baselineSha');
+      assert.equal(strictShallow.diffBaseMode, 'baseline_missing');
+      assert.match(String(strictShallow.error || ''), /TSC_BASELINE_ANCESTOR_MISSING/);
+
+      const shallowEval = evaluateTscPerFileDiffAndRatchet({
+        totalErrors: 1600,
+        byFile: {},
+        changedFiles: strictShallow.files,
+        baselineData: { maxTotalErrors: 1601, byFile: {} },
+        diffGateResult: strictShallow,
+      });
+      assert.equal(shallowEval.ratchetGatePassed, false, 'Ratchet gate MUST fail when diffGateResult.ok === false');
+
+      // Explicit diagnostic fallback clearly marks scopeLimited: true
+      const diagShallow = collectChangedFilesForDiffGate(shallowB, {
+        baselineSha: baseSha,
+        diagnosticHeadFallback: true,
+      });
+      assert.equal(diagShallow.ok, true);
+      assert.equal(diagShallow.scopeLimited, true);
+      assert.equal(diagShallow.diffBaseMode, 'working_tree_only_diagnostic_limited');
+    } finally {
+      fs.rmSync(tmpBase, { recursive: true, force: true });
+    }
+  });
+
+  console.log(`\n🎉 All ${passed}/7 Engineering Guardrail test suites PASSED!`);
 }
 
 main().catch((err) => {

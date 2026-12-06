@@ -5,7 +5,7 @@
  * Shift-Left Git Pre-Commit & Memory-Compaction Gate.
  * Blocks commits if:
  * 1. `CHANGELOG.md` exceeds 20 active `### ` release entries.
- * 2. `KNOWN_ISSUES.md` exceeds 20 active `### ISSUE-` entries, exceeds 400 lines, or drops Topic Invariants (A–D).
+ * 2. `KNOWN_ISSUES.md` exceeds 20 active `### ISSUE-` entries, exceeds 350 lines (per AGENTS.md), or drops Topic Invariants (A–D).
  * 3. `AGENTS.md` or `GEMINI.md` exceeds 22,000 bytes (Antigravity per-file cap is 24,000 B) or contains stale `13 web code game` paths.
  * 4. Any `.log` file under `docs/` has UTF-16LE/BE BOM or NUL bytes.
  * 5. `schema/d1_prod_schema.sql` is missing or contains `INSERT INTO` row data leaks.
@@ -20,7 +20,7 @@ import { inspectLogFileEncoding } from './check-docs-logs-utf8.mjs';
 export const GUARDRAIL_BUDGETS = {
   maxChangelogEntries: 20,
   maxKnownIssuesEntries: 20,
-  maxKnownIssuesLines: 400,
+  maxKnownIssuesLines: 350,
   maxSingleRuleBytes: 22000,
   maxCombinedRuleBytes: 22000,
 };
@@ -44,7 +44,7 @@ export function runPreCommitGuard(options = {}) {
     }
   }
 
-  // 2. KNOWN_ISSUES.md <= 20 active ISSUE-* entries, <= 400 lines, Topic Invariants A-D intact
+  // 2. KNOWN_ISSUES.md <= 20 active ISSUE-* entries, <= 350 lines (per AGENTS.md), Topic Invariants A-D intact
   const knownIssuesPath = path.join(rootDir, 'KNOWN_ISSUES.md');
   if (fs.existsSync(knownIssuesPath)) {
     const text = fs.readFileSync(knownIssuesPath, 'utf8');
@@ -60,7 +60,7 @@ export function runPreCommitGuard(options = {}) {
     }
     if (lines > GUARDRAIL_BUDGETS.maxKnownIssuesLines) {
       errors.push(
-        `KNOWN_ISSUES.md is ${lines} lines (max ${GUARDRAIL_BUDGETS.maxKnownIssuesLines} to stay well below read_file 800-line cap).`
+        `KNOWN_ISSUES.md is ${lines} lines (max ${GUARDRAIL_BUDGETS.maxKnownIssuesLines} per AGENTS.md to stay compact inside 1 read).`
       );
     }
     for (const prefix of ['### A.', '### B.', '### C.', '### D.']) {
