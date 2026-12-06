@@ -1204,19 +1204,27 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             </span>
           </button>
         );
-      case 'shortcut_protection_168h':
+      case 'shortcut_protection_168h': {
+        const rawProtectionLabel = String(customTitle || sub.internal_name || '').trim();
+        const isLegacy168Only = /^(bảo\s*hộ\s*168h|168h\s*protection)$/i.test(rawProtectionLabel);
+        const resolvedProtectionLabel =
+          rawProtectionLabel && !isLegacy168Only
+            ? rawProtectionLabel
+            : t('mall.services.protection168h');
         return (
           <button 
             key={shortcutId}
+            data-testid="shortcut-protection-escrow"
             onClick={() => handleShortcutClick(() => setIsGuaranteeOpen(true))} 
             className="group flex flex-col items-center cursor-pointer relative"
           >
             {renderIconBox('🛡️', 'bg-amber-500/10 border border-amber-500/30 text-amber-500')}
             <span className="text-[11px] font-medium mt-2 leading-tight">
-              {customTitle || sub.internal_name || t('mall.services.protection168h')}
+              {resolvedProtectionLabel}
             </span>
           </button>
         );
+      }
       case 'shortcut_vietqr_topup':
         return (
           <button key={shortcutId} onClick={() => handleShortcutClick(onOpenWallet)} className="group flex flex-col items-center cursor-pointer relative">
@@ -3581,7 +3589,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     </div>
                     <div>
                       <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">{isEn ? 'Code Vault & Orders' : 'Kho Mã & Đơn Hàng'}</h4>
-                      <p className="text-[10px] text-slate-400">{isEn ? 'Auto delivery 0s • 168h Escrow Protection' : 'Giao mã tự động 0s • Bảo hộ 168h'}</p>
+                      <p className="text-[10px] text-slate-400">{isEn ? 'Auto code delivery • 48h digital / 168h physical escrow' : 'Giao mã tự động • Bảo hộ 48h hàng số / 168h vật lý'}</p>
                     </div>
                   </div>
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 border border-emerald-500/20">
@@ -3642,7 +3650,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     </div>
                     <div>
                       <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">{isEn ? 'Security & Compliance' : 'Bảo Mật & Pháp Lý'}</h4>
-                      <p className="text-[10px] text-slate-400">{isEn ? '168h Escrow Guarantee • G1/G234 Compliant' : 'Bảo chứng sàn 168h • Tuân thủ G1/G234'}</p>
+                      <p className="text-[10px] text-slate-400">{isEn ? '48h/168h Escrow Guarantee • G1/G234 Compliant' : 'Bảo chứng sàn 48h/168h • Tuân thủ G1/G234'}</p>
                     </div>
                   </div>
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-purple-50 dark:bg-purple-950/40 text-purple-600 border border-purple-500/20">

@@ -21,7 +21,7 @@
     "store": "Gian hàng",
     "stores": "Gian hàng",
     "orders": "Đơn hàng",
-    "escrow": "Bảo chứng 168 giờ",
+    "escrow": "Bảo chứng 48h / 168h",
     "vouchers": "Mã giảm giá",
     "members": "Thành viên",
     "games": "Danh mục Game",
@@ -619,7 +619,7 @@
     "topNav": {
       "marketplace": "Bản Sàn Toàn Diện",
       "editionDesc": "{brandName} — Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng",
-      "mainSiteUnaffected": " (Giao mã 0s & Bảo chứng 168h)",
+      "mainSiteUnaffected": " (Giao mã tự động & Bảo chứng 48h/168h)",
       "mallHomepage": "Trang Chủ {brandName}",
       "sellerCenter": "Kênh Người Bán",
       "openStore": "Mở Gian Hàng",
@@ -704,7 +704,7 @@
     "services": {
       "instantDelivery": "Giao Mã 0s",
       "courierShipping": "Giao Bưu Chính",
-      "protection168h": "Bảo Hộ 168H",
+      "protection168h": "Bảo hộ 48h / 168h",
       "vietqrTopup": "Nạp VietQR",
       "luckyWheel": "Vòng Quay Xu",
       "vouchers": "Mã Giảm Giá",
@@ -1299,8 +1299,8 @@
         "description": "Lối tắt cuộn nhanh xuống danh mục hàng vật lý vận chuyển bưu điện."
       },
       "shortcut_protection_168h": {
-        "name": "Bảo Hộ 168H",
-        "description": "Lối tắt mở chính sách ký quỹ bảo hiểm giao dịch an toàn 7 ngày."
+        "name": "Bảo hộ 48h / 168h",
+        "description": "Lối tắt mở chính sách bảo hộ Ví Core: 48 giờ cho hàng số và 168 giờ cho hàng vật lý."
       },
       "shortcut_vietqr_topup": {
         "name": "Nạp VietQR",

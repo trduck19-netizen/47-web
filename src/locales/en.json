@@ -21,7 +21,7 @@
     "store": "Store",
     "stores": "Stores",
     "orders": "Orders",
-    "escrow": "168h Escrow Guarantee",
+    "escrow": "48h / 168h Escrow Guarantee",
     "vouchers": "Vouchers",
     "members": "Members",
     "games": "Game Directory",
@@ -619,7 +619,7 @@
     "topNav": {
       "marketplace": "Comprehensive Marketplace",
       "editionDesc": "{brandName} — Official Multi-Industry E-Commerce Marketplace",
-      "mainSiteUnaffected": " (0s instant delivery & 168h escrow)",
+      "mainSiteUnaffected": " (Auto code delivery & 48h/168h escrow)",
       "mallHomepage": "{brandName} Homepage",
       "sellerCenter": "Seller Center",
       "openStore": "Open Store",
@@ -704,7 +704,7 @@
     "services": {
       "instantDelivery": "Instant 0s",
       "courierShipping": "Courier Shipping",
-      "protection168h": "168H Protection",
+      "protection168h": "48h / 168h Protection",
       "vietqrTopup": "VietQR Top-up",
       "luckyWheel": "Lucky Wheel",
       "vouchers": "Vouchers",
@@ -1299,8 +1299,8 @@
         "description": "Quick shortcut scrolling down to physical courier-shipped goods."
       },
       "shortcut_protection_168h": {
-        "name": "168H Protection",
-        "description": "Shortcut to 7-day escrow protection and trade insurance policy."
+        "name": "48h / 168h Protection",
+        "description": "Shortcut to Core Wallet escrow policy: 48h for digital goods and 168h for physical parcels."
       },
       "shortcut_vietqr_topup": {
         "name": "VietQR Topup",
