@@ -42,6 +42,80 @@ export function evaluateTscPass2Baseline(totalErrors, baseline = TSC_PASS2_BASEL
   };
 }
 
+export function evaluateTscPerFileDiffAndRatchet({
+  totalErrors,
+  byFile = {},
+  changedFiles = [],
+  baselineData = null,
+  hardCeiling = TSC_PASS2_BASELINE_CURRENT,
+}) {
+  const effectiveMaxTotal =
+    baselineData && typeof baselineData.maxTotalErrors === 'number'
+      ? Math.min(hardCeiling, baselineData.maxTotalErrors)
+      : hardCeiling;
+  const totalCeilingPassed = totalErrors <= effectiveMaxTotal;
+
+  const tsChangedFiles = Array.from(
+    new Set(
+      (changedFiles || [])
+        .map((f) => String(f || '').trim().replace(/\\/g, '/').replace(/^\.\//, ''))
+        .filter((f) => /\.(?:ts|tsx)$/i.test(f))
+    )
+  ).sort();
+
+  const perFileRegressions = [];
+  if (baselineData && baselineData.byFile && typeof baselineData.byFile === 'object') {
+    const baseMap = baselineData.byFile;
+    for (const file of tsChangedFiles) {
+      const isNewFile = !Object.prototype.hasOwnProperty.call(baseMap, file);
+      const beforeCount = isNewFile ? 0 : Number(baseMap[file] ?? 0);
+      const afterCount = Number(byFile?.[file] ?? 0);
+      if (afterCount > beforeCount) {
+        perFileRegressions.push({
+          file,
+          isNewFile,
+          beforeCount,
+          afterCount,
+          delta: afterCount - beforeCount,
+        });
+      }
+    }
+  }
+
+  const perFileDiffZeroPassed = perFileRegressions.length === 0;
+  const ratchetGatePassed = totalCeilingPassed && perFileDiffZeroPassed;
+  const canRatchetDown = ratchetGatePassed && totalErrors < effectiveMaxTotal;
+
+  return {
+    effectiveMaxTotal,
+    totalCeilingPassed,
+    checkedChangedTsFiles: tsChangedFiles.length,
+    perFileDiffZeroPassed,
+    perFileRegressions,
+    ratchetGatePassed,
+    canRatchetDown,
+  };
+}
+
+function collectChangedFilesForDiffGate(cwd) {
+  const out = new Set();
+  const cmds = [
+    ['diff', '--name-only', 'HEAD~1', 'HEAD'],
+    ['diff', '--name-only', 'HEAD'],
+    ['ls-files', '--others', '--exclude-standard'],
+  ];
+  for (const args of cmds) {
+    const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+    if (r.status === 0 && r.stdout) {
+      for (const line of r.stdout.split(/\r?\n/)) {
+        const clean = line.trim().replace(/\\/g, '/');
+        if (clean) out.add(clean);
+      }
+    }
+  }
+  return Array.from(out).sort();
+}
+
 export function analyzeTscErrors(rawOutput) {
   const lines = String(rawOutput || '').split(/\r?\n/);
   const byFile = {};
@@ -80,6 +154,7 @@ export function analyzeTscErrors(rawOutput) {
     deltaVsA3f59aa: totalErrors - TSC_PASS2_BASELINE_HISTORICAL,
     ts7016Migration0073,
     ts2339CodeInventory,
+    byFile,
     topFiles,
     topCodes,
   };
@@ -305,22 +380,56 @@ function main() {
       finishedAt: tsc1.finishedAt,
     };
 
-    // 2. Pass 2: Full repo tsc --noEmit + strict <= 1601 baseline gate
-    console.log(`2/8 Running tsc Pass 2 (full repo tsconfig.json, strict baseline <= ${TSC_PASS2_BASELINE_CURRENT})...`);
+    // 2. Pass 2: Full repo tsc --noEmit + strict <= 1601 baseline + Per-File Diff-Zero Auto-Ratchet gate
+    console.log(`2/8 Running tsc Pass 2 (full repo tsconfig.json, strict baseline <= ${TSC_PASS2_BASELINE_CURRENT} + per-file diff-zero)...`);
     const tsc2 = runAndLog({
       cmd: process.execPath,
       args: [TSC_BIN, '--noEmit'],
       logFile: 'tsc_full_check.log',
       exitLabel: 'PASS2_EXIT',
     });
-    const tsc2Stats = analyzeTscErrors(tsc2.rawOutput);
+    const { byFile: tsc2ByFile, ...tsc2Stats } = analyzeTscErrors(tsc2.rawOutput);
+    const baselineJsonPath = fs.existsSync(path.join(execRoot, 'scripts', 'tsc-baseline.json'))
+      ? path.join(execRoot, 'scripts', 'tsc-baseline.json')
+      : path.join(PRIMARY_REPO_ROOT, 'scripts', 'tsc-baseline.json');
+    const baselineData = fs.existsSync(baselineJsonPath)
+      ? JSON.parse(fs.readFileSync(baselineJsonPath, 'utf8'))
+      : null;
+    const changedFiles = collectChangedFilesForDiffGate(execRoot);
+    const ratchetEval = evaluateTscPerFileDiffAndRatchet({
+      totalErrors: tsc2Stats.totalErrors,
+      byFile: tsc2ByFile,
+      changedFiles,
+      baselineData,
+      hardCeiling: TSC_PASS2_BASELINE_CURRENT,
+    });
+
+    if (ARGS.has('--ratchet') && ratchetEval.canRatchetDown) {
+      const sortedByFile = {};
+      for (const k of Object.keys(tsc2ByFile).sort()) sortedByFile[k] = tsc2ByFile[k];
+      const nextBaseline = {
+        maxTotalErrors: tsc2Stats.totalErrors,
+        baselineSha: git.sha,
+        updatedAt: new Date().toISOString(),
+        filesWithDebtCount: Object.keys(sortedByFile).length,
+        byFile: sortedByFile,
+      };
+      fs.writeFileSync(
+        path.join(PRIMARY_REPO_ROOT, 'scripts', 'tsc-baseline.json'),
+        JSON.stringify(nextBaseline, null, 2) + '\n',
+        'utf8'
+      );
+      ratchetEval.ratchetedTo = tsc2Stats.totalErrors;
+    }
+
     fs.appendFileSync(
       path.join(OUT_DOCS_DIR, 'tsc_full_check.log'),
-      `TSC_FULL_SUMMARY=${JSON.stringify({ tscFullExitCode: tsc2.exitCode, ...tsc2Stats })}\n`,
+      `TSC_FULL_SUMMARY=${JSON.stringify({ tscFullExitCode: tsc2.exitCode, ...tsc2Stats, perFileRatchet: ratchetEval })}\n`,
       'utf8'
     );
     const tsc2GateOk =
       tsc2Stats.baselineGatePassed &&
+      ratchetEval.ratchetGatePassed &&
       tsc2Stats.ts7016Migration0073 === 0 &&
       tsc2Stats.ts2339CodeInventory === 0;
     checks.tscPass2 = {
@@ -331,6 +440,7 @@ function main() {
       dirtyFiles: tsc2.dirtyFilesAfter,
       finishedAt: tsc2.finishedAt,
       ...tsc2Stats,
+      perFileRatchet: ratchetEval,
     };
 
     // 3. Rule 10 secrets check
@@ -562,6 +672,17 @@ function main() {
       failures.push(
         `tscPass2 regressed (${tsc2Stats.totalErrors} > baseline ${TSC_PASS2_BASELINE_CURRENT}, delta=+${tsc2Stats.deltaVsCurrentBaseline})`
       );
+    }
+    if (!checks.tscPass2.perFileRatchet.totalCeilingPassed) {
+      failures.push(
+        `tscPass2 exceeded ratcheted ceiling (${tsc2Stats.totalErrors} > ${checks.tscPass2.perFileRatchet.effectiveMaxTotal})`
+      );
+    }
+    if (!checks.tscPass2.perFileRatchet.perFileDiffZeroPassed) {
+      const regList = checks.tscPass2.perFileRatchet.perFileRegressions
+        .map((r) => `${r.file}:${r.beforeCount}->${r.afterCount}`)
+        .join(', ');
+      failures.push(`tscPass2 per-file diff-zero regressed (${regList})`);
     }
     if (tsc2Stats.ts7016Migration0073 > 0) failures.push('TS7016 on migration_0073_spec still present');
     if (tsc2Stats.ts2339CodeInventory > 0) failures.push('TS2339 refreshFromServer still present');

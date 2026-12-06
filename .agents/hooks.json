@@ -1,4 +1,19 @@
 {
+  "workspace-windows-safety-guard": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"scripts/pre-tool-guard.cjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
   "telegram-notifier": {
     "enabled": true,
     "Stop": [

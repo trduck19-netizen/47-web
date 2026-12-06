@@ -1,0 +1,69 @@
+=== tsc_homepage (exit=0) ===
+
+=== check_rule10 (exit=0) ===
+Rule 10 Security Scan UTC=2026-12-06T07:10:45.369Z
+wcg_[a-z]+_[0-9a-f]{32} -> 0 matches
+[0-9]{8,10}:[A-Za-z0-9_-]{35} -> 0 matches
+BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY -> 0 matches
+TOTAL_VIOLATIONS=0
+RULE10_DONE
+
+=== check_i18n (exit=0) ===
+🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động chuỗi tiếng Việt ghi cứng...
+   Timestamp: 2026-12-06T07:10:50.508Z — Batch: Dot 20 Trang Chu (24/11/2026)
+   [PHẠM VI ĐA NGÔN NGỮ CHUẨN] Đang quét 73 file giao diện cốt lõi (Web Khách & Bảng Quản Trị)...
+   [DANH SÁCH FILE QUÉT]: src/App.tsx, src/components/FloatingAnnouncement.tsx, src/components/MarketingNotificationToast.tsx, src/components/mall/UniversalMallView.tsx, src/components/seller/SellerCenterView.tsx, src/admin/AdminApp.tsx, src/admin/components/AdminSidebar.tsx, src/admin/components/AdminTopbar.tsx, src/admin/components/MultiLineAnalyticsChart.tsx, src/admin/components/RecentBalanceChangesWidget.tsx, src/admin/components/ui/DataTable.tsx, src/admin/modules/DashboardModule.tsx, src/admin/modules/OrdersModule.tsx, src/admin/modules/MembersModule.tsx, src/admin/modules/HomepageSectionsModule.tsx, src/components/ProductDetailModal.tsx, src/components/ProductCheckoutModal.tsx, src/components/PackageShareModal.tsx, src/components/ProductReviewsSection.tsx, src/components/AuthModal.tsx, src/admin/modules/SupplierConnectorsModule.tsx, src/admin/modules/InterShopAffiliateModule.tsx, src/admin/modules/SellerSepayGatewayModule.tsx, src/admin/modules/BrandIdentityModule.tsx, src/components/seller/SellerAffiliateManager.tsx, src/components/seller/SellerSepayManager.tsx, src/components/seller/SellerPortalApp.tsx, src/components/seller/SellerPortalSidebar.tsx, src/components/seller/SellerPortalTopbar.tsx, src/components/seller/SellerOnboardingLanding.tsx, src/components/seller/PublicStoreView.tsx, src/components/seller/SellerStorefrontStudio.tsx, src/components/seller/SellerProductGalleryUploader.tsx, src/components/seller/SellerProductEditorModal.tsx, src/components/seller/SellerVouchersManager.tsx, src/components/cart/CartDrawerModal.tsx, src/components/chat/ChatThreadPane.tsx, src/components/chat/ChatSettingsPopover.tsx, src/components/chat/ConversationContextPanel.tsx, src/components/chat/MessagesCenterView.tsx, src/components/chat/QuickChatWidget.tsx, src/components/seller/SellerMessagesTab.tsx, src/components/seller/SellerDailyBillingManager.tsx, src/admin/modules/MessagesModule.tsx, src/admin/modules/AdminDailyBillingSubPanel.tsx, src/admin/modules/ScamRiskModule.tsx, src/admin/modules/AdminMomoGatewayPanel.tsx, src/components/seller/SellerMomoPanel.tsx, src/admin/components/AdminTrustDrawer.tsx, src/components/ShopRiskBanner.tsx, src/components/peer-market/PeerMarketView.tsx, src/components/peer-market/PeerOfferChatCard.tsx, src/admin/modules/PeerMarketModule.tsx, src/components/legal/TermsOfServiceView.tsx, src/components/legal/LegalDocumentShell.tsx, src/components/legal/SellerRulesView.tsx, src/components/legal/PrivacyPolicyView.tsx, src/components/legal/SupportCenterView.tsx, src/components/legal/LegalEntityIdentityBlock.tsx, src/components/legal/CommercePolicyView.tsx, src/components/sponsored/ExternalSponsoredLeaveDialog.tsx, src/components/sponsored/FeaturedStoresStrip.tsx, src/components/sponsored/SponsoredSlotCard.tsx, src/components/sponsored/SponsoredAdsPortalView.tsx, src/admin/modules/SponsoredSlotsModule.tsx, src/components/seller/SellerSponsoredManager.tsx, src/components/mall/MallFooter.tsx, src/components/mall/SafeShoppingStepsStrip.tsx, src/admin/modules/DigitalFeaturesModule.tsx, src/components/digital/OfferComparePanel.tsx, src/components/digital/DigitalWatchModal.tsx, src/components/digital/PickBundleModal.tsx, src/components/seller/SellerDigitalBundlesPanel.tsx
+✅ [I18N SCANNER PASSED] Đã quét sạch 73 file giao diện.
+   🎉 0 chuỗi tiếng Việt ghi cứng ngoài từ điển! Sẵn sàng cho quy trình build & deploy.
+
+
+=== check_lean (exit=0) ===
+================================================================================
+🛡️  LEAN GUARD SCANNER — HỆ THỐNG GIÁM SÁT NGÂN SÁCH KÍCH THƯỚC DỰ ÁN
+   Chế độ kiểm tra: [ALL] | Thư mục gốc: C:\4 Antigravity all\47 web da nganh
+================================================================================
+
+🔍 [STAGE: PRE-BUILD] Đang quét tài nguyên Media & Dữ liệu tĩnh...
+   📁 Kho ảnh Game Icons: 2386 files, dung lượng: 28.42 MB
+   ✅ [Check 1 PASS] Kho ảnh game_icons đạt chuẩn ngân sách (< 32.00 MB).
+   ✅ [Check 2 PASS] Không có ảnh trùng lặp phần mở rộng (Zero extension collisions).
+   ✅ [Check 3 PASS] 100% icon game đạt chuẩn dung lượng (<= 200 KB).
+   ✅ [Check 4 PASS] Tất cả 2415 ảnh trong public/ đều nằm trong ngân sách cho phép.
+   ✅ [Check 5 PASS] Không có tệp dữ liệu tĩnh nặng trái phép trong src/data/.
+
+🔍 [STAGE: POST-BUILD] Đang quét đầu ra Vite & Cloudflare Edge Worker bundle...
+   ✅ [Check 6.1 PASS] Chunk AdminApp (594.48 KB | AdminApp-mAUkFJOY.js | 608743 B) duy trì mức tối ưu (< 600 KB).
+   ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).
+   ⚡ Edge Worker Bundle (dist/_worker.js): 6.95 MB
+   ✅ [Check 7 PASS] Edge Worker Bundle (6.95 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
+   📦 Tổng dung lượng thư mục phân phối dist/: 70.86 MB
+   ✅ [Check 8 PASS] Thư mục dist/ (70.86 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-mAUkFJOY.js","adminAppBytes":608743,"adminAppKiB":594.48,"adminAppSha256":"1c15f722972eec881ff6f43cc5f6208670d2f3112b1a70abea7c6b9f9128211c","workerBytes":7286323,"workerMiB":6.95,"workerSha256":"ea9586c80fa585bcf406cdb4e8c44d414dcb6bda20eff66dd9ea52c843fd51ae","distFileCount":2571,"distBytes":74298909,"distMiB":70.86}
+
+--------------------------------------------------------------------------------
+📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
+   - Bài kiểm tra đạt (PASS): 9
+   - Cảnh báo (WARNINGS):   0
+   - Vi phạm chặn (FAILURES): 0
+
+🎉 [LEAN GUARD PASSED] Toàn bộ ngân sách kích thước hệ thống đạt chuẩn 100%!
+================================================================================
+
+=== check_utf8_logs (exit=0) ===
+[UTF-8 Log Guard] Dir=C:\4 Antigravity all\47 web da nganh\docs
+[UTF-8 Log Guard] Scanned 65 monitored release log file(s).
+SCANNED_AT_UTC=2026-12-06T07:10:51.897Z
+UTF8_LOG_GUARD_EXIT=0 (checked=65, failed=0)
+
+=== test_guardrails (exit=0) ===
+=== Engineering Guardrails 5-Layer Verification Suite ===
+  ✅ 1. AGENTS.md + GEMINI.md fit under token/byte budget with zero stale 13-web links and 3 scoped rules
+  ✅ 2. KNOWN_ISSUES.md has Topic Invariants A-D, <= 20 active issues, <= 400 lines, and lossless archive
+  ✅ 3. createProdSchemaD1Harness loads real D1 DDL (140+ tables) and catches hallucinated column names immediately
+  ✅ 4. PreToolUse and Pre-Commit guards block UTF-16LE logs, bare curl, and >20 memory bloat while allowing valid commands
+  ✅ 5. TypeScript gate preserves backward-compatible <= 1601 check AND enforces per-file diff-zero + downward ratchet
+  ✅ 6. Global project-guardrails starter skill scaffolds cleanly in an isolated temp project
+
+🎉 All 6/6 Engineering Guardrail test suites PASSED!
+
+ALL_GATES_EXIT=0

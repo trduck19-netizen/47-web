@@ -1,4 +1,20 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 535)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 536)
+
+### 536. Nâng Cấp Toàn Diện API Quản Trị Cho AI Ngoài (`OpenAPI 3.1`), Tinh Gọn Trang Chủ Mới Cập Nhật & Cào Vét Cạn `1.130` Hồ Sơ Có Trích Dẫn Cho **Scamer** (`apps/scamer/`) (04/12/2026)
+- **Mục tiêu & 4 trụ cột triển khai**:
+  1. **API Quản Trị Toàn Diện Cho AI Ngoài & Công Cụ Tự Động (`openapi_spec.ts`, `_worker.ts`, `TelegramBotApiModule.tsx`, `WarningsAndInfoPages.tsx`)**:
+     - Mở công khai đặc tả chuẩn **OpenAPI 3.1.0** (`GET /api/v1/openapi.json` & `/api/openapi.json`, `CORS: *`) và bản hướng dẫn vận hành cho AI Agent (`GET /api/v1/ai-prompt.txt?lang=vi|en`) trước chốt chặn `verifyScamerApiKey` để ChatGPT Custom Actions, Claude/MCP, Cursor, n8n, Make tự khám phá 8 nhóm `Scopes` và 32 Endpoints bằng 1 đường dẫn duy nhất.
+     - Bổ sung nút & Modal `<dialog>` **`Sửa quyền` (`Edit Scopes & Rate Limit`)** cập nhật trực tiếp tên khóa, danh sách quyền và giới hạn lượt/phút (`PATCH /api/admin/api-keys/:id`), hộp **Trung tâm Tích hợp AI Ngoài** (mẫu `cURL`, `JavaScript / Node.js`, `Prompt cho AI Agent`) và **Bảng Tra Cứu 8 Quyền API** chuẩn Rule 9 (`table-fixed w-full`, `0px` tràn ngang).
+  2. **Xóa Sạch 100% Dữ Liệu Mẫu & Tinh Gọn Trang Chủ Kèm Trích Dẫn Bài Gốc (`HomePage.tsx`, `clean-and-verify-real-data.mjs`)**:
+     - Gỡ bỏ hoàn toàn 4 nút tài khoản mẫu giả dưới thanh tìm kiếm Hero, xóa 3 bài hướng dẫn mẫu tĩnh không có nguồn trích dẫn trong `scamer_warnings` và lọc bỏ `NAME_ALIAS` khỏi `recent_identifiers` trên Trang chủ.
+     - Trang chủ tinh gọn hiển thị tập trung 2 cột: **Báo cáo lừa đảo mới cập nhật** và **Tài khoản & Định danh bị tố giác mới cập nhật** (giữ mặc định `MASKED_LIST_EXACT_MATCH` che một phần ngoài danh sách, tra cứu khớp `100%`), gắn huy hiệu **`Trích dẫn: <nguồn>`** kèm nút mở **`Bài gốc ↗`** (`source_url`).
+  3. **Cào Toàn Lượng Đa Nguồn Có Trích Dẫn & Nút `Cào liên tục` (`full-backfill-sources.mjs`, `registry.ts`, `SourceSyncImportModule.tsx`)**:
+     - Đã cào vét cạn toàn bộ **`97/97` trang** `admin.vn/scams` (`1.124` hồ sơ công khai), `checkscam.com.vn` (`6` hồ sơ đã kiểm duyệt + `10` gợi ý che sao + `1` hồ sơ chờ duyệt + cẩm nang), `adminvietnam.vn` (`1` GDV `AVN-1000` + bài viết) và xuất bản **`18` bài cảnh báo có trích dẫn URL gốc**, đạt tổng cộng **`1.130` hồ sơ công khai** và **`2.496` định danh khử trùng** trên `scamer-db`.
+- **Lỗi phát hiện qua ảnh trình duyệt & khắc phục triệt để**:
+  - Trên trang chi tiết `admin.vn/scams/*.html`, cột bên phải `scammer-information_sidebar` là khung **"Người tố cáo"** (chứa `Họ và tên:` của nạn nhân); đã cắt chuỗi HTML trước `scammer-information_sidebar` trong `parseAdminVnDetailHtml` + xóa sạch 7 liên kết `NAME_ALIAS` lệch từ đợt v1 và khóa bằng ca kiểm thử hồi quy tự động.
+- **Kiểm chứng & Bằng chứng trong repo**:
+  - Quality & Tests: `check:rule10` ([`docs/scamer_check_rule10.log`](docs/scamer_check_rule10.log), `83` file, `TOTAL_VIOLATIONS=0`), `check:i18n` ([`docs/scamer_check_i18n.log`](docs/scamer_check_i18n.log), `28/28 PASSED`), `tsc --noEmit` ([`docs/scamer_tsc_check.log`](docs/scamer_tsc_check.log), `exit 0`), `npm test` ([`docs/scamer_tests.log`](docs/scamer_tests.log), **5/5 suite — `92/92` checks PASS**), `npm run build` ([`docs/scamer_build.log`](docs/scamer_build.log), `_worker.js 0.28 MB`, `dist/ 0.87 MB`, Lean Guard `3/3 PASS`).
+  - Crawl & Clean Logs: [`docs/scamer_clean_real_data_04_12.log`](docs/scamer_clean_real_data_04_12.log) (`0` dữ liệu mẫu/test tồn dư), [`docs/scamer_full_crawl_04_12.log`](docs/scamer_full_crawl_04_12.log), 8 ảnh WebP (`25.21–60.95 KB`) tại [`docs/visual_evidence/scamer_ai_api_crawl_04_12/`](docs/visual_evidence/scamer_ai_api_crawl_04_12/) (`overflowPx=0`, `tableOverflowCount=0`, `consoleErrors=0`), báo cáo tại [`docs/bao_cao_nang_cap_api_ai_va_cao_toan_bo_scamer_04_12.md`](docs/bao_cao_nang_cap_api_ai_va_cao_toan_bo_scamer_04_12.md).
 
 ### 535. Nâng Cấp Động Cơ Quét Đa Nguồn Thực Tế & Hệ Thống Tạo Nguồn Quét Động 6 Adapter Trong Admin Cho **Scamer** (`apps/scamer/`, Migration `0003`) (04/12/2026)
 - **Mục tiêu & 6 quyết định kiến trúc đã triển khai (`/grill-me`)**:
