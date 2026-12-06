@@ -4,10 +4,11 @@ import {
   syncCartForUser,
   isValidCartOpId,
   isValidCartVersion,
+  CartOpPayloadMismatchError,
   ClientCartItem,
   SyncCartMergeIntent,
 } from '../../services/cart_service';
-import { filterLiveClientCartItems, pruneAndHydrateCartSummary } from './index';
+import { filterLiveClientCartItems, pruneAndHydrateCartSummary, serializeCartSummaryFields } from './index';
 
 interface Env {
   DB: D1Database;
@@ -19,7 +20,7 @@ const CORS_HEADERS = {
   'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Idempotency-Key',
 };
 
 export const onRequestOptions: PagesFunction = async () => {
@@ -118,22 +119,33 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: 'Đồng bộ giỏ hàng thành công.',
-        cart_version: summary.cartVersion,
-        last_clear_version: summary.lastClearVersion,
+        ...serializeCartSummaryFields(summary),
         owner_id: authRes.member.id,
         stale_sync_discarded: Boolean(summary.staleSyncDiscarded),
         reconciliation_required: Boolean(summary.reconciliationRequired),
         unmerged_client_items_count: summary.unmergedClientItemsCount || 0,
         merge_already_applied: Boolean(summary.mergeAlreadyApplied),
+        idempotent_replay: Boolean(summary.idempotentReplay || summary.mergeAlreadyApplied),
         batch_executed: Boolean(summary.batchExecuted),
-        items: summary.items,
-        groups: summary.groups,
-        totalCount: summary.totalCount,
-        subtotal: summary.subtotal,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
+    if (err instanceof CartOpPayloadMismatchError) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          outcome: 'op_payload_mismatch',
+          error_code: err.errorCode,
+          op_id: err.opId,
+          existing_payload_hash: err.existingPayloadHash,
+          received_payload_hash: err.receivedPayloadHash,
+          batch_executed: false,
+          message: err.message,
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
     return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi đồng bộ giỏ hàng.' }), {
       status: 500,
       headers: CORS_HEADERS,

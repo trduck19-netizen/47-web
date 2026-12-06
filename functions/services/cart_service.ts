@@ -73,7 +73,65 @@ export const CART_CLEAR_GUARD_TTL_MS = 5 * 60 * 1000;
 export const CART_STATE_KEY_PREFIX = 'wcg_cart_state_v1:';
 export const CART_CLEAR_OP_KEY_PREFIX = 'wcg_cart_clear_op_v1:';
 export const CART_MERGE_OP_KEY_PREFIX = 'wcg_cart_merge_op_v1:';
+export const CART_ITEM_OP_KEY_PREFIX = 'wcg_cart_item_op_v1:';
+export const CART_VERSION_FLOOR_KEY = 'wcg_cart_version_floor_v1';
 export const CART_OP_ID_REGEX = /^[a-zA-Z0-9_.:-]{8,128}$/;
+
+export interface CartCapabilities {
+  itemOpReceipts: boolean;
+  versionFloor: boolean;
+}
+
+export const CART_CAPABILITIES: CartCapabilities = {
+  itemOpReceipts: true,
+  versionFloor: true,
+};
+
+/**
+ * Biểu thức SQL duy nhất tính phiên bản giỏ hàng hiệu lực cho mọi tài khoản (kể cả tài khoản chưa có dòng `wcg_cart_state_v1`).
+ * Tham số `?` duy nhất là `stateKey` (`wcg_cart_state_v1:<userId>`).
+ */
+export const EFFECTIVE_VERSION_SQL_EXPR = `MAX(
+  COALESCE(CAST(json_extract((SELECT value FROM system_settings WHERE key = ?), '$.version') AS INTEGER), 0),
+  COALESCE(CAST(json_extract((SELECT value FROM system_settings WHERE key = '${CART_VERSION_FLOOR_KEY}'), '$.min_version') AS INTEGER), 0)
+)`;
+
+export type CartItemOpKind = 'add' | 'update_qty' | 'remove';
+
+export class CartOpPayloadMismatchError extends Error {
+  readonly status = 409 as const;
+  readonly errorCode = 'CART_OP_ID_PAYLOAD_MISMATCH' as const;
+  readonly opScope: 'item' | 'merge';
+  readonly opId: string;
+  readonly existingPayloadHash: string;
+  readonly receivedPayloadHash: string;
+
+  constructor(
+    opScope: 'item' | 'merge',
+    opId: string,
+    existingPayloadHash: string,
+    receivedPayloadHash: string
+  ) {
+    super(
+      `CART_OP_ID_PAYLOAD_MISMATCH: Mã thao tác ${opId} (${opScope}) đã được dùng cho nội dung giỏ hàng khác.`
+    );
+    this.name = 'CartOpPayloadMismatchError';
+    this.opScope = opScope;
+    this.opId = opId;
+    this.existingPayloadHash = existingPayloadHash;
+    this.receivedPayloadHash = receivedPayloadHash;
+  }
+}
+
+export class CartOpInvalidError extends Error {
+  readonly status = 400 as const;
+  readonly errorCode = 'CART_ITEM_OP_INVALID' as const;
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'CartOpInvalidError';
+  }
+}
 
 export interface UserCartVersionState {
   version: number;
@@ -90,15 +148,22 @@ export interface CartSummaryResult {
   subtotal: number;
   cartVersion: number;
   lastClearVersion: number;
+  versionFloor: number;
+  capabilities: CartCapabilities;
   ownerId?: string;
   staleSyncDiscarded?: boolean;
   reconciliationRequired?: boolean;
   unmergedClientItemsCount?: number;
   mergeAlreadyApplied?: boolean;
+  idempotentReplay?: boolean;
   clearOpStatus?: 'applied' | 'not_found';
   clearOpAppliedVersion?: number | null;
   mergeOpStatus?: 'applied' | 'not_found';
   mergeOpAppliedVersion?: number | null;
+  mergeOpPayloadHash?: string | null;
+  itemOpStatus?: 'applied' | 'not_found';
+  itemOpAppliedVersion?: number | null;
+  itemOpPayloadHash?: string | null;
   clearedAtMs?: number;
   batchExecuted?: boolean;
 }
@@ -142,6 +207,11 @@ export interface ClearCartOptions {
   clearOpId: string;
 }
 
+export interface CartItemOpOptions {
+  opId?: string | null;
+  opKind?: CartItemOpKind;
+}
+
 export function sanitizeCartKeySegment(raw: string, maxLen = 96): string {
   const safe = String(raw || '').replace(/[^a-zA-Z0-9_.:-]/g, '_').slice(0, maxLen);
   return safe || 'unknown';
@@ -159,12 +229,155 @@ export function getCartMergeOpReceiptKey(userId: string, mergeOpId: string): str
   return `${CART_MERGE_OP_KEY_PREFIX}${sanitizeCartKeySegment(userId, 64)}:${sanitizeCartKeySegment(mergeOpId, 128)}`;
 }
 
+export function getCartItemOpReceiptKey(userId: string, opId: string): string {
+  return `${CART_ITEM_OP_KEY_PREFIX}${sanitizeCartKeySegment(userId, 64)}:${sanitizeCartKeySegment(opId, 128)}`;
+}
+
 export function isValidCartOpId(raw: unknown): raw is string {
   return typeof raw === 'string' && CART_OP_ID_REGEX.test(raw.trim());
 }
 
 export function isValidCartVersion(raw: unknown): raw is number {
   return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= 2_147_483_647;
+}
+
+/**
+ * Pure synchronous SHA-256 (UTF-8 -> 64 hex chars) for deterministic, zero-async payload fingerprinting
+ * across Cloudflare Workers, Node SQLite tests, and browser IndexedDB transactions.
+ */
+const SHA256_K = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+
+export function computeCanonicalSha256Hex(input: string): string {
+  const bytes = new TextEncoder().encode(input);
+  const bitLen = bytes.length * 8;
+  const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+  const padded = new Uint8Array(paddedLen);
+  padded.set(bytes);
+  padded[bytes.length] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+  view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+  let h0 = 0x6a09e667;
+  let h1 = 0xbb67ae85;
+  let h2 = 0x3c6ef372;
+  let h3 = 0xa54ff53a;
+  let h4 = 0x510e527f;
+  let h5 = 0x9b05688c;
+  let h6 = 0x1f83d9ab;
+  let h7 = 0x5be0cd19;
+
+  const w = new Uint32Array(64);
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      w[i] = view.getUint32(offset + i * 4, false);
+    }
+    for (let i = 16; i < 64; i++) {
+      const s0 = ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^ ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^ (w[i - 15] >>> 3);
+      const s1 = ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^ ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+    let f = h5;
+    let g = h6;
+    let h = h7;
+    for (let i = 0; i < 64; i++) {
+      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+      h = g;
+      g = f;
+      f = e;
+      e = (d + temp1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+    h0 = (h0 + a) >>> 0;
+    h1 = (h1 + b) >>> 0;
+    h2 = (h2 + c) >>> 0;
+    h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0;
+    h5 = (h5 + f) >>> 0;
+    h6 = (h6 + g) >>> 0;
+    h7 = (h7 + h) >>> 0;
+  }
+
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map((n) => n.toString(16).padStart(8, '0')).join('');
+}
+
+export function computeItemOpPayloadHash(params: {
+  kind: CartItemOpKind;
+  productId: string;
+  variantId?: string | null;
+  quantity: number;
+}): string {
+  const pid = String(params.productId || '').trim();
+  const vid = String(params.variantId || '').trim();
+  const qty = params.kind === 'remove' ? 0 : Math.max(0, Math.floor(Number(params.quantity) || 0));
+  return computeCanonicalSha256Hex(`item_op_v1|${params.kind}|${pid}|${vid}|${qty}`);
+}
+
+export function computeMergeOpPayloadHash(
+  entries: Iterable<{ productId: string; vId?: string | null; variantId?: string | null; qty?: number; quantity?: number }>
+): string {
+  const normalized: string[] = [];
+  for (const e of entries) {
+    const pid = String(e.productId || '').trim();
+    if (!pid) continue;
+    const vid = String(e.vId ?? e.variantId ?? '').trim();
+    const qty = Math.max(1, Math.floor(Number(e.qty ?? e.quantity ?? 1) || 1));
+    normalized.push(`${pid}::${vid}::${qty}`);
+  }
+  normalized.sort();
+  return computeCanonicalSha256Hex(`merge_op_v1|${normalized.join(',')}`);
+}
+
+function parseCartVersionFloorJson(raw: string | null | undefined): number {
+  if (!raw || typeof raw !== 'string' || !raw.trim()) return 0;
+  try {
+    const parsed = JSON.parse(raw);
+    const v = Number(parsed?.min_version);
+    return isValidCartVersion(v) ? v : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function parseOpReceiptMeta(raw: string | null | undefined): {
+  appliedVersion: number | null;
+  payloadHash: string | null;
+} {
+  if (!raw || typeof raw !== 'string' || !raw.trim()) {
+    return { appliedVersion: null, payloadHash: null };
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    const v = Number(parsed?.applied_version);
+    const appliedVersion = isValidCartVersion(v) ? v : null;
+    const payloadHash =
+      typeof parsed?.payload_hash === 'string' && parsed.payload_hash.trim() ? parsed.payload_hash.trim() : null;
+    return { appliedVersion, payloadHash };
+  } catch {
+    return { appliedVersion: null, payloadHash: null };
+  }
 }
 
 function getLegacyClearGuardKey(userId: string): string {
@@ -311,21 +524,30 @@ function groupCartItems(items: ClientCartItem[]): StoreCartGroup[] {
 
 interface ConsistentCartSnapshot {
   state: UserCartVersionState;
+  versionFloor: number;
+  effectiveVersion: number;
   hasExplicitStateRow: boolean;
   legacyClearedAtMs: number;
   clearReceiptJson: string | null;
   mergeReceiptJson: string | null;
+  itemReceiptJson: string | null;
   dbItems: DbCartItem[];
 }
 
+export interface CartSnapshotReadOptions {
+  checkClearOpId?: string | null;
+  checkMergeOpId?: string | null;
+  checkItemOpId?: string | null;
+}
+
 /**
- * Đọc nhất quán 100% danh sách món + phiên bản giỏ + biên nhận thao tác trong CÙNG 1 câu SQL duy nhất.
- * Kể cả khi `cart_items` rỗng, câu lệnh luôn trả đúng 1 dòng với `item_id = NULL` và `cartVersion` thật.
+ * Đọc nhất quán 100% danh sách món + phiên bản hiệu lực (gồm `versionFloor`) + mọi biên nhận thao tác trong CÙNG 1 câu SQL duy nhất.
+ * Kể cả khi `cart_items` rỗng, câu lệnh luôn trả đúng 1 dòng với `item_id = NULL` và `effectiveVersion` thật.
  */
 async function readCartSnapshotConsistent(
   db: D1Database,
   userId: string,
-  options?: { checkClearOpId?: string | null; checkMergeOpId?: string | null }
+  options?: CartSnapshotReadOptions
 ): Promise<ConsistentCartSnapshot> {
   const stateKey = getUserCartStateKey(userId);
   const clearReceiptKey =
@@ -336,21 +558,29 @@ async function readCartSnapshotConsistent(
     options?.checkMergeOpId && isValidCartOpId(options.checkMergeOpId)
       ? getCartMergeOpReceiptKey(userId, options.checkMergeOpId.trim())
       : '__none_merge_receipt__';
+  const itemReceiptKey =
+    options?.checkItemOpId && isValidCartOpId(options.checkItemOpId)
+      ? getCartItemOpReceiptKey(userId, options.checkItemOpId.trim())
+      : '__none_item_receipt__';
 
   const res = await db
     .prepare(
       `WITH state_row AS (
          SELECT
            (SELECT value FROM system_settings WHERE key = ?) AS state_json,
+           (SELECT value FROM system_settings WHERE key = ?) AS floor_json,
            (SELECT value FROM system_settings WHERE key = ?) AS legacy_guards_json,
            (SELECT value FROM system_settings WHERE key = ?) AS clear_receipt_json,
-           (SELECT value FROM system_settings WHERE key = ?) AS merge_receipt_json
+           (SELECT value FROM system_settings WHERE key = ?) AS merge_receipt_json,
+           (SELECT value FROM system_settings WHERE key = ?) AS item_receipt_json
        )
        SELECT
          sr.state_json,
+         sr.floor_json,
          sr.legacy_guards_json,
          sr.clear_receipt_json,
          sr.merge_receipt_json,
+         sr.item_receipt_json,
          ci.id AS item_id,
          ci.user_id,
          ci.product_id,
@@ -370,16 +600,27 @@ async function readCartSnapshotConsistent(
        LEFT JOIN cart_items ci ON ci.user_id = ?
        ORDER BY ci.updated_at DESC`
     )
-    .bind(stateKey, CART_CLEAR_GUARDS_KEY, clearReceiptKey, mergeReceiptKey, userId)
+    .bind(
+      stateKey,
+      CART_VERSION_FLOOR_KEY,
+      CART_CLEAR_GUARDS_KEY,
+      clearReceiptKey,
+      mergeReceiptKey,
+      itemReceiptKey,
+      userId
+    )
     .all<any>();
 
   const rows = res?.results || [];
   const first = rows[0] || {};
   const hasExplicitStateRow = typeof first.state_json === 'string' && first.state_json.trim().length > 0;
   const state = parseUserCartStateJson(first.state_json);
+  const versionFloor = parseCartVersionFloorJson(first.floor_json);
+  const effectiveVersion = Math.max(state.version, versionFloor);
   const legacyClearedAtMs = parseLegacyGuardClearedAtMs(first.legacy_guards_json, userId);
   const clearReceiptJson = typeof first.clear_receipt_json === 'string' ? first.clear_receipt_json : null;
   const mergeReceiptJson = typeof first.merge_receipt_json === 'string' ? first.merge_receipt_json : null;
+  const itemReceiptJson = typeof first.item_receipt_json === 'string' ? first.item_receipt_json : null;
 
   const dbItems: DbCartItem[] = [];
   for (const r of rows) {
@@ -405,10 +646,13 @@ async function readCartSnapshotConsistent(
 
   return {
     state,
+    versionFloor,
+    effectiveVersion,
     hasExplicitStateRow,
     legacyClearedAtMs,
     clearReceiptJson,
     mergeReceiptJson,
+    itemReceiptJson,
     dbItems,
   };
 }
@@ -417,7 +661,7 @@ async function buildSummaryFromSnapshot(
   db: D1Database,
   userId: string,
   snap: ConsistentCartSnapshot,
-  options?: { checkClearOpId?: string | null; checkMergeOpId?: string | null }
+  options?: CartSnapshotReadOptions
 ): Promise<CartSummaryResult> {
   const sellerIds = Array.from(new Set(snap.dbItems.map((i) => i.seller_id).filter(Boolean)));
   const sellerMap = new Map<string, any>();
@@ -444,8 +688,10 @@ async function buildSummaryFromSnapshot(
     groups,
     totalCount,
     subtotal,
-    cartVersion: snap.state.version,
+    cartVersion: snap.effectiveVersion,
     lastClearVersion: snap.state.last_clear_version,
+    versionFloor: snap.versionFloor,
+    capabilities: { ...CART_CAPABILITIES },
     ownerId: userId,
     clearedAtMs: Math.max(snap.state.cleared_at_ms, snap.legacyClearedAtMs),
   };
@@ -456,9 +702,16 @@ async function buildSummaryFromSnapshot(
     summary.clearOpAppliedVersion = appliedVer;
   }
   if (options?.checkMergeOpId && isValidCartOpId(options.checkMergeOpId)) {
-    const appliedVer = parseOpReceiptAppliedVersion(snap.mergeReceiptJson);
+    const meta = parseOpReceiptMeta(snap.mergeReceiptJson);
     summary.mergeOpStatus = snap.mergeReceiptJson !== null ? 'applied' : 'not_found';
-    summary.mergeOpAppliedVersion = appliedVer;
+    summary.mergeOpAppliedVersion = meta.appliedVersion;
+    summary.mergeOpPayloadHash = meta.payloadHash;
+  }
+  if (options?.checkItemOpId && isValidCartOpId(options.checkItemOpId)) {
+    const meta = parseOpReceiptMeta(snap.itemReceiptJson);
+    summary.itemOpStatus = snap.itemReceiptJson !== null ? 'applied' : 'not_found';
+    summary.itemOpAppliedVersion = meta.appliedVersion;
+    summary.itemOpPayloadHash = meta.payloadHash;
   }
 
   return summary;
@@ -468,7 +721,7 @@ function makeVersionMatchBarrier(db: D1Database, stateKey: string, expectedVersi
   return db
     .prepare(
       `SELECT CASE
-         WHEN COALESCE(CAST(json_extract((SELECT value FROM system_settings WHERE key = ?), '$.version') AS INTEGER), 0) = ?
+         WHEN ${EFFECTIVE_VERSION_SQL_EXPR} = ?
          THEN 1
          ELSE json('{"${abortTag}')
        END`
@@ -495,9 +748,97 @@ function makeStateUpsertStmt(
 
 function isBatchBarrierOrUniqueError(err: unknown): boolean {
   const msg = String((err as any)?.message || err || '');
-  return /malformed JSON|UNIQUE constraint|PRIMARY KEY|cart_version_conflict|cart_clear_conflict|cart_merge_conflict|cart_sync_conflict|cart_prune_conflict|cart_mutation_conflict/i.test(
+  return /malformed JSON|UNIQUE constraint|PRIMARY KEY|cart_version_conflict|cart_clear_conflict|cart_merge_conflict|cart_item_op_conflict|cart_sync_conflict|cart_prune_conflict|cart_mutation_conflict|cart_floor_conflict/i.test(
     msg
   );
+}
+
+/**
+ * Nâng mốc sàn phiên bản toàn cục `wcg_cart_version_floor_v1` cao hơn CẢ mốc sàn trước lẫn mọi
+ * `wcg_cart_state_v1:*` hiện có (áp dụng tự động cho cả tài khoản chưa có dòng state).
+ * Giữ nguyên 100% mọi biên nhận lịch sử (`wcg_cart_clear_op_v1:*`, `wcg_cart_merge_op_v1:*`, `wcg_cart_item_op_v1:*`).
+ */
+export async function raiseCartVersionFloor(
+  db: D1Database,
+  options?: { minStep?: number; reason?: string }
+): Promise<{
+  previousFloor: number;
+  maxAccountVersion: number;
+  newFloor: number;
+  updatedAt: string;
+}> {
+  const step =
+    typeof options?.minStep === 'number' && Number.isInteger(options.minStep) && options.minStep >= 1
+      ? options.minStep
+      : 1;
+  const reason = typeof options?.reason === 'string' && options.reason.trim() ? options.reason.trim() : 'manual_floor_bump';
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const row = await db
+      .prepare(
+        `SELECT
+           (SELECT value FROM system_settings WHERE key = ?) AS floor_json,
+           (SELECT MAX(COALESCE(CAST(json_extract(value, '$.version') AS INTEGER), 0))
+              FROM system_settings
+             WHERE key LIKE ?) AS max_account_version`
+      )
+      .bind(CART_VERSION_FLOOR_KEY, `${CART_STATE_KEY_PREFIX}%`)
+      .first<{ floor_json?: string | null; max_account_version?: number | null }>();
+
+    const previousFloor = parseCartVersionFloorJson(row?.floor_json);
+    const maxAccountVersion = isValidCartVersion(Number(row?.max_account_version))
+      ? Number(row?.max_account_version)
+      : 0;
+    const newFloor = Math.max(previousFloor, maxAccountVersion) + step;
+    const updatedAt = new Date().toISOString();
+    const nextFloorJson = JSON.stringify({
+      min_version: newFloor,
+      previous_min_version: previousFloor,
+      max_observed_account_version: maxAccountVersion,
+      reason,
+      updated_at: updatedAt,
+    });
+
+    try {
+      await db.batch([
+        db
+          .prepare(
+            `SELECT CASE
+               WHEN COALESCE(CAST(json_extract((SELECT value FROM system_settings WHERE key = ?), '$.min_version') AS INTEGER), 0) = ?
+               THEN 1
+               ELSE json('{"cart_floor_conflict_abort')
+             END`
+          )
+          .bind(CART_VERSION_FLOOR_KEY, previousFloor),
+        db
+          .prepare(
+            `INSERT INTO system_settings (key, value, updated_at)
+             VALUES (?, ?, ?)
+             ON CONFLICT(key) DO UPDATE SET
+               value = excluded.value,
+               updated_at = excluded.updated_at`
+          )
+          .bind(CART_VERSION_FLOOR_KEY, nextFloorJson, updatedAt),
+        db
+          .prepare(
+            `SELECT CASE
+               WHEN COALESCE(CAST(json_extract((SELECT value FROM system_settings WHERE key = ?), '$.min_version') AS INTEGER), 0) = ?
+               THEN 1
+               ELSE json('{"cart_floor_exit_abort')
+             END`
+          )
+          .bind(CART_VERSION_FLOOR_KEY, newFloor),
+      ]);
+      return { previousFloor, maxAccountVersion, newFloor, updatedAt };
+    } catch (err) {
+      if (isBatchBarrierOrUniqueError(err) && attempt < 2) {
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  throw new Error('CART_FLOOR_BUMP_CONFLICT: Không thể nâng mốc sàn phiên bản giỏ hàng do tranh chấp ghi đồng thời.');
 }
 
 /**
@@ -506,7 +847,7 @@ function isBatchBarrierOrUniqueError(err: unknown): boolean {
 export async function getCartForUser(
   db: D1Database,
   userId: string,
-  options?: { checkClearOpId?: string | null; checkMergeOpId?: string | null }
+  options?: CartSnapshotReadOptions
 ): Promise<CartSummaryResult> {
   const snap = await readCartSnapshotConsistent(db, userId, options);
   return buildSummaryFromSnapshot(db, userId, snap, options);
@@ -532,7 +873,7 @@ export async function pruneOrphanCartItemsAtomic(
 
   for (let attempt = 0; attempt < 2; attempt++) {
     const snap = await readCartSnapshotConsistent(db, userId);
-    const baseVersion = attempt === 0 ? observedVersion : snap.state.version;
+    const baseVersion = attempt === 0 ? observedVersion : snap.effectiveVersion;
     const stillPresentOrphans = uniqueOrphans.filter((pid) => snap.dbItems.some((item) => item.product_id === pid));
     if (stillPresentOrphans.length === 0) {
       return buildSummaryFromSnapshot(db, userId, snap);
@@ -703,34 +1044,41 @@ export async function syncCartForUser(
 
   // 1. Hydrate rỗng -> thuần đọc, giữ nguyên cartVersion
   if (normalizedMap.size === 0) {
-    const snap = await readCartSnapshotConsistent(db, userId, {
+    const readOpts = {
       checkMergeOpId: mergeIntent === 'guest_login' && isValidCartOpId(mergeOpId) ? mergeOpId : null,
-    });
-    return { ...(await buildSummaryFromSnapshot(db, userId, snap)), batchExecuted: false };
+    };
+    const snap = await readCartSnapshotConsistent(db, userId, readOpts);
+    return { ...(await buildSummaryFromSnapshot(db, userId, snap, readOpts)), batchExecuted: false };
   }
 
   const stateKey = getUserCartStateKey(userId);
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
 
-  // 2. Đường gộp giỏ khách có chủ đích khi vừa đăng nhập (exactly-once bằng receipt row)
+  // 2. Đường gộp giỏ khách có chủ đích khi vừa đăng nhập (exactly-once bằng receipt row + payload_hash)
   if (mergeIntent === 'guest_login') {
     if (!isValidCartOpId(mergeOpId)) {
       throw new Error('CART_MERGE_OP_ID_REQUIRED: Guest cart merge requires a valid merge_op_id.');
     }
     const receiptKey = getCartMergeOpReceiptKey(userId, mergeOpId);
+    const expectedPayloadHash = computeMergeOpPayloadHash(normalizedMap.values());
 
     for (let attempt = 0; attempt < 3; attempt++) {
       const snap = await readCartSnapshotConsistent(db, userId, { checkMergeOpId: mergeOpId });
       if (snap.mergeReceiptJson !== null) {
+        const receiptMeta = parseOpReceiptMeta(snap.mergeReceiptJson);
+        if (receiptMeta.payloadHash && receiptMeta.payloadHash !== expectedPayloadHash) {
+          throw new CartOpPayloadMismatchError('merge', mergeOpId, receiptMeta.payloadHash, expectedPayloadHash);
+        }
         return {
           ...(await buildSummaryFromSnapshot(db, userId, snap, { checkMergeOpId: mergeOpId })),
           mergeAlreadyApplied: true,
+          idempotentReplay: true,
           batchExecuted: false,
         };
       }
 
-      const observedVersion = snap.state.version;
+      const observedVersion = snap.effectiveVersion;
       const nextVersion = observedVersion + 1;
       const nextState: UserCartVersionState = {
         ...snap.state,
@@ -738,6 +1086,7 @@ export async function syncCartForUser(
       };
       const receiptValue = JSON.stringify({
         op_id: mergeOpId,
+        payload_hash: expectedPayloadHash,
         applied_version: nextVersion,
         base_version: observedVersion,
         item_count: normalizedMap.size,
@@ -748,7 +1097,7 @@ export async function syncCartForUser(
         db
           .prepare(
             `SELECT CASE
-               WHEN COALESCE(CAST(json_extract((SELECT value FROM system_settings WHERE key = ?), '$.version') AS INTEGER), 0) = ?
+               WHEN ${EFFECTIVE_VERSION_SQL_EXPR} = ?
                 AND NOT EXISTS (SELECT 1 FROM system_settings WHERE key = ?)
                THEN 1
                ELSE json('{"cart_merge_conflict_abort')
@@ -764,7 +1113,7 @@ export async function syncCartForUser(
         db
           .prepare(
             `SELECT CASE
-               WHEN COALESCE(CAST(json_extract((SELECT value FROM system_settings WHERE key = ?), '$.version') AS INTEGER), 0) = ?
+               WHEN ${EFFECTIVE_VERSION_SQL_EXPR} = ?
                 AND EXISTS (SELECT 1 FROM system_settings WHERE key = ?)
                THEN 1
                ELSE json('{"cart_merge_exit_abort')
@@ -779,15 +1128,21 @@ export async function syncCartForUser(
         return {
           ...(await buildSummaryFromSnapshot(db, userId, fresh, { checkMergeOpId: mergeOpId })),
           mergeAlreadyApplied: false,
+          idempotentReplay: false,
           batchExecuted: true,
         };
       } catch (err) {
         if (isBatchBarrierOrUniqueError(err)) {
           const checkSnap = await readCartSnapshotConsistent(db, userId, { checkMergeOpId: mergeOpId });
           if (checkSnap.mergeReceiptJson !== null) {
+            const receiptMeta = parseOpReceiptMeta(checkSnap.mergeReceiptJson);
+            if (receiptMeta.payloadHash && receiptMeta.payloadHash !== expectedPayloadHash) {
+              throw new CartOpPayloadMismatchError('merge', mergeOpId, receiptMeta.payloadHash, expectedPayloadHash);
+            }
             return {
               ...(await buildSummaryFromSnapshot(db, userId, checkSnap, { checkMergeOpId: mergeOpId })),
               mergeAlreadyApplied: true,
+              idempotentReplay: true,
               batchExecuted: false,
             };
           }
@@ -817,10 +1172,10 @@ export async function syncCartForUser(
     };
   }
 
-  // 4. Đồng bộ có phiên bản máy chủ (`baseVersion` hợp lệ, hoàn toàn không phụ thuộc đồng hồ client hay TTL)
+  // 4. Đồng bộ có phiên bản máy chủ (`baseVersion` hợp lệ, dùng `effectiveVersion` đồng nhất với floor)
   const snap = await readCartSnapshotConsistent(db, userId);
-  const preUpgradeLegacyCleared = !snap.hasExplicitStateRow && snap.legacyClearedAtMs > 0;
-  if (preUpgradeLegacyCleared || snap.state.version !== baseVersion) {
+  const preUpgradeLegacyCleared = !snap.hasExplicitStateRow && snap.legacyClearedAtMs > 0 && snap.effectiveVersion === 0;
+  if (preUpgradeLegacyCleared || snap.effectiveVersion !== baseVersion) {
     return {
       ...(await buildSummaryFromSnapshot(db, userId, snap)),
       staleSyncDiscarded: true,
@@ -860,23 +1215,54 @@ export async function syncCartForUser(
 
 /**
  * Thêm 1 sản phẩm vào giỏ hàng D1 (tăng `cartVersion + 1` trong cùng 1 `db.batch()` nguyên tử).
+ * Khi có `options.opId`: chèn thuần biên nhận `wcg_cart_item_op_v1:<userId>:<opId>` kèm `payload_hash`
+ * để đảm bảo retry cùng nội dung là idempotent (`200`) và tái dùng `op_id` khác nội dung bị chặn (`409`).
  */
 export async function addCartItem(
   db: D1Database,
   userId: string,
-  item: ClientCartItem
+  item: ClientCartItem,
+  options?: CartItemOpOptions
 ): Promise<CartSummaryResult> {
-  const vId = item.variantId || null;
+  const vId = item.variantId ? String(item.variantId).trim() : null;
   const sellerId = item.sellerId || 'seller_universal_mall';
-  const qty = Math.max(1, Number(item.quantity) || 1);
+  const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
   const attrs = item.attributes ? JSON.stringify(item.attributes) : null;
   const stateKey = getUserCartStateKey(userId);
 
+  const rawOpId = typeof options?.opId === 'string' ? options.opId.trim() : '';
+  const hasOpId = rawOpId.length > 0;
+  if (hasOpId && !isValidCartOpId(rawOpId)) {
+    throw new CartOpInvalidError('Mã thao tác giỏ hàng (op_id) không đúng định dạng.');
+  }
+  const opId = hasOpId ? rawOpId : null;
+  const receiptKey = opId ? getCartItemOpReceiptKey(userId, opId) : null;
+  const expectedPayloadHash = opId
+    ? computeItemOpPayloadHash({
+        kind: 'add',
+        productId: item.productId,
+        variantId: vId || '',
+        quantity: qty,
+      })
+    : null;
+
   for (let attempt = 0; attempt < 3; attempt++) {
-    const snap = await readCartSnapshotConsistent(db, userId);
-    const baseVersion = snap.state.version;
+    const snap = await readCartSnapshotConsistent(db, userId, opId ? { checkItemOpId: opId } : undefined);
+    if (opId && snap.itemReceiptJson !== null) {
+      const receiptMeta = parseOpReceiptMeta(snap.itemReceiptJson);
+      if (receiptMeta.payloadHash && expectedPayloadHash && receiptMeta.payloadHash !== expectedPayloadHash) {
+        throw new CartOpPayloadMismatchError('item', opId, receiptMeta.payloadHash, expectedPayloadHash);
+      }
+      return {
+        ...(await buildSummaryFromSnapshot(db, userId, snap, { checkItemOpId: opId })),
+        idempotentReplay: true,
+        batchExecuted: false,
+      };
+    }
+
+    const baseVersion = snap.effectiveVersion;
     const nextVersion = baseVersion + 1;
     const nextState: UserCartVersionState = {
       ...snap.state,
@@ -919,43 +1305,138 @@ export async function addCartItem(
             nowIso
           );
 
+    const batchStmts: D1PreparedStatement[] = opId && receiptKey && expectedPayloadHash
+      ? [
+          db
+            .prepare(
+              `SELECT CASE
+                 WHEN ${EFFECTIVE_VERSION_SQL_EXPR} = ?
+                  AND NOT EXISTS (SELECT 1 FROM system_settings WHERE key = ?)
+                 THEN 1
+                 ELSE json('{"cart_item_op_conflict_abort')
+               END`
+            )
+            .bind(stateKey, baseVersion, receiptKey),
+          db
+            .prepare('INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, ?)')
+            .bind(
+              receiptKey,
+              JSON.stringify({
+                op_id: opId,
+                kind: 'add',
+                product_id: item.productId,
+                variant_id: vId,
+                quantity: qty,
+                payload_hash: expectedPayloadHash,
+                applied_version: nextVersion,
+                base_version: baseVersion,
+                applied_at_ms: nowMs,
+              }),
+              nowIso
+            ),
+          mutateStmt,
+          makeStateUpsertStmt(db, stateKey, nextState, nowIso),
+          db
+            .prepare(
+              `SELECT CASE
+                 WHEN ${EFFECTIVE_VERSION_SQL_EXPR} = ?
+                  AND EXISTS (SELECT 1 FROM system_settings WHERE key = ?)
+                 THEN 1
+                 ELSE json('{"cart_item_op_exit_abort')
+               END`
+            )
+            .bind(stateKey, nextVersion, receiptKey),
+        ]
+      : [
+          makeVersionMatchBarrier(db, stateKey, baseVersion, 'cart_mutation_conflict_abort'),
+          mutateStmt,
+          makeStateUpsertStmt(db, stateKey, nextState, nowIso),
+          makeVersionMatchBarrier(db, stateKey, nextVersion, 'cart_mutation_exit_abort'),
+        ];
+
     try {
-      await db.batch([
-        makeVersionMatchBarrier(db, stateKey, baseVersion, 'cart_mutation_conflict_abort'),
-        mutateStmt,
-        makeStateUpsertStmt(db, stateKey, nextState, nowIso),
-        makeVersionMatchBarrier(db, stateKey, nextVersion, 'cart_mutation_exit_abort'),
-      ]);
-      const fresh = await readCartSnapshotConsistent(db, userId);
-      return { ...(await buildSummaryFromSnapshot(db, userId, fresh)), batchExecuted: true };
+      await db.batch(batchStmts);
+      const fresh = await readCartSnapshotConsistent(db, userId, opId ? { checkItemOpId: opId } : undefined);
+      return {
+        ...(await buildSummaryFromSnapshot(db, userId, fresh, opId ? { checkItemOpId: opId } : undefined)),
+        idempotentReplay: false,
+        batchExecuted: true,
+      };
     } catch (err) {
-      if (isBatchBarrierOrUniqueError(err) && attempt < 2) {
-        continue;
+      if (isBatchBarrierOrUniqueError(err)) {
+        if (opId) {
+          const checkSnap = await readCartSnapshotConsistent(db, userId, { checkItemOpId: opId });
+          if (checkSnap.itemReceiptJson !== null) {
+            const receiptMeta = parseOpReceiptMeta(checkSnap.itemReceiptJson);
+            if (receiptMeta.payloadHash && expectedPayloadHash && receiptMeta.payloadHash !== expectedPayloadHash) {
+              throw new CartOpPayloadMismatchError('item', opId, receiptMeta.payloadHash, expectedPayloadHash);
+            }
+            return {
+              ...(await buildSummaryFromSnapshot(db, userId, checkSnap, { checkItemOpId: opId })),
+              idempotentReplay: true,
+              batchExecuted: false,
+            };
+          }
+        }
+        if (attempt < 2) continue;
       }
       throw err;
     }
   }
 
-  return getCartForUser(db, userId);
+  return getCartForUser(db, userId, opId ? { checkItemOpId: opId } : undefined);
 }
 
 /**
  * Cập nhật số lượng (hoặc xóa nếu <= 0) 1 sản phẩm trong giỏ D1 nguyên tử kèm tăng `cartVersion + 1`.
+ * Khi có `options.opId`: chèn thuần biên nhận `wcg_cart_item_op_v1:<userId>:<opId>` kèm `payload_hash`.
  */
 export async function updateCartItemQuantity(
   db: D1Database,
   userId: string,
   productId: string,
   quantity: number,
-  variantId?: string
+  variantId?: string,
+  options?: CartItemOpOptions
 ): Promise<CartSummaryResult> {
-  const vId = variantId || null;
-  const nowIso = new Date().toISOString();
+  const vId = variantId ? String(variantId).trim() : null;
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
   const stateKey = getUserCartStateKey(userId);
 
+  const rawOpId = typeof options?.opId === 'string' ? options.opId.trim() : '';
+  const hasOpId = rawOpId.length > 0;
+  if (hasOpId && !isValidCartOpId(rawOpId)) {
+    throw new CartOpInvalidError('Mã thao tác giỏ hàng (op_id) không đúng định dạng.');
+  }
+  const opId = hasOpId ? rawOpId : null;
+  const kind: CartItemOpKind = options?.opKind === 'remove' ? 'remove' : 'update_qty';
+  const effectiveQty = kind === 'remove' ? 0 : Math.max(0, Math.floor(Number(quantity) || 0));
+  const receiptKey = opId ? getCartItemOpReceiptKey(userId, opId) : null;
+  const expectedPayloadHash = opId
+    ? computeItemOpPayloadHash({
+        kind,
+        productId,
+        variantId: vId || '',
+        quantity: effectiveQty,
+      })
+    : null;
+
   for (let attempt = 0; attempt < 3; attempt++) {
-    const snap = await readCartSnapshotConsistent(db, userId);
-    const baseVersion = snap.state.version;
+    const snap = await readCartSnapshotConsistent(db, userId, opId ? { checkItemOpId: opId } : undefined);
+    if (opId && snap.itemReceiptJson !== null) {
+      const receiptMeta = parseOpReceiptMeta(snap.itemReceiptJson);
+      if (receiptMeta.payloadHash && expectedPayloadHash && receiptMeta.payloadHash !== expectedPayloadHash) {
+        throw new CartOpPayloadMismatchError('item', opId, receiptMeta.payloadHash, expectedPayloadHash);
+      }
+      return {
+        ...(await buildSummaryFromSnapshot(db, userId, snap, { checkItemOpId: opId })),
+        idempotentReplay: true,
+        batchExecuted: false,
+      };
+    }
+
+    const baseVersion = snap.effectiveVersion;
     const nextVersion = baseVersion + 1;
     const nextState: UserCartVersionState = {
       ...snap.state,
@@ -963,7 +1444,7 @@ export async function updateCartItemQuantity(
     };
 
     const mutateStmt =
-      quantity <= 0
+      effectiveQty <= 0
         ? vId
           ? db
               .prepare('DELETE FROM cart_items WHERE user_id = ? AND product_id = ? AND variant_id = ?')
@@ -974,29 +1455,91 @@ export async function updateCartItemQuantity(
         : vId
           ? db
               .prepare('UPDATE cart_items SET quantity = ?, updated_at = ? WHERE user_id = ? AND product_id = ? AND variant_id = ?')
-              .bind(quantity, nowIso, userId, productId, vId)
+              .bind(effectiveQty, nowIso, userId, productId, vId)
           : db
               .prepare("UPDATE cart_items SET quantity = ?, updated_at = ? WHERE user_id = ? AND product_id = ? AND (variant_id IS NULL OR variant_id = '')")
-              .bind(quantity, nowIso, userId, productId);
+              .bind(effectiveQty, nowIso, userId, productId);
+
+    const batchStmts: D1PreparedStatement[] = opId && receiptKey && expectedPayloadHash
+      ? [
+          db
+            .prepare(
+              `SELECT CASE
+                 WHEN ${EFFECTIVE_VERSION_SQL_EXPR} = ?
+                  AND NOT EXISTS (SELECT 1 FROM system_settings WHERE key = ?)
+                 THEN 1
+                 ELSE json('{"cart_item_op_conflict_abort')
+               END`
+            )
+            .bind(stateKey, baseVersion, receiptKey),
+          db
+            .prepare('INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, ?)')
+            .bind(
+              receiptKey,
+              JSON.stringify({
+                op_id: opId,
+                kind,
+                product_id: productId,
+                variant_id: vId,
+                quantity: effectiveQty,
+                payload_hash: expectedPayloadHash,
+                applied_version: nextVersion,
+                base_version: baseVersion,
+                applied_at_ms: nowMs,
+              }),
+              nowIso
+            ),
+          mutateStmt,
+          makeStateUpsertStmt(db, stateKey, nextState, nowIso),
+          db
+            .prepare(
+              `SELECT CASE
+                 WHEN ${EFFECTIVE_VERSION_SQL_EXPR} = ?
+                  AND EXISTS (SELECT 1 FROM system_settings WHERE key = ?)
+                 THEN 1
+                 ELSE json('{"cart_item_op_exit_abort')
+               END`
+            )
+            .bind(stateKey, nextVersion, receiptKey),
+        ]
+      : [
+          makeVersionMatchBarrier(db, stateKey, baseVersion, 'cart_mutation_conflict_abort'),
+          mutateStmt,
+          makeStateUpsertStmt(db, stateKey, nextState, nowIso),
+          makeVersionMatchBarrier(db, stateKey, nextVersion, 'cart_mutation_exit_abort'),
+        ];
 
     try {
-      await db.batch([
-        makeVersionMatchBarrier(db, stateKey, baseVersion, 'cart_mutation_conflict_abort'),
-        mutateStmt,
-        makeStateUpsertStmt(db, stateKey, nextState, nowIso),
-        makeVersionMatchBarrier(db, stateKey, nextVersion, 'cart_mutation_exit_abort'),
-      ]);
-      const fresh = await readCartSnapshotConsistent(db, userId);
-      return { ...(await buildSummaryFromSnapshot(db, userId, fresh)), batchExecuted: true };
+      await db.batch(batchStmts);
+      const fresh = await readCartSnapshotConsistent(db, userId, opId ? { checkItemOpId: opId } : undefined);
+      return {
+        ...(await buildSummaryFromSnapshot(db, userId, fresh, opId ? { checkItemOpId: opId } : undefined)),
+        idempotentReplay: false,
+        batchExecuted: true,
+      };
     } catch (err) {
-      if (isBatchBarrierOrUniqueError(err) && attempt < 2) {
-        continue;
+      if (isBatchBarrierOrUniqueError(err)) {
+        if (opId) {
+          const checkSnap = await readCartSnapshotConsistent(db, userId, { checkItemOpId: opId });
+          if (checkSnap.itemReceiptJson !== null) {
+            const receiptMeta = parseOpReceiptMeta(checkSnap.itemReceiptJson);
+            if (receiptMeta.payloadHash && expectedPayloadHash && receiptMeta.payloadHash !== expectedPayloadHash) {
+              throw new CartOpPayloadMismatchError('item', opId, receiptMeta.payloadHash, expectedPayloadHash);
+            }
+            return {
+              ...(await buildSummaryFromSnapshot(db, userId, checkSnap, { checkItemOpId: opId })),
+              idempotentReplay: true,
+              batchExecuted: false,
+            };
+          }
+        }
+        if (attempt < 2) continue;
       }
       throw err;
     }
   }
 
-  return getCartForUser(db, userId);
+  return getCartForUser(db, userId, opId ? { checkItemOpId: opId } : undefined);
 }
 
 /**
@@ -1006,9 +1549,10 @@ export async function removeCartItem(
   db: D1Database,
   userId: string,
   productId: string,
-  variantId?: string
+  variantId?: string,
+  options?: CartItemOpOptions
 ): Promise<CartSummaryResult> {
-  return updateCartItemQuantity(db, userId, productId, 0, variantId);
+  return updateCartItemQuantity(db, userId, productId, 0, variantId, { ...options, opKind: 'remove' });
 }
 
 /**
@@ -1017,7 +1561,7 @@ export async function removeCartItem(
  * - Sai định dạng -> trả `400 CART_CLEAR_INVALID_REQUEST` (`0` xóa).
  * - Đã có biên nhận `wcg_cart_clear_op_v1:<userId>:<clearOpId>` -> trả `200 already_cleared (idempotentReplay: true)`
  *   mà KHÔNG xóa `cart_items` (bảo toàn 100% món mới được thêm sau lần xóa gốc).
- * - Lệch `expectedVersion` (kể cả khi mã thao tác cũ đã qua >5 lần xóa khác) -> trả `409 CART_VERSION_CONFLICT` (`0` xóa)
+ * - Lệch `expectedVersion` (so theo `EFFECTIVE_VERSION_SQL_EXPR` gồm cả `versionFloor`) -> trả `409 CART_VERSION_CONFLICT` (`0` xóa)
  *   kèm ảnh chụp nhất quán hiện hành của giỏ.
  * - Hợp lệ -> chèn thuần biên nhận `INSERT`, xóa `cart_items`, tăng `version = expectedVersion + 1` và đặt `last_clear_version`
  *   trong cùng 1 `db.batch()` kèm rào kiểm vào & ra.
@@ -1076,8 +1620,8 @@ export async function clearCart(
     };
   }
 
-  // 2. Lệch phiên bản (Tab khác đã thêm/sửa/xóa món) -> trả 409 kèm giỏ hiện hành, 0 dòng bị xóa
-  if (snap.state.version !== expectedVersion) {
+  // 2. Lệch phiên bản hiệu lực (gồm cả mốc sàn `versionFloor`) -> trả 409 kèm giỏ hiện hành, 0 dòng bị xóa
+  if (snap.effectiveVersion !== expectedVersion) {
     const currentSummary = await buildSummaryFromSnapshot(db, userId, snap, { checkClearOpId: clearOpId });
     return {
       ok: false,
@@ -1114,7 +1658,7 @@ export async function clearCart(
       db
         .prepare(
           `SELECT CASE
-             WHEN COALESCE(CAST(json_extract((SELECT value FROM system_settings WHERE key = ?), '$.version') AS INTEGER), 0) = ?
+             WHEN ${EFFECTIVE_VERSION_SQL_EXPR} = ?
               AND NOT EXISTS (SELECT 1 FROM system_settings WHERE key = ?)
              THEN 1
              ELSE json('{"cart_clear_conflict_abort')
@@ -1131,7 +1675,7 @@ export async function clearCart(
         .prepare(
           `SELECT CASE
              WHEN (SELECT COUNT(1) FROM cart_items WHERE user_id = ?) = 0
-              AND COALESCE(CAST(json_extract((SELECT value FROM system_settings WHERE key = ?), '$.version') AS INTEGER), 0) = ?
+              AND ${EFFECTIVE_VERSION_SQL_EXPR} = ?
               AND EXISTS (SELECT 1 FROM system_settings WHERE key = ?)
              THEN 1
              ELSE json('{"clear_cart_exit_abort')
@@ -1171,7 +1715,7 @@ export async function clearCart(
     let rollbackConfirmed = false;
     try {
       const verifySnap = await readCartSnapshotConsistent(db, userId, { checkClearOpId: clearOpId });
-      if (verifySnap.clearReceiptJson === null && verifySnap.state.version === expectedVersion) {
+      if (verifySnap.clearReceiptJson === null && verifySnap.effectiveVersion === expectedVersion) {
         rollbackConfirmed = true;
       }
     } catch {
@@ -1210,6 +1754,8 @@ export async function clearCart(
       subtotal: 0,
       cartVersion: nextVersion,
       lastClearVersion: nextVersion,
+      versionFloor: snap.versionFloor,
+      capabilities: { ...CART_CAPABILITIES },
       ownerId: userId,
       clearOpStatus: 'applied',
       clearOpAppliedVersion: nextVersion,

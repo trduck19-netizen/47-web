@@ -261,7 +261,7 @@ export async function pruneAndHydrateCartSummary(
   });
 }
 
-function serializeCartSummaryFields(summary: CartSummaryResult) {
+export function serializeCartSummaryFields(summary: CartSummaryResult) {
   return {
     items: summary.items,
     groups: summary.groups,
@@ -269,13 +269,63 @@ function serializeCartSummaryFields(summary: CartSummaryResult) {
     subtotal: summary.subtotal,
     cart_version: summary.cartVersion,
     last_clear_version: summary.lastClearVersion,
+    cart_version_floor: summary.versionFloor ?? 0,
+    cart_capabilities: {
+      item_op_receipts: Boolean(summary.capabilities?.itemOpReceipts ?? true),
+      version_floor: Boolean(summary.capabilities?.versionFloor ?? true),
+    },
     ...(summary.ownerId ? { owner_id: summary.ownerId } : {}),
     ...(summary.clearOpStatus ? { clear_op_status: summary.clearOpStatus } : {}),
     ...(summary.clearOpAppliedVersion !== undefined ? { clear_op_applied_version: summary.clearOpAppliedVersion } : {}),
     ...(summary.mergeOpStatus ? { merge_op_status: summary.mergeOpStatus } : {}),
     ...(summary.mergeOpAppliedVersion !== undefined ? { merge_op_applied_version: summary.mergeOpAppliedVersion } : {}),
+    ...(summary.mergeOpPayloadHash !== undefined ? { merge_op_payload_hash: summary.mergeOpPayloadHash } : {}),
+    ...(summary.itemOpStatus ? { item_op_status: summary.itemOpStatus } : {}),
+    ...(summary.itemOpAppliedVersion !== undefined ? { item_op_applied_version: summary.itemOpAppliedVersion } : {}),
+    ...(summary.itemOpPayloadHash !== undefined ? { item_op_payload_hash: summary.itemOpPayloadHash } : {}),
     ...(summary.clearedAtMs !== undefined ? { cleared_at_ms: summary.clearedAtMs } : {}),
   };
+}
+
+export type ParsedOptionalItemOpIdResult =
+  | { ok: true; opId?: string }
+  | { ok: false; status: 400; errorCode: 'CART_ITEM_OP_INVALID'; message: string };
+
+export function parseOptionalItemOpId(
+  request: Request,
+  bodyObj?: Record<string, unknown> | null
+): ParsedOptionalItemOpIdResult {
+  const url = new URL(request.url);
+  const queryOp = url.searchParams.get('op_id');
+  const headerOp = request.headers.get('X-Idempotency-Key');
+  const bodyOp = bodyObj ? (bodyObj.op_id ?? bodyObj.opId) : undefined;
+
+  const channels = [
+    parseStrictOpIdChannel(bodyOp),
+    parseStrictOpIdChannel(queryOp),
+    parseStrictOpIdChannel(headerOp),
+  ];
+
+  if (channels.some((c) => !c.valid)) {
+    return {
+      ok: false,
+      status: 400,
+      errorCode: 'CART_ITEM_OP_INVALID',
+      message: 'Mã thao tác giỏ hàng (op_id / X-Idempotency-Key) không đúng định dạng.',
+    };
+  }
+
+  const presentOps = channels.filter((c) => c.present).map((c) => c.value!);
+  if (new Set(presentOps).size > 1) {
+    return {
+      ok: false,
+      status: 400,
+      errorCode: 'CART_ITEM_OP_INVALID',
+      message: 'Mã thao tác giỏ hàng (op_id) giữa body, query và header không khớp nhau.',
+    };
+  }
+
+  return { ok: true, opId: presentOps[0] };
 }
 
 function parseStrictNonNegativeIntChannel(raw: unknown): { present: boolean; valid: boolean; value?: number } {
@@ -433,10 +483,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const url = new URL(request.url);
     const checkClearOpId = url.searchParams.get('check_clear_op_id') || undefined;
     const checkMergeOpId = url.searchParams.get('check_merge_op_id') || undefined;
+    const checkItemOpId = url.searchParams.get('check_item_op_id') || undefined;
 
     const rawSummary = await getCartForUser(env.DB, authRes.member.id, {
       checkClearOpId,
       checkMergeOpId,
+      checkItemOpId,
     });
     const summary = await pruneAndHydrateCartSummary(env.DB, authRes.member.id, rawSummary);
 

@@ -1,6 +1,12 @@
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
 import { authenticateCaller, getSigningSecret } from '../../../services/auth_service';
-import { addCartItem, ClientCartItem } from '../../../services/cart_service';
+import {
+  addCartItem,
+  CartOpInvalidError,
+  CartOpPayloadMismatchError,
+  ClientCartItem,
+} from '../../../services/cart_service';
+import { parseOptionalItemOpId, serializeCartSummaryFields } from '../index';
 
 interface Env {
   DB: D1Database;
@@ -12,7 +18,7 @@ const CORS_HEADERS = {
   'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Idempotency-Key',
 };
 
 export const onRequestOptions: PagesFunction = async () => {
@@ -20,7 +26,7 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * POST /api/cart/items: Thêm 1 sản phẩm vào giỏ hàng
+ * POST /api/cart/items: Thêm 1 sản phẩm vào giỏ hàng (hỗ trợ tùy chọn `op_id` / `X-Idempotency-Key` chống cộng đôi)
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -55,12 +61,54 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const rawBody: any = await request.json();
-    const productId = rawBody?.productId || rawBody?.product_id;
+    let rawBody: any = null;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'CART_ITEM_INVALID_BODY',
+          message: 'Payload POST /api/cart/items phải là JSON hợp lệ.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
 
+    const parsedOp = parseOptionalItemOpId(request, rawBody && typeof rawBody === 'object' ? rawBody : null);
+    if (!parsedOp.ok) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          outcome: 'invalid_request',
+          error_code: parsedOp.errorCode,
+          batch_executed: false,
+          message: parsedOp.message,
+        }),
+        { status: parsedOp.status, headers: CORS_HEADERS }
+      );
+    }
+
+    const productId = String(rawBody?.productId || rawBody?.product_id || '').trim();
     if (!productId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu thông tin productId.' }),
+        JSON.stringify({
+          success: false,
+          error_code: 'CART_ITEM_INVALID_PRODUCT',
+          message: 'Thiếu thông tin productId.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const rawQty = rawBody.quantity !== undefined ? Number(rawBody.quantity) : 1;
+    if (!Number.isFinite(rawQty) || rawQty <= 0) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'CART_ITEM_INVALID_QUANTITY',
+          message: 'Số lượng sản phẩm phải là số dương.',
+        }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -77,25 +125,53 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       variantId: rawBody.variantId || rawBody.variant_id,
       variantName: rawBody.variantName || rawBody.variant_name,
       attributes: rawBody.attributes,
-      quantity: Number(rawBody.quantity || 1),
+      quantity: Math.floor(rawQty),
       productType: rawBody.productType || rawBody.product_type || 'digital',
       weightGrams: Number(rawBody.weightGrams ?? rawBody.weight_grams ?? 0),
     };
 
-    const summary = await addCartItem(env.DB, authRes.member.id, body);
+    const summary = await addCartItem(env.DB, authRes.member.id, body, { opId: parsedOp.opId });
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã thêm sản phẩm vào giỏ hàng.',
-        cart_version: summary.cartVersion,
-        last_clear_version: summary.lastClearVersion,
+        message: summary.idempotentReplay ? 'Thao tác thêm sản phẩm này đã được xử lý trước đó.' : 'Đã thêm sản phẩm vào giỏ hàng.',
+        idempotent_replay: Boolean(summary.idempotentReplay),
+        batch_executed: Boolean(summary.batchExecuted),
+        ...serializeCartSummaryFields(summary),
         owner_id: authRes.member.id,
         ...summary,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
+    if (err instanceof CartOpPayloadMismatchError) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          outcome: 'op_payload_mismatch',
+          error_code: err.errorCode,
+          op_id: err.opId,
+          existing_payload_hash: err.existingPayloadHash,
+          received_payload_hash: err.receivedPayloadHash,
+          batch_executed: false,
+          message: err.message,
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+    if (err instanceof CartOpInvalidError) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          outcome: 'invalid_request',
+          error_code: err.errorCode,
+          batch_executed: false,
+          message: err.message,
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
     return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi thêm vào giỏ hàng.' }), {
       status: 500,
       headers: CORS_HEADERS,
