@@ -3,6 +3,9 @@ import { authenticateCaller, getSigningSecret } from '../../services/auth_servic
 import {
   getCartForUser,
   clearCart,
+  pruneOrphanCartItemsAtomic,
+  isValidCartOpId,
+  isValidCartVersion,
   ClientCartItem,
   CartSummaryResult,
   StoreCartGroup,
@@ -18,7 +21,7 @@ const CORS_HEADERS = {
   'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Cart-Expected-Version, X-Idempotency-Key',
 };
 
 const DELETED_TEST_PATTERNS = [
@@ -183,11 +186,21 @@ export async function filterLiveClientCartItems(
 export async function pruneAndHydrateCartSummary(
   db: D1Database,
   userId: string,
-  summary: CartSummaryResult
+  summary: CartSummaryResult,
+  options?: { allowAtomicPrune?: boolean }
 ): Promise<CartSummaryResult> {
+  const allowAtomicPrune = options?.allowAtomicPrune !== false;
+  const preserveMeta = (base: CartSummaryResult, next: { items: ClientCartItem[]; groups: StoreCartGroup[]; totalCount: number; subtotal: number }): CartSummaryResult => ({
+    ...base,
+    items: next.items,
+    groups: next.groups,
+    totalCount: next.totalCount,
+    subtotal: next.subtotal,
+  });
+
   const rawItems = Array.isArray(summary?.items) ? summary.items : [];
   if (rawItems.length === 0) {
-    return { items: [], groups: [], totalCount: 0, subtotal: 0 };
+    return preserveMeta(summary, { items: [], groups: [], totalCount: 0, subtotal: 0 });
   }
 
   const productIds = Array.from(
@@ -197,7 +210,6 @@ export async function pruneAndHydrateCartSummary(
 
   const orphanProductIds = new Set<string>();
   const validItems: ClientCartItem[] = [];
-  const coverUpdates: Array<{ productId: string; coverUrl: string }> = [];
 
   for (const item of rawItems) {
     const pid = String(item.productId || '').trim();
@@ -206,10 +218,8 @@ export async function pruneAndHydrateCartSummary(
       continue;
     }
     const liveInfo = liveMap.get(pid)!;
+    // Presentation-only cover enrichment: never silently UPDATE cart_items during read paths
     const nextCover = liveInfo.coverUrl || item.coverUrl || undefined;
-    if (liveInfo.coverUrl && liveInfo.coverUrl !== item.coverUrl) {
-      coverUpdates.push({ productId: pid, coverUrl: liveInfo.coverUrl });
-    }
     validItems.push({
       ...item,
       coverUrl: nextCover,
@@ -220,35 +230,163 @@ export async function pruneAndHydrateCartSummary(
     });
   }
 
-  if (orphanProductIds.size > 0) {
-    for (const orphanPid of orphanProductIds) {
-      await db
-        .prepare('DELETE FROM cart_items WHERE user_id = ? AND product_id = ?')
-        .bind(userId, orphanPid)
-        .run()
-        .catch(() => {});
-    }
-  }
-
-  if (coverUpdates.length > 0) {
-    for (const upd of coverUpdates) {
-      await db
-        .prepare('UPDATE cart_items SET cover_url = ? WHERE user_id = ? AND product_id = ?')
-        .bind(upd.coverUrl, userId, upd.productId)
-        .run()
-        .catch(() => {});
-    }
+  // Atomic version-bumped orphan pruning: keeps items & cart_version strictly aligned in 1 db.batch()
+  if (orphanProductIds.size > 0 && allowAtomicPrune) {
+    const prunedSummary = await pruneOrphanCartItemsAtomic(
+      db,
+      userId,
+      Array.from(orphanProductIds),
+      summary.cartVersion
+    );
+    return pruneAndHydrateCartSummary(
+      db,
+      userId,
+      {
+        ...summary,
+        ...prunedSummary,
+      },
+      { allowAtomicPrune: false }
+    );
   }
 
   const groups = rebuildCartGroups(validItems);
   const totalCount = validItems.reduce((sum, i) => sum + (i.quantity || 1), 0);
   const subtotal = validItems.reduce((sum, i) => sum + (i.priceCore || 0) * (i.quantity || 1), 0);
 
-  return {
+  return preserveMeta(summary, {
     items: validItems,
     groups,
     totalCount,
     subtotal,
+  });
+}
+
+function serializeCartSummaryFields(summary: CartSummaryResult) {
+  return {
+    items: summary.items,
+    groups: summary.groups,
+    totalCount: summary.totalCount,
+    subtotal: summary.subtotal,
+    cart_version: summary.cartVersion,
+    last_clear_version: summary.lastClearVersion,
+    ...(summary.ownerId ? { owner_id: summary.ownerId } : {}),
+    ...(summary.clearOpStatus ? { clear_op_status: summary.clearOpStatus } : {}),
+    ...(summary.clearOpAppliedVersion !== undefined ? { clear_op_applied_version: summary.clearOpAppliedVersion } : {}),
+    ...(summary.mergeOpStatus ? { merge_op_status: summary.mergeOpStatus } : {}),
+    ...(summary.mergeOpAppliedVersion !== undefined ? { merge_op_applied_version: summary.mergeOpAppliedVersion } : {}),
+    ...(summary.clearedAtMs !== undefined ? { cleared_at_ms: summary.clearedAtMs } : {}),
+  };
+}
+
+function parseStrictNonNegativeIntChannel(raw: unknown): { present: boolean; valid: boolean; value?: number } {
+  if (raw === undefined || raw === null) return { present: false, valid: true };
+  if (typeof raw === 'number') {
+    return isValidCartVersion(raw) ? { present: true, valid: true, value: raw } : { present: true, valid: false };
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return { present: false, valid: true };
+    if (!/^\d+$/.test(trimmed)) return { present: true, valid: false };
+    const n = Number(trimmed);
+    return isValidCartVersion(n) ? { present: true, valid: true, value: n } : { present: true, valid: false };
+  }
+  return { present: true, valid: false };
+}
+
+function parseStrictOpIdChannel(raw: unknown): { present: boolean; valid: boolean; value?: string } {
+  if (raw === undefined || raw === null) return { present: false, valid: true };
+  if (typeof raw !== 'string') return { present: true, valid: false };
+  const trimmed = raw.trim();
+  if (!trimmed) return { present: false, valid: true };
+  return isValidCartOpId(trimmed) ? { present: true, valid: true, value: trimmed } : { present: true, valid: false };
+}
+
+export type ParsedStrictClearCartParams =
+  | { ok: true; expectedVersion: number; clearOpId: string }
+  | { ok: false; status: 400 | 428; outcome: 'invalid_request' | 'precondition_required'; errorCode: string; message: string; reloadRequired?: boolean };
+
+export async function parseStrictClearCartParams(request: Request): Promise<ParsedStrictClearCartParams> {
+  const url = new URL(request.url);
+  const queryVer = url.searchParams.get('expected_version');
+  const queryOp = url.searchParams.get('clear_op_id');
+  const headerVer = request.headers.get('X-Cart-Expected-Version');
+  const headerOp = request.headers.get('X-Idempotency-Key');
+
+  let bodyObj: Record<string, unknown> | null = null;
+  const rawBodyText = await request.text().catch(() => '');
+  if (rawBodyText.trim().length > 0) {
+    try {
+      const parsed = JSON.parse(rawBodyText);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return {
+          ok: false,
+          status: 400,
+          outcome: 'invalid_request',
+          errorCode: 'CART_CLEAR_INVALID_REQUEST',
+          message: 'Payload DELETE /api/cart phải là JSON object hợp lệ.',
+        };
+      }
+      bodyObj = parsed as Record<string, unknown>;
+    } catch {
+      return {
+        ok: false,
+        status: 400,
+        outcome: 'invalid_request',
+        errorCode: 'CART_CLEAR_INVALID_REQUEST',
+        message: 'Payload DELETE /api/cart không phải JSON hợp lệ.',
+      };
+    }
+  }
+
+  const verChannels = [
+    parseStrictNonNegativeIntChannel(bodyObj?.expected_version),
+    parseStrictNonNegativeIntChannel(queryVer),
+    parseStrictNonNegativeIntChannel(headerVer),
+  ];
+  const opChannels = [
+    parseStrictOpIdChannel(bodyObj?.clear_op_id),
+    parseStrictOpIdChannel(queryOp),
+    parseStrictOpIdChannel(headerOp),
+  ];
+
+  if (verChannels.some((c) => !c.valid) || opChannels.some((c) => !c.valid)) {
+    return {
+      ok: false,
+      status: 400,
+      outcome: 'invalid_request',
+      errorCode: 'CART_CLEAR_INVALID_REQUEST',
+      message: 'Phiên bản giỏ hàng hoặc mã thao tác xóa không đúng định dạng.',
+    };
+  }
+
+  const presentVers = verChannels.filter((c) => c.present).map((c) => c.value!);
+  const presentOps = opChannels.filter((c) => c.present).map((c) => c.value!);
+
+  if (new Set(presentVers).size > 1 || new Set(presentOps).size > 1) {
+    return {
+      ok: false,
+      status: 400,
+      outcome: 'invalid_request',
+      errorCode: 'CART_CLEAR_INVALID_REQUEST',
+      message: 'Tham số phiên bản hoặc mã thao tác xóa giữa body, query và header không khớp nhau.',
+    };
+  }
+
+  if (presentVers.length === 0 || presentOps.length === 0) {
+    return {
+      ok: false,
+      status: 428,
+      outcome: 'precondition_required',
+      errorCode: 'CART_CLEAR_PRECONDITION_REQUIRED',
+      reloadRequired: true,
+      message: 'Phiên bản ứng dụng cũ thiếu phiên bản giỏ hàng hoặc mã thao tác xóa. Vui lòng tải lại trang để tiếp tục.',
+    };
+  }
+
+  return {
+    ok: true,
+    expectedVersion: presentVers[0],
+    clearOpId: presentOps[0],
   };
 }
 
@@ -257,7 +395,7 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * GET /api/cart: Lấy toàn bộ giỏ hàng của người dùng đang đăng nhập
+ * GET /api/cart: Lấy toàn bộ giỏ hàng + phiên bản nhất quán của người dùng đang đăng nhập
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -292,10 +430,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const rawSummary = await getCartForUser(env.DB, authRes.member.id);
+    const url = new URL(request.url);
+    const checkClearOpId = url.searchParams.get('check_clear_op_id') || undefined;
+    const checkMergeOpId = url.searchParams.get('check_merge_op_id') || undefined;
+
+    const rawSummary = await getCartForUser(env.DB, authRes.member.id, {
+      checkClearOpId,
+      checkMergeOpId,
+    });
     const summary = await pruneAndHydrateCartSummary(env.DB, authRes.member.id, rawSummary);
 
-    return new Response(JSON.stringify({ success: true, ...summary }), {
+    return new Response(JSON.stringify({ success: true, ...serializeCartSummaryFields(summary) }), {
       status: 200,
       headers: CORS_HEADERS,
     });
@@ -308,17 +453,23 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 };
 
 /**
- * DELETE /api/cart: Làm trống toàn bộ giỏ hàng
+ * DELETE /api/cart: Làm trống toàn bộ giỏ hàng có điều kiện (BẮT BUỘC `expected_version` + `clear_op_id`)
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
-        status: 500,
-        headers: CORS_HEADERS,
-      });
+      return new Response(
+        JSON.stringify({
+          success: false,
+          outcome: 'rejected_before_write',
+          error_code: 'DB_UNAVAILABLE',
+          rollback_confirmed: true,
+          message: 'D1 Database chưa cấu hình.',
+        }),
+        { status: 500, headers: CORS_HEADERS }
+      );
     }
 
     await ensureSchemaUpgrades(env.DB);
@@ -328,7 +479,12 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập.' }),
+        JSON.stringify({
+          success: false,
+          outcome: 'unauthorized',
+          error_code: 'CART_UNAUTHORIZED',
+          message: 'Yêu cầu đăng nhập.',
+        }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -338,36 +494,85 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!authRes.authenticated || !authRes.member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ.' }),
+        JSON.stringify({
+          success: false,
+          outcome: 'unauthorized',
+          error_code: 'CART_UNAUTHORIZED',
+          message: 'Phiên đăng nhập không hợp lệ.',
+        }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
-    const summary = await clearCart(env.DB, authRes.member.id);
+    const parsed = await parseStrictClearCartParams(request);
+    if (!parsed.ok) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          outcome: parsed.outcome,
+          error_code: parsed.errorCode,
+          ...(parsed.reloadRequired ? { reload_required: true } : {}),
+          message: parsed.message,
+        }),
+        { status: parsed.status, headers: CORS_HEADERS }
+      );
+    }
+
+    const result = await clearCart(env.DB, authRes.member.id, {
+      expectedVersion: parsed.expectedVersion,
+      clearOpId: parsed.clearOpId,
+    });
+
+    if (!result.ok) {
+      const hydrated = result.summary
+        ? await pruneAndHydrateCartSummary(env.DB, authRes.member.id, result.summary, { allowAtomicPrune: false })
+        : undefined;
+      return new Response(
+        JSON.stringify({
+          success: false,
+          outcome: result.outcome,
+          error_code: result.errorCode,
+          message: result.message,
+          ...(result.reloadRequired ? { reload_required: true } : {}),
+          ...(result.rollbackConfirmed ? { rollback_confirmed: true } : {}),
+          ...(result.clearOpId ? { clear_op_id: result.clearOpId } : {}),
+          batch_executed: false,
+          ...(hydrated ? serializeCartSummaryFields(hydrated) : {}),
+        }),
+        { status: result.status, headers: CORS_HEADERS }
+      );
+    }
+
+    const hydrated = await pruneAndHydrateCartSummary(env.DB, authRes.member.id, result.summary, {
+      allowAtomicPrune: false,
+    });
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã xóa toàn bộ giỏ hàng.',
-        cleared_at_ms: summary.clearedAtMs,
-        ...summary,
+        outcome: result.outcome,
+        idempotent_replay: result.idempotentReplay,
+        cart_changed_since_clear: result.cartChangedSinceClear,
+        clear_op_id: result.clearOpId,
+        batch_executed: result.batchExecuted,
+        message: result.idempotentReplay
+          ? 'Yêu cầu xóa giỏ hàng này đã được xử lý trước đó.'
+          : 'Đã xóa toàn bộ giỏ hàng.',
+        ...serializeCartSummaryFields(hydrated),
       }),
-      {
-        status: 200,
-        headers: CORS_HEADERS,
-      }
+      { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
+    // Unknown failure: do NOT assert rollback_confirmed so client must reconcile via GET /api/cart
     return new Response(
       JSON.stringify({
         success: false,
-        error_code: 'CART_CLEAR_FAILED',
-        message: err?.message || 'Lỗi khi xóa giỏ hàng.',
+        outcome: 'unverified',
+        error_code: 'CART_CLEAR_OUTCOME_UNKNOWN',
+        rollback_confirmed: false,
+        message: err?.message || 'Chưa xác nhận được kết quả xóa giỏ hàng. Vui lòng kiểm tra lại giỏ hàng.',
       }),
-      {
-        status: 500,
-        headers: CORS_HEADERS,
-      }
+      { status: 500, headers: CORS_HEADERS }
     );
   }
 };

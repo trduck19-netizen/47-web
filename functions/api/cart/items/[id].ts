@@ -9,6 +9,7 @@ interface Env {
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'PUT, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -69,6 +70,9 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: 'Cập nhật giỏ hàng thành công.',
+        cart_version: summary.cartVersion,
+        last_clear_version: summary.lastClearVersion,
+        owner_id: authRes.member.id,
         ...summary,
       }),
       { status: 200, headers: CORS_HEADERS }
@@ -127,6 +131,9 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: 'Đã xóa sản phẩm khỏi giỏ hàng.',
+        cart_version: summary.cartVersion,
+        last_clear_version: summary.lastClearVersion,
+        owner_id: authRes.member.id,
         ...summary,
       }),
       { status: 200, headers: CORS_HEADERS }

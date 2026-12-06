@@ -111,11 +111,28 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string>('');
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [clearConfirmSnapshot, setClearConfirmSnapshot] = useState<{
+    items: CartItem[];
+    serverVersion: number | null;
+    clearOpId?: string;
+  } | null>(null);
+  const [isPreparingClear, setIsPreparingClear] = useState(false);
   const [isClearingCart, setIsClearingCart] = useState(false);
-  const [clearCartError, setClearCartError] = useState<string>('');
+  const [isReconcilingCart, setIsReconcilingCart] = useState(false);
+  const [clearFeedback, setClearFeedback] = useState<
+    | {
+        kind: 'unverified' | 'rejected' | 'conflict' | 'reload_required' | 'status';
+        message: string;
+        retryClearOpId?: string;
+        retryBaseVersion?: number | null;
+      }
+    | null
+  >(null);
+  const [unmergedLocalCount, setUnmergedLocalCount] = useState<number>(0);
   const clearTriggerBtnRef = useRef<HTMLButtonElement | null>(null);
   const clearCancelBtnRef = useRef<HTMLButtonElement | null>(null);
   const clearLockRef = useRef(false);
+  const recheckLockRef = useRef(false);
   const [riskAckBySeller, setRiskAckBySeller] = useState<Record<string, boolean>>({});
   const [activeParentOrder, setActiveParentOrder] = useState<any | null>(null);
   const [activeChildOrders, setActiveChildOrders] = useState<any[]>([]);
@@ -143,34 +160,63 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
   // Sync cart from service & events (single snapshot so count, groups and totals never diverge)
   const syncCartState = useCallback(() => {
-    setCartItems(cartService.getCart());
-  }, []);
+    const snap = cartService.getCartSnapshot(currentUser?.id, currentUser?.session_token);
+    setCartItems(snap.items);
+    setUnmergedLocalCount(snap.unmergedLocalItems.length);
+  }, [currentUser?.id, currentUser?.session_token]);
 
   useEffect(() => {
+    cartService.setActiveAccount(currentUser?.id ?? null, currentUser?.session_token);
     syncCartState();
     let cancelled = false;
-    // Only hydrate from server when local cart is empty so POST /api/cart/sync never re-adds already-synced local quantities
-    if (isOpen && currentUser && cartService.getCart().length === 0) {
-      setIsSyncingCart(true);
-      cartService
-        .syncWithServer()
-        .then(() => {
-          if (!cancelled) syncCartState();
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (!cancelled) setIsSyncingCart(false);
-        });
+
+    const pendingClear = currentUser
+      ? cartService.getPendingClearOperation(currentUser.id, currentUser.session_token)
+      : null;
+
+    if (isOpen && pendingClear) {
+      setShowClearConfirm(false);
+      setClearConfirmSnapshot(null);
+      setClearFeedback((prev) =>
+        prev?.kind === 'rejected' && prev.retryClearOpId === pendingClear.clearOpId
+          ? prev
+          : { kind: 'unverified', message: t('cart.clearUnverifiedBanner') }
+      );
+      setIsSyncingCart(false);
+    } else if (isOpen && currentUser) {
+      const snap = cartService.getCartSnapshot(currentUser.id, currentUser.session_token);
+      const activeOwner = cartService.resolveStableOwnerId(currentUser.id, currentUser.session_token);
+      const shouldHydrateOrMerge =
+        snap.items.length === 0 ||
+        snap.ownerId === null ||
+        snap.ownerId === 'legacy_unproven' ||
+        (activeOwner !== null && snap.ownerId !== activeOwner);
+
+      if (shouldHydrateOrMerge) {
+        setIsSyncingCart(true);
+        cartService
+          .syncWithServer({ memberId: currentUser.id, token: currentUser.session_token })
+          .then(() => {
+            if (!cancelled) syncCartState();
+          })
+          .catch(() => {})
+          .finally(() => {
+            if (!cancelled) setIsSyncingCart(false);
+          });
+      } else {
+        setIsSyncingCart(false);
+      }
     } else {
       setIsSyncingCart(false);
     }
+
     const handleCartUpdated = () => syncCartState();
     window.addEventListener('pine_cart_updated', handleCartUpdated);
     return () => {
       cancelled = true;
       window.removeEventListener('pine_cart_updated', handleCartUpdated);
     };
-  }, [isOpen, currentUser?.id, syncCartState]);
+  }, [isOpen, currentUser?.id, currentUser?.session_token, syncCartState, t]);
 
   // Gợi ý mua kèm hàng số cùng gian hàng khi giỏ có hàng vật lý (§4)
   const [crossSellMap, setCrossSellMap] = useState<Record<string, any[]>>({});
@@ -342,11 +388,15 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     syncCartState();
   };
 
-  // Reset inline clear-cart confirmation & error when drawer closes or cart empties
+  // Keep pendingClearOp persisted across close/reopen (§1); only reset transient confirm panel when drawer closes
   useEffect(() => {
-    if (!isOpen || cartItems.length === 0) {
+    if (!isOpen) {
       setShowClearConfirm(false);
-      setClearCartError('');
+      setClearConfirmSnapshot(null);
+      setClearFeedback((prev) => (prev?.kind === 'unverified' ? prev : null));
+    } else if (cartItems.length === 0) {
+      setShowClearConfirm(false);
+      setClearConfirmSnapshot(null);
     }
   }, [isOpen, cartItems.length]);
 
@@ -358,39 +408,226 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     return () => window.cancelAnimationFrame(raf);
   }, [showClearConfirm]);
 
-  const handleRequestClearCart = () => {
-    setClearCartError('');
+  const handleRequestClearCart = async () => {
+    if (isClearingCart || isReconcilingCart || isPreparingClear) return;
+    if (currentUser) {
+      const pending = cartService.getPendingClearOperation(currentUser.id, currentUser.session_token);
+      if (pending) {
+        setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setClearFeedback({ kind: 'unverified', message: t('cart.clearUnverifiedBanner') });
+        return;
+      }
+
+      const snap = cartService.getCartSnapshot(currentUser.id, currentUser.session_token);
+      if (snap.serverVersion === null) {
+        setIsPreparingClear(true);
+        setClearFeedback(null);
+        try {
+          await cartService.refreshFromServer({ memberId: currentUser.id, token: currentUser.session_token });
+          syncCartState();
+          const freshSnap = cartService.getCartSnapshot(currentUser.id, currentUser.session_token);
+          if (freshSnap.serverVersion === null) {
+            setClearFeedback({ kind: 'unverified', message: t('cart.clearLoadVersionFailed') });
+            return;
+          }
+          if (freshSnap.items.length === 0) {
+            setClearFeedback({ kind: 'status', message: t('cart.cartCurrentlyEmptyNotice') });
+            return;
+          }
+          setClearConfirmSnapshot({
+            items: [...freshSnap.items],
+            serverVersion: freshSnap.serverVersion,
+          });
+          setShowClearConfirm(true);
+        } finally {
+          setIsPreparingClear(false);
+        }
+        return;
+      }
+
+      setClearFeedback(null);
+      setClearConfirmSnapshot({
+        items: [...snap.items],
+        serverVersion: snap.serverVersion,
+      });
+      setShowClearConfirm(true);
+      return;
+    }
+
+    setClearFeedback(null);
+    setClearConfirmSnapshot({
+      items: [...cartItems],
+      serverVersion: null,
+    });
     setShowClearConfirm(true);
   };
 
   const handleCancelClearCart = () => {
     if (isClearingCart) return;
     setShowClearConfirm(false);
-    setClearCartError('');
+    setClearConfirmSnapshot(null);
+    setClearFeedback((prev) => (prev?.kind === 'unverified' ? prev : null));
     window.requestAnimationFrame(() => {
       clearTriggerBtnRef.current?.focus();
     });
   };
 
-  const handleConfirmClearCart = async () => {
-    if (clearLockRef.current || isClearingCart) return;
+  const executeClearAttempt = async (override?: {
+    expectedVersion?: number | null;
+    clearOpId?: string;
+    snapshotItems?: CartItem[];
+  }) => {
+    if (clearLockRef.current || isClearingCart || isReconcilingCart) return;
     clearLockRef.current = true;
     setIsClearingCart(true);
-    setClearCartError('');
     try {
-      const result = await cartService.clearCartVerified(currentUser?.session_token);
+      const boundSnapshot = clearConfirmSnapshot;
+      const expectedVersion =
+        override?.expectedVersion !== undefined
+          ? override.expectedVersion
+          : boundSnapshot
+            ? boundSnapshot.serverVersion
+            : cartService.getCartSnapshot(currentUser?.id, currentUser?.session_token).serverVersion;
+      const snapshotItems = override?.snapshotItems || boundSnapshot?.items || cartItems;
+
+      const result = await cartService.clearCartVerified({
+        token: currentUser?.session_token,
+        memberId: currentUser?.id,
+        expectedVersion,
+        clearOpId: override?.clearOpId || boundSnapshot?.clearOpId,
+        snapshotItems,
+      });
+
       if (result.ok) {
         setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setClearFeedback(null);
         setSelectedShopVouchers({});
         setSelectedPlatformCode('');
         syncCartState();
+      } else if (result.outcome === 'unverified' || result.pendingReconcile) {
+        setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setClearFeedback({
+          kind: 'unverified',
+          message: t('cart.clearUnverifiedBanner'),
+        });
+        syncCartState();
+      } else if (result.outcome === 'conflict') {
+        setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setClearFeedback({
+          kind: 'conflict',
+          message: result.idempotentReplay
+            ? t('cart.clearRecheckClearedThenChanged')
+            : t('cart.clearConflictChangedBanner'),
+        });
+        syncCartState();
+      } else if (result.outcome === 'precondition_required' || result.reloadRequired) {
+        setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setClearFeedback({
+          kind: 'reload_required',
+          message: t('cart.clearReloadRequiredBanner'),
+        });
+        syncCartState();
+      } else if (result.outcome === 'version_required') {
+        setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setClearFeedback({
+          kind: 'unverified',
+          message: t('cart.clearLoadVersionFailed'),
+        });
+        syncCartState();
       } else {
-        setClearCartError(result.error || t('cart.clearFailedError'));
+        setClearFeedback({
+          kind: 'rejected',
+          message: result.error || t('cart.clearFailedError'),
+          retryBaseVersion: result.baseVersion ?? expectedVersion,
+        });
         syncCartState();
       }
     } finally {
       clearLockRef.current = false;
       setIsClearingCart(false);
+    }
+  };
+
+  const handleConfirmClearCart = async () => {
+    await executeClearAttempt();
+  };
+
+  const handleRetryRejectedClear = async () => {
+    if (clearFeedback?.kind !== 'rejected') return;
+    await executeClearAttempt({
+      expectedVersion: clearFeedback.retryBaseVersion,
+      clearOpId: clearFeedback.retryClearOpId,
+    });
+  };
+
+  const handleRecheckCartFromServer = async () => {
+    if (recheckLockRef.current || isReconcilingCart || isClearingCart) return;
+    recheckLockRef.current = true;
+    setIsReconcilingCart(true);
+    try {
+      const res = await cartService.reconcilePendingClear({
+        memberId: currentUser?.id,
+        token: currentUser?.session_token,
+      });
+      syncCartState();
+      if (!res.ok || res.status === 'still_unverified') {
+        setClearFeedback({
+          kind: 'unverified',
+          message: t('cart.clearUnverifiedBanner'),
+        });
+      } else if (res.status === 'confirmed_op_cleared') {
+        setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setSelectedShopVouchers({});
+        setSelectedPlatformCode('');
+        setClearFeedback({
+          kind: 'status',
+          message: t('cart.clearRecheckConfirmedEmpty'),
+        });
+      } else if (res.status === 'cart_currently_empty') {
+        setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setSelectedShopVouchers({});
+        setSelectedPlatformCode('');
+        setClearFeedback({
+          kind: 'status',
+          message: t('cart.cartCurrentlyEmptyNotice'),
+        });
+      } else if (res.status === 'cleared_then_changed') {
+        setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setClearFeedback({
+          kind: 'conflict',
+          message: t('cart.clearRecheckClearedThenChanged'),
+        });
+      } else if (res.status === 'cart_changed_review_required') {
+        setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setClearFeedback({
+          kind: 'conflict',
+          message: t('cart.clearConflictChangedBanner'),
+        });
+      } else if (res.status === 'unchanged_at_base_version') {
+        setShowClearConfirm(false);
+        setClearConfirmSnapshot(null);
+        setClearFeedback({
+          kind: 'rejected',
+          message: t('cart.clearRecheckUnchangedCanRetry'),
+          retryClearOpId: res.retryClearOpId,
+          retryBaseVersion: res.retryBaseVersion,
+        });
+      } else {
+        setClearFeedback(null);
+      }
+    } finally {
+      recheckLockRef.current = false;
+      setIsReconcilingCart(false);
     }
   };
 
@@ -812,13 +1049,13 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                 ref={clearTriggerBtnRef}
                 type="button"
                 data-testid="cart-clear-all-btn"
-                disabled={isClearingCart}
+                disabled={isClearingCart || isReconcilingCart || isPreparingClear || clearFeedback?.kind === 'unverified'}
                 aria-expanded={showClearConfirm}
                 onClick={handleRequestClearCart}
                 className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[#d0011b] px-2 py-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 title={t('cart.clearAllTitle')}
               >
-                {t('cart.clearAll')}
+                {isPreparingClear ? t('cart.preparingClearBtn') : t('cart.clearAll')}
               </button>
             )}
             <button
@@ -848,7 +1085,14 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                     {t('cart.clearConfirmTitle')}
                   </div>
                   <p className="text-[11px] text-rose-700 dark:text-rose-300 mt-0.5">
-                    {t('cart.clearConfirmDesc', { count: totalItemCount })}
+                    {t('cart.clearConfirmDesc', {
+                      count: clearConfirmSnapshot
+                        ? clearConfirmSnapshot.items.reduce(
+                            (sum, item) => sum + Math.max(1, Number(item.quantity) || 1),
+                            0
+                          )
+                        : totalItemCount,
+                    })}
                   </p>
                 </div>
               </div>
@@ -876,24 +1120,82 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
             </div>
           )}
 
-          {!activeParentOrder && clearCartError && (
+          {!activeParentOrder && clearFeedback && (
             <div
-              data-testid="cart-clear-error-banner"
-              role="alert"
-              className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300"
+              data-testid={
+                clearFeedback.kind === 'status' ? 'cart-clear-status-banner' : 'cart-clear-error-banner'
+              }
+              data-clear-outcome={clearFeedback.kind}
+              role={clearFeedback.kind === 'status' ? 'status' : 'alert'}
+              className={`flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border text-xs ${
+                clearFeedback.kind === 'status'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                  : clearFeedback.kind === 'unverified' || clearFeedback.kind === 'conflict' || clearFeedback.kind === 'reload_required'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200'
+                    : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+              }`}
             >
               <div className="flex items-start gap-2 min-w-0 flex-1">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span className="break-words">{clearCartError}</span>
+                {clearFeedback.kind === 'status' ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                )}
+                <span className="break-words">{clearFeedback.message}</span>
               </div>
+              {clearFeedback.kind === 'unverified' && (
+                <button
+                  type="button"
+                  data-testid="cart-clear-recheck-btn"
+                  disabled={isReconcilingCart || isClearingCart}
+                  onClick={handleRecheckCartFromServer}
+                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer shrink-0 disabled:opacity-50"
+                >
+                  {isReconcilingCart ? t('cart.recheckingCartBtn') : t('cart.recheckCartBtn')}
+                </button>
+              )}
+              {clearFeedback.kind === 'rejected' && (
+                <button
+                  type="button"
+                  data-testid="cart-clear-retry-btn"
+                  disabled={isClearingCart || isReconcilingCart}
+                  onClick={handleRetryRejectedClear}
+                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer shrink-0 disabled:opacity-50"
+                >
+                  {t('cart.retryClearBtn')}
+                </button>
+              )}
+              {clearFeedback.kind === 'reload_required' && (
+                <button
+                  type="button"
+                  data-testid="cart-clear-reload-btn"
+                  onClick={() => window.location.reload()}
+                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer shrink-0"
+                >
+                  {t('cart.reloadPageBtn')}
+                </button>
+              )}
+            </div>
+          )}
+
+          {!activeParentOrder && unmergedLocalCount > 0 && (
+            <div
+              data-testid="cart-unmerged-local-banner"
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-300"
+            >
+              <span className="break-words flex-1 min-w-0">
+                {t('cart.unmergedLocalNotice', { count: unmergedLocalCount })}
+              </span>
               <button
                 type="button"
-                data-testid="cart-clear-retry-btn"
-                disabled={isClearingCart}
-                onClick={handleConfirmClearCart}
-                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer shrink-0 disabled:opacity-50"
+                onClick={() => {
+                  cartService.clearUnmergedLocalItems();
+                  setUnmergedLocalCount(0);
+                }}
+                className="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-semibold cursor-pointer shrink-0"
               >
-                {t('cart.retryClearBtn')}
+                {t('cart.dismissNoticeBtn')}
               </button>
             </div>
           )}

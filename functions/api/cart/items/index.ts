@@ -9,6 +9,7 @@ interface Env {
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -87,6 +88,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: 'Đã thêm sản phẩm vào giỏ hàng.',
+        cart_version: summary.cartVersion,
+        last_clear_version: summary.lastClearVersion,
+        owner_id: authRes.member.id,
         ...summary,
       }),
       { status: 200, headers: CORS_HEADERS }
