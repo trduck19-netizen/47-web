@@ -527,6 +527,10 @@ export async function releasePlatformVoucherAtomic(
   try {
     const stmts: D1PreparedStatement[] = [];
     const statusPlaceholders = allowedStatuses.map(() => '?').join(', ');
+    const shouldStampVoucherReleased =
+      Boolean(attemptId) && Boolean(cleanCode) && !params.skipVoucherDecrement;
+    const expectVoucherTimestamp =
+      Boolean(attemptId) && Boolean(cleanCode) && (!params.skipVoucherDecrement || Boolean(params.alreadyReleasedAt));
 
     if (attemptId) {
       // Pre-check terminal/lease state to report accurate lostLease/alreadyTerminal even if attempt row missing
@@ -544,35 +548,43 @@ export async function releasePlatformVoucherAtomic(
         return { ok: false, released: false, lostLease: true, error: 'Lease ownership lost before voucher release' };
       }
 
-      // Statement 1: Atomic NOT NULL ownership + status + voucher-consistency barrier inside the transaction
-      const barrierConds: string[] = [
-        `status IN (${statusPlaceholders})`,
-        '(? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)',
+      // Statement 1: Schema-independent in-batch entry barrier (uses `json(...)` abort instead of `SET status = NULL`
+      // so tables/mocks without `NOT NULL` on `status` NEVER get poisoned to `status = NULL`, and 0-row attempt matches abort immediately).
+      const entryConds: string[] = [
+        `EXISTS (
+          SELECT 1 FROM seller_core_payment_attempts
+          WHERE id = ?
+            AND status IN (${statusPlaceholders})
+            AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
+        )`,
       ];
-      const barrierBinds: any[] = [...allowedStatuses, ownerToken, ownerToken];
+      const entryBinds: any[] = [attemptId, ...allowedStatuses, ownerToken, ownerToken];
 
       if (shouldInspectVoucher) {
         if (targetVoucherIds.length > 0) {
           for (const vid of targetVoucherIds) {
-            barrierConds.push('EXISTS (SELECT 1 FROM vouchers WHERE id = ?)');
-            barrierBinds.push(vid);
+            entryConds.push('EXISTS (SELECT 1 FROM vouchers WHERE id = ?)');
+            entryBinds.push(vid);
           }
         } else {
-          // Guard against TOCTOU redemption appearing after pre-SELECT
-          barrierConds.push('NOT EXISTS (SELECT 1 FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?)');
-          barrierBinds.push(params.parentOrderId, cleanCode);
+          // Guard against TOCTOU redemption appearing after pre-SELECT when redRows was empty
+          entryConds.push('NOT EXISTS (SELECT 1 FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?)');
+          entryBinds.push(params.parentOrderId, cleanCode);
         }
       }
 
       stmts.push(
         db
-          .prepare(
-            `UPDATE seller_core_payment_attempts
-             SET status = CASE WHEN ${barrierConds.join(' AND ')} THEN status ELSE NULL END,
-                 updated_at = ?
-             WHERE id = ?`
-          )
-          .bind(...barrierBinds, nowIso, attemptId)
+          .prepare(`SELECT CASE WHEN ${entryConds.join(' AND ')} THEN 1 ELSE json('VOUCHER_ENTRY_BARRIER_ABORT') END`)
+          .bind(...entryBinds)
+      );
+    } else if (shouldInspectVoucher && targetVoucherIds.length > 0) {
+      // Pre-lock checkout branch without attemptId: still enforce target vouchers existence inside the batch
+      const voucherExistsConds = targetVoucherIds.map(() => 'EXISTS (SELECT 1 FROM vouchers WHERE id = ?)');
+      stmts.push(
+        db
+          .prepare(`SELECT CASE WHEN ${voucherExistsConds.join(' AND ')} THEN 1 ELSE json('VOUCHER_MISSING_BARRIER_ABORT') END`)
+          .bind(...targetVoucherIds)
       );
     }
 
@@ -612,35 +624,32 @@ export async function releasePlatformVoucherAtomic(
       );
     }
 
-    // Statement N+2: Stamp `voucher_released_at` (and optionally close attempt COMPENSATED + restore parent order)
+    // Statement N+2: Update attempt state via safe WHERE guard (never writes NULL into status) + restore parent order
     if (attemptId) {
-      const voucherRelStamp = cleanCode ? nowIso : null;
+      const voucherRelStamp = shouldStampVoucherReleased ? (params.alreadyReleasedAt || nowIso) : null;
       if (finalizeCompensated) {
         stmts.push(
           db
             .prepare(
               `UPDATE seller_core_payment_attempts
-               SET status = CASE
-                     WHEN status IN (${statusPlaceholders})
-                      AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
-                     THEN 'COMPENSATED'
-                     ELSE NULL
-                   END,
+               SET status = 'COMPENSATED',
                    compensated_at = COALESCE(compensated_at, ?),
                    voucher_released_at = COALESCE(voucher_released_at, ?),
                    last_error = COALESCE(?, last_error),
                    updated_at = ?
-               WHERE id = ?`
+               WHERE id = ?
+                 AND status IN (${statusPlaceholders})
+                 AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)`
             )
             .bind(
-              ...allowedStatuses,
-              ownerToken,
-              ownerToken,
               nowIso,
               voucherRelStamp,
               params.lastError ? String(params.lastError).slice(0, 500) : null,
               nowIso,
-              attemptId
+              attemptId,
+              ...allowedStatuses,
+              ownerToken,
+              ownerToken
             ),
           db
             .prepare(
@@ -668,6 +677,48 @@ export async function releasePlatformVoucherAtomic(
             .bind(voucherRelStamp, nowIso, attemptId, ...allowedStatuses, ownerToken, ownerToken)
         );
       }
+    }
+
+    // Final Statement (Muse §1 / Koda §2 A2): Decisive branch-exact post-condition INSIDE the SAME db.batch()
+    // so 0-row updates or mid-batch invariant violations roll back 100% atomically without relying on a fallible post-commit read.
+    const exitConds: string[] = [];
+    const exitBinds: any[] = [];
+    if (attemptId) {
+      if (finalizeCompensated) {
+        exitConds.push(
+          `EXISTS (
+            SELECT 1 FROM seller_core_payment_attempts
+            WHERE id = ?
+              AND status = 'COMPENSATED'
+              AND compensated_at IS NOT NULL
+              AND (? = 0 OR voucher_released_at IS NOT NULL)
+              AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
+          )`
+        );
+        exitBinds.push(attemptId, expectVoucherTimestamp ? 1 : 0, ownerToken, ownerToken);
+      } else {
+        exitConds.push(
+          `EXISTS (
+            SELECT 1 FROM seller_core_payment_attempts
+            WHERE id = ?
+              AND status IN (${statusPlaceholders})
+              AND (? = 0 OR voucher_released_at IS NOT NULL)
+              AND (? IS NULL OR lease_owner_token IS NULL OR lease_owner_token = ?)
+          )`
+        );
+        exitBinds.push(attemptId, ...allowedStatuses, expectVoucherTimestamp ? 1 : 0, ownerToken, ownerToken);
+      }
+    }
+    if (shouldInspectVoucher) {
+      exitConds.push('NOT EXISTS (SELECT 1 FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?)');
+      exitBinds.push(params.parentOrderId, cleanCode);
+    }
+    if (exitConds.length > 0) {
+      stmts.push(
+        db
+          .prepare(`SELECT CASE WHEN ${exitConds.join(' AND ')} THEN 1 ELSE json('VOUCHER_EXIT_INVARIANT_ABORT') END`)
+          .bind(...exitBinds)
+      );
     }
 
     if (stmts.length > 0) {

@@ -299,7 +299,11 @@ export async function reapOrphanPayCoreAndSoldCodes(
               throw new Error(vr.error || 'Atomic voucher release failed for stale LOCKED attempt');
             }
             recoveredLocked += 1;
-            await writeReaperAudit(db, parentOrderId, `Released stale LOCKED pay-core attempt ${attemptId} (owner=${ownerToken})`);
+            await writeReaperAudit(
+              db,
+              parentOrderId,
+              `Released stale LOCKED pay-core attempt ${attemptId} (owner=${ownerToken}, voucherReleased=${vr.released})`
+            );
           } catch (lockErr: any) {
             // Keep LOCKED retryable with expired lease only if still owned & non-terminal
             needsReconciliation += 1;
@@ -475,7 +479,7 @@ export async function reapOrphanPayCoreAndSoldCodes(
           await writeReaperAudit(
             db,
             parentOrderId,
-            `Compensated stale ${candidateStatus} attempt ${attemptId} (owner=${ownerToken}, refunded=${alreadyRefunded ? 0 : amountToRefund} Core)`
+            `Compensated stale ${candidateStatus} attempt ${attemptId} (owner=${ownerToken}, refunded=${alreadyRefunded ? 0 : amountToRefund} Core, voucherReleased=${vr.released})`
           );
         } catch (compErr: any) {
           // Verify whether we lost lease (e.g. another process already finished SETTLED/COMPENSATED)
