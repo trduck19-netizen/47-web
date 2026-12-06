@@ -2180,6 +2180,7 @@ async function runFixtureSuite() {
     // 3J–3L: REAL 2-TAB CHROMIUM TESTS (Same Origin, Same Profile, Same IndexedDB + BroadcastChannel)
     // =========================================================================
     const tab2 = await cdp.openTab(1366, 768);
+    let tab2Closed = false;
     let twoTabAfterFixProofs = {};
     try {
       // 3J: Disable Web Locks (`navigator.locks = undefined`) on BOTH real tabs -> concurrent guest add pA & pB -> reload keeps BOTH!
@@ -2445,12 +2446,16 @@ async function runFixtureSuite() {
       await cdp.waitFor(() => Promise.resolve(defaultMockCart.items.some((i) => i.productId === 'sprod_fixture_item_c')), 'L6 returning to User 1 drained queued pC');
 
       // (L7) 075637c unscoped migration (`candidateOwnerId = null`, `not_found`) -> manual review banner -> Confirm preserves exact mergeOpId!
+      // Close Tab 2 before simulating a cold 075637c -> v2 single-tab upgrade so Tab 2's v2 `storage` listener cannot pre-migrate during setup.
+      await tab2.closeTab();
+      tab2Closed = true;
       defaultMockCart.items = [];
       defaultMockCart.version += 1;
       defaultMockCart.mergeReceipts = new Map();
       const mergesBeforeL7 = fixtureServerSimulatedMergeOps;
       await cdp.evaluate(`(async () => {
         localStorage.removeItem('pine_auth_token');
+        localStorage.removeItem('pine_marketplace_cart_v1_mirror_meta');
         await window.__umResetCartAll();
         await window.__umDeleteSingletonForMigrationTest();
         localStorage.setItem('pine_marketplace_cart_v1', JSON.stringify([{ productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 }]));
@@ -2502,7 +2507,7 @@ async function runFixtureSuite() {
         reconcileMessagesViEn: reconcileMessages,
       };
     } finally {
-      await tab2.closeTab();
+      if (!tab2Closed) await tab2.closeTab();
     }
 
     // =========================================================================

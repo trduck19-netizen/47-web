@@ -804,21 +804,30 @@ export class CartService {
     const liveOwner = this.syncLiveSessionSeq();
     if (!liveOwner) return this.getCart();
 
+    // If an active guest merge for this owner is currently draining, finish draining it first
+    // so we NEVER overwrite or silently drop `legacyUnscopedPendingMerge`.
+    const preRec = await this.storage.readRecord(true);
+    if (preRec.pendingGuestMergeByOwner[liveOwner]) {
+      await this.drainPendingQueueForActiveOwner();
+    }
+
     const out = await this.storage.runTransaction(true, (current) => {
       const legacy = current.legacyUnscopedPendingMerge;
       if (!legacy || (legacy.candidateOwnerId !== null && legacy.candidateOwnerId !== liveOwner)) {
         return { next: current, result: false, changed: false };
       }
-      const next = cloneAtomicCartRecord(current);
-      if (!next.pendingGuestMergeByOwner[liveOwner]) {
-        next.pendingGuestMergeByOwner[liveOwner] = {
-          targetOwnerId: liveOwner,
-          mergeOpId: legacy.mergeOpId, // Preserve EXACT original mergeOpId!
-          payloadHash: computeClientMergeOpPayloadHash(legacy.items),
-          items: legacy.items.map((i) => ({ ...i })),
-          createdAtMs: legacy.createdAtMs,
-        };
+      if (current.pendingGuestMergeByOwner[liveOwner]) {
+        // Still busy/offline on another merge — keep `legacyUnscopedPendingMerge` intact for retry!
+        return { next: current, result: false, changed: false };
       }
+      const next = cloneAtomicCartRecord(current);
+      next.pendingGuestMergeByOwner[liveOwner] = {
+        targetOwnerId: liveOwner,
+        mergeOpId: legacy.mergeOpId, // Preserve EXACT original mergeOpId!
+        payloadHash: computeClientMergeOpPayloadHash(legacy.items),
+        items: legacy.items.map((i) => ({ ...i })),
+        createdAtMs: legacy.createdAtMs,
+      };
       next.legacyUnscopedPendingMerge = null;
       next.ownerId = liveOwner;
       next.serverVersion = null;
