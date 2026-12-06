@@ -1,0 +1,85 @@
+{
+  "sha": "5b082f0",
+  "summarySha": "5b082f0",
+  "summaryStartedAt": "2026-12-06T08:36:15.605Z",
+  "summaryFinishedAt": "2026-12-06T08:40:33.120Z",
+  "tscPass1Exit": 0,
+  "tscPass2Errors": 1601,
+  "tscPass2Baseline": 1601,
+  "tscPass2BaselinePassed": true,
+  "tscPass2RawExit": 2,
+  "perFileRatchet": {
+    "effectiveMaxTotal": 1601,
+    "totalCeilingPassed": true,
+    "checkedChangedTsFiles": 2,
+    "perFileDiffZeroPassed": true,
+    "perFileRegressions": [],
+    "ratchetGatePassed": true,
+    "canRatchetDown": false
+  },
+  "suitesExecuted": 48,
+  "checkmarksPassed": 204,
+  "checkmarksFailed": 0,
+  "utf8GuardSummary": "0 (checked=9, failed=0)",
+  "utf8GateScratchCheckedFiles": 9,
+  "utf8DeployDocsCheckedFiles": 65,
+  "canonicalLeanFromVerify": {
+    "unit": "KiB/MiB (1024-byte disk fs.statSync)",
+    "adminAppChunk": "AdminApp-CllZFTqI.js",
+    "adminAppBytes": 608743,
+    "adminAppKiB": 594.48,
+    "adminAppSha256": "db26a353bb429472f407c15d33daf59661294444985703e84a622328c94b1fec",
+    "workerBytes": 7300761,
+    "workerMiB": 6.96,
+    "workerSha256": "1a81e7e0f86061649604600f1ac1de2ad0920f98cf2d47efafd86a0672612c35",
+    "distFileCount": 2571,
+    "distBytes": 74330923,
+    "distMiB": 70.89
+  },
+  "canonicalLeanFromDeploy": {
+    "unit": "KiB/MiB (1024-byte disk fs.statSync)",
+    "adminAppChunk": "AdminApp-CllZFTqI.js",
+    "adminAppBytes": 608743,
+    "adminAppKiB": 594.48,
+    "adminAppSha256": "db26a353bb429472f407c15d33daf59661294444985703e84a622328c94b1fec",
+    "workerBytes": 7300761,
+    "workerMiB": 6.96,
+    "workerSha256": "1a81e7e0f86061649604600f1ac1de2ad0920f98cf2d47efafd86a0672612c35",
+    "distFileCount": 2571,
+    "distBytes": 74330923,
+    "distMiB": 70.89
+  },
+  "leanMatchesDeployExact": true,
+  "deploySummary": {
+    "dirtyPre": "0",
+    "dirtyWarnings": "0",
+    "manifestVerified": "true",
+    "manifestDigest": "f36369f16ff1daa62181e583da0afb668da0b53bed8683fb2067df811670be0c",
+    "shopUploaded": "103",
+    "adminUploaded": "103",
+    "dirtyPost": "0",
+    "exitCode": "0"
+  },
+  "verifyPagesMetrics": {
+    "sha": "5b082f0",
+    "verifiedAtUtc": "2026-12-06T08:46:54.377Z",
+    "shop_d1_ms_min": 7,
+    "shop_d1_ms_max": 9,
+    "shop_d1_ms_samples": [
+      9,
+      8,
+      7,
+      9,
+      7
+    ],
+    "admin_d1_ms_min": 6,
+    "admin_d1_ms_max": 7,
+    "admin_d1_ms_samples": [
+      7,
+      6,
+      7,
+      6,
+      6
+    ]
+  }
+}

@@ -1264,7 +1264,7 @@ async function runLiveSuite(expectedSha) {
     for (const routePath of ['/en/dieu-khoan', '/en/bao-mat', '/en/ho-tro', '/en/ads']) {
       await cdp.send('Page.navigate', { url: `${shopBase}${routePath}` });
       await cdp.waitFor(
-        () => cdp.evaluate(`document.documentElement.lang === 'en' && Boolean(document.querySelector('h1')?.textContent?.trim())`),
+        () => cdp.evaluate(`document.documentElement?.lang === 'en' && Boolean(document.querySelector('h1')?.textContent?.trim())`),
         `Live ${routePath} hydrated with html.lang=en and H1`
       );
       const info = await cdp.evaluate(`({
@@ -1283,22 +1283,22 @@ async function runLiveSuite(expectedSha) {
     // Check live SPA Back/Forward popstate between /dieu-khoan (VI) and /en/bao-mat (EN)
     await cdp.send('Page.navigate', { url: `${shopBase}/vi/dieu-khoan` });
     await cdp.waitFor(
-      () => cdp.evaluate(`document.documentElement.lang === 'vi' && window.location.pathname === '/dieu-khoan' && /điều khoản/i.test(document.querySelector('h1')?.textContent || '')`),
+      () => cdp.evaluate(`document.documentElement?.lang === 'vi' && window.location.pathname === '/dieu-khoan' && /điều khoản/i.test(document.querySelector('h1')?.textContent || '')`),
       'Live /dieu-khoan hydrated in VI'
     );
     await cdp.evaluate(`window.history.pushState(null, '', '/en/bao-mat'); window.dispatchEvent(new PopStateEvent('popstate')); true`);
     await cdp.waitFor(
-      () => cdp.evaluate(`document.documentElement.lang === 'en' && window.location.pathname === '/en/bao-mat' && /privacy/i.test(document.querySelector('h1')?.textContent || '')`),
+      () => cdp.evaluate(`document.documentElement?.lang === 'en' && window.location.pathname === '/en/bao-mat' && /privacy/i.test(document.querySelector('h1')?.textContent || '')`),
       'Live SPA pushState + popstate to /en/bao-mat switched to EN'
     );
     await cdp.evaluate(`window.history.back(); true`);
     await cdp.waitFor(
-      () => cdp.evaluate(`document.documentElement.lang === 'vi' && window.location.pathname === '/dieu-khoan' && /điều khoản/i.test(document.querySelector('h1')?.textContent || '')`),
+      () => cdp.evaluate(`document.documentElement?.lang === 'vi' && window.location.pathname === '/dieu-khoan' && /điều khoản/i.test(document.querySelector('h1')?.textContent || '')`),
       'Live SPA Back to /dieu-khoan restored html.lang=vi and Vietnamese H1'
     );
     await cdp.evaluate(`window.history.forward(); true`);
     await cdp.waitFor(
-      () => cdp.evaluate(`document.documentElement.lang === 'en' && window.location.pathname === '/en/bao-mat' && /privacy/i.test(document.querySelector('h1')?.textContent || '')`),
+      () => cdp.evaluate(`document.documentElement?.lang === 'en' && window.location.pathname === '/en/bao-mat' && /privacy/i.test(document.querySelector('h1')?.textContent || '')`),
       'Live SPA Forward to /en/bao-mat restored html.lang=en and English H1'
     );
 
@@ -1351,7 +1351,10 @@ async function runLiveSuite(expectedSha) {
     await cdp.evaluate(`
       (Array.from(document.querySelectorAll('article, h3, h4')).find(el => el.textContent?.includes('Shadow Fight 4')))?.click()
     `);
-    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] [data-auth-trigger="desktop-buy"]'))`), 'Live SF4 modal open EN 1366x768');
+    await cdp.waitFor(
+      () => cdp.evaluate(`(() => { const b = document.querySelector('dialog[open] [data-auth-trigger="desktop-buy"]'); return Boolean(b && !b.disabled); })()`),
+      'Live SF4 modal open and desktop-buy enabled EN 1366x768'
+    );
     const liveSf4FirstOpenEn = await cdp.evaluate(`({
       title: document.querySelector('dialog[open] #product-detail-modal-title')?.textContent?.trim() || '',
       hasVerifiedBadge: document.querySelector('dialog[open]')?.innerText?.includes('Verified') || false,
@@ -1359,7 +1362,7 @@ async function runLiveSuite(expectedSha) {
     assert.equal(liveSf4FirstOpenEn.hasVerifiedBadge, true, 'Live EN SF4 modal shows Verified badge');
 
     await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-auth-trigger="desktop-buy"]')`);
-    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] input'))`), 'Live EN AuthModal open from SF4 desktop-buy');
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] #auth-modal-title'))`), 'Live EN AuthModal open from SF4 desktop-buy');
     await cdp.clickMouseByJs(
       `Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.getAttribute('aria-label') || b.querySelector('svg'))`
     );
@@ -1377,7 +1380,7 @@ async function runLiveSuite(expectedSha) {
     if (sLiveBuyX) shots.push(sLiveBuyX);
 
     await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-auth-trigger="desktop-buy"]')`);
-    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] input'))`), 'Live EN AuthModal open for Escape compare');
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] #auth-modal-title'))`), 'Live EN AuthModal open for Escape compare');
     await cdp.pressKey('Escape', 'Escape', 27);
     await cdp.waitFor(
       () => cdp.evaluate(`document.activeElement?.getAttribute('data-auth-trigger') === 'desktop-buy'`),
@@ -1388,15 +1391,15 @@ async function runLiveSuite(expectedSha) {
 
     // 4. Live M5 on VI Desktop 1366x768: Hiệp Khách Hành VIP reviews X-close + Verified badge
     await cdp.send('Page.navigate', { url: `${shopBase}/vi/store` });
-    await cdp.waitFor(() => cdp.evaluate(`document.body.innerText.includes('Hiệp Khách Hành VIP')`), 'Live VI store loaded');
+    await cdp.waitFor(() => cdp.evaluate(`document.body?.innerText?.includes('Hiệp Khách Hành VIP')`), 'Live VI store loaded');
     await cdp.evaluate(`
       (Array.from(document.querySelectorAll('article, h3, h4')).find(el => el.textContent?.includes('Hiệp Khách Hành VIP')))?.click()
     `);
-    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] [data-auth-trigger="reviews"]'))`), 'Live VI HKH reviews button ready');
+    await cdp.waitFor(() => cdp.evaluate(`(() => { const b = document.querySelector('dialog[open] [data-auth-trigger="reviews"]'); return Boolean(b && !b.disabled); })()`), 'Live VI HKH reviews button ready');
     const hasDaXacMinh = await cdp.evaluate(`document.querySelector('dialog[open]')?.innerText?.includes('Đã xác minh')`);
     assert.equal(hasDaXacMinh, true, 'Live VI modal displays Đã xác minh badge for anhlinh');
     await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-auth-trigger="reviews"]')`);
-    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] input'))`), 'Live VI AuthModal open');
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] #auth-modal-title'))`), 'Live VI AuthModal open');
     await cdp.clickMouseByJs(
       `Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.getAttribute('aria-label') || b.querySelector('svg'))`
     );
@@ -1409,13 +1412,13 @@ async function runLiveSuite(expectedSha) {
     // 5. Live EN Mobile 390x844: mobile-buy X-close & Escape focus ring + guest cart remains 0
     await cdp.setViewport(390, 844, true);
     await cdp.send('Page.navigate', { url: `${shopBase}/en/store` });
-    await cdp.waitFor(() => cdp.evaluate(`document.body.innerText.includes('Shadow Fight 4')`), 'Live EN mobile store loaded');
+    await cdp.waitFor(() => cdp.evaluate(`document.body?.innerText?.includes('Shadow Fight 4')`), 'Live EN mobile store loaded');
     await cdp.evaluate(`
       (Array.from(document.querySelectorAll('article, h3, h4')).find(el => el.textContent?.includes('Shadow Fight 4')))?.click()
     `);
-    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] [data-auth-trigger="mobile-buy"]'))`), 'Live EN mobile SF4 modal ready');
+    await cdp.waitFor(() => cdp.evaluate(`(() => { const b = document.querySelector('dialog[open] [data-auth-trigger="mobile-buy"]'); return Boolean(b && !b.disabled); })()`), 'Live EN mobile SF4 modal ready');
     await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-auth-trigger="mobile-buy"]')`);
-    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] input'))`), 'Live EN mobile AuthModal open');
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] #auth-modal-title'))`), 'Live EN mobile AuthModal open');
     await cdp.clickMouseByJs(
       `Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.getAttribute('aria-label') || b.querySelector('svg'))`
     );

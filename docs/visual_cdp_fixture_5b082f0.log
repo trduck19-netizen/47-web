@@ -1,0 +1,126 @@
+{
+  "fixture": {
+    "mode": "fixture",
+    "pass": true,
+    "m5Scenarios": [
+      {
+        "name": "reviews_x_close_vi_1366x768",
+        "pass": true,
+        "ring": {
+          "activeTrigger": "reviews",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": false,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(139, 92, 246)",
+          "primaryTokenColor": "rgb(139, 92, 246)",
+          "outlineMatchesPrimaryToken": true
+        }
+      },
+      {
+        "name": "desktop_buy_x_close_en_1366x768",
+        "pass": true,
+        "ring": {
+          "activeTrigger": "desktop-buy",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": false,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(139, 92, 246)",
+          "primaryTokenColor": "rgb(139, 92, 246)",
+          "outlineMatchesPrimaryToken": true
+        }
+      },
+      {
+        "name": "desktop_buy_escape_en_1366x768",
+        "pass": true,
+        "ring": {
+          "activeTrigger": "desktop-buy",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": true,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(139, 92, 246)",
+          "primaryTokenColor": "rgb(139, 92, 246)",
+          "outlineMatchesPrimaryToken": true
+        }
+      },
+      {
+        "name": "mobile_buy_x_close_en_390x844",
+        "pass": true,
+        "ring": {
+          "activeTrigger": "mobile-buy",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": false,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(139, 92, 246)",
+          "primaryTokenColor": "rgb(139, 92, 246)",
+          "outlineMatchesPrimaryToken": true
+        }
+      },
+      {
+        "name": "fast_click_in_new_modal_honored_immediately",
+        "pass": true
+      },
+      {
+        "name": "login_success_purchased_reviews_input",
+        "pass": true
+      },
+      {
+        "name": "login_success_unpurchased_reviews_heading",
+        "pass": true
+      },
+      {
+        "name": "reviews_500_retry_recovery",
+        "pass": true
+      }
+    ],
+    "p1FixtureChecks": {
+      "pass": true,
+      "malformedLockedPostCount": 0,
+      "write500PreservedDraftAndD1": true,
+      "networkDropDoubleClickSentExactOnePost": true,
+      "unverified503RecheckZeroDuplicatePosts": true,
+      "conflict409BlockedStaleOverwrite": true,
+      "forbidden403AndValidation400Distinct": true,
+      "reloadPersisted36hAndToggle": true,
+      "overflowPxVi1280": 0,
+      "overflowPxReload1280": 0
+    },
+    "cartFixtureChecks": {
+      "pass": true,
+      "guestCancelPreservedAndConfirmClearedReload0": true,
+      "loggedInDelete500PreservedItemsAndBanner": true,
+      "loggedInLateSyncDiscardedAndReload0": true,
+      "cartDeleteCalls": 2,
+      "cartSyncCalls": 2
+    },
+    "i18nFixtureChecks": {
+      "pass": true,
+      "firstOpenEnLocalizedNote": true,
+      "midModalSwitchViEnImmediate": true,
+      "shopProperNamePreserved": true,
+      "popstateBackForwardLocaleSync": true,
+      "noGlobalHtmlTranslateNo": true
+    },
+    "a7FixtureSyntheticData": {
+      "fixtureGeneratedData": true,
+      "source": "fixture_synthetic_deposits_15k_65k",
+      "cumulativeAllTimeCore": 80000,
+      "days7Core": 0,
+      "days14Core": 15000,
+      "days30Core": 80000
+    },
+    "consoleErrors": [],
+    "screenshots": [
+      "fixture_m5_reviews_x_vi_1366x768.png",
+      "fixture_m5_desktop_buy_x_en_1366x768.png",
+      "fixture_m5_mobile_buy_x_en_390x844.png",
+      "fixture_p1_unverified_en_1280x720.png",
+      "fixture_p1_conflict_vi_1280x720.png",
+      "fixture_cart_clear_confirm_1366x768.png"
+    ]
+  }
+}
+VISUAL_CDP_VERIFY_EXIT=0

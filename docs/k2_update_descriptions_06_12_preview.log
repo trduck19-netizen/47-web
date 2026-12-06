@@ -2,43 +2,43 @@
   "mode": "DRY_RUN_PREVIEW_ONLY",
   "target": "REMOTE_PRODUCTION_D1",
   "mutations_executed": 0,
-  "generated_at_utc": "2026-12-06T06:16:54.676Z",
+  "generated_at_utc": "2026-12-06T08:47:01.144Z",
   "epoch_key": "wcg_catalog_epoch_v1",
   "current_epoch": {
     "key": "wcg_catalog_epoch_v1",
-    "value": "1796444615902_c20v",
-    "updated_at": "2026-12-05 04:23:35"
+    "value": "1796543794195_6c8e",
+    "updated_at": "2026-12-06T07:56:34.195088Z"
   },
-  "all_targets_match_expected_state": true,
+  "all_targets_match_expected_state": false,
   "note": "Stage A preview only — production D1 write waits for separate owner approval of exact description wording.",
   "targets": [
     {
       "id": "sprod_1795767321621_14zva",
       "title": "Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP",
       "seller_products_seller_id": "sel_1795766960320_2612w",
-      "seller_products_desc": "k",
+      "seller_products_desc": "Bộ Giftcode VIP dành cho Shadow Fight 4: Arena (VTC Game) do gian hàng anhlinh cung cấp. Mã được giao tự động vào Tủ Mã sau khi thanh toán thành công, hỗ trợ bảo hành 24 giờ và áp dụng chính sách bảo hộ Ví Core 48 giờ đối với hàng số.",
       "store_products_seller_id": null,
-      "store_products_desc": "k",
-      "snapshot_desc": "k",
-      "snapshot_updated_at": "2026-12-04 15:19:37",
+      "store_products_desc": "Bộ Giftcode VIP dành cho Shadow Fight 4: Arena (VTC Game) do gian hàng anhlinh cung cấp. Mã được giao tự động vào Tủ Mã sau khi thanh toán thành công, hỗ trợ bảo hành 24 giờ và áp dụng chính sách bảo hộ Ví Core 48 giờ đối với hàng số.",
+      "snapshot_desc": "Bộ Giftcode VIP dành cho Shadow Fight 4: Arena (VTC Game) do gian hàng anhlinh cung cấp. Mã được giao tự động vào Tủ Mã sau khi thanh toán thành công, hỗ trợ bảo hành 24 giờ và áp dụng chính sách bảo hộ Ví Core 48 giờ đối với hàng số.",
+      "snapshot_updated_at": "2026-12-06T07:39:31.143Z",
       "price_core": 9,
       "original_price_core": 99,
       "proposed_new_description": "Bộ Giftcode VIP dành cho Shadow Fight 4: Arena (VTC Game) do gian hàng anhlinh cung cấp. Mã được giao tự động vào Tủ Mã sau khi thanh toán thành công, hỗ trợ bảo hành 24 giờ và áp dụng chính sách bảo hộ Ví Core 48 giờ đối với hàng số.",
-      "ready_for_owner_approval": true
+      "ready_for_owner_approval": false
     },
     {
       "id": "sprod_1795767222488_bfar8",
       "title": "Bộ Giftcode Hiệp Khách Hành VIP",
       "seller_products_seller_id": "sel_1795766960320_2612w",
-      "seller_products_desc": "a",
+      "seller_products_desc": "Bộ Giftcode VIP dành cho game Hiệp Khách Hành do gian hàng anhlinh cung cấp. Mã được giao tự động vào Tủ Mã sau khi thanh toán thành công, hỗ trợ bảo hành 24 giờ và áp dụng chính sách bảo hộ Ví Core 48 giờ đối với hàng số.",
       "store_products_seller_id": null,
-      "store_products_desc": "a",
-      "snapshot_desc": "a",
-      "snapshot_updated_at": "2026-12-04 15:19:37",
+      "store_products_desc": "Bộ Giftcode VIP dành cho game Hiệp Khách Hành do gian hàng anhlinh cung cấp. Mã được giao tự động vào Tủ Mã sau khi thanh toán thành công, hỗ trợ bảo hành 24 giờ và áp dụng chính sách bảo hộ Ví Core 48 giờ đối với hàng số.",
+      "snapshot_desc": "Bộ Giftcode VIP dành cho game Hiệp Khách Hành do gian hàng anhlinh cung cấp. Mã được giao tự động vào Tủ Mã sau khi thanh toán thành công, hỗ trợ bảo hành 24 giờ và áp dụng chính sách bảo hộ Ví Core 48 giờ đối với hàng số.",
+      "snapshot_updated_at": "2026-12-06T07:39:31.143Z",
       "price_core": 90,
       "original_price_core": 99,
       "proposed_new_description": "Bộ Giftcode VIP dành cho game Hiệp Khách Hành do gian hàng anhlinh cung cấp. Mã được giao tự động vào Tủ Mã sau khi thanh toán thành công, hỗ trợ bảo hành 24 giờ và áp dụng chính sách bảo hộ Ví Core 48 giờ đối với hàng số.",
-      "ready_for_owner_approval": true
+      "ready_for_owner_approval": false
     }
   ]
 }
