@@ -900,29 +900,29 @@ src/admin/services/adminDataService.ts(4674,51): error TS2367: This comparison a
 src/admin/services/adminDataService.ts(4683,11): error TS2322: Type '"HOLD"' is not assignable to type '"AVAILABLE" | "SOLD" | "RESERVED"'.
 src/admin/services/adminDataService.ts(5143,42): error TS6133: 'forceReset' is declared but its value is never read.
 src/admin/services/adminDataService.ts(6081,18): error TS2551: Property 'saveGame' does not exist on type 'AdminDataService'. Did you mean 'saveGames'?
-src/App.tsx(1590,29): error TS2339: Property 'image_url' does not exist on type 'UtilityProduct'.
-src/App.tsx(1590,50): error TS2339: Property 'icon' does not exist on type 'UtilityProduct'.
-src/App.tsx(1790,33): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(1799,34): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(1799,40): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
-src/App.tsx(1897,24): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(1897,30): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
-src/App.tsx(1897,35): error TS7006: Parameter 'qty' implicitly has an 'any' type.
-src/App.tsx(1937,23): error TS7006: Parameter '_slug' implicitly has an 'any' type.
-src/App.tsx(1937,30): error TS7006: Parameter 'code' implicitly has an 'any' type.
-src/App.tsx(1948,30): error TS7006: Parameter 'id' implicitly has an 'any' type.
-src/App.tsx(1949,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(1973,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(2062,35): error TS7006: Parameter 'initialTab' implicitly has an 'any' type.
-src/App.tsx(2066,31): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(2086,32): error TS7006: Parameter 'id' implicitly has an 'any' type.
-src/App.tsx(2086,36): error TS7006: Parameter 'type' implicitly has an 'any' type.
-src/App.tsx(2112,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(2113,28): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(2126,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(2128,31): error TS7006: Parameter 'utilityId' implicitly has an 'any' type.
-src/App.tsx(2132,32): error TS7006: Parameter 'giveawayId' implicitly has an 'any' type.
-src/App.tsx(2142,51): error TS7006: Parameter 'tab' implicitly has an 'any' type.
+src/App.tsx(1592,29): error TS2339: Property 'image_url' does not exist on type 'UtilityProduct'.
+src/App.tsx(1592,50): error TS2339: Property 'icon' does not exist on type 'UtilityProduct'.
+src/App.tsx(1792,33): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(1801,34): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(1801,40): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
+src/App.tsx(1899,24): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(1899,30): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
+src/App.tsx(1899,35): error TS7006: Parameter 'qty' implicitly has an 'any' type.
+src/App.tsx(1939,23): error TS7006: Parameter '_slug' implicitly has an 'any' type.
+src/App.tsx(1939,30): error TS7006: Parameter 'code' implicitly has an 'any' type.
+src/App.tsx(1950,30): error TS7006: Parameter 'id' implicitly has an 'any' type.
+src/App.tsx(1951,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(1975,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(2064,35): error TS7006: Parameter 'initialTab' implicitly has an 'any' type.
+src/App.tsx(2068,31): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(2088,32): error TS7006: Parameter 'id' implicitly has an 'any' type.
+src/App.tsx(2088,36): error TS7006: Parameter 'type' implicitly has an 'any' type.
+src/App.tsx(2114,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(2115,28): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(2128,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(2130,31): error TS7006: Parameter 'utilityId' implicitly has an 'any' type.
+src/App.tsx(2134,32): error TS7006: Parameter 'giveawayId' implicitly has an 'any' type.
+src/App.tsx(2144,51): error TS7006: Parameter 'tab' implicitly has an 'any' type.
 src/components/AllUpcomingGamesModal.tsx(114,56): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
 src/components/AllUpcomingGamesModal.tsx(276,82): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
 src/components/AuthModal.tsx(64,40): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
@@ -1082,22 +1082,22 @@ src/components/ProductCheckoutModal.tsx(1488,9): error TS2353: Object literal ma
 src/components/ProductDetailModal.tsx(24,3): error TS6133: 'ExternalLink' is declared but its value is never read.
 src/components/ProductDetailModal.tsx(36,3): error TS6133: 'Lock' is declared but its value is never read.
 src/components/ProductDetailModal.tsx(37,3): error TS6133: 'TrendingUp' is declared but its value is never read.
-src/components/ProductDetailModal.tsx(476,101): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(478,33): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(508,5): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
-src/components/ProductDetailModal.tsx(514,29): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
-src/components/ProductDetailModal.tsx(776,9): error TS2353: Object literal may only specify known properties, and 'isFirstPurchaseOffer' does not exist in type 'ProductPackageVariant'.
-src/components/ProductDetailModal.tsx(1757,131): error TS2339: Property 'require_verified_email' does not exist on type '{ enabled: boolean; offer_price: number; }'.
-src/components/ProductDetailModal.tsx(1850,99): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(1851,51): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(1873,25): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
-src/components/ProductDetailModal.tsx(1879,49): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
+src/components/ProductDetailModal.tsx(567,101): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(569,33): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(599,5): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
+src/components/ProductDetailModal.tsx(605,29): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
+src/components/ProductDetailModal.tsx(867,9): error TS2353: Object literal may only specify known properties, and 'isFirstPurchaseOffer' does not exist in type 'ProductPackageVariant'.
+src/components/ProductDetailModal.tsx(1848,131): error TS2339: Property 'require_verified_email' does not exist on type '{ enabled: boolean; offer_price: number; }'.
+src/components/ProductDetailModal.tsx(1941,99): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(1942,51): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(1964,25): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
+src/components/ProductDetailModal.tsx(1970,49): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
 src/components/ProductModal.tsx(2,39): error TS6133: 'RotateCcw' is declared but its value is never read.
 src/components/ProductModal.tsx(2,70): error TS6133: 'Zap' is declared but its value is never read.
 src/components/ProductReviewsSection.tsx(2,70): error TS6133: 'ThumbsUp' is declared but its value is never read.
-src/components/ProductReviewsSection.tsx(97,34): error TS2339: Property 'name' does not exist on type 'UserProfile'.
-src/components/ProductReviewsSection.tsx(160,26): error TS18048: 'averageRating' is possibly 'undefined'.
-src/components/ProductReviewsSection.tsx(168,44): error TS2345: Argument of type 'number | undefined' is not assignable to parameter of type 'number'.
+src/components/ProductReviewsSection.tsx(181,34): error TS2339: Property 'name' does not exist on type 'UserProfile'.
+src/components/ProductReviewsSection.tsx(276,26): error TS18048: 'averageRating' is possibly 'undefined'.
+src/components/ProductReviewsSection.tsx(284,44): error TS2345: Argument of type 'number | undefined' is not assignable to parameter of type 'number'.
   Type 'undefined' is not assignable to type 'number'.
 src/components/seller/PublicStoreView.tsx(77,68): error TS18048: 'u' is possibly 'undefined'.
 src/components/seller/SellerCenterView.tsx(2,10): error TS2300: Duplicate identifier 'lazyWithRetry'.
@@ -1769,6 +1769,6 @@ src/utils/productPackageUtils.ts(501,113): error TS2339: Property 'status' does 
 src/utils/productPackageUtils.ts(510,9): error TS2353: Object literal may only specify known properties, and 'status' does not exist in type 'GiveawayCampaign'.
 
 ---
-VERIFIED_SHA=a199188 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-06T03:45:51.230Z FINISHED_AT=2026-12-06T03:46:20.346Z
+VERIFIED_SHA=387393f DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-06T06:02:28.340Z FINISHED_AT=2026-12-06T06:02:52.777Z
 PASS2_EXIT=2
 TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1601,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":0,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-11,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",130],["src/components/seller/SellerCenterView.tsx",86],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",39],["src/admin/services/adminDataService.ts",37],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",414],["TS2339",287],["TS2353",286],["TS2554",130],["TS2322",123],["TS2345",101],["TS2367",47],["TS7006",40],["TS2304",30],["TS2551",29]]}

@@ -1,0 +1,75 @@
+{
+  "fixture": {
+    "mode": "fixture",
+    "pass": true,
+    "peerConfigPostCountAfterInvalid": 0,
+    "peerConfigPostCountAfterRecovery": 1,
+    "k7OverflowPx": 0,
+    "consoleErrors": [],
+    "screenshots": [
+      "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\fixture_post_a199188_m5_desktop_vi_cancel.png",
+      "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\fixture_post_a199188_m5_mobile_en_escape.png",
+      "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\fixture_post_a199188_k7_invalid_locked_1280x720.png",
+      "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\fixture_post_a199188_k7_recovered_vi_1280x720.png",
+      "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\fixture_post_a199188_a7_dashboard_ranges_vi.png"
+    ]
+  },
+  "live": {
+    "mode": "live",
+    "sha": "387393f",
+    "timestampUtc": "2026-12-06T06:18:40.232Z",
+    "shopBase": "https://universal-mall-shop.pages.dev",
+    "adminBase": "https://admin-universal-mall.pages.dev",
+    "adminLoginCspPresent": true,
+    "syncLiteStoreProductsCount": 2,
+    "checks": {
+      "a6": {
+        "pass": true,
+        "enTabCount": 9,
+        "viTabCount": 9,
+        "enStoreCategoryTabLabels": [
+          "📦All Packages",
+          "📦Top-Up Packs",
+          "🎫Monthly Cards / Pass",
+          "🎁VIP Codes",
+          "🎮Accounts",
+          "🏷️Digital Goods",
+          "🏷️Fashion & Accessories",
+          "🏷️Digital Services",
+          "🏷️Digital Entertainment & Top-Up"
+        ],
+        "viStoreCategoryTabLabels": [
+          "📦Tất cả gói",
+          "📦Gói nạp",
+          "🎫Thẻ tháng / Pass",
+          "🎁Code VIP",
+          "🎮Tài khoản",
+          "🏷️Hàng số",
+          "🏷️Thời trang & Phụ kiện",
+          "🏷️Dịch vụ số",
+          "🏷️Giải trí số & Thẻ nạp"
+        ],
+        "enDigitalGoodsTabCount": 1,
+        "viDigitalGoodsTabCount": 1,
+        "clickedDigitalAriaPressed": true
+      },
+      "m5": {
+        "pass": true,
+        "viDesktop1366ReviewsCloseXActiveTrigger": "reviews",
+        "enMobile390ReviewsCloseXActiveTrigger": "reviews",
+        "enMobile390BuyEscapeActiveTrigger": "mobile-buy"
+      },
+      "m6": {
+        "pass": true,
+        "viModalBadge": "Đã xác minh"
+      }
+    },
+    "screenshots": [
+      "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\live_387393f_a6_store_en.png",
+      "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\live_387393f_m5_reviews_vi_1366x768.png",
+      "C:\\Users\\farm2\\.gemini\\antigravity\\brain\\c58a85f1-825d-41a8-9289-bc4c2394c6f8\\live_387393f_m5_reviews_en_390x844.png"
+    ],
+    "consoleErrors": []
+  }
+}
+VISUAL_CDP_VERIFY_EXIT=0

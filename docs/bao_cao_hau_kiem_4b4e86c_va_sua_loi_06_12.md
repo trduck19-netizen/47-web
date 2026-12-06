@@ -59,7 +59,7 @@
   - `7/8 cartRiskBrowser`: `exitCode=0`, `PASS vi` & `PASS en` ([`docs/cart_risk_browser.log`](cart_risk_browser.log))
   - `8/8 utf8LogGuard`: `exitCode=0`, `checked=51, failed=0`, `selfLogEncoding="UTF-8"` ([`docs/utf8_log_guard.log`](utf8_log_guard.log))
 - **Triển khai & Hậu kiểm Live (`a199188`, 100% UTF-8):**
-  - Deploy: [`docs/deploy_all_a199188.log`](deploy_all_a199188.log) (`DIRTY_PRE=0`, `DIST_MANIFEST_VERIFIED=true`, `DIST_MANIFEST_DIGEST=8f72c0075b1b1f9ecce7dfcde747d6c40bce32a9f0df0eb67859e00e972edd38`, `leanMatchesDeployExact=true`, `UTF8_LOG_GUARD_EXIT=0`, `D1_MIGRATE_VERIFY_EXIT=0`, `DIRTY_WARNINGS=0`, `DIRTY_POST=0`, `DEPLOY_ALL_EXIT=0`).
+  - Deploy & Metrics: [`docs/deploy_all_a199188.log`](deploy_all_a199188.log) (`DIRTY_PRE=0`, `DIST_MANIFEST_VERIFIED=true`, `DIST_MANIFEST_DIGEST=8f72c0075b1b1f9ecce7dfcde747d6c40bce32a9f0df0eb67859e00e972edd38`, `UTF8_LOG_GUARD_EXIT=0`, `D1_MIGRATE_VERIFY_EXIT=0`, `DIRTY_WARNINGS=0`, `DIRTY_POST=0`, `DEPLOY_ALL_EXIT=0`) & đối chiếu tự động [`docs/release_metrics_a199188.json`](release_metrics_a199188.json) (`leanMatchesDeployExact=true`).
   - Release Verify: [`docs/verify_pages_release_a199188.log`](verify_pages_release_a199188.log) (`PRODUCTION_VERIFY_EXIT=0`, `X-Build-Id=a199188` cả 2 miền, `shop_d1_ms: 8–9 ms [9,8,8,8,8]`, `admin_d1_ms: 7–10 ms [8,8,10,7,8]`, Queue `/health` `200`).
   - Policy Links: [`docs/verify_policy_links_a199188.log`](verify_policy_links_a199188.log) (`36/36` HTTP `200 OK`).
   - Public Artifacts: [`docs/audit_public_test_artifacts_a199188.log`](audit_public_test_artifacts_a199188.log) (`0` sản phẩm test công khai).

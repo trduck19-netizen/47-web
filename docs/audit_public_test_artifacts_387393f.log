@@ -1,0 +1,24 @@
+[AUDIT-PUBLIC-TEST-ARTIFACTS] Base=https://universal-mall-shop.pages.dev UTC=2026-12-06T06:13:38.653Z
+{
+  "base": "https://universal-mall-shop.pages.dev",
+  "syncLiteStatus": 200,
+  "syncLiteStoreProductsCount": 2,
+  "syncLiteStoreProductTitles": [
+    {
+      "id": "sprod_1795767222488_bfar8",
+      "title": "Bộ Giftcode Hiệp Khách Hành VIP"
+    },
+    {
+      "id": "sprod_1795767321621_14zva",
+      "title": "Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP"
+    }
+  ],
+  "apiProductsStatus": 200,
+  "apiProductsCount": 2,
+  "searchTestCount": 0,
+  "searchGoiCount": 0,
+  "sponsoredActiveCount": 0,
+  "suspectedTestViolationsCount": 0,
+  "violations": []
+}
+AUDIT_PUBLIC_TEST_ARTIFACTS_PASS: 0 suspected test products across all public storefront endpoints.

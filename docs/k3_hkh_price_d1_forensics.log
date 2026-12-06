@@ -1,12 +1,12 @@
 # K3 Read-Only D1 Forensics — Hiep Khach Hanh (sprod_1795767222488_bfar8)
-# GeneratedAtUTC: 2026-12-06T03:50:40.109Z
+# GeneratedAtUTC: 2026-12-06T06:18:07.802Z
 # LocalToUtcWindow: 2026-12-05 19:27..20:47 VN (UTC+7) == 2026-12-05 12:27..13:47 UTC
 # FullVnDayWindow: 2026-12-05 00:00..23:59 VN (UTC+7) == 2026-12-04 17:00:00Z..2026-12-05 16:59:59Z
-# PublicLogHygiene: strictly price/source/action/timestamp columns only; zero PII, zero raw audit JSON, zero full snapshot dump.
+# Scope: Mall product, audit, voucher, bundle, offer, sponsored, dynamic-pricing & marketing config sources only (0 Scamer queries, 0 PII, 0 raw JSON dumps).
 
 === Q1: seller_products (primary source record) ===
 SQL: SELECT id, seller_id, price_core, original_price_core, status, created_at, updated_at FROM seller_products WHERE id = 'sprod_1795767222488_bfar8'
-META: rows_read=1 duration_ms=0.1697
+META: rows_read=1 duration_ms=0.1785
 [
   {
     "id": "sprod_1795767222488_bfar8",
@@ -21,7 +21,7 @@ META: rows_read=1 duration_ms=0.1697
 
 === Q2: store_products (legacy mirror record) ===
 SQL: SELECT id, seller_id, current_price, original_price, created_at, updated_at FROM store_products WHERE id = 'sprod_1795767222488_bfar8'
-META: rows_read=1 duration_ms=0.1512
+META: rows_read=1 duration_ms=0.2083
 [
   {
     "id": "sprod_1795767222488_bfar8",
@@ -35,7 +35,7 @@ META: rows_read=1 duration_ms=0.1512
 
 === Q3: system_settings.wcg_admin_store_products_v4 (extracted minimal price fields only, NO full snapshot dump) ===
 SQL: SELECT s.key AS source_key, s.updated_at AS snapshot_updated_at, json_extract(j.value, '$.id') AS product_id, json_extract(j.value, '$.price_core') AS price_core, json_extract(j.value, '$.current_price') AS current_price, json_extract(j.value, '$.original_price_core') AS original_price_core, json_extract(j.value, '$.original_price') AS original_price FROM system_settings s, json_each(s.value) j WHERE s.key = 'wcg_admin_store_products_v4' AND json_extract(j.value, '$.id') = 'sprod_1795767222488_bfar8'
-META: rows_read=3 duration_ms=0.2995
+META: rows_read=3 duration_ms=0.259
 [
   {
     "source_key": "wcg_admin_store_products_v4",
@@ -50,7 +50,7 @@ META: rows_read=3 duration_ms=0.2995
 
 === Q4: security_logs on full VN day 05/12/2026 (2026-12-04 17:00:00Z .. 2026-12-05 17:00:00Z) — event type & timestamp ONLY (no PII / no raw JSON details) ===
 SQL: SELECT action, severity, CASE WHEN target_id IN ('sprod_1795767222488_bfar8', 'sel_1795766960320_2612w') THEN target_id ELSE 'OTHER_REDACTED' END AS target_scope, created_at AS created_at_utc FROM security_logs WHERE created_at >= '2026-12-04 17:00:00' AND created_at <= '2026-12-05 17:00:00' ORDER BY created_at DESC LIMIT 50
-META: rows_read=483 duration_ms=0.2601
+META: rows_read=483 duration_ms=0.5564
 [
   {
     "action": "MEMBER_LOGIN_SUCCESS",
@@ -104,7 +104,7 @@ META: rows_read=483 duration_ms=0.2601
 
 === Q5: security_logs matching target product/seller across ALL history — action & timestamp ONLY ===
 SQL: SELECT action, severity, target_id, created_at AS created_at_utc FROM security_logs WHERE target_id IN ('sprod_1795767222488_bfar8', 'sel_1795766960320_2612w') ORDER BY created_at DESC LIMIT 20
-META: rows_read=478 duration_ms=0.2694
+META: rows_read=478 duration_ms=0.3201
 [
   {
     "action": "SELLER_RESTOCK_CODES",
@@ -126,6 +126,158 @@ META: rows_read=478 duration_ms=0.2694
   }
 ]
 
+=== Q6: seller_vouchers for target shop/product (A3 shop discount campaigns) ===
+SQL: SELECT id, seller_id, code, discount_type, discount_value, max_discount_core, scope_mode, is_active, admin_status, starts_at, expires_at, created_at, updated_at FROM seller_vouchers WHERE seller_id = 'sel_1795766960320_2612w' OR INSTR(COALESCE(target_product_ids_json, ''), 'sprod_1795767222488_bfar8') > 0 ORDER BY created_at DESC LIMIT 20
+META: rows_read=2 duration_ms=0.4504
+[
+  {
+    "id": "svch_mx4w838q_torls",
+    "seller_id": "sel_1795766960320_2612w",
+    "code": "UTUYTU",
+    "discount_type": "FIXED",
+    "discount_value": 20000,
+    "max_discount_core": null,
+    "scope_mode": "ALL_SHOP",
+    "is_active": 1,
+    "admin_status": "APPROVED",
+    "starts_at": "2026-12-01T16:09:00.000Z",
+    "expires_at": "2027-01-02T16:10:00.000Z",
+    "created_at": "2026-12-01T16:10:17.066Z",
+    "updated_at": "2026-12-01T16:34:54.351Z"
+  }
+]
+
+=== Q7: platform vouchers active/created around 05/12/2026 (A3 platform discount campaigns, zero member PII) ===
+SQL: SELECT id, code, voucher_type, discount_type, discount_value, max_discount_amount, min_order_amount, is_active, start_date, end_date, created_at, updated_at FROM vouchers ORDER BY created_at DESC LIMIT 20
+META: rows_read=8 duration_ms=0.3141
+[
+  {
+    "id": "v_free_01",
+    "code": "FREESHIP30K",
+    "voucher_type": "freeship",
+    "discount_type": "fixed",
+    "discount_value": 30000,
+    "max_discount_amount": 30000,
+    "min_order_amount": 100000,
+    "is_active": 0,
+    "start_date": null,
+    "end_date": null,
+    "created_at": "2026-11-17 06:31:35",
+    "updated_at": null
+  },
+  {
+    "id": "v_free_02",
+    "code": "FREESHIPMAX",
+    "voucher_type": "freeship",
+    "discount_type": "fixed",
+    "discount_value": 50000,
+    "max_discount_amount": 50000,
+    "min_order_amount": 300000,
+    "is_active": 0,
+    "start_date": null,
+    "end_date": null,
+    "created_at": "2026-11-17 06:31:35",
+    "updated_at": null
+  },
+  {
+    "id": "v_disc_01",
+    "code": "MALL50K",
+    "voucher_type": "discount",
+    "discount_type": "fixed",
+    "discount_value": 50000,
+    "max_discount_amount": 50000,
+    "min_order_amount": 200000,
+    "is_active": 0,
+    "start_date": null,
+    "end_date": null,
+    "created_at": "2026-11-17 06:31:35",
+    "updated_at": null
+  },
+  {
+    "id": "v_disc_02",
+    "code": "UNIVERSAL10",
+    "voucher_type": "discount",
+    "discount_type": "percent",
+    "discount_value": 10,
+    "max_discount_amount": 100000,
+    "min_order_amount": 150000,
+    "is_active": 0,
+    "start_date": null,
+    "end_date": null,
+    "created_at": "2026-11-17 06:31:35",
+    "updated_at": null
+  }
+]
+
+=== Q8: digital_bundle_campaigns, digital_bundle_items & digital_offer_links for target product/shop (A3 digital bundle & offer campaigns) ===
+SQL: SELECT 'bundle_campaign' AS src, c.id, c.seller_id, c.status, c.discount_type AS mode_type, c.discount_value AS price_or_discount_val, c.starts_at, c.ends_at, c.updated_at FROM digital_bundle_campaigns c WHERE c.seller_id = 'sel_1795766960320_2612w' OR EXISTS (SELECT 1 FROM digital_bundle_items bi WHERE bi.campaign_id = c.id AND bi.product_id = 'sprod_1795767222488_bfar8') UNION ALL SELECT 'offer_link' AS src, l.id, l.seller_id, l.approval_status AS status, l.variant_key AS mode_type, NULL AS price_or_discount_val, NULL AS starts_at, NULL AS ends_at, l.updated_at FROM digital_offer_links l WHERE l.product_id = 'sprod_1795767222488_bfar8' OR l.seller_id = 'sel_1795766960320_2612w' LIMIT 20
+META: rows_read=1 duration_ms=0.5667
+[]
+
+=== Q9: sponsored_campaigns for target product/shop (A3 sponsored slot & auction campaigns) ===
+SQL: SELECT id, seller_id, product_id, zone_id, purchase_mode, status, moderation_status, daily_rate_core, total_paid_core, discount_core, starts_at, ends_at, created_at, updated_at FROM sponsored_campaigns WHERE product_id = 'sprod_1795767222488_bfar8' OR seller_id = 'sel_1795766960320_2612w' ORDER BY created_at DESC LIMIT 20
+META: rows_read=2 duration_ms=0.1733
+[]
+
+=== Q10: escalating_price_resets, first_purchase_resets, legacy products & product_variants matching target product (A3 dynamic pricing / reset tables, zero member PII) ===
+SQL: SELECT 'escalating_reset' AS src, CAST(product_id AS TEXT) AS ref_id, CAST(reset_at AS TEXT) AS ts FROM escalating_price_resets WHERE CAST(product_id AS TEXT) = 'sprod_1795767222488_bfar8' UNION ALL SELECT 'first_purchase_reset' AS src, CAST(product_id AS TEXT) AS ref_id, CAST(reset_at AS TEXT) AS ts FROM first_purchase_resets WHERE CAST(product_id AS TEXT) = 'sprod_1795767222488_bfar8' UNION ALL SELECT 'legacy_products' AS src, CAST(id AS TEXT) AS ref_id, CAST(updated_at AS TEXT) AS ts FROM products WHERE CAST(id AS TEXT) = 'sprod_1795767222488_bfar8' UNION ALL SELECT 'legacy_variants' AS src, CAST(product_id AS TEXT) AS ref_id, CAST(id AS TEXT) AS ts FROM product_variants WHERE CAST(product_id AS TEXT) = 'sprod_1795767222488_bfar8' LIMIT 20
+META: rows_read=4 duration_ms=0.9015
+[]
+
+=== Q11: system_settings marketing/flash-sale/event config keys — timestamp, HKH mention & price-field extract ONLY (zero raw JSON dump) ===
+SQL: SELECT key, updated_at, CASE WHEN INSTR(COALESCE(value, ''), 'sprod_1795767222488_bfar8') > 0 THEN 1 ELSE 0 END AS mentions_hkh_id, json_extract(value, '$.realProductSoldCounts.sprod_1795767222488_bfar8') AS hkh_event_sold_count, json_extract(value, '$.lowestProductStock.sprod_1795767222488_bfar8') AS hkh_event_lowest_stock, json_extract(value, '$.productPrices.sprod_1795767222488_bfar8') AS hkh_price_override FROM system_settings WHERE key IN ('wcg_marketing_config_v1', 'pine_marketing_config_v1', 'wcg_first_purchase_config_v1', 'wcg_growth_config_v1', 'wcg_real_events_hub', 'homepage_sections') ORDER BY key ASC
+META: rows_read=12 duration_ms=0.3477
+[
+  {
+    "key": "homepage_sections",
+    "updated_at": "2026-12-01 19:19:49",
+    "mentions_hkh_id": 0,
+    "hkh_event_sold_count": null,
+    "hkh_event_lowest_stock": null,
+    "hkh_price_override": null
+  },
+  {
+    "key": "pine_marketing_config_v1",
+    "updated_at": "2026-11-25T05:11:13.313Z",
+    "mentions_hkh_id": 0,
+    "hkh_event_sold_count": null,
+    "hkh_event_lowest_stock": null,
+    "hkh_price_override": null
+  },
+  {
+    "key": "wcg_first_purchase_config_v1",
+    "updated_at": "2026-11-17T06:57:34.491Z",
+    "mentions_hkh_id": 0,
+    "hkh_event_sold_count": null,
+    "hkh_event_lowest_stock": null,
+    "hkh_price_override": null
+  },
+  {
+    "key": "wcg_growth_config_v1",
+    "updated_at": "2026-11-26T13:02:25.344Z",
+    "mentions_hkh_id": 0,
+    "hkh_event_sold_count": null,
+    "hkh_event_lowest_stock": null,
+    "hkh_price_override": null
+  },
+  {
+    "key": "wcg_marketing_config_v1",
+    "updated_at": "2026-12-03T17:25:45.282Z",
+    "mentions_hkh_id": 0,
+    "hkh_event_sold_count": null,
+    "hkh_event_lowest_stock": null,
+    "hkh_price_override": null
+  },
+  {
+    "key": "wcg_real_events_hub",
+    "updated_at": "2026-12-04T15:20:09.799Z",
+    "mentions_hkh_id": 1,
+    "hkh_event_sold_count": null,
+    "hkh_event_lowest_stock": 1,
+    "hkh_price_override": null
+  }
+]
+
 === SCOPED_CONCLUSION ===
-SCOPE_NOTE: Chưa tìm thấy bằng chứng sửa giá (99 -> 199) trong các nguồn D1 và khung giờ đã kiểm (seller_products, store_products, wcg_admin_store_products_v4, security_logs). Các nguồn ngoài phạm vi D1 hoặc không ghi nhật ký sửa giá (cache biên tạm thời, trạng thái phiên client hoặc nguồn thử nghiệm đã hết hiệu lực) không thể kiểm chứng hồi tố.
+SCOPE_NOTE: Chưa tìm thấy bằng chứng sửa giá gạch (99 -> 199) của sprod_1795767222488_bfar8 trong toàn bộ 11 nhóm nguồn D1 đã kiểm (seller_products, store_products, wcg_admin_store_products_v4, security_logs, seller_vouchers, vouchers, digital_bundle_campaigns/items, digital_offer_links, sponsored_campaigns, escalating_price_resets/legacy products & cấu hình marketing trong system_settings). Các nguồn ngoài phạm vi lưu trữ D1 hiện tại (như cache biên tạm thời, trạng thái phiên trình duyệt phía client hoặc công thức hiển thị động không lưu lịch sử) không thể xác minh hồi tố từ D1.
 K3_D1_FORENSICS_EXIT=0

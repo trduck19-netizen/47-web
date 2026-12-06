@@ -1,0 +1,105 @@
+{
+  "expectedSha": "387393f",
+  "timestampUtc": "2026-12-06T06:20:33.753Z",
+  "scamerQueriesExecuted": 0,
+  "allParityPassed": true,
+  "parityC1toC10": {
+    "C1_health_build_parity": {
+      "pass": true,
+      "shopBuildId": "387393f",
+      "adminBuildId": "387393f"
+    },
+    "C2_catalog_stats_counts": {
+      "pass": true,
+      "total_games": 593,
+      "total_codes": 14370,
+      "active_free_codes": 12026,
+      "stale": false,
+      "degraded": false
+    },
+    "C3_zero_public_test_artifacts": {
+      "pass": true,
+      "publicProductCount": 2,
+      "strayTestProductCount": 0
+    },
+    "C4_all_7_digital_flags_off": {
+      "pass": true,
+      "features": {
+        "offer_compare": false,
+        "digital_watch": false,
+        "pick_bundle": false,
+        "renewal_reminder": false,
+        "gift_choice": false,
+        "group_buy": false,
+        "denomination_mix": false
+      }
+    },
+    "C5_all_3_p2p_toggles_off": {
+      "pass": true,
+      "publicConfig": {
+        "enabled": false,
+        "allow_create": false
+      },
+      "d1PilotOpenAllSellers": false
+    },
+    "C6_real_products_trust_badges_and_choice_1b_zero_writes": {
+      "pass": true,
+      "hkh": {
+        "id": "sprod_1795767222488_bfar8",
+        "current_price": 90,
+        "original_price": 99,
+        "description": "a",
+        "seller_status": "ACTIVE",
+        "seller_verified": true,
+        "is_official": false
+      },
+      "sf4": {
+        "id": "sprod_1795767321621_14zva",
+        "current_price": 9,
+        "original_price": 99,
+        "description": "k",
+        "seller_status": "ACTIVE",
+        "seller_verified": true,
+        "is_official": false
+      }
+    },
+    "C7_partner_store_anhlinh": {
+      "pass": true,
+      "store": {
+        "id": "sel_1795766960320_2612w",
+        "name": "anhlinh",
+        "status": "ACTIVE",
+        "reputation_score": 100
+      }
+    },
+    "C8_homepage_sections_and_sponsored_api": {
+      "pass": true,
+      "homepageSectionsStatus": 200,
+      "sponsoredActiveStatus": 200
+    },
+    "C9_bilingual_store_routes": {
+      "pass": true,
+      "viStatus": 200,
+      "enStatus": 200
+    },
+    "C10_mall_admin_legacy_crosscheck_no_scamer": {
+      "pass": true,
+      "scamerQueriesExecuted": 0,
+      "adminRootStatus": 200,
+      "adminCspPresent": true,
+      "adminCspExcerpt": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; ",
+      "sepayWebhookUnauthStatus": 503,
+      "sellersHasSuspendedFromStatusColumn": true,
+      "scopedPrefixCheck_sepayfix_buyer_20261204": {
+        "queriedPrefix": "sepayfix-buyer-20261204",
+        "scopeNote": "Strictly scoped to prefix sepayfix-buyer-20261204 in members, seller_orders, wallet_transactions only",
+        "matches": {
+          "member_matches": 0,
+          "seller_order_matches": 0,
+          "wallet_tx_matches": 0
+        }
+      }
+    }
+  }
+}
+LIVE_API_AUDIT_EXIT=0

@@ -1,0 +1,78 @@
+DIRTY_PRE=0
+
+=== [deploy:all] Verify Full Every-File SHA-256 Dist Manifest ===
+DIST_DIR=C:\4 Antigravity all\47 web da nganh\dist
+DIST_MANIFEST_PATH=C:\4 Antigravity all\47 web da nganh\.verified-dist-manifest.json
+[deploy:all] PASS: Verified 2571/2571 files (74298909 B) SHA=387393f digest=de1eec0c8cf3721b375919de769d85e6761bb51e8c3325a64b5811f407cf8b2e
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-mAUkFJOY.js","adminAppBytes":608743,"adminAppKiB":594.48,"adminAppSha256":"1c15f722972eec881ff6f43cc5f6208670d2f3112b1a70abea7c6b9f9128211c","workerBytes":7286323,"workerMiB":6.95,"workerSha256":"ea9586c80fa585bcf406cdb4e8c44d414dcb6bda20eff66dd9ea52c843fd51ae","distFileCount":2571,"distBytes":74298909,"distMiB":70.86}
+
+=== [deploy:all] UTF-8 Release Log Guard (check:utf8-logs) ===
+
+> universal-commerce-platform@1.0.0 check:utf8-logs
+> node scripts/check-docs-logs-utf8.mjs
+
+[UTF-8 Log Guard] Dir=C:\4 Antigravity all\47 web da nganh\docs
+[UTF-8 Log Guard] Scanned 59 monitored release log file(s).
+SCANNED_AT_UTC=2026-12-06T06:11:55.482Z
+UTF8_LOG_GUARD_EXIT=0 (checked=59, failed=0)
+
+=== [deploy:all] Shared D1 Migration Verify & Apply ===
+
+> universal-commerce-platform@1.0.0 d1:migrate-verify:deploy
+> node scripts/verify-and-apply-d1-migrations.mjs --remote
+
+[D1-MIGRATE-VERIFY] Mode=REMOTE VerifyOnly=false UTC=2026-12-06T06:11:55.968Z
+PASS | members.trust_score=true members.trust_updated_at=true
+PASS | sellers.reputation_updated_at=true sellers.holiday_cols=true
+PASS | trust_score_logs=true platform_voucher_ledger=true seller_voucher_redemptions=true
+PASS | seller_momo_config=true seller_momo_transactions=true
+PASS | seller_vouchers.0065_cols=true
+PASS | scam_risk_dot2_prep_cols=true dot2_appeals=true has_0069=true has_0070=true has_0071=true
+PASS | seller_suspension_state=true has_0072=true has_0073=true has_0074=true expire_recompute_jobs=true has_0075=true peer_market_tables=6/6 peer_hold_idx=true has_0076=true core_pay_attempts=true shipping_wh_events=true serj_lease_cols=true has_0077=true sponsored_tables=6/6 has_0078=true sponsored_hardening_tables=3/3 sp_forfeit_col=true has_0079=true digital_tables=7/7 digital_flags=7/7 attempt_lease_owner=true so_bundle_cols=true
+PASS | schema_migrations total=79 has_0063=true has_0064=true has_0065=true has_0066=true has_0069=true has_0070=true has_0071=true has_0072=true has_0073=true has_0074=true has_0075=true has_0076=true has_0077=true has_0078=true has_0079=true
+D1_MIGRATE_VERIFY_EXIT=0
+
+=== [deploy:all] Deploy universal-mall-shop (Client Storefront) ===
+
+ ⛅️ wrangler 4.163.0 (update available 4.171.0)
+───────────────────────────────────────────────
+Uploading... (2466/2568)
+Uploading... (2500/2568)
+Uploading... (2534/2568)
+Uploading... (2568/2568)
+✨ Success! Uploaded 102 files (2466 already uploaded) (4.84 sec)
+
+✨ Uploading _headers
+✨ Compiled Worker successfully
+✨ Uploading Worker bundle
+✨ Uploading _routes.json
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://85ce14a2.universal-mall-shop.pages.dev
+
+=== [deploy:all] Deploy admin-universal-mall (Admin Console) ===
+
+ ⛅️ wrangler 4.163.0 (update available 4.171.0)
+───────────────────────────────────────────────
+Uploading... (2466/2568)
+Uploading... (2500/2568)
+Uploading... (2534/2568)
+Uploading... (2568/2568)
+✨ Success! Uploaded 102 files (2466 already uploaded) (2.92 sec)
+
+✨ Uploading _headers
+✨ Compiled Worker successfully
+✨ Uploading Worker bundle
+✨ Uploading _routes.json
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://e2a9d3c5.admin-universal-mall.pages.dev
+
+=== DEPLOY_ALL_MACHINE_SUMMARY ===
+DIRTY_PRE=0
+DIST_MANIFEST_VERIFIED=true
+DIST_MANIFEST_DIGEST=de1eec0c8cf3721b375919de769d85e6761bb51e8c3325a64b5811f407cf8b2e
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-mAUkFJOY.js","adminAppBytes":608743,"adminAppKiB":594.48,"adminAppSha256":"1c15f722972eec881ff6f43cc5f6208670d2f3112b1a70abea7c6b9f9128211c","workerBytes":7286323,"workerMiB":6.95,"workerSha256":"ea9586c80fa585bcf406cdb4e8c44d414dcb6bda20eff66dd9ea52c843fd51ae","distFileCount":2571,"distBytes":74298909,"distMiB":70.86}
+DIRTY_WARNINGS=0
+DEPLOY_SHOP_UPLOADED=102
+DEPLOY_ADMIN_UPLOADED=102
+DIRTY_POST=0
+DEPLOY_ALL_EXIT=0

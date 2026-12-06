@@ -41,28 +41,28 @@ const QUERIES = [
     sql: `SELECT action, severity, target_id, created_at AS created_at_utc FROM security_logs WHERE target_id IN ('${PRODUCT_ID}', '${SELLER_ID}') ORDER BY created_at DESC LIMIT 20`,
   },
   {
-    label: 'Q6: seller_vouchers & seller_voucher_redemptions for target shop (A3 shop discount campaigns)',
-    sql: `SELECT id, seller_id, code, discount_type, discount_value, max_discount_core, scope_mode, is_active, admin_status, starts_at, expires_at, created_at, updated_at FROM seller_vouchers WHERE seller_id = '${SELLER_ID}' OR INSTR(COALESCE(applicable_product_ids_json, ''), '${PRODUCT_ID}') > 0 ORDER BY created_at DESC LIMIT 20`,
+    label: 'Q6: seller_vouchers for target shop/product (A3 shop discount campaigns)',
+    sql: `SELECT id, seller_id, code, discount_type, discount_value, max_discount_core, scope_mode, is_active, admin_status, starts_at, expires_at, created_at, updated_at FROM seller_vouchers WHERE seller_id = '${SELLER_ID}' OR INSTR(COALESCE(target_product_ids_json, ''), '${PRODUCT_ID}') > 0 ORDER BY created_at DESC LIMIT 20`,
   },
   {
-    label: 'Q7: platform vouchers & redemptions active/created around 05/12/2026 (A3 platform discount campaigns, zero member PII)',
-    sql: `SELECT id, code, voucher_type, discount_type, discount_value, max_discount_amount, min_order_amount, is_active, start_date, end_date, created_at FROM vouchers ORDER BY created_at DESC LIMIT 20`,
+    label: 'Q7: platform vouchers active/created around 05/12/2026 (A3 platform discount campaigns, zero member PII)',
+    sql: `SELECT id, code, voucher_type, discount_type, discount_value, max_discount_amount, min_order_amount, is_active, start_date, end_date, created_at, updated_at FROM vouchers ORDER BY created_at DESC LIMIT 20`,
   },
   {
     label: 'Q8: digital_bundle_campaigns, digital_bundle_items & digital_offer_links for target product/shop (A3 digital bundle & offer campaigns)',
-    sql: `SELECT 'bundle_campaign' AS src, c.id, c.seller_id, c.status, c.bundle_price_core AS price_val, c.starts_at, c.ends_at, c.updated_at FROM digital_bundle_campaigns c WHERE c.seller_id = '${SELLER_ID}' OR EXISTS (SELECT 1 FROM digital_bundle_items bi WHERE bi.campaign_id = c.id AND bi.product_id = '${PRODUCT_ID}') UNION ALL SELECT 'offer_link' AS src, l.id, l.seller_id, l.approval_status AS status, NULL AS price_val, NULL AS starts_at, NULL AS ends_at, l.updated_at FROM digital_offer_links l WHERE l.product_id = '${PRODUCT_ID}' OR l.seller_id = '${SELLER_ID}' LIMIT 20`,
+    sql: `SELECT 'bundle_campaign' AS src, c.id, c.seller_id, c.status, c.discount_type AS mode_type, c.discount_value AS price_or_discount_val, c.starts_at, c.ends_at, c.updated_at FROM digital_bundle_campaigns c WHERE c.seller_id = '${SELLER_ID}' OR EXISTS (SELECT 1 FROM digital_bundle_items bi WHERE bi.campaign_id = c.id AND bi.product_id = '${PRODUCT_ID}') UNION ALL SELECT 'offer_link' AS src, l.id, l.seller_id, l.approval_status AS status, l.variant_key AS mode_type, NULL AS price_or_discount_val, NULL AS starts_at, NULL AS ends_at, l.updated_at FROM digital_offer_links l WHERE l.product_id = '${PRODUCT_ID}' OR l.seller_id = '${SELLER_ID}' LIMIT 20`,
   },
   {
     label: 'Q9: sponsored_campaigns for target product/shop (A3 sponsored slot & auction campaigns)',
-    sql: `SELECT id, seller_id, product_id, zone_code, pricing_model, status, fixed_price_core, daily_bid_core, starts_at, ends_at, created_at, updated_at FROM sponsored_campaigns WHERE product_id = '${PRODUCT_ID}' OR seller_id = '${SELLER_ID}' ORDER BY created_at DESC LIMIT 20`,
+    sql: `SELECT id, seller_id, product_id, zone_id, purchase_mode, status, moderation_status, daily_rate_core, total_paid_core, discount_core, starts_at, ends_at, created_at, updated_at FROM sponsored_campaigns WHERE product_id = '${PRODUCT_ID}' OR seller_id = '${SELLER_ID}' ORDER BY created_at DESC LIMIT 20`,
   },
   {
-    label: 'Q10: escalating_price_resets, first_purchase_resets, legacy products & product_variants matching target product (A3 dynamic pricing / reset tables)',
-    sql: `SELECT 'escalating_reset' AS src, CAST(product_id AS TEXT) AS ref_id, CAST(reset_at AS TEXT) AS ts FROM escalating_price_resets WHERE CAST(product_id AS TEXT) = '${PRODUCT_ID}' UNION ALL SELECT 'legacy_products' AS src, CAST(id AS TEXT) AS ref_id, CAST(updated_at AS TEXT) AS ts FROM products WHERE CAST(id AS TEXT) = '${PRODUCT_ID}' UNION ALL SELECT 'legacy_variants' AS src, CAST(product_id AS TEXT) AS ref_id, CAST(id AS TEXT) AS ts FROM product_variants WHERE CAST(product_id AS TEXT) = '${PRODUCT_ID}' LIMIT 20`,
+    label: 'Q10: escalating_price_resets, first_purchase_resets, legacy products & product_variants matching target product (A3 dynamic pricing / reset tables, zero member PII)',
+    sql: `SELECT 'escalating_reset' AS src, CAST(product_id AS TEXT) AS ref_id, CAST(reset_at AS TEXT) AS ts FROM escalating_price_resets WHERE CAST(product_id AS TEXT) = '${PRODUCT_ID}' UNION ALL SELECT 'first_purchase_reset' AS src, CAST(product_id AS TEXT) AS ref_id, CAST(reset_at AS TEXT) AS ts FROM first_purchase_resets WHERE CAST(product_id AS TEXT) = '${PRODUCT_ID}' UNION ALL SELECT 'legacy_products' AS src, CAST(id AS TEXT) AS ref_id, CAST(updated_at AS TEXT) AS ts FROM products WHERE CAST(id AS TEXT) = '${PRODUCT_ID}' UNION ALL SELECT 'legacy_variants' AS src, CAST(product_id AS TEXT) AS ref_id, CAST(id AS TEXT) AS ts FROM product_variants WHERE CAST(product_id AS TEXT) = '${PRODUCT_ID}' LIMIT 20`,
   },
   {
-    label: 'Q11: system_settings marketing/flash-sale/event config keys — timestamp & boolean mention check ONLY (zero raw JSON dump)',
-    sql: `SELECT key, updated_at, CASE WHEN INSTR(COALESCE(value, ''), '${PRODUCT_ID}') > 0 THEN 1 ELSE 0 END AS mentions_hkh_id, CASE WHEN INSTR(COALESCE(value, ''), '199') > 0 THEN 1 ELSE 0 END AS contains_substr_199 FROM system_settings WHERE key IN ('wcg_marketing_config_v1', 'pine_marketing_config_v1', 'wcg_first_purchase_config_v1', 'wcg_growth_config_v1', 'wcg_real_events_hub', 'homepage_sections') ORDER BY key ASC`,
+    label: 'Q11: system_settings marketing/flash-sale/event config keys — timestamp, HKH mention & price-field extract ONLY (zero raw JSON dump)',
+    sql: `SELECT key, updated_at, CASE WHEN INSTR(COALESCE(value, ''), '${PRODUCT_ID}') > 0 THEN 1 ELSE 0 END AS mentions_hkh_id, json_extract(value, '$.realProductSoldCounts.${PRODUCT_ID}') AS hkh_event_sold_count, json_extract(value, '$.lowestProductStock.${PRODUCT_ID}') AS hkh_event_lowest_stock, json_extract(value, '$.productPrices.${PRODUCT_ID}') AS hkh_price_override FROM system_settings WHERE key IN ('wcg_marketing_config_v1', 'pine_marketing_config_v1', 'wcg_first_purchase_config_v1', 'wcg_growth_config_v1', 'wcg_real_events_hub', 'homepage_sections') ORDER BY key ASC`,
   },
 ];
 
@@ -70,11 +70,12 @@ function runD1ReadOnly(sql) {
   const env = { ...process.env };
   delete env.CLOUDFLARE_API_TOKEN;
   const singleLine = String(sql).replace(/\s+/g, ' ').trim();
-  const args = ['-y', 'wrangler', 'd1', 'execute', '47webdanganh', '--remote', '-y', '--json', `--command=${singleLine}`];
-  const res =
-    process.platform === 'win32'
-      ? spawnSync('cmd', ['/c', 'npx', ...args], { env, encoding: 'utf8', timeout: 60000 })
-      : spawnSync('npx', args, { env, encoding: 'utf8', timeout: 60000 });
+  const wranglerJs = path.resolve(process.cwd(), 'node_modules/wrangler/bin/wrangler.js');
+  const res = spawnSync(
+    process.execPath,
+    [wranglerJs, 'd1', 'execute', '47webdanganh', '--remote', '--json', '--command', singleLine],
+    { env, encoding: 'utf8', timeout: 60000 }
+  );
   if (res.status !== 0) {
     throw new Error(`Wrangler D1 query failed (exit=${res.status}): ${(res.stderr || res.stdout || '').slice(0, 500)}`);
   }

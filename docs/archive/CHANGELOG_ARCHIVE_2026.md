@@ -1,4 +1,35 @@
-# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 534)
+# CHANGELOG ARCHIVE 2026 (Đợt 1 - Đợt 535)
+
+### 535. Nâng Cấp Động Cơ Quét Đa Nguồn Thực Tế & Hệ Thống Tạo Nguồn Quét Động 6 Adapter Trong Admin Cho **Scamer** (`apps/scamer/`, Migration `0003`) (04/12/2026)
+- **Mục tiêu & 6 quyết định kiến trúc đã triển khai (`/grill-me`)**:
+  1. **`admin.vn` Dual-Track 97 Trang + Backfill Lô**: Mỗi chu kỳ Cron 4 giờ vừa quét Trang 1 (bài mới) vừa tự động lùi `last_cursor` (`2..97`, xoay vòng về `2`), bổ sung nút **Backfill (`Lô cũ`)** trong Admin và đọc chính xác `.button-copy[data-value]` + SĐT trong ngoặc tên chủ TK (đã đồng bộ thật `20` hồ sơ công khai, con trỏ lên `Trang 4`).
+  2. **`adminvietnam.vn` JSON Bootstrap API + GDV Nguồn Ngoài**: Chuyển từ vỏ HTML sang JSON API công khai `/api/content.php?action=bootstrap` và đồng bộ GDV từ `/api/gdv.php?action=list` gắn `origin_type = 'EXTERNAL_SOURCE'` (đã đồng bộ thật `1` GDV `AVN-1000` tách tab riêng trên `/quy-bao-hiem`, không trộn chung Quỹ nội bộ).
+  3. **`checkscam.com.vn` Phân Tách Rõ `SOURCE_VERIFIED` vs `SOURCE_UNVERIFIED` + `scamer_masked_hints` + Cẩm Nang `DRAFT`**: Quét `/canh-bao` & `/ho-so/SC-*`; bài `Đã kiểm duyệt` lên `APPROVED` + `SOURCE_VERIFIED` (`6` hồ sơ thật) và lưu số che sao (`VPBank 901*****868`, `MSB 800*****255`...) vào `scamer_masked_hints` (`is_public = 1`) để hiện gợi ý trùng đầu–cuối khi tra cứu; bài `Chờ duyệt` (`1` hồ sơ `SC-2026-000058`) vào riêng Hàng đợi duyệt Admin với nhãn **`Chờ xác minh (Nguồn ngoài)`** (`is_public = 0`); đồng bộ `6` bài `/cam-nang/*` vào CMS ở trạng thái **`DRAFT`**.
+  4. **`checkscam.vn` & Nguồn Bật WAF 403**: Giữ nghiêm nguyên tắc không vượt tường lửa/CAPTCHA, bổ sung **Ô Dán Nhanh Thông Minh (`Smart Paste`)** tự tách đa bài phốt / bảng TSV Excel thành bản xem trước có cấu trúc + nút **`Dò mở` (`Probe`)**.
+  5. **Tạo, Tự Nhận Diện, Quét Thử & Xóa Nguồn Quét Động 2 Chế Độ Trong Admin (`SourceSyncImportModule.tsx`)**: Modal `<dialog>` 2 tầng (Cơ bản + Nâng cao) hỗ trợ 6 adapter (`WP_REST_API`, `RSS_ATOM`, `SITEMAP_HTML`, `HTML_LIST_DETAIL`, `JSON_API`, `IMPORT_ONLY`), nút **Tự nhận diện cấu trúc**, **Quét thử 3 bài (0 ghi DB)**, hộp thoại xóa 2 chế độ (lưu trữ giữ hồ sơ đã duyệt vs xóa kèm tính lại điểm rủi ro), và bổ sung scope Rule 8 **`SOURCES_MANAGE`**.
+- **Lỗi bắt được qua kiểm thử tự động & kiểm chứng trình duyệt**:
+  1. Bẫy biên từ Unicode `\b` trong JS Regex khiến `parseVietnameseAmountVnd('1,5 tỷ')` và `'11.161.000đ'` không khớp cuối chuỗi do `ỷ`/`đ` là ký tự non-ASCII → sửa bằng negative lookahead `(?![a-zA-ZÀ-ỹ0-9])`.
+  2. Khi STK ngân hàng dài 10 chữ số bắt đầu bằng `09...` (`STK MBBank: 0999888777` đi kèm `SĐT: 0900111222`), regex SĐT không nhãn từng bắt trùng `0999888777` trước → bổ sung tập `capturedBankNumbers` loại trừ STK 10 số khỏi nhánh SĐT không nhãn.
+- **Kiểm chứng & Bằng chứng trong repo**:
+  - Migration `0003`: [`docs/scamer_d1_migration_0003_verify.log`](docs/scamer_d1_migration_0003_verify.log) (`migrations=3/3`, `tables=19`, `bank_aliases=329`).
+  - Quality & Tests: `check:rule10` (`TOTAL_VIOLATIONS=0`, `80` files), `check:i18n` (`28/28 PASSED`), `tsc --noEmit` (`exit 0`), `npm test` ([`docs/scamer_tests.log`](docs/scamer_tests.log), **5/5 suite — `86/86` checks PASS**), `npm run build` ([`docs/scamer_build.log`](docs/scamer_build.log), `ScamerAdminApp 14.96 kB`, `_worker.js 0.25 MB`, `dist/ 0.83 MB`).
+  - Visual E2E (`1366×768` VI & EN): 11 ảnh WebP (`15.76–50.03 KB`) tại [`docs/visual_evidence/scamer_crawler_v2_04_12/`](docs/visual_evidence/scamer_crawler_v2_04_12/) (`overflowPx=0`, `tableOverflowCount=0`, `consoleErrors=0`), dọn sạch Rule 7 (`0` bản ghi thử tồn dư); báo cáo tại [`docs/bao_cao_nguon_quet_dong_scamer_04_12.md`](docs/bao_cao_nguon_quet_dong_scamer_04_12.md).
+
+### Bản sửa vòng 2: đặt lại mật khẩu, rà soát sản phẩm và giỏ đa shop
+
+- Đặt lại mật khẩu theo ID thành viên chính xác và chỉ xác nhận khi D1 ghi thành công. Đồng bộ hồ sơ không ghi đè mật khẩu hay phiên trên tài khoản đã tồn tại. Màn hình rủi ro quản trị hiển thị thông tin đối chiếu cấu hình của môi trường đang mở.
+- Rà soát định danh theo ngữ cảnh trong tên và mô tả. Chặn xuất bản kết quả trùng báo cáo còn hiệu lực; không coi lỗi kiểm tra là kết quả sạch.
+- Tải lại rủi ro giỏ từ catalog, giữ thanh toán cho phần hợp lệ và không hiển thị chi tiết thanh toán của shop BLOCKED. Cập nhật nội dung CAUTION/HIGH VI/EN.
+- Lưu trạng thái ACTIVE/TRIAL trước khi admin tạm khóa; với dữ liệu cũ thiếu lịch sử, admin phải chọn trạng thái đã xác minh. Thêm hai alias MB chính xác.
+
+### Khôi phục bước xác minh D1 khi triển khai
+
+- Wrangler có thể in tiến độ trước JSON khi nhận tệp SQL. Trình triển khai kiểm tra mã thoát của lần chạy tệp và tiếp tục đối chiếu schema bằng truy vấn riêng.
+
+### Sửa xác nhận thanh toán SePay và trạng thái kiểm tra rủi ro
+
+- **Nguyên nhân:** Khi giao mã tự động thất bại, đơn SePay vẫn ở trạng thái chờ thanh toán. Giao dịch trùng có thể cùng vượt qua bước đọc trạng thái trước khi thống kê được cập nhật. Giao diện mua hàng bỏ chặn khi yêu cầu kiểm tra rủi ro thất bại.
+- **Khắc phục:** Ghi nhận đơn đã trả tiền và chờ giao mã, giữ mã đã bảo lưu và chặn hết hạn hoặc giải ngân sớm. Ghi kết quả SePay, cập nhật đơn, kho và thống kê trong cùng một giao dịch D1. Hiển thị trạng thái lỗi và nút thử lại trong chi tiết sản phẩm, thanh toán và giỏ hàng.
 
 ### 534. Triển Khai Độc Lập Nền Tảng Tổng Hợp & Tra Cứu Lừa Đảo **Scamer** (`apps/scamer/` — `scamer.pages.dev`, `admin-scamer.pages.dev`, D1 `scamer-db`, Cron `scamer-sync-worker`) (04/12/2026)
 - **Mục tiêu & Phạm vi**:

@@ -1,0 +1,74 @@
+{
+  "sha": "a199188",
+  "summarySha": "a199188",
+  "summaryStartedAt": "2026-12-06T03:45:23.793Z",
+  "summaryFinishedAt": "2026-12-06T03:48:52.735Z",
+  "tscPass1Exit": 0,
+  "tscPass2Errors": 1601,
+  "tscPass2Baseline": 1601,
+  "tscPass2BaselinePassed": true,
+  "tscPass2RawExit": 2,
+  "suitesExecuted": 45,
+  "checkmarksPassed": 184,
+  "checkmarksFailed": 0,
+  "utf8GuardSummary": "0 (checked=51, failed=0)",
+  "canonicalLeanFromVerify": {
+    "unit": "KiB/MiB (1024-byte disk fs.statSync)",
+    "adminAppChunk": "AdminApp-Bi25m7SO.js",
+    "adminAppBytes": 608743,
+    "adminAppKiB": 594.48,
+    "adminAppSha256": "0e7c8dcd63f75004b3b6b07a2931e303d6953d9da73414bf323fd31168494bc4",
+    "workerBytes": 7276803,
+    "workerMiB": 6.94,
+    "workerSha256": "cd873270c5d8ca45b7c223a77c6f216337cc99838e2884de94ce00f0b2a58dd6",
+    "distFileCount": 2571,
+    "distBytes": 74283376,
+    "distMiB": 70.84
+  },
+  "canonicalLeanFromDeploy": {
+    "unit": "KiB/MiB (1024-byte disk fs.statSync)",
+    "adminAppChunk": "AdminApp-Bi25m7SO.js",
+    "adminAppBytes": 608743,
+    "adminAppKiB": 594.48,
+    "adminAppSha256": "0e7c8dcd63f75004b3b6b07a2931e303d6953d9da73414bf323fd31168494bc4",
+    "workerBytes": 7276803,
+    "workerMiB": 6.94,
+    "workerSha256": "cd873270c5d8ca45b7c223a77c6f216337cc99838e2884de94ce00f0b2a58dd6",
+    "distFileCount": 2571,
+    "distBytes": 74283376,
+    "distMiB": 70.84
+  },
+  "leanMatchesDeployExact": true,
+  "deploySummary": {
+    "dirtyPre": "0",
+    "dirtyWarnings": "0",
+    "manifestVerified": "true",
+    "manifestDigest": "8f72c0075b1b1f9ecce7dfcde747d6c40bce32a9f0df0eb67859e00e972edd38",
+    "shopUploaded": "0",
+    "adminUploaded": "0",
+    "dirtyPost": "0",
+    "exitCode": "0"
+  },
+  "verifyPagesMetrics": {
+    "sha": "a199188",
+    "verifiedAtUtc": "2026-12-06T03:50:24.047Z",
+    "shop_d1_ms_min": 8,
+    "shop_d1_ms_max": 9,
+    "shop_d1_ms_samples": [
+      9,
+      8,
+      8,
+      8,
+      8
+    ],
+    "admin_d1_ms_min": 7,
+    "admin_d1_ms_max": 10,
+    "admin_d1_ms_samples": [
+      8,
+      8,
+      10,
+      7,
+      8
+    ]
+  }
+}

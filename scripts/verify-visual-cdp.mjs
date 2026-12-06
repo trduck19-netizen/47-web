@@ -705,8 +705,8 @@ async function runLiveSuite(expectedSha) {
     await cdp.setViewport(1366, 768, false);
     await cdp.send('Page.navigate', { url: `${shopBase}/en/store` });
     await cdp.waitFor(
-      () => cdp.evaluate(`document.querySelectorAll('[data-testid="store-category-tab"]').length > 1`),
-      'Live /en/store category tabs rendered'
+      () => cdp.evaluate(`Boolean(document.querySelector('[data-testid="store-category-tab"][data-category-id="digital"]'))`),
+      'Live /en/store category tabs hydrated from sync-lite'
     );
     const enTabs = await cdp.evaluate(`
       Array.from(document.querySelectorAll('[data-testid="store-category-tab"]')).map(b => ({
@@ -726,10 +726,10 @@ async function runLiveSuite(expectedSha) {
     const sEnStore = await cdp.screenshot(`live_${expectedSha}_a6_store_en.png`);
     if (sEnStore) shots.push(sEnStore);
 
-    await cdp.send('Page.navigate', { url: `${shopBase}/store` });
+    await cdp.send('Page.navigate', { url: `${shopBase}/vi/store` });
     await cdp.waitFor(
-      () => cdp.evaluate(`document.querySelectorAll('[data-testid="store-category-tab"]').length > 1`),
-      'Live /store category tabs rendered'
+      () => cdp.evaluate(`Boolean(document.querySelector('[data-testid="store-category-tab"][data-category-id="digital"]')) && /hàng số/i.test(document.querySelector('[data-testid="store-category-tab"][data-category-id="digital"]')?.textContent || '')`),
+      'Live /vi/store category tabs hydrated in Vietnamese'
     );
     const viTabs = await cdp.evaluate(`
       Array.from(document.querySelectorAll('[data-testid="store-category-tab"]')).map(b => ({
@@ -752,7 +752,7 @@ async function runLiveSuite(expectedSha) {
 
     // 2. Live M5 on VI Desktop 1366x768: open Hiệp Khách Hành VIP -> click `[data-auth-trigger="reviews"]` -> click X -> focus lands on `reviews`!
     await cdp.evaluate(`
-      (Array.from(document.querySelectorAll('h3, h4, div, span')).find(el => el.textContent?.includes('Hiệp Khách Hành VIP')))?.click()
+      (Array.from(document.querySelectorAll('article, h3, h4')).find(el => el.textContent?.includes('Hiệp Khách Hành VIP')))?.click()
     `);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] #product-detail-modal-title'))`), 'Live HKH modal open VI 1366x768');
     // Check M6 VI badge is "Đã xác minh"
@@ -774,7 +774,7 @@ async function runLiveSuite(expectedSha) {
     await cdp.send('Page.navigate', { url: `${shopBase}/en/store` });
     await cdp.waitFor(() => cdp.evaluate(`document.body.innerText.includes('Hiệp Khách Hành VIP')`), 'Live EN store loaded on 390x844');
     await cdp.evaluate(`
-      (Array.from(document.querySelectorAll('h3, h4, div, span')).find(el => el.textContent?.includes('Hiệp Khách Hành VIP')))?.click()
+      (Array.from(document.querySelectorAll('article, h3, h4')).find(el => el.textContent?.includes('Hiệp Khách Hành VIP')))?.click()
     `);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] [data-auth-trigger="reviews"]'))`), 'Live EN mobile guest reviews button ready');
     await cdp.evaluate(`document.querySelector('dialog[open] [data-auth-trigger="reviews"]').click()`);
@@ -803,7 +803,9 @@ async function runLiveSuite(expectedSha) {
       shopBase,
       adminBase,
       adminLoginCspPresent: true,
-      syncLiteStoreProductsCount: Array.isArray(syncLiteJson.storeProducts) ? syncLiteJson.storeProducts.length : null,
+      syncLiteStoreProductsCount: Array.isArray((syncLiteJson.data || syncLiteJson)?.storeProducts)
+        ? (syncLiteJson.data || syncLiteJson).storeProducts.length
+        : null,
       checks: {
         a6: {
           pass: true,

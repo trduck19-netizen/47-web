@@ -1,53 +1,53 @@
 {
-  "sha": "a199188",
-  "fullSha": "a1991885863a942ae38b96a7d0eee0e93bdb7e64",
+  "sha": "387393f",
+  "fullSha": "387393ff7317b9f8914aedc9cdc7e78e084630ee",
   "dirtyFiles": 0,
   "cleanWorktree": true,
   "publicEnvKeys": [
     "VITE_TURNSTILE_SITE_KEY"
   ],
-  "buildTime": "2026-12-06T03:45:23.795Z",
+  "buildTime": "2026-12-06T06:02:05.636Z",
   "totalGates": 8,
   "executedGatesCount": 8,
   "passedGatesCount": 8,
   "failedGatesCount": 0,
   "skippedGatesCount": 0,
-  "totalTestSuites": 45,
-  "executedSuitesCount": 45,
-  "startedAt": "2026-12-06T03:45:23.793Z",
-  "finishedAt": "2026-12-06T03:48:52.735Z",
-  "timestamp": "2026-12-06T03:48:52.735Z",
+  "totalTestSuites": 46,
+  "executedSuitesCount": 46,
+  "startedAt": "2026-12-06T06:02:05.635Z",
+  "finishedAt": "2026-12-06T06:06:09.240Z",
+  "timestamp": "2026-12-06T06:06:09.240Z",
   "canonicalLeanMetrics": {
     "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-    "adminAppChunk": "AdminApp-Bi25m7SO.js",
+    "adminAppChunk": "AdminApp-mAUkFJOY.js",
     "adminAppBytes": 608743,
     "adminAppKiB": 594.48,
-    "adminAppSha256": "0e7c8dcd63f75004b3b6b07a2931e303d6953d9da73414bf323fd31168494bc4",
-    "workerBytes": 7276803,
-    "workerMiB": 6.94,
-    "workerSha256": "cd873270c5d8ca45b7c223a77c6f216337cc99838e2884de94ce00f0b2a58dd6",
+    "adminAppSha256": "1c15f722972eec881ff6f43cc5f6208670d2f3112b1a70abea7c6b9f9128211c",
+    "workerBytes": 7286323,
+    "workerMiB": 6.95,
+    "workerSha256": "ea9586c80fa585bcf406cdb4e8c44d414dcb6bda20eff66dd9ea52c843fd51ae",
     "distFileCount": 2571,
-    "distBytes": 74283376,
-    "distMiB": 70.84
+    "distBytes": 74298909,
+    "distMiB": 70.86
   },
   "verifiedArtifact": {
     "distDir": "dist",
     "manifestPath": ".verified-dist-manifest.json",
     "totalFiles": 2571,
-    "totalBytes": 74283376,
-    "manifestDigestSha256": "8f72c0075b1b1f9ecce7dfcde747d6c40bce32a9f0df0eb67859e00e972edd38",
+    "totalBytes": 74298909,
+    "manifestDigestSha256": "de1eec0c8cf3721b375919de769d85e6761bb51e8c3325a64b5811f407cf8b2e",
     "canonicalLeanMetrics": {
       "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-      "adminAppChunk": "AdminApp-Bi25m7SO.js",
+      "adminAppChunk": "AdminApp-mAUkFJOY.js",
       "adminAppBytes": 608743,
       "adminAppKiB": 594.48,
-      "adminAppSha256": "0e7c8dcd63f75004b3b6b07a2931e303d6953d9da73414bf323fd31168494bc4",
-      "workerBytes": 7276803,
-      "workerMiB": 6.94,
-      "workerSha256": "cd873270c5d8ca45b7c223a77c6f216337cc99838e2884de94ce00f0b2a58dd6",
+      "adminAppSha256": "1c15f722972eec881ff6f43cc5f6208670d2f3112b1a70abea7c6b9f9128211c",
+      "workerBytes": 7286323,
+      "workerMiB": 6.95,
+      "workerSha256": "ea9586c80fa585bcf406cdb4e8c44d414dcb6bda20eff66dd9ea52c843fd51ae",
       "distFileCount": 2571,
-      "distBytes": 74283376,
-      "distMiB": 70.84
+      "distBytes": 74298909,
+      "distMiB": 70.86
     }
   },
   "checks": {
@@ -56,7 +56,7 @@
       "exitCode": 0,
       "logFile": "docs/tsc_check_success.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-06T03:45:51.229Z"
+      "finishedAt": "2026-12-06T06:02:28.340Z"
     },
     "tscPass2": {
       "status": "passed",
@@ -64,7 +64,7 @@
       "exitCode": 2,
       "logFile": "docs/tsc_full_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-06T03:46:20.346Z",
+      "finishedAt": "2026-12-06T06:02:52.777Z",
       "totalErrors": 1601,
       "baselineCurrent": 1601,
       "baselineCurrentSha": "4b4e86c",
@@ -164,33 +164,33 @@
       "exitCode": 0,
       "logFile": "docs/rule10_secrets_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-06T03:46:22.110Z"
+      "finishedAt": "2026-12-06T06:02:54.243Z"
     },
     "i18n": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/i18n_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-06T03:46:22.847Z"
+      "finishedAt": "2026-12-06T06:02:54.922Z"
     },
     "lean": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/lean_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-06T03:46:23.773Z",
+      "finishedAt": "2026-12-06T06:02:55.579Z",
       "canonicalLeanMetrics": {
         "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-        "adminAppChunk": "AdminApp-Bi25m7SO.js",
+        "adminAppChunk": "AdminApp-mAUkFJOY.js",
         "adminAppBytes": 608743,
         "adminAppKiB": 594.48,
-        "adminAppSha256": "0e7c8dcd63f75004b3b6b07a2931e303d6953d9da73414bf323fd31168494bc4",
-        "workerBytes": 7276803,
-        "workerMiB": 6.94,
-        "workerSha256": "cd873270c5d8ca45b7c223a77c6f216337cc99838e2884de94ce00f0b2a58dd6",
+        "adminAppSha256": "1c15f722972eec881ff6f43cc5f6208670d2f3112b1a70abea7c6b9f9128211c",
+        "workerBytes": 7286323,
+        "workerMiB": 6.95,
+        "workerSha256": "ea9586c80fa585bcf406cdb4e8c44d414dcb6bda20eff66dd9ea52c843fd51ae",
         "distFileCount": 2571,
-        "distBytes": 74283376,
-        "distMiB": 70.84
+        "distBytes": 74298909,
+        "distMiB": 70.86
       }
     },
     "fullTestSuite": {
@@ -198,10 +198,10 @@
       "exitCode": 0,
       "logFile": "docs/test_suite_full.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-06T03:48:37.015Z",
-      "suitesCount": 45,
-      "executedSuitesCount": 45,
-      "checkmarksPassed": 184,
+      "finishedAt": "2026-12-06T06:05:55.728Z",
+      "suitesCount": 46,
+      "executedSuitesCount": 46,
+      "checkmarksPassed": 191,
       "checkmarksFailed": 0
     },
     "cartRiskBrowser": {
@@ -209,17 +209,17 @@
       "exitCode": 0,
       "logFile": "docs/cart_risk_browser.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-06T03:48:46.506Z"
+      "finishedAt": "2026-12-06T06:06:03.817Z"
     },
     "utf8LogGuard": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/utf8_log_guard.log",
       "dirtyFiles": 0,
-      "checkedFiles": 51,
+      "checkedFiles": 9,
       "failedFiles": 0,
       "selfLogEncoding": "UTF-8",
-      "finishedAt": "2026-12-06T03:48:46.541Z"
+      "finishedAt": "2026-12-06T06:06:03.823Z"
     }
   }
 }

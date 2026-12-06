@@ -1,7 +1,14 @@
 {
   "mode": "DRY_RUN_PREVIEW_ONLY",
+  "target": "REMOTE_PRODUCTION_D1",
   "mutations_executed": 0,
-  "generated_at_utc": "2026-12-06T03:51:02.569Z",
+  "generated_at_utc": "2026-12-06T06:16:54.676Z",
+  "epoch_key": "wcg_catalog_epoch_v1",
+  "current_epoch": {
+    "key": "wcg_catalog_epoch_v1",
+    "value": "1796444615902_c20v",
+    "updated_at": "2026-12-05 04:23:35"
+  },
   "all_targets_match_expected_state": true,
   "note": "Stage A preview only — production D1 write waits for separate owner approval of exact description wording.",
   "targets": [
