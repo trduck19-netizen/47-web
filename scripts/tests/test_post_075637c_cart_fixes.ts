@@ -1159,6 +1159,259 @@ async function main() {
     }
   });
 
+  // =========================================================================
+  // C50.5 — P2 Monotonic Server Version Guard (Delayed DELETE v81 vs Tab B v82 + Sibling Delayed Responses)
+  // =========================================================================
+  await test('C50.5: Delayed DELETE v81, reconcilePendingClear GET v81, POST /api/cart/items v83, and DELETE 409 v83 NEVER downgrade newer Tab B v82/v84', async () => {
+    const env = makeFakeBrowserEnv();
+    const { db, raw } = createProdSchemaD1Harness();
+    try {
+      const userId = 'usr_50_p2_mono';
+      const token = await mintToken(userId);
+      seedFixtureCatalog(raw, [{ id: userId, token }]);
+      (globalThis as any).localStorage.setItem('pine_auth_token', token);
+
+      // Raise floor to 79 and add ITEM_A so real SQLite cart starts at exact version 80!
+      await raiseCartVersionFloor(db as any, { minStep: 79, reason: 'c50_5_v80_setup' });
+      const seeded = await addCartItem(db as any, userId, ITEM_A, { opId: 'op_c50_5_seed_v80' });
+      assert.equal(seeded.cartVersion, 80, 'Seeded real SQLite cart at exact version 80');
+
+      const sharedStore = new MemoryCartStorage({ allowV1Migration: false });
+      const tabA = new CartService({ storage: sharedStore, disableAutoCrossTab: true });
+      const tabB = new CartService({ storage: sharedStore, disableAutoCrossTab: true });
+      await tabA.setActiveAccountDurable(userId, token);
+      await tabB.setActiveAccountDurable(userId, token);
+
+      let holdNextDeleteResponse = false;
+      let holdNextReconcileGetResponse = false;
+      let holdNextAddItemResponse = false;
+      let deleteCommittedAtVer: number | null = null;
+      let releaseDelayedDelete!: () => void;
+      const delayedDeleteGate = new Promise<void>((r) => {
+        releaseDelayedDelete = r;
+      });
+      let notifyDeleteCommitted!: () => void;
+      const deleteCommittedPromise = new Promise<void>((r) => {
+        notifyDeleteCommitted = r;
+      });
+
+      let releaseDelayedReconcile!: () => void;
+      const delayedReconcileGate = new Promise<void>((r) => {
+        releaseDelayedReconcile = r;
+      });
+      let notifyReconcileCaptured!: () => void;
+      const reconcileCapturedPromise = new Promise<void>((r) => {
+        notifyReconcileCaptured = r;
+      });
+
+      let releaseDelayedAdd!: () => void;
+      const delayedAddGate = new Promise<void>((r) => {
+        releaseDelayedAdd = r;
+      });
+      let notifyAddCommitted!: () => void;
+      const addCommittedPromise = new Promise<void>((r) => {
+        notifyAddCommitted = r;
+      });
+
+      const bridge = createRealApiFetchBridge(db);
+      globalThis.fetch = (async (input: any, init?: any) => {
+        const rawUrl = typeof input === 'string' ? input : input?.url || '';
+        const method = String(init?.method || (typeof input === 'object' ? input?.method : '') || 'GET').toUpperCase();
+        const res = await bridge.handler(input, init);
+        if (holdNextDeleteResponse && method === 'DELETE' && rawUrl.startsWith('/api/cart?')) {
+          holdNextDeleteResponse = false;
+          const peek: any = await res.clone().json().catch(() => null);
+          deleteCommittedAtVer = peek?.cart_version ?? null;
+          notifyDeleteCommitted();
+          await delayedDeleteGate;
+        } else if (holdNextReconcileGetResponse && method === 'GET' && rawUrl.includes('check_clear_op_id=')) {
+          holdNextReconcileGetResponse = false;
+          notifyReconcileCaptured();
+          await delayedReconcileGate;
+        } else if (holdNextAddItemResponse && method === 'POST' && rawUrl.startsWith('/api/cart/items')) {
+          holdNextAddItemResponse = false;
+          notifyAddCommitted();
+          await delayedAddGate;
+        }
+        return res;
+      }) as any;
+
+      // Hydrate BOTH tabs at v80 [ITEM_A]
+      await tabA.syncWithServer();
+      await tabB.reloadFromStorageAndNotify();
+      assert.equal(tabA.getCartSnapshot().serverVersion, 80);
+      assert.equal(tabB.getCartSnapshot().serverVersion, 80);
+      assert.equal(tabA.getCart().length, 1);
+
+      // --- Part 1: Exact P2 Repro — Tab A DELETE commits v81 [] (held), Tab B adds ITEM_B -> v82 [ITEM_B], then Tab A receives delayed v81 [] ---
+      holdNextDeleteResponse = true;
+      const tabAClearPromise = tabA.clearCartVerified({
+        memberId: userId,
+        token,
+        expectedVersion: 80,
+        clearOpId: 'clear_c50_5_v81_stale',
+        snapshotItems: tabA.getCart(),
+      });
+      await deleteCommittedPromise;
+      assert.equal(deleteCommittedAtVer, 81, 'Real SQLite DELETE committed at exact version 81');
+
+      // While Tab A's v81 response is still in flight, Tab B adds ITEM_B -> real SQLite advances to v82!
+      const tabBAddRes = await tabB.addToCartDurable(ITEM_B);
+      assert.equal(tabBAddRes.committed, true);
+      await tabB.drainPendingQueueForActiveOwner();
+      assert.equal(tabB.getCartSnapshot().serverVersion, 82, 'Tab B committed new item at exact version 82');
+      assert.deepEqual(
+        tabB.getCart().map((i) => i.productId),
+        ['prod_b']
+      );
+
+      // Now release Tab A's delayed DELETE v81 [] response!
+      releaseDelayedDelete();
+      const tabAClearRes = await tabAClearPromise;
+
+      // Tab A MUST NOT downgrade v82 -> v81 or report empty cart!
+      assert.equal(tabAClearRes.ok, false, 'Stale DELETE v81 returning after Tab B v82 must NOT report ok:true cleared');
+      assert.equal(tabAClearRes.outcome, 'conflict');
+      assert.equal(tabAClearRes.cartChangedSinceClear, true);
+      assert.equal(tabAClearRes.errorCode, 'CART_CHANGED_SINCE_CLEAR');
+      assert.equal(tabAClearRes.cartVersion, 82, 'Returned cartVersion MUST stay 82 (never 81)');
+      assert.deepEqual(
+        tabAClearRes.items.map((i) => i.productId),
+        ['prod_b']
+      );
+
+      // Both Tab A and Tab B (after reloadFromStorageAndNotify simulating BroadcastChannel) MUST keep ITEM_B @v82!
+      await tabB.reloadFromStorageAndNotify();
+      assert.equal(tabA.getCartSnapshot().serverVersion, 82, 'Tab A serverVersion stayed 82');
+      assert.equal(tabB.getCartSnapshot().serverVersion, 82, 'Tab B serverVersion stayed 82');
+      assert.deepEqual(tabA.getCart().map((i) => i.productId), ['prod_b'], 'Tab A kept ITEM_B (NOT empty)');
+      assert.deepEqual(tabB.getCart().map((i) => i.productId), ['prod_b'], 'Tab B kept ITEM_B (NOT empty)');
+      assert.equal(tabA.getCartSnapshot().pendingClearOp, null, 'Completed clearOpId removed cleanly from storage');
+
+      const srvAt82 = await getCartForUser(db as any, userId);
+      assert.equal(srvAt82.cartVersion, 82);
+      assert.deepEqual(srvAt82.items.map((i) => i.productId), ['prod_b']);
+
+      // --- Part 2: Sibling — Delayed reconcilePendingClear GET (returning applied @v81 []) after storage already at v82 [ITEM_B] ---
+      // Seed a pending clear op pointing at the already-applied clear_c50_5_v81_stale, then hold its GET response while server is at v82
+      // Simulate server returning v81 snapshot for the delayed GET probe while storage already has v82
+      await sharedStore.runTransaction(true, (cur) => {
+        const next = { ...cur, pendingClearOpsByOwner: { ...cur.pendingClearOpsByOwner } };
+        next.pendingClearOpsByOwner[`member:${userId}`] = {
+          ownerId: `member:${userId}`,
+          clearOpId: 'clear_c50_5_v81_stale',
+          baseVersion: 80,
+          snapshotItems: [ITEM_A as any],
+          createdAtMs: Date.now(),
+        };
+        return { next, result: true, changed: true };
+      });
+      await tabA.reloadFromStorageAndNotify();
+
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = (async (input: any, init?: any) => {
+        const rawUrl = typeof input === 'string' ? input : input?.url || '';
+        if (rawUrl.includes('check_clear_op_id=clear_c50_5_v81_stale')) {
+          // Simulate delayed GET that had been read at v81 [] before Tab B added ITEM_B at v82!
+          return new Response(
+            JSON.stringify({
+              success: true,
+              owner_id: userId,
+              items: [],
+              totalCount: 0,
+              cart_version: 81,
+              cart_version_floor: 79,
+              cart_capabilities: { item_op_receipts: true, version_floor: true },
+              clear_op_status: 'applied',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return origFetch(input, init);
+      }) as any;
+      const recRes = await tabA.reconcilePendingClear({ memberId: userId, token });
+      assert.equal(recRes.ok, true);
+      assert.equal(recRes.status, 'cleared_then_changed', 'Delayed reconcile GET v81 [] vs storage v82 [ITEM_B] MUST report cleared_then_changed');
+      assert.equal(recRes.cartVersion, 82);
+      assert.deepEqual(recRes.items.map((i) => i.productId), ['prod_b']);
+      assert.equal(tabA.getCartSnapshot().serverVersion, 82);
+      assert.deepEqual(tabA.getCart().map((i) => i.productId), ['prod_b']);
+
+      // --- Part 3: Sibling — Delayed POST /api/cart/items @v83 arriving after Tab B committed v84 ---
+      globalThis.fetch = (async (input: any, init?: any) => {
+        const rawUrl = typeof input === 'string' ? input : input?.url || '';
+        const method = String(init?.method || (typeof input === 'object' ? input?.method : '') || 'GET').toUpperCase();
+        const res = await bridge.handler(input, init);
+        if (holdNextAddItemResponse && method === 'POST' && rawUrl.startsWith('/api/cart/items')) {
+          holdNextAddItemResponse = false;
+          notifyAddCommitted();
+          await delayedAddGate;
+        }
+        return res;
+      }) as any;
+      holdNextAddItemResponse = true;
+      await tabA.addToCartDurable(ITEM_C);
+      const tabADrainPromise = tabA.drainPendingQueueForActiveOwner();
+      await addCommittedPromise; // Server committed ITEM_C at v83, response held!
+
+      // Tab B directly adds ITEM_D on server (v84) and refreshes Tab B -> sharedStore now at v84 [ITEM_B, ITEM_C, ITEM_D]!
+      const addedD = await addCartItem(db as any, userId, ITEM_D, { opId: 'op_c50_5_v84_d' });
+      assert.equal(addedD.cartVersion, 84);
+      await tabB.refreshFromServer();
+      assert.equal((await sharedStore.readRecord(true)).serverVersion, 84, 'Shared storage recorded authoritative v84 while Tab A opC is still in flight');
+
+      // Release Tab A's delayed POST /api/cart/items @v83 response!
+      releaseDelayedAdd();
+      await tabADrainPromise;
+      await tabB.reloadFromStorageAndNotify();
+      assert.equal(tabA.getCartSnapshot().serverVersion, 84, 'Delayed POST /api/cart/items @v83 MUST NOT downgrade v84 -> v83');
+      assert.equal(tabB.getCartSnapshot().serverVersion, 84);
+      assert.deepEqual(tabA.getCart().map((i) => i.productId).sort(), ['prod_b', 'prod_c', 'prod_d']);
+
+      // --- Part 4: Sibling — Delayed DELETE 409 @v83 arriving after storage already at v84 ---
+      globalThis.fetch = (async (input: any, init?: any) => {
+        const rawUrl = typeof input === 'string' ? input : input?.url || '';
+        const method = String(init?.method || (typeof input === 'object' ? input?.method : '') || 'GET').toUpperCase();
+        if (method === 'DELETE' && rawUrl.startsWith('/api/cart?')) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              outcome: 'conflict',
+              error_code: 'CART_VERSION_CONFLICT',
+              owner_id: userId,
+              cart_version: 83,
+              cart_version_floor: 79,
+              cart_capabilities: { item_op_receipts: true, version_floor: true },
+              items: [ITEM_B, ITEM_C],
+            }),
+            { status: 409, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return bridge.handler(input, init);
+      }) as any;
+      const stale409Res = await tabA.clearCartVerified({
+        memberId: userId,
+        token,
+        expectedVersion: 84,
+        clearOpId: 'clear_c50_5_stale409',
+        snapshotItems: tabA.getCart(),
+      });
+      assert.equal(stale409Res.outcome, 'conflict');
+      assert.equal(stale409Res.cartVersion, 84, 'Delayed DELETE 409 @v83 MUST NOT downgrade storage v84 -> v83');
+      assert.deepEqual(tabA.getCart().map((i) => i.productId).sort(), ['prod_b', 'prod_c', 'prod_d']);
+      assert.equal(tabA.getCartSnapshot().serverVersion, 84);
+
+      void holdNextReconcileGetResponse;
+      void delayedReconcileGate;
+      void releaseDelayedReconcile;
+      void notifyReconcileCaptured;
+      void reconcileCapturedPromise;
+    } finally {
+      env.restore();
+      raw.close();
+    }
+  });
+
   console.log(`\nSummary: ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 }

@@ -268,6 +268,7 @@ async function launchCdpBrowser(width = 1366, height = 768) {
 
     const screenshot = async (fileName) => {
       if (!screenshotDirArg) return null;
+      await send('Page.bringToFront').catch(() => {});
       await delay(260);
       await mkdir(screenshotDirArg, { recursive: true });
       const full = path.join(screenshotDirArg, fileName);
@@ -415,6 +416,7 @@ async function runFixtureSuite() {
   };
 
   let cartDeleteFaultMode = 'ok'; // 'ok' | 'fail_500_confirmed' | 'fail_500_opaque'
+  let cartDeleteResponseHoldGate = null; // Optional { onCommitted: (ver) => void, releasePromise: Promise<void> }
   let cartGetFaultMode = 'ok'; // 'ok' | 'fail_500'
   let cartItemsOfflineMode = false;
   let cartGetDelayMs = 0;
@@ -667,27 +669,35 @@ async function runFixtureSuite() {
                 const baseVer = effVer();
                 uCart.items = [];
                 uCart.version = baseVer + 1;
+                const committedDeleteVer = effVer();
                 uCart.clearReceipts.set(clearOpId, {
                   base_version: baseVer,
-                  resulting_version: uCart.version,
+                  resulting_version: committedDeleteVer,
                 });
-                res.end(
-                  JSON.stringify({
-                    success: true,
-                    outcome: 'cleared',
-                    idempotent_replay: false,
-                    cart_changed_since_clear: false,
-                    clear_op_id: clearOpId,
-                    owner_id: uid,
-                    cart_version: effVer(),
-                    cart_version_floor: cartVersionFloor,
-                    cart_capabilities: { item_op_receipts: true, version_floor: true },
-                    items: [],
-                    groups: [],
-                    totalCount: 0,
-                    subtotal: 0,
-                  })
-                );
+                const deleteResponseBody = JSON.stringify({
+                  success: true,
+                  outcome: 'cleared',
+                  idempotent_replay: false,
+                  cart_changed_since_clear: false,
+                  clear_op_id: clearOpId,
+                  owner_id: uid,
+                  cart_version: committedDeleteVer,
+                  cart_version_floor: cartVersionFloor,
+                  cart_capabilities: { item_op_receipts: true, version_floor: true },
+                  items: [],
+                  groups: [],
+                  totalCount: 0,
+                  subtotal: 0,
+                });
+                if (cartDeleteResponseHoldGate) {
+                  const gate = cartDeleteResponseHoldGate;
+                  cartDeleteResponseHoldGate = null;
+                  if (typeof gate.onCommitted === 'function') {
+                    gate.onCommitted(committedDeleteVer);
+                  }
+                  await gate.releasePromise;
+                }
+                res.end(deleteResponseBody);
                 return;
               }
 
@@ -2265,6 +2275,88 @@ async function runFixtureSuite() {
       assert.equal(lastDeleteMeta?.expected_version, 21, 'Tab 1 sent bound version 21 (never 22)');
       assert.equal(fixtureServerSimulatedDeleteOps, opsBeforeP1K, 'Post-confirm 409 executed 0 server deletes');
 
+      // 3K-p2-stale-delete-v81-vs-v82: Real 2-tab Chromium exact P2 repro!
+      // Server starts at v80 [HKH]. Tab A clicks Clear All -> server commits v81 [] (HTTP response held in flight).
+      // Tab B adds new item -> server advances to v82 [SF4], Tab B displays v82 [SF4] in real IndexedDB & BroadcastChannel.
+      // Tab A's delayed DELETE v81 [] response finally arrives -> NEITHER Tab A NOR Tab B may show empty cart!
+      defaultMockCart.items = [
+        { productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
+      ];
+      defaultMockCart.version = 80;
+      await cdp.evaluate(`document.querySelector('#fx-cart-refresh').click()`);
+      await cdp.waitFor(
+        () => cdp.evaluate(`window.__umCartService.getCartSnapshot().serverVersion === 80 && document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '1'`),
+        'P2 v80 hydrated in Tab A'
+      );
+      await tab2.evaluate(`window.__umCartService.reloadFromStorageAndNotify()`);
+      await tab2.waitFor(
+        () => tab2.evaluate(`window.__umCartService.getCartSnapshot().serverVersion === 80 && document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '1'`),
+        'P2 v80 hydrated in Tab B'
+      );
+
+      let releaseStaleV81Delete;
+      const staleV81ReleasePromise = new Promise((r) => {
+        releaseStaleV81Delete = r;
+      });
+      let notifyStaleV81Committed;
+      const staleV81CommittedPromise = new Promise((r) => {
+        notifyStaleV81Committed = r;
+      });
+      let staleV81CommittedVer = null;
+      cartDeleteResponseHoldGate = {
+        onCommitted: (ver) => {
+          staleV81CommittedVer = ver;
+          notifyStaleV81Committed();
+        },
+        releasePromise: staleV81ReleasePromise,
+      };
+
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
+      await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-btn"]'))`), 'P2 Tab A confirm bound to v80');
+      await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-confirm-btn"]').click()`);
+      await staleV81CommittedPromise;
+      assert.equal(staleV81CommittedVer, 81, 'P2 Server committed Tab A DELETE at exact v81 while holding response');
+
+      // While Tab A's v81 response is held in flight, Tab B adds SF4 -> server advances v81 -> v82!
+      await tab2.evaluate(`document.querySelector('#fx-cart-add-pb').click()`);
+      await tab2.waitFor(
+        () => tab2.evaluate(`window.__umCartService.getCartSnapshot().serverVersion === 82 && document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '1'`),
+        'P2 Tab B added new item at exact v82'
+      );
+      assert.equal(defaultMockCart.version, 82, 'P2 Server is at exact v82 with Tab B new item');
+      assert.equal(defaultMockCart.items.length, 1);
+
+      // Now release Tab A's stale DELETE v81 [] response!
+      releaseStaleV81Delete();
+      await cdp.waitFor(
+        () => cdp.evaluate(`document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-reconcile-status') === 'cleared_then_changed'`),
+        'P2 Tab A surfaced cleared_then_changed after delayed DELETE v81 arrived against v82'
+      );
+      await delay(250);
+
+      // Verify BOTH Tab A and Tab B preserved v82 [SF4] and NEVER showed empty cart!
+      const p2TabAState = await cdp.evaluate(`({
+        badge: document.querySelector('#fixture-cart-badge')?.textContent?.trim(),
+        ver: window.__umCartService.getCartSnapshot().serverVersion,
+        items: window.__umCartService.getCart().map(i => i.productId),
+        hasSf4InDrawer: Boolean(document.body.textContent?.includes('Shadow Fight 4')),
+        reconcileStatus: document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-reconcile-status'),
+      })`);
+      const p2TabBState = await tab2.evaluate(`({
+        badge: document.querySelector('#fixture-cart-badge')?.textContent?.trim(),
+        ver: window.__umCartService.getCartSnapshot().serverVersion,
+        items: window.__umCartService.getCart().map(i => i.productId),
+      })`);
+      assert.equal(p2TabAState.badge, '1', `P2 Tab A badge MUST stay '1' (got ${JSON.stringify(p2TabAState)})`);
+      assert.equal(p2TabAState.ver, 82, 'P2 Tab A serverVersion MUST stay 82 (never downgraded to 81)');
+      assert.deepEqual(p2TabAState.items, ['sprod_1795767321621_14zva'], 'P2 Tab A kept Tab B item at v82');
+      assert.equal(p2TabAState.hasSf4InDrawer, true, 'P2 Tab A drawer displays Tab B item');
+      assert.equal(p2TabBState.badge, '1', `P2 Tab B badge MUST stay '1' (got ${JSON.stringify(p2TabBState)})`);
+      assert.equal(p2TabBState.ver, 82, 'P2 Tab B serverVersion MUST stay 82 (never downgraded to 81)');
+      assert.deepEqual(p2TabBState.items, ['sprod_1795767321621_14zva'], 'P2 Tab B kept new item without needing manual Refresh');
+      const sAfterP2StaleDelete = await cdp.screenshot('fixture_after_p2_stale_delete_v81_vs_v82_vi_1366x768.png');
+      if (sAfterP2StaleDelete) shots.push(sAfterP2StaleDelete);
+
       // 3K-guest: Guest cart Tab 1 opens Clear Confirm on [pA], Tab 2 adds pB -> 0 HTTP DELETEs & Tab 2's pB preserved!
       const delHttpBeforeGuestInterleave = fixtureServerHttpDeleteCalls;
       await cdp.evaluate(`document.querySelector('#fx-cart-close').click(); document.querySelector('#fx-cart-guest').click();`);
@@ -2493,6 +2585,7 @@ async function runFixtureSuite() {
           postConfirmSimulatedDeleteOpsDelta: 0,
           guestInterleavedTabBPreservedZeroHttpDeletes: true,
           slowGetCloseReopenSuppressedStaleConfirm: true,
+          staleDeleteV81DidNotOverwriteV82BothTabs: true,
         },
         p2AfterFix: {
           pass: true,

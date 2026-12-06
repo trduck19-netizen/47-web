@@ -107,6 +107,7 @@ export interface ClearCartResult {
   baseVersion?: number;
   pendingReconcile?: boolean;
   idempotentReplay?: boolean;
+  cartChangedSinceClear?: boolean;
   reloadRequired?: boolean;
   errorCode?: string;
   error?: string;
@@ -464,6 +465,10 @@ export class CartService {
     }
   ): CartItem[] {
     const liveOwner = options?.displayOwnerId !== undefined ? options.displayOwnerId : this.syncLiveSessionSeq();
+    // Never regress in-memory cache/mirror backwards if two commits finish out-of-order
+    if (record.revisionSeq < this.lastAppliedRevisionSeq) {
+      return projectEffectiveCartItems(this.cachedRecord, liveOwner);
+    }
     this.cachedRecord = cloneAtomicCartRecord(record);
     this.initialized = true;
     if (record.revisionSeq > this.lastAppliedRevisionSeq) {
@@ -487,6 +492,50 @@ export class CartService {
       this.emitCartUpdated(projected);
     }
     return projected;
+  }
+
+  /**
+   * Monotonic server-snapshot guard shared by ALL server response writers
+   * (GET, DELETE clear, DELETE 409, POST/PUT/DELETE item ops, POST sync merge, reconcile probes).
+   * Prevents a delayed older server response (e.g., Tab A DELETE @v81 empty) from overwriting
+   * a strictly newer authoritative snapshot already committed in IndexedDB (e.g., Tab B @v82 new item).
+   */
+  private applyAuthoritativeServerSnapshotIfNewer(
+    next: AtomicCartRecordV2,
+    incoming: {
+      ownerId: string;
+      items: CartItem[];
+      version: number;
+      versionFloor?: number;
+      capabilities?: CartServerCapabilities | null;
+    }
+  ): { applied: boolean; staleSkipped: boolean } {
+    const incomingFloor =
+      typeof incoming.versionFloor === 'number' && Number.isFinite(incoming.versionFloor) && incoming.versionFloor >= 0
+        ? Math.floor(incoming.versionFloor)
+        : 0;
+    if (incomingFloor > next.versionFloor) {
+      next.versionFloor = incomingFloor;
+    }
+    if (incoming.capabilities && !next.serverCapabilities) {
+      next.serverCapabilities = incoming.capabilities;
+    }
+
+    if (
+      next.ownerId === incoming.ownerId &&
+      next.serverVersion !== null &&
+      incoming.version < next.serverVersion
+    ) {
+      return { applied: false, staleSkipped: true };
+    }
+
+    next.ownerId = incoming.ownerId;
+    next.serverConfirmedItems = incoming.items;
+    next.serverVersion = incoming.version;
+    if (incoming.capabilities) {
+      next.serverCapabilities = incoming.capabilities;
+    }
+    return { applied: true, staleSkipped: false };
   }
 
   /**
@@ -1447,15 +1496,20 @@ export class CartService {
                 const txOut = await this.storage.runTransaction(true, (current) => {
                   if (!sessionStillValid()) return { next: current, result: false, changed: false };
                   const next = cloneAtomicCartRecord(current);
-                  next.ownerId = activeOwnerId;
-                  next.serverConfirmedItems = sanitizeCartItemsList(probeRes.data.items);
-                  next.serverVersion = probeRes.data.cart_version;
-                  next.versionFloor = Number(probeRes.data.cart_version_floor || 0);
-                  next.serverCapabilities = parseServerCapabilities(probeRes.data.cart_capabilities);
+                  const snapRes = this.applyAuthoritativeServerSnapshotIfNewer(next, {
+                    ownerId: activeOwnerId,
+                    items: sanitizeCartItemsList(probeRes.data.items),
+                    version: probeRes.data.cart_version,
+                    versionFloor: Number(probeRes.data.cart_version_floor || 0),
+                    capabilities: parseServerCapabilities(probeRes.data.cart_capabilities),
+                  });
+                  let removedLegacy = false;
                   if (next.legacyUnscopedPendingMerge?.mergeOpId === legacy.mergeOpId) {
                     next.legacyUnscopedPendingMerge = null;
+                    removedLegacy = true;
                   }
-                  return { next, result: true, changed: true };
+                  const changed = snapRes.applied || removedLegacy;
+                  return { next: changed ? next : current, result: changed, changed };
                 });
                 if (txOut.changed) {
                   this.applyCommittedRecord(txOut.record, { displayOwnerId: activeOwnerId, broadcast: true, emit: true });
@@ -1555,12 +1609,15 @@ export class CartService {
               const txOut = await this.storage.runTransaction(true, (current) => {
                 if (!sessionStillValid()) return { next: current, result: false, changed: false };
                 const next = cloneAtomicCartRecord(current);
-                next.ownerId = activeOwnerId;
-                next.serverConfirmedItems = freshItems;
-                next.serverVersion = freshVersion;
-                next.versionFloor = freshFloor;
-                next.serverCapabilities = freshCaps;
+                const snapRes = this.applyAuthoritativeServerSnapshotIfNewer(next, {
+                  ownerId: activeOwnerId,
+                  items: freshItems,
+                  version: freshVersion,
+                  versionFloor: freshFloor,
+                  capabilities: freshCaps,
+                });
                 const curQueue = next.pendingItemOpsByOwner[activeOwnerId] || [];
+                const hadOp = curQueue.some((op) => op.opId === head.opId);
                 if (hashMatches) {
                   const remaining = curQueue.filter((op) => op.opId !== head.opId);
                   if (remaining.length > 0) next.pendingItemOpsByOwner[activeOwnerId] = remaining;
@@ -1575,7 +1632,8 @@ export class CartService {
                     'Thao tác giỏ hàng không khớp với biên nhận trên máy chủ.'
                   );
                 }
-                return { next, result: true, changed: true };
+                const changed = snapRes.applied || hadOp || !hashMatches;
+                return { next: changed ? next : current, result: changed, changed };
               });
               if (txOut.changed) {
                 this.applyCommittedRecord(txOut.record, { displayOwnerId: activeOwnerId, broadcast: true, emit: true });
@@ -1599,11 +1657,13 @@ export class CartService {
               const txOut = await this.storage.runTransaction(true, (current) => {
                 if (!sessionStillValid()) return { next: current, result: false, changed: false };
                 const next = cloneAtomicCartRecord(current);
-                next.ownerId = activeOwnerId;
-                next.serverConfirmedItems = freshItems;
-                next.serverVersion = freshVersion;
-                next.versionFloor = freshFloor;
-                next.serverCapabilities = freshCaps;
+                this.applyAuthoritativeServerSnapshotIfNewer(next, {
+                  ownerId: activeOwnerId,
+                  items: freshItems,
+                  version: freshVersion,
+                  versionFloor: freshFloor,
+                  capabilities: freshCaps,
+                });
                 this.removeOpAndDependentsInPlace(
                   next,
                   activeOwnerId,
@@ -1687,16 +1747,20 @@ export class CartService {
             const popOut = await this.storage.runTransaction(true, (current) => {
               if (!sessionStillValid()) return { next: current, result: false, changed: false };
               const next = cloneAtomicCartRecord(current);
-              next.ownerId = activeOwnerId;
-              next.serverConfirmedItems = freshItems;
-              next.serverVersion = freshVersion;
-              next.versionFloor = freshFloor;
-              next.serverCapabilities = freshCaps;
+              const snapRes = this.applyAuthoritativeServerSnapshotIfNewer(next, {
+                ownerId: activeOwnerId,
+                items: freshItems,
+                version: freshVersion,
+                versionFloor: freshFloor,
+                capabilities: freshCaps,
+              });
               const curQueue = next.pendingItemOpsByOwner[activeOwnerId] || [];
+              const hadOp = curQueue.some((op) => op.opId === opToSend.opId);
               const remaining = curQueue.filter((op) => op.opId !== opToSend.opId);
               if (remaining.length > 0) next.pendingItemOpsByOwner[activeOwnerId] = remaining;
               else delete next.pendingItemOpsByOwner[activeOwnerId];
-              return { next, result: true, changed: true };
+              const changed = snapRes.applied || hadOp;
+              return { next: changed ? next : current, result: changed, changed };
             });
             if (popOut.changed) {
               this.applyCommittedRecord(popOut.record, { displayOwnerId: activeOwnerId, broadcast: true, emit: true });
@@ -1873,15 +1937,20 @@ export class CartService {
         const txOut = await this.storage.runTransaction(true, (current) => {
           if (!sessionStillValid()) return { next: current, result: false, changed: false };
           const next = cloneAtomicCartRecord(current);
-          next.ownerId = activeOwnerId;
-          next.serverConfirmedItems = freshItems;
-          next.serverVersion = freshVersion;
-          next.versionFloor = freshFloor;
-          next.serverCapabilities = freshCaps;
+          const snapRes = this.applyAuthoritativeServerSnapshotIfNewer(next, {
+            ownerId: activeOwnerId,
+            items: freshItems,
+            version: freshVersion,
+            versionFloor: freshFloor,
+            capabilities: freshCaps,
+          });
+          let removedMerge = false;
           if (next.pendingGuestMergeByOwner[activeOwnerId]?.mergeOpId === mergeOp.mergeOpId) {
             delete next.pendingGuestMergeByOwner[activeOwnerId];
+            removedMerge = true;
           }
-          return { next, result: true, changed: true };
+          const changed = snapRes.applied || removedMerge;
+          return { next: changed ? next : current, result: changed, changed };
         });
         if (txOut.changed) {
           this.applyCommittedRecord(txOut.record, { displayOwnerId: activeOwnerId, broadcast: true, emit: true });
@@ -2212,14 +2281,16 @@ export class CartService {
             }
             const next = cloneAtomicCartRecord(current);
             // Never downgrade serverVersion for the same owner if another tab already saved a newer version
-            if (next.ownerId === liveOwner && next.serverVersion !== null && freshVersion < next.serverVersion) {
+            const snapRes = this.applyAuthoritativeServerSnapshotIfNewer(next, {
+              ownerId: liveOwner,
+              items: freshItems,
+              version: freshVersion,
+              versionFloor: freshFloor,
+              capabilities: freshCaps,
+            });
+            if (!snapRes.applied) {
               return { next: current, result: false, changed: false };
             }
-            next.ownerId = liveOwner;
-            next.serverConfirmedItems = freshItems;
-            next.serverVersion = freshVersion;
-            next.versionFloor = freshFloor;
-            next.serverCapabilities = freshCaps;
             return { next, result: true, changed: true };
           });
 
@@ -2474,34 +2545,81 @@ export class CartService {
             : this.cachedRecord.serverCapabilities;
 
           if (sanitized.length === 0) {
-            this.abortActiveSync();
-            const clearCommitOut = await this.storage.runTransaction(true, (current) => {
+            const clearCommitOut = await this.storage.runTransaction<{
+              staleSkipped: boolean;
+              removedPending: boolean;
+            }>(true, (current) => {
               const next = cloneAtomicCartRecord(current);
+              let removedPending = false;
               if (next.pendingClearOpsByOwner[liveOwner]?.clearOpId === clearOpId) {
                 delete next.pendingClearOpsByOwner[liveOwner];
+                removedPending = true;
               }
+              let staleSkipped = false;
+              let snapshotApplied = false;
               if (ownerStillMatches && sessionStillValid()) {
-                next.ownerId = liveOwner;
-                next.serverConfirmedItems = [];
-                next.serverVersion = data.cart_version;
-                next.versionFloor = freshFloor;
-                if (freshCaps) next.serverCapabilities = freshCaps;
-                delete next.unmergedLocalItemsByOwner[liveOwner];
+                const snapRes = this.applyAuthoritativeServerSnapshotIfNewer(next, {
+                  ownerId: liveOwner,
+                  items: [],
+                  version: data.cart_version,
+                  versionFloor: freshFloor,
+                  capabilities: freshCaps,
+                });
+                staleSkipped = snapRes.staleSkipped;
+                snapshotApplied = snapRes.applied;
+                if (!staleSkipped) {
+                  delete next.unmergedLocalItemsByOwner[liveOwner];
+                }
               }
-              return { next, result: true, changed: true };
+              const changed = removedPending || snapshotApplied;
+              return { next: changed ? next : current, result: { staleSkipped, removedPending }, changed };
             });
-            if (ownerStillMatches && sessionStillValid()) {
-              this.applyCommittedRecord(clearCommitOut.record, {
-                displayOwnerId: liveOwner,
-                broadcast: true,
-                emit: true,
-              });
+
+            if (!clearCommitOut.result.staleSkipped) {
+              this.abortActiveSync();
             }
+
+            if (ownerStillMatches && sessionStillValid()) {
+              if (clearCommitOut.changed) {
+                this.applyCommittedRecord(clearCommitOut.record, {
+                  displayOwnerId: liveOwner,
+                  broadcast: true,
+                  emit: true,
+                });
+              } else {
+                this.cachedRecord = cloneAtomicCartRecord(clearCommitOut.record);
+                if (clearCommitOut.record.revisionSeq > this.lastAppliedRevisionSeq) {
+                  this.lastAppliedRevisionSeq = clearCommitOut.record.revisionSeq;
+                }
+                this.emitCartUpdated(projectEffectiveCartItems(this.cachedRecord, liveOwner));
+              }
+            }
+
+            const committedItems = projectEffectiveCartItems(clearCommitOut.record, liveOwner);
+            const committedVersion =
+              clearCommitOut.record.ownerId === liveOwner && clearCommitOut.record.serverVersion !== null
+                ? clearCommitOut.record.serverVersion
+                : data.cart_version;
+
+            if (committedItems.length > 0) {
+              return {
+                ok: false,
+                outcome: 'conflict',
+                cartChangedSinceClear: true,
+                items: committedItems,
+                cartVersion: committedVersion,
+                clearOpId,
+                baseVersion: effectiveVersion,
+                idempotentReplay: Boolean(data.idempotent_replay),
+                errorCode: 'CART_CHANGED_SINCE_CLEAR',
+              };
+            }
+
             return {
               ok: true,
               outcome: data.outcome === 'already_cleared' ? 'already_cleared' : 'cleared',
               items: [],
-              cartVersion: data.cart_version,
+              cartVersion: committedVersion,
               clearOpId,
               baseVersion: effectiveVersion,
               idempotentReplay: Boolean(data.idempotent_replay),
@@ -2512,31 +2630,52 @@ export class CartService {
           if (data.idempotent_replay === true || data.cart_changed_since_clear === true) {
             const replayOut = await this.storage.runTransaction(true, (current) => {
               const next = cloneAtomicCartRecord(current);
+              let removedPending = false;
               if (next.pendingClearOpsByOwner[liveOwner]?.clearOpId === clearOpId) {
                 delete next.pendingClearOpsByOwner[liveOwner];
+                removedPending = true;
               }
+              let snapshotApplied = false;
               if (ownerStillMatches && sessionStillValid()) {
-                next.ownerId = liveOwner;
-                next.serverConfirmedItems = sanitized;
-                next.serverVersion = data.cart_version;
-                next.versionFloor = freshFloor;
-                if (freshCaps) next.serverCapabilities = freshCaps;
+                const snapRes = this.applyAuthoritativeServerSnapshotIfNewer(next, {
+                  ownerId: liveOwner,
+                  items: sanitized,
+                  version: data.cart_version,
+                  versionFloor: freshFloor,
+                  capabilities: freshCaps,
+                });
+                snapshotApplied = snapRes.applied;
               }
-              return { next, result: true, changed: true };
+              const changed = removedPending || snapshotApplied;
+              return { next: changed ? next : current, result: changed, changed };
             });
             if (ownerStillMatches && sessionStillValid()) {
-              this.applyCommittedRecord(replayOut.record, {
-                displayOwnerId: liveOwner,
-                broadcast: true,
-                emit: true,
-              });
+              if (replayOut.changed) {
+                this.applyCommittedRecord(replayOut.record, {
+                  displayOwnerId: liveOwner,
+                  broadcast: true,
+                  emit: true,
+                });
+              } else {
+                this.cachedRecord = cloneAtomicCartRecord(replayOut.record);
+                if (replayOut.record.revisionSeq > this.lastAppliedRevisionSeq) {
+                  this.lastAppliedRevisionSeq = replayOut.record.revisionSeq;
+                }
+                this.emitCartUpdated(projectEffectiveCartItems(this.cachedRecord, liveOwner));
+              }
             }
+            const committedItems = projectEffectiveCartItems(replayOut.record, liveOwner);
+            const committedVersion =
+              replayOut.record.ownerId === liveOwner && replayOut.record.serverVersion !== null
+                ? replayOut.record.serverVersion
+                : data.cart_version;
             return {
               ok: false,
               outcome: 'conflict',
               idempotentReplay: true,
-              items: sanitized,
-              cartVersion: data.cart_version,
+              cartChangedSinceClear: true,
+              items: committedItems,
+              cartVersion: committedVersion,
               clearOpId,
               baseVersion: effectiveVersion,
               errorCode: 'CART_CHANGED_SINCE_CLEAR',
@@ -2563,34 +2702,52 @@ export class CartService {
             const sanitized = sanitizeCartItemsList(data.items);
             const conflictOut = await this.storage.runTransaction(true, (current) => {
               const next = cloneAtomicCartRecord(current);
+              let removedPending = false;
               if (next.pendingClearOpsByOwner[liveOwner]?.clearOpId === clearOpId) {
                 delete next.pendingClearOpsByOwner[liveOwner];
+                removedPending = true;
               }
+              let snapshotApplied = false;
               if (ownerStillMatches && sessionStillValid()) {
-                next.ownerId = liveOwner;
-                next.serverConfirmedItems = sanitized;
-                next.serverVersion = data.cart_version;
-                if (isValidServerVersion(Number(data.cart_version_floor))) {
-                  next.versionFloor = Number(data.cart_version_floor);
-                }
-                if (data.cart_capabilities) {
-                  next.serverCapabilities = parseServerCapabilities(data.cart_capabilities);
-                }
+                const snapRes = this.applyAuthoritativeServerSnapshotIfNewer(next, {
+                  ownerId: liveOwner,
+                  items: sanitized,
+                  version: data.cart_version,
+                  versionFloor: isValidServerVersion(Number(data.cart_version_floor))
+                    ? Number(data.cart_version_floor)
+                    : undefined,
+                  capabilities: data.cart_capabilities ? parseServerCapabilities(data.cart_capabilities) : null,
+                });
+                snapshotApplied = snapRes.applied;
               }
-              return { next, result: true, changed: true };
+              const changed = removedPending || snapshotApplied;
+              return { next: changed ? next : current, result: changed, changed };
             });
             if (ownerStillMatches && sessionStillValid()) {
-              this.applyCommittedRecord(conflictOut.record, {
-                displayOwnerId: liveOwner,
-                broadcast: true,
-                emit: true,
-              });
+              if (conflictOut.changed) {
+                this.applyCommittedRecord(conflictOut.record, {
+                  displayOwnerId: liveOwner,
+                  broadcast: true,
+                  emit: true,
+                });
+              } else {
+                this.cachedRecord = cloneAtomicCartRecord(conflictOut.record);
+                if (conflictOut.record.revisionSeq > this.lastAppliedRevisionSeq) {
+                  this.lastAppliedRevisionSeq = conflictOut.record.revisionSeq;
+                }
+                this.emitCartUpdated(projectEffectiveCartItems(this.cachedRecord, liveOwner));
+              }
             }
+            const committedItems = projectEffectiveCartItems(conflictOut.record, liveOwner);
+            const committedVersion =
+              conflictOut.record.ownerId === liveOwner && conflictOut.record.serverVersion !== null
+                ? conflictOut.record.serverVersion
+                : data.cart_version;
             return {
               ok: false,
               outcome: 'conflict',
-              items: sanitized,
-              cartVersion: data.cart_version,
+              items: committedItems,
+              cartVersion: committedVersion,
               clearOpId,
               baseVersion: effectiveVersion,
               errorCode: String(data?.error_code || 'CART_VERSION_CONFLICT'),
@@ -2777,24 +2934,59 @@ export class CartService {
         status = 'cart_changed_review_required';
       }
 
-      const txOut = await this.storage.runTransaction(true, (current) => {
+      const txOut = await this.storage.runTransaction<{ staleSkipped: boolean; applied: boolean }>(true, (current) => {
         if (this.accountSessionSeq !== mySessionSeq || this.resolveLiveActiveOwnerId() !== liveOwner) {
-          return { next: current, result: false, changed: false };
+          return { next: current, result: { staleSkipped: false, applied: false }, changed: false };
         }
         const next = cloneAtomicCartRecord(current);
-        next.ownerId = liveOwner;
-        next.serverConfirmedItems = sanitized;
-        next.serverVersion = serverVer;
-        next.versionFloor = freshFloor;
-        if (freshCaps) next.serverCapabilities = freshCaps;
-        if (shouldRemovePending && next.pendingClearOpsByOwner[liveOwner]?.clearOpId === pending.clearOpId) {
+        const snapRes = this.applyAuthoritativeServerSnapshotIfNewer(next, {
+          ownerId: liveOwner,
+          items: sanitized,
+          version: serverVer,
+          versionFloor: freshFloor,
+          capabilities: freshCaps,
+        });
+        const effectiveShouldRemove =
+          shouldRemovePending ||
+          (snapRes.staleSkipped &&
+            next.ownerId === liveOwner &&
+            next.serverVersion !== null &&
+            next.serverVersion !== pending.baseVersion);
+        let removedPending = false;
+        if (effectiveShouldRemove && next.pendingClearOpsByOwner[liveOwner]?.clearOpId === pending.clearOpId) {
           delete next.pendingClearOpsByOwner[liveOwner];
+          removedPending = true;
         }
-        return { next, result: true, changed: true };
+        const changed = snapRes.applied || removedPending;
+        return { next: changed ? next : current, result: snapRes, changed };
       });
 
       if (txOut.changed) {
         this.applyCommittedRecord(txOut.record, { displayOwnerId: liveOwner, broadcast: true, emit: true });
+      } else {
+        this.cachedRecord = cloneAtomicCartRecord(txOut.record);
+        if (txOut.record.revisionSeq > this.lastAppliedRevisionSeq) {
+          this.lastAppliedRevisionSeq = txOut.record.revisionSeq;
+        }
+        this.emitCartUpdated(projectEffectiveCartItems(this.cachedRecord, liveOwner));
+      }
+
+      const committedItems = projectEffectiveCartItems(txOut.record, liveOwner);
+      const committedVersion =
+        txOut.record.ownerId === liveOwner && txOut.record.serverVersion !== null
+          ? txOut.record.serverVersion
+          : serverVer;
+
+      if (txOut.result.staleSkipped || committedItems.length !== sanitized.length) {
+        if (opApplied && committedItems.length > 0) {
+          status = 'cleared_then_changed';
+        } else if (!opApplied && committedItems.length > 0 && committedVersion !== pending.baseVersion) {
+          status = 'cart_changed_review_required';
+        } else if (opApplied && committedItems.length === 0) {
+          status = 'confirmed_op_cleared';
+        } else if (!opApplied && committedItems.length === 0) {
+          status = 'cart_currently_empty';
+        }
       }
 
       if (status === 'unchanged_at_base_version') {
@@ -2803,16 +2995,16 @@ export class CartService {
           status,
           retryClearOpId: pending.clearOpId,
           retryBaseVersion: pending.baseVersion,
-          items: sanitized,
-          cartVersion: serverVer,
+          items: committedItems,
+          cartVersion: committedVersion,
         };
       }
 
       return {
         ok: true,
         status,
-        items: sanitized,
-        cartVersion: serverVer,
+        items: committedItems,
+        cartVersion: committedVersion,
       };
     };
 

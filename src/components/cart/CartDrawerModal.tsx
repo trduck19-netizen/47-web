@@ -707,10 +707,11 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       } else if (result.outcome === 'conflict') {
         setShowClearConfirm(false);
         setClearConfirmSnapshot(null);
+        const isClearedThenChanged = Boolean(result.idempotentReplay || result.cartChangedSinceClear);
         setClearFeedback({
           kind: 'conflict',
-          reconcileStatus: result.idempotentReplay ? 'cleared_then_changed' : undefined,
-          message: result.idempotentReplay
+          reconcileStatus: isClearedThenChanged ? 'cleared_then_changed' : undefined,
+          message: isClearedThenChanged
             ? t('cart.clearRecheckClearedThenChanged')
             : t('cart.clearConflictChangedBanner'),
         });
