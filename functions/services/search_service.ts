@@ -182,6 +182,17 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
             seller_id: r.seller_id || undefined,
             sellerName: r.seller_name || undefined,
             seller_name: r.seller_name || undefined,
+            seller_status: r.seller_status ? String(r.seller_status).trim().toUpperCase() : undefined,
+            seller_verified:
+              r.seller_status
+                ? String(r.seller_id || '').trim() !== 'seller_universal_mall' &&
+                  String(r.seller_status).trim().toUpperCase() === 'ACTIVE'
+                : undefined,
+            is_official:
+              r.seller_status
+                ? String(r.seller_id || '').trim() === 'seller_universal_mall' &&
+                  String(r.seller_status).trim().toUpperCase() === 'ACTIVE'
+                : undefined,
             soldCount: soldCnt,
             sold_count: soldCnt,
             rating: Number(Number(r.avg_rating ?? 5).toFixed(1)),
@@ -323,7 +334,7 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
               SELECT sp.id, sp.name AS title, sp.game_slug, COALESCE(sp.game_name, sp.category_name, '') AS game_name,
                      sp.description, sp.price_core, COALESCE(sp.original_price_core, sp.price_core) AS original_price,
                      sp.product_type, sp.fulfillment_mode, sp.cover_url, sp.images_json,
-                     sp.seller_id, s.name AS seller_name,
+                     sp.seller_id, s.name AS seller_name, s.status AS seller_status,
                      CASE
                        WHEN LOWER(COALESCE(sp.product_type, 'digital')) = 'physical' OR UPPER(COALESCE(sp.fulfillment_mode, '')) = 'MANUAL_SERVICE'
                        THEN COALESCE(sp.stock_quantity, 0)

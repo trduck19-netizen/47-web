@@ -175,6 +175,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               sp.seller_id,
               s.slug AS seller_slug,
               s.name AS seller_name,
+              s.status AS seller_status,
               s.name AS brand_name,
               s.name AS brand,
               COALESCE(s.banner_preset, 'aurora_indigo') AS _s_banner_preset,
@@ -221,8 +222,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               fallbackBrandPreset: _s_banner_preset,
               adminGate: adminHolidayGate,
             });
+            const resolvedSellerStatus = String(sp.seller_status || '').trim().toUpperCase();
+            const isOfficialStore = String(sp.seller_id || '').trim() === 'seller_universal_mall' && resolvedSellerStatus === 'ACTIVE';
+            const isSellerVerified = !isOfficialStore && resolvedSellerStatus === 'ACTIVE';
             return {
               ...cleanSp,
+              seller_status: resolvedSellerStatus || undefined,
+              seller_verified: isSellerVerified,
+              is_official: isOfficialStore,
               thumbnail_url: spCover,
               cover_image_url: spCover,
               game_icon_url: spCover,

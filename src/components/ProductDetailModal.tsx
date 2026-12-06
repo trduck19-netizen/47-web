@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage, sanitizeImageUrl } from '../utils/safeImageUrl';
 import { AccessibleModalShell } from './ui/AccessibleModalShell';
 import { resolveProductFulfillmentAndEscrow, pickPolicyText } from '../utils/fulfillmentAndEscrowPolicy';
+import { resolveStorefrontPromoBadge, resolveStorefrontTrustBadge } from '../utils/productCardPresenter';
 import {
   getProductRestoreFocusSelectors,
   type ProductAuthTriggerSlot,
@@ -827,9 +828,33 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="px-1.5 py-0.5 rounded-xs bg-[#d0011b] text-white text-[10px] font-bold shrink-0 leading-none">
-                    {t('shopeePhysical.mallBadge')}
-                  </span>
+                  {(() => {
+                    const detailTrustBadge = resolveStorefrontTrustBadge(product as any, language);
+                    const detailPromoBadge = resolveStorefrontPromoBadge((product as any).badge);
+                    return (
+                      <>
+                        {detailTrustBadge && (
+                          <span
+                            data-testid="product-detail-trust-badge"
+                            data-trust-tone={detailTrustBadge.tone}
+                            className={`px-1.5 py-0.5 rounded-xs text-white text-[10px] font-bold shrink-0 leading-none ${
+                              detailTrustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
+                            }`}
+                          >
+                            {detailTrustBadge.label}
+                          </span>
+                        )}
+                        {detailPromoBadge && (
+                          <span
+                            data-testid="product-detail-promo-badge"
+                            className="px-1.5 py-0.5 rounded-xs bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 text-[10px] font-semibold shrink-0 leading-none"
+                          >
+                            {detailPromoBadge}
+                          </span>
+                        )}
+                      </>
+                    );
+                  })()}
                   <h2 id="product-detail-modal-title" className="font-heading font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 truncate">
                     {product.title}
                   </h2>

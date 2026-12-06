@@ -24,6 +24,10 @@ export interface CartItem {
   weightGrams?: number;
   warehouseAddress?: string;
   codAllowed?: boolean;
+  trustOwnerSellerId?: string;
+  sellerStatus?: string;
+  sellerVerified?: boolean;
+  isOfficial?: boolean;
 }
 
 export interface StoreCartGroup {

@@ -37,6 +37,10 @@ export function isDeletedTestProductTitle(rawTitle?: string | null): boolean {
 interface LiveCatalogProductInfo {
   id: string;
   coverUrl: string;
+  trustOwnerSellerId?: string;
+  sellerStatus?: string;
+  sellerVerified?: boolean;
+  isOfficial?: boolean;
 }
 
 async function loadLiveProductsMap(
@@ -50,13 +54,17 @@ async function loadLiveProductsMap(
 
   const sellerProdsPromise = db
     .prepare(
-      `SELECT id, name, cover_url, status, deleted_at FROM seller_products WHERE id IN (${placeholders})`
+      `SELECT sp.id, sp.name, sp.cover_url, sp.status, sp.deleted_at,
+              sp.seller_id AS real_seller_id, s.status AS real_seller_status
+       FROM seller_products sp
+       LEFT JOIN sellers s ON sp.seller_id = s.id AND s.deleted_at IS NULL
+       WHERE sp.id IN (${placeholders})`
     )
     .bind(...productIds)
     .all<any>()
     .catch(() =>
       db
-        .prepare(`SELECT id, name, cover_url, status FROM seller_products WHERE id IN (${placeholders})`)
+        .prepare(`SELECT id, name, cover_url, status, seller_id AS real_seller_id FROM seller_products WHERE id IN (${placeholders})`)
         .bind(...productIds)
         .all<any>()
         .catch(() => ({ results: [] as any[] }))
@@ -82,6 +90,7 @@ async function loadLiveProductsMap(
     if (!row?.id) continue;
     const isActive = row.is_active === undefined || row.is_active === null || Number(row.is_active) === 1;
     if (!isActive || isDeletedTestProductTitle(row.title)) continue;
+    // Mirror store_products rows without a verified seller join carry NO trust badge claims
     liveMap.set(String(row.id), {
       id: String(row.id),
       coverUrl: String(row.cover_image_url || row.game_icon_url || '').trim(),
@@ -96,9 +105,17 @@ async function loadLiveProductsMap(
       liveMap.delete(String(row.id));
       continue;
     }
+    const realSellerId = String(row.real_seller_id || '').trim() || undefined;
+    const realSellerStatus = String(row.real_seller_status || '').trim().toUpperCase() || undefined;
+    const isOfficial = Boolean(realSellerId === 'seller_universal_mall' && realSellerStatus === 'ACTIVE');
+    const sellerVerified = realSellerStatus ? !isOfficial && realSellerStatus === 'ACTIVE' : undefined;
     liveMap.set(String(row.id), {
       id: String(row.id),
       coverUrl: String(row.cover_url || '').trim(),
+      trustOwnerSellerId: realSellerId,
+      sellerStatus: realSellerStatus,
+      sellerVerified,
+      isOfficial,
     });
   }
 
@@ -153,6 +170,10 @@ export async function filterLiveClientCartItems(
       ...raw,
       productId: pid,
       ...(liveInfo.coverUrl ? { coverUrl: liveInfo.coverUrl } : {}),
+      trustOwnerSellerId: liveInfo.trustOwnerSellerId,
+      sellerStatus: liveInfo.sellerStatus,
+      sellerVerified: liveInfo.sellerVerified,
+      isOfficial: liveInfo.isOfficial,
     });
   }
   return valid;
@@ -191,6 +212,10 @@ export async function pruneAndHydrateCartSummary(
     validItems.push({
       ...item,
       coverUrl: nextCover,
+      trustOwnerSellerId: liveInfo.trustOwnerSellerId,
+      sellerStatus: liveInfo.sellerStatus,
+      sellerVerified: liveInfo.sellerVerified,
+      isOfficial: liveInfo.isOfficial,
     });
   }
 

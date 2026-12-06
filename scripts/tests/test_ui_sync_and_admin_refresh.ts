@@ -199,9 +199,9 @@ test('A5: Store categories translate 100% of live IDs in EN, deduplicate Digital
 // A6: Unified Product Card Presentation Across Home & Store
 // ---------------------------------------------------------------------------
 test('A6: Home and Store render identical trust badge, fulfillment chip and currency format for the same product', () => {
-  const sampleProduct: any = {
-    id: 'prod_1',
-    title: 'Gói Nạp 3Q',
+  const sampleProductMissingStatus: any = {
+    id: 'prod_no_status',
+    title: 'Gói Chưa Rõ Trạng Thái',
     current_price: 50000,
     original_price: 65000,
     stock_quantity: 12,
@@ -210,8 +210,22 @@ test('A6: Home and Store render identical trust badge, fulfillment chip and curr
     seller_id: 'sel_1',
     is_official: false,
   };
+  const sampleProduct: any = {
+    ...sampleProductMissingStatus,
+    id: 'prod_1',
+    title: 'Gói Nạp 3Q',
+    seller_status: 'ACTIVE',
+    seller_verified: true,
+  };
   const mockFormatCurrency = (val: number, lang?: any) =>
     lang === 'en' ? `${val.toLocaleString('en-US')} VND` : `${val.toLocaleString('vi-VN')}₫`;
+
+  const unverifiedEn = presentStorefrontProductCard(sampleProductMissingStatus, {
+    language: 'en',
+    formatCurrency: mockFormatCurrency,
+    buttonBehavior: 'add_to_cart',
+  });
+  assert.equal(unverifiedEn.trustBadge, null, 'Product with seller_id but missing server status must NOT show Verified or Mall badge');
 
   const homeEn = presentStorefrontProductCard(sampleProduct, {
     language: 'en',
@@ -223,6 +237,7 @@ test('A6: Home and Store render identical trust badge, fulfillment chip and curr
     formatCurrency: mockFormatCurrency,
     buttonBehavior: 'buy_now',
   });
+  assert.ok(homeEn.trustBadge && storeEn.trustBadge, 'Server-verified ACTIVE seller must render trust badge');
   assert.equal(homeEn.trustBadge.tone, storeEn.trustBadge.tone, 'Trust badge tone must match across Home and Store');
   assert.equal(homeEn.trustBadge.label, storeEn.trustBadge.label, 'Trust badge label must match across Home and Store');
   assert.equal(homeEn.fulfillmentBadge, storeEn.fulfillmentBadge, 'Fulfillment badge must match across Home and Store');

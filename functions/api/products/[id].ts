@@ -12,7 +12,7 @@ export const onRequestOptions: PagesFunction = async () => {
 async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Promise<any | null> {
   await ensureMarketplaceSchema(db);
   const sp = await db.prepare(`
-    SELECT sp.*, s.slug AS seller_slug, s.name AS seller_name,
+    SELECT sp.*, s.slug AS seller_slug, s.name AS seller_name, s.status AS seller_status,
       (
         SELECT COUNT(*) FROM seller_codes sc
         WHERE sc.product_id = COALESCE(sp.origin_product_id, sp.id)
@@ -83,6 +83,10 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
     ? Number(sp.stock_quantity ?? 0)
     : Number(sp.stock_count ?? 0);
 
+  const resolvedSellerStatus = String(sp.seller_status || '').trim().toUpperCase();
+  const isOfficialStore = String(sp.seller_id || '').trim() === 'seller_universal_mall' && resolvedSellerStatus === 'ACTIVE';
+  const isSellerVerified = !isOfficialStore && resolvedSellerStatus === 'ACTIVE';
+
   return {
     id: String(sp.id),
     slug: String(sp.id),
@@ -123,6 +127,9 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
     seller_id: String(sp.seller_id),
     seller_slug: String(sp.seller_slug || ''),
     seller_name: String(sp.seller_name || ''),
+    seller_status: resolvedSellerStatus || undefined,
+    seller_verified: isSellerVerified,
+    is_official: isOfficialStore,
     brand_name: String(sp.seller_name || ''),
     brand: String(sp.seller_name || ''),
     origin: sp.warehouse_address || '',

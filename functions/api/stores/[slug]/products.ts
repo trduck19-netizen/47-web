@@ -111,10 +111,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         String(p.product_type || '').toLowerCase() === 'physical' ||
         String(p.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
 
+      const resolvedSellerStatus = String((seller as any).status || '').trim().toUpperCase();
+      const isOfficialStore = String(p.seller_id || seller.id || '').trim() === 'seller_universal_mall' && resolvedSellerStatus === 'ACTIVE';
+      const isSellerVerified = !isOfficialStore && resolvedSellerStatus === 'ACTIVE';
+
       return {
         id: p.id,
         seller_id: p.seller_id,
         seller_name: seller.name,
+        seller_slug: (seller as any).slug || '',
+        seller_status: resolvedSellerStatus || undefined,
+        seller_verified: isSellerVerified,
+        is_official: isOfficialStore,
         game_slug: p.game_slug,
         game_name: p.category_name || p.game_name,
         industry_id: p.industry_id || 'other',

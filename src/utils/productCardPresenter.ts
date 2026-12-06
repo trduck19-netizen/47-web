@@ -1,13 +1,28 @@
 /**
- * Unified Storefront Product Card Presenter (SSOT for Home, Flash Sale, Store Grid/List, and ProductCard).
- * Guarantees identical trust badge rules, fulfillment chip, currency formatting, and honest CTA labels
- * for the same product across all listing surfaces.
+ * Unified Storefront Product Card Presenter (SSOT for Home, Flash Sale, Store Grid/List, ProductCard,
+ * ProductDetailModal, and CartDrawerModal).
+ *
+ * Trust Badge Evidence Contract (Muse #6 / 06-12):
+ * - NEVER infer "Mall" from `seller_slug`, `product_type === 'physical'`, or missing `seller_id`.
+ * - "Mall" requires explicit server-backed `is_official === true` (from real product -> official seller owner).
+ * - "Verified" / "Đã xác minh" requires explicit server-backed `seller_verified === true` or `seller_status === 'ACTIVE'`
+ *   (strictly excluding `seller_verified === false` and non-ACTIVE statuses such as `TRIAL`, `PENDING`, `SUSPENDED`, `REJECTED`).
+ * - Missing or unverified owner metadata hides the certification badge (`null`).
+ * - Custom seller promotional labels are separated into `promoBadge` with distinct styling so they never impersonate platform certification.
  */
 
 import { resolveProductFulfillmentAndEscrow, pickPolicyText } from './fulfillmentAndEscrowPolicy';
 import { formatCore } from './textUtils';
 
-export interface ProductCardDataLike {
+export interface TrustBadgeEvidenceLike {
+  seller_id?: string | null;
+  seller_slug?: string | null;
+  seller_status?: string | null;
+  seller_verified?: boolean | null;
+  is_official?: boolean | null;
+}
+
+export interface ProductCardDataLike extends TrustBadgeEvidenceLike {
   id: string;
   title: string;
   current_price?: number;
@@ -24,19 +39,22 @@ export interface ProductCardDataLike {
   billing_mode?: string | null;
   billing_interval_hours?: number | null;
   badge?: string | null;
-  seller_id?: string | null;
   seller_name?: string | null;
-  is_official?: boolean;
   industry?: string | null;
+}
+
+export interface StorefrontTrustBadge {
+  label: string;
+  tone: 'mall' | 'verified';
 }
 
 export interface ProductCardPresentation {
   isPhysical: boolean;
   isOutOfStock: boolean;
-  trustBadge: {
-    label: string;
-    tone: 'mall' | 'verified';
-  };
+  /** Platform-verified trust certification (`Mall` or `Verified`), or `null` when evidence is absent/unverified. */
+  trustBadge: StorefrontTrustBadge | null;
+  /** Optional custom non-certification promotional badge set by the seller, visually distinct from `trustBadge`. */
+  promoBadge: string | null;
   fulfillmentBadge: string;
   escrowShortBadge: string;
   discountPercent: number;
@@ -60,14 +78,134 @@ export interface PresentProductCardOptions {
   isFlashSaleLive?: boolean;
 }
 
-const GENERIC_CATEGORY_BADGES = new Set([
+const GENERIC_OR_CERT_BADGES = new Set([
   'hàng số',
   'hàng vật lý',
   'digital goods',
   'physical goods',
   'other',
   'pack',
+  'mall',
+  'verified',
+  'đã xác minh',
+  'đã xác thực',
+  'uy tín',
+  'official',
+  'chính hãng',
 ]);
+
+const NON_VERIFIED_SELLER_STATUSES = new Set([
+  'TRIAL',
+  'PENDING',
+  'PENDING_REVIEW',
+  'SUSPENDED',
+  'REJECTED',
+  'BANNED',
+  'INACTIVE',
+]);
+
+export function resolveStorefrontTrustBadge(
+  input: TrustBadgeEvidenceLike | null | undefined,
+  language: string
+): StorefrontTrustBadge | null {
+  if (!input) return null;
+  const isEn = language === 'en';
+  const normalizedStatus = String(input.seller_status || '').trim().toUpperCase();
+
+  // 1. Official platform Mall ONLY when explicitly proven by server-derived `is_official === true`
+  //    (never inferred from `seller_slug`, `isPhysical`, or bare fallback `seller_id`).
+  if (input.is_official === true) {
+    if (normalizedStatus && NON_VERIFIED_SELLER_STATUSES.has(normalizedStatus)) {
+      return null;
+    }
+    return { label: 'Mall', tone: 'mall' };
+  }
+
+  // 2. Explicit exclusion ALWAYS evaluated BEFORE positive checks so `seller_verified === false`
+  //    or non-ACTIVE seller status (e.g. TRIAL / PENDING / SUSPENDED) can never leak a Verified badge.
+  if (input.seller_verified === false) {
+    return null;
+  }
+  if (normalizedStatus && NON_VERIFIED_SELLER_STATUSES.has(normalizedStatus)) {
+    return null;
+  }
+
+  // 3. Verified partner seller ONLY when backed by explicit server evidence (`seller_verified === true` or `ACTIVE`).
+  if (input.seller_verified === true || normalizedStatus === 'ACTIVE') {
+    return {
+      label: isEn ? 'Verified' : 'Đã xác minh',
+      tone: 'verified',
+    };
+  }
+
+  // 4. Missing or incomplete owner/status evidence -> hide certification badge cleanly.
+  return null;
+}
+
+export function resolveStorefrontPromoBadge(rawBadgeInput: string | null | undefined): string | null {
+  const rawBadge = String(rawBadgeInput || '').trim();
+  if (!rawBadge) return null;
+  if (GENERIC_OR_CERT_BADGES.has(rawBadge.toLowerCase())) return null;
+  return rawBadge;
+}
+
+/**
+ * Resolves the certification badge for a Cart store group strictly from real product -> seller owner
+ * evidence (never from fallback `sellerId = 'seller_universal_mall'` or `sellerSlug`).
+ * Does NOT affect checkout grouping or billing rules.
+ */
+export function resolveCartStoreTrustBadge(
+  items: Array<{
+    productId: string;
+    trustOwnerSellerId?: string;
+    sellerStatus?: string;
+    sellerVerified?: boolean;
+    isOfficial?: boolean;
+  }>,
+  catalogProducts: ProductCardDataLike[],
+  language: string
+): StorefrontTrustBadge | null {
+  if (!Array.isArray(items) || items.length === 0) return null;
+  const catalogById = new Map<string, ProductCardDataLike>();
+  for (const p of catalogProducts || []) {
+    if (p && p.id) catalogById.set(String(p.id), p);
+  }
+
+  let resolvedBadge: StorefrontTrustBadge | null = null;
+  for (const item of items) {
+    const pid = String(item.productId || '').trim();
+    const catalogProd = pid ? catalogById.get(pid) : undefined;
+    const hasServerItemEvidence =
+      item.isOfficial !== undefined ||
+      item.sellerVerified !== undefined ||
+      item.sellerStatus !== undefined;
+
+    const evidence: TrustBadgeEvidenceLike = hasServerItemEvidence
+      ? {
+          seller_id: item.trustOwnerSellerId,
+          seller_status: item.sellerStatus,
+          seller_verified: item.sellerVerified,
+          is_official: item.isOfficial,
+        }
+      : catalogProd
+        ? {
+            seller_id: catalogProd.seller_id,
+            seller_status: catalogProd.seller_status,
+            seller_verified: catalogProd.seller_verified,
+            is_official: catalogProd.is_official,
+          }
+        : {};
+
+    const itemBadge = resolveStorefrontTrustBadge(evidence, language);
+    if (!itemBadge) return null;
+    if (!resolvedBadge) {
+      resolvedBadge = itemBadge;
+    } else if (resolvedBadge.tone !== itemBadge.tone) {
+      return null;
+    }
+  }
+  return resolvedBadge;
+}
 
 export function formatUnifiedStorefrontPrice(
   amount: number,
@@ -117,25 +255,8 @@ export function presentStorefrontProductCard(
       ? Math.round(((originalPrice - currentPrice) / originalPrice) * 100)
       : Math.max(0, Number(product.discount_percent || 0));
 
-  // Unified trust badge rule: NEVER depends on which page renders the card!
-  // Platform official / physical mall listings -> "Mall"
-  // Approved third-party seller digital packages -> custom non-category badge or "Verified" / "Uy tín"
-  const isOfficialMall =
-    isPhysical ||
-    Boolean(product.is_official) ||
-    !product.seller_id ||
-    product.seller_id === 'seller_universal_mall';
-
-  const rawBadge = String(product.badge || '').trim();
-  const hasCustomBadge =
-    rawBadge.length > 0 && !GENERIC_CATEGORY_BADGES.has(rawBadge.toLowerCase());
-
-  const trustBadge: ProductCardPresentation['trustBadge'] = isOfficialMall
-    ? { label: 'Mall', tone: 'mall' }
-    : {
-        label: hasCustomBadge ? rawBadge : isEn ? 'Verified' : 'Uy tín',
-        tone: 'verified',
-      };
+  const trustBadge = resolveStorefrontTrustBadge(product, options.language);
+  const promoBadge = resolveStorefrontPromoBadge(product.badge);
 
   const formattedCurrentPrice = formatUnifiedStorefrontPrice(currentPrice, options);
   const formattedOriginalPrice =
@@ -167,6 +288,7 @@ export function presentStorefrontProductCard(
     isPhysical,
     isOutOfStock,
     trustBadge,
+    promoBadge,
     fulfillmentBadge: pickPolicyText(policy.fulfillment.badge, options.language),
     escrowShortBadge: pickPolicyText(policy.escrow.shortBadge, options.language),
     discountPercent,

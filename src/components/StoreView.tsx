@@ -478,13 +478,25 @@ export const StoreView: React.FC<StoreViewProps> = ({
                     });
                     return (
                   <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
-                    <span
-                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded-xs text-white shrink-0 leading-none ${
-                        listPresented.trustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
-                      }`}
-                    >
-                      {listPresented.trustBadge.label}
-                    </span>
+                    {listPresented.trustBadge && (
+                      <span
+                        data-testid="product-trust-badge"
+                        data-trust-tone={listPresented.trustBadge.tone}
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-xs text-white shrink-0 leading-none ${
+                          listPresented.trustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
+                        }`}
+                      >
+                        {listPresented.trustBadge.label}
+                      </span>
+                    )}
+                    {listPresented.promoBadge && (
+                      <span
+                        data-testid="product-promo-badge"
+                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-xs bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 shrink-0 leading-none"
+                      >
+                        {listPresented.promoBadge}
+                      </span>
+                    )}
                     <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-xs bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30 shrink-0 leading-none">
                       {listPresented.fulfillmentBadge}
                     </span>
@@ -663,16 +675,30 @@ export const StoreView: React.FC<StoreViewProps> = ({
                     }}
                   />
 
-                  {/* Top-left Unified Trust Badge Ribbon */}
-                  <div className="absolute top-2 left-0 flex flex-col gap-1 items-start z-10">
-                    <span
-                      className={`text-white text-[10px] leading-none font-bold px-1.5 py-1 rounded-r-xs shadow-xs ${
-                        cardPresented.trustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
-                      }`}
-                    >
-                      {cardPresented.trustBadge.label}
-                    </span>
-                  </div>
+                  {/* Top-left Unified Trust Badge Ribbon + Distinct Custom Promo Pill */}
+                  {(cardPresented.trustBadge || cardPresented.promoBadge) && (
+                    <div className="absolute top-2 left-0 flex flex-col gap-1 items-start z-10">
+                      {cardPresented.trustBadge && (
+                        <span
+                          data-testid="product-trust-badge"
+                          data-trust-tone={cardPresented.trustBadge.tone}
+                          className={`text-white text-[10px] leading-none font-bold px-1.5 py-1 rounded-r-xs shadow-xs ${
+                            cardPresented.trustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
+                          }`}
+                        >
+                          {cardPresented.trustBadge.label}
+                        </span>
+                      )}
+                      {cardPresented.promoBadge && (
+                        <span
+                          data-testid="product-promo-badge"
+                          className="bg-amber-100/95 dark:bg-amber-950/90 text-amber-900 dark:text-amber-200 border border-amber-400/70 border-l-0 text-[9px] leading-none font-semibold px-1.5 py-0.5 rounded-r-xs shadow-xs"
+                        >
+                          {cardPresented.promoBadge}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Top-right Discount Flag */}
                   {(effectiveDiscount > 0 || isFlashSaleLive) && (

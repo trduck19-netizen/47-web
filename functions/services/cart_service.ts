@@ -41,6 +41,11 @@ export interface ClientCartItem {
   weightGrams?: number;
   warehouseAddress?: string;
   codAllowed?: boolean;
+  /** Server-derived trust metadata resolved strictly from product -> real seller owner (never from fallback sellerId). */
+  trustOwnerSellerId?: string;
+  sellerStatus?: string;
+  sellerVerified?: boolean;
+  isOfficial?: boolean;
 }
 
 export interface StoreCartGroup {

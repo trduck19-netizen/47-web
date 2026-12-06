@@ -7608,6 +7608,7 @@ export async function loadAllStoreProductsD1(
           sp.origin_product_id,
           sp.origin_seller_id,
           s.owner_member_id AS seller_owner_member_id,
+          s.status AS seller_status,
           COALESCE(s.banner_preset, 'aurora_indigo') AS _s_banner_preset,
           COALESCE(s.holiday_opt_in, 0) AS _s_holiday_opt_in,
           COALESCE(s.holiday_fx_enabled, 1) AS _s_holiday_fx_enabled,
@@ -7707,6 +7708,7 @@ export async function loadAllStoreProductsD1(
             sp.billing_deposit_core, sp.billing_grace_minutes,
             COALESCE(sp.is_affiliate, 0) AS is_affiliate, sp.origin_product_id, sp.origin_seller_id,
             s.owner_member_id AS seller_owner_member_id,
+            s.status AS seller_status,
             COALESCE(s.banner_preset, 'aurora_indigo') AS _s_banner_preset,
             COALESCE(s.holiday_opt_in, 0) AS _s_holiday_opt_in,
             COALESCE(s.holiday_fx_enabled, 1) AS _s_holiday_fx_enabled,
@@ -7873,8 +7875,15 @@ export async function loadAllStoreProductsD1(
         }
       } catch {}
 
+      const resolvedSellerStatus = String(sp.seller_status || '').trim().toUpperCase();
+      const isOfficialStore = String(sp.seller_id || '').trim() === 'seller_universal_mall' && resolvedSellerStatus === 'ACTIVE';
+      const isSellerVerified = !isOfficialStore && resolvedSellerStatus === 'ACTIVE';
+
       return {
         ...cleanSp,
+        seller_status: resolvedSellerStatus || undefined,
+        seller_verified: isSellerVerified,
+        is_official: isOfficialStore,
         industry: sp.industry_id || cleanSp.category,
         images: parsedImages,
         product_images: parsedImages,

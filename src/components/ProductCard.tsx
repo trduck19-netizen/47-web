@@ -68,16 +68,30 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           }`}
         />
 
-        {/* Top-left Unified Trust Badge Ribbon */}
-        <div className="absolute top-2 left-0 flex flex-col gap-1 items-start z-10">
-          <span
-            className={`text-white text-[10px] leading-none font-bold px-1.5 py-1 rounded-r-xs shadow-xs tracking-tight ${
-              presented.trustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
-            }`}
-          >
-            {presented.trustBadge.label}
-          </span>
-        </div>
+        {/* Top-left Unified Trust Badge Ribbon + Distinct Custom Promo Pill */}
+        {(presented.trustBadge || presented.promoBadge) && (
+          <div className="absolute top-2 left-0 flex flex-col gap-1 items-start z-10">
+            {presented.trustBadge && (
+              <span
+                data-testid="product-trust-badge"
+                data-trust-tone={presented.trustBadge.tone}
+                className={`text-white text-[10px] leading-none font-bold px-1.5 py-1 rounded-r-xs shadow-xs tracking-tight ${
+                  presented.trustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
+                }`}
+              >
+                {presented.trustBadge.label}
+              </span>
+            )}
+            {presented.promoBadge && (
+              <span
+                data-testid="product-promo-badge"
+                className="bg-amber-100/95 dark:bg-amber-950/90 text-amber-900 dark:text-amber-200 border border-amber-400/70 border-l-0 text-[9px] leading-none font-semibold px-1.5 py-0.5 rounded-r-xs shadow-xs tracking-tight"
+              >
+                {presented.promoBadge}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Top-right Shopee Yellow Discount Flag */}
         {presented.discountPercent > 0 && (

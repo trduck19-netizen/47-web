@@ -1998,15 +1998,24 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                               <HolidayEmblemSvg presetId={flashHolidayPreset.id} size="mini" />
                               <span>{flashHolidayPreset.tagText}</span>
                             </span>
-                          ) : (
+                          ) : flashPresented.trustBadge ? (
                             <span
+                              data-testid="product-trust-badge"
+                              data-trust-tone={flashPresented.trustBadge.tone}
                               className={`absolute top-0 left-0 text-white font-extrabold text-[9px] px-1.5 py-0.5 rounded-br ${
                                 flashPresented.trustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
                               }`}
                             >
                               {flashPresented.trustBadge.label}
                             </span>
-                          )}
+                          ) : flashPresented.promoBadge ? (
+                            <span
+                              data-testid="product-promo-badge"
+                              className="absolute top-0 left-0 bg-amber-100/95 text-amber-900 border-r border-b border-amber-400/70 font-semibold text-[9px] px-1.5 py-0.5 rounded-br"
+                            >
+                              {flashPresented.promoBadge}
+                            </span>
+                          ) : null}
                           {flashDiscount > 0 && (
                             <span className="absolute top-0 right-0 bg-[#ffe97a] text-[#ee4d2d] font-extrabold text-[10px] px-1.5 py-0.5 rounded-bl shadow-2xs">
                               -{flashDiscount}%
@@ -2380,11 +2389,22 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                                 <HolidayEmblemSvg presetId={shelfHolidayPreset.id} size="mini" />
                                 <span>{shelfHolidayPreset.tagText}</span>
                               </span>
-                            ) : (
-                              <span className={`absolute top-2 left-0 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-r shadow-xs ${shelfPresented.trustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'}`}>
+                            ) : shelfPresented.trustBadge ? (
+                              <span
+                                data-testid="product-trust-badge"
+                                data-trust-tone={shelfPresented.trustBadge.tone}
+                                className={`absolute top-2 left-0 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-r shadow-xs ${shelfPresented.trustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'}`}
+                              >
                                 {shelfPresented.trustBadge.label}
                               </span>
-                            )}
+                            ) : shelfPresented.promoBadge ? (
+                              <span
+                                data-testid="product-promo-badge"
+                                className="absolute top-2 left-0 bg-amber-100/95 text-amber-900 border border-amber-400/70 border-l-0 text-[9px] font-semibold px-1.5 py-0.5 rounded-r shadow-xs"
+                              >
+                                {shelfPresented.promoBadge}
+                              </span>
+                            ) : null}
                             {/* Top-right Shopee Yellow Discount Flag */}
                             {discountPercent > 0 && (
                               <span className="absolute top-0 right-0 bg-[#ffe97a] text-[#ee4d2d] text-[10px] font-extrabold px-1.5 py-0.5 rounded-bl shadow-xs">

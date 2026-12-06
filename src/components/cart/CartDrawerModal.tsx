@@ -32,6 +32,7 @@ import QRCode from 'qrcode';
 import { ShopRiskBanner, ShopRiskRetry } from '../ShopRiskBanner';
 import { prefetchShopRisk, useShopRiskCheck } from '../../hooks/useShopRiskCheck';
 import { getActiveSponsoredAttributions } from '../../services/sponsoredService';
+import { resolveCartStoreTrustBadge } from '../../utils/productCardPresenter';
 
 interface CartDrawerModalProps {
   isOpen: boolean;
@@ -1431,9 +1432,25 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                       {/* Store Header */}
                       <div className="px-3.5 py-2.5 bg-slate-50/90 dark:bg-slate-800/70 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="bg-[#d0011b] text-white text-[9px] font-bold px-1.5 py-0.5 rounded-xs shrink-0 leading-none">
-                            {t('shopeePhysical.mallBadge')}
-                          </span>
+                          {(() => {
+                            const storeTrustBadge = resolveCartStoreTrustBadge(
+                              store.items,
+                              dataService.getStoreProducts() as any[],
+                              language
+                            );
+                            if (!storeTrustBadge) return null;
+                            return (
+                              <span
+                                data-testid={`cart-store-trust-badge-${store.sellerId}`}
+                                data-trust-tone={storeTrustBadge.tone}
+                                className={`text-white text-[9px] font-bold px-1.5 py-0.5 rounded-xs shrink-0 leading-none ${
+                                  storeTrustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
+                                }`}
+                              >
+                                {storeTrustBadge.label}
+                              </span>
+                            );
+                          })()}
                           <Store className="w-3.5 h-3.5 text-[#ee4d2d] shrink-0" aria-hidden="true" />
                           <span className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">{store.sellerName}</span>
                           {isStoreBlocked && (
