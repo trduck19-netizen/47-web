@@ -20,7 +20,7 @@ import { useLanguage } from '../context/LanguageContext';
 
 interface AuthModalProps {
   isOpen: boolean;
-  onClose: () => void;
+  onClose: (reason?: 'cancel' | 'success') => void;
   onSuccess: (user: UserProfile) => void;
   onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
 }
@@ -163,7 +163,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       if (res.success && res.user) {
         onShowToast(t('authStrict.k2'), res.message, 'success');
         onSuccess(res.user);
-        onClose();
+        onClose('success');
       } else {
         setErrorMessage(res.message || t('authStrict.k3'));
       }
@@ -346,7 +346,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         t('authStrict.welcomeBack', { name: res.user.displayName || res.user.username }),
         'success'
       );
-      onClose();
+      onClose('success');
     } else {
       if (loginWidgetIdRef.current && (window as any).turnstile) {
         try {
@@ -424,7 +424,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         t('authStrict.accountActivated', { username: res.user.username }),
         'success'
       );
-      onClose();
+      onClose('success');
     } else {
       if (regWidgetIdRef.current && (window as any).turnstile) {
         try {
@@ -492,7 +492,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   return (
     <AccessibleModalShell
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={() => onClose('cancel')}
       labelledBy="auth-modal-title"
       backdropTone="dark"
       containerClassName="items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
@@ -524,7 +524,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             {/* High-visibility Close Button */}
             <button
-              onClick={onClose}
+              type="button"
+              onClick={() => onClose('cancel')}
               className="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600 shadow-md cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
               aria-label={t('authStrict.k35')}
               title={t('authStrict.k36')}

@@ -1,5 +1,10 @@
-import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import {
+  createAuthReturnController,
+  type ProductAuthTriggerSlot,
+  type ProductRestoreFocusRequest,
+} from './utils/authReturnContext';
 import { resolveProductCoverImage, safeGameIconUrl, sanitizeImageUrl } from './utils/safeImageUrl';
 import { CyberLoader } from './components/CyberLoader';
 import { ToastContainer, type ToastMessage } from './components/Toast';
@@ -295,6 +300,9 @@ export const App: React.FC = () => {
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
   const [selectedPackageIdParam, setSelectedPackageIdParam] = useState<string | null>(null);
+  const [productRestoreFocusReq, setProductRestoreFocusReq] = useState<ProductRestoreFocusRequest | null>(null);
+  const authReturnControllerRef = useRef(createAuthReturnController<StoreProduct>());
+  const restoreFocusNonceRef = useRef(0);
   const [checkoutProduct, setCheckoutProduct] = useState<StoreProduct | null>(null);
   const [checkoutPackage, setCheckoutPackage] = useState<ProductPackageVariant | null>(null);
   const [checkoutQuantity, setCheckoutQuantity] = useState<number>(1);
@@ -308,6 +316,37 @@ export const App: React.FC = () => {
   const [isGrowthCenterOpen, setIsGrowthCenterOpen] = useState(false);
   const [growthInitialTab, setGrowthInitialTab] = useState<'wheel' | 'welcome' | 'referral' | 'checkin' | 'leaderboard'>('wheel');
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
+  const openAuthModalStandalone = useCallback(() => {
+    authReturnControllerRef.current.clearForHeaderOrExternal();
+    setProductRestoreFocusReq(null);
+    setIsAuthModalOpen(true);
+  }, []);
+
+  const openAuthModalFromProduct = useCallback(
+    (ctx?: { product: any; packageId: string | null; triggerSlot: ProductAuthTriggerSlot }) => {
+      if (ctx?.product) {
+        authReturnControllerRef.current.captureFromProduct({
+          product: ctx.product as StoreProduct,
+          packageId: ctx.packageId ?? null,
+          triggerSlot: ctx.triggerSlot,
+        });
+      } else if (selectedProduct) {
+        authReturnControllerRef.current.captureFromProduct({
+          product: selectedProduct,
+          packageId: selectedPackageIdParam ?? null,
+          triggerSlot: 'desktop-buy',
+        });
+      } else {
+        authReturnControllerRef.current.clearForHeaderOrExternal();
+      }
+      setProductRestoreFocusReq(null);
+      setSelectedProduct(null);
+      setSelectedPackageIdParam(null);
+      setIsAuthModalOpen(true);
+    },
+    [selectedProduct, selectedPackageIdParam]
+  );
   const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
   const [isReceivedCodesOpen, setIsReceivedCodesOpen] = useState(false);
   const [receivedCodesInitialTab, setReceivedCodesInitialTab] = useState<'giveaways' | 'orders' | 'privates' | 'missions' | 'marketplace'>('giveaways');
@@ -509,6 +548,39 @@ export const App: React.FC = () => {
     if (usr && options?.broadcast === true) {
       const bal = Number((usr as any).balance ?? usr.wallet_balance ?? 0);
       broadcastCrossTabEvent('WALLET_UPDATED', { balance: bal });
+    }
+  }, []);
+
+  const handleAuthModalSuccess = useCallback(
+    (u: UserProfile) => {
+      handleUpdateUser(u, { broadcast: false });
+      const ctx = authReturnControllerRef.current.consumeOnSuccess();
+      if (ctx?.source === 'product_detail') {
+        restoreFocusNonceRef.current += 1;
+        setSelectedProduct(ctx.product);
+        setSelectedPackageIdParam(ctx.packageId);
+        setProductRestoreFocusReq({
+          slot: ctx.triggerSlot,
+          nonce: restoreFocusNonceRef.current,
+          outcome: 'success',
+        });
+      }
+    },
+    [handleUpdateUser]
+  );
+
+  const handleAuthModalClose = useCallback((reason: 'cancel' | 'success' = 'cancel') => {
+    setIsAuthModalOpen(false);
+    const ctx = authReturnControllerRef.current.consumeOnClose(reason);
+    if (ctx?.source === 'product_detail') {
+      restoreFocusNonceRef.current += 1;
+      setSelectedProduct(ctx.product);
+      setSelectedPackageIdParam(ctx.packageId);
+      setProductRestoreFocusReq({
+        slot: ctx.triggerSlot,
+        nonce: restoreFocusNonceRef.current,
+        outcome: 'cancel',
+      });
     }
   }, []);
 
@@ -1719,18 +1791,23 @@ export const App: React.FC = () => {
                 setIsCartOpen(false);
                 setIsWishlistOpen(false);
                 setIsBookmarkDrawerOpen(false);
+                setProductRestoreFocusReq(null);
                 setSelectedProduct(prod);
                 setSelectedPackageIdParam(null);
               }}
               onSelectProductById={handleSelectProductById}
               onDirectCheckout={(prod, pkg) => {
-                setSelectedProduct(null);
                 setIsCartOpen(false);
-                setSelectedPackageIdParam(null);
                 if (!currentUser) {
-                  setIsAuthModalOpen(true);
+                  openAuthModalFromProduct({
+                    product: prod,
+                    packageId: pkg?.id || null,
+                    triggerSlot: 'desktop-buy',
+                  });
                   showToast('Cần đăng nhập', 'Vui lòng đăng nhập để thanh toán.', 'info');
                 } else {
+                  setSelectedProduct(null);
+                  setSelectedPackageIdParam(null);
                   setCheckoutProduct(prod);
                   setCheckoutPackage(pkg || null);
                   setCheckoutQuantity(1);
@@ -1742,7 +1819,7 @@ export const App: React.FC = () => {
               onOpenAuth={() => {
                 setIsCartOpen(false);
                 setSelectedProduct(null);
-                setIsAuthModalOpen(true);
+                openAuthModalStandalone();
               }}
               onOpenWallet={() => {
                 setSelectedProduct(null);
@@ -1807,19 +1884,27 @@ export const App: React.FC = () => {
             product={selectedProduct}
             initialPackageId={selectedPackageIdParam || undefined}
             currentUser={currentUser}
-            onOpenAuth={() => setIsAuthModalOpen(true)}
+            onOpenAuth={openAuthModalFromProduct}
+            restoreFocusRequest={productRestoreFocusReq}
+            onRestoreFocusApplied={() => setProductRestoreFocusReq(null)}
             onOpenShare={handleOpenShareProduct}
             onClose={() => {
+              setProductRestoreFocusReq(null);
               setSelectedProduct(null);
               setSelectedPackageIdParam(null);
             }}
             onShowToast={showToast}
             onBuyNow={(prod, pkg, qty) => {
-              setSelectedProduct(null);
-              setSelectedPackageIdParam(null);
               if (!currentUser) {
-                setIsAuthModalOpen(true);
+                openAuthModalFromProduct({
+                  product: prod,
+                  packageId: pkg?.id || null,
+                  triggerSlot: 'desktop-buy',
+                });
               } else {
+                setProductRestoreFocusReq(null);
+                setSelectedProduct(null);
+                setSelectedPackageIdParam(null);
                 setCheckoutProduct(prod);
                 setCheckoutPackage(pkg || null);
                 setCheckoutQuantity(qty || 1);
@@ -1835,7 +1920,7 @@ export const App: React.FC = () => {
             initialQuantity={checkoutQuantity}
             currentUser={currentUser}
             onUpdateUser={handleUpdateUser}
-            onOpenAuth={() => setIsAuthModalOpen(true)}
+            onOpenAuth={openAuthModalStandalone}
             onOpenWallet={() => setIsWalletModalOpen(true)}
             onClose={() => {
               setCheckoutProduct(null);
@@ -1896,7 +1981,7 @@ export const App: React.FC = () => {
           isOpen={isGrowthCenterOpen}
           onClose={() => setIsGrowthCenterOpen(false)}
           currentUser={currentUser}
-          onOpenAuth={() => setIsAuthModalOpen(true)}
+          onOpenAuth={openAuthModalStandalone}
           onOpenWallet={() => setIsWalletModalOpen(true)}
           onShowToast={showToast}
           initialTab={growthInitialTab}
@@ -1904,10 +1989,8 @@ export const App: React.FC = () => {
 
         <AuthModal
           isOpen={isAuthModalOpen}
-          onClose={() => setIsAuthModalOpen(false)}
-          onSuccess={(u: UserProfile) => {
-            handleUpdateUser(u, { broadcast: false });
-          }}
+          onClose={handleAuthModalClose}
+          onSuccess={handleAuthModalSuccess}
           onShowToast={showToast}
         />
 
@@ -1917,7 +2000,7 @@ export const App: React.FC = () => {
           user={currentUser}
           onUpdateUser={handleUpdateUser}
           onShowToast={showToast}
-          onOpenAuth={() => setIsAuthModalOpen(true)}
+          onOpenAuth={openAuthModalStandalone}
         />
 
         <MyReceivedCodesModal
@@ -1931,7 +2014,7 @@ export const App: React.FC = () => {
           }}
           onOpenAuth={() => {
             setIsReceivedCodesOpen(false);
-            setIsAuthModalOpen(true);
+            openAuthModalStandalone();
           }}
         />
 
@@ -1941,7 +2024,7 @@ export const App: React.FC = () => {
           initialTab={profileInitialTab}
           onOpenAuth={() => {
             setIsProfileModalOpen(false);
-            setIsAuthModalOpen(true);
+            openAuthModalStandalone();
           }}
           currentUser={currentUser}
           onUpdateUser={handleUpdateUser}
@@ -2071,7 +2154,7 @@ export const App: React.FC = () => {
             pendingIntent={pendingQuickChatIntent}
             onSetOpen={setIsQuickChatOpen}
             onClearIntent={() => setPendingQuickChatIntent(null)}
-            onOpenAuth={() => setIsAuthModalOpen(true)}
+            onOpenAuth={openAuthModalStandalone}
             onExpandFullPage={(convId?: string | null) => {
               if (convId) {
                 setInitialMessageIntent({ conversationId: convId });

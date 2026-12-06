@@ -221,6 +221,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                 </span>
                 <button
                   type="button"
+                  data-auth-trigger="reviews"
                   onClick={onOpenAuth}
                   className="px-3 py-1 rounded-lg bg-secondary text-white text-xs font-bold hover:bg-secondary/90 transition flex items-center gap-1 shrink-0 cursor-pointer"
                 >
@@ -274,6 +275,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
 
                 {/* Nhập nhận xét */}
                 <textarea
+                  data-auth-trigger="reviews-input"
                   rows={2}
                   value={commentInput}
                   onChange={(e) => setCommentInput(e.target.value)}

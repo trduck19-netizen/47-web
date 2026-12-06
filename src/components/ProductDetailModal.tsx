@@ -3,6 +3,11 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage, sanitizeImageUrl } from '../utils/safeImageUrl';
 import { AccessibleModalShell } from './ui/AccessibleModalShell';
 import { resolveProductFulfillmentAndEscrow, pickPolicyText } from '../utils/fulfillmentAndEscrowPolicy';
+import {
+  getProductRestoreFocusSelectors,
+  type ProductAuthTriggerSlot,
+  type ProductRestoreFocusRequest,
+} from '../utils/authReturnContext';
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
 import { dispatchOpenChatIntent } from '../hooks/useAdaptiveMessaging';
 import {
@@ -76,7 +81,9 @@ export interface ProductDetailModalProps {
   onClose: () => void;
   onBuyNow: (product: any, selectedPackage?: ProductPackageVariant, quantity?: number) => void;
   currentUser?: UserProfile | null;
-  onOpenAuth?: () => void;
+  onOpenAuth?: (ctx?: { product: any; packageId: string | null; triggerSlot: ProductAuthTriggerSlot }) => void;
+  restoreFocusRequest?: ProductRestoreFocusRequest | null;
+  onRestoreFocusApplied?: () => void;
   onOpenShare?: (product: any) => void;
   onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
 }
@@ -88,6 +95,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onBuyNow,
   currentUser,
   onOpenAuth,
+  restoreFocusRequest,
+  onRestoreFocusApplied,
   onOpenShare,
   onShowToast,
 }) => {
@@ -675,11 +684,49 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const escrowShortBadgeText = pickPolicyText(productPolicy.escrow.shortBadge, language);
   const warrantyPolicyText = pickPolicyText(productPolicy.warranty.label, language);
 
-  const handleTriggerBuyNow = () => {
+  const requestAuthForSlot = (triggerSlot: ProductAuthTriggerSlot) => {
+    if (!onOpenAuth) return;
+    onOpenAuth({
+      product,
+      packageId: selectedPackage?.id || selectedPackageId || null,
+      triggerSlot,
+    });
+  };
+
+  const restoreFocusSelectors = useMemo(
+    () => (restoreFocusRequest ? getProductRestoreFocusSelectors(restoreFocusRequest.slot) : undefined),
+    [restoreFocusRequest]
+  );
+
+  // Re-apply focus once async risk-check enables the buy button after remounting from AuthModal (Muse #5)
+  useEffect(() => {
+    if (!restoreFocusRequest || isRiskChecking || typeof document === 'undefined') return;
+    const selectors = getProductRestoreFocusSelectors(restoreFocusRequest.slot);
+    const raf = window.requestAnimationFrame(() => {
+      for (const sel of selectors) {
+        const el = document.querySelector<HTMLElement>(`dialog[open] ${sel}`);
+        if (!el || (el as HTMLButtonElement).disabled) continue;
+        const rects = el.getClientRects();
+        if (rects.length > 0 && (el.offsetWidth > 0 || el.offsetHeight > 0)) {
+          try {
+            el.focus({ preventScroll: true });
+          } catch {}
+          onRestoreFocusApplied?.();
+          return;
+        }
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [restoreFocusRequest?.nonce, restoreFocusRequest?.slot, isRiskChecking, onRestoreFocusApplied]);
+
+  const handleTriggerBuyNow = (triggerSlot: 'desktop-buy' | 'mobile-buy' = 'desktop-buy') => {
     if (!currentUser) {
       if (isRiskBlocked) return;
-      onClose();
-      if (onOpenAuth) onOpenAuth();
+      if (onOpenAuth) {
+        requestAuthForSlot(triggerSlot);
+      } else {
+        onClose();
+      }
       return;
     }
     if (isRiskBlocked) {
@@ -743,6 +790,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       isOpen={Boolean(product)}
       onClose={onClose}
       labelledBy="product-detail-modal-title"
+      initialFocusSelectors={restoreFocusSelectors}
       backdropTone="dark"
       containerClassName="items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
       panelClassName="w-full max-w-5xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[92dvh] sm:h-auto max-h-[92dvh] sm:max-h-[90dvh]"
@@ -1506,8 +1554,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     {!currentUser ? (
                       <button
                         type="button"
+                        data-auth-trigger="desktop-buy"
                         disabled={isRiskChecking || isRiskBlocked}
-                        onClick={handleTriggerBuyNow}
+                        onClick={() => handleTriggerBuyNow('desktop-buy')}
                         className="w-full min-h-[44px] h-[46px] py-2.5 px-4 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
                       >
                         <LogIn className="w-4 h-4" aria-hidden="true" />
@@ -1531,8 +1580,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         </button>
                         <button
                           type="button"
+                          data-auth-trigger="desktop-buy"
                           disabled={isOutOfStock || isRiskChecking || isRiskBlocked || isRiskHighUnacked}
-                          onClick={handleTriggerBuyNow}
+                          onClick={() => handleTriggerBuyNow('desktop-buy')}
                           className={`flex-1 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                             !isOutOfStock && !isRiskBlocked && !isRiskHighUnacked
                               ? isSelectedEscalating
@@ -1574,9 +1624,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           {digitalFlags.features.digital_watch && (
                             <button
                               type="button"
+                              data-auth-trigger="watch"
                               onClick={() => {
                                 if (!currentUser && onOpenAuth) {
-                                  onOpenAuth();
+                                  requestAuthForSlot('watch');
                                   return;
                                 }
                                 setShowWatchModal(true);
@@ -1663,8 +1714,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 {!currentUser && offerData.campaign?.enabled && Number(offerData.campaign?.offer_price) > 0 && (
                   <button
                     type="button"
+                    data-auth-trigger="offer-banner"
                     onClick={() => {
-                      if (onOpenAuth) onOpenAuth();
+                      if (onOpenAuth) requestAuthForSlot('offer-banner');
                     }}
                     className="w-full text-left p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 hover:border-[#ee4d2d]/60 transition-all cursor-pointer flex items-center justify-between gap-2 text-xs"
                   >
@@ -2012,7 +2064,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   <ProductReviewsSection
                     productId={product.id}
                     currentUser={currentUser}
-                    onOpenAuth={onOpenAuth}
+                    onOpenAuth={onOpenAuth ? () => requestAuthForSlot('reviews') : undefined}
                     onShowToast={onShowToast}
                   />
                 )}
@@ -2047,8 +2099,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           {!currentUser ? (
             <button
               type="button"
+              data-auth-trigger="mobile-buy"
               disabled={isRiskChecking || isRiskBlocked}
-              onClick={handleTriggerBuyNow}
+              onClick={() => handleTriggerBuyNow('mobile-buy')}
               className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
             >
               <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -2086,8 +2139,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </button>
               <button
                 type="button"
+                data-auth-trigger="mobile-buy"
                 disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
-                onClick={handleTriggerBuyNow}
+                onClick={() => handleTriggerBuyNow('mobile-buy')}
                 className={`flex-1 min-h-[44px] py-2.5 px-3 rounded-xl font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                   !isOutOfStock && !isRiskBlocked
                     ? isRiskHighUnacked

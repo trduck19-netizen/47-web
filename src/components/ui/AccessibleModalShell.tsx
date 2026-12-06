@@ -41,7 +41,17 @@ export interface AccessibleModalShellProps {
   closeOnBackdrop?: boolean;
   /** Prevent dismissal (e.g. during in-flight destructive action). */
   disableDismiss?: boolean;
+  /** Optional priority list of CSS selectors to focus when the dialog opens (first visible, enabled match wins). */
+  initialFocusSelectors?: string[];
   children: React.ReactNode;
+}
+
+function isFocusableVisibleElement(el: HTMLElement | null): el is HTMLElement {
+  if (!el || !el.isConnected) return false;
+  if ((el as HTMLButtonElement).disabled) return false;
+  if (el.getAttribute('aria-hidden') === 'true') return false;
+  const rects = typeof el.getClientRects === 'function' ? el.getClientRects() : [];
+  return rects.length > 0 && (el.offsetWidth > 0 || el.offsetHeight > 0);
 }
 
 /**
@@ -60,17 +70,20 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
   backdropTone = 'default',
   closeOnBackdrop = true,
   disableDismiss = false,
+  initialFocusSelectors,
   children,
 }) => {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   const disableDismissRef = useRef(disableDismiss);
+  const initialFocusSelectorsRef = useRef(initialFocusSelectors);
   const pressedOutsideRef = useRef(false);
   const prevFocusedRef = useRef<HTMLElement | null>(null);
 
   onCloseRef.current = onClose;
   disableDismissRef.current = disableDismiss;
+  initialFocusSelectorsRef.current = initialFocusSelectors;
 
   useLayoutEffect(() => {
     if (!isOpen || typeof document === 'undefined') return;
@@ -94,17 +107,32 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
 
     updateTopLayerModalState(1);
 
-    // Move focus inside dialog if browser didn't focus an autofocus descendant
-    const active = document.activeElement;
-    if (!active || !dialog.contains(active)) {
-      const panel = panelRef.current;
-      const firstFocusable = panel?.querySelector<HTMLElement>(
-        '[autofocus], button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      );
-      if (firstFocusable && typeof firstFocusable.focus === 'function') {
-        firstFocusable.focus({ preventScroll: true });
-      } else if (panel && typeof panel.focus === 'function') {
-        panel.focus({ preventScroll: true });
+    // Move focus inside dialog if browser didn't focus an autofocus descendant (or when explicit initialFocusSelectors given)
+    const panel = panelRef.current;
+    const preferredSelectors = initialFocusSelectorsRef.current;
+    let preferredTarget: HTMLElement | null = null;
+    if (panel && Array.isArray(preferredSelectors) && preferredSelectors.length > 0) {
+      for (const sel of preferredSelectors) {
+        const candidate = panel.querySelector<HTMLElement>(sel);
+        if (isFocusableVisibleElement(candidate)) {
+          preferredTarget = candidate;
+          break;
+        }
+      }
+    }
+    if (preferredTarget && typeof preferredTarget.focus === 'function') {
+      preferredTarget.focus({ preventScroll: true });
+    } else {
+      const active = document.activeElement;
+      if (!active || !dialog.contains(active)) {
+        const firstFocusable = panel?.querySelector<HTMLElement>(
+          '[autofocus], button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (firstFocusable && typeof firstFocusable.focus === 'function') {
+          firstFocusable.focus({ preventScroll: true });
+        } else if (panel && typeof panel.focus === 'function') {
+          panel.focus({ preventScroll: true });
+        }
       }
     }
 

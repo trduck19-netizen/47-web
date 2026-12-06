@@ -1,0 +1,111 @@
+export type ProductAuthTriggerSlot =
+  | 'desktop-buy'
+  | 'mobile-buy'
+  | 'watch'
+  | 'offer-banner'
+  | 'reviews';
+
+export interface ProductAuthReturnContext<TProduct = any> {
+  source: 'product_detail';
+  product: TProduct;
+  packageId: string | null;
+  triggerSlot: ProductAuthTriggerSlot;
+}
+
+export interface ProductRestoreFocusRequest {
+  slot: ProductAuthTriggerSlot;
+  nonce: number;
+  outcome: 'cancel' | 'success';
+}
+
+export interface AuthReturnStateController<TProduct = any> {
+  captureFromProduct(ctx: Omit<ProductAuthReturnContext<TProduct>, 'source'>): void;
+  clearForHeaderOrExternal(): void;
+  consumeOnSuccess(): ProductAuthReturnContext<TProduct> | null;
+  consumeOnClose(reason?: 'cancel' | 'success'): ProductAuthReturnContext<TProduct> | null;
+  peek(): ProductAuthReturnContext<TProduct> | null;
+}
+
+/**
+ * Single-consumption state controller coordinating AuthModal dismissal vs login success
+ * when AuthModal was invoked from ProductDetailModal (Muse #5).
+ *
+ * Guarantees:
+ * - Opening auth from header / non-product entry points clears pending product context.
+ * - AuthModal calling `onSuccess(user)` followed immediately by `onClose('success')`
+ *   consumes the return context strictly ONCE (cancel path can NEVER run after success).
+ * - Dismissing AuthModal via Escape, X button, or backdrop consumes the context strictly ONCE
+ *   and restores the exact product, selected package, and trigger button focus.
+ */
+export function createAuthReturnController<TProduct = any>(): AuthReturnStateController<TProduct> {
+  let pending: ProductAuthReturnContext<TProduct> | null = null;
+  let lastFinishedWithSuccess = false;
+
+  return {
+    captureFromProduct(ctx) {
+      lastFinishedWithSuccess = false;
+      pending = {
+        source: 'product_detail',
+        product: ctx.product,
+        packageId: ctx.packageId ?? null,
+        triggerSlot: ctx.triggerSlot,
+      };
+    },
+    clearForHeaderOrExternal() {
+      lastFinishedWithSuccess = false;
+      pending = null;
+    },
+    consumeOnSuccess() {
+      const ctx = pending;
+      pending = null;
+      lastFinishedWithSuccess = true;
+      return ctx;
+    },
+    consumeOnClose(reason = 'cancel') {
+      if (reason === 'success' || lastFinishedWithSuccess) {
+        lastFinishedWithSuccess = false;
+        pending = null;
+        return null;
+      }
+      const ctx = pending;
+      pending = null;
+      return ctx;
+    },
+    peek() {
+      return pending;
+    },
+  };
+}
+
+/**
+ * Returns candidate CSS selectors in priority order to restore focus inside ProductDetailModal
+ * once its native <dialog> mounts (handling responsive desktop vs mobile CTA visibility and
+ * post-login UI changes such as hidden guest banners).
+ */
+export function getProductRestoreFocusSelectors(slot: ProductAuthTriggerSlot): string[] {
+  switch (slot) {
+    case 'mobile-buy':
+      return ['[data-auth-trigger="mobile-buy"]', '[data-auth-trigger="desktop-buy"]'];
+    case 'desktop-buy':
+      return ['[data-auth-trigger="desktop-buy"]', '[data-auth-trigger="mobile-buy"]'];
+    case 'watch':
+      return [
+        '[data-auth-trigger="watch"]',
+        '[data-auth-trigger="desktop-buy"]',
+        '[data-auth-trigger="mobile-buy"]',
+      ];
+    case 'offer-banner':
+      return [
+        '[data-auth-trigger="offer-banner"]',
+        '[data-auth-trigger="desktop-buy"]',
+        '[data-auth-trigger="mobile-buy"]',
+      ];
+    case 'reviews':
+      return [
+        '[data-auth-trigger="reviews"]',
+        '[data-auth-trigger="reviews-input"]',
+        '[data-auth-trigger="desktop-buy"]',
+        '[data-auth-trigger="mobile-buy"]',
+      ];
+  }
+}
