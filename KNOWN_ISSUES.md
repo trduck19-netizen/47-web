@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-376` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-377` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,14 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-396 → ISSUE-377)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-397 → ISSUE-378)
+
+### ISSUE-397: Giỏ Hàng Đa Tab & Hàng Đợi Thao Tác Bền IndexedDB (`48ccb55`, Mục 559) — Race Gương `v1` Khi 2 Tab Cùng Ghi, Tách Chunk `cart-service` Dưới `650 KB`, `BroadcastChannel.unref()`, `confirmLegacyMergeIntoCurrentAccount` Chống Bỏ Rơi Merge & Cấm Xóa Hàng Loạt Biên Lai `wcg_cart_*` (06/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Gương `localStorage` `v1` gây nhầm tab v2 song song thành ghi ngoại vi*: Ghi `pine_marketplace_cart_v1` trước `pine_marketplace_cart_v1_mirror_meta` làm Tab 2 tưởng Tab 1 là tab `v1` cũ và đè mất món. **Quy chuẩn bắt buộc**: Luôn dùng ghi gương đơn điệu 3 pha (`writing: true → v1 → writing: false` + kiểm `mirroredRevisionSeq`) và đọc cả `v1` lẫn `mirrorMeta` đồng bộ bên trong giao dịch `IDBTransaction('readwrite')` (không phụ thuộc `navigator.locks`).
+  2. *Giữ `record.serverVersion` đi cặp `serverConfirmedItems`, `tRef` trong `CartDrawerModal` & `confirmLegacyMergeIntoCurrentAccount`*: Không xóa `record.serverVersion` khi cùng chủ xếp hàng thao tác (vì `getCartSnapshot()` tự che thành `null` khi còn hàng đợi, giúp giữ `baseServerVersionAtDispatch` chính xác); chuyển `t` sang `tRef` để đổi ngôn ngữ VI ↔ EN không kích sync thừa; trong `confirmLegacyMergeIntoCurrentAccount()`, phải xả xong `pendingGuestMergeByOwner[liveOwner]` đang tồn tại trước khi chuyển `legacyUnscopedPendingMerge` sang hàng đợi (cấm xóa `legacyUnscopedPendingMerge = null` khi slot đang bận), và trong test di trú lạnh `075637c` (`L7`), phải đóng Tab 2 trước khi giả lập bản cũ.
+  3. *`BroadcastChannel` treo tiến trình Node 24 & chunk `index-*.js > 650 KB`*: Trong `crossTabSync.ts`, luôn gọi `(sharedChannel as any).unref?.()` để unit test Node 24 thoát sạch; trong `vite.config.ts`, tách `cartService` + `cartStorage` sang chunk `'cart-service'` để giữ `index-*.js < 650 KB`.
+  4. *Cấm xóa hàng loạt biên lai `wcg_cart_*` khi rollback & tách bạch từ ngữ bằng chứng*: Tuyệt đối không chạy `DELETE FROM system_settings WHERE key LIKE 'wcg_cart_%'` (bảo toàn bằng chứng chống lặp; nếu lùi qua bản `5b082f0` rồi nâng lại thì gọi `raiseCartVersionFloor` kèm `EFFECTIVE_VERSION_SQL_EXPR`); luôn ghi rõ `clear_op_status: 'applied' | 'not_found'` và phân biệt rạch ròi **handler thật + SQLite theo `schema/d1_prod_schema.sql`** với **máy chủ giả fixture**.
 
 ### ISSUE-396: Hậu Kiểm `5b082f0` / `abe8f43` (`075637c`, Mục 558) — Phiên Bản Giỏ Hàng Máy Chủ + `DELETE` Có Điều Kiện & Đối Soát Mất Phản Hồi, Cứng Hóa P2P Admin (`config_version` Bắt Buộc + Timeout + Làm Mới), Reset Pha Render `isDescExpanded` Trên `ProductDetailModal` & Cổng TSC `baselineSha` + CI `fetch-depth: 0` (06/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -186,14 +193,6 @@
   5. *Nguồn gốc con số `137.189 ₫` & đồng nhất công thức KPI (`B3`)*: D1 production có `orders = 0`, `seller_orders = 0`, `sepay_transactions = 0`, trong khi `wallet_transactions` giữ `29` dòng `ORDER_PAYMENT` cũ (`2026-10-12` → `2026-11-20`) cộng lại đúng `-137.189 ₫` từng bị Smart Merge trong `localStorage.pine_admin_orders_v4` giữ lại vĩnh viễn; đồng thời `stats.ts` cũ truy vấn sai cột không tồn tại (`price_paid`, `transfer_amount`, `transaction_date`) rồi `.catch(() => ({}))` trả `0` giả. Phải dùng chung `functions/services/kpi_service.ts` (`Asia/Ho_Chi_Minh` UTC+7, gộp `orders` + `seller_orders` loại `seller_parent_orders`, tách riêng hoàn toàn `deposits`), trả `HTTP 500` khi lỗi SQL và để `GET /api/sync` xuất `ordersAuthoritative: true` xóa cache đơn cũ (giữ lại `_pendingLocalSync`).
   6. *Tồn kho tự động chỉ khớp theo `id`/`sku`, cấm khớp theo `title` & cấm lọc sản phẩm bằng regex tiêu đề `%test%` (`B1`, `B2`)*: Dùng chung `src/utils/inventoryStockReconcile.ts` giữa `adminDataService.getStoreProducts()` và `CodeInventoryModule.tsx`; 2 gói trùng tên khác ID tuyệt đối không lẫn mã, chỉ đếm `AVAILABLE` (`0` mã → `0` tồn), tách riêng hàng gian hàng/vật lý/giao tay; bỏ hoàn toàn regex tiêu đề `STALE_TEST_STORE_PRODUCT_RE` và `LOWER(title) LIKE '%test%'` trong `d1_service.ts` (chỉ lọc mã định danh test rõ ràng `sp_test_1`, `__test_verify__`).
   7. *Lưu ý mô tả kỹ thuật `login.ts:35–41`*: Cổng ủy quyền liên miền `X-Internal-Auth-Hop-Proof` dùng băm **`SHA-256`** (`crypto.subtle.digest('SHA-256', ...)`), không phải HMAC.
-
-### ISSUE-377: Hậu Kiểm Sau `2460494` — Seed Mặc Định `TPBank 10004681879` & Split-Brain SePay, Hồi Sinh `storeProducts` Đã Xóa Từ `wcg_admin_store_products_v4`, Che Header `173px` Bởi Modal `z-[100]` & Cảnh Báo Dirty-Tree Do `d1:migrate-verify` (04/12/2026)
-- **Nguyên nhân gốc rễ & Bài học (Mục 539)**:
-  1. *Cấm đặt STK/ngân hàng mẫu trong seed Migration hoặc fallback UI & cấm nuốt lỗi CORS thành `success: true`*: Hằng `TPBank / 10004681879` từ Migration `0029` cũ kết hợp khối `catch` CORS trong `adminDataService.testSePayApiKey()` trả `success: true` giả đã tự bật `isConnected: true` khi chủ sàn chưa nhập tài khoản; đồng thời tách 2 khóa `wcg_sepay_config_v1` và `wcg_admin_sepay_v4` gây hiện tượng lệch tên ngân hàng lúc kiểm tra kết nối. Bắt buộc khởi tạo rỗng (`isConnected: false`), kiểm chứng khóa qua server `/api/admin/automation/test`, và cho phép `PUT /api/admin/sepay/config` xóa sạch khóa khi gửi rỗng.
-  2. *`GET /api/sync` không được tự nối thêm phần tử cũ từ `wcg_admin_store_products_v4` ngoài bảng quan hệ `store_products`/`seller_products`*: Khi đã xóa gói test khỏi bảng quan hệ mà vòng lặp `savedStoreProductsRaw` trong `functions/api/sync.ts` vẫn đẩy phần tử không thuộc `spList` vào response, 12 gói test cũ bị hồi sinh trên chip tìm kiếm Web Khách (đồng thời phải bỏ câu lệnh seed `sp_test_1` trong `ensureOrdersSchema`).
-  3. *Khoảng lùi đỉnh `173px` cho Modal/Drawer Web Khách ở `1366×768` & Ngăn xếp LIFO `useModalEscape`*: Thanh topbar (`32px`) + `.shopee-sticky-header` (`141px`, `z-[70]`) cao tổng cộng `173px`. Mọi modal trên sàn phải dùng `z-40`/`z-50`/`z-[60]` (`< z-[70]`), `sm:items-start sm:pt-[180px]` (`sm:pt-[174px]` cho drawer) kèm `useModalEscape` đặt phía trên mọi câu lệnh `return null` sớm để tiêu đề và nút `[X]` không bị thanh Search che khuất và thanh Search luôn bấm được trực tiếp.
-  4. *Xác thực Admin liên miền bằng `X-Internal-Auth-Hop-Proof` & `! Content-Security-Policy` trên `/sync-bridge*`*: Khi 2 project Cloudflare Pages giữ `PASSWORD_PEPPER` riêng, hop ủy quyền nội bộ cho `ADMIN`/`SUPER_ADMIN` bắt buộc ký `X-Internal-Auth-Hop-Proof` từ bản ghi D1 dùng chung (`<= 30s`, timeout `5s`, chống đệ quy, không ghi trùng `LOGIN_FAILED`), còn `/sync-bridge*` trong `public/_headers` phải có cả `! X-Frame-Options` và `! Content-Security-Policy` để không xếp chồng 2 header CSP.
-  5. *Giữ cây Git sạch `100%` xuyên suốt `deploy:all` (`D1_MIGRATE_LOG_PATH`)*: Lệnh `npm run d1:migrate-verify` ghi timestamp mới vào `docs/d1_migration_verify.log` ngay trước `wrangler pages deploy` sẽ làm bẩn working tree; khi chạy clean-tree deploy cần trỏ `D1_MIGRATE_LOG_PATH` ra thư mục tạm ngoài Git rồi mới gom vào commit tài liệu `[skip ci]`.
 
 ---
 

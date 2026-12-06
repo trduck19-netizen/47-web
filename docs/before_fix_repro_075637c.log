@@ -1,0 +1,36 @@
+{
+  "capturedAtUtc": "2026-12-06T14:24:16.679Z",
+  "baseSha": "075637c",
+  "p1Bug1Before": {
+    "sha": "075637c",
+    "reproducedBug": true,
+    "tabADisplayedBeforeConfirm": {
+      "showsHkh": true,
+      "showsOldShadowFight": true,
+      "showsNewUnseenItem": false
+    },
+    "deleteEvents": [
+      {
+        "sentVer": 8,
+        "serverVerBefore": 8,
+        "serverVerAfter": 9,
+        "status": 200,
+        "deleted": true
+      }
+    ],
+    "serverItemsAfterConfirm": [],
+    "serverVersionAfterConfirm": 9
+  },
+  "p1Bug2Before": {
+    "sha": "075637c",
+    "reproducedBug": true,
+    "guestSeededCount": 2,
+    "mergeCalls": 0,
+    "addCalls": 1,
+    "badgeAfterOpen": "1",
+    "serverItemsAfterOpen": [
+      "sprod_item_c_before_repro"
+    ]
+  }
+}
+BEFORE_REPRO_DONE=true
