@@ -13,7 +13,7 @@
  *  - Privacy boundaries: private addresses, drafts, and reports only returned to authorized parties/admin
  */
 
-import { ensureSchemaUpgrades, getSettingD1, setSettingD1 } from './d1_service';
+import { ensureSchemaUpgrades, setSettingD1 } from './d1_service';
 import { checkProductTextAgainstScamReports } from './gemini_ai_service';
 
 export const PEER_MARKET_CONFIG_KEY = 'wcg_peer_market_config_v1';
