@@ -43,6 +43,7 @@ const CartDrawerModal = lazyWithRetry(() => import('./components/cart/CartDrawer
 const WishlistDrawerModal = lazyWithRetry(() => import('./components/wishlist/WishlistDrawerModal').then((m) => ({ default: m.WishlistDrawerModal })));
 import { dataService } from './services/dataService';
 import { authService } from './services/authService';
+import { cartService } from './services/cartService';
 import type { GameItem, StoreProduct, UserProfile, GiveawayCampaign, UtilityProduct, ProductPackageVariant, UpcomingGame } from './types/game';
 import { groupStoreProductsByGame, getProductPackages } from './utils/productPackageUtils';
 
@@ -302,6 +303,7 @@ export const App: React.FC = () => {
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
   const [selectedPackageIdParam, setSelectedPackageIdParam] = useState<string | null>(null);
+  const [selectedProductDescExpanded, setSelectedProductDescExpanded] = useState<boolean>(false);
   const [productRestoreFocusReq, setProductRestoreFocusReq] = useState<ProductRestoreFocusRequest | null>(null);
   const authReturnControllerRef = useRef(createAuthReturnController<StoreProduct>());
   const restoreFocusNonceRef = useRef(0);
@@ -326,18 +328,20 @@ export const App: React.FC = () => {
   }, []);
 
   const openAuthModalFromProduct = useCallback(
-    (ctx?: { product: any; packageId: string | null; triggerSlot: ProductAuthTriggerSlot }) => {
+    (ctx?: { product: any; packageId: string | null; triggerSlot: ProductAuthTriggerSlot; descExpanded?: boolean }) => {
       if (ctx?.product) {
         authReturnControllerRef.current.captureFromProduct({
           product: ctx.product as StoreProduct,
           packageId: ctx.packageId ?? null,
           triggerSlot: ctx.triggerSlot,
+          descExpanded: Boolean(ctx.descExpanded),
         });
       } else if (selectedProduct) {
         authReturnControllerRef.current.captureFromProduct({
           product: selectedProduct,
           packageId: selectedPackageIdParam ?? null,
           triggerSlot: 'desktop-buy',
+          descExpanded: selectedProductDescExpanded,
         });
       } else {
         authReturnControllerRef.current.clearForHeaderOrExternal();
@@ -345,9 +349,10 @@ export const App: React.FC = () => {
       setProductRestoreFocusReq(null);
       setSelectedProduct(null);
       setSelectedPackageIdParam(null);
+      setSelectedProductDescExpanded(false);
       setIsAuthModalOpen(true);
     },
-    [selectedProduct, selectedPackageIdParam]
+    [selectedProduct, selectedPackageIdParam, selectedProductDescExpanded]
   );
   const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
   const [isReceivedCodesOpen, setIsReceivedCodesOpen] = useState(false);
@@ -553,6 +558,10 @@ export const App: React.FC = () => {
     }
   }, []);
 
+  useEffect(() => {
+    cartService.setActiveAccount(currentUser?.id ?? null, currentUser?.session_token);
+  }, [currentUser?.id, currentUser?.session_token]);
+
   const handleAuthModalSuccess = useCallback(
     (u: UserProfile) => {
       handleUpdateUser(u, { broadcast: false });
@@ -561,6 +570,7 @@ export const App: React.FC = () => {
         restoreFocusNonceRef.current += 1;
         setSelectedProduct(ctx.product);
         setSelectedPackageIdParam(ctx.packageId);
+        setSelectedProductDescExpanded(Boolean(ctx.descExpanded));
         setProductRestoreFocusReq({
           productId: String(ctx.product?.id || ''),
           slot: ctx.triggerSlot,
@@ -579,6 +589,7 @@ export const App: React.FC = () => {
       restoreFocusNonceRef.current += 1;
       setSelectedProduct(ctx.product);
       setSelectedPackageIdParam(ctx.packageId);
+      setSelectedProductDescExpanded(Boolean(ctx.descExpanded));
       setProductRestoreFocusReq({
         productId: String(ctx.product?.id || ''),
         slot: ctx.triggerSlot,
@@ -1539,12 +1550,14 @@ export const App: React.FC = () => {
       const allPkgs = getProductPackages(found);
       const matchedPkg = allPkgs.find((pkg) => pkg.id.toLowerCase() === cleanId.toLowerCase());
       setSelectedPackageIdParam(matchedPkg && matchedPkg.id !== found.id ? matchedPkg.id : null);
+      setSelectedProductDescExpanded(false);
       return;
     }
     const remoteProd = await fetchPublicProductById(cleanId);
     if (remoteProd) {
       setSelectedProduct(remoteProd);
       setSelectedPackageIdParam(null);
+      setSelectedProductDescExpanded(false);
       return;
     }
     showToast(t('messaging.productUnavailableTitle'), t('messaging.productUnavailableDesc'), 'info');
@@ -1810,6 +1823,7 @@ export const App: React.FC = () => {
                 setProductRestoreFocusReq(null);
                 setSelectedProduct(prod);
                 setSelectedPackageIdParam(null);
+                setSelectedProductDescExpanded(false);
               }}
               onSelectProductById={handleSelectProductById}
               onDirectCheckout={(prod, pkg) => {
@@ -1899,6 +1913,7 @@ export const App: React.FC = () => {
           <ProductDetailModal
             product={selectedProduct}
             initialPackageId={selectedPackageIdParam || undefined}
+            initialDescExpanded={selectedProductDescExpanded}
             currentUser={currentUser}
             onOpenAuth={openAuthModalFromProduct}
             restoreFocusRequest={productRestoreFocusReq}
@@ -1908,6 +1923,7 @@ export const App: React.FC = () => {
               setProductRestoreFocusReq(null);
               setSelectedProduct(null);
               setSelectedPackageIdParam(null);
+              setSelectedProductDescExpanded(false);
             }}
             onShowToast={showToast}
             onBuyNow={(prod, pkg, qty) => {
@@ -1921,6 +1937,7 @@ export const App: React.FC = () => {
                 setProductRestoreFocusReq(null);
                 setSelectedProduct(null);
                 setSelectedPackageIdParam(null);
+                setSelectedProductDescExpanded(false);
                 setCheckoutProduct(prod);
                 setCheckoutPackage(pkg || null);
                 setCheckoutQuantity(qty || 1);

@@ -10,6 +10,7 @@ export interface ProductAuthReturnContext<TProduct = any> {
   product: TProduct;
   packageId: string | null;
   triggerSlot: ProductAuthTriggerSlot;
+  descExpanded?: boolean;
 }
 
 export interface ProductRestoreFocusRequest {
@@ -50,6 +51,7 @@ export function createAuthReturnController<TProduct = any>(): AuthReturnStateCon
         product: ctx.product,
         packageId: ctx.packageId ?? null,
         triggerSlot: ctx.triggerSlot,
+        descExpanded: Boolean(ctx.descExpanded),
       };
     },
     clearForHeaderOrExternal() {

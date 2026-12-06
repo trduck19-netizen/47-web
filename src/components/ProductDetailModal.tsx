@@ -80,10 +80,11 @@ const PickBundleModal = React.lazy(() =>
 export interface ProductDetailModalProps {
   product: StoreProduct | UtilityProduct | null;
   initialPackageId?: string;
+  initialDescExpanded?: boolean;
   onClose: () => void;
   onBuyNow: (product: any, selectedPackage?: ProductPackageVariant, quantity?: number) => void;
   currentUser?: UserProfile | null;
-  onOpenAuth?: (ctx?: { product: any; packageId: string | null; triggerSlot: ProductAuthTriggerSlot }) => void;
+  onOpenAuth?: (ctx?: { product: any; packageId: string | null; triggerSlot: ProductAuthTriggerSlot; descExpanded?: boolean }) => void;
   restoreFocusRequest?: ProductRestoreFocusRequest | null;
   onRestoreFocusApplied?: () => void;
   onOpenShare?: (product: any) => void;
@@ -93,6 +94,7 @@ export interface ProductDetailModalProps {
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   product: rawProduct,
   initialPackageId,
+  initialDescExpanded = false,
   onClose,
   onBuyNow,
   currentUser,
@@ -206,7 +208,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   }, [rawProduct, storeSyncVersion, fetchedDetail]);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [isZoomed, setIsZoomed] = useState(false);
-  const [isDescExpanded, setIsDescExpanded] = useState(false);
+  const [trackedProductId, setTrackedProductId] = useState<string | undefined>(product?.id);
+  const [isDescExpanded, setIsDescExpanded] = useState<boolean>(() => Boolean(initialDescExpanded));
+  if (product?.id !== trackedProductId) {
+    setTrackedProductId(product?.id);
+    setIsDescExpanded(Boolean(initialDescExpanded));
+  }
   const [quantity, setQuantity] = useState(1);
   const sellerIdForRisk = String((product as any)?.seller_id || (product as any)?.sellerId || '').trim();
   const isSellerStoreProduct = Boolean(sellerIdForRisk && sellerIdForRisk !== 'admin_store');
@@ -277,7 +284,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   useEffect(() => {
     setActiveImageIdx(0);
     setIsZoomed(false);
-    setIsDescExpanded(false);
+    setIsDescExpanded(Boolean(initialDescExpanded));
     setQuantity(1);
     setLiveStock(null);
     if (initialPackageId && packages.some((p) => p.id === initialPackageId)) {
@@ -289,7 +296,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       });
       setSelectedPackageId(firstInStock?.id || packages[0].id);
     }
-  }, [product?.id, initialPackageId]);
+  }, [product?.id, initialPackageId, initialDescExpanded]);
 
   useEffect(() => {
     const handleUpdate = () => setTick((t) => t + 1);
@@ -831,6 +838,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       product,
       packageId: selectedPackage?.id || selectedPackageId || null,
       triggerSlot,
+      descExpanded: isDescExpanded,
     });
   };
 
@@ -1239,6 +1247,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     {currentDescription.length > 200 && (
                       <button
                         type="button"
+                        data-testid="product-desc-toggle-full"
+                        aria-expanded={isDescExpanded}
                         onClick={() => setIsDescExpanded(!isDescExpanded)}
                         className="inline-flex items-center gap-1 text-[11px] font-semibold text-secondary hover:opacity-90 py-1 px-2.5 rounded-lg bg-secondary/10 hover:bg-secondary/20 border border-secondary/20 cursor-pointer transition-all active:scale-95 shrink-0"
                       >
@@ -1652,6 +1662,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     {currentDescription && currentDescription.length > 80 && (
                       <button
                         type="button"
+                        data-testid="product-desc-toggle-package"
+                        aria-expanded={isDescExpanded}
                         onClick={() => setIsDescExpanded(!isDescExpanded)}
                         className="min-h-[36px] px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/15 dark:hover:bg-orange-500/25 text-[#ee4d2d] border border-[#ee4d2d]/30 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-all active:scale-95 shrink-0"
                         aria-label={isDescExpanded ? t('productDetailModal.collapseDesc') : t('productDetailModal.expandDesc')}

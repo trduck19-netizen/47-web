@@ -13,11 +13,13 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { formatPeerVnd } from '../../components/peer-market/PeerOfferChatCard';
 import {
-  arePeerConfigsEqual,
   canEditPeerConfigFields,
   canEditPeerPilotSellers,
   canSavePeerConfig,
   classifyPeerSaveFailure,
+  clonePeerConfigPayload,
+  hasValidPeerConfigVersion,
+  reconcilePeerSaveAfterGet,
   validatePeerConfigPayloadStrict,
   validatePeerConfigResponse,
   validatePeerReportsResponse,
@@ -25,10 +27,34 @@ import {
   type PeerMarketConfigPayload,
   type PeerSaveFeedbackState,
   type PeerSliceState,
+  type PendingPeerSaveAttempt,
 } from '../utils/peerMarketAdminState';
 
 interface PeerMarketModuleProps {
   onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
+  /** Optional finite HTTP timeout override (ms) for deterministic timeout testing; defaults to 12000ms. */
+  requestTimeoutMs?: number;
+}
+
+const DEFAULT_PEER_ADMIN_TIMEOUT_MS = 12000;
+
+async function fetchWithFiniteTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const effectiveTimeout = Math.max(200, Number(timeoutMs) || DEFAULT_PEER_ADMIN_TIMEOUT_MS);
+  const timer = setTimeout(() => {
+    try {
+      controller.abort();
+    } catch {}
+  }, effectiveTimeout);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function getAdminHeaders(): Record<string, string> {
@@ -42,7 +68,10 @@ function getAdminHeaders(): Record<string, string> {
   return h;
 }
 
-export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast }) => {
+export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({
+  onShowToast,
+  requestTimeoutMs = DEFAULT_PEER_ADMIN_TIMEOUT_MS,
+}) => {
   const { t, language } = useLanguage();
   const resolveDialogRef = useRef<HTMLDialogElement | null>(null);
   const resolveHeadingId = useId();
@@ -55,8 +84,15 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
   const [rechecking, setRechecking] = useState(false);
   const savingLockRef = useRef(false);
   const recheckLockRef = useRef(false);
+  const configLoadSeqRef = useRef(0);
+  const pendingSaveAttemptRef = useRef<PendingPeerSaveAttempt | null>(null);
+  const saveFeedbackRef = useRef<PeerSaveFeedbackState | null>(null);
   const [configVersion, setConfigVersion] = useState<string | null>(null);
-  const [saveFeedback, setSaveFeedback] = useState<PeerSaveFeedbackState | null>(null);
+  const [saveFeedback, setSaveFeedbackState] = useState<PeerSaveFeedbackState | null>(null);
+  const setSaveFeedback = useCallback((next: PeerSaveFeedbackState | null) => {
+    saveFeedbackRef.current = next;
+    setSaveFeedbackState(next);
+  }, []);
   const [recheckConfirmed, setRecheckConfirmed] = useState(false);
   const [config, setConfig] = useState<PeerMarketConfigPayload>({
     enabled: false,
@@ -82,37 +118,175 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
   const [resolveNote, setResolveNote] = useState('');
   const [resolving, setResolving] = useState(false);
 
-  const loadConfigSlice = useCallback(async () => {
-    setConfigSlice({ status: 'loading' });
-    setSaveFeedback(null);
-    setRecheckConfirmed(false);
+  const handleRecheckConfigFromD1 = useCallback(async () => {
+    if (recheckLockRef.current || savingLockRef.current) return;
+    recheckLockRef.current = true;
+    setRechecking(true);
+    const loadSeq = ++configLoadSeqRef.current;
     try {
-      const res = await fetch('/api/admin/peer-market/config', {
-        headers: getAdminHeaders(),
-        cache: 'no-store',
-      });
+      const res = await fetchWithFiniteTimeout(
+        '/api/admin/peer-market/config',
+        {
+          headers: getAdminHeaders(),
+          cache: 'no-store',
+        },
+        requestTimeoutMs
+      );
       const json: any = await res.json().catch(() => null);
-      const parsed = validatePeerConfigResponse(res.ok, json);
-      if (parsed.ok) {
-        setConfig(parsed.config);
-        setConfigVersion(parsed.configVersion ?? null);
-        if (parsed.metrics) setMetrics(parsed.metrics);
-        setConfigSlice({ status: 'ready' });
-      } else {
-        setConfigSlice({ status: 'error', error: parsed.error });
+      const parsed = validatePeerConfigResponse(res.ok, json, { requireVersion: true });
+      if (loadSeq !== configLoadSeqRef.current || savingLockRef.current) return;
+
+      if (!parsed.ok || !parsed.configVersion) {
+        setSaveFeedback({
+          kind: 'unverified',
+          errorCode: parsed.missingVersion
+            ? 'PEER_CONFIG_VERSION_MISSING'
+            : String(json?.error_code || 'PEER_CONFIG_READ_FAILED'),
+          serverMessage: parsed.ok ? 'Missing config_version' : parsed.error,
+          missingVersion: Boolean(!parsed.ok && parsed.missingVersion),
+        });
+        onShowToast?.(
+          t('peerMarket.actionFailed'),
+          !parsed.ok && parsed.missingVersion
+            ? t('peerMarket.admin.saveMissingVersionBanner')
+            : t('peerMarket.admin.saveUnverifiedBanner'),
+          'error'
+        );
+        return;
       }
+
+      if (parsed.metrics) setMetrics(parsed.metrics);
+      const latestVersion = parsed.configVersion;
+      const attempt = pendingSaveAttemptRef.current;
+
+      if (!attempt) {
+        // No pending save attempt: safely hydrate current authoritative config & version
+        setConfig(parsed.config);
+        setConfigVersion(latestVersion);
+        setConfigSlice({ status: 'ready' });
+        setSaveFeedback(null);
+        return;
+      }
+
+      const decision = reconcilePeerSaveAfterGet(attempt, parsed.config, latestVersion);
+      if (decision === 'confirmed_saved') {
+        // D1 already persisted the exact frozen submitted draft — confirm with 0 extra POSTs!
+        pendingSaveAttemptRef.current = null;
+        setConfig(parsed.config);
+        setConfigVersion(latestVersion);
+        setConfigSlice({ status: 'ready' });
+        setSaveFeedback(null);
+        setRecheckConfirmed(true);
+        onShowToast?.(t('peerMarket.admin.configSaved'), '', 'success');
+        return;
+      }
+
+      if (decision === 'not_persisted_retryable') {
+        // D1 is still at the exact original baseVersion and differs from submitted draft -> unlock conditional retry
+        pendingSaveAttemptRef.current = null;
+        setConfig(clonePeerConfigPayload(attempt.submittedConfig));
+        setConfigVersion(latestVersion);
+        setConfigSlice({ status: 'ready' });
+        setSaveFeedback({
+          kind: 'write_failed',
+          errorCode: 'PEER_CONFIG_NOT_PERSISTED',
+        });
+        return;
+      }
+
+      // Another admin changed config concurrently -> keep Save locked & expose current D1 preview + Reload button
+      pendingSaveAttemptRef.current = null;
+      setConfigVersion(latestVersion);
+      setConfigSlice({ status: 'ready' });
+      setSaveFeedback({
+        kind: 'conflict',
+        errorCode: 'PEER_CONFIG_CONFLICT',
+        conflictServerConfig: parsed.config,
+      });
     } catch (err: any) {
-      setConfigSlice({ status: 'error', error: String(err?.message || 'Network error') });
+      if (loadSeq !== configLoadSeqRef.current || savingLockRef.current) return;
+      setSaveFeedback({
+        kind: 'unverified',
+        errorCode: err?.name === 'AbortError' ? 'RECHECK_TIMEOUT' : 'NETWORK_ERROR',
+        serverMessage: String(err?.message || 'Network error'),
+      });
+    } finally {
+      recheckLockRef.current = false;
+      setRechecking(false);
     }
-  }, []);
+  }, [onShowToast, requestTimeoutMs, setSaveFeedback, t]);
+
+  const loadConfigSlice = useCallback(
+    async (options?: { allowOverwritePending?: boolean }) => {
+      if (savingLockRef.current || recheckLockRef.current) {
+        return;
+      }
+      if (
+        !options?.allowOverwritePending &&
+        (pendingSaveAttemptRef.current || saveFeedbackRef.current?.kind === 'unverified')
+      ) {
+        await handleRecheckConfigFromD1();
+        return;
+      }
+
+      const loadSeq = ++configLoadSeqRef.current;
+      pendingSaveAttemptRef.current = null;
+      setConfigSlice({ status: 'loading' });
+      setSaveFeedback(null);
+      setRecheckConfirmed(false);
+      try {
+        const res = await fetchWithFiniteTimeout(
+          '/api/admin/peer-market/config',
+          {
+            headers: getAdminHeaders(),
+            cache: 'no-store',
+          },
+          requestTimeoutMs
+        );
+        const json: any = await res.json().catch(() => null);
+        // Ignore stale GET if a POST or newer GET started while this request was in flight (§4)
+        if (loadSeq !== configLoadSeqRef.current || savingLockRef.current || pendingSaveAttemptRef.current) {
+          return;
+        }
+        const parsed = validatePeerConfigResponse(res.ok, json, { requireVersion: true });
+        if (parsed.ok && parsed.configVersion) {
+          setConfig(parsed.config);
+          setConfigVersion(parsed.configVersion);
+          if (parsed.metrics) setMetrics(parsed.metrics);
+          setConfigSlice({ status: 'ready' });
+        } else {
+          setConfigVersion(null);
+          setConfigSlice({
+            status: 'error',
+            error: parsed.ok ? 'Missing config_version' : parsed.error,
+            missingVersion: Boolean(!parsed.ok && parsed.missingVersion),
+          });
+        }
+      } catch (err: any) {
+        if (loadSeq !== configLoadSeqRef.current || savingLockRef.current || pendingSaveAttemptRef.current) {
+          return;
+        }
+        setConfigVersion(null);
+        setConfigSlice({
+          status: 'error',
+          error: err?.name === 'AbortError' ? 'Request timed out' : String(err?.message || 'Network error'),
+        });
+      }
+    },
+    [handleRecheckConfigFromD1, requestTimeoutMs, setSaveFeedback]
+  );
 
   const loadSellersSlice = useCallback(async () => {
     setSellersSlice({ status: 'loading' });
     try {
-      const res = await fetch('/api/admin/peer-market/pilot-sellers', {
-        headers: getAdminHeaders(),
-        cache: 'no-store',
-      });
+      const res = await fetchWithFiniteTimeout(
+        '/api/admin/peer-market/pilot-sellers',
+        {
+          headers: getAdminHeaders(),
+          cache: 'no-store',
+        },
+        requestTimeoutMs
+      );
       const json: any = await res.json().catch(() => null);
       const parsed = validatePeerSellersResponse(res.ok, json);
       if (parsed.ok) {
@@ -124,15 +298,19 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
     } catch (err: any) {
       setSellersSlice({ status: 'error', error: String(err?.message || 'Network error') });
     }
-  }, []);
+  }, [requestTimeoutMs]);
 
   const loadReportsSlice = useCallback(async () => {
     setReportsSlice({ status: 'loading' });
     try {
-      const res = await fetch('/api/admin/peer-market/reports?status=ALL&limit=50', {
-        headers: getAdminHeaders(),
-        cache: 'no-store',
-      });
+      const res = await fetchWithFiniteTimeout(
+        '/api/admin/peer-market/reports?status=ALL&limit=50',
+        {
+          headers: getAdminHeaders(),
+          cache: 'no-store',
+        },
+        requestTimeoutMs
+      );
       const json: any = await res.json().catch(() => null);
       const parsed = validatePeerReportsResponse(res.ok, json);
       if (parsed.ok) {
@@ -144,9 +322,10 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
     } catch (err: any) {
       setReportsSlice({ status: 'error', error: String(err?.message || 'Network error') });
     }
-  }, []);
+  }, [requestTimeoutMs]);
 
   const loadAll = useCallback(async () => {
+    if (savingLockRef.current || recheckLockRef.current) return;
     await Promise.all([loadConfigSlice(), loadSellersSlice(), loadReportsSlice()]);
   }, [loadConfigSlice, loadSellersSlice, loadReportsSlice]);
 
@@ -154,74 +333,21 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
     configSlice.status === 'loading' ||
     sellersSlice.status === 'loading' ||
     reportsSlice.status === 'loading';
+  const missingVersionBlocked = !hasValidPeerConfigVersion(configVersion);
   const saveBlockedForRecovery =
-    saveFeedback?.kind === 'unverified' || saveFeedback?.kind === 'conflict' || rechecking;
-  const configEditable = canEditPeerConfigFields(configSlice);
-  const sellersEditable = canEditPeerPilotSellers(configSlice, sellersSlice);
+    saveFeedback?.kind === 'unverified' ||
+    saveFeedback?.kind === 'conflict' ||
+    rechecking ||
+    missingVersionBlocked;
+  const fieldsLockedForInFlightOrReconcile =
+    saving || rechecking || saveFeedback?.kind === 'unverified';
+  const configEditable = canEditPeerConfigFields(configSlice, fieldsLockedForInFlightOrReconcile);
+  const sellersEditable = canEditPeerPilotSellers(configSlice, sellersSlice, fieldsLockedForInFlightOrReconcile);
   const saveAllowed = canSavePeerConfig(configSlice, sellersSlice, saving, saveBlockedForRecovery);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
-
-  const handleRecheckConfigFromD1 = async () => {
-    if (recheckLockRef.current || savingLockRef.current) return;
-    recheckLockRef.current = true;
-    setRechecking(true);
-    try {
-      const res = await fetch('/api/admin/peer-market/config', {
-        headers: getAdminHeaders(),
-        cache: 'no-store',
-      });
-      const json: any = await res.json().catch(() => null);
-      const parsed = validatePeerConfigResponse(res.ok, json);
-      if (!parsed.ok) {
-        setSaveFeedback({
-          kind: 'unverified',
-          errorCode: String(json?.error_code || 'PEER_CONFIG_READ_FAILED'),
-          serverMessage: parsed.error,
-        });
-        onShowToast?.(t('peerMarket.actionFailed'), t('peerMarket.admin.saveUnverifiedBanner'), 'error');
-        return;
-      }
-
-      if (parsed.metrics) setMetrics(parsed.metrics);
-      const latestVersion = parsed.configVersion ?? null;
-      const prevVersion = configVersion;
-      setConfigVersion(latestVersion);
-
-      if (arePeerConfigsEqual(parsed.config, config)) {
-        // D1 already persisted the exact draft — confirm without sending a duplicate POST
-        setConfig(parsed.config);
-        setSaveFeedback(null);
-        setRecheckConfirmed(true);
-        onShowToast?.(t('peerMarket.admin.configSaved'), '', 'success');
-        return;
-      }
-
-      // D1 does not match the draft: distinguish untouched previous version vs concurrent edit
-      if (prevVersion && latestVersion && latestVersion !== prevVersion) {
-        setSaveFeedback({
-          kind: 'conflict',
-          errorCode: 'PEER_CONFIG_CONFLICT',
-        });
-      } else {
-        setSaveFeedback({
-          kind: 'write_failed',
-          errorCode: 'PEER_CONFIG_NOT_PERSISTED',
-        });
-      }
-    } catch (err: any) {
-      setSaveFeedback({
-        kind: 'unverified',
-        errorCode: 'NETWORK_ERROR',
-        serverMessage: String(err?.message || 'Network error'),
-      });
-    } finally {
-      recheckLockRef.current = false;
-      setRechecking(false);
-    }
-  };
 
   const handleSaveConfig = async () => {
     // Hard runtime guard (K7 / P1): never POST default/unloaded config if required slices are not ready
@@ -231,51 +357,90 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
     if (saveBlockedForRecovery || savingLockRef.current || recheckLockRef.current) {
       return;
     }
+    if (!hasValidPeerConfigVersion(configVersion)) {
+      setSaveFeedback({
+        kind: 'unverified',
+        errorCode: 'PEER_CONFIG_VERSION_MISSING',
+        missingVersion: true,
+      });
+      return;
+    }
     const localValidated = validatePeerConfigPayloadStrict(config);
     if (!localValidated.ok) {
       setSaveFeedback({ kind: 'validation', errorCode: 'INVALID_PEER_CONFIG_SCHEMA', serverMessage: localValidated.error });
       onShowToast?.(t('peerMarket.errorTitle'), localValidated.error, 'error');
       return;
     }
+
+    const frozenDraft = clonePeerConfigPayload(localValidated.config);
+    const baseVersion = configVersion.trim();
+    pendingSaveAttemptRef.current = {
+      submittedConfig: frozenDraft,
+      baseVersion,
+      submittedAtMs: Date.now(),
+    };
+    // Invalidate any stale in-flight loadConfigSlice GET started before this POST (§4)
+    configLoadSeqRef.current += 1;
+
     savingLockRef.current = true;
     setSaving(true);
     setRecheckConfirmed(false);
     try {
-      const requestBody = configVersion
-        ? { ...localValidated.config, expected_version: configVersion }
-        : localValidated.config;
-      const res = await fetch('/api/admin/peer-market/config', {
-        method: 'POST',
-        headers: getAdminHeaders(),
-        cache: 'no-store',
-        body: JSON.stringify(requestBody),
-      });
+      const requestBody = { ...frozenDraft, expected_version: baseVersion };
+      const res = await fetchWithFiniteTimeout(
+        '/api/admin/peer-market/config',
+        {
+          method: 'POST',
+          headers: getAdminHeaders(),
+          cache: 'no-store',
+          body: JSON.stringify(requestBody),
+        },
+        requestTimeoutMs
+      );
       const json: any = await res.json().catch(() => null);
-      const parsed = validatePeerConfigResponse(res.ok, json);
-      if (parsed.ok) {
+      const parsed = validatePeerConfigResponse(res.ok, json, { requireVersion: true });
+      if (parsed.ok && parsed.configVersion) {
+        pendingSaveAttemptRef.current = null;
         setConfig(parsed.config);
-        if (parsed.configVersion !== undefined) {
-          setConfigVersion(parsed.configVersion);
-        }
+        setConfigVersion(parsed.configVersion);
         setSaveFeedback(null);
         onShowToast?.(t('peerMarket.admin.configSaved'), '', 'success');
       } else {
         // Preserve admin's local draft untouched and surface outcome-specific recovery action
         const kind = classifyPeerSaveFailure(res.status, json);
+        const missingVer = Boolean(res.ok && !parsed.ok && parsed.missingVersion);
+        if (kind !== 'unverified') {
+          pendingSaveAttemptRef.current = null;
+        }
         setSaveFeedback({
           kind,
-          errorCode: typeof json?.error_code === 'string' ? json.error_code : undefined,
-          serverMessage: parsed.error,
+          errorCode: missingVer
+            ? 'PEER_CONFIG_VERSION_MISSING'
+            : typeof json?.error_code === 'string'
+              ? json.error_code
+              : undefined,
+          serverMessage: parsed.ok ? 'Missing config_version' : parsed.error,
+          missingVersion: missingVer,
+          ...(kind === 'conflict' && json?.current_config && validatePeerConfigPayloadStrict(json.current_config).ok
+            ? { conflictServerConfig: (validatePeerConfigPayloadStrict(json.current_config) as { ok: true; config: PeerMarketConfigPayload }).config }
+            : {}),
         });
-        onShowToast?.(t('peerMarket.actionFailed'), parsed.error || '', 'error');
+        onShowToast?.(
+          t('peerMarket.actionFailed'),
+          kind === 'unverified'
+            ? (missingVer ? t('peerMarket.admin.saveMissingVersionBanner') : t('peerMarket.admin.saveUnverifiedBanner'))
+            : (parsed.ok ? '' : parsed.error || ''),
+          'error'
+        );
       }
     } catch (err: any) {
+      // Network drop / lost response / timeout AFTER request left browser -> MUST reconcile via GET from D1! (§4 / Muse #2)
       setSaveFeedback({
-        kind: 'write_failed',
-        errorCode: 'NETWORK_ERROR',
+        kind: 'unverified',
+        errorCode: err?.name === 'AbortError' ? 'SAVE_TIMEOUT' : 'NETWORK_RESPONSE_LOST',
         serverMessage: String(err?.message || 'Network error'),
       });
-      onShowToast?.(t('peerMarket.actionFailed'), t('peerMarket.admin.saveFailedBanner'), 'error');
+      onShowToast?.(t('peerMarket.actionFailed'), t('peerMarket.admin.saveUnverifiedBanner'), 'error');
     } finally {
       savingLockRef.current = false;
       setSaving(false);
@@ -356,10 +521,12 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
           </span>
           <button
             type="button"
+            data-testid="peer-refresh-all-btn"
+            disabled={saving || rechecking}
             onClick={loadAll}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading || rechecking ? 'animate-spin' : ''}`} />
             <span>{t('peerMarket.refreshBtn')}</span>
           </button>
         </div>
@@ -419,17 +586,22 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
         {configSlice.status === 'error' && (
           <div
             data-testid="peer-config-error-banner"
+            data-missing-version={configSlice.missingVersion ? 'true' : 'false'}
             role="alert"
             className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300"
           >
             <div className="flex items-center gap-2 min-w-0">
               <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>{t('peerMarket.admin.configLoadError')}</span>
+              <span>
+                {configSlice.missingVersion
+                  ? t('peerMarket.admin.saveMissingVersionBanner')
+                  : t('peerMarket.admin.configLoadError')}
+              </span>
             </div>
             <button
               type="button"
               data-testid="peer-config-retry-btn"
-              onClick={loadConfigSlice}
+              onClick={() => loadConfigSlice({ allowOverwritePending: true })}
               className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer shrink-0"
             >
               {t('peerMarket.admin.retryBtn')}
@@ -450,17 +622,34 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
           >
             <div className="flex items-start gap-2 min-w-0 flex-1">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span className="break-words">
-                {saveFeedback.kind === 'unverified'
-                  ? t('peerMarket.admin.saveUnverifiedBanner')
-                  : saveFeedback.kind === 'conflict'
-                    ? t('peerMarket.admin.saveConflictBanner')
-                    : saveFeedback.kind === 'forbidden'
-                      ? t('peerMarket.admin.saveForbiddenBanner')
-                      : saveFeedback.kind === 'validation'
-                        ? t('peerMarket.admin.saveValidationBanner')
-                        : t('peerMarket.admin.saveFailedBanner')}
-              </span>
+              <div className="min-w-0 flex-1 space-y-1">
+                <span className="break-words block">
+                  {saveFeedback.kind === 'unverified'
+                    ? (saveFeedback.missingVersion
+                        ? t('peerMarket.admin.saveMissingVersionBanner')
+                        : t('peerMarket.admin.saveUnverifiedBanner'))
+                    : saveFeedback.kind === 'conflict'
+                      ? t('peerMarket.admin.saveConflictBanner')
+                      : saveFeedback.kind === 'forbidden'
+                        ? t('peerMarket.admin.saveForbiddenBanner')
+                        : saveFeedback.kind === 'validation'
+                          ? t('peerMarket.admin.saveValidationBanner')
+                          : t('peerMarket.admin.saveFailedBanner')}
+                </span>
+                {saveFeedback.kind === 'conflict' && saveFeedback.conflictServerConfig && (
+                  <span
+                    data-testid="peer-conflict-live-preview"
+                    className="block text-[11px] opacity-90 font-mono break-words"
+                  >
+                    {t('peerMarket.admin.conflictLivePreview', {
+                      enabled: String(saveFeedback.conflictServerConfig.enabled),
+                      allowCreate: String(saveFeedback.conflictServerConfig.allow_create),
+                      holdHours: String(saveFeedback.conflictServerConfig.default_hold_hours),
+                      ttlHours: String(saveFeedback.conflictServerConfig.default_offer_ttl_hours),
+                    })}
+                  </span>
+                )}
+              </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {saveFeedback.kind === 'write_failed' && (
@@ -490,7 +679,7 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
                   type="button"
                   data-testid="peer-reload-current-btn"
                   disabled={loading}
-                  onClick={loadConfigSlice}
+                  onClick={() => loadConfigSlice({ allowOverwritePending: true })}
                   className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {t('peerMarket.admin.reloadCurrentBtn')}

@@ -3,6 +3,7 @@ export type PeerSliceStatus = 'loading' | 'ready' | 'error';
 export interface PeerSliceState {
   status: PeerSliceStatus;
   error?: string;
+  missingVersion?: boolean;
 }
 
 export interface PeerMarketConfigPayload {
@@ -18,6 +19,21 @@ export const PEER_CONFIG_MIN_HOLD_HOURS = 1;
 export const PEER_CONFIG_MAX_HOLD_HOURS = 168;
 export const PEER_CONFIG_MIN_OFFER_TTL_HOURS = 1;
 export const PEER_CONFIG_MAX_OFFER_TTL_HOURS = 72;
+
+export function hasValidPeerConfigVersion(raw: unknown): raw is string {
+  return typeof raw === 'string' && raw.trim().length > 0;
+}
+
+export function clonePeerConfigPayload(c: PeerMarketConfigPayload): PeerMarketConfigPayload {
+  return {
+    enabled: c.enabled,
+    allow_create: c.allow_create,
+    pilot_open_all_sellers: c.pilot_open_all_sellers,
+    pilot_seller_ids: [...c.pilot_seller_ids],
+    default_hold_hours: c.default_hold_hours,
+    default_offer_ttl_hours: c.default_offer_ttl_hours,
+  };
+}
 
 export function validatePeerConfigPayloadStrict(
   c: any
@@ -92,7 +108,20 @@ export interface PeerSaveFeedbackState {
   kind: PeerSaveOutcomeKind;
   errorCode?: string;
   serverMessage?: string;
+  missingVersion?: boolean;
+  conflictServerConfig?: PeerMarketConfigPayload;
 }
+
+export interface PendingPeerSaveAttempt {
+  submittedConfig: PeerMarketConfigPayload;
+  baseVersion: string;
+  submittedAtMs: number;
+}
+
+export type PeerRecheckReconcileDecision =
+  | 'confirmed_saved'
+  | 'not_persisted_retryable'
+  | 'conflict_changed_elsewhere';
 
 export function arePeerConfigsEqual(a: PeerMarketConfigPayload, b: PeerMarketConfigPayload): boolean {
   if (
@@ -111,10 +140,42 @@ export function arePeerConfigsEqual(a: PeerMarketConfigPayload, b: PeerMarketCon
   return true;
 }
 
+/**
+ * Pure reconciliation decision comparing the freshly read D1 config/version strictly
+ * against the frozen submitted attempt (never against a live mutable form draft).
+ */
+export function reconcilePeerSaveAfterGet(
+  attempt: PendingPeerSaveAttempt,
+  latestConfig: PeerMarketConfigPayload,
+  latestVersion: string
+): PeerRecheckReconcileDecision {
+  if (arePeerConfigsEqual(latestConfig, attempt.submittedConfig)) {
+    return 'confirmed_saved';
+  }
+  if (latestVersion === attempt.baseVersion) {
+    return 'not_persisted_retryable';
+  }
+  return 'conflict_changed_elsewhere';
+}
+
+/**
+ * Classifies a non-verified POST /api/admin/peer-market/config outcome:
+ * - Unverifiable 2xx (corrupt body / missing config_version) -> 'unverified'
+ * - 503 / recheck_required -> 'unverified'
+ * - 409 / conflict -> 'conflict'
+ * - 401 / 403 -> 'forbidden'
+ * - 400 / INVALID_* -> 'validation'
+ * - 5xx with explicit trusted pre-write error code -> 'write_failed'
+ * - Opaque 5xx (HTML / null / `{ success: false }` without trusted pre-write error code) -> 'unverified'
+ */
 export function classifyPeerSaveFailure(status: number, json: any): PeerSaveOutcomeKind {
   const outcome = typeof json?.outcome === 'string' ? json.outcome : '';
   const code = typeof json?.error_code === 'string' ? json.error_code : '';
 
+  // 2xx whose body could not be verified (e.g. broken JSON or missing config_version) must reconcile via GET
+  if (status >= 200 && status < 300) {
+    return 'unverified';
+  }
   if (
     status === 503 ||
     outcome === 'unverified' ||
@@ -147,13 +208,26 @@ export function classifyPeerSaveFailure(status: number, json: any): PeerSaveOutc
   ) {
     return 'validation';
   }
-  return 'write_failed';
+  // Only trust 5xx as confirmed non-persisted write failure when server emitted a trusted pre-write error code
+  const hasTrustedWriteFailureCode =
+    json &&
+    json.success === false &&
+    (outcome === 'write_failed' ||
+      code === 'PEER_CONFIG_WRITE_FAILED' ||
+      code === 'DB_UNAVAILABLE');
+  if (hasTrustedWriteFailureCode) {
+    return 'write_failed';
+  }
+  return 'unverified';
 }
 
 export function validatePeerConfigResponse(
   resOk: boolean,
-  json: any
-): { ok: true; config: PeerMarketConfigPayload; configVersion?: string; metrics?: any } | { ok: false; error: string } {
+  json: any,
+  options?: { requireVersion?: boolean }
+):
+  | { ok: true; config: PeerMarketConfigPayload; configVersion?: string; metrics?: any }
+  | { ok: false; error: string; missingVersion?: boolean } {
   if (!resOk || !json || json.success !== true || !json.config || typeof json.config !== 'object') {
     return { ok: false, error: String(json?.error || 'Failed to load peer market configuration') };
   }
@@ -161,10 +235,16 @@ export function validatePeerConfigResponse(
   if (!checked.ok) {
     return { ok: false, error: checked.error };
   }
-  const configVersion =
-    typeof json.config_version === 'string' && json.config_version.trim().length > 0
-      ? json.config_version.trim()
-      : undefined;
+  const configVersion = hasValidPeerConfigVersion(json.config_version)
+    ? json.config_version.trim()
+    : undefined;
+  if (options?.requireVersion && !configVersion) {
+    return {
+      ok: false,
+      error: 'Missing config_version in peer market configuration response',
+      missingVersion: true,
+    };
+  }
   return {
     ok: true,
     config: checked.config,
@@ -193,21 +273,22 @@ export function validatePeerReportsResponse(
   return { ok: true, reports: json.reports };
 }
 
-export function canEditPeerConfigFields(configSlice: PeerSliceState): boolean {
-  return configSlice.status === 'ready';
+export function canEditPeerConfigFields(configSlice: PeerSliceState, lockedForInFlightOrReconcile = false): boolean {
+  return configSlice.status === 'ready' && !lockedForInFlightOrReconcile;
 }
 
 export function canEditPeerPilotSellers(
   configSlice: PeerSliceState,
-  sellersSlice: PeerSliceState
+  sellersSlice: PeerSliceState,
+  lockedForInFlightOrReconcile = false
 ): boolean {
-  return configSlice.status === 'ready' && sellersSlice.status === 'ready';
+  return configSlice.status === 'ready' && sellersSlice.status === 'ready' && !lockedForInFlightOrReconcile;
 }
 
 /**
  * Save is strictly blocked unless BOTH live server config AND eligible sellers list
  * have loaded with valid schemas (reports slice errors do NOT block saving config),
- * and no unverified/conflict reconciliation action is pending.
+ * and no unverified/conflict/missing-version reconciliation action is pending.
  */
 export function canSavePeerConfig(
   configSlice: PeerSliceState,
