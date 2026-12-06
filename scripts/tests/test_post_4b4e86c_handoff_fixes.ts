@@ -442,6 +442,15 @@ async function main() {
     const orphanCartItem = filtered.find((i) => i.productId === 'prod_orphan_store_only')!;
     const badgeOrphanCart = resolveCartStoreTrustBadge([orphanCartItem], [], 'en');
     assert(badgeOrphanCart === null, 'legacy cart item without verified owner resolves to null (NEVER Mall)');
+
+    // C) Public /api/sync-lite storeProducts projection preserves server-derived seller trust evidence
+    const syncLiteSrc = fs.readFileSync(path.join(REPO_ROOT, 'functions/api/sync-lite.ts'), 'utf8');
+    assert(
+      syncLiteSrc.includes('seller_status: p.seller_status') &&
+        syncLiteSrc.includes('seller_verified: Boolean(p.seller_verified)') &&
+        syncLiteSrc.includes('is_official: Boolean(p.is_official)'),
+      'sync-lite.ts must project seller_status, seller_verified, and is_official into public storeProducts'
+    );
   });
 
   // -------------------------------------------------------------------------
