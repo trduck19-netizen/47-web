@@ -402,6 +402,32 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     }
   }, [realStock, selectedPackage?.id]);
 
+  const restoreFocusSelectors = useMemo(
+    () => (restoreFocusRequest ? getProductRestoreFocusSelectors(restoreFocusRequest.slot) : undefined),
+    [restoreFocusRequest]
+  );
+
+  // Re-apply focus once async risk-check enables the buy button after remounting from AuthModal (Muse #5)
+  useEffect(() => {
+    if (!product || !selectedPackage || !restoreFocusRequest || isRiskChecking || typeof document === 'undefined') return;
+    const selectors = getProductRestoreFocusSelectors(restoreFocusRequest.slot);
+    const raf = window.requestAnimationFrame(() => {
+      for (const sel of selectors) {
+        const el = document.querySelector<HTMLElement>(`dialog[open] ${sel}`);
+        if (!el || (el as HTMLButtonElement).disabled) continue;
+        const rects = el.getClientRects();
+        if (rects.length > 0 && (el.offsetWidth > 0 || el.offsetHeight > 0)) {
+          try {
+            el.focus({ preventScroll: true });
+          } catch {}
+          onRestoreFocusApplied?.();
+          return;
+        }
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [product, selectedPackage, restoreFocusRequest?.nonce, restoreFocusRequest?.slot, isRiskChecking, onRestoreFocusApplied]);
+
   if (!product || !selectedPackage) return null;
 
   const isStoreProduct = 'game_slug' in product;
@@ -693,32 +719,6 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       triggerSlot,
     });
   };
-
-  const restoreFocusSelectors = useMemo(
-    () => (restoreFocusRequest ? getProductRestoreFocusSelectors(restoreFocusRequest.slot) : undefined),
-    [restoreFocusRequest]
-  );
-
-  // Re-apply focus once async risk-check enables the buy button after remounting from AuthModal (Muse #5)
-  useEffect(() => {
-    if (!restoreFocusRequest || isRiskChecking || typeof document === 'undefined') return;
-    const selectors = getProductRestoreFocusSelectors(restoreFocusRequest.slot);
-    const raf = window.requestAnimationFrame(() => {
-      for (const sel of selectors) {
-        const el = document.querySelector<HTMLElement>(`dialog[open] ${sel}`);
-        if (!el || (el as HTMLButtonElement).disabled) continue;
-        const rects = el.getClientRects();
-        if (rects.length > 0 && (el.offsetWidth > 0 || el.offsetHeight > 0)) {
-          try {
-            el.focus({ preventScroll: true });
-          } catch {}
-          onRestoreFocusApplied?.();
-          return;
-        }
-      }
-    });
-    return () => window.cancelAnimationFrame(raf);
-  }, [restoreFocusRequest?.nonce, restoreFocusRequest?.slot, isRiskChecking, onRestoreFocusApplied]);
 
   const handleTriggerBuyNow = (triggerSlot: 'desktop-buy' | 'mobile-buy' = 'desktop-buy') => {
     if (!currentUser) {

@@ -53,7 +53,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   onOpenReceivedCodes,
   onNavigateStore,
 }) => {
-  const { t, formatCurrency } = useLanguage();
+  const { t, language, formatCurrency } = useLanguage();
   const [cartItems, setCartItems] = useState<CartItem[]>(() => cartService.getCart());
   const [isSyncingCart, setIsSyncingCart] = useState(false);
 

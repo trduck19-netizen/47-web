@@ -42,6 +42,10 @@ export interface SearchResultItem {
   seller_id?: string;
   sellerName?: string;
   seller_name?: string;
+  seller_slug?: string;
+  seller_status?: string;
+  seller_verified?: boolean;
+  is_official?: boolean;
   soldCount?: number;
   sold_count?: number;
   rating?: number;
