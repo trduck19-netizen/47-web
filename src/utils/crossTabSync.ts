@@ -10,7 +10,8 @@ export type CrossTabEventType =
   | 'WALLET_UPDATED'
   | 'THEME_UPDATED'
   | 'BRAND_UPDATED'
-  | 'CHAT_UPDATED';
+  | 'CHAT_UPDATED'
+  | 'CART_UPDATED';
 
 export interface CrossTabEventPayload {
   type: CrossTabEventType;
@@ -19,6 +20,8 @@ export interface CrossTabEventPayload {
   brand?: Record<string, any>;
   conversationId?: string;
   unreadCount?: number;
+  revisionSeq?: number;
+  cartV1External?: boolean;
   ts: number;
   senderId: string;
 }
@@ -34,6 +37,9 @@ function getChannel(): BroadcastChannel | null {
   if (!sharedChannel) {
     try {
       sharedChannel = new BroadcastChannel(CHANNEL_NAME);
+      if (typeof (sharedChannel as any).unref === 'function') {
+        (sharedChannel as any).unref();
+      }
     } catch {
       return null;
     }
@@ -43,7 +49,15 @@ function getChannel(): BroadcastChannel | null {
 
 export function broadcastCrossTabEvent(
   type: CrossTabEventType,
-  extra?: { balance?: number; theme?: 'light' | 'dark'; brand?: Record<string, any>; conversationId?: string; unreadCount?: number }
+  extra?: {
+    balance?: number;
+    theme?: 'light' | 'dark';
+    brand?: Record<string, any>;
+    conversationId?: string;
+    unreadCount?: number;
+    revisionSeq?: number;
+    cartV1External?: boolean;
+  }
 ): void {
   if (typeof window === 'undefined') return;
   const payload: CrossTabEventPayload = {
@@ -72,6 +86,11 @@ export function subscribeCrossTabEvents(
 
   const dispatchIfFresh = (payload: CrossTabEventPayload | null) => {
     if (!payload || !payload.type || payload.senderId === TAB_SENDER_ID) return;
+    if (payload.type === 'CART_UPDATED') {
+      // CartService deduplicates CART_UPDATED monotonically via `revisionSeq` (safe even for same-ms commits)
+      handler(payload);
+      return;
+    }
     if (payload.ts && payload.ts <= lastHandledTs.value) return;
     lastHandledTs.value = payload.ts || Date.now();
     handler(payload);
@@ -90,6 +109,28 @@ export function subscribeCrossTabEvents(
       try {
         dispatchIfFresh(JSON.parse(ev.newValue));
       } catch {}
+      return;
+    }
+    if (ev.key === 'pine_marketplace_cart_v1_mirror_meta' && ev.newValue) {
+      try {
+        const parsed = JSON.parse(ev.newValue);
+        const rev = Number(parsed?.mirroredRevisionSeq);
+        handler({
+          type: 'CART_UPDATED',
+          revisionSeq: Number.isInteger(rev) && rev >= 0 ? rev : undefined,
+          ts: Date.now(),
+          senderId: 'storage',
+        });
+      } catch {}
+      return;
+    }
+    if (ev.key === 'pine_marketplace_cart_v1') {
+      handler({
+        type: 'CART_UPDATED',
+        cartV1External: true,
+        ts: Date.now(),
+        senderId: 'storage',
+      });
       return;
     }
     if (ev.key === 'pine_auth_token') {
