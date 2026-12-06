@@ -76,6 +76,7 @@ import {
 } from '../run-release-verification.mjs';
 import {
   executeK2AtomicDescriptionTransition,
+  K2_CATALOG_EPOCH_KEY,
   K2_DEFAULT_PROPOSALS,
   K2_SNAPSHOT_KEY,
   K2_TARGET_SELLER_ID,
@@ -790,8 +791,10 @@ async function main() {
     assert(snapAfterApply[0].description === K2_DEFAULT_PROPOSALS[0].newDescription, 'snapshot[0] updated');
     assert(snapAfterApply[1].description === K2_DEFAULT_PROPOSALS[1].newDescription, 'snapshot[1] updated');
     assert(snapAfterApply[2].description === 'keep-me', 'unrelated snapshot row untouched');
-    const epochRow = dbOk.sqlite.prepare(`SELECT value FROM system_settings WHERE key = 'catalog_epoch'`).get() as any;
-    assert(Boolean(epochRow?.value), 'catalog_epoch bumped');
+    const epochRow = dbOk.sqlite
+      .prepare(`SELECT value FROM system_settings WHERE key = ?`)
+      .get(K2_CATALOG_EPOCH_KEY) as any;
+    assert(Boolean(epochRow?.value), 'wcg_catalog_epoch_v1 bumped');
 
     // Case C: Clean rollback restores exact `'k'` and `'a'`
     const rollbackRes = await executeK2AtomicDescriptionTransition(dbOk as any, {

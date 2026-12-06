@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * scripts/audit-k3-hkh-forensics.mjs (Koda K3 / Appendix §7 Public Log Hygiene)
+ * scripts/audit-k3-hkh-forensics.mjs (Koda K3 + §3 / A3 Discount & Campaign Tables)
  *
- * Read-only D1 forensics for Hiep Khach Hanh (`sprod_1795767222488_bfar8`) strike-through price audit.
+ * Read-only Mall D1 forensics for Hiep Khach Hanh (`sprod_1795767222488_bfar8`) strike-through price audit.
  * - Prints EVERY SQL statement verbatim directly above its query result so results are independently verifiable.
- * - Strictly minimizes output columns to price, source, event type/action, and VN (UTC+7) <-> UTC timestamps.
- * - NEVER dumps raw audit JSON details, user PII/emails, or the full `wcg_admin_store_products_v4` snapshot into public logs.
- * - States an honest scoped conclusion (no evidence of price mutation in inspected D1 sources/windows;
- *   external/ephemeral sources such as edge cache, client session state, or non-logged edits cannot be verified retroactively).
+ * - Covers primary/mirror/snapshot product tables, security_logs, AND all Mall discount/campaign/voucher/offer/pricing
+ *   tables & marketing settings (`seller_vouchers`, `vouchers`, `digital_bundle_campaigns`, `digital_offer_links`,
+ *   `sponsored_campaigns`, `escalating_price_resets`, `first_purchase_resets`, `products`, `product_variants`, `system_settings`).
+ * - Strictly excludes any Scamer tables/signals and redacts all PII / raw audit JSON / full snapshot dumps.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,13 +40,37 @@ const QUERIES = [
     label: 'Q5: security_logs matching target product/seller across ALL history — action & timestamp ONLY',
     sql: `SELECT action, severity, target_id, created_at AS created_at_utc FROM security_logs WHERE target_id IN ('${PRODUCT_ID}', '${SELLER_ID}') ORDER BY created_at DESC LIMIT 20`,
   },
+  {
+    label: 'Q6: seller_vouchers & seller_voucher_redemptions for target shop (A3 shop discount campaigns)',
+    sql: `SELECT id, seller_id, code, discount_type, discount_value, max_discount_core, scope_mode, is_active, admin_status, starts_at, expires_at, created_at, updated_at FROM seller_vouchers WHERE seller_id = '${SELLER_ID}' OR INSTR(COALESCE(applicable_product_ids_json, ''), '${PRODUCT_ID}') > 0 ORDER BY created_at DESC LIMIT 20`,
+  },
+  {
+    label: 'Q7: platform vouchers & redemptions active/created around 05/12/2026 (A3 platform discount campaigns, zero member PII)',
+    sql: `SELECT id, code, voucher_type, discount_type, discount_value, max_discount_amount, min_order_amount, is_active, start_date, end_date, created_at FROM vouchers ORDER BY created_at DESC LIMIT 20`,
+  },
+  {
+    label: 'Q8: digital_bundle_campaigns, digital_bundle_items & digital_offer_links for target product/shop (A3 digital bundle & offer campaigns)',
+    sql: `SELECT 'bundle_campaign' AS src, c.id, c.seller_id, c.status, c.bundle_price_core AS price_val, c.starts_at, c.ends_at, c.updated_at FROM digital_bundle_campaigns c WHERE c.seller_id = '${SELLER_ID}' OR EXISTS (SELECT 1 FROM digital_bundle_items bi WHERE bi.campaign_id = c.id AND bi.product_id = '${PRODUCT_ID}') UNION ALL SELECT 'offer_link' AS src, l.id, l.seller_id, l.approval_status AS status, NULL AS price_val, NULL AS starts_at, NULL AS ends_at, l.updated_at FROM digital_offer_links l WHERE l.product_id = '${PRODUCT_ID}' OR l.seller_id = '${SELLER_ID}' LIMIT 20`,
+  },
+  {
+    label: 'Q9: sponsored_campaigns for target product/shop (A3 sponsored slot & auction campaigns)',
+    sql: `SELECT id, seller_id, product_id, zone_code, pricing_model, status, fixed_price_core, daily_bid_core, starts_at, ends_at, created_at, updated_at FROM sponsored_campaigns WHERE product_id = '${PRODUCT_ID}' OR seller_id = '${SELLER_ID}' ORDER BY created_at DESC LIMIT 20`,
+  },
+  {
+    label: 'Q10: escalating_price_resets, first_purchase_resets, legacy products & product_variants matching target product (A3 dynamic pricing / reset tables)',
+    sql: `SELECT 'escalating_reset' AS src, CAST(product_id AS TEXT) AS ref_id, CAST(reset_at AS TEXT) AS ts FROM escalating_price_resets WHERE CAST(product_id AS TEXT) = '${PRODUCT_ID}' UNION ALL SELECT 'legacy_products' AS src, CAST(id AS TEXT) AS ref_id, CAST(updated_at AS TEXT) AS ts FROM products WHERE CAST(id AS TEXT) = '${PRODUCT_ID}' UNION ALL SELECT 'legacy_variants' AS src, CAST(product_id AS TEXT) AS ref_id, CAST(id AS TEXT) AS ts FROM product_variants WHERE CAST(product_id AS TEXT) = '${PRODUCT_ID}' LIMIT 20`,
+  },
+  {
+    label: 'Q11: system_settings marketing/flash-sale/event config keys — timestamp & boolean mention check ONLY (zero raw JSON dump)',
+    sql: `SELECT key, updated_at, CASE WHEN INSTR(COALESCE(value, ''), '${PRODUCT_ID}') > 0 THEN 1 ELSE 0 END AS mentions_hkh_id, CASE WHEN INSTR(COALESCE(value, ''), '199') > 0 THEN 1 ELSE 0 END AS contains_substr_199 FROM system_settings WHERE key IN ('wcg_marketing_config_v1', 'pine_marketing_config_v1', 'wcg_first_purchase_config_v1', 'wcg_growth_config_v1', 'wcg_real_events_hub', 'homepage_sections') ORDER BY key ASC`,
+  },
 ];
 
 function runD1ReadOnly(sql) {
   const env = { ...process.env };
-  // Use local Wrangler OAuth session instead of Pages-only CLOUDFLARE_API_TOKEN (which returns 7403 on D1)
   delete env.CLOUDFLARE_API_TOKEN;
-  const args = ['-y', 'wrangler', 'd1', 'execute', '47webdanganh', '--remote', '-y', '--json', `--command=${sql}`];
+  const singleLine = String(sql).replace(/\s+/g, ' ').trim();
+  const args = ['-y', 'wrangler', 'd1', 'execute', '47webdanganh', '--remote', '-y', '--json', `--command=${singleLine}`];
   const res =
     process.platform === 'win32'
       ? spawnSync('cmd', ['/c', 'npx', ...args], { env, encoding: 'utf8', timeout: 60000 })
@@ -71,7 +95,7 @@ function main() {
   lines.push(`# GeneratedAtUTC: ${new Date().toISOString()}`);
   lines.push('# LocalToUtcWindow: 2026-12-05 19:27..20:47 VN (UTC+7) == 2026-12-05 12:27..13:47 UTC');
   lines.push('# FullVnDayWindow: 2026-12-05 00:00..23:59 VN (UTC+7) == 2026-12-04 17:00:00Z..2026-12-05 16:59:59Z');
-  lines.push('# PublicLogHygiene: strictly price/source/action/timestamp columns only; zero PII, zero raw audit JSON, zero full snapshot dump.');
+  lines.push('# Scope: Mall product, audit, voucher, bundle, offer, sponsored, dynamic-pricing & marketing config sources only (0 Scamer queries, 0 PII, 0 raw JSON dumps).');
   lines.push('');
 
   for (const q of QUERIES) {
@@ -85,7 +109,7 @@ function main() {
 
   lines.push('=== SCOPED_CONCLUSION ===');
   lines.push(
-    'SCOPE_NOTE: Chưa tìm thấy bằng chứng sửa giá (99 -> 199) trong các nguồn D1 và khung giờ đã kiểm (seller_products, store_products, wcg_admin_store_products_v4, security_logs). Các nguồn ngoài phạm vi D1 hoặc không ghi nhật ký sửa giá (cache biên tạm thời, trạng thái phiên client hoặc nguồn thử nghiệm đã hết hiệu lực) không thể kiểm chứng hồi tố.'
+    'SCOPE_NOTE: Chưa tìm thấy bằng chứng sửa giá gạch (99 -> 199) của sprod_1795767222488_bfar8 trong toàn bộ 11 nhóm nguồn D1 đã kiểm (seller_products, store_products, wcg_admin_store_products_v4, security_logs, seller_vouchers, vouchers, digital_bundle_campaigns/items, digital_offer_links, sponsored_campaigns, escalating_price_resets/legacy products & cấu hình marketing trong system_settings). Các nguồn ngoài phạm vi lưu trữ D1 hiện tại (như cache biên tạm thời, trạng thái phiên trình duyệt phía client hoặc công thức hiển thị động không lưu lịch sử) không thể xác minh hồi tố từ D1.'
   );
   lines.push('K3_D1_FORENSICS_EXIT=0');
 

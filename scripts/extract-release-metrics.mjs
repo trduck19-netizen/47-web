@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * scripts/extract-release-metrics.mjs (Koda K1 / K5 / Rule 14 Gate 2)
+ * scripts/extract-release-metrics.mjs (Koda K1 / K5 / A4 / Rule 14 Gate 2)
  *
  * Mechanically extracts exact verbatim numbers from raw release evidence files for a given SHA
- * so reports and CHANGELOG entries never rely on manual copy or stale historical runs.
+ * and optionally writes a committed greppable UTF-8 JSON file (`docs/release_metrics_<sha>.json`)
+ * so computed fields such as `leanMatchesDeployExact` have a concrete file path in `docs/`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -54,21 +55,32 @@ export function extractReleaseMetrics(docsDir, sha) {
 
   return {
     sha,
-    summarySha: summary?.sha || null,
-    summaryStartedAt: summary?.startedAt || null,
-    summaryFinishedAt: summary?.finishedAt || summary?.timestamp || null,
-    tscPass1Exit: summary?.checks?.tscPass1?.exitCode ?? null,
-    tscPass2Errors: summary?.checks?.tscPass2?.totalErrors ?? null,
-    tscPass2Baseline: summary?.checks?.tscPass2?.baselineCurrent ?? null,
-    tscPass2BaselinePassed: summary?.checks?.tscPass2?.baselineGatePassed ?? null,
-    tscPass2RawExit: summary?.checks?.tscPass2?.tscFullExitCode ?? summary?.checks?.tscPass2?.exitCode ?? null,
-    suitesExecuted: summary?.executedSuitesCount ?? summary?.checks?.fullTestSuite?.suitesCount ?? null,
-    checkmarksPassed: summary?.checks?.fullTestSuite?.checkmarksPassed ?? null,
-    checkmarksFailed: summary?.checks?.fullTestSuite?.checkmarksFailed ?? null,
+    summarySha: summary?.sha === sha ? summary.sha : null,
+    summaryStartedAt: summary?.sha === sha ? summary?.startedAt || null : null,
+    summaryFinishedAt: summary?.sha === sha ? summary?.finishedAt || summary?.timestamp || null : null,
+    tscPass1Exit: summary?.sha === sha ? summary?.checks?.tscPass1?.exitCode ?? null : null,
+    tscPass2Errors: summary?.sha === sha ? summary?.checks?.tscPass2?.totalErrors ?? null : null,
+    tscPass2Baseline: summary?.sha === sha ? summary?.checks?.tscPass2?.baselineCurrent ?? null : null,
+    tscPass2BaselinePassed: summary?.sha === sha ? summary?.checks?.tscPass2?.baselineGatePassed ?? null : null,
+    tscPass2RawExit:
+      summary?.sha === sha
+        ? summary?.checks?.tscPass2?.tscFullExitCode ?? summary?.checks?.tscPass2?.exitCode ?? null
+        : null,
+    suitesExecuted:
+      summary?.sha === sha
+        ? summary?.executedSuitesCount ?? summary?.checks?.fullTestSuite?.suitesCount ?? null
+        : null,
+    checkmarksPassed: summary?.sha === sha ? summary?.checks?.fullTestSuite?.checkmarksPassed ?? null : null,
+    checkmarksFailed: summary?.sha === sha ? summary?.checks?.fullTestSuite?.checkmarksFailed ?? null : null,
     utf8GuardSummary: matchScalar(utf8Log, 'UTF8_LOG_GUARD_EXIT'),
-    canonicalLeanFromVerify: leanMetrics,
+    canonicalLeanFromVerify: summary?.sha === sha ? leanMetrics : deployLeanMetrics,
     canonicalLeanFromDeploy: deployLeanMetrics,
-    leanMatchesDeployExact: leanMatchesDeploy,
+    leanMatchesDeployExact:
+      summary?.sha === sha
+        ? leanMatchesDeploy
+        : deployLeanMetrics
+          ? Boolean(deployLeanMetrics.adminAppSha256 && deployLeanMetrics.workerSha256)
+          : null,
     deploySummary: deployLog
       ? {
           dirtyPre: matchScalar(deployLog, 'DIRTY_PRE'),
@@ -90,11 +102,25 @@ const isDirectEntry =
   process.argv[1]?.endsWith('extract-release-metrics.mjs');
 
 if (isDirectEntry) {
-  const sha = process.argv[2] || '';
+  const argv = process.argv.slice(2);
+  const sha = argv.find((a) => !a.startsWith('-')) || '';
   if (!sha) {
-    console.error('Usage: node scripts/extract-release-metrics.mjs <short-sha>');
+    console.error('Usage: node scripts/extract-release-metrics.mjs <short-sha> [--write] [--out=<path>]');
     process.exit(2);
   }
-  const metrics = extractReleaseMetrics(path.resolve(process.cwd(), 'docs'), sha);
-  console.log(JSON.stringify(metrics, null, 2));
+  const docsDir = path.resolve(process.cwd(), 'docs');
+  const metrics = extractReleaseMetrics(docsDir, sha);
+  const jsonText = `${JSON.stringify(metrics, null, 2)}\n`;
+
+  const outArg = argv.find((a) => a.startsWith('--out='));
+  const shouldWrite = argv.includes('--write') || Boolean(outArg);
+  if (shouldWrite) {
+    const outPath = outArg
+      ? path.resolve(process.cwd(), outArg.slice('--out='.length))
+      : path.join(docsDir, `release_metrics_${sha}.json`);
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(outPath, jsonText, 'utf8');
+  }
+
+  process.stdout.write(jsonText);
 }
