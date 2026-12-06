@@ -125,9 +125,8 @@
     position: relative;
   }
 
-  /* Accessible high-contrast focus ring (WCAG 2.4.7 / 1.4.11) + post-AuthModal focus restoration */
-  :where(a:any-link, button, input, select, textarea, [role="button"], [role="switch"], [role="tab"]):focus-visible,
-  [data-auth-trigger][data-auth-focus-restored="true"]:focus {
+  /* Accessible high-contrast focus ring (WCAG 2.4.7 / 1.4.11) */
+  :where(a:any-link, button, input, select, textarea, [role="button"], [role="switch"], [role="tab"]):focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
@@ -192,6 +191,13 @@
   .modal-scroll-with-bottom-cta {
     scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
   }
+}
+
+/* Post-AuthModal focus restoration ring: unlayered so transition-all utilities never flash white/3px before snapping to --color-primary */
+[data-auth-trigger][data-auth-focus-restored="true"]:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity;
 }
 
 /* Safe area insets for mobile devices with notches and home bars */

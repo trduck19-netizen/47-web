@@ -423,12 +423,18 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       (!restoreFocusRequest.productId || restoreFocusRequest.productId === product.id)
   );
 
+  // Dispose any active restored focus ring on product switch or modal unmount (NOT when restoreFocusRequest is consumed!)
+  useEffect(() => {
+    return () => {
+      cleanupRestoredFocusRingRef.current?.();
+      cleanupRestoredFocusRingRef.current = null;
+    };
+  }, [product?.id]);
+
   // Scope manual-interaction listeners strictly to THIS ProductDetailModal <dialog> instance & restore nonce
   // (respects genuinely fast clicks inside the newly mounted modal while ignoring events from a prior AuthModal dialog).
   useEffect(() => {
     userMovedFocusRef.current = false;
-    cleanupRestoredFocusRingRef.current?.();
-    cleanupRestoredFocusRingRef.current = null;
     if (!product || !isMatchingRestoreReq || typeof document === 'undefined') return;
 
     const productDialog = document
@@ -455,8 +461,6 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     return () => {
       productDialog.removeEventListener('keydown', onKeyDown, true);
       productDialog.removeEventListener('pointerdown', onPointerDown, true);
-      cleanupRestoredFocusRingRef.current?.();
-      cleanupRestoredFocusRingRef.current = null;
     };
   }, [product?.id, restoreFocusRequest?.nonce, isMatchingRestoreReq]);
 

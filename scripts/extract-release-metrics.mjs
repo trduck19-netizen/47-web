@@ -32,6 +32,12 @@ function matchScalar(text, key) {
   return m ? m[1].trim() : null;
 }
 
+function matchCheckedCount(text) {
+  if (!text) return null;
+  const m = text.match(/UTF8_LOG_GUARD_EXIT=\d+\s*\(checked=(\d+),\s*failed=(\d+)\)/);
+  return m ? Number(m[1]) : null;
+}
+
 export function extractReleaseMetrics(docsDir, sha) {
   const summaryRaw = readIfExists(path.join(docsDir, 'release_verification_summary.json'));
   const summary = summaryRaw ? JSON.parse(summaryRaw) : null;
@@ -53,6 +59,13 @@ export function extractReleaseMetrics(docsDir, sha) {
         leanMetrics.distBytes === deployLeanMetrics.distBytes
       : null;
 
+  const utf8GateScratchCheckedFiles =
+    summary?.sha === sha && typeof summary?.checks?.utf8LogGuard?.checkedFiles === 'number'
+      ? summary.checks.utf8LogGuard.checkedFiles
+      : matchCheckedCount(utf8Log);
+  const utf8DeployDocsCheckedFiles = matchCheckedCount(deployLog);
+  const perFileRatchet = summary?.sha === sha ? summary?.checks?.tscPass2?.perFileRatchet || null : null;
+
   return {
     sha,
     summarySha: summary?.sha === sha ? summary.sha : null,
@@ -66,6 +79,7 @@ export function extractReleaseMetrics(docsDir, sha) {
       summary?.sha === sha
         ? summary?.checks?.tscPass2?.tscFullExitCode ?? summary?.checks?.tscPass2?.exitCode ?? null
         : null,
+    perFileRatchet,
     suitesExecuted:
       summary?.sha === sha
         ? summary?.executedSuitesCount ?? summary?.checks?.fullTestSuite?.suitesCount ?? null
@@ -73,6 +87,8 @@ export function extractReleaseMetrics(docsDir, sha) {
     checkmarksPassed: summary?.sha === sha ? summary?.checks?.fullTestSuite?.checkmarksPassed ?? null : null,
     checkmarksFailed: summary?.sha === sha ? summary?.checks?.fullTestSuite?.checkmarksFailed ?? null : null,
     utf8GuardSummary: matchScalar(utf8Log, 'UTF8_LOG_GUARD_EXIT'),
+    utf8GateScratchCheckedFiles,
+    utf8DeployDocsCheckedFiles,
     canonicalLeanFromVerify: summary?.sha === sha ? leanMetrics : deployLeanMetrics,
     canonicalLeanFromDeploy: deployLeanMetrics,
     leanMatchesDeployExact:

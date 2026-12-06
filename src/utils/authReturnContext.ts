@@ -124,19 +124,28 @@ export function getProductRestoreFocusSelectors(
   }
 }
 
+const activeFocusRestoredDisposers = new WeakMap<HTMLElement, () => void>();
+
 /**
  * Restores focus specifically for a post-AuthModal return trigger so mouse-click
  * dismissals (e.g. clicking X on AuthModal) keep a visible focus ring matching Escape.
  * Automatically clears `data-auth-focus-restored` and unbinds all listeners on blur,
- * keyboard/pointer interaction, or explicit dispose() (zero leaked listeners).
+ * keyboard/pointer interaction, duplicate call, or explicit dispose() (zero leaked listeners).
  */
 export function focusRestoredAuthTrigger(el: HTMLElement | null): () => void {
   if (!el || !el.isConnected) return () => {};
-  let disposed = false;
+  const existingDispose = activeFocusRestoredDisposers.get(el);
+  if (existingDispose) {
+    existingDispose();
+  }
 
+  let disposed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    if (activeFocusRestoredDisposers.get(el) === dispose) {
+      activeFocusRestoredDisposers.delete(el);
+    }
     try {
       el.removeAttribute('data-auth-focus-restored');
     } catch {}
@@ -145,6 +154,7 @@ export function focusRestoredAuthTrigger(el: HTMLElement | null): () => void {
     el.removeEventListener('pointerdown', dispose);
   };
 
+  activeFocusRestoredDisposers.set(el, dispose);
   try {
     el.setAttribute('data-auth-focus-restored', 'true');
   } catch {}
