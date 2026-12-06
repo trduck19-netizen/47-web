@@ -10,6 +10,7 @@ interface Env {
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -55,7 +56,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    let body: { items?: ClientCartItem[] } = {};
+    let body: { items?: ClientCartItem[]; client_started_at_ms?: number } = {};
     try {
       body = await request.json();
     } catch {
@@ -63,14 +64,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const clientItems = Array.isArray(body.items) ? body.items : [];
+    const syncStartedAtMs =
+      typeof body.client_started_at_ms === 'number' && Number.isFinite(body.client_started_at_ms)
+        ? body.client_started_at_ms
+        : undefined;
     const liveClientItems = await filterLiveClientCartItems(env.DB, clientItems);
-    const rawSummary = await syncCartForUser(env.DB, authRes.member.id, liveClientItems);
+    const rawSummary = await syncCartForUser(env.DB, authRes.member.id, liveClientItems, { syncStartedAtMs });
     const summary = await pruneAndHydrateCartSummary(env.DB, authRes.member.id, rawSummary);
 
     return new Response(
       JSON.stringify({
         success: true,
         message: 'Đồng bộ giỏ hàng thành công.',
+        stale_sync_discarded: Boolean(rawSummary.staleSyncDiscarded),
         ...summary,
       }),
       { status: 200, headers: CORS_HEADERS }

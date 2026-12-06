@@ -56,16 +56,50 @@ export function isDeletedTestCartItem(item: any): boolean {
   return DELETED_TEST_CART_PATTERNS.some((pat) => name.includes(pat));
 }
 
+export interface ClearCartResult {
+  ok: boolean;
+  items: CartItem[];
+  error?: string;
+}
+
 class CartService {
   private readonly STORAGE_KEY = 'pine_marketplace_cart_v1';
   private isSyncing = false;
+  private mutationEpoch = 0;
+  private activeSyncAbortController: AbortController | null = null;
+  private inFlightClearPromise: Promise<ClearCartResult> | null = null;
 
-  private getAuthHeader(): HeadersInit {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('pine_auth_token') || '' : '';
+  private getStoredAuthToken(explicitToken?: string): string {
+    if (explicitToken && explicitToken.trim()) return explicitToken.trim();
+    if (typeof window === 'undefined') return '';
+    try {
+      return (
+        localStorage.getItem('pine_auth_token') ||
+        sessionStorage.getItem('pine_auth_token') ||
+        ''
+      ).trim();
+    } catch {
+      return '';
+    }
+  }
+
+  private getAuthHeader(explicitToken?: string): HeadersInit {
+    const token = this.getStoredAuthToken(explicitToken);
     return {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     };
+  }
+
+  private bumpMutationEpoch(abortActiveSync = false): number {
+    this.mutationEpoch += 1;
+    if (abortActiveSync && this.activeSyncAbortController) {
+      try {
+        this.activeSyncAbortController.abort();
+      } catch {}
+      this.activeSyncAbortController = null;
+    }
+    return this.mutationEpoch;
   }
 
   public getCart(): CartItem[] {
@@ -101,32 +135,57 @@ class CartService {
   /**
    * Đồng bộ 2 chiều giỏ hàng với CSDL D1 khi đăng nhập hoặc khởi tạo.
    * Thay thế toàn bộ mục giỏ hàng cục bộ đã bị xóa trên máy chủ và đồng bộ ảnh đại diện mới nhất.
+   * Có bảo vệ epoch + AbortController + client_started_at_ms để phản hồi đồng bộ đến trễ
+   * không bao giờ ghi đè lại giỏ hàng sau thao tác xóa/cập nhật mới hơn.
    */
   public async syncWithServer(): Promise<CartItem[]> {
     if (typeof window === 'undefined') return this.getCart();
-    const token = localStorage.getItem('pine_auth_token');
-    if (!token || this.isSyncing) return this.getCart();
+    const token = this.getStoredAuthToken();
+    if (!token || this.isSyncing || this.inFlightClearPromise) return this.getCart();
 
     this.isSyncing = true;
+    const myEpoch = this.mutationEpoch;
+    const syncStartedAtMs = Date.now();
+    const controller = new AbortController();
+    this.activeSyncAbortController = controller;
+    const timeoutId = setTimeout(() => {
+      try {
+        controller.abort();
+      } catch {}
+    }, 10000);
+
     try {
       const localItems = this.getCart();
       const res = await fetch('/api/cart/sync', {
         method: 'POST',
-        headers: this.getAuthHeader(),
-        body: JSON.stringify({ items: localItems }),
-        signal: AbortSignal.timeout(10000),
+        headers: this.getAuthHeader(token),
+        cache: 'no-store',
+        body: JSON.stringify({ items: localItems, client_started_at_ms: syncStartedAtMs }),
+        signal: controller.signal,
       });
+      if (myEpoch !== this.mutationEpoch) {
+        return this.getCart();
+      }
       if (res.ok) {
         const data = await res.json();
+        if (myEpoch !== this.mutationEpoch) {
+          return this.getCart();
+        }
         if (data?.success && Array.isArray(data?.items)) {
           const sanitized = data.items.filter((item: any) => !isDeletedTestCartItem(item));
           this.saveCart(sanitized);
           return sanitized;
         }
       }
-    } catch (err) {
-      console.warn('[CartService syncWithServer error]', err);
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        console.warn('[CartService syncWithServer error]', err);
+      }
     } finally {
+      clearTimeout(timeoutId);
+      if (this.activeSyncAbortController === controller) {
+        this.activeSyncAbortController = null;
+      }
       this.isSyncing = false;
     }
     return this.getCart();
@@ -137,27 +196,49 @@ class CartService {
    */
   public async refreshFromServer(): Promise<CartItem[]> {
     if (typeof window === 'undefined') return this.getCart();
-    const token = localStorage.getItem('pine_auth_token');
-    if (!token || this.isSyncing) return this.getCart();
+    const token = this.getStoredAuthToken();
+    if (!token || this.isSyncing || this.inFlightClearPromise) return this.getCart();
 
     this.isSyncing = true;
+    const myEpoch = this.mutationEpoch;
+    const controller = new AbortController();
+    this.activeSyncAbortController = controller;
+    const timeoutId = setTimeout(() => {
+      try {
+        controller.abort();
+      } catch {}
+    }, 10000);
+
     try {
       const res = await fetch('/api/cart', {
         method: 'GET',
-        headers: this.getAuthHeader(),
-        signal: AbortSignal.timeout(10000),
+        headers: this.getAuthHeader(token),
+        cache: 'no-store',
+        signal: controller.signal,
       });
+      if (myEpoch !== this.mutationEpoch) {
+        return this.getCart();
+      }
       if (res.ok) {
         const data = await res.json();
+        if (myEpoch !== this.mutationEpoch) {
+          return this.getCart();
+        }
         if (data?.success && Array.isArray(data?.items)) {
           const sanitized = data.items.filter((item: any) => !isDeletedTestCartItem(item));
           this.saveCart(sanitized);
           return sanitized;
         }
       }
-    } catch (err) {
-      console.warn('[CartService refreshFromServer error]', err);
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        console.warn('[CartService refreshFromServer error]', err);
+      }
     } finally {
+      clearTimeout(timeoutId);
+      if (this.activeSyncAbortController === controller) {
+        this.activeSyncAbortController = null;
+      }
       this.isSyncing = false;
     }
     return this.getCart();
@@ -179,6 +260,7 @@ class CartService {
       };
     }
 
+    this.bumpMutationEpoch(false);
     const newItem: CartItem = {
       ...item,
       quantity: item.quantity || 1,
@@ -189,11 +271,11 @@ class CartService {
     this.saveCart(cart);
 
     // Đồng bộ nền với D1 nếu đã đăng nhập
-    const token = typeof window !== 'undefined' ? localStorage.getItem('pine_auth_token') : null;
+    const token = this.getStoredAuthToken();
     if (token) {
       fetch('/api/cart/items', {
         method: 'POST',
-        headers: this.getAuthHeader(),
+        headers: this.getAuthHeader(token),
         body: JSON.stringify(newItem),
       }).catch(() => {});
     }
@@ -207,6 +289,7 @@ class CartService {
   }
 
   public updateQuantity(productId: string, quantity: number, variantId?: string): CartItem[] {
+    this.bumpMutationEpoch(false);
     let cart = this.getCart();
     if (quantity <= 0) {
       cart = cart.filter(
@@ -223,11 +306,11 @@ class CartService {
     this.saveCart(cart);
 
     // Đồng bộ nền với D1 nếu đã đăng nhập
-    const token = typeof window !== 'undefined' ? localStorage.getItem('pine_auth_token') : null;
+    const token = this.getStoredAuthToken();
     if (token) {
       fetch(`/api/cart/items/${productId}`, {
         method: 'PUT',
-        headers: this.getAuthHeader(),
+        headers: this.getAuthHeader(token),
         body: JSON.stringify({ quantity, variantId }),
       }).catch(() => {});
     }
@@ -236,18 +319,19 @@ class CartService {
   }
 
   public removeFromCart(productId: string, variantId?: string): CartItem[] {
+    this.bumpMutationEpoch(false);
     const cart = this.getCart().filter(
       (i) => !(i.productId === productId && (variantId ? i.variantId === variantId : true))
     );
     this.saveCart(cart);
 
     // Đồng bộ nền với D1 nếu đã đăng nhập
-    const token = typeof window !== 'undefined' ? localStorage.getItem('pine_auth_token') : null;
+    const token = this.getStoredAuthToken();
     if (token) {
       const q = variantId ? `?variantId=${encodeURIComponent(variantId)}` : '';
       fetch(`/api/cart/items/${productId}${q}`, {
         method: 'DELETE',
-        headers: this.getAuthHeader(),
+        headers: this.getAuthHeader(token),
       }).catch(() => {});
     }
 
@@ -255,22 +339,102 @@ class CartService {
   }
 
   public removeStoreFromCart(sellerId: string): CartItem[] {
+    this.bumpMutationEpoch(false);
     const cart = this.getCart().filter((i) => i.sellerId !== sellerId);
     this.saveCart(cart);
     return cart;
   }
 
+  /**
+   * Xóa sạch giỏ hàng có xác minh máy chủ cho khách đã đăng nhập.
+   * - Hủy và vô hiệu hóa mọi lượt syncWithServer/refreshFromServer đang chạy.
+   * - Với khách vãng lai: xóa localStorage ngay và phát sự kiện count: 0.
+   * - Với khách đã đăng nhập: chờ DELETE /api/cart trả 2xx & success === true mới xóa localStorage;
+   *   nếu D1 từ chối hoặc lỗi mạng thì giữ nguyên giỏ hiện tại và trả { ok: false, error }.
+   */
+  public async clearCartVerified(explicitToken?: string): Promise<ClearCartResult> {
+    if (typeof window === 'undefined') {
+      return { ok: true, items: [] };
+    }
+    if (this.inFlightClearPromise) {
+      return this.inFlightClearPromise;
+    }
+
+    const runClear = async (): Promise<ClearCartResult> => {
+      this.bumpMutationEpoch(true);
+      const token = this.getStoredAuthToken(explicitToken);
+
+      if (!token) {
+        try {
+          localStorage.removeItem(this.STORAGE_KEY);
+        } catch {}
+        window.dispatchEvent(new CustomEvent('pine_cart_updated', { detail: { items: [], count: 0 } }));
+        return { ok: true, items: [] };
+      }
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => {
+        try {
+          controller.abort();
+        } catch {}
+      }, 10000);
+
+      try {
+        const res = await fetch('/api/cart', {
+          method: 'DELETE',
+          headers: this.getAuthHeader(token),
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        const data: any = await res.json().catch(() => null);
+        if (res.ok && data?.success === true) {
+          this.bumpMutationEpoch(true);
+          try {
+            localStorage.removeItem(this.STORAGE_KEY);
+          } catch {}
+          window.dispatchEvent(new CustomEvent('pine_cart_updated', { detail: { items: [], count: 0 } }));
+          return { ok: true, items: [] };
+        }
+        return {
+          ok: false,
+          items: this.getCart(),
+          error: String(data?.message || data?.error || ''),
+        };
+      } catch (err: any) {
+        return {
+          ok: false,
+          items: this.getCart(),
+          error: String(err?.message || ''),
+        };
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    };
+
+    const promise = runClear().finally(() => {
+      if (this.inFlightClearPromise === promise) {
+        this.inFlightClearPromise = null;
+      }
+    });
+    this.inFlightClearPromise = promise;
+    return promise;
+  }
+
   public clearCart(): void {
     if (typeof window === 'undefined') return;
-    localStorage.removeItem(this.STORAGE_KEY);
+    this.bumpMutationEpoch(true);
+    try {
+      localStorage.removeItem(this.STORAGE_KEY);
+    } catch {}
     window.dispatchEvent(new CustomEvent('pine_cart_updated', { detail: { items: [], count: 0 } }));
 
     // Đồng bộ nền với D1 nếu đã đăng nhập
-    const token = localStorage.getItem('pine_auth_token');
+    const token = this.getStoredAuthToken();
     if (token) {
       fetch('/api/cart', {
         method: 'DELETE',
-        headers: this.getAuthHeader(),
+        headers: this.getAuthHeader(token),
+        cache: 'no-store',
       }).catch(() => {});
     }
   }

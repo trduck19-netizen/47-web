@@ -110,6 +110,12 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   // Checkout states
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string>('');
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [isClearingCart, setIsClearingCart] = useState(false);
+  const [clearCartError, setClearCartError] = useState<string>('');
+  const clearTriggerBtnRef = useRef<HTMLButtonElement | null>(null);
+  const clearCancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const clearLockRef = useRef(false);
   const [riskAckBySeller, setRiskAckBySeller] = useState<Record<string, boolean>>({});
   const [activeParentOrder, setActiveParentOrder] = useState<any | null>(null);
   const [activeChildOrders, setActiveChildOrders] = useState<any[]>([]);
@@ -336,10 +342,55 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     syncCartState();
   };
 
-  const handleClearCart = () => {
-    if (window.confirm(t('cart.clearAllConfirm'))) {
-      cartService.clearCart();
-      syncCartState();
+  // Reset inline clear-cart confirmation & error when drawer closes or cart empties
+  useEffect(() => {
+    if (!isOpen || cartItems.length === 0) {
+      setShowClearConfirm(false);
+      setClearCartError('');
+    }
+  }, [isOpen, cartItems.length]);
+
+  useEffect(() => {
+    if (!showClearConfirm) return;
+    const raf = window.requestAnimationFrame(() => {
+      clearCancelBtnRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [showClearConfirm]);
+
+  const handleRequestClearCart = () => {
+    setClearCartError('');
+    setShowClearConfirm(true);
+  };
+
+  const handleCancelClearCart = () => {
+    if (isClearingCart) return;
+    setShowClearConfirm(false);
+    setClearCartError('');
+    window.requestAnimationFrame(() => {
+      clearTriggerBtnRef.current?.focus();
+    });
+  };
+
+  const handleConfirmClearCart = async () => {
+    if (clearLockRef.current || isClearingCart) return;
+    clearLockRef.current = true;
+    setIsClearingCart(true);
+    setClearCartError('');
+    try {
+      const result = await cartService.clearCartVerified(currentUser?.session_token);
+      if (result.ok) {
+        setShowClearConfirm(false);
+        setSelectedShopVouchers({});
+        setSelectedPlatformCode('');
+        syncCartState();
+      } else {
+        setClearCartError(result.error || t('cart.clearFailedError'));
+        syncCartState();
+      }
+    } finally {
+      clearLockRef.current = false;
+      setIsClearingCart(false);
     }
   };
 
@@ -758,9 +809,13 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             {!activeParentOrder && cartItems.length > 0 && (
               <button
+                ref={clearTriggerBtnRef}
                 type="button"
-                onClick={handleClearCart}
-                className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[#d0011b] px-2 py-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
+                data-testid="cart-clear-all-btn"
+                disabled={isClearingCart}
+                aria-expanded={showClearConfirm}
+                onClick={handleRequestClearCart}
+                className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[#d0011b] px-2 py-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 title={t('cart.clearAllTitle')}
               >
                 {t('cart.clearAll')}
@@ -779,6 +834,69 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
         {/* Modal Body */}
         <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4 bg-[#f5f5f5] dark:bg-slate-950/60">
+          {!activeParentOrder && cartItems.length > 0 && showClearConfirm && (
+            <div
+              data-testid="cart-clear-confirm-panel"
+              role="region"
+              aria-label={t('cart.clearConfirmTitle')}
+              className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 space-y-2.5"
+            >
+              <div className="flex items-start gap-2.5">
+                <Trash2 className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-rose-800 dark:text-rose-200">
+                    {t('cart.clearConfirmTitle')}
+                  </div>
+                  <p className="text-[11px] text-rose-700 dark:text-rose-300 mt-0.5">
+                    {t('cart.clearConfirmDesc', { count: totalItemCount })}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  ref={clearCancelBtnRef}
+                  type="button"
+                  data-testid="cart-clear-cancel-btn"
+                  disabled={isClearingCart}
+                  onClick={handleCancelClearCart}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                >
+                  {t('cart.clearCancelBtn')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="cart-clear-confirm-btn"
+                  disabled={isClearingCart}
+                  onClick={handleConfirmClearCart}
+                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isClearingCart ? t('cart.clearingBtn') : t('cart.clearConfirmBtn')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!activeParentOrder && clearCartError && (
+            <div
+              data-testid="cart-clear-error-banner"
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300"
+            >
+              <div className="flex items-start gap-2 min-w-0 flex-1">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span className="break-words">{clearCartError}</span>
+              </div>
+              <button
+                type="button"
+                data-testid="cart-clear-retry-btn"
+                disabled={isClearingCart}
+                onClick={handleConfirmClearCart}
+                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer shrink-0 disabled:opacity-50"
+              >
+                {t('cart.retryClearBtn')}
+              </button>
+            </div>
+          )}
           {/* SCENARIO A: Viewing Active Order (Payment or Delivery Screen) */}
           {activeParentOrder ? (
             <div className="space-y-4">

@@ -15,6 +15,7 @@ interface Env {
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -344,14 +345,29 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     const summary = await clearCart(env.DB, authRes.member.id);
 
-    return new Response(JSON.stringify({ success: true, message: 'Đã xóa toàn bộ giỏ hàng.', ...summary }), {
-      status: 200,
-      headers: CORS_HEADERS,
-    });
+    return new Response(
+      JSON.stringify({
+        success: true,
+        message: 'Đã xóa toàn bộ giỏ hàng.',
+        cleared_at_ms: summary.clearedAtMs,
+        ...summary,
+      }),
+      {
+        status: 200,
+        headers: CORS_HEADERS,
+      }
+    );
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi khi xóa giỏ hàng.' }), {
-      status: 500,
-      headers: CORS_HEADERS,
-    });
+    return new Response(
+      JSON.stringify({
+        success: false,
+        error_code: 'CART_CLEAR_FAILED',
+        message: err?.message || 'Lỗi khi xóa giỏ hàng.',
+      }),
+      {
+        status: 500,
+        headers: CORS_HEADERS,
+      }
+    );
   }
 };

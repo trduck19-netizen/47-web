@@ -57,11 +57,52 @@ export interface StoreCartGroup {
   subtotal: number;
 }
 
+export const CART_CLEAR_GUARDS_KEY = 'wcg_cart_clear_guards_v1';
+export const CART_CLEAR_GUARD_TTL_MS = 5 * 60 * 1000;
+
 export interface CartSummaryResult {
   items: ClientCartItem[];
   groups: StoreCartGroup[];
   totalCount: number;
   subtotal: number;
+  staleSyncDiscarded?: boolean;
+  clearedAtMs?: number;
+}
+
+function getCartClearGuardKey(userId: string): string {
+  const safe = String(userId || '').replace(/[^a-zA-Z0-9_:-]/g, '_').slice(0, 96);
+  return safe || 'unknown';
+}
+
+function getCartClearGuardJsonPath(userId: string): string {
+  return `$."${getCartClearGuardKey(userId)}"`;
+}
+
+async function readCartClearGuardsMap(db: D1Database): Promise<Record<string, number>> {
+  const row = await db
+    .prepare('SELECT value FROM system_settings WHERE key = ? LIMIT 1')
+    .bind(CART_CLEAR_GUARDS_KEY)
+    .first<{ value?: string | null }>();
+  if (!row || typeof row.value !== 'string' || !row.value.trim()) {
+    return {};
+  }
+  try {
+    const parsed = JSON.parse(row.value);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0) out[k] = Math.floor(n);
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export async function readUserCartClearedAtMs(db: D1Database, userId: string): Promise<number> {
+  const map = await readCartClearGuardsMap(db);
+  return map[getCartClearGuardKey(userId)] || 0;
 }
 
 /**
@@ -160,81 +201,158 @@ export async function getCartForUser(db: D1Database, userId: string): Promise<Ca
 }
 
 /**
- * Đồng bộ gộp (Merge) giỏ hàng từ Client localStorage vào D1 khi đăng nhập
+ * Đồng bộ gộp (Merge) giỏ hàng từ Client localStorage vào D1 khi đăng nhập.
+ * Chống đồng bộ trễ (late POST /api/cart/sync) ghi đè lại món đã xóa bằng rào
+ * wcg_cart_clear_guards_v1 trong cùng 1 db.batch() nguyên tử.
  */
 export async function syncCartForUser(
   db: D1Database,
   userId: string,
-  clientItems: ClientCartItem[]
+  clientItems: ClientCartItem[],
+  options?: { syncStartedAtMs?: number }
 ): Promise<CartSummaryResult> {
+  const nowMs = Date.now();
+  const rawStarted = Number(options?.syncStartedAtMs);
+  const effectiveSyncStartMs =
+    Number.isFinite(rawStarted) && rawStarted > 0 ? Math.min(Math.floor(rawStarted), nowMs) : nowMs;
+
+  const clearedAtMs = await readUserCartClearedAtMs(db, userId);
+  if (clearedAtMs > effectiveSyncStartMs) {
+    const current = await getCartForUser(db, userId);
+    return { ...current, staleSyncDiscarded: true };
+  }
+
   if (Array.isArray(clientItems) && clientItems.length > 0) {
     const nowIso = new Date().toISOString();
 
+    // Gộp trước các dòng trùng (productId + variantId) trong payload client
+    const normalizedMap = new Map<
+      string,
+      {
+        productId: string;
+        vId: string | null;
+        sellerId: string;
+        qty: number;
+        attrs: string | null;
+        productName: string;
+        priceCore: number;
+        variantName: string | null;
+        productType: string;
+        weightGrams: number;
+        coverUrl: string | null;
+      }
+    >();
+
     for (const rawItem of clientItems) {
       const cItem: any = rawItem;
-      const productId = cItem.productId || cItem.product_id;
+      const productId = String(cItem?.productId || cItem?.product_id || '').trim();
       if (!productId) continue;
-      const vId = cItem.variantId || cItem.variant_id || null;
-      const sellerId = cItem.sellerId || cItem.seller_id || 'seller_universal_mall';
+      const vIdRaw = cItem.variantId || cItem.variant_id || null;
+      const vId = vIdRaw ? String(vIdRaw) : null;
+      const dedupeKey = `${productId}::${vId || ''}`;
       const qty = Math.max(1, Number(cItem.quantity) || 1);
-      const attrs = cItem.attributes ? JSON.stringify(cItem.attributes) : null;
-      const productName = cItem.productName || cItem.product_name || cItem.title || 'Sản phẩm';
-      const priceCore = Number(cItem.priceCore ?? cItem.price_core ?? cItem.price ?? 0);
-      const variantName = cItem.variantName || cItem.variant_name || null;
-      const productType = cItem.productType || cItem.product_type || 'digital';
-      const weightGrams = Number(cItem.weightGrams ?? cItem.weight_grams ?? 0);
-      const coverUrl = cItem.coverUrl || cItem.cover_url || cItem.image_url || null;
+      const existingNorm = normalizedMap.get(dedupeKey);
+      if (existingNorm) {
+        existingNorm.qty += qty;
+        continue;
+      }
+      normalizedMap.set(dedupeKey, {
+        productId,
+        vId,
+        sellerId: String(cItem.sellerId || cItem.seller_id || 'seller_universal_mall'),
+        qty,
+        attrs: cItem.attributes ? JSON.stringify(cItem.attributes) : null,
+        productName: String(cItem.productName || cItem.product_name || cItem.title || 'Sản phẩm'),
+        priceCore: Number(cItem.priceCore ?? cItem.price_core ?? cItem.price ?? 0),
+        variantName: cItem.variantName || cItem.variant_name || null,
+        productType: String(cItem.productType || cItem.product_type || 'digital'),
+        weightGrams: Number(cItem.weightGrams ?? cItem.weight_grams ?? 0),
+        coverUrl: cItem.coverUrl || cItem.cover_url || cItem.image_url || null,
+      });
+    }
 
-      // Kiểm tra sản phẩm đã có trong giỏ D1 chưa
-      let existing: any = null;
-      if (vId) {
-        existing = await db
-          .prepare('SELECT id, quantity FROM cart_items WHERE user_id = ? AND product_id = ? AND variant_id = ? LIMIT 1')
-          .bind(userId, productId, vId)
-          .first<any>();
-      } else {
-        existing = await db
-          .prepare('SELECT id, quantity FROM cart_items WHERE user_id = ? AND product_id = ? AND (variant_id IS NULL OR variant_id = \'\') LIMIT 1')
-          .bind(userId, productId)
-          .first<any>();
+    if (normalizedMap.size > 0) {
+      const existingRowsRes = await db
+        .prepare('SELECT id, product_id, variant_id FROM cart_items WHERE user_id = ?')
+        .bind(userId)
+        .all<{ id: string; product_id: string; variant_id?: string | null }>();
+      const existingIdMap = new Map<string, string>();
+      for (const row of existingRowsRes?.results || []) {
+        const key = `${row.product_id}::${row.variant_id || ''}`;
+        if (!existingIdMap.has(key)) {
+          existingIdMap.set(key, row.id);
+        }
       }
 
-      if (existing) {
-        // Cộng dồn số lượng
-        const newQty = existing.quantity + qty;
-        await db
-          .prepare('UPDATE cart_items SET quantity = ?, updated_at = ? WHERE id = ?')
-          .bind(newQty, nowIso, existing.id)
-          .run();
-      } else {
-        // Thêm mới
-        const id = `cart_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
-        await db
-          .prepare(`
-            INSERT INTO cart_items (
-              id, user_id, product_id, seller_id, product_name, price_core,
-              quantity, variant_id, variant_name, attributes_json,
-              product_type, weight_grams, cover_url, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `)
-          .bind(
-            id,
-            userId,
-            productId,
-            sellerId,
-            productName,
-            priceCore,
-            qty,
-            vId,
-            variantName,
-            attrs,
-            productType,
-            weightGrams,
-            coverUrl,
-            nowIso,
-            nowIso
+      const guardJsonPath = getCartClearGuardJsonPath(userId);
+      const makeGuardStmt = () =>
+        db
+          .prepare(
+            `SELECT CASE
+               WHEN COALESCE(CAST(json_extract((SELECT value FROM system_settings WHERE key = ?), ?) AS INTEGER), 0) <= ?
+               THEN 1
+               ELSE json('{"stale_cart_sync_abort')
+             END`
           )
-          .run();
+          .bind(CART_CLEAR_GUARDS_KEY, guardJsonPath, effectiveSyncStartMs);
+
+      const batchStmts: D1PreparedStatement[] = [makeGuardStmt()];
+
+      let idx = 0;
+      for (const [dedupeKey, item] of normalizedMap.entries()) {
+        idx++;
+        const existingId = existingIdMap.get(dedupeKey);
+        if (existingId) {
+          batchStmts.push(
+            db
+              .prepare('UPDATE cart_items SET quantity = quantity + ?, updated_at = ? WHERE id = ? AND user_id = ?')
+              .bind(item.qty, nowIso, existingId, userId)
+          );
+        } else {
+          const id = `cart_${nowMs.toString(36)}_${idx}_${Math.random().toString(36).substring(2, 7)}`;
+          batchStmts.push(
+            db
+              .prepare(`
+                INSERT INTO cart_items (
+                  id, user_id, product_id, seller_id, product_name, price_core,
+                  quantity, variant_id, variant_name, attributes_json,
+                  product_type, weight_grams, cover_url, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              `)
+              .bind(
+                id,
+                userId,
+                item.productId,
+                item.sellerId,
+                item.productName,
+                item.priceCore,
+                item.qty,
+                item.vId,
+                item.variantName,
+                item.attrs,
+                item.productType,
+                item.weightGrams,
+                item.coverUrl,
+                nowIso,
+                nowIso
+              )
+          );
+        }
+      }
+
+      batchStmts.push(makeGuardStmt());
+
+      try {
+        await db.batch(batchStmts);
+      } catch (err: any) {
+        const msg = String(err?.message || err || '');
+        const isGuardAbort = /malformed JSON|stale_cart_sync_abort|JSON/i.test(msg);
+        const latestClearedAtMs = await readUserCartClearedAtMs(db, userId).catch(() => 0);
+        if (isGuardAbort || latestClearedAtMs > effectiveSyncStartMs) {
+          const current = await getCartForUser(db, userId);
+          return { ...current, staleSyncDiscarded: true };
+        }
+        throw err;
       }
     }
   }
@@ -362,9 +480,67 @@ export async function removeCartItem(
 }
 
 /**
- * Xóa toàn bộ giỏ hàng của user
+ * Xóa toàn bộ giỏ hàng của user nguyên tử trên D1 (db.batch()):
+ * 1) Xóa toàn bộ cart_items của user
+ * 2) Ghi dấu mốc clearedAtMs (kèm tự dọn TTL 5 phút) vào khóa wcg_cart_clear_guards_v1
+ *    để chặn mọi yêu cầu POST /api/cart/sync đến trễ ghi lại món cũ
+ * 3) Rào kiểm xác nhận COUNT(1) = 0 trước khi commit
  */
 export async function clearCart(db: D1Database, userId: string): Promise<CartSummaryResult> {
-  await db.prepare('DELETE FROM cart_items WHERE user_id = ?').bind(userId).run();
-  return { items: [], groups: [], totalCount: 0, subtotal: 0 };
+  const clearedAtMs = Date.now();
+  const guardKey = getCartClearGuardKey(userId);
+  const guardJsonPath = getCartClearGuardJsonPath(userId);
+
+  const existingGuards = await readCartClearGuardsMap(db);
+  const cutoff = clearedAtMs - CART_CLEAR_GUARD_TTL_MS;
+  const expiredPaths: string[] = [];
+  for (const [k, ts] of Object.entries(existingGuards)) {
+    if (k !== guardKey && ts < cutoff) {
+      expiredPaths.push(`$."${k.replace(/[^a-zA-Z0-9_:-]/g, '_')}"`);
+    }
+  }
+
+  const freshJson = JSON.stringify({ [guardKey]: clearedAtMs });
+  let updateExpr: string;
+  let updateBinds: any[];
+  if (expiredPaths.length > 0) {
+    const removePlaceholders = expiredPaths.map(() => '?').join(', ');
+    updateExpr = `CASE
+      WHEN json_valid(system_settings.value) AND json_type(system_settings.value) = 'object'
+      THEN json_set(json_remove(system_settings.value, ${removePlaceholders}), ?, ?)
+      ELSE excluded.value
+    END`;
+    updateBinds = [CART_CLEAR_GUARDS_KEY, freshJson, ...expiredPaths, guardJsonPath, clearedAtMs];
+  } else {
+    updateExpr = `CASE
+      WHEN json_valid(system_settings.value) AND json_type(system_settings.value) = 'object'
+      THEN json_set(system_settings.value, ?, ?)
+      ELSE excluded.value
+    END`;
+    updateBinds = [CART_CLEAR_GUARDS_KEY, freshJson, guardJsonPath, clearedAtMs];
+  }
+
+  await db.batch([
+    db.prepare('DELETE FROM cart_items WHERE user_id = ?').bind(userId),
+    db
+      .prepare(
+        `INSERT INTO system_settings (key, value, updated_at)
+         VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+         ON CONFLICT(key) DO UPDATE SET
+           value = ${updateExpr},
+           updated_at = excluded.updated_at`
+      )
+      .bind(...updateBinds),
+    db
+      .prepare(
+        `SELECT CASE
+           WHEN (SELECT COUNT(1) FROM cart_items WHERE user_id = ?) = 0
+           THEN 1
+           ELSE json('{"clear_cart_not_empty_abort')
+         END`
+      )
+      .bind(userId),
+  ]);
+
+  return { items: [], groups: [], totalCount: 0, subtotal: 0, clearedAtMs };
 }
