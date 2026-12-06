@@ -137,17 +137,18 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({
       if (loadSeq !== configLoadSeqRef.current || savingLockRef.current) return;
 
       if (!parsed.ok || !parsed.configVersion) {
+        const isMissingVersion = !parsed.ok ? Boolean(parsed.missingVersion) : !parsed.configVersion;
         setSaveFeedback({
           kind: 'unverified',
-          errorCode: parsed.missingVersion
+          errorCode: isMissingVersion
             ? 'PEER_CONFIG_VERSION_MISSING'
             : String(json?.error_code || 'PEER_CONFIG_READ_FAILED'),
           serverMessage: parsed.ok ? 'Missing config_version' : parsed.error,
-          missingVersion: Boolean(!parsed.ok && parsed.missingVersion),
+          missingVersion: isMissingVersion,
         });
         onShowToast?.(
           t('peerMarket.actionFailed'),
-          !parsed.ok && parsed.missingVersion
+          isMissingVersion
             ? t('peerMarket.admin.saveMissingVersionBanner')
             : t('peerMarket.admin.saveUnverifiedBanner'),
           'error'

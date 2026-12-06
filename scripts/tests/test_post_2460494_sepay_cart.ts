@@ -858,12 +858,22 @@ async function runSuite() {
 
       globalThis.fetch = (async (input: any, init?: RequestInit) => {
         const url = typeof input === 'string' ? input : input?.url || '';
-        if (url.endsWith('/api/cart/sync')) {
+        const method = String(init?.method || 'GET').toUpperCase();
+        if (url.endsWith('/api/cart/sync') && method === 'POST') {
           return postCartSync({
             request: new Request('https://universal-mall-shop.pages.dev/api/cart/sync', {
               method: 'POST',
               headers: init?.headers,
               body: init?.body,
+            }),
+            env,
+          } as any);
+        }
+        if ((url === '/api/cart' || url.endsWith('/api/cart')) && method === 'GET') {
+          return getCart({
+            request: new Request('https://universal-mall-shop.pages.dev/api/cart', {
+              method: 'GET',
+              headers: init?.headers,
             }),
             env,
           } as any);
