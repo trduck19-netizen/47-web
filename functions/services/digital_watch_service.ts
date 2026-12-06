@@ -845,26 +845,48 @@ export async function evaluateDigitalWatchRules(
       notified += 1;
       if (!sawFailure) lastCleanRuleId = String(r.id);
     } catch (batchErr: any) {
-      // Distinguish benign concurrent CAS contention (another evaluator already transitioned this epoch) vs real INSERT failure
-      const curRule = await db
-        .prepare('SELECT status, last_condition_met, last_matched_epoch FROM digital_watch_rules WHERE id = ? LIMIT 1')
-        .bind(r.id)
-        .first<{ status?: string; last_condition_met?: number; last_matched_epoch?: number }>()
-        .catch(() => null);
-      const alreadyHandled =
-        !curRule ||
-        curRule.status !== 'ACTIVE' ||
-        Number(curRule.last_condition_met || 0) === 1 ||
-        Number(curRule.last_matched_epoch || 0) >= nextEpoch;
-      if (alreadyHandled) {
-        if (!sawFailure) lastCleanRuleId = String(r.id);
-        continue;
+      // Distinguish 3 exact outcomes after atomic CAS + INSERT failure (Muse #4):
+      // 1) Read succeeds & rule already transitioned/inactive -> benign concurrent CAS contention
+      // 2) Read succeeds & rule is null -> benign concurrent deletion
+      // 3) Read FAILS (DB error) OR read succeeds showing rule still ACTIVE/unmet -> real failure (pin cursor before failed rule)
+      let verifyReadFailed = false;
+      let curRule: { status?: string; last_condition_met?: number; last_matched_epoch?: number } | null = null;
+      try {
+        curRule = await db
+          .prepare('SELECT status, last_condition_met, last_matched_epoch FROM digital_watch_rules WHERE id = ? LIMIT 1')
+          .bind(r.id)
+          .first<{ status?: string; last_condition_met?: number; last_matched_epoch?: number }>();
+      } catch (verifyErr: any) {
+        verifyReadFailed = true;
+        console.error('[DigitalWatch] Post-batch verification SELECT failed:', r.id, String(verifyErr?.message || verifyErr));
       }
+
+      if (!verifyReadFailed) {
+        const ruleDeleted = curRule === null;
+        const alreadyTransitioned =
+          Boolean(curRule) &&
+          (curRule!.status !== 'ACTIVE' ||
+            Number(curRule!.last_condition_met || 0) === 1 ||
+            Number(curRule!.last_matched_epoch || 0) >= nextEpoch);
+        if (ruleDeleted || alreadyTransitioned) {
+          if (!sawFailure) lastCleanRuleId = String(r.id);
+          continue;
+        }
+      }
+
       sawFailure = true;
       failedNotifications += 1;
-      const errMsg = String(batchErr?.message || 'Atomic watch notification insert failed');
-      if (!firstErrorMsg) firstErrorMsg = errMsg;
-      console.error('[DigitalWatch] Atomic notify batch failed (rolled back for retry):', r.id, errMsg);
+      const internalErrMsg = String(batchErr?.message || 'Atomic watch notification insert failed');
+      const operationalCode = verifyReadFailed
+        ? 'WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED'
+        : 'WATCH_NOTIFY_BATCH_FAILED';
+      if (!firstErrorMsg) firstErrorMsg = operationalCode;
+      console.error(
+        '[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry):',
+        r.id,
+        operationalCode,
+        internalErrMsg
+      );
     }
   }
 

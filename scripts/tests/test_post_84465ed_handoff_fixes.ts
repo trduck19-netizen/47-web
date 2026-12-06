@@ -1190,6 +1190,132 @@ async function runAll() {
   });
 
   // =========================================================================
+  // M5.2 (Muse #4 - 06/12): Simultaneous batch INSERT failure + post-batch verify SELECT failure
+  // on dataset > batch_limit with deterministic IDs, cursor pinning (incl. wrap-around),
+  // operational error sanitization, benign concurrent delete & concurrent dual-evaluator safety.
+  // =========================================================================
+  await test('M5.2 (Muse #4): Simultaneous batch write & verify read faults fail phase, pin cursor across > batch_limit & wrap-around, and distinguish benign deletion', async () => {
+    let failInsertRuleId: string | null = 'dwr_m4_03';
+    let failVerifySelectRuleId: string | null = 'dwr_m4_03';
+    let deleteBeforeBatchRuleId: string | null = null;
+
+    const db = createSqliteD1({
+      onBeforeRun(sql, params) {
+        if (
+          failInsertRuleId &&
+          /INSERT\s+INTO\s+digital_watch_notifications/i.test(sql) &&
+          params.includes(failInsertRuleId)
+        ) {
+          throw new Error('SQLITE_BUSY: raw_internal_stack_should_not_leak_write');
+        }
+        if (
+          failVerifySelectRuleId &&
+          /SELECT\s+status,\s*last_condition_met,\s*last_matched_epoch\s+FROM\s+digital_watch_rules/i.test(sql) &&
+          params.includes(failVerifySelectRuleId)
+        ) {
+          throw new Error('SQLITE_IOERR: raw_internal_stack_should_not_leak_read');
+        }
+      },
+    });
+    // Simulate a real external concurrent DELETE right before the rule's atomic batch begins (outside its SQLite tx)
+    const origWatchBatch = db.batch.bind(db);
+    db.batch = async (stmts: any[]) => {
+      if (
+        deleteBeforeBatchRuleId &&
+        stmts.some(
+          (st) =>
+            /UPDATE\s+digital_watch_rules\s+SET\s+last_condition_met\s*=\s*CASE/i.test(st._sql) &&
+            (st._bound || []).includes(deleteBeforeBatchRuleId)
+        )
+      ) {
+        db.sqlite.prepare('DELETE FROM digital_watch_rules WHERE id = ?').run(deleteBeforeBatchRuleId);
+        deleteBeforeBatchRuleId = null;
+        throw new Error('FOREIGN KEY / NOT NULL abort because concurrent DELETE removed target rule');
+      }
+      return origWatchBatch(stmts);
+    };
+    bootstrapSchema(db.sqlite);
+    await ensureDigitalFeatureSeeds(db);
+    const s = db.sqlite as DatabaseSync;
+
+    s.prepare("INSERT INTO members (id, username, email, balance) VALUES ('own_m4', 'om4', 'om4@example.com', 100), ('u_m4', 'um4', 'um4@example.com', 100)").run();
+    s.prepare("INSERT INTO sellers (id, owner_member_id, name, slug, status) VALUES ('sel_m4', 'own_m4', 'Shop M4', 'shop-m4', 'ACTIVE')").run();
+    s.prepare("INSERT INTO seller_products (id, seller_id, game_slug, name, price_core, status, product_type) VALUES ('p_unmet', 'sel_m4', 'g1', 'Unmet Pack', 100, 'APPROVED', 'digital'), ('p_met', 'sel_m4', 'g1', 'Met Pack', 100, 'APPROVED', 'digital')").run();
+    s.prepare("INSERT INTO seller_product_digital_configs (product_id, seller_id, delivery_mode) VALUES ('p_unmet', 'sel_m4', 'INVENTORY'), ('p_met', 'sel_m4', 'INVENTORY')").run();
+    // p_met has live stock; p_unmet has 0 stock
+    s.prepare("INSERT INTO seller_codes (id, seller_id, product_id, code_encrypted, status) VALUES ('sc_m4_1', 'sel_m4', 'p_met', 'enc_m4', 'IN_STOCK')").run();
+
+    await updateDigitalFeatureFlag(db, {
+      key: 'digital_watch',
+      enabled: true,
+      expectedVersion: 1,
+      config: { batch_limit: 5, max_rules_per_user: 30, email_enabled: false },
+      actor: { id: 'admin_1', name: 'Admin', email: 'admin@example.com' },
+    });
+
+    // Seed 8 deterministic ordered rules (> batch_limit=5) with distinct users:
+    // 01,02 unmet; 03 met (will hit simultaneous write+read fault); 04,05 unmet; 06 met (concurrent delete); 07,08 unmet
+    for (let i = 1; i <= 8; i++) {
+      const id = `dwr_m4_${String(i).padStart(2, '0')}`;
+      const uid = `u_m4_${String(i).padStart(2, '0')}`;
+      s.prepare("INSERT INTO members (id, username, email, balance) VALUES (?, ?, ?, 100)").run(uid, uid, `${uid}@example.com`);
+      const prod = i === 3 || i === 6 ? 'p_met' : 'p_unmet';
+      s.prepare(
+        "INSERT INTO digital_watch_rules (id, user_id, seller_id, product_id, variant_key, condition_type, notify_in_app, status, last_condition_met, last_matched_epoch) VALUES (?, ?, 'sel_m4', ?, 'default', 'RESTOCK', 1, 'ACTIVE', 0, 0)"
+      ).run(id, uid, prod);
+    }
+
+    // Sweep 1: dwr_m4_01..05 -> dwr_m4_03 hits BOTH write INSERT fault AND verify SELECT fault!
+    const sw1 = await evaluateDigitalWatchRules(db, { useCronCursor: true });
+    assert(sw1.ok === false, `Sweep 1 MUST fail when both write & verify read fail (got ${JSON.stringify(sw1)})`);
+    assert(sw1.failed_notifications === 1 && sw1.notified === 0, `Expected 1 failed notification and 0 sent (got ${JSON.stringify(sw1)})`);
+    assert(sw1.cursor_after === 'dwr_m4_02', `Cursor MUST stay pinned at dwr_m4_02 before failed rule dwr_m4_03 (got ${sw1.cursor_after})`);
+    assert(
+      sw1.error === 'WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED' && !String(sw1.error).includes('raw_internal_stack'),
+      `Operational error code only without leaking internal SQL stack (got ${sw1.error})`
+    );
+    const notifAfterSw1 = (s.prepare("SELECT COUNT(*) AS c FROM digital_watch_notifications WHERE rule_id = 'dwr_m4_03'").get() as any).c;
+    assert(notifAfterSw1 === 0, 'No notification inserted while fault active');
+
+    // Clear faults -> Sweep 2 starts right at dwr_m4_03 (> dwr_m4_02), notifies dwr_m4_03 strictly once,
+    // and tests benign concurrent deletion on dwr_m4_06 in the same batch (dwr_m4_03..07)!
+    failInsertRuleId = null;
+    failVerifySelectRuleId = null;
+    deleteBeforeBatchRuleId = 'dwr_m4_06';
+    const sw2 = await evaluateDigitalWatchRules(db, { useCronCursor: true });
+    assert(sw2.ok === true && sw2.failed_notifications === 0 && sw2.notified === 1, `Sweep 2 should recover dwr_m4_03 once & treat deleted dwr_m4_06 as benign (got ${JSON.stringify(sw2)})`);
+    assert(sw2.cursor_after === 'dwr_m4_07', `Cursor should advance cleanly to dwr_m4_07 (got ${sw2.cursor_after})`);
+    const notifM4_03 = s.prepare("SELECT id, match_epoch FROM digital_watch_notifications WHERE rule_id = 'dwr_m4_03'").all() as any[];
+    assert(notifM4_03.length === 1 && notifM4_03[0].match_epoch === 1, 'User receives strictly 1 notification after recovery');
+    const notifM4_06 = (s.prepare("SELECT COUNT(*) AS c FROM digital_watch_notifications WHERE rule_id = 'dwr_m4_06'").get() as any).c;
+    assert(notifM4_06 === 0, 'Deleted rule emits 0 notifications');
+
+    // Wrap-around boundary fault test: cursor is at dwr_m4_07 -> next batch is [dwr_m4_08, dwr_m4_01, dwr_m4_02, dwr_m4_03, dwr_m4_04].
+    // Make dwr_m4_01 match & fail write+verify -> cursor MUST pin at dwr_m4_08 so next sweep wraps right to dwr_m4_01!
+    s.prepare("UPDATE digital_watch_rules SET product_id = 'p_met' WHERE id = 'dwr_m4_01'").run();
+    failInsertRuleId = 'dwr_m4_01';
+    failVerifySelectRuleId = 'dwr_m4_01';
+    const sw3 = await evaluateDigitalWatchRules(db, { useCronCursor: true });
+    assert(sw3.ok === false && sw3.failed_notifications === 1 && sw3.cursor_after === 'dwr_m4_08', `Wrap-around failure on dwr_m4_01 must pin cursor at dwr_m4_08 (got ${JSON.stringify(sw3)})`);
+
+    failInsertRuleId = null;
+    failVerifySelectRuleId = null;
+    const sw4 = await evaluateDigitalWatchRules(db, { useCronCursor: true });
+    assert(sw4.ok === true && sw4.notified === 1, `Recovery sweep after wrap-around pin notifies dwr_m4_01 once (got ${JSON.stringify(sw4)})`);
+    const notifM4_01 = s.prepare("SELECT id FROM digital_watch_notifications WHERE rule_id = 'dwr_m4_01'").all() as any[];
+    assert(notifM4_01.length === 1, 'dwr_m4_01 receives strictly 1 notification on retry');
+
+    // Dual concurrent evaluators on fresh matching rule -> strictly 1 notification
+    s.prepare("INSERT INTO digital_watch_rules (id, user_id, seller_id, product_id, variant_key, condition_type, notify_in_app, status, last_condition_met, last_matched_epoch) VALUES ('dwr_m4_conc', 'u_m4', 'sel_m4', 'p_met', 'default', 'RESTOCK', 1, 'ACTIVE', 0, 0)").run();
+    const [rA, rB] = await Promise.all([
+      evaluateDigitalWatchRules(db, { productId: 'p_met', sellerId: 'sel_m4' }),
+      evaluateDigitalWatchRules(db, { productId: 'p_met', sellerId: 'sel_m4' }),
+    ]);
+    assert(rA.ok && rB.ok && rA.notified + rB.notified === 1, `Dual concurrent evaluators notify exact once (got ${rA.notified} + ${rB.notified})`);
+    assert((s.prepare("SELECT COUNT(*) AS c FROM digital_watch_notifications WHERE rule_id = 'dwr_m4_conc'").get() as any).c === 1, 'Exact 1 DB notification for concurrent match');
+  });
+
+  // =========================================================================
   // M6, M7, K1, K4: Frontend Popover/Anchor, Dashboard snapshot/0 preservation, UTF-8 Log Guard, PeerMarketModule
   // =========================================================================
   await test('M6/M7/K1/K4: LanguageSelector Top-Layer Popover, Dashboard cached server snapshot & genuine-0, UTF-8 Log Guard, and PeerMarketModule labels', async () => {
