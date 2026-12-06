@@ -13,14 +13,17 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { formatPeerVnd } from '../../components/peer-market/PeerOfferChatCard';
 import {
+  arePeerConfigsEqual,
   canEditPeerConfigFields,
   canEditPeerPilotSellers,
   canSavePeerConfig,
+  classifyPeerSaveFailure,
   validatePeerConfigPayloadStrict,
   validatePeerConfigResponse,
   validatePeerReportsResponse,
   validatePeerSellersResponse,
   type PeerMarketConfigPayload,
+  type PeerSaveFeedbackState,
   type PeerSliceState,
 } from '../utils/peerMarketAdminState';
 
@@ -49,6 +52,12 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
   const [sellersSlice, setSellersSlice] = useState<PeerSliceState>({ status: 'loading' });
   const [reportsSlice, setReportsSlice] = useState<PeerSliceState>({ status: 'loading' });
   const [saving, setSaving] = useState(false);
+  const [rechecking, setRechecking] = useState(false);
+  const savingLockRef = useRef(false);
+  const recheckLockRef = useRef(false);
+  const [configVersion, setConfigVersion] = useState<string | null>(null);
+  const [saveFeedback, setSaveFeedback] = useState<PeerSaveFeedbackState | null>(null);
+  const [recheckConfirmed, setRecheckConfirmed] = useState(false);
   const [config, setConfig] = useState<PeerMarketConfigPayload>({
     enabled: false,
     allow_create: false,
@@ -75,12 +84,18 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
 
   const loadConfigSlice = useCallback(async () => {
     setConfigSlice({ status: 'loading' });
+    setSaveFeedback(null);
+    setRecheckConfirmed(false);
     try {
-      const res = await fetch('/api/admin/peer-market/config', { headers: getAdminHeaders() });
+      const res = await fetch('/api/admin/peer-market/config', {
+        headers: getAdminHeaders(),
+        cache: 'no-store',
+      });
       const json: any = await res.json().catch(() => null);
       const parsed = validatePeerConfigResponse(res.ok, json);
       if (parsed.ok) {
         setConfig(parsed.config);
+        setConfigVersion(parsed.configVersion ?? null);
         if (parsed.metrics) setMetrics(parsed.metrics);
         setConfigSlice({ status: 'ready' });
       } else {
@@ -94,7 +109,10 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
   const loadSellersSlice = useCallback(async () => {
     setSellersSlice({ status: 'loading' });
     try {
-      const res = await fetch('/api/admin/peer-market/pilot-sellers', { headers: getAdminHeaders() });
+      const res = await fetch('/api/admin/peer-market/pilot-sellers', {
+        headers: getAdminHeaders(),
+        cache: 'no-store',
+      });
       const json: any = await res.json().catch(() => null);
       const parsed = validatePeerSellersResponse(res.ok, json);
       if (parsed.ok) {
@@ -111,7 +129,10 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
   const loadReportsSlice = useCallback(async () => {
     setReportsSlice({ status: 'loading' });
     try {
-      const res = await fetch('/api/admin/peer-market/reports?status=ALL&limit=50', { headers: getAdminHeaders() });
+      const res = await fetch('/api/admin/peer-market/reports?status=ALL&limit=50', {
+        headers: getAdminHeaders(),
+        cache: 'no-store',
+      });
       const json: any = await res.json().catch(() => null);
       const parsed = validatePeerReportsResponse(res.ok, json);
       if (parsed.ok) {
@@ -133,40 +154,130 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
     configSlice.status === 'loading' ||
     sellersSlice.status === 'loading' ||
     reportsSlice.status === 'loading';
+  const saveBlockedForRecovery =
+    saveFeedback?.kind === 'unverified' || saveFeedback?.kind === 'conflict' || rechecking;
   const configEditable = canEditPeerConfigFields(configSlice);
   const sellersEditable = canEditPeerPilotSellers(configSlice, sellersSlice);
-  const saveAllowed = canSavePeerConfig(configSlice, sellersSlice, saving);
+  const saveAllowed = canSavePeerConfig(configSlice, sellersSlice, saving, saveBlockedForRecovery);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
 
+  const handleRecheckConfigFromD1 = async () => {
+    if (recheckLockRef.current || savingLockRef.current) return;
+    recheckLockRef.current = true;
+    setRechecking(true);
+    try {
+      const res = await fetch('/api/admin/peer-market/config', {
+        headers: getAdminHeaders(),
+        cache: 'no-store',
+      });
+      const json: any = await res.json().catch(() => null);
+      const parsed = validatePeerConfigResponse(res.ok, json);
+      if (!parsed.ok) {
+        setSaveFeedback({
+          kind: 'unverified',
+          errorCode: String(json?.error_code || 'PEER_CONFIG_READ_FAILED'),
+          serverMessage: parsed.error,
+        });
+        onShowToast?.(t('peerMarket.actionFailed'), t('peerMarket.admin.saveUnverifiedBanner'), 'error');
+        return;
+      }
+
+      if (parsed.metrics) setMetrics(parsed.metrics);
+      const latestVersion = parsed.configVersion ?? null;
+      const prevVersion = configVersion;
+      setConfigVersion(latestVersion);
+
+      if (arePeerConfigsEqual(parsed.config, config)) {
+        // D1 already persisted the exact draft — confirm without sending a duplicate POST
+        setConfig(parsed.config);
+        setSaveFeedback(null);
+        setRecheckConfirmed(true);
+        onShowToast?.(t('peerMarket.admin.configSaved'), '', 'success');
+        return;
+      }
+
+      // D1 does not match the draft: distinguish untouched previous version vs concurrent edit
+      if (prevVersion && latestVersion && latestVersion !== prevVersion) {
+        setSaveFeedback({
+          kind: 'conflict',
+          errorCode: 'PEER_CONFIG_CONFLICT',
+        });
+      } else {
+        setSaveFeedback({
+          kind: 'write_failed',
+          errorCode: 'PEER_CONFIG_NOT_PERSISTED',
+        });
+      }
+    } catch (err: any) {
+      setSaveFeedback({
+        kind: 'unverified',
+        errorCode: 'NETWORK_ERROR',
+        serverMessage: String(err?.message || 'Network error'),
+      });
+    } finally {
+      recheckLockRef.current = false;
+      setRechecking(false);
+    }
+  };
+
   const handleSaveConfig = async () => {
-    // Hard runtime guard (K7 / Appendix §1): never POST default/unloaded config if required slices are not ready
+    // Hard runtime guard (K7 / P1): never POST default/unloaded config if required slices are not ready
     if (!canSavePeerConfig(configSlice, sellersSlice, saving)) {
+      return;
+    }
+    if (saveBlockedForRecovery || savingLockRef.current || recheckLockRef.current) {
       return;
     }
     const localValidated = validatePeerConfigPayloadStrict(config);
     if (!localValidated.ok) {
+      setSaveFeedback({ kind: 'validation', errorCode: 'INVALID_PEER_CONFIG_SCHEMA', serverMessage: localValidated.error });
       onShowToast?.(t('peerMarket.errorTitle'), localValidated.error, 'error');
       return;
     }
+    savingLockRef.current = true;
     setSaving(true);
+    setRecheckConfirmed(false);
     try {
+      const requestBody = configVersion
+        ? { ...localValidated.config, expected_version: configVersion }
+        : localValidated.config;
       const res = await fetch('/api/admin/peer-market/config', {
         method: 'POST',
         headers: getAdminHeaders(),
-        body: JSON.stringify(localValidated.config),
+        cache: 'no-store',
+        body: JSON.stringify(requestBody),
       });
-      const json: any = await res.json().catch(() => ({}));
+      const json: any = await res.json().catch(() => null);
       const parsed = validatePeerConfigResponse(res.ok, json);
       if (parsed.ok) {
         setConfig(parsed.config);
+        if (parsed.configVersion !== undefined) {
+          setConfigVersion(parsed.configVersion);
+        }
+        setSaveFeedback(null);
         onShowToast?.(t('peerMarket.admin.configSaved'), '', 'success');
       } else {
+        // Preserve admin's local draft untouched and surface outcome-specific recovery action
+        const kind = classifyPeerSaveFailure(res.status, json);
+        setSaveFeedback({
+          kind,
+          errorCode: typeof json?.error_code === 'string' ? json.error_code : undefined,
+          serverMessage: parsed.error,
+        });
         onShowToast?.(t('peerMarket.actionFailed'), parsed.error || '', 'error');
       }
+    } catch (err: any) {
+      setSaveFeedback({
+        kind: 'write_failed',
+        errorCode: 'NETWORK_ERROR',
+        serverMessage: String(err?.message || 'Network error'),
+      });
+      onShowToast?.(t('peerMarket.actionFailed'), t('peerMarket.admin.saveFailedBanner'), 'error');
     } finally {
+      savingLockRef.current = false;
       setSaving(false);
     }
   };
@@ -326,13 +437,92 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
           </div>
         )}
 
+        {saveFeedback && (
+          <div
+            data-testid="peer-save-error-banner"
+            data-error-kind={saveFeedback.kind}
+            role="alert"
+            className={`flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border text-xs ${
+              saveFeedback.kind === 'unverified' || saveFeedback.kind === 'conflict'
+                ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200'
+                : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+            }`}
+          >
+            <div className="flex items-start gap-2 min-w-0 flex-1">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span className="break-words">
+                {saveFeedback.kind === 'unverified'
+                  ? t('peerMarket.admin.saveUnverifiedBanner')
+                  : saveFeedback.kind === 'conflict'
+                    ? t('peerMarket.admin.saveConflictBanner')
+                    : saveFeedback.kind === 'forbidden'
+                      ? t('peerMarket.admin.saveForbiddenBanner')
+                      : saveFeedback.kind === 'validation'
+                        ? t('peerMarket.admin.saveValidationBanner')
+                        : t('peerMarket.admin.saveFailedBanner')}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {saveFeedback.kind === 'write_failed' && (
+                <button
+                  type="button"
+                  data-testid="peer-save-retry-btn"
+                  disabled={!saveAllowed}
+                  onClick={handleSaveConfig}
+                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {t('peerMarket.admin.retrySaveBtn')}
+                </button>
+              )}
+              {saveFeedback.kind === 'unverified' && (
+                <button
+                  type="button"
+                  data-testid="peer-recheck-config-btn"
+                  disabled={rechecking}
+                  onClick={handleRecheckConfigFromD1}
+                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {rechecking ? t('peerMarket.admin.recheckingD1Btn') : t('peerMarket.admin.recheckD1Btn')}
+                </button>
+              )}
+              {saveFeedback.kind === 'conflict' && (
+                <button
+                  type="button"
+                  data-testid="peer-reload-current-btn"
+                  disabled={loading}
+                  onClick={loadConfigSlice}
+                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {t('peerMarket.admin.reloadCurrentBtn')}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {recheckConfirmed && !saveFeedback && (
+          <div
+            data-testid="peer-recheck-confirmed-banner"
+            role="status"
+            className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{t('peerMarket.admin.recheckConfirmedBanner')}</span>
+          </div>
+        )}
+
         <div className={`grid grid-cols-1 md:grid-cols-2 gap-3 text-xs ${!configEditable ? 'opacity-60' : ''}`}>
           <label className={`flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 ${configEditable ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
             <input
               type="checkbox"
+              data-testid="peer-flag-enabled"
               disabled={!configEditable}
               checked={config.enabled}
-              onChange={(e) => setConfig((p) => ({ ...p, enabled: e.target.checked }))}
+              onChange={(e) => {
+                setRecheckConfirmed(false);
+                if (saveFeedback?.kind === 'validation') setSaveFeedback(null);
+                setConfig((p) => ({ ...p, enabled: e.target.checked }));
+              }}
               className="mt-0.5"
             />
             <span className="font-semibold">{t('peerMarket.admin.flagEnabled')}</span>
@@ -340,9 +530,14 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
           <label className={`flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 ${configEditable ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
             <input
               type="checkbox"
+              data-testid="peer-flag-allow-create"
               disabled={!configEditable}
               checked={config.allow_create}
-              onChange={(e) => setConfig((p) => ({ ...p, allow_create: e.target.checked }))}
+              onChange={(e) => {
+                setRecheckConfirmed(false);
+                if (saveFeedback?.kind === 'validation') setSaveFeedback(null);
+                setConfig((p) => ({ ...p, allow_create: e.target.checked }));
+              }}
               className="mt-0.5"
             />
             <div>
@@ -356,9 +551,14 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
           <label className={`flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 ${configEditable ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
             <input
               type="checkbox"
+              data-testid="peer-flag-open-all"
               disabled={!configEditable}
               checked={config.pilot_open_all_sellers}
-              onChange={(e) => setConfig((p) => ({ ...p, pilot_open_all_sellers: e.target.checked }))}
+              onChange={(e) => {
+                setRecheckConfirmed(false);
+                if (saveFeedback?.kind === 'validation') setSaveFeedback(null);
+                setConfig((p) => ({ ...p, pilot_open_all_sellers: e.target.checked }));
+              }}
             />
             <span className="font-medium">{t('peerMarket.admin.flagOpenAllSellers')}</span>
           </label>
@@ -366,16 +566,19 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
             <span className="text-slate-500 shrink-0">{t('peerMarket.fieldHoldHours')}:</span>
             <input
               type="number"
+              data-testid="peer-hold-hours-input"
               min={1}
               max={168}
               disabled={!configEditable}
               value={config.default_hold_hours}
-              onChange={(e) =>
+              onChange={(e) => {
+                setRecheckConfirmed(false);
+                if (saveFeedback?.kind === 'validation') setSaveFeedback(null);
                 setConfig((p) => ({
                   ...p,
                   default_hold_hours: e.target.value === '' ? 0 : Number(e.target.value),
-                }))
-              }
+                }));
+              }}
               className="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
             />
           </div>
@@ -383,16 +586,19 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({ onShowToast 
             <span className="text-slate-500 shrink-0">Offer TTL (h):</span>
             <input
               type="number"
+              data-testid="peer-offer-ttl-input"
               min={1}
               max={72}
               disabled={!configEditable}
               value={config.default_offer_ttl_hours}
-              onChange={(e) =>
+              onChange={(e) => {
+                setRecheckConfirmed(false);
+                if (saveFeedback?.kind === 'validation') setSaveFeedback(null);
                 setConfig((p) => ({
                   ...p,
                   default_offer_ttl_hours: e.target.value === '' ? 0 : Number(e.target.value),
-                }))
-              }
+                }));
+              }}
               className="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
             />
           </div>

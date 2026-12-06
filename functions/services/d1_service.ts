@@ -6746,6 +6746,14 @@ export async function setSettingD1(db: D1Database, key: string, value: any): Pro
 }
 
 /**
+ * Sync the isolate in-memory setting cache ONLY after a strict D1 write
+ * has been verified against storage (keeps setSettingD1 contract untouched for legacy callers).
+ */
+export function syncSettingMemoryCacheAfterConfirmedWrite(key: string, value: any): void {
+  settingMemoryCache.set(key, { val: cloneSettingValue(value), cachedAt: Date.now() });
+}
+
+/**
  * Read multiple system settings from D1 in one go with durable authoritative fallback and memory cache
  */
 export async function getMultipleSettingsD1(

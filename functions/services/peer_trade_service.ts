@@ -13,7 +13,7 @@
  *  - Privacy boundaries: private addresses, drafts, and reports only returned to authorized parties/admin
  */
 
-import { ensureSchemaUpgrades, setSettingD1 } from './d1_service';
+import { ensureSchemaUpgrades, syncSettingMemoryCacheAfterConfirmedWrite } from './d1_service';
 import { checkProductTextAgainstScamReports } from './gemini_ai_service';
 
 export const PEER_MARKET_CONFIG_KEY = 'wcg_peer_market_config_v1';
@@ -485,13 +485,34 @@ export function validateFullPeerConfigStrict(
 
 export function validatePeerConfigPatchStrict(
   body: any
-): { ok: true; patch: Partial<PeerMarketConfig>; hasAllSixFields: boolean } | { ok: false; error_code: string; error: string } {
+):
+  | { ok: true; patch: Partial<PeerMarketConfig>; hasAllSixFields: boolean; expectedVersion?: string }
+  | { ok: false; error_code: string; error: string } {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return {
       ok: false,
       error_code: 'INVALID_PEER_CONFIG_SCHEMA',
       error: 'Payload cập nhật cấu hình phải là đối tượng JSON hợp lệ.',
     };
+  }
+  let expectedVersion: string | undefined;
+  if (body.expected_version !== undefined && body.expected_version !== null) {
+    if (typeof body.expected_version !== 'string') {
+      return {
+        ok: false,
+        error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+        error: 'Trường expected_version phải là chuỗi mã phiên bản hợp lệ.',
+      };
+    }
+    const trimmedVer = body.expected_version.trim();
+    if (trimmedVer.length < 1 || trimmedVer.length > 160) {
+      return {
+        ok: false,
+        error_code: 'INVALID_PEER_CONFIG_SCHEMA',
+        error: 'Trường expected_version không được rỗng hoặc vượt quá 160 ký tự.',
+      };
+    }
+    expectedVersion = trimmedVer;
   }
   const patch: Partial<PeerMarketConfig> = {};
   for (const boolKey of ['enabled', 'allow_create', 'pilot_open_all_sellers'] as const) {
@@ -578,22 +599,71 @@ export function validatePeerConfigPatchStrict(
     patch.default_hold_hours !== undefined &&
     patch.default_offer_ttl_hours !== undefined;
 
-  return { ok: true, patch, hasAllSixFields };
+  return { ok: true, patch, hasAllSixFields, expectedVersion };
 }
 
-export async function readPeerMarketConfigState(
-  db: D1Database
-): Promise<
-  | { ok: true; state: 'UNINITIALIZED' | 'READY'; config: PeerMarketConfig }
-  | { ok: false; state: 'READ_ERROR' | 'CORRUPT_DATA'; error_code: string; error: string }
-> {
-  let row: { value?: string | null } | null = null;
+function computePeerConfigHash8(raw: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < raw.length; i++) {
+    hash ^= raw.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+function arePeerMarketConfigFieldsEqual(a: PeerMarketConfig, b: PeerMarketConfig): boolean {
+  if (
+    a.enabled !== b.enabled ||
+    a.allow_create !== b.allow_create ||
+    a.pilot_open_all_sellers !== b.pilot_open_all_sellers ||
+    a.default_hold_hours !== b.default_hold_hours ||
+    a.default_offer_ttl_hours !== b.default_offer_ttl_hours ||
+    a.pilot_seller_ids.length !== b.pilot_seller_ids.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < a.pilot_seller_ids.length; i++) {
+    if (a.pilot_seller_ids[i] !== b.pilot_seller_ids[i]) return false;
+  }
+  return true;
+}
+
+export type PeerMarketConfigStateResult =
+  | {
+      ok: true;
+      state: 'UNINITIALIZED' | 'READY';
+      config: PeerMarketConfig;
+      rawValue: string | null;
+      versionNumber: number;
+      versionToken: string;
+    }
+  | {
+      ok: false;
+      state: 'READ_ERROR';
+      error_code: string;
+      error: string;
+      rawValue: null;
+      versionNumber: 0;
+      versionToken: null;
+    }
+  | {
+      ok: false;
+      state: 'CORRUPT_DATA';
+      error_code: string;
+      error: string;
+      rawValue: string;
+      versionNumber: 0;
+      versionToken: string;
+    };
+
+export async function readPeerMarketConfigState(db: D1Database): Promise<PeerMarketConfigStateResult> {
+  let row: { value?: string | null; updated_at?: string | null } | null = null;
   try {
-    // Bypass any isolate setting cache so emergency kill-switches take effect immediately
+    // Bypass any isolate setting cache so emergency kill-switches and OCC checks read live D1 state
     row = await db
-      .prepare('SELECT value FROM system_settings WHERE key = ? LIMIT 1')
+      .prepare('SELECT value, updated_at FROM system_settings WHERE key = ? LIMIT 1')
       .bind(PEER_MARKET_CONFIG_KEY)
-      .first<{ value?: string | null }>();
+      .first<{ value?: string | null; updated_at?: string | null }>();
   } catch (err: any) {
     console.error('[PeerMarket] Failed reading config from system_settings:', err?.message || err);
     return {
@@ -601,13 +671,26 @@ export async function readPeerMarketConfigState(
       state: 'READ_ERROR',
       error_code: 'PEER_CONFIG_READ_FAILED',
       error: 'Không thể đọc cấu hình Mua bán trực tiếp từ cơ sở dữ liệu.',
+      rawValue: null,
+      versionNumber: 0,
+      versionToken: null,
     };
   }
 
   // Genuine uninitialized state: config key has never been written yet
   if (!row || row.value === null || row.value === undefined) {
-    return { ok: true, state: 'UNINITIALIZED', config: { ...DEFAULT_PEER_MARKET_CONFIG } };
+    return {
+      ok: true,
+      state: 'UNINITIALIZED',
+      config: { ...DEFAULT_PEER_MARKET_CONFIG },
+      rawValue: null,
+      versionNumber: 0,
+      versionToken: 'v0:uninitialized',
+    };
   }
+
+  const rawValue = typeof row.value === 'string' ? row.value : JSON.stringify(row.value);
+  const corruptVersionToken = `v0:${computePeerConfigHash8(rawValue)}`;
 
   let parsed: any = null;
   try {
@@ -618,6 +701,9 @@ export async function readPeerMarketConfigState(
       state: 'CORRUPT_DATA',
       error_code: 'CORRUPT_PEER_MARKET_CONFIG',
       error: 'Dữ liệu cấu hình Mua bán trực tiếp trong kho không phải JSON hợp lệ.',
+      rawValue,
+      versionNumber: 0,
+      versionToken: corruptVersionToken,
     };
   }
 
@@ -628,9 +714,24 @@ export async function readPeerMarketConfigState(
       state: 'CORRUPT_DATA',
       error_code: 'CORRUPT_PEER_MARKET_CONFIG',
       error: strict.error,
+      rawValue,
+      versionNumber: 0,
+      versionToken: corruptVersionToken,
     };
   }
-  return { ok: true, state: 'READY', config: strict.config };
+
+  const rawVerNum = parsed?.config_version_num;
+  const versionNumber =
+    typeof rawVerNum === 'number' && Number.isInteger(rawVerNum) && rawVerNum >= 1 ? rawVerNum : 1;
+  const versionToken = `v${versionNumber}:${computePeerConfigHash8(rawValue)}`;
+  return {
+    ok: true,
+    state: 'READY',
+    config: strict.config,
+    rawValue,
+    versionNumber,
+    versionToken,
+  };
 }
 
 export function normalizePeerConfig(raw: any): PeerMarketConfig {
@@ -660,23 +761,53 @@ export async function getPeerMarketConfig(db: D1Database): Promise<PeerMarketCon
   };
 }
 
+export type PeerConfigSaveOutcome = 'saved' | 'write_failed' | 'unverified' | 'conflict' | 'validation';
+
+export type SavePeerMarketConfigResult =
+  | {
+      ok: true;
+      status: 200;
+      outcome: 'saved';
+      config: PeerMarketConfig;
+      config_version: string;
+    }
+  | {
+      ok: false;
+      status: number;
+      outcome: Exclude<PeerConfigSaveOutcome, 'saved'>;
+      error_code: string;
+      error: string;
+      recheck_required?: boolean;
+      current_config?: PeerMarketConfig;
+      current_version?: string | null;
+    };
+
 export async function savePeerMarketConfigStrict(
   db: D1Database,
   rawPatchBody: any,
   actorName: string
-): Promise<
-  | { ok: true; status: 200; config: PeerMarketConfig }
-  | { ok: false; status: number; error_code: string; error: string }
-> {
+): Promise<SavePeerMarketConfigResult> {
   const checkedPatch = validatePeerConfigPatchStrict(rawPatchBody);
   if (!checkedPatch.ok) {
-    return { ok: false, status: 400, error_code: checkedPatch.error_code, error: checkedPatch.error };
+    return {
+      ok: false,
+      status: 400,
+      outcome: 'validation',
+      error_code: checkedPatch.error_code,
+      error: checkedPatch.error,
+    };
   }
 
   const currentState = await readPeerMarketConfigState(db);
   if (!currentState.ok) {
     if (currentState.state === 'READ_ERROR') {
-      return { ok: false, status: 500, error_code: currentState.error_code, error: currentState.error };
+      return {
+        ok: false,
+        status: 500,
+        outcome: 'write_failed',
+        error_code: currentState.error_code,
+        error: currentState.error,
+      };
     }
     // CORRUPT_DATA: refuse partial patches so corrupt fields are never silently substituted with defaults;
     // only allow an explicit full 6-field valid replacement payload to repair storage.
@@ -684,10 +815,25 @@ export async function savePeerMarketConfigStrict(
       return {
         ok: false,
         status: 409,
+        outcome: 'conflict',
         error_code: currentState.error_code,
         error: `${currentState.error} Cần gửi đủ cả 6 trường hợp lệ để khôi phục cấu hình.`,
+        current_version: currentState.versionToken,
       };
     }
+  }
+
+  // Optimistic Concurrency Control (OCC): reject stale draft before attempting any D1 write
+  if (checkedPatch.expectedVersion !== undefined && checkedPatch.expectedVersion !== currentState.versionToken) {
+    return {
+      ok: false,
+      status: 409,
+      outcome: 'conflict',
+      error_code: 'PEER_CONFIG_CONFLICT',
+      error: 'Cấu hình đã thay đổi từ phiên quản trị khác. Vui lòng tải bản hiện hành trước khi lưu lại.',
+      ...(currentState.ok ? { current_config: currentState.config } : {}),
+      current_version: currentState.versionToken,
+    };
   }
 
   const baseConfig = currentState.ok ? currentState.config : { ...DEFAULT_PEER_MARKET_CONFIG };
@@ -699,11 +845,152 @@ export async function savePeerMarketConfigStrict(
   };
   const verifiedFull = validateFullPeerConfigStrict(mergedCandidate);
   if (!verifiedFull.ok) {
-    return { ok: false, status: 400, error_code: verifiedFull.error_code, error: verifiedFull.error };
+    return {
+      ok: false,
+      status: 400,
+      outcome: 'validation',
+      error_code: verifiedFull.error_code,
+      error: verifiedFull.error,
+    };
   }
 
-  await setSettingD1(db, PEER_MARKET_CONFIG_KEY, verifiedFull.config);
-  return { ok: true, status: 200, config: verifiedFull.config };
+  const nextVersionNum = (currentState.versionNumber || 0) + 1;
+  const serializedValue = JSON.stringify({
+    ...verifiedFull.config,
+    config_version_num: nextVersionNum,
+  });
+
+  // Strict D1 CAS write (never uses legacy setSettingD1 and never pre-populates settingMemoryCache)
+  let runRes: any = null;
+  try {
+    if (currentState.rawValue === null) {
+      runRes = await db
+        .prepare(
+          `INSERT OR IGNORE INTO system_settings (key, value, updated_at)
+           VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`
+        )
+        .bind(PEER_MARKET_CONFIG_KEY, serializedValue)
+        .run();
+    } else {
+      runRes = await db
+        .prepare(
+          `UPDATE system_settings
+           SET value = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE key = ? AND value = ?`
+        )
+        .bind(serializedValue, PEER_MARKET_CONFIG_KEY, currentState.rawValue)
+        .run();
+    }
+  } catch (err: any) {
+    console.error('[PeerMarket] Strict D1 config write threw:', err?.message || err);
+    return {
+      ok: false,
+      status: 500,
+      outcome: 'write_failed',
+      error_code: 'PEER_CONFIG_WRITE_FAILED',
+      error: 'Ghi cấu hình Mua bán trực tiếp vào D1 thất bại. Bản nháp vẫn được giữ nguyên để thử lại.',
+    };
+  }
+
+  if (!runRes || runRes.success === false) {
+    return {
+      ok: false,
+      status: 500,
+      outcome: 'write_failed',
+      error_code: 'PEER_CONFIG_WRITE_FAILED',
+      error: 'D1 từ chối lưu cấu hình Mua bán trực tiếp. Vui lòng thử lại sau.',
+    };
+  }
+
+  const changedRows = Number(runRes?.meta?.changes ?? 0);
+  if (changedRows === 0) {
+    const afterZero = await readPeerMarketConfigState(db);
+    if (!afterZero.ok && afterZero.state === 'READ_ERROR') {
+      return {
+        ok: false,
+        status: 503,
+        outcome: 'unverified',
+        recheck_required: true,
+        error_code: 'PEER_CONFIG_WRITE_UNVERIFIED',
+        error: 'Chưa xác nhận được trạng thái cấu hình trên D1. Vui lòng kiểm tra lại cấu hình trước khi gửi lưu lần nữa.',
+      };
+    }
+    if (afterZero.rawValue !== currentState.rawValue) {
+      return {
+        ok: false,
+        status: 409,
+        outcome: 'conflict',
+        error_code: 'PEER_CONFIG_CONFLICT',
+        error: 'Cấu hình đã được cập nhật đồng thời từ phiên quản trị khác. Vui lòng tải bản hiện hành.',
+        ...(afterZero.ok ? { current_config: afterZero.config } : {}),
+        current_version: afterZero.versionToken,
+      };
+    }
+    return {
+      ok: false,
+      status: 500,
+      outcome: 'write_failed',
+      error_code: 'PEER_CONFIG_WRITE_FAILED',
+      error: 'Lệnh ghi cấu hình không làm thay đổi dữ liệu trên D1. Bản nháp được giữ nguyên để thử lại.',
+    };
+  }
+
+  // Post-write read-back verification against D1 before synchronizing cache or reporting 200 OK
+  const verifyRead = await readPeerMarketConfigState(db);
+  if (!verifyRead.ok) {
+    if (verifyRead.state === 'READ_ERROR') {
+      return {
+        ok: false,
+        status: 503,
+        outcome: 'unverified',
+        recheck_required: true,
+        error_code: 'PEER_CONFIG_WRITE_UNVERIFIED',
+        error:
+          'Lệnh lưu đã gửi tới D1 nhưng truy vấn đọc xác nhận bị lỗi. Vui lòng kiểm tra lại cấu hình từ D1 trước khi gửi lưu lần nữa.',
+      };
+    }
+    return {
+      ok: false,
+      status: 500,
+      outcome: 'write_failed',
+      error_code: 'PEER_CONFIG_WRITE_FAILED',
+      error: 'Dữ liệu cấu hình sau khi ghi không vượt qua kiểm tra toàn vẹn.',
+    };
+  }
+
+  if (
+    verifyRead.state !== 'READY' ||
+    verifyRead.rawValue !== serializedValue ||
+    !arePeerMarketConfigFieldsEqual(verifyRead.config, verifiedFull.config)
+  ) {
+    if (verifyRead.rawValue !== currentState.rawValue && verifyRead.state === 'READY') {
+      return {
+        ok: false,
+        status: 409,
+        outcome: 'conflict',
+        error_code: 'PEER_CONFIG_CONFLICT',
+        error: 'Cấu hình vừa thay đổi từ phiên quản trị khác ngay sau lệnh ghi. Vui lòng tải bản hiện hành.',
+        current_config: verifyRead.config,
+        current_version: verifyRead.versionToken,
+      };
+    }
+    return {
+      ok: false,
+      status: 500,
+      outcome: 'write_failed',
+      error_code: 'PEER_CONFIG_WRITE_FAILED',
+      error: 'Đọc xác nhận sau khi ghi không khớp cấu hình vừa lưu.',
+    };
+  }
+
+  syncSettingMemoryCacheAfterConfirmedWrite(PEER_MARKET_CONFIG_KEY, verifyRead.config);
+  return {
+    ok: true,
+    status: 200,
+    outcome: 'saved',
+    config: verifyRead.config,
+    config_version: verifyRead.versionToken,
+  };
 }
 
 export async function savePeerMarketConfig(
@@ -3120,6 +3407,7 @@ export async function getAdminPeerMarketOverview(db: D1Database): Promise<PeerSe
     data: {
       config: cfgState.config,
       config_state: cfgState.state,
+      config_version: cfgState.versionToken,
       metrics: {
         platform_fee_vnd: 0,
         listings_by_status: toMap(listingsStats),

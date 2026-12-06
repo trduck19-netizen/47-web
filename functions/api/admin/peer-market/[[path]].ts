@@ -111,9 +111,28 @@ export async function handleAdminPeerMarketRequest(
         String(adminAuth.adminName || adminAuth.adminId || 'admin')
       );
       if (!saved.ok) {
-        return peerJson({ success: false, error_code: saved.error_code, error: saved.error }, saved.status);
+        return peerJson(
+          {
+            success: false,
+            outcome: saved.outcome,
+            error_code: saved.error_code,
+            error: saved.error,
+            ...(saved.recheck_required ? { recheck_required: true } : {}),
+            ...(saved.current_config ? { current_config: saved.current_config } : {}),
+            ...(saved.current_version !== undefined ? { current_version: saved.current_version } : {}),
+          },
+          saved.status
+        );
       }
-      return peerJson({ success: true, config: saved.config }, 200);
+      return peerJson(
+        {
+          success: true,
+          outcome: saved.outcome,
+          config: saved.config,
+          config_version: saved.config_version,
+        },
+        200
+      );
     }
 
     // GET /api/admin/peer-market/reports

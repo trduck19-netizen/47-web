@@ -86,10 +86,74 @@ export function validatePeerConfigPayloadStrict(
   };
 }
 
+export type PeerSaveOutcomeKind = 'write_failed' | 'unverified' | 'conflict' | 'forbidden' | 'validation';
+
+export interface PeerSaveFeedbackState {
+  kind: PeerSaveOutcomeKind;
+  errorCode?: string;
+  serverMessage?: string;
+}
+
+export function arePeerConfigsEqual(a: PeerMarketConfigPayload, b: PeerMarketConfigPayload): boolean {
+  if (
+    a.enabled !== b.enabled ||
+    a.allow_create !== b.allow_create ||
+    a.pilot_open_all_sellers !== b.pilot_open_all_sellers ||
+    a.default_hold_hours !== b.default_hold_hours ||
+    a.default_offer_ttl_hours !== b.default_offer_ttl_hours ||
+    a.pilot_seller_ids.length !== b.pilot_seller_ids.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < a.pilot_seller_ids.length; i++) {
+    if (a.pilot_seller_ids[i] !== b.pilot_seller_ids[i]) return false;
+  }
+  return true;
+}
+
+export function classifyPeerSaveFailure(status: number, json: any): PeerSaveOutcomeKind {
+  const outcome = typeof json?.outcome === 'string' ? json.outcome : '';
+  const code = typeof json?.error_code === 'string' ? json.error_code : '';
+
+  if (
+    status === 503 ||
+    outcome === 'unverified' ||
+    code === 'PEER_CONFIG_WRITE_UNVERIFIED' ||
+    json?.recheck_required === true
+  ) {
+    return 'unverified';
+  }
+  if (
+    status === 409 ||
+    outcome === 'conflict' ||
+    code === 'PEER_CONFIG_CONFLICT' ||
+    code === 'CORRUPT_PEER_MARKET_CONFIG'
+  ) {
+    return 'conflict';
+  }
+  if (
+    status === 401 ||
+    status === 403 ||
+    outcome === 'forbidden' ||
+    code.startsWith('FORBIDDEN') ||
+    code === 'ADMIN_UNAUTHORIZED'
+  ) {
+    return 'forbidden';
+  }
+  if (
+    status === 400 ||
+    outcome === 'validation' ||
+    code.startsWith('INVALID_')
+  ) {
+    return 'validation';
+  }
+  return 'write_failed';
+}
+
 export function validatePeerConfigResponse(
   resOk: boolean,
   json: any
-): { ok: true; config: PeerMarketConfigPayload; metrics?: any } | { ok: false; error: string } {
+): { ok: true; config: PeerMarketConfigPayload; configVersion?: string; metrics?: any } | { ok: false; error: string } {
   if (!resOk || !json || json.success !== true || !json.config || typeof json.config !== 'object') {
     return { ok: false, error: String(json?.error || 'Failed to load peer market configuration') };
   }
@@ -97,9 +161,14 @@ export function validatePeerConfigResponse(
   if (!checked.ok) {
     return { ok: false, error: checked.error };
   }
+  const configVersion =
+    typeof json.config_version === 'string' && json.config_version.trim().length > 0
+      ? json.config_version.trim()
+      : undefined;
   return {
     ok: true,
     config: checked.config,
+    configVersion,
     metrics: json.metrics,
   };
 }
@@ -137,12 +206,14 @@ export function canEditPeerPilotSellers(
 
 /**
  * Save is strictly blocked unless BOTH live server config AND eligible sellers list
- * have loaded with valid schemas (reports slice errors do NOT block saving config).
+ * have loaded with valid schemas (reports slice errors do NOT block saving config),
+ * and no unverified/conflict reconciliation action is pending.
  */
 export function canSavePeerConfig(
   configSlice: PeerSliceState,
   sellersSlice: PeerSliceState,
-  saving: boolean
+  saving: boolean,
+  saveBlockedForRecovery = false
 ): boolean {
-  return !saving && configSlice.status === 'ready' && sellersSlice.status === 'ready';
+  return !saving && !saveBlockedForRecovery && configSlice.status === 'ready' && sellersSlice.status === 'ready';
 }
