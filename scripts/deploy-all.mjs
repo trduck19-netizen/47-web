@@ -2,8 +2,11 @@
 /**
  * Unified Dual-Pages Deployment Runner (`npm run deploy:all`)
  *
- * Guarantees verbatim machine-printed markers in every deploy log:
+ * Guarantees verbatim machine-printed markers in every UTF-8 deploy log:
  *   DIRTY_PRE=<n>
+ *   UTF8_LOG_GUARD_EXIT=<code>
+ *   DIST_MANIFEST_VERIFIED=<true|false|skipped>
+ *   CANONICAL_LEAN_METRICS=<json>
  *   DIRTY_WARNINGS=<n>
  *   DEPLOY_SHOP_UPLOADED=<n|unknown>
  *   DEPLOY_ADMIN_UPLOADED=<n|unknown>
@@ -11,25 +14,40 @@
  *   DEPLOY_ALL_EXIT=<code>
  *
  * Flags:
- *   --check-dirty-only : Only inspects git status & prints DIRTY_PRE/DIRTY_POST markers without deploying.
+ *   --check-dirty-only          : Inspects git status & prints DIRTY_PRE/DIRTY_POST markers without deploying.
+ *   --use-verified-dist <dir>   : Deploy an already-verified `dist/` artifact WITHOUT rebuilding (MUST pair with `--manifest <path>`).
+ *   --manifest <path>           : Path to full every-file SHA-256 manifest stored OUTSIDE `dist/`.
+ *   --verify-manifest-only      : Verify `--use-verified-dist` against `--manifest` (and HEAD SHA unless `--skip-sha-check`) and exit without uploading.
+ *   --skip-sha-check            : For isolated fixture testing only (skips git HEAD SHA check on manifest).
+ *   --log-file <path>           : Write full stdout+stderr directly as UTF-8 AFTER `DIRTY_POST` measurement.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { verifyDistAgainstManifest } from './lib/dist-manifest.mjs';
 
-function getGitDirtyLines() {
-  const res = spawnSync('git', ['status', '--porcelain'], {
+function getGitMeta() {
+  const dirty = spawnSync('git', ['status', '--porcelain'], {
     encoding: 'utf8',
     windowsHide: true,
   });
-  if (res.status !== 0) {
-    return { ok: false, count: -1, lines: [] };
-  }
-  const lines = String(res.stdout || '')
-    .split(/\r?\n/)
-    .map((l) => l.trimEnd())
-    .filter(Boolean);
-  return { ok: true, count: lines.length, lines };
+  const shaRes = spawnSync('git', ['rev-parse', '--short', 'HEAD'], {
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  const lines =
+    dirty.status === 0
+      ? String(dirty.stdout || '')
+          .split(/\r?\n/)
+          .map((l) => l.trimEnd())
+          .filter(Boolean)
+      : [];
+  return {
+    ok: dirty.status === 0,
+    count: dirty.status === 0 ? lines.length : -1,
+    lines,
+    shortSha: shaRes.status === 0 ? String(shaRes.stdout || '').trim() : null,
+  };
 }
 
 const logChunks = [];
@@ -87,29 +105,33 @@ function parseWranglerUploadedCount(text) {
   return null;
 }
 
-function parseLogFileArg(argv) {
+function parseFlagValue(argv, flag) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--log-file' && argv[i + 1]) return argv[i + 1];
-    if (a.startsWith('--log-file=')) return a.slice('--log-file='.length);
+    if (a === flag && argv[i + 1]) return argv[i + 1];
+    if (a.startsWith(`${flag}=`)) return a.slice(flag.length + 1);
   }
-  return process.env.DEPLOY_LOG_PATH || null;
+  return null;
 }
 
 function main() {
   const argv = process.argv.slice(2);
   const args = new Set(argv);
   const checkDirtyOnly = args.has('--check-dirty-only');
-  const logFileArg = parseLogFileArg(argv);
+  const verifyManifestOnly = args.has('--verify-manifest-only');
+  const skipShaCheck = args.has('--skip-sha-check');
+  const logFileArg = parseFlagValue(argv, '--log-file') || process.env.DEPLOY_LOG_PATH || null;
+  const verifiedDistArg = parseFlagValue(argv, '--use-verified-dist');
+  const manifestArg = parseFlagValue(argv, '--manifest');
 
-  const preDirty = getGitDirtyLines();
-  const dirtyPreCount = preDirty.count;
+  const preGit = getGitMeta();
+  const dirtyPreCount = preGit.count;
   writeOut(`DIRTY_PRE=${dirtyPreCount}\n`);
 
   if (checkDirtyOnly) {
-    const postDirty = getGitDirtyLines();
+    const postGit = getGitMeta();
     writeOut(`DIRTY_WARNINGS=0\n`);
-    writeOut(`DIRTY_POST=${postDirty.count}\n`);
+    writeOut(`DIRTY_POST=${postGit.count}\n`);
     writeOut(`DEPLOY_ALL_EXIT=0\n`);
     if (logFileArg) {
       const target = path.resolve(logFileArg);
@@ -123,14 +145,78 @@ function main() {
   let totalDirtyWarnings = 0;
   let shopUploaded = 'unknown';
   let adminUploaded = 'unknown';
+  let manifestVerified = 'skipped';
+  let manifestDigest = 'none';
+  let canonicalLeanJson = null;
 
   try {
-    const steps = [
-      {
+    // 1. Verified-dist manifest gate (required when `--use-verified-dist` or `--verify-manifest-only` is set)
+    const deployDistDir = verifiedDistArg ? path.resolve(verifiedDistArg) : path.resolve('dist');
+    if (verifiedDistArg || verifyManifestOnly) {
+      if (!manifestArg) {
+        writeErr('[deploy:all] ERROR: --use-verified-dist / --verify-manifest-only requires explicit --manifest <path> outside dist/.\n');
+        exitCode = 1;
+        manifestVerified = 'false';
+      } else {
+        writeOut(`\n=== [deploy:all] Verify Full Every-File SHA-256 Dist Manifest ===\n`);
+        writeOut(`DIST_DIR=${deployDistDir}\n`);
+        writeOut(`DIST_MANIFEST_PATH=${path.resolve(manifestArg)}\n`);
+        const vRes = verifyDistAgainstManifest({
+          distDir: deployDistDir,
+          manifestPath: manifestArg,
+          expectedShortSha: skipShaCheck ? null : preGit.shortSha,
+        });
+        if (!vRes.ok) {
+          manifestVerified = 'false';
+          exitCode = 1;
+          writeErr(`[deploy:all] HALTED BEFORE UPLOAD — Dist manifest verification FAILED:\n`);
+          for (const e of vRes.errors) writeErr(`  - ${e}\n`);
+        } else {
+          manifestVerified = 'true';
+          manifestDigest = vRes.manifestDigestSha256 || 'none';
+          if (vRes.canonicalLeanMetrics) {
+            canonicalLeanJson = JSON.stringify(vRes.canonicalLeanMetrics);
+          }
+          writeOut(
+            `[deploy:all] PASS: Verified ${vRes.checkedFiles}/${vRes.expectedFiles} files (${vRes.totalBytes} B) SHA=${vRes.sha || 'n/a'} digest=${manifestDigest}\n`
+          );
+          if (canonicalLeanJson) {
+            writeOut(`CANONICAL_LEAN_METRICS=${canonicalLeanJson}\n`);
+          }
+        }
+      }
+
+      if (verifyManifestOnly) {
+        // Exit immediately after manifest verification (no D1 or Pages upload)
+        return;
+      }
+      if (exitCode !== 0) {
+        return;
+      }
+      if (dirtyPreCount !== 0) {
+        writeErr(`[deploy:all] ERROR: Working tree must be clean (DIRTY_PRE=0) when deploying verified dist (got ${dirtyPreCount}).\n`);
+        exitCode = 1;
+        return;
+      }
+    }
+
+    const steps = [];
+    // Gate A: UTF-8 Log Guard (Koda K1/K6) runs in EVERY deploy so UTF8_LOG_GUARD_EXIT=0 is committed in deploy log
+    steps.push({
+      key: 'utf8',
+      label: 'UTF-8 Release Log Guard (check:utf8-logs)',
+      cmd: 'npm run check:utf8-logs',
+    });
+
+    if (!verifiedDistArg) {
+      steps.push({
         key: 'build',
         label: 'Clean Build (--require-clean)',
         cmd: 'npm run build -- --require-clean',
-      },
+      });
+    }
+
+    steps.push(
       {
         key: 'd1',
         label: 'Shared D1 Migration Verify & Apply',
@@ -139,20 +225,23 @@ function main() {
       {
         key: 'shop',
         label: 'Deploy universal-mall-shop (Client Storefront)',
-        cmd: 'npx wrangler pages deploy dist --project-name=universal-mall-shop --branch=main',
+        cmd: `npx wrangler pages deploy "${deployDistDir}" --project-name=universal-mall-shop --branch=main`,
       },
       {
         key: 'admin',
         label: 'Deploy admin-universal-mall (Admin Console)',
-        cmd: 'npx wrangler pages deploy dist --project-name=admin-universal-mall --branch=main',
-      },
-    ];
+        cmd: `npx wrangler pages deploy "${deployDistDir}" --project-name=admin-universal-mall --branch=main`,
+      }
+    );
 
     for (const step of steps) {
       const res = runShellStep(step.label, step.cmd);
       totalDirtyWarnings += countDirtyWarnings(res.combined);
 
-      if (step.key === 'shop') {
+      if (step.key === 'build') {
+        const mLean = res.combined.match(/^CANONICAL_LEAN_METRICS=(\{.*\})$/m);
+        if (mLean) canonicalLeanJson = mLean[1];
+      } else if (step.key === 'shop') {
         const parsed = parseWranglerUploadedCount(res.combined);
         if (parsed !== null) shopUploaded = String(parsed);
       } else if (step.key === 'admin') {
@@ -167,13 +256,18 @@ function main() {
       }
     }
   } finally {
-    const postDirty = getGitDirtyLines();
+    const postGit = getGitMeta();
     writeOut(`\n=== DEPLOY_ALL_MACHINE_SUMMARY ===\n`);
     writeOut(`DIRTY_PRE=${dirtyPreCount}\n`);
+    writeOut(`DIST_MANIFEST_VERIFIED=${manifestVerified}\n`);
+    writeOut(`DIST_MANIFEST_DIGEST=${manifestDigest}\n`);
+    if (canonicalLeanJson) {
+      writeOut(`CANONICAL_LEAN_METRICS=${canonicalLeanJson}\n`);
+    }
     writeOut(`DIRTY_WARNINGS=${totalDirtyWarnings}\n`);
     writeOut(`DEPLOY_SHOP_UPLOADED=${shopUploaded}\n`);
     writeOut(`DEPLOY_ADMIN_UPLOADED=${adminUploaded}\n`);
-    writeOut(`DIRTY_POST=${postDirty.count}\n`);
+    writeOut(`DIRTY_POST=${postGit.count}\n`);
     writeOut(`DEPLOY_ALL_EXIT=${exitCode}\n`);
     // Always write UTF-8 AFTER postDirty measurement so writing into docs/ never dirties git during deploy!
     if (logFileArg) {
@@ -181,9 +275,8 @@ function main() {
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, logChunks.join(''), 'utf8');
     }
+    process.exitCode = exitCode;
   }
-
-  process.exit(exitCode);
 }
 
 main();

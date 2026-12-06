@@ -3,6 +3,8 @@ node_modules/
 
 # Production build output
 dist/
+.verified-dist-manifest.json
+.verified-dist-manifest.*.json
 
 # Cloudflare local configs & states
 .wrangler/

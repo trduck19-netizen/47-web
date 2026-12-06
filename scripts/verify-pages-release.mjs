@@ -1,9 +1,25 @@
 // Read-only production release gate. Never follows redirects or sends credentials.
 // Asserts X-Build-Id parity, <html lang="vi|en"> (C-B2), live endpoint contracts,
-// and 5-sample /api/health D1 latency range (A8 / §10d / §10f).
+// and 5-sample /api/health D1 latency range (A8 / §10d / §10f / Koda K5).
+import fs from 'node:fs';
+import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-let expectedBuild = process.argv[2]?.trim().toLowerCase();
+const rawArgs = process.argv.slice(2);
+let logFileArg = null;
+const positional = [];
+for (let i = 0; i < rawArgs.length; i++) {
+  const a = rawArgs[i];
+  if (a === '--log-file' && rawArgs[i + 1]) {
+    logFileArg = rawArgs[++i];
+  } else if (a.startsWith('--log-file=')) {
+    logFileArg = a.slice('--log-file='.length);
+  } else if (!a.startsWith('--')) {
+    positional.push(a);
+  }
+}
+
+let expectedBuild = positional[0]?.trim().toLowerCase();
 if (!expectedBuild) {
   try {
     expectedBuild = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' })
@@ -196,12 +212,35 @@ const contractResults = await Promise.all(
 );
 
 const results = [...pageResults, ...healthResults, ...contractResults];
-for (const row of results) console.log(JSON.stringify(row));
+const outLines = [];
+for (const row of results) outLines.push(JSON.stringify(row));
 for (const summary of healthSampleSummaries) {
-  console.log(`HEALTH_D1_MS_SUMMARY ${JSON.stringify(summary)}`);
+  outLines.push(`HEALTH_D1_MS_SUMMARY ${JSON.stringify(summary)}`);
 }
+const shopSummary = healthSampleSummaries.find((s) => s.name === 'shop_health');
+const adminSummary = healthSampleSummaries.find((s) => s.name === 'admin_health');
+const verifiedAtUtc = new Date().toISOString();
+const canonicalMetrics = {
+  sha: expectedHeader,
+  verifiedAtUtc,
+  shop_d1_ms_min: shopSummary?.d1_ms_min ?? null,
+  shop_d1_ms_max: shopSummary?.d1_ms_max ?? null,
+  shop_d1_ms_samples: (shopSummary?.samples || []).map((s) => s.d1_ms),
+  admin_d1_ms_min: adminSummary?.d1_ms_min ?? null,
+  admin_d1_ms_max: adminSummary?.d1_ms_max ?? null,
+  admin_d1_ms_samples: (adminSummary?.samples || []).map((s) => s.d1_ms),
+};
+outLines.push(`VERIFY_PAGES_CANONICAL_METRICS=${JSON.stringify(canonicalMetrics)}`);
 const exit = Number(results.some((row) => !row.ok));
-console.log(`VERIFIED_AT_UTC=${new Date().toISOString()}`);
-console.log(`EXPECTED_BUILD_ID=${expectedHeader}`);
-console.log(`PRODUCTION_VERIFY_EXIT=${exit}`);
+outLines.push(`VERIFIED_AT_UTC=${verifiedAtUtc}`);
+outLines.push(`EXPECTED_BUILD_ID=${expectedHeader}`);
+outLines.push(`PRODUCTION_VERIFY_EXIT=${exit}`);
+
+const finalText = outLines.join('\n') + '\n';
+process.stdout.write(finalText);
+if (logFileArg) {
+  const target = path.resolve(logFileArg);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, finalText, 'utf8');
+}
 process.exitCode = exit;

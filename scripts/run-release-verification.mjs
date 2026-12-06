@@ -2,54 +2,48 @@
 /**
  * scripts/run-release-verification.mjs
  *
- * Cross-platform Node release verification runner (P2.3 / Rule 14 / Koda §7c & §8).
- * - Supports `--clean-worktree` to execute ALL verification gates inside a clean detached
- *   `git worktree` of `HEAD` (`DIRTY_FILES=0` from start to finish — zero mid-run dirty drift!),
- *   then writes all raw `.log` artifacts and `release_verification_summary.json` into `docs/`.
- * - Replaces `cmd /c ... !ERRORLEVEL!` shell calls so every `.log` file records REAL numeric exit codes.
+ * Cross-platform Node release verification runner (8-Gate Clean-Worktree + Build-Once Export).
+ * - Executes verification gates inside a clean detached `git worktree` of `HEAD` (`DIRTY_FILES=0`).
+ * - Passes ONLY explicitly allowlisted public frontend env (`VITE_TURNSTILE_SITE_KEY`) — never copies `.env*`.
+ * - Enforces strict `tscPass2 <= 1601` baseline (`baselineCurrentSha: 4b4e86c`) separately from raw `tscFullExitCode`.
+ * - Runs Gate 8 (`utf8LogGuard`) AFTER Gates 1–7 finish writing logs into `OUT_DOCS_DIR`, writing its output to
+ *   `utf8_log_guard.log` without self-scanning an in-flight file.
+ * - Sets `finishedAt` & `timestamp = finishedAt` AFTER the final gate completes, and records explicit
+ *   `status: 'passed' | 'failed' | 'skipped'` + exact `executedGatesCount` / `executedSuitesCount`.
+ * - Optionally exports the single verified `dist/` (`--export-dist=<dir>`) + full every-file SHA-256 manifest
+ *   outside `dist/` (`--manifest-out=<path>`) and verifies parity before exit so `deploy-all.mjs` uploads
+ *   the EXACT verified artifact without rebuilding.
  */
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import {
+  computeDistManifest,
+  verifyDistAgainstManifest,
+  writeDistManifestFile,
+} from './lib/dist-manifest.mjs';
+import { inspectLogFileEncoding, scanDocsLogEncodings } from './check-docs-logs-utf8.mjs';
 
-const PRIMARY_REPO_ROOT = process.cwd();
-const outDirArg = process.argv.slice(2).find((a) => a.startsWith('--out-dir='));
-const OUT_DOCS_DIR = outDirArg
-  ? path.resolve(PRIMARY_REPO_ROOT, outDirArg.slice('--out-dir='.length))
-  : path.join(PRIMARY_REPO_ROOT, 'docs');
-fs.mkdirSync(OUT_DOCS_DIR, { recursive: true });
+export const TSC_PASS2_BASELINE_HISTORICAL = 1612;
+export const TSC_PASS2_BASELINE_CURRENT = 1601;
+export const TSC_PASS2_BASELINE_CURRENT_SHA = '4b4e86c';
 
-const NPM_CMD = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const DEFAULT_CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const ALLOWLISTED_PUBLIC_FRONTEND_ENV_KEYS = ['VITE_TURNSTILE_SITE_KEY'];
 
-const ARGS = new Set(process.argv.slice(2));
-const SKIP_BROWSER = ARGS.has('--skip-browser');
-const SKIP_FULL_TEST = ARGS.has('--skip-tests');
-const USE_CLEAN_WORKTREE = ARGS.has('--clean-worktree');
-
-function getGitSha(cwd) {
-  const r = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd, encoding: 'utf8' });
-  const dirty = spawnSync('git', ['status', '--porcelain'], { cwd, encoding: 'utf8' });
+export function evaluateTscPass2Baseline(totalErrors, baseline = TSC_PASS2_BASELINE_CURRENT) {
+  const deltaVsCurrentBaseline = totalErrors - baseline;
   return {
-    sha: (r.stdout || '').trim() || 'unknown',
-    dirtyCount: (dirty.stdout || '').trim() ? (dirty.stdout || '').trim().split(/\r?\n/).length : 0,
+    baselineCurrent: baseline,
+    baselineCurrentSha: TSC_PASS2_BASELINE_CURRENT_SHA,
+    deltaVsCurrentBaseline,
+    baselineGatePassed: totalErrors <= baseline,
   };
 }
 
-function countTestScripts(cwd) {
-  try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(cwd, 'package.json'), 'utf8'));
-    const testCmd = String(pkg?.scripts?.test || '');
-    return testCmd ? testCmd.split('&&').map((s) => s.trim()).filter(Boolean).length : 0;
-  } catch {
-    return 0;
-  }
-}
-
-function analyzeTscErrors(rawOutput) {
-  const lines = rawOutput.split(/\r?\n/);
+export function analyzeTscErrors(rawOutput) {
+  const lines = String(rawOutput || '').split(/\r?\n/);
   const byFile = {};
   const byCode = {};
   let totalErrors = 0;
@@ -77,10 +71,13 @@ function analyzeTscErrors(rawOutput) {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 10);
 
+  const baselineEval = evaluateTscPass2Baseline(totalErrors, TSC_PASS2_BASELINE_CURRENT);
+
   return {
     totalErrors,
-    baselineA3f59aa: 1612,
-    deltaVsA3f59aa: totalErrors - 1612,
+    ...baselineEval,
+    baselineA3f59aa: TSC_PASS2_BASELINE_HISTORICAL,
+    deltaVsA3f59aa: totalErrors - TSC_PASS2_BASELINE_HISTORICAL,
     ts7016Migration0073,
     ts2339CodeInventory,
     topFiles,
@@ -88,9 +85,116 @@ function analyzeTscErrors(rawOutput) {
   };
 }
 
+function parseFlagValue(argv, flag) {
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === flag && argv[i + 1]) return argv[i + 1];
+    if (a.startsWith(`${flag}=`)) return a.slice(flag.length + 1);
+  }
+  return null;
+}
+
+function readAllowlistedPublicEnv(repoRoot) {
+  const out = {};
+  // 1. Read from explicit key-only parse of local `.env.production` if present (never copy the file!)
+  const envProdPath = path.join(repoRoot, '.env.production');
+  if (fs.existsSync(envProdPath)) {
+    try {
+      const lines = fs.readFileSync(envProdPath, 'utf8').split(/\r?\n/);
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith('#')) continue;
+        const eq = line.indexOf('=');
+        if (eq <= 0) continue;
+        const key = line.slice(0, eq).trim();
+        if (!ALLOWLISTED_PUBLIC_FRONTEND_ENV_KEYS.includes(key)) continue;
+        let val = line.slice(eq + 1).trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        if (val) out[key] = val;
+      }
+    } catch {}
+  }
+  // 2. Explicit process.env overrides local file for allowlisted public keys
+  for (const key of ALLOWLISTED_PUBLIC_FRONTEND_ENV_KEYS) {
+    if (process.env[key] && String(process.env[key]).trim()) {
+      out[key] = String(process.env[key]).trim();
+    }
+  }
+  return out;
+}
+
+function getGitSha(cwd) {
+  const r = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd, encoding: 'utf8' });
+  const full = spawnSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' });
+  const dirty = spawnSync('git', ['status', '--porcelain'], { cwd, encoding: 'utf8' });
+  return {
+    sha: (r.stdout || '').trim() || 'unknown',
+    fullSha: (full.stdout || '').trim() || null,
+    dirtyCount: (dirty.stdout || '').trim() ? (dirty.stdout || '').trim().split(/\r?\n/).length : 0,
+  };
+}
+
+function countTestScripts(cwd) {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(cwd, 'package.json'), 'utf8'));
+    const testCmd = String(pkg?.scripts?.test || '');
+    return testCmd ? testCmd.split('&&').map((s) => s.trim()).filter(Boolean).length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function parseCanonicalLeanMetrics(rawOutput) {
+  const m = String(rawOutput || '').match(/^CANONICAL_LEAN_METRICS=(\{.*\})$/m);
+  if (!m) return null;
+  try {
+    return JSON.parse(m[1]);
+  } catch {
+    return null;
+  }
+}
+
+function copyDirClean(srcDir, dstDir, repoRoot) {
+  const absDst = path.resolve(dstDir);
+  if (absDst === path.resolve(repoRoot) || absDst === path.parse(absDst).root) {
+    throw new Error(`Refusing unsafe export-dist target: ${absDst}`);
+  }
+  if (fs.existsSync(absDst)) {
+    fs.rmSync(absDst, { recursive: true, force: true });
+  }
+  fs.cpSync(srcDir, absDst, { recursive: true });
+}
+
 function main() {
+  const argv = process.argv.slice(2);
+  const PRIMARY_REPO_ROOT = process.cwd();
+  const outDirArg = parseFlagValue(argv, '--out-dir');
+  const OUT_DOCS_DIR = outDirArg
+    ? path.resolve(PRIMARY_REPO_ROOT, outDirArg)
+    : path.join(PRIMARY_REPO_ROOT, 'docs');
+  fs.mkdirSync(OUT_DOCS_DIR, { recursive: true });
+
+  const exportDistArg = parseFlagValue(argv, '--export-dist');
+  const manifestOutArg = parseFlagValue(argv, '--manifest-out');
+
+  const NPM_CMD = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const DEFAULT_CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+
+  const ARGS = new Set(argv);
+  const SKIP_BROWSER = ARGS.has('--skip-browser');
+  const SKIP_FULL_TEST = ARGS.has('--skip-tests');
+  const USE_CLEAN_WORKTREE = ARGS.has('--clean-worktree');
+
+  const runStartedAt = new Date().toISOString();
+  const publicFrontendEnv = readAllowlistedPublicEnv(PRIMARY_REPO_ROOT);
+  const publicEnvKeys = Object.keys(publicFrontendEnv).sort();
+  const deterministicBuildTime = process.env.BUILD_TIME || new Date().toISOString();
+
   let execRoot = PRIMARY_REPO_ROOT;
   let tempWorktreeDir = null;
+  let exportedManifestInfo = null;
 
   if (USE_CLEAN_WORKTREE) {
     const baseTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-clean-verify-'));
@@ -105,17 +209,27 @@ function main() {
       fs.rmSync(baseTmp, { recursive: true, force: true });
       process.exit(1);
     }
-    // Link node_modules via directory junction (zero copy, leaves git status completely clean because node_modules is gitignored)
     const srcNm = path.join(PRIMARY_REPO_ROOT, 'node_modules');
     const dstNm = path.join(tempWorktreeDir, 'node_modules');
     if (fs.existsSync(srcNm) && !fs.existsSync(dstNm)) {
       fs.symlinkSync(srcNm, dstNm, process.platform === 'win32' ? 'junction' : 'dir');
     }
-    // Also copy dist/ if present so post-build lean check sees built output, or build fresh inside clean worktree!
     const buildInWt = spawnSync(
       process.platform === 'win32' ? 'cmd.exe' : NPM_CMD,
-      process.platform === 'win32' ? ['/c', NPM_CMD, 'run', 'build', '--', '--require-clean'] : ['run', 'build', '--', '--require-clean'],
-      { cwd: tempWorktreeDir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 300000 }
+      process.platform === 'win32'
+        ? ['/c', NPM_CMD, 'run', 'build', '--', '--require-clean']
+        : ['run', 'build', '--', '--require-clean'],
+      {
+        cwd: tempWorktreeDir,
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+        timeout: 300000,
+        env: {
+          ...process.env,
+          ...publicFrontendEnv,
+          BUILD_TIME: deterministicBuildTime,
+        },
+      }
     );
     if (buildInWt.status !== 0) {
       console.error('Clean worktree build failed:', buildInWt.stdout, buildInWt.stderr);
@@ -123,9 +237,10 @@ function main() {
       fs.rmSync(baseTmp, { recursive: true, force: true });
       process.exit(1);
     }
+    const wtGit = getGitSha(tempWorktreeDir);
     fs.writeFileSync(
       path.join(OUT_DOCS_DIR, 'build_success.log'),
-      `${buildInWt.stdout || ''}${buildInWt.stderr || ''}\n---\nVERIFIED_SHA=${getGitSha(tempWorktreeDir).sha} DIRTY_FILES=${getGitSha(tempWorktreeDir).dirtyCount} BUILD_EXIT=${buildInWt.status}\n`,
+      `${buildInWt.stdout || ''}${buildInWt.stderr || ''}\n---\nVERIFIED_SHA=${wtGit.sha} DIRTY_FILES=${wtGit.dirtyCount} PUBLIC_ENV_KEYS=${publicEnvKeys.join(',') || 'none'} BUILD_TIME=${deterministicBuildTime} BUILD_EXIT=${buildInWt.status}\n`,
       'utf8'
     );
     execRoot = tempWorktreeDir;
@@ -146,44 +261,52 @@ function main() {
         encoding: 'utf8',
         maxBuffer: 64 * 1024 * 1024,
         timeout: timeoutMs,
-        env: { ...process.env, ...envExtra },
+        env: { ...process.env, ...publicFrontendEnv, ...envExtra },
       });
       const exitCode = typeof res.status === 'number' ? res.status : 1;
       const rawOutput = `${res.stdout || ''}${res.stderr || ''}`;
       const gitNow = getGitSha(execRoot);
+      const finishedAt = new Date().toISOString();
       const fullLog =
         rawOutput +
         `\n---\n` +
-        `VERIFIED_SHA=${gitNow.sha} DIRTY_FILES=${gitNow.dirtyCount} CLEAN_WORKTREE=${USE_CLEAN_WORKTREE} STARTED_AT=${startedAt} FINISHED_AT=${new Date().toISOString()}\n` +
+        `VERIFIED_SHA=${gitNow.sha} DIRTY_FILES=${gitNow.dirtyCount} CLEAN_WORKTREE=${USE_CLEAN_WORKTREE} STARTED_AT=${startedAt} FINISHED_AT=${finishedAt}\n` +
         `${exitLabel}=${exitCode}\n`;
-      // Always write logs to PRIMARY_REPO_ROOT/docs so execRoot stays 100% clean (DIRTY_FILES=0)!
       fs.writeFileSync(path.join(OUT_DOCS_DIR, logFile), fullLog, 'utf8');
-      return { exitCode, rawOutput, logFile: `docs/${logFile}`, dirtyFilesAfter: gitNow.dirtyCount };
+      return {
+        exitCode,
+        rawOutput,
+        logFile: `docs/${logFile}`,
+        dirtyFilesAfter: gitNow.dirtyCount,
+        startedAt,
+        finishedAt,
+      };
     }
 
-    const summary = {
-      sha: git.sha,
-      dirtyFiles: git.dirtyCount,
-      cleanWorktree: USE_CLEAN_WORKTREE,
-      totalTestSuites,
-      timestamp: new Date().toISOString(),
-      checks: {},
-    };
+    const checks = {};
 
-    console.log(`[Release Verifier] SHA=${git.sha} (dirty=${git.dirtyCount}, cleanWorktree=${USE_CLEAN_WORKTREE}, suites=${totalTestSuites})`);
+    console.log(
+      `[Release Verifier] SHA=${git.sha} (dirty=${git.dirtyCount}, cleanWorktree=${USE_CLEAN_WORKTREE}, suites=${totalTestSuites}, publicEnvKeys=${publicEnvKeys.join(',') || 'none'})`
+    );
 
     // 1. Pass 1: tsc -p tsconfig.homepage.json --noEmit
-    console.log('1/7 Running tsc Pass 1 (tsconfig.homepage.json)...');
+    console.log('1/8 Running tsc Pass 1 (tsconfig.homepage.json)...');
     const tsc1 = runAndLog({
       cmd: process.execPath,
       args: [TSC_BIN, '-p', 'tsconfig.homepage.json', '--noEmit'],
       logFile: 'tsc_check_success.log',
       exitLabel: 'PASS1_EXIT',
     });
-    summary.checks.tscPass1 = { exitCode: tsc1.exitCode, logFile: tsc1.logFile, dirtyFiles: tsc1.dirtyFilesAfter };
+    checks.tscPass1 = {
+      status: tsc1.exitCode === 0 ? 'passed' : 'failed',
+      exitCode: tsc1.exitCode,
+      logFile: tsc1.logFile,
+      dirtyFiles: tsc1.dirtyFilesAfter,
+      finishedAt: tsc1.finishedAt,
+    };
 
-    // 2. Pass 2: Full repo tsc --noEmit + per-file/per-code summary
-    console.log('2/7 Running tsc Pass 2 (full repo tsconfig.json)...');
+    // 2. Pass 2: Full repo tsc --noEmit + strict <= 1601 baseline gate
+    console.log(`2/8 Running tsc Pass 2 (full repo tsconfig.json, strict baseline <= ${TSC_PASS2_BASELINE_CURRENT})...`);
     const tsc2 = runAndLog({
       cmd: process.execPath,
       args: [TSC_BIN, '--noEmit'],
@@ -193,49 +316,77 @@ function main() {
     const tsc2Stats = analyzeTscErrors(tsc2.rawOutput);
     fs.appendFileSync(
       path.join(OUT_DOCS_DIR, 'tsc_full_check.log'),
-      `TSC_FULL_SUMMARY=${JSON.stringify(tsc2Stats)}\n`,
+      `TSC_FULL_SUMMARY=${JSON.stringify({ tscFullExitCode: tsc2.exitCode, ...tsc2Stats })}\n`,
       'utf8'
     );
-    summary.checks.tscPass2 = {
+    const tsc2GateOk =
+      tsc2Stats.baselineGatePassed &&
+      tsc2Stats.ts7016Migration0073 === 0 &&
+      tsc2Stats.ts2339CodeInventory === 0;
+    checks.tscPass2 = {
+      status: tsc2GateOk ? 'passed' : 'failed',
+      tscFullExitCode: tsc2.exitCode,
       exitCode: tsc2.exitCode,
       logFile: tsc2.logFile,
       dirtyFiles: tsc2.dirtyFilesAfter,
+      finishedAt: tsc2.finishedAt,
       ...tsc2Stats,
     };
 
     // 3. Rule 10 secrets check
-    console.log('3/7 Running check:rule10...');
+    console.log('3/8 Running check:rule10...');
     const rule10 = runAndLog({
       cmd: NPM_CMD,
       args: ['run', 'check:rule10'],
       logFile: 'rule10_secrets_check.log',
       exitLabel: 'RULE10_EXIT',
     });
-    summary.checks.rule10 = { exitCode: rule10.exitCode, logFile: rule10.logFile, dirtyFiles: rule10.dirtyFilesAfter };
+    checks.rule10 = {
+      status: rule10.exitCode === 0 ? 'passed' : 'failed',
+      exitCode: rule10.exitCode,
+      logFile: rule10.logFile,
+      dirtyFiles: rule10.dirtyFilesAfter,
+      finishedAt: rule10.finishedAt,
+    };
 
     // 4. i18n check
-    console.log('4/7 Running check:i18n...');
+    console.log('4/8 Running check:i18n...');
     const i18n = runAndLog({
       cmd: NPM_CMD,
       args: ['run', 'check:i18n'],
       logFile: 'i18n_check.log',
       exitLabel: 'I18N_EXIT',
     });
-    summary.checks.i18n = { exitCode: i18n.exitCode, logFile: i18n.logFile, dirtyFiles: i18n.dirtyFilesAfter };
+    checks.i18n = {
+      status: i18n.exitCode === 0 ? 'passed' : 'failed',
+      exitCode: i18n.exitCode,
+      logFile: i18n.logFile,
+      dirtyFiles: i18n.dirtyFilesAfter,
+      finishedAt: i18n.finishedAt,
+    };
 
-    // 5. Lean budgets check
-    console.log('5/7 Running check:lean...');
+    // 5. Lean budgets check (+ canonical metrics)
+    console.log('5/8 Running check:lean...');
     const lean = runAndLog({
       cmd: NPM_CMD,
       args: ['run', 'check:lean'],
       logFile: 'lean_check.log',
       exitLabel: 'LEAN_EXIT',
     });
-    summary.checks.lean = { exitCode: lean.exitCode, logFile: lean.logFile, dirtyFiles: lean.dirtyFilesAfter };
+    const canonicalLeanMetrics = parseCanonicalLeanMetrics(lean.rawOutput);
+    checks.lean = {
+      status: lean.exitCode === 0 ? 'passed' : 'failed',
+      exitCode: lean.exitCode,
+      logFile: lean.logFile,
+      dirtyFiles: lean.dirtyFilesAfter,
+      finishedAt: lean.finishedAt,
+      canonicalLeanMetrics,
+    };
 
     // 6. Full automated test suite
+    let executedSuitesCount = 0;
     if (!SKIP_FULL_TEST) {
-      console.log(`6/7 Running npm test (full ${totalTestSuites}-script regression suite)...`);
+      console.log(`6/8 Running npm test (full ${totalTestSuites}-script regression suite)...`);
       const tests = runAndLog({
         cmd: NPM_CMD,
         args: ['test'],
@@ -248,19 +399,31 @@ function main() {
       });
       const passCount = (tests.rawOutput.match(/✅/g) || []).length;
       const failCount = (tests.rawOutput.match(/❌/g) || []).length;
-      summary.checks.fullTestSuite = {
+      executedSuitesCount = totalTestSuites;
+      checks.fullTestSuite = {
+        status: tests.exitCode === 0 ? 'passed' : 'failed',
         exitCode: tests.exitCode,
         logFile: tests.logFile,
         dirtyFiles: tests.dirtyFilesAfter,
+        finishedAt: tests.finishedAt,
         suitesCount: totalTestSuites,
+        executedSuitesCount,
         checkmarksPassed: passCount,
         checkmarksFailed: failCount,
+      };
+    } else {
+      checks.fullTestSuite = {
+        status: 'skipped',
+        exitCode: null,
+        logFile: null,
+        suitesCount: totalTestSuites,
+        executedSuitesCount: 0,
       };
     }
 
     // 7. Real Chromium cart risk browser test
     if (!SKIP_BROWSER) {
-      console.log('7/7 Running test:cart-risk-browser...');
+      console.log('7/8 Running test:cart-risk-browser...');
       const chromeBin = process.env.CHROMIUM || (fs.existsSync(DEFAULT_CHROME) ? DEFAULT_CHROME : '');
       const browserTest = runAndLog({
         cmd: NPM_CMD,
@@ -270,12 +433,124 @@ function main() {
         envExtra: chromeBin ? { CHROMIUM: chromeBin } : {},
         timeoutMs: 180000,
       });
-      summary.checks.cartRiskBrowser = {
+      checks.cartRiskBrowser = {
+        status: browserTest.exitCode === 0 ? 'passed' : 'failed',
         exitCode: browserTest.exitCode,
         logFile: browserTest.logFile,
         dirtyFiles: browserTest.dirtyFilesAfter,
+        finishedAt: browserTest.finishedAt,
+      };
+    } else {
+      checks.cartRiskBrowser = {
+        status: 'skipped',
+        exitCode: null,
+        logFile: null,
       };
     }
+
+    // 8. UTF-8 Log Guard on OUT_DOCS_DIR (AFTER Gates 1-7 finished writing logs; excludes utf8_log_guard.log while writing!)
+    console.log('8/8 Running UTF-8 Log Guard on generated logs...');
+    const utf8StartedAt = new Date().toISOString();
+    const utf8LogPath = path.join(OUT_DOCS_DIR, 'utf8_log_guard.log');
+    const utf8Scan = scanDocsLogEncodings(OUT_DOCS_DIR, [], { excludeNames: ['utf8_log_guard.log'] });
+    const utf8Exit = utf8Scan.ok ? 0 : 1;
+    const utf8FinishedAt = new Date().toISOString();
+    const gitNow8 = getGitSha(execRoot);
+    const utf8Lines = [
+      `[UTF-8 Log Guard] Dir=${OUT_DOCS_DIR}`,
+      `[UTF-8 Log Guard] Scanned ${utf8Scan.checked.length} monitored release log file(s) (excluding self log while writing).`,
+      ...utf8Scan.failures.map((f) => `  FAIL: ${f.file} -> detected ${f.encoding} (${f.bytes} B)`),
+      `---`,
+      `VERIFIED_SHA=${gitNow8.sha} DIRTY_FILES=${gitNow8.dirtyCount} CLEAN_WORKTREE=${USE_CLEAN_WORKTREE} STARTED_AT=${utf8StartedAt} FINISHED_AT=${utf8FinishedAt}`,
+      `UTF8_LOG_GUARD_EXIT=${utf8Exit} (checked=${utf8Scan.checked.length}, failed=${utf8Scan.failures.length})`,
+    ];
+    fs.writeFileSync(utf8LogPath, utf8Lines.join('\n') + '\n', 'utf8');
+    const selfUtf8 = inspectLogFileEncoding(utf8LogPath);
+    const utf8FinalOk = utf8Scan.ok && selfUtf8.ok;
+    checks.utf8LogGuard = {
+      status: utf8FinalOk ? 'passed' : 'failed',
+      exitCode: utf8FinalOk ? 0 : 1,
+      logFile: 'docs/utf8_log_guard.log',
+      dirtyFiles: gitNow8.dirtyCount,
+      checkedFiles: utf8Scan.checked.length,
+      failedFiles: utf8Scan.failures.length,
+      selfLogEncoding: selfUtf8.encoding,
+      finishedAt: utf8FinishedAt,
+    };
+
+    // Optional Build-Once Export: copy verified dist/ + write full every-file SHA-256 manifest OUTSIDE dist/
+    const builtDistDir = path.join(execRoot, 'dist');
+    const resolvedManifestPath = manifestOutArg
+      ? path.resolve(PRIMARY_REPO_ROOT, manifestOutArg)
+      : exportDistArg
+        ? path.resolve(PRIMARY_REPO_ROOT, '.verified-dist-manifest.json')
+        : null;
+
+    if (fs.existsSync(builtDistDir) && (exportDistArg || resolvedManifestPath)) {
+      const targetDistDir = exportDistArg
+        ? path.resolve(PRIMARY_REPO_ROOT, exportDistArg)
+        : builtDistDir;
+      if (exportDistArg && path.resolve(builtDistDir) !== targetDistDir) {
+        copyDirClean(builtDistDir, targetDistDir, PRIMARY_REPO_ROOT);
+      }
+      const manifest = computeDistManifest({
+        distDir: targetDistDir,
+        sha: git.sha,
+        fullSha: git.fullSha,
+        buildTime: deterministicBuildTime,
+        publicEnvKeys,
+      });
+      const writtenPath = writeDistManifestFile(manifest, resolvedManifestPath, targetDistDir);
+      const parity = verifyDistAgainstManifest({
+        distDir: targetDistDir,
+        manifestPath: writtenPath,
+        expectedShortSha: git.sha,
+      });
+      if (!parity.ok) {
+        throw new Error(`Exported dist parity verification failed: ${parity.errors.join(' | ')}`);
+      }
+      exportedManifestInfo = {
+        distDir: path.relative(PRIMARY_REPO_ROOT, targetDistDir).replace(/\\/g, '/') || 'dist',
+        manifestPath: path.relative(PRIMARY_REPO_ROOT, writtenPath).replace(/\\/g, '/'),
+        totalFiles: manifest.totalFiles,
+        totalBytes: manifest.totalBytes,
+        manifestDigestSha256: manifest.manifestDigestSha256,
+        canonicalLeanMetrics: manifest.canonicalLeanMetrics,
+      };
+      console.log(
+        `[Release Verifier] Verified dist exported to "${exportedManifestInfo.distDir}" with full manifest "${exportedManifestInfo.manifestPath}" (files=${manifest.totalFiles}, digest=${manifest.manifestDigestSha256.slice(0, 16)})`
+      );
+    }
+
+    const allGateEntries = Object.values(checks);
+    const executedGatesCount = allGateEntries.filter((c) => c.status !== 'skipped').length;
+    const passedGatesCount = allGateEntries.filter((c) => c.status === 'passed').length;
+    const failedGatesCount = allGateEntries.filter((c) => c.status === 'failed').length;
+    const skippedGatesCount = allGateEntries.filter((c) => c.status === 'skipped').length;
+
+    // Set finishedAt & timestamp strictly AFTER the final gate has completed (Koda K6 / Appendix §4)
+    const runFinishedAt = new Date().toISOString();
+    const summary = {
+      sha: git.sha,
+      fullSha: git.fullSha,
+      dirtyFiles: git.dirtyCount,
+      cleanWorktree: USE_CLEAN_WORKTREE,
+      publicEnvKeys,
+      buildTime: deterministicBuildTime,
+      totalGates: allGateEntries.length,
+      executedGatesCount,
+      passedGatesCount,
+      failedGatesCount,
+      skippedGatesCount,
+      totalTestSuites,
+      executedSuitesCount,
+      startedAt: runStartedAt,
+      finishedAt: runFinishedAt,
+      timestamp: runFinishedAt,
+      canonicalLeanMetrics: exportedManifestInfo?.canonicalLeanMetrics || canonicalLeanMetrics || null,
+      verifiedArtifact: exportedManifestInfo,
+      checks,
+    };
 
     const summaryPath = path.join(OUT_DOCS_DIR, 'release_verification_summary.json');
     fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2) + '\n', 'utf8');
@@ -283,21 +558,28 @@ function main() {
 
     const failures = [];
     if (tsc1.exitCode !== 0) failures.push('tscPass1');
-    if (tsc2Stats.deltaVsA3f59aa > 0) failures.push(`tscPass2 regressed (+${tsc2Stats.deltaVsA3f59aa})`);
+    if (!tsc2Stats.baselineGatePassed) {
+      failures.push(
+        `tscPass2 regressed (${tsc2Stats.totalErrors} > baseline ${TSC_PASS2_BASELINE_CURRENT}, delta=+${tsc2Stats.deltaVsCurrentBaseline})`
+      );
+    }
     if (tsc2Stats.ts7016Migration0073 > 0) failures.push('TS7016 on migration_0073_spec still present');
     if (tsc2Stats.ts2339CodeInventory > 0) failures.push('TS2339 refreshFromServer still present');
     if (rule10.exitCode !== 0) failures.push('rule10');
     if (i18n.exitCode !== 0) failures.push('i18n');
     if (lean.exitCode !== 0) failures.push('lean');
-    if (summary.checks.fullTestSuite && summary.checks.fullTestSuite.exitCode !== 0) failures.push('fullTestSuite');
-    if (summary.checks.cartRiskBrowser && summary.checks.cartRiskBrowser.exitCode !== 0) failures.push('cartRiskBrowser');
+    if (checks.fullTestSuite.status === 'failed') failures.push('fullTestSuite');
+    if (checks.cartRiskBrowser.status === 'failed') failures.push('cartRiskBrowser');
+    if (!utf8FinalOk) failures.push('utf8LogGuard');
 
     if (failures.length > 0) {
       console.error(`\n❌ Release verification failed gates: ${failures.join(', ')}`);
       process.exitCode = 1;
       return;
     }
-    console.log('\n✅ All release verification gates PASSED with real numeric exit codes!');
+    console.log(
+      `\n✅ All ${passedGatesCount}/${executedGatesCount} executed release verification gates PASSED (${skippedGatesCount} skipped)!`
+    );
   } finally {
     if (tempWorktreeDir) {
       const parentTmp = path.dirname(tempWorktreeDir);
@@ -313,4 +595,10 @@ function main() {
   }
 }
 
-main();
+const isDirectEntry =
+  import.meta.url === `file://${process.argv[1]?.replace(/\\/g, '/')}` ||
+  process.argv[1]?.endsWith('run-release-verification.mjs');
+
+if (isDirectEntry) {
+  main();
+}

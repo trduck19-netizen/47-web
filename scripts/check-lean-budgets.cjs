@@ -38,20 +38,32 @@ function formatKB(bytes) {
   return (bytes / 1024).toFixed(2) + ' KB';
 }
 
-function getDirSizeBytes(dir) {
-  if (!fs.existsSync(dir)) return 0;
-  let total = 0;
+function getDirStats(dir) {
+  if (!fs.existsSync(dir)) return { bytes: 0, fileCount: 0 };
+  let bytes = 0;
+  let fileCount = 0;
   const list = fs.readdirSync(dir);
   for (const item of list) {
     const p = path.join(dir, item);
     const stat = fs.statSync(p);
     if (stat.isDirectory()) {
-      total += getDirSizeBytes(p);
+      const sub = getDirStats(p);
+      bytes += sub.bytes;
+      fileCount += sub.fileCount;
     } else {
-      total += stat.size;
+      bytes += stat.size;
+      fileCount += 1;
     }
   }
-  return total;
+  return { bytes, fileCount };
+}
+
+function getDirSizeBytes(dir) {
+  return getDirStats(dir).bytes;
+}
+
+function sha256File(filePath) {
+  return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
 }
 
 // -------------------------------------------------------------
@@ -237,6 +249,7 @@ if (stage === 'post' || stage === 'all') {
       }
 
       if (adminAppChunk) {
+        adminAppChunk.sha256 = sha256File(path.join(distAssetsDir, adminAppChunk.name));
         const adminKB = adminAppChunk.size / 1024;
         if (adminKB > 600) {
           failures.push(`[Check 6 FAIL] Chunk AdminApp (${adminAppChunk.name}: ${formatKB(adminAppChunk.size)} / ${adminAppChunk.size} B) vượt trần ngân sách cho phép (600 KB)!`);
@@ -252,38 +265,60 @@ if (stage === 'post' || stage === 'all') {
         console.log(`   ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).`);
         passCount++;
       }
-    }
 
-    // Check 7: Cloudflare Pages Edge Worker Bundle (dist/_worker.js)
-    if (fs.existsSync(workerFile)) {
-      const workerBytes = fs.statSync(workerFile).size;
-      const workerMB = workerBytes / (1024 * 1024);
-      console.log(`   ⚡ Edge Worker Bundle (dist/_worker.js): ${formatMB(workerBytes)}`);
-      if (workerMB > 10.0) {
-        failures.push(`[Check 7 FAIL] dist/_worker.js (${formatMB(workerBytes)}) vượt trần giới hạn tinh gọn Bước 6 (10.00 MB)!`);
-      } else if (workerMB > 8.0) {
-        warnings.push(`[Check 7 WARN] dist/_worker.js (${formatMB(workerBytes)}) tiệm cận ngưỡng 8 MB.`);
+      // Check 7: Cloudflare Pages Edge Worker Bundle (dist/_worker.js)
+      let workerBytes = null;
+      let workerSha256 = null;
+      if (fs.existsSync(workerFile)) {
+        workerBytes = fs.statSync(workerFile).size;
+        workerSha256 = sha256File(workerFile);
+        const workerMB = workerBytes / (1024 * 1024);
+        console.log(`   ⚡ Edge Worker Bundle (dist/_worker.js): ${formatMB(workerBytes)}`);
+        if (workerMB > 10.0) {
+          failures.push(`[Check 7 FAIL] dist/_worker.js (${formatMB(workerBytes)}) vượt trần giới hạn tinh gọn Bước 6 (10.00 MB)!`);
+        } else if (workerMB > 8.0) {
+          warnings.push(`[Check 7 WARN] dist/_worker.js (${formatMB(workerBytes)}) tiệm cận ngưỡng 8 MB.`);
+          passCount++;
+        } else {
+          console.log(`   ✅ [Check 7 PASS] Edge Worker Bundle (${formatMB(workerBytes)}) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).`);
+          passCount++;
+        }
+      } else {
+        failures.push(`[Check 7 FAIL] Không tìm thấy file dist/_worker.js sau build!`);
+      }
+
+      // Check 8: Tổng dung lượng thư mục dist/
+      const distStats = getDirStats(distDir);
+      const distTotalBytes = distStats.bytes;
+      const distTotalMB = distTotalBytes / (1024 * 1024);
+      console.log(`   📦 Tổng dung lượng thư mục phân phối dist/: ${formatMB(distTotalBytes)}`);
+      if (distTotalMB > 90.0) {
+        failures.push(`[Check 8 FAIL] Thư mục dist/ (${formatMB(distTotalBytes)}) vượt quá ngân sách phân phối (90.00 MB)!`);
+      } else if (distTotalMB > 85.0) {
+        warnings.push(`[Check 8 WARN] Thư mục dist/ (${formatMB(distTotalBytes)}) đang tiệm cận mức 85 MB.`);
         passCount++;
       } else {
-        console.log(`   ✅ [Check 7 PASS] Edge Worker Bundle (${formatMB(workerBytes)}) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).`);
+        console.log(`   ✅ [Check 8 PASS] Thư mục dist/ (${formatMB(distTotalBytes)}) đạt chuẩn phân phối tối ưu (<= 85.00 MB).`);
         passCount++;
       }
-    } else {
-      failures.push(`[Check 7 FAIL] Không tìm thấy file dist/_worker.js sau build!`);
-    }
 
-    // Check 8: Tổng dung lượng thư mục dist/
-    const distTotalBytes = getDirSizeBytes(distDir);
-    const distTotalMB = distTotalBytes / (1024 * 1024);
-    console.log(`   📦 Tổng dung lượng thư mục phân phối dist/: ${formatMB(distTotalBytes)}`);
-    if (distTotalMB > 90.0) {
-      failures.push(`[Check 8 FAIL] Thư mục dist/ (${formatMB(distTotalBytes)}) vượt quá ngân sách phân phối (90.00 MB)!`);
-    } else if (distTotalMB > 85.0) {
-      warnings.push(`[Check 8 WARN] Thư mục dist/ (${formatMB(distTotalBytes)}) đang tiệm cận mức 85 MB.`);
-      passCount++;
+      // Single canonical machine-readable measurement (Koda K1 / A1): exact disk fs.statSync KiB/MiB + bytes + SHA-256
+      const canonicalLeanMetrics = {
+        unit: 'KiB/MiB (1024-byte disk fs.statSync)',
+        adminAppChunk: adminAppChunk ? adminAppChunk.name : null,
+        adminAppBytes: adminAppChunk ? adminAppChunk.size : null,
+        adminAppKiB: adminAppChunk ? Number((adminAppChunk.size / 1024).toFixed(2)) : null,
+        adminAppSha256: adminAppChunk ? adminAppChunk.sha256 : null,
+        workerBytes,
+        workerMiB: workerBytes !== null ? Number((workerBytes / (1024 * 1024)).toFixed(2)) : null,
+        workerSha256,
+        distFileCount: distStats.fileCount,
+        distBytes: distTotalBytes,
+        distMiB: Number((distTotalBytes / (1024 * 1024)).toFixed(2)),
+      };
+      console.log(`CANONICAL_LEAN_METRICS=${JSON.stringify(canonicalLeanMetrics)}`);
     } else {
-      console.log(`   ✅ [Check 8 PASS] Thư mục dist/ (${formatMB(distTotalBytes)}) đạt chuẩn phân phối tối ưu (<= 85.00 MB).`);
-      passCount++;
+      failures.push(`[Check 6-8 FAIL] Không tìm thấy thư mục dist/assets sau build!`);
     }
   }
 }
