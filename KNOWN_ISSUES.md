@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-377` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-378` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,13 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-397 → ISSUE-378)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-398 → ISSUE-379)
+
+### ISSUE-398: Lỗi P2 Giỏ Hàng Đa Tab (`DELETE v81` Đến Trễ Ghi Đè `v82` Mới, `65e387c`, Mục 560) — Tập Trung 10/10 Điểm Ghi `serverVersion` Đơn Điệu, `Page.bringToFront` Cho 2-Tab CDP Headless & Cấm Ghi Cứng Ngày Trong Test Đấu Giá (07/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Phản hồi HTTP đến trễ (`DELETE v81 []`) ghi lùi phiên bản mới (`v82 [item]`) trong IndexedDB dùng chung và kéo tụt cả Tab B*: Trong `src/services/cartService.ts`, cấm tuyệt đối gán trực tiếp `next.serverVersion = ...` / `next.serverConfirmedItems = ...` rải rác. Toàn bộ 10/10 điểm ghi phản hồi máy chủ PHẢI đi qua **1 hàm đơn điệu duy nhất** `applyAuthoritativeServerSnapshotIfNewer()`, đồng thời `applyCommittedRecord()` kiểm `revisionSeq < this.lastAppliedRevisionSeq`; khi `DELETE 2xx` rỗng mang `v81 < v82`, chỉ dọn `pendingClearOpsByOwner[liveOwner]`, không gọi `abortActiveSync()`, không phát `CART_UPDATED` rỗng sang Tab B, và trả `cartChangedSinceClear: true` để `CartDrawerModal` hiện banner `cleared_then_changed` kèm món `v82`.
+  2. *`Page.captureScreenshot` treo trong Chromium CDP 2-tab headless*: Khi chuyển thao tác sang Tab B rồi chụp ảnh Tab A, luôn gọi `await send('Page.bringToFront').catch(() => {})` trước `Page.captureScreenshot` trong `scripts/verify-visual-cdp.mjs`.
+  3. *Cấm ghi cứng ngày tương lai tĩnh (`'2026-12-06'`) trong unit test*: `scripts/tests/test_sponsored_slots_and_auctions.ts` PHẢI tính ngày mai động theo UTC+7 (`Date.now() + 7*3600_000 + 24*3600_000`) để không tự gãy qua mốc `00:00`.
 
 ### ISSUE-397: Giỏ Hàng Đa Tab & Hàng Đợi Thao Tác Bền IndexedDB (`48ccb55`, Mục 559) — Race Gương `v1` Khi 2 Tab Cùng Ghi, Tách Chunk `cart-service` Dưới `650 KB`, `BroadcastChannel.unref()`, `confirmLegacyMergeIntoCurrentAccount` Chống Bỏ Rơi Merge & Cấm Xóa Hàng Loạt Biên Lai `wcg_cart_*` (06/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -183,16 +189,6 @@
   4. *Cấm nuốt lỗi D1 thành mảng đơn rỗng `[]` trong `/api/sync` (`P1.3`)*: Thay `.catch(() => ({ results: [] }))` bằng thăm dò `LIMIT 501` và trả rõ `ordersSyncMeta.state` (`COMPLETE_EMPTY`/`COMPLETE_ALL`/`WINDOW_TRUNCATED`/`PARTIAL_ERROR`/`TOTAL_ERROR`); client giữ nguyên cache cũ khi lỗi và tự dọn `_pendingLocalSync` quá hạn 30 phút. Khi nâng cấp `sync.ts`, cần giữ fallback đơn giản cho `seller_orders` nếu schema cũ thiếu cột join `spo.parent_order_code`.
   5. *Tách rõ 3 phạm vi tồn kho trong Kho Code (`P2.1`) & không dùng `truncate` trong `OrdersModule.tsx`*: Phân tách `Kho Sàn (inventory_codes)` vs `Gian Hàng AUTO_VAULT (seller_codes IN_STOCK)` vs `Tồn Giao Tay / Vật Lý (SP)`, không gọi hàm không tồn tại `adminDataService.refreshFromServer()`. Mọi thông báo trong `OrdersModule.tsx` bắt buộc dùng `break-words whitespace-normal leading-snug` (không dùng `truncate`) và cột `Trạng Thái & Thao Tác` đặt `19%` để đạt `maxTableOverflow = 0px` ở `1280×720`.
   6. *Cấm dùng `cmd /c ... !ERRORLEVEL!` để sinh file log xác minh (`P2.3`)*: Không có `DelayedExpansion`, `cmd /c` ghi chuỗi chữ `!ERRORLEVEL!` thay vì mã thoát số. Bắt buộc chạy xác minh qua `node scripts/run-release-verification.mjs` để ghi mã thoát số thực (`PASS1_EXIT=0`, `FULL_SUITE_EXIT=0`, `CART_BROWSER_EXIT=0`).
-
-### ISSUE-378: Khắc Phục Toàn Diện 3-PR (`A1–A8`, `B1–B5`) — Fail-Closed Webhook, HTML Security Headers Trên Edge Worker, Chặn Lộ `VITE_PASSWORD_PEPPER`, Migration `0073` Nguyên Tử, Đồng Nhất KPI (`137.189 ₫ -> 0 ₫`), Tồn Kho Theo SKU & RBAC Khóa API (04/12/2026)
-- **Nguyên nhân gốc rễ & Bài học (Mục 540)**:
-  1. *Cấm dùng `ADMIN_SYNC_SECRET` dự phòng cho webhook công khai & phải xác thực TRƯỚC khi đọc body / ghi D1 (`A1`, `A2`)*: `functions/api/webhooks/sepay.ts` từng rơi về `ADMIN_SYNC_SECRET`, đọc toàn bộ JSON và ghi D1/log trước khi kiểm tra khóa; `functions/api/telegram/webhook.ts` từng bỏ qua kiểm tra secret khi thiếu biến môi trường. Bắt buộc fail-closed (`503` khi chưa cấu hình, `401`/`403` khi sai khóa bằng so khớp hằng thời gian `timingSafeEqualStr` trước khi đọc body hay ghi D1, giới hạn body `64 KB` trả `413`, và giới hạn tần suất log cảnh báo).
-  2. *Cloudflare Pages `_headers` KHÔNG áp dụng cho HTML trả từ `_worker.ts` (`A3`)*: Do `_routes.json` định tuyến `/*` qua `_worker.ts`, toàn bộ HTML trang chính/admin từng thiếu CSP/HSTS/XFO/COOP/Referrer-Policy/Permissions-Policy. Phải áp dụng tập trung qua `functions/services/html_security_headers.ts` bên trong `attachBuildHeaders`, chỉ xuất HSTS trên hostname production HTTPS và giữ đúng 1 header CSP `frame-ancestors` (gỡ `X-Frame-Options`) trên `/sync-bridge*`.
-  3. *Cấm nhúng `VITE_PASSWORD_PEPPER` vào `vite.config.ts` (`A4`)*: Nhúng `define: { 'import.meta.env.VITE_PASSWORD_PEPPER': ... }` sẽ đưa chuỗi pepper máy chủ vào bundle JS công khai phía trình duyệt. Mật khẩu băm 100% ở backend; phải xóa định nghĩa `VITE_PASSWORD_PEPPER` và hàm `hashPassword` thừa ở client.
-  4. *Migration `0073` phải nguyên tử bằng `db.batch()`, KHÔNG nuốt lỗi `.catch(() => {})` & CI phải kiểm D1 trước khi upload Pages (`A5`, `A6`)*: Định nghĩa duy nhất ở `functions/migrations/migration_0073_spec.mjs`, kiểm tra `schema_migrations` trước (đã chạy = 0 ghi), chạy gọn 1 `db.batch()` đặt câu `INSERT INTO schema_migrations` ở cuối cùng để lỗi giữa chừng tự rollback sạch; lưu ý trên D1 thật `47webdanganh` bảng tồn tại là `seller_media_assets` (không có `seller_product_media`) nên cần lọc theo `tableSet`.
-  5. *Nguồn gốc con số `137.189 ₫` & đồng nhất công thức KPI (`B3`)*: D1 production có `orders = 0`, `seller_orders = 0`, `sepay_transactions = 0`, trong khi `wallet_transactions` giữ `29` dòng `ORDER_PAYMENT` cũ (`2026-10-12` → `2026-11-20`) cộng lại đúng `-137.189 ₫` từng bị Smart Merge trong `localStorage.pine_admin_orders_v4` giữ lại vĩnh viễn; đồng thời `stats.ts` cũ truy vấn sai cột không tồn tại (`price_paid`, `transfer_amount`, `transaction_date`) rồi `.catch(() => ({}))` trả `0` giả. Phải dùng chung `functions/services/kpi_service.ts` (`Asia/Ho_Chi_Minh` UTC+7, gộp `orders` + `seller_orders` loại `seller_parent_orders`, tách riêng hoàn toàn `deposits`), trả `HTTP 500` khi lỗi SQL và để `GET /api/sync` xuất `ordersAuthoritative: true` xóa cache đơn cũ (giữ lại `_pendingLocalSync`).
-  6. *Tồn kho tự động chỉ khớp theo `id`/`sku`, cấm khớp theo `title` & cấm lọc sản phẩm bằng regex tiêu đề `%test%` (`B1`, `B2`)*: Dùng chung `src/utils/inventoryStockReconcile.ts` giữa `adminDataService.getStoreProducts()` và `CodeInventoryModule.tsx`; 2 gói trùng tên khác ID tuyệt đối không lẫn mã, chỉ đếm `AVAILABLE` (`0` mã → `0` tồn), tách riêng hàng gian hàng/vật lý/giao tay; bỏ hoàn toàn regex tiêu đề `STALE_TEST_STORE_PRODUCT_RE` và `LOWER(title) LIKE '%test%'` trong `d1_service.ts` (chỉ lọc mã định danh test rõ ràng `sp_test_1`, `__test_verify__`).
-  7. *Lưu ý mô tả kỹ thuật `login.ts:35–41`*: Cổng ủy quyền liên miền `X-Internal-Auth-Hop-Proof` dùng băm **`SHA-256`** (`crypto.subtle.digest('SHA-256', ...)`), không phải HMAC.
 
 ---
 

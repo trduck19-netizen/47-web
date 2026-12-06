@@ -1,0 +1,149 @@
+{
+  "live": {
+    "mode": "live",
+    "sha": "65e387c",
+    "period": "live_point_in_time_readonly",
+    "localesChecked": [
+      "vi",
+      "en"
+    ],
+    "timestampUtc": "2026-12-06T17:17:15.019Z",
+    "finishedAtUtc": "2026-12-06T17:17:25.659Z",
+    "shopBase": "https://universal-mall-shop.pages.dev",
+    "adminBase": "https://admin-universal-mall.pages.dev",
+    "adminLoginCspPresent": true,
+    "liveProductionApiNumbers": {
+      "source": "live_production_api_sync_lite",
+      "syncLiteStoreProductsCount": 2,
+      "guestCartItemCount": 0
+    },
+    "checks": {
+      "enRoutes": {
+        "pass": true,
+        "routes": [
+          {
+            "route": "/en/dieu-khoan",
+            "pathname": "/en/dieu-khoan",
+            "htmlLang": "en",
+            "hasGlobalTranslateNo": false,
+            "h1": "Terms of Service",
+            "overflowPx": 0
+          },
+          {
+            "route": "/en/bao-mat",
+            "pathname": "/en/bao-mat",
+            "htmlLang": "en",
+            "hasGlobalTranslateNo": false,
+            "h1": "Privacy Policy & Data Security",
+            "overflowPx": 0
+          },
+          {
+            "route": "/en/ho-tro",
+            "pathname": "/en/ho-tro",
+            "htmlLang": "en",
+            "hasGlobalTranslateNo": false,
+            "h1": "Support Center & Frequently Asked Questions",
+            "overflowPx": 0
+          },
+          {
+            "route": "/en/ads",
+            "pathname": "/en/ads",
+            "htmlLang": "en",
+            "hasGlobalTranslateNo": false,
+            "h1": "External Partner Ads & Daily Slot Auction Portal",
+            "overflowPx": 0
+          }
+        ],
+        "popstateBackForwardSynced": true
+      },
+      "a6": {
+        "pass": true,
+        "enTabCount": 9,
+        "viTabCount": 9,
+        "enStoreCategoryTabLabels": [
+          "📦All Packages",
+          "📦Top-Up Packs",
+          "🎫Monthly Cards / Pass",
+          "🎁VIP Codes",
+          "🎮Accounts",
+          "🏷️Digital Goods",
+          "🏷️Fashion & Accessories",
+          "🏷️Digital Services",
+          "🏷️Digital Entertainment & Top-Up"
+        ],
+        "viStoreCategoryTabLabels": [
+          "📦Tất cả gói",
+          "📦Gói nạp",
+          "🎫Thẻ tháng / Pass",
+          "🎁Code VIP",
+          "🎮Tài khoản",
+          "🏷️Hàng số",
+          "🏷️Thời trang & Phụ kiện",
+          "🏷️Dịch vụ số",
+          "🏷️Giải trí số & Thẻ nạp"
+        ],
+        "enDigitalGoodsTabCount": 1,
+        "viDigitalGoodsTabCount": 1,
+        "clickedDigitalAriaPressed": true
+      },
+      "focusRingAndM5": {
+        "pass": true,
+        "enDesktop1366Sf4DesktopBuyCloseX": {
+          "activeTrigger": "desktop-buy",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": false,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(124, 58, 237)",
+          "primaryTokenColor": "rgb(124, 58, 237)",
+          "outlineMatchesPrimaryToken": true
+        },
+        "enDesktop1366Sf4DesktopBuyEscape": {
+          "activeTrigger": "desktop-buy",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": true,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(124, 58, 237)",
+          "primaryTokenColor": "rgb(124, 58, 237)",
+          "outlineMatchesPrimaryToken": true
+        },
+        "enDesktop1366Sf4DescExpandedPreservedX": true,
+        "enDesktop1366Sf4DescExpandedPreservedEscape": true,
+        "viDesktop1366HkhReviewsCloseX": {
+          "activeTrigger": "reviews",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": false,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(124, 58, 237)",
+          "primaryTokenColor": "rgb(124, 58, 237)",
+          "outlineMatchesPrimaryToken": true
+        },
+        "enMobile390Sf4MobileBuyCloseX": {
+          "activeTrigger": "mobile-buy",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": false,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(124, 58, 237)",
+          "primaryTokenColor": "rgb(124, 58, 237)",
+          "outlineMatchesPrimaryToken": true
+        }
+      },
+      "m6": {
+        "pass": true,
+        "viModalBadge": "Đã xác minh",
+        "enModalBadge": "Verified"
+      }
+    },
+    "screenshots": [
+      "live_65e387c_a6_store_en.png",
+      "live_65e387c_focus_ring_sf4_x_en_1366x768.png",
+      "live_65e387c_m5_reviews_vi_1366x768.png",
+      "live_65e387c_focus_ring_sf4_x_en_390x844.png"
+    ],
+    "consoleErrors": []
+  }
+}
+VISUAL_CDP_VERIFY_EXIT=0

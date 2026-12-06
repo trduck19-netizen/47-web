@@ -1,12 +1,12 @@
 {
-  "sha": "48ccb55",
-  "fullSha": "48ccb55fdbda5b4b3a01d28086341d79561cbdee",
+  "sha": "65e387c",
+  "fullSha": "65e387c94879bc4644d5a111e0d1f70ae54de8a5",
   "dirtyFiles": 0,
   "cleanWorktree": true,
   "publicEnvKeys": [
     "VITE_TURNSTILE_SITE_KEY"
   ],
-  "buildTime": "2026-12-06T16:02:45.782Z",
+  "buildTime": "2026-12-06T17:07:23.202Z",
   "totalGates": 8,
   "executedGatesCount": 8,
   "passedGatesCount": 8,
@@ -14,39 +14,39 @@
   "skippedGatesCount": 0,
   "totalTestSuites": 50,
   "executedSuitesCount": 50,
-  "startedAt": "2026-12-06T16:02:45.776Z",
-  "finishedAt": "2026-12-06T16:13:07.628Z",
-  "timestamp": "2026-12-06T16:13:07.628Z",
+  "startedAt": "2026-12-06T17:07:23.200Z",
+  "finishedAt": "2026-12-06T17:11:34.724Z",
+  "timestamp": "2026-12-06T17:11:34.724Z",
   "canonicalLeanMetrics": {
     "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-    "adminAppChunk": "AdminApp-UCSVH11x.js",
+    "adminAppChunk": "AdminApp-OpNCm_ZX.js",
     "adminAppBytes": 608891,
     "adminAppKiB": 594.62,
-    "adminAppSha256": "43f584c5bc0b332ed1837c797b85cbbc9e58c12b550172c0751798f4286e4a87",
+    "adminAppSha256": "ebe64ef21d21d7292b899d8ab32954c20143fb9eda3113c19d62f0b8a76ab218",
     "workerBytes": 7348247,
     "workerMiB": 7.01,
-    "workerSha256": "5a0afc90598f4e4b095b05da09ee0377d2578be9ddac9aa0b9a105affebed5f3",
+    "workerSha256": "5234bf7dd827771364baaac271d8e9ea80917b4cfedaf482467216399bbb9a76",
     "distFileCount": 2571,
-    "distBytes": 74468729,
+    "distBytes": 74471659,
     "distMiB": 71.02
   },
   "verifiedArtifact": {
     "distDir": "dist",
     "manifestPath": ".verified-dist-manifest.json",
     "totalFiles": 2571,
-    "totalBytes": 74468729,
-    "manifestDigestSha256": "92f2d5d5046f3b86b7c8e50b137d91c846895585ee2a6b4b26bf8c31bd6b3fcc",
+    "totalBytes": 74471659,
+    "manifestDigestSha256": "9259d3392081ae7d4eb4f9ebfd5a86e349486216c7cdee6973a014d77d042a3b",
     "canonicalLeanMetrics": {
       "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-      "adminAppChunk": "AdminApp-UCSVH11x.js",
+      "adminAppChunk": "AdminApp-OpNCm_ZX.js",
       "adminAppBytes": 608891,
       "adminAppKiB": 594.62,
-      "adminAppSha256": "43f584c5bc0b332ed1837c797b85cbbc9e58c12b550172c0751798f4286e4a87",
+      "adminAppSha256": "ebe64ef21d21d7292b899d8ab32954c20143fb9eda3113c19d62f0b8a76ab218",
       "workerBytes": 7348247,
       "workerMiB": 7.01,
-      "workerSha256": "5a0afc90598f4e4b095b05da09ee0377d2578be9ddac9aa0b9a105affebed5f3",
+      "workerSha256": "5234bf7dd827771364baaac271d8e9ea80917b4cfedaf482467216399bbb9a76",
       "distFileCount": 2571,
-      "distBytes": 74468729,
+      "distBytes": 74471659,
       "distMiB": 71.02
     }
   },
@@ -56,7 +56,7 @@
       "exitCode": 0,
       "logFile": "docs/tsc_check_success.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-06T16:03:49.975Z"
+      "finishedAt": "2026-12-06T17:07:46.480Z"
     },
     "tscPass2": {
       "status": "passed",
@@ -64,7 +64,7 @@
       "exitCode": 2,
       "logFile": "docs/tsc_full_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-06T16:05:35.946Z",
+      "finishedAt": "2026-12-06T17:08:11.225Z",
       "totalErrors": 1600,
       "baselineCurrent": 1601,
       "baselineCurrentSha": "4b4e86c",
@@ -164,7 +164,7 @@
         "diffBaseMode": "baselineSha",
         "diffBaseSha": "b8f7b2d",
         "scopeLimited": false,
-        "checkedChangedTsFiles": 32,
+        "checkedChangedTsFiles": 33,
         "checkedChangedTsFileList": [
           "functions/api/admin/peer-market/[[path]].ts",
           "functions/api/cart/index.ts",
@@ -180,6 +180,7 @@
           "scripts/tests/test_post_2460494_sepay_cart.ts",
           "scripts/tests/test_post_387393f_handoff_fixes.ts",
           "scripts/tests/test_post_5b082f0_handoff_fixes.ts",
+          "scripts/tests/test_sponsored_slots_and_auctions.ts",
           "src/App.tsx",
           "src/admin/modules/PeerMarketModule.tsx",
           "src/admin/utils/peerMarketAdminState.ts",
@@ -210,32 +211,32 @@
       "exitCode": 0,
       "logFile": "docs/rule10_secrets_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-06T16:05:40.587Z"
+      "finishedAt": "2026-12-06T17:08:13.000Z"
     },
     "i18n": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/i18n_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-06T16:05:42.101Z"
+      "finishedAt": "2026-12-06T17:08:13.671Z"
     },
     "lean": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/lean_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-06T16:05:43.708Z",
+      "finishedAt": "2026-12-06T17:08:14.369Z",
       "canonicalLeanMetrics": {
         "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-        "adminAppChunk": "AdminApp-UCSVH11x.js",
+        "adminAppChunk": "AdminApp-OpNCm_ZX.js",
         "adminAppBytes": 608891,
         "adminAppKiB": 594.62,
-        "adminAppSha256": "43f584c5bc0b332ed1837c797b85cbbc9e58c12b550172c0751798f4286e4a87",
+        "adminAppSha256": "ebe64ef21d21d7292b899d8ab32954c20143fb9eda3113c19d62f0b8a76ab218",
         "workerBytes": 7348247,
         "workerMiB": 7.01,
-        "workerSha256": "5a0afc90598f4e4b095b05da09ee0377d2578be9ddac9aa0b9a105affebed5f3",
+        "workerSha256": "5234bf7dd827771364baaac271d8e9ea80917b4cfedaf482467216399bbb9a76",
         "distFileCount": 2571,
-        "distBytes": 74468729,
+        "distBytes": 74471659,
         "distMiB": 71.02
       }
     },
@@ -244,10 +245,10 @@
       "exitCode": 0,
       "logFile": "docs/test_suite_full.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-06T16:12:22.650Z",
+      "finishedAt": "2026-12-06T17:11:21.969Z",
       "suitesCount": 50,
       "executedSuitesCount": 50,
-      "checkmarksPassed": 214,
+      "checkmarksPassed": 215,
       "checkmarksFailed": 0
     },
     "cartRiskBrowser": {
@@ -255,7 +256,7 @@
       "exitCode": 0,
       "logFile": "docs/cart_risk_browser.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-06T16:12:50.752Z"
+      "finishedAt": "2026-12-06T17:11:30.495Z"
     },
     "utf8LogGuard": {
       "status": "passed",
@@ -265,7 +266,7 @@
       "checkedFiles": 9,
       "failedFiles": 0,
       "selfLogEncoding": "UTF-8",
-      "finishedAt": "2026-12-06T16:12:50.779Z"
+      "finishedAt": "2026-12-06T17:11:30.501Z"
     }
   }
 }

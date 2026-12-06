@@ -1,0 +1,57 @@
+{
+  "checkedAtUtc": "2026-12-06T17:17:14.452Z",
+  "sha": "65e387c",
+  "digitalFeatures": {
+    "status": 200,
+    "build": "65e387c",
+    "body": {
+      "success": true,
+      "features": {
+        "offer_compare": false,
+        "digital_watch": false,
+        "pick_bundle": false,
+        "renewal_reminder": false,
+        "gift_choice": false,
+        "group_buy": false,
+        "denomination_mix": false
+      },
+      "supported": {
+        "offer_compare": true,
+        "digital_watch": true,
+        "pick_bundle": true,
+        "renewal_reminder": false,
+        "gift_choice": false,
+        "group_buy": false,
+        "denomination_mix": false
+      }
+    }
+  },
+  "peerMarketConfig": {
+    "status": 200,
+    "build": "65e387c",
+    "body": {
+      "success": true,
+      "config": {
+        "enabled": false,
+        "allow_create": false,
+        "platform_fee_vnd": 0,
+        "default_hold_hours": 24,
+        "default_offer_ttl_hours": 24
+      },
+      "viewer": {
+        "authenticated": false,
+        "can_create_listing": false,
+        "has_existing_trades": false,
+        "has_own_listings": false
+      }
+    }
+  },
+  "cartUnauth": {
+    "status": 401,
+    "build": "65e387c",
+    "body": {
+      "success": false,
+      "message": "Yêu cầu đăng nhập để đồng bộ giỏ hàng."
+    }
+  }
+}
