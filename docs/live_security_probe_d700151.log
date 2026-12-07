@@ -1,0 +1,10 @@
+LIVE_SECURITY_PROBE sha=d700151 utc=2026-12-07T10:28:31.698Z
+PASS | GET https://universal-mall-shop.pages.dev/api/shipping/test_probe -> HTTP 401 (expected 401)
+PASS | PATCH https://universal-mall-shop.pages.dev/api/shipping/test_probe -> HTTP 401 (expected 401)
+PASS | DELETE https://universal-mall-shop.pages.dev/api/shipping/test_probe -> HTTP 401 (expected 401)
+PASS | GET https://universal-mall-shop.pages.dev/api/shipping/order/test_probe -> HTTP 401 (expected 401)
+PASS | POST https://universal-mall-shop.pages.dev/api/shipping/order/test_probe -> HTTP 401 (expected 401)
+PASS | PUT https://admin-universal-mall.pages.dev/api/admin/shipping/config -> HTTP 401 (expected 401)
+PASS | DELETE https://universal-mall-shop.pages.dev/api/cart -> HTTP 401 (expected 401)
+PASS | GET /api/peer-market/config -> HTTP 200 enabled=false allow_create=false hold=24
+LIVE_SECURITY_PROBE_EXIT=0

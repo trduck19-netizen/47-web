@@ -1,4 +1,10 @@
-# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-380)
+# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-381)
+
+### ISSUE-381: Mua Bán Trực Tiếp 0 ₫ (`73afb96`) — Bắt Buộc `bypassCache = true` Cho Cờ Kill-Switch Pilot, Phân Biệt `401` vs `403` Khi Thành Viên Thường Gọi Admin API & Lưu Ý Tên Cột Bảng `sellers` Trong Test Harness (05/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 543)**:
+  1. *Cờ kill-switch máy chủ (`wcg_peer_market_config_v1`) BẮT BUỘC đọc với `getSettingD1(db, key, null, true)` (`bypassCache = true`)*: `getSettingD1` mặc định lưu `settingMemoryCache` 30 giây ở cấp isolate; nếu không truyền `bypassCache = true`, khi Admin bấm tắt `allow_create` hoặc `enabled` để dừng khẩn cấp, isolate khác (hoặc harness test độc lập) có thể tiếp tục nhìn thấy cấu hình cũ trong tối đa 30 giây. Truyền `bypassCache = true` bảo đảm lệnh dừng có hiệu lực tức thì từ D1.
+  2. *Phân biệt chuẩn HTTP `401` vs `403` trên Admin API (`functions/api/admin/peer-market/[[path]].ts`)*: `verifyAdminAuth` trả `401` khi Bearer token là tài khoản thành viên thường (`USER`) không phải `ADMIN`/`SUPER_ADMIN`. Khi `!adminAuth.authorized` và `Authorization` có mặt, gọi `verifyMemberAuth` để trả `403 FORBIDDEN_ADMIN_ROLE` cho thành viên đã đăng nhập thiếu vai trò Admin, giữ `401 ADMIN_UNAUTHORIZED` cho caller chưa xác thực hoặc token sai.
+  3. *Tên cột bảng `sellers` trong D1 thực tế (`d1_service.ts:992`)*: Bảng `sellers` dùng cột `owner_member_id`, `name`, `slug`, `status`, `deleted_at` (KHÔNG phải `member_id`, `shop_name`, `shop_slug`); mọi test harness in-memory SQLite phải khớp đúng schema `sellers` này.
 
 ### ISSUE-380: Hậu Kiểm `66dfb63` (`P1/P1/P2` & Koda `§1–§9`) — Ràng Buộc Nguyên Tử `EXPIRE` + Audit Log Qua `db.batch()`, Tránh Thăng Cấp Trạng Thái Lạ / Đơn Giao Tay Thành `COMPLETED`, Đưa Phân Trang Đơn Về D1 SQL CTE & Tách Log Khỏi `deploy:all` (05/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 542)**:

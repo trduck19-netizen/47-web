@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-380` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-381` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,14 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-400 → ISSUE-381)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-401 → ISSUE-382)
+
+### ISSUE-401: Hậu Kiểm Độc Lập 3 Vòng Sau `3b6b28c` (`d700151`, Mục 563) — Cô Lập `DIRECT_MOMO` Khỏi Giải Ngân/Khiếu Nại Escrow, Chặn Nổi Bọt React Portal `AccessibleModalShell`, Cố Định Terminal `CANCELLED` & CAS Vận Đơn, Ghim Trạng Thái Giải Ngân Trong `db.batch()` Hoàn Tiền & Hợp Đồng `pay-core` Trả `id` Đơn Con (07/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Cô lập `DIRECT_MOMO` đồng bộ với `DIRECT_SEPAY` ở MỌI điểm giải ngân & hoàn tiền (`escrow_service.ts`, `marketplace_service.ts`, `seller-disputes`, `resolve-report`, `order_refund_service.ts`)*: Mọi cổng trực tiếp Zero Platform Custody (`DIRECT_SEPAY` và `DIRECT_MOMO`) đều có `pending_balance_core = 0` trên Sàn. TUYỆT ĐỐI không được kiểm riêng `=== 'DIRECT_SEPAY'` (sẽ làm `DIRECT_MOMO` phát hành Core không bảo chứng khi giải ngân hoặc hoàn tiền khiếu nại). Với đơn liên shop trực tiếp, hoàn tiền khiếu nại PHẢI tách rõ `directSupplierClawback` (thu hồi từ `supplier.pending_balance_core`) + `directSellerDebit` (trừ ví Core chủ shop + ghi `wallet_transactions` `'DIRECT_ORDER_REFUND_DEBIT'`), và giải ngân tự động PHẢI kiểm `changes === 1` + `idempotencyId` trước khi trả `wholesaleCore`.
+  2. *Ghim trạng thái giải ngân & phân biệt sổ cái Affiliate vs Non-Affiliate khi hoàn tiền (`order_refund_service.ts`)*: Đặt điều kiện `released_at`/`NOT EXISTS (... type='RELEASE')` trong Statement 0 & `UPDATE` của `db.batch()` để race giải ngân giữa pre-read và commit hủy an toàn với `409 ORDER_RELEASE_STATE_CHANGED_CONCURRENTLY`. Nhánh non-affiliate ghi `RELEASE` gộp + `FEE` khấu trừ riêng nên thu hồi = `release - fee`; nhánh affiliate ghi `RELEASE` đã ròng + `FEE` chỉ để đối soát nên cấm trừ đúp `.fee` hay cộng phí ship ảo; luôn dùng `?? 0` cho `affiliate_wholesale_reserved_core` và fail-closed `500 SELLER_LEDGER_READ_FAILED` nếu lỗi đọc sổ cái.
+  3. *Nổi bọt React Portal `onPointerDown`/`onPointerUp` trên `AccessibleModalShell` & `closedby="any"`*: Sự kiện synthetic của React vẫn nổi bọt qua cây component kể cả khi modal con dùng `createPortal(..., document.body)` (như `ShippingTrackingModal` trong `CartDrawerModal`). Mọi `AccessibleModalShell` PHẢI chặn bằng `dialog.contains(e.target as Node)`, `e.stopPropagation()` và kiểm tra `openTopLayerDialogStack[last] === dialog`, đồng thời dùng `dismissedForOpenRef` + `e.preventDefault()` chống đóng/back kép trên Chromium 134+.
+  4. *Trạng thái kết thúc `CANCELLED` & CAS chống trùng vận đơn (`order_shipping_service.ts`, `webhooks/shipping/[carrier].ts`, `shipping/[id].ts`, `shippingService.ts`)*: Vận đơn `CANCELLED` là trạng thái kết thúc (cấm webhook `DELIVERED` cũ hay `PATCH` hồi sinh mã đã hủy); webhook `CANCELLED` chỉ xóa lease khớp đúng `tracking_code` và KHÔNG BAO GIỜ xóa `IN_FLIGHT`/`TIMEOUT_UNVERIFIED`; tra cứu theo `order_id` luôn ưu tiên dòng hoạt động trước `CANCELLED` kèm `rowid DESC`; Admin `PATCH` cấp lại vận đơn PHẢI yêu cầu `isPaidEligibleForShipment`, ghim `COALESCE(tracking_code, '') = ?` + `NOT EXISTS active shipping_orders` trong Statement 0 và tạo dòng mới giữ nguyên lịch sử hủy; `buildShipmentPayload` báo `hasConfirmedWaybill=false, currentStatus='CANCELLED'` cho mã hủy đã tách.
 
 ### ISSUE-400: Giỏ Hàng Vật Lý (`CartDrawerModal`), Bẫy `orders.delivered_codes NOT NULL`, Khóa Hoàn Tiền Đã Giải Ngân Fail-Closed (`P0-3`), Thay Thế Vận Đơn Sau `CANCELLED`, Chromium CloseWatcher Đóng Kép Modal Lồng Nhau & Chuẩn Hóa Regex `language ===` (`3b6b28c`, Mục 562) (07/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -181,12 +188,6 @@
   2. *Khi thay `await request.text()` bằng `readJsonBodyWithLimit` trong `functions/api/webhooks/momo/seller/[sellerId].ts` phải giữ lại biến `rawBodyText`*: Hàm `processMomoIpnWebhook` yêu cầu tham số `rawBodyText` để lưu nhật ký IPN; việc xóa dòng `rawBodyText` khi thêm kiểm tra giới hạn `64 KB` từng làm `test:momo-p1` trượt 11/55 ca (lỗi `ReferenceError`) cho tới khi bổ sung `const rawBodyText = JSON.stringify(payload);`.
   3. *Khi siết nhánh công khai `GET /api/vouchers` chặn `active_only=false` và khóa `GET /api/admin/vouchers` bằng `401`/`403`, bắt buộc kiểm tra và cập nhật caller Admin*: `VouchersModule.tsx` gọi qua `src/services/voucherService.ts:fetchVouchersFromApi({ activeOnly: false })`; nếu không chuyển nhánh `activeOnly === false` sang `/api/admin/vouchers` kèm header xác thực thì danh sách voucher ẩn trên Admin sẽ mất dữ liệu.
   4. *Thứ tự kiểm tra của `POST /api/webhooks/sepay/seller/:sellerId`*: Kiểm tra tồn tại `seller_sepay_configs` trước (`404` fail-closed, `0` ghi D1 với `sellerId` không tồn tại), sau đó mới chặn `?api_key=` (`400 QUERY_KEY_FORBIDDEN`) và giới hạn body `64 KB` (`413`) cho gian hàng đã cấu hình. Không được ghi bản ghi giao dịch lỗi vào `seller_sepay_transactions` khi sai khóa (chỉ tăng `unauth_fail_count_1h` phục vụ chặn 429).
-
-### ISSUE-381: Mua Bán Trực Tiếp 0 ₫ (`73afb96`) — Bắt Buộc `bypassCache = true` Cho Cờ Kill-Switch Pilot, Phân Biệt `401` vs `403` Khi Thành Viên Thường Gọi Admin API & Lưu Ý Tên Cột Bảng `sellers` Trong Test Harness (05/12/2026)
-- **Nguyên nhân gốc rễ & Bài học (Mục 543)**:
-  1. *Cờ kill-switch máy chủ (`wcg_peer_market_config_v1`) BẮT BUỘC đọc với `getSettingD1(db, key, null, true)` (`bypassCache = true`)*: `getSettingD1` mặc định lưu `settingMemoryCache` 30 giây ở cấp isolate; nếu không truyền `bypassCache = true`, khi Admin bấm tắt `allow_create` hoặc `enabled` để dừng khẩn cấp, isolate khác (hoặc harness test độc lập) có thể tiếp tục nhìn thấy cấu hình cũ trong tối đa 30 giây. Truyền `bypassCache = true` bảo đảm lệnh dừng có hiệu lực tức thì từ D1.
-  2. *Phân biệt chuẩn HTTP `401` vs `403` trên Admin API (`functions/api/admin/peer-market/[[path]].ts`)*: `verifyAdminAuth` trả `401` khi Bearer token là tài khoản thành viên thường (`USER`) không phải `ADMIN`/`SUPER_ADMIN`. Khi `!adminAuth.authorized` và `Authorization` có mặt, gọi `verifyMemberAuth` để trả `403 FORBIDDEN_ADMIN_ROLE` cho thành viên đã đăng nhập thiếu vai trò Admin, giữ `401 ADMIN_UNAUTHORIZED` cho caller chưa xác thực hoặc token sai.
-  3. *Tên cột bảng `sellers` trong D1 thực tế (`d1_service.ts:992`)*: Bảng `sellers` dùng cột `owner_member_id`, `name`, `slug`, `status`, `deleted_at` (KHÔNG phải `member_id`, `shop_name`, `shop_slug`); mọi test harness in-memory SQLite phải khớp đúng schema `sellers` này.
 
 ---
 
