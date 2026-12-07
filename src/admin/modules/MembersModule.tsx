@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import {
   Shield,
   ShieldCheck,
@@ -33,6 +33,10 @@ interface MembersModuleProps {
 export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => {
   const { language, formatCurrency, t } = useLanguage();
   const isEn = language === 'en';
+  const tRef = useRef(t);
+  tRef.current = t;
+  const isEnRef = useRef(isEn);
+  isEnRef.current = isEn;
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [isLoading, setIsLoading] = useState(false);
@@ -89,8 +93,11 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
             const newest = currentList[0];
             if (newest && !silent) {
               onShowToast(
-                'Thành viên mới vừa đăng ký!',
-                `${newest.displayName} (${newest.email || newest.phone || newest.id}) vừa tạo tài khoản trên web.`,
+                tRef.current('toast.adminNewMemberTitle'),
+                tRef.current('toast.adminNewMemberDesc', {
+                  name: newest.displayName,
+                  email: newest.email || newest.phone || newest.id,
+                }),
                 'success'
               );
             }
@@ -117,8 +124,11 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
         if (e.data?.type === 'MEMBER_REGISTERED') {
           const newMember = e.data.payload || e.data.user;
           onShowToast(
-            'Thành viên mới đăng ký!',
-            `${newMember?.displayName || newMember?.username || 'Khách hàng'} (${newMember?.email || 'Mới'}) vừa tạo tài khoản.`,
+            tRef.current('toast.adminNewMemberTitle'),
+            tRef.current('toast.adminNewMemberDesc', {
+              name: newMember?.displayName || newMember?.username || (isEnRef.current ? 'Customer' : 'Khách hàng'),
+              email: newMember?.email || (isEnRef.current ? 'New' : 'Mới'),
+            }),
             'success'
           );
           setRefreshTrigger((prev) => prev + 1);
@@ -143,8 +153,11 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       const m = e?.detail?.member || e?.detail?.user;
       if (m) {
         onShowToast(
-          'Thành viên mới đăng ký!',
-          `${m.displayName || m.username || 'Khách hàng'} (${m.email || 'Mới'}) vừa tạo tài khoản.`,
+          tRef.current('toast.adminNewMemberTitle'),
+          tRef.current('toast.adminNewMemberDesc', {
+            name: m.displayName || m.username || (isEnRef.current ? 'Customer' : 'Khách hàng'),
+            email: m.email || (isEnRef.current ? 'New' : 'Mới'),
+          }),
           'success'
         );
       }

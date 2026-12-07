@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { AdminLayout } from './components/AdminLayout';
 import { AdminModuleTab } from './components/AdminSidebar';
 import { AdminLoginGuard } from './components/AdminLoginGuard';
@@ -160,6 +160,10 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   const { language, t } = useLanguage();
   const { brand } = useBrand();
   const isEn = language === 'en';
+  const tRef = useRef(t);
+  tRef.current = t;
+  const isEnRef = useRef(isEn);
+  isEnRef.current = isEn;
 
   // Navigation State
   const [currentTab, setCurrentTab] = useState<AdminModuleTab>(() => {
@@ -428,8 +432,11 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
         if (e.data?.type === 'MEMBER_REGISTERED') {
           const m = e.data.payload || e.data.user;
           showToast(
-            'Khách hàng mới tạo tài khoản!',
-            `${m?.displayName || m?.username || 'Khách hàng'} (${m?.email || 'Mới'}) vừa đăng ký thành công trên web.`,
+            tRef.current('toast.adminNewMemberTitle'),
+            tRef.current('toast.adminNewMemberDesc', {
+              name: m?.displayName || m?.username || (isEnRef.current ? 'Customer' : 'Khách hàng'),
+              email: m?.email || (isEnRef.current ? 'New' : 'Mới'),
+            }),
             'success'
           );
           adminDataService.fetchFromCloudflareKV().then(() => {
@@ -443,8 +450,11 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
     const handleUserRegistered = (e: any) => {
       const m = e?.detail?.member || e?.detail?.user;
       showToast(
-        'Khách hàng mới tạo tài khoản!',
-        `${m?.displayName || m?.username || 'Khách hàng'} (${m?.email || 'Mới'}) vừa đăng ký thành công trên web.`,
+        tRef.current('toast.adminNewMemberTitle'),
+        tRef.current('toast.adminNewMemberDesc', {
+          name: m?.displayName || m?.username || (isEnRef.current ? 'Customer' : 'Khách hàng'),
+          email: m?.email || (isEnRef.current ? 'New' : 'Mới'),
+        }),
         'success'
       );
       refreshPendingCounts();
@@ -469,7 +479,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   useEffect(() => {
     const handleHashChange = () => {
       const raw = window.location.hash.replace(/^#\/?/, '');
-    const hash = raw.split('?')[0].split('/')[0];
+    const hash = raw.split('?')[0].split('/')[0].toLowerCase();
     if (hash === 'events' || hash === 'su-kien') { setCurrentTab('news'); return; }
       const validTabs: AdminModuleTab[] = [
         'dashboard',
@@ -514,11 +524,23 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
       ];
       if (validTabs.includes(hash as AdminModuleTab)) {
         setCurrentTab(hash as AdminModuleTab);
+      } else if (hash === 'login' && isAuthenticated) {
+        setCurrentTab('dashboard');
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/dashboard`);
       }
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const hash = window.location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[0].toLowerCase();
+    if (hash === 'login') {
+      setCurrentTab('dashboard');
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/dashboard`);
+    }
+  }, [isAuthenticated]);
 
   const refreshPendingCounts = () => {
     const subs = adminDataService.getSubmissions({ status: 'PENDING' });

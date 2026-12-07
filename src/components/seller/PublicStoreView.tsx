@@ -37,13 +37,15 @@ import {
   Play,
   Smartphone,
   ExternalLink,
+  MapPin,
 } from 'lucide-react';
 import { dispatchOpenChatIntent } from '../../hooks/useAdaptiveMessaging';
 import QRCode from 'qrcode';
 import { dataService } from '../../services/dataService';
 import { cartService } from '../../services/cartService';
 import { voucherService, VoucherItem } from '../../services/voucherService';
-import { shippingService, CARRIERS, type CarrierCode } from '../../services/shippingService';
+import { shippingService, CARRIERS, type CarrierCode, type ShippingOrderRecord } from '../../services/shippingService';
+import { ShippingTrackingModal } from '../shipping/ShippingTrackingModal';
 import { addressService } from '../../services/addressService';
 import { useBrand } from '../../context/BrandContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -159,6 +161,38 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   const [storeShipPhone, setStoreShipPhone] = useState<string>('');
   const [storeShipAddress, setStoreShipAddress] = useState<string>('');
   const [storeShipCarrier, setStoreShipCarrier] = useState<CarrierCode>('GHTK');
+  const [storePurchasedWaybill, setStorePurchasedWaybill] = useState<{
+    orderId: string;
+    trackingCode: string;
+    record: ShippingOrderRecord | null;
+  } | null>(null);
+  const [storeTrackingModalOrderId, setStoreTrackingModalOrderId] = useState<string>('');
+  const [storeTrackingModalInitialOrder, setStoreTrackingModalInitialOrder] = useState<ShippingOrderRecord | null>(null);
+  const activeModalSessionRef = useRef<number>(0);
+
+  const requestStorePhysicalWaybill = (orderIdRaw: string, carrierRaw?: string | null) => {
+    const cleanId = String(orderIdRaw || '').trim();
+    if (!cleanId) return;
+    const sessionId = activeModalSessionRef.current;
+    const normalizedCarrier = (['GHTK', 'GHN', 'VTP'].includes(String(carrierRaw || '').toUpperCase().trim())
+      ? String(carrierRaw).toUpperCase().trim()
+      : storeShipCarrier) as CarrierCode;
+    setStorePurchasedWaybill({ orderId: cleanId, trackingCode: '', record: null });
+    void shippingService
+      .requestServerWaybill(cleanId, {
+        carrierCode: normalizedCarrier,
+        shipmentOpId: `shipop_store_${cleanId}`,
+      })
+      .then((shipRes) => {
+        if (activeModalSessionRef.current !== sessionId) return;
+        setStorePurchasedWaybill({
+          orderId: cleanId,
+          trackingCode: shipRes.waybillCreated && shipRes.record?.trackingCode ? shipRes.record.trackingCode : '',
+          record: shipRes.record || null,
+        });
+      })
+      .catch(() => {});
+  };
 
   const getAuthToken = () => {
     try {
@@ -201,37 +235,47 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     setBuyerNote('');
     setVoucherInput(savedVoucherCode || '');
     setPlatformVoucherInput('');
+    activeModalSessionRef.current += 1;
+    const modalSessionId = activeModalSessionRef.current;
     setPurchasedOrder(null);
+    setStorePurchasedWaybill(null);
     setPurchaseError('');
     setDirectQrOrder(null);
     setDirectQrImg('');
     setDirectMomoSession(null);
     setRiskAckChecked(false);
     if (p?.product_type === 'physical') {
+      let initialName = '';
+      let initialPhone = '';
+      let initialAddress = '';
       try {
         const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('pine_shipping_info') : null;
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (parsed?.name) setStoreShipName(String(parsed.name));
-          if (parsed?.phone) setStoreShipPhone(String(parsed.phone));
-          if (parsed?.address) setStoreShipAddress(String(parsed.address));
+          if (parsed?.name) initialName = String(parsed.name);
+          if (parsed?.phone) initialPhone = String(parsed.phone);
+          if (parsed?.address) initialAddress = String(parsed.address);
         }
       } catch {}
-      if (!storeShipName && (currentUser?.full_name || currentUser?.display_name)) {
-        setStoreShipName(String(currentUser.full_name || currentUser.display_name || ''));
+      if (!initialName && (currentUser?.full_name || currentUser?.display_name)) {
+        initialName = String(currentUser.full_name || currentUser.display_name || '');
       }
-      if (!storeShipPhone && currentUser?.phone) {
-        setStoreShipPhone(String(currentUser.phone));
+      if (!initialPhone && currentUser?.phone) {
+        initialPhone = String(currentUser.phone);
       }
+      setStoreShipName(initialName);
+      setStoreShipPhone(initialPhone);
+      setStoreShipAddress(initialAddress);
       if (currentUser) {
         addressService
           .getAddresses()
           .then((addrs) => {
+            if (activeModalSessionRef.current !== modalSessionId) return;
             const def = addrs.find((a) => a.is_default === 1) || addrs[0];
             if (def) {
-              setStoreShipName((prev) => prev || def.recipient_name || '');
-              setStoreShipPhone((prev) => prev || def.phone_number || '');
-              setStoreShipAddress((prev) => prev || def.full_address || def.detail_address || '');
+              setStoreShipName((prev) => prev.trim() ? prev : (def.recipient_name || ''));
+              setStoreShipPhone((prev) => prev.trim() ? prev : (def.phone_number || ''));
+              setStoreShipAddress((prev) => prev.trim() ? prev : (def.full_address || def.detail_address || ''));
             }
           })
           .catch(() => {});
@@ -244,9 +288,13 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   };
 
   const closeProductModal = () => {
+    activeModalSessionRef.current += 1;
     setLightboxOpen(false);
     setSelectedProduct(null);
     setPurchasedOrder(null);
+    setStorePurchasedWaybill(null);
+    setStoreTrackingModalOrderId('');
+    setStoreTrackingModalInitialOrder(null);
     setPurchaseError('');
     setDirectQrOrder(null);
     setDirectQrImg('');
@@ -254,20 +302,30 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     setRiskAckChecked(false);
   };
 
-  // Poll Direct SePay VietQR & Direct MoMo order status
+  // Poll Direct SePay VietQR & Direct MoMo order status (guarded against unmount/modal switch race)
   useEffect(() => {
     const activeParentId = directQrOrder?.parentId || directMomoSession?.parentId;
     if (!activeParentId) return;
+    let cancelled = false;
+    const pollSessionId = activeModalSessionRef.current;
     const timer = setInterval(async () => {
+      if (cancelled || activeModalSessionRef.current !== pollSessionId) return;
       try {
         const res = await fetch(`/api/seller-orders/multi/${encodeURIComponent(activeParentId)}`, {
           headers: getHeaders(),
         });
-        if (!res.ok) return;
+        if (cancelled || activeModalSessionRef.current !== pollSessionId || !res.ok) return;
         const data = await res.json().catch(() => ({}));
+        if (cancelled || activeModalSessionRef.current !== pollSessionId) return;
         if (data?.parent_order?.status === 'PAID' || data?.parent_order?.status === 'COMPLETED') {
           clearInterval(timer);
           const firstChild = (data.child_orders || [])[0];
+          const childId = String(firstChild?.id || firstChild?.child_order_id || '').trim();
+          const isChildPhysical =
+            firstChild?.product_type === 'physical' || selectedProduct?.product_type === 'physical';
+          if (isChildPhysical && childId) {
+            requestStorePhysicalWaybill(childId, firstChild?.shipping_carrier);
+          }
           setPurchasedOrder(firstChild || { delivered_code: '' });
           setDirectQrOrder(null);
           setDirectQrImg('');
@@ -275,7 +333,10 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         }
       } catch {}
     }, 3000);
-    return () => clearInterval(timer);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
   }, [directQrOrder?.parentId, directMomoSession?.parentId]);
 
   // Fetch Store, Products & Ratings in parallel
@@ -814,12 +875,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       const data = await res.json().catch(() => ({}));
       if (data.success) {
         if (isSelectedProductPhysical && data.order?.id) {
-          void shippingService
-            .requestServerWaybill(String(data.order.id), {
-              carrierCode: storeShipCarrier,
-              shipmentOpId: `shipop_store_${data.order.id}`,
-            })
-            .catch(() => {});
+          requestStorePhysicalWaybill(String(data.order.id), data.order?.shipping_carrier);
         }
         setPurchasedOrder(data.order);
         if (typeof data.new_balance === 'number' && currentUser) {
@@ -1783,7 +1839,23 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       <dialog
         ref={productDialogRef}
         aria-labelledby="store-product-dialog-title"
-        onClose={closeProductModal}
+        onCancel={(e) => {
+          if (storeTrackingModalOrderId) {
+            e.preventDefault();
+          }
+        }}
+        onClose={() => {
+          if (storeTrackingModalOrderId) {
+            const dlg = productDialogRef.current;
+            if (dlg && !dlg.open && typeof dlg.showModal === 'function') {
+              try {
+                dlg.showModal();
+              } catch {}
+            }
+            return;
+          }
+          closeProductModal();
+        }}
         className="m-auto w-full max-w-4xl rounded-2xl border border-border bg-card text-foreground p-0 shadow-2xl [overscroll-behavior:contain] backdrop:bg-black/70 backdrop:backdrop-blur-xs backdrop:overflow-hidden backdrop:[overscroll-behavior:contain]"
       >
         {selectedProduct && (
@@ -2016,6 +2088,14 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                           )}
                         </div>
                       )}
+                      {isSelectedProductPhysical && storePhysicalShippingFee > 0 && (
+                        <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-primary/15">
+                          <span>{t('publicStore.shippingFeeRowLabel')} ({CARRIERS[storeShipCarrier].shortName}):</span>
+                          <span className="font-mono font-bold text-foreground">
+                            +{formatCore(storePhysicalShippingFee, language)}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Variant Picker */}
@@ -2216,7 +2296,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                                 }`}
                               >
                                 <div className="text-[10px] font-bold">{CARRIERS[code].shortName}</div>
-                                <div className="text-[10px] font-mono">{fee.toLocaleString()}</div>
+                                <div className="text-[10px] font-mono">{fee.toLocaleString()} Core</div>
                               </button>
                             );
                           })}
@@ -2368,7 +2448,11 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                           </div>
                           <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold flex items-center justify-center gap-1.5">
                             <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                            <span>{t('checkoutModal.qrWaitingDigital')}</span>
+                            <span>
+                              {isSelectedProductPhysical
+                                ? t('checkoutModal.qrWaitingPhysical')
+                                : t('checkoutModal.qrWaitingDigital')}
+                            </span>
                           </div>
                         </div>
                       ) : (
@@ -2439,26 +2523,65 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                   </div>
                   <div>
                     <h4 className="text-base font-bold text-foreground">{t('publicStore.purchaseSuccessTitle')}</h4>
-                    <p className="text-xs text-muted-foreground mt-0.5">{t('publicStore.purchaseSuccessDesc')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {isSelectedProductPhysical || purchasedOrder?.product_type === 'physical'
+                        ? t('publicStore.purchaseSuccessPhysicalDesc')
+                        : t('publicStore.purchaseSuccessDesc')}
+                    </p>
                   </div>
 
-                  {purchasedOrder.delivered_code && (
-                    <div className="p-4 rounded-xl bg-muted/80 border border-border">
-                      <div className="text-[10px] text-muted-foreground font-semibold mb-1 uppercase tracking-wider">
-                        {t('publicStore.deliveredCodeLabel')}
+                  {(isSelectedProductPhysical || purchasedOrder?.product_type === 'physical') ? (
+                    (() => {
+                      const physOrderId = String(
+                        storePurchasedWaybill?.orderId ||
+                          purchasedOrder?.id ||
+                          purchasedOrder?.child_order_id ||
+                          ''
+                      ).trim();
+                      const liveTracking =
+                        storePurchasedWaybill?.trackingCode || purchasedOrder?.tracking_code || '';
+                      return (
+                        <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 space-y-2.5">
+                          <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                            <Truck className="w-4 h-4 shrink-0" />
+                            <span>{liveTracking || t('shopeePhysical.awaitingWaybill')}</span>
+                          </div>
+                          {physOrderId && (
+                            <button
+                              type="button"
+                              data-testid={`store-track-shipment-${physOrderId}`}
+                              onClick={() => {
+                                setStoreTrackingModalOrderId(physOrderId);
+                                setStoreTrackingModalInitialOrder(storePurchasedWaybill?.record || null);
+                              }}
+                              className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-[#ee4d2d] text-slate-900 dark:text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <MapPin className="w-3.5 h-3.5 text-[#ee4d2d]" />
+                              <span>{t('publicStore.trackShipmentBtn')}</span>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()
+                  ) : (
+                    purchasedOrder.delivered_code && (
+                      <div className="p-4 rounded-xl bg-muted/80 border border-border">
+                        <div className="text-[10px] text-muted-foreground font-semibold mb-1 uppercase tracking-wider">
+                          {t('publicStore.deliveredCodeLabel')}
+                        </div>
+                        <div className="font-mono text-base font-black text-primary select-all break-all py-1">
+                          {purchasedOrder.delivered_code}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={copyDeliveredCode}
+                          className="mt-2 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>{copiedCode ? t('publicStore.copiedCodeBtn') : t('publicStore.copyCodeBtn')}</span>
+                        </button>
                       </div>
-                      <div className="font-mono text-base font-black text-primary select-all break-all py-1">
-                        {purchasedOrder.delivered_code}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={copyDeliveredCode}
-                        className="mt-2 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>{copiedCode ? t('publicStore.copiedCodeBtn') : t('publicStore.copyCodeBtn')}</span>
-                      </button>
-                    </div>
+                    )
                   )}
 
                   <div className="flex gap-2 pt-2">
@@ -2488,6 +2611,16 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           </div>
         )}
       </dialog>
+
+      <ShippingTrackingModal
+        isOpen={Boolean(storeTrackingModalOrderId)}
+        onClose={() => {
+          setStoreTrackingModalOrderId('');
+          setStoreTrackingModalInitialOrder(null);
+        }}
+        orderId={storeTrackingModalOrderId || undefined}
+        initialShippingOrder={storeTrackingModalInitialOrder}
+      />
 
       {/* Floating Cart Toast Notification */}
       {cartToast && (

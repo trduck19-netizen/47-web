@@ -167,8 +167,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const childOrders = rawChildren.map((co: any) => {
       const grp = shopGroupsMap.get(co.seller_id);
+      let variantShippingFee = 0;
+      if (co.selected_variant_json && typeof co.selected_variant_json === 'string') {
+        try {
+          const parsedVar = JSON.parse(co.selected_variant_json);
+          variantShippingFee = Math.max(0, Math.round(Number(parsedVar?.shipping_fee || 0)));
+        } catch {}
+      }
       return {
         id: co.id,
+        child_order_id: co.id,
         order_code: co.order_code,
         seller_id: co.seller_id,
         seller_name: co.seller_name,
@@ -177,6 +185,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         product_name: co.product_name,
         product_type: co.product_type || 'digital',
         price_core: co.price_core,
+        shipping_fee: (co.product_type || 'digital') === 'physical' ? variantShippingFee : 0,
+        shipping_carrier: co.shipping_carrier || null,
+        shipping_address: co.shipping_address || null,
+        tracking_code: co.tracking_code || null,
         status: co.status,
         payment_method: co.payment_method,
         payment_channel: co.payment_channel || 'CORE',

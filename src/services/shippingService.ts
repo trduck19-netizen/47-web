@@ -261,19 +261,45 @@ class ShippingService {
 
   /**
    * Tính cước phí vận chuyển ước tính dựa trên Hãng và Địa chỉ
+   * Đồng bộ hoàn toàn logic không dấu (foldVi) với computeAuthoritativeStandardShippingFee phía server.
    */
   public calculateFee(carrierCode: CarrierCode, address: string = ''): number {
     const carrier = CARRIERS[carrierCode] || CARRIERS.GHTK;
-    const lower = address.toLowerCase();
+    const lower = String(address || '').toLowerCase();
+    const folded = lower
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
 
-    // Nội thành Hà Nội / TP.HCM
-    const isInnerCity = lower.includes('hà nội') || lower.includes('hồ chí minh') || lower.includes('tp.hcm') || lower.includes('sài gòn');
+    // Nội thành Hà Nội / TP.HCM (cả có dấu và không dấu)
+    const isInnerCity =
+      lower.includes('hà nội') ||
+      lower.includes('hồ chí minh') ||
+      lower.includes('tp.hcm') ||
+      lower.includes('sài gòn') ||
+      folded.includes('ha noi') ||
+      folded.includes('ho chi minh') ||
+      folded.includes('tp hcm') ||
+      folded.includes('tphcm') ||
+      folded.includes('hcmc') ||
+      folded.includes('sai gon');
     if (isInnerCity) {
       return carrier.baseFee; // 22k - 25k - 28k
     }
 
-    // Các tỉnh lân cận hoặc miền Trung / miền Tây
-    const isRemote = lower.includes('cà mau') || lower.includes('điện biên') || lower.includes('hà giang') || lower.includes('lai châu');
+    // Các tỉnh vùng sâu vùng xa (cả có dấu và không dấu)
+    const isRemote =
+      lower.includes('cà mau') ||
+      lower.includes('điện biên') ||
+      lower.includes('hà giang') ||
+      lower.includes('lai châu') ||
+      folded.includes('ca mau') ||
+      folded.includes('dien bien') ||
+      folded.includes('ha giang') ||
+      folded.includes('lai chau');
     if (isRemote) {
       return carrier.baseFee + 10000;
     }
@@ -521,20 +547,58 @@ class ShippingService {
         : 'GHTK') as CarrierCode;
       const carrierMeta = CARRIERS[carrierCode] || CARRIERS.GHTK;
       const hasWaybill = Boolean(s.hasConfirmedWaybill && s.trackingCode);
+      const serverShipStatus = String(s.currentStatus || s.shippingStatus || '').toUpperCase();
+      const serverOrderStatus = String(s.orderStatus || '').toUpperCase();
+      const rawWaybillState = String(s.shipmentState || s.waybillState || '').toUpperCase();
+      const normalizedWaybillState:
+        | 'CONFIRMED'
+        | 'AWAITING_WAYBILL'
+        | 'CARRIER_NOT_CONFIGURED'
+        | 'CARRIER_ERROR'
+        | 'TIMEOUT_UNVERIFIED' =
+        rawWaybillState === 'CONFIRMED'
+          ? 'CONFIRMED'
+          : rawWaybillState === 'CARRIER_NOT_CONFIGURED'
+            ? 'CARRIER_NOT_CONFIGURED'
+            : rawWaybillState === 'CARRIER_ERROR'
+              ? 'CARRIER_ERROR'
+              : rawWaybillState === 'TIMEOUT_UNVERIFIED'
+                ? 'TIMEOUT_UNVERIFIED'
+                : hasWaybill
+                  ? 'CONFIRMED'
+                  : 'AWAITING_WAYBILL';
+      const mappedStatus: ShippingOrderRecord['status'] =
+        serverShipStatus === 'CANCELLED' || serverOrderStatus === 'CANCELLED'
+          ? 'CANCELLED'
+          : hasWaybill
+            ? serverShipStatus === 'DELIVERED' ||
+              serverShipStatus === 'COMPLETED' ||
+              serverOrderStatus === 'DELIVERED' ||
+              serverOrderStatus === 'COMPLETED'
+              ? 'DELIVERED'
+              : serverShipStatus === 'OUT_FOR_DELIVERY'
+                ? 'OUT_FOR_DELIVERY'
+                : serverShipStatus === 'PICKED_UP'
+                  ? 'PICKED_UP'
+                  : 'IN_TRANSIT'
+            : 'CREATED';
       const record: ShippingOrderRecord = {
         id: s.trackingCode ? `SHIP-${s.trackingCode}` : `SHIP-PENDING-${s.orderId}`,
         orderId: String(s.orderCode || s.orderId || cleanTarget),
         carrier: carrierCode,
         carrierName: String(s.carrierName || carrierMeta.name),
         trackingCode: hasWaybill ? String(s.trackingCode) : '',
-        status: hasWaybill
-          ? s.shippingStatus === 'DELIVERED' || s.orderStatus === 'DELIVERED'
-            ? 'DELIVERED'
-            : s.shippingStatus === 'CANCELLED' || s.orderStatus === 'CANCELLED'
-              ? 'CANCELLED'
-              : 'IN_TRANSIT'
-          : 'CREATED',
-        statusText: String(s.statusText || (hasWaybill ? 'Đang giao hàng' : 'Chờ tạo vận đơn')),
+        status: mappedStatus,
+        statusText: String(
+          s.statusText ||
+            (mappedStatus === 'CANCELLED'
+              ? 'Vận đơn đã hủy'
+              : mappedStatus === 'DELIVERED'
+                ? 'Giao hàng thành công'
+                : hasWaybill
+                  ? 'Đang giao hàng'
+                  : 'Chờ tạo vận đơn')
+        ),
         shippingFee: Number(s.shippingFee || 0),
         estimatedDelivery: String(s.estimatedDelivery || carrierMeta.estimatedDelivery),
         recipientName: String(s.recipientName || ''),
@@ -566,9 +630,9 @@ class ShippingService {
         ok: true,
         httpStatus: res.status,
         hasConfirmedWaybill: hasWaybill,
-        waybillState: s.waybillState || (hasWaybill ? 'CONFIRMED' : 'AWAITING_WAYBILL'),
-        errorCode: s.lastAttemptErrorCode || null,
-        errorMessage: s.lastAttemptErrorMessage || null,
+        waybillState: normalizedWaybillState,
+        errorCode: s.lastErrorCode || s.lastAttemptErrorCode || null,
+        errorMessage: s.lastErrorMessage || s.lastAttemptErrorMessage || null,
         shipment: s,
         record,
       };

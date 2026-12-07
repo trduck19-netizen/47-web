@@ -278,6 +278,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (!initialRow && parsed.orderReference) {
       const matchedOrder = await resolveOrderForShipping(env.DB, parsed.orderReference).catch(() => null);
       let opStateKind = '';
+      let opCarrier = '';
       if (matchedOrder) {
         const opRow = await env.DB.prepare('SELECT value FROM system_settings WHERE key = ? LIMIT 1')
           .bind(`${SHIP_CREATE_OP_PREFIX}${matchedOrder.orderId}`)
@@ -285,7 +286,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           .catch(() => null);
         if (opRow?.value) {
           try {
-            opStateKind = String(JSON.parse(opRow.value)?.state || '').toUpperCase();
+            const parsedOp = JSON.parse(opRow.value);
+            opStateKind = String(parsedOp?.state || '').toUpperCase();
+            opCarrier = parsedOp?.carrier ? normalizeCarrierCode(parsedOp.carrier) : '';
           } catch {}
         }
       }
@@ -294,7 +297,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         matchedOrder!.isPhysical &&
         matchedOrder!.isPaidEligibleForShipment &&
         !matchedOrder!.trackingCode &&
-        matchedOrder!.carrierCode === carrier &&
+        (matchedOrder!.carrierCode === carrier || opCarrier === carrier) &&
         (opStateKind === 'TIMEOUT_UNVERIFIED' || opStateKind === 'IN_FLIGHT');
       if (canAutoHeal && matchedOrder) {
         const healIso = new Date().toISOString();
@@ -350,14 +353,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             ? env.DB.prepare(
                 `UPDATE orders
                  SET tracking_code = COALESCE(NULLIF(tracking_code, ''), ?),
-                     shipping_carrier = COALESCE(NULLIF(shipping_carrier, ''), ?),
+                     shipping_carrier = ?,
                      updated_at = ?
                  WHERE id = ?`
               ).bind(parsed.trackingCode, carrier, healIso, matchedOrder.orderId)
             : env.DB.prepare(
                 `UPDATE seller_orders
                  SET tracking_code = COALESCE(NULLIF(tracking_code, ''), ?),
-                     shipping_carrier = COALESCE(NULLIF(shipping_carrier, ''), ?),
+                     shipping_carrier = ?,
                      updated_at = ?
                  WHERE id = ?`
               ).bind(parsed.trackingCode, carrier, healIso, matchedOrder.orderId),
@@ -568,7 +571,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const currentStatusUpper = String(currentRow.current_status || '').toUpperCase().trim();
       const currentRank = SHIPPING_STATUS_RANK[currentStatusUpper as NormalizedShippingStatus] ?? 0;
       const incomingRank = SHIPPING_STATUS_RANK[parsed.status] ?? 0;
-      const isDowngrade = currentRank > 0 && incomingRank < currentRank;
+      // CANCELLED is terminal for a detached waybill: stale DELIVERED/IN_TRANSIT/RETURNED webhooks MUST NOT revive or promote it!
+      const isCancelledTerminalViolation = currentStatusUpper === 'CANCELLED' && parsed.status !== 'CANCELLED';
+      const isDowngrade = isCancelledTerminalViolation || (currentRank > 0 && incomingRank < currentRank);
       const effectiveStatus: NormalizedShippingStatus = isDowngrade
         ? (currentStatusUpper as NormalizedShippingStatus)
         : parsed.status;
@@ -638,46 +643,144 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 ? 'CANCELLED'
                 : 'SHIPPING';
 
+        const orderMatchKey = String(currentRow.order_id || '').trim();
+
+        // For CANCELLED webhooks: delete the waybill creation lease FIRST (before tracking_code is cleared to NULL),
+        // and guard strictly by parsed.trackingCode so a delayed CANCELLED webhook from an old superseded waybill
+        // NEVER deletes the active replacement waybill's lease or clobbers the active replacement order!
+        if (mappedOrderShippingStatus === 'CANCELLED') {
+          batchStmts.push(
+            env.DB.prepare(
+              `DELETE FROM system_settings
+               WHERE (
+                 key = ?
+                 OR key IN (
+                   SELECT ? || id FROM seller_orders
+                   WHERE tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?))
+                   UNION
+                   SELECT ? || id FROM orders
+                   WHERE tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?))
+                 )
+               )
+               AND json_extract(value, '$.tracking_code') = ?
+               AND COALESCE(UPPER(json_extract(value, '$.state')), '') NOT IN ('IN_FLIGHT', 'TIMEOUT_UNVERIFIED')`
+            ).bind(
+              `${SHIP_CREATE_OP_PREFIX}${orderMatchKey}`,
+              SHIP_CREATE_OP_PREFIX,
+              parsed.trackingCode,
+              orderMatchKey,
+              orderMatchKey,
+              orderMatchKey,
+              SHIP_CREATE_OP_PREFIX,
+              parsed.trackingCode,
+              orderMatchKey,
+              orderMatchKey,
+              orderMatchKey,
+              parsed.trackingCode
+            )
+          );
+        }
+
         if (currentRow.order_id) {
           if (mappedOrderShippingStatus === 'DELIVERED') {
             batchStmts.push(
               env.DB.prepare(
                 `UPDATE orders
                  SET shipping_status = 'DELIVERED',
-                     status = CASE WHEN COALESCE(UPPER(status), '') IN ('COMPLETED', 'REFUNDED') THEN status ELSE 'DELIVERED' END,
+                     status = CASE
+                       WHEN COALESCE(UPPER(status), '') IN ('COMPLETED', 'REFUNDED', 'DISPUTED', 'REPORTED') THEN status
+                       ELSE 'DELIVERED'
+                     END,
                      updated_at = ?
                  WHERE (id = ? OR order_code = ?)
-                   AND COALESCE(UPPER(status), '') != 'REFUNDED'`
+                   AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
+                   AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'DISPUTED', 'REPORTED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'PENDING', 'PENDING_PAYMENT', 'FAILED')
+                   AND (COALESCE(UPPER(payment_status), '') = 'PAID' OR COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING', 'HOLDING', 'DELIVERED', 'COMPLETED'))`
               ).bind(
                 nowIso,
                 currentRow.order_id,
-                currentRow.order_id
+                currentRow.order_id,
+                parsed.trackingCode
               )
+            );
+          } else if (mappedOrderShippingStatus === 'CANCELLED') {
+            batchStmts.push(
+              env.DB.prepare(
+                `UPDATE orders
+                 SET shipping_status = 'CANCELLED',
+                     tracking_code = CASE WHEN tracking_code = ? THEN NULL ELSE tracking_code END,
+                     status = CASE
+                       WHEN COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING') THEN 'PROCESSING'
+                       ELSE status
+                     END,
+                     updated_at = ?
+                 WHERE (id = ? OR order_code = ?)
+                   AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
+                   AND COALESCE(UPPER(shipping_status), '') != 'DELIVERED'
+                   AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'COMPLETED', 'DELIVERED', 'DISPUTED', 'REPORTED')`
+              ).bind(parsed.trackingCode, nowIso, currentRow.order_id, currentRow.order_id, parsed.trackingCode)
             );
           } else {
             batchStmts.push(
               env.DB.prepare(
                 `UPDATE orders
-                 SET shipping_status = ?, updated_at = ?
+                 SET shipping_status = ?,
+                     status = CASE
+                       WHEN ? = 'SHIPPING' AND COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING') THEN 'SHIPPING'
+                       WHEN ? = 'RETURNED' AND COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING') THEN 'RETURNED'
+                       ELSE status
+                     END,
+                     updated_at = ?
                  WHERE (id = ? OR order_code = ?)
+                   AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
                    AND COALESCE(UPPER(shipping_status), '') != 'DELIVERED'
-                   AND COALESCE(UPPER(status), '') != 'REFUNDED'`
-              ).bind(mappedOrderShippingStatus, nowIso, currentRow.order_id, currentRow.order_id)
+                   AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'COMPLETED', 'DELIVERED', 'DISPUTED', 'REPORTED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'PENDING', 'PENDING_PAYMENT', 'FAILED')`
+              ).bind(
+                mappedOrderShippingStatus,
+                mappedOrderShippingStatus,
+                mappedOrderShippingStatus,
+                nowIso,
+                currentRow.order_id,
+                currentRow.order_id,
+                parsed.trackingCode
+              )
             );
           }
         }
 
-        const orderMatchKey = String(currentRow.order_id || '').trim();
         if (mappedOrderShippingStatus === 'DELIVERED') {
           batchStmts.push(
             env.DB.prepare(
               `UPDATE seller_orders
                SET status = 'DELIVERED', updated_at = ?
                WHERE product_type = 'physical'
-                 AND status NOT IN ('COMPLETED', 'REFUNDED')
+                 AND status IN ('PAID', 'PROCESSING', 'SHIPPING')
+                 AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
                  AND (tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?)))`
             ).bind(
               nowIso,
+              parsed.trackingCode,
+              parsed.trackingCode,
+              orderMatchKey,
+              orderMatchKey,
+              orderMatchKey
+            )
+          );
+        } else if (mappedOrderShippingStatus === 'CANCELLED') {
+          batchStmts.push(
+            env.DB.prepare(
+              `UPDATE seller_orders
+               SET status = 'PROCESSING',
+                   tracking_code = CASE WHEN tracking_code = ? THEN NULL ELSE tracking_code END,
+                   updated_at = ?
+               WHERE product_type = 'physical'
+                 AND status IN ('PAID', 'PROCESSING', 'SHIPPING')
+                 AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
+                 AND (tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?)))`
+            ).bind(
+              parsed.trackingCode,
+              nowIso,
+              parsed.trackingCode,
               parsed.trackingCode,
               orderMatchKey,
               orderMatchKey,
@@ -685,24 +788,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             )
           );
         } else {
-          // Never transition a PAID physical seller_order to status='CANCELLED' on courier RETURNED/CANCELLED,
-          // so buyer funds remain refundable via Admin/Dispute flows.
+          // Never transition a PAID physical seller_order to status='CANCELLED' on courier RETURNED,
+          // NEVER overwrite active buyer disputes (REPORTED/DISPUTED) or unpaid/cancelled rows,
+          // and NEVER let a delayed webhook from a superseded waybill clobber an active replacement waybill!
           const nextSellerStatus =
-            mappedOrderShippingStatus === 'RETURNED'
-              ? 'DISPUTED'
-              : mappedOrderShippingStatus === 'CANCELLED'
-                ? 'PROCESSING'
-                : 'SHIPPING';
+            mappedOrderShippingStatus === 'RETURNED' ? 'DISPUTED' : 'SHIPPING';
           batchStmts.push(
             env.DB.prepare(
               `UPDATE seller_orders
                SET status = ?, updated_at = ?
                WHERE product_type = 'physical'
-                 AND status NOT IN ('COMPLETED', 'REFUNDED', 'DELIVERED')
+                 AND status IN ('PAID', 'PROCESSING', 'SHIPPING')
+                 AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
                  AND (tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?)))`
             ).bind(
               nextSellerStatus,
               nowIso,
+              parsed.trackingCode,
               parsed.trackingCode,
               orderMatchKey,
               orderMatchKey,

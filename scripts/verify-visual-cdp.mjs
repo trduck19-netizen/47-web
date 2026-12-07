@@ -449,6 +449,7 @@ async function runFixtureSuite() {
   let fixtureMultiPostCalls = 0;
   let lastMultiPayload = null;
   let lastShippingGetTarget = '';
+  let lastShippingPostTarget = '';
   let fixtureBuyerBalance = 5000;
   const fixtureRefundReceipts = new Map();
   const fixtureShippingReceipts = new Map();
@@ -1800,6 +1801,17 @@ async function runFixtureSuite() {
               if (req.method === 'GET') {
                 fixtureWaybillGetCalls += 1;
                 lastShippingGetTarget = targetKey;
+                if (!ord) {
+                  res.statusCode = 404;
+                  res.end(
+                    JSON.stringify({
+                      success: false,
+                      error_code: 'ORDER_NOT_FOUND',
+                      error: `Order not found for shipment target: ${targetKey}`,
+                    })
+                  );
+                  return;
+                }
                 const resolvedCode = existingShip?.trackingCode || ord?.trackingCode || '';
                 const hasWb = Boolean(resolvedCode);
                 res.end(
@@ -1836,6 +1848,19 @@ async function runFixtureSuite() {
               }
               if (req.method === 'POST') {
                 fixtureWaybillPostCalls += 1;
+                lastShippingPostTarget = targetKey;
+                if (!ord) {
+                  res.statusCode = 404;
+                  res.end(
+                    JSON.stringify({
+                      success: false,
+                      waybillCreated: false,
+                      error_code: 'ORDER_NOT_FOUND',
+                      error: `Order not found for waybill creation: ${targetKey}`,
+                    })
+                  );
+                  return;
+                }
                 if (waybillMode === 'unconfigured') {
                   res.statusCode = 202;
                   res.end(
@@ -3619,18 +3644,74 @@ async function runFixtureSuite() {
     assert.equal(lastMultiPayload?.shipping_name, 'Nguyen Van Cart');
     assert.equal(lastMultiPayload?.shipping_phone, '0909888777');
     assert.equal(lastMultiPayload?.shipping_address, '88 Le Loi, District 1, HCMC');
-    assert.ok(Number(lastMultiPayload?.shipping_fee) >= 22000, `Cart Drawer must submit authoritative shipping_fee >= 22000, got ${lastMultiPayload?.shipping_fee}`);
+    assert.equal(Number(lastMultiPayload?.shipping_fee), 22000, `Cart Drawer must quote exact inner-city HCMC fee 22000 (foldVi parity), got ${lastMultiPayload?.shipping_fee}`);
 
-    // 9c. Pay with Core wallet -> verify Track Shipment opens Top Layer ShippingTrackingModal (dialog[open].length >= 2)
+    // 9c. Pay with Core wallet -> verify REAL POST /api/shipping/order/sord_fix_phys_checkout_1 fired (+1) AND Track Shipment opens Top Layer with real 200 shipment data (never /undefined 404!)
+    const waybillPostBeforeCartPay = fixtureWaybillPostCalls;
     await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Confirm Payment'))?.click()`);
     await cdp.waitFor(
       () => cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).some(b => b.textContent?.includes('Track Shipment'))`),
       'Cart Drawer physical Core payment succeeded and rendered Track Shipment button'
     );
+    await cdp.waitFor(
+      () => fixtureWaybillPostCalls >= waybillPostBeforeCartPay + 1,
+      'P0-1 Proof: Cart Drawer Core pay MUST invoke POST /api/shipping/order/<childId> automatically'
+    );
+    assert.equal(
+      fixtureWaybillPostCalls,
+      waybillPostBeforeCartPay + 1,
+      `Expected exact +1 waybill POST from Cart Drawer Core pay, got delta=${fixtureWaybillPostCalls - waybillPostBeforeCartPay}`
+    );
+    assert.equal(
+      lastShippingPostTarget,
+      'sord_fix_phys_checkout_1',
+      `Cart Drawer Core pay MUST POST waybill to child ID sord_fix_phys_checkout_1, got "${lastShippingPostTarget}"`
+    );
     await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Track Shipment'))?.click()`);
     await cdp.waitFor(
       () => cdp.evaluate(`document.querySelectorAll('dialog[open]').length >= 2`),
       'Cart Drawer Track Shipment opened Top Layer ShippingTrackingModal'
+    );
+    await cdp.waitFor(
+      () => cdp.evaluate(`(document.querySelectorAll('dialog[open]')[document.querySelectorAll('dialog[open]').length - 1]?.innerText || '').includes('ORD-QR-S-FIXPHY1')`),
+      'P0-1 Proof: ShippingTrackingModal loaded real child order ORD-QR-S-FIXPHY1 (200 OK, not /undefined 404)'
+    );
+    assert.equal(
+      lastShippingGetTarget,
+      'sord_fix_phys_checkout_1',
+      `Track Shipment MUST query child ID sord_fix_phys_checkout_1 (not undefined), got "${lastShippingGetTarget}"`
+    );
+    const topTrackingModalText = await cdp.evaluate(
+      `document.querySelectorAll('dialog[open]')[document.querySelectorAll('dialog[open]').length - 1]?.innerText || ''`
+    );
+    assert.ok(topTrackingModalText.includes('Nguyen Van Cart'), 'ShippingTrackingModal must display recipient Nguyen Van Cart');
+
+    // [R2-P1-1] Real CDP mouse click INSIDE the left half of ShippingTrackingModal (x < CartDrawerModal panel.left)
+    // MUST NOT bubble across React Portal and dismiss the parent CartDrawerModal!
+    const nestedClickCoords = await cdp.evaluate(`(() => {
+      const dialogs = Array.from(document.querySelectorAll('dialog[open]'));
+      const parentPanel = dialogs[dialogs.length - 2]?.firstElementChild?.getBoundingClientRect();
+      const childPanel = dialogs[dialogs.length - 1]?.firstElementChild?.getBoundingClientRect();
+      if (!parentPanel || !childPanel) return null;
+      return {
+        x: Math.round(childPanel.left + 40),
+        y: Math.round(childPanel.top + 80),
+        isLeftOfParentPanel: (childPanel.left + 40) < parentPanel.left,
+      };
+    })()`);
+    assert.ok(nestedClickCoords && nestedClickCoords.isLeftOfParentPanel, `Expected ShippingTrackingModal left edge to extend left of CartDrawerModal, got ${JSON.stringify(nestedClickCoords)}`);
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: nestedClickCoords.x, y: nestedClickCoords.y, button: 'left', clickCount: 1 });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: nestedClickCoords.x, y: nestedClickCoords.y, button: 'left', clickCount: 1 });
+    await delay(120);
+    const openCountAfterChildLeftClick = await cdp.evaluate(`document.querySelectorAll('dialog[open]').length`);
+    assert.equal(openCountAfterChildLeftClick, 2, `Clicking left half of nested ShippingTrackingModal MUST keep both modals open (expected 2, got ${openCountAfterChildLeftClick})`);
+
+    // Clicking ShippingTrackingModal's backdrop (x=20, y=20) MUST close ONLY ShippingTrackingModal, keeping CartDrawerModal open!
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 20, y: 20, button: 'left', clickCount: 1 });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 20, y: 20, button: 'left', clickCount: 1 });
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelectorAll('dialog[open]').length === 1`),
+      'Nested ShippingTrackingModal backdrop click closed ONLY child modal and preserved CartDrawerModal'
     );
     const sCartPhysPaid = await cdp.screenshot('fixture_cart_drawer_physical_tracking_top_layer_en_1366x768.png');
     if (sCartPhysPaid) shots.push(sCartPhysPaid);
@@ -3739,8 +3820,12 @@ async function runFixtureSuite() {
           lastMultiPayload?.shipping_name &&
             lastMultiPayload?.shipping_phone &&
             lastMultiPayload?.shipping_address &&
-            Number(lastMultiPayload?.shipping_fee) >= 22000
+            Number(lastMultiPayload?.shipping_fee) === 22000
         ),
+        cartDrawerPhysicalCorePayFiredWaybillPostAndLoaded200ChildOrder:
+          fixtureWaybillPostCalls === waybillPostBeforeCartPay + 1 &&
+          lastShippingPostTarget === 'sord_fix_phys_checkout_1' &&
+          lastShippingGetTarget === 'sord_fix_phys_checkout_1',
         cartDrawerPhysicalCorePayAndTopLayerTrackingModal: true,
       },
       consoleErrors: cdp.consoleErrors,

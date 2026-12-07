@@ -401,6 +401,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const reqVariantId = body?.variantId || body?.variant_id || body?.variantInfo?.id || null;
     const reqVariantName = body?.variantName || body?.variant_name || body?.variantInfo?.name || '';
     let resolvedShippingFee = 0;
+    let resolvedShippingCarrier = 'GHTK';
 
     if (isPhysicalOrder) {
       if (
@@ -436,6 +437,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
       resolvedShippingFee = feeResolution.fee;
+      resolvedShippingCarrier = feeResolution.carrier;
       finalTotalAmount += resolvedShippingFee;
       pricePaidTotal += resolvedShippingFee;
     }
@@ -563,7 +565,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       productType: isPhysicalOrder ? 'physical' : 'digital',
       subtotalAmount: originalPriceTotal,
       shippingFee: resolvedShippingFee,
-      shippingCarrier: isPhysicalOrder ? reqShipCarrier : null,
+      shippingCarrier: isPhysicalOrder ? resolvedShippingCarrier : null,
       shippingName: isPhysicalOrder ? reqShipName : (buyerName || member.display_name || member.username || ''),
       shippingPhone: isPhysicalOrder ? reqShipPhone : (buyerPhone || member.phone || ''),
       shippingAddress: isPhysicalOrder ? reqShipAddress : null,
@@ -766,7 +768,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       shipping_address: isPhysicalOrder ? reqShipAddress : undefined,
       shipping_note: isPhysicalOrder ? reqShipNote : undefined,
       shipping_fee: isPhysicalOrder ? resolvedShippingFee : 0,
-      carrier: isPhysicalOrder ? reqShipCarrier : undefined,
+      carrier: isPhysicalOrder ? resolvedShippingCarrier : undefined,
       tracking_code: '',
       variant_id: reqVariantId ? String(reqVariantId) : undefined,
       variant_name: reqVariantName ? String(reqVariantName) : undefined,

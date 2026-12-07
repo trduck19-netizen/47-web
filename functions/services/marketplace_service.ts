@@ -718,6 +718,7 @@ export async function releaseDueSellerOrders(
     .prepare(`
       SELECT * FROM seller_orders
       WHERE status = 'PAID'
+        AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)
         AND hold_until IS NOT NULL
         AND datetime(hold_until) <= datetime('now')
         AND (report_reason IS NULL OR status != 'REPORTED')
@@ -734,12 +735,24 @@ export async function releaseDueSellerOrders(
     try {
       const priceCore = Number(order.price_core) || 0;
 
-      // Cô lập tuyệt đối với Ví Sàn cho đơn DIRECT_SEPAY (chủ shop đã nhận 100% tiền thật ngoài ngân hàng)
-      if (String((order as any).payment_channel || '').toUpperCase() === 'DIRECT_SEPAY') {
-        await db
-          .prepare("UPDATE seller_orders SET status = 'COMPLETED', released_at = ?, updated_at = ? WHERE id = ? AND status = 'PAID'")
+      // Cô lập tuyệt đối với Ví Sàn cho đơn DIRECT_SEPAY / DIRECT_MOMO (chủ shop đã nhận 100% tiền thật ngoài ngân hàng/MoMo)
+      const paymentChannelUpper = String((order as any).payment_channel || '').toUpperCase();
+      if (paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO') {
+        const directUpdRes: any = await db
+          .prepare(`
+            UPDATE seller_orders
+            SET status = 'COMPLETED', released_at = ?, updated_at = ?
+            WHERE id = ?
+              AND status = 'PAID'
+              AND released_at IS NULL
+              AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)
+          `)
           .bind(nowIso, nowIso, order.id)
           .run();
+        const directChanged = Number(directUpdRes?.meta?.changes ?? directUpdRes?.changes ?? 0);
+        if (directChanged !== 1) {
+          continue;
+        }
         const isAff = Number((order as any).is_affiliate_order || 0) === 1 && Boolean((order as any).supplier_seller_id);
         const wholesaleCore = Math.max(0, Number((order as any).affiliate_wholesale_reserved_core || 0));
         if (isAff && wholesaleCore > 0 && (order as any).supplier_seller_id) {
@@ -749,7 +762,8 @@ export async function releaseDueSellerOrders(
             type: 'RELEASE',
             amountCore: wholesaleCore,
             actor,
-            reason: `Giải ngân tự động vốn sỉ đơn Liên Shop DIRECT_SEPAY ${order.order_code || order.id}`,
+            idempotencyId: `rel_aff_direct_${order.id}`,
+            reason: `Giải ngân tự động vốn sỉ đơn Liên Shop ${paymentChannelUpper} ${order.order_code || order.id}`,
           }).catch(() => {});
         }
         successCount++;

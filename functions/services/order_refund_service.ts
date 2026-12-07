@@ -76,6 +76,33 @@ function hasNonEmptyDeliveredCodes(raw: unknown): boolean {
   }
 }
 
+async function loadOrderLedgerTotals(
+  db: D1Database,
+  orderId: string
+): Promise<Map<string, { hold: number; release: number; fee: number }>> {
+  const map = new Map<string, { hold: number; release: number; fee: number }>();
+  const res = await db
+    .prepare(
+      `SELECT seller_id, UPPER(type) AS ledger_type, COALESCE(SUM(ABS(amount_core)), 0) AS total
+       FROM seller_ledger
+       WHERE order_id = ? AND UPPER(type) IN ('HOLD', 'RELEASE', 'FEE')
+       GROUP BY seller_id, UPPER(type)`
+    )
+    .bind(orderId)
+    .all<{ seller_id: string; ledger_type: string; total: number }>();
+  for (const r of res?.results || []) {
+    const sid = String(r.seller_id || '').trim();
+    if (!sid) continue;
+    const cur = map.get(sid) || { hold: 0, release: 0, fee: 0 };
+    const val = Math.max(0, Math.round(Number(r.total || 0)));
+    if (r.ledger_type === 'HOLD') cur.hold += val;
+    else if (r.ledger_type === 'RELEASE') cur.release += val;
+    else if (r.ledger_type === 'FEE') cur.fee += val;
+    map.set(sid, cur);
+  }
+  return map;
+}
+
 async function readStoredRefundReceipt(
   db: D1Database,
   refundOpId: string
@@ -95,7 +122,7 @@ async function readStoredRefundReceipt(
   return null;
 }
 
-async function loadOrderSnapshotForAdmin(
+export async function loadOrderSnapshotForAdmin(
   db: D1Database,
   targetId: string
 ): Promise<
@@ -175,7 +202,9 @@ async function loadOrderSnapshotForAdmin(
     paymentChannel: sellerRow.payment_channel,
     orderId: sellerRow.id,
   });
-  const amountNum = Math.round(Number(sellerRow.price_core || 0));
+  const sellerGross = Math.round(Number(sellerRow.price_core || 0));
+  const sellerPlatformDiscount = Math.max(0, Math.round(Number(sellerRow.platform_discount_core || 0)));
+  const amountNum = Math.max(0, sellerGross - sellerPlatformDiscount);
 
   let variantMeta: any = null;
   if (sellerRow.selected_variant_json) {
@@ -501,7 +530,7 @@ export async function executeAdminOrderRefundAuthoritative(
     const order = snapshot.raw;
     const isPaidOrEligible =
       rawUpperPayStatus === 'PAID' ||
-      ['COMPLETED', 'DELIVERED', 'HOLDING', 'PROCESSING', 'SHIPPING', 'PAID', 'RETURNED'].includes(rawUpperStatus);
+      ['COMPLETED', 'DELIVERED', 'HOLDING', 'PROCESSING', 'SHIPPING', 'PAID', 'RETURNED', 'DISPUTED', 'REPORTED'].includes(rawUpperStatus);
     const isUnpaidCancelled =
       ['CANCELLED', 'CANCELED'].includes(rawUpperStatus) && rawUpperPayStatus !== 'PAID';
 
@@ -609,38 +638,63 @@ export async function executeAdminOrderRefundAuthoritative(
         : 'NONE';
 
     const targetSellerId = String(holdLedgerRow?.seller_id || order.seller_id || 'seller_universal_mall').trim();
-    const sellerRow = holdLedgerRow
-      ? await db
-          .prepare('SELECT id, pending_balance_core, available_balance_core FROM sellers WHERE id = ? LIMIT 1')
-          .bind(targetSellerId)
-          .first<{ id: string; pending_balance_core?: number; available_balance_core?: number }>()
-          .catch(() => null)
-      : null;
+    let sellerRow: { id: string; pending_balance_core?: number; available_balance_core?: number } | null = null;
+    let platformLedgerMap = new Map<string, { hold: number; release: number; fee: number }>();
+    if (holdLedgerRow) {
+      try {
+        [sellerRow, platformLedgerMap] = await Promise.all([
+          db
+            .prepare('SELECT id, pending_balance_core, available_balance_core FROM sellers WHERE id = ? LIMIT 1')
+            .bind(targetSellerId)
+            .first<{ id: string; pending_balance_core?: number; available_balance_core?: number }>(),
+          loadOrderLedgerTotals(db, orderId),
+        ]);
+      } catch {
+        return {
+          httpStatus: 500,
+          body: {
+            success: false,
+            error_code: 'SELLER_LEDGER_READ_FAILED',
+            rollback_confirmed: true,
+            error: 'Không thể đọc sổ cái đối soát của gian hàng trên D1; giao dịch hoàn tiền chưa thực hiện.',
+            error_en: 'Failed to read authoritative seller ledger from D1; refund aborted with zero balance mutation.',
+          },
+        };
+      }
+    }
     const isEscrowAlreadyReleased =
       String(order.escrow_status || '').toUpperCase() === 'RELEASED' || Boolean(order.released_at);
+    const platformSellerLedger = sellerRow ? platformLedgerMap.get(sellerRow.id) : undefined;
+    const platformSellerClawback = isEscrowAlreadyReleased
+      ? Math.max(
+          0,
+          (platformSellerLedger && platformSellerLedger.release > 0 ? platformSellerLedger.release : refundAmount) -
+            (platformSellerLedger?.fee || 0)
+        )
+      : refundAmount;
 
     if (sellerRow) {
-      if (isEscrowAlreadyReleased && Number(sellerRow.available_balance_core || 0) < refundAmount) {
+      if (isEscrowAlreadyReleased && Number(sellerRow.available_balance_core || 0) < platformSellerClawback) {
         return {
           httpStatus: 409,
           body: {
             success: false,
             error_code: 'SELLER_AVAILABLE_BALANCE_INSUFFICIENT_FOR_RELEASED_REFUND',
             rollback_confirmed: true,
-            error: `Đơn #${orderCode} đã giải ngân cho gian hàng nhưng số dư khả dụng hiện không đủ ${refundAmount.toLocaleString('vi-VN')} Core để thu hồi đối ứng.`,
-            error_en: `Order #${orderCode} was already released to the seller, whose available balance is below ${refundAmount.toLocaleString('en-US')} Core required for clawback.`,
+            error: `Đơn #${orderCode} đã giải ngân cho gian hàng nhưng số dư khả dụng hiện không đủ ${platformSellerClawback.toLocaleString('vi-VN')} Core để thu hồi đối ứng.`,
+            error_en: `Order #${orderCode} was already released to the seller, whose available balance is below ${platformSellerClawback.toLocaleString('en-US')} Core required for clawback.`,
           },
         };
       }
-      if (!isEscrowAlreadyReleased && Number(sellerRow.pending_balance_core || 0) < refundAmount) {
+      if (!isEscrowAlreadyReleased && Number(sellerRow.pending_balance_core || 0) < platformSellerClawback) {
         return {
           httpStatus: 409,
           body: {
             success: false,
             error_code: 'SELLER_PENDING_ESCROW_INSUFFICIENT',
             rollback_confirmed: true,
-            error: `Số dư bảo chứng chờ giải ngân của gian hàng không đủ ${refundAmount.toLocaleString('vi-VN')} Core để hoàn đơn #${orderCode}.`,
-            error_en: `Seller pending escrow balance is below ${refundAmount.toLocaleString('en-US')} Core required to refund order #${orderCode}.`,
+            error: `Số dư bảo chứng chờ giải ngân của gian hàng không đủ ${platformSellerClawback.toLocaleString('vi-VN')} Core để hoàn đơn #${orderCode}.`,
+            error_en: `Seller pending escrow balance is below ${platformSellerClawback.toLocaleString('en-US')} Core required to refund order #${orderCode}.`,
           },
         };
       }
@@ -666,18 +720,22 @@ export async function executeAdminOrderRefundAuthoritative(
       created_at: nowIso,
     };
 
-    const platformSellerBalanceGuardSql = sellerRow
-      ? isEscrowAlreadyReleased
-        ? 'AND EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?)'
-        : 'AND EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?)'
-      : '';
+    const platformReleasePinSql = isEscrowAlreadyReleased
+      ? `AND (COALESCE(UPPER(escrow_status), '') = 'RELEASED' OR released_at IS NOT NULL)`
+      : `AND COALESCE(UPPER(escrow_status), '') != 'RELEASED' AND released_at IS NULL`;
+    const platformSellerBalanceGuardSql =
+      sellerRow && platformSellerClawback > 0
+        ? isEscrowAlreadyReleased
+          ? 'AND EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?)'
+          : 'AND EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?)'
+        : '';
     const platformEntryBind: any[] = [orderId, memberPre.id];
-    if (sellerRow) {
-      platformEntryBind.push(sellerRow.id, refundAmount);
+    if (sellerRow && platformSellerClawback > 0) {
+      platformEntryBind.push(sellerRow.id, platformSellerClawback);
     }
 
     const stmts: D1PreparedStatement[] = [
-      // 0. Entry Guard (schema-independent json('{"bad_invariant') rollback on any concurrent status flip)
+      // 0. Entry Guard (schema-independent json('{"bad_invariant') rollback on any concurrent status or release flip)
       db
         .prepare(
           `SELECT CASE
@@ -686,9 +744,10 @@ export async function executeAdminOrderRefundAuthoritative(
                WHERE id = ?
                  AND COALESCE(UPPER(status), '') != 'REFUNDED'
                  AND COALESCE(UPPER(payment_status), '') != 'REFUNDED'
+                 ${platformReleasePinSql}
                  AND (
                    COALESCE(UPPER(payment_status), '') = 'PAID'
-                   OR COALESCE(UPPER(status), '') IN ('COMPLETED', 'DELIVERED', 'HOLDING', 'PROCESSING', 'SHIPPING', 'PAID', 'RETURNED')
+                   OR COALESCE(UPPER(status), '') IN ('COMPLETED', 'DELIVERED', 'HOLDING', 'PROCESSING', 'SHIPPING', 'PAID', 'RETURNED', 'DISPUTED', 'REPORTED')
                  )
              )
              AND EXISTS (SELECT 1 FROM members WHERE id = ?)
@@ -716,7 +775,8 @@ export async function executeAdminOrderRefundAuthoritative(
                updated_at = ?
            WHERE id = ?
              AND COALESCE(UPPER(status), '') != 'REFUNDED'
-             AND COALESCE(UPPER(payment_status), '') != 'REFUNDED'`
+             AND COALESCE(UPPER(payment_status), '') != 'REFUNDED'
+             ${platformReleasePinSql}`
         )
         .bind(codeDisposition, codeDisposition, nowIso, orderId),
     ];
@@ -825,7 +885,7 @@ export async function executeAdminOrderRefundAuthoritative(
     );
 
     // 5. Sync seller_ledger + sellers if order had an escrow HOLD (strict balance guard, no unbacked minting)
-    if (sellerRow) {
+    if (sellerRow && platformSellerClawback > 0) {
       if (isEscrowAlreadyReleased) {
         stmts.push(
           db
@@ -835,7 +895,7 @@ export async function executeAdminOrderRefundAuthoritative(
                    updated_at = ?
                WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?`
             )
-            .bind(refundAmount, nowIso, sellerRow.id, refundAmount)
+            .bind(platformSellerClawback, nowIso, sellerRow.id, platformSellerClawback)
         );
       } else {
         stmts.push(
@@ -846,7 +906,7 @@ export async function executeAdminOrderRefundAuthoritative(
                    updated_at = ?
                WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?`
             )
-            .bind(refundAmount, nowIso, sellerRow.id, refundAmount)
+            .bind(platformSellerClawback, nowIso, sellerRow.id, platformSellerClawback)
         );
       }
       stmts.push(
@@ -875,7 +935,7 @@ export async function executeAdminOrderRefundAuthoritative(
           .bind(
             ledgerId,
             orderId,
-            refundAmount,
+            platformSellerClawback,
             actorName,
             `Hoàn tiền đơn sàn #${orderCode}: ${reason}`,
             nowIso,
@@ -951,6 +1011,24 @@ export async function executeAdminOrderRefundAuthoritative(
           String(postSnap.raw.payment_status || '').toUpperCase() === 'REFUNDED')
       ) {
         return buildConvergedAlreadyRefundedResponse(db, postSnap, null);
+      }
+      const postEscrowReleased = Boolean(
+        postSnap &&
+          (String(postSnap.raw.escrow_status || '').toUpperCase() === 'RELEASED' ||
+            Boolean(postSnap.raw.released_at))
+      );
+      if (postSnap && postEscrowReleased !== isEscrowAlreadyReleased) {
+        return {
+          httpStatus: 409,
+          body: {
+            success: false,
+            error_code: 'ORDER_RELEASE_STATE_CHANGED_CONCURRENTLY',
+            rollback_confirmed: true,
+            order: postSnap.normalized,
+            error: `Trạng thái giải ngân của đơn #${orderCode} vừa thay đổi đồng thời; giao dịch hoàn tiền đã tự động hủy an toàn để tránh trừ nhầm quỹ. Vui lòng tải lại và thực hiện lại.`,
+            error_en: `Escrow release state of order #${orderCode} changed concurrently; refund was safely rolled back. Please reload and retry.`,
+          },
+        };
       }
 
       return {
@@ -1094,55 +1172,65 @@ export async function executeAdminOrderRefundAuthoritative(
       parsedAffiliateBreakdown = JSON.parse(String(so.affiliate_breakdown));
     } catch {}
   }
-  let parsedVariantMeta: any = {};
-  if (so.selected_variant_json) {
-    try {
-      const p = JSON.parse(String(so.selected_variant_json));
-      if (p && typeof p === 'object') parsedVariantMeta = p;
-    } catch {}
-  }
-  const shippingFeeMeta = Math.max(0, Math.round(Number(parsedVariantMeta?.shipping_fee || 0)));
 
-  const [sellerRow, supplierSellerRow, productOriginRow] = await Promise.all([
-    sellerId
-      ? db
-          .prepare('SELECT id, owner_member_id, pending_balance_core, available_balance_core FROM sellers WHERE id = ? LIMIT 1')
-          .bind(sellerId)
-          .first<{ id: string; owner_member_id: string; pending_balance_core: number; available_balance_core: number }>()
-          .catch(() => null)
-      : Promise.resolve(null),
-    isAffiliateOrder
-      ? db
-          .prepare('SELECT id, owner_member_id, pending_balance_core, available_balance_core FROM sellers WHERE id = ? LIMIT 1')
-          .bind(supplierSellerId)
-          .first<{ id: string; owner_member_id: string; pending_balance_core: number; available_balance_core: number }>()
-          .catch(() => null)
-      : Promise.resolve(null),
-    so.product_id
-      ? db
-          .prepare('SELECT id, origin_product_id FROM seller_products WHERE id = ? LIMIT 1')
-          .bind(String(so.product_id))
-          .first<{ id: string; origin_product_id?: string | null }>()
-          .catch(() => null)
-      : Promise.resolve(null),
-  ]);
+  let sellerRow: { id: string; owner_member_id: string; pending_balance_core: number; available_balance_core: number } | null = null;
+  let supplierSellerRow: { id: string; owner_member_id: string; pending_balance_core: number; available_balance_core: number } | null = null;
+  let productOriginRow: { id: string; origin_product_id?: string | null } | null = null;
+  let marketplaceLedgerMap = new Map<string, { hold: number; release: number; fee: number }>();
+  try {
+    [sellerRow, supplierSellerRow, productOriginRow, marketplaceLedgerMap] = await Promise.all([
+      sellerId
+        ? db
+            .prepare('SELECT id, owner_member_id, pending_balance_core, available_balance_core FROM sellers WHERE id = ? LIMIT 1')
+            .bind(sellerId)
+            .first<{ id: string; owner_member_id: string; pending_balance_core: number; available_balance_core: number }>()
+        : Promise.resolve(null),
+      isAffiliateOrder
+        ? db
+            .prepare('SELECT id, owner_member_id, pending_balance_core, available_balance_core FROM sellers WHERE id = ? LIMIT 1')
+            .bind(supplierSellerId)
+            .first<{ id: string; owner_member_id: string; pending_balance_core: number; available_balance_core: number }>()
+        : Promise.resolve(null),
+      so.product_id
+        ? db
+            .prepare('SELECT id, origin_product_id FROM seller_products WHERE id = ? LIMIT 1')
+            .bind(String(so.product_id))
+            .first<{ id: string; origin_product_id?: string | null }>()
+            .catch(() => null)
+        : Promise.resolve(null),
+      loadOrderLedgerTotals(db, orderId),
+    ]);
+  } catch {
+    return {
+      httpStatus: 500,
+      body: {
+        success: false,
+        error_code: 'SELLER_LEDGER_READ_FAILED',
+        rollback_confirmed: true,
+        error: 'Không thể đọc sổ cái đối soát gian hàng trên D1; giao dịch hoàn tiền chưa thực hiện.',
+        error_en: 'Failed to read authoritative marketplace ledger from D1; refund aborted with zero balance mutation.',
+      },
+    };
+  }
 
   const sellerOwnerId = String(so.seller_owner_member_id || sellerRow?.owner_member_id || '').trim();
+  const resellerLedger = sellerRow ? marketplaceLedgerMap.get(sellerRow.id) : undefined;
+  const supplierLedger = supplierSellerRow ? marketplaceLedgerMap.get(supplierSellerRow.id) : undefined;
   const feeCore = Math.max(0, Math.round(Number(so.fee_core || 0)));
+  const effectiveFeeCore = Math.max(feeCore, resellerLedger?.fee || 0);
 
-  // Compute exact seller & affiliate clawbacks (zero unbacked Core minting!)
+  // Compute exact seller & affiliate clawbacks (zero unbacked Core minting, zero double fee deduction!)
   let directSellerOwnerDebit = refundAmount;
   let directSupplierClawback = 0;
-  let releasedResellerClawback = Math.max(0, sellerGrossCore - feeCore);
+  let releasedResellerClawback = Math.max(0, sellerGrossCore - effectiveFeeCore);
   let releasedSupplierClawback = 0;
 
   if (isDirectGateway) {
     if (isAffiliateOrder) {
+      // Strictly honor affiliate_wholesale_reserved_core (0 means supplier was never reserved — do NOT fall back via ||)
       const wholesaleReserved = Math.max(
         0,
-        Math.round(
-          Number(so.affiliate_wholesale_reserved_core || parsedAffiliateBreakdown?.supplierPayout || 0)
-        )
+        Math.round(Number(so.affiliate_wholesale_reserved_core ?? 0))
       );
       directSupplierClawback = Math.min(refundAmount, wholesaleReserved);
       directSellerOwnerDebit = Math.max(0, refundAmount - directSupplierClawback);
@@ -1215,16 +1303,24 @@ export async function executeAdminOrderRefundAuthoritative(
 
     if (isOrderAlreadyReleased) {
       if (isAffiliateOrder && parsedAffiliateBreakdown) {
-        releasedSupplierClawback = Math.max(
-          0,
-          Math.round(Number(parsedAffiliateBreakdown.supplierPayout || 0)) + shippingFeeMeta
-        );
-        releasedResellerClawback = Math.max(
-          0,
-          Math.round(Number(parsedAffiliateBreakdown.resellerPayout || 0))
-        );
+        // Affiliate RELEASE rows in escrow_service/marketplace_service are ALREADY net payouts (FEE row is informational only — never subtract .fee again!)
+        const breakdownShippingFee = Math.max(0, Math.round(Number(parsedAffiliateBreakdown.shippingFee || 0)));
+        releasedSupplierClawback =
+          supplierLedger && supplierLedger.release > 0
+            ? supplierLedger.release
+            : Math.max(
+                0,
+                Math.round(Number(parsedAffiliateBreakdown.supplierPayout || 0)) + breakdownShippingFee
+              );
+        releasedResellerClawback =
+          resellerLedger && resellerLedger.release > 0
+            ? resellerLedger.release
+            : Math.max(0, Math.round(Number(parsedAffiliateBreakdown.resellerPayout || 0)));
       } else {
-        releasedResellerClawback = Math.max(0, sellerGrossCore - feeCore);
+        releasedResellerClawback =
+          resellerLedger && resellerLedger.release > 0
+            ? Math.max(0, resellerLedger.release - Math.max(feeCore, resellerLedger.fee))
+            : Math.max(0, sellerGrossCore - effectiveFeeCore);
         releasedSupplierClawback = 0;
       }
 
@@ -1322,14 +1418,22 @@ export async function executeAdminOrderRefundAuthoritative(
     created_at: nowIso,
   };
 
-  // Build schema-independent Entry Guard SQL checking order status + buyer + all required seller/owner balances
+  // Build schema-independent Entry Guard SQL pinning order release state + buyer + all required seller/owner balances
+  const sellerReleasePinSql = isOrderAlreadyReleased
+    ? `AND (released_at IS NOT NULL OR COALESCE(UPPER(status), '') = 'COMPLETED')`
+    : `AND released_at IS NULL AND COALESCE(UPPER(status), '') != 'COMPLETED' AND NOT EXISTS (SELECT 1 FROM seller_ledger WHERE order_id = seller_orders.id AND UPPER(type) = 'RELEASE')`;
+  const sellerEntryStatusesSql = isOrderAlreadyReleased
+    ? `('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED', 'RETURNED', 'CANCELLED', 'CANCELED')`
+    : `('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'REPORTED', 'DISPUTED', 'RETURNED', 'CANCELLED', 'CANCELED')`;
+
   const entryConditions: string[] = [
     `EXISTS (
        SELECT 1 FROM seller_orders
        WHERE id = ?
          AND deleted_at IS NULL
          AND COALESCE(UPPER(status), '') != 'REFUNDED'
-         AND COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED', 'RETURNED', 'CANCELLED', 'CANCELED')
+         AND COALESCE(UPPER(status), '') IN ${sellerEntryStatusesSql}
+         ${sellerReleasePinSql}
      )`,
     'EXISTS (SELECT 1 FROM members WHERE id = ?)',
   ];
@@ -1395,7 +1499,8 @@ export async function executeAdminOrderRefundAuthoritative(
              updated_at = ?
          WHERE id = ?
            AND deleted_at IS NULL
-           AND COALESCE(UPPER(status), '') != 'REFUNDED'`
+           AND COALESCE(UPPER(status), '') != 'REFUNDED'
+           ${sellerReleasePinSql}`
       )
       .bind(refundAmount, reason, nowIso, codeDisposition, codeDisposition, nowIso, orderId),
   ];
@@ -1765,6 +1870,22 @@ export async function executeAdminOrderRefundAuthoritative(
     }
     if (postSnap && String(postSnap.raw.status || '').toUpperCase() === 'REFUNDED') {
       return buildConvergedAlreadyRefundedResponse(db, postSnap, null);
+    }
+    const postReleased = Boolean(
+      postSnap && (postSnap.raw.released_at || String(postSnap.raw.status || '').toUpperCase() === 'COMPLETED')
+    );
+    if (postSnap && postReleased !== isOrderAlreadyReleased) {
+      return {
+        httpStatus: 409,
+        body: {
+          success: false,
+          error_code: 'ORDER_RELEASE_STATE_CHANGED_CONCURRENTLY',
+          rollback_confirmed: true,
+          order: postSnap.normalized,
+          error: `Trạng thái giải ngân của đơn gian hàng #${orderCode} vừa thay đổi đồng thời; giao dịch hoàn tiền đã tự động hủy an toàn để tránh trừ nhầm quỹ bảo chứng của đơn khác. Vui lòng tải lại và thực hiện lại.`,
+          error_en: `Escrow release state of marketplace order #${orderCode} changed concurrently; refund was safely rolled back to prevent draining another order's escrow. Please reload and retry.`,
+        },
+      };
     }
 
     return {

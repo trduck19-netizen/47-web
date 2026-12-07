@@ -176,7 +176,10 @@ export async function confirmReceivedAndRelease(
       return { success: false, message: 'Đơn hàng này đã được giải ngân hoàn tất trước đó.' };
     }
 
-    if (isSellerOrderTable && order.payment_channel === 'DIRECT_SEPAY' && Number(order.pending_manual_code) === 1) {
+    const paymentChannelUpper = String(order.payment_channel || '').toUpperCase();
+    const isDirectGateway = paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO';
+
+    if (isSellerOrderTable && isDirectGateway && Number(order.pending_manual_code) === 1) {
       return { success: false, message: 'Đơn hàng đã thanh toán và đang chờ giao mã.' };
     }
 
@@ -205,7 +208,7 @@ export async function confirmReceivedAndRelease(
           WHERE id = ?
             AND status != 'COMPLETED'
             AND released_at IS NULL
-            AND NOT (payment_channel IS 'DIRECT_SEPAY' AND COALESCE(pending_manual_code, 0) = 1)
+            AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)
         `)
         .bind(nowIso, nowIso, order.id)
         .run();
@@ -231,9 +234,9 @@ export async function confirmReceivedAndRelease(
       return { success: false, message: 'Đơn hàng này đã được giải ngân hoặc hoàn tiền trước đó.' };
     }
 
-    // Cô lập tuyệt đối với Ví Sàn cho đơn thu trực tiếp qua SePay riêng của Chủ Shop (DIRECT_SEPAY):
-    // Shop bán đã nhận 100% tiền VNĐ ngoài ngân hàng -> KHÔNG cộng Core vào Ví Sàn của Shop bán.
-    if (String(order.payment_channel || '').toUpperCase() === 'DIRECT_SEPAY') {
+    // Cô lập tuyệt đối với Ví Sàn cho đơn thu trực tiếp qua cổng riêng của Chủ Shop (DIRECT_SEPAY / DIRECT_MOMO):
+    // Shop bán đã nhận 100% tiền VNĐ ngoài ngân hàng/ví MoMo -> KHÔNG cộng Core vào Ví Sàn của Shop bán.
+    if (isDirectGateway) {
       const isAff = Number(order.is_affiliate_order || 0) === 1 && Boolean(order.supplier_seller_id);
       const wholesaleCore = Math.max(0, Number(order.affiliate_wholesale_reserved_core || 0));
       if (isAff && wholesaleCore > 0 && order.supplier_seller_id) {
@@ -243,7 +246,8 @@ export async function confirmReceivedAndRelease(
           type: 'RELEASE',
           amountCore: wholesaleCore,
           actor,
-          reason: `Giải ngân vốn sỉ đơn Liên Shop DIRECT_SEPAY ${order.order_code || order.id} (đã đối ứng 100% từ Ví Core chủ shop bán lại)`,
+          idempotencyId: `rel_aff_direct_${order.id}`,
+          reason: `Giải ngân vốn sỉ đơn Liên Shop ${paymentChannelUpper} ${order.order_code || order.id} (đã đối ứng 100% từ Ví Core chủ shop bán lại)`,
         }).catch(() => {});
       }
       // QUY TẮC BẤT BIẾN (Point #4): Ngưỡng uy tín 10.000 Core luôn tính trên GIÁ GỐC TRƯỚC KHI TRỪ MÃ GIẢM
@@ -259,7 +263,7 @@ export async function confirmReceivedAndRelease(
       );
       return {
         success: true,
-        message: `Đã hoàn tất xác nhận nhận hàng đơn DIRECT_SEPAY ${order.order_code || order.id} (0 Core cộng thêm vào Ví Sàn).`,
+        message: `Đã hoàn tất xác nhận nhận hàng đơn ${paymentChannelUpper} ${order.order_code || order.id} (0 Core cộng thêm vào Ví Sàn).`,
         releasedAmount: isAff ? wholesaleCore : 0,
       };
     }
@@ -441,6 +445,13 @@ export async function confirmReceivedAndRelease(
           message: `Lỗi khi ghi nhận phí sàn (${feeRes.error}). Đã hoàn tác giải ngân và khôi phục đơn hàng về HELD.`,
         };
       }
+      if (isSellerOrderTable) {
+        await db
+          .prepare('UPDATE seller_orders SET fee_core = ?, updated_at = ? WHERE id = ? AND COALESCE(fee_core, 0) = 0')
+          .bind(feeCore, nowIso, order.id)
+          .run()
+          .catch(() => {});
+      }
     }
 
     const logId1 = 'sec_' + Date.now().toString(36) + '_' + generateSecureIdSuffix(4);
@@ -510,7 +521,7 @@ export async function autoReleaseDueEscrow(
       .prepare(`
         SELECT id FROM seller_orders
         WHERE status = 'PAID'
-          AND NOT (payment_channel IS 'DIRECT_SEPAY' AND COALESCE(pending_manual_code, 0) = 1)
+          AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)
           AND hold_until IS NOT NULL
           AND datetime(hold_until) <= datetime('now')
           AND released_at IS NULL
@@ -787,6 +798,198 @@ export async function resolveAdminDispute(
       }
       if (order.escrow_status === 'RELEASED' || order.status === 'COMPLETED') {
         return { success: false, message: 'Đơn hàng này đã được giải ngân hoàn tất, không thể hoàn tiền.' };
+      }
+
+      // Cô lập tuyệt đối cho đơn DIRECT_SEPAY / DIRECT_MOMO: 0 Core giữ trên Sàn -> BẮT BUỘC trừ nguyên tử từ Ví Core thật của chủ gian hàng!
+      const disputePayChannel = String(order.payment_channel || '').toUpperCase();
+      const isDirectGatewayDispute =
+        isSellerOrder && (disputePayChannel === 'DIRECT_SEPAY' || disputePayChannel === 'DIRECT_MOMO');
+
+      if (isDirectGatewayDispute) {
+        const buyerPaidCore = Math.max(0, amount - Math.max(0, Number(order.platform_discount_core || 0)));
+        const isAffDirect = Number(order.is_affiliate_order || 0) === 1 && Boolean(order.supplier_seller_id);
+        const supplierIdDirect = isAffDirect ? String(order.supplier_seller_id || '').trim() : '';
+        const directSupplierClawback = isAffDirect
+          ? Math.max(0, Math.min(buyerPaidCore, Number(order.affiliate_wholesale_reserved_core ?? 0)))
+          : 0;
+        const directSellerDebit = Math.max(0, buyerPaidCore - directSupplierClawback);
+
+        const sellerOwnerRow = await db
+          .prepare('SELECT owner_member_id FROM sellers WHERE id = ? LIMIT 1')
+          .bind(sellerId)
+          .first<{ owner_member_id?: string }>();
+        const sellerOwnerId = String(sellerOwnerRow?.owner_member_id || '').trim();
+        if (directSellerDebit > 0) {
+          if (!sellerOwnerId) {
+            return {
+              success: false,
+              message: `Đơn thu qua cổng riêng (${disputePayChannel}) không có tiền giữ trên Sàn và không xác định được Ví Core của chủ gian hàng.`,
+            };
+          }
+          const ownerWallet = await db
+            .prepare('SELECT balance FROM members WHERE id = ? LIMIT 1')
+            .bind(sellerOwnerId)
+            .first<{ balance?: number }>();
+          if (Number(ownerWallet?.balance || 0) < directSellerDebit) {
+            return {
+              success: false,
+              message: `Đơn ${disputePayChannel} không có tiền giữ trên Sàn và Ví Core của chủ gian hàng không đủ ${directSellerDebit.toLocaleString('vi-VN')} Core để hoàn tiền cho khách.`,
+            };
+          }
+        }
+        if (directSupplierClawback > 0 && supplierIdDirect) {
+          const supRow = await db
+            .prepare('SELECT pending_balance_core FROM sellers WHERE id = ? LIMIT 1')
+            .bind(supplierIdDirect)
+            .first<{ pending_balance_core?: number }>();
+          if (Number(supRow?.pending_balance_core || 0) < directSupplierClawback) {
+            return {
+              success: false,
+              message: `Số dư bảo chứng giá sỉ của gian hàng nguồn (${supplierIdDirect}) không đủ ${directSupplierClawback.toLocaleString('vi-VN')} Core để hoàn đơn liên shop ${disputePayChannel}.`,
+            };
+          }
+        }
+
+        const guardConds: string[] = [
+          `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED'))`,
+        ];
+        const guardBinds: any[] = [order.id];
+        if (directSellerDebit > 0) {
+          guardConds.push(`EXISTS (SELECT 1 FROM members WHERE id = ? AND balance >= ?)`);
+          guardBinds.push(sellerOwnerId, directSellerDebit);
+        }
+        if (directSupplierClawback > 0 && supplierIdDirect) {
+          guardConds.push(`EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?)`);
+          guardBinds.push(supplierIdDirect, directSupplierClawback);
+        }
+
+        const directBatch: D1PreparedStatement[] = [
+          db
+            .prepare(
+              `SELECT CASE
+                 WHEN ${guardConds.join('\n                  AND ')}
+                 THEN 1
+                 ELSE json('{"bad_invariant')
+               END`
+            )
+            .bind(...guardBinds),
+          db
+            .prepare(`UPDATE seller_orders SET status = 'REFUNDED', updated_at = ? WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED')`)
+            .bind(nowIso, order.id),
+        ];
+
+        if (directSellerDebit > 0 && sellerOwnerId) {
+          const sellerDebitTxId = `tx_sref_${Date.now()}_${generateSecureIdSuffix(4)}`;
+          directBatch.push(
+            db
+              .prepare(`UPDATE members SET balance = balance - ?, updated_at = ? WHERE id = ? AND balance >= ?`)
+              .bind(directSellerDebit, nowIso, sellerOwnerId, directSellerDebit),
+            db
+              .prepare(
+                `INSERT INTO wallet_transactions (
+                  id, member_id, member_email, type, amount, balance_before, balance_after, description, status, order_id, created_at
+                )
+                SELECT ?, m.id, COALESCE(NULLIF(m.email, ''), ?), 'DIRECT_ORDER_REFUND_DEBIT', -?, m.balance + ?, m.balance, ?, 'COMPLETED', ?, ?
+                FROM members m WHERE m.id = ?`
+              )
+              .bind(
+                sellerDebitTxId,
+                `${sellerOwnerId}@seller.pine-mall.internal`,
+                directSellerDebit,
+                directSellerDebit,
+                `Đối ứng hoàn tiền khiếu nại đơn ${disputePayChannel} ${order.order_code || order.id}`,
+                order.id,
+                nowIso,
+                sellerOwnerId
+              )
+          );
+        }
+
+        if (directSupplierClawback > 0 && supplierIdDirect) {
+          const supLedgerId = `led_sup_disp_${Date.now()}_${generateSecureIdSuffix(4)}`;
+          directBatch.push(
+            db
+              .prepare(
+                `UPDATE sellers
+                 SET pending_balance_core = COALESCE(pending_balance_core, 0) - ?, updated_at = ?
+                 WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?`
+              )
+              .bind(directSupplierClawback, nowIso, supplierIdDirect, directSupplierClawback),
+            db
+              .prepare(
+                `INSERT INTO seller_ledger (
+                  id, seller_id, order_id, type, amount_core,
+                  balance_held_after, balance_available_after, balance_withdrawn_after,
+                  actor, reason, created_at
+                )
+                SELECT ?, s.id, ?, 'REFUND', -?, COALESCE(s.pending_balance_core, 0), COALESCE(s.available_balance_core, 0), COALESCE(s.withdrawn_balance_core, 0), ?, ?, ?
+                FROM sellers s WHERE s.id = ?`
+              )
+              .bind(
+                supLedgerId,
+                order.id,
+                directSupplierClawback,
+                `admin_resolve_${adminId}`,
+                `Hoàn đối ứng giá sỉ khiếu nại liên shop ${disputePayChannel} ${order.order_code || order.id}`,
+                nowIso,
+                supplierIdDirect
+              )
+          );
+        }
+
+        if (buyerMemberId && buyerPaidCore > 0) {
+          directBatch.push(
+            db
+              .prepare(`UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?`)
+              .bind(buyerPaidCore, nowIso, buyerMemberId)
+          );
+          const txId = `tx_refund_${Date.now()}_${generateSecureIdSuffix(4)}`;
+          directBatch.push(
+            db
+              .prepare(
+                `INSERT INTO wallet_transactions (
+                  id, member_id, member_email, type, amount, balance_before, balance_after, description, status, order_id, created_at
+                )
+                SELECT ?, id, email, 'REFUND', ?, balance - ?, balance, ?, 'COMPLETED', ?, ?
+                FROM members WHERE id = ?`
+              )
+              .bind(
+                txId,
+                buyerPaidCore,
+                buyerPaidCore,
+                `Hoàn tiền khiếu nại đơn ${disputePayChannel} ${order.id} (đối ứng từ chủ gian hàng)`,
+                order.id,
+                nowIso,
+                buyerMemberId
+              )
+          );
+        }
+        try {
+          await db.batch(directBatch);
+        } catch {
+          return {
+            success: false,
+            message: `Không thể hoàn đối ứng ${buyerPaidCore.toLocaleString('vi-VN')} Core cho đơn ${disputePayChannel} (số dư đối ứng không đủ hoặc đơn đã được xử lý đồng thời). Giao dịch đã được hủy an toàn.`,
+          };
+        }
+
+        await db
+          .prepare(`
+            UPDATE seller_disputes
+            SET status = 'RESOLVED_BUYER_REFUND',
+                resolved_by = ?,
+                resolution_note = ?,
+                updated_at = ?
+            WHERE order_id = ?
+          `)
+          .bind(adminId, note || `Hoàn tiền cho khách theo khiếu nại (đơn ${disputePayChannel})`, nowIso, order.id)
+          .run()
+          .catch(() => {});
+
+        return {
+          success: true,
+          message: `Đã xử lý khiếu nại đơn ${disputePayChannel}: Khấu trừ đối ứng và hoàn trả ${buyerPaidCore.toLocaleString('vi-VN')} Core cho khách hàng.`,
+        };
       }
 
       // Cập nhật trạng thái đơn sang REFUNDED (State-guarded update first để chống hoàn trùng lặp)

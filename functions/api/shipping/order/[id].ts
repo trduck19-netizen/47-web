@@ -63,7 +63,8 @@ async function resolveShipmentCaller(request: Request, env: Env): Promise<Shipme
   const memberCheck = await verifyMemberAuth(request, env as any).catch(() => ({ authorized: false } as any));
   let sellerId: string | undefined;
   if (request.headers.get('X-Store-Key') || memberCheck?.authorized) {
-    const storeCheck = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' }).catch(() => ({ authorized: false } as any));
+    const requiredRole = request.method.toUpperCase() === 'POST' ? 'MANAGE_STOCK' : 'ANY';
+    const storeCheck = await verifyStoreApiAccess(request, env as any, { requiredRole }).catch(() => ({ authorized: false } as any));
     if (storeCheck?.authorized && storeCheck?.seller?.id) {
       sellerId = String(storeCheck.seller.id);
     }

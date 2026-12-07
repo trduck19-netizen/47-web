@@ -421,16 +421,32 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return res?.results || [];
     };
 
+    const parseVariantShippingFee = (rawVariantJson: unknown): number => {
+      if (!rawVariantJson || typeof rawVariantJson !== 'string') return 0;
+      try {
+        const parsed = JSON.parse(rawVariantJson);
+        return Math.max(0, Math.round(Number(parsed?.shipping_fee || 0)));
+      } catch {
+        return 0;
+      }
+    };
+
     const buildDeliveredResultsFromChildren = (rows: any[]) =>
       rows.map((co: any) => {
         const isPhysical = co.product_type === 'physical';
         return {
+          id: co.id,
           child_order_id: co.id,
           order_code: co.order_code,
           seller_id: co.seller_id,
+          seller_name: co.seller_name || '',
           product_name: co.product_name,
           product_type: isPhysical ? 'physical' : 'digital',
           price_core: co.price_core,
+          shipping_fee: isPhysical ? parseVariantShippingFee(co.selected_variant_json) : 0,
+          shipping_carrier: isPhysical ? (co.shipping_carrier || null) : null,
+          shipping_address: isPhysical ? (co.shipping_address || null) : null,
+          tracking_code: isPhysical ? (co.tracking_code || null) : null,
           status: co.status,
           delivered_code: isPhysical ? null : (co.delivered_code ?? ''),
           pending_manual_code: Boolean(Number(co.pending_manual_code || 0) === 1),

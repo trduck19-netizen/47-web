@@ -188,6 +188,8 @@ function buildPlatformProjectionSql(caps: OrderSchemaCaps): string {
       WHEN ${rawStatusExpr} = 'SHIPPING' THEN 'SHIPPING'
       WHEN ${rawStatusExpr} = 'DELIVERED' THEN 'DELIVERED'
       WHEN ${rawStatusExpr} = 'COMPLETED' THEN 'COMPLETED'
+      WHEN ${rawStatusExpr} IN ('DISPUTED', 'REPORTED') THEN 'DISPUTED'
+      WHEN ${rawStatusExpr} = 'RETURNED' THEN 'RETURNED'
       WHEN ${rawStatusExpr} = 'PAID' THEN
         CASE
           WHEN ${isPhysCond} THEN
@@ -372,6 +374,8 @@ function buildSellerProjectionSql(caps: OrderSchemaCaps, excludePlatformDuplicat
       WHEN ${rawStatusExpr} = 'SHIPPING' THEN 'SHIPPING'
       WHEN ${rawStatusExpr} = 'DELIVERED' THEN 'DELIVERED'
       WHEN ${rawStatusExpr} = 'COMPLETED' THEN 'COMPLETED'
+      WHEN ${rawStatusExpr} IN ('DISPUTED', 'REPORTED') THEN 'DISPUTED'
+      WHEN ${rawStatusExpr} = 'RETURNED' THEN 'RETURNED'
       WHEN ${rawStatusExpr} = 'PAID' THEN
         CASE
           WHEN ${isPhysCond} THEN
@@ -443,7 +447,7 @@ function buildSellerProjectionSql(caps: OrderSchemaCaps, excludePlatformDuplicat
       ${pendingManualExpr} AS pending_manual_code,
       ${hasDeliveredExpr} AS has_delivered_codes,
       ${expiresAt} AS expires_at,
-      CASE WHEN ${rawStatusExpr} IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED') THEN COALESCE(${updatedAt}, ${createdAt}) ELSE NULL END AS paid_at,
+      CASE WHEN ${rawStatusExpr} IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'DISPUTED', 'REPORTED', 'RETURNED') THEN COALESCE(${updatedAt}, ${createdAt}) ELSE NULL END AS paid_at,
       ${sepayTxId} AS sepay_transaction_id,
       '' AS shipping_name,
       '' AS shipping_phone,
@@ -530,7 +534,9 @@ function formatProjectedOrderRow(r: any) {
     productTitle: String(r.product_title || ''),
     productType: norm.orderType === 'PHYSICAL' ? 'physical' : 'digital',
     quantity: Number(r.quantity || 1),
-    unitPrice: isSeller && sellerShipFee > 0 ? Math.max(0, amountNum - sellerShipFee) : Number(r.unit_price || 0),
+    unitPrice: isSeller
+      ? Math.max(0, Math.round(Number(r.unit_price || 0)) - sellerShipFee)
+      : Number(r.unit_price || 0),
     subtotalAmount: subtotalNum,
     shippingFee: resolvedShipFee,
     discountAmount: discountNum,

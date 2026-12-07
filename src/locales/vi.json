@@ -250,7 +250,7 @@
     "errors": {
       "missingShippingName": "Vui lòng nhập họ tên người nhận hàng (tối thiểu 2 ký tự).",
       "invalidShippingPhone": "Vui lòng nhập số điện thoại nhận hàng hợp lệ (10 số bắt đầu bằng 0 hoặc +84).",
-      "missingShippingAddress": "Vui lòng nhập địa chỉ giao hàng chi tiết (tối thiểu 8 ký tự).",
+      "missingShippingAddress": "Vui lòng nhập địa chỉ giao hàng chi tiết (tối thiểu 6 ký tự).",
       "invalidServerResponse": "Máy chủ phản hồi không đúng định dạng. Vui lòng thử lại sau.",
       "createMultiOrderFailed": "Tạo đơn hàng đa gian hàng thất bại.",
       "createOrderTimeout": "Thời gian phản hồi từ máy chủ quá lâu (hơn 15 giây). Đơn hàng chưa được tạo, vui lòng bấm thử lại.",
@@ -270,6 +270,7 @@
     "clearAllTitle": "Xóa toàn bộ giỏ hàng",
     "clearAllConfirm": "Bạn có chắc muốn xóa tất cả sản phẩm khỏi giỏ hàng?",
     "clearConfirmTitle": "Xác nhận xóa toàn bộ giỏ hàng",
+    "clearConfirmDescSingular": "Sản phẩm hiện có trong giỏ hàng sẽ bị xóa khỏi thiết bị và tài khoản của bạn.",
     "clearConfirmDesc": "Toàn bộ {count} sản phẩm trong giỏ hàng hiện tại sẽ bị xóa khỏi thiết bị và tài khoản của bạn.",
     "clearConfirmBtn": "Xác nhận xóa",
     "clearCancelBtn": "Hủy",
@@ -382,6 +383,7 @@
     "platformVoucherCodePlaceholder": "Nhập mã sàn (VD: DIGI20K)...",
     "platformVoucherDisabledOnQr": "Đang chọn kênh QR SePay: chỉ hỗ trợ Mã Gian Hàng (Shop), Mã Sàn tự động khóa.",
     "platformVoucherApplied": "Đã áp Mã Sàn {code}: -{amount}",
+    "grossSubtotalLabelSingular": "Tổng giá gốc (1 món):",
     "grossSubtotalLabel": "Tổng giá gốc ({count} món):",
     "shopSavingsLabel": "Giảm từ Mã Shop:",
     "platformSavingsLabel": "Trợ giá từ Mã Sàn:",
@@ -910,7 +912,8 @@
       "hotlineInfo": "Hotline CSKH: {number}",
       "voucherCopied": "Đã sao chép mã voucher: {code}",
       "productLabel": "Sản phẩm: {title}",
-      "digitalDealsEnabled": "Đã bật lọc ưu đãi sản phẩm số tức thì!"
+      "digitalDealsEnabled": "Đã bật lọc ưu đãi sản phẩm số tức thì!",
+      "upcomingAlertEnabled": "Đã bật báo code cho game \"{name}\" khi mở server!"
     },
     "pageTitles": {
       "home": "{brandName} - Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng",
@@ -1414,7 +1417,9 @@
     "loginRequiredTitle": "Cần đăng nhập",
     "loginRequiredCheckoutDesc": "Vui lòng đăng nhập để thanh toán.",
     "submitCodeSuccessTitle": "Đóng góp mã code thành công!",
-    "submitCodeSuccessDesc": "Mã {code} đã được nạp vào hệ thống."
+    "submitCodeSuccessDesc": "Mã {code} đã được nạp vào hệ thống.",
+    "adminNewMemberTitle": "Khách hàng mới tạo tài khoản!",
+    "adminNewMemberDesc": "{name} ({email}) vừa đăng ký thành công trên web."
   },
   "productDetailModal": {
     "selectProductPackage": "Chọn gói sản phẩm:",
@@ -3384,6 +3389,9 @@
     "paymentFailed": "Thanh toán thất bại. Vui lòng kiểm tra số dư.",
     "purchaseSuccessTitle": "Giao Dịch Thành Công!",
     "purchaseSuccessDesc": "Mã sản phẩm của bạn đã sẵn sàng sử dụng ngay.",
+    "purchaseSuccessPhysicalDesc": "Đơn hàng vật lý đã được thanh toán và chuyển sang bước tạo vận đơn giao hàng.",
+    "shippingFeeRowLabel": "Phí vận chuyển",
+    "trackShipmentBtn": "Theo dõi vận đơn",
     "deliveredCodeLabel": "Mã Quà Tặng / Sản Phẩm Của Bạn",
     "copyCodeBtn": "Sao Chép Mã",
     "copiedCodeBtn": "Đã Sao Chép!",

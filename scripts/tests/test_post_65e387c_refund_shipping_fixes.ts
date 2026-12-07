@@ -376,7 +376,7 @@ async function main() {
       } as any);
       assert.equal(okMulti.status, 200);
       const multiJson: any = await okMulti.json();
-      assert.equal(multiJson.parent_order.total_amount, 177000);
+      assert.equal(multiJson.parent_order.total_amount, 172000);
       mktPhysOrderId = multiJson.child_orders[0].id;
       mktPhysOrderCode = multiJson.child_orders[0].order_code;
 
@@ -394,7 +394,7 @@ async function main() {
       assert.equal(mktRow.status, 'PROCESSING');
       assert.equal(mktRow.tracking_code, null, 'Paid physical order must start with NULL tracking_code');
       assert.equal(mktRow.shipping_address, '88 Nguyễn Huệ, Quận 1, TP.HCM');
-      assert.equal(mktRow.price_core, 177000);
+      assert.equal(mktRow.price_core, 172000);
 
       // Valid Platform physical order via POST /api/orders/create
       const platCreate = await ordersCreateApi.onRequestPost({
@@ -437,7 +437,7 @@ async function main() {
       const archJson: any = await archRes.json();
       const projMkt = archJson.orders.find((o: any) => o.id === mktPhysOrderId);
       assert.ok(projMkt, 'Marketplace physical order must appear in Full D1 Archive');
-      assert.equal(projMkt.shippingFee, 27000);
+      assert.equal(projMkt.shippingFee, 22000);
       assert.equal(projMkt.shippingPhone, '0912345678');
       assert.equal(projMkt.shippingAddress, '88 Nguyễn Huệ, Quận 1, TP.HCM');
 

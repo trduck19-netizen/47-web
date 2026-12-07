@@ -46,10 +46,24 @@
             return;
           }
         }
-        var savedTheme = 'light';
+        var isAdminSurface =
+          host.includes('admin-universal-mall') ||
+          host.includes('admin-code-game-shop') ||
+          host.startsWith('admin.') ||
+          pathname === '/admin' ||
+          pathname.startsWith('/admin/') ||
+          pathname === '/en/admin' ||
+          pathname.startsWith('/en/admin/');
+        var savedTheme = isAdminSurface ? 'dark' : 'light';
         try {
-          var st = localStorage.getItem('wcg_shopee_theme') || localStorage.getItem('pine_shopee_theme');
-          if (st === 'dark') savedTheme = 'dark';
+          if (isAdminSurface) {
+            var adminTheme = localStorage.getItem('pine_theme');
+            if (adminTheme === 'light') savedTheme = 'light';
+            else if (adminTheme === 'dark') savedTheme = 'dark';
+          } else {
+            var st = localStorage.getItem('wcg_shopee_theme') || localStorage.getItem('pine_shopee_theme');
+            if (st === 'dark') savedTheme = 'dark';
+          }
         } catch(e) {}
         var metaCs = document.querySelector('meta[name="color-scheme"]');
         if (savedTheme === 'light') {

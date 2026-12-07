@@ -154,10 +154,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     } else {
       // 2b. Hoàn tiền Core
       const priceCore = Number(order.price_core) || 0;
-      const isDirectSepay = String(order.payment_channel || '').toUpperCase() === 'DIRECT_SEPAY';
+      const paymentChannelUpper = String(order.payment_channel || '').toUpperCase();
+      const isDirectGateway = paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO';
 
-      if (isDirectSepay) {
-        // CHỐNG GIAN LẬN (DIRECT_SEPAY): Tiền đơn đã vào STK riêng chủ shop (pending_balance_core = 0).
+      if (isDirectGateway) {
+        // CHỐNG GIAN LẬN (DIRECT_SEPAY / DIRECT_MOMO): Tiền đơn đã vào cổng riêng chủ shop (pending_balance_core = 0).
         // Chỉ cho phép hoàn Ví Core khi Ví Core thật của Chủ Shop đủ số dư để khấu trừ nguyên tử.
         const deductRes: any = await env.DB.prepare(`
           UPDATE members
@@ -173,7 +174,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
-              error: `Đơn thu qua SePay riêng không có tiền giữ trên Sàn. Ví Core của chủ gian hàng không đủ ${priceCore.toLocaleString('vi-VN')} Core để hoàn tiền cho khách — vui lòng chọn Đổi mã mới (REPLACE_CODE) hoặc nạp thêm Ví Core.`,
+              error: `Đơn thu qua cổng riêng (${paymentChannelUpper}) không có tiền giữ trên Sàn. Ví Core của chủ gian hàng không đủ ${priceCore.toLocaleString('vi-VN')} Core để hoàn tiền cho khách — vui lòng chọn Đổi mã mới (REPLACE_CODE) hoặc nạp thêm Ví Core.`,
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -194,7 +195,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 updated_at = ?
             WHERE id = ?
           `).bind(
-            note?.trim() || 'Chủ gian hàng đã hoàn Core trực tiếp từ Ví Core của shop (đơn DIRECT_SEPAY)',
+            note?.trim() || `Chủ gian hàng đã hoàn Core trực tiếp từ Ví Core của shop (đơn ${paymentChannelUpper})`,
             nowIso,
             nowIso,
             order.id

@@ -78,6 +78,7 @@ export type ApiKeyScope =
   | 'MEMBERS_FULL'
   | 'SHIPPING_MANAGE'
   | 'SHIPPING_FULL'
+  | 'CARRIER_API_MANAGE'
   | 'VOUCHERS_MANAGE'
   | 'PRODUCTS_FULL'
   | 'CATEGORIES_FULL'
@@ -747,12 +748,23 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     id: 'SHIPPING_FULL',
     name: 'Toàn Quyền Vận Chuyển & Cập Nhật Vận Đơn (Shipping Full API)',
     category: 'Vận Chuyển',
-    description: 'Toàn quyền đọc/lưu cấu hình hãng GHTK/GHN/VTP (/api/admin/shipping/config), tra cứu và cập nhật trạng thái vận đơn (/api/admin/orders/:id/shipping, /api/shipping/*).',
+    description: 'Tra cứu trạng thái cấu hình vận chuyển, tạo/cập nhật và đối soát vận đơn (/api/admin/orders/:id/shipping, /api/shipping/*).',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-500',
     badgeBorder: 'border-emerald-500/20',
     icon: Truck,
+  },
+  {
+    id: 'CARRIER_API_MANAGE',
+    name: 'Cấu Hình Khóa API Hãng Vận Chuyển & Webhook Secret (Carrier API Manage)',
+    category: 'Vận Chuyển',
+    description: 'Quyền nhạy cảm cấp cao: lưu khóa API GHTK/GHN/Viettel Post, chuyển chế độ sandbox/production và thay đổi SHIPPING_WEBHOOK_SECRET (PUT /api/admin/shipping/config).',
+    color: 'rose',
+    badgeBg: 'bg-rose-500/10',
+    badgeText: 'text-rose-500',
+    badgeBorder: 'border-rose-500/20',
+    icon: ShieldAlert,
   },
   {
     id: 'VOUCHERS_MANAGE',

@@ -424,7 +424,15 @@ async function loadShippingOrderRowForContext(db: D1Database, ctx: ResolvedPhysi
     if (byTrack) return byTrack;
   }
   return db
-    .prepare('SELECT * FROM shipping_orders WHERE order_id IN (?, ?) ORDER BY updated_at DESC LIMIT 1')
+    .prepare(
+      `SELECT * FROM shipping_orders
+       WHERE order_id IN (?, ?)
+       ORDER BY
+         CASE WHEN UPPER(COALESCE(current_status, '')) = 'CANCELLED' THEN 1 ELSE 0 END ASC,
+         updated_at DESC,
+         rowid DESC
+       LIMIT 1`
+    )
     .bind(ctx.orderId, ctx.orderCode)
     .first<any>();
 }
@@ -449,9 +457,11 @@ function buildShipmentPayload(
   shipRow: any | null,
   opState: ShipCreateOpState | null
 ): Record<string, any> {
-  const confirmedTracking = String(shipRow?.tracking_code || ctx.trackingCode || '').trim();
+  const shipRowStatusUpper = String(shipRow?.current_status || '').toUpperCase().trim();
+  const isDetachedCancelledRow = Boolean(shipRow && shipRowStatusUpper === 'CANCELLED' && !ctx.trackingCode);
+  const confirmedTracking = isDetachedCancelledRow ? '' : String(shipRow?.tracking_code || ctx.trackingCode || '').trim();
   const hasConfirmedWaybill = confirmedTracking.length > 0;
-  const carrierCode = normalizeCarrierCode(shipRow?.carrier || ctx.carrierCode);
+  const carrierCode = normalizeCarrierCode((!isDetachedCancelledRow ? shipRow?.carrier : null) || ctx.carrierCode);
   const carrierName = CARRIER_DISPLAY_NAMES[carrierCode];
 
   let timeline: any[] = [];
@@ -484,28 +494,38 @@ function buildShipmentPayload(
     else if (opState?.state === 'TIMEOUT_UNVERIFIED') shipmentState = 'TIMEOUT_UNVERIFIED';
     else shipmentState = 'PENDING_WAYBILL';
 
-    timeline = [
-      {
-        title: 'Đã tiếp nhận đơn hàng — Chờ tạo vận đơn',
-        title_en: 'Order Confirmed — Awaiting Waybill Creation',
-        description:
-          shipmentState === 'TIMEOUT_UNVERIFIED'
-            ? 'Yêu cầu tạo vận đơn sang hãng bị quá thời gian phản hồi. Hệ thống đang chờ đối soát hoặc cập nhật từ kho vận.'
-            : shipmentState === 'CARRIER_NOT_CONFIGURED'
-              ? 'Đơn hàng đã thanh toán và lưu địa chỉ giao nhận. Kho vận sẽ tạo vận đơn và cập nhật mã vận đơn hãng sau khi cấu hình cổng bưu chính.'
-              : shipmentState === 'CARRIER_ERROR'
-                ? 'Tạm thời chưa tạo được vận đơn tự động từ hãng. Đơn hàng vẫn được bảo lưu để kho vận thử lại hoặc cấp mã vận đơn.'
-                : 'Đơn hàng đã được xác nhận. Đang chờ hệ thống kho vận khởi tạo vận đơn chính thức với hãng vận chuyển.',
-        timestamp: opState?.updated_at || ctx.normalizedAdminOrder.createdAt,
-        completed: true,
-        current: true,
-      },
-    ];
+    if (!isDetachedCancelledRow || timeline.length === 0) {
+      timeline = [
+        {
+          title: 'Đã tiếp nhận đơn hàng — Chờ tạo vận đơn',
+          title_en: 'Order Confirmed — Awaiting Waybill Creation',
+          description:
+            shipmentState === 'TIMEOUT_UNVERIFIED'
+              ? 'Yêu cầu tạo vận đơn sang hãng bị quá thời gian phản hồi. Hệ thống đang chờ đối soát hoặc cập nhật từ kho vận.'
+              : shipmentState === 'CARRIER_NOT_CONFIGURED'
+                ? 'Đơn hàng đã thanh toán và lưu địa chỉ giao nhận. Kho vận sẽ tạo vận đơn và cập nhật mã vận đơn hãng sau khi cấu hình cổng bưu chính.'
+                : shipmentState === 'CARRIER_ERROR'
+                  ? 'Tạm thời chưa tạo được vận đơn tự động từ hãng. Đơn hàng vẫn được bảo lưu để kho vận thử lại hoặc cấp mã vận đơn.'
+                  : isDetachedCancelledRow
+                    ? 'Vận đơn trước đó đã bị hủy. Đơn hàng đang chờ tạo mã vận đơn thay thế.'
+                    : 'Đơn hàng đã được xác nhận. Đang chờ hệ thống kho vận khởi tạo vận đơn chính thức với hãng vận chuyển.',
+          description_en:
+            isDetachedCancelledRow
+              ? 'The previous waybill was cancelled. Awaiting a replacement waybill.'
+              : undefined,
+          timestamp: opState?.updated_at || shipRow?.updated_at || ctx.normalizedAdminOrder.createdAt,
+          completed: true,
+          current: true,
+        },
+      ];
+    }
   }
 
   const currentStatus = hasConfirmedWaybill
     ? String(shipRow?.current_status || (ctx.normalizedStatus === 'DELIVERED' ? 'DELIVERED' : 'SHIPPING')).toUpperCase()
-    : 'PENDING_WAYBILL';
+    : isDetachedCancelledRow
+      ? 'CANCELLED'
+      : 'PENDING_WAYBILL';
 
   return {
     orderId: ctx.orderId,
@@ -517,6 +537,7 @@ function buildShipmentPayload(
     carrier: carrierCode,
     carrierName,
     trackingCode: hasConfirmedWaybill ? confirmedTracking : null,
+    cancelledTrackingCode: isDetachedCancelledRow ? String(shipRow?.tracking_code || '').trim() || null : null,
     trackingLookupUrl: hasConfirmedWaybill ? getTrackingLookupUrl(carrierCode, confirmedTracking) : null,
     currentStatus,
     shippingFee: Number(shipRow?.shipping_fee ?? ctx.shippingFee ?? 0),
@@ -828,12 +849,22 @@ export async function createOrderCarrierShipmentAuthoritative(
          SET value = ?, updated_at = ?
          WHERE key = ?
            AND (? = 1 OR COALESCE(json_extract(value, '$.state'), '') != 'CONFIRMED')
+           AND COALESCE(json_extract(value, '$.updated_at'), '') = ?
+           AND COALESCE(json_extract(value, '$.last_op_id'), '') = ?
            AND (
              COALESCE(json_extract(value, '$.state'), '') != 'IN_FLIGHT'
              OR COALESCE(json_extract(value, '$.lease_expires_at'), '') <= ?
            )`
       )
-      .bind(JSON.stringify(inFlightState), nowIso, opKey, allowReplacingCancelledConfirmed ? 1 : 0, nowIso)
+      .bind(
+        JSON.stringify(inFlightState),
+        nowIso,
+        opKey,
+        allowReplacingCancelledConfirmed ? 1 : 0,
+        String(existingOpState.updated_at || ''),
+        String(existingOpState.last_op_id || ''),
+        nowIso
+      )
       .run();
     leaseAcquired = Number(upd?.meta?.changes || 0) === 1;
   }
@@ -934,9 +965,11 @@ export async function createOrderCarrierShipmentAuthoritative(
       .prepare(
         `UPDATE system_settings
          SET value = ?, updated_at = ?
-         WHERE key = ? AND COALESCE(json_extract(value, '$.state'), '') != 'CONFIRMED'`
+         WHERE key = ?
+           AND COALESCE(json_extract(value, '$.state'), '') != 'CONFIRMED'
+           AND COALESCE(json_extract(value, '$.last_op_id'), '') = ?`
       )
-      .bind(JSON.stringify(failedOp), settleIso, opKey)
+      .bind(JSON.stringify(failedOp), settleIso, opKey, cleanOpId)
       .run()
       .catch(() => {});
 
@@ -1001,6 +1034,20 @@ export async function createOrderCarrierShipmentAuthoritative(
   const batchStmts: D1PreparedStatement[] = [
     db
       .prepare(
+        `SELECT CASE
+           WHEN EXISTS (
+             SELECT 1 FROM system_settings
+             WHERE key = ?
+               AND COALESCE(json_extract(value, '$.state'), '') = 'IN_FLIGHT'
+               AND COALESCE(json_extract(value, '$.last_op_id'), '') = ?
+           )
+           THEN 1
+           ELSE json('{"bad_invariant')
+         END`
+      )
+      .bind(opKey, cleanOpId),
+    db
+      .prepare(
         `INSERT OR IGNORE INTO shipping_orders (
            id, order_id, carrier, tracking_code, customer_name, customer_phone,
            destination_address, package_weight_grams, shipping_fee, current_status,
@@ -1022,8 +1069,13 @@ export async function createOrderCarrierShipmentAuthoritative(
         settleIso
       ),
     db
-      .prepare('INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES (?, ?, ?)')
-      .bind(opKey, JSON.stringify(confirmedOp), settleIso),
+      .prepare(
+        `UPDATE system_settings
+         SET value = ?, updated_at = ?
+         WHERE key = ?
+           AND COALESCE(json_extract(value, '$.last_op_id'), '') = ?`
+      )
+      .bind(JSON.stringify(confirmedOp), settleIso, opKey, cleanOpId),
   ];
 
   if (ctx.source === 'PLATFORM') {
@@ -1064,7 +1116,43 @@ export async function createOrderCarrierShipmentAuthoritative(
     );
   }
 
-  await db.batch(batchStmts);
+  try {
+    await db.batch(batchStmts);
+  } catch {
+    const [latestCtx, latestShip, latestOp] = await Promise.all([
+      resolveOrderForShipping(db, ctx.orderId).catch(() => ctx),
+      loadShippingOrderRowForContext(db, ctx).catch(() => null),
+      readShipCreateOpState(db, ctx.orderId).catch(() => null),
+    ]);
+    const latestShipStatus = String(latestShip?.current_status || '').toUpperCase();
+    if (latestShip?.tracking_code && !['CANCELLED', 'RETURNED'].includes(latestShipStatus)) {
+      const convergedCtx = latestCtx || ctx;
+      return {
+        httpStatus: 200,
+        body: {
+          success: true,
+          already_exists: true,
+          waybillCreated: true,
+          shipment: buildShipmentPayload(convergedCtx, latestShip, latestOp),
+          order: convergedCtx.normalizedAdminOrder,
+          message: `Đơn #${convergedCtx.orderCode} đã có mã vận đơn hợp lệ ${latestShip.tracking_code}.`,
+          message_en: `Order #${convergedCtx.orderCode} already has confirmed waybill ${latestShip.tracking_code}.`,
+        },
+      };
+    }
+    return {
+      httpStatus: 409,
+      body: {
+        success: false,
+        waybillCreated: false,
+        code: 'SHIPMENT_CREATE_LEASE_LOST',
+        error_code: 'SHIPMENT_CREATE_LEASE_LOST',
+        shipment: buildShipmentPayload(latestCtx || ctx, latestShip, latestOp),
+        error: 'Phiên tạo vận đơn vừa mất quyền giữ khóa do yêu cầu đồng thời khác. Vui lòng kiểm tra lại vận đơn.',
+        error_en: 'Waybill creation lease was superseded by a concurrent request. Please re-check shipment status.',
+      },
+    };
+  }
 
   const [freshCtx, freshShip] = await Promise.all([
     resolveOrderForShipping(db, ctx.orderId),
@@ -1174,7 +1262,10 @@ export async function updateAdminOrderShippingAuthoritative(
     };
   }
 
-  if (['PENDING', 'PENDING_PAYMENT', 'REFUNDED', 'FAILED'].includes(ctx.rawStatus)) {
+  if (
+    ['PENDING', 'PENDING_PAYMENT', 'REFUNDED', 'FAILED', 'EXPIRED'].includes(ctx.rawStatus) ||
+    (['CANCELLED', 'CANCELED'].includes(ctx.rawStatus) && !ctx.isPaidEligibleForShipment)
+  ) {
     return {
       httpStatus: 400,
       body: {
@@ -1286,17 +1377,36 @@ export async function updateAdminOrderShippingAuthoritative(
   const expectedUpper = String(params.expectedStatus || '').toUpperCase().trim();
   const expectedRank = expectedUpper ? MONOTONIC_SHIPPING_RANK[expectedUpper] ?? -1 : -1;
 
+  const existingShipStatus = String(existingShipRow?.current_status || '').toUpperCase();
+  const isCancelledExisting = existingShipRow ? existingShipStatus === 'CANCELLED' : ctx.shippingStatus === 'CANCELLED';
+  const isReshippingCancelledWaybill =
+    ctx.isPaidEligibleForShipment &&
+    isCancelledExisting &&
+    (targetStatus === 'SHIPPING' || targetStatus === 'DELIVERED') &&
+    Boolean(cleanTracking) &&
+    cleanTracking !== String(existingShipRow?.tracking_code || ctx.trackingCode || '').trim() &&
+    !['DELIVERED', 'COMPLETED', 'REFUNDED', 'CANCELLED'].includes(ctx.normalizedStatus);
+  // Terminal CANCELLED waybill MUST NOT be revived in-place (same or empty tracking code -> DELIVERED/SHIPPING/PROCESSING)!
+  const isRevivingCancelledWaybill =
+    isCancelledExisting && targetStatus !== 'CANCELLED' && !isReshippingCancelledWaybill;
+
   // Block downgrading a webhook-advanced order (e.g. webhook already marked DELIVERED/RETURNED while Admin modal had PROCESSING -> SHIPPING)
-  // Also block replacing tracking_code on an already DELIVERED order!
-  const isTryingToDowngrade = currentShipRank > incomingRank && currentShipRank >= MONOTONIC_SHIPPING_RANK.SHIPPING;
+  // Exempt explicit replacement reshipping of a CANCELLED waybill with a brand-new tracking code!
+  const isTryingToDowngrade =
+    !isReshippingCancelledWaybill &&
+    currentShipRank > incomingRank &&
+    currentShipRank >= MONOTONIC_SHIPPING_RANK.SHIPPING;
   const isOverwritingDeliveredTracking =
     currentShipRank >= MONOTONIC_SHIPPING_RANK.DELIVERED &&
     Boolean(ctx.trackingCode) &&
     cleanTracking !== ctx.trackingCode;
   const isStaleExpectedStatus =
-    expectedRank >= 0 && currentShipRank > expectedRank && currentShipRank > incomingRank;
+    !isReshippingCancelledWaybill &&
+    expectedRank >= 0 &&
+    currentShipRank > expectedRank &&
+    currentShipRank > incomingRank;
 
-  if (isTryingToDowngrade || isOverwritingDeliveredTracking || isStaleExpectedStatus) {
+  if (isTryingToDowngrade || isRevivingCancelledWaybill || isOverwritingDeliveredTracking || isStaleExpectedStatus) {
     const opState = await readShipCreateOpState(db, ctx.orderId);
     return {
       httpStatus: 409,
@@ -1327,14 +1437,15 @@ export async function updateAdminOrderShippingAuthoritative(
       : targetStatus === 'CANCELLED'
         ? 'CANCELLED'
         : targetStatus === 'SHIPPING'
-          ? existingShipRow?.current_status &&
+          ? !isReshippingCancelledWaybill &&
+            existingShipRow?.current_status &&
             (MONOTONIC_SHIPPING_RANK[String(existingShipRow.current_status).toUpperCase()] ?? 0) > MONOTONIC_SHIPPING_RANK.IN_TRANSIT
             ? String(existingShipRow.current_status).toUpperCase()
             : 'IN_TRANSIT'
           : 'CREATED';
 
   let nextTimeline: any[] = [];
-  if (existingShipRow?.timeline_json) {
+  if (existingShipRow?.timeline_json && !isReshippingCancelledWaybill) {
     try {
       const parsed = JSON.parse(existingShipRow.timeline_json);
       if (Array.isArray(parsed)) nextTimeline = parsed.map((s) => ({ ...s, current: false, completed: true }));
@@ -1358,23 +1469,36 @@ export async function updateAdminOrderShippingAuthoritative(
     source: 'ADMIN_MANUAL',
   });
 
+  const prevOrderTracking = String(ctx.trackingCode || '').trim();
   const prevShipUpdatedAt = existingShipRow ? String(existingShipRow.updated_at ?? '') : null;
+  const isInsertingNewActiveShipRow = (!existingShipRow || isReshippingCancelledWaybill) && Boolean(cleanTracking);
+  const orderTableForPin = ctx.source === 'PLATFORM' ? 'orders' : 'seller_orders';
+  const entryConditions: string[] = [
+    `EXISTS (SELECT 1 FROM ${orderTableForPin} WHERE id = ? AND COALESCE(tracking_code, '') = ?)`,
+  ];
+  const entryBinds: any[] = [ctx.orderId, prevOrderTracking];
+  if (existingShipRow) {
+    entryConditions.push(`EXISTS (SELECT 1 FROM shipping_orders WHERE id = ? AND COALESCE(updated_at, '') = ?)`);
+    entryBinds.push(existingShipRow.id, prevShipUpdatedAt);
+  }
+  if (isInsertingNewActiveShipRow) {
+    entryConditions.push(
+      `NOT EXISTS (SELECT 1 FROM shipping_orders WHERE order_id IN (?, ?) AND UPPER(COALESCE(current_status, '')) != 'CANCELLED')`
+    );
+    entryBinds.push(ctx.orderId, ctx.orderCode);
+  }
+
   const stmts: D1PreparedStatement[] = [
-    // 0. Entry Guard: verify order not refunded & shipping_orders did not concurrently advance past incomingRank!
-    existingShipRow
-      ? db
-          .prepare(
-            `SELECT CASE
-               WHEN EXISTS (
-                 SELECT 1 FROM shipping_orders
-                 WHERE id = ? AND COALESCE(updated_at, '') = ?
-               )
-               THEN 1
-               ELSE json('{"bad_invariant')
-             END`
-          )
-          .bind(existingShipRow.id, prevShipUpdatedAt)
-      : db.prepare('SELECT 1'),
+    // 0. Entry Guard: pin order tracking_code + shipping_orders CAS + zero duplicate active waybills!
+    db
+      .prepare(
+        `SELECT CASE
+           WHEN ${entryConditions.join('\n             AND ')}
+           THEN 1
+           ELSE json('{"bad_invariant')
+         END`
+      )
+      .bind(...entryBinds),
 
     // 1. Receipt
     db
@@ -1395,8 +1519,8 @@ export async function updateAdminOrderShippingAuthoritative(
       ),
   ];
 
-  // 2. Upsert/update shipping_orders when trackingCode exists or row already exists
-  if (existingShipRow) {
+  // 2. Upsert/update shipping_orders (INSERT a fresh replacement row when reshipping a CANCELLED waybill to preserve audit trail)
+  if (existingShipRow && !isReshippingCancelledWaybill) {
     stmts.push(
       db
         .prepare(
@@ -1498,6 +1622,7 @@ export async function updateAdminOrderShippingAuthoritative(
                status = ?,
                updated_at = ?
            WHERE id = ?
+             AND COALESCE(tracking_code, '') = ?
              AND COALESCE(UPPER(status), '') != 'REFUNDED'
              AND NOT (? != 'DELIVERED' AND COALESCE(UPPER(shipping_status), '') = 'DELIVERED')`
         )
@@ -1509,6 +1634,7 @@ export async function updateAdminOrderShippingAuthoritative(
           nextPlatformOrderStatus,
           nowIso,
           ctx.orderId,
+          prevOrderTracking,
           targetStatus
         ),
       db
@@ -1537,6 +1663,7 @@ export async function updateAdminOrderShippingAuthoritative(
                updated_at = ?
            WHERE id = ?
              AND deleted_at IS NULL
+             AND COALESCE(tracking_code, '') = ?
              AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'COMPLETED')
              AND NOT (? != 'DELIVERED' AND COALESCE(UPPER(status), '') = 'DELIVERED')`
         )
@@ -1547,6 +1674,7 @@ export async function updateAdminOrderShippingAuthoritative(
           nextSellerOrderStatus,
           nowIso,
           ctx.orderId,
+          prevOrderTracking,
           targetStatus
         ),
       db
@@ -1607,7 +1735,19 @@ export async function updateAdminOrderShippingAuthoritative(
         },
       };
     }
-    if (freshCtx && (freshCtx.normalizedStatus === 'DELIVERED' || freshShip?.current_status === 'DELIVERED')) {
+    const shipConcurrentlyChanged = Boolean(
+      existingShipRow &&
+        freshShip &&
+        (String(freshShip.updated_at ?? '') !== String(prevShipUpdatedAt ?? '') ||
+          String(freshShip.current_status || '').toUpperCase() !== String(existingShipRow.current_status || '').toUpperCase())
+    );
+    if (
+      freshCtx &&
+      (freshCtx.normalizedStatus === 'DELIVERED' ||
+        freshShip?.current_status === 'DELIVERED' ||
+        shipConcurrentlyChanged ||
+        /malformed JSON/i.test(msg))
+    ) {
       const opState = await readShipCreateOpState(db, freshCtx.orderId).catch(() => null);
       return {
         httpStatus: 409,
@@ -1619,8 +1759,8 @@ export async function updateAdminOrderShippingAuthoritative(
           currentOrder: freshCtx.normalizedAdminOrder,
           current_order: freshCtx.normalizedAdminOrder,
           current_shipment: buildShipmentPayload(freshCtx, freshShip, opState),
-          error: `Đơn #${freshCtx.orderCode} vừa được cập nhật lên trạng thái mới hơn bởi webhook hãng.`,
-          error_en: `Order #${freshCtx.orderCode} was concurrently advanced by a carrier webhook.`,
+          error: `Đơn #${freshCtx.orderCode} vừa được cập nhật đồng thời bởi webhook hãng hoặc phiên quản trị khác. Giao dịch đã hoàn tác an toàn, vui lòng kiểm tra lại trạng thái mới nhất.`,
+          error_en: `Order #${freshCtx.orderCode} was concurrently updated by a carrier webhook or another admin session. The update was safely rolled back; please review the latest state.`,
         },
       };
     }

@@ -177,11 +177,20 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
     };
   }, [isOpen]);
 
+  const dismissedForOpenRef = useRef(false);
+
   // Intercept native Escape / cancel event so React state stays authoritative
   useEffect(() => {
     if (!isOpen) return;
+    dismissedForOpenRef.current = false;
     const dialog = dialogRef.current;
     if (!dialog) return;
+
+    const invokeSingleDismiss = () => {
+      if (dismissedForOpenRef.current) return;
+      dismissedForOpenRef.current = true;
+      onCloseRef.current();
+    };
 
     const handleCancel = (event: Event) => {
       event.preventDefault();
@@ -198,7 +207,7 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
         if (openTopLayerDialogStack.length > 1) {
           lastNestedChildDismissTs = now;
         }
-        onCloseRef.current();
+        invokeSingleDismiss();
       }
     };
 
@@ -222,7 +231,7 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
         if (openTopLayerDialogStack.length > 1) {
           lastNestedChildDismissTs = now;
         }
-        onCloseRef.current();
+        invokeSingleDismiss();
       }
     };
 
@@ -269,6 +278,17 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
       {...({ closedby: closedByValue } as Record<string, unknown>)}
       className={`accessible-modal-dialog ${backdropClass} ${containerClassName}`}
       onPointerDown={(e) => {
+        const dialog = dialogRef.current;
+        // Ignore React synthetic events bubbling across createPortal from nested child modals
+        if (!dialog || !dialog.contains(e.target as Node)) return;
+        e.stopPropagation();
+        if (
+          openTopLayerDialogStack.length > 0 &&
+          openTopLayerDialogStack[openTopLayerDialogStack.length - 1] !== dialog
+        ) {
+          pressedOutsideRef.current = false;
+          return;
+        }
         if (!closeOnBackdrop || disableDismiss) {
           pressedOutsideRef.current = false;
           return;
@@ -276,11 +296,25 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
         pressedOutsideRef.current = isOutsidePanel(e);
       }}
       onPointerUp={(e) => {
+        const dialog = dialogRef.current;
+        // Ignore React synthetic events bubbling across createPortal from nested child modals
+        if (!dialog || !dialog.contains(e.target as Node)) return;
+        e.stopPropagation();
+        if (
+          openTopLayerDialogStack.length > 0 &&
+          openTopLayerDialogStack[openTopLayerDialogStack.length - 1] !== dialog
+        ) {
+          pressedOutsideRef.current = false;
+          return;
+        }
         if (!closeOnBackdrop || disableDismiss) return;
         const wasPressedOutside = pressedOutsideRef.current;
         pressedOutsideRef.current = false;
         // Require both press and release outside panel (prevents text-selection drag dismiss)
-        if (wasPressedOutside && isOutsidePanel(e)) {
+        // Guard with dismissedForOpenRef so Chromium closedby="any" cancel/close never double-fires onClose!
+        if (wasPressedOutside && isOutsidePanel(e) && !dismissedForOpenRef.current) {
+          e.preventDefault();
+          dismissedForOpenRef.current = true;
           onCloseRef.current();
         }
       }}

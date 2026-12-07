@@ -969,7 +969,19 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               </button>
             )}
 
-            {(item.status === 'COMPLETED' || item.status === 'DELIVERED') && (
+            {!isPendingQr &&
+              !['PENDING_PAYMENT', 'EXPIRED', 'FAILED', 'CANCELLED'].includes(String(pStatus || '').toUpperCase()) &&
+              (item.status === 'COMPLETED' ||
+              item.status === 'DELIVERED' ||
+              item.status === 'PROCESSING' ||
+              item.status === 'SHIPPING' ||
+              item.status === 'DISPUTED' ||
+              item.status === 'RETURNED' ||
+              ((item as any).paymentStatus === 'PAID' &&
+                item.status !== 'REFUNDED' &&
+                item.status !== 'CANCELLED' &&
+                item.status !== 'FAILED' &&
+                item.status !== 'PENDING')) && (
               <button
                 type="button"
                 onClick={() => handleOpenRefundModal(item)}
@@ -1252,6 +1264,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               { label: isEn ? 'Delivered' : 'Đã giao', value: 'DELIVERED' },
               { label: isEn ? 'Shipping' : 'Đang giao hàng', value: 'SHIPPING' },
               { label: isEn ? 'Processing' : 'Đang xử lý', value: 'PROCESSING' },
+              { label: isEn ? 'Disputed' : 'Tranh chấp / Hoàn hàng', value: 'DISPUTED' },
+              { label: isEn ? 'Returned' : 'Hoàn trả bưu kiện', value: 'RETURNED' },
               { label: isEn ? 'Pending Payment' : 'Chờ thanh toán', value: 'PENDING' },
               { label: isEn ? 'Cancelled / Expired' : 'Đã hủy / Hết hạn', value: 'CANCELLED' },
               { label: isEn ? 'Refunded' : 'Đã hoàn tiền', value: 'REFUNDED' },
@@ -1518,7 +1532,20 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                   <span>{isEn ? 'Update Shipping' : 'Cập Nhật Vận Đơn'}</span>
                 </button>
               )}
-              {(viewingOrder.status === 'COMPLETED' || viewingOrder.status === 'DELIVERED') && (
+              {!['PENDING_PAYMENT', 'EXPIRED', 'FAILED', 'CANCELLED'].includes(
+                String((viewingOrder as any).paymentStatus || (viewingOrder as any).payment_status || '').toUpperCase()
+              ) &&
+                (viewingOrder.status === 'COMPLETED' ||
+                viewingOrder.status === 'DELIVERED' ||
+                viewingOrder.status === 'PROCESSING' ||
+                viewingOrder.status === 'SHIPPING' ||
+                viewingOrder.status === 'DISPUTED' ||
+                viewingOrder.status === 'RETURNED' ||
+                ((viewingOrder as any).paymentStatus === 'PAID' &&
+                  viewingOrder.status !== 'REFUNDED' &&
+                  viewingOrder.status !== 'CANCELLED' &&
+                  viewingOrder.status !== 'FAILED' &&
+                  viewingOrder.status !== 'PENDING')) && (
                 <button
                   type="button"
                   onClick={() => {

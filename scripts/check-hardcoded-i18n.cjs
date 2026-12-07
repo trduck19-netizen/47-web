@@ -265,7 +265,7 @@ function scanUiFile(filePath) {
         }
       }
     }
-    // 8. Kiểm tra chuỗi tiếng Việt ghi cứng bên trong showToast(...) / onShowToast(...)
+    // 8. Kiểm tra chuỗi tiếng Việt ghi cứng bên trong showToast(...) / onShowToast(...) trên cùng dòng
     const toastHardcodedMatches = cleanLine.match(
       /\b(?:showToast|onShowToast)\s*\([^)]*(['"`])([^'"`]*[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ][^'"`]*)\1/g
     );
@@ -281,6 +281,117 @@ function scanUiFile(filePath) {
           });
         }
       }
+    }
+  }
+
+  // 9. Kiểm tra lời gọi showToast(...) / onShowToast(...) viết nhiều dòng (cân bằng dấu ngoặc, lọc comment, kiểm từng đối số độc lập)
+  const toastCallStartRe = /\b(?:showToast|onShowToast)\s*\(/g;
+  let tcMatch;
+  while ((tcMatch = toastCallStartRe.exec(content)) !== null) {
+    const openIdx = tcMatch.index + tcMatch[0].length - 1;
+    let depth = 0;
+    let inQuote = null;
+    let escaped = false;
+    let closeIdx = -1;
+    for (let i = openIdx; i < Math.min(content.length, openIdx + 1200); i++) {
+      const ch = content[i];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (inQuote) {
+        if (ch === '\\') escaped = true;
+        else if (ch === inQuote) inQuote = null;
+        continue;
+      }
+      if (ch === '/' && content[i + 1] === '/') {
+        const nl = content.indexOf('\n', i);
+        i = nl === -1 ? content.length : nl;
+        continue;
+      }
+      if (ch === '/' && content[i + 1] === '*') {
+        const endC = content.indexOf('*/', i + 2);
+        i = endC === -1 ? content.length : endC + 1;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === '`') {
+        inQuote = ch;
+        continue;
+      }
+      if (ch === '(') depth++;
+      else if (ch === ')') {
+        depth--;
+        if (depth === 0) {
+          closeIdx = i;
+          break;
+        }
+      }
+    }
+    if (closeIdx <= openIdx) continue;
+    const rawArgs = content.slice(openIdx + 1, closeIdx);
+    if (!rawArgs.includes('\n')) continue; // single-line already checked above
+    if (rawArgs.includes('@i18n-ignore') || rawArgs.includes('/* i18n-ignore */')) continue;
+
+    // Strip line & block comments inside rawArgs before inspecting individual arguments
+    const cleanArgs = rawArgs
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '');
+    if (!VIETNAMESE_ACCENT_REGEX.test(cleanArgs)) continue;
+
+    // Split top-level comma-separated arguments so a translated arg #1 cannot hide a hardcoded Vietnamese arg #2!
+    const topArgs = [];
+    let argBuf = '';
+    let aDepth = 0;
+    let aBrace = 0;
+    let aBracket = 0;
+    let aQuote = null;
+    let aEsc = false;
+    for (let i = 0; i < cleanArgs.length; i++) {
+      const ch = cleanArgs[i];
+      if (aEsc) {
+        argBuf += ch;
+        aEsc = false;
+        continue;
+      }
+      if (aQuote) {
+        argBuf += ch;
+        if (ch === '\\') aEsc = true;
+        else if (ch === aQuote) aQuote = null;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === '`') {
+        aQuote = ch;
+        argBuf += ch;
+        continue;
+      }
+      if (ch === '(') aDepth++;
+      else if (ch === ')') aDepth = Math.max(0, aDepth - 1);
+      else if (ch === '{') aBrace++;
+      else if (ch === '}') aBrace = Math.max(0, aBrace - 1);
+      else if (ch === '[') aBracket++;
+      else if (ch === ']') aBracket = Math.max(0, aBracket - 1);
+      else if (ch === ',' && aDepth === 0 && aBrace === 0 && aBracket === 0) {
+        topArgs.push(argBuf.trim());
+        argBuf = '';
+        continue;
+      }
+      argBuf += ch;
+    }
+    if (argBuf.trim()) topArgs.push(argBuf.trim());
+
+    for (const argExpr of topArgs) {
+      if (!VIETNAMESE_ACCENT_REGEX.test(argExpr)) continue;
+      // Only skip this specific argument if THIS argument itself uses t()/isEn/language ===
+      if (/\b(?:t|tRef\.current)\s*\(|\b(?:isEn|isEnRef\.current)\b|\blanguage\s*===/.test(argExpr)) continue;
+      const beforeStr = content.slice(0, tcMatch.index);
+      const callLine = beforeStr.split(/\r?\n/).length;
+      violations.push({
+        line: callLine,
+        type: 'TOAST_JS_MULTILINE_HARDCODED',
+        content: argExpr.replace(/\s+/g, ' ').trim().slice(0, 120),
+        snippet: (lines[callLine - 1] || '').trim(),
+      });
+      break;
     }
   }
 

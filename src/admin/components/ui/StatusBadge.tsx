@@ -17,6 +17,8 @@ export type StatusType =
   | 'SHIPPING'
   | 'DELIVERED'
   | 'COMPLETED'
+  | 'DISPUTED'
+  | 'RETURNED'
   | 'CANCELLED'
   | 'REFUNDED'
   | 'REFUND'
@@ -286,6 +288,20 @@ const statusConfig: Record<
     dotColor: 'bg-emerald-500',
     defaultLabel: 'Đã giao',
   },
+  DISPUTED: {
+    bg: 'bg-amber-500/10 dark:bg-amber-500/15',
+    text: 'text-amber-700 dark:text-amber-300',
+    border: 'border-amber-500/30',
+    dotColor: 'bg-amber-500',
+    defaultLabel: 'Tranh chấp / Hoàn hàng',
+  },
+  RETURNED: {
+    bg: 'bg-orange-500/10 dark:bg-orange-500/15',
+    text: 'text-orange-700 dark:text-orange-300',
+    border: 'border-orange-500/30',
+    dotColor: 'bg-orange-500',
+    defaultLabel: 'Hoàn trả bưu kiện',
+  },
   PENDING_REVIEW: {
     bg: 'bg-amber-500/10 dark:bg-amber-500/15',
     text: 'text-amber-700 dark:text-amber-300',
@@ -347,6 +363,8 @@ const statusLabelsEn: Record<string, string> = {
   VIP: 'VIP',
   SHIPPING: 'Shipping',
   DELIVERED: 'Delivered',
+  DISPUTED: 'Disputed',
+  RETURNED: 'Returned',
   UNKNOWN: 'Unknown',
   DRAFT: 'Draft',
 };

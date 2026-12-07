@@ -24,6 +24,8 @@ export type NormalizedOrderStatus =
   | 'SHIPPING'
   | 'DELIVERED'
   | 'COMPLETED'
+  | 'DISPUTED'
+  | 'RETURNED'
   | 'CANCELLED'
   | 'REFUNDED'
   | 'FAILED'
@@ -157,6 +159,10 @@ export function normalizePlatformOrderStates(row: {
     status = 'DELIVERED';
   } else if (rawStatus === 'COMPLETED') {
     status = 'COMPLETED';
+  } else if (rawStatus === 'DISPUTED' || rawStatus === 'REPORTED') {
+    status = 'DISPUTED';
+  } else if (rawStatus === 'RETURNED') {
+    status = 'RETURNED';
   } else if (rawStatus === 'PAID') {
     if (isPhysical) {
       if (rawShip === 'DELIVERED') status = 'DELIVERED';
@@ -204,7 +210,14 @@ export function normalizePlatformOrderStates(row: {
   else if (rawPay === 'CANCELLED' || rawPay === 'CANCELED') paymentStatus = 'CANCELLED';
   else if (rawStatus === 'EXPIRED') paymentStatus = 'EXPIRED';
   else if (status === 'PENDING') paymentStatus = 'PENDING_PAYMENT';
-  else if (status === 'PROCESSING' || status === 'SHIPPING' || status === 'DELIVERED' || status === 'COMPLETED') {
+  else if (
+    status === 'PROCESSING' ||
+    status === 'SHIPPING' ||
+    status === 'DELIVERED' ||
+    status === 'COMPLETED' ||
+    status === 'DISPUTED' ||
+    status === 'RETURNED'
+  ) {
     paymentStatus = 'PAID';
   } else if (status === 'CANCELLED') paymentStatus = 'CANCELLED';
   else if (status === 'REFUNDED') paymentStatus = 'REFUNDED';
@@ -273,6 +286,10 @@ export function normalizeSellerOrderStates(row: {
     status = 'DELIVERED';
   } else if (rawStatus === 'COMPLETED') {
     status = 'COMPLETED';
+  } else if (rawStatus === 'DISPUTED' || rawStatus === 'REPORTED') {
+    status = 'DISPUTED';
+  } else if (rawStatus === 'RETURNED') {
+    status = 'RETURNED';
   } else if (rawStatus === 'PAID') {
     if (isPhysical) {
       status = hasTracking ? 'SHIPPING' : 'PROCESSING';
@@ -299,7 +316,10 @@ export function normalizeSellerOrderStates(row: {
     rawStatus === 'PROCESSING' ||
     rawStatus === 'SHIPPING' ||
     rawStatus === 'DELIVERED' ||
-    rawStatus === 'COMPLETED'
+    rawStatus === 'COMPLETED' ||
+    rawStatus === 'DISPUTED' ||
+    rawStatus === 'REPORTED' ||
+    rawStatus === 'RETURNED'
   ) {
     paymentStatus = 'PAID';
   } else if (rawStatus === 'EXPIRED') {

@@ -156,7 +156,7 @@ export const STANDARD_CARRIER_BASE_FEES: Record<CarrierCode, number> = {
 export const CARRIER_MIN_FEE_FLOOR: Record<CarrierCode, number> = {
   GHTK: 22000,
   GHN: 25000,
-  VTP: 20000,
+  VTP: 28000,
 };
 
 /**
@@ -179,6 +179,7 @@ export function computeAuthoritativeStandardShippingFee(
     folded.includes('ho chi minh') ||
     folded.includes('tp hcm') ||
     folded.includes('tphcm') ||
+    folded.includes('hcmc') ||
     folded.includes('sai gon');
   if (isInnerCity) return baseFee;
 
@@ -207,11 +208,11 @@ export function resolveServerEnforcedShippingFee(params: {
   const carrier = normalizeCarrierCode(params.carrier);
   const standardFee = computeAuthoritativeStandardShippingFee(carrier, params.address);
   const freeshipDiscount = Math.max(0, Math.round(Number(params.verifiedFreeshipDiscount || 0)));
-  const minFloor = Math.max(0, (CARRIER_MIN_FEE_FLOOR[carrier] ?? 22000) - freeshipDiscount);
+  const minRequiredFee = Math.max(0, standardFee - freeshipDiscount);
 
   const hasExplicit = params.rawClientFee !== undefined && params.rawClientFee !== null && String(params.rawClientFee).trim() !== '';
   if (!hasExplicit) {
-    return { ok: true, carrier, fee: Math.max(0, standardFee - freeshipDiscount), standardFee };
+    return { ok: true, carrier, fee: minRequiredFee, standardFee };
   }
 
   const parsedNum = Number(params.rawClientFee);
@@ -226,20 +227,20 @@ export function resolveServerEnforcedShippingFee(params: {
   }
 
   const rounded = Math.round(parsedNum);
-  if (rounded < minFloor) {
+  if (rounded < minRequiredFee) {
     return {
       ok: false,
       httpStatus: 400,
       errorCode: 'INVALID_SHIPPING_FEE',
-      error: `Phí vận chuyển gửi lên (${rounded.toLocaleString('vi-VN')} Core) thấp hơn mức cước tối thiểu của ${carrier} (${minFloor.toLocaleString('vi-VN')} Core).`,
-      errorEn: `Submitted shipping fee (${rounded.toLocaleString('en-US')} Core) is below the minimum ${carrier} rate (${minFloor.toLocaleString('en-US')} Core).`,
+      error: `Phí vận chuyển gửi lên (${rounded.toLocaleString('vi-VN')} Core) thấp hơn mức cước chuẩn của ${carrier} (${minRequiredFee.toLocaleString('vi-VN')} Core).`,
+      errorEn: `Submitted shipping fee (${rounded.toLocaleString('en-US')} Core) is below the required ${carrier} rate (${minRequiredFee.toLocaleString('en-US')} Core).`,
     };
   }
 
   return {
     ok: true,
     carrier,
-    fee: Math.min(500000, rounded),
+    fee: minRequiredFee,
     standardFee,
   };
 }

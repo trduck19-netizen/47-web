@@ -110,11 +110,11 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (!env.DB) {
       return new Response(JSON.stringify({ success: false, error: 'Database not available' }), { status: 500, headers: CORS_HEADERS });
     }
-    const auth = await verifyAdminAuth(request, env as any, 'SHIPPING_FULL');
+    const auth = await verifyAdminAuth(request, env as any, 'CARRIER_API_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền quản trị Vận Chuyển (SHIPPING_FULL).' }),
-        { status: auth.statusCode || 401, headers: CORS_HEADERS }
+        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền quản trị Cấu Hình Hãng Vận Chuyển (CARRIER_API_MANAGE).' }),
+        { status: auth.statusCode || 403, headers: CORS_HEADERS }
       );
     }
 

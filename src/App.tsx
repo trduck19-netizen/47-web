@@ -773,7 +773,7 @@ export const App: React.FC = () => {
               setSelectedPackageIdParam(pkgIdParam);
             } else {
               setSelectedPackageIdParam(null);
-              showToast(t('toast.noticeTitle'), t('toast.packageUnavailableDesc'), 'info');
+              showToast(tRef.current('toast.noticeTitle'), tRef.current('toast.packageUnavailableDesc'), 'info');
             }
             return;
           } else {
@@ -906,9 +906,35 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  const handleMallToast = useCallback(
+    (
+      titleOrMsg: string,
+      secondArg?: string,
+      thirdArg?: 'success' | 'error' | 'info' | 'warning'
+    ) => {
+      const normalizedLevels = new Set(['success', 'error', 'info', 'warning']);
+      if (thirdArg === undefined && secondArg && normalizedLevels.has(secondArg)) {
+        const mappedType: 'success' | 'error' | 'info' =
+          secondArg === 'error' ? 'error' : secondArg === 'success' ? 'success' : 'info';
+        showToast(titleOrMsg, undefined, mappedType);
+        return;
+      }
+      const mappedType: 'success' | 'error' | 'info' =
+        thirdArg === 'error' ? 'error' : thirdArg === 'info' || thirdArg === 'warning' ? 'info' : 'success';
+      showToast(titleOrMsg, secondArg, mappedType);
+    },
+    [showToast]
+  );
+
+  const pendingModalBackRef = useRef(false);
+
   const pushProductModalHistory = useCallback((prodId: string) => {
     if (typeof window === 'undefined' || !prodId) return;
     try {
+      pendingModalBackRef.current = false;
       const nextUrl = new URL(window.location.href);
       if (nextUrl.searchParams.get('pkg') === prodId) return;
       nextUrl.searchParams.set('pkg', prodId);
@@ -921,7 +947,7 @@ export const App: React.FC = () => {
     } catch {}
   }, []);
 
-  const clearProductModalUrlParam = useCallback(() => {
+  const clearProductModalUrlParam = useCallback((options?: { preferHistoryBack?: boolean }) => {
     if (typeof window === 'undefined') return;
     try {
       const curUrl = new URL(window.location.href);
@@ -930,6 +956,12 @@ export const App: React.FC = () => {
         !curUrl.searchParams.has('package') &&
         !curUrl.searchParams.has('game')
       ) {
+        return;
+      }
+      if (options?.preferHistoryBack && window.history.state?.pineModalProduct) {
+        if (pendingModalBackRef.current) return;
+        pendingModalBackRef.current = true;
+        window.history.back();
         return;
       }
       curUrl.searchParams.delete('pkg');
@@ -1125,7 +1157,12 @@ export const App: React.FC = () => {
       document.title = t('mall.pageTitles.store');
       const expectedStorePath = withLangPrefix('/store', isEnMode);
       if (window.location.pathname !== expectedStorePath || window.location.hash) {
-        window.history.replaceState(null, '', expectedStorePath);
+        const curParams = new URLSearchParams(window.location.search);
+        const preservedSearch =
+          curParams.has('pkg') || curParams.has('package') || curParams.has('game')
+            ? window.location.search
+            : '';
+        window.history.replaceState(window.history.state, '', `${expectedStorePath}${preservedSearch}`);
       }
     } else if (mallSubView === 'utilities') {
       document.title = t('mall.pageTitles.utilities');
@@ -1268,6 +1305,7 @@ export const App: React.FC = () => {
   // Handle browser popstate and hashchange navigation (Back / Forward buttons & anchors)
   useEffect(() => {
     const handlePopState = () => {
+      pendingModalBackRef.current = false;
       // Sync LanguageContext from the popped URL first in the same React batch (prevents App URL-sync from clobbering Back/Forward language)
       syncLanguageFromUrlRef.current();
       const rawPath = window.location.pathname;
@@ -1388,7 +1426,7 @@ export const App: React.FC = () => {
               setSelectedPackageIdParam(popPkg);
             } else {
               setSelectedPackageIdParam(null);
-              showToast(t('toast.noticeTitle'), t('toast.packageUnavailableDesc'), 'info');
+              showToast(tRef.current('toast.noticeTitle'), tRef.current('toast.packageUnavailableDesc'), 'info');
             }
           } else {
             setSelectedPackageIdParam(null);
@@ -1930,21 +1968,25 @@ export const App: React.FC = () => {
               onOpenAuth={() => {
                 setIsCartOpen(false);
                 setSelectedProduct(null);
+                clearProductModalUrlParam();
                 openAuthModalStandalone();
               }}
               onOpenWallet={() => {
                 setSelectedProduct(null);
+                clearProductModalUrlParam();
                 setIsCartOpen(false);
                 setIsWalletModalOpen(true);
               }}
               onOpenCart={() => {
                 setSelectedProduct(null);
+                clearProductModalUrlParam();
                 setIsWishlistOpen(false);
                 setIsBookmarkDrawerOpen(false);
                 setIsCartOpen(true);
               }}
               onOpenWishlist={() => {
                 setSelectedProduct(null);
+                clearProductModalUrlParam();
                 setIsCartOpen(false);
                 setIsBookmarkDrawerOpen(false);
                 setIsWishlistOpen(true);
@@ -1961,7 +2003,7 @@ export const App: React.FC = () => {
               onOpenSubmitCode={() => setIsSubmitModalOpen(true)}
               onOpenBookmarks={() => setIsBookmarkDrawerOpen(true)}
               currentUser={currentUser}
-              onShowToast={showToast}
+              onShowToast={handleMallToast}
               onLogout={handleLogout}
               onUpdateUser={handleUpdateUser}
               unreadMessagesCount={unreadMessagesCount}
@@ -2005,7 +2047,7 @@ export const App: React.FC = () => {
               setSelectedProduct(null);
               setSelectedPackageIdParam(null);
               setSelectedProductDescExpanded(false);
-              clearProductModalUrlParam();
+              clearProductModalUrlParam({ preferHistoryBack: true });
             }}
             onShowToast={showToast}
             onBuyNow={(prod, pkg, qty) => {
@@ -2020,6 +2062,7 @@ export const App: React.FC = () => {
                 setSelectedProduct(null);
                 setSelectedPackageIdParam(null);
                 setSelectedProductDescExpanded(false);
+                clearProductModalUrlParam();
                 setCheckoutProduct(prod);
                 setCheckoutPackage(pkg || null);
                 setCheckoutQuantity(qty || 1);
@@ -2040,6 +2083,7 @@ export const App: React.FC = () => {
             onClose={() => {
               setCheckoutProduct(null);
               setCheckoutPackage(null);
+              clearProductModalUrlParam();
             }}
             onShowToast={showToast}
           />

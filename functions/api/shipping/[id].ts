@@ -2,6 +2,7 @@ import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth, verifyMemberAuth }
 import { verifyStoreApiAccess } from '../../services/store_api_service';
 import {
   checkOrderAccess,
+  MONOTONIC_SHIPPING_RANK,
   resolveOrderForShipping,
   ShipmentCallerIdentity,
 } from '../../services/order_shipping_service';
@@ -77,8 +78,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const order = await env.DB.prepare(`
       SELECT * FROM shipping_orders
       WHERE id = ? OR tracking_code = ? OR order_id = ?
+      ORDER BY
+        CASE WHEN id = ? OR tracking_code = ? THEN 0 ELSE 1 END ASC,
+        CASE WHEN UPPER(COALESCE(current_status, '')) = 'CANCELLED' THEN 1 ELSE 0 END ASC,
+        updated_at DESC,
+        rowid DESC
       LIMIT 1
-    `).bind(idOrTracking, idOrTracking, idOrTracking).first<any>();
+    `).bind(idOrTracking, idOrTracking, idOrTracking, idOrTracking, idOrTracking).first<any>();
 
     if (!order) {
       return new Response(
@@ -234,17 +240,31 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const adminCheck = await verifyAdminAuth(request, env);
-    let isAuthorized = adminCheck.authorized;
+    const adminShip = await verifyAdminAuth(request, env, 'SHIPPING_FULL');
+    let isAuthorized = adminShip.authorized;
+    let sawForbidden = adminShip.statusCode === 403;
+    if (!isAuthorized) {
+      const adminOrders = await verifyAdminAuth(request, env, 'ORDERS_FULL');
+      if (adminOrders.authorized) isAuthorized = true;
+      else if (adminOrders.statusCode === 403) sawForbidden = true;
+    }
     if (!isAuthorized) {
       const aiCheck = await verifyAiKeyAuth(request, env.DB, env, 'SHIPPING_FULL');
       if (aiCheck.authorized) isAuthorized = true;
     }
 
     if (!isAuthorized) {
+      const status = sawForbidden ? 403 : 401;
       return new Response(
-        JSON.stringify({ success: false, message: 'Quyền truy cập bị từ chối.' }),
-        { status: 403, headers: CORS_HEADERS }
+        JSON.stringify({
+          success: false,
+          error_code: status === 401 ? 'SHIPMENT_UNAUTHORIZED' : 'SHIPPING_FORBIDDEN',
+          message:
+            status === 401
+              ? 'Vui lòng đăng nhập quản trị viên để cập nhật vận đơn.'
+              : 'Quyền truy cập bị từ chối (yêu cầu SHIPPING_FULL hoặc ORDERS_FULL).',
+        }),
+        { status, headers: CORS_HEADERS }
       );
     }
 
@@ -254,6 +274,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     const existing = await env.DB.prepare(`
       SELECT * FROM shipping_orders
       WHERE id = ? OR tracking_code = ?
+      ORDER BY updated_at DESC
       LIMIT 1
     `).bind(idOrTracking, idOrTracking).first<any>();
 
@@ -261,6 +282,50 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, message: 'Không tìm thấy vận đơn để cập nhật.' }),
         { status: 404, headers: CORS_HEADERS }
+      );
+    }
+
+    const existingStatusUpper = String(existing.current_status || '').toUpperCase();
+    const newStatus = status ? String(status).toUpperCase().trim() : (existingStatusUpper || 'CREATED');
+    const curRank = MONOTONIC_SHIPPING_RANK[existingStatusUpper] ?? 0;
+    const nextRank = MONOTONIC_SHIPPING_RANK[newStatus];
+    if (status && nextRank === undefined) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'INVALID_SHIPPING_STATUS',
+          message: `Trạng thái vận đơn "${newStatus}" không hợp lệ.`,
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+    if (
+      (existingStatusUpper === 'CANCELLED' && newStatus !== 'CANCELLED') ||
+      (nextRank !== undefined && curRank > nextRank && curRank >= MONOTONIC_SHIPPING_RANK.SHIPPING)
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'SHIPPING_STATE_ADVANCED_BY_WEBHOOK',
+          rollback_confirmed: true,
+          message: `Không thể ghi đè lùi trạng thái vận đơn từ ${existing.current_status} về ${newStatus}.`,
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+
+    const parentOrderCtx = existing.order_id
+      ? await resolveOrderForShipping(env.DB, String(existing.order_id)).catch(() => null)
+      : null;
+    if (parentOrderCtx && parentOrderCtx.normalizedStatus === 'REFUNDED') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'ORDER_ALREADY_REFUNDED',
+          rollback_confirmed: true,
+          message: 'Không thể cập nhật vận đơn của đơn hàng đã hoàn tiền (REFUNDED).',
+        }),
+        { status: 400, headers: CORS_HEADERS }
       );
     }
 
@@ -273,16 +338,14 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       // Đánh dấu các bước cũ hoàn thành
       timeline = timeline.map((step) => ({ ...step, current: false, completed: true }));
       timeline.push({
-        title: title || `Cập nhật trạng thái: ${status}`,
+        title: title || `Cập nhật trạng thái: ${newStatus}`,
         description: description || '',
         location: location || '',
         timestamp: nowIso,
-        completed: status === 'DELIVERED',
-        current: status !== 'DELIVERED',
+        completed: newStatus === 'DELIVERED',
+        current: newStatus !== 'DELIVERED',
       });
     }
-
-    const newStatus = status ? String(status).toUpperCase() : existing.current_status;
 
     await env.DB.prepare(`
       UPDATE shipping_orders
@@ -290,13 +353,26 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       WHERE id = ?
     `).bind(newStatus, JSON.stringify(timeline), nowIso, existing.id).run();
 
-    // Đồng bộ sang bảng orders nếu đơn hàng hoàn tất
+    // Đồng bộ sang bảng orders & seller_orders nếu đơn hàng giao thành công (chỉ cho đơn đã thanh toán đang giao, khớp webhook allowlist)
     if (newStatus === 'DELIVERED') {
       await env.DB.prepare(`
         UPDATE orders
-        SET shipping_status = 'DELIVERED', updated_at = ?
-        WHERE id = ? OR order_code = ?
-      `).bind(nowIso, existing.order_id, existing.order_id).run().catch(() => {});
+        SET shipping_status = 'DELIVERED',
+            status = CASE WHEN COALESCE(UPPER(status), '') IN ('COMPLETED', 'REFUNDED', 'DISPUTED', 'REPORTED') THEN status ELSE 'DELIVERED' END,
+            updated_at = ?
+        WHERE (id = ? OR order_code = ?)
+          AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
+          AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'DISPUTED', 'REPORTED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'PENDING', 'PENDING_PAYMENT', 'FAILED')
+          AND (COALESCE(UPPER(payment_status), '') = 'PAID' OR COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING', 'HOLDING', 'DELIVERED', 'COMPLETED'))
+      `).bind(nowIso, existing.order_id, existing.order_id, existing.tracking_code || '').run().catch(() => {});
+      await env.DB.prepare(`
+        UPDATE seller_orders
+        SET status = 'DELIVERED', updated_at = ?
+        WHERE product_type = 'physical'
+          AND status IN ('PAID', 'PROCESSING', 'SHIPPING')
+          AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
+          AND (id = ? OR order_code = ? OR tracking_code = ?)
+      `).bind(nowIso, existing.tracking_code || '', existing.order_id, existing.order_id, existing.tracking_code || '').run().catch(() => {});
     }
 
     return new Response(

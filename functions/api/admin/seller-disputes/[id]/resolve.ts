@@ -153,17 +153,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       // Hoàn tiền Core vào ví của khách hàng
       const priceCore = Number(dispute.price_core) || 0;
-      const isDirectSepay = String(dispute.payment_channel || '').toUpperCase() === 'DIRECT_SEPAY';
+      const paymentChannelUpper = String(dispute.payment_channel || '').toUpperCase();
+      const isDirectGateway = paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO';
 
-      if (isDirectSepay) {
-        // CHỐNG RÚT RUỘT QUỸ SÀN (DIRECT_SEPAY): Chỉ cho phép hoàn khi trừ thành công từ Ví Core thật của Chủ Shop.
+      if (isDirectGateway) {
+        // CHỐNG RÚT RUỘT QUỸ SÀN (DIRECT_SEPAY / DIRECT_MOMO): Chỉ cho phép hoàn khi trừ thành công từ Ví Core thật của Chủ Shop.
         const sellerOwnerId = String(dispute.seller_owner_member_id || '');
         if (!sellerOwnerId) {
           return new Response(
             JSON.stringify({
               success: false,
               code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
-              error: 'Đơn thu qua SePay riêng không thể trích từ quỹ Sàn. Không xác định được Ví Core của chủ gian hàng.',
+              error: `Đơn thu qua cổng riêng (${paymentChannelUpper}) không thể trích từ quỹ Sàn. Không xác định được Ví Core của chủ gian hàng.`,
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -182,7 +183,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
-              error: `Đơn DIRECT_SEPAY không có tiền giữ trên Sàn và Ví Core của chủ gian hàng không đủ ${priceCore.toLocaleString('vi-VN')} Core. Vui lòng chọn Đổi mã mới (REPLACE) hoặc khóa cổng SePay của shop vi phạm.`,
+              error: `Đơn ${paymentChannelUpper} không có tiền giữ trên Sàn và Ví Core của chủ gian hàng không đủ ${priceCore.toLocaleString('vi-VN')} Core. Vui lòng chọn Đổi mã mới (REPLACE) hoặc khóa cổng thanh toán riêng của shop vi phạm.`,
             }),
             { status: 400, headers: CORS_HEADERS }
           );

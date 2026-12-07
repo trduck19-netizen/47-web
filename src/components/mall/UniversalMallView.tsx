@@ -134,7 +134,11 @@ interface UniversalMallViewProps {
   onOpenSubmitCode?: () => void;
   onOpenBookmarks?: () => void;
   currentUser: UserProfile | null;
-  onShowToast: (message: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
+  onShowToast: (
+    message: string,
+    typeOrDesc?: string,
+    type?: 'success' | 'error' | 'info' | 'warning'
+  ) => void;
   onLogout?: () => void;
   onUpdateUser?: (user: UserProfile) => void;
   unreadMessagesCount?: number;
@@ -3378,7 +3382,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
                       <span className="text-[10px] text-slate-400">{game.subscribersCount || 0} người canh</span>
                       <button
-                        onClick={() => onShowToast(`Đã bật báo code cho game "${game.name}" khi mở server!`, 'success')}
+                        onClick={() => onShowToast(t('mall.toasts.upcomingAlertEnabled', { name: game.name }), 'success')}
                         className="px-2.5 py-1 rounded bg-[#ee4d2d] hover:bg-orange-600 text-white font-bold text-[10px] transition cursor-pointer"
                       >
                         Báo Code

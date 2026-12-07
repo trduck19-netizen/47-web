@@ -400,6 +400,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .trim()
       .toUpperCase();
     let qrShippingFee = 0;
+    let resolvedQrShippingCarrier = 'GHTK';
 
     if (isPhysicalQrOrder) {
       if (
@@ -435,6 +436,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
       qrShippingFee = feeResolution.fee;
+      resolvedQrShippingCarrier = feeResolution.carrier;
       finalTotalAmount += qrShippingFee;
       pricePaidTotal += qrShippingFee;
     }
@@ -533,7 +535,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       voucherCode: effectiveVoucherCode || undefined,
       productType: isPhysicalQrOrder ? 'physical' : 'digital',
       shippingFee: qrShippingFee,
-      shippingCarrier: isPhysicalQrOrder ? qrShipCarrier : null,
+      shippingCarrier: isPhysicalQrOrder ? resolvedQrShippingCarrier : null,
       shippingAddress: isPhysicalQrOrder ? qrShipAddress : null,
       shippingNotes: isPhysicalQrOrder ? qrShipNote : null,
       variantId: body?.variantId || body?.variant_id || body?.variantInfo?.id || null,

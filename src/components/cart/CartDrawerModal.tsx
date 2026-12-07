@@ -172,11 +172,21 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   const [showAddressPicker, setShowAddressPicker] = useState<boolean>(false);
   const [shippingFieldError, setShippingFieldError] = useState<string>('');
   const [cartWaybillsByOrderId, setCartWaybillsByOrderId] = useState<
-    Record<string, { trackingCode: string; state: string; record: ShippingOrderRecord | null }>
+    Record<string, { trackingCode: string; state: string; record: ShippingOrderRecord | null; primaryOrderId?: string }>
   >({});
   const [trackingModalOrderId, setTrackingModalOrderId] = useState<string>('');
   const [trackingModalInitialOrder, setTrackingModalInitialOrder] = useState<ShippingOrderRecord | null>(null);
   const waybillRequestedIdsRef = useRef<Set<string>>(new Set());
+  const userEditedShippingRef = useRef<{ name: boolean; phone: boolean; address: boolean }>({
+    name: false,
+    phone: false,
+    address: false,
+  });
+  const getChildOrderId = (co: any): string => String(co?.id || co?.child_order_id || '').trim();
+  const isChildOrderPaid = (status: unknown): boolean => {
+    const st = String(status || '').toUpperCase().trim();
+    return st === 'PAID' || st === 'COMPLETED' || st === 'PROCESSING' || st === 'SHIPPING' || st === 'DELIVERED';
+  };
   const shippingNameInputRef = useRef<HTMLInputElement | null>(null);
   const shippingPhoneInputRef = useRef<HTMLInputElement | null>(null);
   const shippingAddressInputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -999,27 +1009,39 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || !currentUser || !hasEligiblePhysicalItems) return;
+    let cancelled = false;
     const fallbackDisplayName = currentUser.full_name || (currentUser as any)?.display_name || currentUser.displayName || '';
-    if (!shippingName && fallbackDisplayName) {
-      setShippingName(String(fallbackDisplayName));
+    if (!userEditedShippingRef.current.name && fallbackDisplayName) {
+      setShippingName((prev) => (prev.trim() ? prev : String(fallbackDisplayName)));
     }
-    if (!shippingPhone && currentUser.phone) {
-      setShippingPhone(String(currentUser.phone));
+    if (!userEditedShippingRef.current.phone && currentUser.phone) {
+      setShippingPhone((prev) => (prev.trim() ? prev : String(currentUser.phone)));
     }
     addressService
       .getAddresses()
       .then((addrs) => {
+        if (cancelled) return;
         setSavedAddresses(addrs);
-        if (addrs.length > 0 && !shippingAddress.trim()) {
+        if (addrs.length > 0) {
           const def = addrs.find((a) => a.is_default === 1) || addrs[0];
           if (def) {
-            if (!shippingName.trim() && def.recipient_name) setShippingName(def.recipient_name);
-            if (!shippingPhone.trim() && def.phone_number) setShippingPhone(def.phone_number);
-            if (def.full_address || def.detail_address) setShippingAddress(def.full_address || def.detail_address);
+            if (!userEditedShippingRef.current.name && def.recipient_name) {
+              setShippingName((prev) => (prev.trim() ? prev : def.recipient_name));
+            }
+            if (!userEditedShippingRef.current.phone && def.phone_number) {
+              setShippingPhone((prev) => (prev.trim() ? prev : def.phone_number));
+            }
+            const defAddr = def.full_address || def.detail_address;
+            if (!userEditedShippingRef.current.address && defAddr) {
+              setShippingAddress((prev) => (prev.trim() ? prev : defAddr));
+            }
           }
         }
       })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, currentUser?.id, hasEligiblePhysicalItems]);
 
   const voucherSummary = useMemo(() => {
@@ -1281,7 +1303,31 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       // Successful payment!
       setActiveParentOrder((prev: any) => ({ ...prev, status: 'PAID' }));
       if (Array.isArray(data.child_orders)) {
-        setActiveChildOrders(data.child_orders);
+        setActiveChildOrders((prevChildren) => {
+          const prevMap = new Map<string, any>();
+          for (const prevCo of Array.isArray(prevChildren) ? prevChildren : []) {
+            const prevId = getChildOrderId(prevCo);
+            if (prevId) prevMap.set(prevId, prevCo);
+          }
+          return data.child_orders.map((rawCo: any) => {
+            const cid = getChildOrderId(rawCo);
+            const existing = cid ? prevMap.get(cid) : null;
+            return {
+              ...(existing || {}),
+              ...rawCo,
+              id: cid || existing?.id || '',
+              child_order_id: cid || existing?.child_order_id || '',
+              seller_name: rawCo?.seller_name || existing?.seller_name || '',
+              shipping_carrier: rawCo?.shipping_carrier || existing?.shipping_carrier || null,
+              shipping_address: rawCo?.shipping_address || existing?.shipping_address || null,
+              shipping_fee:
+                typeof rawCo?.shipping_fee === 'number'
+                  ? rawCo.shipping_fee
+                  : Number(existing?.shipping_fee || 0),
+              tracking_code: rawCo?.tracking_code || existing?.tracking_code || null,
+            };
+          });
+        });
       }
 
       // Update local wallet balance immediately
@@ -1377,38 +1423,85 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   const isAllPhysicalOrder =
     activeChildOrders.length > 0 && activeChildOrders.every((co) => co.product_type === 'physical');
 
-  // Auto-request authoritative server waybill once per paid physical child order (0 fake client codes)
-  useEffect(() => {
-    if (!isPaid || !Array.isArray(activeChildOrders) || activeChildOrders.length === 0) return;
-    const physicalPaidChildren = activeChildOrders.filter((co) => co?.product_type === 'physical' && co?.id);
-    if (physicalPaidChildren.length === 0) return;
+  const primaryPhysicalOrderIdBySeller = useMemo(() => {
+    const map = new Map<string, string>();
+    const grouped = new Map<string, any[]>();
+    for (const co of Array.isArray(activeChildOrders) ? activeChildOrders : []) {
+      if (co?.product_type !== 'physical') continue;
+      const cid = getChildOrderId(co);
+      if (!cid) continue;
+      const sellerKey = String(co.seller_id || cid);
+      const list = grouped.get(sellerKey) || [];
+      list.push(co);
+      grouped.set(sellerKey, list);
+    }
+    grouped.forEach((shopChildren, sellerKey) => {
+      const primary = shopChildren.find((c) => Number(c?.shipping_fee || 0) > 0) || shopChildren[0];
+      const primaryId = getChildOrderId(primary);
+      if (primaryId) map.set(sellerKey, primaryId);
+    });
+    return map;
+  }, [activeChildOrders]);
 
-    physicalPaidChildren.forEach((co) => {
-      const cid = String(co.id);
-      if (waybillRequestedIdsRef.current.has(cid)) return;
-      waybillRequestedIdsRef.current.add(cid);
-      const carrier = (['GHTK', 'GHN', 'VTP'].includes(String(co.shipping_carrier || '').toUpperCase())
-        ? String(co.shipping_carrier).toUpperCase()
+  // Auto-request authoritative server waybill once per PAID physical shop (1 waybill / shop / shipping fee, 0 fake client codes)
+  useEffect(() => {
+    if (!Array.isArray(activeChildOrders) || activeChildOrders.length === 0) return;
+    const paidPhysicalChildren = activeChildOrders.filter((co) => {
+      if (co?.product_type !== 'physical') return false;
+      const cid = getChildOrderId(co);
+      if (!cid) return false;
+      if (isPaid) return true;
+      return isChildOrderPaid(co?.status);
+    });
+    if (paidPhysicalChildren.length === 0) return;
+
+    // Group paid physical child orders by seller_id so multi-unit same-shop carts dispatch 1 waybill per paid shipping fee
+    const bySeller = new Map<string, any[]>();
+    for (const co of paidPhysicalChildren) {
+      const sellerKey = String(co.seller_id || getChildOrderId(co));
+      const list = bySeller.get(sellerKey) || [];
+      list.push(co);
+      bySeller.set(sellerKey, list);
+    }
+
+    bySeller.forEach((shopChildren, sellerKey) => {
+      const primaryChild =
+        shopChildren.find((c) => Number(c?.shipping_fee || 0) > 0) || shopChildren[0];
+      const primaryCid = getChildOrderId(primaryChild);
+      if (!primaryCid) return;
+      const siblingIds = shopChildren.map((c) => getChildOrderId(c)).filter(Boolean);
+      const requestKey = `seller:${sellerKey}:${primaryCid}`;
+      if (waybillRequestedIdsRef.current.has(requestKey)) return;
+      waybillRequestedIdsRef.current.add(requestKey);
+
+      const carrier = (['GHTK', 'GHN', 'VTP'].includes(String(primaryChild.shipping_carrier || '').toUpperCase())
+        ? String(primaryChild.shipping_carrier).toUpperCase()
         : selectedCarrier) as CarrierCode;
+
       void shippingService
-        .requestServerWaybill(cid, {
+        .requestServerWaybill(primaryCid, {
           carrierCode: carrier,
-          shipmentOpId: `shipop_cart_${cid}`,
+          shipmentOpId: `shipop_cart_${primaryCid}`,
         })
         .then((shipRes) => {
-          setCartWaybillsByOrderId((prev) => ({
-            ...prev,
-            [cid]: {
-              trackingCode: shipRes.waybillCreated && shipRes.record?.trackingCode ? shipRes.record.trackingCode : '',
-              state:
-                shipRes.waybillCreated && shipRes.record?.trackingCode
-                  ? 'CONFIRMED'
-                  : shipRes.code === 'CARRIER_TIMEOUT'
-                    ? 'TIMEOUT_UNVERIFIED'
-                    : 'AWAITING_WAYBILL',
-              record: shipRes.record || null,
-            },
-          }));
+          const entry = {
+            trackingCode: shipRes.waybillCreated && shipRes.record?.trackingCode ? shipRes.record.trackingCode : '',
+            state:
+              shipRes.waybillCreated && shipRes.record?.trackingCode
+                ? 'CONFIRMED'
+                : shipRes.code === 'CARRIER_TIMEOUT'
+                  ? 'TIMEOUT_UNVERIFIED'
+                  : 'AWAITING_WAYBILL',
+            record: shipRes.record || null,
+            primaryOrderId: primaryCid,
+          };
+          setCartWaybillsByOrderId((prev) => {
+            const next = { ...prev };
+            for (const sid of siblingIds) {
+              next[sid] = entry;
+            }
+            return next;
+          });
         })
         .catch(() => {});
     });
@@ -1499,14 +1592,17 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                     {t('cart.clearConfirmTitle')}
                   </div>
                   <p className="text-[11px] text-rose-700 dark:text-rose-300 mt-0.5">
-                    {t('cart.clearConfirmDesc', {
-                      count: clearConfirmSnapshot
+                    {(() => {
+                      const clearCount = clearConfirmSnapshot
                         ? clearConfirmSnapshot.items.reduce(
                             (sum, item) => sum + Math.max(1, Number(item.quantity) || 1),
                             0
                           )
-                        : totalItemCount,
-                    })}
+                        : totalItemCount;
+                      return clearCount === 1
+                        ? t('cart.clearConfirmDescSingular')
+                        : t('cart.clearConfirmDesc', { count: clearCount });
+                    })()}
                   </p>
                 </div>
               </div>
@@ -1839,7 +1935,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                               const grpChildren = activeChildOrders.filter((c) => c.seller_id === grp.seller_id);
                               const grpAllPaid =
                                 grpChildren.length > 0 &&
-                                grpChildren.every((c) => c.status === 'PAID' || c.status === 'COMPLETED' || c.status === 'PROCESSING');
+                                grpChildren.every((c) => isChildOrderPaid(c.status));
                               const qrKey = `shop_${grp.seller_id}`;
                               return (
                                 <div
@@ -2030,19 +2126,43 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                     })()
                                   ) : (
                                     <div className="space-y-2">
-                                      {grpChildren.map((co) =>
-                                        co.product_type === 'physical' ? (
-                                          <div key={co.id} className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 space-y-1">
-                                            <div className="text-[10px] font-semibold text-amber-800 dark:text-amber-400 uppercase flex items-center gap-1.5">
-                                              <Truck className="w-3.5 h-3.5" />
-                                              <span>{co.product_name}</span>
+                                      {grpChildren.map((co) => {
+                                        const cid = getChildOrderId(co);
+                                        if (co.product_type === 'physical') {
+                                          const wb = cid ? cartWaybillsByOrderId[cid] : undefined;
+                                          const shopPrimaryId = primaryPhysicalOrderIdBySeller.get(String(co.seller_id || cid)) || cid;
+                                          const targetTrackId = wb?.primaryOrderId || shopPrimaryId;
+                                          const liveTracking = wb?.trackingCode || co.tracking_code || '';
+                                          return (
+                                            <div key={cid || co.order_code} className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 space-y-1.5">
+                                              <div className="text-[10px] font-semibold text-amber-800 dark:text-amber-400 uppercase flex items-center gap-1.5">
+                                                <Truck className="w-3.5 h-3.5" />
+                                                <span>{co.product_name}</span>
+                                              </div>
+                                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                                <div className="text-xs font-bold text-slate-900 dark:text-foreground">
+                                                  {liveTracking || t('shopeePhysical.awaitingWaybill')}
+                                                </div>
+                                                {targetTrackId && (
+                                                  <button
+                                                    type="button"
+                                                    data-testid={`cart-partial-track-shipment-${targetTrackId}`}
+                                                    onClick={() => {
+                                                      setTrackingModalOrderId(targetTrackId);
+                                                      setTrackingModalInitialOrder(wb?.record || null);
+                                                    }}
+                                                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-[#ee4d2d] text-slate-800 dark:text-slate-100 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                                                  >
+                                                    <MapPin className="w-3.5 h-3.5 text-[#ee4d2d]" />
+                                                    <span>{t('cart.trackShipmentBtn')}</span>
+                                                  </button>
+                                                )}
+                                              </div>
                                             </div>
-                                            <div className="text-xs font-bold text-slate-900 dark:text-foreground">
-                                              {t('cart.awaitingPickupEscrow')}
-                                            </div>
-                                          </div>
-                                        ) : (
-                                          <div key={co.id} className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 space-y-1">
+                                          );
+                                        }
+                                        return (
+                                          <div key={cid || co.order_code} className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 space-y-1">
                                             <div className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 uppercase">
                                               {co.product_name}
                                             </div>
@@ -2053,17 +2173,17 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                               {co.delivered_code && (
                                                 <button
                                                   type="button"
-                                                  onClick={() => handleCopy(co.delivered_code, `code_${co.id}`)}
+                                                  onClick={() => handleCopy(co.delivered_code, `code_${cid}`)}
                                                   className="px-2 py-1 rounded bg-white dark:bg-card text-[11px] font-semibold border border-slate-200 dark:border-border flex items-center gap-1 cursor-pointer"
                                                 >
-                                                  {copiedKey === `code_${co.id}` ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                                                  {copiedKey === `code_${co.id}` ? t('cart.copiedShort') : t('cart.copyShort')}
+                                                  {copiedKey === `code_${cid}` ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                                                  {copiedKey === `code_${cid}` ? t('cart.copiedShort') : t('cart.copyShort')}
                                                 </button>
                                               )}
                                             </div>
                                           </div>
-                                        )
-                                      )}
+                                        );
+                                      })}
                                     </div>
                                   )}
                                 </div>
@@ -2084,18 +2204,18 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                               </div>
                               <span
                                 className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                                  co.status === 'PAID' || co.status === 'COMPLETED'
+                                  isChildOrderPaid(co.status)
                                     ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
                                     : 'bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-400'
                                 }`}
                               >
-                                {co.status === 'PAID' || co.status === 'COMPLETED'
+                                {isChildOrderPaid(co.status)
                                   ? t('cart.statusPaid')
                                   : t('cart.statusAwaitingTransfer')}
                               </span>
                             </div>
 
-                            {co.status !== 'PAID' && co.status !== 'COMPLETED' ? (
+                            {!isChildOrderPaid(co.status) ? (
                               co.qr_allowed === false || (!co.qr_payload && !co.qr_content) ? (
                                 <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-xs space-y-1.5">
                                   <div className="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5">
@@ -2215,9 +2335,11 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                       : t('cart.deliveredItemsPlural', { count: activeChildOrders.length })}
                   </h4>
                   <div className="space-y-2.5">
-                    {activeChildOrders.map((co) => (
+                    {activeChildOrders.map((co, idx) => {
+                      const cid = getChildOrderId(co);
+                      return (
                       <div
-                        key={co.id}
+                        key={cid || co.order_code || `child_${idx}`}
                         className="p-3.5 rounded-xl bg-white dark:bg-card border border-slate-200 dark:border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
                         <div>
@@ -2231,7 +2353,9 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                         <div className="flex items-center gap-2 flex-wrap">
                           {co.product_type === 'physical' ? (
                             (() => {
-                              const wb = cartWaybillsByOrderId[String(co.id)];
+                              const wb = cid ? cartWaybillsByOrderId[cid] : undefined;
+                              const shopPrimaryId = primaryPhysicalOrderIdBySeller.get(String(co.seller_id || cid)) || cid;
+                              const targetTrackId = wb?.primaryOrderId || shopPrimaryId;
                               const liveTracking = wb?.trackingCode || co.tracking_code || '';
                               return (
                                 <>
@@ -2239,18 +2363,20 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                     <Truck className="w-4 h-4 shrink-0" />
                                     <span>{liveTracking ? liveTracking : t('shopeePhysical.awaitingWaybill')}</span>
                                   </div>
-                                  <button
-                                    type="button"
-                                    data-testid={`cart-track-shipment-${co.id}`}
-                                    onClick={() => {
-                                      setTrackingModalOrderId(String(co.id));
-                                      setTrackingModalInitialOrder(wb?.record || null);
-                                    }}
-                                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-[#ee4d2d] text-slate-800 dark:text-slate-100 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
-                                  >
-                                    <MapPin className="w-3.5 h-3.5 text-[#ee4d2d]" />
-                                    <span>{t('cart.trackShipmentBtn')}</span>
-                                  </button>
+                                  {targetTrackId && (
+                                    <button
+                                      type="button"
+                                      data-testid={`cart-track-shipment-${targetTrackId}`}
+                                      onClick={() => {
+                                        setTrackingModalOrderId(targetTrackId);
+                                        setTrackingModalInitialOrder(wb?.record || null);
+                                      }}
+                                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-[#ee4d2d] text-slate-800 dark:text-slate-100 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                                    >
+                                      <MapPin className="w-3.5 h-3.5 text-[#ee4d2d]" />
+                                      <span>{t('cart.trackShipmentBtn')}</span>
+                                    </button>
+                                  )}
                                 </>
                               );
                             })()
@@ -2262,12 +2388,12 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                               {co.delivered_code && (
                                 <button
                                   type="button"
-                                  onClick={() => handleCopy(co.delivered_code, `code_del_${co.id}`)}
+                                  onClick={() => handleCopy(co.delivered_code, `code_del_${cid}`)}
                                   className="p-1.5 rounded-lg bg-white dark:bg-card hover:bg-slate-50 dark:hover:bg-card-hover border border-slate-200 dark:border-border text-xs flex items-center gap-1 shadow-xs cursor-pointer"
                                   title={t('cart.copyCodeAria')}
                                   aria-label={t('cart.copyCodeAria')}
                                 >
-                                  {copiedKey === `code_del_${co.id}` ? (
+                                  {copiedKey === `code_del_${cid}` ? (
                                     <Check className="w-4 h-4 text-emerald-600" />
                                   ) : (
                                     <Copy className="w-4 h-4" />
@@ -2278,7 +2404,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                           )}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   <div className="pt-2 flex flex-col sm:flex-row items-center gap-2">
@@ -2687,6 +2814,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                   key={addr.id}
                                   type="button"
                                   onClick={() => {
+                                    userEditedShippingRef.current = { name: true, phone: true, address: true };
                                     setShippingName(addr.recipient_name);
                                     setShippingPhone(addr.phone_number);
                                     setShippingAddress(addr.full_address || addr.detail_address);
@@ -2739,6 +2867,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                 required
                                 value={shippingName}
                                 onChange={(e) => {
+                                  userEditedShippingRef.current.name = true;
                                   setShippingName(e.target.value);
                                   if (shippingFieldError) setShippingFieldError('');
                                 }}
@@ -2765,6 +2894,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                 required
                                 value={shippingPhone}
                                 onChange={(e) => {
+                                  userEditedShippingRef.current.phone = true;
                                   setShippingPhone(e.target.value);
                                   if (shippingFieldError) setShippingFieldError('');
                                 }}
@@ -2791,6 +2921,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                               required
                               value={shippingAddress}
                               onChange={(e) => {
+                                userEditedShippingRef.current.address = true;
                                 setShippingAddress(e.target.value);
                                 if (shippingFieldError) setShippingFieldError('');
                               }}
@@ -2967,7 +3098,11 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
             <div className="space-y-1 text-xs">
               <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-                <span>{t('cart.grossSubtotalLabel', { count: eligibleItemCount })}</span>
+                <span>
+                  {eligibleItemCount === 1
+                    ? t('cart.grossSubtotalLabelSingular')
+                    : t('cart.grossSubtotalLabel', { count: eligibleItemCount })}
+                </span>
                 <span data-testid="cart-eligible-subtotal" className="font-mono font-semibold">{isLoadingRisks ? '—' : `${eligibleTotalCore.toLocaleString()} Core`}</span>
               </div>
               {voucherSummary.totalShopDiscount > 0 && (
