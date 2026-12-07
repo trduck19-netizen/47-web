@@ -232,7 +232,9 @@ function createSqliteD1() {
       id TEXT PRIMARY KEY,
       order_code TEXT,
       status TEXT NOT NULL DEFAULT 'PENDING',
+      payment_status TEXT DEFAULT 'PENDING',
       shipping_status TEXT DEFAULT 'PENDING',
+      tracking_code TEXT DEFAULT NULL,
       updated_at TEXT DEFAULT (datetime('now'))
     );
     CREATE TABLE shipping_orders (
