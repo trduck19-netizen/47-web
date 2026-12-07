@@ -231,6 +231,7 @@ function createSqliteD1() {
     CREATE TABLE orders (
       id TEXT PRIMARY KEY,
       order_code TEXT,
+      status TEXT NOT NULL DEFAULT 'PENDING',
       shipping_status TEXT DEFAULT 'PENDING',
       updated_at TEXT DEFAULT (datetime('now'))
     );
