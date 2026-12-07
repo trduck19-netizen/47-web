@@ -315,6 +315,7 @@ function createSqliteD1(opts: SqliteAdapterOptions = {}) {
       order_code TEXT,
       member_id TEXT DEFAULT '',
       buyer_email TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'PENDING',
       shipping_status TEXT DEFAULT 'PENDING',
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
