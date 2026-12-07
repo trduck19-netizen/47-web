@@ -48,9 +48,12 @@ export function runPreCommitGuard(options = {}) {
   const knownIssuesPath = path.join(rootDir, 'KNOWN_ISSUES.md');
   if (fs.existsSync(knownIssuesPath)) {
     const text = fs.readFileSync(knownIssuesPath, 'utf8');
+    const newlinesWcL = (text.match(/\n/g) || []).length;
     const lines = text.split(/\r?\n/).length;
     const issueCount = (text.match(/^###\s+ISSUE-\d+/gm) || []).length;
     summary.knownIssuesLines = lines;
+    summary.knownIssuesSplitLines = lines;
+    summary.knownIssuesNewlinesWcL = newlinesWcL;
     summary.knownIssuesEntries = issueCount;
 
     if (issueCount > GUARDRAIL_BUDGETS.maxKnownIssuesEntries) {

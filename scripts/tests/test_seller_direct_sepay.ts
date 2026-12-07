@@ -96,6 +96,14 @@ function createDirectSepayMockDb() {
         const row = state.sepayTxs.find((t) => t.id === boundArgs[0] && t.seller_id === boundArgs[1]);
         return row ? { ...row } : null;
       }
+      if (u.includes('FROM SELLER_LEDGER') && u.includes('WHERE ID = ?')) {
+        const row = state.ledger.find(
+          (l) =>
+            l.id === boundArgs[0] ||
+            (boundArgs.length >= 3 && l.seller_id === boundArgs[1] && l.order_id === boundArgs[2] && l.type === 'RELEASE')
+        );
+        return row ? { id: row.id } : null;
+      }
       if (u.includes('FROM SELLERS WHERE ID = ?')) {
         const row = state.sellers.find((sel) => sel.id === boundArgs[0]);
         return row ? { ...row } : null;
@@ -394,6 +402,19 @@ function createDirectSepayMockDb() {
         }
         return { success: true, meta: { changes: 0 } };
       }
+      if (u.startsWith('UPDATE SELLERS SET PENDING_BALANCE_CORE = COALESCE(PENDING_BALANCE_CORE, 0) - ?')) {
+        const debit = Number(boundArgs[0]);
+        const credit = Number(boundArgs[1]);
+        const sId = boundArgs[3];
+        const minPending = Number(boundArgs[4]);
+        const sel = state.sellers.find((x) => x.id === sId);
+        if (sel && Number(sel.pending_balance_core || 0) >= minPending) {
+          sel.pending_balance_core = Number(sel.pending_balance_core || 0) - debit;
+          sel.available_balance_core = Number(sel.available_balance_core || 0) + credit;
+          return { success: true, meta: { changes: 1 } };
+        }
+        return { success: true, meta: { changes: 0 } };
+      }
       if (u.startsWith('UPDATE SELLERS SET PENDING_BALANCE_CORE = ?')) {
         const sId = boundArgs[boundArgs.length - 1];
         const sel = state.sellers.find((x) => x.id === sId);
@@ -406,7 +427,17 @@ function createDirectSepayMockDb() {
         return { success: true, meta: { changes: 0 } };
       }
       if (u.startsWith('INSERT INTO SELLER_LEDGER')) {
-        state.ledger.push({ id: boundArgs[0], seller_id: boundArgs[1], order_id: boundArgs[2], type: boundArgs[3], amount_core: boundArgs[4] });
+        if (u.includes('SELECT ?, S.ID,')) {
+          state.ledger.push({
+            id: boundArgs[0],
+            seller_id: boundArgs[6],
+            order_id: boundArgs[1],
+            type: 'RELEASE',
+            amount_core: boundArgs[2],
+          });
+        } else {
+          state.ledger.push({ id: boundArgs[0], seller_id: boundArgs[1], order_id: boundArgs[2], type: boundArgs[3], amount_core: boundArgs[4] });
+        }
         return { success: true, meta: { changes: 1 } };
       }
       if (u.startsWith('UPDATE SELLER_DISPUTES')) {

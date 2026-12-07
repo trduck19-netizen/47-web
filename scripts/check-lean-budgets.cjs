@@ -248,13 +248,22 @@ if (stage === 'post' || stage === 'all') {
         }
       }
 
+      const ADMIN_APP_BUDGET_BYTES = 600 * 1024;
+      let adminAppMarginBytes = null;
+      let adminAppMarginKiB = null;
       if (adminAppChunk) {
         adminAppChunk.sha256 = sha256File(path.join(distAssetsDir, adminAppChunk.name));
         const adminKB = adminAppChunk.size / 1024;
+        adminAppMarginBytes = ADMIN_APP_BUDGET_BYTES - adminAppChunk.size;
+        adminAppMarginKiB = Number((600 - adminKB).toFixed(2));
         if (adminKB > 600) {
           failures.push(`[Check 6 FAIL] Chunk AdminApp (${adminAppChunk.name}: ${formatKB(adminAppChunk.size)} / ${adminAppChunk.size} B) vượt trần ngân sách cho phép (600 KB)!`);
+        } else if (adminAppMarginKiB < 25) {
+          warnings.push(`[Check 6.1 WARN] Chunk AdminApp (${formatKB(adminAppChunk.size)} | ${adminAppChunk.name}) chỉ còn dư địa ${adminAppMarginKiB} KiB (< 25 KiB) so với trần 600 KiB.`);
+          console.log(`   ⚠️  [Check 6.1 PASS+WARN] Chunk AdminApp (${formatKB(adminAppChunk.size)} | ${adminAppChunk.name} | ${adminAppChunk.size} B | margin=${adminAppMarginKiB} KiB / ${adminAppMarginBytes} B).`);
+          passCount++;
         } else {
-          console.log(`   ✅ [Check 6.1 PASS] Chunk AdminApp (${formatKB(adminAppChunk.size)} | ${adminAppChunk.name} | ${adminAppChunk.size} B) duy trì mức tối ưu (< 600 KB).`);
+          console.log(`   ✅ [Check 6.1 PASS] Chunk AdminApp (${formatKB(adminAppChunk.size)} | ${adminAppChunk.name} | ${adminAppChunk.size} B | margin=${adminAppMarginKiB} KiB / ${adminAppMarginBytes} B) duy trì mức tối ưu (< 600 KB).`);
           passCount++;
         }
       }
@@ -308,6 +317,8 @@ if (stage === 'post' || stage === 'all') {
         adminAppChunk: adminAppChunk ? adminAppChunk.name : null,
         adminAppBytes: adminAppChunk ? adminAppChunk.size : null,
         adminAppKiB: adminAppChunk ? Number((adminAppChunk.size / 1024).toFixed(2)) : null,
+        adminAppMarginBytes,
+        adminAppMarginKiB,
         adminAppSha256: adminAppChunk ? adminAppChunk.sha256 : null,
         workerBytes,
         workerMiB: workerBytes !== null ? Number((workerBytes / (1024 * 1024)).toFixed(2)) : null,

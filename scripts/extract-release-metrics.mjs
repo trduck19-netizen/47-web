@@ -66,6 +66,20 @@ export function extractReleaseMetrics(docsDir, sha) {
   const utf8DeployDocsCheckedFiles = matchCheckedCount(deployLog);
   const perFileRatchet = summary?.sha === sha ? summary?.checks?.tscPass2?.perFileRatchet || null : null;
 
+  const effectiveLean = summary?.sha === sha ? leanMetrics : deployLeanMetrics;
+  const adminAppMarginBytes =
+    typeof effectiveLean?.adminAppMarginBytes === 'number'
+      ? effectiveLean.adminAppMarginBytes
+      : typeof effectiveLean?.adminAppBytes === 'number'
+        ? 600 * 1024 - effectiveLean.adminAppBytes
+        : null;
+  const adminAppMarginKiB =
+    typeof effectiveLean?.adminAppMarginKiB === 'number'
+      ? effectiveLean.adminAppMarginKiB
+      : typeof adminAppMarginBytes === 'number'
+        ? Number((adminAppMarginBytes / 1024).toFixed(2))
+        : null;
+
   return {
     sha,
     summarySha: summary?.sha === sha ? summary.sha : null,
@@ -91,6 +105,8 @@ export function extractReleaseMetrics(docsDir, sha) {
     utf8DeployDocsCheckedFiles,
     canonicalLeanFromVerify: summary?.sha === sha ? leanMetrics : deployLeanMetrics,
     canonicalLeanFromDeploy: deployLeanMetrics,
+    adminAppMarginBytes,
+    adminAppMarginKiB,
     leanMatchesDeployExact:
       summary?.sha === sha
         ? leanMatchesDeploy

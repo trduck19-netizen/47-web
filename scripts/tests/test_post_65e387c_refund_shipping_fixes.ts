@@ -759,8 +759,9 @@ async function main() {
 
       const langCtx = fs.readFileSync(path.join(root, 'src/context/LanguageContext.tsx'), 'utf8');
       assert.ok(
-        langCtx.includes('explicitInThisTab && explicitInThisTab !== e.newValue'),
-        'LanguageContext handleStorage must protect explicit /en/* and /vi/* routes'
+        !langCtx.includes("window.addEventListener('storage'") ||
+          langCtx.includes('explicitInThisTab && explicitInThisTab !== e.newValue'),
+        'LanguageContext must protect active tab routes (/en/*, /vi/*, /, /quang-cao) from cross-tab storage clobber'
       );
 
       const peerSrc = fs.readFileSync(path.join(root, 'src/admin/modules/PeerMarketModule.tsx'), 'utf8');

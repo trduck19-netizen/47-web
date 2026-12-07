@@ -347,32 +347,71 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       });
     }
 
-    await env.DB.prepare(`
-      UPDATE shipping_orders
-      SET current_status = ?, timeline_json = ?, updated_at = ?
-      WHERE id = ?
-    `).bind(newStatus, JSON.stringify(timeline), nowIso, existing.id).run();
+    const prevUpdatedAt = String(existing.updated_at ?? '');
+    const patchStmts: D1PreparedStatement[] = [
+      env.DB.prepare(
+        `SELECT CASE
+           WHEN EXISTS (SELECT 1 FROM shipping_orders WHERE id = ? AND COALESCE(updated_at, '') = ?)
+           THEN 1
+           ELSE json('{"bad_invariant')
+         END`
+      ).bind(existing.id, prevUpdatedAt),
+      env.DB.prepare(`
+        UPDATE shipping_orders
+        SET current_status = ?, timeline_json = ?, updated_at = ?
+        WHERE id = ? AND COALESCE(updated_at, '') = ?
+      `).bind(newStatus, JSON.stringify(timeline), nowIso, existing.id, prevUpdatedAt),
+    ];
 
-    // Đồng bộ sang bảng orders & seller_orders nếu đơn hàng giao thành công (chỉ cho đơn đã thanh toán đang giao, khớp webhook allowlist)
+    // Đồng bộ nguyên tử trong cùng 1 db.batch() sang bảng orders & seller_orders nếu đơn hàng giao thành công
     if (newStatus === 'DELIVERED') {
-      await env.DB.prepare(`
-        UPDATE orders
-        SET shipping_status = 'DELIVERED',
-            status = CASE WHEN COALESCE(UPPER(status), '') IN ('COMPLETED', 'REFUNDED', 'DISPUTED', 'REPORTED') THEN status ELSE 'DELIVERED' END,
-            updated_at = ?
-        WHERE (id = ? OR order_code = ?)
-          AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
-          AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'DISPUTED', 'REPORTED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'PENDING', 'PENDING_PAYMENT', 'FAILED')
-          AND (COALESCE(UPPER(payment_status), '') = 'PAID' OR COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING', 'HOLDING', 'DELIVERED', 'COMPLETED'))
-      `).bind(nowIso, existing.order_id, existing.order_id, existing.tracking_code || '').run().catch(() => {});
-      await env.DB.prepare(`
-        UPDATE seller_orders
-        SET status = 'DELIVERED', updated_at = ?
-        WHERE product_type = 'physical'
-          AND status IN ('PAID', 'PROCESSING', 'SHIPPING')
-          AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
-          AND (id = ? OR order_code = ? OR tracking_code = ?)
-      `).bind(nowIso, existing.tracking_code || '', existing.order_id, existing.order_id, existing.tracking_code || '').run().catch(() => {});
+      patchStmts.push(
+        env.DB.prepare(`
+          UPDATE orders
+          SET shipping_status = 'DELIVERED',
+              status = CASE WHEN COALESCE(UPPER(status), '') IN ('COMPLETED', 'REFUNDED', 'DISPUTED', 'REPORTED') THEN status ELSE 'DELIVERED' END,
+              updated_at = ?
+          WHERE (id = ? OR order_code = ?)
+            AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
+            AND COALESCE(UPPER(status), '') NOT IN ('REFUNDED', 'DISPUTED', 'REPORTED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'PENDING', 'PENDING_PAYMENT', 'FAILED')
+            AND (COALESCE(UPPER(payment_status), '') = 'PAID' OR COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING', 'HOLDING', 'DELIVERED', 'COMPLETED'))
+        `).bind(nowIso, existing.order_id, existing.order_id, existing.tracking_code || ''),
+        env.DB.prepare(`
+          UPDATE seller_orders
+          SET status = 'DELIVERED', updated_at = ?
+          WHERE product_type = 'physical'
+            AND status IN ('PAID', 'PROCESSING', 'SHIPPING')
+            AND (tracking_code IS NULL OR tracking_code = '' OR tracking_code = ?)
+            AND (id = ? OR order_code = ? OR tracking_code = ?)
+        `).bind(nowIso, existing.tracking_code || '', existing.order_id, existing.order_id, existing.tracking_code || '')
+      );
+    }
+
+    try {
+      await env.DB.batch(patchStmts);
+    } catch (batchErr: any) {
+      const msg = String(batchErr?.message || batchErr || '');
+      if (/malformed JSON/i.test(msg)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error_code: 'SHIPPING_STATE_ADVANCED_BY_WEBHOOK',
+            rollback_confirmed: true,
+            message: 'Vận đơn vừa được cập nhật đồng thời từ nguồn khác; giao dịch đã hoàn tác an toàn.',
+            message_en: 'Shipment was concurrently updated by another source; update safely rolled back.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'SHIPPING_PATCH_ATOMIC_FAILED',
+          rollback_confirmed: true,
+          message: msg || 'Lỗi đồng bộ trạng thái vận đơn nguyên tử.',
+        }),
+        { status: 500, headers: CORS_HEADERS }
+      );
     }
 
     return new Response(

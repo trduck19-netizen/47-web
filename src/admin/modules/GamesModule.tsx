@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Plus,
   Eye,
@@ -146,6 +146,22 @@ export const GamesModule: React.FC<GamesModuleProps> = ({ onShowToast, onOpenGam
 
   // Edit / Create Form Modal State
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const sourceHydrateSeqRef = useRef(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      sourceHydrateSeqRef.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isFormOpen) {
+      sourceHydrateSeqRef.current += 1;
+    }
+  }, [isFormOpen]);
   const [editingGame, setEditingGame] = useState<Partial<GameAdminRecord> | null>(null);
 
   // Crawler Sources State for Game
@@ -239,6 +255,7 @@ export const GamesModule: React.FC<GamesModuleProps> = ({ onShowToast, onOpenGam
     });
     setFormPlayError(null);
     setFormIosError(null);
+    sourceHydrateSeqRef.current += 1;
     setOriginalSlug('');
     setGameSources([]);
     setIsAddingSource(false);
@@ -305,8 +322,19 @@ export const GamesModule: React.FC<GamesModuleProps> = ({ onShowToast, onOpenGam
     setFormPlayError(null);
     setFormIosError(null);
     setOriginalSlug(game.slug || '');
-    const currentSources = adminDataService.getGameCrawlerSources(game.slug || '');
+    const seq = ++sourceHydrateSeqRef.current;
+    const targetSlug = game.slug || '';
+    const currentSources = adminDataService.getGameCrawlerSources(targetSlug);
     setGameSources(currentSources);
+    if (currentSources.length === 0 && targetSlug) {
+      void adminDataService.loadDefaultCrawlerSourcesAsync().then(() => {
+        if (!isMountedRef.current || sourceHydrateSeqRef.current !== seq) return;
+        const hydrated = adminDataService.getGameCrawlerSources(targetSlug);
+        if (hydrated.length > 0) {
+          setGameSources((prev) => (prev.length === 0 ? hydrated : prev));
+        }
+      });
+    }
     setIsAddingSource(false);
     resetNewSourceForm();
     setIsFormOpen(true);

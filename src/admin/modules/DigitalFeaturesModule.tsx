@@ -428,9 +428,6 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
                         <span className="font-semibold text-foreground truncate" title={displayName}>
                           {displayName}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono text-muted-foreground shrink-0">
-                          {t('digitalFeatures.admin.versionBadge', { version: String(item.version) })}
-                        </span>
                       </div>
                       <p className="text-[11px] text-muted-foreground mt-0.5 truncate" title={displayDesc}>
                         {displayDesc}
@@ -474,8 +471,16 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
                       )}
                     </td>
                     <td className="px-2 py-2.5 align-middle">
-                      <div className="truncate text-[11px] font-medium text-foreground" title={item.updated_by || ''}>
-                        {item.updated_by || '—'}
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="truncate text-[11px] font-medium text-foreground" title={item.updated_by || ''}>
+                          {item.updated_by || '—'}
+                        </span>
+                        <span
+                          className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono text-muted-foreground shrink-0 tabular-nums"
+                          title={t('digitalFeatures.admin.versionTooltip', { version: String(item.version) })}
+                        >
+                          {t('digitalFeatures.admin.versionBadge', { version: String(item.version) })}
+                        </span>
                       </div>
                       <div className="truncate text-[10px] text-muted-foreground tabular-nums">{formatTime(item.updated_at)}</div>
                     </td>
@@ -745,7 +750,15 @@ export const DigitalFeaturesModule: React.FC<DigitalFeaturesModuleProps> = ({ on
         {detailTarget && (
           <div className="space-y-4">
             <div className="rounded-xl bg-muted/40 border border-border/60 p-3 text-xs space-y-1">
-              <div className="font-semibold text-foreground">{t('digitalFeatures.admin.whenOffLabel')}</div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-foreground">{t('digitalFeatures.admin.whenOffLabel')}</span>
+                <span
+                  className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono text-muted-foreground shrink-0 tabular-nums"
+                  title={t('digitalFeatures.admin.versionTooltip', { version: String(detailTarget.version) })}
+                >
+                  {t('digitalFeatures.admin.versionBadge', { version: String(detailTarget.version) })}
+                </span>
+              </div>
               <div className="text-muted-foreground leading-relaxed">{isEn ? detailTarget.when_off_en : detailTarget.when_off_vi}</div>
             </div>
 

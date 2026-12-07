@@ -23,6 +23,29 @@ export function clearShopRiskCache(): void {
   riskResponseCache.clear();
 }
 
+export function invalidateShopRiskCache(sellerKey: string, productKey = ''): void {
+  const compositeKey = buildCacheKey(sellerKey, productKey);
+  const existing = riskResponseCache.get(compositeKey);
+  riskResponseCache.delete(compositeKey);
+
+  const sellersToClear = new Set<string>();
+  for (const sid of String(sellerKey || '').split(',')) {
+    const clean = sid.trim();
+    if (clean) sellersToClear.add(clean);
+  }
+  if (existing) {
+    for (const sid of Object.keys(existing.risks || {})) {
+      if (sid) sellersToClear.add(sid);
+    }
+    for (const sid of Object.values(existing.productSellers || {})) {
+      if (sid) sellersToClear.add(sid);
+    }
+  }
+  for (const sid of sellersToClear) {
+    riskResponseCache.delete(buildCacheKey(sid, ''));
+  }
+}
+
 export function getCachedShopRisk(
   sellerKey: string,
   productKey = '',
@@ -83,10 +106,24 @@ export async function fetchShopRiskBatches(params: {
     productSellers: Object.assign(Object.create(null), ...batches.map((batch) => batch.productSellers)) as Record<string, string>,
   };
 
+  const expiresAt = Date.now() + RISK_CACHE_TTL_MS;
   riskResponseCache.set(buildCacheKey(sellerKey, productKey), {
     ...merged,
-    expiresAt: Date.now() + RISK_CACHE_TTL_MS,
+    expiresAt,
   });
+
+  // Populate individual per-seller cache keys (`s:<sid>|p:`) so a batched prefetchShopRisk('sel_1,sel_2,...')
+  // serves synchronous 0ms hits for single-seller lookups like getCachedShopRisk(realSellerId).
+  for (const [sid, summary] of Object.entries(merged.risks)) {
+    if (!sid || !summary) continue;
+    const singleRisks: Record<string, ClientShopRiskSummary> = Object.create(null);
+    singleRisks[sid] = summary;
+    riskResponseCache.set(buildCacheKey(sid, ''), {
+      risks: singleRisks,
+      productSellers: emptyProductSellers,
+      expiresAt,
+    });
+  }
 
   return merged;
 }
@@ -105,7 +142,7 @@ export function useShopRiskCheck(sellerKey: string, productKey = '') {
   const enabled = Boolean(sellerKey || productKey);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => {
-    riskResponseCache.delete(buildCacheKey(sellerKey, productKey));
+    invalidateShopRiskCache(sellerKey, productKey);
     setAttempt((value) => value + 1);
   }, [sellerKey, productKey]);
 
@@ -161,7 +198,7 @@ export function useShopRiskCheck(sellerKey: string, productKey = '') {
       },
       () => {
         if (active) {
-          riskResponseCache.delete(buildCacheKey(sellerKey, productKey));
+          invalidateShopRiskCache(sellerKey, productKey);
           setResult({ sellerKey, productKey, attempt, risks: null, productSellers: emptyProductSellers });
         }
       }

@@ -1,0 +1,7 @@
+BEFORE_REPRO_D700151_OPEN_ITEMS utc=2026-12-07T12:05:43.894Z base_sha=d700151
+REPRO_7A_FAIL_OPEN | httpStatus=200 sellerPendingAfter=100000 (expected_bug=100000_unchanged) buyerBalAfter=110000 (expected_bug=110000_credited_without_clawback)
+REPRO_7B_SILENT_SWALLOW | confirmSuccess=true ord1Status=COMPLETED cronSuccessCount=1 cronErrors=0 ord2Status=COMPLETED supplierAvail=0 (expected_bug=0_unpaid_despite_COMPLETED)
+REPRO_1B_LANG_JUMP | langOnEnAdmin=en passiveStorageWrite=en rootWithEnUsBrowser=en explicitQuangCao=null
+REPRO_8A_HARDCODED_277 | hasHardcoded277=true
+REPRO_8F_CATCHES | patchStatus=200 shipRow=DELIVERED sellerOrder=SHIPPING (split_brain=true) | healStatus=200 healMatched=false
+BEFORE_REPRO_COMPLETE=true

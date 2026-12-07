@@ -52,6 +52,88 @@ const shaArg = argv.find((a) => a.startsWith('--sha='))?.slice('--sha='.length) 
 const logFileArg = argv.find((a) => a.startsWith('--log-file='))?.slice('--log-file='.length) || null;
 const screenshotDirArg = argv.find((a) => a.startsWith('--screenshots='))?.slice('--screenshots='.length) || null;
 
+// Two-tier EN body + headings + FAQ Vietnamese-leak scanner (§1(a)):
+// Tier 1: Unambiguous Vietnamese legal/FAQ/UI stopwords with Unicode-safe boundaries.
+// Tier 2: Per-block Vietnamese diacritic word density (>= 2 words) after stripping whitelisted proper nouns / currency.
+const EN_BODY_AND_FAQ_LEAK_SCAN_EXPR = `(() => {
+  const root =
+    document.querySelector('[translate="no"].notranslate') ||
+    document.querySelector('main') ||
+    document.body;
+  const headingNodes = Array.from(document.querySelectorAll('h1, h2, h3'))
+    .filter((el) => el.getBoundingClientRect().height > 0);
+  const visibleHeadings = headingNodes
+    .map((el) => (el.innerText || '').trim())
+    .filter(Boolean);
+
+  const tier1Re = /(?:^|[\\s.,;:!?()\\[\\]"'\\/\\-—–])(?:người dùng|khách hàng|thanh toán|đơn hàng|bảo hành|khiếu nại|hoàn tiền|điều khoản|chính sách|vui lòng|hướng dẫn|tài khoản|câu hỏi|trả lời|gian hàng|người bán|hàng hóa|giao nhận|mã giảm giá|vận chuyển|bắt buộc|miễn phí|áp dụng|xử lý|tranh chấp|bảo mật|đăng ký|đăng nhập|quyền và nghĩa vụ|trung tâm hỗ trợ|cổng quảng cáo)(?=$|[\\s.,;:!?()\\[\\]"'\\/\\-—–])/iu;
+  const properNounWhitelistRe = /(?<![\\p{L}\\p{N}])(?:Việt\\s+Nam|Hà\\s+Nội|TP\\.?\\s*HCM|Hồ\\s+Chí\\s+Minh|Đà\\s+Nẵng|Nghị\\s+định|Đồng|VNĐ|Tiếng\\s+Việt|Tiếng\\s+Anh)(?![\\p{L}\\p{N}])/giu;
+  const viDiacriticWordRe = /[\\p{L}]*[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ][\\p{L}]*/giu;
+
+  const blockEls = Array.from(
+    root.querySelectorAll(
+      'h1, h2, h3, h4, p, li, td, th, summary, details > :not(summary), [data-terms-panel] p, [data-terms-panel] li, [data-terms-panel] h3, [data-terms-panel] h4, [data-terms-panel] td, [data-terms-panel] th, button'
+    )
+  );
+  const faqEls = Array.from(root.querySelectorAll('details, summary, [aria-expanded], [data-faq]'));
+  const seenTexts = new Set();
+  const vietnameseLeakSamples = [];
+  let visibleBodyNodesCount = 0;
+
+  for (const el of blockEls) {
+    if (el.closest('header, nav, footer')) continue;
+    const tag = el.tagName.toLowerCase();
+    const rect = el.getBoundingClientRect();
+    const isCollapsibleContent = Boolean(el.closest('details, [data-terms-panel]'));
+    if (rect.height <= 0 && !isCollapsibleContent) continue;
+    const rawText = (
+      rect.height > 0 && !(isCollapsibleContent && tag !== 'summary')
+        ? (el.innerText || '')
+        : (el.textContent || '')
+    )
+      .replace(/\\s+/g, ' ')
+      .trim();
+    if (!rawText || seenTexts.has(rawText)) continue;
+    seenTexts.add(rawText);
+    visibleBodyNodesCount++;
+
+    const tier1Hit = tier1Re.test(rawText);
+    const cleaned = rawText.replace(properNounWhitelistRe, ' ');
+    const diacriticWords = cleaned.match(viDiacriticWordRe) || [];
+    const tier2Hit = diacriticWords.length >= 2;
+
+    if ((tier1Hit || tier2Hit) && vietnameseLeakSamples.length < 5) {
+      vietnameseLeakSamples.push({
+        tag,
+        tier: tier1Hit ? 'tier1_stopword' : 'tier2_diacritic_density',
+        diacriticCount: diacriticWords.length,
+        sample: rawText.slice(0, 120),
+      });
+    }
+  }
+
+  return {
+    pathname: location.pathname,
+    htmlLang: document.documentElement.lang,
+    hasGlobalHtmlTranslateNo: document.documentElement.hasAttribute('translate'),
+    hasGlobalTranslateNo: document.documentElement.hasAttribute('translate'),
+    scopedNoTranslate: Boolean(document.querySelector('[translate="no"].notranslate')),
+    hasScopedTranslateNo: Boolean(document.querySelector('[translate="no"].notranslate')),
+    h1: document.querySelector('h1')?.innerText?.trim() || '',
+    visibleHeadingsCount: visibleHeadings.length,
+    visibleSectionHeadingsCount: visibleHeadings.length,
+    sampleHeadings: visibleHeadings.slice(0, 6),
+    visibleSectionSample: visibleHeadings.slice(0, 6),
+    visibleBodyNodesCount,
+    visibleFaqCount: faqEls.length,
+    hasVietnameseLeakInHeadings: visibleHeadings.some((h) => /Điều Khoản Sử Dụng|Chính Sách Bảo Mật|Trung Tâm Hỗ Trợ|Cổng Quảng Cáo Đối Tác|Quyền Và Nghĩa Vụ/i.test(h)),
+    hasVietnameseHeadingLeak: visibleHeadings.some((h) => /Điều Khoản Sử Dụng|Chính Sách Bảo Mật|Trung Tâm Hỗ Trợ|Cổng Quảng Cáo Đối Tác|Quyền Và Nghĩa Vụ/i.test(h)),
+    hasVietnameseBodyOrFaqLeak: vietnameseLeakSamples.length > 0,
+    vietnameseLeakSamples,
+    overflowPx: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  };
+})()`;
+
 function resolveChromeBinary() {
   if (process.env.CHROMIUM && fs.existsSync(process.env.CHROMIUM)) return process.env.CHROMIUM;
   const candidates = [
@@ -431,6 +513,8 @@ async function runFixtureSuite() {
   let fixtureServerHttpItemCalls = 0;
   let fixtureServerSimulatedItemOps = 0;
   let lastDeleteMeta = null;
+  let fixtureShopRiskHttpCalls = 0;
+  let fixtureShopRiskDelayMs = 0;
 
   const cumulativeDepositsCore = 80000;
   const fixtureHtml =
@@ -594,21 +678,44 @@ async function runFixtureSuite() {
             }
 
             if (url.pathname === '/api/marketplace/shop-risk') {
+              fixtureShopRiskHttpCalls += 1;
+              if (fixtureShopRiskDelayMs > 0) {
+                await delay(fixtureShopRiskDelayMs);
+              }
+              const reqSellerIds = (url.searchParams.get('seller_ids') || '')
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean);
+              const risks = {
+                sel_1795766960320_2612w: {
+                  seller_id: 'sel_1795766960320_2612w',
+                  risk_tier: 'SAFE',
+                  risk_score: 0,
+                  hard_blocked: false,
+                  requires_acknowledgement: false,
+                  caution_advisory: false,
+                  signal_count: 0,
+                  signal_types: [],
+                },
+              };
+              for (const sid of reqSellerIds) {
+                if (!risks[sid]) {
+                  risks[sid] = {
+                    seller_id: sid,
+                    risk_tier: 'SAFE',
+                    risk_score: 0,
+                    hard_blocked: false,
+                    requires_acknowledgement: false,
+                    caution_advisory: false,
+                    signal_count: 0,
+                    signal_types: [],
+                  };
+                }
+              }
               res.end(
                 JSON.stringify({
                   success: true,
-                  risks: {
-                    sel_1795766960320_2612w: {
-                      seller_id: 'sel_1795766960320_2612w',
-                      risk_tier: 'SAFE',
-                      risk_score: 0,
-                      hard_blocked: false,
-                      requires_acknowledgement: false,
-                      caution_advisory: false,
-                      signal_count: 0,
-                      signal_types: [],
-                    },
-                  },
+                  risks,
                   product_sellers: {
                     sprod_1795767222488_bfar8: 'sel_1795766960320_2612w',
                     sprod_1795767321621_14zva: 'sel_1795766960320_2612w',
@@ -3506,6 +3613,8 @@ async function runFixtureSuite() {
     // =========================================================================
     const tabViBg = await cdp.openTab(1366, 768);
     let dirtyEnRouteProofs = [];
+    let antiViToEnFixtureProof = null;
+    let cartBadgeLatencyFixtureProof = null;
     try {
       // Seed dirty legacy VI localStorage + wcg_terms_acceptance_v2 BEFORE visiting /en/*
       await cdp.send('Page.navigate', { url: `${origin}/` });
@@ -3538,31 +3647,130 @@ async function runFixtureSuite() {
         })()`);
         await delay(150);
 
-        const snap = await cdp.evaluate(`(() => {
-          const visibleHeadings = Array.from(document.querySelectorAll('h1, h2, h3'))
-            .filter(el => el.getBoundingClientRect().height > 0)
-            .map(el => (el.innerText || '').trim())
-            .filter(Boolean);
-          const scopedNoTranslate = Boolean(document.querySelector('[translate="no"].notranslate'));
-          return {
-            pathname: location.pathname,
-            htmlLang: document.documentElement.lang,
-            hasGlobalHtmlTranslateNo: document.documentElement.hasAttribute('translate'),
-            scopedNoTranslate,
-            h1: document.querySelector('h1')?.innerText?.trim() || '',
-            visibleHeadingsCount: visibleHeadings.length,
-            sampleHeadings: visibleHeadings.slice(0, 6),
-            hasVietnameseLeakInHeadings: visibleHeadings.some(h => /Điều Khoản Sử Dụng|Chính Sách Bảo Mật|Trung Tâm Hỗ Trợ|Cổng Quảng Cáo Đối Tác/i.test(h)),
-            overflowPx: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          };
-        })()`);
+        const snap = await cdp.evaluate(EN_BODY_AND_FAQ_LEAK_SCAN_EXPR);
         assert.equal(snap.pathname, routePath, `Cross-tab VI storage must NOT strip /en from ${routePath}`);
         assert.equal(snap.htmlLang, 'en');
         assert.equal(snap.hasGlobalHtmlTranslateNo, false);
         assert.equal(snap.scopedNoTranslate, true, `${routePath} must carry scoped translate="no" + notranslate`);
+        assert.ok(snap.visibleBodyNodesCount > 0, `${routePath} must render visible body nodes`);
         assert.equal(snap.hasVietnameseLeakInHeadings, false, `${routePath} visible headings leaked VI: ${JSON.stringify(snap.sampleHeadings)}`);
+        assert.equal(
+          snap.hasVietnameseBodyOrFaqLeak,
+          false,
+          `${routePath} visible body/FAQ leaked VI: ${JSON.stringify(snap.vietnameseLeakSamples)}`
+        );
         assert.ok(snap.overflowPx <= 0, `${routePath} overflowPx=${snap.overflowPx}`);
         dirtyEnRouteProofs.push({ route: routePath, ...snap });
+      }
+
+      // §1(b) Anti-VI->EN Auto-Jump Proof:
+      // 1) Open / (VI) with clean storage, open /en/admin in Tab 2 -> storage must NOT passively receive 'en'.
+      // 2) Open empty cart on /, Tab 2 explicitly writes pine_language='en', press Escape -> / stays / (lang=vi).
+      // 3) Visit /quang-cao while pine_language='en' is stored -> /quang-cao stays /quang-cao (lang=vi).
+      getMockUserCart('usr_fixture_cart').items = [];
+      getMockUserCart('usr_fixture_cart_2').items = [];
+      await cdp.evaluate(`localStorage.clear(); sessionStorage.clear(); true`);
+      await cdp.send('Page.navigate', { url: `${origin}/` });
+      await cdp.waitFor(
+        () =>
+          cdp.evaluate(
+            `document.documentElement?.lang === 'vi' && window.location.pathname === '/' && Boolean(document.querySelector('button[aria-label="Giỏ hàng" i], button[title="Giỏ hàng" i]'))`
+          ),
+        'Fixture root / hydrated in VI with cart button'
+      );
+      await tabViBg.send('Page.navigate', { url: `${origin}/en/admin` });
+      await tabViBg.waitFor(() => tabViBg.evaluate(`Boolean(document.body)`), 'Tab 2 /en/admin ready');
+      await delay(150);
+      const storageAfterPassiveEnAdmin = await cdp.evaluate(`localStorage.getItem('pine_language')`);
+      assert.equal(storageAfterPassiveEnAdmin, null, 'Passive visit to /en/admin must NOT write pine_language="en"');
+
+      // Open empty guest cart on /, write pine_language='en' in Tab 2, press Escape -> must stay on / (VI)
+      await cdp.evaluate(`document.querySelector('button[aria-label="Giỏ hàng" i], button[title="Giỏ hàng" i]')?.click(); true`);
+      await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open]'))`), 'Empty cart modal opened on /');
+      await tabViBg.evaluate(`localStorage.setItem('pine_language', 'en'); true`);
+      await delay(100);
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await cdp.waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), 'Escape closed empty cart modal');
+      await delay(150);
+      const rootAfterEscape = await cdp.evaluate(`({ pathname: location.pathname, htmlLang: document.documentElement.lang })`);
+      assert.equal(rootAfterEscape.pathname, '/', `Empty cart Escape must keep / (got ${rootAfterEscape.pathname})`);
+      assert.equal(rootAfterEscape.htmlLang, 'vi', `Empty cart Escape must keep html.lang=vi (got ${rootAfterEscape.htmlLang})`);
+
+      // Visit /quang-cao even while pine_language='en' is set -> must stay /quang-cao (VI)
+      await cdp.send('Page.navigate', { url: `${origin}/quang-cao` });
+      await cdp.waitFor(
+        () => cdp.evaluate(`document.documentElement?.lang === 'vi' && Boolean(document.querySelector('h1')?.innerText?.trim())`),
+        '/quang-cao hydrated in VI even with pine_language=en'
+      );
+      await tabViBg.evaluate(`localStorage.setItem('pine_language', 'vi'); localStorage.setItem('pine_language', 'en'); true`);
+      await delay(150);
+      const quangCaoSnap = await cdp.evaluate(`({ pathname: location.pathname, htmlLang: document.documentElement.lang })`);
+      assert.equal(quangCaoSnap.pathname, '/quang-cao', `/quang-cao must never jump to /en/ads (got ${quangCaoSnap.pathname})`);
+      assert.equal(quangCaoSnap.htmlLang, 'vi', `/quang-cao must stay html.lang=vi (got ${quangCaoSnap.htmlLang})`);
+      await cdp.evaluate(`localStorage.removeItem('pine_language'); true`);
+      antiViToEnFixtureProof = {
+        pass: true,
+        storageAfterPassiveEnAdmin,
+        rootAfterEmptyCartEscape: rootAfterEscape,
+        quangCaoWithStoredEn: quangCaoSnap,
+      };
+
+      // §6(a) Cart Badge Instant Latency Proof (prefetch + per-seller cache -> 0 blocking /api/marketplace/shop-risk on clicks 1 & 2)
+      await cdp.evaluate(`localStorage.removeItem('pine_marketplace_cart_v1'); true`);
+      const riskCallsBeforeMount = fixtureShopRiskHttpCalls;
+      await cdp.send('Page.navigate', { url: `${origin}/` });
+      await cdp.waitFor(
+        () =>
+          cdp.evaluate(
+            `document.querySelectorAll('button[aria-label*="Thêm vào giỏ"], button[title*="Thêm vào giỏ"]').length > 0`
+          ),
+        'Fixture / rendered Add-to-Cart buttons'
+      );
+      await cdp.waitFor(() => fixtureShopRiskHttpCalls > riskCallsBeforeMount, 'Background prefetchShopRisk completed');
+      await delay(100);
+      const riskCallsBeforeClicks = fixtureShopRiskHttpCalls;
+      fixtureShopRiskDelayMs = 450;
+      try {
+        const readBadgeCount = () =>
+          cdp.evaluate(`(() => {
+            const btn = document.querySelector('button[aria-label="Giỏ hàng" i], button[title="Giỏ hàng" i]');
+            return Number((btn?.querySelector('span')?.textContent || '0').trim());
+          })()`);
+        assert.equal(await readBadgeCount(), 0, 'Initial guest cart badge must be 0');
+
+        const t1Start = Date.now();
+        await cdp.evaluate(`document.querySelectorAll('button[aria-label*="Thêm vào giỏ"], button[title*="Thêm vào giỏ"]')[0]?.click(); true`);
+        await cdp.waitFor(async () => (await readBadgeCount()) === 1, 'Cart badge updated to 1 on click #1');
+        const click1LatencyMs = Date.now() - t1Start;
+
+        const t2Start = Date.now();
+        await cdp.evaluate(`(() => {
+          const btns = document.querySelectorAll('button[aria-label*="Thêm vào giỏ"], button[title*="Thêm vào giỏ"]');
+          (btns[1] || btns[0])?.click();
+          return true;
+        })()`);
+        await cdp.waitFor(async () => (await readBadgeCount()) === 2, 'Cart badge updated to 2 on click #2');
+        const click2LatencyMs = Date.now() - t2Start;
+
+        const riskCallsAfterClicks = fixtureShopRiskHttpCalls;
+        assert.equal(
+          riskCallsAfterClicks,
+          riskCallsBeforeClicks,
+          `Both clicks must hit per-seller cache with 0 extra /api/marketplace/shop-risk HTTP calls (before=${riskCallsBeforeClicks}, after=${riskCallsAfterClicks})`
+        );
+        assert.ok(click1LatencyMs < 350, `Click #1 badge latency must be < 350ms (even with 450ms simulated API delay), got ${click1LatencyMs}ms`);
+        assert.ok(click2LatencyMs < 350, `Click #2 badge latency must be < 350ms, got ${click2LatencyMs}ms`);
+        cartBadgeLatencyFixtureProof = {
+          pass: true,
+          simulatedShopRiskDelayMs: 450,
+          click1LatencyMs,
+          click2LatencyMs,
+          extraShopRiskHttpCallsDuringClicks: riskCallsAfterClicks - riskCallsBeforeClicks,
+        };
+      } finally {
+        fixtureShopRiskDelayMs = 0;
+        await cdp.evaluate(`localStorage.removeItem('pine_marketplace_cart_v1'); true`);
       }
 
       // §6.2 & §6.4 on full App: SF4 shows "2 packages available", and REAL browser Back (0 synthetic pushState!) closes modal!
@@ -3828,6 +4036,14 @@ async function runFixtureSuite() {
           lastShippingGetTarget === 'sord_fix_phys_checkout_1',
         cartDrawerPhysicalCorePayAndTopLayerTrackingModal: true,
       },
+      postD700151FixtureProofs: {
+        pass: true,
+        enRoutesBodyAndFaqLeakZero: dirtyEnRouteProofs.every(
+          (r) => r.hasVietnameseBodyOrFaqLeak === false && r.visibleBodyNodesCount > 0
+        ),
+        antiViToEnJump: antiViToEnFixtureProof,
+        cartBadgeLatency: cartBadgeLatencyFixtureProof,
+      },
       consoleErrors: cdp.consoleErrors,
       screenshots: shots,
     };
@@ -3887,27 +4103,17 @@ async function runLiveSuite(expectedSha) {
         document.dispatchEvent(new Event('scrollend'));
       })()`);
       await delay(150);
-      const info = await cdp.evaluate(`(() => {
-        const visibleSections = Array.from(document.querySelectorAll('h1, h2, h3'))
-          .filter(el => el.getBoundingClientRect().height > 0)
-          .map(el => (el.innerText || '').trim())
-          .filter(Boolean);
-        return {
-          pathname: window.location.pathname,
-          htmlLang: document.documentElement.lang,
-          hasGlobalTranslateNo: document.documentElement.hasAttribute('translate'),
-          hasScopedTranslateNo: Boolean(document.querySelector('[translate="no"].notranslate')),
-          h1: document.querySelector('h1')?.innerText?.trim() || '',
-          visibleSectionHeadingsCount: visibleSections.length,
-          visibleSectionSample: visibleSections.slice(0, 6),
-          hasVietnameseHeadingLeak: visibleSections.some(h => /Điều Khoản Sử Dụng|Chính Sách Bảo Mật|Trung Tâm Hỗ Trợ|Cổng Quảng Cáo Đối Tác/i.test(h)),
-          overflowPx: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        };
-      })()`);
+      const info = await cdp.evaluate(EN_BODY_AND_FAQ_LEAK_SCAN_EXPR);
       assert.equal(info.htmlLang, 'en', `${routePath} must have html.lang=en`);
       assert.equal(info.hasGlobalTranslateNo, false, `${routePath} must NOT put translate="no" globally on <html>`);
       assert.equal(info.hasScopedTranslateNo, true, `${routePath} must carry scoped translate="no" + notranslate`);
+      assert.ok(info.visibleBodyNodesCount > 0, `${routePath} must render visible body nodes`);
       assert.equal(info.hasVietnameseHeadingLeak, false, `${routePath} leaked Vietnamese heading: ${JSON.stringify(info.visibleSectionSample)}`);
+      assert.equal(
+        info.hasVietnameseBodyOrFaqLeak,
+        false,
+        `${routePath} leaked Vietnamese body/FAQ: ${JSON.stringify(info.vietnameseLeakSamples)}`
+      );
       assert.ok(info.overflowPx <= 0, `${routePath} overflowPx=${info.overflowPx}`);
       enRoutesCheck.push({ route: routePath, ...info });
     }
@@ -3915,6 +4121,7 @@ async function runLiveSuite(expectedSha) {
     // Dirty state + cross-tab VI storage + >65s soak & 2-screen scroll on live /en/dieu-khoan (§1 mandatory live proof)
     const liveTab2 = await cdp.openTab(1366, 768);
     let liveSoakTermsProof = null;
+    let liveAntiViToEnProof = null;
     try {
       await cdp.evaluate(`localStorage.setItem('pine_language', 'vi')`);
       await cdp.send('Page.navigate', { url: `${shopBase}/en/dieu-khoan` });
@@ -3936,23 +4143,56 @@ async function runLiveSuite(expectedSha) {
       })()`);
       await delay(200);
       const soakElapsedMs = Date.now() - soakStartMs;
-      liveSoakTermsProof = await cdp.evaluate(`(() => {
-        const visibleHeadings = Array.from(document.querySelectorAll('h1, h2, h3'))
-          .filter(el => el.getBoundingClientRect().height > 0)
-          .map(el => (el.innerText || '').trim())
-          .filter(Boolean);
-        return {
-          pathname: location.pathname,
-          htmlLang: document.documentElement.lang,
-          h1: document.querySelector('h1')?.innerText?.trim() || '',
-          visibleHeadingsCount: visibleHeadings.length,
-          hasVietnameseHeadingLeak: visibleHeadings.some(h => /Điều Khoản Sử Dụng|Quyền Và Nghĩa Vụ/i.test(h)),
-        };
-      })()`);
+      liveSoakTermsProof = await cdp.evaluate(EN_BODY_AND_FAQ_LEAK_SCAN_EXPR);
       liveSoakTermsProof.soakElapsedMs = soakElapsedMs;
       assert.equal(liveSoakTermsProof.pathname, '/en/dieu-khoan');
       assert.equal(liveSoakTermsProof.htmlLang, 'en');
+      assert.ok(liveSoakTermsProof.visibleBodyNodesCount > 0, 'Live soak /en/dieu-khoan must have visible body nodes');
       assert.equal(liveSoakTermsProof.hasVietnameseHeadingLeak, false);
+      assert.equal(
+        liveSoakTermsProof.hasVietnameseBodyOrFaqLeak,
+        false,
+        `Live soak /en/dieu-khoan leaked VI body/FAQ: ${JSON.stringify(liveSoakTermsProof.vietnameseLeakSamples)}`
+      );
+
+      // §1(b) Live Anti-VI->EN Auto-Jump Proof (read-only):
+      // 1) Open / (VI), open empty cart, Tab 2 writes pine_language='en', Escape closes cart -> / stays / (VI).
+      // 2) Visit /quang-cao while pine_language='en' -> /quang-cao stays /quang-cao (VI).
+      await cdp.evaluate(`localStorage.removeItem('pine_language'); true`);
+      await cdp.send('Page.navigate', { url: `${shopBase}/` });
+      await cdp.waitFor(
+        () =>
+          cdp.evaluate(
+            `document.documentElement?.lang === 'vi' && window.location.pathname === '/' && Boolean(document.querySelector('button[aria-label="Giỏ hàng" i], button[title="Giỏ hàng" i]'))`
+          ),
+        'Live / hydrated in VI with cart button'
+      );
+      await cdp.evaluate(`document.querySelector('button[aria-label="Giỏ hàng" i], button[title="Giỏ hàng" i]')?.click(); true`);
+      await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open]'))`), 'Live empty cart opened');
+      await liveTab2.evaluate(`localStorage.setItem('pine_language', 'en'); true`);
+      await delay(100);
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await cdp.waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), 'Live Escape closed empty cart');
+      await delay(150);
+      const liveRootAfterEscape = await cdp.evaluate(`({ pathname: location.pathname, htmlLang: document.documentElement.lang })`);
+      assert.equal(liveRootAfterEscape.pathname, '/', `Live / jumped after Escape: ${liveRootAfterEscape.pathname}`);
+      assert.equal(liveRootAfterEscape.htmlLang, 'vi', `Live / html.lang changed after Escape: ${liveRootAfterEscape.htmlLang}`);
+
+      await cdp.send('Page.navigate', { url: `${shopBase}/quang-cao` });
+      await cdp.waitFor(
+        () => cdp.evaluate(`document.documentElement?.lang === 'vi' && Boolean(document.querySelector('h1')?.innerText?.trim())`),
+        'Live /quang-cao hydrated in VI with pine_language=en'
+      );
+      await delay(150);
+      const liveQuangCaoSnap = await cdp.evaluate(`({ pathname: location.pathname, htmlLang: document.documentElement.lang })`);
+      assert.equal(liveQuangCaoSnap.pathname, '/quang-cao', `Live /quang-cao jumped: ${liveQuangCaoSnap.pathname}`);
+      assert.equal(liveQuangCaoSnap.htmlLang, 'vi', `Live /quang-cao html.lang changed: ${liveQuangCaoSnap.htmlLang}`);
+      liveAntiViToEnProof = {
+        pass: true,
+        rootAfterEmptyCartEscape: liveRootAfterEscape,
+        quangCaoWithStoredEn: liveQuangCaoSnap,
+      };
       await cdp.evaluate(`localStorage.removeItem('pine_language')`);
     } finally {
       await liveTab2.closeTab();
@@ -4171,7 +4411,11 @@ async function runLiveSuite(expectedSha) {
         enRoutes: {
           pass: true,
           routes: enRoutesCheck,
+          enBodyAndFaqLeakZero: enRoutesCheck.every(
+            (r) => r.hasVietnameseBodyOrFaqLeak === false && r.visibleBodyNodesCount > 0
+          ),
           soakTerms66sProof: liveSoakTermsProof,
+          antiViToEnProof: liveAntiViToEnProof,
           popstateBackForwardSynced: true,
           popstateClosedProductDetailModal: true,
           sf4TwoPackagesAvailableAligned: true,

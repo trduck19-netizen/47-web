@@ -705,6 +705,217 @@ export async function recordLedgerTransaction(
   }
 }
 
+/**
+ * [§7b Atomic Direct-Gateway Release]
+ * Giải ngân nguyên tử trong 1 db.batch() duy nhất cho đơn cổng trực tiếp (DIRECT_SEPAY / DIRECT_MOMO):
+ * - Shop bán nhận 100% tiền thật ngoài sàn -> 0 Core cộng vào Ví Sàn của shop bán.
+ * - Với đơn liên shop (affiliate) có affiliate_wholesale_reserved_core > 0:
+ *   khấu trừ pending_balance_core của nhà cung cấp (guard >= wholesaleCore) + cộng available_balance_core
+ *   + ghi seller_ledger (idempotencyId = rel_aff_direct_<orderId>) trong CÙNG 1 transaction với UPDATE seller_orders -> COMPLETED.
+ * - Chống deadlock trên đơn cũ đã ghi ledger một phần: kiểm tra trước nếu ledger đã tồn tại thì chỉ chốt COMPLETED không cộng lần 2.
+ * - Nếu bất kỳ câu lệnh D1 nào lỗi -> rollback sạch toàn bộ, đơn giữ nguyên PAID để cron/retry tự hội tụ.
+ */
+export async function releaseDirectGatewayOrderAtomic(
+  db: D1Database,
+  order: any,
+  params: {
+    actor: string;
+    nowIso: string;
+    paymentChannelUpper: string;
+    requirePaidStatusOnly: boolean;
+    reasonPrefix: string;
+  }
+): Promise<{
+  success: boolean;
+  alreadySettledOrIneligible?: boolean;
+  releasedAmount: number;
+  error?: string;
+}> {
+  const isAff = Number(order.is_affiliate_order || 0) === 1 && Boolean(order.supplier_seller_id);
+  const supplierId = isAff ? String(order.supplier_seller_id || '').trim() : '';
+  const wholesaleCore = isAff ? Math.max(0, Math.round(Number(order.affiliate_wholesale_reserved_core || 0))) : 0;
+  const ledgerId = `rel_aff_direct_${order.id}`;
+
+  let alreadyCreditedSupplier = false;
+  if (isAff && wholesaleCore > 0 && supplierId) {
+    try {
+      const existingLedger = await db
+        .prepare(
+          `SELECT id FROM seller_ledger
+           WHERE id = ? OR (seller_id = ? AND order_id = ? AND type = 'RELEASE')
+           LIMIT 1`
+        )
+        .bind(ledgerId, supplierId, order.id)
+        .first<{ id?: string }>();
+      alreadyCreditedSupplier = Boolean(existingLedger?.id);
+    } catch (readErr: any) {
+      return {
+        success: false,
+        releasedAmount: 0,
+        error: `Lỗi đọc sổ cái đối soát nhà cung cấp: ${readErr?.message || 'D1_READ_ERROR'}`,
+      };
+    }
+  }
+
+  const needsSupplierCredit = Boolean(isAff && wholesaleCore > 0 && supplierId && !alreadyCreditedSupplier);
+  const statusGuardSql = params.requirePaidStatusOnly
+    ? `status = 'PAID'`
+    : `COALESCE(UPPER(status), '') NOT IN ('COMPLETED', 'REFUNDED', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED')`;
+  const orderWhereSql = `id = ? AND ${statusGuardSql} AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)`;
+
+  const entryConds: string[] = [`EXISTS (SELECT 1 FROM seller_orders WHERE ${orderWhereSql})`];
+  const entryBinds: any[] = [order.id];
+  if (needsSupplierCredit) {
+    entryConds.push(`EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?)`);
+    entryBinds.push(supplierId, wholesaleCore);
+    entryConds.push(
+      `NOT EXISTS (SELECT 1 FROM seller_ledger WHERE id = ? OR (seller_id = ? AND order_id = ? AND type = 'RELEASE'))`
+    );
+    entryBinds.push(ledgerId, supplierId, order.id);
+  }
+
+  const batchStmts: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `SELECT CASE
+           WHEN ${entryConds.join('\n             AND ')}
+           THEN 1
+           ELSE json('{"bad_invariant')
+         END`
+      )
+      .bind(...entryBinds),
+    db
+      .prepare(
+        `UPDATE seller_orders
+         SET status = 'COMPLETED', released_at = ?, updated_at = ?
+         WHERE ${orderWhereSql}`
+      )
+      .bind(params.nowIso, params.nowIso, order.id),
+  ];
+
+  if (needsSupplierCredit) {
+    const safeActor = String(params.actor || 'system').trim() || 'system';
+    const ledgerReason = `${params.reasonPrefix} ${params.paymentChannelUpper} ${order.order_code || order.id}`;
+    batchStmts.push(
+      db
+        .prepare(
+          `UPDATE sellers
+           SET pending_balance_core = COALESCE(pending_balance_core, 0) - ?,
+               available_balance_core = COALESCE(available_balance_core, 0) + ?,
+               updated_at = ?
+           WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?`
+        )
+        .bind(wholesaleCore, wholesaleCore, params.nowIso, supplierId, wholesaleCore),
+      db
+        .prepare(
+          `INSERT INTO seller_ledger (
+             id, seller_id, order_id, type, amount_core,
+             balance_held_after, balance_available_after, balance_withdrawn_after,
+             actor, reason, created_at
+           )
+           SELECT ?, s.id, ?, 'RELEASE', ?,
+                  COALESCE(s.pending_balance_core, 0),
+                  COALESCE(s.available_balance_core, 0),
+                  COALESCE(s.withdrawn_balance_core, 0),
+                  ?, ?, ?
+           FROM sellers s WHERE s.id = ?`
+        )
+        .bind(ledgerId, order.id, wholesaleCore, safeActor, ledgerReason, params.nowIso, supplierId)
+    );
+  }
+
+  const postConds: string[] = [
+    `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'COMPLETED' AND released_at IS NOT NULL)`,
+  ];
+  const postBinds: any[] = [order.id];
+  if (isAff && wholesaleCore > 0 && supplierId) {
+    postConds.push(
+      `EXISTS (SELECT 1 FROM seller_ledger WHERE id = ? OR (seller_id = ? AND order_id = ? AND type = 'RELEASE'))`
+    );
+    postBinds.push(ledgerId, supplierId, order.id);
+  }
+  batchStmts.push(
+    db
+      .prepare(
+        `SELECT CASE
+           WHEN ${postConds.join('\n             AND ')}
+           THEN 1
+           ELSE json('{"bad_invariant')
+         END`
+      )
+      .bind(...postBinds)
+  );
+
+  try {
+    await db.batch(batchStmts);
+    return {
+      success: true,
+      releasedAmount: needsSupplierCredit ? wholesaleCore : 0,
+    };
+  } catch (batchErr: any) {
+    const msg = String(batchErr?.message || batchErr || 'DIRECT_GATEWAY_RELEASE_FAILED');
+    if (/malformed JSON/i.test(msg)) {
+      const freshOrd = await db
+        .prepare('SELECT status, released_at, pending_manual_code, payment_channel FROM seller_orders WHERE id = ? LIMIT 1')
+        .bind(order.id)
+        .first<{ status?: string; released_at?: string | null; pending_manual_code?: number | null; payment_channel?: string | null }>()
+        .catch(() => null);
+      const freshStatus = String(freshOrd?.status || '').toUpperCase();
+      const freshChannel = String(freshOrd?.payment_channel || params.paymentChannelUpper || '').toUpperCase();
+      const isDirectPendingManual =
+        (freshChannel === 'DIRECT_SEPAY' || freshChannel === 'DIRECT_MOMO') &&
+        Number(freshOrd?.pending_manual_code || 0) === 1;
+      const blockedStatuses = new Set([
+        'COMPLETED',
+        'REFUNDED',
+        'REPORTED',
+        'DISPUTED',
+        'CANCELLED',
+        'CANCELED',
+        'PENDING_PAYMENT',
+        'EXPIRED',
+        'FAILED',
+      ]);
+      if (isDirectPendingManual) {
+        return {
+          success: false,
+          alreadySettledOrIneligible: true,
+          releasedAmount: 0,
+          error: 'Đơn hàng đã thanh toán qua cổng trực tiếp và đang chờ người bán giao mã thủ công.',
+        };
+      }
+      if (
+        !freshOrd ||
+        blockedStatuses.has(freshStatus) ||
+        Boolean(freshOrd.released_at) ||
+        (params.requirePaidStatusOnly && freshStatus !== 'PAID')
+      ) {
+        return {
+          success: false,
+          alreadySettledOrIneligible: true,
+          releasedAmount: 0,
+          error:
+            freshStatus === 'DISPUTED' || freshStatus === 'REPORTED'
+              ? 'Đơn hàng đang có khiếu nại chưa giải quyết, không thể giải ngân.'
+              : 'Đơn hàng này đã được giải ngân, hoàn tiền hoặc không ở trạng thái hợp lệ để giải ngân.',
+        };
+      }
+      return {
+        success: false,
+        releasedAmount: 0,
+        error: needsSupplierCredit
+          ? `Không đủ số dư bảo chứng chờ giải ngân (${wholesaleCore} Core) của nhà cung cấp ${supplierId} hoặc xung đột đồng thời khi giải ngân đơn ${order.order_code || order.id}.`
+          : `Xung đột trạng thái đồng thời khi giải ngân đơn ${order.order_code || order.id}.`,
+      };
+    }
+    return {
+      success: false,
+      releasedAmount: 0,
+      error: `Lỗi D1 khi giải ngân nguyên tử đơn ${params.paymentChannelUpper} ${order.order_code || order.id}: ${msg}`,
+    };
+  }
+}
+
 // Quét và tự động giải ngân các đơn hàng sàn đã hết thời gian giữ tiền (§6.1)
 export async function releaseDueSellerOrders(
   db: D1Database,
@@ -738,33 +949,18 @@ export async function releaseDueSellerOrders(
       // Cô lập tuyệt đối với Ví Sàn cho đơn DIRECT_SEPAY / DIRECT_MOMO (chủ shop đã nhận 100% tiền thật ngoài ngân hàng/MoMo)
       const paymentChannelUpper = String((order as any).payment_channel || '').toUpperCase();
       if (paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO') {
-        const directUpdRes: any = await db
-          .prepare(`
-            UPDATE seller_orders
-            SET status = 'COMPLETED', released_at = ?, updated_at = ?
-            WHERE id = ?
-              AND status = 'PAID'
-              AND released_at IS NULL
-              AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)
-          `)
-          .bind(nowIso, nowIso, order.id)
-          .run();
-        const directChanged = Number(directUpdRes?.meta?.changes ?? directUpdRes?.changes ?? 0);
-        if (directChanged !== 1) {
+        const directRes = await releaseDirectGatewayOrderAtomic(db, order, {
+          actor,
+          nowIso,
+          paymentChannelUpper,
+          requirePaidStatusOnly: true,
+          reasonPrefix: 'Giải ngân tự động vốn sỉ đơn Liên Shop',
+        });
+        if (!directRes.success) {
+          if (!directRes.alreadySettledOrIneligible) {
+            errors.push(`Đơn ${order.id}: ${directRes.error || 'Lỗi giải ngân cổng trực tiếp'}`);
+          }
           continue;
-        }
-        const isAff = Number((order as any).is_affiliate_order || 0) === 1 && Boolean((order as any).supplier_seller_id);
-        const wholesaleCore = Math.max(0, Number((order as any).affiliate_wholesale_reserved_core || 0));
-        if (isAff && wholesaleCore > 0 && (order as any).supplier_seller_id) {
-          await recordLedgerTransaction(db, {
-            sellerId: String((order as any).supplier_seller_id),
-            orderId: order.id,
-            type: 'RELEASE',
-            amountCore: wholesaleCore,
-            actor,
-            idempotencyId: `rel_aff_direct_${order.id}`,
-            reason: `Giải ngân tự động vốn sỉ đơn Liên Shop ${paymentChannelUpper} ${order.order_code || order.id}`,
-          }).catch(() => {});
         }
         successCount++;
         continue;

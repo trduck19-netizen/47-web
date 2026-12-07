@@ -28,7 +28,6 @@ import type { GiveawayCampaign, StoreProduct, UtilityProduct, UtilityCategory, S
 import { dataService } from '../../services/dataService';
 import { reconcileStoreProductsStock } from '../../utils/inventoryStockReconcile';
 import { getDefaultCategoriesConfig, INDUSTRY_PRESETS } from '../../data/industryPresets';
-import defaultCrawlerSources from '../../data/crawler_sources.json';
 import rawGamesData from '../../data/games188.json';
 import { DEFAULT_STORE_PRODUCTS, DEFAULT_INVENTORY, DEFAULT_UTILITY_PRODUCTS, DEFAULT_GIVEAWAYS } from '../../data/seedData';
 import { crossOriginSync } from '../../services/crossOriginSync';
@@ -57,6 +56,7 @@ class AdminDataService {
   private deletedFreeCodeIds: Set<string> = new Set();
   private pendingGames: PendingCrawlerGame[] = [];
   private crawlerSources: CrawlerSource[] = [];
+  private defaultCrawlerSourcesPromise: Promise<CrawlerSource[]> | null = null;
   private crawlerAutoPublishGamesConfig: CrawlerAutoPublishConfig = {
     enabled: true,
     autoPublishWhenHasCodes: true,
@@ -415,7 +415,7 @@ class AdminDataService {
         } catch {}
       }
 
-            const savedCrawlerSources = localStorage.getItem('pine_admin_crawler_sources_v1');
+      const savedCrawlerSources = localStorage.getItem('pine_admin_crawler_sources_v1');
       if (savedCrawlerSources) {
         try {
           const parsed = JSON.parse(savedCrawlerSources);
@@ -423,11 +423,6 @@ class AdminDataService {
             this.crawlerSources = parsed;
           }
         } catch {}
-      }
-      if (this.crawlerSources.length === 0 && Array.isArray(defaultCrawlerSources)) {
-        this.crawlerSources = (defaultCrawlerSources as CrawlerSource[]).filter(
-          (s) => !s?.url?.includes('codemoi.net') && !s?.name?.toLowerCase().includes('codemoi')
-        );
       }
 
       const savedPendingGames = localStorage.getItem('pine_crawler_pending_games_v1');
@@ -5423,6 +5418,29 @@ class AdminDataService {
     return [...this.crawlerSources];
   }
 
+  public async loadDefaultCrawlerSourcesAsync(): Promise<CrawlerSource[]> {
+    if (this.crawlerSources.length > 0) {
+      return [...this.crawlerSources];
+    }
+    if (!this.defaultCrawlerSourcesPromise) {
+      this.defaultCrawlerSourcesPromise = (async () => {
+        try {
+          const mod = await import('../../data/crawler_sources.json');
+          const defaults = Array.isArray(mod?.default) ? (mod.default as CrawlerSource[]) : [];
+          if (this.crawlerSources.length === 0 && defaults.length > 0) {
+            this.crawlerSources = defaults.filter(
+              (s) => !s?.url?.includes('codemoi.net') && !s?.name?.toLowerCase().includes('codemoi')
+            );
+          }
+        } catch {}
+        return [...this.crawlerSources];
+      })().finally(() => {
+        this.defaultCrawlerSourcesPromise = null;
+      });
+    }
+    return this.defaultCrawlerSourcesPromise;
+  }
+
   public getGameCrawlerSources(gameSlug: string): CrawlerSource[] {
     if (!gameSlug) return [];
     return this.crawlerSources.filter((s) => s.targetGameSlug === gameSlug);
@@ -5451,6 +5469,9 @@ class AdminDataService {
     oldGameSlug?: string
   ): Promise<boolean> {
     if (!newGameSlug) return false;
+    if (this.crawlerSources.length === 0) {
+      await this.loadDefaultCrawlerSourcesAsync();
+    }
     const otherSources = this.crawlerSources.filter(
       (s) => s.targetGameSlug !== newGameSlug && (!oldGameSlug || s.targetGameSlug !== oldGameSlug)
     );
@@ -5466,6 +5487,9 @@ class AdminDataService {
 
   public async deleteGameCrawlerSources(gameSlug: string): Promise<boolean> {
     if (!gameSlug) return false;
+    if (this.crawlerSources.length === 0) {
+      await this.loadDefaultCrawlerSourcesAsync();
+    }
     const remainingSources = this.crawlerSources.filter((s) => s.targetGameSlug !== gameSlug);
     return await this.saveCrawlerSources(remainingSources);
   }

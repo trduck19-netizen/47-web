@@ -41,6 +41,7 @@ import { TelegramView } from '../TelegramView';
 import { PlatformSolutionsView } from '../showcase/PlatformSolutionsView';
 import { LanguageSelector } from '../LanguageSelector';
 import { useLanguage } from '../../context/LanguageContext';
+import { fetchShopRiskBatches, getCachedShopRisk, prefetchShopRisk } from '../../hooks/useShopRiskCheck';
 import { useBrand } from '../../context/BrandContext';
 import { groupStoreProductsByGame } from '../../utils/productPackageUtils';
 import { presentStorefrontProductCard } from '../../utils/productCardPresenter';
@@ -675,8 +676,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Dynamic counts for news, events, and upcoming (đồng bộ thời gian thực từ live API)
-  const [newsCount, setNewsCount] = useState<number>(277);
+  // Dynamic counts for news, events, and upcoming (đồng bộ thời gian thực từ live API — không dùng số cứng 277)
+  const [newsCount, setNewsCount] = useState<number | null>(null);
 
   const [eventsCount] = useState<number>(() => {
     try {
@@ -693,7 +694,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       fetch(`/api/news?limit=1&_t=${Date.now()}`)
         .then((res) => res.json())
         .then((json: any) => {
-          if (isMounted && json && typeof json.total === 'number' && json.total > 0) {
+          if (isMounted && json && typeof json.total === 'number' && json.total >= 0) {
             setNewsCount(json.total);
           }
         })
@@ -705,7 +706,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
     const onNewsUpdated = (e: any) => {
       const explicit = typeof e === 'number' ? e : e?.detail?.total;
-      if (typeof explicit === 'number' && explicit > 0) {
+      if (typeof explicit === 'number' && explicit >= 0) {
         if (isMounted) setNewsCount(explicit);
       } else {
         fetchLiveNewsTotal();
@@ -956,6 +957,24 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     return Object.values(azGroupedGames).reduce((acc, curr) => acc + (curr ? curr.length : 0), 0);
   }, [azGroupedGames]);
 
+  // Prefetch trạng thái rủi ro của toàn bộ gian hàng hiển thị trên kệ vào cache per-seller (`s:<id>|p:`)
+  // để cú click "Thêm vào giỏ" lần 1 & lần 2 cập nhật badge tức thì (~0ms) mà vẫn giữ nguyên chốt chặn BLOCKED/HIGH.
+  const prefetchedShopRiskSellerKey = useMemo(() => {
+    const rawList = currentStoreProducts && currentStoreProducts.length > 0 ? currentStoreProducts : (storeProducts || []);
+    const ids = new Set<string>();
+    for (const p of rawList) {
+      const sid = String((p as any)?.seller_id || (p as any)?.sellerId || '').trim();
+      if (sid && sid !== 'admin_store') ids.add(sid);
+    }
+    return Array.from(ids).sort().join(',');
+  }, [currentStoreProducts, storeProducts]);
+
+  useEffect(() => {
+    if (prefetchedShopRiskSellerKey) {
+      prefetchShopRisk(prefetchedShopRiskSellerKey);
+    }
+  }, [prefetchedShopRiskSellerKey]);
+
   // Add store product to cart
   const handleAddProductToCart = async (prod: StoreProduct, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -967,20 +986,21 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     const realSellerId = String((prod as any).seller_id || (prod as any).sellerId || '').trim();
     if (realSellerId && realSellerId !== 'admin_store') {
       try {
-        const res = await fetch(`/api/marketplace/shop-risk?seller_ids=${encodeURIComponent(realSellerId)}`, {
-          signal: AbortSignal.timeout(6000),
-        });
-        if (res.ok) {
-          const data: any = await res.json().catch(() => null);
-          const risk = data?.risks?.[realSellerId];
-          if (risk && (risk.hard_blocked || risk.risk_tier === 'BLOCKED')) {
-            onShowToast(t('shopRisk.blockedTitle', { shop: (prod as any).seller_name || prod.brand || shopBrand.name }), t('shopRisk.blockedGenericDesc'), 'error');
-            return;
-          }
-          if (risk && risk.risk_tier === 'HIGH' && onSelectProduct) {
-            onSelectProduct(prod);
-            return;
-          }
+        const cached = getCachedShopRisk(realSellerId);
+        const riskData =
+          cached ??
+          (await fetchShopRiskBatches({
+            sellerKey: realSellerId,
+            signal: AbortSignal.timeout(6000),
+          }));
+        const risk = riskData?.risks?.[realSellerId];
+        if (risk && (risk.hard_blocked || risk.risk_tier === 'BLOCKED')) {
+          onShowToast(t('shopRisk.blockedTitle', { shop: (prod as any).seller_name || prod.brand || shopBrand.name }), t('shopRisk.blockedGenericDesc'), 'error');
+          return;
+        }
+        if (risk && risk.risk_tier === 'HIGH' && onSelectProduct) {
+          onSelectProduct(prod);
+          return;
         }
       } catch {}
     }
@@ -2641,9 +2661,11 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     </span>
                   )}
                 </h3>
-                <span className="text-xs text-slate-500 font-medium">
-                  ({newsCount} {isEn ? 'Articles' : 'Bài viết'})
-                </span>
+                {newsCount !== null && (
+                  <span className="text-xs text-slate-500 font-medium">
+                    ({newsCount} {isEn ? 'Articles' : 'Bài viết'})
+                  </span>
+                )}
               </div>
               <button
                 onClick={() => {
@@ -2672,8 +2694,11 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     isShopeeDark ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-200'
                   }`}
                 >
-                  <div className="font-semibold text-xs text-slate-900 dark:text-white line-clamp-2" title={art.title}>
-                    {art.title}
+                  <div
+                    className="font-semibold text-xs text-slate-900 dark:text-white line-clamp-2"
+                    title={(isEn && (art as any).title_en) ? String((art as any).title_en) : art.title}
+                  >
+                    {(isEn && (art as any).title_en) ? String((art as any).title_en) : art.title}
                   </div>
                   <div className="text-[10px] text-slate-400 mt-2 flex items-center justify-between">
                     <span>
@@ -3219,7 +3244,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </button>
               <span className="text-slate-400">/</span>
               <span className="font-semibold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-[11px]">
-                {subView === 'news' && t('mall.breadcrumb.news', { count: newsCount })}
+                {subView === 'news' &&
+                  (newsCount !== null
+                    ? t('mall.breadcrumb.news', { count: newsCount })
+                    : t('mall.breadcrumb.newsLoading'))}
                 {subView === 'events' && t('mall.breadcrumb.events', { count: eventsCount })}
                 {subView === 'today-codes' && (t.mall?.breadcrumb?.todayCodes || (language === 'en' ? "Today's Codes (Closes at 22:30)" : 'Mã Hôm Nay (Tự Đóng 22:30)'))}
                 {subView === 'upcoming' && t('mall.breadcrumb.upcoming', { count: upcomingTotal })}

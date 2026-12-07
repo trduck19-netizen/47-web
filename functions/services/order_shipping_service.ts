@@ -961,17 +961,22 @@ export async function createOrderCarrierShipmentAuthoritative(
       updated_at: settleIso,
     };
 
-    await db
-      .prepare(
-        `UPDATE system_settings
-         SET value = ?, updated_at = ?
-         WHERE key = ?
-           AND COALESCE(json_extract(value, '$.state'), '') != 'CONFIRMED'
-           AND COALESCE(json_extract(value, '$.last_op_id'), '') = ?`
-      )
-      .bind(JSON.stringify(failedOp), settleIso, opKey, cleanOpId)
-      .run()
-      .catch(() => {});
+    let leasePersistFailed = false;
+    try {
+      await db
+        .prepare(
+          `UPDATE system_settings
+           SET value = ?, updated_at = ?
+           WHERE key = ?
+             AND COALESCE(json_extract(value, '$.state'), '') != 'CONFIRMED'
+             AND COALESCE(json_extract(value, '$.last_op_id'), '') = ?`
+        )
+        .bind(JSON.stringify(failedOp), settleIso, opKey, cleanOpId)
+        .run();
+    } catch (leaseErr: any) {
+      leasePersistFailed = true;
+      console.error('[order_shipping_service] Failed to settle failure state for shipment op lease:', opKey, leaseErr?.message || leaseErr);
+    }
 
     const httpStatus =
       nextFailureState === 'CARRIER_NOT_CONFIGURED'
@@ -986,7 +991,8 @@ export async function createOrderCarrierShipmentAuthoritative(
         success: false,
         waybillCreated: false,
         configured: liveRes.configured,
-        requiresRecheckBeforeRetry: nextFailureState === 'TIMEOUT_UNVERIFIED',
+        lease_persist_failed: leasePersistFailed,
+        requiresRecheckBeforeRetry: nextFailureState === 'TIMEOUT_UNVERIFIED' || leasePersistFailed,
         code: failedOp.error_code,
         error_code: failedOp.error_code,
         shipment: buildShipmentPayload(ctx, null, failedOp),

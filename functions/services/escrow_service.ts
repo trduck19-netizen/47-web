@@ -1,4 +1,4 @@
-import { getMarketplaceConfig, recordLedgerTransaction } from './marketplace_service';
+import { getMarketplaceConfig, recordLedgerTransaction, releaseDirectGatewayOrderAtomic } from './marketplace_service';
 import { getBrandIdentity } from './brand_service';
 import { applyPairCappedPositiveTrust, logTrustHookFailure } from './trust_service';
 
@@ -196,6 +196,43 @@ export async function confirmReceivedAndRelease(
     const feeCore = Math.round(amount * feeRate);
     const nowIso = new Date().toISOString();
 
+    // Cô lập tuyệt đối với Ví Sàn cho đơn thu trực tiếp qua cổng riêng của Chủ Shop (DIRECT_SEPAY / DIRECT_MOMO):
+    // Bắt buộc chạy nguyên tử 1 db.batch() (không tách UPDATE seller_orders ra trước và không nuốt lỗi ledger)
+    // để đảm bảo nếu ghi RELEASE cho NCC lỗi thì seller_orders hoàn tác sạch về trạng thái trước đó.
+    if (isSellerOrderTable && isDirectGateway) {
+      const atomicRes = await releaseDirectGatewayOrderAtomic(db, order, {
+        actor,
+        nowIso,
+        paymentChannelUpper,
+        requirePaidStatusOnly: false,
+        reasonPrefix: 'Giải ngân vốn sỉ đơn Liên Shop',
+      });
+      if (!atomicRes.success) {
+        return {
+          success: false,
+          message:
+            atomicRes.error ||
+            `Không thể hoàn tất giải ngân đơn ${paymentChannelUpper} ${order.order_code || order.id}.`,
+        };
+      }
+      // QUY TẮC BẤT BIẾN (Point #4): Ngưỡng uy tín 10.000 Core luôn tính trên GIÁ GỐC TRƯỚC KHI TRỪ MÃ GIẢM
+      const grossOrderAmountCore =
+        Math.max(0, Number(amount || 0)) +
+        Math.max(0, Number(order.discount_core ?? order.discount_amount ?? 0));
+      await awardOrderCompletionTrust(
+        db,
+        String(order.id),
+        sellerId,
+        orderBuyerId ? String(orderBuyerId) : undefined,
+        grossOrderAmountCore
+      );
+      return {
+        success: true,
+        message: `Đã hoàn tất xác nhận nhận hàng đơn ${paymentChannelUpper} ${order.order_code || order.id} (0 Core cộng thêm vào Ví Sàn).`,
+        releasedAmount: atomicRes.releasedAmount,
+      };
+    }
+
     // 1. Cập nhật trạng thái đơn hàng sang COMPLETED & RELEASED (State-guarded FIRST để chống race condition)
     let changes = 0;
     if (isSellerOrderTable) {
@@ -206,7 +243,7 @@ export async function confirmReceivedAndRelease(
               released_at = ?,
               updated_at = ?
           WHERE id = ?
-            AND status != 'COMPLETED'
+            AND COALESCE(UPPER(status), '') NOT IN ('COMPLETED', 'REFUNDED', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED')
             AND released_at IS NULL
             AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO') AND COALESCE(pending_manual_code, 0) = 1)
         `)
@@ -234,13 +271,12 @@ export async function confirmReceivedAndRelease(
       return { success: false, message: 'Đơn hàng này đã được giải ngân hoặc hoàn tiền trước đó.' };
     }
 
-    // Cô lập tuyệt đối với Ví Sàn cho đơn thu trực tiếp qua cổng riêng của Chủ Shop (DIRECT_SEPAY / DIRECT_MOMO):
-    // Shop bán đã nhận 100% tiền VNĐ ngoài ngân hàng/ví MoMo -> KHÔNG cộng Core vào Ví Sàn của Shop bán.
+    // Bảo vệ bổ sung nếu bảng orders (non-seller_orders) có cờ direct gateway
     if (isDirectGateway) {
       const isAff = Number(order.is_affiliate_order || 0) === 1 && Boolean(order.supplier_seller_id);
       const wholesaleCore = Math.max(0, Number(order.affiliate_wholesale_reserved_core || 0));
       if (isAff && wholesaleCore > 0 && order.supplier_seller_id) {
-        await recordLedgerTransaction(db, {
+        const directRelRes = await recordLedgerTransaction(db, {
           sellerId: String(order.supplier_seller_id),
           orderId: order.id,
           type: 'RELEASE',
@@ -248,7 +284,21 @@ export async function confirmReceivedAndRelease(
           actor,
           idempotencyId: `rel_aff_direct_${order.id}`,
           reason: `Giải ngân vốn sỉ đơn Liên Shop ${paymentChannelUpper} ${order.order_code || order.id} (đã đối ứng 100% từ Ví Core chủ shop bán lại)`,
-        }).catch(() => {});
+        });
+        if (!directRelRes.success) {
+          await db.prepare(`
+            UPDATE orders
+            SET status = ?,
+                escrow_status = ?,
+                released_at = NULL,
+                updated_at = ?
+            WHERE id = ?
+          `).bind(order.status || 'PROCESSING', order.escrow_status || 'HELD', nowIso, order.id).run();
+          return {
+            success: false,
+            message: `Lỗi ghi sổ cái giải ngân NCC (${directRelRes.error || 'D1_ERROR'}). Đã khôi phục đơn hàng về HELD.`,
+          };
+        }
       }
       // QUY TẮC BẤT BIẾN (Point #4): Ngưỡng uy tín 10.000 Core luôn tính trên GIÁ GỐC TRƯỚC KHI TRỪ MÃ GIẢM
       const grossOrderAmountCore =

@@ -600,18 +600,32 @@ export async function executeAdminOrderRefundAuthoritative(
     }
 
     // Inspect code exposure state before batch: NEVER return exposed/delivered digital codes to AVAILABLE!
-    const [invCodesRes, holdLedgerRow] = await Promise.all([
-      db
-        .prepare('SELECT id, status FROM inventory_codes WHERE order_id = ?')
-        .bind(orderId)
-        .all<{ id: string; status: string }>()
-        .catch(() => ({ results: [] as Array<{ id: string; status: string }> })),
-      db
-        .prepare("SELECT id, seller_id FROM seller_ledger WHERE order_id = ? AND type = 'HOLD' LIMIT 1")
-        .bind(orderId)
-        .first<{ id: string; seller_id: string }>()
-        .catch(() => null),
-    ]);
+    // [§7a Fail-Closed]: Distinguish real D1 read error (500 rollback_confirmed) from genuinely absent HOLD/codes!
+    let invCodesRes: { results?: Array<{ id: string; status: string }> } | null = null;
+    let holdLedgerRow: { id: string; seller_id: string } | null = null;
+    try {
+      [invCodesRes, holdLedgerRow] = await Promise.all([
+        db
+          .prepare('SELECT id, status FROM inventory_codes WHERE order_id = ?')
+          .bind(orderId)
+          .all<{ id: string; status: string }>(),
+        db
+          .prepare("SELECT id, seller_id FROM seller_ledger WHERE order_id = ? AND type = 'HOLD' LIMIT 1")
+          .bind(orderId)
+          .first<{ id: string; seller_id: string }>(),
+      ]);
+    } catch {
+      return {
+        httpStatus: 500,
+        body: {
+          success: false,
+          error_code: 'ORDER_REFUND_PRECHECK_READ_FAILED',
+          rollback_confirmed: true,
+          error: 'Không thể đọc trạng thái bảo chứng HOLD hoặc kho mã của đơn hàng trên D1; giao dịch hoàn tiền đã hủy an toàn.',
+          error_en: 'Failed to read authoritative escrow HOLD or code inventory from D1; refund aborted with zero balance mutation.',
+        },
+      };
+    }
 
     const invCodes = invCodesRes?.results || [];
     const isPhys = snapshot.normalized.orderType === 'PHYSICAL';
@@ -1084,11 +1098,24 @@ export async function executeAdminOrderRefundAuthoritative(
   // BRANCH B: MARKETPLACE SELLER ORDER (`seller_orders`)
   // =========================================================================
   const so = snapshot.raw;
-  const holdLedgerRow = await db
-    .prepare("SELECT id, seller_id, amount_core FROM seller_ledger WHERE order_id = ? AND type = 'HOLD' LIMIT 1")
-    .bind(orderId)
-    .first<{ id: string; seller_id: string; amount_core: number }>()
-    .catch(() => null);
+  let holdLedgerRow: { id: string; seller_id: string; amount_core: number } | null = null;
+  try {
+    holdLedgerRow = await db
+      .prepare("SELECT id, seller_id, amount_core FROM seller_ledger WHERE order_id = ? AND type = 'HOLD' LIMIT 1")
+      .bind(orderId)
+      .first<{ id: string; seller_id: string; amount_core: number }>();
+  } catch {
+    return {
+      httpStatus: 500,
+      body: {
+        success: false,
+        error_code: 'SELLER_LEDGER_READ_FAILED',
+        rollback_confirmed: true,
+        error: 'Không thể đọc sổ cái bảo chứng HOLD của đơn gian hàng trên D1; giao dịch hoàn tiền chưa thực hiện.',
+        error_en: 'Failed to read authoritative HOLD ledger from D1; refund aborted with zero balance mutation.',
+      },
+    };
+  }
   const hasPaidEvidence = Boolean(
     holdLedgerRow ||
       so.sepay_transaction_id ||
@@ -1376,9 +1403,27 @@ export async function executeAdminOrderRefundAuthoritative(
   const codeId = String(so.code_id || '').trim();
   const replacementCodeId = String(so.replacement_code_id || '').trim();
   const allCodeIdsToRecall = Array.from(new Set([codeId, replacementCodeId].filter(Boolean)));
-  const codeViewRow = codeId
-    ? await db.prepare('SELECT id FROM seller_code_views WHERE code_id = ? LIMIT 1').bind(codeId).first<{ id: string }>().catch(() => null)
-    : null;
+  let codeViewRow: { id: string } | null = null;
+  if (allCodeIdsToRecall.length > 0) {
+    try {
+      const placeholders = allCodeIdsToRecall.map(() => '?').join(', ');
+      codeViewRow = await db
+        .prepare(`SELECT id FROM seller_code_views WHERE code_id IN (${placeholders}) LIMIT 1`)
+        .bind(...allCodeIdsToRecall)
+        .first<{ id: string }>();
+    } catch {
+      return {
+        httpStatus: 500,
+        body: {
+          success: false,
+          error_code: 'CODE_EXPOSURE_CHECK_FAILED',
+          rollback_confirmed: true,
+          error: 'Không thể xác minh trạng thái hiển thị mã số trên D1; giao dịch hoàn tiền đã dừng an toàn để tránh hoàn mã đã lộ về kho.',
+          error_en: 'Failed to verify digital code exposure state on D1; refund aborted to prevent returning an exposed code to stock.',
+        },
+      };
+    }
+  }
   const wasSellerCodeExposed =
     !isPhys &&
     (Boolean(codeViewRow) ||

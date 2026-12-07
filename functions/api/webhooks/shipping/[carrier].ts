@@ -365,7 +365,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                  WHERE id = ?`
               ).bind(parsed.trackingCode, carrier, healIso, matchedOrder.orderId),
         ];
-        await env.DB.batch(healStmts).catch(() => {});
+        let healBatchErr: any = null;
+        try {
+          await env.DB.batch(healStmts);
+        } catch (err: any) {
+          healBatchErr = err;
+        }
         initialRow = await env.DB.prepare(
           'SELECT id, order_id, timeline_json, current_status, updated_at FROM shipping_orders WHERE tracking_code = ? LIMIT 1'
         )
@@ -373,6 +378,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           .first<any>();
         if (initialRow) {
           autoHealedFromTimeout = true;
+        } else if (healBatchErr) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'SHIPPING_WEBHOOK_HEAL_FAILED',
+              retryable: true,
+              carrier,
+              tracking_code: parsed.trackingCode,
+              error: String(healBatchErr?.message || healBatchErr || 'Failed to persist auto-healed shipment row.'),
+            }),
+            { status: 500, headers: CORS_HEADERS }
+          );
         }
       }
     }

@@ -179,13 +179,48 @@ export function detectExplicitLanguageFromUrl(pathname: string, search = ''): st
   return null;
 }
 
+const CANONICAL_VI_ONLY_PATHS = [
+  '/quang-cao',
+  '/dieu-khoan',
+  '/bao-mat',
+  '/ho-tro',
+  '/ho-tro-truc-tuyen',
+  '/quy-dinh-nguoi-ban',
+  '/san-pham-cam-ban',
+  '/dieu-kien-han-che-cung-cap',
+  '/ban-hang',
+  '/gian-hang',
+  '/gio-hang',
+  '/ma-hom-nay',
+  '/su-kien',
+  '/nhiem-vu',
+  '/giai-phap-san',
+  '/tai-khoan',
+  '/muc-luc-a-z',
+  '/sap-ra-mat',
+  '/trung-tam-ho-tro',
+];
+
+/**
+ * Nhận diện đường dẫn slug tiếng Việt chuẩn (không mang tiền tố /en/).
+ * Các URL này luôn ưu tiên khởi tạo ngôn ngữ 'vi' để không bao giờ bị ghi đè sang EN
+ * bởi localStorage từ tab /en/* hay navigator.language='en-US'.
+ */
+export function isCanonicalVietnameseOnlyPath(pathname: string): boolean {
+  const clean = String(pathname || '')
+    .toLowerCase()
+    .replace(/\/+$/, '') || '/';
+  if (clean.startsWith('/chinh-sach-')) return true;
+  return CANONICAL_VI_ONLY_PATHS.some((prefix) => clean === prefix || clean.startsWith(`${prefix}/`));
+}
+
 /**
  * Phát hiện ngôn ngữ ban đầu theo thứ tự ưu tiên:
  * 1. Tham số truy vấn URL (?lang=en hoặc ?lang=vi)
- * 2. Tiền tố URL path (/en/, /en, /vi/, /vi)
- * 3. Lựa chọn đã lưu của user trong localStorage (tôn trọng khi tải lại trang hoặc mở tab mới)
- * 4. Ngôn ngữ của trình duyệt (navigator.language)
- * 5. Mặc định là Tiếng Việt (DEFAULT_LANGUAGE = 'vi')
+ * 2. Tiền tố URL path (/en/, /en, /vi/, /vi) — KHÔNG ghi ngầm vào localStorage (chỉ setLanguage chủ động mới ghi)
+ * 3. Đường dẫn slug tiếng Việt chuẩn (/quang-cao, /dieu-khoan, /bao-mat, /ho-tro, /chinh-sach-*, ...) -> luôn 'vi'
+ * 4. Lựa chọn đã lưu chủ động của user trong localStorage (từ nút chuyển ngôn ngữ)
+ * 5. Mặc định là Tiếng Việt (DEFAULT_LANGUAGE = 'vi') — không tự nhảy EN theo navigator.language='en-US'
  *
  * Mọi thao tác localStorage đều bọc try/catch độc lập để lỗi storage (ví dụ trình duyệt chặn cookie/storage)
  * không bao giờ làm rơi đường dẫn /en/* về 'vi'.
@@ -205,16 +240,21 @@ export function detectInitialLanguage(overrides?: {
   // 1 & 2. Tham số URL query hoặc tiền tố URL path (/en/, /vi/)
   const urlLang = detectExplicitLanguageFromUrl(pathname, search);
   if (urlLang) {
-    if (!overrides) {
-      safeSetLanguageStorage(urlLang);
-      if (typeof document !== 'undefined') {
-        document.documentElement.lang = urlLang;
-      }
+    if (!overrides && typeof document !== 'undefined') {
+      document.documentElement.lang = urlLang;
     }
     return urlLang;
   }
 
-  // 3. Lựa chọn đã lưu của user trong localStorage
+  // 3. Đường dẫn slug tiếng Việt chuẩn luôn giữ Tiếng Việt (tránh nhảy /quang-cao -> /en/ads)
+  if (isCanonicalVietnameseOnlyPath(pathname)) {
+    if (!overrides && typeof document !== 'undefined') {
+      document.documentElement.lang = DEFAULT_LANGUAGE;
+    }
+    return DEFAULT_LANGUAGE;
+  }
+
+  // 4. Lựa chọn đã lưu chủ động của user trong localStorage (chỉ được ghi khi gọi setLanguage)
   const saved = overrides && 'savedLang' in overrides ? overrides.savedLang : safeGetLanguageStorage();
   if (saved && ACTIVE_LANGUAGES.some((l) => l.code === saved)) {
     if (!overrides && typeof document !== 'undefined') {
@@ -223,25 +263,7 @@ export function detectInitialLanguage(overrides?: {
     return saved;
   }
 
-  // 4. Ngôn ngữ trình duyệt
-  const rawBrowserLang =
-    overrides && 'browserLang' in overrides
-      ? overrides.browserLang
-      : typeof navigator !== 'undefined'
-        ? navigator.language
-        : '';
-  if (rawBrowserLang) {
-    const browserLang = rawBrowserLang.toLowerCase();
-    const match = ACTIVE_LANGUAGES.find((l) => browserLang.startsWith(l.code));
-    if (match) {
-      if (!overrides && typeof document !== 'undefined') {
-        document.documentElement.lang = match.code;
-      }
-      return match.code;
-    }
-  }
-
-  // 5. Mặc định là Tiếng Việt
+  // 5. Mặc định là Tiếng Việt (không tự ép EN theo navigator.language trên trình duyệt cloud/OS tiếng Anh)
   if (!overrides && typeof document !== 'undefined') {
     document.documentElement.lang = DEFAULT_LANGUAGE;
   }
@@ -313,9 +335,6 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     const nextLang = explicitLang || DEFAULT_LANGUAGE;
     if (nextLang !== languageRef.current) {
       languageRef.current = nextLang;
-      if (explicitLang) {
-        safeSetLanguageStorage(explicitLang);
-      }
       if (typeof document !== 'undefined') {
         document.documentElement.lang = nextLang;
       }
@@ -349,42 +368,21 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     } catch {}
   }, []);
 
-  // Đồng bộ thẻ <html lang> và chuẩn hóa URL ban đầu (?lang=en -> /en/, /vi/* -> /*) đúng 1 lần khi mount
+  // Đồng bộ thẻ <html lang> và chuẩn hóa URL ban đầu (?lang=en -> /en/, /vi/* -> /*) đúng 1 lần khi mount.
+  // Khóa tuyệt đối sự kiện cross-tab StorageEvent('pine_language'): tab nền (/en/admin, /en/*) không bao giờ
+  // được tự ý đổi ngôn ngữ hay gọi syncUrlWithLanguage() làm nhảy URL của tab đang mở tại /, /quang-cao hay /en/*.
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = languageRef.current;
     }
     syncUrlWithLanguage(languageRef.current);
 
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === LANGUAGE_STORAGE_KEY && e.newValue) {
-        if (ACTIVE_LANGUAGES.some((l) => l.code === e.newValue)) {
-          const explicitInThisTab = detectExplicitLanguageFromUrl(
-            window.location.pathname,
-            window.location.search
-          );
-          if (explicitInThisTab && explicitInThisTab !== e.newValue) {
-            // An explicit /en/* or /vi/* URL in this tab must never be clobbered by another tab's storage event
-            return;
-          }
-          languageRef.current = e.newValue;
-          setLanguageState(e.newValue);
-          if (typeof document !== 'undefined') {
-            document.documentElement.lang = e.newValue;
-          }
-          syncUrlWithLanguage(e.newValue);
-        }
-      }
-    };
-
     const handlePopState = () => {
       syncLanguageFromUrl();
     };
 
-    window.addEventListener('storage', handleStorage);
     window.addEventListener('popstate', handlePopState);
     return () => {
-      window.removeEventListener('storage', handleStorage);
       window.removeEventListener('popstate', handlePopState);
     };
   }, [syncLanguageFromUrl]);
