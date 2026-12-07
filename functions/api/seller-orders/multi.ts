@@ -50,6 +50,42 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key',
 };
 
+const _checkedSellerOrdersDbSet = new WeakSet<object>();
+
+async function ensureSellerOrdersShippingColumns(db: D1Database): Promise<void> {
+  if (!db || typeof db !== 'object' || _checkedSellerOrdersDbSet.has(db)) return;
+  try {
+    const info = await db.prepare('PRAGMA table_info(seller_orders)').all<{ name: string }>();
+    const cols = new Set((info?.results || []).map((r) => String(r?.name || '')));
+    if (cols.size > 0) {
+      if (!cols.has('shipping_address')) {
+        await db.prepare('ALTER TABLE seller_orders ADD COLUMN shipping_address TEXT DEFAULT NULL').run().catch(() => {});
+      }
+      if (!cols.has('shipping_carrier')) {
+        await db.prepare('ALTER TABLE seller_orders ADD COLUMN shipping_carrier TEXT DEFAULT NULL').run().catch(() => {});
+      }
+      if (!cols.has('shipping_fee')) {
+        await db.prepare('ALTER TABLE seller_orders ADD COLUMN shipping_fee REAL DEFAULT 0').run().catch(() => {});
+      }
+      if (!cols.has('tracking_code')) {
+        await db.prepare('ALTER TABLE seller_orders ADD COLUMN tracking_code TEXT DEFAULT NULL').run().catch(() => {});
+      }
+      if (!cols.has('selected_variant_json')) {
+        await db.prepare('ALTER TABLE seller_orders ADD COLUMN selected_variant_json TEXT DEFAULT NULL').run().catch(() => {});
+      }
+      if (!cols.has('fulfillment_note')) {
+        await db.prepare('ALTER TABLE seller_orders ADD COLUMN fulfillment_note TEXT DEFAULT NULL').run().catch(() => {});
+      }
+      if (!cols.has('buyer_note')) {
+        await db.prepare('ALTER TABLE seller_orders ADD COLUMN buyer_note TEXT DEFAULT NULL').run().catch(() => {});
+      }
+      _checkedSellerOrdersDbSet.add(db);
+    }
+  } catch {
+    // Ignore on custom mock DBs that do not implement PRAGMA table_info
+  }
+}
+
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
@@ -67,6 +103,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await ensureSellerSepaySchema(env.DB);
     await ensureSellerMomoSchema(env.DB);
+    await ensureSellerOrdersShippingColumns(env.DB);
 
     // 1. Xác thực người mua đăng nhập
     const auth = await verifyMemberAuth(request, env as any);
