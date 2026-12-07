@@ -1,4 +1,10 @@
-# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-382)
+# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-383)
+
+### ISSUE-383: Trang Điều Khoản Sử Dụng (`b4aef6e`) — Ép Kiểu Boolean `hidden="until-found"` Trong React 18 & Lỗi `TERNARY_IS_EN` Khi Đặt `isEn ? ...` Trong Thuộc Tính JSX (05/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 545)**:
+  1. *React 18 (`react-dom` 18.3) ép thuộc tính `hidden="until-found"` thành boolean `hidden=""` nếu truyền trực tiếp qua JSX prop*: Khi đó trình duyệt ẩn cứng phần tử khỏi `Ctrl+F` (Find-in-Page) thay vì kích hoạt `beforematch`. Giải pháp chuẩn là giữ `ref` tới panel (không gắn padding/border trực tiếp lên phần tử mang `hidden`) và gọi `el.setAttribute('hidden', 'until-found')` / `el.removeAttribute('hidden')` trong `useLayoutEffect`, kèm listener `beforematch` và fallback kiểm tra `'onbeforematch' in HTMLElement.prototype` cho Safari.
+  2. *Máy quét `scripts/check-hardcoded-i18n.cjs` chặn biểu thức `isEn ? ... : ...` (`TERNARY_IS_EN`) ngay cả trên thuộc tính đường dẫn `href`*: Trong các file cốt lõi thuộc phạm vi quét (như `AuthModal.tsx`), hãy dùng `language === 'en' ? '/en/dieu-khoan' : '/dieu-khoan'` thay cho `isEn ? ... : ...` để giữ sạch bộ quét i18n (`54/54` file PASS).
+  3. *Giữ nguyên bộ đếm `CHANGELOG.md <= 20` mục hoạt động (Lean Step 1)*: Trước khi thêm mục mới (`#545`), phải chuyển mục cũ nhất (`#525`) sang `docs/archive/CHANGELOG_ARCHIVE_2026.md`.
 
 ### ISSUE-382: Khắc Phục Audit Cloudflare (`2981b5b`) — Trừ Tiền 3 Pha Trước Khi Giải Mã, Giữ `rawBodyText` Sau `readJsonBodyWithLimit` Ở MoMo Webhook & Đồng Bộ Caller `voucherService.ts` Khi Khóa `/api/admin/vouchers` (05/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 544)**:

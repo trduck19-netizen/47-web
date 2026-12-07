@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-382` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-383` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,14 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-402 → ISSUE-383)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-403 → ISSUE-384)
+
+### ISSUE-403: Wave 1 Toàn Diện 2 Trang (`1a98cec`, Mục 565) — Bẫy `304 → 404` `ASSETS.fetch` & `HEAD` Stream Leak, Khóa `KV_DATA_PULLED` Deadlock `isLoading` Trong `WalletModule`, Khóa `DEPOSIT_REVERSAL`/`FAILED` & `summaryWhereClause` Trên Sổ Cái Ví D1, Cấm Đặt Khóa i18n Lệch Nhánh `mall.footer` & Hex Entity `&#x27;` Trong `decodeHtmlEntities` (07/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *`env.ASSETS.fetch(request)` truyền nguyên `If-None-Match` gây `304 → 404` giả & rò rỉ `ReadableStream` khi `HEAD` (`functions/_worker.ts`)*: Trên `/game_icons/*`, luôn tạo `new Request(cleanAssetUrl.toString(), { method: 'GET' })` không mang header điều kiện trước khi gọi `env.ASSETS.fetch` để tránh `304` trượt kiểm `res.status === 200 && image/*`; với request `HEAD`, không gọi `.clone()` thừa khi `cache.put` và luôn `body?.cancel?.().catch(() => {})` trên nhánh cache-hit/no-cache để tránh cảnh báo tee backpressure trên `workerd`.
+  2. *Tự kích lại `KV_DATA_PULLED` gây deadlock `isLoading === true` vĩnh viễn trong `WalletModule.tsx`*: `adminDataService.fetchFromCloudflareKV()` phát đồng bộ `pine_admin_data_updated` (`detail.type = 'KV_DATA_PULLED'`) ngay trong cùng nhịp `Promise.all`; nếu listener gọi lại `loadFromD1Sequenced` thiếu `showSpinner` sẽ vừa hủy `seq=1`, vừa bỏ qua `setIsLoading(false)` ở `finally`. **Quy chuẩn bắt buộc**: Luôn tắt `setIsLoading(false)` vô điều kiện ở `finally` khi `isMountedRef.current && seq === reqSeqRef.current`, và dùng bộ đếm số nguyên `activeKvPullCountRef` (+ cửa sổ chống echo `1500ms`) thay vì cờ boolean khi xử lý `KV_DATA_PULLED`. Đồng thời `GET /api/admin/wallets/transactions` PHẢI tách `summaryWhereClause` (lược lọc `type`, ép `COALESCE(status,'COMPLETED')='COMPLETED'`, trừ `-ABS(amount)` cho `DEPOSIT_REVERSAL`).
+  3. *Bẫy chèn khóa i18n nhầm vào `mall.footer` & `decodeHtmlEntities` bỏ sót hex `&#x27;`*: Khi bổ sung khóa `mall.*` mới vào `vi.json`/`en.json`, PHẢI kiểm tra cặp ngoặc đóng của object anh em (tránh chèn nhầm vào `mall.footer` khiến `LanguageContext` trả chuỗi đuôi thô) và khóa giải mã 100% khóa mới bằng unit test JSON đệ quy; `decodeHtmlEntities()` trong `src/utils/codeUtils.ts` phải giải mã cả hex (`&#x0*27;`, `&#x0*22;`) và `&apos;` để không lộ `Girls&#x27; Frontline 2` trên combobox.
+  4. *Cấm ẩn mỗi nút toolbar `Số ảo Web` mà quên khóa nút dòng/modal & state khởi tạo trên Production*: Khi ẩn tính năng FOMO nội bộ bằng `isDevMode = Boolean((import.meta as any).env?.DEV)` trên `CodeInventoryModule`, `UtilitiesModule`, `PrivateCodesModule`, PHẢI đồng bộ khóa cả `useState` mặc định `false`, khối hiển thị Tầng 2, nút `Số ảo`/`Ảo` ở mọi dòng bảng/gói con, `<QuickFomoAdjustModal>` và các ô nhập số ảo trong modal Tạo/Sửa (tránh nút chết không mở modal trên Production); và không dùng `bg-primary-600` vốn không định nghĩa trong Tailwind config (`bg-indigo-600` chuẩn).
 
 ### ISSUE-402: Đóng Toàn Bộ Hạng Mục Mở Sau `d700151` (`361421e`, Mục 564) — Đóng Khe Fail-Open RC-3 Hoàn Tiền/Giải Ngân/Vận Đơn, Chống Tự Nhảy VI→EN, Cắt `434 KB` `crawler_sources.json` Khỏi `AdminApp` (`598.97 → 240.64 KiB`), Cache Per-Seller Badge Giỏ & Bộ Quét Rò Rỉ FAQ 2 Tầng Unicode (07/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -182,12 +189,6 @@
   3. *Lỗi Shadow Fight `0 ₫ / Hết hàng` khi mở từ gợi ý tìm kiếm có 2 tầng nguyên nhân*: (a) `search_service.ts` trả về DTO camelCase thiếu `game_slug`/`current_price`/`stock_quantity`, trong khi `UniversalMallView.tsx:2737` đẩy thẳng `prod as any` vào `ProductDetailModal.tsx:88` (vốn chỉ tra cứu `dataService.getStoreProducts()` nếu `'game_slug' in rawProduct`); (b) sản phẩm gian hàng `sprod_*` tồn tại đồng thời một bản sao cũ trong `store_products` (`stock_quantity = 0`) và bản gốc trong `seller_products` (`seller_codes IN_STOCK = 2`). Cần sửa đồng bộ cả 4 tầng (`search_service.ts` ưu tiên ghi đè từ `seller_products`, `products/[id].ts` bổ sung fallback `store_products`, `UniversalMallView.tsx` nạp sản phẩm đầy đủ/`onSelectProductById`, và `ProductDetailModal.tsx` bỏ rào `'game_slug' in rawProduct` + chuẩn hóa camelCase).
   4. *Cấm ghi con số `DIRTY_WARNINGS = 0` bằng lời nếu file `deploy_all_*.log` không có marker máy in trực tiếp*: Đã thay chuỗi `&&` trong `package.json:deploy:all` bằng `scripts/deploy-all.mjs` để mọi bản log triển khai luôn in nguyên văn `DIRTY_PRE`, `DIRTY_WARNINGS`, `DEPLOY_SHOP_UPLOADED`, `DEPLOY_ADMIN_UPLOADED`, `DIRTY_POST`, `DEPLOY_ALL_EXIT`.
   5. *Quyền triển khai Worker vs D1/Pages ở máy cục bộ*: `npm run deploy:queue` dùng `CLOUDFLARE_API_TOKEN` mặc định của môi trường cục bộ (có quyền `workers:write`), trong khi `d1:migrate-verify` và `npm run deploy:all` gỡ tạm `CLOUDFLARE_API_TOKEN` để chạy qua Wrangler OAuth (`d1:write` + `pages:write`). Trên GitHub Actions, workflow `ci-deploy-pages.yml` đã tách rõ `CLOUDFLARE_D1_API_TOKEN` và `CLOUDFLARE_WORKERS_API_TOKEN` kèm thứ tự bắt buộc `D1 gate → Queue Worker deploy & /health → Shop Pages → Admin Pages → Live verify`.
-
-### ISSUE-383: Trang Điều Khoản Sử Dụng (`b4aef6e`) — Ép Kiểu Boolean `hidden="until-found"` Trong React 18 & Lỗi `TERNARY_IS_EN` Khi Đặt `isEn ? ...` Trong Thuộc Tính JSX (05/12/2026)
-- **Nguyên nhân gốc rễ & Bài học (Mục 545)**:
-  1. *React 18 (`react-dom` 18.3) ép thuộc tính `hidden="until-found"` thành boolean `hidden=""` nếu truyền trực tiếp qua JSX prop*: Khi đó trình duyệt ẩn cứng phần tử khỏi `Ctrl+F` (Find-in-Page) thay vì kích hoạt `beforematch`. Giải pháp chuẩn là giữ `ref` tới panel (không gắn padding/border trực tiếp lên phần tử mang `hidden`) và gọi `el.setAttribute('hidden', 'until-found')` / `el.removeAttribute('hidden')` trong `useLayoutEffect`, kèm listener `beforematch` và fallback kiểm tra `'onbeforematch' in HTMLElement.prototype` cho Safari.
-  2. *Máy quét `scripts/check-hardcoded-i18n.cjs` chặn biểu thức `isEn ? ... : ...` (`TERNARY_IS_EN`) ngay cả trên thuộc tính đường dẫn `href`*: Trong các file cốt lõi thuộc phạm vi quét (như `AuthModal.tsx`), hãy dùng `language === 'en' ? '/en/dieu-khoan' : '/dieu-khoan'` thay cho `isEn ? ... : ...` để giữ sạch bộ quét i18n (`54/54` file PASS).
-  3. *Giữ nguyên bộ đếm `CHANGELOG.md <= 20` mục hoạt động (Lean Step 1)*: Trước khi thêm mục mới (`#545`), phải chuyển mục cũ nhất (`#525`) sang `docs/archive/CHANGELOG_ARCHIVE_2026.md`.
 
 ---
 
