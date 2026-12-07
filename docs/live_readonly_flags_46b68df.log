@@ -1,0 +1,52 @@
+{
+  "checkedAtUtc": "2026-12-07T05:28:55.230Z",
+  "expectedSha": "46b68df",
+  "digitalFeatures": {
+    "status": 200,
+    "all7Off": true,
+    "flags": {
+      "offer_compare": false,
+      "digital_watch": false,
+      "pick_bundle": false,
+      "renewal_reminder": false,
+      "gift_choice": false,
+      "group_buy": false,
+      "denomination_mix": false
+    }
+  },
+  "peerMarketPilot": {
+    "status": 200,
+    "config": {
+      "enabled": false,
+      "allow_create": false,
+      "platform_fee_vnd": 0,
+      "default_hold_hours": 24,
+      "default_offer_ttl_hours": 24
+    }
+  },
+  "unauthCartDeleteProbe": {
+    "method": "DELETE",
+    "endpoint": "/api/cart",
+    "status": 401,
+    "error_code": "CART_UNAUTHORIZED",
+    "body": {
+      "success": false,
+      "outcome": "unauthorized",
+      "error_code": "CART_UNAUTHORIZED",
+      "message": "Yêu cầu đăng nhập."
+    }
+  },
+  "unauthAdminRefundProbe": {
+    "method": "GET",
+    "endpoint": "/api/admin/orders/NONEXISTENT/refund",
+    "status": 401,
+    "error_code": "ADMIN_UNAUTHORIZED"
+  },
+  "unauthShippingOrderProbe": {
+    "method": "GET",
+    "endpoint": "/api/shipping/order/NONEXISTENT",
+    "status": 404,
+    "error_code": "ORDER_NOT_FOUND"
+  }
+}
+LIVE_READONLY_FLAGS_EXIT=0

@@ -1,0 +1,314 @@
+{
+  "fixture": {
+    "mode": "fixture",
+    "pass": true,
+    "m5Scenarios": [
+      {
+        "name": "reviews_x_close_vi_1366x768",
+        "pass": true,
+        "ring": {
+          "activeTrigger": "reviews",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": false,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(139, 92, 246)",
+          "primaryTokenColor": "rgb(139, 92, 246)",
+          "outlineMatchesPrimaryToken": true
+        }
+      },
+      {
+        "name": "desktop_buy_x_close_en_1366x768",
+        "pass": true,
+        "ring": {
+          "activeTrigger": "desktop-buy",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": false,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(139, 92, 246)",
+          "primaryTokenColor": "rgb(139, 92, 246)",
+          "outlineMatchesPrimaryToken": true
+        }
+      },
+      {
+        "name": "desktop_buy_escape_en_1366x768",
+        "pass": true,
+        "ring": {
+          "activeTrigger": "desktop-buy",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": true,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(139, 92, 246)",
+          "primaryTokenColor": "rgb(139, 92, 246)",
+          "outlineMatchesPrimaryToken": true
+        }
+      },
+      {
+        "name": "mobile_buy_x_close_en_390x844",
+        "pass": true,
+        "ring": {
+          "activeTrigger": "mobile-buy",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": false,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(139, 92, 246)",
+          "primaryTokenColor": "rgb(139, 92, 246)",
+          "outlineMatchesPrimaryToken": true
+        }
+      },
+      {
+        "name": "fast_click_in_new_modal_honored_immediately",
+        "pass": true
+      },
+      {
+        "name": "login_success_purchased_reviews_input",
+        "pass": true
+      },
+      {
+        "name": "login_success_unpurchased_reviews_heading",
+        "pass": true
+      },
+      {
+        "name": "reviews_500_retry_recovery",
+        "pass": true
+      },
+      {
+        "name": "desc_expanded_preserved_across_auth_return",
+        "pass": true
+      }
+    ],
+    "p1FixtureChecks": {
+      "pass": true,
+      "malformedLockedPostCount": 0,
+      "write500PreservedDraftAndD1": true,
+      "offlineDropRoutedUnverifiedAndRecheckRecovered": true,
+      "networkDropDoubleClickSentExactOnePost": true,
+      "unverified503RecheckZeroDuplicatePosts": true,
+      "clientBoundaryLostResponseExactClicks": 1,
+      "clientBoundaryLostResponseExactPosts": 1,
+      "refreshWhileUnverifiedSurvivedGet500": true,
+      "opaque500RoutedFailClosedUnverified": true,
+      "missingVersionLockedSaveZeroPosts": true,
+      "conflict409BlockedStaleOverwriteWithPreview": true,
+      "forbidden403AndValidation400Distinct": true,
+      "reloadPersisted36hAndToggle": true,
+      "peerConfigPostCountTotal": 9,
+      "peerConfigGetCountTotal": 16,
+      "overflowPxVi1280": 0,
+      "overflowPxReload1280": 0
+    },
+    "cartFixtureChecks": {
+      "pass": true,
+      "mockContractEnvironment": "vite_fixture_mock_server_not_sqlite_d1_batch",
+      "guestCancelFocusedAndPreservedReload0": true,
+      "loggedInDelete500ConfirmedPreservedItemsAndBanner": true,
+      "loggedInLateSyncDiscardedAndReload0": true,
+      "clientBoundaryLostResponseExactClicks": 1,
+      "clientBoundaryLostResponseExactHttpDeleteRequests": 1,
+      "clientBoundaryLostResponseExactSimulatedDeleteOps": 1,
+      "pendingClearSurvivedDrawerCloseReopenOnGetFail": true,
+      "recheckX3PreservedTab2NewItemAndReload1": true,
+      "tabAConfirmVsServerAddReturned409ZeroSimulatedOps": true,
+      "opaque500RecheckUnchangedRetryReusedOpIdAndVersion": true,
+      "transportDuplicateReplayReturned409ZeroSimulatedOps": true,
+      "fixtureServerHttpDeleteCalls": 14,
+      "fixtureServerSimulatedDeleteOps": 7,
+      "fixtureServerHttpGetCalls": 45,
+      "fixtureServerHttpSyncCalls": 7,
+      "fixtureServerSimulatedMergeOps": 6,
+      "fixtureServerHttpItemCalls": 7,
+      "fixtureServerSimulatedItemOps": 6,
+      "twoTabAfterFixProofs": {
+        "storageBackendKind": "indexeddb",
+        "webLocksDisabledConcurrent2TabGuestAdd": {
+          "pass": true,
+          "reloadedItemsBothTabs": [
+            "sprod_1795767222488_bfar8",
+            "sprod_1795767321621_14zva"
+          ]
+        },
+        "p1AfterFix": {
+          "pass": true,
+          "tabADisplayedBeforeSwap": [
+            "Bộ Giftcode Hiệp Khách Hành VIP",
+            "Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP"
+          ],
+          "crossTabAutoInvalidatedZeroDeletes": true,
+          "postConfirmSentBoundVersion": 21,
+          "postConfirmServerVersion": 22,
+          "postConfirmHttpStatus": 409,
+          "postConfirmSimulatedDeleteOpsDelta": 0,
+          "guestInterleavedTabBPreservedZeroHttpDeletes": true,
+          "slowGetCloseReopenSuppressedStaleConfirm": true,
+          "staleDeleteV81DidNotOverwriteV82BothTabs": true
+        },
+        "p2AfterFix": {
+          "pass": true,
+          "realProductDetailModalAddCWithGuestAB": true,
+          "fastDoubleClickStayedQty1": true,
+          "lostResponseCReloadZeroRePostQty1": true,
+          "qtyUpdateAndRemoveDuringPendingMergeAccurate": true,
+          "twoTabSimultaneousLoginExactOneMergeOp": true,
+          "accountSwitchIsolatedAndResumed": true,
+          "legacy075637cUnscopedManualConfirmPreservedOpId": true
+        },
+        "reconcileMessagesViEn": {
+          "vi": {
+            "cleared_then_changed": "Lệnh xóa trước đã hoàn tất, nhưng giỏ hàng hiện có món mới được thêm từ phiên khác. Vui lòng xem lại trước khi xác nhận xóa.",
+            "confirmed_op_cleared": "Đã xác nhận trên máy chủ: lệnh xóa toàn bộ giỏ hàng của bạn đã hoàn tất.",
+            "cart_currently_empty": "Giỏ hàng hiện đang trống."
+          },
+          "en": {
+            "confirmed_op_cleared": "Confirmed on server: your cart clear operation completed.",
+            "cart_currently_empty": "Your cart is currently empty.",
+            "cleared_then_changed": "Your previous clear completed, and newer item(s) were added in another session. Review the updated cart before confirming clear again."
+          }
+        }
+      }
+    },
+    "i18nFixtureChecks": {
+      "pass": true,
+      "firstOpenEnLocalizedNote": true,
+      "midModalSwitchViEnImmediate": true,
+      "shopProperNamePreserved": true,
+      "popstateBackForwardLocaleSync": true,
+      "noGlobalHtmlTranslateNo": true
+    },
+    "a7FixtureSyntheticData": {
+      "fixtureGeneratedData": true,
+      "source": "fixture_synthetic_deposits_15k_65k",
+      "cumulativeAllTimeCore": 80000,
+      "days7Core": 0,
+      "days14Core": 15000,
+      "days30Core": 80000
+    },
+    "post65e387cFixtureProofs": {
+      "mockContractEnvironment": "vite_fixture_mock_server_ui_proofs",
+      "adminRefund": {
+        "pass": true,
+        "fail503PreservedCompletedAndBalance5000": true,
+        "lostResponseRecheckZeroExtraPosts": true,
+        "finalBuyerBalance": 7000,
+        "refundPostCalls": 2,
+        "refundGetReconcileCalls": 1,
+        "ordersOverflow1280": 0
+      },
+      "adminShipping": {
+        "pass": true,
+        "fail503PreservedDraftAndProcessing": true,
+        "saved200TrackingCode": "GHN-FIX-8888",
+        "webhook409ConflictBannerShown": true,
+        "shippingPatchCalls": 3
+      },
+      "physicalCheckoutAndTracking": {
+        "pass": true,
+        "unconfiguredShowedAwaitingWaybillZeroFakeGhtk": true,
+        "trackingModalRefreshRecoveredConfirmedWaybill": "S888.SG.261207.654321",
+        "waybillPostCalls": 1,
+        "waybillGetCalls": 2
+      },
+      "dirtyAndCrossTabEnRoutes": [
+        {
+          "route": "/en/dieu-khoan",
+          "pathname": "/en/dieu-khoan",
+          "htmlLang": "en",
+          "hasGlobalHtmlTranslateNo": false,
+          "scopedNoTranslate": true,
+          "h1": "Terms of Service",
+          "visibleHeadingsCount": 28,
+          "sampleHeadings": [
+            "Terms of Service",
+            "01\nPreamble & Scope of Application\nIntroduction to Pine Universal Mall and the legally binding effect of these Terms.",
+            "02\nDefinitions & Interpretation\nClear definitions of core concepts used across the Pine Universal Mall ecosystem.",
+            "03\nEligibility, Registration & Account Security\nAge requirements, IP registration limits, anti-self-dealing rules, and account security duties.",
+            "04\nOrder Workflow & Multi-Tier Escrow Protection\nEnd-to-end fulfillment for AES-GCM digital vaults and physical shipping, 48h/168h escrow holds, and payouts.",
+            "05\nZero-Fee Direct Peer Trading (Peer Direct Market)\n0 VND Fee Pilot\n0 VND platform fee, non-custodial direct settlement, atomic item hold, and mutual confirmation."
+          ],
+          "hasVietnameseLeakInHeadings": false,
+          "overflowPx": 0
+        },
+        {
+          "route": "/en/bao-mat",
+          "pathname": "/en/bao-mat",
+          "htmlLang": "en",
+          "hasGlobalHtmlTranslateNo": false,
+          "scopedNoTranslate": true,
+          "h1": "Privacy Policy & Data Security",
+          "visibleHeadingsCount": 15,
+          "sampleHeadings": [
+            "Privacy Policy & Data Security",
+            "01\nPreamble & Personal Data Protection Commitment\nPrivacy-first principles aligned with Decree 13/2023/ND-CP and Vietnam’s Personal Data Protection Law 2025.",
+            "02\nCategories of Information We Collect\nAccount profile, physical shipping details, payout/gateway info, transaction history, and security telemetry.",
+            "03\nPurposes of Data Processing\nOrder fulfillment, 48h/168h escrow, 0s delivery, courier logistics, Trust/Scam Risk protection, and customer support.",
+            "04\nCryptographic Standards & Cloudflare Edge Security\nAES-256-GCM & Zero Raw Keys\nServer-side peppered password hashing, AES-256-GCM vaults, SHA-256+Pepper scam screening, and hash-only API keys.",
+            "05\nControlled Sharing & Disclosure of Information\nNever sold; minimal necessary sharing only with physical couriers, payment reconcilers, and lawful authorities."
+          ],
+          "hasVietnameseLeakInHeadings": false,
+          "overflowPx": 0
+        },
+        {
+          "route": "/en/ho-tro",
+          "pathname": "/en/ho-tro",
+          "htmlLang": "en",
+          "hasGlobalHtmlTranslateNo": false,
+          "scopedNoTranslate": true,
+          "h1": "Support Center & Frequently Asked Questions",
+          "visibleHeadingsCount": 12,
+          "sampleHeadings": [
+            "Support Center & Frequently Asked Questions",
+            "SAFE MARKETPLACE TRANSACTION FLOW",
+            "For Buyers",
+            "Sellers & Store Setup",
+            "Orders, Shipping & Disputes",
+            "Core Wallet, Payments & Payouts"
+          ],
+          "hasVietnameseLeakInHeadings": false,
+          "overflowPx": 0
+        },
+        {
+          "route": "/en/ads",
+          "pathname": "/en/ads",
+          "htmlLang": "en",
+          "hasGlobalHtmlTranslateNo": false,
+          "scopedNoTranslate": true,
+          "h1": "External Partner Ads & Daily Slot Auction Portal",
+          "visibleHeadingsCount": 5,
+          "sampleHeadings": [
+            "External Partner Ads & Daily Slot Auction Portal",
+            "Build Your Ad Card & Choose Placement Mode",
+            "SHOP",
+            "SELLERS",
+            "SUPPORT"
+          ],
+          "hasVietnameseLeakInHeadings": false,
+          "overflowPx": 0
+        }
+      ],
+      "sf4SinglePkgStockLabelAligned": true,
+      "popstateClosedProductDetailModal": true
+    },
+    "consoleErrors": [],
+    "screenshots": [
+      "fixture_m5_reviews_x_vi_1366x768.png",
+      "fixture_m5_desktop_buy_x_en_1366x768.png",
+      "fixture_m5_mobile_buy_x_en_390x844.png",
+      "fixture_p1_unverified_en_1280x720.png",
+      "fixture_p2p_lost_response_recheck_en_1280x720.png",
+      "fixture_p2p_missing_version_vi_1280x720.png",
+      "fixture_p1_conflict_vi_1280x720.png",
+      "fixture_cart_clear_confirm_1366x768.png",
+      "fixture_cart_lost_response_recheck_vi_1366x768.png",
+      "fixture_after_p1_2tab_clear_blocked_vi_1366x768.png",
+      "fixture_after_p2_stale_delete_v81_vs_v82_vi_1366x768.png",
+      "fixture_after_p2_real_modal_add_c_vi_1366x768.png",
+      "fixture_admin_orders_refunded_en_1280x720.png",
+      "fixture_admin_shipping_409_conflict_en_1366x768.png",
+      "fixture_physical_checkout_awaiting_waybill_en_1366x768.png",
+      "fixture_physical_tracking_confirmed_en_1366x768.png"
+    ]
+  }
+}
+VISUAL_CDP_VERIFY_EXIT=0
