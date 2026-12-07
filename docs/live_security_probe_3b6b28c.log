@@ -1,0 +1,58 @@
+{
+  "verifiedAtUtc": "2026-12-07T07:35:27.632Z",
+  "shippingByIdUnauth": {
+    "method": "GET",
+    "path": "/api/shipping/ORD_PROBE_LIVE",
+    "status": 401,
+    "build": "3b6b28c",
+    "code": "SHIPMENT_UNAUTHORIZED"
+  },
+  "shippingByOrderUnauth": {
+    "method": "GET",
+    "path": "/api/shipping/order/ORD_PROBE_LIVE",
+    "status": 401,
+    "build": "3b6b28c",
+    "code": "SHIPMENT_UNAUTHORIZED"
+  },
+  "cartDeleteUnauth": {
+    "method": "DELETE",
+    "path": "/api/cart",
+    "status": 401,
+    "build": "3b6b28c",
+    "code": "CART_UNAUTHORIZED"
+  },
+  "peerMarketConfig": {
+    "method": "GET",
+    "path": "/api/peer-market/config",
+    "status": 200,
+    "build": "3b6b28c",
+    "code": null,
+    "body": {
+      "success": true,
+      "config": {
+        "enabled": false,
+        "allow_create": false,
+        "platform_fee_vnd": 0,
+        "default_hold_hours": 24,
+        "default_offer_ttl_hours": 24
+      },
+      "viewer": {
+        "authenticated": false,
+        "can_create_listing": false,
+        "has_existing_trades": false,
+        "has_own_listings": false
+      }
+    }
+  },
+  "digitalFlags": {
+    "method": "GET",
+    "path": "/api/digital/flags",
+    "status": 404,
+    "build": "3b6b28c",
+    "code": null,
+    "body": {
+      "success": false,
+      "error": "Route digital commerce không tồn tại."
+    }
+  }
+}
