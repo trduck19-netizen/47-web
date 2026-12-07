@@ -19,6 +19,7 @@ import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
 import * as ordersCreateApi from '../../functions/api/orders/create';
 import * as adminWalletTxApi from '../../functions/api/admin/wallets/transactions';
 import { createSignedToken } from '../../functions/services/auth_service';
+import { decodeHtmlEntities } from '../../src/utils/codeUtils';
 
 const REPO_ROOT = process.cwd();
 const TEST_JWT_SECRET = 'synthetic_wave1_jwt_secret_key_for_unit_test_only';
@@ -225,6 +226,7 @@ async function run() {
     assert.ok(storeSrc.includes('data-testid="store-card-add-to-cart-btn"'), 'StoreView cards must include Add-to-Cart button');
     assert.ok(storeSrc.includes('handleQuickToggleWishlist'), 'StoreView cards must include Wishlist toggle');
     assert.ok(storeSrc.includes('handleFindSimilar'), 'StoreView Find Similar bar must trigger real category/game filtering');
+    assert.ok(storeSrc.includes('data-testid="store-card-find-similar-btn"'), 'StoreView cards must expose accessible Find Similar button');
     assert.ok(
       (storeSrc.match(/onClearGameFilter\?\.\(\)/g) || []).length >= 3,
       'StoreView handleFindSimilar must clear parent game filter via onClearGameFilter?.()'
@@ -340,6 +342,15 @@ async function run() {
     assert.ok(
       privModSrc.includes('{isDevMode && fomoAdjustCampaign && ('),
       'PrivateCodesModule must gate QuickFomoAdjustModal behind isDevMode'
+    );
+    assert.ok(
+      privModSrc.includes('clearLabel={`🎮 Tất cả game (${games.length})`}'),
+      'PrivateCodesModule filter must use lightweight SearchableGameSelect combobox'
+    );
+    assert.equal(
+      decodeHtmlEntities("Girls&#x27; Frontline 2: Lưu Đày"),
+      "Girls' Frontline 2: Lưu Đày",
+      'decodeHtmlEntities must decode hex apostrophe &#x27; cleanly'
     );
 
     const cmsSrc = readRepo('src/admin/modules/ContentCMSModule.tsx');

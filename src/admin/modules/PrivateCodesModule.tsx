@@ -2294,20 +2294,17 @@ async function toggleGiveaway(giveawayId, isActive) {
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1 sm:max-w-md">
-            {/* Game Dropdown Filter */}
-            <div className="sm:w-44">
-              <select
-                value={selectedGameFilter}
-                onChange={(e) => setSelectedGameFilter(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-              >
-                <option value="ALL">🎮 Tất cả game</option>
-                {games.map((g) => (
-                  <option key={g.id} value={g.slug}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
+            {/* Game Dropdown Filter (Searchable combobox — replaces heavy 593-option native select) */}
+            <div className="sm:w-52">
+              <SearchableGameSelect
+                games={games}
+                selectedGameSlug={selectedGameFilter === 'ALL' ? '' : selectedGameFilter}
+                onSelectGame={(g) => setSelectedGameFilter(g?.slug || 'ALL')}
+                label=""
+                allowClear
+                clearLabel={`🎮 Tất cả game (${games.length})`}
+                placeholder={`🎮 Tất cả game (${games.length})`}
+              />
             </div>
 
             {/* Search Box */}

@@ -55,7 +55,8 @@ export function decodeHtmlEntities(raw: any): string {
     .replace(/&rdquo;/gi, '"')
     .replace(/&ldquo;/gi, '"')
     .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
+    .replace(/&#x0*22;|&#0*34;/gi, '"')
+    .replace(/&#x0*27;|&#0*39;|&apos;/gi, "'")
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/https:\/\/codegame\.store\/?/g, 'https://universal-mall-shop.pages.dev/');

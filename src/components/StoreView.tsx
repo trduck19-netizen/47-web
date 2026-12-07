@@ -1003,11 +1003,12 @@ export const StoreView: React.FC<StoreViewProps> = ({
                   </div>
                 </div>
 
-                {/* Shopee Signature Hover Bar ("Tìm sản phẩm tương tự" / "Find Similar") — real filter action */}
+                {/* Shopee Signature Action Bar ("Tìm sản phẩm tương tự" / "Find Similar") — accessible on hover, keyboard & touch */}
                 <button
                   type="button"
+                  data-testid="store-card-find-similar-btn"
                   onClick={(e) => handleFindSimilar(product, e)}
-                  className="hidden sm:flex items-center justify-center w-full bg-[#ee4d2d] hover:bg-[#d73211] text-white text-[11px] font-semibold py-1.5 px-2 text-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 cursor-pointer"
+                  className="flex items-center justify-center w-full bg-orange-50/80 dark:bg-slate-800/80 text-[#ee4d2d] dark:text-orange-400 group-hover:bg-[#ee4d2d] group-hover:text-white focus-visible:bg-[#ee4d2d] focus-visible:text-white border-t border-orange-100/80 dark:border-slate-700/80 text-[11px] font-semibold py-1.5 px-2 text-center transition-colors duration-150 cursor-pointer"
                 >
                   {t('mall.products.findSimilar')}
                 </button>
