@@ -231,6 +231,8 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
   const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
   const [trackingModalOrder, setTrackingModalOrder] = useState<ShippingOrderRecord | null>(null);
+  const [waybillStatusState, setWaybillStatusState] = useState<string>('AWAITING_WAYBILL');
+  const [isRecheckingWaybill, setIsRecheckingWaybill] = useState(false);
 
   const saveShippingCache = (name: string, phone: string, address: string) => {
     if (typeof localStorage !== 'undefined') {
@@ -933,9 +935,10 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           );
 
           const codeList = data.order?.deliveredCodes || [];
-          setCompletedOrder({
-            id: data.order.id,
-            orderCode: data.order.id,
+          const paidOrderId = String(data.order.id || '');
+          const baseQrOrder: any = {
+            id: paidOrderId,
+            orderCode: paidOrderId,
             productId: effectiveTargetId,
             product_id: effectiveTargetId,
             productTitle: liveProduct?.title,
@@ -944,14 +947,40 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
             amount: data.order.totalAmount,
             quantity: safeQty,
             unit_price: Math.round(data.order.totalAmount / safeQty),
-            code_content: codeList.join('\n'),
+            code_content: isPhysical ? t('checkoutModal.successPackingStatus') : codeList.join('\n'),
             code_items: codeList,
             deliveredCodes: codeList,
-            status: 'completed',
+            status: isPhysical ? 'pending' : 'completed',
+            order_type: isPhysical ? 'physical' : 'digital',
+            shipping_name: isPhysical ? shippingName.trim() : undefined,
+            shipping_phone: isPhysical ? shippingPhone.trim() : undefined,
+            shipping_address: isPhysical ? shippingAddress.trim() : undefined,
+            shipping_note: isPhysical ? shippingNote.trim() : undefined,
+            shipping_fee: isPhysical ? finalShippingFee : 0,
+            carrier: isPhysical ? selectedCarrier : undefined,
+            carrier_name: isPhysical ? (CARRIERS[selectedCarrier]?.name || selectedCarrier) : undefined,
+            tracking_code: '',
             created_at: new Date().toISOString(),
             createdAt: new Date().toISOString(),
             payment_method: 'vietqr',
-          } as any);
+          };
+          if (isPhysical && paidOrderId) {
+            const shipRes = await shippingService.requestServerWaybill(paidOrderId, {
+              carrierCode: selectedCarrier,
+              shipmentOpId: `shipop_qr_${paidOrderId}`,
+            });
+            if (shipRes.waybillCreated && shipRes.record?.trackingCode) {
+              baseQrOrder.tracking_code = shipRes.record.trackingCode;
+              setTrackingModalOrder(shipRes.record);
+              setWaybillStatusState('CONFIRMED');
+            } else {
+              setTrackingModalOrder(shipRes.record || null);
+              setWaybillStatusState(
+                shipRes.code === 'CARRIER_TIMEOUT' ? 'TIMEOUT_UNVERIFIED' : 'AWAITING_WAYBILL'
+              );
+            }
+          }
+          setCompletedOrder(baseQrOrder);
         } else if (data.status === 'EXPIRED') {
           clearInterval(pollTimerRef.current);
           clearInterval(countdownTimerRef.current);
@@ -1014,6 +1043,16 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           sponsored_attributions: getActiveSponsoredAttributions(),
           acknowledge_high_risk: riskAckChecked,
           risk_acknowledged_seller_ids: riskAckChecked && sellerIdForLookup ? [sellerIdForLookup] : [],
+          ...(isPhysical
+            ? {
+                shipping_name: shippingName.trim(),
+                shipping_phone: shippingPhone.trim(),
+                shipping_address: shippingAddress.trim(),
+                shipping_note: shippingNote.trim(),
+                shipping_carrier: selectedCarrier,
+                shipping_fee: finalShippingFee,
+              }
+            : {}),
         }),
         signal: AbortSignal.timeout(15000),
       });
@@ -1075,7 +1114,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       return;
     }
 
-    // Luồng xử lý đặt hàng vật lý giao nhận toàn quốc
+    // Kiểm tra thông tin người nhận bắt buộc nếu là đơn hàng vật lý trước khi tạo mã VietQR thật trên máy chủ
     if (isPhysical) {
       if (!shippingName.trim()) {
         onShowToast(t('checkoutModal.toastMissingNameTitle'), t('checkoutModal.toastMissingNameDesc'), 'error');
@@ -1091,86 +1130,6 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         return;
       }
       saveShippingCache(shippingName.trim(), shippingPhone.trim(), shippingAddress.trim());
-
-      setQrStatus('creating');
-      const carrierInfo = CARRIERS[selectedCarrier] || CARRIERS.GHTK;
-      const trackingCode = shippingService.generateTrackingCode(selectedCarrier, shippingAddress);
-      const expectedProductPrice = Math.max(0, totalPrice - voucherStacking.productDiscount);
-
-      try {
-        const res = await dataService.createOrder(effectiveTargetId, safeQty, idempotencyKey, {
-          expectedPrice: expectedProductPrice,
-          orderType: 'physical',
-          paymentMethod: 'vietqr',
-          productFallback: liveProduct || product,
-          shippingInfo: {
-            name: shippingName.trim(),
-            phone: shippingPhone.trim(),
-            address: shippingAddress.trim(),
-            note: shippingNote.trim(),
-          },
-          variantInfo: selectedPackage ? {
-            id: selectedPackage.id,
-            name: selectedPackage.name,
-          } : undefined,
-          shippingFee: finalShippingFee,
-          carrier: selectedCarrier,
-          carrierName: carrierInfo.name,
-          trackingCode: trackingCode,
-          estimatedDelivery: carrierInfo.estimatedDelivery,
-          voucherCode: [selectedPlatformVoucher?.code, selectedShopVoucher?.code].filter(Boolean).join(', ') || undefined,
-          voucherDiscount: voucherStacking.productDiscount,
-        });
-
-        if (res.success && res.order) {
-          const shipOrder = await shippingService.createShippingOrder({
-            orderId: res.order.id,
-            carrierCode: selectedCarrier,
-            recipientName: shippingName.trim(),
-            recipientPhone: shippingPhone.trim(),
-            recipientAddress: shippingAddress.trim(),
-            shippingNote: shippingNote.trim(),
-            shippingFee: finalShippingFee,
-          });
-          res.order.carrier = selectedCarrier;
-          res.order.carrier_name = carrierInfo.name;
-          res.order.tracking_code = shipOrder.trackingCode;
-          res.order.estimated_delivery = carrierInfo.estimatedDelivery;
-          res.order.shipping_fee = finalShippingFee;
-          res.order.voucher_code = [selectedPlatformVoucher?.code, selectedShopVoucher?.code].filter(Boolean).join(', ');
-          res.order.voucher_discount = voucherStacking.productDiscount;
-
-          voucherService.recordUsage(selectedPlatformVoucher?.code, res.order.id, voucherStacking.platformDiscount);
-          voucherService.recordUsage(selectedShopVoucher?.code, res.order.id, voucherStacking.shopDiscount);
-
-          const activeUser = currentUser || (typeof window !== 'undefined' ? dataService.getCurrentUser() : null);
-          marketingService.recordRealOrder(effectiveTitle, effectiveTargetId, finalGrandTotal, 'store', activeUser, safeQty);
-
-          setCompletedOrder(res.order);
-          setTrackingModalOrder(shipOrder);
-          setQrStatus('idle');
-          confetti({
-            particleCount: 80,
-            spread: 80,
-            origin: { y: 0.6 },
-            colors: ['#6366F1', '#10B981', '#F59E0B'],
-          });
-          onShowToast(
-            t('checkoutModal.toastPhysicalOrderSuccessTitle'),
-            t('checkoutModal.toastPhysicalOrderSuccessWithTracking', { orderId: res.order.id, trackingCode: shipOrder.trackingCode }),
-            'success'
-          );
-          return;
-        } else {
-          setQrStatus('idle');
-          onShowToast(t('checkoutModal.toastOrderErrorTitle'), res.message || t('checkoutModal.toastOrderPhysicalFailed'), 'error');
-          return;
-        }
-      } catch (err: any) {
-        setQrStatus('idle');
-        onShowToast(t('checkoutModal.toastProcessErrorTitle'), err?.message || t('checkoutModal.toastOrderGenericFailed'), 'error');
-        return;
-      }
     }
 
     if (isRiskChecking) return;
@@ -1195,10 +1154,27 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
             'Idempotency-Key': idempotencyKey,
           },
           body: JSON.stringify({
-            items: [{ product_id: effectiveTargetId, quantity: safeQty }],
+            items: [
+              {
+                product_id: effectiveTargetId,
+                quantity: safeQty,
+                variant_id: selectedPackage?.id,
+                variant_name: selectedPackage?.name,
+              },
+            ],
             sponsored_attributions: getActiveSponsoredAttributions(),
             acknowledge_high_risk: riskAckChecked,
             risk_acknowledged_seller_ids: riskAckChecked && sellerIdForLookup ? [sellerIdForLookup] : [],
+            ...(isPhysical
+              ? {
+                  shipping_name: shippingName.trim(),
+                  shipping_phone: shippingPhone.trim(),
+                  shipping_address: shippingAddress.trim(),
+                  shipping_note: shippingNote.trim(),
+                  shipping_carrier: selectedCarrier,
+                  shipping_fee: finalShippingFee,
+                }
+              : {}),
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -1250,6 +1226,18 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           quantity: safeQty,
           expected_price: totalPrice,
           idempotencyKey,
+          ...(isPhysical
+            ? {
+                orderType: 'physical',
+                shippingName: shippingName.trim(),
+                shippingPhone: shippingPhone.trim(),
+                shippingAddress: shippingAddress.trim(),
+                shippingNote: shippingNote.trim(),
+                carrier: selectedCarrier,
+                shippingFee: finalShippingFee,
+                variantId: selectedPackage?.id,
+              }
+            : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -1376,12 +1364,12 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
 
     try {
       const carrierInfo = CARRIERS[selectedCarrier] || CARRIERS.GHTK;
-      const trackingCode = isPhysical ? shippingService.generateTrackingCode(selectedCarrier, shippingAddress) : '';
       const expectedProductPrice = Math.max(0, totalPrice - voucherStacking.productDiscount);
 
       const executeSellerWalletCheckout = async (): Promise<{
         success: boolean;
         order?: OrderRecord;
+        serverOrderId?: string;
         message?: string;
         newBalance?: number;
       }> => {
@@ -1411,6 +1399,16 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
             sponsored_attributions: getActiveSponsoredAttributions(),
             acknowledge_high_risk: riskAckChecked,
             risk_acknowledged_seller_ids: riskAckChecked && sellerIdForLookup ? [sellerIdForLookup] : [],
+            ...(isPhysical
+              ? {
+                  shipping_name: shippingName.trim(),
+                  shipping_phone: shippingPhone.trim(),
+                  shipping_address: shippingAddress.trim(),
+                  shipping_note: shippingNote.trim(),
+                  shipping_carrier: selectedCarrier,
+                  shipping_fee: finalShippingFee,
+                }
+              : {}),
           }),
           signal: AbortSignal.timeout(15000),
         });
@@ -1444,14 +1442,23 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
 
         const childOrders: any[] = Array.isArray(payData.child_orders) ? payData.child_orders : [];
         const deliveredCodes: string[] = childOrders.map((c: any) => c?.delivered_code).filter(Boolean);
+        const primaryChildId = String(
+          childOrders[0]?.child_order_id ||
+            childOrders[0]?.id ||
+            orderData?.child_orders?.[0]?.id ||
+            ''
+        ).trim();
+        const displayOrderCode =
+          childOrders[0]?.order_code ||
+          orderData?.child_orders?.[0]?.order_code ||
+          orderData.parent_order.parent_order_code ||
+          orderData.parent_order.id;
         return {
           success: true,
+          serverOrderId: primaryChildId || displayOrderCode,
           newBalance: typeof payData.new_balance === 'number' ? payData.new_balance : undefined,
           order: {
-            id:
-              childOrders[0]?.order_code ||
-              orderData.parent_order.parent_order_code ||
-              orderData.parent_order.id,
+            id: displayOrderCode,
             product_id: effectiveTargetId,
             product_title: effectiveTitle,
             game_name: (liveProduct as any)?.game_name || 'Universal Mall',
@@ -1469,6 +1476,11 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
             shipping_phone: isPhysical ? shippingPhone.trim() : undefined,
             shipping_address: isPhysical ? shippingAddress.trim() : undefined,
             shipping_note: isPhysical ? shippingNote.trim() : undefined,
+            shipping_fee: isPhysical ? finalShippingFee : 0,
+            carrier: isPhysical ? selectedCarrier : undefined,
+            carrier_name: isPhysical ? carrierInfo.name : undefined,
+            tracking_code: '',
+            estimated_delivery: isPhysical ? carrierInfo.estimatedDelivery : undefined,
             variant_id: selectedPackage?.id,
             variant_name: selectedPackage?.name,
             voucher_code: [selectedPlatformVoucher?.code, selectedShopVoucher?.code]
@@ -1499,7 +1511,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         shippingFee: isPhysical ? finalShippingFee : 0,
         carrier: isPhysical ? selectedCarrier : undefined,
         carrierName: isPhysical ? carrierInfo.name : undefined,
-        trackingCode: trackingCode || undefined,
+        trackingCode: undefined,
         estimatedDelivery: isPhysical ? carrierInfo.estimatedDelivery : undefined,
         voucherCode: [selectedPlatformVoucher?.code, selectedShopVoucher?.code].filter(Boolean).join(', ') || undefined,
         voucherDiscount: voucherStacking.productDiscount,
@@ -1522,24 +1534,53 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       }
 
       if (res.success && res.order) {
+        let confirmedWaybillCode = '';
         if (isPhysical) {
-          const shipOrder = await shippingService.createShippingOrder({
-            orderId: res.order.id,
-            carrierCode: selectedCarrier,
-            recipientName: shippingName.trim(),
-            recipientPhone: shippingPhone.trim(),
-            recipientAddress: shippingAddress.trim(),
-            shippingNote: shippingNote.trim(),
-            shippingFee: finalShippingFee,
-          });
+          const targetShipOrderId = String(res.serverOrderId || res.order.id || '').trim();
           res.order.carrier = selectedCarrier;
           res.order.carrier_name = carrierInfo.name;
-          res.order.tracking_code = shipOrder.trackingCode;
+          res.order.tracking_code = '';
           res.order.estimated_delivery = carrierInfo.estimatedDelivery;
           res.order.shipping_fee = finalShippingFee;
           res.order.voucher_code = [selectedPlatformVoucher?.code, selectedShopVoucher?.code].filter(Boolean).join(', ');
           res.order.voucher_discount = voucherStacking.productDiscount;
-          setTrackingModalOrder(shipOrder);
+
+          const shipRes = await shippingService.requestServerWaybill(targetShipOrderId, {
+            carrierCode: selectedCarrier,
+            shipmentOpId: `shipop_${activeKey}`,
+          });
+          if (shipRes.waybillCreated && shipRes.record?.trackingCode) {
+            confirmedWaybillCode = shipRes.record.trackingCode;
+            res.order.tracking_code = confirmedWaybillCode;
+            setTrackingModalOrder(shipRes.record);
+            setWaybillStatusState('CONFIRMED');
+          } else {
+            setTrackingModalOrder(
+              shipRes.record || {
+                id: `SHIP-PENDING-${res.order.id}`,
+                orderId: String(res.order.id),
+                carrier: selectedCarrier,
+                carrierName: carrierInfo.name,
+                trackingCode: '',
+                status: 'CREATED',
+                statusText: t('shopeePhysical.awaitingWaybillBadge'),
+                shippingFee: finalShippingFee,
+                estimatedDelivery: carrierInfo.estimatedDelivery,
+                recipientName: shippingName.trim(),
+                recipientPhone: shippingPhone.trim(),
+                recipientAddress: shippingAddress.trim(),
+                shippingNote: shippingNote.trim(),
+                senderName: 'Universal Mall Fulfillment',
+                senderAddress: 'Universal Mall Warehouse',
+                timeline: [],
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              }
+            );
+            setWaybillStatusState(
+              shipRes.code === 'CARRIER_TIMEOUT' ? 'TIMEOUT_UNVERIFIED' : 'AWAITING_WAYBILL'
+            );
+          }
         }
 
         voucherService.recordUsage(selectedPlatformVoucher?.code, res.order.id, voucherStacking.platformDiscount);
@@ -1580,7 +1621,14 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         });
         onShowToast(
           isPhysical ? t('checkoutModal.toastPhysicalOrderSuccessTitle') : t('checkoutModal.toastDigitalOrderSuccessTitle'),
-          isPhysical ? t('checkoutModal.toastPhysicalOrderSuccessDesc') : t('checkoutModal.toastDigitalOrderSuccessDesc', { qty: safeQty }),
+          isPhysical
+            ? confirmedWaybillCode
+              ? t('checkoutModal.toastPhysicalOrderSuccessWithTracking', {
+                  orderId: res.order.id,
+                  trackingCode: confirmedWaybillCode,
+                })
+              : t('shopeePhysical.toastAwaitingWaybillDesc', { orderId: res.order.id })
+            : t('checkoutModal.toastDigitalOrderSuccessDesc', { qty: safeQty }),
           'success'
         );
       } else {
@@ -1884,42 +1932,41 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                       </div>
                     )}
 
-                    {/* Carrier & Tracking Code Card */}
-                    {completedOrder.tracking_code && (
-                      <div className="p-3 rounded-xl bg-card border border-emerald-500/40 space-y-2.5 mt-2">
-                        {/* Shopee 4-Step Physical Order Progress Bar */}
-                        <div className="grid grid-cols-4 gap-1 pb-2 border-b border-border/70 text-center">
-                          {[
-                            { label: t('shopeePhysical.stepPlaced'), active: true },
-                            { label: t('shopeePhysical.stepPickup'), active: true },
-                            { label: t('shopeePhysical.stepTransit'), active: false },
-                            { label: t('shopeePhysical.stepDone'), active: false },
-                          ].map((st, idx) => (
-                            <div key={idx} className="flex flex-col items-center gap-1">
-                              <span className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ${st.active ? 'bg-[#ee4d2d] text-white' : 'bg-muted text-muted-foreground'}`}>
-                                {idx + 1}
-                              </span>
-                              <span className={`text-[9px] leading-tight font-semibold ${st.active ? 'text-[#ee4d2d]' : 'text-muted-foreground'}`}>
-                                {st.label}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-sm">
-                              {completedOrder.carrier === 'GHN' ? '🚚' : completedOrder.carrier === 'VTP' ? '🛡️' : '⚡'}
+                    {/* Carrier & Server Waybill Status Card (Confirmed OR Honest Awaiting Waybill) */}
+                    <div className={`p-3 rounded-xl bg-card border space-y-2.5 mt-2 ${completedOrder.tracking_code ? 'border-emerald-500/40' : 'border-amber-500/40'}`}>
+                      <div className="grid grid-cols-4 gap-1 pb-2 border-b border-border/70 text-center">
+                        {[
+                          { label: t('shopeePhysical.stepPlaced'), active: true },
+                          { label: t('shopeePhysical.stepPickup'), active: Boolean(completedOrder.tracking_code) },
+                          { label: t('shopeePhysical.stepTransit'), active: false },
+                          { label: t('shopeePhysical.stepDone'), active: false },
+                        ].map((st, idx) => (
+                          <div key={idx} className="flex flex-col items-center gap-1">
+                            <span className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ${st.active ? 'bg-[#ee4d2d] text-white' : 'bg-muted text-muted-foreground'}`}>
+                              {idx + 1}
                             </span>
-                            <span className="font-bold text-xs text-foreground">
-                              {completedOrder.carrier_name || completedOrder.carrier || 'GHTK Express'}
+                            <span className={`text-[9px] leading-tight font-semibold ${st.active ? 'text-[#ee4d2d]' : 'text-muted-foreground'}`}>
+                              {st.label}
                             </span>
                           </div>
-                          <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-500 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/20">
-                            {getLocalizedCarrierEta(completedOrder.carrier, completedOrder.estimated_delivery)}
+                        ))}
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm">
+                            {completedOrder.carrier === 'GHN' ? '🚚' : completedOrder.carrier === 'VTP' ? '🛡️' : '⚡'}
+                          </span>
+                          <span className="font-bold text-xs text-foreground">
+                            {completedOrder.carrier_name || completedOrder.carrier || 'GHTK Express'}
                           </span>
                         </div>
+                        <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-500 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/20">
+                          {getLocalizedCarrierEta(completedOrder.carrier, completedOrder.estimated_delivery)}
+                        </span>
+                      </div>
 
+                      {completedOrder.tracking_code ? (
                         <div className="flex items-center justify-between bg-muted/60 p-2 rounded-lg">
                           <div className="space-y-0.5">
                             <div className="text-[10px] text-muted-foreground uppercase font-semibold">{t('shopeePhysical.trackingAutoLabel')}:</div>
@@ -1939,24 +1986,64 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                             <Copy className="w-4 h-4" />
                           </button>
                         </div>
+                      ) : (
+                        <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                              <Clock className="w-3.5 h-3.5 shrink-0" />
+                              {t('shopeePhysical.awaitingWaybillBadge')}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 leading-snug">
+                            {waybillStatusState === 'TIMEOUT_UNVERIFIED'
+                              ? t('shopeePhysical.waybillTimeoutDesc')
+                              : t('shopeePhysical.awaitingWaybillDesc')}
+                          </p>
+                          <button
+                            type="button"
+                            disabled={isRecheckingWaybill}
+                            onClick={async () => {
+                              if (!completedOrder?.id) return;
+                              setIsRecheckingWaybill(true);
+                              try {
+                                const stateRes = await shippingService.fetchOrderShipmentState(completedOrder.id);
+                                if (stateRes.hasConfirmedWaybill && stateRes.record?.trackingCode) {
+                                  const confirmed = stateRes.record.trackingCode;
+                                  setCompletedOrder((prev) =>
+                                    prev ? { ...prev, tracking_code: confirmed } : prev
+                                  );
+                                  setTrackingModalOrder(stateRes.record);
+                                  setWaybillStatusState('CONFIRMED');
+                                } else {
+                                  setWaybillStatusState(stateRes.waybillState || 'AWAITING_WAYBILL');
+                                }
+                              } finally {
+                                setIsRecheckingWaybill(false);
+                              }
+                            }}
+                            className="w-full py-1.5 px-2.5 rounded-lg bg-amber-600/15 hover:bg-amber-600/25 text-amber-900 dark:text-amber-200 font-semibold text-[11px] transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <RefreshCw className={`w-3 h-3 ${isRecheckingWaybill ? 'animate-spin' : ''}`} />
+                            <span>
+                              {isRecheckingWaybill
+                                ? t('shopeePhysical.recheckingWaybillBtn')
+                                : t('shopeePhysical.recheckWaybillBtn')}
+                            </span>
+                          </button>
+                        </div>
+                      )}
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (completedOrder?.tracking_code) {
-                              const found = shippingService?.getByTrackingCode?.(completedOrder.tracking_code)
-                                || shippingService?.getShippingOrder?.(completedOrder.tracking_code);
-                              if (found) setTrackingModalOrder(found);
-                            }
-                            setIsTrackingModalOpen(true);
-                          }}
-                          className="w-full py-2 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
-                        >
-                          <Truck className="w-3.5 h-3.5" />
-                          <span>{t('shopeePhysical.liveTrackingBtn')}</span>
-                        </button>
-                      </div>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsTrackingModalOpen(true);
+                        }}
+                        className="w-full py-2 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                      >
+                        <Truck className="w-3.5 h-3.5" />
+                        <span>{t('shopeePhysical.liveTrackingBtn')}</span>
+                      </button>
+                    </div>
 
                     {completedOrder.voucher_code && (
                       <div className="p-2.5 rounded-xl bg-orange-50 dark:bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 flex items-center justify-between text-[11px]">

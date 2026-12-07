@@ -44,9 +44,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .prepare(`
         SELECT 
           so.id, so.order_code, so.seller_id, s.name as seller_name, s.slug as seller_slug,
-          so.product_id, so.product_name, so.game_slug, so.delivered_code, so.replacement_code,
+          so.product_id, so.product_name, so.product_type, so.game_slug, so.delivered_code, so.replacement_code,
           so.price_core, so.status, so.report_reason, so.resolution_type, so.resolution_note,
           so.reported_at, so.resolved_at, so.created_at, sp.cover_url, sp.warranty_type,
+          so.shipping_address, so.shipping_carrier, so.tracking_code, so.fulfillment_note, so.selected_variant_json,
           sr.id as rating_id, sr.stars as rating_stars, sr.comment as rating_comment,
           sr.status as rating_status, sr.reject_reason as rating_reject_reason,
           sd.id as dispute_id, sd.status as dispute_status, sd.reason as dispute_reason,

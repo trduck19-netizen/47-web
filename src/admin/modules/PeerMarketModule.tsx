@@ -256,11 +256,12 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({
           if (parsed.metrics) setMetrics(parsed.metrics);
           setConfigSlice({ status: 'ready' });
         } else {
+          const isMissingVersion = !parsed.ok ? Boolean(parsed.missingVersion) : !parsed.configVersion;
           setConfigVersion(null);
           setConfigSlice({
             status: 'error',
             error: parsed.ok ? 'Missing config_version' : parsed.error,
-            missingVersion: Boolean(!parsed.ok && parsed.missingVersion),
+            missingVersion: isMissingVersion,
           });
         }
       } catch (err: any) {
@@ -409,7 +410,8 @@ export const PeerMarketModule: React.FC<PeerMarketModuleProps> = ({
       } else {
         // Preserve admin's local draft untouched and surface outcome-specific recovery action
         const kind = classifyPeerSaveFailure(res.status, json);
-        const missingVer = Boolean(res.ok && !parsed.ok && parsed.missingVersion);
+        const isMissingVersion = !parsed.ok ? Boolean(parsed.missingVersion) : !parsed.configVersion;
+        const missingVer = Boolean(res.ok && isMissingVersion);
         if (kind !== 'unverified') {
           pendingSaveAttemptRef.current = null;
         }

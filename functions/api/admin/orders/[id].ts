@@ -124,6 +124,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             buyerName: order.customer_name || order.buyer_email || order.customer_email || 'Khách hàng',
             buyerEmail: order.buyer_email || order.customer_email || '',
             buyerPhone: order.customer_phone || order.shipping_phone || '',
+            shippingName: order.shipping_name || order.customer_name || '',
+            shippingPhone: order.shipping_phone || order.customer_phone || '',
+            shippingNote: order.shipping_notes || order.shipping_note || '',
+            carrier: order.shipping_carrier || order.carrier || '',
             productId: order.product_id || '',
             productTitle: order.product_title || '',
             productType: norm.orderType === 'PHYSICAL' ? 'physical' : 'digital',
@@ -195,6 +199,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const amountNum = Number(sellerOrder.price_core || 0);
     const discountNum = (Number(sellerOrder.discount_core) || 0) + (Number(sellerOrder.platform_discount_core) || 0);
     const codeStrings = sellerOrder.delivered_code ? [String(sellerOrder.delivered_code)] : [];
+    let varMeta: any = {};
+    if (sellerOrder.selected_variant_json) {
+      try {
+        const parsed = JSON.parse(String(sellerOrder.selected_variant_json));
+        if (parsed && typeof parsed === 'object') varMeta = parsed;
+      } catch {}
+    }
+    const shipFeeNum = Math.max(0, Number(varMeta.shipping_fee || 0));
+    const shipNameVal = String(varMeta.recipient_name || (norm.orderType === 'PHYSICAL' ? sellerOrder.buyer_name || '' : ''));
+    const shipPhoneVal = String(varMeta.recipient_phone || '');
+    const shipNoteVal = String(sellerOrder.fulfillment_note || varMeta.shipping_note || '');
 
     return new Response(
       JSON.stringify({
@@ -207,15 +222,20 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           memberId: sellerOrder.buyer_member_id || '',
           buyerName: sellerOrder.buyer_name || sellerOrder.buyer_email || 'Khách hàng',
           buyerEmail: sellerOrder.buyer_email || '',
-          buyerPhone: '',
+          buyerPhone: shipPhoneVal,
+          shippingName: shipNameVal,
+          shippingPhone: shipPhoneVal,
+          shippingNote: shipNoteVal,
+          carrier: sellerOrder.shipping_carrier || '',
+          variantName: String(varMeta.variant_name || ''),
           productId: sellerOrder.product_id || '',
           productTitle: sellerOrder.product_name || '',
           productType: norm.orderType === 'PHYSICAL' ? 'physical' : 'digital',
           orderType: norm.orderType,
           quantity: 1,
-          unitPrice: amountNum,
-          subtotalAmount: amountNum + discountNum,
-          shippingFee: 0,
+          unitPrice: shipFeeNum > 0 ? Math.max(0, amountNum - shipFeeNum) : amountNum,
+          subtotalAmount: Math.max(0, amountNum - shipFeeNum + discountNum),
+          shippingFee: shipFeeNum,
           discountAmount: discountNum,
           amount: amountNum,
           totalAmount: amountNum,

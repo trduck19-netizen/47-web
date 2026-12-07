@@ -313,7 +313,9 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     const nextLang = explicitLang || DEFAULT_LANGUAGE;
     if (nextLang !== languageRef.current) {
       languageRef.current = nextLang;
-      safeSetLanguageStorage(nextLang);
+      if (explicitLang) {
+        safeSetLanguageStorage(explicitLang);
+      }
       if (typeof document !== 'undefined') {
         document.documentElement.lang = nextLang;
       }
@@ -357,6 +359,14 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     const handleStorage = (e: StorageEvent) => {
       if (e.key === LANGUAGE_STORAGE_KEY && e.newValue) {
         if (ACTIVE_LANGUAGES.some((l) => l.code === e.newValue)) {
+          const explicitInThisTab = detectExplicitLanguageFromUrl(
+            window.location.pathname,
+            window.location.search
+          );
+          if (explicitInThisTab && explicitInThisTab !== e.newValue) {
+            // An explicit /en/* or /vi/* URL in this tab must never be clobbered by another tab's storage event
+            return;
+          }
           languageRef.current = e.newValue;
           setLanguageState(e.newValue);
           if (typeof document !== 'undefined') {

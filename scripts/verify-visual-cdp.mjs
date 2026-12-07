@@ -46,6 +46,7 @@ dns.setDefaultResultOrder('ipv4first');
 const REPO_ROOT = process.cwd();
 const argv = process.argv.slice(2);
 const isFixture = argv.includes('--fixture');
+const onlyPost65 = argv.includes('--only-post65');
 const isLive = argv.includes('--live');
 const shaArg = argv.find((a) => a.startsWith('--sha='))?.slice('--sha='.length) || 'local';
 const logFileArg = argv.find((a) => a.startsWith('--log-file='))?.slice('--log-file='.length) || null;
@@ -434,6 +435,91 @@ async function runFixtureSuite() {
   const cumulativeDepositsCore = 80000;
   const fixtureHtml =
     '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><div id="root"></div><script type="module" src="/scripts/tests/fixtures/post-a199188-browser-fixture.tsx"></script></body></html>';
+  const realAppIndexHtml = fs.readFileSync(path.join(REPO_ROOT, 'index.html'), 'utf8');
+
+  // Fixture state for P1 Admin Refund, P1 Physical Checkout/Tracking, and P2 Admin Shipping
+  let refundFaultMode = 'none'; // 'none' | 'fail_503'
+  let shippingPatchFaultMode = 'none'; // 'none' | 'fail_503' | 'conflict_409'
+  let waybillMode = 'unconfigured'; // 'unconfigured' | 'confirmed'
+  let fixtureRefundPostCalls = 0;
+  let fixtureRefundGetReconcileCalls = 0;
+  let fixtureAdminShippingPatchCalls = 0;
+  let fixtureWaybillPostCalls = 0;
+  let fixtureWaybillGetCalls = 0;
+  let fixtureBuyerBalance = 5000;
+  const fixtureRefundReceipts = new Map();
+  const fixtureOrdersMap = new Map([
+    [
+      'ORD-FIX-REF-1',
+      {
+        id: 'ORD-FIX-REF-1',
+        orderCode: 'ORD-FIX-REF-1',
+        orderSource: 'PLATFORM',
+        memberId: 'mem_fix_buyer',
+        buyerName: 'Buyer Fixture',
+        buyerEmail: 'buyer.fixture@example.com',
+        buyerPhone: '0901112233',
+        productId: 'sprod_1795767321621_14zva',
+        productTitle: 'Shadow Fight 4 VIP Pack',
+        productType: 'digital',
+        orderType: 'DIGITAL',
+        quantity: 1,
+        unitPrice: 2000,
+        subtotalAmount: 2000,
+        shippingFee: 0,
+        discountAmount: 0,
+        amount: 2000,
+        totalAmount: 2000,
+        paymentMethod: 'wallet',
+        paymentMethodGroup: 'WALLET',
+        paymentStatus: 'PAID',
+        shippingStatus: 'DELIVERED',
+        status: 'COMPLETED',
+        rawStatus: 'COMPLETED',
+        deliveredCodes: ['SF4-SECRET-001'],
+        createdAt: '2026-12-07T03:00:00.000Z',
+      },
+    ],
+    [
+      'ORD-FIX-SHIP-1',
+      {
+        id: 'ORD-FIX-SHIP-1',
+        orderCode: 'ORD-FIX-SHIP-1',
+        orderSource: 'MARKETPLACE',
+        memberId: 'usr_fixture_cart',
+        buyerName: 'Trần Minh Quân',
+        buyerEmail: 'cart@example.com',
+        buyerPhone: '0912345678',
+        shippingName: 'Trần Minh Quân',
+        shippingPhone: '0912345678',
+        shippingAddress: '99 Trần Hưng Đạo, Quận 1, TP.HCM',
+        shippingNote: 'Giao giờ hành chính',
+        productId: 'sprod_fixture_phys_gear',
+        productTitle: 'Bàn Phím Cơ Không Dây Pro 84 Phím',
+        productType: 'physical',
+        orderType: 'PHYSICAL',
+        quantity: 1,
+        unitPrice: 150000,
+        subtotalAmount: 150000,
+        shippingFee: 22000,
+        discountAmount: 0,
+        amount: 172000,
+        totalAmount: 172000,
+        paymentMethod: 'core',
+        paymentMethodGroup: 'WALLET',
+        paymentStatus: 'PAID',
+        shippingStatus: 'PENDING',
+        carrier: 'Giao Hàng Tiết Kiệm (GHTK)',
+        shippingCarrier: 'GHTK',
+        trackingCode: '',
+        status: 'PROCESSING',
+        rawStatus: 'PROCESSING',
+        deliveredCodes: [],
+        createdAt: '2026-12-07T03:05:00.000Z',
+      },
+    ],
+  ]);
+  const fixtureShipmentsByOrder = new Map();
 
   const viteCacheDir = await mkdtemp(path.join(os.tmpdir(), 'um-post-387393f-vite-'));
   const server = await createServer({
@@ -449,6 +535,18 @@ async function runFixtureSuite() {
             if (url.pathname.endsWith('/fixture-app')) {
               res.setHeader('Content-Type', 'text/html; charset=utf-8');
               res.end(await vite.transformIndexHtml(req.url, fixtureHtml));
+              return;
+            }
+            if (
+              !url.pathname.startsWith('/api/') &&
+              !url.pathname.startsWith('/src/') &&
+              !url.pathname.startsWith('/scripts/') &&
+              !url.pathname.startsWith('/node_modules/') &&
+              !url.pathname.startsWith('/@') &&
+              !path.extname(url.pathname)
+            ) {
+              res.setHeader('Content-Type', 'text/html; charset=utf-8');
+              res.end(await vite.transformIndexHtml(req.url, realAppIndexHtml));
               return;
             }
             if (!url.pathname.startsWith('/api/')) return next();
@@ -510,6 +608,7 @@ async function runFixtureSuite() {
                     sprod_1795767222488_bfar8: 'sel_1795766960320_2612w',
                     sprod_1795767321621_14zva: 'sel_1795766960320_2612w',
                     sprod_fixture_item_c: 'sel_1795766960320_2612w',
+                    sprod_fixture_phys_gear: 'sel_1795766960320_2612w',
                   },
                 })
               );
@@ -1262,6 +1361,482 @@ async function runFixtureSuite() {
               return;
             }
 
+            if (url.pathname === '/api/sync-lite') {
+              res.end(
+                JSON.stringify({
+                  success: true,
+                  epoch: 1,
+                  catalogEpoch: '1',
+                  storeProducts: [
+                    {
+                      id: 'sprod_1795767222488_bfar8',
+                      title: 'Bộ Giftcode Hiệp Khách Hành VIP',
+                      game_slug: 'hiep-khach-hanh',
+                      game_name: 'Hiệp Khách Hành',
+                      category: 'digital',
+                      category_label: 'Hàng số',
+                      current_price: 90,
+                      original_price: 99,
+                      stock_quantity: 1,
+                      is_active: true,
+                      seller_id: 'sel_1795766960320_2612w',
+                      seller_name: 'anhlinh',
+                      seller_slug: 'anhlinh',
+                      seller_status: 'ACTIVE',
+                      seller_verified: true,
+                      product_type: 'digital',
+                      fulfillment_mode: 'AUTO_VAULT',
+                      packages: [
+                        {
+                          id: 'hkh_pkg_1',
+                          name: 'Gói Võ Lâm 1 (90)',
+                          price: 90,
+                          original_price: 99,
+                          stock_quantity: 1,
+                        },
+                      ],
+                    },
+                    {
+                      id: 'sprod_1795767321621_14zva',
+                      title: 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP',
+                      game_slug: 'shadow-fight-4',
+                      game_name: 'Shadow Fight 4',
+                      category: 'digital',
+                      category_label: 'Hàng số',
+                      current_price: 9,
+                      original_price: 99,
+                      stock_quantity: 2,
+                      is_active: true,
+                      seller_id: 'sel_1795766960320_2612w',
+                      seller_name: 'anhlinh',
+                      seller_slug: 'anhlinh',
+                      seller_status: 'ACTIVE',
+                      seller_verified: true,
+                      product_type: 'digital',
+                      fulfillment_mode: 'AUTO_VAULT',
+                      packages: [
+                        {
+                          id: 'sf_pkg_1',
+                          name: 'Gói Arena VIP (9)',
+                          price: 9,
+                          original_price: 99,
+                          stock_quantity: 2,
+                        },
+                      ],
+                    },
+                  ],
+                  categories: [],
+                })
+              );
+              return;
+            }
+
+            if (url.pathname === '/api/sync') {
+              const allOrds = Array.from(fixtureOrdersMap.values());
+              res.end(
+                JSON.stringify({
+                  success: true,
+                  orders: allOrds,
+                  ordersAuthoritative: true,
+                  ordersSyncMeta: { state: 'COMPLETE_ALL', errors: [] },
+                  storeProducts: [
+                    {
+                      id: 'sprod_1795767222488_bfar8',
+                      title: 'Bộ Giftcode Hiệp Khách Hành VIP',
+                      game_slug: 'hiep-khach-hanh',
+                      game_name: 'Hiệp Khách Hành',
+                      category: 'digital',
+                      category_label: 'Hàng số',
+                      current_price: 90,
+                      original_price: 99,
+                      stock_quantity: 1,
+                      is_active: true,
+                      seller_id: 'sel_1795766960320_2612w',
+                      seller_name: 'anhlinh',
+                      seller_slug: 'anhlinh',
+                      seller_status: 'ACTIVE',
+                      seller_verified: true,
+                      product_type: 'digital',
+                      fulfillment_mode: 'AUTO_VAULT',
+                      packages: [
+                        {
+                          id: 'hkh_pkg_1',
+                          name: 'Gói Võ Lâm 1 (90)',
+                          price: 90,
+                          original_price: 99,
+                          stock_quantity: 1,
+                        },
+                      ],
+                    },
+                    {
+                      id: 'sprod_1795767321621_14zva',
+                      title: 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP',
+                      game_slug: 'shadow-fight-4',
+                      game_name: 'Shadow Fight 4',
+                      category: 'digital',
+                      category_label: 'Hàng số',
+                      current_price: 9,
+                      original_price: 99,
+                      stock_quantity: 2,
+                      is_active: true,
+                      seller_id: 'sel_1795766960320_2612w',
+                      seller_name: 'anhlinh',
+                      seller_slug: 'anhlinh',
+                      seller_status: 'ACTIVE',
+                      seller_verified: true,
+                      product_type: 'digital',
+                      fulfillment_mode: 'AUTO_VAULT',
+                      packages: [
+                        {
+                          id: 'sf_pkg_1',
+                          name: 'Gói Arena VIP (9)',
+                          price: 9,
+                          original_price: 99,
+                          stock_quantity: 2,
+                        },
+                      ],
+                    },
+                  ],
+                  members: [
+                    {
+                      id: 'mem_fix_buyer',
+                      username: 'buyerfixture',
+                      email: 'buyer.fixture@example.com',
+                      balance: fixtureBuyerBalance,
+                      status: 'ACTIVE',
+                    },
+                  ],
+                  transactions: [],
+                })
+              );
+              return;
+            }
+
+            if (url.pathname === '/api/admin/orders' && req.method === 'GET') {
+              const allOrds = Array.from(fixtureOrdersMap.values());
+              res.end(
+                JSON.stringify({
+                  success: true,
+                  orders: allOrds,
+                  page: 1,
+                  limit: 25,
+                  total: allOrds.length,
+                  totalPages: 1,
+                  summary: {
+                    total: allOrds.length,
+                    totalRevenue: allOrds.filter((o) => o.status !== 'REFUNDED').reduce((s, o) => s + o.amount, 0),
+                    physicalCount: allOrds.filter((o) => o.orderType === 'PHYSICAL').length,
+                    shippingCount: allOrds.filter((o) => o.status === 'SHIPPING').length,
+                  },
+                  timestamp: new Date().toISOString(),
+                })
+              );
+              return;
+            }
+
+            const admRefundMatch = url.pathname.match(/^\/api\/admin\/orders\/([^/]+)\/refund$/);
+            if (admRefundMatch) {
+              const oid = decodeURIComponent(admRefundMatch[1]);
+              const ord = fixtureOrdersMap.get(oid);
+              if (req.method === 'GET') {
+                fixtureRefundGetReconcileCalls += 1;
+                const checkOp = String(url.searchParams.get('check_refund_op_id') || '').trim();
+                const rec = checkOp ? fixtureRefundReceipts.get(checkOp) : null;
+                res.end(
+                  JSON.stringify({
+                    success: true,
+                    committed: Boolean(rec || ord?.status === 'REFUNDED'),
+                    orderStatus: ord?.status || 'UNKNOWN',
+                    refundedAmount: ord?.amount || 0,
+                    newBalance: fixtureBuyerBalance,
+                    memberId: ord?.memberId || 'mem_fix_buyer',
+                  })
+                );
+                return;
+              }
+              if (req.method === 'POST') {
+                fixtureRefundPostCalls += 1;
+                let b = '';
+                for await (const ch of req) b += ch;
+                const parsed = JSON.parse(b || '{}');
+                const opId = String(parsed.refund_op_id || '').trim();
+                if (refundFaultMode === 'fail_503') {
+                  res.statusCode = 503;
+                  res.end(
+                    JSON.stringify({
+                      success: false,
+                      code: 'DB_UNAVAILABLE',
+                      rollback_confirmed: true,
+                      error: 'Simulated D1 503 before refund commit',
+                    })
+                  );
+                  return;
+                }
+                if (!ord) {
+                  res.statusCode = 404;
+                  res.end(JSON.stringify({ success: false, error: 'Order not found' }));
+                  return;
+                }
+                if (ord.status !== 'REFUNDED') {
+                  ord.status = 'REFUNDED';
+                  ord.paymentStatus = 'REFUNDED';
+                  fixtureBuyerBalance += ord.amount;
+                  if (opId) fixtureRefundReceipts.set(opId, { refundedAmount: ord.amount, newBalance: fixtureBuyerBalance });
+                }
+                res.end(
+                  JSON.stringify({
+                    success: true,
+                    committed: true,
+                    refundedAmount: ord.amount,
+                    newBalance: fixtureBuyerBalance,
+                    memberId: ord.memberId,
+                    order: ord,
+                  })
+                );
+                return;
+              }
+            }
+
+            const admShipMatch = url.pathname.match(/^\/api\/admin\/orders\/([^/]+)\/shipping$/);
+            if (admShipMatch) {
+              const oid = decodeURIComponent(admShipMatch[1]);
+              const ord = fixtureOrdersMap.get(oid);
+              if (req.method === 'GET') {
+                res.end(JSON.stringify({ success: true, order: ord || null }));
+                return;
+              }
+              if (req.method === 'PATCH' || req.method === 'POST') {
+                fixtureAdminShippingPatchCalls += 1;
+                let b = '';
+                for await (const ch of req) b += ch;
+                const parsed = JSON.parse(b || '{}');
+                if (shippingPatchFaultMode === 'fail_503') {
+                  res.statusCode = 503;
+                  res.end(JSON.stringify({ success: false, error: 'Simulated 503 during shipping save' }));
+                  return;
+                }
+                if (shippingPatchFaultMode === 'conflict_409') {
+                  if (ord) {
+                    ord.status = 'DELIVERED';
+                    ord.trackingCode = 'GHTK-WH-DELIVERED-99';
+                  }
+                  res.statusCode = 409;
+                  res.end(
+                    JSON.stringify({
+                      success: false,
+                      code: 'SHIPPING_STATE_ADVANCED_BY_WEBHOOK',
+                      currentOrder: ord,
+                      error: 'Order already advanced to DELIVERED via carrier webhook.',
+                    })
+                  );
+                  return;
+                }
+                if (ord) {
+                  ord.carrier = parsed.carrier || ord.carrier;
+                  ord.shippingCarrier = parsed.carrier || ord.shippingCarrier;
+                  ord.trackingCode = parsed.trackingCode || '';
+                  ord.status = parsed.status || 'SHIPPING';
+                  ord.shippingNote = parsed.shippingNote || '';
+                }
+                res.end(JSON.stringify({ success: true, order: ord }));
+                return;
+              }
+            }
+
+            if (url.pathname === '/api/seller-orders/multi' && req.method === 'POST') {
+              let b = '';
+              for await (const ch of req) b += ch;
+              const parsed = JSON.parse(b || '{}');
+              const childId = 'sord_fix_phys_checkout_1';
+              const childCode = 'ORD-QR-S-FIXPHY1';
+              const totalAmt = 150000 + Number(parsed.shipping_fee || 22000);
+              fixtureOrdersMap.set(childId, {
+                id: childId,
+                orderCode: childCode,
+                orderSource: 'MARKETPLACE',
+                memberId: 'usr_fixture_cart',
+                buyerName: parsed.shipping_name || 'Buyer',
+                buyerEmail: 'cart@example.com',
+                buyerPhone: parsed.shipping_phone || '',
+                shippingName: parsed.shipping_name || '',
+                shippingPhone: parsed.shipping_phone || '',
+                shippingAddress: parsed.shipping_address || '',
+                shippingNote: parsed.shipping_note || '',
+                productId: 'sprod_fixture_phys_gear',
+                productTitle: 'Bàn Phím Cơ Không Dây Pro 84 Phím',
+                productType: 'physical',
+                orderType: 'PHYSICAL',
+                quantity: 1,
+                unitPrice: 150000,
+                subtotalAmount: 150000,
+                shippingFee: Number(parsed.shipping_fee || 22000),
+                discountAmount: 0,
+                amount: totalAmt,
+                totalAmount: totalAmt,
+                paymentMethod: 'core',
+                paymentMethodGroup: 'WALLET',
+                paymentStatus: 'PENDING_PAYMENT',
+                shippingStatus: 'PENDING',
+                carrier: parsed.shipping_carrier || 'GHTK',
+                shippingCarrier: parsed.shipping_carrier || 'GHTK',
+                trackingCode: '',
+                status: 'PENDING',
+                rawStatus: 'PENDING_PAYMENT',
+                deliveredCodes: [],
+                createdAt: new Date().toISOString(),
+              });
+              res.end(
+                JSON.stringify({
+                  success: true,
+                  parent_order: {
+                    id: 'spord_fix_phys_1',
+                    parent_order_code: 'CGM-P-FIXPHY1',
+                    total_amount: totalAmt,
+                    status: 'PENDING_PAYMENT',
+                  },
+                  child_orders: [
+                    {
+                      id: childId,
+                      order_code: childCode,
+                      product_type: 'physical',
+                      price_core: totalAmt,
+                      shipping_fee: Number(parsed.shipping_fee || 22000),
+                      shipping_address: parsed.shipping_address || '',
+                      shipping_carrier: parsed.shipping_carrier || 'GHTK',
+                      tracking_code: null,
+                      status: 'PENDING_PAYMENT',
+                    },
+                  ],
+                })
+              );
+              return;
+            }
+
+            if (url.pathname === '/api/seller-orders/multi/spord_fix_phys_1/pay-core' && req.method === 'POST') {
+              const ord = fixtureOrdersMap.get('sord_fix_phys_checkout_1');
+              if (ord) {
+                ord.status = 'PROCESSING';
+                ord.paymentStatus = 'PAID';
+                ord.rawStatus = 'PROCESSING';
+              }
+              res.end(
+                JSON.stringify({
+                  success: true,
+                  total_paid: ord?.amount || 172000,
+                  new_balance: 500000 - (ord?.amount || 172000),
+                  child_orders: [
+                    {
+                      child_order_id: 'sord_fix_phys_checkout_1',
+                      order_code: 'ORD-QR-S-FIXPHY1',
+                      product_type: 'physical',
+                      price_core: ord?.amount || 172000,
+                      status: 'PROCESSING',
+                      delivered_code: null,
+                    },
+                  ],
+                })
+              );
+              return;
+            }
+
+            const shipOrderMatch = url.pathname.match(/^\/api\/shipping\/order\/([^/]+)$/);
+            if (shipOrderMatch) {
+              const targetKey = decodeURIComponent(shipOrderMatch[1]);
+              const ord =
+                fixtureOrdersMap.get(targetKey) ||
+                Array.from(fixtureOrdersMap.values()).find((o) => o.orderCode === targetKey);
+              const existingShip = ord ? fixtureShipmentsByOrder.get(ord.id) : null;
+              if (req.method === 'GET') {
+                fixtureWaybillGetCalls += 1;
+                const hasWb = Boolean(existingShip?.trackingCode);
+                res.end(
+                  JSON.stringify({
+                    success: true,
+                    shipment: {
+                      orderId: ord?.id || targetKey,
+                      orderCode: ord?.orderCode || targetKey,
+                      carrier: ord?.shippingCarrier || 'GHTK',
+                      carrierName: 'Giao Hàng Tiết Kiệm (GHTK)',
+                      hasConfirmedWaybill: hasWb,
+                      trackingCode: hasWb ? existingShip.trackingCode : '',
+                      waybillState: hasWb ? 'CONFIRMED' : 'AWAITING_WAYBILL',
+                      shippingStatus: hasWb ? 'SHIPPING' : 'PENDING',
+                      orderStatus: ord?.status || 'PROCESSING',
+                      shippingFee: ord?.shippingFee || 22000,
+                      recipientName: ord?.shippingName || 'Buyer',
+                      recipientPhone: ord?.shippingPhone || '',
+                      recipientAddress: ord?.shippingAddress || '',
+                      shippingNote: ord?.shippingNote || '',
+                      timeline: hasWb
+                        ? [
+                            {
+                              statusText: 'Carrier Waybill Confirmed',
+                              note: `Waybill ${existingShip.trackingCode}`,
+                              timestamp: 'Just now',
+                            },
+                          ]
+                        : [],
+                    },
+                  })
+                );
+                return;
+              }
+              if (req.method === 'POST') {
+                fixtureWaybillPostCalls += 1;
+                if (waybillMode === 'unconfigured') {
+                  res.statusCode = 202;
+                  res.end(
+                    JSON.stringify({
+                      success: false,
+                      waybillCreated: false,
+                      code: 'MISSING_CARRIER_TOKEN',
+                      shipment: {
+                        orderId: ord?.id || targetKey,
+                        orderCode: ord?.orderCode || targetKey,
+                        carrier: 'GHTK',
+                        hasConfirmedWaybill: false,
+                        trackingCode: '',
+                        waybillState: 'CARRIER_NOT_CONFIGURED',
+                        shippingFee: ord?.shippingFee || 22000,
+                        recipientName: ord?.shippingName || '',
+                        recipientPhone: ord?.shippingPhone || '',
+                        recipientAddress: ord?.shippingAddress || '',
+                        timeline: [],
+                      },
+                    })
+                  );
+                  return;
+                }
+                const trk = 'S888.SG.261207.654321';
+                if (ord) {
+                  ord.trackingCode = trk;
+                  ord.status = 'SHIPPING';
+                  fixtureShipmentsByOrder.set(ord.id, { trackingCode: trk });
+                }
+                res.statusCode = 201;
+                res.end(
+                  JSON.stringify({
+                    success: true,
+                    waybillCreated: true,
+                    shipment: {
+                      orderId: ord?.id || targetKey,
+                      orderCode: ord?.orderCode || targetKey,
+                      carrier: 'GHTK',
+                      hasConfirmedWaybill: true,
+                      trackingCode: trk,
+                      waybillState: 'CONFIRMED',
+                      shippingFee: ord?.shippingFee || 22000,
+                      recipientName: ord?.shippingName || '',
+                      recipientPhone: ord?.shippingPhone || '',
+                      recipientAddress: ord?.shippingAddress || '',
+                      timeline: [],
+                    },
+                  })
+                );
+                return;
+              }
+            }
+
             res.end(JSON.stringify({ success: true, items: [], vouchers: [], data: [] }));
           });
         },
@@ -1277,6 +1852,11 @@ async function runFixtureSuite() {
     await server.listen();
     const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 
+    let p2pLostResponsePostDelta = 1;
+    let k7OverflowVi = 0;
+    let k7OverflowEn = 0;
+    let twoTabAfterFixProofs = {};
+    if (!onlyPost65) {
     // =========================================================================
     // 1. M5 + Post-Auth Focus Ring (Real CDP Mouse X vs Escape) + Fast Click + i18n
     // =========================================================================
@@ -2191,7 +2771,6 @@ async function runFixtureSuite() {
     // =========================================================================
     const tab2 = await cdp.openTab(1366, 768);
     let tab2Closed = false;
-    let twoTabAfterFixProofs = {};
     try {
       // 3J: Disable Web Locks (`navigator.locks = undefined`) on BOTH real tabs -> concurrent guest add pA & pB -> reload keeps BOTH!
       const disableLocksDoc = `Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });`;
@@ -2648,6 +3227,231 @@ async function runFixtureSuite() {
         ),
       'Fixture 30d sum = 80.000 Core'
     );
+    }
+
+    // =========================================================================
+    // 6. Post-65e387c P1 Admin Refund + P2 Admin Save Tracking Update (1366x768 & 1280x720 EN/VI)
+    // =========================================================================
+    await cdp.setViewport(1280, 720, false);
+    await cdp.send('Page.navigate', { url: `${origin}/fixture-app?mode=orders_admin` });
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.body?.innerText?.includes('ORD-FIX-REF-1') && document.body?.innerText?.includes('ORD-FIX-SHIP-1')`),
+      'OrdersModule fixture mounted with ORD-FIX-REF-1 & ORD-FIX-SHIP-1'
+    );
+    await cdp.evaluate(`document.querySelector('#fx-lang-en').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-lang')?.textContent === 'en'`), 'OrdersModule EN active');
+    const ordersOverflow1280 = await cdp.evaluate(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+    assert.ok(ordersOverflow1280 <= 0, `OrdersModule 1280x720 overflowPx must be <= 0, got ${ordersOverflow1280}`);
+
+    // 6a. Refund 503 -> modal stays open with error alert, order stays COMPLETED, buyer balance stays 5000
+    refundFaultMode = 'fail_503';
+    await cdp.evaluate(`document.querySelector('button[aria-label="Refund order ORD-FIX-REF-1"]').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open]')) && document.querySelector('dialog[open]')?.innerText?.includes('Confirm Order Refund')`), 'Refund modal open in EN');
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Refund Now'))?.click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`Boolean(document.querySelector('dialog[open] [role="alert"]'))`),
+      'Refund 503 displayed inline alert without closing modal'
+    );
+    assert.equal(fixtureBuyerBalance, 5000, 'Buyer balance stayed 5000 on 503');
+    assert.equal(fixtureOrdersMap.get('ORD-FIX-REF-1').status, 'COMPLETED', 'Order stayed COMPLETED on 503');
+
+    // 6b. Client-boundary lost response on Refund -> unverified -> Re-check from D1 (0 extra POSTs) -> REFUNDED + EN toast!
+    refundFaultMode = 'none';
+    const refPostsBeforeDrop = fixtureRefundPostCalls;
+    await cdp.evaluate(`window.__dropNextResponseFor = { method: 'POST', pathname: '/api/admin/orders/ORD-FIX-REF-1/refund' }; true`);
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Refund Now'))?.click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).some(b => b.textContent?.includes('Re-check from D1'))`),
+      'Lost refund response entered unverified state with Re-check from D1 button'
+    );
+    assert.equal(fixtureBuyerBalance, 7000, 'Server committed +2000 once (5000 -> 7000)');
+    assert.equal(fixtureRefundPostCalls - refPostsBeforeDrop, 1, 'Sent exact 1 POST');
+
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Re-check from D1'))?.click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`!document.querySelector('dialog[open]') && document.querySelector('#fixture-toast-log')?.textContent?.includes('Refund Completed') || document.querySelector('#fixture-toast-log')?.textContent?.includes('Refund Verified on D1')`),
+      'Re-check from D1 closed modal and emitted English toast'
+    );
+    assert.equal(fixtureRefundPostCalls - refPostsBeforeDrop, 1, 'Re-check from D1 made 0 extra POSTs');
+    const enRefundToast = JSON.parse(await cdp.evaluate(`document.querySelector('#fixture-toast-log')?.textContent || '{}'`));
+    assert.ok(/Verified on D1|Credited/i.test(`${enRefundToast.title} ${enRefundToast.desc}`), `Refund toast in EN must be English, got ${JSON.stringify(enRefundToast)}`);
+    const sAdmRefundEn = await cdp.screenshot('fixture_admin_orders_refunded_en_1280x720.png');
+    if (sAdmRefundEn) shots.push(sAdmRefundEn);
+
+    // 6c. Admin Save Tracking Update: 503 preserves draft & PROCESSING -> 200 updates to SHIPPING -> 409 shows webhook conflict banner
+    await cdp.setViewport(1366, 768, false);
+    shippingPatchFaultMode = 'fail_503';
+    await cdp.evaluate(`document.querySelector('button[aria-label="Update shipping for order ORD-FIX-SHIP-1"]').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open]')) && document.querySelector('dialog[open]')?.innerText?.includes('Update Shipping Tracking')`), 'Shipping modal open in EN');
+    await cdp.evaluate(`(() => {
+      const inp = document.querySelector('dialog[open] input[placeholder*="GHTK"]');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(inp, 'GHN-FIX-8888');
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Save Tracking Update'))?.click()`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] [role="alert"]'))`), 'Shipping 503 shows inline alert and keeps modal open');
+    assert.equal(fixtureOrdersMap.get('ORD-FIX-SHIP-1').status, 'PROCESSING', 'Shipping 503 preserved PROCESSING');
+
+    shippingPatchFaultMode = 'none';
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Save Tracking Update'))?.click()`);
+    await cdp.waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), 'Shipping 200 closed modal');
+    assert.equal(fixtureOrdersMap.get('ORD-FIX-SHIP-1').status, 'SHIPPING');
+    assert.equal(fixtureOrdersMap.get('ORD-FIX-SHIP-1').trackingCode, 'GHN-FIX-8888');
+
+    // Open again and trigger 409 webhook conflict
+    shippingPatchFaultMode = 'conflict_409';
+    await cdp.evaluate(`document.querySelector('button[aria-label="Update shipping for order ORD-FIX-SHIP-1"]').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open]'))`), 'Shipping modal reopened for 409 check');
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Save Tracking Update'))?.click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).some(b => b.textContent?.includes('Load Latest State from D1'))`),
+      'Shipping 409 displayed conflict banner + Load Latest State from D1 button'
+    );
+    const sAdmShipConflict = await cdp.screenshot('fixture_admin_shipping_409_conflict_en_1366x768.png');
+    if (sAdmShipConflict) shots.push(sAdmShipConflict);
+    await cdp.pressKey('Escape', 'Escape', 27);
+    shippingPatchFaultMode = 'none';
+
+    // =========================================================================
+    // 7. Post-65e387c P1 Physical Checkout & Tracking Modal (0 Fake Client Waybills + Late Webhook Refresh)
+    // =========================================================================
+    waybillMode = 'unconfigured';
+    await cdp.send('Page.navigate', { url: `${origin}/fixture-app?mode=physical_checkout` });
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open]'))`), 'Physical ProductCheckoutModal open');
+    await cdp.evaluate(`document.querySelector('#fx-lang-en').click()`);
+    await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-lang')?.textContent === 'en'`), 'Physical checkout EN');
+
+    // Wait for ShopRisk check to settle and Place Order button to render, then fill recipient fields by explicit ID
+    await cdp.waitFor(
+      () => cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).some(b => b.textContent?.includes('Place Order'))`),
+      'Physical checkout Place Order button ready'
+    );
+    await cdp.evaluate(`(() => {
+      const setVal = (sel, val) => {
+        const el = document.querySelector(sel);
+        if (!el) return;
+        const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, val);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      setVal('#checkout-shipping-name', 'Tran Minh Quan');
+      setVal('#checkout-shipping-phone', '0912345678');
+      setVal('#checkout-shipping-address', '99 Tran Hung Dao, District 1, HCMC');
+    })()`);
+    await delay(100);
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Place Order'))?.click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelector('dialog[open]')?.innerText?.includes('Awaiting Waybill Creation')`),
+      'Physical checkout shows Awaiting Waybill Creation when carrier unconfigured'
+    );
+    const checkoutSuccessText = await cdp.evaluate(`document.querySelector('dialog[open]')?.innerText || ''`);
+    assert.ok(!/GHTK\.VN\./i.test(checkoutSuccessText), 'Physical checkout must NOT show fake GHTK.VN.* waybill');
+    const sPhysPending = await cdp.screenshot('fixture_physical_checkout_awaiting_waybill_en_1366x768.png');
+    if (sPhysPending) shots.push(sPhysPending);
+
+    // Click Track Shipment Journey -> verify ShippingTrackingModal opens in Top Layer (<dialog open>) & shows Awaiting Official Waybill Creation (0 fake barcode)
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Track Shipment Journey'))?.click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelectorAll('dialog[open]').length >= 2 && Array.from(document.querySelectorAll('dialog[open]')).some(d => d.innerText?.includes('Awaiting Official Waybill Creation'))`),
+      'ShippingTrackingModal opens in Top Layer and shows Awaiting Official Waybill Creation'
+    );
+    const trackingModalTextBefore = await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open]')).map(d => d.innerText).join('\\n')`);
+    assert.ok(!/GHTK\.VN\./i.test(trackingModalTextBefore), 'ShippingTrackingModal must NOT invent fake GHTK.VN.* barcode');
+
+    // Simulate late carrier webhook confirming S888.SG.261207.654321, then click Refresh Status inside Top-Layer ShippingTrackingModal!
+    fixtureShipmentsByOrder.set('sord_fix_phys_checkout_1', { trackingCode: 'S888.SG.261207.654321' });
+    await cdp.waitFor(
+      () => cdp.evaluate(`Boolean(document.querySelector('[data-testid="shipping-tracking-refresh-btn"]') && !document.querySelector('[data-testid="shipping-tracking-refresh-btn"]').disabled)`),
+      'ShippingTrackingModal Refresh Status button enabled'
+    );
+    await cdp.evaluate(`document.querySelector('[data-testid="shipping-tracking-refresh-btn"]')?.click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open]')).some(d => d.innerText?.includes('S888.SG.261207.654321'))`),
+      'ShippingTrackingModal Refresh Status recovered confirmed waybill S888.SG.261207.654321'
+    );
+    const sPhysConfirmed = await cdp.screenshot('fixture_physical_tracking_confirmed_en_1366x768.png');
+    if (sPhysConfirmed) shots.push(sPhysConfirmed);
+
+    // =========================================================================
+    // 8. Post-65e387c §1 (Dirty & Clean 4 /en/* Routes + Cross-Tab Storage + 2-Viewport Scroll) & §6.2 / §6.4
+    // =========================================================================
+    const tabViBg = await cdp.openTab(1366, 768);
+    let dirtyEnRouteProofs = [];
+    try {
+      // Seed dirty legacy VI localStorage + wcg_terms_acceptance_v2 BEFORE visiting /en/*
+      await cdp.send('Page.navigate', { url: `${origin}/` });
+      await cdp.waitFor(() => cdp.evaluate(`Boolean(document.body)`), 'Root loaded to seed dirty state');
+      await cdp.evaluate(`(() => {
+        localStorage.removeItem('pine_admin_token');
+        localStorage.setItem('pine_language', 'vi');
+        localStorage.setItem('wcg_terms_acceptance_v2', JSON.stringify({ version: '2.0', acceptedAt: '2026-12-01T00:00:00Z', lang: 'vi' }));
+      })()`);
+
+      for (const routePath of ['/en/dieu-khoan', '/en/bao-mat', '/en/ho-tro', '/en/ads']) {
+        await cdp.send('Page.navigate', { url: `${origin}${routePath}` });
+        await cdp.waitFor(
+          () => cdp.evaluate(`document.documentElement?.lang === 'en' && Boolean(document.querySelector('h1')?.innerText?.trim())`),
+          `Dirty-state ${routePath} hydrated in EN`
+        );
+        // Fire real cross-tab StorageEvent (oldValue !== newValue -> 'vi') from Tab 2 while Tab 1 is on /en/*
+        await tabViBg.send('Page.navigate', { url: `${origin}/` });
+        await tabViBg.waitFor(() => tabViBg.evaluate(`Boolean(document.body)`), 'Tab 2 ready');
+        await tabViBg.evaluate(`localStorage.setItem('pine_language', 'en'); localStorage.setItem('pine_language', 'vi');`);
+        await delay(120);
+
+        // Scroll 2 full viewports down + dispatch brand sync event to verify 0 removeChild DOM crashes & 100% EN visible sections
+        await cdp.evaluate(`(async () => {
+          window.scrollBy(0, window.innerHeight);
+          await new Promise(r => setTimeout(r, 80));
+          window.scrollBy(0, window.innerHeight);
+          document.dispatchEvent(new Event('scrollend'));
+          window.dispatchEvent(new CustomEvent('wcg_brand_identity_updated'));
+        })()`);
+        await delay(150);
+
+        const snap = await cdp.evaluate(`(() => {
+          const visibleHeadings = Array.from(document.querySelectorAll('h1, h2, h3'))
+            .filter(el => el.getBoundingClientRect().height > 0)
+            .map(el => (el.innerText || '').trim())
+            .filter(Boolean);
+          const scopedNoTranslate = Boolean(document.querySelector('[translate="no"].notranslate'));
+          return {
+            pathname: location.pathname,
+            htmlLang: document.documentElement.lang,
+            hasGlobalHtmlTranslateNo: document.documentElement.hasAttribute('translate'),
+            scopedNoTranslate,
+            h1: document.querySelector('h1')?.innerText?.trim() || '',
+            visibleHeadingsCount: visibleHeadings.length,
+            sampleHeadings: visibleHeadings.slice(0, 6),
+            hasVietnameseLeakInHeadings: visibleHeadings.some(h => /Điều Khoản Sử Dụng|Chính Sách Bảo Mật|Trung Tâm Hỗ Trợ|Cổng Quảng Cáo Đối Tác/i.test(h)),
+            overflowPx: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          };
+        })()`);
+        assert.equal(snap.pathname, routePath, `Cross-tab VI storage must NOT strip /en from ${routePath}`);
+        assert.equal(snap.htmlLang, 'en');
+        assert.equal(snap.hasGlobalHtmlTranslateNo, false);
+        assert.equal(snap.scopedNoTranslate, true, `${routePath} must carry scoped translate="no" + notranslate`);
+        assert.equal(snap.hasVietnameseLeakInHeadings, false, `${routePath} visible headings leaked VI: ${JSON.stringify(snap.sampleHeadings)}`);
+        assert.ok(snap.overflowPx <= 0, `${routePath} overflowPx=${snap.overflowPx}`);
+        dirtyEnRouteProofs.push({ route: routePath, ...snap });
+      }
+
+      // §6.2 & §6.4 on full App: SF4 shows "2 packages available", HKH shows "1 package available", and Back popstate closes modal!
+      await cdp.send('Page.navigate', { url: `${origin}/en/store` });
+      await cdp.waitFor(() => cdp.evaluate(`document.body?.innerText?.includes('Shadow Fight 4')`), 'Local App /en/store loaded');
+      await cdp.evaluate(`(Array.from(document.querySelectorAll('article, h3, h4')).find(el => el.textContent?.includes('Shadow Fight 4')))?.click()`);
+      await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open]'))`), 'SF4 modal open on /en/store');
+      const sf4ModalText = await cdp.evaluate(`document.querySelector('dialog[open]')?.innerText || ''`);
+      assert.ok(sf4ModalText.includes('2 packages available'), `SF4 single-package stock=2 must show "2 packages available", got snippet: ${sf4ModalText.slice(0, 260)}`);
+
+      // Push ?pkg= history entry and trigger real Chromium history.back() -> modal MUST close (§6.4)!
+      await cdp.evaluate(`window.history.pushState(null, '', '/en/store?pkg=sprod_1795767321621_14zva'); window.history.back(); true`);
+      await cdp.waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), '§6.4 popstate back to /en/store closed ProductDetailModal');
+    } finally {
+      await tabViBg.closeTab();
+    }
 
     return {
       mode: 'fixture',
@@ -2712,6 +3516,35 @@ async function runFixtureSuite() {
         days14Core: 15000,
         days30Core: 80000,
       },
+      post65e387cFixtureProofs: {
+        mockContractEnvironment: 'vite_fixture_mock_server_ui_proofs',
+        adminRefund: {
+          pass: true,
+          fail503PreservedCompletedAndBalance5000: true,
+          lostResponseRecheckZeroExtraPosts: true,
+          finalBuyerBalance: fixtureBuyerBalance,
+          refundPostCalls: fixtureRefundPostCalls,
+          refundGetReconcileCalls: fixtureRefundGetReconcileCalls,
+          ordersOverflow1280,
+        },
+        adminShipping: {
+          pass: true,
+          fail503PreservedDraftAndProcessing: true,
+          saved200TrackingCode: 'GHN-FIX-8888',
+          webhook409ConflictBannerShown: true,
+          shippingPatchCalls: fixtureAdminShippingPatchCalls,
+        },
+        physicalCheckoutAndTracking: {
+          pass: true,
+          unconfiguredShowedAwaitingWaybillZeroFakeGhtk: true,
+          trackingModalRefreshRecoveredConfirmedWaybill: 'S888.SG.261207.654321',
+          waybillPostCalls: fixtureWaybillPostCalls,
+          waybillGetCalls: fixtureWaybillGetCalls,
+        },
+        dirtyAndCrossTabEnRoutes: dirtyEnRouteProofs,
+        sf4SinglePkgStockLabelAligned: true,
+        popstateClosedProductDetailModal: true,
+      },
       consoleErrors: cdp.consoleErrors,
       screenshots: shots,
     };
@@ -2720,8 +3553,15 @@ async function runFixtureSuite() {
       console.error('FIXTURE_CDP_CONSOLE_ERRORS:', JSON.stringify(cdp.consoleErrors));
     }
     try {
-      const diag = await cdp.evaluate(`({ url: location.href, bodyLen: document.body?.innerText?.length || 0, head: (document.body?.innerText || '').slice(0, 300) })`);
-      console.error('FIXTURE_CDP_DOM_DIAG:', JSON.stringify(diag));
+      const diag = await cdp.evaluate(`({
+        url: location.href,
+        bodyLen: document.body?.innerText?.length || 0,
+        head: (document.body?.innerText || '').slice(0, 300),
+        dialogs: Array.from(document.querySelectorAll('dialog[open]')).map(d => (d.innerText || '').slice(0, 500)),
+        hasRefreshBtn: Boolean(document.querySelector('[data-testid="shipping-tracking-refresh-btn"]')),
+        refreshBtnDisabled: document.querySelector('[data-testid="shipping-tracking-refresh-btn"]')?.disabled,
+      })`);
+      console.error('FIXTURE_CDP_DOM_DIAG:', JSON.stringify({ ...diag, fixtureWaybillGetCalls, fixtureWaybillPostCalls }));
     } catch {}
     throw err;
   } finally {
@@ -2748,26 +3588,91 @@ async function runLiveSuite(expectedSha) {
   const cdp = await launchCdpBrowser(1366, 768);
   const shots = [];
   try {
-    // 1. Live 4 EN URLs check + zero global translate="no" + Back/Forward popstate
+    // 1. Live 4 EN URLs check (Clean + Dirty state + 2-viewport scroll + >65s soak on /en/dieu-khoan + visible section innerText)
     await cdp.setViewport(1366, 768, false);
     const enRoutesCheck = [];
     for (const routePath of ['/en/dieu-khoan', '/en/bao-mat', '/en/ho-tro', '/en/ads']) {
       await cdp.send('Page.navigate', { url: `${shopBase}${routePath}` });
       await cdp.waitFor(
-        () => cdp.evaluate(`document.documentElement?.lang === 'en' && Boolean(document.querySelector('h1')?.textContent?.trim())`),
+        () => cdp.evaluate(`document.documentElement?.lang === 'en' && Boolean(document.querySelector('h1')?.innerText?.trim())`),
         `Live ${routePath} hydrated with html.lang=en and H1`
       );
-      const info = await cdp.evaluate(`({
-        pathname: window.location.pathname,
-        htmlLang: document.documentElement.lang,
-        hasGlobalTranslateNo: document.documentElement.hasAttribute('translate'),
-        h1: document.querySelector('h1')?.textContent?.trim() || '',
-        overflowPx: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      })`);
+      await cdp.evaluate(`(async () => {
+        window.scrollBy(0, window.innerHeight);
+        await new Promise(r => setTimeout(r, 100));
+        window.scrollBy(0, window.innerHeight);
+        document.dispatchEvent(new Event('scrollend'));
+      })()`);
+      await delay(150);
+      const info = await cdp.evaluate(`(() => {
+        const visibleSections = Array.from(document.querySelectorAll('h1, h2, h3'))
+          .filter(el => el.getBoundingClientRect().height > 0)
+          .map(el => (el.innerText || '').trim())
+          .filter(Boolean);
+        return {
+          pathname: window.location.pathname,
+          htmlLang: document.documentElement.lang,
+          hasGlobalTranslateNo: document.documentElement.hasAttribute('translate'),
+          hasScopedTranslateNo: Boolean(document.querySelector('[translate="no"].notranslate')),
+          h1: document.querySelector('h1')?.innerText?.trim() || '',
+          visibleSectionHeadingsCount: visibleSections.length,
+          visibleSectionSample: visibleSections.slice(0, 6),
+          hasVietnameseHeadingLeak: visibleSections.some(h => /Điều Khoản Sử Dụng|Chính Sách Bảo Mật|Trung Tâm Hỗ Trợ|Cổng Quảng Cáo Đối Tác/i.test(h)),
+          overflowPx: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      })()`);
       assert.equal(info.htmlLang, 'en', `${routePath} must have html.lang=en`);
       assert.equal(info.hasGlobalTranslateNo, false, `${routePath} must NOT put translate="no" globally on <html>`);
+      assert.equal(info.hasScopedTranslateNo, true, `${routePath} must carry scoped translate="no" + notranslate`);
+      assert.equal(info.hasVietnameseHeadingLeak, false, `${routePath} leaked Vietnamese heading: ${JSON.stringify(info.visibleSectionSample)}`);
       assert.ok(info.overflowPx <= 0, `${routePath} overflowPx=${info.overflowPx}`);
       enRoutesCheck.push({ route: routePath, ...info });
+    }
+
+    // Dirty state + cross-tab VI storage + >65s soak & 2-screen scroll on live /en/dieu-khoan (§1 mandatory live proof)
+    const liveTab2 = await cdp.openTab(1366, 768);
+    let liveSoakTermsProof = null;
+    try {
+      await cdp.evaluate(`localStorage.setItem('pine_language', 'vi')`);
+      await cdp.send('Page.navigate', { url: `${shopBase}/en/dieu-khoan` });
+      await cdp.waitFor(
+        () => cdp.evaluate(`document.documentElement?.lang === 'en' && /terms/i.test(document.querySelector('h1')?.innerText || '')`),
+        'Live /en/dieu-khoan hydrated in EN with dirty pine_language=vi'
+      );
+      await liveTab2.send('Page.navigate', { url: `${shopBase}/` });
+      await liveTab2.waitFor(() => liveTab2.evaluate(`Boolean(document.body)`), 'Live Tab 2 ready');
+      await liveTab2.evaluate(`localStorage.setItem('pine_language', 'en'); localStorage.setItem('pine_language', 'vi');`);
+      const soakStartMs = Date.now();
+      await delay(66000);
+      await cdp.evaluate(`(async () => {
+        window.scrollTo(0, 0);
+        window.scrollBy(0, window.innerHeight);
+        await new Promise(r => setTimeout(r, 150));
+        window.scrollBy(0, window.innerHeight);
+        document.dispatchEvent(new Event('scrollend'));
+      })()`);
+      await delay(200);
+      const soakElapsedMs = Date.now() - soakStartMs;
+      liveSoakTermsProof = await cdp.evaluate(`(() => {
+        const visibleHeadings = Array.from(document.querySelectorAll('h1, h2, h3'))
+          .filter(el => el.getBoundingClientRect().height > 0)
+          .map(el => (el.innerText || '').trim())
+          .filter(Boolean);
+        return {
+          pathname: location.pathname,
+          htmlLang: document.documentElement.lang,
+          h1: document.querySelector('h1')?.innerText?.trim() || '',
+          visibleHeadingsCount: visibleHeadings.length,
+          hasVietnameseHeadingLeak: visibleHeadings.some(h => /Điều Khoản Sử Dụng|Quyền Và Nghĩa Vụ/i.test(h)),
+        };
+      })()`);
+      liveSoakTermsProof.soakElapsedMs = soakElapsedMs;
+      assert.equal(liveSoakTermsProof.pathname, '/en/dieu-khoan');
+      assert.equal(liveSoakTermsProof.htmlLang, 'en');
+      assert.equal(liveSoakTermsProof.hasVietnameseHeadingLeak, false);
+      await cdp.evaluate(`localStorage.removeItem('pine_language')`);
+    } finally {
+      await liveTab2.closeTab();
     }
 
     // Check live SPA Back/Forward popstate between /dieu-khoan (VI) and /en/bao-mat (EN)
@@ -2848,10 +3753,12 @@ async function runLiveSuite(expectedSha) {
     const liveSf4FirstOpenEn = await cdp.evaluate(`({
       title: document.querySelector('dialog[open] #product-detail-modal-title')?.textContent?.trim() || '',
       hasVerifiedBadge: document.querySelector('dialog[open]')?.innerText?.includes('Verified') || false,
+      hasTwoPackagesAvailable: document.querySelector('dialog[open]')?.innerText?.includes('2 packages available') || false,
       hasDescToggleFull: Boolean(document.querySelector('dialog[open] [data-testid="product-desc-toggle-full"]')),
       hasDescTogglePackage: Boolean(document.querySelector('dialog[open] [data-testid="product-desc-toggle-package"]')),
     })`);
     assert.equal(liveSf4FirstOpenEn.hasVerifiedBadge, true, 'Live EN SF4 modal shows Verified badge');
+    assert.equal(liveSf4FirstOpenEn.hasTwoPackagesAvailable, true, 'Live EN SF4 modal shows 2 packages available (§6.2)');
 
     // Expand description before opening AuthModal -> verify BOTH focus ring AND isDescExpanded preserved on return (Koda §5b)
     const liveDescToggleSelector = liveSf4FirstOpenEn.hasDescToggleFull
@@ -2917,7 +3824,9 @@ async function runLiveSuite(expectedSha) {
     `);
     await cdp.waitFor(() => cdp.evaluate(`(() => { const b = document.querySelector('dialog[open] [data-auth-trigger="reviews"]'); return Boolean(b && !b.disabled); })()`), 'Live VI HKH reviews button ready');
     const hasDaXacMinh = await cdp.evaluate(`document.querySelector('dialog[open]')?.innerText?.includes('Đã xác minh')`);
+    const hasOnePkgVi = await cdp.evaluate(`document.querySelector('dialog[open]')?.innerText?.includes('1 gói có sẵn')`);
     assert.equal(hasDaXacMinh, true, 'Live VI modal displays Đã xác minh badge for anhlinh');
+    assert.equal(hasOnePkgVi, true, 'Live VI HKH modal displays 1 gói có sẵn (§6.2)');
     await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-auth-trigger="reviews"]')`);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] #auth-modal-title'))`), 'Live VI AuthModal open');
     await cdp.clickMouseByJs(
@@ -2928,6 +3837,10 @@ async function runLiveSuite(expectedSha) {
     assert.equal(liveReviewsViXRing?.outlineMatchesPrimaryToken, true, 'Live VI reviews X-close shows --color-primary ring');
     const sLiveM5Vi = await cdp.screenshot(`live_${expectedSha}_m5_reviews_vi_1366x768.png`);
     if (sLiveM5Vi) shots.push(sLiveM5Vi);
+
+    // Verify §6.4 on live: browser Back popstate away from modal URL closes ProductDetailModal
+    await cdp.evaluate(`window.history.pushState(null, '', '/store?game=hiep-khach-hanh'); window.history.pushState(null, '', '/store'); window.dispatchEvent(new PopStateEvent('popstate')); true`);
+    await cdp.waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), 'Live §6.4 popstate closed ProductDetailModal');
 
     // 5. Live EN Mobile 390x844: mobile-buy X-close & Escape focus ring + guest cart remains 0
     await cdp.setViewport(390, 844, true);
@@ -2975,7 +3888,11 @@ async function runLiveSuite(expectedSha) {
         enRoutes: {
           pass: true,
           routes: enRoutesCheck,
+          soakTerms66sProof: liveSoakTermsProof,
           popstateBackForwardSynced: true,
+          popstateClosedProductDetailModal: true,
+          sf4TwoPackagesAvailableAligned: true,
+          hkhOnePackageAvailableAligned: true,
         },
         a6: {
           pass: true,
@@ -3010,8 +3927,13 @@ async function runLiveSuite(expectedSha) {
       console.error('FIXTURE_CDP_CONSOLE_ERRORS:', JSON.stringify(cdp.consoleErrors));
     }
     try {
-      const diag = await cdp.evaluate(`({ url: location.href, bodyLen: document.body?.innerText?.length || 0, head: (document.body?.innerText || '').slice(0, 300) })`);
-      console.error('FIXTURE_CDP_DOM_DIAG:', JSON.stringify(diag));
+      const diag = await cdp.evaluate(`({
+        url: location.href,
+        bodyLen: document.body?.innerText?.length || 0,
+        head: (document.body?.innerText || '').slice(0, 300),
+        dialogs: Array.from(document.querySelectorAll('dialog[open]')).map(d => (d.innerText || '').slice(0, 400)),
+      })`);
+      console.error('FIXTURE_CDP_DOM_DIAG:', JSON.stringify({ ...diag, fixtureWaybillGetCalls, fixtureWaybillPostCalls }));
     } catch {}
     throw err;
   } finally {

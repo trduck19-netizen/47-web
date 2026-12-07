@@ -1792,7 +1792,13 @@ async function main() {
       request: new Request('https://example.com/api/seller-orders/multi', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok_buyer' },
-        body: JSON.stringify({ items: [{ product_id: 'prod_phy_b' }] }),
+        body: JSON.stringify({
+          items: [{ product_id: 'prod_phy_b' }],
+          shipping_name: 'Buyer Test',
+          shipping_phone: '0901234567',
+          shipping_address: '123 Cầu Giấy, Hà Nội',
+          shipping_fee: 0,
+        }),
       }),
       env: { DB: db, SEPAY_API_KEY: 'sepay_test_key' },
     } as any);
@@ -1909,7 +1915,13 @@ async function main() {
       request: new Request('https://example.com/api/seller-orders/multi', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok_buyer' },
-        body: JSON.stringify({ items: [{ product_id: 'prod_phy_1' }, { product_id: 'prod_phy_2_res' }] }),
+        body: JSON.stringify({
+          items: [{ product_id: 'prod_phy_1' }, { product_id: 'prod_phy_2_res' }],
+          shipping_name: 'Buyer Test',
+          shipping_phone: '0901234567',
+          shipping_address: '123 Cầu Giấy, Hà Nội',
+          shipping_fee: 0,
+        }),
       }),
       env: { DB: db, SEPAY_API_KEY: 'sepay_test_key' },
     } as any);
@@ -1928,7 +1940,13 @@ async function main() {
       request: new Request('https://example.com/api/seller-orders/multi', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok_buyer' },
-        body: JSON.stringify({ items: [{ product_id: 'prod_phy_2_res' }] }),
+        body: JSON.stringify({
+          items: [{ product_id: 'prod_phy_2_res' }],
+          shipping_name: 'Buyer Test',
+          shipping_phone: '0901234567',
+          shipping_address: '123 Cầu Giấy, Hà Nội',
+          shipping_fee: 0,
+        }),
       }),
       env: { DB: db, SEPAY_API_KEY: 'sepay_test_key' },
     } as any);

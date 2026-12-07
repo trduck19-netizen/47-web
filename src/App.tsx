@@ -1254,11 +1254,17 @@ export const App: React.FC = () => {
       const isAdminDomain = host.includes('admin-universal-mall') || host.startsWith('admin.');
       const isAdminPath = path.startsWith('/admin') || path.startsWith('/en/admin');
       if (!isAdminDomain && isSellerPortalPathname(path)) {
+        setSelectedProduct(null);
+        setSelectedProductDescExpanded(false);
+        setSelectedPackageIdParam(null);
         setCurrentTab('seller');
         return;
       }
       const isAdminHash = ADMIN_HASH_PREFIXES.some((p) => hash.startsWith(p));
       if (isAdminDomain || isAdminPath || isAdminHash) {
+        setSelectedProduct(null);
+        setSelectedProductDescExpanded(false);
+        setSelectedPackageIdParam(null);
         setCurrentTab('admin');
         return;
       }
@@ -1274,6 +1280,9 @@ export const App: React.FC = () => {
         (resolvedSub === 'home' && !isRootOrCart)
       ) {
         window.history.replaceState(null, '', popIsEn ? '/en/' : '/');
+        setSelectedProduct(null);
+        setSelectedProductDescExpanded(false);
+        setSelectedPackageIdParam(null);
         setCurrentTab('mall');
         setMallSubView('home');
         return;
@@ -1337,11 +1346,24 @@ export const App: React.FC = () => {
             } else {
               setSelectedPackageIdParam(null);
             }
+          } else {
+            setSelectedProduct(null);
+            setSelectedProductDescExpanded(false);
+            setSelectedPackageIdParam(null);
           }
+        } else {
+          setSelectedProduct(null);
+          setSelectedProductDescExpanded(false);
+          setSelectedPackageIdParam(null);
         }
-      } else if (resolvedSub === 'store-detail' && cleanPathLower.startsWith('/gian-hang/')) {
-        const sSlug = cleanPath.replace(/^\/gian-hang\//i, '').replace(/\/$/, '').trim();
-        setCurrentStoreSlug(sSlug);
+      } else {
+        setSelectedProduct(null);
+        setSelectedProductDescExpanded(false);
+        setSelectedPackageIdParam(null);
+        if (resolvedSub === 'store-detail' && cleanPathLower.startsWith('/gian-hang/')) {
+          const sSlug = cleanPath.replace(/^\/gian-hang\//i, '').replace(/\/$/, '').trim();
+          setCurrentStoreSlug(sSlug);
+        }
       }
     };
     window.addEventListener('popstate', handlePopState);

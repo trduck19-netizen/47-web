@@ -1367,6 +1367,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 const codeArr = so.delivered_code ? [String(so.delivered_code)] : [];
                 const amountNum = Number(so.price_core) || 0;
                 const totalDiscount = (Number(so.discount_core) || 0) + (Number(so.platform_discount_core) || 0);
+                let varMeta: any = {};
+                if (so.selected_variant_json) {
+                  try {
+                    const parsed = JSON.parse(String(so.selected_variant_json));
+                    if (parsed && typeof parsed === 'object') varMeta = parsed;
+                  } catch {}
+                }
+                const shipFeeNum = Math.max(0, Number(varMeta.shipping_fee || 0));
+                const shipPhoneVal = String(varMeta.recipient_phone || '');
+                const shipNameVal = String(varMeta.recipient_name || (norm.orderType === 'PHYSICAL' ? so.buyer_name || '' : ''));
                 return {
                   id: String(so.id),
                   orderCode: String(so.order_code || so.parent_order_code || so.id),
@@ -1375,12 +1385,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                   memberId: String(so.buyer_member_id || ''),
                   buyerName: String(so.resolved_buyer_name || so.buyer_name || so.buyer_email || 'Khách hàng'),
                   buyerEmail: String(so.buyer_email || ''),
+                  buyerPhone: shipPhoneVal,
                   productId: String(so.product_id || ''),
                   productTitle: String(so.product_name || ''),
                   productType: norm.orderType === 'PHYSICAL' ? 'physical' : 'digital',
                   quantity: 1,
-                  unitPrice: amountNum,
-                  subtotalAmount: amountNum + totalDiscount,
+                  unitPrice: shipFeeNum > 0 ? Math.max(0, amountNum - shipFeeNum) : amountNum,
+                  subtotalAmount: Math.max(0, amountNum - shipFeeNum + totalDiscount),
                   discountAmount: totalDiscount,
                   amount: amountNum,
                   totalAmount: amountNum,
@@ -1400,18 +1411,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                   rawStatus: norm.rawStatus,
                   createdAt: so.created_at || new Date().toISOString(),
                   orderType: norm.orderType,
-                  shippingName: '',
-                  shippingPhone: '',
+                  shippingName: shipNameVal,
+                  shippingPhone: shipPhoneVal,
                   shippingAddress: so.shipping_address || '',
-                  shippingNote: so.fulfillment_note || '',
+                  shippingNote: so.fulfillment_note || String(varMeta.shipping_note || ''),
                   carrier: so.shipping_carrier || '',
                   carrierName: so.shipping_carrier || '',
                   trackingCode: so.tracking_code || '',
                   estimatedDelivery: '',
-                  shippingFee: 0,
+                  shippingFee: shipFeeNum,
                   voucherCode: [so.platform_voucher_code, so.voucher_code].filter(Boolean).join(', '),
                   voucherDiscount: totalDiscount,
-                  variantName: '',
+                  variantName: String(varMeta.variant_name || ''),
                 };
               }))
             );

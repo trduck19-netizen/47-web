@@ -32,9 +32,20 @@ export interface D1PurchaseParams {
   nowIso?: string;
   originalPrice?: number;
   pricePaid?: number;
-  discountType?: 'first_purchase' | null;
+  discountType?: string | null;
   discountAmount?: number;
   priceRule?: 'escalating' | 'first_purchase' | 'normal' | string | null;
+  isPhysical?: boolean;
+  productType?: 'physical' | 'digital';
+  subtotalAmount?: number;
+  shippingFee?: number;
+  shippingCarrier?: string | null;
+  shippingName?: string | null;
+  shippingPhone?: string | null;
+  shippingAddress?: string | null;
+  shippingNotes?: string | null;
+  variantId?: string | null;
+  voucherCode?: string | null;
 }
 
 export interface D1PurchaseResult {
@@ -5964,46 +5975,95 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
   } = params;
   const pSku = (productSku || productId).trim();
   const nowIso = params.nowIso || new Date().toISOString();
+  const isPhysical = Boolean(params.isPhysical || params.productType === 'physical');
+  const resolvedProductType = isPhysical ? 'physical' : 'digital';
+  const resolvedSubtotal = params.subtotalAmount ?? originalPrice ?? totalAmount;
+  const resolvedShipFee = isPhysical ? Math.max(0, Math.round(Number(params.shippingFee || 0))) : 0;
+  const resolvedCustomerName = String(params.shippingName || '').trim();
+  const resolvedCustomerPhone = String(params.shippingPhone || '').trim();
+  const resolvedAddress = isPhysical ? String(params.shippingAddress || '').trim() : null;
+  const resolvedShipNotes = isPhysical ? String(params.shippingNotes || '').trim() || null : null;
+  const resolvedCarrier = isPhysical ? String(params.shippingCarrier || 'GHTK').trim() : null;
 
   try {
     await ensureSchemaUpgrades(db);
 
     // 1. Guard Statement: Ép SQLite abort toàn bộ batch nếu Số dư không đủ HOẶC Kho không đủ HOẶC đã dùng ưu đãi lần đầu
-    const stmtGuard = db.prepare(`
-      INSERT INTO order_purchase_guards (order_id, balance_ok, stock_ok)
-      VALUES (
-        ?,
-        (SELECT CASE 
-          WHEN balance < ? THEN NULL
-          WHEN ? = 'first_purchase' AND (
-            SELECT COUNT(*) FROM orders 
-            WHERE (member_id = ? OR buyer_email = (SELECT email FROM members WHERE id = ?)) 
-              AND product_id = ? AND status = 'COMPLETED' 
-              AND created_at > (
-                SELECT COALESCE(MAX(reset_at), '1970-01-01T00:00:00.000Z') 
-                FROM first_purchase_resets 
-                WHERE (member_id = ? OR member_id = (SELECT email FROM members WHERE id = ?)) AND product_id = ?
-              )
-          ) > 0 THEN NULL
-          ELSE 1 
-        END FROM members WHERE id = ?),
-        (SELECT CASE WHEN (SELECT COUNT(*) FROM inventory_codes WHERE (product_id = ? OR product_id = ?) AND status = 'AVAILABLE') >= ? THEN 1 ELSE NULL END)
-      );
-    `).bind(
-      orderId,
-      totalAmount,
-      discountType || '',
-      userId,
-      userId,
-      productId,
-      userId,
-      userId,
-      productId,
-      userId,
-      productId,
-      pSku,
-      quantity
-    );
+    const stmtGuard = isPhysical
+      ? db.prepare(`
+          INSERT INTO order_purchase_guards (order_id, balance_ok, stock_ok)
+          VALUES (
+            ?,
+            (SELECT CASE 
+              WHEN balance < ? THEN NULL
+              WHEN ? = 'first_purchase' AND (
+                SELECT COUNT(*) FROM orders 
+                WHERE (member_id = ? OR buyer_email = (SELECT email FROM members WHERE id = ?)) 
+                  AND product_id = ? AND status IN ('COMPLETED', 'PROCESSING', 'SHIPPING', 'DELIVERED')
+                  AND created_at > (
+                    SELECT COALESCE(MAX(reset_at), '1970-01-01T00:00:00.000Z') 
+                    FROM first_purchase_resets 
+                    WHERE (member_id = ? OR member_id = (SELECT email FROM members WHERE id = ?)) AND product_id = ?
+                  )
+              ) > 0 THEN NULL
+              ELSE 1 
+            END FROM members WHERE id = ?),
+            (SELECT CASE WHEN COALESCE(
+              (SELECT stock_quantity FROM store_products WHERE id = ?),
+              (SELECT stock_quantity FROM products WHERE id = ?),
+              0
+            ) >= ? THEN 1 ELSE NULL END)
+          );
+        `).bind(
+          orderId,
+          totalAmount,
+          discountType || '',
+          userId,
+          userId,
+          productId,
+          userId,
+          userId,
+          productId,
+          userId,
+          productId,
+          productId,
+          quantity
+        )
+      : db.prepare(`
+          INSERT INTO order_purchase_guards (order_id, balance_ok, stock_ok)
+          VALUES (
+            ?,
+            (SELECT CASE 
+              WHEN balance < ? THEN NULL
+              WHEN ? = 'first_purchase' AND (
+                SELECT COUNT(*) FROM orders 
+                WHERE (member_id = ? OR buyer_email = (SELECT email FROM members WHERE id = ?)) 
+                  AND product_id = ? AND status = 'COMPLETED' 
+                  AND created_at > (
+                    SELECT COALESCE(MAX(reset_at), '1970-01-01T00:00:00.000Z') 
+                    FROM first_purchase_resets 
+                    WHERE (member_id = ? OR member_id = (SELECT email FROM members WHERE id = ?)) AND product_id = ?
+                  )
+              ) > 0 THEN NULL
+              ELSE 1 
+            END FROM members WHERE id = ?),
+            (SELECT CASE WHEN (SELECT COUNT(*) FROM inventory_codes WHERE (product_id = ? OR product_id = ?) AND status = 'AVAILABLE') >= ? THEN 1 ELSE NULL END)
+          );
+        `).bind(
+          orderId,
+          totalAmount,
+          discountType || '',
+          userId,
+          userId,
+          productId,
+          userId,
+          userId,
+          productId,
+          userId,
+          productId,
+          pSku,
+          quantity
+        );
 
     // 2. Trừ số dư ví
     const stmtDeduct = db.prepare(`
@@ -6061,29 +6121,60 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
     // 5. Ghi Đơn hàng kèm thông tin ưu đãi/chiết khấu/quy tắc giá & cơ chế bảo chứng giữ tiền 168 giờ
     const holdUntilIso = new Date(Date.now() + 168 * 3600 * 1000).toISOString();
     const priceRuleValue = params.priceRule || (discountType ? 'first_purchase' : null);
+    const initialOrderStatus = isPhysical ? 'PROCESSING' : 'HOLDING';
+    const initialShippingStatus = isPhysical ? 'PENDING' : 'DELIVERED';
+    const stmtUpdateProducts = db.prepare(`
+      UPDATE products
+      SET stock_quantity = MAX(0, stock_quantity - ?)
+      WHERE id = ?;
+    `).bind(quantity, productId);
     const stmtOrder = db.prepare(`
       INSERT INTO orders (
-        id, member_id, buyer_email, product_id, product_title, quantity,
-        unit_price, total_amount, status, escrow_status, hold_until, seller_id, balance_before, balance_after,
-        delivered_codes, idempotency_key, created_at,
+        id, order_code, user_id, member_id, buyer_email, customer_email,
+        customer_name, customer_phone, product_id, variant_id, product_title, product_type, quantity,
+        unit_price, subtotal_amount, shipping_fee, total_amount,
+        payment_method, payment_status, shipping_status, shipping_carrier, tracking_code,
+        shipping_address, shipping_notes, voucher_code,
+        status, escrow_status, hold_until, seller_id, balance_before, balance_after,
+        delivered_codes, delivered_codes_json, idempotency_key, paid_at, created_at, updated_at,
         original_price, price_paid, discount_type, discount_amount, price_rule
       )
       SELECT
         ?,
+        ?,
+        m.id,
         m.id,
         m.email,
+        m.email,
+        COALESCE(NULLIF(?, ''), NULLIF(m.display_name, ''), NULLIF(m.username, ''), 'Khách hàng'),
+        COALESCE(NULLIF(?, ''), NULLIF(m.phone, ''), '0000000000'),
         ?,
         ?,
         ?,
         ?,
         ?,
-        'HOLDING',
+        ?,
+        ?,
+        ?,
+        ?,
+        'wallet',
+        'PAID',
+        ?,
+        ?,
+        NULL,
+        ?,
+        ?,
+        ?,
+        ?,
         'HOLDING',
         ?,
         'seller_universal_mall',
         m.balance + ?,
         m.balance,
-        (SELECT COALESCE(json_group_array(code_content), '[]') FROM inventory_codes WHERE order_id = ?),
+        CASE WHEN ? = 1 THEN '[]' ELSE (SELECT COALESCE(json_group_array(code_content), '[]') FROM inventory_codes WHERE order_id = ?) END,
+        CASE WHEN ? = 1 THEN '[]' ELSE (SELECT COALESCE(json_group_array(code_content), '[]') FROM inventory_codes WHERE order_id = ?) END,
+        ?,
+        ?,
         ?,
         ?,
         ?,
@@ -6095,15 +6186,33 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
       WHERE m.id = ?;
     `).bind(
       orderId,
+      orderId,
+      resolvedCustomerName,
+      resolvedCustomerPhone,
       productId,
+      params.variantId || null,
       productTitle,
+      resolvedProductType,
       quantity,
       unitPrice,
+      resolvedSubtotal,
+      resolvedShipFee,
       totalAmount,
+      initialShippingStatus,
+      resolvedCarrier,
+      resolvedAddress,
+      resolvedShipNotes,
+      params.voucherCode || null,
+      initialOrderStatus,
       holdUntilIso,
       totalAmount,
+      isPhysical ? 1 : 0,
+      orderId,
+      isPhysical ? 1 : 0,
       orderId,
       idempotencyKey || null,
+      nowIso,
+      nowIso,
       nowIso,
       originalPrice ?? totalAmount,
       pricePaid ?? totalAmount,
@@ -6136,7 +6245,11 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
     `).bind(txId, totalAmount, totalAmount, orderId, productTitle, orderId, nowIso, userId);
 
     // THỰC THI 100% NGUYÊN TỬ TRONG MỘT DB.BATCH DUY NHẤT (Gồm gán code + tạo đơn + trừ tiền):
-    await db.batch([stmtGuard, stmtDeduct, stmtClaimCodes, stmtUpdateStock, stmtUpdateUtil, stmtOrder, stmtWalletTx]);
+    if (isPhysical) {
+      await db.batch([stmtGuard, stmtDeduct, stmtUpdateStock, stmtUpdateProducts, stmtOrder, stmtWalletTx]);
+    } else {
+      await db.batch([stmtGuard, stmtDeduct, stmtClaimCodes, stmtUpdateStock, stmtUpdateUtil, stmtOrder, stmtWalletTx]);
+    }
 
     // Bảo chứng giữ tiền sàn 168h: ghi nhận dòng HOLD vào seller_ledger
     await recordEscrowHold(db, {
@@ -9116,6 +9229,12 @@ export interface CreateQrOrderParams {
   customerName?: string;
   customerPhone?: string;
   voucherCode?: string;
+  productType?: 'physical' | 'digital';
+  shippingFee?: number;
+  shippingCarrier?: string | null;
+  shippingAddress?: string | null;
+  shippingNotes?: string | null;
+  variantId?: string | null;
 }
 
 export interface CreateQrOrderResult {
@@ -9184,6 +9303,12 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
   // 2. Kiểm tra loại sản phẩm: products đa ngành (Universal Mall) hay store_products / utilities (legacy)
   let multiProduct = await db.prepare('SELECT * FROM products WHERE id = ? LIMIT 1').bind(productId).first<any>();
   let isMultiProduct = !!multiProduct;
+  const storeProdForPhys = !isMultiProduct
+    ? await db.prepare('SELECT id, stock_quantity FROM store_products WHERE id = ? LIMIT 1').bind(productId).first<any>()
+    : null;
+  const isPhysicalQr =
+    params.productType === 'physical' ||
+    String(multiProduct?.product_type || '').toLowerCase() === 'physical';
 
   let selectedCodeIds: string[] = [];
 
@@ -9192,6 +9317,14 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
       return {
         success: false,
         error: 'Sản phẩm tạm thời không đủ số lượng trong kho.',
+        code: 'OUT_OF_STOCK',
+      };
+    }
+  } else if (isPhysicalQr) {
+    if (Number(storeProdForPhys?.stock_quantity || 0) < qty) {
+      return {
+        success: false,
+        error: 'Sản phẩm vật lý tạm thời không đủ số lượng trong kho.',
         code: 'OUT_OF_STOCK',
       };
     }
@@ -9249,22 +9382,28 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
 
   const customerName = params.customerName || (user?.display_name || user?.username || 'Khách hàng');
   const customerPhone = params.customerPhone || (user?.phone || '0900000000');
-  const prodType = isMultiProduct ? (multiProduct.product_type || 'physical') : 'digital';
+  const prodType = isPhysicalQr ? 'physical' : isMultiProduct ? (multiProduct.product_type || 'physical') : 'digital';
+  const qrShipFee = isPhysicalQr ? Math.max(0, Math.round(Number(params.shippingFee || 0))) : 0;
+  const qrCarrier = isPhysicalQr ? String(params.shippingCarrier || 'GHTK').trim() : null;
+  const qrAddress = isPhysicalQr ? String(params.shippingAddress || '').trim() || null : null;
+  const qrNotes = isPhysicalQr ? String(params.shippingNotes || '').trim() || null : null;
 
   stmts.push(
     db.prepare(`
       INSERT INTO orders (
         id, order_code, user_id, member_id, buyer_email, customer_email,
-        customer_name, customer_phone, product_id, product_title, product_type,
-        quantity, unit_price, subtotal_amount, total_amount, status,
+        customer_name, customer_phone, product_id, variant_id, product_title, product_type,
+        quantity, unit_price, subtotal_amount, shipping_fee, total_amount, status,
+        shipping_carrier, shipping_address, shipping_notes,
         balance_before, balance_after, delivered_codes, delivered_codes_json,
         idempotency_key, payment_method, expires_at,
         payment_status, original_price, price_paid,
         discount_type, discount_amount, price_rule, voucher_code, created_at, updated_at
       ) VALUES (
         ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, 'PENDING',
+        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, 'PENDING',
+        ?, ?, ?,
         ?, ?, '', '[]',
         ?, 'vietqr', ?,
         'PENDING_PAYMENT', ?, ?,
@@ -9280,12 +9419,17 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
       customerName,
       customerPhone,
       productId,
+      params.variantId || null,
       productTitle,
       prodType,
       qty,
       unitPrice,
       originalPrice,
+      qrShipFee,
       totalAmount,
+      qrCarrier,
+      qrAddress,
+      qrNotes,
       currentBalance,
       currentBalance, // Giữ nguyên số dư Core
       idempotencyKey || null,

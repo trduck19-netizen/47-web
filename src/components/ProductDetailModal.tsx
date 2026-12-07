@@ -1918,7 +1918,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       <span>{t('productDetailModal.selectProductPackage')}</span>
                     </label>
                     <span className="text-[11px] text-muted-foreground font-mono">
-                      {packages.length === 1 ? t('productDetailModal.availablePackages_one') : t('productDetailModal.availablePackages', { count: packages.length })}
+                      {(() => {
+                        const displayAvailableCount =
+                          packages.length === 1 ? Math.max(0, realStock) : packages.length;
+                        return displayAvailableCount === 1
+                          ? t('productDetailModal.availablePackages_one')
+                          : t('productDetailModal.availablePackages', { count: displayAvailableCount });
+                      })()}
                     </span>
                   </div>
 

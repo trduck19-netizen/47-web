@@ -30,6 +30,7 @@ const IN_SCOPE_UI_FILES = [
   'src/admin/modules/HomepageSectionsModule.tsx',
   'src/components/ProductDetailModal.tsx',
   'src/components/ProductCheckoutModal.tsx',
+  'src/components/shipping/ShippingTrackingModal.tsx',
   'src/components/PackageShareModal.tsx',
   'src/components/ProductReviewsSection.tsx',
   'src/components/AuthModal.tsx',
@@ -268,11 +269,48 @@ function scanUiFile(filePath) {
   return violations;
 }
 
+function collectLeafKeys(obj, prefix = '', out = []) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+    if (prefix) out.push(prefix);
+    return out;
+  }
+  for (const [k, v] of Object.entries(obj)) {
+    const next = prefix ? `${prefix}.${k}` : k;
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      collectLeafKeys(v, next, out);
+    } else {
+      out.push(next);
+    }
+  }
+  return out;
+}
+
 function runScanner() {
   const isAll = process.argv.includes('--all');
   console.log('🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động chuỗi tiếng Việt ghi cứng...');
   const nowUtc = new Date().toISOString();
-  console.log(`   Timestamp: ${nowUtc} — Batch: Dot 20 Trang Chu (24/11/2026)`);
+  console.log(`   Timestamp: ${nowUtc}`);
+
+  const viJsonPath = path.join(__dirname, '..', 'src', 'locales', 'vi.json');
+  const enJsonPath = path.join(__dirname, '..', 'src', 'locales', 'en.json');
+  const viObj = JSON.parse(fs.readFileSync(viJsonPath, 'utf8'));
+  const enObj = JSON.parse(fs.readFileSync(enJsonPath, 'utf8'));
+  const viKeys = collectLeafKeys(viObj);
+  const enKeys = collectLeafKeys(enObj);
+  const viSet = new Set(viKeys);
+  const enSet = new Set(enKeys);
+  const missingInEn = viKeys.filter((k) => !enSet.has(k));
+  const missingInVi = enKeys.filter((k) => !viSet.has(k));
+  const matchedKeys = viKeys.length - missingInEn.length;
+  console.log(
+    `   [LOCALE_KEY_PARITY] vi=${viKeys.length} en=${enKeys.length} matched=${matchedKeys}/${viKeys.length} missingInEn=${missingInEn.length} missingInVi=${missingInVi.length}`
+  );
+  if (missingInEn.length > 0 || missingInVi.length > 0) {
+    console.error('🚨 [LOCALE PARITY FAILED] Phát hiện lệch khóa giữa vi.json và en.json!');
+    if (missingInEn.length > 0) console.error('   Thiếu trong en.json:', missingInEn.slice(0, 20).join(', '));
+    if (missingInVi.length > 0) console.error('   Thiếu trong vi.json:', missingInVi.slice(0, 20).join(', '));
+    process.exit(1);
+  }
 
   let filesToScan = [];
   if (isAll) {

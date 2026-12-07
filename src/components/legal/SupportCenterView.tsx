@@ -172,7 +172,7 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-full min-w-0 space-y-6">
+    <div translate="no" className="notranslate w-full max-w-full min-w-0 space-y-6">
       {/* Semantic Breadcrumbs (`breadcrumbs` guide) */}
       <nav
         aria-label={t('termsPage.breadcrumbsAriaLabel')}

@@ -226,7 +226,7 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
   const finalPayable = voucherPreview ? voucherPreview.finalCore : grossFixedCore;
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-4 py-4 space-y-5">
+    <div translate="no" className="notranslate max-w-6xl mx-auto px-3 sm:px-4 py-4 space-y-5">
       {/* Breadcrumb */}
       <nav aria-label={t('termsPage.breadcrumbsAriaLabel')} className="text-xs text-slate-500">
         <ol className="flex items-center gap-1.5 list-none p-0 m-0">

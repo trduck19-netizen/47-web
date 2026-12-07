@@ -20,7 +20,6 @@ import { DataTable, Column } from '../components/ui/DataTable';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { StatCard } from '../components/ui/StatCard';
 import { FormModal } from '../components/ui/FormModal';
-import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { adminDataService } from '../services/adminDataService';
 import { AdminOrderRecord, OrdersSyncMeta } from '../types/adminTypes';
 import {
@@ -62,8 +61,19 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
   const [trackingCodeInput, setTrackingCodeInput] = useState('');
   const [shippingStatusInput, setShippingStatusInput] = useState('SHIPPING');
   const [shippingNoteInput, setShippingNoteInput] = useState('');
+  const [shippingOpId, setShippingOpId] = useState('');
+  const [expectedShippingStatus, setExpectedShippingStatus] = useState<string>('');
+  const [shippingSubmitState, setShippingSubmitState] = useState<'idle' | 'submitting' | 'error' | 'unverified' | 'conflict'>('idle');
+  const [shippingErrorMsg, setShippingErrorMsg] = useState<string | null>(null);
+  const [shippingConflictOrder, setShippingConflictOrder] = useState<any | null>(null);
+  const shippingInFlightRef = React.useRef(false);
+
   const [refundingOrder, setRefundingOrder] = useState<AdminOrderRecord | null>(null);
-  const [refundReason] = useState('Mã thẻ không nạp được / Lỗi từ phía nhà phát hành');
+  const [refundReason, setRefundReason] = useState('');
+  const [refundOpId, setRefundOpId] = useState('');
+  const [refundSubmitState, setRefundSubmitState] = useState<'idle' | 'submitting' | 'error' | 'unverified'>('idle');
+  const [refundErrorMsg, setRefundErrorMsg] = useState<string | null>(null);
+  const refundInFlightRef = React.useRef(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [hasInitialLoaded, setHasInitialLoaded] = useState(false);
@@ -334,20 +344,147 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     navigator.clipboard.writeText(code);
     setCopiedKey(code);
     setTimeout(() => setCopiedKey(null), 1500);
-    onShowToast('Đã copy', `Mã ${code} đã được copy.`, 'info');
+    onShowToast(
+      isEn ? 'Copied' : 'Đã sao chép',
+      isEn ? `Code ${code} copied to clipboard.` : `Mã ${code} đã được sao chép.`,
+      'info'
+    );
   };
 
-  const handleRefundConfirm = () => {
-    if (!refundingOrder) return;
-    const ok = adminDataService.refundOrder(refundingOrder.id, refundReason);
-    if (ok) {
-      onShowToast(
-        'Hoàn tiền thành công',
-        `Đã hoàn ${formatVnd(refundingOrder.amount)} vào ví cho ${refundingOrder.buyerEmail}.`,
-        'success'
+  const generateAdminOpId = (prefix: string) => {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+      return `${prefix}_${crypto.randomUUID()}`;
+    }
+    return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  };
+
+  const reloadAuthoritativeOrders = async () => {
+    if (serverPageMode) {
+      await fetchServerOrdersPage(serverPage, serverSearchQuery);
+      return;
+    }
+    try {
+      await adminDataService.fetchFromCloudflareKV();
+    } catch {}
+    applyOrderFilters();
+  };
+
+  const handleOpenRefundModal = (order: AdminOrderRecord) => {
+    setRefundingOrder(order);
+    setRefundReason(
+      isEn
+        ? 'Verified buyer refund / Invalid or undeliverable item'
+        : 'Mã thẻ không nạp được / Hoàn tiền theo xác minh quản trị'
+    );
+    setRefundOpId(generateAdminOpId('refop'));
+    setRefundSubmitState('idle');
+    setRefundErrorMsg(null);
+  };
+
+  const handleCloseRefundModal = () => {
+    if (refundInFlightRef.current) return;
+    setRefundingOrder(null);
+    setRefundSubmitState('idle');
+    setRefundErrorMsg(null);
+  };
+
+  const handleRefundConfirm = async () => {
+    if (!refundingOrder || refundInFlightRef.current) return;
+    const cleanReason = refundReason.trim();
+    if (cleanReason.length < 3) {
+      const msg = isEn ? 'Please enter a valid refund reason.' : 'Vui lòng nhập lý do hoàn tiền hợp lệ.';
+      setRefundSubmitState('error');
+      setRefundErrorMsg(msg);
+      return;
+    }
+
+    const activeOpId = refundOpId || generateAdminOpId('refop');
+    if (!refundOpId) setRefundOpId(activeOpId);
+
+    refundInFlightRef.current = true;
+    setRefundSubmitState('submitting');
+    setRefundErrorMsg(null);
+    try {
+      const res = await adminDataService.refundOrderAuthoritative(refundingOrder.id, {
+        reason: cleanReason,
+        refundOpId: activeOpId,
+      });
+
+      if (res.ok) {
+        const refundedNum = Number(res.refundedAmount ?? refundingOrder.amount ?? 0);
+        const targetBuyer = refundingOrder.buyerEmail || refundingOrder.buyerName;
+        setRefundingOrder(null);
+        setRefundSubmitState('idle');
+        setRefundErrorMsg(null);
+        onShowToast(
+          isEn ? 'Refund Completed on D1' : 'Hoàn tiền thành công',
+          isEn
+            ? `Credited ${formatVnd(refundedNum)} to buyer wallet (${targetBuyer}).`
+            : `Đã hoàn ${formatVnd(refundedNum)} vào ví cho ${targetBuyer}.`,
+          'success'
+        );
+        await reloadAuthoritativeOrders();
+        return;
+      }
+
+      if (res.unverified) {
+        const msg = isEn
+          ? 'Connection timed out before confirmation. Order status was NOT changed locally — please click Re-check from D1 before retrying.'
+          : 'Kết nối quá hạn phản hồi. Trạng thái đơn hàng CHƯA bị đổi tạm thời — vui lòng bấm Đối soát lại từ D1 trước khi thử lại.';
+        setRefundSubmitState('unverified');
+        setRefundErrorMsg(msg);
+        return;
+      }
+
+      const errMsg =
+        res.error ||
+        (isEn ? 'Server rejected refund; order remains unchanged.' : 'Máy chủ từ chối hoàn tiền; đơn hàng được giữ nguyên.');
+      setRefundSubmitState('error');
+      setRefundErrorMsg(errMsg);
+      onShowToast(isEn ? 'Refund Failed' : 'Hoàn tiền thất bại', errMsg, 'error');
+    } finally {
+      refundInFlightRef.current = false;
+    }
+  };
+
+  const handleRecheckRefund = async () => {
+    if (!refundingOrder || !refundOpId || refundInFlightRef.current) return;
+    refundInFlightRef.current = true;
+    setRefundSubmitState('submitting');
+    try {
+      const check = await adminDataService.reconcileOrderRefund(refundingOrder.id, refundOpId);
+      if (check.ok && check.committed) {
+        const refundedNum = Number(check.refundedAmount ?? refundingOrder.amount ?? 0);
+        const targetBuyer = refundingOrder.buyerEmail || refundingOrder.buyerName;
+        setRefundingOrder(null);
+        setRefundSubmitState('idle');
+        setRefundErrorMsg(null);
+        onShowToast(
+          isEn ? 'Refund Verified on D1' : 'Đối soát hoàn tiền thành công',
+          isEn
+            ? `Verified on D1: ${formatVnd(refundedNum)} credited once to ${targetBuyer}.`
+            : `Đã xác nhận trên D1: hoàn ${formatVnd(refundedNum)} đúng 1 lần vào ví ${targetBuyer}.`,
+          'success'
+        );
+        await reloadAuthoritativeOrders();
+        return;
+      }
+      if (check.ok && !check.committed) {
+        setRefundSubmitState('error');
+        setRefundErrorMsg(
+          isEn
+            ? 'Verified on D1: previous request did NOT commit. You may safely click Refund Now to retry.'
+            : 'Đã đối soát D1: yêu cầu trước CHƯA ghi nhận. Bạn có thể bấm Hoàn tiền ngay để thực hiện lại an toàn.'
+        );
+        return;
+      }
+      setRefundSubmitState('unverified');
+      setRefundErrorMsg(
+        check.error ||
+          (isEn ? 'Still unable to reach D1. Please try Re-check again.' : 'Chưa thể kết nối D1 để đối soát. Vui lòng thử lại.')
       );
-      setRefundingOrder(null);
-      loadOrders();
+    } finally {
+      refundInFlightRef.current = false;
     }
   };
 
@@ -357,32 +494,132 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     setTrackingCodeInput(order.trackingCode || '');
     setShippingStatusInput(order.status === 'PROCESSING' ? 'SHIPPING' : (order.status || 'SHIPPING'));
     setShippingNoteInput(order.shippingNote || '');
+    setShippingOpId(generateAdminOpId('adship'));
+    setExpectedShippingStatus(order.status || 'PROCESSING');
+    setShippingSubmitState('idle');
+    setShippingErrorMsg(null);
+    setShippingConflictOrder(null);
   };
 
-  const handleSaveShipping = () => {
-    if (!shippingOrder) return;
-    if (!trackingCodeInput.trim() && shippingStatusInput === 'SHIPPING') {
-      onShowToast('Thiếu mã vận đơn', 'Vui lòng nhập Mã Vận Đơn từ hãng vận chuyển khi chuyển trạng thái Đang Giao Hàng.', 'warning');
+  const handleCloseShippingModal = () => {
+    if (shippingInFlightRef.current) return;
+    setShippingOrder(null);
+    setShippingSubmitState('idle');
+    setShippingErrorMsg(null);
+    setShippingConflictOrder(null);
+  };
+
+  const handleSaveShipping = async () => {
+    if (!shippingOrder || shippingInFlightRef.current) return;
+    if (!trackingCodeInput.trim() && (shippingStatusInput === 'SHIPPING' || shippingStatusInput === 'DELIVERED')) {
+      const warnMsg = isEn
+        ? 'Tracking code is required when setting status to Shipping or Delivered.'
+        : 'Vui lòng nhập Mã Vận Đơn từ hãng vận chuyển khi chuyển trạng thái Đang Giao Hàng hoặc Đã Giao.';
+      setShippingSubmitState('error');
+      setShippingErrorMsg(warnMsg);
+      onShowToast(isEn ? 'Missing Tracking Code' : 'Thiếu mã vận đơn', warnMsg, 'warning' as any);
       return;
     }
 
-    const ok = adminDataService.updateOrderShipping(shippingOrder.id, {
-      carrier: carrierInput,
-      trackingCode: trackingCodeInput.trim(),
-      status: shippingStatusInput,
-      shippingNote: shippingNoteInput.trim(),
-    });
+    const activeShipOp = shippingOpId || generateAdminOpId('adship');
+    if (!shippingOpId) setShippingOpId(activeShipOp);
 
-    if (ok) {
-      onShowToast(
-        'Cập nhật vận đơn thành công',
-        `Đơn hàng #${shippingOrder.orderCode} đã được cập nhật: ${carrierInput} • ${trackingCodeInput.trim() || 'Chưa có mã'}`,
-        'success'
+    shippingInFlightRef.current = true;
+    setShippingSubmitState('submitting');
+    setShippingErrorMsg(null);
+    try {
+      const res = await adminDataService.updateOrderShippingAuthoritative(shippingOrder.id, {
+        carrier: carrierInput,
+        trackingCode: trackingCodeInput.trim(),
+        status: shippingStatusInput,
+        shippingNote: shippingNoteInput.trim(),
+        expectedStatus: expectedShippingStatus || shippingOrder.status,
+        shippingOpId: activeShipOp,
+      });
+
+      if (res.ok) {
+        const codeLabel = trackingCodeInput.trim() || (isEn ? 'No waybill' : 'Chưa có mã');
+        setShippingOrder(null);
+        setShippingSubmitState('idle');
+        setShippingErrorMsg(null);
+        setShippingConflictOrder(null);
+        onShowToast(
+          isEn ? 'Tracking Updated on D1' : 'Cập nhật vận đơn thành công',
+          isEn
+            ? `Order #${shippingOrder.orderCode} updated: ${carrierInput} • ${codeLabel}`
+            : `Đơn hàng #${shippingOrder.orderCode} đã được cập nhật: ${carrierInput} • ${codeLabel}`,
+          'success'
+        );
+        await reloadAuthoritativeOrders();
+        return;
+      }
+
+      if (res.conflict) {
+        setShippingSubmitState('conflict');
+        setShippingConflictOrder(res.currentOrder || null);
+        setShippingErrorMsg(
+          res.error ||
+            (isEn
+              ? 'Carrier webhook already advanced this shipment to a newer status. Load latest state before editing.'
+              : 'Webhook hãng vận chuyển đã cập nhật đơn sang trạng thái mới hơn. Vui lòng tải trạng thái mới nhất.')
+        );
+        return;
+      }
+
+      if (res.unverified) {
+        setShippingSubmitState('unverified');
+        setShippingErrorMsg(
+          isEn
+            ? 'Network timed out while saving tracking update. Draft is preserved — click Re-check from D1.'
+            : 'Quá thời gian phản hồi máy chủ khi lưu vận đơn. Dữ liệu nhập vẫn được giữ nguyên — vui lòng bấm Đối soát lại từ D1.'
+        );
+        return;
+      }
+
+      const errMsg =
+        res.error ||
+        (isEn
+          ? 'Could not save tracking update on server; order status was NOT modified.'
+          : 'Không thể lưu vận đơn lên máy chủ; trạng thái đơn được giữ nguyên.');
+      setShippingSubmitState('error');
+      setShippingErrorMsg(errMsg);
+      onShowToast(isEn ? 'Update Failed' : 'Lỗi cập nhật vận đơn', errMsg, 'error');
+    } finally {
+      shippingInFlightRef.current = false;
+    }
+  };
+
+  const handleReloadShippingState = async () => {
+    if (!shippingOrder || shippingInFlightRef.current) return;
+    shippingInFlightRef.current = true;
+    setShippingSubmitState('submitting');
+    try {
+      const rec = await adminDataService.reconcileOrderShipping(shippingOrder.id);
+      if (rec.ok && rec.order) {
+        setCarrierInput(rec.order.carrier || rec.order.shippingCarrier || carrierInput);
+        setTrackingCodeInput(rec.order.trackingCode || '');
+        setShippingStatusInput(rec.order.status || shippingStatusInput);
+        setExpectedShippingStatus(rec.order.status || expectedShippingStatus);
+        setShippingOpId(generateAdminOpId('adship'));
+        setShippingSubmitState('idle');
+        setShippingErrorMsg(null);
+        setShippingConflictOrder(null);
+        await reloadAuthoritativeOrders();
+        onShowToast(
+          isEn ? 'Reloaded Latest D1 State' : 'Đã đồng bộ trạng thái D1',
+          isEn
+            ? `Order #${shippingOrder.orderCode} is currently ${rec.order.status}.`
+            : `Đơn #${shippingOrder.orderCode} hiện có trạng thái ${rec.order.status}.`,
+          'info'
+        );
+        return;
+      }
+      setShippingSubmitState('unverified');
+      setShippingErrorMsg(
+        rec.error || (isEn ? 'Could not reload shipping state from D1.' : 'Chưa thể đọc lại trạng thái vận đơn từ D1.')
       );
-      setShippingOrder(null);
-      loadOrders();
-    } else {
-      onShowToast('Lỗi cập nhật', 'Không tìm thấy đơn hàng cần cập nhật.', 'error');
+    } finally {
+      shippingInFlightRef.current = false;
     }
   };
 
@@ -618,10 +855,10 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               </button>
             )}
 
-            {(item.status === 'COMPLETED' || item.status === 'DELIVERED') && !String(item.id).startsWith('sord_') && (
+            {(item.status === 'COMPLETED' || item.status === 'DELIVERED') && (
               <button
                 type="button"
-                onClick={() => setRefundingOrder(item)}
+                onClick={() => handleOpenRefundModal(item)}
                 aria-label={isEn ? `Refund order ${item.orderCode}` : `Hoàn tiền đơn ${item.orderCode}`}
                 title={isEn ? 'Refund order' : 'Hoàn tiền đơn hàng'}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 cursor-pointer shrink-0"
@@ -915,29 +1152,68 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       {/* Modal Cập Nhật Vận Đơn & Trạng Thái Giao Hàng */}
       <FormModal
         isOpen={Boolean(shippingOrder)}
-        onClose={() => setShippingOrder(null)}
+        onClose={handleCloseShippingModal}
         title={isEn ? `Update Shipping Tracking #${shippingOrder?.orderCode}` : `Cập Nhật Vận Đơn #${shippingOrder?.orderCode}`}
-        subtitle={isEn ? 'Set shipping carrier, tracking number and update order status.' : 'Thiết lập đơn vị vận chuyển, mã vận đơn và cập nhật trạng thái đơn hàng.'}
+        subtitle={isEn ? 'Set shipping carrier, tracking number and update order status on D1.' : 'Thiết lập đơn vị vận chuyển, mã vận đơn và cập nhật trạng thái đơn hàng trên D1.'}
         maxWidth="md"
       >
         {shippingOrder && (
           <div className="space-y-4">
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs space-y-1">
               <p className="font-bold text-slate-800 dark:text-slate-200">
-                {shippingOrder.shippingName || shippingOrder.buyerName} • {shippingOrder.shippingPhone || shippingOrder.buyerPhone || 'Không có SĐT'}
+                {shippingOrder.shippingName || shippingOrder.buyerName} •{' '}
+                {shippingOrder.shippingPhone || shippingOrder.buyerPhone || (isEn ? 'No phone' : 'Không có SĐT')}
               </p>
               <p className="text-slate-500 dark:text-slate-400">
-                📍 {shippingOrder.shippingAddress || 'Chưa cung cấp địa chỉ'}
+                📍 {shippingOrder.shippingAddress || (isEn ? 'No shipping address provided' : 'Chưa cung cấp địa chỉ')}
               </p>
             </div>
 
+            {shippingErrorMsg && (
+              <div
+                role="alert"
+                className={`p-3 rounded-xl border text-xs space-y-2 ${
+                  shippingSubmitState === 'conflict' || shippingSubmitState === 'unverified'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200'
+                    : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+                }`}
+              >
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{shippingErrorMsg}</span>
+                </div>
+                {(shippingSubmitState === 'conflict' || shippingSubmitState === 'unverified') && (
+                  <button
+                    type="button"
+                    onClick={() => void handleReloadShippingState()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-amber-700 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>
+                      {shippingSubmitState === 'conflict'
+                        ? isEn ? 'Load Latest State from D1' : 'Tải Trạng Thái Mới Nhất Từ D1'
+                        : isEn ? 'Re-check from D1' : 'Đối Soát Lại Từ D1'}
+                    </span>
+                  </button>
+                )}
+                {shippingConflictOrder?.status && (
+                  <p className="text-[11px] font-mono">
+                    {isEn ? 'Current D1 status:' : 'Trạng thái hiện tại trên D1:'}{' '}
+                    <strong>{shippingConflictOrder.status}</strong>{' '}
+                    {shippingConflictOrder.trackingCode ? `(${shippingConflictOrder.trackingCode})` : ''}
+                  </p>
+                )}
+              </div>
+            )}
+
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Đơn Vị Vận Chuyển <span className="text-rose-500">*</span>
+                {isEn ? 'Shipping Carrier' : 'Đơn Vị Vận Chuyển'} <span className="text-rose-500">*</span>
               </label>
               <select
                 value={carrierInput}
                 onChange={(e) => setCarrierInput(e.target.value)}
+                disabled={shippingSubmitState === 'submitting'}
                 className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
               >
                 {CARRIER_PRESETS.map((c) => (
@@ -948,33 +1224,35 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Mã Vận Đơn (Tracking Code) <span className="text-rose-500">*</span>
+                {isEn ? 'Tracking Code (Waybill Number)' : 'Mã Vận Đơn (Tracking Code)'} <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 value={trackingCodeInput}
                 onChange={(e) => setTrackingCodeInput(e.target.value)}
-                placeholder="Ví dụ: GHTK-89234120, GHN-293810, VP123456VN..."
+                disabled={shippingSubmitState === 'submitting'}
+                placeholder={isEn ? 'e.g. GHTK-89234120, GHN-293810, VP123456VN...' : 'Ví dụ: GHTK-89234120, GHN-293810, VP123456VN...'}
                 className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
               />
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Trạng Thái Đơn Hàng
+                {isEn ? 'Fulfillment Status' : 'Trạng Thái Đơn Hàng'}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { value: 'PROCESSING', label: 'Đang Chuẩn Bị Hàng' },
-                  { value: 'SHIPPING', label: '🚚 Đang Giao Hàng' },
-                  { value: 'DELIVERED', label: '✅ Đã Giao Thành Công' },
-                  { value: 'CANCELLED', label: '❌ Đã Hủy Đơn' },
+                  { value: 'PROCESSING', label: isEn ? 'Preparing Order' : 'Đang Chuẩn Bị Hàng' },
+                  { value: 'SHIPPING', label: isEn ? '🚚 In Transit (Shipping)' : '🚚 Đang Giao Hàng' },
+                  { value: 'DELIVERED', label: isEn ? '✅ Delivered' : '✅ Đã Giao Thành Công' },
+                  { value: 'CANCELLED', label: isEn ? '❌ Cancelled' : '❌ Đã Hủy Đơn' },
                 ].map((st) => (
                   <button
                     key={st.value}
                     type="button"
+                    disabled={shippingSubmitState === 'submitting'}
                     onClick={() => setShippingStatusInput(st.value)}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold transition-all text-left border ${
+                    className={`py-2 px-3 rounded-xl text-xs font-bold transition-all text-left border cursor-pointer ${
                       shippingStatusInput === st.value
                         ? 'bg-indigo-50 text-indigo-700 border-indigo-300 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-700'
                         : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-300'
@@ -993,6 +1271,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               <input
                 type="text"
                 value={shippingNoteInput}
+                disabled={shippingSubmitState === 'submitting'}
                 onChange={(e) => setShippingNoteInput(e.target.value)}
                 placeholder={isEn ? 'e.g. Fragile parcel, deliver after 6pm...' : 'Ví dụ: Khách hẹn giao sau 18h, kiện hàng dễ vỡ...'}
                 className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
@@ -1002,18 +1281,24 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
-                onClick={() => setShippingOrder(null)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                disabled={shippingSubmitState === 'submitting'}
+                onClick={handleCloseShippingModal}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer disabled:opacity-50"
               >
                 {t?.glossary?.cancel || (isEn ? 'Cancel' : 'Hủy')}
               </button>
               <button
                 type="button"
-                onClick={handleSaveShipping}
-                className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 flex items-center gap-1.5"
+                disabled={shippingSubmitState === 'submitting' || shippingSubmitState === 'unverified'}
+                onClick={() => void handleSaveShipping()}
+                className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Truck className="w-3.5 h-3.5" />
-                <span>{isEn ? 'Save Tracking Update' : 'Lưu Cập Nhật Vận Đơn'}</span>
+                <span>
+                  {shippingSubmitState === 'submitting'
+                    ? isEn ? 'Saving to D1...' : 'Đang lưu D1...'
+                    : isEn ? 'Save Tracking Update' : 'Lưu Cập Nhật Vận Đơn'}
+                </span>
               </button>
             </div>
           </div>
@@ -1124,9 +1409,9 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                   onClick={() => {
                     const o = viewingOrder;
                     setViewingOrder(null);
-                    setRefundingOrder(o);
+                    handleOpenRefundModal(o);
                   }}
-                  className="rounded-xl bg-rose-50 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300"
+                  className="rounded-xl bg-rose-50 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 cursor-pointer"
                 >
                   {isEn ? 'Refund to Buyer' : 'Hoàn Tiền Cho Khách'}
                 </button>
@@ -1143,24 +1428,105 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         )}
       </FormModal>
 
-      {/* Refund Confirm Modal */}
-      <ConfirmModal
+      {/* Authoritative Server Refund Modal (Single Atomic D1 Batch + Lost-Response Reconciliation) */}
+      <FormModal
         isOpen={Boolean(refundingOrder)}
-        onClose={() => setRefundingOrder(null)}
-        onConfirm={handleRefundConfirm}
+        onClose={handleCloseRefundModal}
         title={isEn ? 'Confirm Order Refund' : 'Xác Nhận Hoàn Tiền Đơn Hàng'}
-        message={
-          <span>
-            {isEn ? 'Are you sure you want to refund ' : 'Bạn có chắc chắn muốn hoàn lại '}
-            <strong className="text-rose-600 font-mono">
-              {formatVnd(refundingOrder?.amount || 0)}
-            </strong>{' '}
-            {isEn ? `to buyer wallet of ${refundingOrder?.buyerEmail}? Status will change to REFUNDED.` : `vào ví của khách hàng ${refundingOrder?.buyerEmail}? Đơn hàng sẽ đổi trạng thái sang REFUNDED.`}
-          </span>
+        subtitle={
+          isEn
+            ? `Atomic Cloudflare D1 wallet refund for order #${refundingOrder?.orderCode || ''}`
+            : `Hoàn tiền nguyên tử trên Cloudflare D1 cho đơn #${refundingOrder?.orderCode || ''}`
         }
-        confirmText={isEn ? 'Refund Now' : 'Hoàn tiền ngay'}
-        variant="warning"
-      />
+        maxWidth="md"
+      >
+        {refundingOrder && (
+          <div className="space-y-4 text-xs">
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
+              <p className="text-slate-700 dark:text-slate-200 leading-relaxed">
+                {isEn ? 'Refund ' : 'Hoàn lại '}
+                <strong className="text-rose-600 dark:text-rose-400 font-mono text-sm">
+                  {formatVnd(refundingOrder.amount || 0)}
+                </strong>{' '}
+                {isEn
+                  ? `to buyer wallet of ${refundingOrder.buyerEmail || refundingOrder.buyerName}. Order status will change to REFUNDED only after D1 commits.`
+                  : `vào ví của khách hàng ${refundingOrder.buyerEmail || refundingOrder.buyerName}. Đơn hàng chỉ chuyển sang REFUNDED sau khi D1 xác nhận thành công.`}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                {isEn ? 'Source:' : 'Nguồn đơn:'}{' '}
+                <strong>{(refundingOrder as any).orderSource || (String(refundingOrder.id).startsWith('sord_') ? 'MARKETPLACE' : 'PLATFORM')}</strong>
+                {' • '}
+                {isEn ? 'Payment:' : 'Kênh thanh toán:'} <strong>{refundingOrder.paymentMethod}</strong>
+              </p>
+            </div>
+
+            {refundErrorMsg && (
+              <div
+                role="alert"
+                className={`p-3 rounded-xl border space-y-2 ${
+                  refundSubmitState === 'unverified'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200'
+                    : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+                }`}
+              >
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{refundErrorMsg}</span>
+                </div>
+                {refundSubmitState === 'unverified' && (
+                  <button
+                    type="button"
+                    onClick={() => void handleRecheckRefund()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-amber-700 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>{isEn ? 'Re-check from D1' : 'Đối Soát Lại Từ D1'}</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                {isEn ? 'Refund Reason (Audit Log)' : 'Lý Do Hoàn Tiền (Lưu Nhật Ký Kiểm Toán)'}{' '}
+                <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={refundReason}
+                disabled={refundSubmitState === 'submitting'}
+                onChange={(e) => setRefundReason(e.target.value)}
+                placeholder={isEn ? 'Enter reason for refund...' : 'Nhập lý do hoàn tiền...'}
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-rose-500"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                disabled={refundSubmitState === 'submitting'}
+                onClick={handleCloseRefundModal}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer disabled:opacity-50"
+              >
+                {t?.glossary?.cancel || (isEn ? 'Cancel' : 'Hủy')}
+              </button>
+              <button
+                type="button"
+                disabled={refundSubmitState === 'submitting' || refundSubmitState === 'unverified'}
+                onClick={() => void handleRefundConfirm()}
+                className="rounded-xl bg-rose-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-rose-700 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refundSubmitState === 'submitting' ? 'animate-spin' : ''}`} />
+                <span>
+                  {refundSubmitState === 'submitting'
+                    ? isEn ? 'Processing on D1...' : 'Đang xử lý trên D1...'
+                    : isEn ? 'Refund Now' : 'Hoàn tiền ngay'}
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+      </FormModal>
 
       {/* Carrier API Configuration Modal — Native <dialog> Top Layer via FormModal */}
       <FormModal

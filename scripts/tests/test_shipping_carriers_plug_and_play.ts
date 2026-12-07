@@ -9,7 +9,7 @@
  * 6. /api/webhooks/shipping/:carrier fail-closed secret verification (503/401) + status sync to shipping_orders & orders
  */
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
+import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
 import {
   calculateCarrierFee,
   createCarrierShipment,
@@ -29,86 +29,34 @@ const TEST_AES_KEY = 'synthetic_shipping_aes_key_32bytes_test';
 const TEST_ADMIN_KEY = 'synthetic_admin_sync_key_32bytes_test';
 
 function createSqliteD1() {
-  const sqlite = new DatabaseSync(':memory:');
+  const { db, raw: sqlite } = createProdSchemaD1Harness();
   sqlite.exec(`
-    CREATE TABLE system_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT);
-    CREATE TABLE admin_audit_logs (
-      id TEXT PRIMARY KEY, actor_name TEXT, actor_email TEXT, action TEXT,
-      target_id TEXT, details_json TEXT, created_at TEXT DEFAULT (datetime('now'))
+    INSERT INTO orders (
+      id, order_code, product_id, product_title, product_type,
+      quantity, unit_price, subtotal_amount, shipping_fee, total_amount,
+      payment_method, payment_status, shipping_status, customer_name, customer_phone,
+      shipping_address, status
+    ) VALUES (
+      'ORD-PHYS-1001', 'ORD-PHYS-1001', 'prod_phys_1', 'Bàn Phím Cơ Không Dây', 'physical',
+      1, 450000, 450000, 24000, 474000,
+      'wallet', 'PAID', 'PENDING', 'Nguyễn Văn A', '0901234567',
+      '100 Cầu Giấy, Hà Nội', 'PROCESSING'
     );
-    CREATE TABLE shipping_orders (
-      id TEXT PRIMARY KEY, order_id TEXT NOT NULL, carrier TEXT NOT NULL, tracking_code TEXT NOT NULL,
-      customer_name TEXT, customer_phone TEXT, destination_address TEXT,
-      package_weight_grams INTEGER, shipping_fee INTEGER, current_status TEXT,
-      timeline_json TEXT, created_at TEXT, updated_at TEXT
-    );
-    CREATE TABLE orders (
-      id TEXT PRIMARY KEY, order_code TEXT, tracking_code TEXT, shipping_carrier TEXT,
-      shipping_status TEXT, updated_at TEXT
-    );
-    CREATE TABLE seller_orders (
-      id TEXT PRIMARY KEY, order_code TEXT, seller_id TEXT, buyer_member_id TEXT,
-      product_id TEXT, product_name TEXT, product_type TEXT, price_core REAL,
-      tracking_code TEXT, status TEXT, updated_at TEXT
-    );
-    CREATE TABLE members (id TEXT PRIMARY KEY, email TEXT, username TEXT, role TEXT, status TEXT, session_token TEXT);
-    CREATE TABLE mission_ai_api_keys (
-      id TEXT PRIMARY KEY, name TEXT, key_prefix TEXT, api_key_hash TEXT, scope TEXT,
-      description TEXT, is_active INTEGER DEFAULT 1, expires_at TEXT, last_used_at TEXT, created_at TEXT
-    );
-    INSERT INTO orders (id, order_code, shipping_status) VALUES ('ORD-PHYS-1001', 'ORD-PHYS-1001', 'PENDING');
   `);
-
-  const makeBound = (sql: string, args: any[]) => ({
-    __sql: sql,
-    __args: args,
-    async first<T = any>(): Promise<T | null> {
-      return (sqlite.prepare(sql).get(...args) as T) ?? null;
-    },
-    async all<T = any>(): Promise<{ results: T[]; success: boolean; meta: any }> {
-      return { results: (sqlite.prepare(sql).all(...args) as T[]) || [], success: true, meta: { changes: 0 } };
-    },
-    async run(): Promise<{ success: boolean; meta: any }> {
-      const info = sqlite.prepare(sql).run(...args);
-      return { success: true, meta: { changes: Number(info?.changes || 0) } };
-    },
-  });
-
-  const db = {
-    prepare(sql: string) {
-      return {
-        ...makeBound(sql, []),
-        bind(...args: any[]) {
-          return makeBound(sql, args);
-        },
-      };
-    },
-    async batch(stmts: any[]) {
-      const results: any[] = [];
-      sqlite.exec('BEGIN');
-      try {
-        for (const st of stmts) {
-          results.push(await st.run());
-        }
-        sqlite.exec('COMMIT');
-        return results;
-      } catch (err) {
-        try {
-          sqlite.exec('ROLLBACK');
-        } catch {}
-        throw err;
-      }
-    },
-    async exec(sql: string) {
-      sqlite.exec(sql);
-      return { count: 1, duration: 0 };
-    },
-  } as unknown as D1Database;
-
   return { db, sqlite };
 }
 
 async function runTests() {
+  const healWarnings: string[] = [];
+  const origWarn = console.warn;
+  console.warn = (...args: any[]) => {
+    const joined = args.map((x) => String(x ?? '')).join(' ');
+    if (joined.includes('D1 Schema Heal Warning')) {
+      healWarnings.push(joined);
+    }
+    origWarn(...args);
+  };
+
   const { db, sqlite } = createSqliteD1();
 
   try {
@@ -348,9 +296,11 @@ async function runTests() {
       env: { DB: db, MARKETPLACE_CODE_KEY: TEST_AES_KEY },
     } as any);
     assert.equal(whUnconfigured.status, 503);
+    assert.equal(healWarnings.length, 0, `Expected 0 D1 Schema Heal Warnings, got: ${healWarnings.join(' | ')}`);
 
-    console.log('ALL SHIPPING CARRIERS PLUG-AND-PLAY TESTS PASSED (GHTK / GHN / VIETTEL POST + AES-GCM + WEBHOOKS)');
+    console.log('ALL SHIPPING CARRIERS PLUG-AND-PLAY TESTS PASSED (GHTK / GHN / VIETTEL POST + AES-GCM + WEBHOOKS + 0 SCHEMA HEAL WARNINGS)');
   } finally {
+    console.warn = origWarn;
     sqlite.close();
   }
 }

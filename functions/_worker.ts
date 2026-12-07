@@ -247,6 +247,7 @@ import * as adminWalletsMemberIdApi from './api/admin/wallets/[memberId]';
 import * as adminOrdersIndexApi from './api/admin/orders/index';
 import * as adminOrdersIdApi from './api/admin/orders/[id]';
 import * as adminOrdersRefundApi from './api/admin/orders/[id]/refund';
+import * as adminOrdersShippingApi from './api/admin/orders/[id]/shipping';
 
 import * as adminSepayTransactionsApi from './api/admin/sepay/transactions';
 import * as adminSepayConfigApi from './api/admin/sepay/config';
@@ -304,6 +305,7 @@ import * as vouchersIdApi from './api/vouchers/[id]';
 import * as shippingIndexApi from './api/shipping/index';
 import * as shippingCalculateFeeApi from './api/shipping/calculate-fee';
 import * as shippingIdApi from './api/shipping/[id]';
+import * as shippingOrderIdApi from './api/shipping/order/[id]';
 import * as adminShippingConfigApi from './api/admin/shipping/config';
 import * as shippingCarrierWebhookApi from './api/webhooks/shipping/[carrier]';
 import * as platformLeadsIndexApi from './api/platform-leads/index';
@@ -1651,6 +1653,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'POST') return await shippingIndexApi.onRequestPost(context);
         return await shippingIndexApi.onRequestGet(context);
       }
+      if (pathname.startsWith('/api/shipping/order/') && pathname !== '/api/shipping/order/') {
+        const orderShipId = pathname.replace('/api/shipping/order/', '').trim();
+        const customContext = { ...context, params: { id: orderShipId } };
+        if (method === 'OPTIONS') return await shippingOrderIdApi.onRequestOptions(customContext);
+        if (method === 'POST') return await shippingOrderIdApi.onRequestPost(customContext);
+        if (method === 'GET') return await shippingOrderIdApi.onRequestGet(customContext);
+        return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
+      }
       if (pathname.startsWith('/api/shipping/') && pathname !== '/api/shipping') {
         const shipId = pathname.replace('/api/shipping/', '').trim();
         const customContext = { ...context, params: { id: shipId } };
@@ -1842,11 +1852,18 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       }
       if (pathname.startsWith('/api/admin/orders/')) {
         if (pathname.endsWith('/refund')) {
-          if (method === 'OPTIONS') return await adminOrdersRefundApi.onRequestOptions();
+          if (method === 'OPTIONS') return await adminOrdersRefundApi.onRequestOptions(context);
+          if (method === 'GET') return await adminOrdersRefundApi.onRequestGet(context);
           if (method === 'POST') return await adminOrdersRefundApi.onRequestPost(context);
           return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
         }
-        if (method === 'OPTIONS') return await adminOrdersIdApi.onRequestOptions();
+        if (pathname.endsWith('/shipping')) {
+          if (method === 'OPTIONS') return await adminOrdersShippingApi.onRequestOptions(context);
+          if (method === 'GET') return await adminOrdersShippingApi.onRequestGet(context);
+          if (method === 'PATCH' || method === 'POST' || method === 'PUT') return await adminOrdersShippingApi.onRequestPatch(context);
+          return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (method === 'OPTIONS') return await adminOrdersIdApi.onRequestOptions(context);
         if (method === 'GET') return await adminOrdersIdApi.onRequestGet(context);
         if (method === 'DELETE' && (adminOrdersIdApi as any).onRequestDelete) return await (adminOrdersIdApi as any).onRequestDelete(context);
         return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });

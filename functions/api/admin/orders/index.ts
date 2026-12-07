@@ -279,6 +279,7 @@ function buildPlatformProjectionSql(caps: OrderSchemaCaps): string {
       ${shippingCarrier} AS shipping_carrier,
       ${trackingCode} AS tracking_code,
       ${variantName} AS variant_name,
+      '' AS selected_variant_json,
       ${createdAt} AS created_at,
       REPLACE(${createdAt}, ' ', 'T') AS sort_ts
     FROM orders o
@@ -331,6 +332,7 @@ function buildSellerProjectionSql(caps: OrderSchemaCaps, excludePlatformDuplicat
   const shippingCarrier = colOr(sc, "COALESCE(so.shipping_carrier, '')", 'shipping_carrier', "''");
   const shippingAddress = colOr(sc, "COALESCE(so.shipping_address, '')", 'shipping_address', "''");
   const fulfillmentNote = colOr(sc, "COALESCE(so.fulfillment_note, '')", 'fulfillment_note', "''");
+  const selectedVariantJson = colOr(sc, "COALESCE(so.selected_variant_json, '')", 'selected_variant_json', "''");
   const expiresAt = colOr(sc, 'so.expires_at', 'expires_at', 'NULL');
   const updatedAt = colOr(sc, 'so.updated_at', 'updated_at', 'NULL');
   const sepayTxId = colOr(sc, 'so.sepay_transaction_id', 'sepay_transaction_id', 'NULL');
@@ -450,6 +452,7 @@ function buildSellerProjectionSql(caps: OrderSchemaCaps, excludePlatformDuplicat
       ${shippingCarrier} AS shipping_carrier,
       ${trackingCode} AS tracking_code,
       '' AS variant_name,
+      ${selectedVariantJson} AS selected_variant_json,
       ${createdAt} AS created_at,
       REPLACE(${createdAt}, ' ', 'T') AS sort_ts
     FROM seller_orders so
@@ -495,7 +498,22 @@ function formatProjectedOrderRow(r: any) {
   });
 
   const amountNum = Number(r.amount || 0);
-  const subtotalNum = Number(r.subtotal_amount ?? amountNum) || 0;
+  let sellerVarMeta: any = {};
+  if (isSeller && r.selected_variant_json) {
+    try {
+      const parsed = JSON.parse(String(r.selected_variant_json));
+      if (parsed && typeof parsed === 'object') sellerVarMeta = parsed;
+    } catch {}
+  }
+  const sellerShipFee = isSeller ? Math.max(0, Number(sellerVarMeta.shipping_fee || 0)) : 0;
+  const resolvedShipFee = isSeller ? sellerShipFee : Number(r.shipping_fee || 0);
+  const resolvedShipName = String(r.shipping_name || sellerVarMeta.recipient_name || (isSeller && norm.orderType === 'PHYSICAL' ? r.buyer_name : '') || '');
+  const resolvedShipPhone = String(r.shipping_phone || r.buyer_phone || sellerVarMeta.recipient_phone || '');
+  const resolvedShipNote = String(r.shipping_note || sellerVarMeta.shipping_note || '');
+  const resolvedVariantName = String(r.variant_name || sellerVarMeta.variant_name || '');
+  const subtotalNum = isSeller
+    ? Math.max(0, amountNum - sellerShipFee + Number(r.discount_amount || 0))
+    : Number(r.subtotal_amount ?? amountNum) || 0;
   const discountNum = Number(r.discount_amount || 0);
   const shippingCarrierVal = r.shipping_carrier ? String(r.shipping_carrier) : null;
   const trackingCodeVal = r.tracking_code ? String(r.tracking_code) : null;
@@ -507,14 +525,14 @@ function formatProjectedOrderRow(r: any) {
     memberId: String(r.member_id || ''),
     buyerName: String(r.buyer_name || r.buyer_email || 'Khách hàng'),
     buyerEmail: String(r.buyer_email || ''),
-    buyerPhone: String(r.buyer_phone || ''),
+    buyerPhone: resolvedShipPhone,
     productId: String(r.product_id || ''),
     productTitle: String(r.product_title || ''),
     productType: norm.orderType === 'PHYSICAL' ? 'physical' : 'digital',
     quantity: Number(r.quantity || 1),
-    unitPrice: Number(r.unit_price || 0),
+    unitPrice: isSeller && sellerShipFee > 0 ? Math.max(0, amountNum - sellerShipFee) : Number(r.unit_price || 0),
     subtotalAmount: subtotalNum,
-    shippingFee: Number(r.shipping_fee || 0),
+    shippingFee: resolvedShipFee,
     discountAmount: discountNum,
     amount: amountNum,
     totalAmount: amountNum,
@@ -541,14 +559,14 @@ function formatProjectedOrderRow(r: any) {
     expires_at: r.expires_at || null,
     paid_at: r.paid_at || null,
     sepay_transaction_id: r.sepay_transaction_id || null,
-    shippingName: String(r.shipping_name || ''),
-    shippingPhone: String(r.shipping_phone || ''),
+    shippingName: resolvedShipName,
+    shippingPhone: resolvedShipPhone,
     shippingAddress: String(r.shipping_address || ''),
-    shippingNote: String(r.shipping_note || ''),
+    shippingNote: resolvedShipNote,
     carrier: shippingCarrierVal || '',
     carrierName: shippingCarrierVal || '',
     voucherDiscount: discountNum,
-    variantName: String(r.variant_name || ''),
+    variantName: resolvedVariantName,
   };
 }
 

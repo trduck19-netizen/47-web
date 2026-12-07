@@ -386,6 +386,45 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
+    const isPhysicalQrOrder =
+      String(body?.orderType || '').toLowerCase() === 'physical' ||
+      String(product.product_type || '').toLowerCase() === 'physical';
+    const qrShipName = String(body?.shippingName ?? body?.shipping_name ?? body?.shippingInfo?.name ?? '').trim();
+    const qrShipPhone = String(body?.shippingPhone ?? body?.shipping_phone ?? body?.shippingInfo?.phone ?? '')
+      .trim()
+      .replace(/\s+/g, '');
+    const qrShipAddress = String(body?.shippingAddress ?? body?.shipping_address ?? body?.shippingInfo?.address ?? '').trim();
+    const qrShipNote = String(body?.shippingNote ?? body?.shipping_note ?? body?.shippingInfo?.note ?? '').trim();
+    const qrShipCarrier = String(body?.carrier ?? body?.shippingCarrier ?? body?.shipping_carrier ?? 'GHTK')
+      .trim()
+      .toUpperCase();
+    let qrShippingFee = 0;
+
+    if (isPhysicalQrOrder) {
+      if (
+        qrShipName.length < 2 ||
+        !/^(0|\+84)[35789][0-9]{8}$/.test(qrShipPhone) ||
+        qrShipAddress.length < 6
+      ) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'MISSING_PHYSICAL_SHIPPING_INFO',
+            message:
+              'Đơn hàng vật lý yêu cầu đầy đủ họ tên người nhận, số điện thoại di động VN hợp lệ và địa chỉ nhận hàng chi tiết (>= 6 ký tự).',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const rawFee = body?.shippingFee ?? body?.shipping_fee;
+      qrShippingFee =
+        rawFee !== undefined && rawFee !== null
+          ? Math.max(0, Math.min(500000, Math.round(Number(rawFee) || 0)))
+          : Math.max(0, Math.round(Number(product.shipping_fee ?? 22000) || 0));
+      finalTotalAmount += qrShippingFee;
+      pricePaidTotal += qrShippingFee;
+    }
+
     // 4. Đọc cấu hình SePay SSOT từ D1 system_settings (Fail-Closed: không dùng STK hardcode)
     const brandIdentity = await getBrandIdentity(env.DB);
     let bankName = '';
@@ -475,9 +514,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       discountType,
       discountAmount,
       priceRule,
-      customerName: member.display_name || member.username || 'Khách hàng',
-      customerPhone: member.phone || '',
+      customerName: isPhysicalQrOrder ? qrShipName : (member.display_name || member.username || 'Khách hàng'),
+      customerPhone: isPhysicalQrOrder ? qrShipPhone : (member.phone || ''),
       voucherCode: effectiveVoucherCode || undefined,
+      productType: isPhysicalQrOrder ? 'physical' : 'digital',
+      shippingFee: qrShippingFee,
+      shippingCarrier: isPhysicalQrOrder ? qrShipCarrier : null,
+      shippingAddress: isPhysicalQrOrder ? qrShipAddress : null,
+      shippingNotes: isPhysicalQrOrder ? qrShipNote : null,
+      variantId: body?.variantId || body?.variant_id || body?.variantInfo?.id || null,
     });
 
     if (!qrResult.success) {

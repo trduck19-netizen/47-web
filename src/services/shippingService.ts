@@ -2,6 +2,7 @@
  * Shipping Service — Đấu Nối Tự Động API Vận Chuyển (GHTK / GHN / Viettel Post)
  * Tự động tính cước, chọn hãng vận chuyển và sinh Mã Vận Đơn (Tracking Code) chuẩn xác cho đơn hàng vật lý.
  */
+import { getActiveBrandIdentity } from '../utils/brandRuntime';
 
 export type CarrierCode = 'GHTK' | 'GHN' | 'VTP';
 
@@ -409,6 +410,251 @@ class ShippingService {
     }
 
     return shippingRecord;
+  }
+
+  /**
+   * Tra cứu trạng thái vận đơn chuẩn xác từ máy chủ D1 (`GET /api/shipping/order/:orderId`).
+   * Tuyệt đối KHÔNG tự sinh mã vận đơn giả lập ở trình duyệt khi chưa có vận đơn thật.
+   */
+  public async fetchOrderShipmentState(
+    orderIdOrTracking: string
+  ): Promise<{
+    ok: boolean;
+    httpStatus: number;
+    hasConfirmedWaybill: boolean;
+    waybillState: 'CONFIRMED' | 'AWAITING_WAYBILL' | 'CARRIER_NOT_CONFIGURED' | 'CARRIER_ERROR' | 'TIMEOUT_UNVERIFIED';
+    errorCode?: string | null;
+    errorMessage?: string | null;
+    shipment: any | null;
+    record: ShippingOrderRecord | null;
+  }> {
+    const cleanTarget = String(orderIdOrTracking || '').trim();
+    if (!cleanTarget) {
+      return {
+        ok: false,
+        httpStatus: 400,
+        hasConfirmedWaybill: false,
+        waybillState: 'AWAITING_WAYBILL',
+        shipment: null,
+        record: null,
+      };
+    }
+
+    const token =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem('pine_auth_token') ||
+          localStorage.getItem('pine_admin_token') ||
+          localStorage.getItem('wcg_admin_session_token') ||
+          ''
+        : '';
+    const adminSyncKey =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem('pine_admin_sync_key') || localStorage.getItem('wcg_admin_sync_key') || ''
+        : '';
+
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (adminSyncKey) headers['X-Sync-Key'] = adminSyncKey;
+
+    try {
+      const res = await fetch(`/api/shipping/order/${encodeURIComponent(cleanTarget)}`, {
+        method: 'GET',
+        headers,
+        cache: 'no-store',
+        signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined,
+      });
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data?.success || !data?.shipment) {
+        return {
+          ok: false,
+          httpStatus: res.status,
+          hasConfirmedWaybill: false,
+          waybillState: 'AWAITING_WAYBILL',
+          errorCode: data?.code || null,
+          errorMessage: data?.error || data?.message || null,
+          shipment: null,
+          record: null,
+        };
+      }
+      const s = data.shipment;
+      const carrierCode = (['GHTK', 'GHN', 'VTP'].includes(String(s.carrier || '').toUpperCase())
+        ? String(s.carrier).toUpperCase()
+        : 'GHTK') as CarrierCode;
+      const carrierMeta = CARRIERS[carrierCode] || CARRIERS.GHTK;
+      const hasWaybill = Boolean(s.hasConfirmedWaybill && s.trackingCode);
+      const record: ShippingOrderRecord = {
+        id: s.trackingCode ? `SHIP-${s.trackingCode}` : `SHIP-PENDING-${s.orderId}`,
+        orderId: String(s.orderCode || s.orderId || cleanTarget),
+        carrier: carrierCode,
+        carrierName: String(s.carrierName || carrierMeta.name),
+        trackingCode: hasWaybill ? String(s.trackingCode) : '',
+        status: hasWaybill
+          ? s.shippingStatus === 'DELIVERED' || s.orderStatus === 'DELIVERED'
+            ? 'DELIVERED'
+            : s.shippingStatus === 'CANCELLED' || s.orderStatus === 'CANCELLED'
+              ? 'CANCELLED'
+              : 'IN_TRANSIT'
+          : 'CREATED',
+        statusText: String(s.statusText || (hasWaybill ? 'Đang giao hàng' : 'Chờ tạo vận đơn')),
+        shippingFee: Number(s.shippingFee || 0),
+        estimatedDelivery: String(s.estimatedDelivery || carrierMeta.estimatedDelivery),
+        recipientName: String(s.recipientName || ''),
+        recipientPhone: String(s.recipientPhone || ''),
+        recipientAddress: String(s.recipientAddress || ''),
+        shippingNote: String(s.shippingNote || ''),
+        senderName: `${getActiveBrandIdentity().brandName} Fulfillment`,
+        senderAddress: 'Kho Vận Hệ Thống Universal Mall',
+        timeline: Array.isArray(s.timeline) && s.timeline.length > 0
+          ? s.timeline.map((ev: any, idx: number, arr: any[]) => ({
+              title: String(ev.statusText || ev.title || ev.status || 'Cập nhật vận chuyển'),
+              description: String(ev.note || ev.description || ev.location || ''),
+              timestamp: String(ev.timestamp || ''),
+              completed: true,
+              current: idx === arr.length - 1,
+              location: ev.location ? String(ev.location) : undefined,
+            }))
+          : [],
+        createdAt: String(s.updatedAt || new Date().toISOString()),
+        updatedAt: String(s.updatedAt || new Date().toISOString()),
+      };
+      if (hasWaybill) {
+        this.shippingOrders.set(record.trackingCode, record);
+        this.shippingOrders.set(record.orderId, record);
+      }
+      return {
+        ok: true,
+        httpStatus: res.status,
+        hasConfirmedWaybill: hasWaybill,
+        waybillState: s.waybillState || (hasWaybill ? 'CONFIRMED' : 'AWAITING_WAYBILL'),
+        errorCode: s.lastAttemptErrorCode || null,
+        errorMessage: s.lastAttemptErrorMessage || null,
+        shipment: s,
+        record,
+      };
+    } catch (err: any) {
+      return {
+        ok: false,
+        httpStatus: 0,
+        hasConfirmedWaybill: false,
+        waybillState: 'TIMEOUT_UNVERIFIED',
+        errorCode: 'NETWORK_OR_TIMEOUT',
+        errorMessage: err?.message || 'Network timeout',
+        shipment: null,
+        record: null,
+      };
+    }
+  }
+
+  /**
+   * Yêu cầu máy chủ tạo vận đơn thật qua cổng hãng vận chuyển (`POST /api/shipping/order/:orderId`).
+   * Có khóa `shipmentOpId` chống tạo trùng kiện hàng khi mạng đứt hoặc cổng timeout.
+   */
+  public async requestServerWaybill(
+    orderId: string,
+    options?: {
+      carrierCode?: CarrierCode;
+      shipmentOpId?: string;
+      allowRetryAfterRecheck?: boolean;
+    }
+  ): Promise<{
+    ok: boolean;
+    httpStatus: number;
+    waybillCreated: boolean;
+    code?: string;
+    message?: string;
+    requiresRecheckBeforeRetry?: boolean;
+    shipment: any | null;
+    record: ShippingOrderRecord | null;
+  }> {
+    const cleanId = String(orderId || '').trim();
+    const token =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem('pine_auth_token') ||
+          localStorage.getItem('pine_admin_token') ||
+          localStorage.getItem('wcg_admin_session_token') ||
+          ''
+        : '';
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const opId =
+      options?.shipmentOpId ||
+      (typeof crypto !== 'undefined' && crypto.randomUUID
+        ? `shipop_${crypto.randomUUID()}`
+        : `shipop_${Date.now()}`);
+    headers['Idempotency-Key'] = opId;
+
+    try {
+      const res = await fetch(`/api/shipping/order/${encodeURIComponent(cleanId)}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          carrier: options?.carrierCode || 'GHTK',
+          shipment_op_id: opId,
+          allow_retry_after_recheck: Boolean(options?.allowRetryAfterRecheck),
+        }),
+        signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined,
+      });
+      const data: any = await res.json().catch(() => ({}));
+      const s = data?.shipment || null;
+      const hasWaybill = Boolean(data?.waybillCreated && s?.hasConfirmedWaybill && s?.trackingCode);
+      let record: ShippingOrderRecord | null = null;
+      if (s) {
+        const carrierCode = (['GHTK', 'GHN', 'VTP'].includes(String(s.carrier || '').toUpperCase())
+          ? String(s.carrier).toUpperCase()
+          : options?.carrierCode || 'GHTK') as CarrierCode;
+        const carrierMeta = CARRIERS[carrierCode] || CARRIERS.GHTK;
+        record = {
+          id: hasWaybill ? `SHIP-${s.trackingCode}` : `SHIP-PENDING-${s.orderId || cleanId}`,
+          orderId: String(s.orderCode || s.orderId || cleanId),
+          carrier: carrierCode,
+          carrierName: String(s.carrierName || carrierMeta.name),
+          trackingCode: hasWaybill ? String(s.trackingCode) : '',
+          status: hasWaybill ? 'CREATED' : 'CREATED',
+          statusText: String(s.statusText || (hasWaybill ? 'Đã tạo vận đơn' : 'Chờ tạo vận đơn')),
+          shippingFee: Number(s.shippingFee || 0),
+          estimatedDelivery: String(s.estimatedDelivery || carrierMeta.estimatedDelivery),
+          recipientName: String(s.recipientName || ''),
+          recipientPhone: String(s.recipientPhone || ''),
+          recipientAddress: String(s.recipientAddress || ''),
+          shippingNote: String(s.shippingNote || ''),
+          senderName: `${getActiveBrandIdentity().brandName} Fulfillment`,
+          senderAddress: 'Kho Vận Hệ Thống Universal Mall',
+          timeline: Array.isArray(s.timeline)
+            ? s.timeline.map((ev: any, idx: number, arr: any[]) => ({
+                title: String(ev.statusText || ev.title || ev.status || 'Cập nhật vận chuyển'),
+                description: String(ev.note || ev.description || ''),
+                timestamp: String(ev.timestamp || ''),
+                completed: true,
+                current: idx === arr.length - 1,
+                location: ev.location ? String(ev.location) : undefined,
+              }))
+            : [],
+          createdAt: String(s.updatedAt || new Date().toISOString()),
+          updatedAt: String(s.updatedAt || new Date().toISOString()),
+        };
+      }
+      return {
+        ok: res.ok && Boolean(data?.success),
+        httpStatus: res.status,
+        waybillCreated: hasWaybill,
+        code: data?.code || data?.error_code,
+        message: data?.message || data?.error,
+        requiresRecheckBeforeRetry: Boolean(data?.requiresRecheckBeforeRetry ?? data?.recheck_required),
+        shipment: s,
+        record,
+      };
+    } catch (err: any) {
+      return {
+        ok: false,
+        httpStatus: 0,
+        waybillCreated: false,
+        code: 'CARRIER_TIMEOUT',
+        message: err?.message || 'Timeout while contacting shipping endpoint',
+        requiresRecheckBeforeRetry: true,
+        shipment: null,
+        record: null,
+      };
+    }
   }
 
   /**

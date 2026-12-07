@@ -9,6 +9,8 @@ import { LanguageSelector } from '../../../src/components/LanguageSelector';
 import { CartDrawerModal } from '../../../src/components/cart/CartDrawerModal';
 import { PeerMarketModule } from '../../../src/admin/modules/PeerMarketModule';
 import { DashboardModule } from '../../../src/admin/modules/DashboardModule';
+import { OrdersModule } from '../../../src/admin/modules/OrdersModule';
+import { ProductCheckoutModal } from '../../../src/components/ProductCheckoutModal';
 import { cartService } from '../../../src/services/cartService';
 import {
   CART_IDB_DB_NAME,
@@ -199,9 +201,40 @@ const FIXTURE_PRODUCTS: Record<string, StoreProduct> = {
       },
     ],
   } as any,
+  pPhys: {
+    id: 'sprod_fixture_phys_gear',
+    title: 'Bàn Phím Cơ Không Dây Pro 84 Phím',
+    game_slug: 'gaming-gear',
+    game_name: 'Gaming Gear',
+    category: 'physical',
+    category_label: 'Phụ kiện',
+    current_price: 150000,
+    original_price: 190000,
+    stock_quantity: 5,
+    is_active: true,
+    seller_id: 'sel_1795766960320_2612w',
+    seller_name: 'anhlinh',
+    seller_slug: 'anhlinh',
+    seller_status: 'ACTIVE',
+    seller_verified: true,
+    is_official: false,
+    product_type: 'physical',
+    shipping_fee: 22000,
+    description: 'Bàn phím cơ không dây 3 chế độ kết nối, bảo hành 12 tháng, đóng gói tiêu chuẩn.',
+    packages: [
+      {
+        id: 'phys_pkg_1',
+        name: 'Bản Brown Switch',
+        price: 150000,
+        original_price: 190000,
+        stock_quantity: 5,
+        note: 'Giao tận nơi',
+      },
+    ],
+  } as any,
 };
 
-type FixtureMode = 'm5' | 'k7' | 'a6' | 'a7' | 'cart';
+type FixtureMode = 'm5' | 'k7' | 'a6' | 'a7' | 'cart' | 'orders_admin' | 'physical_checkout';
 
 function AppFixture() {
   const { language, setLanguage } = useLanguage();
@@ -230,7 +263,7 @@ function AppFixture() {
           email: 'cart@example.com',
           name: 'Fixture Cart User',
           role: 'member',
-          wallet_balance: 500,
+          wallet_balance: initialMode === 'physical_checkout' ? 500000 : 500,
           session_token: tok,
         } as any;
       }
@@ -245,7 +278,13 @@ function AppFixture() {
   const [restoreReq, setRestoreReq] = useState<ProductRestoreFocusRequest | null>(null);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isPhysCheckoutOpen, setIsPhysCheckoutOpen] = useState(initialMode === 'physical_checkout');
+  const [lastToastJson, setLastToastJson] = useState<string>('');
   const [cartBadgeCount, setCartBadgeCount] = useState<number>(() => cartService.getCartCount());
+
+  const recordToast = useCallback((title: string, desc?: string, type?: string) => {
+    setLastToastJson(JSON.stringify({ title, desc: desc || '', type: type || 'info' }));
+  }, []);
 
   const authCtrlRef = useRef(createAuthReturnController<StoreProduct>());
   const nonceRef = useRef(0);
@@ -327,6 +366,7 @@ function AppFixture() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white p-4">
       <div className="flex flex-wrap items-center gap-2 mb-3 text-xs">
         <output id="fixture-lang">{language}</output>
+        <output id="fixture-toast-log" data-testid="fixture-toast-log">{lastToastJson}</output>
         <output id="fixture-cart-badge" data-testid="fixture-cart-badge">
           {cartBadgeCount}
         </output>
@@ -338,6 +378,28 @@ function AppFixture() {
         <button id="fx-mode-a6" type="button" onClick={() => setMode('a6')}>A6</button>
         <button id="fx-mode-a7" type="button" onClick={() => setMode('a7')}>A7</button>
         <button id="fx-mode-cart" type="button" onClick={() => setMode('cart')}>Cart</button>
+        <button id="fx-mode-orders-admin" type="button" onClick={() => setMode('orders_admin')}>OrdersAdmin</button>
+        <button
+          id="fx-mode-phys-checkout"
+          type="button"
+          onClick={() => {
+            localStorage.setItem('pine_auth_token', FIXTURE_CART_USER_TOKEN);
+            const buyerUser: UserProfile = {
+              id: 'usr_fixture_cart',
+              username: 'fixturecart',
+              email: 'cart@example.com',
+              name: 'Fixture Physical Buyer',
+              role: 'member',
+              wallet_balance: 500000,
+              session_token: FIXTURE_CART_USER_TOKEN,
+            } as any;
+            setCurrentUser(buyerUser);
+            setMode('physical_checkout');
+            setIsPhysCheckoutOpen(true);
+          }}
+        >
+          PhysCheckout
+        </button>
         <button
           id="fx-open-pa"
           type="button"
@@ -638,6 +700,29 @@ function AppFixture() {
 
       {mode === 'a7' && <DashboardModule onNavigate={() => {}} onShowToast={() => {}} />}
 
+      {mode === 'orders_admin' && <OrdersModule onShowToast={recordToast} />}
+
+      {mode === 'physical_checkout' && (
+        <ProductCheckoutModal
+          isOpen={isPhysCheckoutOpen}
+          onClose={() => setIsPhysCheckoutOpen(false)}
+          product={FIXTURE_PRODUCTS.pPhys}
+          currentUser={
+            ({
+              ...(currentUser || {}),
+              id: 'usr_fixture_cart',
+              username: 'fixturecart',
+              email: 'cart@example.com',
+              name: 'Fixture Physical Buyer',
+              role: 'member',
+              wallet_balance: 500000,
+              session_token: FIXTURE_CART_USER_TOKEN,
+            }) as any
+          }
+          onShowToast={recordToast}
+        />
+      )}
+
       {mode === 'cart' && (
         <>
           <CartDrawerModal
@@ -683,12 +768,26 @@ localStorage.setItem('wcg_admin_store_categories_v4', JSON.stringify(EIGHT_STORE
 localStorage.setItem('pine_admin_store_categories_v1', JSON.stringify(EIGHT_STORE_CATEGORIES));
 localStorage.setItem(
   'pine_store_products_v4',
-  JSON.stringify([FIXTURE_PRODUCTS.pA, FIXTURE_PRODUCTS.pB, FIXTURE_PRODUCTS.pC])
+  JSON.stringify([FIXTURE_PRODUCTS.pA, FIXTURE_PRODUCTS.pB, FIXTURE_PRODUCTS.pC, FIXTURE_PRODUCTS.pPhys])
 );
 {
   const initMode = new URLSearchParams(window.location.search).get('mode') || 'm5';
-  if (initMode === 'a7' || initMode === 'k7') {
+  if (initMode === 'a7' || initMode === 'k7' || initMode === 'orders_admin') {
     localStorage.setItem('pine_admin_token', 'fixture_admin_jwt_token');
+  }
+  if (initMode === 'physical_checkout') {
+    localStorage.setItem('pine_auth_token', FIXTURE_CART_USER_TOKEN);
+    localStorage.setItem(
+      'pine_current_user',
+      JSON.stringify({
+        id: 'usr_fixture_cart',
+        username: 'fixturecart',
+        email: 'cart@example.com',
+        displayName: 'Fixture Physical Buyer',
+        wallet_balance: 500000,
+        session_token: FIXTURE_CART_USER_TOKEN,
+      })
+    );
   }
 }
 

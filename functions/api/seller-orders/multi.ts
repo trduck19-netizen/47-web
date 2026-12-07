@@ -85,10 +85,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const paymentPreference = String(body?.payment_preference || '').toUpperCase().trim(); // 'CORE' | 'QR' | ''
     const singleFallbackShopVoucher = String(body?.voucher_code || '').toUpperCase().trim();
     const bundleQuoteId = String(body?.bundle_quote_id || '').trim();
+    const rawShipName = String(body?.shipping_name ?? body?.shipping_info?.name ?? '').trim();
+    const rawShipPhone = String(body?.shipping_phone ?? body?.shipping_info?.phone ?? '')
+      .trim()
+      .replace(/\s+/g, '');
+    const rawShipAddress = String(body?.shipping_address ?? body?.shipping_info?.address ?? '').trim();
+    const rawShipNote = String(body?.shipping_note ?? body?.shipping_info?.note ?? '').trim();
+    const rawShipCarrier = String(body?.shipping_carrier ?? body?.carrier ?? 'GHTK')
+      .trim()
+      .toUpperCase();
+    const hasExplicitShipFee = body?.shipping_fee !== undefined && body?.shipping_fee !== null;
+    const rawShipFee = hasExplicitShipFee
+      ? Math.max(0, Math.min(500000, Math.round(Number(body.shipping_fee) || 0)))
+      : 0;
 
     let validatedBundle: ValidatedBundleCheckoutQuote | null = null;
     const expandedItems: Array<{
       product_id: string;
+      variant_id?: string;
+      variant_name?: string;
       bundle_allocated_price_core?: number;
       bundle_allocated_discount_core?: number;
       bundle_campaign_id?: string;
@@ -137,8 +152,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const prodId = String(entry?.product_id || entry?.productId || '').trim();
         if (!prodId) continue;
         const qty = Math.max(1, Math.min(20, Math.floor(Number(entry?.quantity) || 1)));
+        const entryVarId = entry?.variant_id ? String(entry.variant_id).trim() : undefined;
+        const entryVarName = entry?.variant_name ? String(entry.variant_name).trim() : undefined;
         for (let q = 0; q < qty; q++) {
-          expandedItems.push({ product_id: prodId });
+          expandedItems.push({
+            product_id: prodId,
+            variant_id: entryVarId,
+            variant_name: entryVarName,
+          });
         }
       }
     }
@@ -542,6 +563,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         platform_discount_core: 0,
         bundle_campaign_id: item.bundle_campaign_id || null,
         bundle_quote_id: item.bundle_quote_id || null,
+        variant_id: item.variant_id || null,
+        variant_name: item.variant_name || null,
+        unit_price_before_ship_core: priceCore,
+        shipping_fee_allocated: 0,
+        shipping_address: null as string | null,
+        shipping_carrier: null as string | null,
+        fulfillment_note: null as string | null,
+        buyer_note: null as string | null,
+        selected_variant_json: null as string | null,
       });
 
       itemsToReserve.push({
@@ -561,6 +591,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({ success: false, error: 'Không thể tạo đơn hàng từ danh sách sản phẩm đã chọn.' }),
         { status: 400, headers: CORS_HEADERS }
       );
+    }
+
+    const hasAnyPhysical = childOrdersToInsert.some((co) => co.product_type === 'physical');
+    if (hasAnyPhysical) {
+      if (
+        rawShipName.length < 2 ||
+        !/^(0|\+84)[35789][0-9]{8}$/.test(rawShipPhone) ||
+        rawShipAddress.length < 6
+      ) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'MISSING_PHYSICAL_SHIPPING_INFO',
+            error:
+              'Đơn hàng vật lý yêu cầu đầy đủ họ tên người nhận, số điện thoại di động VN hợp lệ và địa chỉ nhận hàng chi tiết (tối thiểu 6 ký tự).',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
     }
 
     // 3a. Kiểm tra cảnh báo rủi ro lừa đảo gian hàng (Đợt 2–3: BLOCKED chặn 403, HIGH bắt buộc xác nhận 400 -> lưu audit)
@@ -747,6 +796,50 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           platRemaining -= share;
         }
         totalAmount = Math.max(1, totalAfterShopVouchers - platformDiscountCore);
+      }
+    }
+
+    // 3c. Gắn thông tin nhận hàng & phân bổ phí vận chuyển cho đơn vật lý (sau khi tính giảm giá sản phẩm)
+    if (hasAnyPhysical) {
+      const normalizedCarrier = ['GHTK', 'GHN', 'VTP'].includes(rawShipCarrier) ? rawShipCarrier : 'GHTK';
+      const defaultCarrierFee = normalizedCarrier === 'GHN' ? 25000 : normalizedCarrier === 'VTP' ? 20000 : 22000;
+      const effectiveShipFeePerShop = hasExplicitShipFee ? rawShipFee : defaultCarrierFee;
+      const allocatedPhysicalSellers = new Set<string>();
+      for (const co of childOrdersToInsert) {
+        if (co.product_type !== 'physical') continue;
+        let allocatedFee = 0;
+        if (!allocatedPhysicalSellers.has(co.seller_id)) {
+          allocatedPhysicalSellers.add(co.seller_id);
+          allocatedFee = effectiveShipFeePerShop;
+        }
+        co.shipping_fee_allocated = allocatedFee;
+        if (allocatedFee > 0) {
+          co.price_core += allocatedFee;
+          co.gross_price_core += allocatedFee;
+          totalAmount += allocatedFee;
+        }
+        co.shipping_address = rawShipAddress;
+        co.shipping_carrier = normalizedCarrier;
+        co.fulfillment_note = rawShipNote || null;
+        co.buyer_note = rawShipNote || null;
+        co.selected_variant_json = JSON.stringify({
+          variant_id: co.variant_id || undefined,
+          variant_name: co.variant_name || undefined,
+          shipping_fee: allocatedFee,
+          recipient_name: rawShipName,
+          recipient_phone: rawShipPhone,
+          shipping_note: rawShipNote || '',
+          unit_price_core: co.unit_price_before_ship_core,
+        });
+      }
+    } else {
+      for (const co of childOrdersToInsert) {
+        if (co.variant_id || co.variant_name) {
+          co.selected_variant_json = JSON.stringify({
+            variant_id: co.variant_id || undefined,
+            variant_name: co.variant_name || undefined,
+          });
+        }
       }
     }
 
@@ -1020,14 +1113,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               price_core, payment_method, payment_channel, shop_qr_group_code, product_type, status, expires_at, created_at, updated_at,
               is_affiliate_order, affiliate_breakdown, supplier_seller_id, affiliate_wholesale_reserved_core,
               discount_core, voucher_code, platform_voucher_code, platform_discount_core,
-              bundle_campaign_id, bundle_quote_id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              bundle_campaign_id, bundle_quote_id,
+              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             co.id,
             co.order_code,
             parentOrderId,
             buyer.id,
-            buyer.username || buyer.email,
+            co.product_type === 'physical' && rawShipName ? rawShipName : (buyer.username || buyer.email),
             buyer.email,
             co.seller_id,
             co.product_id,
@@ -1051,7 +1145,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             co.platform_voucher_code || null,
             co.platform_discount_core || 0,
             co.bundle_campaign_id || null,
-            co.bundle_quote_id || null
+            co.bundle_quote_id || null,
+            co.shipping_address || null,
+            co.shipping_carrier || null,
+            co.fulfillment_note || null,
+            co.buyer_note || null,
+            co.selected_variant_json || null
           )
         );
       } else {
@@ -1062,14 +1161,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               seller_id, product_id, product_name, game_slug, code_id,
               price_core, payment_method, payment_channel, shop_qr_group_code, product_type, status, expires_at, created_at, updated_at,
               is_affiliate_order, affiliate_breakdown, supplier_seller_id, affiliate_wholesale_reserved_core,
-              discount_core, voucher_code, platform_voucher_code, platform_discount_core
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              discount_core, voucher_code, platform_voucher_code, platform_discount_core,
+              shipping_address, shipping_carrier, fulfillment_note, buyer_note, selected_variant_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             co.id,
             co.order_code,
             parentOrderId,
             buyer.id,
-            buyer.username || buyer.email,
+            co.product_type === 'physical' && rawShipName ? rawShipName : (buyer.username || buyer.email),
             buyer.email,
             co.seller_id,
             co.product_id,
@@ -1091,7 +1191,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             co.discount_core || 0,
             co.voucher_code || null,
             co.platform_voucher_code || null,
-            co.platform_discount_core || 0
+            co.platform_discount_core || 0,
+            co.shipping_address || null,
+            co.shipping_carrier || null,
+            co.fulfillment_note || null,
+            co.buyer_note || null,
+            co.selected_variant_json || null
           )
         );
       }
@@ -1329,6 +1434,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           platform_voucher_code: co.platform_voucher_code || null,
           platform_discount_core: co.platform_discount_core || 0,
           price_core: co.price_core,
+          shipping_fee: co.shipping_fee_allocated || 0,
+          shipping_address: co.shipping_address || null,
+          shipping_carrier: co.shipping_carrier || null,
+          tracking_code: null,
           status: co.status,
           payment_channel: co.payment_channel,
           shop_qr_group_code: co.shop_qr_group_code,

@@ -801,11 +801,15 @@ export async function createCarrierShipment(
         raw: data,
       };
     } catch (err: any) {
+      const isTimeout =
+        err?.name === 'TimeoutError' ||
+        err?.name === 'AbortError' ||
+        /timeout|timed out|aborted/i.test(String(err?.message || ''));
       return {
         success: false,
         configured: true,
         carrier: 'GHTK',
-        code: 'CARRIER_NETWORK_ERROR',
+        code: isTimeout ? 'CARRIER_TIMEOUT' : 'CARRIER_NETWORK_ERROR',
         error: `Lỗi kết nối GHTK: ${err?.message || String(err)}`,
       };
     }
@@ -876,11 +880,15 @@ export async function createCarrierShipment(
         raw: data,
       };
     } catch (err: any) {
+      const isTimeout =
+        err?.name === 'TimeoutError' ||
+        err?.name === 'AbortError' ||
+        /timeout|timed out|aborted/i.test(String(err?.message || ''));
       return {
         success: false,
         configured: true,
         carrier: 'GHN',
-        code: 'CARRIER_NETWORK_ERROR',
+        code: isTimeout ? 'CARRIER_TIMEOUT' : 'CARRIER_NETWORK_ERROR',
         error: `Lỗi kết nối GHN: ${err?.message || String(err)}`,
       };
     }
@@ -943,11 +951,15 @@ export async function createCarrierShipment(
       raw: data,
     };
   } catch (err: any) {
+    const isTimeout =
+      err?.name === 'TimeoutError' ||
+      err?.name === 'AbortError' ||
+      /timeout|timed out|aborted/i.test(String(err?.message || ''));
     return {
       success: false,
       configured: true,
       carrier: 'VTP',
-      code: 'CARRIER_NETWORK_ERROR',
+      code: isTimeout ? 'CARRIER_TIMEOUT' : 'CARRIER_NETWORK_ERROR',
       error: `Lỗi kết nối Viettel Post: ${err?.message || String(err)}`,
     };
   }

@@ -3256,87 +3256,284 @@ class AdminDataService {
     return list;
   }
 
-  public refundOrder(orderId: string, reason: string): boolean {
-    const order = this.orders.find((o) => o.id === orderId);
-    if (!order || order.status === 'REFUNDED') return false;
-
-    order.status = 'REFUNDED';
-    this.saveOrders();
-
-    // Auto refund wallet
-    const member = this.members.find((m) => m.email === order.buyerEmail);
-    if (member) {
-      const balanceBefore = member.balance;
-      const balanceAfter = balanceBefore + order.amount;
-      member.balance = balanceAfter;
-      this.saveMembers();
-
-      const tx: WalletTransaction = {
-        id: `tx_${Date.now()}`,
-        referenceId: `REFUND-${order.orderCode}`,
-        memberId: member.id,
-        memberEmail: member.email,
-        type: 'REFUND',
-        amount: order.amount,
-        balanceBefore,
-        balanceAfter,
-        status: 'COMPLETED',
-        note: `Hoàn tiền đơn hàng ${order.orderCode}: ${reason}`,
-        createdAt: new Date().toISOString(),
+  public async refundOrderAuthoritative(
+    orderId: string,
+    options: { reason: string; refundOpId: string }
+  ): Promise<{
+    ok: boolean;
+    status: number;
+    unverified?: boolean;
+    idempotentReplay?: boolean;
+    refundedAmount?: number;
+    newBalance?: number;
+    code?: string;
+    error?: string;
+    message?: string;
+    order?: any;
+  }> {
+    const cleanId = String(orderId || '').trim();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...this.getAuthHeaders(),
+      'Idempotency-Key': options.refundOpId,
+    };
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(cleanId)}/refund`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          reason: options.reason,
+          refund_op_id: options.refundOpId,
+        }),
+        signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined,
+      });
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        return {
+          ok: false,
+          status: res.status,
+          unverified: false,
+          code: data?.code || data?.error_code,
+          error: data?.error || data?.message || `HTTP ${res.status}`,
+        };
+      }
+      // Mirror server-committed state into local cache ONLY AFTER 200 OK
+      const targetOrder = this.orders.find((o) => o.id === cleanId || o.orderCode === cleanId);
+      if (targetOrder) {
+        targetOrder.status = 'REFUNDED';
+      }
+      const resolvedBalance =
+        typeof data.newBalance === 'number'
+          ? data.newBalance
+          : typeof data.buyerBalanceAfter === 'number'
+            ? data.buyerBalanceAfter
+            : undefined;
+      if (typeof resolvedBalance === 'number') {
+        const memberIdKey = data.memberId || data.buyerMemberId;
+        const member = this.members.find(
+          (m) =>
+            (memberIdKey && m.id === memberIdKey) ||
+            (targetOrder?.buyerEmail && m.email === targetOrder.buyerEmail)
+        );
+        if (member) {
+          member.balance = resolvedBalance;
+        }
+      }
+      return {
+        ok: true,
+        status: res.status,
+        idempotentReplay: Boolean(data.idempotentReplay ?? data.idempotent_replay),
+        refundedAmount: Number(data.refundedAmount ?? targetOrder?.amount ?? 0),
+        newBalance: resolvedBalance,
+        message: data.message,
+        order: data.order,
       };
-      this.walletTransactions.unshift(tx);
-      this.saveTransactions();
+    } catch (err: any) {
+      return {
+        ok: false,
+        status: 0,
+        unverified: true,
+        code: 'REFUND_UNVERIFIED_TIMEOUT',
+        error: err?.message || 'Network timeout while contacting refund endpoint.',
+      };
     }
+  }
 
-    this.logAction('REFUND_ORDER', orderId, 'WARNING', {
-      orderCode: order.orderCode,
-      amount: order.amount,
-      buyerEmail: order.buyerEmail,
-      reason,
-    });
-    return true;
+  public async reconcileOrderRefund(
+    orderId: string,
+    refundOpId: string
+  ): Promise<{
+    ok: boolean;
+    committed: boolean;
+    orderStatus?: string;
+    refundedAmount?: number;
+    newBalance?: number;
+    error?: string;
+  }> {
+    const cleanId = String(orderId || '').trim();
+    try {
+      const res = await fetch(
+        `/api/admin/orders/${encodeURIComponent(cleanId)}/refund?check_refund_op_id=${encodeURIComponent(refundOpId)}`,
+        {
+          method: 'GET',
+          headers: this.getAuthHeaders(),
+          signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined,
+        }
+      );
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        return {
+          ok: false,
+          committed: false,
+          error: data?.error || data?.message || `HTTP ${res.status}`,
+        };
+      }
+      const committed = Boolean(
+        data.committed ||
+          data.already_refunded ||
+          String(data.orderStatus || '').toUpperCase() === 'REFUNDED'
+      );
+      const resolvedBalance =
+        typeof data.newBalance === 'number'
+          ? data.newBalance
+          : typeof data.buyerBalanceAfter === 'number'
+            ? data.buyerBalanceAfter
+            : undefined;
+      const memberIdKey = data.memberId || data.buyerMemberId;
+      if (committed) {
+        const targetOrder = this.orders.find((o) => o.id === cleanId || o.orderCode === cleanId);
+        if (targetOrder) targetOrder.status = 'REFUNDED';
+        if (typeof resolvedBalance === 'number' && memberIdKey) {
+          const member = this.members.find((m) => m.id === memberIdKey);
+          if (member) member.balance = resolvedBalance;
+        }
+      }
+      return {
+        ok: true,
+        committed,
+        orderStatus: data.orderStatus,
+        refundedAmount: typeof data.refundedAmount === 'number' ? data.refundedAmount : undefined,
+        newBalance: resolvedBalance,
+      };
+    } catch (err: any) {
+      return {
+        ok: false,
+        committed: false,
+        error: err?.message || 'Could not reconcile refund status.',
+      };
+    }
+  }
+
+  public async updateOrderShippingAuthoritative(
+    orderId: string,
+    payload: {
+      carrier: string;
+      trackingCode: string;
+      status: string;
+      shippingNote?: string;
+      expectedStatus?: string;
+      shippingOpId: string;
+    }
+  ): Promise<{
+    ok: boolean;
+    status: number;
+    unverified?: boolean;
+    conflict?: boolean;
+    code?: string;
+    error?: string;
+    message?: string;
+    order?: any;
+    currentOrder?: any;
+  }> {
+    const cleanId = String(orderId || '').trim();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...this.getAuthHeaders(),
+      'Idempotency-Key': payload.shippingOpId,
+    };
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(cleanId)}/shipping`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({
+          carrier: payload.carrier,
+          trackingCode: payload.trackingCode,
+          status: payload.status,
+          shippingNote: payload.shippingNote || '',
+          expectedStatus: payload.expectedStatus,
+          shipping_op_id: payload.shippingOpId,
+        }),
+        signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined,
+      });
+      const data: any = await res.json().catch(() => null);
+      if (res.status === 409) {
+        return {
+          ok: false,
+          status: 409,
+          conflict: true,
+          code: data?.code || data?.error_code || 'SHIPPING_STATE_ADVANCED_BY_WEBHOOK',
+          error: data?.error || data?.message || 'Order shipping status already advanced.',
+          currentOrder: data?.currentOrder || data?.current_order || data?.order || null,
+        };
+      }
+      if (!res.ok || !data?.success) {
+        return {
+          ok: false,
+          status: res.status,
+          unverified: false,
+          code: data?.code || data?.error_code,
+          error: data?.error || data?.message || `HTTP ${res.status}`,
+        };
+      }
+      const targetOrder = this.orders.find((o) => o.id === cleanId || o.orderCode === cleanId);
+      if (targetOrder && data.order) {
+        targetOrder.status = data.order.status || payload.status;
+        targetOrder.trackingCode = data.order.trackingCode ?? payload.trackingCode;
+        targetOrder.carrier = data.order.carrier || data.order.shippingCarrier || payload.carrier;
+        targetOrder.shippingNote = data.order.shippingNote ?? payload.shippingNote ?? '';
+      }
+      return {
+        ok: true,
+        status: res.status,
+        message: data.message,
+        order: data.order,
+      };
+    } catch (err: any) {
+      return {
+        ok: false,
+        status: 0,
+        unverified: true,
+        code: 'SHIPPING_UNVERIFIED_TIMEOUT',
+        error: err?.message || 'Network timeout while saving tracking update.',
+      };
+    }
+  }
+
+  public async reconcileOrderShipping(
+    orderId: string
+  ): Promise<{ ok: boolean; order?: any; shipment?: any; error?: string }> {
+    const cleanId = String(orderId || '').trim();
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(cleanId)}/shipping`, {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+        signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined,
+      });
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        return { ok: false, error: data?.error || data?.message || `HTTP ${res.status}` };
+      }
+      const ord = data.order || null;
+      if (ord) {
+        const targetOrder = this.orders.find((o) => o.id === cleanId || o.orderCode === cleanId);
+        if (targetOrder) {
+          targetOrder.status = ord.status || targetOrder.status;
+          targetOrder.trackingCode = ord.trackingCode ?? targetOrder.trackingCode;
+          targetOrder.carrier = ord.carrier || ord.shippingCarrier || targetOrder.carrier;
+        }
+      }
+      return { ok: true, order: ord, shipment: data.shipment || null };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Could not reload shipping state.' };
+    }
+  }
+
+  public refundOrder(_orderId: string, _reason: string): boolean {
+    // Deprecated unsafe memory-only mutation blocked per P1 Audit. Use refundOrderAuthoritative().
+    return false;
   }
 
   public updateOrderShipping(
-    orderId: string,
-    update: {
+    _orderId: string,
+    _update: {
       trackingCode?: string;
       carrier?: string;
       status?: 'PROCESSING' | 'SHIPPING' | 'DELIVERED' | 'CANCELLED' | string;
       shippingNote?: string;
     }
   ): boolean {
-    const order = this.orders.find((o) => o.id === orderId || o.orderCode === orderId);
-    if (!order) return false;
-
-    if (update.trackingCode !== undefined) order.trackingCode = update.trackingCode;
-    if (update.carrier !== undefined) order.carrier = update.carrier;
-    if (update.status !== undefined) order.status = update.status;
-    if (update.shippingNote !== undefined) order.shippingNote = update.shippingNote;
-
-    this.saveOrders();
-
-    // Đồng bộ sang wcg_orders của client nếu có
-    try {
-      const clientOrdersRaw = localStorage.getItem('pine_orders');
-      if (clientOrdersRaw) {
-        const clientOrders = JSON.parse(clientOrdersRaw);
-        const target = clientOrders.find((co: any) => co.id === order.id || co.id === order.orderCode);
-        if (target) {
-          if (update.trackingCode !== undefined) target.tracking_code = update.trackingCode;
-          if (update.carrier !== undefined) target.carrier = update.carrier;
-          if (update.status !== undefined) target.status = update.status.toLowerCase();
-          if (update.shippingNote !== undefined) target.shipping_note = update.shippingNote;
-          localStorage.setItem('pine_orders', JSON.stringify(clientOrders));
-        }
-      }
-    } catch {}
-
-    this.logAction('UPDATE_ORDER_SHIPPING', orderId, 'INFO', {
-      orderCode: order.orderCode,
-      ...update,
-    });
-    return true;
+    // Deprecated unsafe memory-only mutation blocked per P2 Audit. Use updateOrderShippingAuthoritative().
+    return false;
   }
 
   // --- MODULE 10: SEPAY CONFIG & WEBHOOK SIMULATION ---

@@ -216,6 +216,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (!product) {
         product = await env.DB.prepare(
+          'SELECT * FROM products WHERE id = ? LIMIT 1'
+        ).bind(targetId).first<any>();
+      }
+
+      if (!product) {
+        product = await env.DB.prepare(
           'SELECT * FROM utilities WHERE id = ? LIMIT 1'
         ).bind(targetId).first<any>();
         if (product) isUtility = true;
@@ -270,7 +276,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let pricePaidTotal = 0;
     let effectiveUnitPrice = 0;
     let discountAmount = 0;
-    let discountType: 'first_purchase' | null = null;
+    let discountType: string | null = null;
     let priceRule: 'escalating' | 'first_purchase' | 'normal' | null = null;
     let isFirstPurchaseEligible = false;
 
@@ -379,6 +385,47 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
+    const isPhysicalOrder =
+      String(body?.orderType || '').toLowerCase() === 'physical' ||
+      String(product.product_type || '').toLowerCase() === 'physical';
+    const reqShipName = String(body?.shippingName ?? body?.shipping_name ?? body?.shippingInfo?.name ?? '').trim();
+    const reqShipPhone = String(body?.shippingPhone ?? body?.shipping_phone ?? body?.shippingInfo?.phone ?? '')
+      .trim()
+      .replace(/\s+/g, '');
+    const reqShipAddress = String(body?.shippingAddress ?? body?.shipping_address ?? body?.shippingInfo?.address ?? '').trim();
+    const reqShipNote = String(body?.shippingNote ?? body?.shipping_note ?? body?.shippingInfo?.note ?? '').trim();
+    const reqShipCarrier = String(body?.carrier ?? body?.shippingCarrier ?? body?.shipping_carrier ?? 'GHTK')
+      .trim()
+      .toUpperCase();
+    const reqVariantId = body?.variantId || body?.variant_id || body?.variantInfo?.id || null;
+    const reqVariantName = body?.variantName || body?.variant_name || body?.variantInfo?.name || '';
+    let resolvedShippingFee = 0;
+
+    if (isPhysicalOrder) {
+      if (
+        reqShipName.length < 2 ||
+        !/^(0|\+84)[35789][0-9]{8}$/.test(reqShipPhone) ||
+        reqShipAddress.length < 6
+      ) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'MISSING_PHYSICAL_SHIPPING_INFO',
+            message:
+              'Đơn hàng vật lý yêu cầu đầy đủ họ tên người nhận, số điện thoại di động VN hợp lệ và địa chỉ nhận hàng chi tiết (>= 6 ký tự).',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const rawFee = body?.shippingFee ?? body?.shipping_fee;
+      resolvedShippingFee =
+        rawFee !== undefined && rawFee !== null
+          ? Math.max(0, Math.min(500000, Math.round(Number(rawFee) || 0)))
+          : Math.max(0, Math.round(Number(product.shipping_fee ?? 22000) || 0));
+      finalTotalAmount += resolvedShippingFee;
+      pricePaidTotal += resolvedShippingFee;
+    }
+
     // 3. Pre-flight Balance check
     const currentBalance = Number(member.balance) || 0;
     if (currentBalance < finalTotalAmount) {
@@ -394,56 +441,75 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // 4. Pre-flight Stock check
     const prodSku = String(product.sku || product.id || '').trim();
-    const stockRow = await env.DB.prepare(
-      "SELECT COUNT(*) as cnt FROM inventory_codes WHERE (product_id = ? OR product_id = ?) AND status = 'AVAILABLE'"
-    ).bind(product.id, prodSku).first<any>();
-    let availableStock = Number(stockRow?.cnt) || 0;
+    let availableStock = 0;
 
-    // Direct stock fallback: If inventory_codes has fewer items than direct product.stock_quantity,
-    // auto-provision license/credential codes into inventory_codes so purchase succeeds seamlessly
-    const directStock = Math.max(0, Number(product.stock_quantity) || 0);
-    if (availableStock < qty && directStock >= qty) {
-      const neededCount = qty - availableStock;
-      const seedPrefix = (prodSku || product.id || 'CODE').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toUpperCase();
-      const insertStmts: D1PreparedStatement[] = [];
-      for (let i = 0; i < neededCount; i++) {
-        if (typeof crypto === 'undefined' || !crypto.getRandomValues) {
-          throw new Error('WebCrypto API không khả dụng để tự sinh mã sản phẩm an toàn.');
-        }
-        const randBytes = new Uint8Array(8);
-        crypto.getRandomValues(randBytes);
-        const hex = Array.from(randBytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
-        const randId = (typeof crypto.randomUUID === 'function') ? crypto.randomUUID().slice(0, 8) : hex.slice(0, 8).toLowerCase();
-        const randCodePart1 = hex.slice(0, 4);
-        const randCodePart2 = hex.slice(4, 8);
-        const autoCode = `${seedPrefix}-${randCodePart1}-${randCodePart2}`;
-        const autoInvId = `inv_${Date.now()}_${i}_${randId}`;
-        insertStmts.push(
-          env.DB.prepare(
-            "INSERT INTO inventory_codes (id, product_id, code_content, status, created_at) VALUES (?, ?, ?, 'AVAILABLE', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
-          ).bind(autoInvId, product.id, autoCode)
+    if (isPhysicalOrder) {
+      availableStock = Math.max(0, Number(product.stock_quantity) || 0);
+      if (availableStock < qty) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            message:
+              availableStock === 0
+                ? 'Sản phẩm vật lý tạm thời hết hàng trong kho.'
+                : `Số lượng hàng trong kho không đủ (chỉ còn ${availableStock} sản phẩm).`,
+            code: 'OUT_OF_STOCK',
+          }),
+          { status: 400, headers: CORS_HEADERS }
         );
       }
-      if (insertStmts.length > 0) {
-        await env.DB.batch(insertStmts).catch((e: any) => console.warn('[AutoProvision] error:', e?.message));
-        const recheckRow = await env.DB.prepare(
-          "SELECT COUNT(*) as cnt FROM inventory_codes WHERE (product_id = ? OR product_id = ?) AND status = 'AVAILABLE'"
-        ).bind(product.id, prodSku).first<any>();
-        availableStock = Number(recheckRow?.cnt) || 0;
-      }
-    }
+    } else {
+      const stockRow = await env.DB.prepare(
+        "SELECT COUNT(*) as cnt FROM inventory_codes WHERE (product_id = ? OR product_id = ?) AND status = 'AVAILABLE'"
+      ).bind(product.id, prodSku).first<any>();
+      availableStock = Number(stockRow?.cnt) || 0;
 
-    if (availableStock < qty) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: availableStock === 0
-            ? 'Sản phẩm tạm thời hết hàng trong kho. Vui lòng liên hệ Admin nạp thêm mã.'
-            : `Số lượng mã trong kho không đủ. Bạn chọn mua ${qty} mã nhưng kho chỉ còn ${availableStock} mã khả dụng.`,
-          code: 'OUT_OF_STOCK',
-        }),
-        { status: 400, headers: CORS_HEADERS }
-      );
+      // Direct stock fallback: If inventory_codes has fewer items than direct product.stock_quantity,
+      // auto-provision license/credential codes into inventory_codes so purchase succeeds seamlessly
+      const directStock = Math.max(0, Number(product.stock_quantity) || 0);
+      if (availableStock < qty && directStock >= qty) {
+        const neededCount = qty - availableStock;
+        const seedPrefix = (prodSku || product.id || 'CODE').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toUpperCase();
+        const insertStmts: D1PreparedStatement[] = [];
+        for (let i = 0; i < neededCount; i++) {
+          if (typeof crypto === 'undefined' || !crypto.getRandomValues) {
+            throw new Error('WebCrypto API không khả dụng để tự sinh mã sản phẩm an toàn.');
+          }
+          const randBytes = new Uint8Array(8);
+          crypto.getRandomValues(randBytes);
+          const hex = Array.from(randBytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+          const randId = (typeof crypto.randomUUID === 'function') ? crypto.randomUUID().slice(0, 8) : hex.slice(0, 8).toLowerCase();
+          const randCodePart1 = hex.slice(0, 4);
+          const randCodePart2 = hex.slice(4, 8);
+          const autoCode = `${seedPrefix}-${randCodePart1}-${randCodePart2}`;
+          const autoInvId = `inv_${Date.now()}_${i}_${randId}`;
+          insertStmts.push(
+            env.DB.prepare(
+              "INSERT INTO inventory_codes (id, product_id, code_content, status, created_at) VALUES (?, ?, ?, 'AVAILABLE', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+            ).bind(autoInvId, product.id, autoCode)
+          );
+        }
+        if (insertStmts.length > 0) {
+          await env.DB.batch(insertStmts).catch((e: any) => console.warn('[AutoProvision] error:', e?.message));
+          const recheckRow = await env.DB.prepare(
+            "SELECT COUNT(*) as cnt FROM inventory_codes WHERE (product_id = ? OR product_id = ?) AND status = 'AVAILABLE'"
+          ).bind(product.id, prodSku).first<any>();
+          availableStock = Number(recheckRow?.cnt) || 0;
+        }
+      }
+
+      if (availableStock < qty) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            message: availableStock === 0
+              ? 'Sản phẩm tạm thời hết hàng trong kho. Vui lòng liên hệ Admin nạp thêm mã.'
+              : `Số lượng mã trong kho không đủ. Bạn chọn mua ${qty} mã nhưng kho chỉ còn ${availableStock} mã khả dụng.`,
+            code: 'OUT_OF_STOCK',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
     }
 
     // 5. Execute 100% Atomic Purchase via purchaseOrderD1 (Single db.batch ACID transaction)
@@ -457,8 +523,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     } else {
       throw new Error('WebCrypto API is required for order generation. Failing closed.');
     }
-    const newOrderId = (isUtility ? 'UTL-' : 'ORD-') + Date.now() + '-' + randSuffix;
+    const newOrderId = (isPhysicalOrder ? 'ORD-PHY-' : isUtility ? 'UTL-' : 'ORD-') + Date.now() + '-' + randSuffix;
     const newTxId = 'tx_' + Date.now() + '_' + randSuffix;
+    const effectiveTitleForOrder =
+      product.title || product.name || productTitle || 'Sản phẩm';
 
     const d1Result = await purchaseOrderD1(env.DB, {
       orderId: newOrderId,
@@ -466,7 +534,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       userId: member.id,
       productId: product.id,
       productSku: prodSku,
-      productTitle: product.title,
+      productTitle: effectiveTitleForOrder,
       quantity: qty,
       unitPrice: effectiveUnitPrice,
       totalAmount: finalTotalAmount,
@@ -477,6 +545,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       discountType,
       discountAmount,
       priceRule,
+      isPhysical: isPhysicalOrder,
+      productType: isPhysicalOrder ? 'physical' : 'digital',
+      subtotalAmount: originalPriceTotal,
+      shippingFee: resolvedShippingFee,
+      shippingCarrier: isPhysicalOrder ? reqShipCarrier : null,
+      shippingName: isPhysicalOrder ? reqShipName : (buyerName || member.display_name || member.username || ''),
+      shippingPhone: isPhysicalOrder ? reqShipPhone : (buyerPhone || member.phone || ''),
+      shippingAddress: isPhysicalOrder ? reqShipAddress : null,
+      shippingNotes: isPhysicalOrder ? reqShipNote : null,
+      variantId: reqVariantId ? String(reqVariantId) : null,
+      voucherCode: appliedPlatformVoucher?.code || null,
     });
 
     if (!d1Result.success) {
@@ -648,9 +727,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       orderCode: newOrderId,
       productId: product.id,
       product_id: product.id,
-      productTitle: product.title,
-      product_title: product.title,
-      game_name: isUtility ? `Tiện Ích • ${product.category_label || product.category || 'Dịch Vụ'}` : (product.game_name || 'Game'),
+      productTitle: effectiveTitleForOrder,
+      product_title: effectiveTitleForOrder,
+      game_name: isPhysicalOrder
+        ? (product.brand || product.industry || 'Hàng Vật Lý')
+        : isUtility
+          ? `Tiện Ích • ${product.category_label || product.category || 'Dịch Vụ'}`
+          : (product.game_name || 'Game'),
       amount: finalTotalAmount,
       quantity: qty,
       unit_price: effectiveUnitPrice,
@@ -659,10 +742,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       discount_type: d1Result.order?.discount_type ?? discountType,
       discount_amount: d1Result.order?.discount_amount ?? discountAmount,
       price_rule: d1Result.order?.price_rule ?? priceRule,
-      code_content: deliveredContent,
+      code_content: isPhysicalOrder ? 'Hàng vật lý - Đang chờ tạo vận đơn' : deliveredContent,
       code_items: deliveredCodesList,
       deliveredCodes: deliveredCodesList,
-      status: 'completed',
+      status: isPhysicalOrder ? 'pending' : 'completed',
+      order_type: isPhysicalOrder ? 'physical' : 'digital',
+      shipping_name: isPhysicalOrder ? reqShipName : undefined,
+      shipping_phone: isPhysicalOrder ? reqShipPhone : undefined,
+      shipping_address: isPhysicalOrder ? reqShipAddress : undefined,
+      shipping_note: isPhysicalOrder ? reqShipNote : undefined,
+      shipping_fee: isPhysicalOrder ? resolvedShippingFee : 0,
+      carrier: isPhysicalOrder ? reqShipCarrier : undefined,
+      tracking_code: '',
+      variant_id: reqVariantId ? String(reqVariantId) : undefined,
+      variant_name: reqVariantName ? String(reqVariantName) : undefined,
       created_at: nowIso,
       createdAt: nowIso,
       payment_method: 'wallet',
@@ -671,7 +764,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Thanh toán thành công ${qty} mã! Đã xuất kho và bàn giao tức thì.`,
+        message: isPhysicalOrder
+          ? 'Đặt hàng vật lý thành công! Đơn hàng đang chờ tạo vận đơn chính thức.'
+          : `Thanh toán thành công ${qty} mã! Đã xuất kho và bàn giao tức thì.`,
         order: returnedOrder,
         deliveredCodes: deliveredCodesList,
         newBalance: finalBalance,
