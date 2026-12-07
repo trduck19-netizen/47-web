@@ -5,6 +5,7 @@ import {
   resolveSpecificPlatformPaymentMethod,
   resolveSpecificSellerPaymentMethod,
 } from './order_status_service';
+import { reverseOrderSponsoredAttribution } from './sponsored_slots_service';
 
 export const ORDER_REFUND_OP_PREFIX = 'wcg_order_refund_op_v1:';
 const VALID_OP_ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
@@ -22,6 +23,7 @@ export interface OrderRefundReceipt {
   wallet_tx_id: string;
   ledger_id: string | null;
   code_disposition: 'RECALLED' | 'RELEASED_AVAILABLE' | 'PHYSICAL_STOCK_RESTORED' | 'NONE';
+  recalled_codes_count?: number;
   reason: string;
   actor: string;
   created_at: string;
@@ -282,7 +284,12 @@ async function buildConvergedAlreadyRefundedResponse(
       buyerBalanceAfter,
       walletTxId: receipt?.wallet_tx_id || existingRefTx?.id || null,
       codeDisposition: receipt?.code_disposition || null,
-      recalledCodesCount: receipt?.code_disposition === 'RECALLED' ? 1 : 0,
+      recalledCodesCount:
+        typeof receipt?.recalled_codes_count === 'number'
+          ? receipt.recalled_codes_count
+          : receipt?.code_disposition === 'RECALLED'
+            ? 1
+            : 0,
       order: { ...snapshot.normalized, status: 'REFUNDED', paymentStatus: 'REFUNDED' },
       message: `Đơn hàng #${snapshot.normalized.orderCode} đã được xác nhận hoàn ${refundedAmount.toLocaleString('vi-VN')} Core.`,
       message_en: `Order #${snapshot.normalized.orderCode} refund of ${refundedAmount.toLocaleString('en-US')} Core is confirmed.`,
@@ -494,9 +501,11 @@ export async function executeAdminOrderRefundAuthoritative(
     const order = snapshot.raw;
     const isPaidOrEligible =
       rawUpperPayStatus === 'PAID' ||
-      ['COMPLETED', 'DELIVERED', 'HOLDING', 'PROCESSING', 'SHIPPING', 'PAID'].includes(rawUpperStatus);
+      ['COMPLETED', 'DELIVERED', 'HOLDING', 'PROCESSING', 'SHIPPING', 'PAID', 'RETURNED'].includes(rawUpperStatus);
+    const isUnpaidCancelled =
+      ['CANCELLED', 'CANCELED'].includes(rawUpperStatus) && rawUpperPayStatus !== 'PAID';
 
-    if (!isPaidOrEligible || ['PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED'].includes(rawUpperStatus)) {
+    if (!isPaidOrEligible || isUnpaidCancelled || ['PENDING', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED'].includes(rawUpperStatus)) {
       return {
         httpStatus: 400,
         body: {
@@ -585,9 +594,12 @@ export async function executeAdminOrderRefundAuthoritative(
         hasNonEmptyDeliveredCodes(order.delivered_codes_json) ||
         invCodes.some((c) => String(c.status || '').toUpperCase() === 'SOLD'));
 
+    const shipStatusUpper = String(order.shipping_status || '').toUpperCase().trim();
+    const hasPlatformTracking = Boolean(String(order.tracking_code || '').trim());
     const codeDisposition: OrderRefundReceipt['code_disposition'] = isPhys
       ? ['PAID', 'PROCESSING', 'HOLDING'].includes(rawUpperStatus) &&
-        !['SHIPPING', 'DELIVERED'].includes(String(order.shipping_status || '').toUpperCase())
+        !hasPlatformTracking &&
+        !['PICKING', 'PICKED_UP', 'SHIPPING', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(shipStatusUpper)
         ? 'PHYSICAL_STOCK_RESTORED'
         : 'NONE'
       : invCodes.length > 0
@@ -598,11 +610,43 @@ export async function executeAdminOrderRefundAuthoritative(
 
     const targetSellerId = String(holdLedgerRow?.seller_id || order.seller_id || 'seller_universal_mall').trim();
     const sellerRow = holdLedgerRow
-      ? await db.prepare('SELECT id FROM sellers WHERE id = ? LIMIT 1').bind(targetSellerId).first<{ id: string }>().catch(() => null)
+      ? await db
+          .prepare('SELECT id, pending_balance_core, available_balance_core FROM sellers WHERE id = ? LIMIT 1')
+          .bind(targetSellerId)
+          .first<{ id: string; pending_balance_core?: number; available_balance_core?: number }>()
+          .catch(() => null)
       : null;
     const isEscrowAlreadyReleased =
       String(order.escrow_status || '').toUpperCase() === 'RELEASED' || Boolean(order.released_at);
 
+    if (sellerRow) {
+      if (isEscrowAlreadyReleased && Number(sellerRow.available_balance_core || 0) < refundAmount) {
+        return {
+          httpStatus: 409,
+          body: {
+            success: false,
+            error_code: 'SELLER_AVAILABLE_BALANCE_INSUFFICIENT_FOR_RELEASED_REFUND',
+            rollback_confirmed: true,
+            error: `Đơn #${orderCode} đã giải ngân cho gian hàng nhưng số dư khả dụng hiện không đủ ${refundAmount.toLocaleString('vi-VN')} Core để thu hồi đối ứng.`,
+            error_en: `Order #${orderCode} was already released to the seller, whose available balance is below ${refundAmount.toLocaleString('en-US')} Core required for clawback.`,
+          },
+        };
+      }
+      if (!isEscrowAlreadyReleased && Number(sellerRow.pending_balance_core || 0) < refundAmount) {
+        return {
+          httpStatus: 409,
+          body: {
+            success: false,
+            error_code: 'SELLER_PENDING_ESCROW_INSUFFICIENT',
+            rollback_confirmed: true,
+            error: `Số dư bảo chứng chờ giải ngân của gian hàng không đủ ${refundAmount.toLocaleString('vi-VN')} Core để hoàn đơn #${orderCode}.`,
+            error_en: `Seller pending escrow balance is below ${refundAmount.toLocaleString('en-US')} Core required to refund order #${orderCode}.`,
+          },
+        };
+      }
+    }
+
+    const recalledCodesCount = codeDisposition === 'RECALLED' ? invCodes.length : 0;
     const receiptObj: OrderRefundReceipt = {
       v: 1,
       op_id: cleanOpId,
@@ -616,10 +660,21 @@ export async function executeAdminOrderRefundAuthoritative(
       wallet_tx_id: walletTxId,
       ledger_id: sellerRow ? ledgerId : null,
       code_disposition: codeDisposition,
+      recalled_codes_count: recalledCodesCount,
       reason,
       actor: actorName,
       created_at: nowIso,
     };
+
+    const platformSellerBalanceGuardSql = sellerRow
+      ? isEscrowAlreadyReleased
+        ? 'AND EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?)'
+        : 'AND EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?)'
+      : '';
+    const platformEntryBind: any[] = [orderId, memberPre.id];
+    if (sellerRow) {
+      platformEntryBind.push(sellerRow.id, refundAmount);
+    }
 
     const stmts: D1PreparedStatement[] = [
       // 0. Entry Guard (schema-independent json('{"bad_invariant') rollback on any concurrent status flip)
@@ -633,34 +688,37 @@ export async function executeAdminOrderRefundAuthoritative(
                  AND COALESCE(UPPER(payment_status), '') != 'REFUNDED'
                  AND (
                    COALESCE(UPPER(payment_status), '') = 'PAID'
-                   OR COALESCE(UPPER(status), '') IN ('COMPLETED', 'DELIVERED', 'HOLDING', 'PROCESSING', 'SHIPPING', 'PAID')
+                   OR COALESCE(UPPER(status), '') IN ('COMPLETED', 'DELIVERED', 'HOLDING', 'PROCESSING', 'SHIPPING', 'PAID', 'RETURNED')
                  )
              )
              AND EXISTS (SELECT 1 FROM members WHERE id = ?)
+             ${platformSellerBalanceGuardSql}
              THEN 1
              ELSE json('{"bad_invariant')
            END`
         )
-        .bind(orderId, memberPre.id),
+        .bind(...platformEntryBind),
 
       // 1. Durable idempotency receipt (pure INSERT fails on UNIQUE collision)
       db
         .prepare('INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, ?)')
         .bind(receiptKey, JSON.stringify(receiptObj), nowIso),
 
-      // 2. Conditional order transition -> REFUNDED
+      // 2. Conditional order transition -> REFUNDED (redact exposed codes on RECALLED)
       db
         .prepare(
           `UPDATE orders
            SET status = 'REFUNDED',
                payment_status = 'REFUNDED',
                escrow_status = 'REFUNDED',
+               delivered_codes = CASE WHEN ? = 'RECALLED' THEN '' ELSE delivered_codes END,
+               delivered_codes_json = CASE WHEN ? = 'RECALLED' THEN NULL ELSE delivered_codes_json END,
                updated_at = ?
            WHERE id = ?
              AND COALESCE(UPPER(status), '') != 'REFUNDED'
              AND COALESCE(UPPER(payment_status), '') != 'REFUNDED'`
         )
-        .bind(nowIso, orderId),
+        .bind(codeDisposition, codeDisposition, nowIso, orderId),
     ];
 
     // 3. Inventory / stock handling
@@ -702,6 +760,16 @@ export async function executeAdminOrderRefundAuthoritative(
                )
                WHERE id = ?
                  AND EXISTS (SELECT 1 FROM inventory_codes WHERE product_id = store_products.id)`
+            )
+            .bind(String(order.product_id)),
+          db
+            .prepare(
+              `UPDATE utilities
+               SET stock_quantity = (
+                 SELECT COUNT(*) FROM inventory_codes WHERE product_id = utilities.id AND status = 'AVAILABLE'
+               )
+               WHERE id = ?
+                 AND EXISTS (SELECT 1 FROM inventory_codes WHERE product_id = utilities.id)`
             )
             .bind(String(order.product_id))
         );
@@ -756,29 +824,29 @@ export async function executeAdminOrderRefundAuthoritative(
         )
     );
 
-    // 5. Sync seller_ledger + sellers if order had an escrow HOLD
+    // 5. Sync seller_ledger + sellers if order had an escrow HOLD (strict balance guard, no unbacked minting)
     if (sellerRow) {
       if (isEscrowAlreadyReleased) {
         stmts.push(
           db
             .prepare(
               `UPDATE sellers
-               SET available_balance_core = MAX(0, COALESCE(available_balance_core, 0) - ?),
+               SET available_balance_core = COALESCE(available_balance_core, 0) - ?,
                    updated_at = ?
-               WHERE id = ?`
+               WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?`
             )
-            .bind(refundAmount, nowIso, sellerRow.id)
+            .bind(refundAmount, nowIso, sellerRow.id, refundAmount)
         );
       } else {
         stmts.push(
           db
             .prepare(
               `UPDATE sellers
-               SET pending_balance_core = MAX(0, COALESCE(pending_balance_core, 0) - ?),
+               SET pending_balance_core = COALESCE(pending_balance_core, 0) - ?,
                    updated_at = ?
-               WHERE id = ?`
+               WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?`
             )
-            .bind(refundAmount, nowIso, sellerRow.id)
+            .bind(refundAmount, nowIso, sellerRow.id, refundAmount)
         );
       }
       stmts.push(
@@ -897,6 +965,8 @@ export async function executeAdminOrderRefundAuthoritative(
       };
     }
 
+    await reverseOrderSponsoredAttribution(db, orderId).catch(() => {});
+
     const [freshSnap, freshMember] = await Promise.all([
       loadOrderSnapshotForAdmin(db, orderId),
       db.prepare('SELECT id, email, balance FROM members WHERE id = ? LIMIT 1').bind(memberPre.id).first<any>(),
@@ -923,7 +993,7 @@ export async function executeAdminOrderRefundAuthoritative(
         buyerBalanceAfter: balanceAfter,
         walletTxId,
         codeDisposition,
-        recalledCodesCount: codeDisposition === 'RECALLED' ? Math.max(1, Number(order.quantity || 1)) : 0,
+        recalledCodesCount,
         reason,
         order: freshSnap?.normalized || { ...snapshot.normalized, status: 'REFUNDED', paymentStatus: 'REFUNDED' },
         message: `Đã hoàn tiền đơn hàng #${orderCode} thành công (${refundAmount.toLocaleString('vi-VN')} Core).`,
@@ -936,8 +1006,20 @@ export async function executeAdminOrderRefundAuthoritative(
   // BRANCH B: MARKETPLACE SELLER ORDER (`seller_orders`)
   // =========================================================================
   const so = snapshot.raw;
-  const eligibleSellerStatuses = ['PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED'];
-  if (!eligibleSellerStatuses.includes(rawUpperStatus)) {
+  const holdLedgerRow = await db
+    .prepare("SELECT id, seller_id, amount_core FROM seller_ledger WHERE order_id = ? AND type = 'HOLD' LIMIT 1")
+    .bind(orderId)
+    .first<{ id: string; seller_id: string; amount_core: number }>()
+    .catch(() => null);
+  const hasPaidEvidence = Boolean(
+    holdLedgerRow ||
+      so.sepay_transaction_id ||
+      so.gateway_trans_id ||
+      so.released_at
+  );
+  const eligibleSellerStatuses = ['PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED', 'RETURNED'];
+  const isPaidCancelledOrReturned = ['CANCELLED', 'CANCELED'].includes(rawUpperStatus) && hasPaidEvidence;
+  if (!eligibleSellerStatuses.includes(rawUpperStatus) && !isPaidCancelledOrReturned) {
     return {
       httpStatus: 400,
       body: {
@@ -950,7 +1032,10 @@ export async function executeAdminOrderRefundAuthoritative(
     };
   }
 
-  const refundAmount = Math.round(Number(so.price_core || 0));
+  // [P0-2] Buyer only paid (price_core - platform_discount_core); never mint platform voucher subsidy back into buyer balance!
+  const sellerGrossCore = Math.round(Number(so.price_core || 0));
+  const platformDiscountCore = Math.max(0, Math.round(Number(so.platform_discount_core || 0)));
+  const refundAmount = Math.max(0, sellerGrossCore - platformDiscountCore);
   if (refundAmount <= 0) {
     return {
       httpStatus: 400,
@@ -958,8 +1043,8 @@ export async function executeAdminOrderRefundAuthoritative(
         success: false,
         error_code: 'ORDER_ZERO_REFUND_AMOUNT',
         rollback_confirmed: true,
-        error: `Giá trị thanh toán của đơn #${orderCode} bằng 0 nên không thể hoàn tiền.`,
-        error_en: `Paid amount for order #${orderCode} is 0; cannot issue refund.`,
+        error: `Giá trị thực thanh toán của đơn #${orderCode} bằng 0 nên không thể hoàn tiền.`,
+        error_en: `Buyer paid amount for order #${orderCode} is 0; cannot issue refund.`,
       },
     };
   }
@@ -998,52 +1083,203 @@ export async function executeAdminOrderRefundAuthoritative(
 
   const paymentChannel = String(so.payment_channel || 'CORE').toUpperCase().trim();
   const isDirectGateway = paymentChannel === 'DIRECT_SEPAY' || paymentChannel === 'DIRECT_MOMO';
+  const isOrderAlreadyReleased = Boolean(so.released_at || rawUpperStatus === 'COMPLETED');
   const sellerId = String(so.seller_id || '').trim();
-  const sellerRow = sellerId
-    ? await db
-        .prepare('SELECT id, owner_member_id FROM sellers WHERE id = ? LIMIT 1')
-        .bind(sellerId)
-        .first<{ id: string; owner_member_id: string }>()
-        .catch(() => null)
-    : null;
+  const supplierSellerId = String(so.supplier_seller_id || '').trim();
+  const isAffiliateOrder = Number(so.is_affiliate_order || 0) === 1 && Boolean(supplierSellerId) && supplierSellerId !== sellerId;
+
+  let parsedAffiliateBreakdown: any = null;
+  if (isAffiliateOrder && so.affiliate_breakdown) {
+    try {
+      parsedAffiliateBreakdown = JSON.parse(String(so.affiliate_breakdown));
+    } catch {}
+  }
+  let parsedVariantMeta: any = {};
+  if (so.selected_variant_json) {
+    try {
+      const p = JSON.parse(String(so.selected_variant_json));
+      if (p && typeof p === 'object') parsedVariantMeta = p;
+    } catch {}
+  }
+  const shippingFeeMeta = Math.max(0, Math.round(Number(parsedVariantMeta?.shipping_fee || 0)));
+
+  const [sellerRow, supplierSellerRow, productOriginRow] = await Promise.all([
+    sellerId
+      ? db
+          .prepare('SELECT id, owner_member_id, pending_balance_core, available_balance_core FROM sellers WHERE id = ? LIMIT 1')
+          .bind(sellerId)
+          .first<{ id: string; owner_member_id: string; pending_balance_core: number; available_balance_core: number }>()
+          .catch(() => null)
+      : Promise.resolve(null),
+    isAffiliateOrder
+      ? db
+          .prepare('SELECT id, owner_member_id, pending_balance_core, available_balance_core FROM sellers WHERE id = ? LIMIT 1')
+          .bind(supplierSellerId)
+          .first<{ id: string; owner_member_id: string; pending_balance_core: number; available_balance_core: number }>()
+          .catch(() => null)
+      : Promise.resolve(null),
+    so.product_id
+      ? db
+          .prepare('SELECT id, origin_product_id FROM seller_products WHERE id = ? LIMIT 1')
+          .bind(String(so.product_id))
+          .first<{ id: string; origin_product_id?: string | null }>()
+          .catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
   const sellerOwnerId = String(so.seller_owner_member_id || sellerRow?.owner_member_id || '').trim();
+  const feeCore = Math.max(0, Math.round(Number(so.fee_core || 0)));
+
+  // Compute exact seller & affiliate clawbacks (zero unbacked Core minting!)
+  let directSellerOwnerDebit = refundAmount;
+  let directSupplierClawback = 0;
+  let releasedResellerClawback = Math.max(0, sellerGrossCore - feeCore);
+  let releasedSupplierClawback = 0;
 
   if (isDirectGateway) {
-    if (!sellerOwnerId) {
+    if (isAffiliateOrder) {
+      const wholesaleReserved = Math.max(
+        0,
+        Math.round(
+          Number(so.affiliate_wholesale_reserved_core || parsedAffiliateBreakdown?.supplierPayout || 0)
+        )
+      );
+      directSupplierClawback = Math.min(refundAmount, wholesaleReserved);
+      directSellerOwnerDebit = Math.max(0, refundAmount - directSupplierClawback);
+    }
+
+    if (directSellerOwnerDebit > 0) {
+      if (!sellerOwnerId) {
+        return {
+          httpStatus: 400,
+          body: {
+            success: false,
+            code: 'INSUFFICIENT_SELLER_BACKING_FOR_DIRECT_REFUND',
+            error_code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
+            rollback_confirmed: true,
+            error: 'Đơn thu trực tiếp của gian hàng không thể trích từ quỹ Sàn khi không xác định được Ví Core chủ shop.',
+            error_en: 'Direct seller-gateway orders cannot draw from platform funds without a valid seller owner Core wallet.',
+          },
+        };
+      }
+      const ownerWallet = await db
+        .prepare('SELECT id, email, balance FROM members WHERE id = ? LIMIT 1')
+        .bind(sellerOwnerId)
+        .first<{ id: string; email: string; balance: number }>();
+      if (!ownerWallet || Number(ownerWallet.balance || 0) < directSellerOwnerDebit) {
+        return {
+          httpStatus: 400,
+          body: {
+            success: false,
+            code: 'INSUFFICIENT_SELLER_BACKING_FOR_DIRECT_REFUND',
+            error_code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
+            rollback_confirmed: true,
+            error: `Đơn ${paymentChannel} thu tiền trực tiếp về shop; Ví Core của chủ gian hàng hiện không đủ ${directSellerOwnerDebit.toLocaleString('vi-VN')} Core để đối ứng hoàn tiền.`,
+            error_en: `${paymentChannel} orders settle directly to the seller; seller owner Core wallet has less than ${directSellerOwnerDebit.toLocaleString('en-US')} Core required to back this refund.`,
+          },
+        };
+      }
+    }
+
+    if (directSupplierClawback > 0) {
+      const supAvail = Number(supplierSellerRow?.available_balance_core || 0);
+      const supPending = Number(supplierSellerRow?.pending_balance_core || 0);
+      const supBacking = isOrderAlreadyReleased ? supAvail : supPending;
+      if (!supplierSellerRow || supBacking < directSupplierClawback) {
+        return {
+          httpStatus: 409,
+          body: {
+            success: false,
+            error_code: 'SELLER_AVAILABLE_BALANCE_INSUFFICIENT_FOR_RELEASED_REFUND',
+            rollback_confirmed: true,
+            error: `Nhà cung cấp gốc của đơn liên shop #${orderCode} hiện không đủ ${directSupplierClawback.toLocaleString('vi-VN')} Core để hoàn đối ứng phần giá sỉ.`,
+            error_en: `Original supplier for inter-shop order #${orderCode} has less than ${directSupplierClawback.toLocaleString('en-US')} Core required to claw back wholesale payout.`,
+          },
+        };
+      }
+    }
+  } else {
+    // CORE payment channel — enforce real seller backing (NO MAX(0, ...) unbacked Core minting!)
+    if (!sellerRow) {
       return {
-        httpStatus: 400,
+        httpStatus: 409,
         body: {
           success: false,
-          code: 'INSUFFICIENT_SELLER_BACKING_FOR_DIRECT_REFUND',
-          error_code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
+          error_code: 'SELLER_WALLET_NOT_FOUND',
           rollback_confirmed: true,
-          error: 'Đơn thu trực tiếp của gian hàng không thể trích từ quỹ Sàn khi không xác định được Ví Core chủ shop.',
-          error_en: 'Direct seller-gateway orders cannot draw from platform funds without a valid seller owner Core wallet.',
+          error: `Không tìm thấy sổ cái gian hàng (${sellerId}) để đối ứng hoàn tiền đơn #${orderCode}.`,
+          error_en: `Seller ledger account (${sellerId}) was not found to back refund for order #${orderCode}.`,
         },
       };
     }
-    const ownerWallet = await db
-      .prepare('SELECT id, email, balance FROM members WHERE id = ? LIMIT 1')
-      .bind(sellerOwnerId)
-      .first<{ id: string; email: string; balance: number }>();
-    if (!ownerWallet || Number(ownerWallet.balance || 0) < refundAmount) {
-      return {
-        httpStatus: 400,
-        body: {
-          success: false,
-          code: 'INSUFFICIENT_SELLER_BACKING_FOR_DIRECT_REFUND',
-          error_code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
-          rollback_confirmed: true,
-          error: `Đơn ${paymentChannel} thu tiền trực tiếp về shop; Ví Core của chủ gian hàng hiện không đủ ${refundAmount.toLocaleString('vi-VN')} Core để đối ứng hoàn tiền.`,
-          error_en: `${paymentChannel} orders settle directly to the seller; seller owner Core wallet has less than ${refundAmount.toLocaleString('en-US')} Core required to back this refund.`,
-        },
-      };
+
+    if (isOrderAlreadyReleased) {
+      if (isAffiliateOrder && parsedAffiliateBreakdown) {
+        releasedSupplierClawback = Math.max(
+          0,
+          Math.round(Number(parsedAffiliateBreakdown.supplierPayout || 0)) + shippingFeeMeta
+        );
+        releasedResellerClawback = Math.max(
+          0,
+          Math.round(Number(parsedAffiliateBreakdown.resellerPayout || 0))
+        );
+      } else {
+        releasedResellerClawback = Math.max(0, sellerGrossCore - feeCore);
+        releasedSupplierClawback = 0;
+      }
+
+      if (Number(sellerRow.available_balance_core || 0) < releasedResellerClawback) {
+        return {
+          httpStatus: 409,
+          body: {
+            success: false,
+            code: 'SELLER_AVAILABLE_BALANCE_INSUFFICIENT_FOR_RELEASED_REFUND',
+            error_code: 'SELLER_AVAILABLE_BALANCE_INSUFFICIENT_FOR_RELEASED_REFUND',
+            rollback_confirmed: true,
+            error: `Đơn #${orderCode} đã giải ngân cho gian hàng nhưng số dư khả dụng của shop (${Number(sellerRow.available_balance_core || 0).toLocaleString('vi-VN')} Core) nhỏ hơn ${releasedResellerClawback.toLocaleString('vi-VN')} Core cần thu hồi. Không tự sinh Core khống.`,
+            error_en: `Order #${orderCode} was already released, and seller available balance (${Number(sellerRow.available_balance_core || 0).toLocaleString('en-US')} Core) is below the ${releasedResellerClawback.toLocaleString('en-US')} Core clawback required. Refusing unbacked Core minting.`,
+          },
+        };
+      }
+
+      if (releasedSupplierClawback > 0) {
+        if (!supplierSellerRow || Number(supplierSellerRow.available_balance_core || 0) < releasedSupplierClawback) {
+          return {
+            httpStatus: 409,
+            body: {
+              success: false,
+              code: 'SELLER_AVAILABLE_BALANCE_INSUFFICIENT_FOR_RELEASED_REFUND',
+              error_code: 'SELLER_AVAILABLE_BALANCE_INSUFFICIENT_FOR_RELEASED_REFUND',
+              rollback_confirmed: true,
+              error: `Đơn liên shop #${orderCode} đã giải ngân nhưng nhà cung cấp gốc không đủ ${releasedSupplierClawback.toLocaleString('vi-VN')} Core khả dụng để thu hồi đối ứng.`,
+              error_en: `Released inter-shop order #${orderCode} cannot be refunded because supplier available balance is below ${releasedSupplierClawback.toLocaleString('en-US')} Core required for clawback.`,
+            },
+          };
+        }
+      }
+    } else {
+      // Unreleased CORE escrow: verify pending_balance_core >= sellerGrossCore
+      if (Number(sellerRow.pending_balance_core || 0) < sellerGrossCore) {
+        return {
+          httpStatus: 409,
+          body: {
+            success: false,
+            code: 'SELLER_PENDING_ESCROW_INSUFFICIENT',
+            error_code: 'SELLER_PENDING_ESCROW_INSUFFICIENT',
+            rollback_confirmed: true,
+            error: `Số dư bảo chứng đang giữ của gian hàng (${Number(sellerRow.pending_balance_core || 0).toLocaleString('vi-VN')} Core) không đủ ${sellerGrossCore.toLocaleString('vi-VN')} Core để hoàn đơn #${orderCode}.`,
+            error_en: `Seller held escrow balance (${Number(sellerRow.pending_balance_core || 0).toLocaleString('en-US')} Core) is below ${sellerGrossCore.toLocaleString('en-US')} Core required to refund order #${orderCode}.`,
+          },
+        };
+      }
     }
   }
 
-  // Inspect seller digital code exposure
+  // Inspect seller digital code exposure (both original code_id and replacement_code_id)
   const isPhys = String(so.product_type || '').toLowerCase() === 'physical';
   const codeId = String(so.code_id || '').trim();
+  const replacementCodeId = String(so.replacement_code_id || '').trim();
+  const allCodeIdsToRecall = Array.from(new Set([codeId, replacementCodeId].filter(Boolean)));
   const codeViewRow = codeId
     ? await db.prepare('SELECT id FROM seller_code_views WHERE code_id = ? LIMIT 1').bind(codeId).first<{ id: string }>().catch(() => null)
     : null;
@@ -1051,6 +1287,7 @@ export async function executeAdminOrderRefundAuthoritative(
     !isPhys &&
     (Boolean(codeViewRow) ||
       hasNonEmptyDeliveredCodes(so.delivered_code) ||
+      hasNonEmptyDeliveredCodes(so.replacement_code) ||
       rawUpperStatus === 'DELIVERED' ||
       rawUpperStatus === 'COMPLETED');
 
@@ -1058,13 +1295,14 @@ export async function executeAdminOrderRefundAuthoritative(
     ? ['PAID', 'PROCESSING'].includes(rawUpperStatus) && !so.tracking_code
       ? 'PHYSICAL_STOCK_RESTORED'
       : 'NONE'
-    : codeId
+    : allCodeIdsToRecall.length > 0
       ? wasSellerCodeExposed
         ? 'RECALLED'
         : 'RELEASED_AVAILABLE'
       : 'NONE';
 
-  const isOrderAlreadyReleased = Boolean(so.released_at || rawUpperStatus === 'COMPLETED');
+  const recalledCodesCount = codeDisposition === 'RECALLED' ? allCodeIdsToRecall.length : 0;
+  const stockRestoreProductId = String(productOriginRow?.origin_product_id || so.product_id || '').trim();
   const receiptObj: OrderRefundReceipt = {
     v: 1,
     op_id: cleanOpId,
@@ -1078,52 +1316,72 @@ export async function executeAdminOrderRefundAuthoritative(
     wallet_tx_id: walletTxId,
     ledger_id: !isDirectGateway && sellerRow ? ledgerId : null,
     code_disposition: codeDisposition,
+    recalled_codes_count: recalledCodesCount,
     reason,
     actor: actorName,
     created_at: nowIso,
   };
 
+  // Build schema-independent Entry Guard SQL checking order status + buyer + all required seller/owner balances
+  const entryConditions: string[] = [
+    `EXISTS (
+       SELECT 1 FROM seller_orders
+       WHERE id = ?
+         AND deleted_at IS NULL
+         AND COALESCE(UPPER(status), '') != 'REFUNDED'
+         AND COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED', 'RETURNED', 'CANCELLED', 'CANCELED')
+     )`,
+    'EXISTS (SELECT 1 FROM members WHERE id = ?)',
+  ];
+  const entryBindings: any[] = [orderId, memberPre.id];
+
+  if (isDirectGateway) {
+    if (directSellerOwnerDebit > 0) {
+      entryConditions.push('EXISTS (SELECT 1 FROM members WHERE id = ? AND balance >= ?)');
+      entryBindings.push(sellerOwnerId, directSellerOwnerDebit);
+    }
+    if (directSupplierClawback > 0 && supplierSellerRow) {
+      entryConditions.push(
+        isOrderAlreadyReleased
+          ? 'EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?)'
+          : 'EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?)'
+      );
+      entryBindings.push(supplierSellerRow.id, directSupplierClawback);
+    }
+  } else if (sellerRow) {
+    if (isOrderAlreadyReleased) {
+      if (releasedResellerClawback > 0) {
+        entryConditions.push('EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?)');
+        entryBindings.push(sellerRow.id, releasedResellerClawback);
+      }
+      if (releasedSupplierClawback > 0 && supplierSellerRow) {
+        entryConditions.push('EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?)');
+        entryBindings.push(supplierSellerRow.id, releasedSupplierClawback);
+      }
+    } else {
+      entryConditions.push('EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?)');
+      entryBindings.push(sellerRow.id, sellerGrossCore);
+    }
+  }
+
   const stmts: D1PreparedStatement[] = [
-    // 0. Entry Guard (checks seller_orders status != REFUNDED, buyer exists, and seller owner balance if DIRECT_*)
-    isDirectGateway
-      ? db
-          .prepare(
-            `SELECT CASE
-               WHEN EXISTS (
-                 SELECT 1 FROM seller_orders
-                 WHERE id = ?
-                   AND deleted_at IS NULL
-                   AND COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED')
-               )
-               AND EXISTS (SELECT 1 FROM members WHERE id = ?)
-               AND EXISTS (SELECT 1 FROM members WHERE id = ? AND balance >= ?)
-               THEN 1
-               ELSE json('{"bad_invariant')
-             END`
-          )
-          .bind(orderId, memberPre.id, sellerOwnerId, refundAmount)
-      : db
-          .prepare(
-            `SELECT CASE
-               WHEN EXISTS (
-                 SELECT 1 FROM seller_orders
-                 WHERE id = ?
-                   AND deleted_at IS NULL
-                   AND COALESCE(UPPER(status), '') IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED')
-               )
-               AND EXISTS (SELECT 1 FROM members WHERE id = ?)
-               THEN 1
-               ELSE json('{"bad_invariant')
-             END`
-          )
-          .bind(orderId, memberPre.id),
+    // 0. Atomic Entry Guard
+    db
+      .prepare(
+        `SELECT CASE
+           WHEN ${entryConditions.join(' AND ')}
+           THEN 1
+           ELSE json('{"bad_invariant')
+         END`
+      )
+      .bind(...entryBindings),
 
     // 1. Durable receipt
     db
       .prepare('INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, ?)')
       .bind(receiptKey, JSON.stringify(receiptObj), nowIso),
 
-    // 2. Conditional seller_orders transition -> REFUNDED
+    // 2. Conditional seller_orders transition -> REFUNDED (redact plaintext codes on RECALLED)
     db
       .prepare(
         `UPDATE seller_orders
@@ -1132,23 +1390,27 @@ export async function executeAdminOrderRefundAuthoritative(
              resolution_type = 'REFUND',
              resolution_note = ?,
              resolved_at = ?,
+             delivered_code = CASE WHEN ? = 'RECALLED' THEN NULL ELSE delivered_code END,
+             replacement_code = CASE WHEN ? = 'RECALLED' THEN NULL ELSE replacement_code END,
              updated_at = ?
          WHERE id = ?
            AND deleted_at IS NULL
            AND COALESCE(UPPER(status), '') != 'REFUNDED'`
       )
-      .bind(refundAmount, reason, nowIso, nowIso, orderId),
+      .bind(refundAmount, reason, nowIso, codeDisposition, codeDisposition, nowIso, orderId),
   ];
 
-  // 3. Code / physical stock handling
-  if (codeDisposition === 'RECALLED' && codeId) {
-    stmts.push(
-      db
-        .prepare(
-          "UPDATE seller_codes SET status = 'RECALLED', recalled_at = ?, updated_at = ? WHERE id = ? AND status IN ('SOLD', 'RESERVED')"
-        )
-        .bind(nowIso, nowIso, codeId)
-    );
+  // 3. Code / physical stock handling (recall BOTH code_id & replacement_code_id; restore origin_product_id for affiliate)
+  if (codeDisposition === 'RECALLED' && allCodeIdsToRecall.length > 0) {
+    for (const cid of allCodeIdsToRecall) {
+      stmts.push(
+        db
+          .prepare(
+            "UPDATE seller_codes SET status = 'RECALLED', recalled_at = ?, updated_at = ? WHERE id = ? AND status IN ('SOLD', 'RESERVED')"
+          )
+          .bind(nowIso, nowIso, cid)
+      );
+    }
     if (codeViewRow) {
       const exId = `ex_adm_ref_${opHashShort}`;
       stmts.push(
@@ -1179,110 +1441,210 @@ export async function executeAdminOrderRefundAuthoritative(
         )
         .bind(nowIso, codeId)
     );
-  } else if (codeDisposition === 'PHYSICAL_STOCK_RESTORED' && so.product_id) {
+  } else if (codeDisposition === 'PHYSICAL_STOCK_RESTORED' && stockRestoreProductId) {
     stmts.push(
       db
         .prepare('UPDATE seller_products SET stock_quantity = COALESCE(stock_quantity, 0) + 1, updated_at = ? WHERE id = ?')
-        .bind(nowIso, String(so.product_id))
+        .bind(nowIso, stockRestoreProductId)
     );
   }
 
-  // 4. Financial settlement: DIRECT_* debits seller owner Core wallet; CORE debits seller escrow/ledger
+  // 4. Financial settlement: strict clawback (ZERO MAX(0, ...) unbacked minting)
   if (isDirectGateway) {
-    const sellerDebitTxId = `wtx_dir_deb_${opHashShort}`;
-    stmts.push(
-      db
-        .prepare('UPDATE members SET balance = balance - ?, updated_at = ? WHERE id = ? AND balance >= ?')
-        .bind(refundAmount, nowIso, sellerOwnerId, refundAmount),
-      db
-        .prepare(
-          `INSERT INTO wallet_transactions (
-             id, member_id, member_email, type, amount,
-             balance_before, balance_after, description, status, order_id, created_at
-           )
-           SELECT
-             ?,
-             m.id,
-             COALESCE(NULLIF(m.email, ''), ?),
-             'DIRECT_ORDER_REFUND_DEBIT',
-             -?,
-             m.balance + ?,
-             m.balance,
-             ?,
-             'COMPLETED',
-             ?,
-             ?
-           FROM members m
-           WHERE m.id = ?`
-        )
-        .bind(
-          sellerDebitTxId,
-          `${sellerOwnerId}@seller.pine-mall.internal`,
-          refundAmount,
-          refundAmount,
-          `Đối ứng hoàn tiền đơn ${paymentChannel} #${orderCode} (${reason})`,
-          orderId,
-          nowIso,
-          sellerOwnerId
-        )
-    );
-  } else if (sellerRow) {
-    if (isOrderAlreadyReleased) {
+    if (directSellerOwnerDebit > 0) {
+      const sellerDebitTxId = `wtx_dir_deb_${opHashShort}`;
+      stmts.push(
+        db
+          .prepare('UPDATE members SET balance = balance - ?, updated_at = ? WHERE id = ? AND balance >= ?')
+          .bind(directSellerOwnerDebit, nowIso, sellerOwnerId, directSellerOwnerDebit),
+        db
+          .prepare(
+            `INSERT INTO wallet_transactions (
+               id, member_id, member_email, type, amount,
+               balance_before, balance_after, description, status, order_id, created_at
+             )
+             SELECT
+               ?,
+               m.id,
+               COALESCE(NULLIF(m.email, ''), ?),
+               'DIRECT_ORDER_REFUND_DEBIT',
+               -?,
+               m.balance + ?,
+               m.balance,
+               ?,
+               'COMPLETED',
+               ?,
+               ?
+             FROM members m
+             WHERE m.id = ?`
+          )
+          .bind(
+            sellerDebitTxId,
+            `${sellerOwnerId}@seller.pine-mall.internal`,
+            directSellerOwnerDebit,
+            directSellerOwnerDebit,
+            `Đối ứng hoàn tiền đơn ${paymentChannel} #${orderCode} (${reason})`,
+            orderId,
+            nowIso,
+            sellerOwnerId
+          )
+      );
+    }
+    if (directSupplierClawback > 0 && supplierSellerRow) {
+      const supLedgerId = `led_sup_ref_${opHashShort}`;
       stmts.push(
         db
           .prepare(
-            `UPDATE sellers
-             SET available_balance_core = MAX(0, COALESCE(available_balance_core, 0) - ?),
-                 updated_at = ?
-             WHERE id = ?`
+            isOrderAlreadyReleased
+              ? `UPDATE sellers
+                 SET available_balance_core = COALESCE(available_balance_core, 0) - ?, updated_at = ?
+                 WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?`
+              : `UPDATE sellers
+                 SET pending_balance_core = COALESCE(pending_balance_core, 0) - ?, updated_at = ?
+                 WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?`
           )
-          .bind(refundAmount, nowIso, sellerRow.id)
+          .bind(directSupplierClawback, nowIso, supplierSellerRow.id, directSupplierClawback),
+        db
+          .prepare(
+            `INSERT INTO seller_ledger (
+               id, seller_id, order_id, type, amount_core,
+               balance_held_after, balance_available_after, balance_withdrawn_after,
+               actor, reason, created_at
+             )
+             SELECT ?, s.id, ?, 'REFUND', -?, COALESCE(s.pending_balance_core, 0), COALESCE(s.available_balance_core, 0), COALESCE(s.withdrawn_balance_core, 0), ?, ?, ?
+             FROM sellers s WHERE s.id = ?`
+          )
+          .bind(
+            supLedgerId,
+            orderId,
+            directSupplierClawback,
+            actorName,
+            `Hoàn đối ứng giá sỉ liên shop #${orderCode}: ${reason}`,
+            nowIso,
+            supplierSellerRow.id
+          )
       );
+    }
+  } else if (sellerRow) {
+    if (isOrderAlreadyReleased) {
+      if (releasedResellerClawback > 0) {
+        stmts.push(
+          db
+            .prepare(
+              `UPDATE sellers
+               SET available_balance_core = COALESCE(available_balance_core, 0) - ?,
+                   updated_at = ?
+               WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?`
+            )
+            .bind(releasedResellerClawback, nowIso, sellerRow.id, releasedResellerClawback),
+          db
+            .prepare(
+              `INSERT INTO seller_ledger (
+                 id, seller_id, order_id, type, amount_core,
+                 balance_held_after, balance_available_after, balance_withdrawn_after,
+                 actor, reason, created_at
+               )
+               SELECT
+                 ?,
+                 s.id,
+                 ?,
+                 'REFUND',
+                 -?,
+                 COALESCE(s.pending_balance_core, 0),
+                 COALESCE(s.available_balance_core, 0),
+                 COALESCE(s.withdrawn_balance_core, 0),
+                 ?,
+                 ?,
+                 ?
+               FROM sellers s
+               WHERE s.id = ?`
+            )
+            .bind(
+              ledgerId,
+              orderId,
+              releasedResellerClawback,
+              actorName,
+              `Hoàn tiền thu hồi sau giải ngân đơn #${orderCode}: ${reason}`,
+              nowIso,
+              sellerRow.id
+            )
+        );
+      }
+      if (releasedSupplierClawback > 0 && supplierSellerRow) {
+        const supLedgerId = `led_sup_ref_${opHashShort}`;
+        stmts.push(
+          db
+            .prepare(
+              `UPDATE sellers
+               SET available_balance_core = COALESCE(available_balance_core, 0) - ?,
+                   updated_at = ?
+               WHERE id = ? AND COALESCE(available_balance_core, 0) >= ?`
+            )
+            .bind(releasedSupplierClawback, nowIso, supplierSellerRow.id, releasedSupplierClawback),
+          db
+            .prepare(
+              `INSERT INTO seller_ledger (
+                 id, seller_id, order_id, type, amount_core,
+                 balance_held_after, balance_available_after, balance_withdrawn_after,
+                 actor, reason, created_at
+               )
+               SELECT ?, s.id, ?, 'REFUND', -?, COALESCE(s.pending_balance_core, 0), COALESCE(s.available_balance_core, 0), COALESCE(s.withdrawn_balance_core, 0), ?, ?, ?
+               FROM sellers s WHERE s.id = ?`
+            )
+            .bind(
+              supLedgerId,
+              orderId,
+              releasedSupplierClawback,
+              actorName,
+              `Thu hồi phần nhà cung cấp đơn liên shop #${orderCode}: ${reason}`,
+              nowIso,
+              supplierSellerRow.id
+            )
+        );
+      }
     } else {
       stmts.push(
         db
           .prepare(
             `UPDATE sellers
-             SET pending_balance_core = MAX(0, COALESCE(pending_balance_core, 0) - ?),
+             SET pending_balance_core = COALESCE(pending_balance_core, 0) - ?,
                  updated_at = ?
-             WHERE id = ?`
+             WHERE id = ? AND COALESCE(pending_balance_core, 0) >= ?`
           )
-          .bind(refundAmount, nowIso, sellerRow.id)
+          .bind(sellerGrossCore, nowIso, sellerRow.id, sellerGrossCore),
+        db
+          .prepare(
+            `INSERT INTO seller_ledger (
+               id, seller_id, order_id, type, amount_core,
+               balance_held_after, balance_available_after, balance_withdrawn_after,
+               actor, reason, created_at
+             )
+             SELECT
+               ?,
+               s.id,
+               ?,
+               'REFUND',
+               -?,
+               COALESCE(s.pending_balance_core, 0),
+               COALESCE(s.available_balance_core, 0),
+               COALESCE(s.withdrawn_balance_core, 0),
+               ?,
+               ?,
+               ?
+             FROM sellers s
+             WHERE s.id = ?`
+          )
+          .bind(
+            ledgerId,
+            orderId,
+            sellerGrossCore,
+            actorName,
+            `Hoàn tiền bảo chứng đơn gian hàng #${orderCode}: ${reason}`,
+            nowIso,
+            sellerRow.id
+          )
       );
     }
-    stmts.push(
-      db
-        .prepare(
-          `INSERT INTO seller_ledger (
-             id, seller_id, order_id, type, amount_core,
-             balance_held_after, balance_available_after, balance_withdrawn_after,
-             actor, reason, created_at
-           )
-           SELECT
-             ?,
-             s.id,
-             ?,
-             'REFUND',
-             -?,
-             COALESCE(s.pending_balance_core, 0),
-             COALESCE(s.available_balance_core, 0),
-             COALESCE(s.withdrawn_balance_core, 0),
-             ?,
-             ?,
-             ?
-           FROM sellers s
-           WHERE s.id = ?`
-        )
-        .bind(
-          ledgerId,
-          orderId,
-          refundAmount,
-          actorName,
-          `Hoàn tiền bảo chứng đơn gian hàng #${orderCode}: ${reason}`,
-          nowIso,
-          sellerRow.id
-        )
-    );
   }
 
   // 5. Credit buyer wallet + insert buyer REFUND wallet_transactions + close open seller_disputes if any
@@ -1363,12 +1725,22 @@ export async function executeAdminOrderRefundAuthoritative(
         `SELECT CASE
            WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'REFUNDED')
             AND EXISTS (SELECT 1 FROM wallet_transactions WHERE id = ? AND order_id = ? AND amount = ?)
-            ${isDirectGateway ? 'AND EXISTS (SELECT 1 FROM members WHERE id = ? AND balance >= 0)' : ''}
+            ${isDirectGateway && directSellerOwnerDebit > 0 ? 'AND EXISTS (SELECT 1 FROM members WHERE id = ? AND balance >= 0)' : ''}
+            ${!isDirectGateway && sellerRow ? 'AND EXISTS (SELECT 1 FROM sellers WHERE id = ? AND COALESCE(pending_balance_core, 0) >= 0 AND COALESCE(available_balance_core, 0) >= 0)' : ''}
            THEN 1
            ELSE json('{"bad_invariant')
          END`
       )
-      .bind(...(isDirectGateway ? [orderId, walletTxId, orderId, refundAmount, sellerOwnerId] : [orderId, walletTxId, orderId, refundAmount]))
+      .bind(
+        ...[
+          orderId,
+          walletTxId,
+          orderId,
+          refundAmount,
+          ...(isDirectGateway && directSellerOwnerDebit > 0 ? [sellerOwnerId] : []),
+          ...(!isDirectGateway && sellerRow ? [sellerRow.id] : []),
+        ]
+      )
   );
 
   try {
@@ -1407,6 +1779,8 @@ export async function executeAdminOrderRefundAuthoritative(
     };
   }
 
+  await reverseOrderSponsoredAttribution(db, orderId).catch(() => {});
+
   const [freshSnap, freshMember] = await Promise.all([
     loadOrderSnapshotForAdmin(db, orderId),
     db.prepare('SELECT id, email, balance FROM members WHERE id = ? LIMIT 1').bind(memberPre.id).first<any>(),
@@ -1434,7 +1808,7 @@ export async function executeAdminOrderRefundAuthoritative(
       buyerBalanceAfter: balanceAfter,
       walletTxId,
       codeDisposition,
-      recalledCodesCount: codeDisposition === 'RECALLED' ? 1 : 0,
+      recalledCodesCount,
       reason,
       order: freshSnap?.normalized || { ...snapshot.normalized, status: 'REFUNDED', paymentStatus: 'REFUNDED' },
       message: `Đã hoàn tiền đơn hàng #${orderCode} thành công (${refundAmount.toLocaleString('vi-VN')} Core).`,

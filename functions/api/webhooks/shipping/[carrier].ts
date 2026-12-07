@@ -87,7 +87,7 @@ function generateWebhookEventId(): string {
 function mapCarrierWebhookPayload(carrier: CarrierCode, body: any): {
   trackingCode: string;
   orderReference: string;
-  status: NormalizedShippingStatus;
+  status: NormalizedShippingStatus | null;
   statusTitle: string;
   description: string;
   providerEventId: string;
@@ -97,22 +97,24 @@ function mapCarrierWebhookPayload(carrier: CarrierCode, body: any): {
   if (carrier === 'GHTK') {
     const trackingCode = String(body?.label_id || body?.tracking_code || body?.partner_id || '').trim();
     const orderReference = String(body?.partner_id || body?.order_id || '').trim();
-    const statusId = Number(body?.status_id);
-    let status: NormalizedShippingStatus = 'IN_TRANSIT';
+    const rawStatusStr = String(body?.status_id ?? '').trim();
+    const statusId = rawStatusStr !== '' ? Number(rawStatusStr) : Number.NaN;
+    let status: NormalizedShippingStatus | null = null;
     if (statusId === -1) status = 'CANCELLED';
     else if (statusId === 1 || statusId === 2) status = 'CREATED';
     else if (statusId === 3) status = 'PICKED_UP';
     else if (statusId === 4) status = 'OUT_FOR_DELIVERY';
     else if (statusId === 5 || statusId === 6) status = 'DELIVERED';
     else if (statusId === 9 || statusId === 11 || statusId === 20 || statusId === 21) status = 'RETURNED';
+    else if ([7, 8, 12, 13, 45, 123, 127, 128, 410].includes(statusId)) status = 'IN_TRANSIT';
     return {
       trackingCode,
       orderReference,
       status,
-      statusTitle: `GHTK: ${status}`,
-      description: String(body?.reason || body?.action_time || `Cập nhật trạng thái GHTK (mã ${statusId})`).trim(),
+      statusTitle: `GHTK: ${status || 'UNKNOWN'}`,
+      description: String(body?.reason || body?.action_time || `Cập nhật trạng thái GHTK (mã ${rawStatusStr || 'unknown'})`).trim(),
       providerEventId: String(body?.hash || body?.event_id || body?.webhook_id || body?.log_id || body?.LogID || '').trim(),
-      rawStatusCode: String(body?.status_id ?? '').trim(),
+      rawStatusCode: rawStatusStr,
       eventTimestamp: String(body?.action_time || body?.timestamp || body?.updated_at || '').trim(),
     };
   }
@@ -121,19 +123,20 @@ function mapCarrierWebhookPayload(carrier: CarrierCode, body: any): {
     const trackingCode = String(body?.OrderCode || body?.order_code || body?.tracking_code || '').trim();
     const orderReference = String(body?.ClientOrderCode || body?.client_order_code || body?.order_id || '').trim();
     const raw = String(body?.Status || body?.status || '').toLowerCase().trim();
-    let status: NormalizedShippingStatus = 'IN_TRANSIT';
+    let status: NormalizedShippingStatus | null = null;
     if (raw === 'cancel' || raw === 'cancelled') status = 'CANCELLED';
     else if (raw === 'ready_to_pick' || raw === 'picking') status = 'CREATED';
     else if (raw === 'picked' || raw === 'storing') status = 'PICKED_UP';
-    else if (raw === 'delivering') status = 'OUT_FOR_DELIVERY';
+    else if (raw === 'delivering' || raw === 'money_collect_delivering') status = 'OUT_FOR_DELIVERY';
     else if (raw === 'delivered') status = 'DELIVERED';
-    else if (raw.includes('return') || raw === 'delivery_fail') status = 'RETURNED';
+    else if (raw.includes('return') || raw === 'delivery_fail' || raw === 'exception' || raw === 'damage' || raw === 'lost') status = 'RETURNED';
+    else if (['transporting', 'sorting', 'in_transit', 'money_collect_picking'].includes(raw)) status = 'IN_TRANSIT';
     return {
       trackingCode,
       orderReference,
       status,
-      statusTitle: `GHN: ${status}`,
-      description: String(body?.Description || body?.Reason || `Cập nhật trạng thái GHN (${raw || status})`).trim(),
+      statusTitle: `GHN: ${status || 'UNKNOWN'}`,
+      description: String(body?.Description || body?.Reason || `Cập nhật trạng thái GHN (${raw || 'unknown'})`).trim(),
       providerEventId: String(body?.EventID || body?.event_id || body?.WebhookID || body?.webhook_id || body?.LogID || '').trim(),
       rawStatusCode: raw,
       eventTimestamp: String(body?.Time || body?.time || body?.updated_date || body?.timestamp || '').trim(),
@@ -144,22 +147,24 @@ function mapCarrierWebhookPayload(carrier: CarrierCode, body: any): {
   const data = body?.DATA || body?.data || body || {};
   const trackingCode = String(data?.ORDER_NUMBER || body?.tracking_code || '').trim();
   const orderReference = String(data?.ORDER_REFERENCE || body?.order_id || data?.ORDER_NUMBER || '').trim();
-  const vtpCode = Number(data?.ORDER_STATUS);
-  let status: NormalizedShippingStatus = 'IN_TRANSIT';
+  const rawStatusStr = String(data?.ORDER_STATUS ?? '').trim();
+  const vtpCode = rawStatusStr !== '' ? Number(rawStatusStr) : Number.NaN;
+  let status: NormalizedShippingStatus | null = null;
   if (vtpCode === 107 || vtpCode === 201) status = 'CANCELLED';
   else if (vtpCode === 100 || vtpCode === 102 || vtpCode === 103) status = 'CREATED';
   else if (vtpCode === 105 || vtpCode === 200) status = 'PICKED_UP';
   else if (vtpCode === 500) status = 'OUT_FOR_DELIVERY';
   else if (vtpCode === 501) status = 'DELIVERED';
   else if (vtpCode === 502 || vtpCode === 504 || vtpCode === 505) status = 'RETURNED';
+  else if ([104, 202, 300, 301, 302, 303, 320, 400].includes(vtpCode)) status = 'IN_TRANSIT';
   return {
     trackingCode,
     orderReference,
     status,
-    statusTitle: `Viettel Post: ${status}`,
-    description: String(data?.NOTE || data?.STATUS_NAME || `Cập nhật trạng thái Viettel Post (mã ${vtpCode})`).trim(),
+    statusTitle: `Viettel Post: ${status || 'UNKNOWN'}`,
+    description: String(data?.NOTE || data?.STATUS_NAME || `Cập nhật trạng thái Viettel Post (mã ${rawStatusStr || 'unknown'})`).trim(),
     providerEventId: String(data?.EVENT_ID || data?.LOG_ID || body?.event_id || body?.webhook_id || body?.hash || '').trim(),
-    rawStatusCode: String(data?.ORDER_STATUS ?? '').trim(),
+    rawStatusCode: rawStatusStr,
     eventTimestamp: String(data?.ORDER_STATUSDATE || body?.timestamp || '').trim(),
   };
 }
@@ -249,6 +254,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    if (!parsed.status) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'UNKNOWN_CARRIER_STATUS',
+          carrier,
+          raw_status_code: parsed.rawStatusCode,
+          error: `Unrecognized ${carrier} webhook status code "${parsed.rawStatusCode}".`,
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
     let initialRow = await env.DB.prepare(
       'SELECT id, order_id, timeline_json, current_status, updated_at FROM shipping_orders WHERE tracking_code = ? LIMIT 1'
     )
@@ -256,10 +274,29 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .first<any>();
 
     let autoHealedFromTimeout = false;
-    // Auto-heal when createCarrierShipment timed out AFTER carrier accepted the parcel (partner_id / ClientOrderCode / ORDER_REFERENCE)
+    // Auto-heal ONLY when createCarrierShipment timed out / is in-flight AND order has no tracking code yet AND carrier matches
     if (!initialRow && parsed.orderReference) {
       const matchedOrder = await resolveOrderForShipping(env.DB, parsed.orderReference).catch(() => null);
-      if (matchedOrder && matchedOrder.isPhysical && matchedOrder.isPaidEligibleForShipment) {
+      let opStateKind = '';
+      if (matchedOrder) {
+        const opRow = await env.DB.prepare('SELECT value FROM system_settings WHERE key = ? LIMIT 1')
+          .bind(`${SHIP_CREATE_OP_PREFIX}${matchedOrder.orderId}`)
+          .first<{ value?: string }>()
+          .catch(() => null);
+        if (opRow?.value) {
+          try {
+            opStateKind = String(JSON.parse(opRow.value)?.state || '').toUpperCase();
+          } catch {}
+        }
+      }
+      const canAutoHeal =
+        Boolean(matchedOrder) &&
+        matchedOrder!.isPhysical &&
+        matchedOrder!.isPaidEligibleForShipment &&
+        !matchedOrder!.trackingCode &&
+        matchedOrder!.carrierCode === carrier &&
+        (opStateKind === 'TIMEOUT_UNVERIFIED' || opStateKind === 'IN_FLIGHT');
+      if (canAutoHeal && matchedOrder) {
         const healIso = new Date().toISOString();
         const healShipId = generateWebhookEventId().replace(/^swh_/, 'ship_wh_');
         const healTimeline = [
@@ -595,15 +632,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const mappedOrderShippingStatus =
           effectiveStatus === 'DELIVERED'
             ? 'DELIVERED'
-            : effectiveStatus === 'CANCELLED' || effectiveStatus === 'RETURNED'
-              ? 'CANCELLED'
-              : 'SHIPPING';
+            : effectiveStatus === 'RETURNED'
+              ? 'RETURNED'
+              : effectiveStatus === 'CANCELLED'
+                ? 'CANCELLED'
+                : 'SHIPPING';
 
         if (currentRow.order_id) {
           if (mappedOrderShippingStatus === 'DELIVERED') {
             batchStmts.push(
-              env.DB.prepare('UPDATE orders SET shipping_status = ?, updated_at = ? WHERE id = ? OR order_code = ?').bind(
-                mappedOrderShippingStatus,
+              env.DB.prepare(
+                `UPDATE orders
+                 SET shipping_status = 'DELIVERED',
+                     status = CASE WHEN COALESCE(UPPER(status), '') IN ('COMPLETED', 'REFUNDED') THEN status ELSE 'DELIVERED' END,
+                     updated_at = ?
+                 WHERE (id = ? OR order_code = ?)
+                   AND COALESCE(UPPER(status), '') != 'REFUNDED'`
+              ).bind(
                 nowIso,
                 currentRow.order_id,
                 currentRow.order_id
@@ -615,7 +660,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 `UPDATE orders
                  SET shipping_status = ?, updated_at = ?
                  WHERE (id = ? OR order_code = ?)
-                   AND COALESCE(UPPER(shipping_status), '') != 'DELIVERED'`
+                   AND COALESCE(UPPER(shipping_status), '') != 'DELIVERED'
+                   AND COALESCE(UPPER(status), '') != 'REFUNDED'`
               ).bind(mappedOrderShippingStatus, nowIso, currentRow.order_id, currentRow.order_id)
             );
           }
@@ -626,12 +672,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           batchStmts.push(
             env.DB.prepare(
               `UPDATE seller_orders
-               SET status = ?, updated_at = ?
+               SET status = 'DELIVERED', updated_at = ?
                WHERE product_type = 'physical'
                  AND status NOT IN ('COMPLETED', 'REFUNDED')
                  AND (tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?)))`
             ).bind(
-              mappedOrderShippingStatus,
               nowIso,
               parsed.trackingCode,
               orderMatchKey,
@@ -640,6 +685,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             )
           );
         } else {
+          // Never transition a PAID physical seller_order to status='CANCELLED' on courier RETURNED/CANCELLED,
+          // so buyer funds remain refundable via Admin/Dispute flows.
+          const nextSellerStatus =
+            mappedOrderShippingStatus === 'RETURNED'
+              ? 'DISPUTED'
+              : mappedOrderShippingStatus === 'CANCELLED'
+                ? 'PROCESSING'
+                : 'SHIPPING';
           batchStmts.push(
             env.DB.prepare(
               `UPDATE seller_orders
@@ -648,7 +701,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                  AND status NOT IN ('COMPLETED', 'REFUNDED', 'DELIVERED')
                  AND (tracking_code = ? OR (? != '' AND (id = ? OR order_code = ?)))`
             ).bind(
-              mappedOrderShippingStatus,
+              nextSellerStatus,
               nowIso,
               parsed.trackingCode,
               orderMatchKey,

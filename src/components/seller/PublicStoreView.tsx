@@ -43,6 +43,8 @@ import QRCode from 'qrcode';
 import { dataService } from '../../services/dataService';
 import { cartService } from '../../services/cartService';
 import { voucherService, VoucherItem } from '../../services/voucherService';
+import { shippingService, CARRIERS, type CarrierCode } from '../../services/shippingService';
+import { addressService } from '../../services/addressService';
 import { useBrand } from '../../context/BrandContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatCore } from '../../utils/textUtils';
@@ -153,6 +155,10 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   } | null>(null);
   const [creatingMomo, setCreatingMomo] = useState<boolean>(false);
   const [riskAckChecked, setRiskAckChecked] = useState<boolean>(false);
+  const [storeShipName, setStoreShipName] = useState<string>('');
+  const [storeShipPhone, setStoreShipPhone] = useState<string>('');
+  const [storeShipAddress, setStoreShipAddress] = useState<string>('');
+  const [storeShipCarrier, setStoreShipCarrier] = useState<CarrierCode>('GHTK');
 
   const getAuthToken = () => {
     try {
@@ -201,6 +207,36 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     setDirectQrImg('');
     setDirectMomoSession(null);
     setRiskAckChecked(false);
+    if (p?.product_type === 'physical') {
+      try {
+        const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('pine_shipping_info') : null;
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed?.name) setStoreShipName(String(parsed.name));
+          if (parsed?.phone) setStoreShipPhone(String(parsed.phone));
+          if (parsed?.address) setStoreShipAddress(String(parsed.address));
+        }
+      } catch {}
+      if (!storeShipName && (currentUser?.full_name || currentUser?.display_name)) {
+        setStoreShipName(String(currentUser.full_name || currentUser.display_name || ''));
+      }
+      if (!storeShipPhone && currentUser?.phone) {
+        setStoreShipPhone(String(currentUser.phone));
+      }
+      if (currentUser) {
+        addressService
+          .getAddresses()
+          .then((addrs) => {
+            const def = addrs.find((a) => a.is_default === 1) || addrs[0];
+            if (def) {
+              setStoreShipName((prev) => prev || def.recipient_name || '');
+              setStoreShipPhone((prev) => prev || def.phone_number || '');
+              setStoreShipAddress((prev) => prev || def.full_address || def.detail_address || '');
+            }
+          })
+          .catch(() => {});
+      }
+    }
     voucherService
       .fetchVouchersFromApi({ activeOnly: true })
       .then((list) => setPlatformVouchersList(list.filter((v) => v.isActive)))
@@ -459,10 +495,64 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     return { discount, voucher: matched, invalidMin: false };
   }, [platformVoucherInput, activeUnitPrice, platformVouchersList, appliedVoucherPreview.voucher, appliedVoucherPreview.discount, store?.voucher_policy?.allow_platform_shop_stacking]);
 
-  const finalPayableCore = Math.max(
-    1,
-    activeUnitPrice - appliedVoucherPreview.discount - appliedPlatformPreview.discount
-  );
+  const isSelectedProductPhysical = selectedProduct?.product_type === 'physical';
+  const storePhysicalShippingFee = isSelectedProductPhysical
+    ? shippingService.calculateFee(storeShipCarrier, storeShipAddress)
+    : 0;
+
+  const finalPayableCore =
+    Math.max(
+      1,
+      activeUnitPrice - appliedVoucherPreview.discount - appliedPlatformPreview.discount
+    ) + storePhysicalShippingFee;
+
+  const validateStorePhysicalShipping = (): {
+    ok: boolean;
+    payload?: {
+      shipping_name: string;
+      shipping_phone: string;
+      shipping_address: string;
+      shipping_note?: string;
+      shipping_carrier: CarrierCode;
+      shipping_fee: number;
+    };
+  } => {
+    if (!isSelectedProductPhysical) return { ok: true };
+    const cleanName = storeShipName.trim();
+    const cleanPhone = storeShipPhone.trim().replace(/\s+/g, '');
+    const cleanAddr = storeShipAddress.trim();
+    if (cleanName.length < 2) {
+      setPurchaseError(t('cart.errors.missingShippingName'));
+      return { ok: false };
+    }
+    if (!/^(0|\+84)[35789][0-9]{8}$/.test(cleanPhone)) {
+      setPurchaseError(t('cart.errors.invalidShippingPhone'));
+      return { ok: false };
+    }
+    if (cleanAddr.length < 6) {
+      setPurchaseError(t('cart.errors.missingShippingAddress'));
+      return { ok: false };
+    }
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(
+          'pine_shipping_info',
+          JSON.stringify({ name: cleanName, phone: cleanPhone, address: cleanAddr })
+        );
+      }
+    } catch {}
+    return {
+      ok: true,
+      payload: {
+        shipping_name: cleanName,
+        shipping_phone: cleanPhone,
+        shipping_address: cleanAddr,
+        shipping_note: buyerNote.trim() || undefined,
+        shipping_carrier: storeShipCarrier,
+        shipping_fee: storePhysicalShippingFee,
+      },
+    };
+  };
 
   const storePublicUrl = useMemo(() => {
     const path = isEn ? `/en/gian-hang/${slug}` : `/gian-hang/${slug}`;
@@ -556,6 +646,8 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       setPurchaseError(t('shopRisk.highAckRequiredHint'));
       return;
     }
+    const shipVal = validateStorePhysicalShipping();
+    if (!shipVal.ok) return;
     setCreatingQr(true);
     setPurchaseError('');
     try {
@@ -575,6 +667,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           payment_preference: 'QR',
           acknowledge_high_risk: riskAckChecked,
           risk_acknowledged_seller_ids: riskAckChecked && store?.id ? [store.id] : [],
+          ...(shipVal.payload || {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -618,6 +711,8 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       setPurchaseError(t('shopRisk.highAckRequiredHint'));
       return;
     }
+    const shipVal = validateStorePhysicalShipping();
+    if (!shipVal.ok) return;
     setCreatingMomo(true);
     setPurchaseError('');
     try {
@@ -637,6 +732,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           payment_preference: 'MOMO',
           acknowledge_high_risk: riskAckChecked,
           risk_acknowledged_seller_ids: riskAckChecked && store?.id ? [store.id] : [],
+          ...(shipVal.payload || {}),
         }),
       });
       const orderData = await orderRes.json().catch(() => ({}));
@@ -694,6 +790,8 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       setPurchaseError(t('shopRisk.highAckRequiredHint'));
       return;
     }
+    const shipVal = validateStorePhysicalShipping();
+    if (!shipVal.ok) return;
 
     setPurchasing(true);
     setPurchaseError('');
@@ -710,10 +808,19 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           platform_voucher_code: platformVoucherInput.trim().toUpperCase() || undefined,
           acknowledge_high_risk: riskAckChecked,
           risk_acknowledged_seller_ids: riskAckChecked && store?.id ? [store.id] : [],
+          ...(shipVal.payload || {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (data.success) {
+        if (isSelectedProductPhysical && data.order?.id) {
+          void shippingService
+            .requestServerWaybill(String(data.order.id), {
+              carrierCode: storeShipCarrier,
+              shipmentOpId: `shipop_store_${data.order.id}`,
+            })
+            .catch(() => {});
+        }
         setPurchasedOrder(data.order);
         if (typeof data.new_balance === 'number' && currentUser) {
           currentUser.wallet_balance = data.new_balance;
@@ -2060,6 +2167,62 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         {t('publicStore.platformVoucherCoreOnlyNote')}
                       </p>
                     </div>
+
+                    {/* Recipient Shipping Form for Physical Storefront Products */}
+                    {isSelectedProductPhysical && (
+                      <div className="p-3 rounded-xl bg-background border border-border space-y-2 text-xs">
+                        <div className="font-bold text-[#ee4d2d] uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                          <Truck className="w-3.5 h-3.5" />
+                          <span>{t('shopeePhysical.addressHeader')}</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={storeShipName}
+                            onChange={(e) => setStoreShipName(e.target.value)}
+                            placeholder={t('checkout.fullNamePlaceholder')}
+                            aria-label={t('checkout.fullName')}
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-muted/30 text-xs text-foreground focus:outline-none focus:border-[#ee4d2d]"
+                          />
+                          <input
+                            type="tel"
+                            value={storeShipPhone}
+                            onChange={(e) => setStoreShipPhone(e.target.value)}
+                            placeholder={t('checkout.phonePlaceholder')}
+                            aria-label={t('checkout.phone')}
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-muted/30 text-xs text-foreground focus:outline-none focus:border-[#ee4d2d]"
+                          />
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={storeShipAddress}
+                          onChange={(e) => setStoreShipAddress(e.target.value)}
+                          placeholder={t('checkout.addressPlaceholder')}
+                          aria-label={t('checkout.address')}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-muted/30 text-xs text-foreground focus:outline-none focus:border-[#ee4d2d]"
+                        />
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {(['GHTK', 'GHN', 'VTP'] as CarrierCode[]).map((code) => {
+                            const fee = shippingService.calculateFee(code, storeShipAddress);
+                            return (
+                              <button
+                                key={code}
+                                type="button"
+                                onClick={() => setStoreShipCarrier(code)}
+                                className={`px-2 py-1 rounded-lg border text-center cursor-pointer ${
+                                  storeShipCarrier === code
+                                    ? 'bg-[#ee4d2d]/10 border-[#ee4d2d] text-[#ee4d2d]'
+                                    : 'bg-muted/20 border-border text-foreground'
+                                }`}
+                              >
+                                <div className="text-[10px] font-bold">{CARRIERS[code].shortName}</div>
+                                <div className="text-[10px] font-mono">{fee.toLocaleString()}</div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Wallet & Fulfillment Summary */}
                     <div className="p-3 rounded-xl bg-background border border-border space-y-1.5">

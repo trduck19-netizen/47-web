@@ -16,7 +16,7 @@ import {
 } from '../../services/voucherService';
 import { formatCurrency } from '../../utils/formatUtils';
 import { useLanguage } from '../../context/LanguageContext';
-import { useModalEscape } from '../../hooks/useModalEscape';
+import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 
 interface ShopeeCouponModalProps {
   isOpen: boolean;
@@ -65,8 +65,6 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
         .catch(() => {});
     }
   }, [isOpen, initialPlatformVoucher, initialShopVoucher]);
-
-  useModalEscape(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -320,14 +318,14 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-start sm:items-start justify-center p-3 sm:p-4 pt-20 sm:pt-[180px] bg-black/70 backdrop-blur-sm animate-fadeIn"
-      onClick={onClose}
+    <AccessibleModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy="shopee-coupon-modal-title"
+      backdropTone="dark"
+      containerClassName="items-center justify-center p-3 sm:p-4"
+      panelClassName="relative w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
     >
-      <div
-        className="relative w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-192px)]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-gradient-to-r from-orange-500 to-[#ee4d2d] text-white">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -335,7 +333,7 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
               <Ticket className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-bold text-base sm:text-lg leading-tight truncate">{t('voucherHub.title')}</h3>
+              <h3 id="shopee-coupon-modal-title" className="font-bold text-base sm:text-lg leading-tight truncate">{t('voucherHub.title')}</h3>
               <p className="text-xs text-white/85 truncate">{t('voucherHub.subtitle')}</p>
             </div>
           </div>
@@ -483,7 +481,6 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </AccessibleModalShell>
   );
 };

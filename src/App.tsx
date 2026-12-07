@@ -773,7 +773,7 @@ export const App: React.FC = () => {
               setSelectedPackageIdParam(pkgIdParam);
             } else {
               setSelectedPackageIdParam(null);
-              showToast('Thông báo', 'Gói này không còn nữa hoặc đã ngừng bán.', 'info');
+              showToast(t('toast.noticeTitle'), t('toast.packageUnavailableDesc'), 'info');
             }
             return;
           } else {
@@ -896,7 +896,7 @@ export const App: React.FC = () => {
       }
       if (event.data?.type === 'WCG_TRANSFER_FULL_STATE' && event.data.payload) {
         dataService.applyFullStateSnapshot(event.data.payload);
-        showToast('Đã đồng bộ tức thì toàn bộ dữ liệu từ Admin!', undefined, 'success');
+        showToast(t('toast.adminSyncSuccess'), undefined, 'success');
       }
     };
     window.addEventListener('message', handleCrossMessage);
@@ -904,6 +904,39 @@ export const App: React.FC = () => {
     return () => {
       window.removeEventListener('message', handleCrossMessage);
     };
+  }, []);
+
+  const pushProductModalHistory = useCallback((prodId: string) => {
+    if (typeof window === 'undefined' || !prodId) return;
+    try {
+      const nextUrl = new URL(window.location.href);
+      if (nextUrl.searchParams.get('pkg') === prodId) return;
+      nextUrl.searchParams.set('pkg', prodId);
+      nextUrl.searchParams.delete('game');
+      window.history.pushState(
+        { pineModalProduct: prodId },
+        '',
+        `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`
+      );
+    } catch {}
+  }, []);
+
+  const clearProductModalUrlParam = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const curUrl = new URL(window.location.href);
+      if (
+        !curUrl.searchParams.has('pkg') &&
+        !curUrl.searchParams.has('package') &&
+        !curUrl.searchParams.has('game')
+      ) {
+        return;
+      }
+      curUrl.searchParams.delete('pkg');
+      curUrl.searchParams.delete('package');
+      curUrl.searchParams.delete('game');
+      window.history.replaceState(null, '', `${curUrl.pathname}${curUrl.search}${curUrl.hash}`);
+    } catch {}
   }, []);
 
   // Unified Single-Click Mall SubView Switcher (History pushState routing)
@@ -1250,6 +1283,10 @@ export const App: React.FC = () => {
         (popQueryLang !== 'vi' && (path === '/en' || path.startsWith('/en/')));
       const popLang = popIsEn ? 'en' : 'vi';
 
+      // Always close checkout modal when popping history so no orphaned checkout overlay remains
+      setCheckoutProduct(null);
+      setCheckoutPackage(null);
+
       // 0. Dedicated Seller Portal or Admin domain/route
       const isAdminDomain = host.includes('admin-universal-mall') || host.startsWith('admin.');
       const isAdminPath = path.startsWith('/admin') || path.startsWith('/en/admin');
@@ -1295,10 +1332,24 @@ export const App: React.FC = () => {
       setCurrentTab('mall');
       setMallSubView(resolvedSub);
 
+      const popParams = new URLSearchParams(window.location.search);
+      const popGame = popParams.get('game') || popParams.get('g');
+      const popPkg =
+        popParams.get('pkg') ||
+        popParams.get('package') ||
+        popParams.get('product') ||
+        popParams.get('prod');
+
       if (resolvedSub === 'news') {
+        setSelectedProduct(null);
+        setSelectedProductDescExpanded(false);
+        setSelectedPackageIdParam(null);
         const nSlug = cleanPathLower.startsWith('/news/') ? cleanPath.replace(/^\/news\//i, '').replace(/\/$/, '').trim() : null;
         setInitialNewsSlug(nSlug || null);
       } else if (resolvedSub === 'giveaways') {
+        setSelectedProduct(null);
+        setSelectedProductDescExpanded(false);
+        setSelectedPackageIdParam(null);
         const popGwId = hash.includes('gw=')
           ? hash.split(/gw=/i)[1]?.split('&')[0]
           : hash.includes('giveaway=')
@@ -1307,48 +1358,39 @@ export const App: React.FC = () => {
           ? cleanPath.replace(/^\/(?:giveaways|giveaway)\/?/i, '').split('/')[0].trim()
           : null;
         if (popGwId) setInitialGiveawayId(popGwId);
-      } else if (resolvedSub === 'store') {
-        const popParams = new URLSearchParams(window.location.search);
-        const popGame = popParams.get('game') || popParams.get('g');
-        const popPkg = popParams.get('pkg') || popParams.get('package') || popParams.get('product') || popParams.get('prod');
-        if (popGame || popPkg) {
-          const storeProducts = dataService.getStoreProducts();
-          const grouped = groupStoreProductsByGame(storeProducts, popLang);
-          let found = null;
-          if (popGame) {
-            const cleanSlug = popGame.toLowerCase().trim();
-            found = grouped.find(
+      } else if ((resolvedSub === 'store' || resolvedSub === 'home' || resolvedSub === 'store-detail') && (popGame || popPkg)) {
+        const storeProducts = dataService.getStoreProducts();
+        const grouped = groupStoreProductsByGame(storeProducts, popLang);
+        let found = null;
+        if (popGame) {
+          const cleanSlug = popGame.toLowerCase().trim();
+          found = grouped.find(
+            (p) =>
+              (p.game_slug && p.game_slug.toLowerCase() === cleanSlug) ||
+              (p.game_name && p.game_name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') === cleanSlug)
+          );
+        }
+        if (!found && popPkg) {
+          found =
+            grouped.find(
               (p) =>
-                (p.game_slug && p.game_slug.toLowerCase() === cleanSlug) ||
-                (p.game_name && p.game_name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') === cleanSlug)
-            );
-          }
-          if (!found && popPkg) {
-            found =
-              grouped.find(
-                (p) =>
-                  p.id === popPkg ||
-                  p.id.toLowerCase() === popPkg.toLowerCase() ||
-                  (p.packages && p.packages.some((pkg) => pkg.id.toLowerCase() === popPkg.toLowerCase()))
-              ) || storeProducts.find((p) => p.id === popPkg || p.id.toLowerCase() === popPkg.toLowerCase());
-          }
-          if (found) {
-            setSelectedProduct(found);
-            if (popPkg) {
-              const allPkgs = getProductPackages(found, popLang);
-              const pkgExists = allPkgs.some((pkg) => pkg.id.toLowerCase() === popPkg.toLowerCase());
-              if (pkgExists) {
-                setSelectedPackageIdParam(popPkg);
-              } else {
-                setSelectedPackageIdParam(null);
-                showToast('Thông báo', 'Gói này không còn nữa hoặc đã ngừng bán.', 'info');
-              }
+                p.id === popPkg ||
+                p.id.toLowerCase() === popPkg.toLowerCase() ||
+                (p.packages && p.packages.some((pkg) => pkg.id.toLowerCase() === popPkg.toLowerCase()))
+            ) || storeProducts.find((p) => p.id === popPkg || p.id.toLowerCase() === popPkg.toLowerCase());
+        }
+        if (found) {
+          setSelectedProduct(found);
+          if (popPkg) {
+            const allPkgs = getProductPackages(found, popLang);
+            const pkgExists = allPkgs.some((pkg) => pkg.id.toLowerCase() === popPkg.toLowerCase());
+            if (pkgExists) {
+              setSelectedPackageIdParam(popPkg);
             } else {
               setSelectedPackageIdParam(null);
+              showToast(t('toast.noticeTitle'), t('toast.packageUnavailableDesc'), 'info');
             }
           } else {
-            setSelectedProduct(null);
-            setSelectedProductDescExpanded(false);
             setSelectedPackageIdParam(null);
           }
         } else {
@@ -1557,7 +1599,7 @@ export const App: React.FC = () => {
     const res = dataService.toggleBookmark(gameId);
     setBookmarks(res.bookmarks);
     showToast(
-      res.isBookmarked ? 'Đã lưu vào tủ game!' : 'Đã bỏ lưu game',
+      res.isBookmarked ? t('toast.bookmarkAdded') : t('toast.bookmarkRemoved'),
       undefined,
       res.isBookmarked ? 'success' : 'info'
     );
@@ -1566,7 +1608,7 @@ export const App: React.FC = () => {
   const handleClearAllBookmarks = () => {
     localStorage.removeItem('pine_bookmarks');
     setBookmarks([]);
-    showToast('Đã làm trống tủ game', undefined, 'info');
+    showToast(t('toast.bookmarksCleared'), undefined, 'info');
   };
 
   const handleSelectProductById = async (productId: string) => {
@@ -1587,6 +1629,7 @@ export const App: React.FC = () => {
       const matchedPkg = allPkgs.find((pkg) => pkg.id.toLowerCase() === cleanId.toLowerCase());
       setSelectedPackageIdParam(matchedPkg && matchedPkg.id !== found.id ? matchedPkg.id : null);
       setSelectedProductDescExpanded(false);
+      pushProductModalHistory(matchedPkg?.id || found.id);
       return;
     }
     const remoteProd = await fetchPublicProductById(cleanId);
@@ -1594,6 +1637,7 @@ export const App: React.FC = () => {
       setSelectedProduct(remoteProd);
       setSelectedPackageIdParam(null);
       setSelectedProductDescExpanded(false);
+      pushProductModalHistory(remoteProd.id);
       return;
     }
     showToast(t('messaging.productUnavailableTitle'), t('messaging.productUnavailableDesc'), 'info');
@@ -1860,6 +1904,7 @@ export const App: React.FC = () => {
                 setSelectedProduct(prod);
                 setSelectedPackageIdParam(null);
                 setSelectedProductDescExpanded(false);
+                pushProductModalHistory(prod.id);
               }}
               onSelectProductById={handleSelectProductById}
               onDirectCheckout={(prod, pkg) => {
@@ -1870,7 +1915,7 @@ export const App: React.FC = () => {
                     packageId: pkg?.id || null,
                     triggerSlot: 'desktop-buy',
                   });
-                  showToast('Cần đăng nhập', 'Vui lòng đăng nhập để thanh toán.', 'info');
+                  showToast(t('toast.loginRequiredTitle'), t('toast.loginRequiredCheckoutDesc'), 'info');
                 } else {
                   setSelectedProduct(null);
                   setSelectedPackageIdParam(null);
@@ -1960,6 +2005,7 @@ export const App: React.FC = () => {
               setSelectedProduct(null);
               setSelectedPackageIdParam(null);
               setSelectedProductDescExpanded(false);
+              clearProductModalUrlParam();
             }}
             onShowToast={showToast}
             onBuyNow={(prod, pkg, qty) => {
@@ -2004,7 +2050,7 @@ export const App: React.FC = () => {
           onClose={() => setIsSubmitModalOpen(false)}
           games={allGamesList}
           onSuccess={(_slug, code) => {
-            showToast('Đóng góp mã code thành công!', `Mã ${code} đã được nạp vào hệ thống.`, 'success');
+            showToast(t('toast.submitCodeSuccessTitle'), t('toast.submitCodeSuccessDesc', { code }), 'success');
             const freshGames = dataService.getGames();
             if (freshGames && freshGames.length > 0) setAllGamesList(freshGames);
           }}

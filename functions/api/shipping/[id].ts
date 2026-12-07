@@ -1,4 +1,45 @@
-import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth } from '../../services/mission_service';
+import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth, verifyMemberAuth } from '../../services/mission_service';
+import { verifyStoreApiAccess } from '../../services/store_api_service';
+import {
+  checkOrderAccess,
+  resolveOrderForShipping,
+  ShipmentCallerIdentity,
+} from '../../services/order_shipping_service';
+
+async function resolveLegacyShippingCaller(request: Request, env: Env): Promise<ShipmentCallerIdentity> {
+  const ipAddress = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || '';
+  const adminOrders = await verifyAdminAuth(request, env as any, 'ORDERS_FULL').catch(() => ({ authorized: false } as any));
+  if (adminOrders?.authorized) {
+    return { isAdmin: true, adminName: adminOrders.adminName || 'Admin', memberId: adminOrders.member?.id, ipAddress };
+  }
+  const adminShip = await verifyAdminAuth(request, env as any, 'SHIPPING_FULL').catch(() => ({ authorized: false } as any));
+  if (adminShip?.authorized) {
+    return { isAdmin: true, adminName: adminShip.adminName || 'Admin', memberId: adminShip.member?.id, ipAddress };
+  }
+  const aiShip = await verifyAiKeyAuth(request, env.DB, env, 'SHIPPING_FULL').catch(() => ({ authorized: false } as any));
+  if (aiShip?.authorized) {
+    return { isAdmin: true, adminName: 'AI_SHIPPING_KEY', ipAddress };
+  }
+  const memberCheck = await verifyMemberAuth(request, env as any).catch(() => ({ authorized: false } as any));
+  let sellerId: string | undefined;
+  if (request.headers.get('X-Store-Key') || memberCheck?.authorized) {
+    const storeCheck = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' }).catch(() => ({ authorized: false } as any));
+    if (storeCheck?.authorized && storeCheck?.seller?.id) {
+      sellerId = String(storeCheck.seller.id);
+    }
+  }
+  return {
+    isAdmin: false,
+    memberId: memberCheck?.authorized && memberCheck?.member?.id ? String(memberCheck.member.id) : undefined,
+    sellerId,
+    ipAddress,
+  };
+}
+
+function isTestArtifactIdentifier(value: string): boolean {
+  const clean = String(value || '').trim();
+  return /^(__TEST_VERIFY__|test_verify_)/i.test(clean) || clean.includes('__TEST_VERIFY__');
+}
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -6,17 +47,30 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/shipping/:id
- * Tra cứu hành trình vận đơn theo mã vận đơn (tracking_code) hoặc ID
+ * Authenticated lookup by shipping ID, tracking_code, or order_id (Buyer owner, Seller owner, or Admin only).
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
-  const { params, env } = context;
-  const idOrTracking = params.id as string;
+  const { request, params, env } = context;
+  const idOrTracking = decodeURIComponent(String(params.id || '')).trim();
 
   try {
     if (!env.DB) {
       return new Response(
         JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
         { status: 500, headers: CORS_HEADERS }
+      );
+    }
+
+    const caller = await resolveLegacyShippingCaller(request, env);
+    if (!caller.isAdmin && !caller.memberId && !caller.sellerId) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'SHIPMENT_UNAUTHORIZED',
+          message: 'Vui lòng đăng nhập hoặc cung cấp khóa xác thực hợp lệ để tra cứu vận đơn.',
+          message_en: 'Authentication is required to inspect shipment details.',
+        }),
+        { status: 401, headers: CORS_HEADERS }
       );
     }
 
@@ -28,9 +82,28 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!order) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy thông tin vận đơn.' }),
+        JSON.stringify({ success: false, error_code: 'SHIPMENT_NOT_FOUND', message: 'Không tìm thấy thông tin vận đơn.' }),
         { status: 404, headers: CORS_HEADERS }
       );
+    }
+
+    if (!caller.isAdmin) {
+      const parentCtx = await resolveOrderForShipping(env.DB, String(order.order_id || idOrTracking));
+      if (!parentCtx) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error_code: 'SHIPMENT_FORBIDDEN',
+            message: 'Bạn không có quyền truy cập vận đơn này.',
+            message_en: 'You do not have permission to access this shipment.',
+          }),
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
+      const accessErr = checkOrderAccess(parentCtx, caller);
+      if (accessErr) {
+        return new Response(JSON.stringify(accessErr.body), { status: accessErr.httpStatus, headers: CORS_HEADERS });
+      }
     }
 
     let timeline = [];
@@ -56,11 +129,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * DELETE /api/shipping/:id
- * Xóa vận đơn (Zero Test Artifacts)
+ * Admin-only cleanup restricted strictly to Rule 7 test artifacts (`__TEST_VERIFY__` / `test_verify_`).
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
-  const { params, env } = context;
-  const idOrTracking = params.id as string;
+  const { request, params, env } = context;
+  const idOrTracking = decodeURIComponent(String(params.id || '')).trim();
 
   try {
     if (!env.DB) {
@@ -70,10 +143,71 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       );
     }
 
+    let adminCheck = await verifyAdminAuth(request, env as any, 'SHIPPING_FULL');
+    if (!adminCheck.authorized) {
+      adminCheck = await verifyAdminAuth(request, env as any, 'ORDERS_FULL');
+    }
+    let isAuthorized = adminCheck.authorized;
+    if (!isAuthorized) {
+      const aiCheck = await verifyAiKeyAuth(request, env.DB, env, 'SHIPPING_FULL');
+      if (aiCheck.authorized) isAuthorized = true;
+    }
+    if (!isAuthorized) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'ADMIN_UNAUTHORIZED',
+          message: 'Yêu cầu quyền Quản trị viên để xóa vận đơn thử nghiệm.',
+        }),
+        { status: adminCheck.statusCode || 401, headers: CORS_HEADERS }
+      );
+    }
+
+    const existing = await env.DB.prepare(
+      'SELECT id, order_id, tracking_code FROM shipping_orders WHERE id = ? OR tracking_code = ? LIMIT 1'
+    )
+      .bind(idOrTracking, idOrTracking)
+      .first<any>();
+
+    const isAllowedTestDelete =
+      isTestArtifactIdentifier(idOrTracking) ||
+      (existing &&
+        (isTestArtifactIdentifier(String(existing.id || '')) ||
+          isTestArtifactIdentifier(String(existing.order_id || '')) ||
+          isTestArtifactIdentifier(String(existing.tracking_code || ''))));
+
+    if (!isAllowedTestDelete) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'PRODUCTION_SHIPMENT_DELETE_FORBIDDEN',
+          message: 'Cấm xóa vĩnh viễn vận đơn thật trên hệ thống; chỉ cho phép dọn dữ liệu thử nghiệm tiền tố __TEST_VERIFY__ / test_verify_.',
+          message_en: 'Permanent deletion of production shipping records is forbidden; only __TEST_VERIFY__ / test_verify_ test artifacts may be deleted.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
+    const nowIso = new Date().toISOString();
     await env.DB.prepare('DELETE FROM shipping_orders WHERE id = ? OR tracking_code = ?').bind(idOrTracking, idOrTracking).run();
+    await env.DB.prepare(
+      `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, target_user, ip_address, severity, details, created_at)
+       VALUES (?, ?, ?, 'ADMIN_DELETE_TEST_SHIPMENT', ?, '', ?, 'INFO', ?, ?)`
+    )
+      .bind(
+        `sec_delship_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        (adminCheck as any).adminName || 'Admin',
+        (adminCheck as any).member?.email || '',
+        idOrTracking,
+        request.headers.get('CF-Connecting-IP') || '',
+        JSON.stringify({ idOrTracking, deletedRowId: existing?.id || null }),
+        nowIso
+      )
+      .run()
+      .catch(() => {});
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Đã xóa vận đơn thành công.' }),
+      JSON.stringify({ success: true, message: 'Đã xóa vận đơn thử nghiệm thành công.' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {

@@ -887,9 +887,22 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
             );
             const children = Array.isArray(data.child_orders) ? data.child_orders : [];
             const codeList = children.map((c: any) => c.delivered_code).filter(Boolean);
-            setCompletedOrder({
-              id: data.parent_order.parent_order_code || data.parent_order.id,
-              orderCode: data.parent_order.parent_order_code || data.parent_order.id,
+            const physicalChild = children.find((c: any) => c.product_type === 'physical') || children[0] || null;
+            const resolvedPaidId = String(
+              (isPhysical && physicalChild?.id) ||
+                data.parent_order.parent_order_code ||
+                data.parent_order.id ||
+                orderId
+            );
+            const resolvedPaidCode = String(
+              (isPhysical && (physicalChild?.order_code || physicalChild?.id)) ||
+                data.parent_order.parent_order_code ||
+                data.parent_order.id ||
+                orderId
+            );
+            const directCompletedPayload: any = {
+              id: resolvedPaidId,
+              orderCode: resolvedPaidCode,
               productId: effectiveTargetId,
               product_id: effectiveTargetId,
               productTitle: liveProduct?.title,
@@ -898,14 +911,40 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
               amount: Number(data.parent_order.total_amount || totalPrice),
               quantity: safeQty,
               unit_price: Math.round(Number(data.parent_order.total_amount || totalPrice) / Math.max(1, safeQty)),
-              code_content: codeList.join('\n'),
+              code_content: isPhysical ? t('checkoutModal.successPackingStatus') : codeList.join('\n'),
               code_items: codeList,
               deliveredCodes: codeList,
-              status: 'completed',
+              status: isPhysical ? 'pending' : 'completed',
+              order_type: isPhysical ? 'physical' : 'digital',
+              shipping_name: isPhysical ? shippingName.trim() : undefined,
+              shipping_phone: isPhysical ? shippingPhone.trim() : undefined,
+              shipping_address: isPhysical ? shippingAddress.trim() : undefined,
+              shipping_note: isPhysical ? shippingNote.trim() : undefined,
+              shipping_fee: isPhysical ? finalShippingFee : 0,
+              carrier: isPhysical ? selectedCarrier : undefined,
+              carrier_name: isPhysical ? (CARRIERS[selectedCarrier]?.name || selectedCarrier) : undefined,
+              tracking_code: '',
               created_at: new Date().toISOString(),
               createdAt: new Date().toISOString(),
               payment_method: paymentMethod === 'momo' ? 'momo_direct' : 'vietqr',
-            } as any);
+            };
+            if (isPhysical && resolvedPaidId) {
+              const shipRes = await shippingService.requestServerWaybill(resolvedPaidId, {
+                carrierCode: selectedCarrier,
+                shipmentOpId: `shipop_direct_${resolvedPaidId}`,
+              });
+              if (shipRes.waybillCreated && shipRes.record?.trackingCode) {
+                directCompletedPayload.tracking_code = shipRes.record.trackingCode;
+                setTrackingModalOrder(shipRes.record);
+                setWaybillStatusState('CONFIRMED');
+              } else {
+                setTrackingModalOrder(shipRes.record || null);
+                setWaybillStatusState(
+                  shipRes.code === 'CARRIER_TIMEOUT' ? 'TIMEOUT_UNVERIFIED' : 'AWAITING_WAYBILL'
+                );
+              }
+            }
+            setCompletedOrder(directCompletedPayload);
           } else if (pStatus === 'EXPIRED' || pStatus === 'CANCELLED') {
             clearInterval(pollTimerRef.current);
             clearInterval(countdownTimerRef.current);

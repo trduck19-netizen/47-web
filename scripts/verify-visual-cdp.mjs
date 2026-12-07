@@ -446,8 +446,12 @@ async function runFixtureSuite() {
   let fixtureAdminShippingPatchCalls = 0;
   let fixtureWaybillPostCalls = 0;
   let fixtureWaybillGetCalls = 0;
+  let fixtureMultiPostCalls = 0;
+  let lastMultiPayload = null;
+  let lastShippingGetTarget = '';
   let fixtureBuyerBalance = 5000;
   const fixtureRefundReceipts = new Map();
+  const fixtureShippingReceipts = new Map();
   const fixtureOrdersMap = new Map([
     [
       'ORD-FIX-REF-1',
@@ -1602,7 +1606,24 @@ async function runFixtureSuite() {
               const oid = decodeURIComponent(admShipMatch[1]);
               const ord = fixtureOrdersMap.get(oid);
               if (req.method === 'GET') {
-                res.end(JSON.stringify({ success: true, order: ord || null }));
+                const checkShipOp = String(url.searchParams.get('check_shipping_op_id') || '').trim();
+                const rec = checkShipOp ? fixtureShippingReceipts.get(checkShipOp) : null;
+                res.end(
+                  JSON.stringify({
+                    success: true,
+                    order: ord || null,
+                    ...(checkShipOp
+                      ? {
+                          shipping_op_reconciliation: {
+                            shipping_op_id: checkShipOp,
+                            committed: Boolean(rec),
+                            status: rec?.status || ord?.status,
+                            tracking_code: rec?.trackingCode || ord?.trackingCode || '',
+                          },
+                        }
+                      : {}),
+                  })
+                );
                 return;
               }
               if (req.method === 'PATCH' || req.method === 'POST') {
@@ -1637,6 +1658,12 @@ async function runFixtureSuite() {
                   ord.trackingCode = parsed.trackingCode || '';
                   ord.status = parsed.status || 'SHIPPING';
                   ord.shippingNote = parsed.shippingNote || '';
+                  if (parsed.shipping_op_id) {
+                    fixtureShippingReceipts.set(parsed.shipping_op_id, {
+                      status: ord.status,
+                      trackingCode: ord.trackingCode,
+                    });
+                  }
                 }
                 res.end(JSON.stringify({ success: true, order: ord }));
                 return;
@@ -1644,9 +1671,26 @@ async function runFixtureSuite() {
             }
 
             if (url.pathname === '/api/seller-orders/multi' && req.method === 'POST') {
+              fixtureMultiPostCalls += 1;
               let b = '';
               for await (const ch of req) b += ch;
               const parsed = JSON.parse(b || '{}');
+              lastMultiPayload = parsed;
+              const shipName = String(parsed.shipping_name || '').trim();
+              const shipPhone = String(parsed.shipping_phone || '').trim();
+              const shipAddr = String(parsed.shipping_address || '').trim();
+              if (!shipName || !shipPhone || !shipAddr) {
+                res.statusCode = 400;
+                res.end(
+                  JSON.stringify({
+                    success: false,
+                    code: 'MISSING_PHYSICAL_SHIPPING_INFO',
+                    error: 'Thiếu họ tên, số điện thoại hoặc địa chỉ giao hàng.',
+                    error_en: 'Missing recipient name, phone, or delivery address.',
+                  })
+                );
+                return;
+              }
               const childId = 'sord_fix_phys_checkout_1';
               const childCode = 'ORD-QR-S-FIXPHY1';
               const totalAmt = 150000 + Number(parsed.shipping_fee || 22000);
@@ -1655,12 +1699,12 @@ async function runFixtureSuite() {
                 orderCode: childCode,
                 orderSource: 'MARKETPLACE',
                 memberId: 'usr_fixture_cart',
-                buyerName: parsed.shipping_name || 'Buyer',
+                buyerName: shipName,
                 buyerEmail: 'cart@example.com',
-                buyerPhone: parsed.shipping_phone || '',
-                shippingName: parsed.shipping_name || '',
-                shippingPhone: parsed.shipping_phone || '',
-                shippingAddress: parsed.shipping_address || '',
+                buyerPhone: shipPhone,
+                shippingName: shipName,
+                shippingPhone: shipPhone,
+                shippingAddress: shipAddr,
                 shippingNote: parsed.shipping_note || '',
                 productId: 'sprod_fixture_phys_gear',
                 productTitle: 'Bàn Phím Cơ Không Dây Pro 84 Phím',
@@ -1693,15 +1737,20 @@ async function runFixtureSuite() {
                     parent_order_code: 'CGM-P-FIXPHY1',
                     total_amount: totalAmt,
                     status: 'PENDING_PAYMENT',
+                    expires_at: new Date(Date.now() + 900000).toISOString(),
                   },
                   child_orders: [
                     {
                       id: childId,
                       order_code: childCode,
+                      seller_id: 'sel_1795766960320_2612w',
+                      seller_name: 'anhlinh',
+                      product_id: 'sprod_fixture_phys_gear',
+                      product_name: 'Bàn Phím Cơ Không Dây Pro 84 Phím',
                       product_type: 'physical',
                       price_core: totalAmt,
                       shipping_fee: Number(parsed.shipping_fee || 22000),
-                      shipping_address: parsed.shipping_address || '',
+                      shipping_address: shipAddr,
                       shipping_carrier: parsed.shipping_carrier || 'GHTK',
                       tracking_code: null,
                       status: 'PENDING_PAYMENT',
@@ -1744,11 +1793,15 @@ async function runFixtureSuite() {
               const targetKey = decodeURIComponent(shipOrderMatch[1]);
               const ord =
                 fixtureOrdersMap.get(targetKey) ||
-                Array.from(fixtureOrdersMap.values()).find((o) => o.orderCode === targetKey);
+                Array.from(fixtureOrdersMap.values()).find(
+                  (o) => o.orderCode === targetKey || (o.trackingCode && o.trackingCode === targetKey)
+                );
               const existingShip = ord ? fixtureShipmentsByOrder.get(ord.id) : null;
               if (req.method === 'GET') {
                 fixtureWaybillGetCalls += 1;
-                const hasWb = Boolean(existingShip?.trackingCode);
+                lastShippingGetTarget = targetKey;
+                const resolvedCode = existingShip?.trackingCode || ord?.trackingCode || '';
+                const hasWb = Boolean(resolvedCode);
                 res.end(
                   JSON.stringify({
                     success: true,
@@ -1758,7 +1811,7 @@ async function runFixtureSuite() {
                       carrier: ord?.shippingCarrier || 'GHTK',
                       carrierName: 'Giao Hàng Tiết Kiệm (GHTK)',
                       hasConfirmedWaybill: hasWb,
-                      trackingCode: hasWb ? existingShip.trackingCode : '',
+                      trackingCode: resolvedCode,
                       waybillState: hasWb ? 'CONFIRMED' : 'AWAITING_WAYBILL',
                       shippingStatus: hasWb ? 'SHIPPING' : 'PENDING',
                       orderStatus: ord?.status || 'PROCESSING',
@@ -1771,7 +1824,7 @@ async function runFixtureSuite() {
                         ? [
                             {
                               statusText: 'Carrier Waybill Confirmed',
-                              note: `Waybill ${existingShip.trackingCode}`,
+                              note: `Waybill ${resolvedCode}`,
                               timestamp: 'Just now',
                             },
                           ]
@@ -3243,17 +3296,23 @@ async function runFixtureSuite() {
     const ordersOverflow1280 = await cdp.evaluate(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
     assert.ok(ordersOverflow1280 <= 0, `OrdersModule 1280x720 overflowPx must be <= 0, got ${ordersOverflow1280}`);
 
-    // 6a. Refund 503 -> modal stays open with error alert, order stays COMPLETED, buyer balance stays 5000
+    // 6a. Refund 503 -> enters unverified (fail-closed P2-1), Re-check from D1 confirms uncommitted & unlocks Refund Now
     refundFaultMode = 'fail_503';
     await cdp.evaluate(`document.querySelector('button[aria-label="Refund order ORD-FIX-REF-1"]').click()`);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open]')) && document.querySelector('dialog[open]')?.innerText?.includes('Confirm Order Refund')`), 'Refund modal open in EN');
     await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Refund Now'))?.click()`);
     await cdp.waitFor(
-      () => cdp.evaluate(`Boolean(document.querySelector('dialog[open] [role="alert"]'))`),
-      'Refund 503 displayed inline alert without closing modal'
+      () => cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).some(b => b.textContent?.includes('Re-check from D1'))`),
+      'Refund 503 entered unverified fail-closed state with Re-check from D1 button'
     );
     assert.equal(fixtureBuyerBalance, 5000, 'Buyer balance stayed 5000 on 503');
     assert.equal(fixtureOrdersMap.get('ORD-FIX-REF-1').status, 'COMPLETED', 'Order stayed COMPLETED on 503');
+    // Re-check from D1 confirms uncommitted -> unlocks Refund Now
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Re-check from D1'))?.click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`(() => { const b = Array.from(document.querySelectorAll('dialog[open] button')).find(x => x.textContent?.includes('Refund Now')); return Boolean(b && !b.disabled); })()`),
+      'Re-check after 503 confirmed uncommitted and re-enabled Refund Now'
+    );
 
     // 6b. Client-boundary lost response on Refund -> unverified -> Re-check from D1 (0 extra POSTs) -> REFUNDED + EN toast!
     refundFaultMode = 'none';
@@ -3269,7 +3328,7 @@ async function runFixtureSuite() {
 
     await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Re-check from D1'))?.click()`);
     await cdp.waitFor(
-      () => cdp.evaluate(`!document.querySelector('dialog[open]') && document.querySelector('#fixture-toast-log')?.textContent?.includes('Refund Completed') || document.querySelector('#fixture-toast-log')?.textContent?.includes('Refund Verified on D1')`),
+      () => cdp.evaluate(`!document.querySelector('dialog[open]') && (document.querySelector('#fixture-toast-log')?.textContent?.includes('Refund Completed') || document.querySelector('#fixture-toast-log')?.textContent?.includes('Refund Verified on D1'))`),
       'Re-check from D1 closed modal and emitted English toast'
     );
     assert.equal(fixtureRefundPostCalls - refPostsBeforeDrop, 1, 'Re-check from D1 made 0 extra POSTs');
@@ -3278,7 +3337,7 @@ async function runFixtureSuite() {
     const sAdmRefundEn = await cdp.screenshot('fixture_admin_orders_refunded_en_1280x720.png');
     if (sAdmRefundEn) shots.push(sAdmRefundEn);
 
-    // 6c. Admin Save Tracking Update: 503 preserves draft & PROCESSING -> 200 updates to SHIPPING -> 409 shows webhook conflict banner
+    // 6c. Admin Save Tracking Update: 503 enters unverified -> Re-check from D1 preserves draft GHN-FIX-8888 (P2-1!) -> 200 updates to SHIPPING -> Row tracking click sends orderId (P1-4!) -> 409 conflict banner
     await cdp.setViewport(1366, 768, false);
     shippingPatchFaultMode = 'fail_503';
     await cdp.evaluate(`document.querySelector('button[aria-label="Update shipping for order ORD-FIX-SHIP-1"]').click()`);
@@ -3290,14 +3349,41 @@ async function runFixtureSuite() {
       inp.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
     await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Save Tracking Update'))?.click()`);
-    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] [role="alert"]'))`), 'Shipping 503 shows inline alert and keeps modal open');
+    await cdp.waitFor(
+      () => cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).some(b => b.textContent?.includes('Re-check from D1'))`),
+      'Shipping 503 entered unverified fail-closed state with Re-check from D1'
+    );
     assert.equal(fixtureOrdersMap.get('ORD-FIX-SHIP-1').status, 'PROCESSING', 'Shipping 503 preserved PROCESSING');
+    // Re-check from D1 confirms uncommitted AND MUST preserve typed draft GHN-FIX-8888!
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Re-check from D1'))?.click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`(() => { const b = Array.from(document.querySelectorAll('dialog[open] button')).find(x => x.textContent?.includes('Save Tracking Update')); return Boolean(b && !b.disabled); })()`),
+      'Shipping Re-check unlocked Save Tracking Update'
+    );
+    const draftAfterRecheck = await cdp.evaluate(`document.querySelector('dialog[open] input[placeholder*="GHTK"]')?.value || ''`);
+    assert.equal(draftAfterRecheck, 'GHN-FIX-8888', 'P2-1: Re-check after uncommitted 503 MUST preserve Admin draft GHN-FIX-8888');
 
     shippingPatchFaultMode = 'none';
     await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Save Tracking Update'))?.click()`);
     await cdp.waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), 'Shipping 200 closed modal');
     assert.equal(fixtureOrdersMap.get('ORD-FIX-SHIP-1').status, 'SHIPPING');
     assert.equal(fixtureOrdersMap.get('ORD-FIX-SHIP-1').trackingCode, 'GHN-FIX-8888');
+
+    // P1-4: Click row tracking badge GHN-FIX-8888 directly on OrdersModule table -> calls /api/shipping/order/ORD-FIX-SHIP-1 & opens Top Layer ShippingTrackingModal!
+    await cdp.waitFor(
+      () => cdp.evaluate(`Array.from(document.querySelectorAll('button')).some(b => b.textContent?.includes('GHN-FIX-8888'))`),
+      'OrdersModule row rendered tracking badge GHN-FIX-8888'
+    );
+    lastShippingGetTarget = '';
+    await cdp.evaluate(`Array.from(document.querySelectorAll('button')).find(b => b.textContent?.includes('GHN-FIX-8888'))?.click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`Boolean(document.querySelector('dialog[open]')) && document.querySelector('dialog[open]')?.innerText?.includes('GHN-FIX-8888')`),
+      'P1-4: Clicking row tracking badge opened ShippingTrackingModal with GHN-FIX-8888'
+    );
+    assert.equal(lastShippingGetTarget, 'ORD-FIX-SHIP-1', 'P1-4: Row tracking badge must query /api/shipping/order/<orderId>');
+    const adminRowTrackingTarget = lastShippingGetTarget;
+    await cdp.pressKey('Escape', 'Escape', 27);
+    await cdp.waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), 'Closed tracking modal via Escape');
 
     // Open again and trigger 409 webhook conflict
     shippingPatchFaultMode = 'conflict_409';
@@ -3314,13 +3400,29 @@ async function runFixtureSuite() {
     shippingPatchFaultMode = 'none';
 
     // =========================================================================
-    // 7. Post-65e387c P1 Physical Checkout & Tracking Modal (0 Fake Client Waybills + Late Webhook Refresh)
+    // 7. Post-65e387c P1 Physical Checkout & Tracking Modal + P1-5 Nested Top Layer ShopeeCouponModal
     // =========================================================================
     waybillMode = 'unconfigured';
     await cdp.send('Page.navigate', { url: `${origin}/fixture-app?mode=physical_checkout` });
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open]'))`), 'Physical ProductCheckoutModal open');
     await cdp.evaluate(`document.querySelector('#fx-lang-en').click()`);
     await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-lang')?.textContent === 'en'`), 'Physical checkout EN');
+
+    // P1-5: Open nested ShopeeCouponModal inside ProductCheckoutModal -> verify Top Layer dialog[open].length === 2 & single Escape closes ONLY child!
+    await cdp.waitFor(
+      () => cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).some(b => b.textContent?.includes('Voucher') || b.textContent?.includes('Coupon'))`),
+      'Voucher selector trigger rendered inside ProductCheckoutModal'
+    );
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Voucher') || b.textContent?.includes('Coupon'))?.click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelectorAll('dialog[open]').length === 2`),
+      'P1-5: ShopeeCouponModal opened in Top Layer above ProductCheckoutModal'
+    );
+    await cdp.pressKey('Escape', 'Escape', 27);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelectorAll('dialog[open]').length === 1`),
+      'P1-5: Single Escape closed ONLY ShopeeCouponModal, preserving ProductCheckoutModal'
+    );
 
     // Wait for ShopRisk check to settle and Place Order button to render, then fill recipient fields by explicit ID
     await cdp.waitFor(
@@ -3438,20 +3540,100 @@ async function runFixtureSuite() {
         dirtyEnRouteProofs.push({ route: routePath, ...snap });
       }
 
-      // §6.2 & §6.4 on full App: SF4 shows "2 packages available", HKH shows "1 package available", and Back popstate closes modal!
+      // §6.2 & §6.4 on full App: SF4 shows "2 packages available", and REAL browser Back (0 synthetic pushState!) closes modal!
       await cdp.send('Page.navigate', { url: `${origin}/en/store` });
       await cdp.waitFor(() => cdp.evaluate(`document.body?.innerText?.includes('Shadow Fight 4')`), 'Local App /en/store loaded');
       await cdp.evaluate(`(Array.from(document.querySelectorAll('article, h3, h4')).find(el => el.textContent?.includes('Shadow Fight 4')))?.click()`);
       await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open]'))`), 'SF4 modal open on /en/store');
       const sf4ModalText = await cdp.evaluate(`document.querySelector('dialog[open]')?.innerText || ''`);
       assert.ok(sf4ModalText.includes('2 packages available'), `SF4 single-package stock=2 must show "2 packages available", got snippet: ${sf4ModalText.slice(0, 260)}`);
+      const sf4SearchAfterClick = await cdp.evaluate(`window.location.search`);
+      assert.ok(sf4SearchAfterClick.includes('pkg='), `P2-8: Clicking product card MUST push ?pkg= into URL automatically, got "${sf4SearchAfterClick}"`);
 
-      // Push ?pkg= history entry and trigger real Chromium history.back() -> modal MUST close (§6.4)!
-      await cdp.evaluate(`window.history.pushState(null, '', '/en/store?pkg=sprod_1795767321621_14zva'); window.history.back(); true`);
-      await cdp.waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), '§6.4 popstate back to /en/store closed ProductDetailModal');
+      // Trigger REAL Chromium history.back() with ZERO synthetic pushState -> modal MUST close & stay on /en/store!
+      await cdp.evaluate(`window.history.back(); true`);
+      await cdp.waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), 'P2-8: Real history.back() closed ProductDetailModal without synthetic pushState');
+      assert.equal(await cdp.evaluate(`window.location.pathname`), '/en/store', 'Real history.back() stayed on /en/store');
     } finally {
       await tabViBg.closeTab();
     }
+
+    // =========================================================================
+    // 9. Post-46b68df Cart Drawer Physical Checkout (User-Reported Blocker Proof!)
+    // =========================================================================
+    await cdp.setViewport(1366, 768, false);
+    await cdp.evaluate(`localStorage.removeItem('pine_shipping_info'); localStorage.removeItem('pine_user_addresses_v1'); true`);
+    await cdp.send('Page.navigate', { url: `${origin}/fixture-app?mode=cart` });
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('#fx-cart-add-pphys'))`), 'Cart fixture mounted with Add pPhys');
+    await cdp.evaluate(`document.querySelector('#fx-lang-en').click()`);
+    await cdp.evaluate(`document.querySelector('#fx-cart-login').click()`);
+    await delay(150);
+    await cdp.evaluate(`document.querySelector('#fx-cart-add-pphys').click()`);
+    await delay(150);
+    await cdp.evaluate(`document.querySelector('#fx-cart-open').click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`Boolean(document.querySelector('#cart-shipping-name') && document.querySelector('#cart-shipping-phone') && document.querySelector('#cart-shipping-address'))`),
+      'CartDrawerModal rendered recipient name, phone & address fields for physical cart item'
+    );
+
+    // 9a. Empty submit MUST be blocked client-side (0 POST /api/seller-orders/multi -> no 400!)
+    await cdp.evaluate(`(() => {
+      for (const sel of ['#cart-shipping-name', '#cart-shipping-phone', '#cart-shipping-address']) {
+        const el = document.querySelector(sel);
+        if (!el) continue;
+        const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, '');
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    })()`);
+    await delay(80);
+    const multiBeforeEmpty = fixtureMultiPostCalls;
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Proceed to Checkout'))?.click()`);
+    await delay(150);
+    assert.equal(fixtureMultiPostCalls, multiBeforeEmpty, 'Empty Cart Drawer physical submit must NOT send 400 POST /api/seller-orders/multi');
+
+    // 9b. Fill valid VN recipient info -> submit -> 200 OK with shipping_name, shipping_phone, shipping_address, shipping_carrier, shipping_fee >= 22000!
+    await cdp.evaluate(`(() => {
+      const setVal = (sel, val) => {
+        const el = document.querySelector(sel);
+        if (!el) return;
+        const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, val);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      setVal('#cart-shipping-name', 'Nguyen Van Cart');
+      setVal('#cart-shipping-phone', '0909888777');
+      setVal('#cart-shipping-address', '88 Le Loi, District 1, HCMC');
+    })()`);
+    await delay(100);
+    const sCartPhysForm = await cdp.screenshot('fixture_cart_drawer_physical_shipping_form_en_1366x768.png');
+    if (sCartPhysForm) shots.push(sCartPhysForm);
+
+    lastMultiPayload = null;
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Proceed to Checkout'))?.click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).some(b => b.textContent?.includes('Confirm Payment'))`),
+      'Cart Drawer physical checkout transitioned to Core payment step (200 OK)'
+    );
+    assert.equal(lastMultiPayload?.shipping_name, 'Nguyen Van Cart');
+    assert.equal(lastMultiPayload?.shipping_phone, '0909888777');
+    assert.equal(lastMultiPayload?.shipping_address, '88 Le Loi, District 1, HCMC');
+    assert.ok(Number(lastMultiPayload?.shipping_fee) >= 22000, `Cart Drawer must submit authoritative shipping_fee >= 22000, got ${lastMultiPayload?.shipping_fee}`);
+
+    // 9c. Pay with Core wallet -> verify Track Shipment opens Top Layer ShippingTrackingModal (dialog[open].length >= 2)
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Confirm Payment'))?.click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).some(b => b.textContent?.includes('Track Shipment'))`),
+      'Cart Drawer physical Core payment succeeded and rendered Track Shipment button'
+    );
+    await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.textContent?.includes('Track Shipment'))?.click()`);
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.querySelectorAll('dialog[open]').length >= 2`),
+      'Cart Drawer Track Shipment opened Top Layer ShippingTrackingModal'
+    );
+    const sCartPhysPaid = await cdp.screenshot('fixture_cart_drawer_physical_tracking_top_layer_en_1366x768.png');
+    if (sCartPhysPaid) shots.push(sCartPhysPaid);
 
     return {
       mode: 'fixture',
@@ -3544,6 +3726,22 @@ async function runFixtureSuite() {
         dirtyAndCrossTabEnRoutes: dirtyEnRouteProofs,
         sf4SinglePkgStockLabelAligned: true,
         popstateClosedProductDetailModal: true,
+      },
+      post46b68dfFixtureProofs: {
+        pass: true,
+        adminRefund503UnverifiedRecheckUnlocked: true,
+        adminShipping503RecheckPreservedDraftGhnFix8888: true,
+        adminRowTrackingClickPassedOrderId: adminRowTrackingTarget === 'ORD-FIX-SHIP-1',
+        nestedShopeeCouponTopLayerSingleEscapePreservedCheckout: true,
+        realBrowserBackClosedProductDetailModalZeroSyntheticPush: true,
+        cartDrawerPhysicalEmptySubmitBlockedClientSide: true,
+        cartDrawerPhysicalMultiOrderPayloadComplete: Boolean(
+          lastMultiPayload?.shipping_name &&
+            lastMultiPayload?.shipping_phone &&
+            lastMultiPayload?.shipping_address &&
+            Number(lastMultiPayload?.shipping_fee) >= 22000
+        ),
+        cartDrawerPhysicalCorePayAndTopLayerTrackingModal: true,
       },
       consoleErrors: cdp.consoleErrors,
       screenshots: shots,

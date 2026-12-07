@@ -30,6 +30,7 @@ import {
   validatePlatformVoucher,
 } from '../../services/voucher_helper';
 import { recordPendingOrderAttribution, logSponsoredRoasSyncError } from '../../services/sponsored_slots_service';
+import { resolveServerEnforcedShippingFee } from '../../services/shipping_carrier_service';
 import {
   validateDigitalBundleQuoteForOrder,
   ValidatedBundleCheckoutQuote,
@@ -63,9 +64,6 @@ async function ensureSellerOrdersShippingColumns(db: D1Database): Promise<void> 
       }
       if (!cols.has('shipping_carrier')) {
         await db.prepare('ALTER TABLE seller_orders ADD COLUMN shipping_carrier TEXT DEFAULT NULL').run().catch(() => {});
-      }
-      if (!cols.has('shipping_fee')) {
-        await db.prepare('ALTER TABLE seller_orders ADD COLUMN shipping_fee REAL DEFAULT 0').run().catch(() => {});
       }
       if (!cols.has('tracking_code')) {
         await db.prepare('ALTER TABLE seller_orders ADD COLUMN tracking_code TEXT DEFAULT NULL').run().catch(() => {});
@@ -122,19 +120,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const paymentPreference = String(body?.payment_preference || '').toUpperCase().trim(); // 'CORE' | 'QR' | ''
     const singleFallbackShopVoucher = String(body?.voucher_code || '').toUpperCase().trim();
     const bundleQuoteId = String(body?.bundle_quote_id || '').trim();
-    const rawShipName = String(body?.shipping_name ?? body?.shipping_info?.name ?? '').trim();
-    const rawShipPhone = String(body?.shipping_phone ?? body?.shipping_info?.phone ?? '')
+    const rawShipName = String(body?.shipping_name ?? body?.shippingName ?? body?.shipping_info?.name ?? body?.shippingInfo?.name ?? '').trim();
+    const rawShipPhone = String(body?.shipping_phone ?? body?.shippingPhone ?? body?.shipping_info?.phone ?? body?.shippingInfo?.phone ?? '')
       .trim()
       .replace(/\s+/g, '');
-    const rawShipAddress = String(body?.shipping_address ?? body?.shipping_info?.address ?? '').trim();
-    const rawShipNote = String(body?.shipping_note ?? body?.shipping_info?.note ?? '').trim();
-    const rawShipCarrier = String(body?.shipping_carrier ?? body?.carrier ?? 'GHTK')
+    const rawShipAddress = String(body?.shipping_address ?? body?.shippingAddress ?? body?.shipping_info?.address ?? body?.shippingInfo?.address ?? '').trim();
+    const rawShipNote = String(body?.shipping_note ?? body?.shippingNote ?? body?.shipping_info?.note ?? body?.shippingInfo?.note ?? '').trim();
+    const rawShipCarrier = String(body?.shipping_carrier ?? body?.shippingCarrier ?? body?.carrier ?? 'GHTK')
       .trim()
       .toUpperCase();
-    const hasExplicitShipFee = body?.shipping_fee !== undefined && body?.shipping_fee !== null;
-    const rawShipFee = hasExplicitShipFee
-      ? Math.max(0, Math.min(500000, Math.round(Number(body.shipping_fee) || 0)))
-      : 0;
+    const rawClientShipFee = body?.shipping_fee ?? body?.shippingFee;
 
     let validatedBundle: ValidatedBundleCheckoutQuote | null = null;
     const expandedItems: Array<{
@@ -643,6 +638,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             code: 'MISSING_PHYSICAL_SHIPPING_INFO',
             error:
               'Đơn hàng vật lý yêu cầu đầy đủ họ tên người nhận, số điện thoại di động VN hợp lệ và địa chỉ nhận hàng chi tiết (tối thiểu 6 ký tự).',
+            error_en:
+              'Physical orders require recipient full name, a valid Vietnam mobile phone number, and a detailed delivery address (at least 6 characters).',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -836,11 +833,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 3c. Gắn thông tin nhận hàng & phân bổ phí vận chuyển cho đơn vật lý (sau khi tính giảm giá sản phẩm)
+    // 3c. Gắn thông tin nhận hàng & phân bổ phí vận chuyển chuẩn phía server cho đơn vật lý (sau khi tính giảm giá sản phẩm)
     if (hasAnyPhysical) {
-      const normalizedCarrier = ['GHTK', 'GHN', 'VTP'].includes(rawShipCarrier) ? rawShipCarrier : 'GHTK';
-      const defaultCarrierFee = normalizedCarrier === 'GHN' ? 25000 : normalizedCarrier === 'VTP' ? 20000 : 22000;
-      const effectiveShipFeePerShop = hasExplicitShipFee ? rawShipFee : defaultCarrierFee;
+      const feeResolution = resolveServerEnforcedShippingFee({
+        carrier: rawShipCarrier,
+        address: rawShipAddress,
+        rawClientFee: rawClientShipFee,
+      });
+      if (!feeResolution.ok) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: feeResolution.errorCode,
+            error: feeResolution.error,
+            error_en: feeResolution.errorEn,
+          }),
+          { status: feeResolution.httpStatus, headers: CORS_HEADERS }
+        );
+      }
+      const normalizedCarrier = feeResolution.carrier;
+      const effectiveShipFeePerShop = feeResolution.fee;
       const allocatedPhysicalSellers = new Set<string>();
       for (const co of childOrdersToInsert) {
         if (co.product_type !== 'physical') continue;

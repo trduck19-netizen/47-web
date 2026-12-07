@@ -45,6 +45,7 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
   onShowToast,
 }) => {
   const { t, language } = useLanguage();
+  const numLocale = language === 'en' ? 'en-US' : 'vi-VN';
   const { brand } = useBrand();
   const unit = brand.coreUnitName || 'Core';
 
@@ -272,7 +273,7 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
               <Wallet className="w-4 h-4" aria-hidden="true" />
               <span>
                 {t('sponsored.portal.topupCoreBtn', {
-                  balance: Number(mySnapshot?.member?.balance_core ?? currentUser.wallet_balance ?? 0).toLocaleString('vi-VN'),
+                  balance: Number(mySnapshot?.member?.balance_core ?? currentUser.wallet_balance ?? 0).toLocaleString(numLocale),
                   unit,
                 })}
               </span>
@@ -323,12 +324,12 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
               </span>
             </div>
             <div className="text-sm font-black text-[#ee4d2d] tabular-nums">
-              {Number(z.base_daily_core || 0).toLocaleString('vi-VN')} {unit}
+              {Number(z.base_daily_core || 0).toLocaleString(numLocale)} {unit}
               <span className="text-[11px] font-medium text-slate-500"> / {t('sponsored.portal.perDay')}</span>
             </div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
               {t('sponsored.portal.floorBidHint', {
-                floor: Number(z.auction_floor_core || 0).toLocaleString('vi-VN'),
+                floor: Number(z.auction_floor_core || 0).toLocaleString(numLocale),
                 unit,
                 bids: z.tomorrow_bids_count || 0,
               })}
@@ -535,7 +536,7 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
             <div>
               <div className="text-[11px] text-slate-500">{t('sponsored.seller.totalLabel')}</div>
               <div className="text-lg font-black text-[#ee4d2d] tabular-nums">
-                {(mode === 'FIXED' ? finalPayable : bidAmount).toLocaleString('vi-VN')} {unit}
+                {(mode === 'FIXED' ? finalPayable : bidAmount).toLocaleString(numLocale)} {unit}
               </div>
             </div>
             <button
@@ -638,7 +639,7 @@ const SponsoredAdsPortalView: React.FC<SponsoredAdsPortalViewProps> = ({
                   <td className="px-2 py-2 font-mono text-[10.5px] truncate">{c.zone_id}</td>
                   <td className="px-2 py-2 font-bold text-[10.5px]">{c.status} / {c.moderation_status}</td>
                   <td className="px-2 py-2 tabular-nums">
-                    {Number(c.total_paid_core || 0).toLocaleString('vi-VN')} {unit}
+                    {Number(c.total_paid_core || 0).toLocaleString(numLocale)} {unit}
                   </td>
                   <td className="px-2 py-2 text-right tabular-nums">
                     {c.impressions_count}v / {c.clicks_count}c ({t('sponsored.portal.externalClicksOnly')})

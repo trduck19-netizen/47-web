@@ -428,10 +428,10 @@ function buildSellerProjectionSql(caps: OrderSchemaCaps, excludePlatformDuplicat
       CASE WHEN ${isPhysCond} THEN 'PHYSICAL' ELSE 'DIGITAL' END AS order_type_norm,
       1 AS quantity,
       ${priceCore} AS unit_price,
-      (${priceCore} + ${totalDiscountExpr}) AS subtotal_amount,
+      (${priceCore} + ${discountCore}) AS subtotal_amount,
       0 AS shipping_fee,
       ${totalDiscountExpr} AS discount_amount,
-      ${priceCore} AS amount,
+      MAX(0, ${priceCore} - ${platDiscountCore}) AS amount,
       ${voucherCode} AS voucher_code,
       ${specificMethodExpr} AS payment_method_norm,
       ${methodGroupExpr} AS payment_group_norm,
@@ -512,7 +512,7 @@ function formatProjectedOrderRow(r: any) {
   const resolvedShipNote = String(r.shipping_note || sellerVarMeta.shipping_note || '');
   const resolvedVariantName = String(r.variant_name || sellerVarMeta.variant_name || '');
   const subtotalNum = isSeller
-    ? Math.max(0, amountNum - sellerShipFee + Number(r.discount_amount || 0))
+    ? Math.max(0, Number(r.subtotal_amount || 0) - sellerShipFee)
     : Number(r.subtotal_amount ?? amountNum) || 0;
   const discountNum = Number(r.discount_amount || 0);
   const shippingCarrierVal = r.shipping_carrier ? String(r.shipping_carrier) : null;

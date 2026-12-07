@@ -113,6 +113,7 @@ export interface ResolvedPhysicalOrderContext {
   productTitle: string;
   quantity: number;
   amount: number;
+  ambiguousPhysicalChildCount?: number;
   normalizedAdminOrder: Record<string, any>;
 }
 
@@ -135,7 +136,8 @@ export function parseSellerVariantShippingMeta(rawJson: unknown): {
 
 export async function resolveOrderForShipping(
   db: D1Database,
-  targetId: string
+  targetId: string,
+  allowTrackingFallback = true
 ): Promise<ResolvedPhysicalOrderContext | null> {
   const cleanId = String(targetId || '').trim();
   if (!cleanId) return null;
@@ -223,28 +225,74 @@ export async function resolveOrderForShipping(
     };
   }
 
-  const sRow = await db
+  const sMatches = await db
     .prepare(
       `SELECT so.*, spo.parent_order_code
        FROM seller_orders so
        LEFT JOIN seller_parent_orders spo ON spo.id = so.parent_order_id
        WHERE (so.id = ? OR so.order_code = ? OR so.parent_order_id = ? OR spo.parent_order_code = ?)
          AND so.deleted_at IS NULL
-       ORDER BY CASE WHEN so.id = ? OR so.order_code = ? THEN 0 ELSE 1 END ASC, so.created_at ASC
-       LIMIT 1`
+       ORDER BY
+         CASE WHEN so.id = ? OR so.order_code = ? THEN 0 ELSE 1 END ASC,
+         CASE WHEN LOWER(COALESCE(so.product_type, '')) = 'physical' THEN 0 ELSE 1 END ASC,
+         so.created_at ASC
+       LIMIT 10`
     )
     .bind(cleanId, cleanId, cleanId, cleanId, cleanId, cleanId)
-    .first<any>()
-    .catch(async () =>
-      db
+    .all<any>()
+    .then((r) => r?.results || [])
+    .catch(async () => {
+      const r = await db
         .prepare(
-          'SELECT * FROM seller_orders WHERE (id = ? OR order_code = ? OR parent_order_id = ?) AND deleted_at IS NULL LIMIT 1'
+          `SELECT * FROM seller_orders
+           WHERE (id = ? OR order_code = ? OR parent_order_id = ?) AND deleted_at IS NULL
+           ORDER BY CASE WHEN id = ? OR order_code = ? THEN 0 ELSE 1 END ASC,
+                    CASE WHEN LOWER(COALESCE(product_type, '')) = 'physical' THEN 0 ELSE 1 END ASC,
+                    created_at ASC
+           LIMIT 10`
         )
-        .bind(cleanId, cleanId, cleanId)
-        .first<any>()
-    );
+        .bind(cleanId, cleanId, cleanId, cleanId, cleanId)
+        .all<any>();
+      return r?.results || [];
+    });
 
-  if (!sRow) return null;
+  const sRow = sMatches[0] || null;
+  let ambiguousPhysicalChildCount = 0;
+  if (sRow && String(sRow.id) !== cleanId && String(sRow.order_code || '') !== cleanId) {
+    const physicalChildren = sMatches.filter(
+      (r) => String(r?.product_type || '').toLowerCase() === 'physical' || Boolean(String(r?.shipping_address || '').trim())
+    );
+    if (physicalChildren.length > 1) {
+      ambiguousPhysicalChildCount = physicalChildren.length;
+    }
+  }
+
+  if (!sRow) {
+    if (allowTrackingFallback) {
+      const pByTrack = await db
+        .prepare('SELECT id FROM orders WHERE tracking_code = ? LIMIT 1')
+        .bind(cleanId)
+        .first<{ id?: string }>();
+      if (pByTrack?.id && String(pByTrack.id) !== cleanId) {
+        return resolveOrderForShipping(db, String(pByTrack.id), false);
+      }
+      const sByTrack = await db
+        .prepare('SELECT id FROM seller_orders WHERE tracking_code = ? AND deleted_at IS NULL LIMIT 1')
+        .bind(cleanId)
+        .first<{ id?: string }>();
+      if (sByTrack?.id && String(sByTrack.id) !== cleanId) {
+        return resolveOrderForShipping(db, String(sByTrack.id), false);
+      }
+      const shipByTrack = await db
+        .prepare('SELECT order_id FROM shipping_orders WHERE tracking_code = ? OR id = ? LIMIT 1')
+        .bind(cleanId, cleanId)
+        .first<{ order_id?: string }>();
+      if (shipByTrack?.order_id && String(shipByTrack.order_id) !== cleanId) {
+        return resolveOrderForShipping(db, String(shipByTrack.order_id), false);
+      }
+    }
+    return null;
+  }
 
   const norm = normalizeSellerOrderStates(sRow);
   const specificMethod = resolveSpecificSellerPaymentMethod(sRow);
@@ -298,6 +346,7 @@ export async function resolveOrderForShipping(
     productTitle: String(sRow.product_name || 'Sản phẩm'),
     quantity: 1,
     amount: amountNum,
+    ambiguousPhysicalChildCount,
     normalizedAdminOrder: {
       id: String(sRow.id),
       orderCode: String(sRow.order_code || sRow.parent_order_code || sRow.id),
@@ -340,7 +389,7 @@ function rawUpperNotRefunded(rawStatus: string, rawPayStatus: string): boolean {
   );
 }
 
-function checkOrderAccess(ctx: ResolvedPhysicalOrderContext, caller: ShipmentCallerIdentity): OrderShippingHttpResult | null {
+export function checkOrderAccess(ctx: ResolvedPhysicalOrderContext, caller: ShipmentCallerIdentity): OrderShippingHttpResult | null {
   if (caller.isAdmin) return null;
   if (caller.memberId && ctx.buyerMemberId && caller.memberId === ctx.buyerMemberId) return null;
   if (caller.sellerId && ctx.sellerId && caller.sellerId === ctx.sellerId) return null;
@@ -489,8 +538,21 @@ function buildShipmentPayload(
 export async function getOrderShipmentStateAuthoritative(
   db: D1Database,
   targetId: string,
-  caller: ShipmentCallerIdentity
+  caller: ShipmentCallerIdentity,
+  options?: { checkShippingOpId?: string }
 ): Promise<OrderShippingHttpResult> {
+  if (!caller.isAdmin && !caller.memberId && !caller.sellerId) {
+    return {
+      httpStatus: 401,
+      body: {
+        success: false,
+        error_code: 'SHIPMENT_UNAUTHORIZED',
+        error: 'Vui lòng đăng nhập để tra cứu vận đơn của đơn hàng này.',
+        error_en: 'Please sign in to inspect shipment details for this order.',
+      },
+    };
+  }
+
   const ctx = await resolveOrderForShipping(db, targetId);
   if (!ctx) {
     return {
@@ -512,6 +574,32 @@ export async function getOrderShipmentStateAuthoritative(
     readShipCreateOpState(db, ctx.orderId),
   ]);
 
+  let opReconciliation: Record<string, any> | undefined;
+  const checkOpId = String(options?.checkShippingOpId || '').trim();
+  if (caller.isAdmin && checkOpId && isValidShippingOpId(checkOpId)) {
+    const recRow = await db
+      .prepare('SELECT value FROM system_settings WHERE key = ? LIMIT 1')
+      .bind(`${ADMIN_SHIP_UPDATE_OP_PREFIX}${checkOpId}`)
+      .first<{ value?: string }>()
+      .catch(() => null);
+    if (recRow?.value) {
+      try {
+        const parsed = JSON.parse(recRow.value);
+        opReconciliation = {
+          shipping_op_id: checkOpId,
+          committed: true,
+          status: parsed?.status || ctx.normalizedStatus,
+          tracking_code: parsed?.tracking_code || ctx.trackingCode,
+          updated_at: parsed?.updated_at || null,
+        };
+      } catch {
+        opReconciliation = { shipping_op_id: checkOpId, committed: true };
+      }
+    } else {
+      opReconciliation = { shipping_op_id: checkOpId, committed: false };
+    }
+  }
+
   const shipment = buildShipmentPayload(ctx, shipRow, opState);
   return {
     httpStatus: 200,
@@ -519,6 +607,7 @@ export async function getOrderShipmentStateAuthoritative(
       success: true,
       shipment,
       order: ctx.normalizedAdminOrder,
+      ...(opReconciliation ? { shipping_op_reconciliation: opReconciliation } : {}),
     },
   };
 }
@@ -552,6 +641,18 @@ export async function createOrderCarrierShipmentAuthoritative(
     };
   }
 
+  if (!params.caller.isAdmin && !params.caller.memberId && !params.caller.sellerId) {
+    return {
+      httpStatus: 401,
+      body: {
+        success: false,
+        error_code: 'SHIPMENT_UNAUTHORIZED',
+        error: 'Vui lòng đăng nhập để khởi tạo vận đơn cho đơn hàng này.',
+        error_en: 'Please sign in to create a shipment for this order.',
+      },
+    };
+  }
+
   const ctx = await resolveOrderForShipping(db, params.targetId);
   if (!ctx) {
     return {
@@ -567,6 +668,18 @@ export async function createOrderCarrierShipmentAuthoritative(
 
   const accessErr = checkOrderAccess(ctx, params.caller);
   if (accessErr) return accessErr;
+
+  if ((ctx.ambiguousPhysicalChildCount || 0) > 1) {
+    return {
+      httpStatus: 400,
+      body: {
+        success: false,
+        error_code: 'AMBIGUOUS_PARENT_SHIPMENT_TARGET',
+        error: `Đơn tổng có ${ctx.ambiguousPhysicalChildCount} kiện vật lý. Vui lòng truyền mã đơn con cụ thể thay vì mã đơn tổng.`,
+        error_en: `Parent order has ${ctx.ambiguousPhysicalChildCount} physical child shipments. Specify a child order ID instead.`,
+      },
+    };
+  }
 
   if (!ctx.isPhysical) {
     return {
@@ -604,10 +717,14 @@ export async function createOrderCarrierShipmentAuthoritative(
     };
   }
 
-  // 1. Pre-check existing confirmed shipment in D1 (NEVER call carrier twice if already confirmed!)
+  // 1. Pre-check existing active confirmed shipment in D1 (allow replacement if old waybill was CANCELLED/RETURNED and order tracking cleared)
   const existingShipRow = await loadShippingOrderRowForContext(db, ctx);
   const existingOpState = await readShipCreateOpState(db, ctx.orderId);
-  if (existingShipRow?.tracking_code || ctx.trackingCode) {
+  const existingShipStatusUpper = String(existingShipRow?.current_status || '').toUpperCase();
+  const hasActiveExistingWaybill =
+    Boolean(ctx.trackingCode) ||
+    (Boolean(existingShipRow?.tracking_code) && !['CANCELLED', 'RETURNED'].includes(existingShipStatusUpper));
+  if (hasActiveExistingWaybill) {
     const shipment = buildShipmentPayload(ctx, existingShipRow, existingOpState);
     return {
       httpStatus: 200,
@@ -625,7 +742,13 @@ export async function createOrderCarrierShipmentAuthoritative(
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
   const opKey = `${SHIP_CREATE_OP_PREFIX}${ctx.orderId}`;
-  const chosenCarrier = normalizeCarrierCode(params.carrierOverride || ctx.carrierCode);
+  const isOperatorOrSellerOwner =
+    Boolean(params.caller.isAdmin) || Boolean(params.caller.sellerId && ctx.sellerId && params.caller.sellerId === ctx.sellerId);
+  const chosenCarrier =
+    isOperatorOrSellerOwner && params.carrierOverride
+      ? normalizeCarrierCode(params.carrierOverride)
+      : ctx.carrierCode;
+  const effectiveAllowRetryAfterRecheck = isOperatorOrSellerOwner && Boolean(params.allowRetryAfterRecheck);
 
   // 2. Check in-flight lease or unverified timeout state before calling external courier
   if (existingOpState) {
@@ -650,7 +773,7 @@ export async function createOrderCarrierShipmentAuthoritative(
 
     if (
       existingOpState.state === 'TIMEOUT_UNVERIFIED' &&
-      !params.allowRetryAfterRecheck
+      !effectiveAllowRetryAfterRecheck
     ) {
       return {
         httpStatus: 409,
@@ -684,6 +807,9 @@ export async function createOrderCarrierShipmentAuthoritative(
     updated_at: nowIso,
   };
 
+  const allowReplacingCancelledConfirmed =
+    existingOpState?.state === 'CONFIRMED' && !hasActiveExistingWaybill;
+
   let leaseAcquired = false;
   if (!existingOpState) {
     try {
@@ -701,13 +827,13 @@ export async function createOrderCarrierShipmentAuthoritative(
         `UPDATE system_settings
          SET value = ?, updated_at = ?
          WHERE key = ?
-           AND COALESCE(json_extract(value, '$.state'), '') != 'CONFIRMED'
+           AND (? = 1 OR COALESCE(json_extract(value, '$.state'), '') != 'CONFIRMED')
            AND (
              COALESCE(json_extract(value, '$.state'), '') != 'IN_FLIGHT'
              OR COALESCE(json_extract(value, '$.lease_expires_at'), '') <= ?
            )`
       )
-      .bind(JSON.stringify(inFlightState), nowIso, opKey, nowIso)
+      .bind(JSON.stringify(inFlightState), nowIso, opKey, allowReplacingCancelledConfirmed ? 1 : 0, nowIso)
       .run();
     leaseAcquired = Number(upd?.meta?.changes || 0) === 1;
   }
@@ -717,7 +843,8 @@ export async function createOrderCarrierShipmentAuthoritative(
       loadShippingOrderRowForContext(db, ctx),
       readShipCreateOpState(db, ctx.orderId),
     ]);
-    if (latestShip?.tracking_code) {
+    const latestShipStatus = String(latestShip?.current_status || '').toUpperCase();
+    if (latestShip?.tracking_code && !['CANCELLED', 'RETURNED'].includes(latestShipStatus)) {
       return {
         httpStatus: 200,
         body: {
@@ -765,9 +892,10 @@ export async function createOrderCarrierShipmentAuthoritative(
   const settleIso = new Date().toISOString();
 
   if (!liveRes.success || !liveRes.trackingCode) {
-    // Before marking failed/timeout, check whether a fast carrier webhook ALREADY materialized shipping_orders!
+    // Before marking failed/timeout, check whether a fast carrier webhook ALREADY materialized an active shipping_orders row!
     const fastWebhookShip = await loadShippingOrderRowForContext(db, ctx);
-    if (fastWebhookShip?.tracking_code) {
+    const fastShipStatus = String(fastWebhookShip?.current_status || '').toUpperCase();
+    if (fastWebhookShip?.tracking_code && !['CANCELLED', 'RETURNED'].includes(fastShipStatus)) {
       const freshCtx = (await resolveOrderForShipping(db, ctx.orderId)) || ctx;
       const latestOp = await readShipCreateOpState(db, ctx.orderId);
       return {
@@ -1016,6 +1144,19 @@ export async function updateAdminOrderShippingAuthoritative(
         rollback_confirmed: true,
         error: `Không tìm thấy đơn hàng "${cleanTarget}".`,
         error_en: `Order "${cleanTarget}" was not found.`,
+      },
+    };
+  }
+
+  if ((ctx.ambiguousPhysicalChildCount || 0) > 1) {
+    return {
+      httpStatus: 400,
+      body: {
+        success: false,
+        error_code: 'AMBIGUOUS_PARENT_SHIPMENT_TARGET',
+        rollback_confirmed: true,
+        error: `Đơn tổng có ${ctx.ambiguousPhysicalChildCount} đơn con vật lý. Vui lòng cập nhật vận đơn trên từng mã đơn con riêng lẻ.`,
+        error_en: `Parent order contains ${ctx.ambiguousPhysicalChildCount} physical child orders. Update shipping on each child order individually.`,
       },
     };
   }
@@ -1306,8 +1447,12 @@ export async function updateAdminOrderShippingAuthoritative(
     );
   }
 
-  // Also sync wcg_ship_create_op_v1 if trackingCode is now confirmed
-  if (cleanTracking) {
+  // Also sync wcg_ship_create_op_v1: clear on CANCELLED so replacement waybill can be issued; otherwise record CONFIRMED
+  if (targetStatus === 'CANCELLED') {
+    stmts.push(
+      db.prepare('DELETE FROM system_settings WHERE key = ?').bind(`${SHIP_CREATE_OP_PREFIX}${ctx.orderId}`)
+    );
+  } else if (cleanTracking) {
     const confirmedOp: ShipCreateOpState = {
       v: 1,
       order_id: ctx.orderId,
@@ -1328,6 +1473,7 @@ export async function updateAdminOrderShippingAuthoritative(
   }
 
   // 3. Update authoritative order row (PLATFORM or MARKETPLACE) without downgrading terminal webhook states
+  //    or locking paid orders into non-refundable status='CANCELLED' when only the waybill is cancelled!
   if (ctx.source === 'PLATFORM') {
     const nextPlatformShipStatus =
       targetStatus === 'DELIVERED'
@@ -1337,6 +1483,10 @@ export async function updateAdminOrderShippingAuthoritative(
           : targetStatus === 'CANCELLED'
             ? 'CANCELLED'
             : 'PENDING';
+    const nextPlatformOrderStatus =
+      targetStatus === 'CANCELLED' && ctx.isPaidEligibleForShipment ? 'PROCESSING' : targetStatus;
+    const nextPlatformTracking =
+      targetStatus === 'CANCELLED' ? null : (cleanTracking || null);
     stmts.push(
       db
         .prepare(
@@ -1352,11 +1502,11 @@ export async function updateAdminOrderShippingAuthoritative(
              AND NOT (? != 'DELIVERED' AND COALESCE(UPPER(shipping_status), '') = 'DELIVERED')`
         )
         .bind(
-          cleanTracking || null,
+          nextPlatformTracking,
           cleanCarrierLabel,
           nextPlatformShipStatus,
           cleanNote,
-          targetStatus,
+          nextPlatformOrderStatus,
           nowIso,
           ctx.orderId,
           targetStatus
@@ -1364,14 +1514,18 @@ export async function updateAdminOrderShippingAuthoritative(
       db
         .prepare(
           `SELECT CASE
-             WHEN EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = ?)
+             WHEN EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = ? AND shipping_status = ?)
              THEN 1
              ELSE json('{"bad_invariant')
            END`
         )
-        .bind(ctx.orderId, targetStatus)
+        .bind(ctx.orderId, nextPlatformOrderStatus, nextPlatformShipStatus)
     );
   } else {
+    const nextSellerOrderStatus =
+      targetStatus === 'CANCELLED' && ctx.isPaidEligibleForShipment ? 'PROCESSING' : targetStatus;
+    const nextSellerTracking =
+      targetStatus === 'CANCELLED' ? null : (cleanTracking || null);
     stmts.push(
       db
         .prepare(
@@ -1387,10 +1541,10 @@ export async function updateAdminOrderShippingAuthoritative(
              AND NOT (? != 'DELIVERED' AND COALESCE(UPPER(status), '') = 'DELIVERED')`
         )
         .bind(
-          cleanTracking || null,
+          nextSellerTracking,
           cleanCarrierLabel,
           cleanNote || null,
-          targetStatus,
+          nextSellerOrderStatus,
           nowIso,
           ctx.orderId,
           targetStatus
@@ -1403,7 +1557,7 @@ export async function updateAdminOrderShippingAuthoritative(
              ELSE json('{"bad_invariant')
            END`
         )
-        .bind(ctx.orderId, targetStatus)
+        .bind(ctx.orderId, nextSellerOrderStatus)
     );
   }
 

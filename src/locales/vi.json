@@ -248,6 +248,9 @@
     "physicalItemBadge": "Hàng Vật Lý",
     "addToCart": "Thêm Giỏ Hàng",
     "errors": {
+      "missingShippingName": "Vui lòng nhập họ tên người nhận hàng (tối thiểu 2 ký tự).",
+      "invalidShippingPhone": "Vui lòng nhập số điện thoại nhận hàng hợp lệ (10 số bắt đầu bằng 0 hoặc +84).",
+      "missingShippingAddress": "Vui lòng nhập địa chỉ giao hàng chi tiết (tối thiểu 8 ký tự).",
       "invalidServerResponse": "Máy chủ phản hồi không đúng định dạng. Vui lòng thử lại sau.",
       "createMultiOrderFailed": "Tạo đơn hàng đa gian hàng thất bại.",
       "createOrderTimeout": "Thời gian phản hồi từ máy chủ quá lâu (hơn 15 giây). Đơn hàng chưa được tạo, vui lòng bấm thử lại.",
@@ -325,6 +328,10 @@
     "transferMemoRequired": "Nội dung chuyển khoản (bắt buộc)",
     "copyMemo": "Sao chép nội dung",
     "physicalOrderStatus": "Trạng thái vận chuyển bưu cục:",
+    "shippingCarrierLabel": "Chọn Đơn Vị Vận Chuyển:",
+    "shippingPerShopHint": "{count} shop vật lý",
+    "shippingFeeSummary": "Phí vận chuyển ({count} shop vật lý):",
+    "trackShipmentBtn": "Theo dõi vận đơn",
     "awaitingPickupEscrow": "Chờ lấy hàng & Bàn giao bưu cục (Bảo chứng 168 giờ)",
     "deliveredGiftcodeLabel": "Mã code đã nhận:",
     "codeReadyFallback": "(Mã đang sẵn sàng)",
@@ -1397,7 +1404,17 @@
     "reload": "Tải lại trang"
   },
   "toast": {
-    "closeNotification": "Đóng thông báo"
+    "closeNotification": "Đóng thông báo",
+    "noticeTitle": "Thông báo",
+    "packageUnavailableDesc": "Gói này không còn nữa hoặc đã ngừng bán.",
+    "adminSyncSuccess": "Đã đồng bộ tức thì toàn bộ dữ liệu từ Admin!",
+    "bookmarkAdded": "Đã lưu vào tủ game!",
+    "bookmarkRemoved": "Đã bỏ lưu game",
+    "bookmarksCleared": "Đã làm trống tủ game",
+    "loginRequiredTitle": "Cần đăng nhập",
+    "loginRequiredCheckoutDesc": "Vui lòng đăng nhập để thanh toán.",
+    "submitCodeSuccessTitle": "Đóng góp mã code thành công!",
+    "submitCodeSuccessDesc": "Mã {code} đã được nạp vào hệ thống."
   },
   "productDetailModal": {
     "selectProductPackage": "Chọn gói sản phẩm:",

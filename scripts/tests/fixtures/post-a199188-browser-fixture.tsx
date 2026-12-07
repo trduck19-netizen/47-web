@@ -491,7 +491,7 @@ function AppFixture() {
               email: 'cart@example.com',
               name: 'Fixture Cart User',
               role: 'member',
-              wallet_balance: 500,
+              wallet_balance: 500000,
               session_token: FIXTURE_CART_USER_TOKEN,
             } as any);
             await cartService.setActiveAccountDurable('usr_fixture_cart', FIXTURE_CART_USER_TOKEN);
@@ -557,6 +557,25 @@ function AppFixture() {
           }}
         >
           Add pB
+        </button>
+        <button
+          id="fx-cart-add-pphys"
+          type="button"
+          onClick={async () => {
+            await cartService.addToCartDurable({
+              productId: FIXTURE_PRODUCTS.pPhys.id,
+              productName: FIXTURE_PRODUCTS.pPhys.title,
+              priceCore: 150000,
+              sellerId: 'sel_1795766960320_2612w',
+              sellerName: 'anhlinh',
+              sellerSlug: 'anhlinh',
+              quantity: 1,
+              productType: 'physical',
+            });
+            setCartBadgeCount(cartService.getCartCount());
+          }}
+        >
+          Add pPhys
         </button>
         <button
           id="fx-cart-seed-2"

@@ -95,9 +95,19 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    await ensureSchemaUpgrades(env.DB);
     const targetId = resolveOrderTargetId(request, params);
     const caller = await resolveShipmentCaller(request, env);
+    if (!caller.isAdmin && !caller.memberId && !caller.sellerId) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'SHIPMENT_UNAUTHORIZED',
+          error: 'Vui lòng đăng nhập để tra cứu vận đơn của đơn hàng này.',
+          error_en: 'Please sign in to inspect shipment details for this order.',
+        }),
+        { status: 401, headers: CORS_HEADERS }
+      );
+    }
     const result = await getOrderShipmentStateAuthoritative(env.DB, targetId, caller);
 
     return new Response(JSON.stringify(result.body), {
@@ -130,9 +140,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    await ensureSchemaUpgrades(env.DB);
     const targetId = resolveOrderTargetId(request, params);
     const caller = await resolveShipmentCaller(request, env);
+    if (!caller.isAdmin && !caller.memberId && !caller.sellerId) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'SHIPMENT_UNAUTHORIZED',
+          error: 'Vui lòng đăng nhập để khởi tạo vận đơn cho đơn hàng này.',
+          error_en: 'Please sign in to create a shipment for this order.',
+        }),
+        { status: 401, headers: CORS_HEADERS }
+      );
+    }
+    await ensureSchemaUpgrades(env.DB);
     const body: any = await request.json().catch(() => ({}));
     const shipmentOpId = String(
       body?.shipment_op_id ||

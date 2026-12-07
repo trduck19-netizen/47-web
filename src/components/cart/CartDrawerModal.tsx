@@ -21,6 +21,10 @@ import {
   Ticket,
   Zap,
   Smartphone,
+  MapPin,
+  User,
+  Phone,
+  BookOpen,
 } from 'lucide-react';
 import {
   cartService,
@@ -30,6 +34,14 @@ import {
 } from '../../services/cartService';
 import { dataService } from '../../services/dataService';
 import { voucherService, type VoucherItem } from '../../services/voucherService';
+import {
+  shippingService,
+  CARRIERS,
+  type CarrierCode,
+  type ShippingOrderRecord,
+} from '../../services/shippingService';
+import { addressService, type UserAddress } from '../../services/addressService';
+import { ShippingTrackingModal } from '../shipping/ShippingTrackingModal';
 import type { UserProfile } from '../../types/game';
 import { useLanguage } from '../../context/LanguageContext';
 import { PHYSICAL_DEFAULT_IMAGE_URL, sanitizeImageUrl } from '../../utils/safeImageUrl';
@@ -122,6 +134,52 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   // Checkout states
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string>('');
+  const [shippingName, setShippingName] = useState<string>(() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('pine_shipping_info') : null;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.name) return String(parsed.name);
+      }
+    } catch {}
+    return currentUser?.full_name || (currentUser as any)?.display_name || currentUser?.displayName || '';
+  });
+  const [shippingPhone, setShippingPhone] = useState<string>(() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('pine_shipping_info') : null;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.phone) return String(parsed.phone);
+      }
+    } catch {}
+    return currentUser?.phone || '';
+  });
+  const [shippingAddress, setShippingAddress] = useState<string>(() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('pine_shipping_info') : null;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.address) return String(parsed.address);
+      }
+    } catch {}
+    return '';
+  });
+  const [shippingNote, setShippingNote] = useState<string>('');
+  const [selectedCarrier, setSelectedCarrier] = useState<CarrierCode>(() => {
+    return shippingService.getConfig().defaultCarrier || 'GHTK';
+  });
+  const [savedAddresses, setSavedAddresses] = useState<UserAddress[]>([]);
+  const [showAddressPicker, setShowAddressPicker] = useState<boolean>(false);
+  const [shippingFieldError, setShippingFieldError] = useState<string>('');
+  const [cartWaybillsByOrderId, setCartWaybillsByOrderId] = useState<
+    Record<string, { trackingCode: string; state: string; record: ShippingOrderRecord | null }>
+  >({});
+  const [trackingModalOrderId, setTrackingModalOrderId] = useState<string>('');
+  const [trackingModalInitialOrder, setTrackingModalInitialOrder] = useState<ShippingOrderRecord | null>(null);
+  const waybillRequestedIdsRef = useRef<Set<string>>(new Set());
+  const shippingNameInputRef = useRef<HTMLInputElement | null>(null);
+  const shippingPhoneInputRef = useRef<HTMLInputElement | null>(null);
+  const shippingAddressInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [clearConfirmSnapshot, setClearConfirmSnapshot] = useState<{
     ownerId: string | null;
@@ -928,6 +986,42 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     [eligibleItems]
   );
 
+  const eligiblePhysicalStores = useMemo(
+    () => eligibleStores.filter((st) => st.items.some((i) => i.productType === 'physical')),
+    [eligibleStores]
+  );
+  const hasEligiblePhysicalItems = eligiblePhysicalStores.length > 0;
+  const perShopShippingFee = useMemo(
+    () => (hasEligiblePhysicalItems ? shippingService.calculateFee(selectedCarrier, shippingAddress) : 0),
+    [hasEligiblePhysicalItems, selectedCarrier, shippingAddress]
+  );
+  const shippingTotalCore = eligiblePhysicalStores.length * perShopShippingFee;
+
+  useEffect(() => {
+    if (!isOpen || !currentUser || !hasEligiblePhysicalItems) return;
+    const fallbackDisplayName = currentUser.full_name || (currentUser as any)?.display_name || currentUser.displayName || '';
+    if (!shippingName && fallbackDisplayName) {
+      setShippingName(String(fallbackDisplayName));
+    }
+    if (!shippingPhone && currentUser.phone) {
+      setShippingPhone(String(currentUser.phone));
+    }
+    addressService
+      .getAddresses()
+      .then((addrs) => {
+        setSavedAddresses(addrs);
+        if (addrs.length > 0 && !shippingAddress.trim()) {
+          const def = addrs.find((a) => a.is_default === 1) || addrs[0];
+          if (def) {
+            if (!shippingName.trim() && def.recipient_name) setShippingName(def.recipient_name);
+            if (!shippingPhone.trim() && def.phone_number) setShippingPhone(def.phone_number);
+            if (def.full_address || def.detail_address) setShippingAddress(def.full_address || def.detail_address);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [isOpen, currentUser?.id, hasEligiblePhysicalItems]);
+
   const voucherSummary = useMemo(() => {
     const shopDiscountBySeller: Record<string, number> = {};
     let totalShopDiscount = 0;
@@ -972,8 +1066,9 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       }
     }
 
-    const netTotal = eligibleItems.length > 0 ? Math.max(1, eligibleTotalCore - totalShopDiscount - platformDiscount) : 0;
-    return { shopDiscountBySeller, totalShopDiscount, platformDiscount, netTotal };
+    const netItemsTotal = eligibleItems.length > 0 ? Math.max(1, eligibleTotalCore - totalShopDiscount - platformDiscount) : 0;
+    const netTotal = eligibleItems.length > 0 ? netItemsTotal + shippingTotalCore : 0;
+    return { shopDiscountBySeller, totalShopDiscount, platformDiscount, shippingTotalCore, netTotal };
   }, [
     eligibleStores,
     selectedShopVouchers,
@@ -984,6 +1079,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     platformVouchersList,
     eligibleTotalCore,
     eligibleItems.length,
+    shippingTotalCore,
   ]);
 
   const hasBlockedShopInCart = blockedSellerIdSet.size > 0;
@@ -1014,6 +1110,47 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       return;
     }
 
+    const cleanShipName = shippingName.trim();
+    const cleanShipPhone = shippingPhone.trim().replace(/\s+/g, '');
+    const cleanShipAddress = shippingAddress.trim();
+    const cleanShipNote = shippingNote.trim();
+
+    if (hasEligiblePhysicalItems) {
+      if (cleanShipName.length < 2) {
+        const msg = t('cart.errors.missingShippingName');
+        setShippingFieldError(msg);
+        setCheckoutError(msg);
+        shippingNameInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        shippingNameInputRef.current?.focus();
+        return;
+      }
+      if (!/^(0|\+84)[35789][0-9]{8}$/.test(cleanShipPhone)) {
+        const msg = t('cart.errors.invalidShippingPhone');
+        setShippingFieldError(msg);
+        setCheckoutError(msg);
+        shippingPhoneInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        shippingPhoneInputRef.current?.focus();
+        return;
+      }
+      if (cleanShipAddress.length < 6) {
+        const msg = t('cart.errors.missingShippingAddress');
+        setShippingFieldError(msg);
+        setCheckoutError(msg);
+        shippingAddressInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        shippingAddressInputRef.current?.focus();
+        return;
+      }
+      setShippingFieldError('');
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(
+            'pine_shipping_info',
+            JSON.stringify({ name: cleanShipName, phone: cleanShipPhone, address: cleanShipAddress })
+          );
+        }
+      } catch {}
+    }
+
     setIsSubmitting(true);
     setCheckoutError('');
 
@@ -1024,6 +1161,8 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       const itemsPayload = eligibleItems.map((i) => ({
         product_id: i.productId,
         quantity: Math.max(1, Number(i.quantity) || 1),
+        variant_id: i.variantId || undefined,
+        variant_name: i.variantName || undefined,
       }));
       const shopVouchersPayload: Record<string, string> = {};
       for (const store of eligibleStores) {
@@ -1046,6 +1185,16 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
           risk_acknowledged_seller_ids: Object.keys(riskAckBySeller).filter(
             (sid) => riskAckBySeller[sid] && !blockedSellerIdSet.has(sid)
           ),
+          ...(hasEligiblePhysicalItems
+            ? {
+                shipping_name: cleanShipName,
+                shipping_phone: cleanShipPhone,
+                shipping_address: cleanShipAddress,
+                shipping_note: cleanShipNote || undefined,
+                shipping_carrier: selectedCarrier,
+                shipping_fee: perShopShippingFee,
+              }
+            : {}),
         }),
         signal: controller.signal,
       });
@@ -1227,6 +1376,43 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
   const isPaid = activeParentOrder?.status === 'PAID' || activeParentOrder?.status === 'COMPLETED';
   const isAllPhysicalOrder =
     activeChildOrders.length > 0 && activeChildOrders.every((co) => co.product_type === 'physical');
+
+  // Auto-request authoritative server waybill once per paid physical child order (0 fake client codes)
+  useEffect(() => {
+    if (!isPaid || !Array.isArray(activeChildOrders) || activeChildOrders.length === 0) return;
+    const physicalPaidChildren = activeChildOrders.filter((co) => co?.product_type === 'physical' && co?.id);
+    if (physicalPaidChildren.length === 0) return;
+
+    physicalPaidChildren.forEach((co) => {
+      const cid = String(co.id);
+      if (waybillRequestedIdsRef.current.has(cid)) return;
+      waybillRequestedIdsRef.current.add(cid);
+      const carrier = (['GHTK', 'GHN', 'VTP'].includes(String(co.shipping_carrier || '').toUpperCase())
+        ? String(co.shipping_carrier).toUpperCase()
+        : selectedCarrier) as CarrierCode;
+      void shippingService
+        .requestServerWaybill(cid, {
+          carrierCode: carrier,
+          shipmentOpId: `shipop_cart_${cid}`,
+        })
+        .then((shipRes) => {
+          setCartWaybillsByOrderId((prev) => ({
+            ...prev,
+            [cid]: {
+              trackingCode: shipRes.waybillCreated && shipRes.record?.trackingCode ? shipRes.record.trackingCode : '',
+              state:
+                shipRes.waybillCreated && shipRes.record?.trackingCode
+                  ? 'CONFIRMED'
+                  : shipRes.code === 'CARRIER_TIMEOUT'
+                    ? 'TIMEOUT_UNVERIFIED'
+                    : 'AWAITING_WAYBILL',
+              record: shipRes.record || null,
+            },
+          }));
+        })
+        .catch(() => {});
+    });
+  }, [isPaid, activeChildOrders, selectedCarrier]);
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
     const s = secs % 60;
@@ -2042,12 +2228,32 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           {co.product_type === 'physical' ? (
-                            <div className="px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-amber-800 dark:text-amber-400 text-xs font-bold flex items-center gap-1.5">
-                              <Truck className="w-4 h-4" />
-                              <span>{t('cart.awaitingCourier')}</span>
-                            </div>
+                            (() => {
+                              const wb = cartWaybillsByOrderId[String(co.id)];
+                              const liveTracking = wb?.trackingCode || co.tracking_code || '';
+                              return (
+                                <>
+                                  <div className="px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-amber-800 dark:text-amber-400 text-xs font-bold flex items-center gap-1.5">
+                                    <Truck className="w-4 h-4 shrink-0" />
+                                    <span>{liveTracking ? liveTracking : t('shopeePhysical.awaitingWaybill')}</span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    data-testid={`cart-track-shipment-${co.id}`}
+                                    onClick={() => {
+                                      setTrackingModalOrderId(String(co.id));
+                                      setTrackingModalInitialOrder(wb?.record || null);
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-[#ee4d2d] text-slate-800 dark:text-slate-100 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                                  >
+                                    <MapPin className="w-3.5 h-3.5 text-[#ee4d2d]" />
+                                    <span>{t('cart.trackShipmentBtn')}</span>
+                                  </button>
+                                </>
+                              );
+                            })()
                           ) : (
                             <>
                               <div className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-muted border border-slate-200 dark:border-border font-mono text-xs font-black text-[#ee4d2d] select-all">
@@ -2428,6 +2634,222 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                     </div>
                     );
                   })}
+
+                  {/* Physical Recipient Shipping & Courier Form (Required when eligible physical items exist) */}
+                  {hasEligiblePhysicalItems && (
+                    <div
+                      data-testid="cart-physical-shipping-section"
+                      className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs"
+                    >
+                      <div
+                        aria-hidden="true"
+                        className="h-1 w-full"
+                        style={{
+                          backgroundImage:
+                            'repeating-linear-gradient(45deg, #6fa6d6, #6fa6d6 24px, transparent 0, transparent 32px, #f18d9b 0, #f18d9b 56px, transparent 0, transparent 64px)',
+                        }}
+                      />
+                      <div className="p-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800 flex-wrap">
+                          <div className="flex items-center gap-1.5">
+                            <MapPin className="w-4 h-4 text-[#ee4d2d] shrink-0" />
+                            <span className="text-xs font-extrabold text-[#ee4d2d] uppercase tracking-wider">
+                              {t('shopeePhysical.addressHeader')}
+                            </span>
+                          </div>
+                          {currentUser && savedAddresses.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setShowAddressPicker((prev) => !prev)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] text-[10px] font-bold border border-[#ee4d2d]/30 cursor-pointer"
+                            >
+                              <BookOpen className="w-3 h-3" />
+                              <span>{t('shopeePhysical.addressBookBtn', { count: savedAddresses.length })}</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {showAddressPicker && savedAddresses.length > 0 && (
+                          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                            <div className="flex items-center justify-between text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                              <span>{t('shopeePhysical.addressSelectPrompt')}</span>
+                              <button
+                                type="button"
+                                onClick={() => setShowAddressPicker(false)}
+                                className="text-[10px] text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                              >
+                                {t('shopeePhysical.closeBtn')}
+                              </button>
+                            </div>
+                            <div className="space-y-1 max-h-36 overflow-y-auto">
+                              {savedAddresses.map((addr) => (
+                                <button
+                                  key={addr.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setShippingName(addr.recipient_name);
+                                    setShippingPhone(addr.phone_number);
+                                    setShippingAddress(addr.full_address || addr.detail_address);
+                                    setShippingFieldError('');
+                                    setShowAddressPicker(false);
+                                  }}
+                                  className="w-full p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-[#ee4d2d] text-left flex items-center justify-between gap-2 cursor-pointer"
+                                >
+                                  <div className="min-w-0 truncate">
+                                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                      {addr.recipient_name} ({addr.phone_number})
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                      {addr.full_address || addr.detail_address}
+                                    </div>
+                                  </div>
+                                  <span className="text-[10px] font-bold text-[#ee4d2d] shrink-0">
+                                    {t('shopeePhysical.addressSelectAction')}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {shippingFieldError && (
+                          <div
+                            data-testid="cart-shipping-field-error"
+                            role="alert"
+                            className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-semibold flex items-center gap-1.5"
+                          >
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>{shippingFieldError}</span>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div>
+                            <label htmlFor="cart-shipping-name" className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                              {t('checkout.fullName')} <span className="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span>
+                            </label>
+                            <div className="relative">
+                              <input
+                                ref={shippingNameInputRef}
+                                id="cart-shipping-name"
+                                data-testid="cart-shipping-name"
+                                name="full_name"
+                                type="text"
+                                autoComplete="name"
+                                required
+                                value={shippingName}
+                                onChange={(e) => {
+                                  setShippingName(e.target.value);
+                                  if (shippingFieldError) setShippingFieldError('');
+                                }}
+                                placeholder={t('checkout.fullNamePlaceholder')}
+                                className="w-full min-h-[38px] px-3 py-1.5 pl-8 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#ee4d2d]"
+                              />
+                              <User className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label htmlFor="cart-shipping-phone" className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                              {t('checkout.phone')} <span className="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span>
+                            </label>
+                            <div className="relative">
+                              <input
+                                ref={shippingPhoneInputRef}
+                                id="cart-shipping-phone"
+                                data-testid="cart-shipping-phone"
+                                name="phone"
+                                type="tel"
+                                inputMode="tel"
+                                autoComplete="tel"
+                                required
+                                value={shippingPhone}
+                                onChange={(e) => {
+                                  setShippingPhone(e.target.value);
+                                  if (shippingFieldError) setShippingFieldError('');
+                                }}
+                                placeholder={t('checkout.phonePlaceholder')}
+                                className="w-full min-h-[38px] px-3 py-1.5 pl-8 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#ee4d2d]"
+                              />
+                              <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label htmlFor="cart-shipping-address" className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                            {t('checkout.address')} <span className="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span>
+                          </label>
+                          <div className="relative">
+                            <textarea
+                              ref={shippingAddressInputRef}
+                              id="cart-shipping-address"
+                              data-testid="cart-shipping-address"
+                              name="street_address"
+                              rows={2}
+                              autoComplete="street-address"
+                              required
+                              value={shippingAddress}
+                              onChange={(e) => {
+                                setShippingAddress(e.target.value);
+                                if (shippingFieldError) setShippingFieldError('');
+                              }}
+                              placeholder={t('checkout.addressPlaceholder')}
+                              className="w-full px-3 py-1.5 pl-8 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#ee4d2d] resize-y"
+                            />
+                            <MapPin className="w-3.5 h-3.5 text-[#ee4d2d] absolute left-2.5 top-2.5 pointer-events-none" />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label htmlFor="cart-shipping-note" className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                            {t('shopeePhysical.sellerMessageLabel')}
+                          </label>
+                          <input
+                            id="cart-shipping-note"
+                            data-testid="cart-shipping-note"
+                            name="delivery_note"
+                            type="text"
+                            value={shippingNote}
+                            onChange={(e) => setShippingNote(e.target.value)}
+                            placeholder={t('shopeePhysical.sellerMessagePlaceholder')}
+                            className="w-full min-h-[36px] px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#ee4d2d]"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5 pt-1">
+                          <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
+                            <span>{t('cart.shippingCarrierLabel')}</span>
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                              {t('cart.shippingPerShopHint', { count: eligiblePhysicalStores.length })}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {(['GHTK', 'GHN', 'VTP'] as CarrierCode[]).map((code) => {
+                              const fee = shippingService.calculateFee(code, shippingAddress);
+                              const active = selectedCarrier === code;
+                              return (
+                                <button
+                                  key={code}
+                                  type="button"
+                                  data-testid={`cart-shipping-carrier-${code}`}
+                                  onClick={() => setSelectedCarrier(code)}
+                                  className={`px-2 py-1.5 rounded-lg border text-center transition cursor-pointer ${
+                                    active
+                                      ? 'bg-[#ee4d2d]/10 border-[#ee4d2d] text-[#ee4d2d]'
+                                      : 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                                  }`}
+                                >
+                                  <div className="text-[11px] font-extrabold">{CARRIERS[code].shortName}</div>
+                                  <div className="text-[10px] font-mono font-semibold">{fee.toLocaleString()} Core</div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </>
@@ -2560,6 +2982,14 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                   <span className="font-mono">-{voucherSummary.platformDiscount.toLocaleString()} Core</span>
                 </div>
               )}
+              {hasEligiblePhysicalItems && shippingTotalCore > 0 && (
+                <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-semibold">
+                  <span>{t('cart.shippingFeeSummary', { count: eligiblePhysicalStores.length })}</span>
+                  <span data-testid="cart-shipping-fee-total" className="font-mono">
+                    +{shippingTotalCore.toLocaleString()} Core
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between pt-1 border-t border-slate-200 dark:border-slate-800">
                 <span className="text-slate-700 dark:text-slate-200 font-bold">
                   {t('cart.netPayableLabel')}
@@ -2627,6 +3057,16 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
             </button>
           </div>
         )}
+
+      <ShippingTrackingModal
+        isOpen={Boolean(trackingModalOrderId)}
+        onClose={() => {
+          setTrackingModalOrderId('');
+          setTrackingModalInitialOrder(null);
+        }}
+        orderId={trackingModalOrderId || undefined}
+        initialShippingOrder={trackingModalInitialOrder}
+      />
     </AccessibleModalShell>
   );
 };

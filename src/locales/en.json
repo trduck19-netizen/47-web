@@ -248,6 +248,9 @@
     "physicalItemBadge": "Physical Delivery",
     "addToCart": "Add to Cart",
     "errors": {
+      "missingShippingName": "Please enter recipient full name (at least 2 characters).",
+      "invalidShippingPhone": "Please enter a valid Vietnam phone number (10 digits starting with 0 or +84).",
+      "missingShippingAddress": "Please enter a detailed delivery address (at least 8 characters).",
       "invalidServerResponse": "Invalid server response format. Please try again later.",
       "createMultiOrderFailed": "Failed to create multi-store order.",
       "createOrderTimeout": "Server response timed out (over 15 seconds). Your order was not created, please try again.",
@@ -325,6 +328,10 @@
     "transferMemoRequired": "Transfer Memo (Required)",
     "copyMemo": "Copy memo",
     "physicalOrderStatus": "Physical Order Status:",
+    "shippingCarrierLabel": "Select Shipping Carrier:",
+    "shippingPerShopHint": "{count} physical shop(s)",
+    "shippingFeeSummary": "Shipping Fee ({count} physical shop(s)):",
+    "trackShipmentBtn": "Track Shipment",
     "awaitingPickupEscrow": "Awaiting Pickup & Courier Dispatch (168h Escrow Protection)",
     "deliveredGiftcodeLabel": "Delivered Giftcode:",
     "codeReadyFallback": "(Code ready)",
@@ -1397,7 +1404,17 @@
     "reload": "Reload Page"
   },
   "toast": {
-    "closeNotification": "Close notification"
+    "closeNotification": "Close notification",
+    "noticeTitle": "Notice",
+    "packageUnavailableDesc": "This package is no longer available or has been discontinued.",
+    "adminSyncSuccess": "Instantly synced all data from Admin!",
+    "bookmarkAdded": "Saved to your game cabinet!",
+    "bookmarkRemoved": "Removed from game cabinet",
+    "bookmarksCleared": "Cleared your game cabinet",
+    "loginRequiredTitle": "Sign In Required",
+    "loginRequiredCheckoutDesc": "Please sign in to proceed to checkout.",
+    "submitCodeSuccessTitle": "Code submitted successfully!",
+    "submitCodeSuccessDesc": "Code {code} has been added to the system."
   },
   "productDetailModal": {
     "selectProductPackage": "Select Product Package:",

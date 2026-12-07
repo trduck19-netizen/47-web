@@ -3289,11 +3289,18 @@ class AdminDataService {
       });
       const data: any = await res.json().catch(() => null);
       if (!res.ok || !data?.success) {
+        const unverifiedHttp =
+          !data ||
+          res.status === 502 ||
+          res.status === 503 ||
+          res.status === 504 ||
+          (res.status >= 520 && res.status <= 529) ||
+          (res.status >= 500 && data?.rollback_confirmed !== true);
         return {
           ok: false,
           status: res.status,
-          unverified: false,
-          code: data?.code || data?.error_code,
+          unverified: unverifiedHttp,
+          code: data?.code || data?.error_code || (unverifiedHttp ? 'REFUND_UNVERIFIED_HTTP' : undefined),
           error: data?.error || data?.message || `HTTP ${res.status}`,
         };
       }
@@ -3457,11 +3464,18 @@ class AdminDataService {
         };
       }
       if (!res.ok || !data?.success) {
+        const unverifiedHttp =
+          !data ||
+          res.status === 502 ||
+          res.status === 503 ||
+          res.status === 504 ||
+          (res.status >= 520 && res.status <= 529) ||
+          (res.status >= 500 && data?.rollback_confirmed !== true);
         return {
           ok: false,
           status: res.status,
-          unverified: false,
-          code: data?.code || data?.error_code,
+          unverified: unverifiedHttp,
+          code: data?.code || data?.error_code || (unverifiedHttp ? 'SHIPPING_UNVERIFIED_HTTP' : undefined),
           error: data?.error || data?.message || `HTTP ${res.status}`,
         };
       }
@@ -3490,11 +3504,24 @@ class AdminDataService {
   }
 
   public async reconcileOrderShipping(
-    orderId: string
-  ): Promise<{ ok: boolean; order?: any; shipment?: any; error?: string }> {
+    orderId: string,
+    checkShippingOpId?: string
+  ): Promise<{
+    ok: boolean;
+    order?: any;
+    shipment?: any;
+    shippingOpReconciliation?: {
+      shipping_op_id: string;
+      committed: boolean;
+      current_status?: string;
+      current_tracking_code?: string;
+    } | null;
+    error?: string;
+  }> {
     const cleanId = String(orderId || '').trim();
+    const qs = checkShippingOpId ? `?check_shipping_op_id=${encodeURIComponent(checkShippingOpId)}` : '';
     try {
-      const res = await fetch(`/api/admin/orders/${encodeURIComponent(cleanId)}/shipping`, {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(cleanId)}/shipping${qs}`, {
         method: 'GET',
         headers: this.getAuthHeaders(),
         signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined,
@@ -3512,7 +3539,12 @@ class AdminDataService {
           targetOrder.carrier = ord.carrier || ord.shippingCarrier || targetOrder.carrier;
         }
       }
-      return { ok: true, order: ord, shipment: data.shipment || null };
+      return {
+        ok: true,
+        order: ord,
+        shipment: data.shipment || null,
+        shippingOpReconciliation: data.shipping_op_reconciliation || null,
+      };
     } catch (err: any) {
       return { ok: false, error: err?.message || 'Could not reload shipping state.' };
     }

@@ -24,7 +24,9 @@ export interface CarrierInfo {
 
 export interface ShippingTimelineStep {
   title: string;
+  titleEn?: string;
   description: string;
+  descriptionEn?: string;
   timestamp: string;
   completed: boolean;
   current?: boolean;
@@ -412,6 +414,57 @@ class ShippingService {
     return shippingRecord;
   }
 
+  private buildClientAuthHeaders(extra?: Record<string, string>): Record<string, string> {
+    const readStorage = (storage: Storage | undefined, key: string): string => {
+      try {
+        return storage?.getItem(key) || '';
+      } catch {
+        return '';
+      }
+    };
+    const ls = typeof localStorage !== 'undefined' ? localStorage : undefined;
+    const ss = typeof sessionStorage !== 'undefined' ? sessionStorage : undefined;
+
+    let sessionFromUser = '';
+    for (const userKey of ['pine_current_user', 'pine_user_profile', 'wcg_current_user']) {
+      const raw = readStorage(ls, userKey) || readStorage(ss, userKey);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed?.session_token) {
+            sessionFromUser = String(parsed.session_token);
+            break;
+          }
+        } catch {}
+      }
+    }
+
+    const token =
+      readStorage(ls, 'pine_auth_token') ||
+      readStorage(ss, 'pine_auth_token') ||
+      sessionFromUser ||
+      readStorage(ls, 'pine_admin_token') ||
+      readStorage(ss, 'pine_admin_token') ||
+      readStorage(ls, 'wcg_admin_session_token') ||
+      readStorage(ss, 'wcg_admin_session_token') ||
+      '';
+
+    const adminSyncKey =
+      readStorage(ss, 'pine_admin_sync_key') ||
+      readStorage(ls, 'pine_admin_sync_key') ||
+      readStorage(ss, 'wcg_admin_sync_key') ||
+      readStorage(ls, 'wcg_admin_sync_key') ||
+      '';
+
+    const headers: Record<string, string> = { ...(extra || {}) };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (adminSyncKey) {
+      headers['X-Sync-Key'] = adminSyncKey;
+      if (!token) headers['Authorization'] = `Bearer ${adminSyncKey}`;
+    }
+    return headers;
+  }
+
   /**
    * Tra cứu trạng thái vận đơn chuẩn xác từ máy chủ D1 (`GET /api/shipping/order/:orderId`).
    * Tuyệt đối KHÔNG tự sinh mã vận đơn giả lập ở trình duyệt khi chưa có vận đơn thật.
@@ -440,21 +493,7 @@ class ShippingService {
       };
     }
 
-    const token =
-      typeof localStorage !== 'undefined'
-        ? localStorage.getItem('pine_auth_token') ||
-          localStorage.getItem('pine_admin_token') ||
-          localStorage.getItem('wcg_admin_session_token') ||
-          ''
-        : '';
-    const adminSyncKey =
-      typeof localStorage !== 'undefined'
-        ? localStorage.getItem('pine_admin_sync_key') || localStorage.getItem('wcg_admin_sync_key') || ''
-        : '';
-
-    const headers: Record<string, string> = { Accept: 'application/json' };
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-    if (adminSyncKey) headers['X-Sync-Key'] = adminSyncKey;
+    const headers = this.buildClientAuthHeaders({ Accept: 'application/json' });
 
     try {
       const res = await fetch(`/api/shipping/order/${encodeURIComponent(cleanTarget)}`, {
@@ -503,11 +542,13 @@ class ShippingService {
         recipientAddress: String(s.recipientAddress || ''),
         shippingNote: String(s.shippingNote || ''),
         senderName: `${getActiveBrandIdentity().brandName} Fulfillment`,
-        senderAddress: 'Kho Vận Hệ Thống Universal Mall',
+        senderAddress: String(s.senderAddress || ''),
         timeline: Array.isArray(s.timeline) && s.timeline.length > 0
           ? s.timeline.map((ev: any, idx: number, arr: any[]) => ({
               title: String(ev.statusText || ev.title || ev.status || 'Cập nhật vận chuyển'),
+              titleEn: ev.title_en ? String(ev.title_en) : (ev.status_en ? String(ev.status_en) : undefined),
               description: String(ev.note || ev.description || ev.location || ''),
+              descriptionEn: ev.description_en ? String(ev.description_en) : undefined,
               timestamp: String(ev.timestamp || ''),
               completed: true,
               current: idx === arr.length - 1,
@@ -567,15 +608,7 @@ class ShippingService {
     record: ShippingOrderRecord | null;
   }> {
     const cleanId = String(orderId || '').trim();
-    const token =
-      typeof localStorage !== 'undefined'
-        ? localStorage.getItem('pine_auth_token') ||
-          localStorage.getItem('pine_admin_token') ||
-          localStorage.getItem('wcg_admin_session_token') ||
-          ''
-        : '';
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const headers = this.buildClientAuthHeaders({ 'Content-Type': 'application/json' });
     const opId =
       options?.shipmentOpId ||
       (typeof crypto !== 'undefined' && crypto.randomUUID
@@ -618,11 +651,13 @@ class ShippingService {
           recipientAddress: String(s.recipientAddress || ''),
           shippingNote: String(s.shippingNote || ''),
           senderName: `${getActiveBrandIdentity().brandName} Fulfillment`,
-          senderAddress: 'Kho Vận Hệ Thống Universal Mall',
+          senderAddress: String(s.senderAddress || ''),
           timeline: Array.isArray(s.timeline)
             ? s.timeline.map((ev: any, idx: number, arr: any[]) => ({
                 title: String(ev.statusText || ev.title || ev.status || 'Cập nhật vận chuyển'),
+                titleEn: ev.title_en ? String(ev.title_en) : (ev.status_en ? String(ev.status_en) : undefined),
                 description: String(ev.note || ev.description || ''),
+                descriptionEn: ev.description_en ? String(ev.description_en) : undefined,
                 timestamp: String(ev.timestamp || ''),
                 completed: true,
                 current: idx === arr.length - 1,

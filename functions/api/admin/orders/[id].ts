@@ -196,8 +196,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       paymentChannel: sellerOrder.payment_channel,
       orderId: sellerOrder.id,
     });
-    const amountNum = Number(sellerOrder.price_core || 0);
-    const discountNum = (Number(sellerOrder.discount_core) || 0) + (Number(sellerOrder.platform_discount_core) || 0);
+    const sellerGrossCore = Number(sellerOrder.price_core || 0);
+    const shopDiscountNum = Number(sellerOrder.discount_core) || 0;
+    const platDiscountNum = Number(sellerOrder.platform_discount_core) || 0;
+    const amountNum = Math.max(0, sellerGrossCore - platDiscountNum);
+    const discountNum = shopDiscountNum + platDiscountNum;
     const codeStrings = sellerOrder.delivered_code ? [String(sellerOrder.delivered_code)] : [];
     let varMeta: any = {};
     if (sellerOrder.selected_variant_json) {
@@ -233,8 +236,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           productType: norm.orderType === 'PHYSICAL' ? 'physical' : 'digital',
           orderType: norm.orderType,
           quantity: 1,
-          unitPrice: shipFeeNum > 0 ? Math.max(0, amountNum - shipFeeNum) : amountNum,
-          subtotalAmount: Math.max(0, amountNum - shipFeeNum + discountNum),
+          unitPrice: shipFeeNum > 0 ? Math.max(0, sellerGrossCore - shipFeeNum) : sellerGrossCore,
+          subtotalAmount: Math.max(0, sellerGrossCore - shipFeeNum + shopDiscountNum),
           shippingFee: shipFeeNum,
           discountAmount: discountNum,
           amount: amountNum,
@@ -315,7 +318,35 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const isTestOrderTarget =
+      /^(__TEST_VERIFY__|test_verify_)/i.test(targetId) || targetId.includes('__TEST_VERIFY__');
+    if (!isTestOrderTarget) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error_code: 'PRODUCTION_ORDER_DELETE_FORBIDDEN',
+          error: 'Cấm xóa vĩnh viễn đơn hàng thật; chỉ cho phép dọn đơn thử nghiệm mang tiền tố __TEST_VERIFY__ / test_verify_.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     await env.DB.prepare('DELETE FROM orders WHERE id = ? OR order_code = ?').bind(targetId, targetId).run();
+    await env.DB.prepare(
+      `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, target_user, ip_address, severity, details, created_at)
+       VALUES (?, ?, ?, 'ADMIN_DELETE_TEST_ORDER', ?, '', ?, 'INFO', ?, ?)`
+    )
+      .bind(
+        `sec_delord_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        (auth as any).adminName || 'Admin',
+        (auth as any).member?.email || '',
+        targetId,
+        request.headers.get('CF-Connecting-IP') || '',
+        JSON.stringify({ targetId }),
+        new Date().toISOString()
+      )
+      .run()
+      .catch(() => {});
 
     return new Response(
       JSON.stringify({ success: true, message: `Đã xóa đơn hàng "${targetId}".` }),

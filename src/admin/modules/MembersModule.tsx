@@ -173,9 +173,17 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       await adminDataService.fetchFromCloudflareKV();
       setRefreshTrigger((prev) => prev + 1);
       const count = adminDataService.getMembers().length;
-      onShowToast('Đã làm mới dữ liệu', `Đã đồng bộ thành công ${count} thành viên từ Cloudflare D1.`, 'success');
+      onShowToast(
+        isEn ? 'Data Refreshed' : 'Đã làm mới dữ liệu',
+        isEn ? `Synced ${count} members from Cloudflare D1.` : `Đã đồng bộ thành công ${count} thành viên từ Cloudflare D1.`,
+        'success'
+      );
     } catch {
-      onShowToast('Lỗi đồng bộ', 'Không thể kết nối đến Cloudflare D1.', 'error');
+      onShowToast(
+        isEn ? 'Sync Error' : 'Lỗi đồng bộ',
+        isEn ? 'Could not connect to Cloudflare D1.' : 'Không thể kết nối đến Cloudflare D1.',
+        'error'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -221,21 +229,31 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
       );
 
       if (!result.success) {
-        onShowToast('Thất bại', result.error || 'Không thể điều chỉnh số dư ví của thành viên.', 'error');
+        onShowToast(
+          isEn ? 'Failed' : 'Thất bại',
+          result.error || (isEn ? 'Could not adjust member wallet balance.' : 'Không thể điều chỉnh số dư ví của thành viên.'),
+          'error'
+        );
         return;
       }
 
       const balanceAfter = result.member?.balance ?? result.transaction?.balanceAfter ?? 0;
       onShowToast(
-        'Đã điều chỉnh số dư ví',
-        `Xác thực bước 2 thành công! Đã ${type === 'ADD' ? 'cộng' : 'trừ'} ${formatCore(Math.abs(amount))}. Số dư của ${member.displayName} hiện là ${formatCore(balanceAfter)}.`,
+        isEn ? 'Wallet Balance Adjusted' : 'Đã điều chỉnh số dư ví',
+        isEn
+          ? `Step-2 verified! ${type === 'ADD' ? 'Credited' : 'Debited'} ${formatCore(Math.abs(amount))}. ${member.displayName}'s balance is now ${formatCore(balanceAfter)}.`
+          : `Xác thực bước 2 thành công! Đã ${type === 'ADD' ? 'cộng' : 'trừ'} ${formatCore(Math.abs(amount))}. Số dư của ${member.displayName} hiện là ${formatCore(balanceAfter)}.`,
         'success'
       );
       setAdjustingMember(null);
       setStep2Action(null);
       setRefreshTrigger((prev) => prev + 1);
     } catch (err: any) {
-      onShowToast('Lỗi', `Đã xảy ra sự cố: ${err.message || 'Không xác định'}`, 'error');
+      onShowToast(
+        isEn ? 'Error' : 'Lỗi',
+        isEn ? `An error occurred: ${err.message || 'Unknown'}` : `Đã xảy ra sự cố: ${err.message || 'Không xác định'}`,
+        'error'
+      );
     } finally {
       setIsSubmittingAdjust(false);
     }
@@ -247,7 +265,11 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
 
     const updated = adminDataService.updateMember(roleChangingMember.id, { role: newRole });
     if (updated) {
-      onShowToast('Cập nhật vai trò', `Đã chuyển vai trò của ${updated.displayName} sang ${newRole}.`, 'success');
+      onShowToast(
+        isEn ? 'Role Updated' : 'Cập nhật vai trò',
+        isEn ? `Updated ${updated.displayName}'s role to ${newRole}.` : `Đã chuyển vai trò của ${updated.displayName} sang ${newRole}.`,
+        'success'
+      );
       setRoleChangingMember(null);
       setRefreshTrigger((prev) => prev + 1);
     }
@@ -258,10 +280,18 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
 
     if (banningMember.status === 'ACTIVE') {
       adminDataService.banMember(banningMember.id, banReason);
-      onShowToast('Đã khóa tài khoản', `Tài khoản ${banningMember.displayName} đã bị vô hiệu hóa.`, 'info');
+      onShowToast(
+        isEn ? 'Account Suspended' : 'Đã khóa tài khoản',
+        isEn ? `Account ${banningMember.displayName} has been disabled.` : `Tài khoản ${banningMember.displayName} đã bị vô hiệu hóa.`,
+        'info'
+      );
     } else {
       adminDataService.unbanMember(banningMember.id);
-      onShowToast('Đã mở khóa tài khoản', `Tài khoản ${banningMember.displayName} đã hoạt động trở lại.`, 'success');
+      onShowToast(
+        isEn ? 'Account Reactivated' : 'Đã mở khóa tài khoản',
+        isEn ? `Account ${banningMember.displayName} is active again.` : `Tài khoản ${banningMember.displayName} đã hoạt động trở lại.`,
+        'success'
+      );
     }
     setBanningMember(null);
     setRefreshTrigger((prev) => prev + 1);

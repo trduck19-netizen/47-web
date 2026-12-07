@@ -272,6 +272,7 @@ async function main() {
       `).run(encCode);
 
       sqlite.exec(`
+        UPDATE sellers SET available_balance_core = 2000 WHERE id = 'sel_shop_1';
         INSERT INTO seller_orders (
           id, order_code, buyer_member_id, buyer_name, buyer_email, seller_id, product_id, product_name,
           code_id, delivered_code, price_core, status, payment_method, payment_channel, product_type

@@ -528,7 +528,8 @@ async function main() {
   const pubStoreJson2: any = await pubStoreRes2.json();
   check('public_store_s1_counts_unpaused_approved_products_accurately', pubStoreJson2.store?.total_products, 2);
 
-  // Buyer purchases Variant 'var_l' ('Đen - Size L', 180 Core) with SHOP30K (-30 Core) => pays 150 Core!
+  // Buyer purchases Variant 'var_l' ('Đen - Size L', 180 Core) with SHOP30K (-30 Core) + 22,000 GHTK shipping => pays 22,150 Core!
+  sqlite.prepare('UPDATE members SET balance = 50000 WHERE id = ?').run('usr_buyer_01');
   const buyRes = await createBuyerOrder({
     request: new Request('https://universal-mall-shop.pages.dev/api/seller-orders', {
       method: 'POST',
@@ -542,6 +543,11 @@ async function main() {
         selected_variant: 'Đen - Size L',
         buyer_note: '1m75 - 70kg, giao giờ hành chính',
         voucher_code: 'SHOP30K',
+        shipping_name: 'Nguyễn Văn Buyer',
+        shipping_phone: '0912345678',
+        shipping_address: '88 Cầu Giấy, Hà Nội',
+        shipping_carrier: 'GHTK',
+        shipping_fee: 22000,
       }),
     }),
     env,
@@ -554,10 +560,10 @@ async function main() {
   check(
     'buyer_checkout_applies_variant_price_and_shop_voucher_atomically',
     buyRes.ok &&
-      buyJson.order?.price_core === 150 &&
+      buyJson.order?.price_core === 22150 &&
       buyJson.order?.voucher_discount_core === 30 &&
       buyJson.order?.selected_variant === 'Đen - Size L' &&
-      Number(buyerRowAfter?.balance) === 850 &&
+      Number(buyerRowAfter?.balance) === 27850 &&
       Number(voucherRowAfter?.used_count) === 1,
     true
   );

@@ -1718,7 +1718,7 @@ async function main() {
       affiliate_physical_fee_pct: 1,
     }));
 
-    db.state.members.set('mem_buyer', { id: 'mem_buyer', username: 'buyer1', email: 'buyer@example.com', balance: 5000, status: 'ACTIVE' });
+    db.state.members.set('mem_buyer', { id: 'mem_buyer', username: 'buyer1', email: 'buyer@example.com', balance: 50000, status: 'ACTIVE' });
     db.state.sessions.set('tok_buyer', { id: 's_buyer', member_id: 'mem_buyer' });
     db.state.sellers.set('sel_a', { id: 'sel_a', owner_member_id: 'mem_a', name: 'Shop A', slug: 'shop-a', status: 'ACTIVE', pending_balance_core: 0, available_balance_core: 0, withdrawn_balance_core: 0 });
     db.state.sellers.set('sel_b', { id: 'sel_b', owner_member_id: 'mem_b', name: 'Shop B', slug: 'shop-b', status: 'ACTIVE', pending_balance_core: 0, available_balance_core: 0, withdrawn_balance_core: 0 });
@@ -1743,7 +1743,7 @@ async function main() {
     assert.equal(blockedRes.status, 400);
     const blockedJson: any = await blockedRes.json();
     assert.equal(blockedJson.code, 'ANTI_LOSS_PAUSED');
-    assert.equal(db.state.members.get('mem_buyer').balance, 5000);
+    assert.equal(db.state.members.get('mem_buyer').balance, 50000);
 
     // Case 7b: Unpause listing -> digital order succeeds with dynamic 3% fee & delivers Shop A code
     db.state.listings.get('sal_dig').status = 'ACTIVE';
@@ -1774,7 +1774,14 @@ async function main() {
       request: new Request('https://example.com/api/seller-orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok_buyer' },
-        body: JSON.stringify({ product_id: 'prod_phy_b' }),
+        body: JSON.stringify({
+          product_id: 'prod_phy_b',
+          shipping_name: 'Buyer Test',
+          shipping_phone: '0901234567',
+          shipping_address: '123 Cầu Giấy, Hà Nội',
+          shipping_carrier: 'GHTK',
+          shipping_fee: 22000,
+        }),
       }),
       env: { DB: db }, // deliberately omit MARKETPLACE_CODE_KEY
     } as any);
@@ -1797,7 +1804,8 @@ async function main() {
           shipping_name: 'Buyer Test',
           shipping_phone: '0901234567',
           shipping_address: '123 Cầu Giấy, Hà Nội',
-          shipping_fee: 0,
+          shipping_carrier: 'GHTK',
+          shipping_fee: 22000,
         }),
       }),
       env: { DB: db, SEPAY_API_KEY: 'sepay_test_key' },
@@ -1820,8 +1828,8 @@ async function main() {
 
   await test('8. Concurrent stock race (2 buyers, stock=1) & mid-flight wallet race rollback in seller-orders/index.ts', async () => {
     const db = createMockDb();
-    db.state.members.set('mem_b1', { id: 'mem_b1', username: 'buyer1', email: 'b1@example.com', balance: 2000, status: 'ACTIVE' });
-    db.state.members.set('mem_b2', { id: 'mem_b2', username: 'buyer2', email: 'b2@example.com', balance: 2000, status: 'ACTIVE' });
+    db.state.members.set('mem_b1', { id: 'mem_b1', username: 'buyer1', email: 'b1@example.com', balance: 50000, status: 'ACTIVE' });
+    db.state.members.set('mem_b2', { id: 'mem_b2', username: 'buyer2', email: 'b2@example.com', balance: 50000, status: 'ACTIVE' });
     db.state.sessions.set('tok_b1', { id: 'sb1', member_id: 'mem_b1' });
     db.state.sessions.set('tok_b2', { id: 'sb2', member_id: 'mem_b2' });
     db.state.sellers.set('sel_a', { id: 'sel_a', owner_member_id: 'mem_a', name: 'Shop A', slug: 'shop-a', status: 'ACTIVE', pending_balance_core: 0, available_balance_core: 0, withdrawn_balance_core: 0 });
@@ -1831,6 +1839,15 @@ async function main() {
     db.state.products.set('prod_phy_b', { id: 'prod_phy_b', seller_id: 'sel_b', name: 'Keyboard', game_slug: 'gear', price_core: 1200, is_affiliate: 1, origin_seller_id: 'sel_a', origin_product_id: 'prod_phy_a', product_type: 'physical', stock_quantity: 0, status: 'APPROVED' });
     db.state.listings.set('sal_phy', { id: 'sal_phy', partnership_id: 'sap_1', supplier_product_id: 'prod_phy_a', reseller_product_id: 'prod_phy_b', markup_type: 'FIXED', markup_value: 200, price_mode: 'FORMULA', locked_price: null, status: 'ACTIVE', price_warning: null });
 
+    const validPhysPayload = {
+      product_id: 'prod_phy_b',
+      shipping_name: 'Buyer Race',
+      shipping_phone: '0901234567',
+      shipping_address: '123 Cầu Giấy, Hà Nội',
+      shipping_carrier: 'GHTK',
+      shipping_fee: 22000,
+    };
+
     // 8a. 2 buyers race simultaneously for stock_quantity = 1
     const bgTasks: Promise<any>[] = [];
     const waitUntil = (p: Promise<any>) => { bgTasks.push(p); };
@@ -1839,7 +1856,7 @@ async function main() {
         request: new Request('https://example.com/api/seller-orders', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok_b1' },
-          body: JSON.stringify({ product_id: 'prod_phy_b' }),
+          body: JSON.stringify(validPhysPayload),
         }),
         env: { DB: db },
         waitUntil,
@@ -1848,7 +1865,7 @@ async function main() {
         request: new Request('https://example.com/api/seller-orders', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok_b2' },
-          body: JSON.stringify({ product_id: 'prod_phy_b' }),
+          body: JSON.stringify(validPhysPayload),
         }),
         env: { DB: db },
         waitUntil,
@@ -1861,14 +1878,14 @@ async function main() {
     assert.equal(db.state.products.get('prod_phy_a').stock_quantity, 0);
     assert.equal(db.state.orders.size, 1);
     assert.equal(db.state.ledger.length, 1);
-    assert.equal(db.state.sellers.get('sel_b').pending_balance_core, 1200);
+    assert.equal(db.state.sellers.get('sel_b').pending_balance_core, 23200);
     const balances = [db.state.members.get('mem_b1').balance, db.state.members.get('mem_b2').balance].sort((a, b) => a - b);
-    assert.deepEqual(balances, [800, 2000]); // Loser's balance strictly untouched!
+    assert.deepEqual(balances, [26800, 50000]); // Loser's balance strictly untouched!
 
-    // 8b. Mid-flight wallet race: balance drops to 0 AFTER pre-read guard, right before Phase 2 debit -> must return 409 AND rollback stock back to 1
+    // 8b. Mid-flight wallet race: balance drops to 100 AFTER pre-read guard, right before Phase 2 debit -> must return 409 AND rollback stock back to 1
     db.state.products.get('prod_phy_a').stock_quantity = 1;
     db.state.listings.get('sal_phy').status = 'ACTIVE';
-    db.state.members.get('mem_b2').balance = 2000;
+    db.state.members.get('mem_b2').balance = 50000;
     db.state.onBeforeDebitMember = (buyerId: string) => {
       if (buyerId === 'mem_b2') {
         db.state.members.get('mem_b2').balance = 100; // Drained concurrently by another tx
@@ -1878,7 +1895,7 @@ async function main() {
       request: new Request('https://example.com/api/seller-orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok_b2' },
-        body: JSON.stringify({ product_id: 'prod_phy_b' }),
+        body: JSON.stringify(validPhysPayload),
       }),
       env: { DB: db },
     } as any);
@@ -1889,7 +1906,7 @@ async function main() {
     assert.equal(db.state.products.get('prod_phy_a').stock_quantity, 1); // Stock cleanly rolled back!
     assert.equal(db.state.orders.size, 1); // Still only 1 order from 8a
     assert.equal(db.state.ledger.length, 1);
-    assert.equal(db.state.sellers.get('sel_b').pending_balance_core, 1200);
+    assert.equal(db.state.sellers.get('sel_b').pending_balance_core, 23200);
   });
 
   await test('9. multi.ts fails with 409 & rolls back prior item on stock no-op + checkAndExpireSellerOrdersD1 restores origin stock', async () => {
@@ -1920,7 +1937,8 @@ async function main() {
           shipping_name: 'Buyer Test',
           shipping_phone: '0901234567',
           shipping_address: '123 Cầu Giấy, Hà Nội',
-          shipping_fee: 0,
+          shipping_carrier: 'GHTK',
+          shipping_fee: 22000,
         }),
       }),
       env: { DB: db, SEPAY_API_KEY: 'sepay_test_key' },
@@ -1945,7 +1963,8 @@ async function main() {
           shipping_name: 'Buyer Test',
           shipping_phone: '0901234567',
           shipping_address: '123 Cầu Giấy, Hà Nội',
-          shipping_fee: 0,
+          shipping_carrier: 'GHTK',
+          shipping_fee: 22000,
         }),
       }),
       env: { DB: db, SEPAY_API_KEY: 'sepay_test_key' },
@@ -1968,7 +1987,7 @@ async function main() {
   await test('10. Official POST/PUT /api/seller/products writes stock_quantity -> fulfills physical inter-shop order (1 -> 0) & blocks 2nd buyer', async () => {
     const db = createMockDb();
     db.state.members.set('mem_a', { id: 'mem_a', username: 'shopa', email: 'a@example.com', status: 'ACTIVE' });
-    db.state.members.set('mem_buyer', { id: 'mem_buyer', username: 'buyer', email: 'buyer@example.com', balance: 5000, status: 'ACTIVE' });
+    db.state.members.set('mem_buyer', { id: 'mem_buyer', username: 'buyer', email: 'buyer@example.com', balance: 50000, status: 'ACTIVE' });
     db.state.sessions.set('tok_a', { id: 'sa', member_id: 'mem_a' });
     db.state.sessions.set('tok_buyer', { id: 'sb', member_id: 'mem_buyer' });
     db.state.sellers.set('sel_a', { id: 'sel_a', owner_member_id: 'mem_a', name: 'Shop A', slug: 'shop-a', status: 'ACTIVE', pending_balance_core: 0, available_balance_core: 0, withdrawn_balance_core: 0 });
@@ -2039,7 +2058,14 @@ async function main() {
       request: new Request('https://example.com/api/seller-orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok_buyer' },
-        body: JSON.stringify({ product_id: 'prod_headset_b' }),
+        body: JSON.stringify({
+          product_id: 'prod_headset_b',
+          shipping_name: 'Buyer Headset',
+          shipping_phone: '0901234567',
+          shipping_address: '123 Cầu Giấy, Hà Nội',
+          shipping_carrier: 'GHTK',
+          shipping_fee: 22000,
+        }),
       }),
       env: { DB: db },
     } as any);

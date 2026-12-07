@@ -14,6 +14,7 @@ import {
   claimPlatformVoucherSlot,
   recordPlatformVoucherSubsidy,
 } from '../../services/voucher_helper';
+import { resolveServerEnforcedShippingFee } from '../../services/shipping_carrier_service';
 
 interface Env {
   DB: D1Database;
@@ -417,10 +418,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
       const rawFee = body?.shippingFee ?? body?.shipping_fee;
-      qrShippingFee =
-        rawFee !== undefined && rawFee !== null
-          ? Math.max(0, Math.min(500000, Math.round(Number(rawFee) || 0)))
-          : Math.max(0, Math.round(Number(product.shipping_fee ?? 22000) || 0));
+      const feeResolution = resolveServerEnforcedShippingFee({
+        carrier: qrShipCarrier,
+        address: qrShipAddress,
+        rawClientFee: rawFee,
+      });
+      if (!feeResolution.ok) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: feeResolution.errorCode,
+            message: feeResolution.error,
+            message_en: feeResolution.errorEn,
+          }),
+          { status: feeResolution.httpStatus, headers: CORS_HEADERS }
+        );
+      }
+      qrShippingFee = feeResolution.fee;
       finalTotalAmount += qrShippingFee;
       pricePaidTotal += qrShippingFee;
     }

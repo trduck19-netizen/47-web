@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { focusRestoredAuthTrigger } from '../../utils/authReturnContext';
 
 let openTopLayerModalCount = 0;
+const openTopLayerDialogStack: HTMLDialogElement[] = [];
+let lastNestedChildDismissTs = 0;
 
 function updateTopLayerModalState(delta: 1 | -1): void {
   if (typeof document === 'undefined') return;
@@ -113,6 +115,9 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
     }
 
     updateTopLayerModalState(1);
+    const existingIdx = openTopLayerDialogStack.indexOf(dialog);
+    if (existingIdx !== -1) openTopLayerDialogStack.splice(existingIdx, 1);
+    openTopLayerDialogStack.push(dialog);
 
     // Move focus inside dialog if browser didn't focus an autofocus descendant (or when explicit initialFocusSelectors given)
     const panel = panelRef.current;
@@ -151,6 +156,8 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
     return () => {
       cleanupRestoredFocusRingRef.current?.();
       cleanupRestoredFocusRingRef.current = null;
+      const stackIdx = openTopLayerDialogStack.indexOf(dialog);
+      if (stackIdx !== -1) openTopLayerDialogStack.splice(stackIdx, 1);
       updateTopLayerModalState(-1);
       if (dialog.open && typeof dialog.close === 'function') {
         try {
@@ -178,7 +185,19 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
 
     const handleCancel = (event: Event) => {
       event.preventDefault();
+      // Guard against Chromium CloseWatcher grouping: only the topmost open modal may dismiss on Escape
+      const topDialog = openTopLayerDialogStack[openTopLayerDialogStack.length - 1];
+      if (topDialog && topDialog !== dialog) {
+        return;
+      }
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (now - lastNestedChildDismissTs < 120) {
+        return;
+      }
       if (!disableDismissRef.current) {
+        if (openTopLayerDialogStack.length > 1) {
+          lastNestedChildDismissTs = now;
+        }
         onCloseRef.current();
       }
     };
@@ -188,7 +207,21 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
       if (dialog.returnValue) {
         dialog.returnValue = '';
       }
+      const topDialog = openTopLayerDialogStack[openTopLayerDialogStack.length - 1];
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if ((topDialog && topDialog !== dialog) || now - lastNestedChildDismissTs < 120) {
+        // Restore parent modal if Chromium's grouped native CloseWatcher stripped `open` in the same Escape burst
+        if (!dialog.open && typeof dialog.showModal === 'function') {
+          try {
+            dialog.showModal();
+          } catch {}
+        }
+        return;
+      }
       if (!disableDismissRef.current) {
+        if (openTopLayerDialogStack.length > 1) {
+          lastNestedChildDismissTs = now;
+        }
         onCloseRef.current();
       }
     };

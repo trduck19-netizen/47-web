@@ -622,6 +622,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         } else if (
           pathname.startsWith('/api/orders') ||
           pathname.startsWith('/api/seller-orders') ||
+          pathname.startsWith('/api/shipping') ||
           pathname.startsWith('/api/cart') ||
           pathname.startsWith('/api/checkout') ||
           pathname.startsWith('/api/my-seller-orders') ||

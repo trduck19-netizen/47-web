@@ -147,6 +147,103 @@ export function normalizeCarrierCode(raw?: string | null): CarrierCode {
   return 'GHTK';
 }
 
+export const STANDARD_CARRIER_BASE_FEES: Record<CarrierCode, number> = {
+  GHTK: 22000,
+  GHN: 25000,
+  VTP: 28000,
+};
+
+export const CARRIER_MIN_FEE_FLOOR: Record<CarrierCode, number> = {
+  GHTK: 22000,
+  GHN: 25000,
+  VTP: 20000,
+};
+
+/**
+ * Deterministic server-side shipping fee schedule aligned with storefront carrier tiers.
+ */
+export function computeAuthoritativeStandardShippingFee(
+  carrierRaw?: string | null,
+  addressRaw?: string | null
+): number {
+  const carrier = normalizeCarrierCode(carrierRaw);
+  const baseFee = STANDARD_CARRIER_BASE_FEES[carrier] ?? 22000;
+  const lower = String(addressRaw || '').toLowerCase();
+  const folded = foldVi(lower);
+  const isInnerCity =
+    lower.includes('hà nội') ||
+    lower.includes('hồ chí minh') ||
+    lower.includes('tp.hcm') ||
+    lower.includes('sài gòn') ||
+    folded.includes('ha noi') ||
+    folded.includes('ho chi minh') ||
+    folded.includes('tp hcm') ||
+    folded.includes('tphcm') ||
+    folded.includes('sai gon');
+  if (isInnerCity) return baseFee;
+
+  const isRemote =
+    lower.includes('cà mau') ||
+    lower.includes('điện biên') ||
+    lower.includes('hà giang') ||
+    lower.includes('lai châu') ||
+    folded.includes('ca mau') ||
+    folded.includes('dien bien') ||
+    folded.includes('ha giang') ||
+    folded.includes('lai chau');
+  if (isRemote) return baseFee + 10000;
+
+  return baseFee + 5000;
+}
+
+export function resolveServerEnforcedShippingFee(params: {
+  carrier?: string | null;
+  address?: string | null;
+  rawClientFee?: unknown;
+  verifiedFreeshipDiscount?: number;
+}):
+  | { ok: true; carrier: CarrierCode; fee: number; standardFee: number }
+  | { ok: false; httpStatus: number; errorCode: string; error: string; errorEn: string } {
+  const carrier = normalizeCarrierCode(params.carrier);
+  const standardFee = computeAuthoritativeStandardShippingFee(carrier, params.address);
+  const freeshipDiscount = Math.max(0, Math.round(Number(params.verifiedFreeshipDiscount || 0)));
+  const minFloor = Math.max(0, (CARRIER_MIN_FEE_FLOOR[carrier] ?? 22000) - freeshipDiscount);
+
+  const hasExplicit = params.rawClientFee !== undefined && params.rawClientFee !== null && String(params.rawClientFee).trim() !== '';
+  if (!hasExplicit) {
+    return { ok: true, carrier, fee: Math.max(0, standardFee - freeshipDiscount), standardFee };
+  }
+
+  const parsedNum = Number(params.rawClientFee);
+  if (!Number.isFinite(parsedNum) || parsedNum < 0) {
+    return {
+      ok: false,
+      httpStatus: 400,
+      errorCode: 'INVALID_SHIPPING_FEE',
+      error: `Phí vận chuyển không hợp lệ cho hãng ${carrier}.`,
+      errorEn: `Invalid shipping fee for carrier ${carrier}.`,
+    };
+  }
+
+  const rounded = Math.round(parsedNum);
+  if (rounded < minFloor) {
+    return {
+      ok: false,
+      httpStatus: 400,
+      errorCode: 'INVALID_SHIPPING_FEE',
+      error: `Phí vận chuyển gửi lên (${rounded.toLocaleString('vi-VN')} Core) thấp hơn mức cước tối thiểu của ${carrier} (${minFloor.toLocaleString('vi-VN')} Core).`,
+      errorEn: `Submitted shipping fee (${rounded.toLocaleString('en-US')} Core) is below the minimum ${carrier} rate (${minFloor.toLocaleString('en-US')} Core).`,
+    };
+  }
+
+  return {
+    ok: true,
+    carrier,
+    fee: Math.min(500000, rounded),
+    standardFee,
+  };
+}
+
 export function timingSafeEqualShipping(a: string, b: string): boolean {
   if (!a || !b) return false;
   const enc = new TextEncoder();

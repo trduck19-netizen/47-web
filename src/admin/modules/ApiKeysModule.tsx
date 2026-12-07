@@ -77,6 +77,7 @@ export type ApiKeyScope =
   | 'ESCALATING_MANAGE'
   | 'MEMBERS_FULL'
   | 'SHIPPING_MANAGE'
+  | 'SHIPPING_FULL'
   | 'VOUCHERS_MANAGE'
   | 'PRODUCTS_FULL'
   | 'CATEGORIES_FULL'
@@ -736,6 +737,17 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     name: 'Quản Lý Vận Chuyển & Đấu Nối Hãng Vận Đơn (GHTK / GHN / Viettel Post)',
     category: 'Vận Chuyển',
     description: 'Cấu hình API kết nối 3 hãng vận chuyển lớn nhất Việt Nam, tự động sinh mã vận đơn và tra cứu hành trình kiện hàng thời gian thực.',
+    color: 'emerald',
+    badgeBg: 'bg-emerald-500/10',
+    badgeText: 'text-emerald-500',
+    badgeBorder: 'border-emerald-500/20',
+    icon: Truck,
+  },
+  {
+    id: 'SHIPPING_FULL',
+    name: 'Toàn Quyền Vận Chuyển & Cập Nhật Vận Đơn (Shipping Full API)',
+    category: 'Vận Chuyển',
+    description: 'Toàn quyền đọc/lưu cấu hình hãng GHTK/GHN/VTP (/api/admin/shipping/config), tra cứu và cập nhật trạng thái vận đơn (/api/admin/orders/:id/shipping, /api/shipping/*).',
     color: 'emerald',
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-500',

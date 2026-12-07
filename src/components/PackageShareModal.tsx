@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   X,
   Copy,
@@ -18,7 +17,7 @@ import type { StoreProduct, ProductPackageVariant } from '../types/game';
 import { formatCore } from '../utils/textUtils';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage } from '../utils/safeImageUrl';
 import { useLanguage } from '../context/LanguageContext';
-import { useModalEscape } from '../hooks/useModalEscape';
+import { AccessibleModalShell } from './ui/AccessibleModalShell';
 
 export interface PackageShareModalProps {
   isOpen: boolean;
@@ -49,8 +48,6 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
 }) => {
   const { t, formatCurrency } = useLanguage();
   const [copied, setCopied] = useState(false);
-
-  useModalEscape(Boolean(isOpen && packageItem), onClose);
 
   if (!isOpen || !packageItem || typeof document === 'undefined') return null;
 
@@ -186,15 +183,15 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
     );
   };
 
-  return createPortal(
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-[60] flex items-start sm:items-start justify-center p-3 sm:p-4 pt-20 sm:pt-[180px] bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in"
+  return (
+    <AccessibleModalShell
+      isOpen={Boolean(isOpen && packageItem)}
+      onClose={onClose}
+      labelledBy="package-share-modal-title"
+      backdropTone="dark"
+      containerClassName="items-center justify-center p-3 sm:p-4"
+      panelClassName="w-full max-w-sm sm:max-w-md bg-card border border-border/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-2xl animate-scale-in space-y-3.5 max-h-[88vh] overflow-y-auto flex flex-col justify-between"
     >
-      <div
-        className="w-full max-w-sm sm:max-w-md bg-card border border-border/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-2xl animate-scale-in space-y-3.5 max-h-[calc(100vh-5.5rem)] sm:max-h-[calc(100vh-192px)] overflow-y-auto flex flex-col justify-between"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header Modal */}
         <div className="flex items-center justify-between pb-2.5 border-b border-border/70">
           <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-2">
@@ -202,7 +199,7 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
               <ShoppingBag className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <h3 className="font-heading font-bold text-sm sm:text-base text-foreground truncate">
+              <h3 id="package-share-modal-title" className="font-heading font-bold text-sm sm:text-base text-foreground truncate">
                 {isPhysicalProduct ? t('packageShareModal.shareTitlePhysical') : t('packageShareModal.shareTitle')}
               </h3>
               <p className="text-[11px] text-muted-foreground truncate font-medium">
@@ -455,8 +452,6 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
             </button>
           </div>
         </div>
-      </div>
-    </div>,
-    document.body
+    </AccessibleModalShell>
   );
 };

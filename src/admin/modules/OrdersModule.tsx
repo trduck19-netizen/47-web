@@ -37,15 +37,15 @@ interface OrdersModuleProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
 }
 
-const CARRIER_PRESETS = [
-  'Giao Hàng Tiết Kiệm (GHTK)',
-  'Giao Hàng Nhanh (GHN)',
-  'Viettel Post',
-  'Shopee Xpress (SPX)',
-  'J&T Express',
-  'VNPost / Bưu Điện VN',
-  'Hỏa Tốc Grab / Ahamove',
-  'Tự Giao Hàng',
+const CARRIER_PRESETS: Array<{ value: string; labelVi: string; labelEn: string }> = [
+  { value: 'Giao Hàng Tiết Kiệm (GHTK)', labelVi: 'Giao Hàng Tiết Kiệm (GHTK)', labelEn: 'GHTK Express' },
+  { value: 'Giao Hàng Nhanh (GHN)', labelVi: 'Giao Hàng Nhanh (GHN)', labelEn: 'GHN Express' },
+  { value: 'Viettel Post', labelVi: 'Viettel Post', labelEn: 'Viettel Post' },
+  { value: 'Shopee Xpress (SPX)', labelVi: 'Shopee Xpress (SPX)', labelEn: 'SPX Express' },
+  { value: 'J&T Express', labelVi: 'J&T Express', labelEn: 'J&T Express' },
+  { value: 'VNPost / Bưu Điện VN', labelVi: 'VNPost / Bưu Điện VN', labelEn: 'VNPost' },
+  { value: 'Hỏa Tốc Grab / Ahamove', labelVi: 'Hỏa Tốc Grab / Ahamove', labelEn: 'Express Grab / Ahamove' },
+  { value: 'Tự Giao Hàng', labelVi: 'Tự Giao Hàng', labelEn: 'Self Delivery' },
 ];
 
 export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
@@ -67,6 +67,20 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
   const [shippingErrorMsg, setShippingErrorMsg] = useState<string | null>(null);
   const [shippingConflictOrder, setShippingConflictOrder] = useState<any | null>(null);
   const shippingInFlightRef = React.useRef(false);
+  const pendingShippingOpByOrderRef = React.useRef<
+    Map<
+      string,
+      {
+        opId: string;
+        unverified: boolean;
+        carrier: string;
+        trackingCode: string;
+        status: string;
+        note: string;
+        expectedStatus: string;
+      }
+    >
+  >(new Map());
 
   const [refundingOrder, setRefundingOrder] = useState<AdminOrderRecord | null>(null);
   const [refundReason, setRefundReason] = useState('');
@@ -74,6 +88,10 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
   const [refundSubmitState, setRefundSubmitState] = useState<'idle' | 'submitting' | 'error' | 'unverified'>('idle');
   const [refundErrorMsg, setRefundErrorMsg] = useState<string | null>(null);
   const refundInFlightRef = React.useRef(false);
+  const pendingRefundOpByOrderRef = React.useRef<
+    Map<string, { opId: string; unverified: boolean; reason: string }>
+  >(new Map());
+  const [selectedTrackingOrderId, setSelectedTrackingOrderId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [hasInitialLoaded, setHasInitialLoaded] = useState(false);
@@ -371,6 +389,20 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
   const handleOpenRefundModal = (order: AdminOrderRecord) => {
     setRefundingOrder(order);
+    const pending = pendingRefundOpByOrderRef.current.get(order.id);
+    if (pending) {
+      setRefundReason(pending.reason);
+      setRefundOpId(pending.opId);
+      setRefundSubmitState(pending.unverified ? 'unverified' : 'idle');
+      setRefundErrorMsg(
+        pending.unverified
+          ? isEn
+            ? 'Previous refund request is still awaiting D1 reconciliation. Please click Re-check from D1 before retrying.'
+            : 'Lệnh hoàn tiền trước chưa nhận xác nhận từ D1. Vui lòng bấm Đối soát lại từ D1 trước khi gửi lại.'
+          : null
+      );
+      return;
+    }
     setRefundReason(
       isEn
         ? 'Verified buyer refund / Invalid or undeliverable item'
@@ -400,6 +432,11 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
     const activeOpId = refundOpId || generateAdminOpId('refop');
     if (!refundOpId) setRefundOpId(activeOpId);
+    pendingRefundOpByOrderRef.current.set(refundingOrder.id, {
+      opId: activeOpId,
+      unverified: true,
+      reason: cleanReason,
+    });
 
     refundInFlightRef.current = true;
     setRefundSubmitState('submitting');
@@ -411,6 +448,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       });
 
       if (res.ok) {
+        pendingRefundOpByOrderRef.current.delete(refundingOrder.id);
         const refundedNum = Number(res.refundedAmount ?? refundingOrder.amount ?? 0);
         const targetBuyer = refundingOrder.buyerEmail || refundingOrder.buyerName;
         setRefundingOrder(null);
@@ -429,13 +467,14 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
       if (res.unverified) {
         const msg = isEn
-          ? 'Connection timed out before confirmation. Order status was NOT changed locally — please click Re-check from D1 before retrying.'
-          : 'Kết nối quá hạn phản hồi. Trạng thái đơn hàng CHƯA bị đổi tạm thời — vui lòng bấm Đối soát lại từ D1 trước khi thử lại.';
+          ? 'Server/network returned an unconfirmed status. Order status was NOT changed locally — please click Re-check from D1 before retrying.'
+          : 'Kết nối hoặc máy chủ chưa trả xác nhận hoàn tất. Trạng thái đơn CHƯA đổi tạm thời — vui lòng bấm Đối soát lại từ D1 trước khi thử lại.';
         setRefundSubmitState('unverified');
         setRefundErrorMsg(msg);
         return;
       }
 
+      pendingRefundOpByOrderRef.current.delete(refundingOrder.id);
       const errMsg =
         res.error ||
         (isEn ? 'Server rejected refund; order remains unchanged.' : 'Máy chủ từ chối hoàn tiền; đơn hàng được giữ nguyên.');
@@ -454,6 +493,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     try {
       const check = await adminDataService.reconcileOrderRefund(refundingOrder.id, refundOpId);
       if (check.ok && check.committed) {
+        pendingRefundOpByOrderRef.current.delete(refundingOrder.id);
         const refundedNum = Number(check.refundedAmount ?? refundingOrder.amount ?? 0);
         const targetBuyer = refundingOrder.buyerEmail || refundingOrder.buyerName;
         setRefundingOrder(null);
@@ -470,6 +510,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         return;
       }
       if (check.ok && !check.committed) {
+        pendingRefundOpByOrderRef.current.delete(refundingOrder.id);
         setRefundSubmitState('error');
         setRefundErrorMsg(
           isEn
@@ -490,6 +531,25 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
   const handleOpenShippingModal = (order: AdminOrderRecord) => {
     setShippingOrder(order);
+    const pending = pendingShippingOpByOrderRef.current.get(order.id);
+    if (pending) {
+      setCarrierInput(pending.carrier);
+      setTrackingCodeInput(pending.trackingCode);
+      setShippingStatusInput(pending.status);
+      setShippingNoteInput(pending.note);
+      setShippingOpId(pending.opId);
+      setExpectedShippingStatus(pending.expectedStatus);
+      setShippingSubmitState(pending.unverified ? 'unverified' : 'idle');
+      setShippingErrorMsg(
+        pending.unverified
+          ? isEn
+            ? 'Previous tracking save is awaiting D1 confirmation. Your draft is preserved — click Re-check from D1.'
+            : 'Lệnh lưu vận đơn trước chưa được D1 xác nhận. Dữ liệu nhập vẫn được giữ — vui lòng bấm Đối soát lại từ D1.'
+          : null
+      );
+      setShippingConflictOrder(null);
+      return;
+    }
     setCarrierInput(order.carrier || 'Giao Hàng Tiết Kiệm (GHTK)');
     setTrackingCodeInput(order.trackingCode || '');
     setShippingStatusInput(order.status === 'PROCESSING' ? 'SHIPPING' : (order.status || 'SHIPPING'));
@@ -523,6 +583,15 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
     const activeShipOp = shippingOpId || generateAdminOpId('adship');
     if (!shippingOpId) setShippingOpId(activeShipOp);
+    pendingShippingOpByOrderRef.current.set(shippingOrder.id, {
+      opId: activeShipOp,
+      unverified: true,
+      carrier: carrierInput,
+      trackingCode: trackingCodeInput.trim(),
+      status: shippingStatusInput,
+      note: shippingNoteInput.trim(),
+      expectedStatus: expectedShippingStatus || shippingOrder.status,
+    });
 
     shippingInFlightRef.current = true;
     setShippingSubmitState('submitting');
@@ -538,6 +607,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       });
 
       if (res.ok) {
+        pendingShippingOpByOrderRef.current.delete(shippingOrder.id);
         const codeLabel = trackingCodeInput.trim() || (isEn ? 'No waybill' : 'Chưa có mã');
         setShippingOrder(null);
         setShippingSubmitState('idle');
@@ -555,6 +625,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       }
 
       if (res.conflict) {
+        pendingShippingOpByOrderRef.current.delete(shippingOrder.id);
         setShippingSubmitState('conflict');
         setShippingConflictOrder(res.currentOrder || null);
         setShippingErrorMsg(
@@ -570,12 +641,13 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         setShippingSubmitState('unverified');
         setShippingErrorMsg(
           isEn
-            ? 'Network timed out while saving tracking update. Draft is preserved — click Re-check from D1.'
-            : 'Quá thời gian phản hồi máy chủ khi lưu vận đơn. Dữ liệu nhập vẫn được giữ nguyên — vui lòng bấm Đối soát lại từ D1.'
+            ? 'Server/network did not confirm tracking save. Draft is preserved — click Re-check from D1.'
+            : 'Máy chủ hoặc kết nối chưa xác nhận lưu vận đơn. Dữ liệu nhập vẫn được giữ nguyên — vui lòng bấm Đối soát lại từ D1.'
         );
         return;
       }
 
+      pendingShippingOpByOrderRef.current.delete(shippingOrder.id);
       const errMsg =
         res.error ||
         (isEn
@@ -591,11 +663,42 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
 
   const handleReloadShippingState = async () => {
     if (!shippingOrder || shippingInFlightRef.current) return;
+    const wasUnverified = shippingSubmitState === 'unverified';
     shippingInFlightRef.current = true;
     setShippingSubmitState('submitting');
     try {
-      const rec = await adminDataService.reconcileOrderShipping(shippingOrder.id);
+      const rec = await adminDataService.reconcileOrderShipping(
+        shippingOrder.id,
+        shippingOpId || undefined
+      );
       if (rec.ok && rec.order) {
+        pendingShippingOpByOrderRef.current.delete(shippingOrder.id);
+        const committedByOp = Boolean(rec.shippingOpReconciliation?.committed);
+        const serverAdvanced =
+          !wasUnverified ||
+          Boolean(expectedShippingStatus && rec.order.status && rec.order.status !== expectedShippingStatus) ||
+          Boolean(
+            rec.order.trackingCode &&
+              rec.order.trackingCode === trackingCodeInput.trim() &&
+              rec.order.status === shippingStatusInput
+          );
+
+        if (wasUnverified && !committedByOp && !serverAdvanced) {
+          // Preserve Admin's draft when D1 confirms the unverified request did NOT commit
+          setExpectedShippingStatus(rec.order.status || expectedShippingStatus);
+          setShippingSubmitState('idle');
+          setShippingErrorMsg(null);
+          setShippingConflictOrder(null);
+          onShowToast(
+            isEn ? 'Verified on D1 — Draft Preserved' : 'Đã đối soát D1 — Giữ nguyên dữ liệu nhập',
+            isEn
+              ? 'Previous tracking save did not commit on D1. Your entered tracking draft is preserved — click Save Tracking Update to retry safely.'
+              : 'Lệnh lưu vận đơn trước chưa ghi vào D1. Dữ liệu bạn nhập vẫn được giữ nguyên — có thể bấm Lưu lại an toàn.',
+            'info'
+          );
+          return;
+        }
+
         setCarrierInput(rec.order.carrier || rec.order.shippingCarrier || carrierInput);
         setTrackingCodeInput(rec.order.trackingCode || '');
         setShippingStatusInput(rec.order.status || shippingStatusInput);
@@ -606,11 +709,17 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         setShippingConflictOrder(null);
         await reloadAuthoritativeOrders();
         onShowToast(
-          isEn ? 'Reloaded Latest D1 State' : 'Đã đồng bộ trạng thái D1',
+          committedByOp
+            ? isEn
+              ? 'Tracking Update Verified on D1'
+              : 'Đã xác nhận vận đơn trên D1'
+            : isEn
+              ? 'Reloaded Latest D1 State'
+              : 'Đã đồng bộ trạng thái D1',
           isEn
             ? `Order #${shippingOrder.orderCode} is currently ${rec.order.status}.`
             : `Đơn #${shippingOrder.orderCode} hiện có trạng thái ${rec.order.status}.`,
-          'info'
+          committedByOp ? 'success' : 'info'
         );
         return;
       }
@@ -640,7 +749,11 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    onShowToast('Xuất file thành công', 'Danh sách đơn hàng đã tải về.', 'success');
+    onShowToast(
+      isEn ? 'Export Successful' : 'Xuất file thành công',
+      isEn ? 'Order list CSV has been downloaded.' : 'Danh sách đơn hàng đã tải về.',
+      'success'
+    );
   };
 
   // KPIs — In Server Pagination mode, always aggregate over the FULL matching filter set (invariant across page flips)
@@ -734,10 +847,11 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedTrackingCode(item.trackingCode || '');
+                      setSelectedTrackingOrderId(item.id);
                       setTrackingModalOrder(null);
                       setIsTrackingModalOpen(true);
                     }}
-                    className="text-[10px] text-emerald-400 font-mono font-bold hover:underline flex items-center gap-1 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20"
+                    className="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono font-bold hover:underline flex items-center gap-1 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20"
                     title={isEn ? 'Click to track courier shipment in real-time' : 'Bấm để xem hành trình bưu chính thời gian thực'}
                   >
                     <Truck className="w-3 h-3 shrink-0" />
@@ -1153,6 +1267,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       <FormModal
         isOpen={Boolean(shippingOrder)}
         onClose={handleCloseShippingModal}
+        disableDismiss={shippingSubmitState === 'submitting'}
         title={isEn ? `Update Shipping Tracking #${shippingOrder?.orderCode}` : `Cập Nhật Vận Đơn #${shippingOrder?.orderCode}`}
         subtitle={isEn ? 'Set shipping carrier, tracking number and update order status on D1.' : 'Thiết lập đơn vị vận chuyển, mã vận đơn và cập nhật trạng thái đơn hàng trên D1.'}
         maxWidth="md"
@@ -1213,11 +1328,11 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               <select
                 value={carrierInput}
                 onChange={(e) => setCarrierInput(e.target.value)}
-                disabled={shippingSubmitState === 'submitting'}
-                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
+                disabled={shippingSubmitState === 'submitting' || shippingSubmitState === 'unverified'}
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500 disabled:opacity-60"
               >
                 {CARRIER_PRESETS.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c.value} value={c.value}>{isEn ? c.labelEn : c.labelVi}</option>
                 ))}
               </select>
             </div>
@@ -1230,9 +1345,9 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                 type="text"
                 value={trackingCodeInput}
                 onChange={(e) => setTrackingCodeInput(e.target.value)}
-                disabled={shippingSubmitState === 'submitting'}
+                disabled={shippingSubmitState === 'submitting' || shippingSubmitState === 'unverified'}
                 placeholder={isEn ? 'e.g. GHTK-89234120, GHN-293810, VP123456VN...' : 'Ví dụ: GHTK-89234120, GHN-293810, VP123456VN...'}
-                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500 disabled:opacity-60"
               />
             </div>
 
@@ -1250,9 +1365,9 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
                   <button
                     key={st.value}
                     type="button"
-                    disabled={shippingSubmitState === 'submitting'}
+                    disabled={shippingSubmitState === 'submitting' || shippingSubmitState === 'unverified'}
                     onClick={() => setShippingStatusInput(st.value)}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold transition-all text-left border cursor-pointer ${
+                    className={`py-2 px-3 rounded-xl text-xs font-bold transition-all text-left border cursor-pointer disabled:opacity-60 ${
                       shippingStatusInput === st.value
                         ? 'bg-indigo-50 text-indigo-700 border-indigo-300 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-700'
                         : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-300'
@@ -1271,10 +1386,10 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               <input
                 type="text"
                 value={shippingNoteInput}
-                disabled={shippingSubmitState === 'submitting'}
+                disabled={shippingSubmitState === 'submitting' || shippingSubmitState === 'unverified'}
                 onChange={(e) => setShippingNoteInput(e.target.value)}
                 placeholder={isEn ? 'e.g. Fragile parcel, deliver after 6pm...' : 'Ví dụ: Khách hẹn giao sau 18h, kiện hàng dễ vỡ...'}
-                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500 disabled:opacity-60"
               />
             </div>
 
@@ -1432,6 +1547,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       <FormModal
         isOpen={Boolean(refundingOrder)}
         onClose={handleCloseRefundModal}
+        disableDismiss={refundSubmitState === 'submitting'}
         title={isEn ? 'Confirm Order Refund' : 'Xác Nhận Hoàn Tiền Đơn Hàng'}
         subtitle={
           isEn
@@ -1494,10 +1610,10 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               <input
                 type="text"
                 value={refundReason}
-                disabled={refundSubmitState === 'submitting'}
+                disabled={refundSubmitState === 'submitting' || refundSubmitState === 'unverified'}
                 onChange={(e) => setRefundReason(e.target.value)}
                 placeholder={isEn ? 'Enter reason for refund...' : 'Nhập lý do hoàn tiền...'}
-                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-rose-500"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-rose-500 disabled:opacity-60"
               />
             </div>
 
@@ -1799,10 +1915,13 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
       {isTrackingModalOpen && (
         <ShippingTrackingModal
           isOpen={isTrackingModalOpen}
-          onClose={() => setIsTrackingModalOpen(false)}
+          onClose={() => {
+            setIsTrackingModalOpen(false);
+            setSelectedTrackingOrderId(null);
+          }}
           initialShippingOrder={trackingModalOrder}
           trackingCode={selectedTrackingCode || viewingOrder?.trackingCode}
-          orderId={viewingOrder?.id}
+          orderId={selectedTrackingOrderId || viewingOrder?.id}
         />
       )}
     </div>

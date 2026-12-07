@@ -31,6 +31,7 @@ const IN_SCOPE_UI_FILES = [
   'src/components/ProductDetailModal.tsx',
   'src/components/ProductCheckoutModal.tsx',
   'src/components/shipping/ShippingTrackingModal.tsx',
+  'src/components/voucher/ShopeeCouponModal.tsx',
   'src/components/PackageShareModal.tsx',
   'src/components/ProductReviewsSection.tsx',
   'src/components/AuthModal.tsx',
@@ -196,7 +197,7 @@ function scanUiFile(filePath) {
     // 4. Kiểm tra xem dòng có hàm dịch t(...) hoặc toán tử song ngữ không
     const isHandledByI18n =
       /\bt\s*(\(|\.|\?\.|\bglossary\b)/.test(cleanLine) ||
-      /\b(isEn|language\s*===)\b/.test(cleanLine) ||
+      /\b(isEn)\b|\blanguage\s*===/ .test(cleanLine) ||
       /\bformat(Currency|DateTime|Number|Vnd|Core)\b/.test(cleanLine);
 
     if (isHandledByI18n) {
@@ -259,6 +260,23 @@ function scanUiFile(filePath) {
             line: lineNum,
             type: 'JSX_TEMPLATE_LITERAL_HARDCODED',
             content: tplVal,
+            snippet: trimmed,
+          });
+        }
+      }
+    }
+    // 8. Kiểm tra chuỗi tiếng Việt ghi cứng bên trong showToast(...) / onShowToast(...)
+    const toastHardcodedMatches = cleanLine.match(
+      /\b(?:showToast|onShowToast)\s*\([^)]*(['"`])([^'"`]*[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ][^'"`]*)\1/g
+    );
+    if (toastHardcodedMatches) {
+      for (const m of toastHardcodedMatches) {
+        const isWhitelisted = ALLOWED_KEYWORDS.some((kw) => m.includes(kw));
+        if (!isWhitelisted && VIETNAMESE_ACCENT_REGEX.test(m)) {
+          violations.push({
+            line: lineNum,
+            type: 'TOAST_JS_HARDCODED',
+            content: m.trim().slice(0, 120),
             snippet: trimmed,
           });
         }

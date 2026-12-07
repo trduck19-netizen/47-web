@@ -38,7 +38,7 @@ export const ShippingTrackingModal: React.FC<ShippingTrackingModalProps> = ({
   trackingCode,
   initialShippingOrder,
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [shippingOrder, setShippingOrder] = useState<ShippingOrderRecord | null>(null);
   const [waybillState, setWaybillState] = useState<string>('AWAITING_WAYBILL');
   const [copied, setCopied] = useState(false);
@@ -327,10 +327,10 @@ export const ShippingTrackingModal: React.FC<ShippingTrackingModalProps> = ({
                                 : 'text-slate-400 dark:text-slate-500'
                             }`}
                           >
-                            {step.title}
+                            {language === 'en' ? (step.titleEn || step.title) : step.title}
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            {step.description}
+                            {language === 'en' ? (step.descriptionEn || step.description) : step.description}
                           </div>
                         </div>
                         <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500 whitespace-nowrap">
@@ -349,7 +349,9 @@ export const ShippingTrackingModal: React.FC<ShippingTrackingModalProps> = ({
                     <MapPin className="w-3.5 h-3.5 text-blue-500" /> {t('shopeePhysical.trackingModal.senderHeading')}
                   </div>
                   <div className="text-slate-600 dark:text-slate-300 font-medium">{shippingOrder.senderName}</div>
-                  <div className="text-slate-500 dark:text-slate-400 line-clamp-2">{shippingOrder.senderAddress}</div>
+                  <div className="text-slate-500 dark:text-slate-400 line-clamp-2">
+                    {shippingOrder.senderAddress || t('shopeePhysical.warehouseDefault')}
+                  </div>
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1">

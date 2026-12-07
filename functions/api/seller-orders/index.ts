@@ -24,6 +24,7 @@ import {
   claimPlatformVoucherSlot,
   recordPlatformVoucherSubsidy,
 } from '../../services/voucher_helper';
+import { resolveServerEnforcedShippingFee } from '../../services/shipping_carrier_service';
 
 interface Env {
   DB: D1Database;
@@ -402,6 +403,54 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
+    const reqShipName = String(body?.shipping_name ?? body?.shippingName ?? body?.shipping_info?.name ?? body?.shippingInfo?.name ?? '').trim();
+    const reqShipPhone = String(body?.shipping_phone ?? body?.shippingPhone ?? body?.shipping_info?.phone ?? body?.shippingInfo?.phone ?? '')
+      .trim()
+      .replace(/\s+/g, '');
+    const reqShipAddress = String(body?.shipping_address ?? body?.shippingAddress ?? body?.shipping_info?.address ?? body?.shippingInfo?.address ?? '').trim();
+    const reqShipNote = String(body?.shipping_note ?? body?.shippingNote ?? body?.shipping_info?.note ?? body?.shippingInfo?.note ?? buyerNoteClean ?? '').trim();
+    const reqShipCarrier = String(body?.shipping_carrier ?? body?.shippingCarrier ?? body?.carrier ?? 'GHTK').trim().toUpperCase();
+    let resolvedShippingFee = 0;
+    let normalizedShippingCarrier: string | null = null;
+
+    if (isPhysical) {
+      if (
+        reqShipName.length < 2 ||
+        !/^(0|\+84)[35789][0-9]{8}$/.test(reqShipPhone) ||
+        reqShipAddress.length < 6
+      ) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'MISSING_PHYSICAL_SHIPPING_INFO',
+            error:
+              'Đơn hàng vật lý yêu cầu đầy đủ họ tên người nhận, số điện thoại di động VN hợp lệ và địa chỉ nhận hàng chi tiết (tối thiểu 6 ký tự).',
+            error_en:
+              'Physical orders require recipient full name, a valid Vietnam mobile phone number, and a detailed delivery address (at least 6 characters).',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const feeResolution = resolveServerEnforcedShippingFee({
+        carrier: reqShipCarrier,
+        address: reqShipAddress,
+        rawClientFee: body?.shipping_fee ?? body?.shippingFee,
+      });
+      if (!feeResolution.ok) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: feeResolution.errorCode,
+            error: feeResolution.error,
+            error_en: feeResolution.errorEn,
+          }),
+          { status: feeResolution.httpStatus, headers: CORS_HEADERS }
+        );
+      }
+      resolvedShippingFee = feeResolution.fee;
+      normalizedShippingCarrier = feeResolution.carrier;
+    }
+
     // 3. Kiểm tra số dư Core của người mua
     const memberRow = await env.DB
       .prepare("SELECT id, balance, email, username FROM members WHERE id = ? LIMIT 1")
@@ -409,7 +458,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .first<any>();
 
     const userCore = Number(memberRow?.balance ?? buyer.balance) || 0;
-    const priceCore = Math.max(1, unitPriceCore - discountCore);
+    const priceCore = Math.max(1, unitPriceCore - discountCore) + resolvedShippingFee;
     const buyerPayCore = Math.max(1, priceCore - platformDiscountCore);
 
     if (userCore < buyerPayCore) {
@@ -614,7 +663,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         nowIso
       ),
 
-      // Thêm đơn hàng trạng thái PAID trong 168h giữ tiền (lưu phân rã tài chính 3 bên + biến thể + voucher 2 tầng)
+      // Thêm đơn hàng trạng thái PROCESSING (vật lý) hoặc PAID (hàng số) trong 168h giữ tiền
       env.DB.prepare(`
         INSERT INTO seller_orders (
           id, order_code, buyer_member_id, buyer_name, buyer_email,
@@ -624,13 +673,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           selected_variant_json, buyer_note,
           status, supplier_seller_id, is_affiliate_order, affiliate_breakdown,
           created_at, updated_at,
-          platform_voucher_code, platform_discount_core
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CORE', ?, ?, ?, ?, 'PAID', ?, ?, ?, ?, ?, ?, ?)
+          platform_voucher_code, platform_discount_core,
+          shipping_address, shipping_carrier, fulfillment_note
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CORE', ?, ?, ?, ?, '${isPhysical ? 'PROCESSING' : 'PAID'}', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).bind(
         orderId,
         orderCode,
         buyer.id,
-        buyer.username || buyer.email,
+        isPhysical ? reqShipName : (buyer.username || buyer.email),
         buyer.email,
         product.seller_id,
         product.id,
@@ -643,7 +693,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         appliedVoucher ? appliedVoucher.code : null,
         isPhysical ? 'physical' : 'digital',
         holdUntil,
-        selectedVariantObj ? JSON.stringify(selectedVariantObj) : null,
+        isPhysical
+          ? JSON.stringify({
+              ...(selectedVariantObj && typeof selectedVariantObj === 'object' ? selectedVariantObj : {}),
+              variant_id: selectedVariantObj?.id,
+              variant_name: selectedVariantObj?.name,
+              shipping_fee: resolvedShippingFee,
+              recipient_name: reqShipName,
+              recipient_phone: reqShipPhone,
+              shipping_note: reqShipNote || undefined,
+            })
+          : (selectedVariantObj ? JSON.stringify(selectedVariantObj) : null),
         buyerNoteClean,
         supplierSellerId,
         isAffiliate ? 1 : 0,
@@ -651,7 +711,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         nowIso,
         nowIso,
         appliedPlatformVoucher ? appliedPlatformVoucher.code : null,
-        platformDiscountCore
+        platformDiscountCore,
+        isPhysical ? reqShipAddress : null,
+        isPhysical ? normalizedShippingCarrier : null,
+        isPhysical ? (reqShipNote || null) : null
       )
     );
 
@@ -791,7 +854,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           selected_variant: selectedVariantObj ? selectedVariantObj.name : null,
           buyer_note: buyerNoteClean,
           delivered_code: plainDeliveredCode,
-          status: 'PAID',
+          shipping_fee: resolvedShippingFee,
+          shipping_carrier: normalizedShippingCarrier,
+          shipping_address: isPhysical ? reqShipAddress : null,
+          tracking_code: null,
+          status: isPhysical ? 'PROCESSING' : 'PAID',
           hold_until: holdUntil,
           created_at: nowIso,
         },

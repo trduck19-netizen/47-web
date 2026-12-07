@@ -74,12 +74,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    await ensureSchemaUpgrades(env.DB);
     const targetId = resolveTargetOrderId(request, params);
-    const result = await getOrderShipmentStateAuthoritative(env.DB, targetId, {
-      isAdmin: true,
-      adminName: (auth as any).adminName || 'Admin',
-    });
+    const url = new URL(request.url);
+    const checkShippingOpId = String(url.searchParams.get('check_shipping_op_id') || '').trim();
+    const result = await getOrderShipmentStateAuthoritative(
+      env.DB,
+      targetId,
+      {
+        isAdmin: true,
+        adminName: (auth as any).adminName || 'Admin',
+      },
+      { checkShippingOpId }
+    );
 
     return new Response(JSON.stringify(result.body), {
       status: result.httpStatus,

@@ -2672,7 +2672,20 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     {art.title}
                   </div>
                   <div className="text-[10px] text-slate-400 mt-2 flex items-center justify-between">
-                    <span>{art.category || (isEn ? 'Gaming' : 'Game')}</span>
+                    <span>
+                      {(() => {
+                        const rawCat = String(art.category || '').trim();
+                        if (!isEn) return rawCat || 'Game';
+                        const low = rawCat.toLowerCase();
+                        if (!rawCat || low === 'game') return 'Gaming';
+                        if (low === 'tin tức' || low === 'tin tuc') return 'News';
+                        if (low === 'tin tức game' || low === 'tin tuc game') return 'Gaming News';
+                        if (low === 'sự kiện' || low === 'su kien') return 'Events';
+                        if (low === 'hướng dẫn' || low === 'huong dan') return 'Guides';
+                        if (low === 'khuyến mãi' || low === 'khuyen mai') return 'Promotions';
+                        return rawCat;
+                      })()}
+                    </span>
                     <span>{art.views || 0} {isEn ? 'reads' : 'lượt xem'}</span>
                   </div>
                 </div>

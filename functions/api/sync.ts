@@ -1365,8 +1365,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                   orderId: so.id,
                 });
                 const codeArr = so.delivered_code ? [String(so.delivered_code)] : [];
-                const amountNum = Number(so.price_core) || 0;
-                const totalDiscount = (Number(so.discount_core) || 0) + (Number(so.platform_discount_core) || 0);
+                const sellerGrossCore = Number(so.price_core) || 0;
+                const shopDiscountNum = Number(so.discount_core) || 0;
+                const platDiscountNum = Number(so.platform_discount_core) || 0;
+                const amountNum = Math.max(0, sellerGrossCore - platDiscountNum);
+                const totalDiscount = shopDiscountNum + platDiscountNum;
                 let varMeta: any = {};
                 if (so.selected_variant_json) {
                   try {
@@ -1390,8 +1393,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                   productTitle: String(so.product_name || ''),
                   productType: norm.orderType === 'PHYSICAL' ? 'physical' : 'digital',
                   quantity: 1,
-                  unitPrice: shipFeeNum > 0 ? Math.max(0, amountNum - shipFeeNum) : amountNum,
-                  subtotalAmount: Math.max(0, amountNum - shipFeeNum + totalDiscount),
+                  unitPrice: shipFeeNum > 0 ? Math.max(0, sellerGrossCore - shipFeeNum) : sellerGrossCore,
+                  subtotalAmount: Math.max(0, sellerGrossCore - shipFeeNum + shopDiscountNum),
                   discountAmount: totalDiscount,
                   amount: amountNum,
                   totalAmount: amountNum,
