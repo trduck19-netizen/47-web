@@ -76,7 +76,17 @@ Triển khai toàn bộ kế hoạch khắc phục `2 P0 / 9 P1 / 8 P2 / 4 P3` t
 
 ## 3. Kiểm Thử & Phản Biện Đã Chạy
 
-1. **Phản biện độc lập trước phát hành (3 vòng ngữ cảnh lạnh)**:
+1. **Phản biện độc lập trước phát hành (3 vòng ngữ cảnh lạnh) — Bảng đối chiếu tách bạch nền ban đầu vs 3 vòng phản biện *(Đính chính `§8(c)` ngày `07/12/2026`)***:
+
+   | Giai đoạn / Nguồn phát hiện | P0 | P1 | P2 | P3 | Trạng thái sau vá (`d700151`) |
+   |---|---:|---:|---:|---:|---|
+   | **Nền ban đầu** (tự hậu kiểm độc lập trên `3b6b28c`) | `2` | `9` | `8` | `4` | Đã vá 100% (`91d0455` → `d700151`) |
+   | **Vòng Phản Biện 1** (2 tác nhân độc lập Backend + Frontend) | `0` | `5` | `10` | `6` | Đã vá 100% trước Vòng 2 |
+   | **Vòng Phản Biện 2** (tác nhân độc lập toàn bộ `git diff`) | `1` | `3` | `3` | `1` | Đã vá 100% (`DIRECT_MOMO`, Portal bubble, `CANCELLED` lease/GET) |
+   | **Vòng Phản Biện 3** (rà soát cuối trước ký duyệt) | `1` | `2` | `1` | `0` | Đã vá 100% (`resolveAdminDispute`, `releaseDueSellerOrders`, `order_shipping_service`, `shippingService`) |
+   | **Tổng riêng 3 vòng phản biện (`V1 + V2 + V3`)** | **`2`** | **`10`** | **`14`** | **`7`** | **Ký duyệt cuối trước `d700151`: `0 P0 / 0 P1 / 0 P2` còn tồn** |
+
+   - *Ghi chú phạm vi chứng minh*: Nhóm **Nền ban đầu (`2/9/8/4`)** là danh sách lỗi mở từ `3b6b28c`; tổng **`2/10/14/7`** là các phát hiện bổ sung được tìm thấy và vá kín qua 3 vòng phản biện ngữ cảnh lạnh trước khi đóng commit `d700151` (chứng minh hậu-fix bằng `Suite #53` `8/8 PASS` trên `d1_prod_schema.sql`, `53/53` suites, `8/8` Clean-Worktree và CDP `--fixture --live`).
    - **Vòng 1** (2 tác nhân độc lập Backend + Frontend): phát hiện `0 P0, 5 P1, 10 P2, 6 P3` → đã vá 100%.
    - **Vòng 2** (tác nhân độc lập toàn bộ `git diff`): phát hiện thêm `1 P0` (`DIRECT_MOMO` escrow release) + `3 P1` (nổi bọt React Portal `AccessibleModalShell`, webhook `CANCELLED` xóa lease `IN_FLIGHT`, `GET /api/shipping/order/:id` & `GET /api/shipping/:id` cho vận đơn hủy) + `3 P2` + `1 P3` (cùng 2 điểm `DIRECT_MOMO` trong `seller-disputes` và `resolve-report`) → đã vá 100% và bổ sung test Suite #53 (`R53.8`) + CDP click thực tế nửa trái `ShippingTrackingModal`.
    - **Vòng 3 & Ký duyệt cuối**: phát hiện thêm `1 P0` (`resolveAdminDispute` `DIRECT_SEPAY`/`DIRECT_MOMO` + phân tách affiliate/seller debit tx), `2 P1` (`releaseDueSellerOrders` `changes === 1` + `idempotencyId`; `order_shipping_service.ts` chặn hồi sinh mã `CANCELLED` & đơn `CANCELLED` chưa trả tiền), `1 P2` (`shippingService.ts` `waybillState` union) → đã vá 100%, xác minh toàn bộ SQL bind counts & cột khớp `schema/d1_prod_schema.sql`, Suite #53 `8/8 PASS`.
@@ -93,7 +103,7 @@ Triển khai toàn bộ kế hoạch khắc phục `2 P0 / 9 P1 / 8 P2 / 4 P3` t
 | **8-Gate Clean-Worktree (`d700151`)** | **`8/8 PASS` (`0` failed, `0` skipped, `dirtyFiles=0`, `cleanWorktree=true`)** | [`docs/release_verification_summary.json`](release_verification_summary.json) |
 | **TypeScript Pass 1 & Pass 2 Ratchet** | `tscPass1Exit=0`; `tscPass2Errors=1585 <= 1585` (`delta=-16` vs `1601`, `checkedChangedTsFiles=33`, `perFileDiffZeroPassed=true`, `perFileRegressions=[]`) | [`docs/tsc_check_success.log`](tsc_check_success.log), [`docs/tsc_full_check.log`](tsc_full_check.log) |
 | **Bảo mật Rule 10 & i18n Guard** | `TOTAL_VIOLATIONS=0`; `check:i18n=0` vi phạm trên `75/75` file (`4,928/4,928` khóa khớp VI/EN) | [`docs/rule10_secrets_check.log`](rule10_secrets_check.log), [`docs/i18n_check.log`](i18n_check.log) |
-| **Ngân sách Tinh gọn (Lean Budgets)** | `AdminApp-DszW5ZG-.js = 613,350 B (598.97 KiB < 600 KiB)`; `_worker.js = 7,526,257 B (7.18 MiB < 7.5 MiB)`; `dist = 2,572 files (71.25 MiB)`; **`leanMatchesDeployExact=true`** | [`docs/lean_check.log`](lean_check.log), [`docs/release_metrics_d700151.json`](release_metrics_d700151.json) |
+| **Ngân sách Tinh gọn (Lean Budgets)** | `AdminApp-DszW5ZG-.js = 613,350 B (598.97 KiB < 600 KiB)`; `_worker.js = 7,526,257 B (7.18 MiB < 7.5 MiB)`; `dist = 2,572 files (71.25 MiB)` *(đính chính `§8(e)` delta `dist/`: `46b68df: 2571` → `3b6b28c: 2573` `+2` chunk `addressService-*.js` & `shippingService-*.js` → `d700151: 2572` `-1` do Rollup gộp lại `shippingService-*.js`)*; **`leanMatchesDeployExact=true`** | [`docs/lean_check.log`](lean_check.log), [`docs/release_metrics_d700151.json`](release_metrics_d700151.json) |
 | **Toàn bộ Bộ Kiểm Thử Đơn Vị & E2E** | **`53/53` suites PASS (`218` checkmarks passed, `0` failed)**, `cartRiskBrowser` PASS, `utf8GateScratchCheckedFiles=86 (failed=0)` | [`docs/test_suite_full.log`](test_suite_full.log), [`docs/cart_risk_browser.log`](cart_risk_browser.log) |
 | **Single-Path Dual-Pages Deploy** | `DIRTY_PRE=0`, `DIRTY_POST=0`, `DIRTY_WARNINGS=0`, `DIST_MANIFEST_VERIFIED=true` (`digest=df31d6656d9d6eb1...`), `D1_MIGRATE_VERIFY_EXIT=0 (79/79)`, Shop `dc2313ea` (`103` uploaded), Admin `6ca5d9a5` (`103` uploaded), `DEPLOY_ALL_EXIT=0` | [`docs/deploy_all_d700151.log`](deploy_all_d700151.log) |
 | **Live Health, Policy & Artifacts** | `X-Build-Id=d700151` cả 2 miền (`shop_d1_ms: 7–10 ms`, `admin_d1_ms: 6–8 ms`, `queue_worker_health: 200`); `36/36` policy routes `200 OK` (`14/14` sitemap, `0` fake MOIT); `0` test artifacts | [`docs/verify_pages_release_d700151.log`](verify_pages_release_d700151.log), [`docs/verify_policy_links_d700151.log`](verify_policy_links_d700151.log), [`docs/audit_public_artifacts_d700151.log`](audit_public_artifacts_d700151.log) |

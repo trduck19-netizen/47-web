@@ -7,7 +7,7 @@
 
 ## 1. Nguyên Nhân Gốc Rễ (Root Cause)
 
-- **Triệu chứng tái hiện (`2/2` lần trên Chromium dữ liệu thử)**: Tab B đã thêm món mới vào giỏ và đạt phiên bản máy chủ `v82`. Khi Tab A nhận phản hồi `DELETE /api/cart` đến trễ mang `cart_version = 81` và danh sách rỗng `items = []`, cả Tab A lẫn Tab B đều bị ghi đè hiển thị giỏ trống, trong khi máy chủ D1 vẫn giữ nguyên món ở `v82` (bấm làm mới trang thì món xuất hiện lại).
+- **Triệu chứng tái hiện (trên Chromium dữ liệu thử)**: Tab B đã thêm món mới vào giỏ và đạt phiên bản máy chủ `v82`. Khi Tab A nhận phản hồi `DELETE /api/cart` đến trễ mang `cart_version = 81` và danh sách rỗng `items = []`, cả Tab A lẫn Tab B đều bị ghi đè hiển thị giỏ trống, trong khi máy chủ D1 vẫn giữ nguyên món ở `v82` (bấm làm mới trang thì món xuất hiện lại). *(Đính chính `§3` ngày `07/12/2026`: bỏ số đếm `2/2` không trích xuất từ log máy.)*
 - **Nguyên nhân sâu trong mã nguồn (`src/services/cartService.ts`)**:
   - Trước `acbfa07`, trong 10 vị trí ghi `serverConfirmedItems` & `serverVersion` vào IndexedDB (`universal_mall_cart_v2`) khi nhận phản hồi HTTP từ máy chủ, **chỉ duy nhất `refreshFromServer()`** có điều kiện chặn `freshVersion < next.serverVersion`.
   - **9 vị trí còn lại** — gồm `clearCartVerified()` (khi `DELETE /api/cart` trả `2xx` rỗng), `reconcilePendingClear()`, nhánh `DELETE 409`/idempotent replay, `POST/PUT/DELETE /api/cart/items`, `POST /api/cart/sync`, và nhánh đối soát `check_item_op_id` — đều ghi đè trực tiếp `next.serverVersion = result.cartVersion` và `next.serverConfirmedItems = sanitized` mà **không so sánh phiên bản đơn điệu**.

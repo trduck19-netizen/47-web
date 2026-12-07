@@ -1,4 +1,11 @@
-# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-381)
+# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-382)
+
+### ISSUE-382: Khắc Phục Audit Cloudflare (`2981b5b`) — Trừ Tiền 3 Pha Trước Khi Giải Mã, Giữ `rawBodyText` Sau `readJsonBodyWithLimit` Ở MoMo Webhook & Đồng Bộ Caller `voucherService.ts` Khi Khóa `/api/admin/vouchers` (05/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 544)**:
+  1. *Thanh toán đa gian hàng bằng ví Core (`pay-core.ts`) BẮT BUỘC tách 3 pha (Lock `PENDING_PAYMENT → PAYING_CORE` → Debit độc lập `WHERE balance >= ?` kiểm `changes === 1` → Fulfill + Rollback)*: Không gộp trừ số dư vào cùng batch chốt `PAID` hoặc giải mã mã số trước khi xác nhận `changes === 1`, tránh race-condition 2 yêu cầu đồng thời làm rò rỉ mã miễn phí. Khi test race bằng SQLite in-memory đồng bộ, cần tạo barrier 2 request tại bước đọc số dư để ép 2 luồng đụng nhau trực tiếp ở câu `UPDATE members ... WHERE balance >= ?`.
+  2. *Khi thay `await request.text()` bằng `readJsonBodyWithLimit` trong `functions/api/webhooks/momo/seller/[sellerId].ts` phải giữ lại biến `rawBodyText`*: Hàm `processMomoIpnWebhook` yêu cầu tham số `rawBodyText` để lưu nhật ký IPN; việc xóa dòng `rawBodyText` khi thêm kiểm tra giới hạn `64 KB` từng làm `test:momo-p1` trượt 11/55 ca (lỗi `ReferenceError`) cho tới khi bổ sung `const rawBodyText = JSON.stringify(payload);`.
+  3. *Khi siết nhánh công khai `GET /api/vouchers` chặn `active_only=false` và khóa `GET /api/admin/vouchers` bằng `401`/`403`, bắt buộc kiểm tra và cập nhật caller Admin*: `VouchersModule.tsx` gọi qua `src/services/voucherService.ts:fetchVouchersFromApi({ activeOnly: false })`; nếu không chuyển nhánh `activeOnly === false` sang `/api/admin/vouchers` kèm header xác thực thì danh sách voucher ẩn trên Admin sẽ mất dữ liệu.
+  4. *Thứ tự kiểm tra của `POST /api/webhooks/sepay/seller/:sellerId`*: Kiểm tra tồn tại `seller_sepay_configs` trước (`404` fail-closed, `0` ghi D1 với `sellerId` không tồn tại), sau đó mới chặn `?api_key=` (`400 QUERY_KEY_FORBIDDEN`) và giới hạn body `64 KB` (`413`) cho gian hàng đã cấu hình. Không được ghi bản ghi giao dịch lỗi vào `seller_sepay_transactions` khi sai khóa (chỉ tăng `unauth_fail_count_1h` phục vụ chặn 429).
 
 ### ISSUE-381: Mua Bán Trực Tiếp 0 ₫ (`73afb96`) — Bắt Buộc `bypassCache = true` Cho Cờ Kill-Switch Pilot, Phân Biệt `401` vs `403` Khi Thành Viên Thường Gọi Admin API & Lưu Ý Tên Cột Bảng `sellers` Trong Test Harness (05/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 543)**:
