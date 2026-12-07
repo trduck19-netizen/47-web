@@ -110,10 +110,10 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
   if (hash.includes('gian-hang') || path.startsWith('/gian-hang/')) return 'store-detail';
   if (hash.includes('ma-hom-nay') || hash.includes('today') || path === '/ma-hom-nay' || path.startsWith('/ma-hom-nay/')) return 'today-codes';
   if (hash.includes('su-kien') || hash.includes('events') || path === '/su-kien' || path.startsWith('/su-kien/') || path === '/events' || path.startsWith('/events/')) return 'events';
-  if (hash.includes('news') || hash.includes('tintuc') || path === '/news' || path.startsWith('/news/')) return 'news';
+  if (hash.includes('news') || hash.includes('tintuc') || hash.includes('tin-tuc') || path === '/news' || path.startsWith('/news/') || path === '/tin-tuc' || path.startsWith('/tin-tuc/')) return 'news';
   if (hash.includes('giveaways') || hash.includes('gw=') || hash.includes('giveaway=') || path === '/giveaways' || path.startsWith('/giveaways/') || path === '/giveaway' || path.startsWith('/giveaway/')) return 'giveaways';
   if (hash.includes('store') || hash.includes('product=') || hash.includes('prod=') || path === '/store' || path.startsWith('/store/')) return 'store';
-  if (hash.includes('utilities') || hash.includes('utility=') || hash.includes('ut=') || path === '/utilities' || path.startsWith('/utilities/')) return 'utilities';
+  if (hash.includes('utilities') || hash.includes('tien-ich') || hash.includes('utility=') || hash.includes('ut=') || path === '/utilities' || path.startsWith('/utilities/') || path === '/tien-ich' || path.startsWith('/tien-ich/')) return 'utilities';
   if (hash.includes('missions') || hash.includes('nhiem-vu') || path === '/missions' || path.startsWith('/missions/') || path === '/nhiem-vu' || path.startsWith('/nhiem-vu/')) return 'missions';
   if (hash.includes('telegram') || path === '/telegram' || path.startsWith('/telegram/')) return 'telegram';
   if (path === '/tai-khoan' || path.startsWith('/tai-khoan/') || path === '/account' || path.startsWith('/account/')) return 'account';
@@ -243,7 +243,7 @@ export const App: React.FC = () => {
     if (typeof window !== 'undefined') {
       const cleanPath = stripLangPrefix(window.location.pathname);
       const hash = window.location.hash;
-      const matchPath = cleanPath.match(/^\/news\/([^/?#]+)/i);
+      const matchPath = cleanPath.match(/^\/(?:news|tin-tuc)\/([^/?#]+)/i);
       if (matchPath) return decodeURIComponent(matchPath[1]);
       const matchHash = hash.match(/(?:#\/news\/|#news\/|news=)([^/?#&]+)/i);
       if (matchHash) return decodeURIComponent(matchHash[1]);
@@ -472,8 +472,9 @@ export const App: React.FC = () => {
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Initialize Theme (Unified Universal Mall Light default via wcg_shopee_theme)
+  // Initialize Theme (Unified Universal Mall Light default via wcg_shopee_theme; Admin owns its own pine_theme)
   useEffect(() => {
+    if (currentTab === 'admin') return;
     const saved =
       localStorage.getItem('wcg_shopee_theme') ||
       localStorage.getItem('pine_shopee_theme');
@@ -491,7 +492,7 @@ export const App: React.FC = () => {
       document.documentElement.style.colorScheme = 'light';
       if (metaCs) metaCs.setAttribute('content', 'light');
     }
-  }, []);
+  }, [currentTab]);
 
   const handleToggleTheme = () => {
     setIsDarkMode((prev) => {
@@ -826,8 +827,8 @@ export const App: React.FC = () => {
         setMallSubView(resolvedSub);
 
         if (resolvedSub === 'news') {
-          const nSlug = cleanPathLower.startsWith('/news/')
-            ? cleanPathname.replace(/^\/news\//i, '').replace(/\/$/, '').trim()
+          const nSlug = cleanPathLower.startsWith('/news/') || cleanPathLower.startsWith('/tin-tuc/')
+            ? cleanPathname.replace(/^\/(?:news|tin-tuc)\//i, '').replace(/\/$/, '').trim()
             : hash.includes('news/')
             ? hash.split(/news\//i)[1]?.split('&')[0]
             : null;
@@ -1121,8 +1122,9 @@ export const App: React.FC = () => {
     const cleanCurPathLower = cleanCurPath.toLowerCase();
 
     if (mallSubView === 'news' || mallSubView === 'events' || mallSubView === 'today-codes') {
-      if (cleanCurPathLower.startsWith('/news/') && cleanCurPath.length > 6) {
-        const expectedArticlePath = withLangPrefix(cleanCurPath, isEnMode);
+      if ((cleanCurPathLower.startsWith('/news/') && cleanCurPath.length > 6) || (cleanCurPathLower.startsWith('/tin-tuc/') && cleanCurPath.length > 9)) {
+        const normalizedArticlePath = cleanCurPath.replace(/^\/tin-tuc\//i, '/news/');
+        const expectedArticlePath = withLangPrefix(normalizedArticlePath, isEnMode);
         if (window.location.pathname !== expectedArticlePath) {
           window.history.replaceState(null, '', expectedArticlePath);
         }
@@ -1382,7 +1384,9 @@ export const App: React.FC = () => {
         setSelectedProduct(null);
         setSelectedProductDescExpanded(false);
         setSelectedPackageIdParam(null);
-        const nSlug = cleanPathLower.startsWith('/news/') ? cleanPath.replace(/^\/news\//i, '').replace(/\/$/, '').trim() : null;
+        const nSlug = (cleanPathLower.startsWith('/news/') || cleanPathLower.startsWith('/tin-tuc/'))
+          ? cleanPath.replace(/^\/(?:news|tin-tuc)\//i, '').replace(/\/$/, '').trim()
+          : null;
         setInitialNewsSlug(nSlug || null);
       } else if (resolvedSub === 'giveaways') {
         setSelectedProduct(null);

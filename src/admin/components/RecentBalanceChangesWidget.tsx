@@ -50,10 +50,6 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const formatVnd = (val: number) => {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
-  };
-
   const handleCopyRef = (refId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!refId) return;
@@ -216,7 +212,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
               </span>
             </div>
             <p className="mt-1 font-mono text-sm sm:text-base font-extrabold text-emerald-600 dark:text-emerald-400 truncate">
-              +{formatVnd(stats.inflow)}
+              +{formatCore(stats.inflow, language)}
             </p>
           </div>
 
@@ -228,7 +224,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
               </span>
             </div>
             <p className="mt-1 font-mono text-sm sm:text-base font-extrabold text-rose-600 dark:text-rose-400 truncate">
-              -{formatVnd(stats.outflow)}
+              -{formatCore(stats.outflow, language)}
             </p>
           </div>
 
@@ -418,8 +414,8 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
                             : 'text-rose-600 dark:text-rose-400'
                         }`}
                       >
-                        {amt >= 0 ? '+' : ''}
-                        {formatVnd(amt)}
+                        {amt >= 0 ? '+' : '-'}
+                        {formatCore(Math.abs(amt), language)}
                       </span>
                     </div>
 

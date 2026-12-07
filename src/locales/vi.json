@@ -199,12 +199,12 @@
     "viewDetails": "Xem chi tiết",
     "selectVariant": "Chọn phân loại / kích thước",
     "allPackages": "Tất cả gói",
-    "badge": "Gói Nạp & Giftcode Chiết Khấu Chính Hãng",
-    "headerTitle": "Cửa Hàng Code Chiết Khấu Tới 60%",
-    "headerDesc": "Mã nạp game, thẻ tháng và giftcode sự kiện độc quyền. Nhận mã tự động 100% qua VietQR / Ví số dư.",
-    "warrantyTitle": "Bảo Hành 100%",
-    "warrantyDesc": "Đổi trả tức thì nếu mã lỗi",
-    "searchPlaceholder": "Tìm kiếm gói code...",
+    "badge": "Sản Phẩm Đa Ngành & Hàng Số Chính Hãng",
+    "headerTitle": "Cửa Hàng Đa Ngành",
+    "headerDesc": "Sản phẩm đa ngành, gói nạp, thẻ tiện ích và dịch vụ số chính hãng. Giao hàng toàn quốc & nhận mã tự động 0s qua VietQR / Ví Core.",
+    "warrantyTitle": "Bảo Chứng 48h–168h",
+    "warrantyDesc": "Bảo hộ giao dịch an toàn",
+    "searchPlaceholder": "Tìm kiếm sản phẩm, gói nạp, gian hàng...",
     "gridView": "Lưới sản phẩm",
     "listView": "Danh sách hàng ngang",
     "noProducts": "Không tìm thấy sản phẩm nào",
@@ -351,8 +351,8 @@
     "recommendedAddons": "Gợi ý mua kèm từ {shop}:",
     "addAddonBtn": "Thêm",
     "errorSafeRetryHint": "Đơn hàng chưa được tạo và kho hàng được bảo toàn. Bạn có thể kiểm tra lại hoặc bấm đặt hàng lại.",
-    "digitalNoCodNotice": "Hàng số & Giftcode: Giao mã tức thì 0 giây. Không áp dụng hình thức nhận hàng trả tiền (COD).",
-    "physicalCourierNotice": "Giỏ hàng có hàng vật lý giao qua bưu cục (GHTK / GHN / Viettel Post). Hỗ trợ COD theo gian hàng.",
+    "digitalNoCodNotice": "Hàng số & Giftcode: Giao mã tức thì 0 giây qua Ví Core hoặc VietQR SePay (không áp dụng COD).",
+    "physicalCourierNotice": "Giỏ hàng có hàng vật lý giao qua GHTK / GHN / Viettel Post. Thanh toán qua Ví Core (bảo chứng 168h) hoặc Direct SePay; COD đang mở lộ trình.",
     "coreRateHint": "1 {coreUnit} = 1 VNĐ",
     "walletBalanceFooter": "Số dư ví của bạn:",
     "creatingOrder": "Đang tạo đơn hàng...",
@@ -709,7 +709,7 @@
       "newsLoading": "Tin Tức Game",
       "events": "Sự Kiện Game ({count} Sự Kiện Hot)",
       "todayCodes": "Mã Hôm Nay (Tự Đóng 22:30)",
-      "upcoming": "Bảng Game Sắp Ra Mắt ({count} Bản Ghi Chuẩn Web Chính)",
+      "upcoming": "Game Sắp Ra Mắt ({count} Tựa Game)",
       "store": "Cửa Hàng Đa Ngành ({count} Sản Phẩm)",
       "seller": "Sàn Giao Dịch & Kênh Người Bán",
       "account": "Tài Khoản & Ví {coreUnit}",
@@ -811,7 +811,7 @@
       "step1Title": "1. Chọn sản phẩm & Shop uy tín",
       "step1Desc": "Xem Điểm Uy Tín (Trust Score 0–100), cảnh báo rủi ro gian hàng (Scam Risk), tồn kho thật và đánh giá thực tế.",
       "step2Title": "2. Thanh toán an toàn đa kênh",
-      "step2Desc": "Nạp Ví {coreUnit} tự động 0s giữ tiền bảo chứng (48h hàng số / 168h hàng vật lý), hoặc Direct SePay / MoMo / COD.",
+      "step2Desc": "Nạp Ví {coreUnit} tự động 0s giữ tiền bảo chứng (48h hàng số / 168h hàng vật lý), hoặc Direct SePay / MoMo (COD đang mở lộ trình).",
       "step3Title": "3. Nhận hàng & Bảo vệ quyền lợi",
       "step3Desc": "Nhận mã tự động 0s tại Tủ Mã hoặc bưu kiện GHTK/GHN/Viettel Post; đánh giá shop hoặc mở khiếu nại nếu có sự cố."
     },
@@ -846,7 +846,7 @@
       "shippingPartners": "Vận chuyển",
       "instantDeliveryBadge": "Giao mã 0s",
       "walletCore": "Ví {coreUnit}",
-      "cod": "COD",
+      "cod": "COD (Sắp mở)",
       "supportAndLegal": "Hỗ Trợ & Pháp Lý",
       "escrowPolicy": "Bảo chứng 48h / 168h",
       "terms": "📄 Điều Khoản Dịch Vụ",
@@ -868,6 +868,37 @@
       "themeLabel": "Giao diện:",
       "themeLight": "Sáng",
       "themeDark": "Tối"
+    },
+    "walletExchangeRate": "Tỷ lệ quy đổi: 1 {coreUnit} = 1 đ",
+    "mobileNav": {
+      "ariaLabel": "Điều hướng di động",
+      "home": "Trang chủ",
+      "store": "Cửa hàng",
+      "cart": "Giỏ hàng",
+      "messages": "Tin nhắn",
+      "account": "Tài khoản"
+    },
+    "notifPopover": {
+      "title": "Thông báo của bạn",
+      "guestHint": "Đăng nhập để theo dõi trạng thái đơn hàng, tin nhắn gian hàng và biến động Ví Core theo thời gian thực.",
+      "loginBtn": "Đăng nhập ngay",
+      "subscribeBtn": "Đăng ký nhận tin qua Email",
+      "unreadMessages": "Bạn có {count} tin nhắn chưa đọc từ gian hàng / CSKH.",
+      "emptyMember": "Hiện chưa có thông báo mới. Bạn có thể bật nhận tin qua Email để nhận ưu đãi sớm.",
+      "openMessagesBtn": "Mở hộp thư tin nhắn",
+      "accountLink": "Xem tài khoản & đơn hàng"
+    },
+    "upcomingPage": {
+      "title": "Danh Sách Game Sắp Ra Mắt ({count})",
+      "subtitle": "Cập nhật thực tế: {waiting} game sắp mở, {pending} đang kiểm duyệt, {launched} đã phát hành.",
+      "allTab": "Tất Cả ({count})",
+      "waitingTab": "Đang Chờ Mở ({count})",
+      "pendingTab": "Chờ Duyệt ({count})",
+      "releasedTab": "Đã Ra Mắt ({count})"
+    },
+    "azPage": {
+      "title": "Mục Lục Toàn Bộ Tựa Game A-Z ({count})",
+      "subtitle": "Tra cứu nhanh theo bảng chữ cái từ A đến Z toàn bộ {count} tựa game mobile và PC."
     },
     "guaranteeModal": {
       "title": "Bảo Chứng Giao Dịch 48 Giờ / 168 Giờ",
@@ -1423,6 +1454,7 @@
     "adminNewMemberDesc": "{name} ({email}) vừa đăng ký thành công trên web."
   },
   "productDetailModal": {
+    "noReviews": "Chưa có đánh giá",
     "selectProductPackage": "Chọn gói sản phẩm:",
     "availablePackages": "{count} gói có sẵn",
     "selectAttributes": "Chọn Thuộc Tính / Phân Loại Hàng:",
@@ -2012,6 +2044,7 @@
     "k29": "Đăng Nhập Tài Khoản",
     "k30": "Đăng Ký Thành Viên",
     "k31": "Khôi Phục Mật Khẩu",
+    "forgotPassword": "Quên mật khẩu?",
     "k32": "Nhập thông tin đăng nhập để tiếp tục",
     "k33": "Tạo tài khoản thành viên mới",
     "k34": "Xác thực để đặt lại mật khẩu",
@@ -4079,7 +4112,7 @@
   },
   "adminVouchers": {
     "headerTitle": "Hệ Thống Mã Giảm Giá 2 Tầng (Sàn & Shop)",
-    "headerBadge": "Lưu Thật D1 • Chuẩn Rule 9",
+    "headerBadge": "Đồng Bộ Trực Tiếp D1",
     "headerSubtitle": "Quản lý Mã Giảm Giá Sàn (ưu đãi sản phẩm số) đồng bộ trực tiếp D1 & kiểm duyệt Mã Shop",
     "subTabPlatform": "Mã Giảm Giá Sàn (D1)",
     "subTabShopNotice": "Duyệt Mã Gian Hàng (Đợt 2)",
@@ -4735,7 +4768,7 @@
     "admin": {
       "title": "Quản Trị Mua Bán Trực Tiếp 0 ₫ (Pilot)",
       "subtitle": "Điều khiển cờ thí điểm phía máy chủ (mặc định TẮT), chọn danh sách người bán thí điểm, theo dõi phễu tách biệt và xử lý báo cáo sự cố.",
-      "configTitle": "Cấu Hình Cờ Thí Điểm Máy Chủ (wcg_peer_market_config_v1)",
+      "configTitle": "Cấu Hình Cờ Thí Điểm Máy Chủ",
       "flagEnabled": "Bật hiển thị mục Mua bán trực tiếp (enabled)",
       "flagAllowCreate": "Cho phép tạo tin / đề nghị / giao dịch mới (allow_create)",
       "flagAllowCreateHint": "Tắt mục này sẽ dừng tạo mới ngay tại máy chủ, nhưng các giao dịch đã mở vẫn xem, xác nhận và báo sự cố bình thường.",

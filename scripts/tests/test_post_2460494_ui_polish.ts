@@ -281,8 +281,9 @@ check('All 21 owned storefront modals use native <dialog> Top Layer or useModalE
   );
   const walletSrc = readRepoFile('src/components/UserWalletModal.tsx');
   assert.ok(
-    walletSrc.includes('fixed inset-0 z-50') && walletSrc.includes('sm:pt-[180px]') && walletSrc.includes('onClick={onClose}'),
-    'UserWalletModal.tsx must use z-50 (< z-[70]), sm:pt-[180px], and outer onClick={onClose}'
+    walletSrc.includes('AccessibleModalShell') ||
+      (walletSrc.includes('fixed inset-0 z-50') && walletSrc.includes('sm:pt-[180px]') && walletSrc.includes('onClick={onClose}')),
+    'UserWalletModal.tsx must use AccessibleModalShell (Top Layer above sticky header) or z-50 with sm:pt-[180px]'
   );
 });
 

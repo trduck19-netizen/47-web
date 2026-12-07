@@ -5317,7 +5317,7 @@ async function renderSeoHtml(
     pathname === '/en/payment-policy' || pathname === '/en/payment-policy/'
   ) {
     const title = `Payment & Transaction Security Policy | ${brandName}`;
-    const description = `Official payment methods on ${brandName}: ${coreUnit} Wallet, VietQR / SePay instant bank transfer, MoMo Direct, COD, and 48h/168h escrow safety.`;
+    const description = `Official payment methods on ${brandName}: ${coreUnit} Wallet, VietQR / SePay instant bank transfer, MoMo Direct, and 48h/168h escrow safety (COD coming soon).`;
     const schema = [
       { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/en/chinh-sach-thanh-toan`, "inLanguage": "en-US" },
       { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/en/` }, { "@type": "ListItem", "position": 2, "name": "Payment Policy", "item": `${origin}/en/chinh-sach-thanh-toan` }] }
@@ -5328,7 +5328,7 @@ async function renderSeoHtml(
     pathname === '/payment-policy' || pathname === '/payment-policy/'
   ) {
     const title = `Chính Sách Thanh Toán & An Toàn Giao Dịch | ${brandName}`;
-    const description = `Hướng dẫn các phương thức thanh toán trên ${brandName}: Ví ${coreUnit}, VietQR / SePay đối soát tức thì, MoMo Direct, COD và cơ chế bảo chứng 48h/168h.`;
+    const description = `Hướng dẫn các phương thức thanh toán trên ${brandName}: Ví ${coreUnit}, VietQR / SePay đối soát tức thì, MoMo Direct và cơ chế bảo chứng 48h/168h (COD đang mở lộ trình).`;
     const schema = [
       { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/chinh-sach-thanh-toan`, "inLanguage": "vi-VN" },
       { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Chính Sách Thanh Toán", "item": `${origin}/chinh-sach-thanh-toan` }] }
@@ -5609,11 +5609,18 @@ async function handleGameIconRequest(
     return ct.startsWith('image/');
   };
 
+  const isHeadRequest = request.method.toUpperCase() === 'HEAD';
+  const finalizeIconResponse = (res: Response): Response => {
+    if (!isHeadRequest) return res;
+    res.body?.cancel?.().catch(() => {});
+    return new Response(null, { status: res.status, headers: res.headers });
+  };
+
   if (cache && cacheKey && !bypassCache) {
     try {
       const cached = await cache.match(cacheKey);
       if (isValidImageResponse(cached)) {
-        return cached;
+        return finalizeIconResponse(cached);
       }
     } catch {}
   }
@@ -5654,10 +5661,17 @@ async function handleGameIconRequest(
           'X-Build-Id': buildTag,
         });
 
+        if (isHeadRequest) {
+          if (cache && cacheKey) {
+            ctx.waitUntil(Promise.resolve(cache.put(cacheKey, new Response(bytes, { status: 200, headers }))).catch(() => {}));
+          }
+          return new Response(null, { status: 200, headers });
+        }
+
         const iconResponse = new Response(bytes, { status: 200, headers });
 
         if (cache && cacheKey) {
-          ctx.waitUntil(cache.put(cacheKey, iconResponse.clone()));
+          ctx.waitUntil(Promise.resolve(cache.put(cacheKey, iconResponse.clone())).catch(() => {}));
         }
 
         return iconResponse;
@@ -5678,6 +5692,14 @@ async function handleGameIconRequest(
     headers.set('X-Build-Id', buildTag);
     headers.delete('Set-Cookie');
     const cachedOut = new Response(rawRes.body, { status: 200, headers });
+    if (isHeadRequest) {
+      if (cache && cacheKey) {
+        ctx.waitUntil(Promise.resolve(cache.put(cacheKey, cachedOut)).catch(() => {}));
+      } else {
+        cachedOut.body?.cancel?.().catch(() => {});
+      }
+      return new Response(null, { status: 200, headers });
+    }
     if (cache && cacheKey) {
       ctx.waitUntil(Promise.resolve(cache.put(cacheKey, cachedOut.clone())).catch(() => {}));
     }
@@ -5685,7 +5707,10 @@ async function handleGameIconRequest(
   };
 
   try {
-    const assetRes = await env.ASSETS.fetch(request);
+    // Strip conditional headers (If-None-Match / If-Modified-Since) when reading static assets
+    // so ASSETS.fetch never returns 304 without Content-Type: image/* and triggers a false 404.
+    const cleanAssetUrl = new URL(request.url);
+    const assetRes = await env.ASSETS.fetch(new Request(cleanAssetUrl.toString(), { method: 'GET' }));
     if (isValidImageResponse(assetRes)) {
       return cacheAndReturnStaticAsset(assetRes, 'static-asset');
     }
@@ -5693,7 +5718,7 @@ async function handleGameIconRequest(
     if (filename.toLowerCase().endsWith('-thumb-256.webp')) {
       const origUrl = new URL(request.url);
       origUrl.pathname = `/game_icons/${baseSlug}-thumb.webp`;
-      const origRes = await env.ASSETS.fetch(new Request(origUrl, request));
+      const origRes = await env.ASSETS.fetch(new Request(origUrl.toString(), { method: 'GET' }));
       if (isValidImageResponse(origRes)) {
         return cacheAndReturnStaticAsset(origRes, 'static-asset-thumb');
       }
@@ -5702,7 +5727,7 @@ async function handleGameIconRequest(
     if (filename.toLowerCase().endsWith('.jpg')) {
       const webpUrl = new URL(request.url);
       webpUrl.pathname = `/game_icons/${baseSlug}.webp`;
-      const webpRes = await env.ASSETS.fetch(new Request(webpUrl, request));
+      const webpRes = await env.ASSETS.fetch(new Request(webpUrl.toString(), { method: 'GET' }));
       if (isValidImageResponse(webpRes)) {
         return cacheAndReturnStaticAsset(webpRes, 'static-asset-webp');
       }

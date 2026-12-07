@@ -3065,12 +3065,12 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
                     {platformVouchersList.length > 0 && (
                       <select
                         value={selectedPlatformCode}
                         onChange={(e) => setSelectedPlatformCode(e.target.value)}
-                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
+                        className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
                       >
                         <option value="">{t('cart.platformVoucherSelectPlaceholder')}</option>
                         {platformVouchersList.map((pv) => (
@@ -3085,7 +3085,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                       value={selectedPlatformCode}
                       onChange={(e) => setSelectedPlatformCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
                       placeholder={t('cart.platformVoucherCodePlaceholder')}
-                      className="w-36 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono uppercase text-[11px]"
+                      className="flex-1 min-w-[175px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono uppercase text-[11px]"
                     />
                   </div>
                 </div>

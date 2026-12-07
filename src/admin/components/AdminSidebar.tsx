@@ -477,9 +477,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
               <img src={brand.logoUrl || '/logo.webp'} alt={brand.brandName} className="w-full h-full object-cover" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white break-words leading-snug" title={brand.brandName}>
+              <p className="text-sm font-bold tracking-tight text-slate-900 dark:text-white break-words leading-snug" title={brand.brandName}>
                 {brand.brandName}
-              </h1>
+              </p>
               <p className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 break-words leading-snug">
                 PRO PORTAL v2.5
               </p>
@@ -559,7 +559,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 <span className="flex items-center gap-1 shrink-0">
                   {isGroupCollapsed && (
                     <span className="px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-[9px] text-slate-500 font-semibold">
-                      {section.items.length}
+                      {section.items.length + (section.items.some((it) => it.id === 'news') ? 2 : 0)}
                     </span>
                   )}
                   <ChevronDown
@@ -622,23 +622,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
                     {item.id === 'news' && !collapsed && (
                       <div className="ml-5 pl-2 border-l-2 border-indigo-200 dark:border-indigo-900/60 space-y-1 my-1">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectTab('news');
-                            window.location.hash = '#/news';
-                            window.dispatchEvent(new CustomEvent('pine_admin_news_subtab', { detail: 'news' }));
-                          }}
-                          className={`w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
-                            currentTab === 'news' && (typeof window !== 'undefined' && !window.location.hash.includes('tab=events') && !window.location.hash.includes('tab=pending'))
-                              ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 font-bold'
-                              : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-                          }`}
-                        >
-                          <Newspaper className="w-3 h-3 shrink-0" />
-                          <span>{t('adminSidebarStrict.k50')}</span>
-                        </button>
                         <button
                           type="button"
                           onClick={(e) => {

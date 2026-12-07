@@ -306,6 +306,42 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+/* Mobile Bottom Navigation Bar safe-area & Focus-Not-Obscured (WCAG 2.4.11 / form-factor-adaptation) */
+.mall-mobile-bottom-nav {
+  padding-bottom: max(0.375rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(0.25rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.25rem, env(safe-area-inset-right, 0px));
+}
+
+@media (max-width: 639px) {
+  html {
+    scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Viewport-aware notification popover (viewport-aware-dropdowns) */
+.mall-notif-trigger {
+  anchor-name: --mall-notif-trigger;
+}
+
+.mall-notif-popover {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+@supports (position-area: block-end) {
+  .mall-notif-popover {
+    position-anchor: --mall-notif-trigger;
+    inset: auto;
+    margin: 0;
+    margin-block-start: 0.5rem;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
 /* Glassmorphism utility */
 .glass-panel {
   background: rgba(19, 24, 44, 0.75);

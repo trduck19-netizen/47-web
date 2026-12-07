@@ -87,9 +87,9 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="font-heading font-extrabold text-xl text-slate-900 dark:text-white">
+              <h2 className="font-heading font-extrabold text-xl text-slate-900 dark:text-white">
                 Tăng Trưởng & Lan Truyền (Growth & Viral Loop)
-              </h1>
+              </h2>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                   config.isEnabled

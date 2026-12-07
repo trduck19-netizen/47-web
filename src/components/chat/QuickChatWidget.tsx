@@ -172,11 +172,11 @@ export const QuickChatWidget: React.FC<QuickChatWidgetProps> = ({
 
   if (!isOpen) {
     return (
-      <div className="fixed bottom-4 right-4 z-40">
+      <div className="fixed bottom-[76px] sm:bottom-4 right-3 sm:right-4 z-40">
         <button
           type="button"
           onClick={() => onSetOpen(true)}
-          className="flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold text-xs sm:text-sm shadow-lg border border-white/20 cursor-pointer transition-transform hover:scale-105"
+          className="min-w-[44px] min-h-[44px] flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-full bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold text-xs sm:text-sm shadow-lg border border-white/20 cursor-pointer transition-transform hover:scale-105"
           aria-label={t('messaging.quickChatPill')}
           title={t('messaging.quickChatPill')}
         >
@@ -193,7 +193,7 @@ export const QuickChatWidget: React.FC<QuickChatWidgetProps> = ({
   }
 
   return (
-    <div className="fixed bottom-3 right-3 z-40 w-[calc(100vw-24px)] sm:w-[370px] h-[70dvh] sm:h-[490px] max-h-[82dvh] rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col">
+    <div className="fixed bottom-[76px] sm:bottom-3 right-3 z-40 w-[calc(100vw-24px)] sm:w-[370px] h-[68dvh] sm:h-[490px] max-h-[80dvh] rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col">
       {/* Compact Header when in list mode */}
       {!selectedId && (
         <div className="px-3.5 py-2.5 bg-[#ee4d2d] text-white flex items-center justify-between gap-2 shrink-0">

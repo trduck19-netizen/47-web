@@ -413,15 +413,27 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     }
   }, [realStock, selectedPackage?.id]);
 
-  const [reviewsLoadInfo, setReviewsLoadInfo] = useState<{ productId: string; state: ProductReviewsLoadState }>({
+  const [reviewsLoadInfo, setReviewsLoadInfo] = useState<{
+    productId: string;
+    state: ProductReviewsLoadState;
+    averageRating?: number | null;
+    totalReviews?: number;
+  }>({
     productId: '',
     state: 'loading',
+    averageRating: null,
+    totalReviews: 0,
   });
   const userMovedFocusRef = useRef(false);
   const cleanupRestoredFocusRingRef = useRef<(() => void) | null>(null);
 
   const handleReviewsLoadStateChange = useCallback(
-    (info: { productId: string; state: ProductReviewsLoadState }) => {
+    (info: {
+      productId: string;
+      state: ProductReviewsLoadState;
+      averageRating?: number | null;
+      totalReviews?: number;
+    }) => {
       setReviewsLoadInfo(info);
     },
     []
@@ -1317,7 +1329,34 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     {(product as any).brand && (
                       <div>
                         <span className="text-muted-foreground">{t('productDetailModal.brand')} </span>
-                        <span className="font-bold text-foreground">{(product as any).brand}</span>
+                        {(() => {
+                          const rawSellerSlug = String((product as any).seller_slug || '').trim();
+                          if (!rawSellerSlug) {
+                            return <span className="font-bold text-foreground">{(product as any).brand}</span>;
+                          }
+                          const storeHref =
+                            language === 'en'
+                              ? `/en/gian-hang/${encodeURIComponent(rawSellerSlug)}`
+                              : `/gian-hang/${encodeURIComponent(rawSellerSlug)}`;
+                          return (
+                            <a
+                              href={storeHref}
+                              data-testid="product-detail-brand-link"
+                              onClick={(e) => {
+                                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
+                                  e.preventDefault();
+                                  onClose();
+                                  window.history.pushState(null, '', storeHref);
+                                  window.dispatchEvent(new PopStateEvent('popstate'));
+                                }
+                              }}
+                              className="font-bold text-[#ee4d2d] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                            >
+                              <span>{(product as any).brand}</span>
+                              <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            </a>
+                          );
+                        })()}
                       </div>
                     )}
                     {(product as any).product_type && (
@@ -1547,10 +1586,30 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   )}
 
                   <div className="mt-2 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-                    <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500 dark:text-amber-400" aria-hidden="true" />
-                      <span>{t('productDetailModal.ratingTrusted')}</span>
-                    </span>
+                    {(() => {
+                      const hasLoadedForProduct =
+                        reviewsLoadInfo.productId === product.id && reviewsLoadInfo.state === 'ready';
+                      const productReviewCount = hasLoadedForProduct
+                        ? Number(reviewsLoadInfo.totalReviews || 0)
+                        : Number((product as any).review_count ?? (product as any).reviews_count ?? 0);
+                      const productRatingVal = hasLoadedForProduct
+                        ? Number(reviewsLoadInfo.averageRating ?? 0)
+                        : Number((product as any).rating ?? 0);
+                      if (productReviewCount > 0 && productRatingVal > 0) {
+                        return (
+                          <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
+                            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500 dark:text-amber-400" aria-hidden="true" />
+                            <span>{`${productRatingVal.toFixed(1)} (${productReviewCount})`}</span>
+                          </span>
+                        );
+                      }
+                      return (
+                        <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400 font-medium">
+                          <Star className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                          <span>{t('productDetailModal.noReviews')}</span>
+                        </span>
+                      );
+                    })()}
                     {isSoldVisible && (
                       <span className="text-slate-600 dark:text-slate-400">
                         {t('productDetailModal.soldPackages', { count: displaySold })}
@@ -1665,39 +1724,40 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
                 {/* Khối Thông Tin Chi Tiết Gói Đang Chọn & Nút Mua Ngay Chuẩn Shopee (Sticky) */}
                 <div className="sticky top-0 z-20 bg-white dark:bg-slate-900 -mx-4 px-4 py-3 sm:-mx-5 sm:px-5 border-y border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5 transition-all">
-                  {/* Tiêu đề & Nút Xem thêm / Thu gọn */}
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-heading font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                      <BookOpen className="w-3.5 h-3.5 text-[#ee4d2d]" aria-hidden="true" />
-                      <span>{t('productDetailModal.packageDetails')}</span>
-                    </h4>
-                    {currentDescription && currentDescription.length > 80 && (
-                      <button
-                        type="button"
-                        data-testid="product-desc-toggle-package"
-                        aria-expanded={isDescExpanded}
-                        onClick={() => setIsDescExpanded(!isDescExpanded)}
-                        className="min-h-[36px] px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/15 dark:hover:bg-orange-500/25 text-[#ee4d2d] border border-[#ee4d2d]/30 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-all active:scale-95 shrink-0"
-                        aria-label={isDescExpanded ? t('productDetailModal.collapseDesc') : t('productDetailModal.expandDesc')}
+                  {/* Mô tả gói chỉ hiện trên Mobile/Tablet (Desktop đã hiện 1 lần duy nhất ở cột trái tránh lặp đôi) */}
+                  <div className="lg:hidden space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="font-heading font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <BookOpen className="w-3.5 h-3.5 text-[#ee4d2d]" aria-hidden="true" />
+                        <span>{t('productDetailModal.packageDetails')}</span>
+                      </h4>
+                      {currentDescription && currentDescription.length > 80 && (
+                        <button
+                          type="button"
+                          data-testid="product-desc-toggle-package"
+                          aria-expanded={isDescExpanded}
+                          onClick={() => setIsDescExpanded(!isDescExpanded)}
+                          className="min-h-[36px] px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/15 dark:hover:bg-orange-500/25 text-[#ee4d2d] border border-[#ee4d2d]/30 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-all active:scale-95 shrink-0"
+                          aria-label={isDescExpanded ? t('productDetailModal.collapseDesc') : t('productDetailModal.expandDesc')}
+                        >
+                          <span>{isDescExpanded ? (t('productDetailModal.collapseDesc')) : (t('common.viewMore'))}</span>
+                          {isDescExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                        </button>
+                      )}
+                    </div>
+
+                    {currentDescription && (
+                      <div
+                        className={`text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line transition-all ${
+                          isDescExpanded
+                            ? 'max-h-[22vh] sm:max-h-[160px] overflow-y-auto pr-1 scrollbar-thin bg-slate-50 dark:bg-slate-950 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800'
+                            : 'line-clamp-2'
+                        }`}
                       >
-                        <span>{isDescExpanded ? (t('productDetailModal.collapseDesc')) : (t('common.viewMore'))}</span>
-                        {isDescExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                      </button>
+                        {currentDescription}
+                      </div>
                     )}
                   </div>
-
-                  {/* Nội dung mô tả (Cuộn nội bộ khi mở rộng) */}
-                  {currentDescription && (
-                    <div
-                      className={`text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line transition-all ${
-                        isDescExpanded
-                          ? 'max-h-[22vh] sm:max-h-[160px] overflow-y-auto pr-1 scrollbar-thin bg-slate-50 dark:bg-slate-950 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800'
-                          : 'line-clamp-2'
-                      }`}
-                    >
-                      {currentDescription}
-                    </div>
-                  )}
 
                   {/* Shop Risk Warning / Blocking Banner */}
                   <div ref={riskBannerRef}>
@@ -1715,34 +1775,34 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
                   {/* Desktop Inline CTA Row (Hidden on mobile because mobile uses pinned bottom action bar) */}
                   <div className="hidden lg:block pt-0.5 space-y-1.5">
-                    {!currentUser ? (
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        data-auth-trigger="desktop-buy"
-                        disabled={isRiskChecking || isRiskBlocked}
-                        onClick={() => handleTriggerBuyNow('desktop-buy')}
-                        className="w-full min-h-[44px] h-[46px] py-2.5 px-4 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                        data-testid="product-detail-add-to-cart-btn"
+                        disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
+                        onClick={handleAddToCart}
+                        className="flex-1 px-3 min-h-[44px] h-[46px] rounded-lg font-bold text-xs sm:text-sm border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        title={t('productDetailModal.addToCartTitle')}
                       >
-                        <LogIn className="w-4 h-4" aria-hidden="true" />
-                        <span>
-                          {offerData.campaign?.enabled
-                            ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
-                            : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
-                        </span>
+                        <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{isPhysicalProduct ? t('shopeePhysical.addToCart') : t('productDetailModal.addToCart')}</span>
                       </button>
-                    ) : (
-                      <div className="flex items-center gap-2">
+                      {!currentUser ? (
                         <button
                           type="button"
-                          data-testid="product-detail-add-to-cart-btn"
-                          disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
-                          onClick={handleAddToCart}
-                          className="flex-1 px-3 min-h-[44px] h-[46px] rounded-lg font-bold text-xs sm:text-sm border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                          title={t('productDetailModal.addToCartTitle')}
+                          data-auth-trigger="desktop-buy"
+                          disabled={isRiskChecking || isRiskBlocked}
+                          onClick={() => handleTriggerBuyNow('desktop-buy')}
+                          className="flex-1 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
                         >
-                          <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          <span className="truncate">{isPhysicalProduct ? t('shopeePhysical.addToCart') : t('productDetailModal.addToCart')}</span>
+                          <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">
+                            {offerData.campaign?.enabled
+                              ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
+                              : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
+                          </span>
                         </button>
+                      ) : (
                         <button
                           type="button"
                           data-auth-trigger="desktop-buy"
@@ -1765,21 +1825,22 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               : (t('productDetailModal.outOfStock'))}
                           </span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={handleToggleWishlist}
-                          className={`px-3 min-h-[44px] h-[46px] rounded-lg font-bold border transition-all flex items-center justify-center cursor-pointer shrink-0 ${
-                            isWishlisted
-                              ? 'border-[#ee4d2d] bg-[#ee4d2d]/10 text-[#ee4d2d]'
-                              : 'border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-[#ee4d2d] hover:text-[#ee4d2d]'
-                          }`}
-                          title={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
-                          aria-label={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
-                        >
-                          <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-[#ee4d2d] text-[#ee4d2d]' : ''}`} aria-hidden="true" />
-                        </button>
-                      </div>
-                    )}
+                      )}
+                      <button
+                        type="button"
+                        data-testid="product-detail-wishlist-btn"
+                        onClick={handleToggleWishlist}
+                        className={`px-3 min-h-[44px] h-[46px] rounded-lg font-bold border transition-all flex items-center justify-center cursor-pointer shrink-0 ${
+                          isWishlisted
+                            ? 'border-[#ee4d2d] bg-[#ee4d2d]/10 text-[#ee4d2d]'
+                            : 'border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-[#ee4d2d] hover:text-[#ee4d2d]'
+                        }`}
+                        title={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
+                        aria-label={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
+                      >
+                        <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-[#ee4d2d] text-[#ee4d2d]' : ''}`} aria-hidden="true" />
+                      </button>
+                    </div>
                     <p className="text-[10px] text-center text-slate-500 dark:text-slate-400 pt-0.5">
                       {fulfillmentEtaText} · {escrowShortBadgeText}
                     </p>
@@ -2268,48 +2329,48 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </span>
           </div>
 
-          {!currentUser ? (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              data-auth-trigger="mobile-buy"
-              disabled={isRiskChecking || isRiskBlocked}
-              onClick={() => handleTriggerBuyNow('mobile-buy')}
-              className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+              onClick={handleToggleWishlist}
+              className={`min-w-[44px] min-h-[44px] rounded-xl font-bold border transition-all flex items-center justify-center cursor-pointer shrink-0 ${
+                isWishlisted
+                  ? 'border-[#ee4d2d] bg-[#ee4d2d]/10 text-[#ee4d2d]'
+                  : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              }`}
+              aria-label={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
             >
-              <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                {isRiskChecking
-                  ? t('shopRisk.checkingRiskHint')
-                  : offerData.campaign?.enabled
-                    ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
-                    : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
-              </span>
+              <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-[#ee4d2d] text-[#ee4d2d]' : ''}`} aria-hidden="true" />
             </button>
-          ) : (
-            <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="product-detail-mobile-add-to-cart-btn"
+              disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
+              onClick={handleAddToCart}
+              className="min-h-[44px] px-3 rounded-xl font-bold text-xs border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+              aria-label={t('productDetailModal.addToCart')}
+            >
+              <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{t('productDetailModal.addToCart')}</span>
+            </button>
+            {!currentUser ? (
               <button
                 type="button"
-                onClick={handleToggleWishlist}
-                className={`min-w-[44px] min-h-[44px] rounded-xl font-bold border transition-all flex items-center justify-center cursor-pointer shrink-0 ${
-                  isWishlisted
-                    ? 'border-[#ee4d2d] bg-[#ee4d2d]/10 text-[#ee4d2d]'
-                    : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                }`}
-                aria-label={isWishlisted ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
+                data-auth-trigger="mobile-buy"
+                disabled={isRiskChecking || isRiskBlocked}
+                onClick={() => handleTriggerBuyNow('mobile-buy')}
+                className="flex-1 min-h-[44px] py-2.5 px-3 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
               >
-                <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-[#ee4d2d] text-[#ee4d2d]' : ''}`} aria-hidden="true" />
+                <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {isRiskChecking
+                    ? t('shopRisk.checkingRiskHint')
+                    : offerData.campaign?.enabled
+                      ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
+                      : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
+                </span>
               </button>
-              <button
-                type="button"
-                data-testid="product-detail-mobile-add-to-cart-btn"
-                disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
-                onClick={handleAddToCart}
-                className="min-h-[44px] px-3 rounded-xl font-bold text-xs border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
-                aria-label={t('productDetailModal.addToCart')}
-              >
-                <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{t('productDetailModal.addToCart')}</span>
-              </button>
+            ) : (
               <button
                 type="button"
                 data-auth-trigger="mobile-buy"
@@ -2346,8 +2407,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </>
                 )}
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         {/* Modal Image Zoom Lightbox (Nested Top Layer <dialog>) */}

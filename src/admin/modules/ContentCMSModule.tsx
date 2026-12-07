@@ -1385,7 +1385,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <Gift className="h-5 w-5 text-rose-500 dark:text-rose-400" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  2. Mục Giới Thiệu Sự Kiện Giật Code & Vòng Quay (Giveaways)
+                  3. Mục Giới Thiệu Sự Kiện Giật Code & Vòng Quay (Giveaways)
                 </h4>
               </div>
               <button
@@ -1467,7 +1467,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <ShoppingBag className="h-5 w-5 text-purple-600 dark:text-purple-400" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  3. Mục Giới Thiệu Cửa Hàng Giftcode VIP (Store Section)
+                  4. Mục Giới Thiệu Cửa Hàng Giftcode VIP (Store Section)
                 </h4>
               </div>
               <button
@@ -1584,7 +1584,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <Wrench className="h-5 w-5 text-teal-600 dark:text-teal-400" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  4. Mục Giới Thiệu Tiện Ích & Dịch Vụ Số (Utilities Section)
+                  5. Mục Giới Thiệu Tiện Ích & Dịch Vụ Số (Utilities Section)
                 </h4>
               </div>
               <button
@@ -1701,7 +1701,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <Bell className="h-5 w-5 text-amber-500" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  5. Thanh Thông Báo Đầu Trang (Announcement Bar)
+                  6. Thanh Thông Báo Đầu Trang (Announcement Bar)
                 </h4>
               </div>
               <div className="flex items-center gap-3">
@@ -1823,7 +1823,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <PhoneCall className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  6. Chân Trang & Nhận Diện Thương Hiệu (Footer Branding & Support)
+                  7. Chân Trang & Nhận Diện Thương Hiệu (Footer Branding & Support)
                 </h4>
               </div>
               <button
@@ -2086,7 +2086,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <FileText className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  7. Điều Khoản Dịch Vụ & Chính Sách Bảo Mật (Legal & Policies)
+                  8. Điều Khoản Dịch Vụ & Chính Sách Bảo Mật (Legal & Policies)
                 </h4>
               </div>
               <button
@@ -2489,7 +2489,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               <div className="flex items-center gap-2">
                 <ImageIcon className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  8. Tên Website, Logo, Hình Ảnh Nhận Diện & Nền Web (Branding & Media Assets)
+                  9. Tên Website, Logo, Hình Ảnh Nhận Diện & Nền Web (Branding & Media Assets)
                 </h4>
               </div>
               <div className="flex items-center gap-2">

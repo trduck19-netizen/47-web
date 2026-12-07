@@ -54,29 +54,47 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const conditions: string[] = [];
     const params: any[] = [];
+    // Summary conditions keep memberId/search filters but intentionally omit `type`
+    // so Admin KPI cards remain accurate when filtering rows by transaction type,
+    // and enforce completed-only accounting unless caller requests a specific status.
+    const summaryConditions: string[] = [];
+    const summaryParams: any[] = [];
 
     if (memberId) {
       conditions.push('(member_id = ? OR member_email = ?)');
       params.push(memberId, memberId);
+      summaryConditions.push('(member_id = ? OR member_email = ?)');
+      summaryParams.push(memberId, memberId);
     }
 
     if (type !== 'ALL' && type !== '') {
-      conditions.push('type = ?');
-      params.push(type);
+      if (type === 'ORDER_PAYMENT' || type === 'PURCHASE') {
+        conditions.push("type IN ('ORDER_PAYMENT', 'PURCHASE')");
+      } else {
+        conditions.push('type = ?');
+        params.push(type);
+      }
     }
 
     if (status !== 'ALL' && status !== '') {
       conditions.push('status = ?');
       params.push(status);
+      summaryConditions.push('status = ?');
+      summaryParams.push(status);
+    } else {
+      summaryConditions.push("COALESCE(status, 'COMPLETED') = 'COMPLETED'");
     }
 
     if (search) {
       conditions.push('(id LIKE ? OR member_email LIKE ? OR description LIKE ? OR order_id LIKE ?)');
       const wild = `%${search}%`;
       params.push(wild, wild, wild, wild);
+      summaryConditions.push('(id LIKE ? OR member_email LIKE ? OR description LIKE ? OR order_id LIKE ?)');
+      summaryParams.push(wild, wild, wild, wild);
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const summaryWhereClause = summaryConditions.length > 0 ? `WHERE ${summaryConditions.join(' AND ')}` : '';
 
     const countSql = `SELECT COUNT(*) as total FROM wallet_transactions ${whereClause}`;
     const totalRow = await env.DB.prepare(countSql).bind(...params).first<any>();
@@ -86,13 +104,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const summarySql = `
       SELECT 
-        SUM(CASE WHEN type = 'DEPOSIT' THEN amount ELSE 0 END) as totalDeposit,
-        SUM(CASE WHEN type = 'PURCHASE' THEN amount ELSE 0 END) as totalPurchase,
-        SUM(CASE WHEN type = 'REFUND' THEN amount ELSE 0 END) as totalRefund
+        SUM(CASE WHEN type = 'DEPOSIT' THEN amount WHEN type = 'DEPOSIT_REVERSAL' THEN -ABS(amount) ELSE 0 END) as totalDeposit,
+        SUM(CASE WHEN type IN ('PURCHASE', 'ORDER_PAYMENT') THEN ABS(amount) ELSE 0 END) as totalPurchase,
+        SUM(CASE WHEN type = 'REFUND' THEN ABS(amount) ELSE 0 END) as totalRefund
       FROM wallet_transactions
-      ${whereClause}
+      ${summaryWhereClause}
     `;
-    const summaryRow = await env.DB.prepare(summarySql).bind(...params).first<any>().catch(() => ({}));
+    const summaryRow = await env.DB.prepare(summarySql).bind(...summaryParams).first<any>().catch(() => ({}));
 
     const dataSql = `
       SELECT id, member_id, member_email, type, amount, balance_before, balance_after, description, status, order_id, created_at

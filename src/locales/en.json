@@ -199,12 +199,12 @@
     "viewDetails": "View Details",
     "selectVariant": "Select Variant / Size",
     "allPackages": "All Packages",
-    "badge": "Official Discounted Game Codes & Packages",
-    "headerTitle": "Discounted Game Store Up To 60% Off",
-    "headerDesc": "Exclusive game codes, monthly cards, and event giftcodes. 100% automated delivery via VietQR / Balance Wallet.",
-    "warrantyTitle": "100% Guaranteed",
-    "warrantyDesc": "Instant exchange or refund if invalid",
-    "searchPlaceholder": "Search codes & packages...",
+    "badge": "Official Multi-Industry & Digital Store",
+    "headerTitle": "Multi-Industry Store",
+    "headerDesc": "Verified physical goods, digital top-ups, utilities, and official services. Nationwide shipping & instant 0s code delivery via VietQR / Core Wallet.",
+    "warrantyTitle": "48h–168h Escrow",
+    "warrantyDesc": "Safe buyer protection",
+    "searchPlaceholder": "Search products, top-ups, stores...",
     "gridView": "Grid View",
     "listView": "List View",
     "noProducts": "No products found",
@@ -351,8 +351,8 @@
     "recommendedAddons": "Recommended add-ons from {shop}:",
     "addAddonBtn": "Add",
     "errorSafeRetryHint": "No order was created and inventory remains safe. Please review and try placing your order again.",
-    "digitalNoCodNotice": "Digital Goods: Instant 0s delivery. COD is not available for digital products.",
-    "physicalCourierNotice": "Cart contains physical goods (GHTK / GHN / Viettel Post). COD available if enabled by store.",
+    "digitalNoCodNotice": "Digital Goods: Instant 0s delivery via Core Wallet or Direct SePay VietQR (COD does not apply).",
+    "physicalCourierNotice": "Cart contains physical goods shipped via GHTK / GHN / Viettel Post. Pay via Core Wallet (168h escrow) or Direct SePay; COD is on the roadmap.",
     "coreRateHint": "1 {coreUnit} = 1 VND",
     "walletBalanceFooter": "Your wallet balance:",
     "creatingOrder": "Creating order...",
@@ -709,7 +709,7 @@
       "newsLoading": "Game News",
       "events": "Game Events ({count} Trending Events)",
       "todayCodes": "Today's Codes (Closes at 22:30)",
-      "upcoming": "Upcoming Games ({count} Verified Entries)",
+      "upcoming": "Upcoming Games ({count})",
       "store": "Multi-Industry Store ({count} Products)",
       "store_singular": "Multi-Industry Store (1 Product)",
       "store_plural": "Multi-Industry Store ({count} Products)",
@@ -811,7 +811,7 @@
       "step1Title": "1. Choose Products & Trusted Shops",
       "step1Desc": "Check Seller Trust Score (0–100), Scam Risk screening badges, live real stock, and verified buyer reviews.",
       "step2Title": "2. Pay Safely via Trusted Channels",
-      "step2Desc": "Top up {coreUnit} Wallet instantly for escrow protection (48h digital / 168h physical), or pay via Direct SePay / MoMo / COD.",
+      "step2Desc": "Top up {coreUnit} Wallet instantly for escrow protection (48h digital / 168h physical), or pay via Direct SePay / MoMo (COD coming soon).",
       "step3Title": "3. Receive & Buyer Protection",
       "step3Desc": "Get 0s digital codes in your Vault or GHTK/GHN/Viettel Post parcels; rate the shop or open a dispute if anything is wrong."
     },
@@ -846,7 +846,7 @@
       "shippingPartners": "Logistics",
       "instantDeliveryBadge": "0s Digital Vault",
       "walletCore": "{coreUnit} Wallet",
-      "cod": "COD",
+      "cod": "COD (Coming soon)",
       "supportAndLegal": "Support & Legal",
       "escrowPolicy": "48h / 168h Escrow Protection",
       "terms": "📄 Terms of Service",
@@ -868,6 +868,37 @@
       "themeLabel": "Theme:",
       "themeLight": "Light",
       "themeDark": "Dark"
+    },
+    "walletExchangeRate": "Exchange rate: 1 {coreUnit} = 1 VND",
+    "mobileNav": {
+      "ariaLabel": "Mobile navigation",
+      "home": "Home",
+      "store": "Store",
+      "cart": "Cart",
+      "messages": "Messages",
+      "account": "Account"
+    },
+    "notifPopover": {
+      "title": "Notifications",
+      "guestHint": "Log in to track order updates, shop messages, and Core Wallet activity in real time.",
+      "loginBtn": "Log in now",
+      "subscribeBtn": "Subscribe to Email alerts",
+      "unreadMessages": "You have {count} unread message(s) from shops or support.",
+      "emptyMember": "No new alerts right now. Enable Email alerts to receive deals and updates early.",
+      "openMessagesBtn": "Open messages",
+      "accountLink": "View account & orders"
+    },
+    "upcomingPage": {
+      "title": "Upcoming Games ({count})",
+      "subtitle": "Live directory: {waiting} upcoming, {pending} pending review, {launched} released.",
+      "allTab": "All ({count})",
+      "waitingTab": "Upcoming ({count})",
+      "pendingTab": "Pending ({count})",
+      "releasedTab": "Released ({count})"
+    },
+    "azPage": {
+      "title": "Complete A-Z Game Index ({count})",
+      "subtitle": "Browse all {count} mobile and PC games alphabetically from A to Z."
     },
     "guaranteeModal": {
       "title": "48-Hour / 168-Hour Escrow Protection",
@@ -1423,6 +1454,7 @@
     "adminNewMemberDesc": "{name} ({email}) just signed up on the storefront."
   },
   "productDetailModal": {
+    "noReviews": "No reviews yet",
     "selectProductPackage": "Select Product Package:",
     "availablePackages": "{count} packages available",
     "selectAttributes": "Select Attributes / Variations:",
@@ -2012,6 +2044,7 @@
     "k29": "Account Login",
     "k30": "Member Registration",
     "k31": "Password Recovery",
+    "forgotPassword": "Forgot password?",
     "k32": "Enter login credentials to continue",
     "k33": "Create a new member account",
     "k34": "Verify identity to reset password",
@@ -4079,7 +4112,7 @@
   },
   "adminVouchers": {
     "headerTitle": "Two-Tier Vouchers (Platform & Shop)",
-    "headerBadge": "D1 Live Sync • Rule 9",
+    "headerBadge": "Live D1 Sync",
     "headerSubtitle": "Manage Platform Digital Vouchers in Cloudflare D1 and moderate Shop Vouchers",
     "subTabPlatform": "Platform Vouchers (D1)",
     "subTabShopNotice": "Shop Vouchers Moderation (Phase 2)",
@@ -4735,7 +4768,7 @@
     "admin": {
       "title": "Peer Direct Trade 0 VND Administration (Pilot)",
       "subtitle": "Manage server pilot flags (OFF by default), pilot seller allowlist, isolated funnel metrics, and incident reports.",
-      "configTitle": "Server Pilot Flag Settings (wcg_peer_market_config_v1)",
+      "configTitle": "Server Pilot Flag Settings",
       "flagEnabled": "Enable Direct Trade entry & discovery (enabled)",
       "flagAllowCreate": "Allow creating new listings / offers / trades (allow_create)",
       "flagAllowCreateHint": "Pausing this blocks new creation at the server while existing trades can still finish, cancel, or report issues.",

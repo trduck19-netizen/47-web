@@ -55,9 +55,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [subTab, setSubTab] = useState<'utilities' | 'wheel'>('utilities');
 
-  // --- SHOW / HIDE VIRTUAL METRICS TOGGLE ---
+  // --- SHOW / HIDE VIRTUAL METRICS TOGGLE (DEV-ONLY in Production) ---
+  const isDevMode = Boolean((import.meta as any).env?.DEV);
   const [showVirtualStats, setShowVirtualStats] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
+    if (!isDevMode || typeof window === 'undefined') return false;
     return localStorage.getItem('pine_admin_show_virtual_stats') !== 'false';
   });
 
@@ -837,24 +838,26 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                 <span>Hàng còn</span>
               </button>
 
-              {/* Nút 3: Số ảo Web */}
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !showVirtualStats;
-                  setShowVirtualStats(next);
-                  localStorage.setItem('pine_admin_show_virtual_stats', String(next));
-                }}
-                className={`px-2 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                  showVirtualStats
-                    ? 'bg-purple-600 text-white shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white line-through opacity-70'
-                }`}
-                title={showVirtualStats ? 'Đang hiện Số Ảo Web (Nhấn để ẩn)' : 'Đang ẩn Số Ảo Web (Nhấn để hiện)'}
-              >
-                {showVirtualStats ? <Sparkles className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                <span>Số ảo Web</span>
-              </button>
+              {/* Nút 3: Số ảo Web (Chỉ hiện trong chế độ Dev nội bộ — ẩn ở Production theo D5) */}
+              {Boolean((import.meta as any).env?.DEV) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !showVirtualStats;
+                    setShowVirtualStats(next);
+                    localStorage.setItem('pine_admin_show_virtual_stats', String(next));
+                  }}
+                  className={`px-2 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                    showVirtualStats
+                      ? 'bg-purple-600 text-white shadow-xs'
+                      : 'text-slate-500 hover:text-slate-900 dark:hover:text-white line-through opacity-70'
+                  }`}
+                  title={showVirtualStats ? 'Đang hiện Số Ảo Web (Nhấn để ẩn)' : 'Đang ẩn Số Ảo Web (Nhấn để hiện)'}
+                >
+                  {showVirtualStats ? <Sparkles className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                  <span>Số ảo Web</span>
+                </button>
+              )}
             </div>
 
             {/* VIEW MODE TOGGLE (NHÓM ĐẠI DIỆN VS TẤT CẢ GÓI LẺ) */}
@@ -893,16 +896,18 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
               </button>
             </div>
 
-            {/* Bổ Sung Số Ảo Ngẫu Nhiên (32-212) */}
-            <button
-              type="button"
-              onClick={handleRandomizeVirtualSoldUnder10}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-950/50 dark:hover:bg-purple-900/50 px-3.5 py-2 text-xs font-bold text-purple-700 dark:text-purple-300 shadow-sm cursor-pointer transition-colors active:scale-95"
-              title="Bổ sung số lượng bán ảo ngẫu nhiên từ 32 đến 212 cho các mặt hàng có số lượng đã bán dưới 10"
-            >
-              <Sparkles className="h-4 w-4" />
-              <span>Bổ Sung Số Ảo (32–212)</span>
-            </button>
+            {/* Bổ Sung Số Ảo Ngẫu Nhiên (Chỉ hiện trong Dev nội bộ — ẩn ở Production theo D5) */}
+            {Boolean((import.meta as any).env?.DEV) && (
+              <button
+                type="button"
+                onClick={handleRandomizeVirtualSoldUnder10}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-950/50 dark:hover:bg-purple-900/50 px-3.5 py-2 text-xs font-bold text-purple-700 dark:text-purple-300 shadow-sm cursor-pointer transition-colors active:scale-95"
+                title="Bổ sung số lượng bán ảo ngẫu nhiên từ 32 đến 212 cho các mặt hàng có số lượng đã bán dưới 10"
+              >
+                <Sparkles className="h-4 w-4" />
+                <span>Bổ Sung Số Ảo (32–212)</span>
+              </button>
+            )}
 
             {/* Create Category Button */}
             <button
@@ -1168,17 +1173,19 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                                 <span>Kho mã</span>
                               </button>
 
-                              <button
-                                type="button"
-                                onClick={() => setFomoAdjustProduct(originalProd)}
-                                className="px-1.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-0.5 border border-amber-500/20"
-                                data-testid="btn-quick-fomo-util"
-                                aria-label="Chỉnh số ảo và FOMO tiện ích"
-                                title="Chỉnh số ảo & FOMO gói này"
-                              >
-                                <Sparkles className="w-2.5 h-2.5 text-amber-500" />
-                                <span>Số ảo</span>
-                              </button>
+                              {isDevMode && (
+                                <button
+                                  type="button"
+                                  onClick={() => setFomoAdjustProduct(originalProd)}
+                                  className="px-1.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-0.5 border border-amber-500/20"
+                                  data-testid="btn-quick-fomo-util"
+                                  aria-label="Chỉnh số ảo và FOMO tiện ích"
+                                  title="Chỉnh số ảo & FOMO gói này"
+                                >
+                                  <Sparkles className="w-2.5 h-2.5 text-amber-500" />
+                                  <span>Số ảo</span>
+                                </button>
+                              )}
 
                               <button
                                 type="button"
@@ -1342,8 +1349,8 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                       )}
                     </div>
 
-                    {/* Tầng 2: Web FOMO (Chỉ hiện khi bật công tắc Hiện Số Ảo) */}
-                    {showVirtualStats && (() => {
+                    {/* Tầng 2: Web FOMO (Chỉ hiện khi bật công tắc Hiện Số Ảo ở chế độ DEV) */}
+                    {isDevMode && showVirtualStats && (() => {
                       const webStock = marketingService.getDisplayStock(prod.id, displayStock);
                       const webSold = marketingService.getSoldDisplay(prod);
                       const isStockFomoDiff = webStock !== displayStock;
@@ -1398,18 +1405,20 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     <span>Chi tiết</span>
                   </button>
 
-                  {/* NÚT CHỈNH SỐ ẢO */}
-                  <button
-                    type="button"
-                    data-testid="btn-quick-fomo-util-flat"
-                    aria-label="Chỉnh số ảo và FOMO tiện ích"
-                    onClick={() => setFomoAdjustProduct(prod)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[11px] font-bold transition-colors cursor-pointer border border-amber-500/25 shadow-xs"
-                    title="Điều chỉnh số ảo & FOMO hiển thị ngoài web cho tiện ích này"
-                  >
-                    <Sparkles className="h-3 w-3 text-amber-500" />
-                    <span>Số ảo</span>
-                  </button>
+                  {/* NÚT CHỈNH SỐ ẢO (DEV-ONLY in Production) */}
+                  {isDevMode && (
+                    <button
+                      type="button"
+                      data-testid="btn-quick-fomo-util-flat"
+                      aria-label="Chỉnh số ảo và FOMO tiện ích"
+                      onClick={() => setFomoAdjustProduct(prod)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[11px] font-bold transition-colors cursor-pointer border border-amber-500/25 shadow-xs"
+                      title="Điều chỉnh số ảo & FOMO hiển thị ngoài web cho tiện ích này"
+                    >
+                      <Sparkles className="h-3 w-3 text-amber-500" />
+                      <span>Số ảo</span>
+                    </button>
+                  )}
 
                   {/* Nút Chọn Hết Hàng / Còn Hàng */}
                   <button
@@ -1668,7 +1677,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
               </label>
             </div>
 
-            {productForm.show_sold_count && (
+            {isDevMode && productForm.show_sold_count && (
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                   <span>Số Lượng Đã Bán Ảo Bổ Sung</span>
@@ -2281,8 +2290,8 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
         variant="danger"
       />
 
-      {/* Quick FOMO Adjust Modal */}
-      {fomoAdjustProduct && (
+      {/* Quick FOMO Adjust Modal (DEV-ONLY in Production) */}
+      {isDevMode && fomoAdjustProduct && (
         <QuickFomoAdjustModal
           isOpen={!!fomoAdjustProduct}
           onClose={() => setFomoAdjustProduct(null)}

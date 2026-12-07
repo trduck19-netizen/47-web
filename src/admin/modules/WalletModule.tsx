@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -25,16 +25,93 @@ import { RecentBalanceChangesWidget } from '../components/RecentBalanceChangesWi
 import { adminDataService } from '../services/adminDataService';
 import { WalletTransaction, MemberRecord } from '../types/adminTypes';
 import { formatCore, formatFullDateTime, formatTimeAgo, smartVietnameseMatch, normalizeVietnamese } from '../../utils/textUtils';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface WalletModuleProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
 }
 
 export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
+  const [d1Summary, setD1Summary] = useState<{ totalDeposit: number; totalPurchase: number; totalRefund: number } | null>(null);
   const [members, setMembers] = useState<MemberRecord[]>([]);
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [isLoading, setIsLoading] = useState(false);
+  const reqSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const isMountedRef = useRef(true);
+  const activeKvPullCountRef = useRef(0);
+  const lastOwnKvPullDoneAtRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const getAdminWalletAuthHeaders = (): Record<string, string> => {
+    const token =
+      localStorage.getItem('pine_auth_token') ||
+      sessionStorage.getItem('pine_auth_token') ||
+      localStorage.getItem('pine_admin_token') ||
+      sessionStorage.getItem('pine_admin_token') ||
+      '';
+    const syncKey = localStorage.getItem('pine_admin_sync_key') || sessionStorage.getItem('pine_admin_sync_key') || '';
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (syncKey) headers['X-Sync-Key'] = syncKey;
+    return headers;
+  };
+
+  const fetchD1WalletTransactions = useCallback(
+    async (
+      activeType: string,
+      signal?: AbortSignal
+    ): Promise<{ list: WalletTransaction[]; summary: { totalDeposit: number; totalPurchase: number; totalRefund: number } | null } | null> => {
+      try {
+        const params = new URLSearchParams({ limit: '100', page: '1' });
+        if (activeType && activeType !== 'ALL') {
+          params.set('type', activeType);
+        }
+        const res = await fetch(`/api/admin/wallets/transactions?${params.toString()}`, {
+          headers: getAdminWalletAuthHeaders(),
+          cache: 'no-store',
+          signal,
+        });
+        if (!res.ok) return null;
+        const json: any = await res.json();
+        if (!json?.success || !Array.isArray(json.transactions)) return null;
+        const list: WalletTransaction[] = json.transactions.map((t: any) => ({
+          id: String(t.id || ''),
+          referenceId: String(t.orderId || t.id || ''),
+          memberId: String(t.memberId || ''),
+          memberEmail: String(t.memberEmail || ''),
+          type: (t.type || 'DEPOSIT') as any,
+          amount: Number(t.amount || 0),
+          balanceBefore: Number(t.balanceBefore || 0),
+          balanceAfter: Number(t.balanceAfter || 0),
+          status: (t.status || 'COMPLETED') as any,
+          note: String(t.description || ''),
+          createdAt: String(t.createdAt || ''),
+        }));
+        const summary = json.summary
+          ? {
+              totalDeposit: Math.max(0, Number(json.summary.totalDeposit || 0)),
+              totalPurchase: Math.abs(Number(json.summary.totalPurchase || 0)),
+              totalRefund: Math.abs(Number(json.summary.totalRefund || 0)),
+            }
+          : null;
+        return { list, summary };
+      } catch {
+        return null;
+      }
+    },
+    []
+  );
 
   // Manual Adjustment Form
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
@@ -115,94 +192,153 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     payload?: any;
   } | null>(null);
 
-  useEffect(() => {
-    let isMounted = true;
+  const loadTransactions = useCallback(
+    (activeType: string = typeFilter) => {
+      const filterObj: any = {};
+      if (activeType !== 'ALL') filterObj.type = activeType;
 
-    const syncAndLoad = async () => {
-      setIsLoading(true);
+      const data = adminDataService.getTransactions(filterObj);
+      setTransactions(data);
+    },
+    [typeFilter]
+  );
+
+  const loadFromD1Sequenced = useCallback(
+    async (activeType: string, opts?: { alsoPullKv?: boolean; showSpinner?: boolean }) => {
+      const seq = ++reqSeqRef.current;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      if (opts?.showSpinner) setIsLoading(true);
       try {
-        await adminDataService.fetchFromCloudflareKV();
-      } catch {}
-      if (isMounted) {
+        const pullKvPromise = opts?.alsoPullKv
+          ? (() => {
+              activeKvPullCountRef.current += 1;
+              return adminDataService
+                .fetchFromCloudflareKV()
+                .catch(() => {})
+                .finally(() => {
+                  activeKvPullCountRef.current = Math.max(0, activeKvPullCountRef.current - 1);
+                  lastOwnKvPullDoneAtRef.current = Date.now();
+                });
+            })()
+          : Promise.resolve();
+        const [d1Res] = await Promise.all([
+          fetchD1WalletTransactions(activeType, controller.signal),
+          pullKvPromise,
+        ]);
+        if (!isMountedRef.current || controller.signal.aborted || seq !== reqSeqRef.current) {
+          return false;
+        }
         setMembers(adminDataService.getMembers());
-        loadTransactions();
-        setIsLoading(false);
+        if (d1Res) {
+          setTransactions(d1Res.list);
+          if (d1Res.summary) {
+            setD1Summary(d1Res.summary);
+          }
+        } else {
+          loadTransactions(activeType);
+        }
+        return true;
+      } finally {
+        if (isMountedRef.current && seq === reqSeqRef.current) {
+          setIsLoading(false);
+        }
       }
-    };
+    },
+    [fetchD1WalletTransactions, loadTransactions]
+  );
 
-    syncAndLoad();
+  useEffect(() => {
+    loadFromD1Sequenced(typeFilter, { alsoPullKv: true, showSpinner: true });
+
+    const isOwnKvPullEcho = (evType?: string) =>
+      evType === 'KV_DATA_PULLED' &&
+      (activeKvPullCountRef.current > 0 || Date.now() - lastOwnKvPullDoneAtRef.current < 1500);
 
     // Instant cross-tab & KV sync listener
     let channel: BroadcastChannel | null = null;
     if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
       channel = new BroadcastChannel('pine_data_sync');
       channel.onmessage = (e) => {
-        if (!isMounted) return;
-        if (
-          e.data?.type === 'TRANSACTIONS_UPDATED' ||
-          e.data?.type === 'ORDERS_UPDATED' ||
-          e.data?.type === 'MEMBERS_UPDATED' ||
-          e.data?.type === 'KV_DATA_PULLED'
-        ) {
+        if (!isMountedRef.current) return;
+        const evType = e.data?.type;
+        if (isOwnKvPullEcho(evType)) {
           setMembers(adminDataService.getMembers());
-          loadTransactions();
+          return;
+        }
+        if (
+          evType === 'TRANSACTIONS_UPDATED' ||
+          evType === 'ORDERS_UPDATED' ||
+          evType === 'MEMBERS_UPDATED' ||
+          evType === 'KV_DATA_PULLED'
+        ) {
+          loadFromD1Sequenced(typeFilter);
         }
       };
     }
 
-    const onDataUpdated = () => {
-      if (!isMounted) return;
-      setMembers(adminDataService.getMembers());
-      loadTransactions();
+    const onDataUpdated = (ev: Event) => {
+      if (!isMountedRef.current) return;
+      const evType = (ev as CustomEvent)?.detail?.type;
+      if (isOwnKvPullEcho(evType)) {
+        setMembers(adminDataService.getMembers());
+        return;
+      }
+      loadFromD1Sequenced(typeFilter);
     };
 
     window.addEventListener('pine_admin_data_updated', onDataUpdated);
 
     return () => {
-      isMounted = false;
       channel?.close();
       window.removeEventListener('pine_admin_data_updated', onDataUpdated);
     };
-  }, [typeFilter]);
-
-  const loadTransactions = () => {
-    const filterObj: any = {};
-    if (typeFilter !== 'ALL') filterObj.type = typeFilter;
-
-    const data = adminDataService.getTransactions(filterObj);
-    setTransactions(data);
-  };
+  }, [typeFilter, loadFromD1Sequenced]);
 
   const handleManualRefresh = async () => {
-    setIsLoading(true);
     try {
-      await adminDataService.fetchFromCloudflareKV();
-      setMembers(adminDataService.getMembers());
-      loadTransactions();
-      onShowToast('Đã làm mới dữ liệu', 'Sổ cái giao dịch và ví thành viên đã được đồng bộ mới nhất từ Cloudflare D1.', 'success');
+      const applied = await loadFromD1Sequenced(typeFilter, { alsoPullKv: true, showSpinner: true });
+      if (applied) {
+        onShowToast(
+          isEn ? 'Data Refreshed' : 'Đã làm mới dữ liệu',
+          isEn
+            ? 'Wallet ledger and member balances synced directly from Cloudflare D1.'
+            : 'Sổ cái giao dịch và ví thành viên đã được đồng bộ trực tiếp từ Cloudflare D1.',
+          'success'
+        );
+      }
     } catch {
-      onShowToast('Lỗi đồng bộ', 'Không thể kết nối đến máy chủ.', 'error');
-    } finally {
-      setIsLoading(false);
+      onShowToast(
+        isEn ? 'Sync Error' : 'Lỗi đồng bộ',
+        isEn ? 'Unable to reach server.' : 'Không thể kết nối đến máy chủ.',
+        'error'
+      );
     }
   };
 
-  const formatVnd = (val: number) => {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
-  };
+  // Financial summary calculations (D1 Admin API SSOT — consistent with Dashboard & Members)
+  const totalDeposits =
+    d1Summary !== null
+      ? d1Summary.totalDeposit
+      : transactions
+          .filter((t) => t.type === 'DEPOSIT' && t.status === 'COMPLETED')
+          .reduce((sum, t) => sum + Math.abs(t.amount), 0);
 
-  // Financial summary calculations
-  const totalDeposits = transactions
-    .filter((t) => t.type === 'DEPOSIT' && t.status === 'COMPLETED')
-    .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+  const totalSpent =
+    d1Summary !== null
+      ? d1Summary.totalPurchase
+      : transactions
+          .filter((t) => (t.type === 'ORDER_PAYMENT' || (t.type as string) === 'PURCHASE') && t.status === 'COMPLETED')
+          .reduce((sum, t) => sum + Math.abs(t.amount), 0);
 
-  const totalSpent = transactions
-    .filter((t) => t.type === 'ORDER_PAYMENT' && t.status === 'COMPLETED')
-    .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-
-  const totalRefunds = transactions
-    .filter((t) => t.type === 'REFUND' && t.status === 'COMPLETED')
-    .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+  const totalRefunds =
+    d1Summary !== null
+      ? d1Summary.totalRefund
+      : transactions
+          .filter((t) => t.type === 'REFUND' && t.status === 'COMPLETED')
+          .reduce((sum, t) => sum + Math.abs(t.amount), 0);
 
   const totalMemberBalance = members.reduce((sum, m) => sum + (Number(m?.balance) || 0), 0);
 
@@ -232,13 +368,13 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
           <p>
             Biến động:{' '}
             <strong className={amount >= 0 ? 'text-emerald-600 dark:text-emerald-400 font-mono' : 'text-rose-600 dark:text-rose-400 font-mono'}>
-              {amount >= 0 ? '+' : ''}{formatVnd(amount)}
+              {amount >= 0 ? '+' : '-'}{formatCore(Math.abs(amount), language)}
             </strong>
           </p>
           <p>
             Số dư sau điều chỉnh:{' '}
-            <strong className="text-slate-900 dark:text-white font-mono">{formatVnd(newBal)}</strong>{' '}
-            <span className="text-slate-400 text-[10px]">(Trước: {formatVnd(currentBal)})</span>
+            <strong className="text-slate-900 dark:text-white font-mono">{formatCore(newBal, language)}</strong>{' '}
+            <span className="text-slate-400 text-[10px]">(Trước: {formatCore(currentBal, language)})</span>
           </p>
           <p>
             Lý do: <em>{adjReason}</em>
@@ -288,6 +424,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       await adminDataService.resetAllWalletsAndRevenueToZero('Xác thực bước 2 thành công: Reset toàn bộ ví và doanh thu về 0 đồng');
       setMembers(adminDataService.getMembers());
       setTransactions([]);
+      setD1Summary({ totalDeposit: 0, totalPurchase: 0, totalRefund: 0 });
       setIsResetAllModalOpen(false);
       onShowToast('Thành công', 'Đã xác minh mật khẩu bước 2! Đã reset toàn bộ ví thành viên, sổ cái và tổng doanh thu về 0 đồng.', 'success');
     } else if (step2Action.type === 'ADJUST_BALANCE' && step2Action.payload) {
@@ -305,12 +442,12 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
         const balanceAfter = result.member?.balance ?? result.transaction?.balanceAfter ?? 0;
         onShowToast(
           'Đã ghi nhận sổ cái',
-          `Xác thực bước 2 thành công! Đã ${type === 'ADD' ? 'cộng' : 'trừ'} ${formatCore(Math.abs(amount))} cho ${result.member?.displayName || targetMemberId}. Số dư mới: ${formatCore(balanceAfter)}.`,
+          `Xác thực bước 2 thành công! Đã ${type === 'ADD' ? 'cộng' : 'trừ'} ${formatCore(Math.abs(amount), language)} cho ${result.member?.displayName || targetMemberId}. Số dư mới: ${formatCore(balanceAfter, language)}.`,
           'success'
         );
         setIsAdjustModalOpen(false);
         setMembers(adminDataService.getMembers());
-        loadTransactions();
+        await loadFromD1Sequenced(typeFilter);
       } else {
         onShowToast('Thất bại', result.error || 'Không thể điều chỉnh số dư ví.', 'error');
       }
@@ -342,7 +479,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
   const columns: Column<WalletTransaction>[] = [
     {
       key: 'referenceId',
-      header: 'Mã GD / Tham Chiếu',
+      header: isEn ? 'Ref / Tx ID' : 'Mã GD / Tham Chiếu',
       sortable: true,
       render: (item) => (
         <div className="font-mono text-xs">
@@ -353,7 +490,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     },
     {
       key: 'memberEmail',
-      header: 'Thành Viên',
+      header: isEn ? 'Member' : 'Thành Viên',
       render: (item: any) => (
         <div className="text-xs">
           <p className="font-bold text-slate-800 dark:text-slate-200">
@@ -365,7 +502,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                 </span>
               </>
             ) : (
-              item?.memberEmail || item?.memberId || 'Khách vãng lai'
+              item?.memberEmail || item?.memberId || (isEn ? 'Guest' : 'Khách vãng lai')
             )}
           </p>
         </div>
@@ -373,13 +510,13 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     },
     {
       key: 'type',
-      header: 'Loại Giao Dịch',
+      header: isEn ? 'Type' : 'Loại Giao Dịch',
       sortable: true,
       render: (item) => <StatusBadge status={item?.type || 'DEPOSIT'} size="sm" />,
     },
     {
       key: 'amount',
-      header: 'Số Tiền Biến Động',
+      header: isEn ? 'Delta (Core)' : 'Số Tiền Biến Động',
       sortable: true,
       align: 'right',
       render: (item) => {
@@ -393,11 +530,8 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                   : 'text-rose-600 dark:text-rose-400'
               }`}
             >
-              {amt >= 0 ? '+' : ''}
-              {formatCore(amt)}
-            </span>
-            <span className="text-[10px] text-slate-400">
-              {formatVnd(Math.abs(amt))}
+              {amt >= 0 ? '+' : '-'}
+              {formatCore(Math.abs(amt), language)}
             </span>
           </div>
         );
@@ -405,39 +539,39 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     },
     {
       key: 'balanceAfter',
-      header: 'Số Dư Sau Biến Động',
+      header: isEn ? 'Balance After' : 'Số Dư Sau Biến Động',
       align: 'right',
       render: (item) => (
         <div className="text-xs font-mono text-right">
           <p className="font-bold text-slate-800 dark:text-slate-200">
-            {formatCore(Number(item?.balanceAfter) || 0)}
+            {formatCore(Number(item?.balanceAfter) || 0, language)}
           </p>
           <p className="text-[10px] text-slate-400">
-            Trước: {formatCore(Number(item?.balanceBefore) || 0)}
+            {isEn ? 'Before:' : 'Trước:'} {formatCore(Number(item?.balanceBefore) || 0, language)}
           </p>
         </div>
       ),
     },
     {
       key: 'note',
-      header: 'Ghi Chú / Nội Dung',
+      header: isEn ? 'Note / Description' : 'Ghi Chú / Nội Dung',
       render: (item) => (
-        <span className="text-xs text-slate-600 dark:text-slate-400 max-w-xs truncate block">
+        <span className="text-xs text-slate-600 dark:text-slate-400 max-w-xs truncate block" title={item?.note || ''}>
           {item?.note || '—'}
         </span>
       ),
     },
     {
       key: 'createdAt',
-      header: 'Thời Gian',
+      header: isEn ? 'Timestamp' : 'Thời Gian',
       sortable: true,
       render: (item) => (
         <div className="text-xs">
           <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 block">
-            {formatFullDateTime(item?.createdAt)}
+            {formatFullDateTime(item?.createdAt, language)}
           </span>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 block mt-0.5">
-            {formatTimeAgo(item?.createdAt)}
+            {formatTimeAgo(item?.createdAt, language)}
           </span>
         </div>
       ),
@@ -446,43 +580,47 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Financial KPIs */}
+      {/* Financial KPIs (Consistent Core Unit · 1 Core = 1 đ · Direct D1 Admin API SSOT) */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Tổng Tiền Nạp (Deposit)"
-          value={formatVnd(totalDeposits)}
+          title={isEn ? 'Total Deposits (Core)' : 'Tổng Tiền Nạp (Deposit)'}
+          value={formatCore(totalDeposits, language)}
           icon={ArrowDownLeft}
           color="emerald"
-          subtext="Qua ngân hàng & SePay"
+          subtext={isEn ? 'Bank VietQR & SePay (1 Core = 1 VND)' : 'Qua ngân hàng & SePay (1 Core = 1 đ)'}
         />
         <StatCard
-          title="Doanh Thu Đơn Hàng"
-          value={formatVnd(totalSpent)}
+          title={isEn ? 'Wallet Order Spend' : 'Chi Tiêu Đơn Hàng Ví'}
+          value={formatCore(totalSpent, language)}
           icon={ArrowUpRight}
           color="indigo"
-          subtext="Thanh toán từ số dư ví"
+          subtext={isEn ? 'Paid via member wallets' : 'Thanh toán từ số dư ví'}
         />
         <StatCard
-          title="Tổng Hoàn Tiền (Refund)"
-          value={formatVnd(totalRefunds)}
+          title={isEn ? 'Total Refunds' : 'Tổng Hoàn Tiền (Refund)'}
+          value={formatCore(totalRefunds, language)}
           icon={RefreshCw}
           color="amber"
-          subtext="Các đơn khiếu nại"
+          subtext={isEn ? 'Dispute & order refunds' : 'Các đơn khiếu nại & hoàn tiền'}
         />
         <StatCard
-          title="Tổng Số Dư Thành Viên"
-          value={formatVnd(totalMemberBalance)}
+          title={isEn ? 'Total Member Balance' : 'Tổng Số Dư Thành Viên'}
+          value={formatCore(totalMemberBalance, language)}
           icon={Scale}
           color="purple"
-          subtext="Khả dụng trên toàn hệ thống"
+          subtext={isEn ? 'Available across all members' : 'Khả dụng trên toàn hệ thống'}
         />
       </div>
 
       {/* Real-time Recent Balance Changes Feed */}
       <RecentBalanceChangesWidget
         transactions={transactions}
-        title="Biến Động Số Dư Gần Nhất"
-        subtitle="Dòng tiền nạp rút SePay, mua code, hoàn tiền & biến động số dư thành viên theo thời gian thực"
+        title={isEn ? 'Recent Balance Changes' : 'Biến Động Số Dư Gần Nhất'}
+        subtitle={
+          isEn
+            ? 'Real-time D1 ledger of SePay deposits, purchases, refunds & admin adjustments'
+            : 'Dòng tiền nạp rút SePay, mua code, hoàn tiền & biến động số dư thành viên trực tiếp từ D1'
+        }
         limit={8}
         compact={false}
         onAdjustWallet={() => handleOpenAdjustModal()}
@@ -613,7 +751,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                 >
                   {filteredMembers.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.displayName} ({m.email}) - Số dư: {formatVnd(m.balance)}
+                      {m.displayName} ({m.email}) - Số dư: {formatCore(m.balance || 0, language)}
                     </option>
                   ))}
                 </select>
@@ -653,7 +791,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                           </div>
                           <div className="text-right shrink-0 pl-2">
                             <span className={`font-mono text-xs font-bold block ${isSelected ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                              {formatVnd(m.balance)}
+                              {formatCore(m.balance || 0, language)}
                             </span>
                           </div>
                         </div>
@@ -702,7 +840,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                 <div className="text-right shrink-0">
                   <span className="text-[10px] text-slate-400 block font-medium">Số dư hiện tại</span>
                   <span className="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                    {formatVnd(selectedMember.balance || 0)}
+                    {formatCore(selectedMember.balance || 0, language)}
                   </span>
                 </div>
               </div>
@@ -770,10 +908,11 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
               <span className={`font-mono font-bold text-sm ${
                 adjType === 'ADD' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
               }`}>
-                {formatVnd(
+                {formatCore(
                   adjType === 'ADD'
                     ? (Number(selectedMember.balance) || 0) + Math.abs(adjAmount)
-                    : Math.max(0, (Number(selectedMember.balance) || 0) - Math.abs(adjAmount))
+                    : Math.max(0, (Number(selectedMember.balance) || 0) - Math.abs(adjAmount)),
+                  language
                 )}
               </span>
             </div>

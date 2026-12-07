@@ -2539,7 +2539,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         if (m?.registeredIp) return m.registeredIp;
       }
     } catch {}
-    return '118.69.182.44';
+    return 'client-edge';
   }
 
   async claimGiveaway(campaignId: string): Promise<{ success: boolean; code?: string; message?: string }> {

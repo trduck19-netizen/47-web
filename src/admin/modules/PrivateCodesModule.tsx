@@ -150,9 +150,10 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
   const [testApiStatus, setTestApiStatus] = useState<number | null>(null);
   const [apiDocCategory, setApiDocCategory] = useState<'curl_get' | 'curl_add_codes' | 'curl_create' | 'curl_open_now' | 'js_client'>('curl_get');
 
-  // --- SHOW / HIDE VIRTUAL METRICS TOGGLE ---
+  // --- SHOW / HIDE VIRTUAL METRICS TOGGLE (DEV-ONLY in Production) ---
+  const isDevMode = Boolean((import.meta as any).env?.DEV);
   const [showVirtualStats, setShowVirtualStats] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
+    if (!isDevMode || typeof window === 'undefined') return false;
     return localStorage.getItem('pine_admin_show_virtual_stats') !== 'false';
   });
 
@@ -190,10 +191,10 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
     cooldown_hours: 1,
     global_cooldown_seconds: 0,
     last_global_claim_at: '',
-    enable_auto_simulation: true,
+    enable_auto_simulation: isDevMode,
     simulation_idle_threshold_minutes: 0,
-    virtual_remaining_addition: 20,
-    virtual_remaining_current: 20,
+    virtual_remaining_addition: isDevMode ? 20 : 0,
+    virtual_remaining_current: isDevMode ? 20 : 0,
     custom_success_msg: '',
     custom_cooldown_msg: '',
     custom_out_of_stock_msg: '',
@@ -561,10 +562,10 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
       cooldown_hours: 1,
       global_cooldown_seconds: 0,
       last_global_claim_at: '',
-      enable_auto_simulation: true,
+      enable_auto_simulation: isDevMode,
       simulation_idle_threshold_minutes: 0,
-      virtual_remaining_addition: 20,
-      virtual_remaining_current: 20,
+      virtual_remaining_addition: isDevMode ? 20 : 0,
+      virtual_remaining_current: isDevMode ? 20 : 0,
       custom_success_msg: '',
       custom_cooldown_msg: 'Đợt phát trước đạo hữu {last_user} đã nhanh tay đi trước, đạo hữu vui lòng đợi {time_left} rồi thử sức lại.',
       custom_out_of_stock_msg: '',
@@ -2146,37 +2147,41 @@ async function toggleGiveaway(giveawayId, isActive) {
                 <span>Hàng còn</span>
               </button>
 
-              {/* Nút 3: Số ảo Web */}
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !showVirtualStats;
-                  setShowVirtualStats(next);
-                  localStorage.setItem('pine_admin_show_virtual_stats', String(next));
-                }}
-                className={`px-2 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                  showVirtualStats
-                    ? 'bg-purple-600 text-white shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white line-through opacity-70'
-                }`}
-                title={showVirtualStats ? 'Đang hiện Số Ảo Web (Nhấn để ẩn)' : 'Đang ẩn Số Ảo Web (Nhấn để hiện)'}
-              >
-                {showVirtualStats ? <Sparkles className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                <span>Số ảo Web</span>
-              </button>
+              {/* Nút 3: Số ảo Web (Chỉ hiện trong Dev nội bộ — ẩn ở Production theo D5) */}
+              {Boolean((import.meta as any).env?.DEV) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !showVirtualStats;
+                    setShowVirtualStats(next);
+                    localStorage.setItem('pine_admin_show_virtual_stats', String(next));
+                  }}
+                  className={`px-2 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                    showVirtualStats
+                      ? 'bg-purple-600 text-white shadow-xs'
+                      : 'text-slate-500 hover:text-slate-900 dark:hover:text-white line-through opacity-70'
+                  }`}
+                  title={showVirtualStats ? 'Đang hiện Số Ảo Web (Nhấn để ẩn)' : 'Đang ẩn Số Ảo Web (Nhấn để hiện)'}
+                >
+                  {showVirtualStats ? <Sparkles className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                  <span>Số ảo Web</span>
+                </button>
+              )}
             </div>
 
-            {/* Nút Quét Mô Phỏng Tự Động */}
-            <button
-              type="button"
-              disabled={isSimulating}
-              onClick={handleRunSimulation}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 transition-all cursor-pointer shadow-sm active:scale-95 disabled:opacity-50"
-              title="Chạy quét mô phỏng lượt giật cho các giveaway có giãn cách toàn sàn đang chờ"
-            >
-              <Zap className={`h-3.5 w-3.5 ${isSimulating ? 'animate-spin' : ''}`} />
-              <span>{isSimulating ? 'Đang quét...' : '⚡ Quét Mô Phỏng'}</span>
-            </button>
+            {/* Nút Quét Mô Phỏng Tự Động (Chỉ hiện trong Dev nội bộ — ẩn ở Production theo D5) */}
+            {Boolean((import.meta as any).env?.DEV) && (
+              <button
+                type="button"
+                disabled={isSimulating}
+                onClick={handleRunSimulation}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 transition-all cursor-pointer shadow-sm active:scale-95 disabled:opacity-50"
+                title="Chạy quét mô phỏng lượt giật cho các giveaway có giãn cách toàn sàn đang chờ"
+              >
+                <Zap className={`h-3.5 w-3.5 ${isSimulating ? 'animate-spin' : ''}`} />
+                <span>{isSimulating ? 'Đang quét...' : '⚡ Quét Mô Phỏng'}</span>
+              </button>
+            )}
 
             {/* Nút Reset Toàn Bộ Số Ảo Về Thật */}
             <button
@@ -2190,16 +2195,18 @@ async function toggleGiveaway(giveawayId, isActive) {
               <span>Reset Tất Cả Về Số Thật</span>
             </button>
 
-            {/* Nút Bổ Sung Số Ảo Ngẫu Nhiên (52-112) */}
-            <button
-              type="button"
-              onClick={handleRandomizeVirtualClaimed}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/30 transition-all cursor-pointer shadow-sm active:scale-95"
-              title="Bổ sung số ảo đã giật ngẫu nhiên từ 52 đến 112 cho toàn bộ các mục code giveaway"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Bổ Sung Số Ảo (52–112)</span>
-            </button>
+            {/* Nút Bổ Sung Số Ảo Ngẫu Nhiên (Chỉ hiện trong Dev nội bộ — ẩn ở Production theo D5) */}
+            {Boolean((import.meta as any).env?.DEV) && (
+              <button
+                type="button"
+                onClick={handleRandomizeVirtualClaimed}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/30 transition-all cursor-pointer shadow-sm active:scale-95"
+                title="Bổ sung số ảo đã giật ngẫu nhiên từ 52 đến 112 cho toàn bộ các mục code giveaway"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Bổ Sung Số Ảo (52–112)</span>
+              </button>
+            )}
 
             {/* Nút Mở tất cả */}
             <button
@@ -2630,21 +2637,25 @@ async function toggleGiveaway(giveawayId, isActive) {
                                 return null;
                               })()}
 
-                              <span className="text-slate-300 dark:text-slate-600 mx-0.5">•</span>
+                              {isDevMode && showVirtualStats && (
+                                <>
+                                  <span className="text-slate-300 dark:text-slate-600 mx-0.5">•</span>
 
-                              <span className="text-slate-400 font-sans text-[10px]">Cộng thêm:</span>
-                              {isSimOn && remaining > 0 ? (
-                                <span className="font-bold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/40 px-1 rounded text-[10px]" title={`Cộng thêm hiện tại: ${effectiveAddition} / Cấu hình: ${additionConfig}`}>
-                                  +{effectiveAddition}
-                                </span>
-                              ) : !isSimOn ? (
-                                <span className="text-[10px] text-slate-400 font-sans italic" title="Tính năng mô phỏng đang TẮT - Số hiển thị trở về số thật">
-                                  +0 (Tắt)
-                                </span>
-                              ) : (
-                                <span className="text-[10px] text-rose-400 font-sans italic">
-                                  +0 (Hết mã)
-                                </span>
+                                  <span className="text-slate-400 font-sans text-[10px]">Cộng thêm:</span>
+                                  {isSimOn && remaining > 0 ? (
+                                    <span className="font-bold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/40 px-1 rounded text-[10px]" title={`Cộng thêm hiện tại: ${effectiveAddition} / Cấu hình: ${additionConfig}`}>
+                                      +{effectiveAddition}
+                                    </span>
+                                  ) : !isSimOn ? (
+                                    <span className="text-[10px] text-slate-400 font-sans italic" title="Tính năng mô phỏng đang TẮT - Số hiển thị trở về số thật">
+                                      +0 (Tắt)
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] text-rose-400 font-sans italic">
+                                      +0 (Hết mã)
+                                    </span>
+                                  )}
+                                </>
                               )}
 
                               {remaining === 0 && (
@@ -2654,27 +2665,29 @@ async function toggleGiveaway(giveawayId, isActive) {
                               )}
                             </div>
 
-                            {/* Tầng 2: Số Hiển Thị Cho Khách & Đã Giật */}
-                            <div className="flex items-center gap-1.5 font-mono text-[10px] bg-slate-50 dark:bg-slate-800/60 px-1.5 py-0.5 rounded-lg border border-slate-200/60 dark:border-slate-700/60">
-                              <span className="text-amber-500 dark:text-amber-400 font-sans text-[9px] font-bold flex items-center gap-0.5">
-                                <Sparkles className="w-2.5 h-2.5" />
-                                Hiển thị:
-                              </span>
-                              <span className={`font-bold ${webDisplayRemaining > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-500'}`}>
-                                Còn {webDisplayRemaining}
-                              </span>
-                              <span className="text-slate-300 dark:text-slate-600">|</span>
-                              <span className="text-slate-500 dark:text-slate-400 font-sans text-[9px]">Giật:</span>
-                              <span className="text-amber-600 dark:text-amber-400 font-bold">
-                                {webClaimed}
-                              </span>
-
-                              {isSimOn && remaining > 0 && effectiveAddition > 0 && (
-                                <span className="ml-auto inline-flex items-center px-1 rounded text-[8px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20" title={`Số hiển thị = Thật (${remaining}) + Cộng thêm (${effectiveAddition}) = ${webDisplayRemaining}`}>
-                                  +{effectiveAddition}
+                            {/* Tầng 2: Số Hiển Thị Cho Khách & Đã Giật (DEV-ONLY in Production) */}
+                            {isDevMode && showVirtualStats && (
+                              <div className="flex items-center gap-1.5 font-mono text-[10px] bg-slate-50 dark:bg-slate-800/60 px-1.5 py-0.5 rounded-lg border border-slate-200/60 dark:border-slate-700/60">
+                                <span className="text-amber-500 dark:text-amber-400 font-sans text-[9px] font-bold flex items-center gap-0.5">
+                                  <Sparkles className="w-2.5 h-2.5" />
+                                  Hiển thị:
                                 </span>
-                              )}
-                            </div>
+                                <span className={`font-bold ${webDisplayRemaining > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-500'}`}>
+                                  Còn {webDisplayRemaining}
+                                </span>
+                                <span className="text-slate-300 dark:text-slate-600">|</span>
+                                <span className="text-slate-500 dark:text-slate-400 font-sans text-[9px]">Giật:</span>
+                                <span className="text-amber-600 dark:text-amber-400 font-bold">
+                                  {webClaimed}
+                                </span>
+
+                                {isSimOn && remaining > 0 && effectiveAddition > 0 && (
+                                  <span className="ml-auto inline-flex items-center px-1 rounded text-[8px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20" title={`Số hiển thị = Thật (${remaining}) + Cộng thêm (${effectiveAddition}) = ${webDisplayRemaining}`}>
+                                    +{effectiveAddition}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         );
                       })()}
@@ -2715,7 +2728,7 @@ async function toggleGiveaway(giveawayId, isActive) {
                                 (new Date(gw.last_global_claim_at).getTime() + (gw.global_cooldown_seconds || 0) * 1000) > Date.now();
                               return isCooling ? (
                                 <div className="inline-flex items-center gap-0.5">
-                                  {gw.is_last_claim_simulated ? (
+                                  {isDevMode && showVirtualStats && gw.is_last_claim_simulated ? (
                                     <span className="text-[9px] px-1 py-0.2 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-bold" title="Lượt giật vừa qua là mô phỏng tự động">
                                       🤖
                                     </span>
@@ -2825,16 +2838,18 @@ async function toggleGiveaway(giveawayId, isActive) {
                             </button>
                           )}
 
-                          {/* NÚT CHỈNH SỐ ẢO */}
-                          <button
-                            type="button"
-                            onClick={() => setFomoAdjustCampaign(gw)}
-                            className="inline-flex items-center justify-center gap-1 w-full px-1.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[10.5px] font-bold transition-colors cursor-pointer border border-amber-500/25 shadow-2xs"
-                            title="Điều chỉnh số ảo & FOMO hiển thị ngoài web cho đợt phát này"
-                          >
-                            <Sparkles className="h-3 w-3 text-amber-500 shrink-0" />
-                            <span>Số ảo</span>
-                          </button>
+                          {/* NÚT CHỈNH SỐ ẢO (DEV-ONLY in Production) */}
+                          {isDevMode && (
+                            <button
+                              type="button"
+                              onClick={() => setFomoAdjustCampaign(gw)}
+                              className="inline-flex items-center justify-center gap-1 w-full px-1.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[10.5px] font-bold transition-colors cursor-pointer border border-amber-500/25 shadow-2xs"
+                              title="Điều chỉnh số ảo & FOMO hiển thị ngoài web cho đợt phát này"
+                            >
+                              <Sparkles className="h-3 w-3 text-amber-500 shrink-0" />
+                              <span>Số ảo</span>
+                            </button>
+                          )}
 
                           {/* KHO MÃ */}
                           <button
@@ -3404,7 +3419,7 @@ async function toggleGiveaway(giveawayId, isActive) {
               </label>
             </div>
 
-            {formData.show_claimed_count && (
+            {isDevMode && formData.show_claimed_count && (
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                   <span>Số Lượt Đã Giật Ảo Bổ Sung</span>
@@ -3512,8 +3527,8 @@ async function toggleGiveaway(giveawayId, isActive) {
                 </div>
               )}
 
-              {/* TỰ ĐỘNG MÔ PHỎNG LƯỢT GIẬT CHO SỰ KIỆN CÓ GIÃN CÁCH TOÀN SÀN */}
-              {formData.global_cooldown_seconds > 0 && (
+              {/* TỰ ĐỘNG MÔ PHỎNG LƯỢT GIẬT CHO SỰ KIỆN CÓ GIÃN CÁCH TOÀN SÀN (DEV-ONLY in Production) */}
+              {isDevMode && formData.global_cooldown_seconds > 0 && (
                 <div className="mt-3 p-3 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-amber-200/90 dark:border-amber-800/60 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer">
@@ -4282,8 +4297,8 @@ async function toggleGiveaway(giveawayId, isActive) {
         variant="danger"
       />
 
-      {/* Quick FOMO Adjust Modal */}
-      {fomoAdjustCampaign && (
+      {/* Quick FOMO Adjust Modal (DEV-ONLY in Production) */}
+      {isDevMode && fomoAdjustCampaign && (
         <QuickFomoAdjustModal
           isOpen={!!fomoAdjustCampaign}
           onClose={() => setFomoAdjustCampaign(null)}

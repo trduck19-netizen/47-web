@@ -599,7 +599,7 @@ export const LegalDocumentShell: React.FC<LegalDocumentShellProps> = ({
 
       {/* Top Hero Card */}
       <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
           <div className="flex items-start gap-3.5 min-w-0 flex-1">
             <div className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 ${heroIconColor}`}>
               <HeroBadgeIcon className="w-6 h-6" aria-hidden="true" />

@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import {
   ShoppingBag,
+  ShoppingCart,
+  Heart,
   ShieldCheck,
   Search,
   ChevronRight,
@@ -14,8 +16,11 @@ import {
   X,
 } from 'lucide-react';
 import { dataService } from '../services/dataService';
+import { cartService } from '../services/cartService';
+import { wishlistService } from '../services/wishlistService';
+import { getActiveBrandIdentity } from '../utils/brandRuntime';
 import { marketingService } from '../services/marketingService';
-import { formatCore, smartVietnameseMatch } from '../utils/textUtils';
+import { smartVietnameseMatch } from '../utils/textUtils';
 import { getProductPackages, getProductMinPrice, groupStoreProductsByGame } from '../utils/productPackageUtils';
 import type { StoreProduct, UserProfile, ProductPackageVariant } from '../types/game';
 import { EventCountdownBadge } from './countdown/EventCountdownBadge';
@@ -55,11 +60,8 @@ export const StoreView: React.FC<StoreViewProps> = ({
   onFilteredCountChange,
 }) => {
   const { t, language, formatCurrency } = useLanguage();
-  const isVndMode = dataService.getWebsiteBranding()?.currencyMode === 'VND';
-  const formatProductPrice = (amount: number, prod?: StoreProduct) =>
-    isVndMode || (prod as any)?.product_type === 'physical' || (prod as any)?.industry !== 'gaming'
-      ? formatCurrency(amount)
-      : formatCore(amount, language);
+  const formatProductPrice = (amount: number, _prod?: StoreProduct) => formatCurrency(amount);
+  const [wishlistIds, setWishlistIds] = useState<Set<string>>(() => new Set());
   const [products, setProducts] = useState<StoreProduct[]>(() => dataService.getStoreProducts().map((p) => templateService.resolveStoreProduct(p)));
   const [categoriesList, setCategoriesList] = useState(() => dataService.getStoreCategories());
   const [filterType, setFilterType] = useState<string>('all');
@@ -111,12 +113,25 @@ export const StoreView: React.FC<StoreViewProps> = ({
     window.addEventListener('pine_sold_count_updated', handleUpdate);
     window.addEventListener('pine_store_settings_updated', handleUpdate);
     window.addEventListener('pine_universal_templates_updated', handleUpdate);
+    const handleWishlistSync = (ev?: Event) => {
+      const detailItems = (ev as CustomEvent | undefined)?.detail?.items;
+      if (Array.isArray(detailItems)) {
+        setWishlistIds(new Set(detailItems.map((item: { target_id?: string }) => String(item?.target_id || '')).filter(Boolean)));
+        return;
+      }
+      wishlistService.getWishlist().then((items) => {
+        setWishlistIds(new Set(items.map((item) => String(item.target_id))));
+      }).catch(() => {});
+    };
+    handleWishlistSync();
+    window.addEventListener('pine_wishlist_updated', handleWishlistSync);
     window.addEventListener('storage', handleUpdate);
     return () => {
       unsub();
       unsubTpl();
       unsubStock();
       unsubSold();
+      window.removeEventListener('pine_wishlist_updated', handleWishlistSync);
       window.removeEventListener('pine_store_products_updated', handleUpdate);
       window.removeEventListener('pine_admin_data_updated', handleUpdate);
       window.removeEventListener('pine_virtual_stock_updated', handleUpdate);
@@ -126,6 +141,86 @@ export const StoreView: React.FC<StoreViewProps> = ({
       window.removeEventListener('storage', handleUpdate);
     };
   }, []);
+
+  const handleQuickAddToCart = async (product: StoreProduct, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const packages = getProductPackages(product);
+    if (packages.length > 1) {
+      onSelectProduct(product);
+      return;
+    }
+    if (product.stock_quantity <= 0) {
+      onShowToast(t('store.outOfStock'), '', 'error');
+      return;
+    }
+    const defaultBrand = getActiveBrandIdentity().brandName;
+    const sellerName = (product as any).store_name || (product as any).seller_name || (product as any).brand || defaultBrand;
+    const isPhysical = (product as any).product_type === 'physical';
+    const result = await cartService.addToCartDurable({
+      productId: product.id,
+      productName: product.title,
+      priceCore: Number(product.current_price || 0),
+      sellerId: (product as any).seller_id || 'admin_store',
+      sellerName,
+      sellerSlug: (product as any).seller_slug || (sellerName ? sellerName.toLowerCase().replace(/\s+/g, '-') : 'universal-mall'),
+      gameSlug: product.game_slug,
+      gameName: product.game_name || (product as any).brand,
+      coverUrl: resolveProductCoverImage(product, ''),
+      quantity: 1,
+      productType: isPhysical ? 'physical' : 'digital',
+    });
+    if (result.success && result.committed) {
+      onShowToast(t('mall.toasts.addedToCart', { title: product.title }), result.message, 'success');
+    } else if (result.storageError) {
+      onShowToast(t('cart.storageSaveFailedToast'), '', 'error');
+    } else {
+      onShowToast(result.message || t('store.outOfStock'), '', 'info');
+    }
+  };
+
+  const handleQuickToggleWishlist = async (product: StoreProduct, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const res = await wishlistService.toggleWishlist({
+      target_id: product.id,
+      target_type: 'product',
+      title: product.title,
+      price: Number(product.current_price || 0),
+      image_url: resolveProductCoverImage(product, ''),
+      category: (product as any).brand || product.category || 'MALL',
+    });
+    setWishlistIds((prev) => {
+      const next = new Set(prev);
+      if (res.inWishlist) next.add(String(product.id));
+      else next.delete(String(product.id));
+      return next;
+    });
+    onShowToast(
+      res.inWishlist ? t('wishlist.addedToast') : t('wishlist.removedToast'),
+      res.inWishlist ? t('wishlist.addedDesc') : '',
+      'info'
+    );
+  };
+
+  const handleFindSimilar = (product: StoreProduct, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const targetCat = String(product.category || '').trim();
+    if (targetCat && targetCat !== 'all') {
+      setSearch('');
+      setGameFilter('all');
+      onClearGameFilter?.();
+      setFilterType(targetCat);
+    } else if (product.game_slug) {
+      setSearch('');
+      setFilterType('all');
+      setGameFilter(product.game_slug);
+    } else if (product.game_name) {
+      setFilterType('all');
+      setGameFilter('all');
+      onClearGameFilter?.();
+      setSearch(product.game_name);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleShareProduct = (product: StoreProduct, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -256,23 +351,44 @@ export const StoreView: React.FC<StoreViewProps> = ({
         <div className="absolute -top-12 -right-12 w-56 h-56 bg-white/10 rounded-full blur-2xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] sm:text-xs font-bold border border-white/30">
-                <ShoppingBag className="w-3 sm:w-3.5 h-3 sm:h-3.5" aria-hidden="true" />
-                <span>{language === 'en' ? t('store.badge') : (cmsIntro?.extraData?.badge || t('store.badge'))}</span>
-              </div>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#ffe97a] text-[#d0011b] text-[11px] font-extrabold shadow-xs">
-                {filtered.length === 1
-                  ? t('mall.search.allProductsCount_singular')
-                  : t('mall.search.allProductsCount_plural', { count: filtered.length })}
-              </span>
-            </div>
-            <h1 className="font-display font-extrabold text-lg sm:text-2xl md:text-3xl text-white tracking-tight">
-              {language === 'en' ? t('store.headerTitle') : (cmsIntro?.title || t('store.headerTitle'))}
-            </h1>
-            <p className="text-xs sm:text-sm text-orange-50/95 leading-relaxed line-clamp-2 sm:line-clamp-none">
-              {language === 'en' ? t('store.headerDesc') : (cmsIntro?.content || t('store.headerDesc'))}
-            </p>
+            {(() => {
+              const legacyDefaultTitles = new Set([
+                'cửa hàng code chiết khấu',
+                'cửa hàng code chiết khấu tới 60%',
+              ]);
+              const legacyDefaultBadges = new Set([
+                'gói nạp & giftcode chiết khấu chính hãng',
+              ]);
+              const cmsTitleRaw = String(cmsIntro?.title || '').trim();
+              const cmsBadgeRaw = String(cmsIntro?.extraData?.badge || '').trim();
+              const cmsDescRaw = String(cmsIntro?.content || '').trim();
+              const isLegacyCmsTitle = legacyDefaultTitles.has(cmsTitleRaw.toLowerCase());
+              const isLegacyCmsBadge = legacyDefaultBadges.has(cmsBadgeRaw.toLowerCase());
+              const resolvedBadge = language === 'en' ? t('store.badge') : (cmsBadgeRaw && !isLegacyCmsBadge ? cmsBadgeRaw : t('store.badge'));
+              const resolvedTitle = language === 'en' ? t('store.headerTitle') : (cmsTitleRaw && !isLegacyCmsTitle ? cmsTitleRaw : t('store.headerTitle'));
+              const resolvedDesc = language === 'en' ? t('store.headerDesc') : (cmsDescRaw && !isLegacyCmsTitle ? cmsDescRaw : t('store.headerDesc'));
+              return (
+                <>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] sm:text-xs font-bold border border-white/30">
+                      <ShoppingBag className="w-3 sm:w-3.5 h-3 sm:h-3.5" aria-hidden="true" />
+                      <span>{resolvedBadge}</span>
+                    </div>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#ffe97a] text-[#d0011b] text-[11px] font-extrabold shadow-xs">
+                      {filtered.length === 1
+                        ? t('mall.search.allProductsCount_singular')
+                        : t('mall.search.allProductsCount_plural', { count: filtered.length })}
+                    </span>
+                  </div>
+                  <h1 className="font-display font-extrabold text-lg sm:text-2xl md:text-3xl text-white tracking-tight">
+                    {resolvedTitle}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-orange-50/95 leading-relaxed line-clamp-2 sm:line-clamp-none">
+                    {resolvedDesc}
+                  </p>
+                </>
+              );
+            })()}
           </div>
 
           <div className="flex items-center gap-2.5 bg-white/15 backdrop-blur-xs border border-white/25 px-3 py-2 rounded-xl shrink-0">
@@ -579,6 +695,31 @@ export const StoreView: React.FC<StoreViewProps> = ({
 
                   <button
                     type="button"
+                    onClick={(e) => handleQuickToggleWishlist(product, e)}
+                    className={`min-w-[40px] min-h-[40px] p-2 rounded-lg border transition-all cursor-pointer flex items-center justify-center ${
+                      wishlistIds.has(String(product.id))
+                        ? 'bg-[#ee4d2d]/10 border-[#ee4d2d] text-[#ee4d2d]'
+                        : 'bg-slate-100 dark:bg-slate-800 hover:bg-orange-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#ee4d2d] border-slate-200 dark:border-slate-700'
+                    }`}
+                    title={wishlistIds.has(String(product.id)) ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
+                    aria-label={wishlistIds.has(String(product.id)) ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
+                  >
+                    <Heart className={`w-4 h-4 ${wishlistIds.has(String(product.id)) ? 'fill-[#ee4d2d] text-[#ee4d2d]' : ''}`} aria-hidden="true" />
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={product.stock_quantity <= 0}
+                    onClick={(e) => handleQuickAddToCart(product, e)}
+                    className="min-w-[40px] min-h-[40px] px-2.5 py-2 rounded-lg border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                    title={t('productDetailModal.addToCartTitle')}
+                    aria-label={t('productDetailModal.addToCart')}
+                  >
+                    <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  </button>
+
+                  <button
+                    type="button"
                     disabled={product.stock_quantity <= 0}
                     onClick={(e) => handleProductAction(product, e)}
                     className={`min-h-[40px] h-[42px] px-3 sm:px-4 py-2 rounded-lg font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1 shrink-0 ${
@@ -728,15 +869,30 @@ export const StoreView: React.FC<StoreViewProps> = ({
                         <span>{cardPresented.fulfillmentBadge}</span>
                       </span>
                     )}
-                    <button
-                      type="button"
-                      onClick={(e) => handleShareProduct(product, e)}
-                      className="p-1 rounded bg-black/55 hover:bg-[#ee4d2d] text-white transition-colors cursor-pointer shrink-0"
-                      title={t('store.shareProduct')}
-                      aria-label={t('store.shareProduct')}
-                    >
-                      <Share2 className="w-3 h-3" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={(e) => handleQuickToggleWishlist(product, e)}
+                        className={`p-1 rounded transition-colors cursor-pointer shrink-0 ${
+                          wishlistIds.has(String(product.id))
+                            ? 'bg-[#ee4d2d] text-white'
+                            : 'bg-black/55 hover:bg-[#ee4d2d] text-white'
+                        }`}
+                        title={wishlistIds.has(String(product.id)) ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
+                        aria-label={wishlistIds.has(String(product.id)) ? t('wishlist.removeTooltip') : t('wishlist.addTooltip')}
+                      >
+                        <Heart className={`w-3 h-3 ${wishlistIds.has(String(product.id)) ? 'fill-white' : ''}`} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleShareProduct(product, e)}
+                        className="p-1 rounded bg-black/55 hover:bg-[#ee4d2d] text-white transition-colors cursor-pointer shrink-0"
+                        title={t('store.shareProduct')}
+                        aria-label={t('store.shareProduct')}
+                      >
+                        <Share2 className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -810,37 +966,51 @@ export const StoreView: React.FC<StoreViewProps> = ({
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={product.stock_quantity <= 0}
-                      onClick={(e) => handleProductAction(product, e)}
-                      className={`w-full min-h-[36px] py-1.5 px-2 rounded-xs font-bold text-xs transition-colors flex items-center justify-center gap-1 ${
-                        product.stock_quantity <= 0
-                          ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
-                          : isFlashSaleLive
-                          ? 'bg-gradient-to-r from-[#d0011b] to-[#ee4d2d] hover:opacity-95 text-white cursor-pointer'
-                          : 'bg-[#ee4d2d] hover:bg-[#d73211] text-white cursor-pointer'
-                      }`}
-                    >
-                      {product.stock_quantity <= 0 ? (
-                        <span>{t('store.outOfStock')}</span>
-                      ) : (
-                        <>
-                          <span className="truncate">{hasMultiplePackages ? t('store.selectPackage') : (isFlashSaleLive ? t('store.huntSale') : t('store.buyNow'))}</span>
-                          <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        </>
-                      )}
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        data-testid="store-card-add-to-cart-btn"
+                        disabled={product.stock_quantity <= 0}
+                        onClick={(e) => handleQuickAddToCart(product, e)}
+                        className="min-w-[36px] min-h-[36px] px-2 py-1.5 rounded-xs border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] font-bold text-xs transition-colors flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        title={t('productDetailModal.addToCartTitle')}
+                        aria-label={t('productDetailModal.addToCart')}
+                      >
+                        <ShoppingCart className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={product.stock_quantity <= 0}
+                        onClick={(e) => handleProductAction(product, e)}
+                        className={`flex-1 min-h-[36px] py-1.5 px-2 rounded-xs font-bold text-xs transition-colors flex items-center justify-center gap-1 ${
+                          product.stock_quantity <= 0
+                            ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
+                            : isFlashSaleLive
+                            ? 'bg-gradient-to-r from-[#d0011b] to-[#ee4d2d] hover:opacity-95 text-white cursor-pointer'
+                            : 'bg-[#ee4d2d] hover:bg-[#d73211] text-white cursor-pointer'
+                        }`}
+                      >
+                        {product.stock_quantity <= 0 ? (
+                          <span>{t('store.outOfStock')}</span>
+                        ) : (
+                          <>
+                            <span className="truncate">{hasMultiplePackages ? t('store.selectPackage') : (isFlashSaleLive ? t('store.huntSale') : t('store.buyNow'))}</span>
+                            <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
 
-                {/* Shopee Signature Hover Bar ("Tìm sản phẩm tương tự" / "Find Similar") */}
-                <div
-                  aria-hidden="true"
-                  className="hidden sm:flex items-center justify-center bg-[#ee4d2d] text-white text-[11px] font-semibold py-1.5 px-2 text-center opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none"
+                {/* Shopee Signature Hover Bar ("Tìm sản phẩm tương tự" / "Find Similar") — real filter action */}
+                <button
+                  type="button"
+                  onClick={(e) => handleFindSimilar(product, e)}
+                  className="hidden sm:flex items-center justify-center w-full bg-[#ee4d2d] hover:bg-[#d73211] text-white text-[11px] font-semibold py-1.5 px-2 text-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 cursor-pointer"
                 >
                   {t('mall.products.findSimilar')}
-                </div>
+                </button>
               </article>
             );
           })}

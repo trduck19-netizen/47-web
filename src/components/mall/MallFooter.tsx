@@ -97,7 +97,6 @@ export const MallFooter: React.FC<MallFooterProps> = ({
       label: t('mall.footer.walletCore', { coreUnit: shopBrand.coreUnitName || 'Core' }),
       cls: 'text-[#ee4d2d]',
     },
-    { label: t('mall.footer.cod'), cls: 'text-slate-700 dark:text-slate-200' },
   ];
 
   const shippingBadges = [
@@ -109,7 +108,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
 
   return (
     <footer
-      className={`w-full border-t-4 border-[#ee4d2d] mt-8 pb-14 sm:pb-10 text-xs ${
+      className={`w-full border-t-4 border-[#ee4d2d] mt-8 pb-24 sm:pb-10 text-xs ${
         isDark
           ? 'bg-slate-900 border-b border-slate-800 text-slate-300'
           : 'bg-[#fbfbfb] border-b border-slate-200 text-slate-600'

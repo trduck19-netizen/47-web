@@ -511,14 +511,24 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
   const [isSubmittingQuick, setIsSubmittingQuick] = useState(false);
 
   const getSyncHeaders = () => {
-    const token = localStorage.getItem('pine_admin_token') || sessionStorage.getItem('pine_admin_token') || '';
+    const token =
+      localStorage.getItem('pine_auth_token') ||
+      sessionStorage.getItem('pine_auth_token') ||
+      localStorage.getItem('pine_admin_token') ||
+      sessionStorage.getItem('pine_admin_token') ||
+      '';
     const syncKey = localStorage.getItem('pine_admin_sync_key') || sessionStorage.getItem('pine_admin_sync_key') || '';
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      'X-Sync-Key': syncKey,
     };
+    if (syncKey) headers['X-Sync-Key'] = syncKey;
     if (token) headers['Authorization'] = `Bearer ${token}`;
     return headers;
+  };
+
+  const hasSyncCredentials = () => {
+    const h = getSyncHeaders();
+    return Boolean(h['Authorization'] || h['X-Sync-Key']);
   };
 
   const isCodemoi = (s: CrawlerSource) => {
@@ -546,6 +556,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
   };
 
   const fetchSyncStatus = async () => {
+    if (!hasSyncCredentials()) return;
     setIsCheckingSync(true);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
@@ -606,6 +617,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
   };
 
   const fetchSnapshots = async () => {
+    if (!hasSyncCredentials()) return;
     try {
       const res = await fetch('/api/sync', {
         method: 'POST',
@@ -622,6 +634,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
   };
 
   const fetchD1QuotaStatus = async () => {
+    if (!hasSyncCredentials()) return;
     try {
       const res = await fetch('/api/sync', {
         method: 'POST',
@@ -2085,7 +2098,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
                 </span>
               </div>
               <p className="text-slate-400 text-sm mt-1 max-w-2xl">
-                Tự động cào đa kênh (Web, Discord, Facebook) đối chiếu 486 game, chấm điểm 4 cấp bậc.
+                Tự động cào đa kênh (Web, Discord, Facebook) đối chiếu {games.length} game, chấm điểm 4 cấp bậc.
                 Mã <span className="text-emerald-400 font-semibold">90-100đ</span> tự động lên web; mã dưới 90đ lưu vào hàng chờ để Admin duyệt 1-chạm.
               </p>
             </div>
@@ -3508,7 +3521,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
               </div>
               <p className="text-slate-300 text-xs mt-3 leading-relaxed">
                 Áp dụng cho các mã từ nguồn NPH chính thức (Fanpage tích xanh, trang chủ) hoặc chuyên trang lớn uy tín.
-                Khớp chính xác tên tựa game trong kho 486 game, định dạng mã chuẩn in hoa (5-24 ký tự) và có thông tin phần thưởng/hạn dùng rõ ràng.
+                Khớp chính xác tên tựa game trong kho {games.length} game, định dạng mã chuẩn in hoa (5-24 ký tự) và có thông tin phần thưởng/hạn dùng rõ ràng.
               </p>
             </div>
 

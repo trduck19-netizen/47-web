@@ -59,6 +59,7 @@ import {
 import { getStorefrontBannerPreset, isHolidayPresetId } from './storefrontThemes';
 import { HolidayEmblemSvg, HolidayParticlesLayer } from './StorefrontHolidayFx';
 import { ShopRiskBanner } from '../ShopRiskBanner';
+import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 
 interface PublicStoreViewProps {
   slug: string;
@@ -94,7 +95,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   onOpenProfile,
   onOpenCart,
 }) => {
-  const { t, language } = useLanguage();
+  const { t, language, formatCurrency } = useLanguage();
   const { brand } = useBrand();
   const isEn = language === 'en';
 
@@ -1635,11 +1636,11 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         <footer className="px-4 py-3 border-t border-border/60 bg-muted/20 flex items-center justify-between gap-2">
                           <div className="min-w-0">
                             <div className="text-base font-black text-primary leading-tight truncate">
-                              {formatCore(p.price_core, language)}
+                              {formatCurrency(p.price_core)}
                             </div>
                             {hasDiscount && (
                               <div className="text-[10px] text-muted-foreground line-through">
-                                {formatCore(p.original_price_core, language)}
+                                {formatCurrency(p.original_price_core)}
                               </div>
                             )}
                           </div>
@@ -1781,56 +1782,53 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       </div>
 
       {/* ====================================================================
-          4. STORE QR SHARE MODAL
+          4. STORE QR SHARE MODAL (Top-Layer native <dialog> via AccessibleModalShell)
          ==================================================================== */}
-      {showShareQrModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setShowShareQrModal(false)}
-        >
-          <div
-            className="bg-card border border-border rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-4 text-center"
-            onClick={(e) => e.stopPropagation()}
+      <AccessibleModalShell
+        isOpen={showShareQrModal}
+        onClose={() => setShowShareQrModal(false)}
+        labelledBy="store-qr-share-modal-title"
+        backdropTone="dark"
+        containerClassName="items-center justify-center p-4"
+        panelClassName="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-4 text-center"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="store-qr-share-modal-title" className="text-sm font-extrabold flex items-center gap-2 text-slate-900 dark:text-white">
+            <QrCode className="w-4 h-4 text-[#ee4d2d]" aria-hidden="true" />
+            <span>{t('publicStore.shareModalTitle')}</span>
+          </h2>
+          <button
+            type="button"
+            onClick={() => setShowShareQrModal(false)}
+            className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 cursor-pointer transition-colors"
+            aria-label={t('common.close')}
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
-                <QrCode className="w-4 h-4 text-primary" />
-                <span>{t('publicStore.shareModalTitle')}</span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowShareQrModal(false)}
-                className="p-1 rounded-lg hover:bg-muted cursor-pointer"
-                aria-label={t('common.close')}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
 
-            {shareQrDataUrl && (
-              <div className="p-3 bg-white rounded-2xl inline-block border border-border shadow-inner">
-                <img src={shareQrDataUrl} alt={store.name} className="w-48 h-48 mx-auto" />
-              </div>
-            )}
+        {shareQrDataUrl && (
+          <div className="p-3 bg-white rounded-2xl inline-block border border-slate-200 shadow-inner">
+            <img src={shareQrDataUrl} alt={store.name} className="w-48 h-48 mx-auto" />
+          </div>
+        )}
 
-            <div className="space-y-1">
-              <div className="font-extrabold text-sm text-foreground">{store.name}</div>
-              <div className="text-[11px] font-mono text-muted-foreground break-all bg-muted/60 px-2.5 py-1.5 rounded-lg">
-                {storePublicUrl}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleCopyStoreUrl}
-              className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              {copiedStoreUrl ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              <span>{copiedStoreUrl ? t('publicStore.copiedLinkBtn') : t('publicStore.copyLinkBtn')}</span>
-            </button>
+        <div className="space-y-1">
+          <div className="font-extrabold text-sm text-slate-900 dark:text-white">{store.name}</div>
+          <div className="text-[11px] font-mono text-slate-600 dark:text-slate-300 break-all bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg">
+            {storePublicUrl}
           </div>
         </div>
-      )}
+
+        <button
+          type="button"
+          onClick={handleCopyStoreUrl}
+          className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+        >
+          {copiedStoreUrl ? <Check className="w-4 h-4" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
+          <span>{copiedStoreUrl ? t('publicStore.copiedLinkBtn') : t('publicStore.copyLinkBtn')}</span>
+        </button>
+      </AccessibleModalShell>
 
       {/* ====================================================================
           5. FLAGSHIP 10-PHOTO PRODUCT DETAIL & CHECKOUT <dialog> MODAL

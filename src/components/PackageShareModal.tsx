@@ -14,7 +14,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { StoreProduct, ProductPackageVariant } from '../types/game';
-import { formatCore } from '../utils/textUtils';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage } from '../utils/safeImageUrl';
 import { useLanguage } from '../context/LanguageContext';
 import { AccessibleModalShell } from './ui/AccessibleModalShell';
@@ -97,8 +96,7 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
       : (typeof product?.stock_quantity === 'number' ? product.stock_quantity : 1);
 
   const isOutOfStock = pkgStock <= 0;
-  const formatSharePrice = (amount: number) =>
-    isPhysicalProduct ? formatCurrency(amount) : formatCore(amount);
+  const formatSharePrice = (amount: number) => formatCurrency(amount);
 
   const shareTitle = t('packageShareModal.shareTitleFormat', {
     name: packageItem.name,

@@ -408,10 +408,14 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
               <Laptop className="h-5 w-5 text-indigo-600" />
               <div>
                 <p className="font-bold text-slate-800 dark:text-slate-200">
-                  Chrome on Windows (Thiết bị hiện tại)
+                  {typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent)
+                    ? 'Trình duyệt trên Windows (Thiết bị hiện tại)'
+                    : typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgent)
+                      ? 'Trình duyệt trên macOS (Thiết bị hiện tại)'
+                      : 'Trình duyệt web (Thiết bị hiện tại)'}
                 </p>
-                <p className="text-[11px] text-slate-400 font-mono">
-                  IP: 118.69.182.44 • TP. Hồ Chí Minh, VN
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                  Phiên JWT bảo mật • Cloudflare Edge HTTPS
                 </p>
               </div>
             </div>

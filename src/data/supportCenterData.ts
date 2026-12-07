@@ -232,7 +232,7 @@ const RAW_QUICK_STEPS_VI: Array<{ step: string; title: string; desc: string }> =
   {
     step: '02',
     title: 'Thanh toán bảo chứng an toàn',
-    desc: 'Chọn Ví {coreUnitName} (giữ tiền 48h số / 168h vật lý) hoặc Direct SePay / MoMo / COD phù hợp nhu cầu.',
+    desc: 'Chọn Ví {coreUnitName} (giữ tiền 48h số / 168h vật lý) hoặc Direct SePay / MoMo phù hợp nhu cầu (COD đang mở lộ trình).',
   },
   {
     step: '03',
@@ -250,7 +250,7 @@ const RAW_QUICK_STEPS_EN: Array<{ step: string; title: string; desc: string }> =
   {
     step: '02',
     title: 'Pay Safely via Protected Channels',
-    desc: 'Use {coreUnitName} Wallet (48h digital / 168h physical escrow) or Direct SePay / MoMo / COD.',
+    desc: 'Use {coreUnitName} Wallet (48h digital / 168h physical escrow) or Direct SePay / MoMo (COD coming soon).',
   },
   {
     step: '03',

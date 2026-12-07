@@ -259,7 +259,14 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   const [currentUser, setCurrentUser] = useState<AdminUser | null>(() =>
     adminDataService.getCurrentAdminUser()
   );
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      return localStorage.getItem('pine_theme') !== 'light';
+    } catch {
+      return true;
+    }
+  });
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   // Pending counts
@@ -399,24 +406,33 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Single source of truth for Admin Dark/Light theme (persists across /admin <-> /en/admin and cross-tab storage events)
   useEffect(() => {
-    // Initialize Theme
-    const savedTheme = localStorage.getItem('pine_theme');
     const metaCs = document.querySelector('meta[name="color-scheme"]');
-    if (savedTheme === 'light') {
-      setIsDarkMode(false);
-      document.documentElement.classList.remove('dark');
-      document.documentElement.classList.add('light');
-      document.documentElement.style.colorScheme = 'light';
-      if (metaCs) metaCs.setAttribute('content', 'light');
-    } else {
-      setIsDarkMode(true);
+    if (isDarkMode) {
       document.documentElement.classList.add('dark');
       document.documentElement.classList.remove('light');
       document.documentElement.style.colorScheme = 'dark';
       if (metaCs) metaCs.setAttribute('content', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      document.documentElement.classList.add('light');
+      document.documentElement.style.colorScheme = 'light';
+      if (metaCs) metaCs.setAttribute('content', 'light');
     }
+  }, [isDarkMode]);
 
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'pine_theme') {
+        setIsDarkMode(e.newValue !== 'light');
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  useEffect(() => {
     if (!isAuthenticated) return;
 
     // 1. Initial fetch from Cloudflare KV
@@ -483,6 +499,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
     if (hash === 'events' || hash === 'su-kien') { setCurrentTab('news'); return; }
       const validTabs: AdminModuleTab[] = [
         'dashboard',
+        'brand-identity',
         'games',
         'news',
         'free-codes',

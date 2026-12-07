@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
+import { AccessibleModalShell } from './ui/AccessibleModalShell';
 import {
   X,
   Wallet,
@@ -28,7 +28,6 @@ import confetti from 'canvas-confetti';
 import { dataService } from '../services/dataService';
 import { marketingService } from '../services/marketingService';
 import { growthService } from '../services/growthService';
-import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import type { UserProfile } from '../types/game';
 import { formatCore, formatFullDateTime } from '../utils/textUtils';
 import { buildVietQrUrl, generateVietQrDataUrl } from '../utils/vietQrUtils';
@@ -63,7 +62,6 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
   const MIN_TOPUP = Number(sepayConfig?.minQrAmount || DEFAULT_MIN_TOPUP);
   const [depositHistory, setDepositHistory] = useState<any[]>([]);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  useLockBodyScroll(isOpen);
 
   // Stable references to prevent infinite re-render cascades
   const lastKnownBalanceRef = React.useRef(user?.wallet_balance || 0);
@@ -302,15 +300,15 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
 
   if (typeof document === 'undefined') return null;
 
-  return createPortal(
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-[180px] bg-black/80 backdrop-blur-md overflow-hidden animate-fade-in"
+  return (
+    <AccessibleModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy="user-wallet-modal-title"
+      backdropTone="dark"
+      containerClassName="items-end sm:items-center justify-center p-0 sm:p-4"
+      panelClassName="relative w-full max-w-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border-t sm:border border-slate-200 dark:border-slate-700 rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl animate-scale-in flex flex-col max-h-[90dvh] sm:max-h-[88dvh]"
     >
-      <div
-        className="relative w-full max-w-lg bg-card border-t sm:border border-border/90 rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[90dvh] sm:h-auto max-h-[90dvh] sm:max-h-[calc(100vh-192px)]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* ================= SUCCESS NOTIFICATION OVERLAY CARD ================= */}
         {successInfo ? (
           <div className="relative p-6 sm:p-8 flex flex-col items-center justify-center text-center space-y-5 animate-scale-in">
@@ -337,9 +335,9 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
               <span className="text-[11px] font-mono font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 px-3 py-1 rounded-full border border-emerald-500/30 inline-flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5" /> SePay Auto Confirmed
               </span>
-              <h3 className="font-heading font-black text-2xl sm:text-3xl text-foreground tracking-tight">
+              <h2 id="user-wallet-modal-title" className="font-heading font-black text-2xl sm:text-3xl text-slate-900 dark:text-white tracking-tight">
                 NẠP CORE THÀNH CÔNG!
-              </h3>
+              </h2>
               <p className="text-xs text-muted-foreground max-w-xs mx-auto">
                 Hệ thống SePay đã tự động nhận diện giao dịch và cộng tiền vào tài khoản của bạn.
               </p>
@@ -401,10 +399,10 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
             </div>
 
             <div className="space-y-2 max-w-sm">
-              <h3 className="font-heading font-extrabold text-xl sm:text-2xl text-foreground">
+              <h2 id="user-wallet-modal-title" className="font-heading font-extrabold text-xl sm:text-2xl text-slate-900 dark:text-white">
                 {t.authModal?.loginRequiredTitle || (isEn ? 'Login Required' : 'Yêu Cầu Đăng Nhập')}
-              </h3>
-              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                 {t.authModal?.walletLoginRequiredDesc || (isEn ? 'Please log in or create a member account to top up Core automatically via SePay and ensure funds are credited safely to your wallet.' : 'Bạn cần đăng nhập hoặc tạo tài khoản thành viên để nạp Core tự động qua cổng SePay và đảm bảo tiền được cộng chính xác vào ví của bạn.')}
               </p>
             </div>
@@ -444,12 +442,12 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                     <Coins className="w-5 h-5 text-amber-400" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-heading font-bold text-base sm:text-lg text-foreground flex items-center gap-1.5 flex-wrap">
+                    <h2 id="user-wallet-modal-title" className="font-heading font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
                       <span>Nạp Core & Lịch Sử</span>
                       <span className="text-[10px] font-mono font-bold bg-primary/15 text-primary-light px-2 py-0.5 rounded-full border border-primary/30">
                         Tự Động 24/7
                       </span>
-                    </h3>
+                    </h2>
                     <p className="text-xs text-muted-foreground truncate">
                       Tài khoản: <strong className="text-foreground">{user?.displayName || user?.username || 'Khách'}</strong> (ID: {cleanId})
                     </p>
@@ -790,7 +788,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                   <button
                     type="button"
                     onClick={handleCloseAndWait}
-                    className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-foreground font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+                    className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-900 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 dark:text-white font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
                   >
                     <Clock className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Đóng và chờ hệ thống xác minh (15s - 2 phút)</span>
@@ -920,8 +918,6 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
             </div>
           </>
         )}
-      </div>
-    </div>,
-    document.body
+    </AccessibleModalShell>
   );
 };

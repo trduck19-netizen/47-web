@@ -240,9 +240,9 @@ export const AutomationCenterModule: React.FC<AutomationCenterModuleProps> = ({ 
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-base sm:text-lg font-bold text-white">
+              <h2 className="text-base sm:text-lg font-bold text-white">
                 {t('automationCenter.title')}
-              </h1>
+              </h2>
               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                 {isLoading
                   ? t('automationCenter.checkingStatus')

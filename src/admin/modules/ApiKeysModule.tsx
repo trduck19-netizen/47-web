@@ -1652,12 +1652,12 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               <KeyRound className="w-5 h-5 text-indigo-500" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold font-display text-foreground flex items-center gap-2">
+              <h2 className="text-xl sm:text-2xl font-bold font-display text-foreground flex items-center gap-2">
                 {t('apiKeys.pageTitle')}
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20 font-mono font-medium">
                   v3.0 UNIVERSAL
                 </span>
-              </h1>
+              </h2>
               <p className="text-xs sm:text-sm text-muted-foreground">
                 {t('apiKeys.pageSubtitle')}
               </p>

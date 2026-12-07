@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, ChevronDown, Check, X, Gamepad2, Sparkles, Flame, Tag } from 'lucide-react';
 import { GameAdminRecord } from '../../types/adminTypes';
 import { calculateGameSearchScore, splitMatchHighlight } from '../../../utils/textUtils';
+import { decodeHtmlEntities } from '../../../utils/codeUtils';
 
 export interface SearchableGameSelectProps {
   games: GameAdminRecord[];
@@ -159,7 +160,7 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
               <div className="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 flex items-center justify-center">
                 <img
                   src={selectedGame.icon_url || `/game_icons/${selectedGame.slug}.webp`}
-                  alt={selectedGame.name}
+                  alt={decodeHtmlEntities(selectedGame.name || '')}
                   className="w-full h-full object-cover"
                   onError={(e) => {
                     const target = e.target as HTMLImageElement;
@@ -170,7 +171,7 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
               </div>
               <div className="min-w-0 flex-1 truncate">
                 <span className="font-bold text-slate-900 dark:text-white truncate block">
-                  {selectedGame.name}
+                  {decodeHtmlEntities(selectedGame.name || '')}
                 </span>
                 {selectedGame.publisher && (
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate block">
@@ -316,7 +317,8 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
               scoredGames.map(({ game, scoreRes }, index) => {
                 const isSelected = game.slug === selectedGameSlug || game.id === selectedGameSlug;
                 const isHighlighted = index === highlightedIndex;
-                const nameParts = splitMatchHighlight(game.name || '', searchQuery);
+                const decodedGameName = decodeHtmlEntities(game.name || '');
+                const nameParts = splitMatchHighlight(decodedGameName, searchQuery);
 
                 return (
                   <button
@@ -339,7 +341,7 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
                       <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 flex items-center justify-center">
                         <img
                           src={game.icon_url || `/game_icons/${game.slug}.webp`}
-                          alt={game.name}
+                          alt={decodedGameName}
                           loading="lazy"
                           className="w-full h-full object-cover"
                           onError={(e) => {

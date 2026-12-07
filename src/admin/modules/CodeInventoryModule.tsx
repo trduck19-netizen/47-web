@@ -76,9 +76,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
   const [sortFilter, setSortFilter] = useState<'NEWEST' | 'PRICE_ASC' | 'PRICE_DESC' | 'STOCK'>('NEWEST');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // --- SHOW / HIDE VIRTUAL METRICS TOGGLE ---
+  // --- SHOW / HIDE VIRTUAL METRICS TOGGLE (DEV-ONLY in Production) ---
+  const isDevMode = Boolean((import.meta as any).env?.DEV);
   const [showVirtualStats, setShowVirtualStats] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
+    if (!isDevMode || typeof window === 'undefined') return false;
     return localStorage.getItem('pine_admin_show_virtual_stats') !== 'false';
   });
 
@@ -892,23 +893,17 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Game Filter */}
-            <div className="relative min-w-[170px]">
-              <select
-                aria-label={isEn ? 'Filter by game' : 'Lọc theo tựa game'}
-                value={selectedGameFilter}
-                onChange={(e) => setSelectedGameFilter(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-violet-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
-              >
-                <option value="ALL">
-                  {isEn ? `All games (${games.length})` : `Tất cả tựa game (${games.length})`}
-                </option>
-                {games.map((g) => (
-                  <option key={g.id || g.slug} value={g.slug}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
+            {/* Game Filter — Lightweight filterable combobox instead of 593-option native select */}
+            <div className="relative min-w-[210px] max-w-[260px]">
+              <SearchableGameSelect
+                games={games}
+                selectedGameSlug={selectedGameFilter === 'ALL' ? '' : selectedGameFilter}
+                onSelectGame={(g) => setSelectedGameFilter(g?.slug || 'ALL')}
+                label=""
+                allowClear
+                placeholder={isEn ? `All games (${games.length})` : `Tất cả tựa game (${games.length})`}
+                clearLabel={isEn ? `All games (${games.length})` : `Tất cả tựa game (${games.length})`}
+              />
             </div>
 
             {/* Search */}
@@ -1000,24 +995,26 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 <span>Hàng còn</span>
               </button>
 
-              {/* Nút 3: Số ảo Web */}
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !showVirtualStats;
-                  setShowVirtualStats(next);
-                  localStorage.setItem('pine_admin_show_virtual_stats', String(next));
-                }}
-                className={`px-2 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                  showVirtualStats
-                    ? 'bg-purple-600 text-white shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white line-through opacity-70'
-                }`}
-                title={showVirtualStats ? 'Đang hiện Số Ảo Web (Nhấn để ẩn)' : 'Đang ẩn Số Ảo Web (Nhấn để hiện)'}
-              >
-                {showVirtualStats ? <Sparkles className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                <span>Số ảo Web</span>
-              </button>
+              {/* Nút 3: Số ảo Web (Chỉ hiện trong chế độ Dev nội bộ — ẩn ở Production theo D5) */}
+              {Boolean((import.meta as any).env?.DEV) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !showVirtualStats;
+                    setShowVirtualStats(next);
+                    localStorage.setItem('pine_admin_show_virtual_stats', String(next));
+                  }}
+                  className={`px-2 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                    showVirtualStats
+                      ? 'bg-purple-600 text-white shadow-xs'
+                      : 'text-slate-500 hover:text-slate-900 dark:hover:text-white line-through opacity-70'
+                  }`}
+                  title={showVirtualStats ? 'Đang hiện Số Ảo Web (Nhấn để ẩn)' : 'Đang ẩn Số Ảo Web (Nhấn để hiện)'}
+                >
+                  {showVirtualStats ? <Sparkles className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                  <span>Số ảo Web</span>
+                </button>
+              )}
             </div>
 
             {/* VIEW MODE TOGGLE (NHÓM THEO GAME VS TẤT CẢ GÓI LẺ) */}
@@ -1091,7 +1088,15 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             <span>Tất cả gói</span>
           </button>
 
-          {categoriesList.map((cat) => {
+          {(() => {
+            const seenLabels = new Set<string>();
+            return categoriesList.filter((cat) => {
+              const norm = String(cat?.label || cat?.id || '').trim().toLowerCase();
+              if (!norm || seenLabels.has(norm)) return false;
+              seenLabels.add(norm);
+              return true;
+            });
+          })().map((cat) => {
             const isCurrent = categoryFilter === cat.id;
             return (
               <button
@@ -1354,15 +1359,17 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                                 <span>Kho</span>
                               </button>
 
-                              <button
-                                type="button"
-                                onClick={() => setFomoAdjustProduct(originalProd)}
-                                className="px-1.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-0.5 border border-amber-500/20"
-                                title="Chỉnh số ảo & FOMO gói này"
-                              >
-                                <Sparkles className="w-2.5 h-2.5 text-amber-500" />
-                                <span>Ảo</span>
-                              </button>
+                              {isDevMode && (
+                                <button
+                                  type="button"
+                                  onClick={() => setFomoAdjustProduct(originalProd)}
+                                  className="px-1.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-0.5 border border-amber-500/20"
+                                  title="Chỉnh số ảo & FOMO gói này"
+                                >
+                                  <Sparkles className="w-2.5 h-2.5 text-amber-500" />
+                                  <span>Ảo</span>
+                                </button>
+                              )}
 
                               <button
                                 type="button"
@@ -1523,8 +1530,8 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                       )}
                     </div>
 
-                    {/* Tầng 2: Web FOMO (Chỉ hiện khi bật công tắc Hiện Số Ảo) */}
-                    {showVirtualStats && (() => {
+                    {/* Tầng 2: Web FOMO (Chỉ hiện khi bật công tắc Hiện Số Ảo ở chế độ DEV) */}
+                    {isDevMode && showVirtualStats && (() => {
                       const webStock = marketingService.getDisplayStock(prod.id, displayStock);
                       const webSold = marketingService.getSoldDisplay(prod);
                       const isStockFomoDiff = webStock !== displayStock;
@@ -1578,16 +1585,18 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     <span>Chi tiết</span>
                   </button>
 
-                  {/* NÚT CHỈNH SỐ ẢO */}
-                  <button
-                    type="button"
-                    onClick={() => setFomoAdjustProduct(prod)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[11px] font-bold transition-colors cursor-pointer border border-amber-500/25 shadow-xs"
-                    title="Điều chỉnh số ảo & FOMO hiển thị ngoài web cho gói bán này"
-                  >
-                    <Sparkles className="h-3 w-3 text-amber-500" />
-                    <span>Số ảo</span>
-                  </button>
+                  {/* NÚT CHỈNH SỐ ẢO (DEV-ONLY in Production) */}
+                  {isDevMode && (
+                    <button
+                      type="button"
+                      onClick={() => setFomoAdjustProduct(prod)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[11px] font-bold transition-colors cursor-pointer border border-amber-500/25 shadow-xs"
+                      title="Điều chỉnh số ảo & FOMO hiển thị ngoài web cho gói bán này"
+                    >
+                      <Sparkles className="h-3 w-3 text-amber-500" />
+                      <span>Số ảo</span>
+                    </button>
+                  )}
 
                   {/* Nút Chọn Hết Hàng / Còn Hàng */}
                   <button
@@ -2194,7 +2203,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               </label>
             </div>
 
-            {productForm.show_sold_count && (
+            {isDevMode && productForm.show_sold_count && (
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                   <span>Số Lượng Đã Bán Ảo Bổ Sung</span>
@@ -2807,8 +2816,8 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         variant="danger"
       />
 
-      {/* Quick FOMO Adjust Modal */}
-      {fomoAdjustProduct && (
+      {/* Quick FOMO Adjust Modal (DEV-ONLY in Production) */}
+      {isDevMode && fomoAdjustProduct && (
         <QuickFomoAdjustModal
           isOpen={!!fomoAdjustProduct}
           onClose={() => setFomoAdjustProduct(null)}

@@ -10,7 +10,12 @@ export interface ProductReviewsSectionProps {
   currentUser?: UserProfile | null;
   onOpenAuth?: () => void;
   onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
-  onLoadStateChange?: (info: { productId: string; state: ProductReviewsLoadState }) => void;
+  onLoadStateChange?: (info: {
+    productId: string;
+    state: ProductReviewsLoadState;
+    averageRating?: number | null;
+    totalReviews?: number;
+  }) => void;
 }
 
 interface ReviewItem {
@@ -91,7 +96,12 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
             setData(json);
             setLoadError(false);
             setLoading(false);
-            onLoadStateChangeRef.current?.({ productId, state: 'ready' });
+            onLoadStateChangeRef.current?.({
+              productId,
+              state: 'ready',
+              averageRating: typeof json.averageRating === 'number' ? json.averageRating : null,
+              totalReviews: Number(json.totalReviews || 0),
+            });
             return;
           }
         }

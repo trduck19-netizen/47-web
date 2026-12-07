@@ -68,6 +68,13 @@ const tabTitles: Record<AdminModuleTab, { title: string; subtitle: string }> = {
   'intershop-affiliate': { title: 'Liên Kết Gian Hàng Nội Bộ', subtitle: 'Quản trị chính sách, duyệt cặp liên kết và giám sát sản phẩm bán lại liên shop' },
   'seller-sepay': { title: 'Cổng Thanh Toán Gian Hàng', subtitle: 'Giám sát SePay VietQR, Ví MoMo Business trực tiếp từng shop, chính sách phí và khóa khẩn cấp' },
   'platform-leads': { title: 'Khách Thuê / Mua Sàn (Leads)', subtitle: 'Quản lý hồ sơ đối tác đăng ký thuê sàn SaaS hoặc mua đứt mã nguồn trọn gói' },
+  telegram: { title: 'Tích Hợp Telegram Bot', subtitle: 'Cấu hình kênh thông báo Telegram tự động cho đơn hàng, giftcode mới và cảnh báo hệ thống' },
+  messages: { title: 'Trung Tâm Nhắn Tin & CSKH', subtitle: 'Trả lời hội thoại khách hàng, gian hàng và quản lý hỗ trợ trực tuyến thời gian thực' },
+  'automation-center': { title: 'Trung Tâm Tự Động Hóa & API', subtitle: 'Quản lý webhook, nhà cung cấp vận chuyển, cổng thanh toán và tác vụ tự động hệ thống' },
+  'supplier-connectors': { title: 'Nguồn Hàng API & Webhook NCC', subtitle: 'Kết nối kho mã đối tác, đồng bộ giá vốn, tồn kho tự động và nhật ký webhook' },
+  translations: { title: 'Quản Lý Bản Dịch (i18n)', subtitle: 'Quản lý chuỗi song ngữ Việt – Anh trên toàn sàn và kiểm tra độ phủ ngôn ngữ' },
+  vouchers: { title: 'Mã Giảm Giá Sàn & Gian Hàng', subtitle: 'Quản lý Voucher 2 tầng ưu tiên hàng số và xét duyệt mã giảm giá của từng shop' },
+  'first-purchase': { title: 'Ưu Đãi Mua Lần Đầu', subtitle: 'Thiết lập ưu đãi chào mừng và mức giảm giá cho thành viên mới đăng ký' },
 };
 
 const tabTitlesEn: Record<string, { title: string; subtitle: string }> = {
@@ -107,6 +114,10 @@ const tabTitlesEn: Record<string, { title: string; subtitle: string }> = {
   translations: { title: 'Translations & i18n Management', subtitle: 'Manage multilingual localized keys (Vietnamese & English)' },
   vouchers: { title: 'Platform & Shop Vouchers', subtitle: 'Digital-first two-tier platform & moderated shop vouchers' },
   'first-purchase': { title: 'First Purchase Offers', subtitle: 'Welcome discounts and bonuses for newly registered users' },
+  telegram: { title: 'Telegram Bot & Channel Alerts', subtitle: 'Configure automated Telegram channels for orders, new codes, and system alerts' },
+  messages: { title: 'Messages & Customer Support', subtitle: 'Manage live buyer/seller conversations and real-time customer support inbox' },
+  'automation-center': { title: 'Automation Center & Integrations', subtitle: 'Manage webhooks, shipping carriers, payment gateways, and scheduled platform automations' },
+  'supplier-connectors': { title: 'API Suppliers & Webhooks', subtitle: 'Connect upstream digital suppliers, auto-pricing rules, stock sync, and webhook logs' },
 };
 
 const shortTabTitles: Record<AdminModuleTab, string> = {
@@ -141,6 +152,15 @@ const shortTabTitles: Record<AdminModuleTab, string> = {
   'sponsored-slots': 'Slot Tài Trợ & Đấu Giá',
   'digital-features': 'Tính Năng Hàng Số',
   'seller-sepay': 'SePay Gian Hàng',
+  marketplace: 'Sàn & Gian Hàng',
+  'platform-leads': 'Khách Thuê Sàn',
+  telegram: 'Telegram Bot',
+  messages: 'Nhắn Tin & CSKH',
+  'automation-center': 'Tự Động Hóa',
+  'supplier-connectors': 'Nguồn Hàng API',
+  translations: 'Bản Dịch i18n',
+  vouchers: 'Mã Giảm Giá',
+  'first-purchase': 'Ưu Đãi Lần Đầu',
 };
 
 export const AdminTopbar: React.FC<AdminTopbarProps> = ({

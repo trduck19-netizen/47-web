@@ -4,13 +4,13 @@ import type { QuickChatIntent } from '../../hooks/useAdaptiveMessaging';
 import type { GameItem, UserProfile, StoreProduct, UtilityProduct, GiveawayCampaign, UpcomingGame, ProductCategoriesConfig, ProductPackageVariant } from '../../types/game';
 import rawGamesFallback from '../../data/games188.json';
 import { 
-  Search, ShoppingCart, Bell, HelpCircle, ArrowLeft, 
+  Search, ShoppingCart, Bell, HelpCircle, ArrowLeft, Home,
   Gift, ShieldCheck, CreditCard, Flame, Sparkles, 
   ChevronRight, ChevronLeft, Smartphone, Compass, Trophy, 
   ShoppingBag, Package, User, Plus, 
   Layers, Clock, Send, Rocket,
   Calendar, Newspaper, Store, List, FileText, ArrowUpDown, 
-  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake
+  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { broadcastCrossTabEvent } from '../../utils/crossTabSync';
@@ -19,7 +19,7 @@ import { wishlistService } from '../../services/wishlistService';
 import { dataService } from '../../services/dataService';
 import { newsService } from '../../services/newsService';
 import { gameEventService } from '../../services/gameEventService';
-import { formatCore, normalizeVietnamese } from '../../utils/textUtils';
+import { normalizeVietnamese } from '../../utils/textUtils';
 import { formatCurrency } from '../../utils/formatUtils';
 import { contentTranslationService } from '../../services/contentTranslationService';
 import { homepageSectionsService } from '../../services/homepageSectionsService';
@@ -1035,9 +1035,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     }
   };
 
-  // Wallet display balance (real balance from currentUser or fallback 200 Core)
+  // Wallet display balance (real balance from currentUser; never fabricate guest balance)
   const walletBalanceDisplay = useMemo(() => {
-    const bal = currentUser?.wallet_balance ?? (currentUser as any)?.balance ?? 200;
+    const bal = currentUser?.wallet_balance ?? (currentUser as any)?.balance ?? 0;
     return formatPrice(bal);
   }, [currentUser, shopBrand.currencyMode, language]);
 
@@ -1892,6 +1892,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         );
       }
       case 'flash_sale': {
+        if (searchKeyword.trim()) return null;
         const flashSection = orderedSections.find((s) => s.id === 'flash_sale');
         const customFlashTitle = isEn ? flashSection?.title_en : flashSection?.title_vi;
         const customFlashBadge = isEn ? flashSection?.badge_en : flashSection?.badge_vi;
@@ -2545,10 +2546,22 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                           </div>
                         </div>
 
-                        {/* Shopee signature hover footer bar */}
-                        <div className="hidden sm:block bg-[#ee4d2d] text-white text-[11px] font-semibold text-center py-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                        {/* Shopee signature hover footer bar — real filter action */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (prod.game_slug) {
+                              handleFilterGameToStore(prod.game_slug);
+                            } else {
+                              setSubView('store');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }
+                          }}
+                          className="hidden sm:block w-full bg-[#ee4d2d] hover:bg-[#d73211] text-white text-[11px] font-semibold text-center py-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 cursor-pointer"
+                        >
                           {t('mall.products.findSimilar')}
-                        </div>
+                        </button>
                       </div>
                     );
                   })}
@@ -2743,7 +2756,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       <div className="bg-[#ee4d2d] text-white text-[11px] sm:text-[12px] py-1 px-2.5 sm:px-4 border-b border-white/10 shrink-0">
         <div className="max-w-6xl mx-auto flex justify-between items-center gap-2 min-w-0">
           {/* Left Topbar Links: Về Sàn (ở App-Shell /messages) + Kênh Người Bán */}
-          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 overflow-hidden">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
             {isMessagesAppShell && (
               <>
                 <button
@@ -2761,22 +2774,22 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               href={language === 'en' ? '/en/seller' : '/seller'}
               target="_blank"
               rel="noopener noreferrer"
-              className={`${isMessagesAppShell ? 'hidden sm:inline' : ''} hover:opacity-80 transition cursor-pointer font-medium whitespace-nowrap`}
+              className={`${isMessagesAppShell ? 'hidden sm:inline' : ''} hover:opacity-80 transition cursor-pointer font-medium whitespace-nowrap shrink-0`}
             >
               {t('mall.topNav.sellerCenter')}
             </a>
-            <span className="opacity-40 hidden sm:inline">|</span>
+            <span className="opacity-40 hidden lg:inline">|</span>
             <button 
               onClick={onOpenDownloadApp}
-              className="hover:opacity-80 transition cursor-pointer hidden sm:flex items-center gap-1 font-medium whitespace-nowrap"
+              className="hover:opacity-80 transition cursor-pointer hidden lg:flex items-center gap-1 font-medium whitespace-nowrap shrink-0"
             >
               <Smartphone className="w-3.5 h-3.5" />
               <span>{t('mall.topNav.downloadApp')}</span>
             </button>
-            <span className="opacity-40 hidden md:inline">|</span>
+            <span className="opacity-40 hidden xl:inline">|</span>
             <button 
               onClick={() => setSubView('telegram')}
-              className={`hover:opacity-80 transition cursor-pointer hidden md:flex items-center gap-1 font-medium whitespace-nowrap ${subView === 'telegram' ? 'underline font-bold text-amber-200' : ''}`}
+              className={`hover:opacity-80 transition cursor-pointer hidden xl:flex items-center gap-1 font-medium whitespace-nowrap shrink-0 ${subView === 'telegram' ? 'underline font-bold text-amber-200' : ''}`}
             >
               <Send className="w-3.5 h-3.5" />
               <span>Telegram</span>
@@ -2784,7 +2797,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </div>
 
           {/* Right Topbar Links */}
-          <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {/* Tủ Mã / Đơn Mua Shopee */}
             <button 
               onClick={() => onOpenReceivedCodes ? onOpenReceivedCodes('marketplace') : onShowToast(t('mall.topNav.myVault'), 'info')}
@@ -2831,14 +2844,106 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               )}
             </button>
 
-            {/* Thông Báo */}
-            <button 
-              onClick={onOpenEmailModal}
-              className="hover:opacity-80 transition cursor-pointer hidden sm:flex items-center gap-1 whitespace-nowrap"
+            {/* Thông Báo (Native Popover API anchored panel) */}
+            <button
+              type="button"
+              {...({ popovertarget: 'mall-notif-popover' } as any)}
+              data-testid="mall-notifications-btn"
+              className="mall-notif-trigger hover:opacity-80 transition cursor-pointer hidden sm:flex items-center gap-1 whitespace-nowrap relative"
             >
-              <Bell className="w-3.5 h-3.5 shrink-0" />
+              <Bell className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{t('nav.notifications')}</span>
+              {unreadMessagesCount > 0 && (
+                <span className="w-2 h-2 rounded-full bg-amber-300 shrink-0" aria-hidden="true" />
+              )}
             </button>
+            <div
+              id="mall-notif-popover"
+              {...({ popover: 'auto' } as any)}
+              className="mall-notif-popover"
+            >
+              <div className="w-72 rounded-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 shadow-2xl p-3.5 space-y-3 text-left">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                  <span className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Bell className="w-3.5 h-3.5 text-[#ee4d2d]" aria-hidden="true" />
+                    <span>{t('mall.notifPopover.title')}</span>
+                  </span>
+                </div>
+                {currentUser ? (
+                  <div className="space-y-2.5 text-xs">
+                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {unreadMessagesCount > 0
+                        ? t('mall.notifPopover.unreadMessages', { count: unreadMessagesCount })
+                        : t('mall.notifPopover.emptyMember')}
+                    </p>
+                    <div className="flex flex-col gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try { (document.getElementById('mall-notif-popover') as any)?.hidePopover?.(); } catch {}
+                          setSubView('messages');
+                        }}
+                        className="w-full py-2 px-3 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold text-xs cursor-pointer transition"
+                      >
+                        {t('mall.notifPopover.openMessagesBtn')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try { (document.getElementById('mall-notif-popover') as any)?.hidePopover?.(); } catch {}
+                          setSubView('account');
+                        }}
+                        className="w-full py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold text-xs cursor-pointer transition"
+                      >
+                        {t('mall.notifPopover.accountLink')}
+                      </button>
+                      {onOpenEmailModal && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            try { (document.getElementById('mall-notif-popover') as any)?.hidePopover?.(); } catch {}
+                            onOpenEmailModal();
+                          }}
+                          className="w-full py-1.5 px-3 rounded-xl text-[#ee4d2d] hover:bg-orange-50 dark:hover:bg-orange-500/10 font-semibold text-xs cursor-pointer transition"
+                        >
+                          {t('mall.notifPopover.subscribeBtn')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5 text-xs">
+                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {t('mall.notifPopover.guestHint')}
+                    </p>
+                    <div className="flex flex-col gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try { (document.getElementById('mall-notif-popover') as any)?.hidePopover?.(); } catch {}
+                          onOpenAuth();
+                        }}
+                        className="w-full py-2 px-3 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-bold text-xs cursor-pointer transition"
+                      >
+                        {t('mall.notifPopover.loginBtn')}
+                      </button>
+                      {onOpenEmailModal && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            try { (document.getElementById('mall-notif-popover') as any)?.hidePopover?.(); } catch {}
+                            onOpenEmailModal();
+                          }}
+                          className="w-full py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold text-xs cursor-pointer transition"
+                        >
+                          {t('mall.notifPopover.subscribeBtn')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
 
             {/* Hỗ Trợ 24/7 */}
             <button 
@@ -2885,8 +2990,14 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
             ) : (
               <div className="flex items-center gap-1.5 sm:gap-2 pl-2 border-l border-white/20">
-                <button onClick={onOpenWallet} className="bg-white/20 hover:bg-white/30 px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer hidden sm:block whitespace-nowrap">
-                  {t('nav.wallet')}: {walletBalanceDisplay}
+                <button
+                  type="button"
+                  data-testid="guest-wallet-btn"
+                  onClick={onOpenWallet}
+                  className="bg-white/20 hover:bg-white/30 px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer hidden sm:inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <Wallet className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>{t('nav.wallet')}</span>
                 </button>
                 <button onClick={onOpenAuth} className="hover:opacity-80 font-semibold cursor-pointer whitespace-nowrap">
                   {t('nav.login')}
@@ -2902,8 +3013,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       <div className="sticky top-0 z-[70] shopee-sticky-header">
         <div className="shopee-sticky-inner shadow-md">
         {/* MAIN HEADER SHOPEE */}
-        <div className={`bg-gradient-to-b ${currentAccent.headerGradient} text-white pt-2 pb-2.5 sm:pt-2.5 sm:pb-3 px-3 sm:px-4 transition-colors duration-300`}>
-        <div className="max-w-6xl mx-auto flex flex-wrap sm:flex-nowrap items-center justify-between gap-y-2 gap-x-2 sm:gap-x-6 min-w-0">
+        <div className={`bg-gradient-to-b ${currentAccent.headerGradient} text-white pt-1.5 pb-2 sm:pt-2.5 sm:pb-3 px-2.5 sm:px-4 transition-colors duration-300`}>
+        <div className="max-w-6xl mx-auto flex flex-wrap sm:flex-nowrap items-center justify-between gap-y-1.5 gap-x-2 sm:gap-x-6 min-w-0">
           
           {/* Logo Sàn Shopee (Row 1 Left on Mobile, Left on Desktop) */}
           <div onClick={() => setSubView('home')} className="order-1 flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 sm:flex-initial shrink-0 cursor-pointer">
@@ -2939,7 +3050,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 }}
                 onFocus={() => {
                   dismissOpenStorefrontModalsForSearch();
-                  const total = liveSearchResults.products?.length || 0;
+                  const total = (liveSearchResults.products?.length || 0) + (liveSearchResults.games?.length || 0);
                   if (total > 0) setIsSearchDropdownOpen(true);
                 }}
                 onKeyDown={(e) => {
@@ -2973,11 +3084,14 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             </div>
 
             {/* Server-side Autocomplete Live Dropdown */}
-            {isSearchDropdownOpen && (liveSearchResults.products?.length || 0) > 0 && (
-              <div className="absolute top-full left-0 right-0 mt-1.5 bg-white rounded-xl shadow-2xl border border-slate-200 z-40 overflow-hidden divide-y divide-slate-100 max-h-80 overflow-y-auto">
+            {isSearchDropdownOpen && ((liveSearchResults.products?.length || 0) > 0 || (liveSearchResults.games?.length || 0) > 0) && (
+              <div
+                data-testid="mall-search-autocomplete"
+                className="absolute top-full left-0 right-0 mt-1.5 bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 z-[80] overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 max-h-80 overflow-y-auto"
+              >
                 {liveSearchResults.products.length > 0 && (
                   <div className="p-2">
-                    <div className="text-[10px] uppercase font-bold text-slate-400 px-2 py-1">{language === 'en' ? 'Products' : 'Sản phẩm nổi bật'}</div>
+                    <div className="text-[10px] uppercase font-bold text-slate-400 px-2 py-1">{t('mall.footer.productsLink')}</div>
                     {liveSearchResults.products.map((prod) => (
                       <div
                         key={prod.id}
@@ -3018,9 +3132,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                             onShowToast(t('mall.toasts.productLabel', { title: prod.title }), 'info');
                           }
                         }}
-                        className="flex items-center gap-2.5 p-2 hover:bg-slate-50 rounded-lg cursor-pointer transition"
+                        className="flex items-center gap-2.5 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg cursor-pointer transition"
                       >
-                        <div className="w-8 h-8 rounded bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                        <div className="w-8 h-8 rounded bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
                           {sanitizeImageUrl(prod.coverUrl) && !String(prod.coverUrl).includes('test-game.webp') ? (
                             <img src={sanitizeImageUrl(prod.coverUrl)} alt={prod.title} className="w-full h-full object-cover" />
                           ) : (
@@ -3028,10 +3142,46 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-semibold text-slate-900 truncate">{prod.title}</div>
-                          <div className="text-[11px] font-bold text-[#ee4d2d]">{formatCore(prod.priceCore, language)}</div>
+                          <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{prod.title}</div>
+                          <div className="text-[11px] font-bold text-[#ee4d2d]">{formatPrice(Number(prod.current_price ?? prod.priceCore ?? 0))}</div>
                         </div>
                       </div>
+                    ))}
+                  </div>
+                )}
+                {liveSearchResults.games.length > 0 && (
+                  <div className="p-2">
+                    <div className="text-[10px] uppercase font-bold text-slate-400 px-2 py-1">{t('search.matchingGames')}</div>
+                    {liveSearchResults.games.map((g) => (
+                      <button
+                        type="button"
+                        key={g.id || g.slug}
+                        onClick={() => {
+                          setIsSearchDropdownOpen(false);
+                          handleFilterGameToStore(g.slug || g.gameSlug || '');
+                        }}
+                        className="w-full text-left flex items-center gap-2.5 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg cursor-pointer transition"
+                      >
+                        <div className="w-8 h-8 rounded bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
+                          {sanitizeImageUrl(g.coverUrl) || safeGameIconUrl(g.slug || g.gameSlug, '') ? (
+                            <img
+                              src={sanitizeImageUrl(g.coverUrl) || safeGameIconUrl(g.slug || g.gameSlug, '')}
+                              alt={g.title || g.gameName || ''}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Gamepad2 className="w-4 h-4 text-slate-400" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            {g.title || g.gameName}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            {t('mall.footer.productsLink')}
+                          </div>
+                        </div>
+                      </button>
                     ))}
                   </div>
                 )}
@@ -3179,7 +3329,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         if (activeNavSubsections.length === 0) return null;
 
         return (
-          <div className={`${currentAccent.subNavBg} text-white text-xs font-semibold px-2 sm:px-4 shadow-inner border-t border-black/15 transition-colors duration-300`}>
+          <div className={`hidden sm:block ${currentAccent.subNavBg} text-white text-xs font-semibold px-2 sm:px-4 shadow-inner border-t border-black/15 transition-colors duration-300`}>
             <div className="max-w-6xl xl:max-w-7xl mx-auto flex items-center gap-1 sm:gap-1.5 py-1.5">
               {/* Mũi tên cuộn trái */}
               {canScrollLeft && (
@@ -3257,6 +3407,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     : t('mall.breadcrumb.store_plural', { count: effectiveStoreBreadcrumbCount })
                 )}
                 {subView === 'store-detail' && t('mall.breadcrumb.partnerStore')}
+                {subView === 'peer-market' && t('peerMarket.navLabel')}
                 {subView === 'giveaways' && (language === 'en' ? 'Giveaways & Free Gifts' : 'Săn Quà Giveaway')}
                 {subView === 'utilities' && (language === 'en' ? 'Digital Utilities & Top-up' : 'Kho Tiện Ích Số & Thẻ Nạp')}
                 {subView === 'platform-solutions' && (language === 'en' ? 'Platform Solutions' : 'Giải Pháp Sàn & Mở Web')}
@@ -3299,12 +3450,12 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           <div className="rounded-xl overflow-hidden shadow-sm p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
             <div className="pb-3 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div>
-                <h3 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
-                  <Rocket className="w-5 h-5 text-[#ee4d2d]" />
-                  <span>Bảng Game Sắp Ra Mắt ({upcomingTotal} Bản Ghi Chuẩn Web Chính)</span>
-                </h3>
+                <h1 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                  <Rocket className="w-5 h-5 text-[#ee4d2d]" aria-hidden="true" />
+                  <span>{t('mall.upcomingPage.title', { count: upcomingTotal })}</span>
+                </h1>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Dữ liệu thực tế: {waitingCount} game đang chờ mở, {pendingCount} game chờ duyệt, {launchedCount} game đã ra mắt. Không bịa mã hay đếm ngược ảo.
+                  {t('mall.upcomingPage.subtitle', { waiting: waitingCount, pending: pendingCount, launched: launchedCount })}
                 </p>
               </div>
 
@@ -3314,25 +3465,25 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   onClick={() => setUpcomingStatusFilter('ALL')}
                   className={`px-2.5 py-1 rounded transition cursor-pointer ${upcomingStatusFilter === 'ALL' ? 'bg-[#ee4d2d] text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'}`}
                 >
-                  Tất Cả ({upcomingTotal})
+                  {t('mall.upcomingPage.allTab', { count: upcomingTotal })}
                 </button>
                 <button
                   onClick={() => setUpcomingStatusFilter('UPCOMING')}
                   className={`px-2.5 py-1 rounded transition cursor-pointer ${upcomingStatusFilter === 'UPCOMING' ? 'bg-[#ee4d2d] text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'}`}
                 >
-                  Đang Chờ Mở ({waitingCount})
+                  {t('mall.upcomingPage.waitingTab', { count: waitingCount })}
                 </button>
                 <button
                   onClick={() => setUpcomingStatusFilter('PENDING')}
                   className={`px-2.5 py-1 rounded transition cursor-pointer ${upcomingStatusFilter === 'PENDING' ? 'bg-[#ee4d2d] text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'}`}
                 >
-                  Chờ Duyệt ({pendingCount})
+                  {t('mall.upcomingPage.pendingTab', { count: pendingCount })}
                 </button>
                 <button
                   onClick={() => setUpcomingStatusFilter('RELEASED')}
                   className={`px-2.5 py-1 rounded transition cursor-pointer ${upcomingStatusFilter === 'RELEASED' ? 'bg-[#ee4d2d] text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'}`}
                 >
-                  Đã Ra Mắt ({launchedCount})
+                  {t('mall.upcomingPage.releasedTab', { count: launchedCount })}
                 </button>
               </div>
             </div>
@@ -3605,7 +3756,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     </div>
                     <div>
                       <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">{isEn ? 'Mall Core Wallet' : 'Ví Core Sàn'}</h4>
-                      <p className="text-[10px] text-slate-400">{isEn ? 'Rate: 1 Core = 1,000 VND' : 'Tỷ lệ quy đổi: 1 Core = 1.000 VNĐ'}</p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                        {t('mall.walletExchangeRate', { coreUnit: shopBrand.coreUnitName || 'Core' })}
+                      </p>
                     </div>
                   </div>
                   <div className="text-right">
@@ -3760,12 +3913,12 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           <div className="rounded-xl overflow-hidden shadow-sm p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
             <div className="pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
-                  <List className="w-5 h-5 text-[#ee4d2d]" />
-                  <span>Mục Lục Toàn Bộ Tựa Game A-Z ({azCanonicalTotal} Tựa Game Chuẩn Hóa)</span>
-                </h3>
+                <h1 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                  <List className="w-5 h-5 text-[#ee4d2d]" aria-hidden="true" />
+                  <span>{t('mall.azPage.title', { count: azCanonicalTotal })}</span>
+                </h1>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Tra cứu nhanh chóng theo bảng chữ cái từ A đến Z toàn bộ {azCanonicalTotal} tựa game mobile và PC.
+                  {t('mall.azPage.subtitle', { count: azCanonicalTotal })}
                 </p>
               </div>
             </div>
@@ -4264,6 +4417,104 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             }
           }}
         />
+      )}
+
+      {/* 7. SHOPEE-STYLE MOBILE BOTTOM NAVIGATION BAR (< 640px, >= 48px touch targets, safe-area inset) */}
+      {!isMessagesAppShell && (
+        <nav
+          aria-label={t('mall.mobileNav.ariaLabel')}
+          data-testid="mall-mobile-bottom-nav"
+          className="sm:hidden fixed inset-x-0 bottom-0 z-[65] mall-mobile-bottom-nav bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_16px_rgba(0,0,0,0.08)]"
+        >
+          <ul className="grid grid-cols-5 items-stretch max-w-md mx-auto pt-1">
+            <li>
+              <button
+                type="button"
+                aria-current={subView === 'home' ? 'page' : undefined}
+                onClick={() => {
+                  setSubView('home');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`w-full min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition-colors cursor-pointer ${
+                  subView === 'home' ? 'text-[#ee4d2d]' : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <Home className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span className="leading-none">{t('mall.mobileNav.home')}</span>
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                aria-current={subView === 'store' ? 'page' : undefined}
+                onClick={() => {
+                  setSubView('store');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`w-full min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition-colors cursor-pointer ${
+                  subView === 'store' ? 'text-[#ee4d2d]' : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <ShoppingBag className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span className="leading-none">{t('mall.mobileNav.store')}</span>
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                onClick={onOpenCart}
+                className="relative w-full min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-[#ee4d2d] transition-colors cursor-pointer"
+              >
+                <span className="relative inline-flex">
+                  <ShoppingCart className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  {cartCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#ee4d2d] text-white text-[9px] font-extrabold flex items-center justify-center leading-none">
+                      {cartCount > 99 ? '99+' : cartCount}
+                    </span>
+                  )}
+                </span>
+                <span className="leading-none">{t('mall.mobileNav.cart')}</span>
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                onClick={() => setSubView('messages')}
+                className="relative w-full min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-[#ee4d2d] transition-colors cursor-pointer"
+              >
+                <span className="relative inline-flex">
+                  <MessageSquare className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  {unreadMessagesCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#ee4d2d] text-white text-[9px] font-extrabold flex items-center justify-center leading-none">
+                      {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
+                    </span>
+                  )}
+                </span>
+                <span className="leading-none">{t('mall.mobileNav.messages')}</span>
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                aria-current={subView === 'account' ? 'page' : undefined}
+                onClick={() => {
+                  if (currentUser) {
+                    setSubView('account');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  } else {
+                    onOpenAuth();
+                  }
+                }}
+                className={`w-full min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition-colors cursor-pointer ${
+                  subView === 'account' ? 'text-[#ee4d2d]' : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <User className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span className="leading-none">{t('mall.mobileNav.account')}</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
       )}
 
     </div>

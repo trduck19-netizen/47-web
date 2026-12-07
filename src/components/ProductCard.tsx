@@ -10,12 +10,14 @@ interface ProductCardProps {
   product: UniversalProduct;
   onSelect: (p: UniversalProduct) => void;
   onQuickBuy: (p: UniversalProduct) => void;
+  onFindSimilar?: (p: UniversalProduct) => void;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   onSelect,
   onQuickBuy,
+  onFindSimilar,
 }) => {
   const { formatCurrency, t, language } = useLanguage();
   const brand = dataService.getWebsiteBranding();
@@ -184,12 +186,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </div>
 
       {/* Shopee Signature Hover Bar ("Tìm sản phẩm tương tự" / "Find Similar") */}
-      <div
-        aria-hidden="true"
-        className="hidden sm:flex items-center justify-center bg-[#ee4d2d] text-white text-[11px] font-semibold py-1.5 px-2 text-center opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none"
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          if (onFindSimilar) onFindSimilar(product);
+          else onSelect(product);
+        }}
+        className="hidden sm:flex items-center justify-center w-full bg-[#ee4d2d] hover:bg-[#d73211] text-white text-[11px] font-semibold py-1.5 px-2 text-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 cursor-pointer"
       >
-        {language === 'en' ? 'Find Similar' : 'Tìm sản phẩm tương tự'}
-      </div>
+        {t('mall.products.findSimilar')}
+      </button>
     </article>
   );
 };

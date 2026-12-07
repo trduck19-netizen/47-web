@@ -262,23 +262,24 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
   }
 
   const isAdmin = variant === 'admin';
+  const isCompactTopbar = variant === 'compact';
   const menuInner = (
     <div
       onKeyDown={handleMenuKeyDown}
       className={
         isAdmin
-          ? 'w-44 rounded-xl bg-neutral-900 border border-neutral-800 shadow-2xl p-1 text-xs space-y-0.5 text-left'
-          : 'w-44 rounded-2xl bg-card border border-border shadow-2xl p-1.5 text-xs space-y-1 focus:outline-none backdrop-blur-xl text-left'
+          ? 'w-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-1 text-xs space-y-0.5 text-left'
+          : 'w-44 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 text-xs space-y-1 focus:outline-none text-left'
       }
     >
       <div
         className={
           isAdmin
-            ? 'px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400 border-b border-neutral-800 flex items-center gap-1.5'
-            : 'px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border/60 flex items-center gap-1.5'
+            ? 'px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 flex items-center gap-1.5'
+            : 'px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 flex items-center gap-1.5'
         }
       >
-        <Globe className={isAdmin ? 'w-3 h-3 text-amber-400' : 'w-3.5 h-3.5 text-primary'} aria-hidden="true" />
+        <Globe className={isAdmin ? 'w-3 h-3 text-indigo-600 dark:text-amber-400' : 'w-3.5 h-3.5 text-[#ee4d2d]'} aria-hidden="true" />
         <span>{t?.header?.language || 'Ngôn ngữ'}</span>
       </div>
 
@@ -304,13 +305,13 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
                 isAdmin
                   ? `w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-amber-500/15 text-amber-300 font-bold'
-                        : 'hover:bg-neutral-800 text-neutral-300'
+                        ? 'bg-indigo-50 text-indigo-700 dark:bg-amber-500/15 dark:text-amber-300 font-bold'
+                        : 'hover:bg-slate-100 text-slate-700 dark:hover:bg-slate-800 dark:text-slate-300'
                     }`
                   : `w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-primary/15 text-primary-light font-bold border border-primary/20'
-                        : 'hover:bg-muted/80 text-foreground'
+                        ? 'bg-orange-50 text-[#ee4d2d] dark:bg-[#ee4d2d]/15 dark:text-orange-300 font-bold border border-[#ee4d2d]/20'
+                        : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
                     }`
               }
             >
@@ -354,8 +355,10 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
         onKeyDown={handleTriggerKeyDown}
         className={
           isAdmin
-            ? 'px-2.5 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-neutral-700 text-neutral-200 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer'
-            : 'p-1.5 sm:px-2.5 sm:py-1.5 flex items-center justify-center gap-1.5 rounded-xl bg-card hover:bg-card-hover border border-border text-slate-300 hover:text-foreground transition-all cursor-pointer active:scale-95 shadow-sm'
+            ? 'min-h-[38px] px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:border-slate-800 dark:text-slate-200 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer'
+            : isCompactTopbar
+              ? 'px-2 py-0.5 flex items-center justify-center gap-1 rounded bg-white/15 hover:bg-white/25 border border-white/25 text-white transition-colors cursor-pointer text-[11px] font-bold'
+              : 'p-1.5 sm:px-2.5 sm:py-1.5 flex items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-all cursor-pointer active:scale-95 shadow-sm'
         }
         title={t?.header?.language || 'Ngôn ngữ'}
         aria-label={t?.header?.language || 'Ngôn ngữ'}
@@ -371,8 +374,10 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
           translate="no"
           className={
             isAdmin
-              ? 'uppercase font-mono text-[11px] text-amber-400'
-              : 'text-xs font-bold font-mono uppercase hidden sm:inline-block'
+              ? 'uppercase font-mono text-[11px] text-indigo-600 dark:text-amber-400'
+              : isCompactTopbar
+                ? 'text-[11px] font-bold font-mono uppercase text-white'
+                : 'text-xs font-bold font-mono uppercase hidden sm:inline-block'
           }
         >
           {currentLanguageMeta.code}
@@ -381,10 +386,12 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
           aria-hidden="true"
           className={
             isAdmin
-              ? `w-3.5 h-3.5 text-neutral-400 transition-transform ${isOpen ? 'rotate-180 text-white' : ''}`
-              : `w-3.5 h-3.5 text-muted-foreground transition-transform duration-200 hidden sm:block ${
-                  isOpen ? 'rotate-180 text-foreground' : ''
-                }`
+              ? `w-3.5 h-3.5 text-slate-400 transition-transform ${isOpen ? 'rotate-180 text-slate-900 dark:text-white' : ''}`
+              : isCompactTopbar
+                ? `w-3 h-3 text-white/80 transition-transform duration-200 ${isOpen ? 'rotate-180 text-white' : ''}`
+                : `w-3.5 h-3.5 text-muted-foreground transition-transform duration-200 hidden sm:block ${
+                    isOpen ? 'rotate-180 text-foreground' : ''
+                  }`
           }
         />
       </button>

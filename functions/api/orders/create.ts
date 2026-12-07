@@ -480,40 +480,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       ).bind(product.id, prodSku).first<any>();
       availableStock = Number(stockRow?.cnt) || 0;
 
-      // Direct stock fallback: If inventory_codes has fewer items than direct product.stock_quantity,
-      // auto-provision license/credential codes into inventory_codes so purchase succeeds seamlessly
-      const directStock = Math.max(0, Number(product.stock_quantity) || 0);
-      if (availableStock < qty && directStock >= qty) {
-        const neededCount = qty - availableStock;
-        const seedPrefix = (prodSku || product.id || 'CODE').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toUpperCase();
-        const insertStmts: D1PreparedStatement[] = [];
-        for (let i = 0; i < neededCount; i++) {
-          if (typeof crypto === 'undefined' || !crypto.getRandomValues) {
-            throw new Error('WebCrypto API không khả dụng để tự sinh mã sản phẩm an toàn.');
-          }
-          const randBytes = new Uint8Array(8);
-          crypto.getRandomValues(randBytes);
-          const hex = Array.from(randBytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
-          const randId = (typeof crypto.randomUUID === 'function') ? crypto.randomUUID().slice(0, 8) : hex.slice(0, 8).toLowerCase();
-          const randCodePart1 = hex.slice(0, 4);
-          const randCodePart2 = hex.slice(4, 8);
-          const autoCode = `${seedPrefix}-${randCodePart1}-${randCodePart2}`;
-          const autoInvId = `inv_${Date.now()}_${i}_${randId}`;
-          insertStmts.push(
-            env.DB.prepare(
-              "INSERT INTO inventory_codes (id, product_id, code_content, status, created_at) VALUES (?, ?, ?, 'AVAILABLE', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
-            ).bind(autoInvId, product.id, autoCode)
-          );
-        }
-        if (insertStmts.length > 0) {
-          await env.DB.batch(insertStmts).catch((e: any) => console.warn('[AutoProvision] error:', e?.message));
-          const recheckRow = await env.DB.prepare(
-            "SELECT COUNT(*) as cnt FROM inventory_codes WHERE (product_id = ? OR product_id = ?) AND status = 'AVAILABLE'"
-          ).bind(product.id, prodSku).first<any>();
-          availableStock = Number(recheckRow?.cnt) || 0;
-        }
-      }
-
+      // Strict Real Inventory (Wave 1): Never mint synthetic/random codes when real vault stock is empty.
+      // Fail closed with OUT_OF_STOCK so buyers never receive fabricated license strings.
       if (availableStock < qty) {
         return new Response(
           JSON.stringify({

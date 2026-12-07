@@ -1243,8 +1243,8 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
             disabled={saving}
             className={`px-4 py-1.5 rounded-lg text-xs font-bold text-white transition-all flex items-center gap-1.5 shadow-sm cursor-pointer ${
               hasChanges
-                ? 'bg-primary-600 hover:bg-primary-700 shadow-primary-500/20 ring-2 ring-primary-500/30'
-                : 'bg-primary-600 hover:bg-primary-700'
+                ? 'bg-indigo-600 hover:bg-indigo-700 shadow-primary-500/20 ring-2 ring-primary-500/30'
+                : 'bg-indigo-600 hover:bg-indigo-700'
             } disabled:opacity-60`}
           >
             {saving ? (
@@ -1549,14 +1549,16 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
 
                             <button
                               type="button"
+                              role="switch"
+                              aria-checked={section.enabled}
                               onClick={() => handleToggle(section.id)}
                               title={t('homepageSectionsModule.toggleVisibility')}
-                              className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                                section.enabled ? 'bg-primary-600' : 'bg-neutral-300 dark:bg-neutral-700'
+                              className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                                section.enabled ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'
                               }`}
                             >
                               <span
-                                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white dark:bg-slate-100 shadow-sm ring-0 transition duration-200 ease-in-out ${
                                   section.enabled ? 'translate-x-5' : 'translate-x-0'
                                 }`}
                               />
@@ -1818,14 +1820,16 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
 
                                                     <button
                                                       type="button"
+                                                      role="switch"
+                                                      aria-checked={sub.enabled}
                                                       onClick={() => handleSubsectionToggle(section.id, sub.id)}
                                                       title={t('homepageSectionsModule.toggleVisibility')}
-                                                      className={`relative inline-flex h-4 w-8 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                                                        sub.enabled ? 'bg-primary-600' : 'bg-neutral-300 dark:bg-neutral-700'
+                                                      className={`relative inline-flex h-4 w-8 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                                                        sub.enabled ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'
                                                       }`}
                                                     >
                                                       <span
-                                                        className={`pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                                        className={`pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white dark:bg-slate-100 shadow-sm ring-0 transition duration-200 ease-in-out ${
                                                           sub.enabled ? 'translate-x-4' : 'translate-x-0'
                                                         }`}
                                                       />
@@ -1876,7 +1880,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                   type="button"
                   onClick={() => setPreviewLang('vi')}
                   className={`px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition ${
-                    previewLang === 'vi' ? 'bg-primary-600 text-white' : 'text-neutral-500 hover:text-neutral-900'
+                    previewLang === 'vi' ? 'bg-indigo-600 text-white' : 'text-neutral-500 hover:text-neutral-900'
                   }`}
                 >
                   VI
@@ -1885,7 +1889,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                   type="button"
                   onClick={() => setPreviewLang('en')}
                   className={`px-2 py-0.5 text-[10px] font-bold rounded cursor-pointer transition ${
-                    previewLang === 'en' ? 'bg-primary-600 text-white' : 'text-neutral-500 hover:text-neutral-900'
+                    previewLang === 'en' ? 'bg-indigo-600 text-white' : 'text-neutral-500 hover:text-neutral-900'
                   }`}
                 >
                   EN
@@ -2105,7 +2109,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                         type="button"
                         disabled={aiLoading}
                         onClick={handleFetchAiSuggest}
-                        className="px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
+                        className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
                       >
                         {aiLoading ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
                         <span>{aiLoading ? t('homepageSectionsModule.aiGenerating') : t('homepageSectionsModule.aiGenerate')}</span>
@@ -2160,7 +2164,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                           <button
                             type="button"
                             onClick={handleApplyAiSuggest}
-                            className="px-3 py-1 rounded bg-primary-600 hover:bg-primary-700 text-white font-bold text-[10px] cursor-pointer"
+                            className="px-3 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] cursor-pointer"
                           >
                             {t('homepageSectionsModule.aiApply')}
                           </button>
@@ -2590,7 +2594,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                           type="button"
                           disabled={imageMirroring || !mirrorUrlInput.trim()}
                           onClick={handleMirrorUrl}
-                          className="px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
+                          className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
                         >
                           {imageMirroring ? (
                             <RefreshCw className="w-3 h-3 animate-spin" />
@@ -2646,7 +2650,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                           type="button"
                           disabled={aiImageLoading || !aiImagePrompt.trim()}
                           onClick={handleGenerateAiImage}
-                          className="px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
                           {aiImageLoading ? (
                             <RefreshCw className="w-3 h-3 animate-spin" />
@@ -2676,7 +2680,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                     type="button"
                                     disabled={imageUploading}
                                     onClick={() => handleSelectAiImage(c)}
-                                    className="w-full py-1 bg-primary-600 hover:bg-primary-700 text-white rounded text-[10px] font-bold transition flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                                    className="w-full py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[10px] font-bold transition flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
                                   >
                                     <CheckCircle2 className="w-3 h-3" />
                                     <span>{t('homepageSectionsModule.aiImageSelect')}</span>
@@ -2705,7 +2709,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
               <button
                 type="button"
                 onClick={handleSaveEdit}
-                className="px-4 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-bold transition shadow-sm cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition shadow-sm cursor-pointer"
               >
                 {t('homepageSectionsModule.saveItem')}
               </button>
@@ -2959,7 +2963,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
               <button
                 type="button"
                 onClick={handleCreateSubsection}
-                className="px-4 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-bold transition shadow-sm cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition shadow-sm cursor-pointer"
               >
                 {t('homepageSectionsModule.createSubsection')}
               </button>

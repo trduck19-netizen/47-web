@@ -609,10 +609,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
               {/* Password Input */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <label className="block text-xs font-semibold text-foreground">
                     {t('authStrict.k41')} <span className="text-accent">*</span>
                   </label>
+                  <button
+                    type="button"
+                    data-testid="auth-forgot-password-btn"
+                    onClick={() => {
+                      setTab('forgot');
+                      setForgotStep(1);
+                      setForgotIdentifier(loginIdentifier);
+                      setErrorMessage(null);
+                    }}
+                    className="text-xs font-semibold text-[#ee4d2d] hover:underline cursor-pointer"
+                  >
+                    {t('authStrict.forgotPassword')}
+                  </button>
                 </div>
                 <div className="relative">
                   <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
