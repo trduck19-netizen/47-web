@@ -316,7 +316,9 @@ function createSqliteD1(opts: SqliteAdapterOptions = {}) {
       member_id TEXT DEFAULT '',
       buyer_email TEXT DEFAULT '',
       status TEXT NOT NULL DEFAULT 'PENDING',
+      payment_status TEXT DEFAULT 'PAID',
       shipping_status TEXT DEFAULT 'PENDING',
+      tracking_code TEXT DEFAULT NULL,
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
     );
@@ -870,7 +872,7 @@ async function run() {
         }
       },
     });
-    raw.prepare(`INSERT INTO orders (id, order_code, shipping_status) VALUES ('ord_sh2', 'ORD-SH2', 'PENDING')`).run();
+    raw.prepare(`INSERT INTO orders (id, order_code, status, payment_status, shipping_status) VALUES ('ord_sh2', 'ORD-SH2', 'SHIPPING', 'PAID', 'PENDING')`).run();
     raw.prepare(`INSERT INTO seller_orders (id, order_code, seller_id, buyer_member_id, product_id, product_name, product_type, price_core, tracking_code, status) VALUES ('sord_sh2', 'SORD-SH2', 'sel_1', 'mem_buyer', 'prod_p', 'Phys', 'physical', 100, 'TRK-ATOMIC-2', 'PROCESSING')`).run();
     raw.prepare(`INSERT INTO shipping_orders (id, order_id, carrier, tracking_code, current_status, timeline_json) VALUES ('sh_a2', 'ord_sh2', 'GHTK', 'TRK-ATOMIC-2', 'IN_TRANSIT', '[]')`).run();
 
