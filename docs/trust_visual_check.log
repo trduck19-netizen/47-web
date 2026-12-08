@@ -1,4 +1,4 @@
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-08T05:47:43.297Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-08T07:50:19.785Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready

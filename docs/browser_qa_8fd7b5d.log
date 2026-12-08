@@ -1,0 +1,45 @@
+=== LIVE POST-DEPLOY BROWSER QA LOG (SHA=8fd7b5d) ===
+VERIFIED_AT_UTC=2026-12-08T08:01:20Z
+SUBAGENT_ID=c5ead17b-3b7b-4b20-b58d-9974fb6a578d
+BROWSER_HOST_FACTS_VISITED_ORIGINS=https://universal-mall-shop.pages.dev, https://admin-universal-mall.pages.dev
+BROWSER_HOST_FACTS_BLOCKED_ORIGINS=none
+EVIDENCE_WEBP=docs/visual_evidence/post_210a396_wave2_08_12/live_8fd7b5d_admin_seller_bots.webp
+EVIDENCE_WEBP_BYTES=43874
+EVIDENCE_WEBP_KIB=42.85
+
+[1] Desktop 1366x768 — Storefront VI (https://universal-mall-shop.pages.dev/)
+- HTTP=200 html.lang=vi html.translate=null
+- overflowPx=0 (bodyWidth=1356, maxRight=1356, scrollX=0)
+- brokenImages=0 (9/9 image requests succeeded, 0 zero-box images, 3 homepage news thumbnails loaded)
+- newsScopeText="Hiển thị 3 bài mới nhất trên 253 bài"
+- newsViewAllText="Xem tất cả 253 bài viết"
+- consoleErrors=0 cspErrors=0
+
+[2] Desktop 1366x768 — Storefront EN Locale Stability (https://universal-mall-shop.pages.dev/en/)
+- HTTP=200 html.lang=en html.translate=no
+- UI=100% EN ("Marketplace", "Multi-Industry Store", "Missions", "A-Z Index", "Submit Code", zero VI header leak)
+- overflowPx=0 (bodyWidth=1356, maxRight=1356, scrollX=0), brokenImages=0, 3 news thumbnails loaded
+- newsScopeText="Showing 3 latest of 253 articles"
+- newsViewAllText="View all 253 articles" (href="/en/news")
+- /en/news: URL=https://universal-mall-shop.pages.dev/en/news, html.lang=en, pagination="Showing 1 - 6 of 252 articles • Page 1 / 42" (1 hero + 252 grid = 253 total), viPaginationLeak=0
+- Browser Back (without dismissing popups or scrolling): URL=https://universal-mall-shop.pages.dev/en/, html.lang=en, html.translate=no, hasMarketplace=true, hasTrangChu=false
+- Re-select "English" in LanguageSelector -> Reload /en/: html.lang=en, html.translate=no, hasMarketplace=true, hasTrangChu=false
+
+[3] Desktop 1366x768 & Mobile 390x844 — Partner Store Dialog & Find Similar (https://universal-mall-shop.pages.dev/gian-hang/anhlinh)
+- Desktop 1366x768: overflowPx=0, brokenImages=0 (4/4 hydrated images loaded)
+- Click product card -> native <dialog> opened with [data-testid="public-store-find-similar-btn"] visible
+- Click #1 on [data-testid="public-store-find-similar-btn"]: storeDialogVisible=false, similarModalVisible=true ("Sản phẩm tương tự", "Tìm thấy 1 gợi ý phù hợp trên sàn", "Bộ Giftcode Hiệp Khách Hành VIP")
+- Mobile 390x844 (modal closed): overflowPx=0 (bodyWidth=380, maxRight=380, scrollX=0)
+
+[4] Desktop 1366x768 — Admin Console (https://admin-universal-mall.pages.dev/admin#/dashboard)
+- #/dashboard: overflowPx=0 (bodyWidth=1356, mainWidth=1280, scrollX=0)
+  - walletChip="Nạp ví (lũy kế): 80.000 Core" (tooltip single source: GET /api/admin/wallets/transactions)
+  - ordersRevenue="Doanh Thu Đơn (VNĐ): 0 ₫" ("0 đơn hoàn tất (VNĐ)")
+  - giftcodesCard="Giftcode Công Khai: 14370", scopeNote="12.026 hoạt động · Cộng dồn 593 game (khác bảng #/codes)"
+- #/wallet: overflowPx=0, errorBanners=0, /api/admin/wallets/transactions=200, "Tổng Tiền Nạp (Deposit): 80.000 Core" (matches #/dashboard chip)
+- #/seller-telegram-bots: overflowPx=0 (x=256, width=1100 with 256px sidebar), errorBanners=0, /api/admin/seller-telegram-bots?status=all=200
+
+[5] Summary
+TOTAL_CONSOLE_ERRORS=0
+TOTAL_CSP_ERRORS=0
+BROWSER_QA_EXIT=0

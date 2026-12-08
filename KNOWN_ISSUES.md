@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-386` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-387` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,14 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-406 → ISSUE-387)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-407 → ISSUE-388)
+
+### ISSUE-407: Hậu Kiểm Sau `210a396` & Seller Telegram Bot Wave 2 (`8fd7b5d`, Mục 569) — Cấm `auto_link` Từ `initData` Do Seller Tự Ký (P0), Khoanh Vùng `notranslate` Riêng `/en/*` Bảo Toàn Suite `#48` `I1.1`, Tránh Catch-All `/en/*` Nuốt Redirect 301 & File Tĩnh, Khóa `/stock` `AUTO_VAULT` + Restock `'APPROVED'` + Bảo Hành 2 Bước `rpr:` & Chuẩn Hóa CRLF Trong Clean-Worktree Test (08/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Chủ shop nắm `bot_token` riêng nên có thể tự ký `#tgWebAppData` cho `telegram_user_id` bất kỳ (`P0-1`)*: `POST /api/telegram/miniapp-auth` TUYỆT ĐỐI chỉ được nhận diện chỉ đọc ở phạm vi gian hàng (`tgma_v1.*`), cấm cấp Member JWT và cấm mutating `linked_member_id` (`auto_link: true` trả `403 DIRECT_AUTOLINK_DISABLED`); liên kết Ví Core bắt buộc đi qua luồng khách tự mở từ Telegram (`POST /api/telegram/seller-link` → `t.me/<bot>?start=link_<token>`), lưu `'miniapp_only'` làm `telegram_chat_id` lúc insert để không qua mặt `OWNER_CHAT_NOT_STARTED`, và chặn `owner_notify_chat_id` chi tiêu Ví Core.
+  2. *Khóa `/en/*` chống Chrome Auto-Translate mà không phá Suite `#48` `I1.1` & redirect 301*: Không đặt `translate="no"` hay `<meta name="google" content="notranslate">` toàn cục trong `index.html` tĩnh; chỉ tiêm khi `isEnglishPath` (SSR `_worker.ts`) và `nextLang === 'en'` (`applyDocumentLocaleGuard` + `if (isEnBoot)`). Khi phủ `/en/*` trong `isDynamicShellPath`, PHẢI loại trừ tường minh `/en/admin*`, 301 `/en/ban-hang*`, `/en/seller-center*` và file tĩnh `/\.[a-zA-Z0-9]+$/`.
+  3. *Nghiệp vụ Bot Wave 2 & Rate Limit bền vững trên D1*: `notifySellerTelegramRestockWatchers` PHẢI lọc `status IN ('APPROVED', 'ACTIVE') AND COALESCE(is_paused, 0) = 0` (sản phẩm live có `status='APPROVED'`); `/stock` & `/stock_block` PHẢI khóa chặt `product_type='digital' AND fulfillment_mode='AUTO_VAULT' AND is_affiliate=0` để không xóa `stock_quantity` của sản phẩm `MANUAL`; bước 2 `rpr:` PHẢI join `seller_products` kiểm tra lại `warranty_hours` (mặc định `24h`); rate limit theo chat (`20/60s`) dùng 1 lệnh SQL `UPDATE ... RETURNING` nguyên tử (chỉ phát tối đa 1 thông báo ở mốc `21`), còn `test_owner_notify` (`5/10p`) đọc/ghi D1 `security_logs` thay cho `Map` trong isolate.
+  4. *Build-Once `leanMatchesDeployExact=true` & Windows CRLF*: Luôn chạy `run-release-verification.mjs --clean-worktree --out-dir <scratch> --export-dist dist --manifest-out <scratch>/manifest.json` (giữ `DIRTY_PRE=0`) → `deploy-all.mjs --use-verified-dist dist --manifest ...` → `extract-release-metrics.mjs <sha> --write --require-exact`; mọi bài test đọc source text so khớp chuỗi nhiều dòng phải `.replace(/\r\n/g, '\n')` để tương thích detached worktree trên Windows.
 
 ### ISSUE-406: Sửa 8 Lỗi Hậu Kiểm Sau `dc76f1f` (`210a396`, Mục 568) — Cô Lập `<Suspense>` Cho Từng Lazy Modal Chống Đóng Dialog Cha, Chốt WHATWG Async `'close'`, 1 Nguồn D1 Duy Nhất Cho Ví Admin, Prefetch Rủi Ro `?pkg=`, `tStatic` URL-First & Debounce `120ms` Khi Test `Escape` Kép (08/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -177,16 +184,6 @@
   4. *Tài chính tài trợ nguyên tử & Scam-Shield Fail-Closed*: Mọi thao tác trừ tiền (`purchaseFixedSponsoredSlot`, `placeOrRaiseAuctionBid`, `syncOosPauseAndAutoRenew`) và hoàn tiền (`settleDailyAuctions`, `adminReviewCampaign`, `adminCancelCampaignProRata`) PHẢI gom wallet update + ledger insert + trạng thái nghiệp vụ vào **1 `db.batch()` duy nhất** có rào `NOT NULL` (hoàn tiền trước, đổi trạng thái sau; tuyệt đối cấm `.catch(() => {})` nuốt lỗi sổ cái). Lớp kiểm tra `checkProductTextAgainstScamReports` trả `unavailable: 'MISSING_CONFIGURATION' | 'LOOKUP_FAILED'` — PHẢI xử lý fail-closed sang `PENDING_REVIEW` (`safetyScore = 0`) + ghi `admin_audit_logs`.
   5. *Phím `Escape` trên toàn bộ giao diện Quản Trị*: Mọi file `src/admin/**/*.tsx` có overlay `fixed inset-0` (30 tệp) + 3 dropdown của `AdminTopbar.tsx` BẮT BUỘC nối `useModalEscape` (được khóa chống thoái lui tự động bởi `test:post-audit-3aa639a` T1).
   6. *Trích dẫn tệp log bất biến vs tệp log rolling*: Các tệp `docs/lean_check.log`, `docs/test_suite_full.log`, `docs/release_verification_summary.json` bị ghi đè ở mỗi đợt phát hành; trong `CHANGELOG.md`/`KNOWN_ISSUES.md`, các số liệu lịch sử (như `AdminApp 589.05 KB`, `TermsOfServiceView 75.68 kB`) PHẢI trích dẫn theo tệp bất biến `docs/deploy_all_<sha>.log` tương ứng.
-
-### ISSUE-387: Vị Trí Tài Trợ & Đấu Giá Theo Ngày (`3aa639a`) — Bẫy Tên Cột Thực `seller_products.name/cover_url` & `sellers.owner_member_id`, Tồn Kho Thật `seller_codes` Cho Sản Phẩm `AUTO_VAULT`, & Kiểm Tra Chữ Ký `gemini_ai_service.ts` Qua `tscPass2` (05/12/2026)
-- **Nguyên nhân gốc rễ & Bài học (Mục 549)**:
-  1. *Tên cột thực tế trên Cloudflare D1 production (`47webdanganh`) khác với bản SQLite mock tối giản*:
-     - Bảng `seller_products` dùng **`name`** và **`cover_url`** (KHÔNG có `title` hay `image_url`), còn bảng `sellers` dùng **`owner_member_id`** (KHÔNG có `member_id`). Nếu bộ test unit chỉ khởi tạo DDL mock với `p.title` / `sellers.member_id`, bộ test vẫn PASS nhưng `GET /api/sponsored/active` trên live D1 sẽ trả `D1_ERROR: no such column: p.title`. **Quy chuẩn bắt buộc**: Mọi harness test SQLite mới PHẢI đối chiếu `SELECT sql FROM sqlite_master` từ D1 thật và dùng đúng tên cột sản xuất (`owner_member_id`, `name`, `cover_url`, `is_paused`, `seller_codes`).
-  2. *Tồn kho thực tế của sản phẩm số `AUTO_VAULT` trong D1 production*:
-     - Trên D1 live, các gói số giao mã tự động (như `sprod_1795767321621_14zva` Shadow Fight 4 VIP) có `seller_products.stock_quantity = 0` trong khi tồn kho thật là số bản ghi `status = 'IN_STOCK'` trong `seller_codes` (`2` mã). Mọi bộ lọc OOS / hiển thị sản phẩm tài trợ (`getActiveSponsoredSlots`, `syncOosPauseAndAutoRenew`, `/api/sponsored/my`, `/api/admin/sponsored/overview`) BẮT BUỘC tính tồn kho hiệu lực `EFFECTIVE_PRODUCT_STOCK_SQL` ưu tiên `seller_codes IN_STOCK` khi sản phẩm có kho mã và trả `0` khi `is_paused = 1`.
-  3. *Đối soát chữ ký `runDeterministicProductRules` & `checkProductTextAgainstScamReports` qua `tscPass2`*:
-     - `runDeterministicProductRules` yêu cầu `{ name, description, priceCore, productType }` và trả `flags`/`reasonVi`/`reasonEn` (không phải `title`/`code`/`reason`); `checkProductTextAgainstScamReports` yêu cầu `{ db, env, name, description }` (không phải `rawText`). `tscPass1` (`tsconfig.homepage.json`) không quét sâu `functions/services/`, nên luôn chạy đủ `run-release-verification.mjs` (`tscPass2`) để bắt triệt để lỗi kiểu trước khi triển khai.
-  4. *Mọi bài test liên quan số lượng tab Seller Portal*: Khi thêm tab mới vào `ALL_SELLER_TABS` (`13 → 14` với tab `'sponsored'`), cần cập nhật đồng thời cả `hash_format_roundtrip_all_14_tabs` lẫn `rbac_owner_gets_all_14_tabs` trong `scripts/tests/test_seller_portal_standalone.ts`.
 
 ---
 

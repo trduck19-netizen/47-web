@@ -1,45 +1,62 @@
 {
-  "sha": "210a396",
-  "fullSha": "210a396f15e648a74d8dd62aba404a91031eaaec",
+  "sha": "8fd7b5d",
+  "fullSha": "8fd7b5db8e99c2e5ccaf4583af4d221a7e933b31",
   "dirtyFiles": 0,
   "cleanWorktree": true,
   "publicEnvKeys": [
     "VITE_TURNSTILE_SITE_KEY"
   ],
-  "buildTime": "2026-12-08T05:43:49.904Z",
+  "buildTime": "2026-12-08T07:46:31.742Z",
   "totalGates": 8,
   "executedGatesCount": 8,
   "passedGatesCount": 8,
   "failedGatesCount": 0,
   "skippedGatesCount": 0,
-  "totalTestSuites": 58,
-  "executedSuitesCount": 58,
-  "startedAt": "2026-12-08T05:43:49.902Z",
-  "finishedAt": "2026-12-08T05:48:20.934Z",
-  "timestamp": "2026-12-08T05:48:20.934Z",
+  "totalTestSuites": 59,
+  "executedSuitesCount": 59,
+  "startedAt": "2026-12-08T07:46:31.739Z",
+  "finishedAt": "2026-12-08T07:50:59.782Z",
+  "timestamp": "2026-12-08T07:50:59.782Z",
   "canonicalLeanMetrics": {
     "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-    "adminAppChunk": "AdminApp-6CUIq_1m.js",
-    "adminAppBytes": 251239,
-    "adminAppKiB": 245.35,
-    "adminAppMarginBytes": 363161,
-    "adminAppMarginKiB": 354.65,
-    "adminAppSha256": "3b69699f6033bdec56c2f682312579059869165c8193650b53df7ca75d2ae31b",
-    "workerBytes": 7705909,
-    "workerMiB": 7.35,
-    "workerSha256": "b08a4896c124cf58fb48d332da0394c458b2561d20335af064c74151bc1a2e1d",
+    "adminAppChunk": "AdminApp-MjotiWoj.js",
+    "adminAppBytes": 251582,
+    "adminAppKiB": 245.69,
+    "adminAppSha256": "9309bd596bbcd913344a1926dbd889c34b2e8273d7c21aa7ef00220f01d63cbc",
+    "workerBytes": 7764570,
+    "workerMiB": 7.4,
+    "workerSha256": "6bf3acd58c1341dc62bc1549b68d410049c869c8c34756b9489317218e814331",
     "distFileCount": 2581,
-    "distBytes": 75078015,
-    "distMiB": 71.6
+    "distBytes": 75145970,
+    "distMiB": 71.66
   },
-  "verifiedArtifact": null,
+  "verifiedArtifact": {
+    "distDir": "dist",
+    "manifestPath": "../../Users/farm2/.gemini/antigravity/brain/c58a85f1-825d-41a8-9289-bc4c2394c6f8/scratch/verified-dist-manifest-8fd7b5d.json",
+    "totalFiles": 2581,
+    "totalBytes": 75145970,
+    "manifestDigestSha256": "4ae36efdbec46e267c95a630e3b9d69e4213122368a402504bef3ce60f9aa157",
+    "canonicalLeanMetrics": {
+      "unit": "KiB/MiB (1024-byte disk fs.statSync)",
+      "adminAppChunk": "AdminApp-MjotiWoj.js",
+      "adminAppBytes": 251582,
+      "adminAppKiB": 245.69,
+      "adminAppSha256": "9309bd596bbcd913344a1926dbd889c34b2e8273d7c21aa7ef00220f01d63cbc",
+      "workerBytes": 7764570,
+      "workerMiB": 7.4,
+      "workerSha256": "6bf3acd58c1341dc62bc1549b68d410049c869c8c34756b9489317218e814331",
+      "distFileCount": 2581,
+      "distBytes": 75145970,
+      "distMiB": 71.66
+    }
+  },
   "checks": {
     "tscPass1": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/tsc_check_success.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-08T05:44:15.542Z"
+      "finishedAt": "2026-12-08T07:46:56.607Z"
     },
     "tscPass2": {
       "status": "passed",
@@ -47,7 +64,7 @@
       "exitCode": 2,
       "logFile": "docs/tsc_full_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-08T05:44:42.413Z",
+      "finishedAt": "2026-12-08T07:47:23.316Z",
       "totalErrors": 1581,
       "baselineCurrent": 1601,
       "baselineCurrentSha": "4b4e86c",
@@ -147,15 +164,17 @@
         "diffBaseMode": "baselineSha",
         "diffBaseSha": "7713721",
         "scopeLimited": false,
-        "checkedChangedTsFiles": 44,
+        "checkedChangedTsFiles": 51,
         "checkedChangedTsFileList": [
           "functions/_worker.ts",
           "functions/api/admin/seller-telegram-bots/index.ts",
           "functions/api/admin/wallets/transactions.ts",
           "functions/api/seller-orders/multi/[id]/pay-core.ts",
+          "functions/api/seller/products/[id]/codes.ts",
           "functions/api/seller/telegram-bot/actions.ts",
           "functions/api/seller/telegram-bot/index.ts",
           "functions/api/stores/[slug]/index.ts",
+          "functions/api/telegram/miniapp-auth.ts",
           "functions/api/telegram/seller-link.ts",
           "functions/api/webhooks/telegram/seller/[botPublicId].ts",
           "functions/services/html_security_headers.ts",
@@ -163,6 +182,7 @@
           "functions/services/seller_gateway_shared.ts",
           "functions/services/seller_sepay_service.ts",
           "functions/services/seller_telegram_bot_service.ts",
+          "scripts/tests/test_post_210a396_and_tg_wave2.ts",
           "scripts/tests/test_post_dc76f1f_8_fixes.ts",
           "scripts/tests/test_seller_portal_standalone.ts",
           "scripts/tests/test_seller_telegram_bot.ts",
@@ -176,6 +196,8 @@
           "src/admin/modules/DashboardModule.tsx",
           "src/admin/modules/WalletModule.tsx",
           "src/admin/services/adminDataService.ts",
+          "src/components/FloatingAnnouncement.tsx",
+          "src/components/NewsView.tsx",
           "src/components/ProductDetailModal.tsx",
           "src/components/StoreView.tsx",
           "src/components/mall/MallFooter.tsx",
@@ -191,7 +213,9 @@
           "src/components/ui/AccessibleModalShell.tsx",
           "src/context/LanguageContext.tsx",
           "src/services/cartService.ts",
+          "src/utils/newsImageUtils.tsx",
           "src/utils/safeImageUrl.ts",
+          "src/utils/telegramMiniApp.ts",
           "vite.config.ts"
         ],
         "perFileDiffZeroPassed": true,
@@ -205,35 +229,35 @@
       "exitCode": 0,
       "logFile": "docs/rule10_secrets_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-08T05:44:44.301Z"
+      "finishedAt": "2026-12-08T07:47:25.086Z"
     },
     "i18n": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/i18n_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-08T05:44:45.068Z"
+      "finishedAt": "2026-12-08T07:47:25.776Z"
     },
     "lean": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/lean_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-08T05:44:45.708Z",
+      "finishedAt": "2026-12-08T07:47:26.447Z",
       "canonicalLeanMetrics": {
         "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-        "adminAppChunk": "AdminApp-6CUIq_1m.js",
-        "adminAppBytes": 251239,
-        "adminAppKiB": 245.35,
-        "adminAppMarginBytes": 363161,
-        "adminAppMarginKiB": 354.65,
-        "adminAppSha256": "3b69699f6033bdec56c2f682312579059869165c8193650b53df7ca75d2ae31b",
-        "workerBytes": 7705909,
-        "workerMiB": 7.35,
-        "workerSha256": "b08a4896c124cf58fb48d332da0394c458b2561d20335af064c74151bc1a2e1d",
+        "adminAppChunk": "AdminApp-MjotiWoj.js",
+        "adminAppBytes": 251582,
+        "adminAppKiB": 245.69,
+        "adminAppMarginBytes": 362818,
+        "adminAppMarginKiB": 354.31,
+        "adminAppSha256": "9309bd596bbcd913344a1926dbd889c34b2e8273d7c21aa7ef00220f01d63cbc",
+        "workerBytes": 7764570,
+        "workerMiB": 7.4,
+        "workerSha256": "6bf3acd58c1341dc62bc1549b68d410049c869c8c34756b9489317218e814331",
         "distFileCount": 2581,
-        "distBytes": 75078015,
-        "distMiB": 71.6
+        "distBytes": 75145970,
+        "distMiB": 71.66
       }
     },
     "fullTestSuite": {
@@ -241,12 +265,12 @@
       "exitCode": 0,
       "logFile": "docs/test_suite_full.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-08T05:48:11.639Z",
-      "suitesCount": 58,
-      "executedSuitesCount": 58,
-      "checkmarksPassed": 260,
+      "finishedAt": "2026-12-08T07:50:45.954Z",
+      "suitesCount": 59,
+      "executedSuitesCount": 59,
+      "checkmarksPassed": 270,
       "subCheckmarksPassed": 22,
-      "totalPassMarkers": 282,
+      "totalPassMarkers": 292,
       "checkmarksFailed": 0
     },
     "cartRiskBrowser": {
@@ -254,17 +278,17 @@
       "exitCode": 0,
       "logFile": "docs/cart_risk_browser.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-08T05:48:20.753Z"
+      "finishedAt": "2026-12-08T07:50:54.963Z"
     },
     "utf8LogGuard": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/utf8_log_guard.log",
       "dirtyFiles": 0,
-      "checkedFiles": 100,
+      "checkedFiles": 9,
       "failedFiles": 0,
       "selfLogEncoding": "UTF-8",
-      "finishedAt": "2026-12-08T05:48:20.830Z"
+      "finishedAt": "2026-12-08T07:50:54.972Z"
     }
   }
 }
