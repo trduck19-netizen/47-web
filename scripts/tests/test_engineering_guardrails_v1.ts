@@ -18,6 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
 import { runPreCommitGuard } from '../pre-commit-guard.mjs';
+import { checkReleaseReportIntegrity, parseColdReviewTotals } from '../check-release-report-integrity.mjs';
 import {
   TSC_PASS2_BASELINE_CURRENT,
   collectChangedFilesForDiffGate,
@@ -340,7 +341,102 @@ async function main() {
     }
   });
 
-  console.log(`\n🎉 All ${passed}/7 Engineering Guardrail test suites PASSED!`);
+  // 8. RC-4 Release Report Integrity Gate (machine cold-review sum parity & committed live probe logs)
+  await runCase('8. RC-4 Report Integrity Gate blocks cold-review sum mismatch (31 vs 35) and uncited live probes, passes when exact', () => {
+    const sampleColdReviewBad = [
+      '# Cold Review Sample',
+      '| Vòng | SHA | Kết Quả | Ghi Chú |',
+      '| **Vòng 1** | `aaa1111` | `FAIL (6 P0 / 4 P1 / 2 P2)` | fix 1 |',
+      '| **Vòng 2** | `bbb2222` | `FAIL (3 P0 / 2 P1 / 2 P2)` | fix 2 |',
+      '| **Vòng 3** | `ccc3333` | `FAIL (1 P0 / 2 P1 / 3 P2)` | fix 3 |',
+      '| **Vòng 4** | `ddd4444` | `FAIL (0 P0 / 2 P1 / 2 P2)` | fix 4 |',
+      '| **Vòng 5** | `eee5555` | `FAIL (0 P0 / 0 P1 / 4 P2)` | fix 5 |',
+      '| **Vòng 6** | `fff6666` | `FAIL (0 P0 / 0 P1 / 2 P2)` | fix 6 |',
+      '| **Vòng 7** | `9999999` | **`SIGN_OFF: PASS (0 P0 / 0 P1 / 0 P2)`** | Xác nhận đóng hoàn toàn toàn bộ 31 điểm. |',
+    ].join('\n');
+
+    const totals = parseColdReviewTotals(sampleColdReviewBad);
+    assert.equal(totals.failingRoundCount, 6);
+    assert.equal(totals.p0, 10);
+    assert.equal(totals.p1, 10);
+    assert.equal(totals.p2, 15);
+    assert.equal(totals.totalP0P2, 35);
+
+    const tmpReportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'guardrail-rc4-'));
+    try {
+      fs.mkdirSync(path.join(tmpReportDir, 'docs'), { recursive: true });
+      fs.mkdirSync(path.join(tmpReportDir, 'schema'), { recursive: true });
+      fs.writeFileSync(path.join(tmpReportDir, 'schema', 'd1_prod_schema.sql'), 'CREATE TABLE demo (id TEXT PRIMARY KEY);\n', 'utf8');
+      fs.writeFileSync(path.join(tmpReportDir, 'docs', 'cold_review_9999999.md'), sampleColdReviewBad, 'utf8');
+      fs.writeFileSync(
+        path.join(tmpReportDir, 'docs', 'bao_cao_demo_08_12.md'),
+        [
+          '- Cold review ([`docs/cold_review_9999999.md`](cold_review_9999999.md)): đóng dứt điểm 31 điểm thực tế.',
+          '- Live HTTP Security Probes: `GET /api/migrate -> 403`.',
+        ].join('\n'),
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(tmpReportDir, 'CHANGELOG.md'),
+        [
+          '### 1. Demo release',
+          '- Cold review ([`docs/cold_review_9999999.md`](docs/cold_review_9999999.md)) đóng sạch 31 điểm.',
+          '- live probes PASS (`/api/migrate 403`).',
+        ].join('\n'),
+        'utf8'
+      );
+
+      const failRes = checkReleaseReportIntegrity(tmpReportDir);
+      assert.equal(failRes.ok, false, 'Must FAIL when sum=31 vs machine 35 and live probe log is missing');
+      assert.ok(failRes.errors.some((e: string) => e.includes('cold_review_9999999.md:9') && e.includes('35')));
+      assert.ok(failRes.errors.some((e: string) => e.includes('bao_cao_demo_08_12.md:1') && e.includes('35')));
+      assert.ok(failRes.errors.some((e: string) => e.includes('bao_cao_demo_08_12.md:2') && e.includes('Missing Live Probe Log')));
+      assert.ok(failRes.errors.some((e: string) => e.includes('CHANGELOG.md:2') && e.includes('35')));
+      assert.ok(failRes.errors.some((e: string) => e.includes('CHANGELOG.md:3') && e.includes('Missing Live Probe Log')));
+
+      // Pre-commit guard MUST also block on these RC-4 failures
+      const preCommitFail = runPreCommitGuard({ rootDir: tmpReportDir, skipRule10Process: true });
+      assert.equal(preCommitFail.ok, false, 'runPreCommitGuard must block RC-4 violations');
+
+      // Fix sum to 35 (10 P0 / 10 P1 / 15 P2) + commit live probe log -> MUST PASS!
+      fs.writeFileSync(
+        path.join(tmpReportDir, 'docs', 'cold_review_9999999.md'),
+        sampleColdReviewBad.replace('31 điểm', '35 điểm (10 P0 / 10 P1 / 15 P2)'),
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(tmpReportDir, 'docs', 'live_security_probes_9999999.log'),
+        'LIVE_SECURITY_PROBES_EXIT=0\n',
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(tmpReportDir, 'docs', 'bao_cao_demo_08_12.md'),
+        [
+          '- Cold review ([`docs/cold_review_9999999.md`](cold_review_9999999.md)): đóng dứt điểm 35 điểm (10 P0 / 10 P1 / 15 P2).',
+          '- Live HTTP Security Probes ([`docs/live_security_probes_9999999.log`](live_security_probes_9999999.log)): `GET /api/migrate -> 403`.',
+        ].join('\n'),
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(tmpReportDir, 'CHANGELOG.md'),
+        [
+          '### 1. Demo release',
+          '- Cold review ([`docs/cold_review_9999999.md`](docs/cold_review_9999999.md)) đóng sạch 35 điểm (10 P0 / 10 P1 / 15 P2).',
+          '- live probes PASS ([`docs/live_security_probes_9999999.log`](docs/live_security_probes_9999999.log)).',
+        ].join('\n'),
+        'utf8'
+      );
+
+      const passRes = checkReleaseReportIntegrity(tmpReportDir);
+      assert.equal(passRes.ok, true, `Expected PASS after fixing counts & log: ${passRes.errors.join(' | ')}`);
+      const preCommitPass = runPreCommitGuard({ rootDir: tmpReportDir, skipRule10Process: true });
+      assert.equal(preCommitPass.ok, true, `Expected pre-commit PASS: ${preCommitPass.errors.join(' | ')}`);
+    } finally {
+      fs.rmSync(tmpReportDir, { recursive: true, force: true });
+    }
+  });
+
+  console.log(`\n🎉 All ${passed}/8 Engineering Guardrail test suites PASSED!`);
 }
 
 main().catch((err) => {

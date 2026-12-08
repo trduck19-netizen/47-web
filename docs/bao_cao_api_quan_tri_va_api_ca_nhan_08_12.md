@@ -20,7 +20,7 @@
 ## 2. Các Hạng Mục Đã Triển Khai
 
 ### A. Hệ Thống API Quản Trị 3 Tầng & Bảo Mật Hardening
-- **Tầng 1 (Quyền hạt mịn nguyên tử — 86 scopes):** Đăng ký đủ 13 nhóm quyền mới + tách nhỏ `MARKETPLACE_FINANCE_MANAGE`, `MARKETPLACE_RATINGS_MANAGE`, `MARKETPLACE_DISPUTES_MANAGE`, `SEPAY_FULL`, `FREE_CODES_FULL`, `SUBMISSIONS_FULL`, `CONTENT_FULL`, `UTILITIES_FULL`; khóa cứng danh sách `TIER0_RESTRICTED_SCOPES` (16 scope nhạy cảm) không cho `API_KEYS_FULL` thông thường tạo/sửa/xoay/xóa; xóa sạch leo thang ngược (`WALLET_MANAGE -> SEPAY_FULL`, `MARKETPLACE_MANAGE -> SELLER_SEPAY_MANAGE`, `UNIVERSAL_MALL_FULL -> CARRIER_API_MANAGE`, `HOMEPAGE_SECTIONS_MANAGE -> SYSTEM_SETTINGS_UPDATE`).
+- **Tầng 1 (Quyền hạt mịn nguyên tử — 86 scopes):** Đăng ký đủ 13 nhóm quyền mới + tách nhỏ `MARKETPLACE_FINANCE_MANAGE`, `MARKETPLACE_RATINGS_MANAGE`, `MARKETPLACE_DISPUTES_MANAGE`, `SEPAY_FULL`, `FREE_CODES_FULL`, `SUBMISSIONS_FULL`, `CONTENT_FULL`, `UTILITIES_FULL`; khóa cứng danh sách `TIER0_RESTRICTED_SCOPES` (23 scope nhạy cảm gồm 16 canonical + 7 alias legacy, đồng bộ 1 nguồn duy nhất tại `src/shared/tier0Scopes.ts`) không cho `API_KEYS_FULL` thông thường tạo/sửa/xoay/xóa; xóa sạch leo thang ngược (`WALLET_MANAGE -> SEPAY_FULL`, `MARKETPLACE_MANAGE -> SELLER_SEPAY_MANAGE`, `UNIVERSAL_MALL_FULL -> CARRIER_API_MANAGE`, `HOMEPAGE_SECTIONS_MANAGE -> SYSTEM_SETTINGS_UPDATE`).
 - **Tầng 2 (6 Gói Quyền Đa Năng — Multi-Purpose Role Bundles):** `BUNDLE_CONTENT_SEO`, `BUNDLE_COMMERCE_OPS`, `BUNDLE_MARKETPLACE_MOD`, `BUNDLE_FINANCE_WALLET` (Tier-0), `BUNDLE_GROWTH_CRM`, `BUNDLE_FULL_OPERATIONS` — chọn 1-click ngay trong `ApiKeysModule.tsx` kết hợp bộ lọc tìm kiếm & tuỳ biến tổ hợp quyền.
 - **Tầng 3 (`ADMIN_FULL`):** Bao phủ 100% tính năng quản trị sàn, tách biệt hoàn toàn quyền `isSuperAdminOwner`.
 - **Vá cứng các điểm bảo mật quản trị:** Khóa vĩnh viễn `GET /api/migrate` (`403`), gắn `TRANSLATIONS_MANAGE` cho `POST/DELETE /api/translations`, tạo `GET/PUT /api/admin/floating-notification` bền vững D1 (`FLOATING_NOTIFICATIONS_MANAGE`), khóa `POST /api/admin/audit-counters` bằng `SYSTEM_MAINTENANCE_MANAGE`, khóa `POST /api/admin/sepay-credit` & `/api/admin/automation/test` (`sepay`) bằng Tier-0 `SEPAY_FULL`, chặn non-super `MEMBERS_FULL` sửa/khóa/mở khóa/đổi mật khẩu `ADMIN` và `SUPER_ADMIN` trên `members/[id]`, `ban`, `unban`, `reset-password`.
@@ -38,7 +38,7 @@
 
 ## 3. Kiểm Chứng Đa Vòng & Bằng Chứng Tự Động (Trích Xuất Từ `docs/release_metrics_a73bdaf.json`)
 
-- **Phản biện độc lập ngữ cảnh lạnh (7 vòng — [`docs/cold_review_a73bdaf.md`](cold_review_a73bdaf.md)):** Đã phát hiện và đóng dứt điểm 31 điểm thực tế qua các vòng kiểm toán độc lập → Vòng 7 chốt **`SIGN_OFF: PASS (0 P0 / 0 P1 / 0 P2)`** trên SHA `a73bdaf`.
+- **Phản biện độc lập ngữ cảnh lạnh (7 vòng — [`docs/cold_review_a73bdaf.md`](cold_review_a73bdaf.md)):** Đã phát hiện và đóng dứt điểm 35 điểm thực tế (10 P0 / 10 P1 / 15 P2 — xác minh đếm máy bởi `scripts/check-release-report-integrity.mjs`) qua các vòng kiểm toán độc lập → Vòng 7 chốt **`SIGN_OFF: PASS (0 P0 / 0 P1 / 0 P2)`** trên SHA `a73bdaf`.
 - **8-Gate Clean-Worktree Verification ([`docs/release_verification_summary.json`](release_verification_summary.json), `dirtyFiles = 0`, `8/8 PASS`, `0 skipped`):**
   - `tscPass1` (`tsconfig.homepage.json`): **PASS** (`exitCode = 0`).
   - `tscPass2` (`tsconfig.json`, Auto-Ratchet): **PASS** (`1,568 <= 1,601`, giảm `-33` lỗi so với trần `1,601`, `perFileDiffZeroPassed = true`, `perFileRegressions = []`).
@@ -55,7 +55,7 @@
   - `DIRTY_PRE=0`, `DIRTY_POST=0`, `DIST_MANIFEST_VERIFIED=true`, `D1_MIGRATE_VERIFY_EXIT=0` (`81/81` migrations), `DEPLOY_ALL_EXIT=0`.
   - Shop live: `96c967d4.universal-mall-shop.pages.dev` (`X-Build-Id=a73bdaf`, `shop_d1_ms: 6–9 ms [6,7,9,6,7]`).
   - Admin live: `74a123c1.admin-universal-mall.pages.dev` (`X-Build-Id=a73bdaf`, `admin_d1_ms: 8–13 ms [13,9,9,9,8]`).
-  - Live HTTP Security Probes: `GET /api/migrate → 403`, `POST /api/translations → 401`, `GET /api/admin/floating-notification → 401`, `GET /api/admin/reviews → 401`, `GET /api/user/ai-keys → 401`, `GET /api/api-keys → 403`.
+  - Live HTTP Security Probes ([`docs/live_security_probes_a73bdaf.log`](live_security_probes_a73bdaf.log), `8/8 PASS`): `GET /api/migrate → 403`, `POST /api/translations → 401`, `GET /api/admin/floating-notification → 401`, `GET /api/admin/reviews → 401`, `GET /api/user/ai-keys → 401`, `GET /api/api-keys → 403`, `POST /api/seller/sepay/pay-debt → 401`, `GET /api/platform-leads/visibility → 200`.
 - **Kiểm Thử Trình Duyệt Live Host-Verified ([`docs/browser_qa_a73bdaf.log`](browser_qa_a73bdaf.log)):**
   - Đã kiểm tra `/` (VI), `/tai-khoan` (VI), `/en/` (EN), `/en/tai-khoan` (EN), `/admin#/api-keys` (`Super Admin`, 6 Role Bundles, 86 scopes) ở `1366×768` và `/tai-khoan`, `/en/tai-khoan` ở Mobile `390×844`: **`0px` overflow**, **`0` ảnh vỡ**, **`0` lỗi console**, `#account-personal-api-section` hiển thị sạch VI & EN.
   - Bằng chứng WebP (`37.79 KiB`): [`docs/visual_evidence/api_rbac_08_12/live_en_tai_khoan_1366x768.webp`](visual_evidence/api_rbac_08_12/live_en_tai_khoan_1366x768.webp).

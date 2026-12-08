@@ -103,6 +103,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
     action?: 'DELIVER_ORDER' | 'MARK_BANK_REFUNDED';
   } | null>(null);
   const [dialogNote, setDialogNote] = useState<string>('');
+  const payDebtIdemKeyRef = useRef<string>('');
 
   const fetchConfig = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) {
@@ -296,6 +297,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
 
   const handlePayDebt = () => {
     setDialogNote('');
+    payDebtIdemKeyRef.current = `ui_paydebt_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
     setDialogState({ kind: 'pay_debt' });
   };
 
@@ -304,14 +306,21 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
     setErrorMsg('');
     setSuccessMsg('');
     try {
+      if (!payDebtIdemKeyRef.current) {
+        payDebtIdemKeyRef.current = `ui_paydebt_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      }
       const res = await fetch('/api/seller/sepay/pay-debt', {
         method: 'POST',
-        headers: getHeadersRef.current(),
+        headers: {
+          ...getHeadersRef.current(),
+          'Idempotency-Key': payDebtIdemKeyRef.current,
+        },
         body: JSON.stringify({}),
         signal: AbortSignal.timeout(15000),
       });
       const data = await res.json();
       if (data.success) {
+        payDebtIdemKeyRef.current = '';
         setSuccessMsg(t('sellerSepay.payDebtSuccess'));
         setDialogState(null);
         fetchConfig({ silent: true });

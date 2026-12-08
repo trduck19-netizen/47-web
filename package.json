@@ -9,6 +9,7 @@
     "check:lean": "node scripts/check-lean-budgets.cjs",
     "check:rule10": "node scripts/check-rule10-secrets.cjs",
     "check:utf8-logs": "node scripts/check-docs-logs-utf8.mjs",
+    "check:report-integrity": "node scripts/check-release-report-integrity.mjs",
     "check:guardrails": "node scripts/pre-commit-guard.mjs",
     "schema:export-d1": "node scripts/export-d1-schema.mjs",
     "tsc:ratchet": "node scripts/update-tsc-baseline.mjs",

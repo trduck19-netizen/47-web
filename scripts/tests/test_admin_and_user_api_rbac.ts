@@ -13,10 +13,15 @@ import {
 } from '../../functions/services/auth_service';
 import {
   ADMIN_SCOPE_BUNDLES,
+  TIER0_RESTRICTED_SCOPES as BACKEND_TIER0_SCOPES,
   computeSha256,
   hasScope,
   verifyAdminAuth,
 } from '../../functions/services/mission_service';
+import {
+  TIER0_RESTRICTED_SCOPE_LIST,
+  TIER0_RESTRICTED_SCOPES as SHARED_TIER0_SCOPES,
+} from '../../src/shared/tier0Scopes';
 import {
   ALL_USER_AI_SCOPES,
   enforceUserApiPaymentGuard,
@@ -1052,7 +1057,7 @@ async function main() {
     assert.ok(!/\bisEn\s*\?/.test(userMgrSrc), 'UserAiKeysManager must use t() instead of raw isEn ?');
     assert.ok(userMgrSrc.includes('role="switch"'), 'UserAiKeysManager must use accessible role="switch" toggles');
     assert.ok(userMgrSrc.includes('ENABLE_PAYMENT'), 'UserAiKeysManager must support OAuth step-up phrase');
-    assert.ok(adminSrc.includes('TIER0_RESTRICTED_SCOPE_IDS'), 'ApiKeysModule must hide all Tier-0 scopes for non-super');
+    assert.ok(adminSrc.includes('TIER0_RESTRICTED_SCOPES'), 'ApiKeysModule must hide all Tier-0 scopes via shared TIER0_RESTRICTED_SCOPES SSOT');
 
     const viJson = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'src/locales/vi.json'), 'utf8'));
     const enJson = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'src/locales/en.json'), 'utf8'));
@@ -2025,6 +2030,220 @@ async function main() {
     assert.equal(momoRedJson.config.fee_debt_core, null);
     assert.equal(momoRedJson.config.total_volume_vnd, null);
     assert.equal(momoRedJson.config.wallet_hidden, true);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 16. Tier-0 SSOT (23/23 Backend == UI) + Atomic pay-debt db.batch() & Idempotency-Key
+  // ---------------------------------------------------------------------------
+  await step('Tier-0 SSOT 23/23 parity (mission_service == ApiKeysModule) + pay-debt atomic db.batch() & Idempotency-Key', async () => {
+    // 16a. Exact 23/23 SSOT parity between src/shared/tier0Scopes.ts, mission_service.ts, and ApiKeysModule.tsx
+    assert.equal(TIER0_RESTRICTED_SCOPE_LIST.length, 23, 'TIER0_RESTRICTED_SCOPE_LIST must contain all 23 canonical+legacy scopes');
+    assert.equal(SHARED_TIER0_SCOPES.size, 23);
+    assert.equal(BACKEND_TIER0_SCOPES, SHARED_TIER0_SCOPES, 'mission_service must re-export shared TIER0_RESTRICTED_SCOPES SSOT');
+
+    const apiKeysUiSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/admin/modules/ApiKeysModule.tsx'), 'utf8');
+    assert.ok(
+      apiKeysUiSrc.includes("from '../../shared/tier0Scopes'"),
+      'ApiKeysModule.tsx must import TIER0_RESTRICTED_SCOPES from src/shared/tier0Scopes.ts'
+    );
+    assert.equal(
+      apiKeysUiSrc.includes('TIER0_RESTRICTED_SCOPE_IDS'),
+      false,
+      'ApiKeysModule.tsx must NOT keep a separate hardcoded TIER0_RESTRICTED_SCOPE_IDS Set'
+    );
+
+    const sepayMgrSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/seller/SellerSepayManager.tsx'), 'utf8');
+    assert.ok(sepayMgrSrc.includes("'Idempotency-Key'"), 'SellerSepayManager.tsx must attach Idempotency-Key on pay-debt');
+
+    // 16b. Atomic pay-debt with Idempotency-Key + exact daily-limit replay + rollback checks
+    const atomicKeyRes = await userAiKeysIndexApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/user/ai-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({ name: 'PayDebt Atomic Idem Key', scopes: ['seller'] }),
+      }),
+      env,
+    });
+    assert.equal(atomicKeyRes.status, 200);
+    const atomicKeyData: any = await atomicKeyRes.json();
+    const atomicKeyId = atomicKeyData.key.id;
+    const atomicRawKey = atomicKeyData.key.rawKey;
+
+    const enableAtomic = await userAiKeysIdApi.onRequestPut({
+      request: new Request(`https://universal-mall-shop.pages.dev/api/user/ai-keys/${atomicKeyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({
+          wallet_permissions: {
+            payment_enabled: true,
+            wallet_view: true,
+            wallet_pay: true,
+            auto_approve_pay: true,
+            per_order_spend_limit: 0,
+          },
+          daily_spend_limit: 15000, // Exact amount of our first pay-debt call!
+          current_password: 'MySecretPass!60',
+        }),
+      }),
+      params: { id: atomicKeyId },
+      env,
+    });
+    assert.equal(enableAtomic.status, 200);
+
+    // Invalid Idempotency-Key format -> 400 INVALID_IDEMPOTENCY_KEY
+    const badIdemRes = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': atomicRawKey, 'Idempotency-Key': 'ab' },
+        body: JSON.stringify({ amount_core: 5000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(badIdemRes.status, 400);
+    assert.equal(((await badIdemRes.json()) as any).code, 'INVALID_IDEMPOTENCY_KEY');
+
+    // Prepare known balance (50,000) & debt (25,000)
+    sqlite.prepare("UPDATE members SET balance = 50000 WHERE id = 'usr_s60_member'").run();
+    sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 25000 WHERE seller_id = 'sel_s60_shop'").run();
+
+    // 1st call: pay 15,000 Core with Idempotency-Key -> atomic deduction + security_logs record
+    const idemKey1 = 'idem_paydebt_atomic_001';
+    const firstPay = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': atomicRawKey, 'Idempotency-Key': idemKey1 },
+        body: JSON.stringify({ amount_core: 15000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(firstPay.status, 200);
+    const firstJson: any = await firstPay.json();
+    assert.equal(firstJson.success, true);
+    assert.equal(firstJson.paid_core, 15000);
+    assert.equal(firstJson.remaining_debt_core, 10000);
+    assert.equal(firstJson.idempotent_replay, false);
+
+    const balAfter1 = (sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_s60_member'").get() as any).balance;
+    const debtAfter1 = (sqlite.prepare("SELECT fee_debt_core FROM seller_sepay_configs WHERE seller_id = 'sel_s60_shop'").get() as any).fee_debt_core;
+    const spentAfter1 = (sqlite.prepare('SELECT daily_spent_today FROM user_ai_api_keys WHERE id = ?').get(atomicKeyId) as any).daily_spent_today;
+    assert.equal(balAfter1, 35000, 'balance must drop atomically 50000 -> 35000');
+    assert.equal(debtAfter1, 10000, 'fee_debt_core must drop atomically 25000 -> 10000');
+    assert.equal(spentAfter1, 15000, 'daily_spent_today must equal 15000 (100% of daily_spend_limit)');
+
+    // 2nd call with SAME Idempotency-Key EVEN when daily_spent_today === daily_spend_limit -> 200 idempotent_replay: true, 0 extra charge!
+    const replayPay = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': atomicRawKey, 'Idempotency-Key': idemKey1 },
+        body: JSON.stringify({ amount_core: 15000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(replayPay.status, 200);
+    const replayJson: any = await replayPay.json();
+    assert.equal(replayJson.success, true);
+    assert.equal(replayJson.idempotent_replay, true);
+    assert.equal(replayJson.paid_core, 15000);
+    assert.equal(replayJson.remaining_debt_core, 10000);
+
+    assert.equal((sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_s60_member'").get() as any).balance, 35000, 'replay must NOT double-deduct balance');
+    assert.equal((sqlite.prepare("SELECT fee_debt_core FROM seller_sepay_configs WHERE seller_id = 'sel_s60_shop'").get() as any).fee_debt_core, 10000, 'replay must NOT double-deduct debt');
+    assert.equal((sqlite.prepare('SELECT daily_spent_today FROM user_ai_api_keys WHERE id = ?').get(atomicKeyId) as any).daily_spent_today, 15000, 'replay must NOT double-burn daily quota');
+
+    // Turn OFF payment_enabled -> replaying the SAME existing Idempotency-Key MUST STILL return 403!
+    const disableAtomic = await userAiKeysIdApi.onRequestPut({
+      request: new Request(`https://universal-mall-shop.pages.dev/api/user/ai-keys/${atomicKeyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({ wallet_permissions: { payment_enabled: false } }),
+      }),
+      params: { id: atomicKeyId },
+      env,
+    });
+    assert.equal(disableAtomic.status, 200);
+
+    const replayBlockedWhenOff = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': atomicRawKey, 'Idempotency-Key': idemKey1 },
+        body: JSON.stringify({ amount_core: 15000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(replayBlockedWhenOff.status, 403, 'disabled payment key must NOT replay prior pay-debt receipt');
+
+    // Re-enable with high limit & test atomic rollback on insufficient balance (both tables + daily_spent_today untouched!)
+    const reEnableRes = await userAiKeysIdApi.onRequestPut({
+      request: new Request(`https://universal-mall-shop.pages.dev/api/user/ai-keys/${atomicKeyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({
+          wallet_permissions: {
+            payment_enabled: true,
+            wallet_view: false,
+            wallet_pay: true,
+            auto_approve_pay: true,
+            per_order_spend_limit: 0,
+          },
+          daily_spend_limit: 200000,
+          current_password: 'MySecretPass!60',
+        }),
+      }),
+      params: { id: atomicKeyId },
+      env,
+    });
+    assert.equal(reEnableRes.status, 200);
+
+    sqlite.prepare("UPDATE members SET balance = 2000 WHERE id = 'usr_s60_member'").run();
+    sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 10000 WHERE seller_id = 'sel_s60_shop'").run();
+    const spentBeforeLowBal = (sqlite.prepare('SELECT daily_spent_today FROM user_ai_api_keys WHERE id = ?').get(atomicKeyId) as any).daily_spent_today;
+
+    const lowBalRes = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': atomicRawKey, 'Idempotency-Key': 'idem_paydebt_lowbal_002' },
+        body: JSON.stringify({ amount_core: 10000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(lowBalRes.status, 400);
+    const lowBalJson: any = await lowBalRes.json();
+    assert.equal(lowBalJson.code, 'INSUFFICIENT_CORE_BALANCE');
+    assert.ok(!String(lowBalJson.error || '').includes('10.000'), 'wallet_view=false must mask exact amount in 400 error');
+    assert.equal((sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_s60_member'").get() as any).balance, 2000, 'balance untouched on rollback');
+    assert.equal((sqlite.prepare("SELECT fee_debt_core FROM seller_sepay_configs WHERE seller_id = 'sel_s60_shop'").get() as any).fee_debt_core, 10000, 'debt untouched on rollback');
+    assert.equal((sqlite.prepare('SELECT daily_spent_today FROM user_ai_api_keys WHERE id = ?').get(atomicKeyId) as any).daily_spent_today, spentBeforeLowBal, 'daily quota released on rollback');
+
+    // Injected mid-batch failure on stmt #3 (seller_sepay_configs UPDATE) MUST roll back stmt #2 (members.balance) cleanly!
+    sqlite.prepare("UPDATE members SET balance = 50000 WHERE id = 'usr_s60_member'").run();
+    sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 10000 WHERE seller_id = 'sel_s60_shop'").run();
+    const failingBatchEnv = {
+      ...env,
+      DB: {
+        prepare: env.DB.prepare.bind(env.DB),
+        batch: async (stmts: any[]) => {
+          // Simulate concurrent debt drop right before atomic batch executes -> pre-invariant trips inside real SQLite transaction!
+          sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 1000 WHERE seller_id = 'sel_s60_shop'").run();
+          return env.DB.batch(stmts);
+        },
+      },
+    };
+    const conflictRes = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': atomicRawKey, 'Idempotency-Key': 'idem_paydebt_race_003' },
+        body: JSON.stringify({ amount_core: 10000 }),
+      }),
+      env: failingBatchEnv,
+    } as any);
+    assert.equal(conflictRes.status, 409);
+    assert.equal(((await conflictRes.json()) as any).code, 'DEBT_CHANGED_CONCURRENTLY');
+    assert.equal((sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_s60_member'").get() as any).balance, 50000, 'members.balance MUST NOT be deducted when debt changed concurrently');
+    assert.equal((sqlite.prepare('SELECT daily_spent_today FROM user_ai_api_keys WHERE id = ?').get(atomicKeyId) as any).daily_spent_today, spentBeforeLowBal, 'daily quota MUST be released on 409');
+
+    // Restore clean balance & debt for hygiene
+    sqlite.prepare("UPDATE members SET balance = 500000 WHERE id = 'usr_s60_member'").run();
+    sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 25000 WHERE seller_id = 'sel_s60_shop'").run();
   });
 
   console.log(`\n🎉 Suite #60 PASSED (${passed}/${passed} checks)!`);

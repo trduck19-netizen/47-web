@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { TIER0_RESTRICTED_SCOPES } from '../../shared/tier0Scopes';
 import {
   Table,
   LayoutGrid,
@@ -1249,27 +1250,9 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
     canCreateAdminFull: boolean;
     actorRole: string;
   }>({ canManageMasterKey: false, canCreateAdminFull: false, actorRole: 'ADMIN' });
-  const TIER0_RESTRICTED_SCOPE_IDS = new Set<string>([
-    'ADMIN_FULL',
-    'API_KEYS_FULL',
-    'SYSTEM_SETTINGS_FULL',
-    'SYSTEM_MAINTENANCE_MANAGE',
-    'WALLET_ADJUST_MANAGE',
-    'SELLER_SEPAY_MANAGE',
-    'SELLER_GATEWAYS_MANAGE',
-    'SELLER_TELEGRAM_BOT_MANAGE',
-    'CARRIER_API_MANAGE',
-    'SECURITY_LOGS_FULL',
-    'AUTOMATION_CENTER_FULL',
-    'TRUST_MANAGE',
-    'MESSAGES_OVERSIGHT',
-    'SEPAY_FULL',
-    'BUNDLE_FINANCE_WALLET',
-    'UNIVERSAL_MALL_FULL',
-  ]);
   const selectableApiScopes = capabilities.canCreateAdminFull
     ? ALL_API_SCOPES
-    : ALL_API_SCOPES.filter((s) => !TIER0_RESTRICTED_SCOPE_IDS.has(s.id));
+    : ALL_API_SCOPES.filter((s) => !TIER0_RESTRICTED_SCOPES.has(String(s.id).toUpperCase().trim()));
   const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [scopeFilter, setScopeFilter] = useState<string>('ALL');
@@ -1456,13 +1439,19 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
     };
 
     if (createMode === 'MULTI') {
-      if (newKeyScopes.length === 0) {
+      const effectiveNewScopes = capabilities.canCreateAdminFull
+        ? newKeyScopes
+        : newKeyScopes.filter((s) => !TIER0_RESTRICTED_SCOPES.has(String(s).toUpperCase().trim()));
+      if (effectiveNewScopes.length === 0) {
         showToast('Vui lòng chọn ít nhất 1 quyền cho khóa API Đa Năng', 'error');
         return;
       }
-      finalPayload.scopes = newKeyScopes;
+      finalPayload.scopes = effectiveNewScopes;
     } else {
-      finalPayload.scope = newKeyScope;
+      finalPayload.scope =
+        !capabilities.canCreateAdminFull && TIER0_RESTRICTED_SCOPES.has(String(newKeyScope).toUpperCase().trim())
+          ? 'NEWS_FULL'
+          : newKeyScope;
     }
 
     setIsCreating(true);
@@ -1579,16 +1568,17 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
   const handleSavePermissions = async () => {
     if (!permissionModalKey) return;
 
-    if (selectedScopes.length === 0) {
+    const effectiveSelected = capabilities.canCreateAdminFull
+      ? selectedScopes
+      : selectedScopes.filter((s) => !TIER0_RESTRICTED_SCOPES.has(String(s).toUpperCase().trim()));
+
+    if (effectiveSelected.length === 0) {
       showToast(isEn ? 'API key must have at least 1 scope' : 'Khóa API phải có ít nhất 1 quyền', 'error');
       return;
     }
 
     setIsSavingPermissions(true);
     try {
-      const effectiveSelected = capabilities.canCreateAdminFull
-        ? selectedScopes
-        : selectedScopes.filter((s) => !TIER0_RESTRICTED_SCOPE_IDS.has(s));
       const hasAdminFull =
         capabilities.canCreateAdminFull &&
         (effectiveSelected.includes('ADMIN_FULL') || effectiveSelected.length === ALL_API_SCOPES.length);

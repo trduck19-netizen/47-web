@@ -10,12 +10,14 @@
  * 4. Any `.log` file under `docs/` has UTF-16LE/BE BOM or NUL bytes.
  * 5. `schema/d1_prod_schema.sql` is missing or contains `INSERT INTO` row data leaks.
  * 6. `scripts/check-rule10-secrets.cjs` detects any hardcoded secret/token.
+ * 7. `scripts/check-release-report-integrity.mjs` catches RC-4 cold-review count mismatches or uncited live probe claims.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { inspectLogFileEncoding } from './check-docs-logs-utf8.mjs';
+import { checkReleaseReportIntegrity } from './check-release-report-integrity.mjs';
 
 export const GUARDRAIL_BUDGETS = {
   maxChangelogEntries: 20,
@@ -141,6 +143,14 @@ export function runPreCommitGuard(options = {}) {
     if (r10.status !== 0) {
       errors.push(`Rule 10 secret scan failed:\n${(r10.stdout || '') + (r10.stderr || '')}`);
     }
+  }
+
+  // 7. RC-4 Release Report Integrity Gate (cold-review machine sum parity & committed live probe logs)
+  const reportIntegrity = checkReleaseReportIntegrity(rootDir);
+  summary.coldReviewsChecked = reportIntegrity.summary.coldReviewsChecked;
+  summary.liveProbeClaimsChecked = reportIntegrity.summary.liveProbeClaimsChecked;
+  if (!reportIntegrity.ok) {
+    errors.push(...reportIntegrity.errors);
   }
 
   return {

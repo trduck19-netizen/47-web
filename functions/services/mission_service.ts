@@ -1,4 +1,7 @@
 import { authenticateCaller } from './auth_service';
+import { TIER0_RESTRICTED_SCOPES, TIER0_RESTRICTED_SCOPE_LIST } from '../../src/shared/tier0Scopes';
+
+export { TIER0_RESTRICTED_SCOPES, TIER0_RESTRICTED_SCOPE_LIST };
 
 export interface Env {
   DB: D1Database;
@@ -153,36 +156,10 @@ export function formatScopes(scopes: string[] | string): string {
 }
 
 /**
- * Tier-0 / Super-Admin-Only Restricted Scopes.
+ * Tier-0 / Super-Admin-Only Restricted Scopes (SSOT imported from src/shared/tier0Scopes.ts).
  * Only SUPER_ADMIN, OWNER_MASTER, or an ADMIN_FULL / Master key may create, modify, rotate,
- * or delete API keys holding or requesting any of these scopes.
+ * or delete API keys holding or requesting any of these 23 scopes.
  */
-export const TIER0_RESTRICTED_SCOPES = new Set<string>([
-  'ADMIN_FULL',
-  'FULL',
-  '*',
-  'SUPER_ADMIN',
-  'ALL',
-  'API_KEYS_FULL',
-  'SYSTEM_SETTINGS_FULL',
-  'SYSTEM_SETTINGS_MANAGE',
-  'SYSTEM_MAINTENANCE_MANAGE',
-  'WALLET_ADJUST_MANAGE',
-  'SELLER_SEPAY_MANAGE',
-  'SELLER_GATEWAYS_MANAGE',
-  'SELLER_TELEGRAM_BOT_MANAGE',
-  'CARRIER_API_MANAGE',
-  'SECURITY_LOGS_FULL',
-  'SECURITY_LOGS_VIEW',
-  'AUTOMATION_CENTER_FULL',
-  'TRUST_MANAGE',
-  'TRUST_FULL',
-  'MESSAGES_OVERSIGHT',
-  'SEPAY_FULL',
-  'BUNDLE_FINANCE_WALLET',
-  'UNIVERSAL_MALL_FULL',
-]);
-
 export function containsTier0RestrictedScope(scopeInput: string | string[] | undefined | null): boolean {
   const tokens = Array.isArray(scopeInput)
     ? scopeInput.map((s) => String(s).toUpperCase().trim()).filter(Boolean)
