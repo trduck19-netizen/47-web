@@ -4,7 +4,7 @@
  * Ensures every HTML response constructed by functions/_worker.ts receives
  * single-valued security headers via Headers.set():
  * - Standard storefront & admin HTML: strict anti-framing (X-Frame-Options: DENY,
- *   frame-ancestors 'none'), CSP compatible with Turnstile + Google OAuth + fonts + blob workers,
+ *   frame-ancestors 'none'), CSP compatible with Turnstile + Google OAuth + blob workers (system fonts only, no remote webfont origins),
  *   COOP same-origin-allow-popups, hostname-scoped HSTS (no includeSubDomains/preload).
  * - Approved /sync-bridge iframe route: preserves a single iframe-allowing CSP for the
  *   two official Universal Mall origins and removes X-Frame-Options.
@@ -17,8 +17,8 @@ export const STANDARD_HTML_CSP =
   "default-src 'self'; " +
   "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com; " +
   "worker-src 'self' blob:; " +
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-  "font-src 'self' https://fonts.gstatic.com data:; " +
+  "style-src 'self' 'unsafe-inline'; " +
+  "font-src 'self' data:; " +
   "img-src 'self' data: blob: https:; " +
   "connect-src 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com https://api.dicebear.com; " +
   "frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev; " +

@@ -34,6 +34,17 @@
         var pathname = window.location.pathname.toLowerCase();
         var searchStr = window.location.search || '';
         var hash = window.location.hash.toLowerCase();
+        // Admin & Seller Portal chỉ hỗ trợ VI/EN: /{zh,lo,th,ru}/admin* → /en/admin*, /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /en/seller* (giữ search + hash)
+        try {
+          var rawPortalPath = window.location.pathname;
+          var extraAdminMatch = /^\/(zh|lo|th|ru)\/admin(\/.*)?$/i.exec(rawPortalPath);
+          var extraSellerMatch = extraAdminMatch ? null : /^\/(zh|lo|th|ru)\/(seller|ban-hang|seller-center)(\/.*)?$/i.exec(rawPortalPath);
+          if (extraAdminMatch || extraSellerMatch) {
+            var portalTarget = extraAdminMatch ? ('/en/admin' + (extraAdminMatch[2] || '')) : ('/en/seller' + (extraSellerMatch[3] || ''));
+            window.history.replaceState(window.history.state, '', portalTarget + searchStr + (window.location.hash || ''));
+            pathname = portalTarget.toLowerCase();
+          }
+        } catch(e) {}
         var qLang = '';
         try {
           qLang = (new URLSearchParams(searchStr).get('lang') || '').toLowerCase();
@@ -185,20 +196,14 @@
               "@type": "ContactPoint",
               "telephone": "+84-386-767-888",
               "contactType": "customer service",
-              "availableLanguage": ["Vietnamese", "English"]
+              "availableLanguage": ["Vietnamese", "English", "Chinese", "Lao", "Thai", "Russian"]
             }
           }
         ]
       }
     </script>
 
-    <!-- Typography: Inter + Noto Sans Thai (Hỗ trợ tiếng Việt, English, 中文, ไทย) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Thai:wght@400;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
-    <noscript>
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Thai:wght@400;600;700&display=swap" />
-    </noscript>
+    <!-- Typography: system font stack only (src/index.css --font-multilingual-stack: Vietnamese, English, 中文, ລາວ, ไทย, Русский) — no remote webfonts -->
 
     
   </head>

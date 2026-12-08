@@ -13,7 +13,7 @@ import { detectExplicitLanguageFromUrl, useLanguage } from './context/LanguageCo
 import { BRAND_UPDATED_EVENT } from './utils/brandRuntime';
 import { homepageSectionsService } from './services/homepageSectionsService';
 import type { MallSubView } from './components/mall/UniversalMallView';
-import { isSellerPortalPathname } from './components/seller/sellerPortalTheme';
+import { canonicalizeExtraLangPortalUrl, isExtraLangAdminPathname, isSellerPortalPathname } from './components/seller/sellerPortalTheme';
 import { broadcastCrossTabEvent, subscribeCrossTabEvents } from './utils/crossTabSync';
 import { QuickChatIntent, useChatNotificationSettings, useUnreadSummaryPolling } from './hooks/useAdaptiveMessaging';
 import { useModalEscape } from './hooks/useModalEscape';
@@ -48,6 +48,9 @@ import { authService } from './services/authService';
 import { cartService } from './services/cartService';
 import type { GameItem, StoreProduct, UserProfile, GiveawayCampaign, UtilityProduct, ProductPackageVariant, UpcomingGame } from './types/game';
 import { groupStoreProductsByGame, getProductPackages } from './utils/productPackageUtils';
+
+// Admin & Seller Portal chỉ hỗ trợ VI/EN: chuẩn hóa sớm /{zh,lo,th,ru}/admin* → /en/admin*, /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /en/seller* (giữ search + hash)
+canonicalizeExtraLangPortalUrl();
 
 export interface SharePayload {
   title: string;
@@ -230,7 +233,9 @@ export const App: React.FC = () => {
       const path = window.location.pathname.toLowerCase();
 
       const isAdminDomain = host.includes('admin-universal-mall') || host.startsWith('admin.');
-      const isAdminPath = path.startsWith('/admin') || path.startsWith('/en/admin') || path.startsWith('/vi/admin');
+      const isAdminPath = path.startsWith('/admin') || path.startsWith('/en/admin') || path.startsWith('/vi/admin') || isExtraLangAdminPathname(path);
+      // /{zh,lo,th,ru}/admin|seller* → replaceState /en/admin|/en/seller* (no-op cho mọi đường dẫn khác)
+      canonicalizeExtraLangPortalUrl();
       // Kiểm tra đường dẫn Cổng Người Bán TRƯỚC isAdminHash để /seller#/dashboard, /seller#/orders, /seller#/sepay không va chạm AdminApp!
       const isSellerPath = !isAdminDomain && isSellerPortalPathname(path);
       if (isSellerPath) {
@@ -752,7 +757,7 @@ export const App: React.FC = () => {
 
         // 2.5. Admin routes on client domain or localhost
         const isAdminHash = ADMIN_HASH_PREFIXES.some((p) => hashLower.startsWith(p));
-        if (isAdminHash || currentPath.startsWith('/admin') || currentPath.startsWith('/en/admin') || currentPath.startsWith('/vi/admin')) {
+        if (isAdminHash || currentPath.startsWith('/admin') || currentPath.startsWith('/en/admin') || currentPath.startsWith('/vi/admin') || isExtraLangAdminPathname(currentPath)) {
           setCurrentTab('admin');
           return;
         }
@@ -1381,7 +1386,9 @@ export const App: React.FC = () => {
 
       // 0. Dedicated Seller Portal or Admin domain/route
       const isAdminDomain = host.includes('admin-universal-mall') || host.startsWith('admin.');
-      const isAdminPath = path.startsWith('/admin') || path.startsWith('/en/admin') || path.startsWith('/vi/admin');
+      const isAdminPath = path.startsWith('/admin') || path.startsWith('/en/admin') || path.startsWith('/vi/admin') || isExtraLangAdminPathname(path);
+      // /{zh,lo,th,ru}/admin|seller* → replaceState /en/admin|/en/seller* (no-op cho mọi đường dẫn khác)
+      canonicalizeExtraLangPortalUrl();
       if (!isAdminDomain && isSellerPortalPathname(path)) {
         setSelectedProduct(null);
         setSelectedProductDescExpanded(false);

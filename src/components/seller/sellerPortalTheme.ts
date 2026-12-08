@@ -225,6 +225,42 @@ export function isSellerPortalPathname(pathnameInput?: string | null): boolean {
     p === '/seller-center' ||
     p.startsWith('/seller-center/') ||
     p === '/en/seller-center' ||
-    p.startsWith('/en/seller-center/')
+    p.startsWith('/en/seller-center/') ||
+    EXTRA_LANG_SELLER_PATH_RE.test(p)
   );
+}
+
+/**
+ * Admin Portal & Seller Portal chỉ hỗ trợ VI/EN.
+ * /{zh,lo,th,ru}/admin*                          → /en/admin*
+ * /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /en/seller*
+ * (Khớp chuyển hướng 302 tại Edge `functions/_worker.ts` và boot script `index.html`.)
+ */
+const EXTRA_LANG_ADMIN_PATH_RE = /^\/(zh|lo|th|ru)\/admin(\/.*)?$/i;
+const EXTRA_LANG_SELLER_PATH_RE = /^\/(zh|lo|th|ru)\/(seller|ban-hang|seller-center)(\/.*)?$/i;
+
+export function isExtraLangAdminPathname(pathnameInput?: string | null): boolean {
+  return EXTRA_LANG_ADMIN_PATH_RE.test(String(pathnameInput || '').trim());
+}
+
+export function resolveExtraLangPortalPathname(pathnameInput?: string | null): string | null {
+  const raw = String(pathnameInput || '').trim();
+  const adminMatch = EXTRA_LANG_ADMIN_PATH_RE.exec(raw);
+  if (adminMatch) return `/en/admin${adminMatch[2] || ''}`;
+  const sellerMatch = EXTRA_LANG_SELLER_PATH_RE.exec(raw);
+  if (sellerMatch) return `/en/seller${sellerMatch[3] || ''}`;
+  return null;
+}
+
+/** Client-side history.replaceState về /en/admin… hoặc /en/seller… (giữ search + hash). Trả về pathname mới hoặc null. */
+export function canonicalizeExtraLangPortalUrl(): string | null {
+  if (typeof window === 'undefined' || !window.location || !window.history) return null;
+  const target = resolveExtraLangPortalPathname(window.location.pathname);
+  if (!target) return null;
+  try {
+    window.history.replaceState(window.history.state, '', `${target}${window.location.search || ''}${window.location.hash || ''}`);
+  } catch {
+    return null;
+  }
+  return target;
 }

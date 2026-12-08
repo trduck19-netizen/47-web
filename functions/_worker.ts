@@ -539,6 +539,25 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       });
     }
 
+    // Admin Portal & Seller Portal chỉ hỗ trợ VI/EN: chuyển hướng 302 /{zh,lo,th,ru}/admin* → /en/admin*, /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → /en/seller* (giữ query string; bỏ qua file tĩnh)
+    if ((method === 'GET' || method === 'HEAD') && !/\.[a-zA-Z0-9]+$/.test(pathname)) {
+      const extraLangAdminMatch = /^\/(zh|lo|th|ru)\/admin(\/.*)?$/i.exec(pathname);
+      const extraLangSellerMatch = extraLangAdminMatch ? null : /^\/(zh|lo|th|ru)\/(seller|ban-hang|seller-center)(\/.*)?$/i.exec(pathname);
+      if (extraLangAdminMatch || extraLangSellerMatch) {
+        const targetPath = extraLangAdminMatch
+          ? `/en/admin${extraLangAdminMatch[2] || ''}`
+          : `/en/seller${extraLangSellerMatch?.[3] || ''}`;
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: `${url.origin}${targetPath}${url.search}`,
+            'Cache-Control': 'no-store',
+            'X-Robots-Tag': 'noindex, nofollow',
+          },
+        });
+      }
+    }
+
     // Dedicated Admin Domain & Route: redirect root to /admin, and serve /admin/index.html with live Brand injection & strict noindex
     if (isAdminHost && (pathname === '/' || pathname === '')) {
       const adminRedirect = new URL('/admin', request.url);
@@ -592,7 +611,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             status: 200,
             headers: {
               'Content-Type': 'text/html; charset=utf-8',
-              'Content-Language': isEnAdminPath ? 'en' : 'vi',
+              'Content-Language': isEnAdminPath ? 'en-US' : 'vi-VN',
               'Cache-Control': 'no-cache, no-store, must-revalidate',
               'CDN-Cache-Control': 'no-store',
               'X-Robots-Tag': 'noindex, nofollow',
@@ -1777,6 +1796,19 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         const customContext = { ...context, params: { id: leadId } };
         if (method === 'OPTIONS') return await platformLeadsIdApi.onRequestOptions(customContext);
         if (method === 'PATCH' || method === 'PUT') return await platformLeadsIdApi.onRequestPatch(customContext);
+        if (method === 'DELETE') return await platformLeadsIdApi.onRequestDelete(customContext);
+        return new Response(
+          JSON.stringify({ success: false, code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' }),
+          {
+            status: 405,
+            headers: {
+              'Content-Type': 'application/json',
+              'Access-Control-Allow-Origin': '*',
+              Allow: platformLeadsIdApi.PLATFORM_LEAD_ID_ALLOW_METHODS,
+              'Cache-Control': 'no-store',
+            },
+          }
+        );
       }
 
       // Passive Tick: Tự động chạy quét mô phỏng mỗi 5 phút một cách nhẹ nhàng
@@ -4718,9 +4750,9 @@ async function renderSeoHtml(
     vi: 'vi-VN',
     en: 'en-US',
     zh: 'zh-CN',
-    lo: 'lo_LA',
+    lo: 'lo-LA',
     th: 'th-TH',
-    ru: 'ru_RU',
+    ru: 'ru-RU',
   };
   const targetOgLocale = OG_LOCALE_BY_LANG[targetHtmlLang] || 'vi_VN';
   const targetBcp47 = BCP47_BY_LANG[targetHtmlLang] || 'vi-VN';
@@ -5661,8 +5693,31 @@ async function renderSeoHtml(
     const canonicalForLang = isLangRoot
       ? `/${targetHtmlLang}/`
       : (pathname.replace(/\/$/, '') || `/${targetHtmlLang}/`);
-    const title = `${brandName} - ${brand.taglineEn}`;
-    const description = `${brandName} — ${brand.taglineEn}. Official multi-industry shopping, digital services, instant 0s VietQR & ${coreUnit} wallet checkout.`;
+    // Per-locale tagline & meta description for zh/lo/th/ru (brand name & Core wallet unit interpolated; never fall back to taglineEn)
+    const EXTRA_LANG_SEO_COPY: Record<string, { tagline: string; description: string }> = {
+      zh: {
+        tagline: '官方多行业电子商务平台',
+        description: `${brandName} — 官方多行业电子商务平台。正品多品类购物、数字服务，支持 VietQR 0 秒即时付款及 ${coreUnit} 钱包结算。`,
+      },
+      lo: {
+        tagline: 'ຕະຫຼາດອີຄອມເມີຊຫຼາຍອຸດສາຫະກຳຢ່າງເປັນທາງການ',
+        description: `${brandName} — ຕະຫຼາດອີຄອມເມີຊຫຼາຍອຸດສາຫະກຳຢ່າງເປັນທາງການ. ຊື້ສິນຄ້າຫຼາຍໝວດໝູ່, ບໍລິການດິຈິຕອນ, ຊຳລະເງິນທັນທີ 0 ວິນາທີຜ່ານ VietQR ແລະ ກະເປົາເງິນ ${coreUnit}.`,
+      },
+      th: {
+        tagline: 'ตลาดอีคอมเมิร์ซหลากหลายอุตสาหกรรมอย่างเป็นทางการ',
+        description: `${brandName} — ตลาดอีคอมเมิร์ซหลากหลายอุตสาหกรรมอย่างเป็นทางการ ช้อปสินค้าหลากหลายหมวดหมู่ บริการดิจิทัล ชำระเงินทันที 0 วินาทีผ่าน VietQR และกระเป๋าเงิน ${coreUnit}`,
+      },
+      ru: {
+        tagline: 'Официальный многоотраслевой маркетплейс',
+        description: `${brandName} — официальный многоотраслевой маркетплейс. Покупки в разных категориях, цифровые услуги, мгновенная оплата за 0 с через VietQR и кошелёк ${coreUnit}.`,
+      },
+    };
+    const extraLangSeo = EXTRA_LANG_SEO_COPY[targetHtmlLang] || {
+      tagline: brand.taglineEn,
+      description: `${brandName} — ${brand.taglineEn}. Official multi-industry shopping, digital services, instant 0s VietQR & ${coreUnit} wallet checkout.`,
+    };
+    const title = `${brandName} - ${extraLangSeo.tagline}`;
+    const description = extraLangSeo.description;
     const extraLangHomeSchema = isLangRoot
       ? [
           {
@@ -5671,7 +5726,7 @@ async function renderSeoHtml(
             "@id": `${origin}/${targetHtmlLang}/#website`,
             "url": `${origin}/${targetHtmlLang}/`,
             "name": brandName,
-            "description": brand.taglineEn,
+            "description": extraLangSeo.tagline,
             "inLanguage": targetBcp47
           },
           {
@@ -5736,7 +5791,7 @@ async function renderSeoHtml(
           "@type": "ContactPoint",
           "telephone": brand.supportHotline || "+84-386-767-888",
           "contactType": "customer service",
-          "availableLanguage": ["Vietnamese", "English"]
+          "availableLanguage": ["Vietnamese", "English", "Chinese", "Lao", "Thai", "Russian"]
         }
       },
       {
@@ -5783,15 +5838,13 @@ async function renderSeoHtml(
 
   const ssrHeaders: Record<string, string> = {
     'Content-Type': 'text/html; charset=utf-8',
-    'Content-Language': isEnglishPath ? 'en' : 'vi',
+    // BCP-47 Content-Language khớp JSON-LD inLanguage (vi-VN, en-US, zh-CN, lo-LA, th-TH, ru-RU)
+    'Content-Language': targetBcp47,
     'Cache-Control': 'public, max-age=0, must-revalidate',
     'CDN-Cache-Control': 'no-store',
     'X-Catalog-Epoch': brandEpoch,
     'X-Content-Type-Options': 'nosniff',
   };
-  if (isNonViPath) {
-    ssrHeaders['Content-Language'] = targetHtmlLang;
-  }
 
   return new Response(html, {
     status: 200,
