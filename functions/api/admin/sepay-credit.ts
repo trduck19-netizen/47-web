@@ -80,12 +80,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const memberId = String(body.memberId || body.member_id || body.userId || '').trim();
     const amount = Math.round(Number(body.amount || body.coreAmount || 0));
-    const rawTxId = String(body.transactionId ?? body.txId ?? '').trim();
-    const transactionId = rawTxId || `MANUAL_DEP_${Date.now()}`;
-    const rawNote = String(body.note ?? body.description ?? '').trim();
-    const note = rawNote || 'Nạp tiền / Bù Core thủ công SePay';
-    const rawGateway = String(body.gateway ?? '').trim();
-    const gateway = rawGateway || 'SePay-Manual';
+    const transactionId =
+      String(body.transactionId ?? '').trim() ||
+      String(body.txId ?? '').trim() ||
+      `MANUAL_DEP_${Date.now()}`;
+    const note =
+      String(body.note ?? '').trim() ||
+      String(body.description ?? '').trim() ||
+      'Nạp tiền / Bù Core thủ công SePay';
+    const gateway = String(body.gateway ?? '').trim() || 'SePay-Manual';
 
     if (!memberId) {
       return new Response(

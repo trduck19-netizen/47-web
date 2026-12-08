@@ -2678,6 +2678,7 @@ async function main() {
         assert.equal(svcAny.members[0].balance, 27, `${sc.label} must NOT mutate member balance`);
         assert.equal(svcAny.walletTransactions.length, 0, `${sc.label} must NOT insert ghost wallet tx`);
         assert.equal(svcAny.sepayLogs.length, 0, `${sc.label} must NOT mutate sepayLogs`);
+        assert.equal(memStorage.size, 1, `${sc.label} must NOT write members/transactions/sepay_logs to localStorage`);
         assert.equal(fetchedCalls.some((c) => c.url.includes('/api/sync')), false, `${sc.label} must NEVER call /api/sync`);
       }
 
@@ -2726,20 +2727,17 @@ async function main() {
         1,
         'Must call same-origin /api/admin/sepay-credit exactly once'
       );
-      // Confirm syncToCloudflareKV was actually LIVE (security log pushed) so the absence of transaction sync is non-vacuous!
-      const secSyncPushes = fetchedCalls.filter(
-        (c) => c.url.includes('/api/sync') && c.body.includes('security_logs')
-      );
+      // Strict allowlist on ALL /api/sync calls: syncToCloudflareKV is live (security log pushed),
+      // and ZERO non-security-log keys (pine_admin_transactions_v4 / pine_admin_members_v4 / pine_admin_sepay_logs_v4) may be pushed!
+      const syncCalls = fetchedCalls.filter((c) => c.url.includes('/api/sync'));
+      const secSyncPushes = syncCalls.filter((c) => c.body.includes('pine_admin_security_logs_v4'));
       assert.ok(secSyncPushes.length >= 1, 'syncToCloudflareKV must be active in test so non-push assertion is non-vacuous');
-      const badSyncPushes = fetchedCalls.filter(
-        (c) =>
-          c.url.includes('/api/sync') &&
-          (c.body.includes('wcg_admin_transactions') ||
-            c.body.includes('wcg_admin_members') ||
-            c.body.includes('wcg_sepay_logs') ||
-            c.body.includes('"transactions"'))
+      const unexpectedSyncPushes = syncCalls.filter((c) => !c.body.includes('pine_admin_security_logs_v4'));
+      assert.equal(
+        unexpectedSyncPushes.length,
+        0,
+        `Must NEVER push non-security-log keys (transactions/members/sepay_logs) to /api/sync; got: ${JSON.stringify(unexpectedSyncPushes)}`
       );
-      assert.equal(badSyncPushes.length, 0, 'Must NEVER push transactions/members/sepay_logs back to /api/sync after manual SePay credit');
       assert.equal(
         svcAny.walletTransactions.some((t: any) => /^tx_\d+$/.test(String(t.id))),
         false,
