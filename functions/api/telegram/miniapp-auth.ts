@@ -76,8 +76,9 @@ async function checkMiniAppAuthIpRateLimit(
   | { ok: false; status: 429 | 503; code: string; error: string; retryAfter?: number }
 > {
   const ip = resolveClientIp(request);
-  const nowSec = Math.floor(Date.now() / 1000);
-  const nextWindowEnd = nowSec + MINIAPP_AUTH_RATE_WINDOW_SEC;
+  // Store epoch timestamps in Unix milliseconds (aligned with login.ts / reset-password.ts on ip_rate_limits)
+  const nowMs = Date.now();
+  const nextWindowEndMs = nowMs + MINIAPP_AUTH_RATE_WINDOW_SEC * 1000;
   try {
     await ensureIpRateLimitsTable(db);
     const row = await db
@@ -86,23 +87,32 @@ async function checkMiniAppAuthIpRateLimit(
          VALUES (?, ?, 1, ?, ?)
          ON CONFLICT(ip_address, action_type) DO UPDATE SET
            attempts = CASE
-             WHEN ip_rate_limits.locked_until <= excluded.last_attempt THEN 1
+             WHEN COALESCE(ip_rate_limits.locked_until, 0) <= excluded.last_attempt THEN 1
              ELSE ip_rate_limits.attempts + 1
            END,
            locked_until = CASE
-             WHEN ip_rate_limits.locked_until <= excluded.last_attempt THEN excluded.locked_until
+             WHEN COALESCE(ip_rate_limits.locked_until, 0) <= excluded.last_attempt THEN excluded.locked_until
              ELSE ip_rate_limits.locked_until
            END,
            last_attempt = excluded.last_attempt
          RETURNING attempts, locked_until`
       )
-      .bind(ip, MINIAPP_RATE_ACTION, nextWindowEnd, nowSec)
+      .bind(ip, MINIAPP_RATE_ACTION, nextWindowEndMs, nowMs)
       .first<{ attempts?: number; locked_until?: number }>();
 
-    const attempts = Number(row?.attempts || 1);
-    const lockedUntil = Number(row?.locked_until || nextWindowEnd);
+    if (!row || !Number.isFinite(Number(row.attempts))) {
+      return {
+        ok: false,
+        status: 503,
+        code: 'RATE_LIMIT_UNAVAILABLE',
+        error: 'Hệ thống kiểm soát tần suất tạm thời gián đoạn. Vui lòng thử lại sau.',
+      };
+    }
+
+    const attempts = Number(row.attempts);
+    const lockedUntilMs = Number(row.locked_until || nextWindowEndMs);
     if (attempts > MINIAPP_AUTH_MAX_PER_WINDOW) {
-      const retryAfter = Math.max(1, lockedUntil - nowSec);
+      const retryAfter = Math.max(1, Math.ceil((lockedUntilMs - nowMs) / 1000));
       return {
         ok: false,
         status: 429,

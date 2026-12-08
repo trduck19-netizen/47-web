@@ -510,13 +510,64 @@ async function run() {
       request: new Request('https://universal-mall-shop.pages.dev/api/telegram/miniapp-auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': spamIp },
+        body: JSON.stringify({ seller_slug: 'nonexistent-store-slug', init_data: 'bad' }),
+      }),
+      env,
+    } as any);
+    assert.equal(r429.status, 429, '31st MiniApp auth request MUST return 429 BEFORE seller/bot lookup (never 404)');
+    assert.equal(((await r429.json()) as any).code, 'RATE_LIMITED');
+    assert.ok(Number(r429.headers.get('Retry-After')) >= 1, '429 response MUST include Retry-After header');
+    assert.equal(r429.headers.get('Access-Control-Expose-Headers'), 'Retry-After');
+
+    // P1-1 regression guard: millisecond-based prune must NOT delete active TG_MINIAPP_AUTH rate-limit rows
+    await db
+      .prepare('DELETE FROM ip_rate_limits WHERE locked_until > 0 AND locked_until < ?')
+      .bind(Date.now())
+      .run();
+    const rStill429 = await miniAppAuthApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/telegram/miniapp-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': spamIp },
         body: JSON.stringify({ seller_slug: 'wave2-store', init_data: freshInit }),
       }),
       env,
     } as any);
-    assert.equal(r429.status, 429, '31st MiniApp auth request within 60s MUST return 429');
-    assert.equal(((await r429.json()) as any).code, 'RATE_LIMITED');
-    assert.ok(Number(r429.headers.get('Retry-After')) >= 1, '429 response MUST include Retry-After header');
+    assert.equal(rStill429.status, 429, 'Active TG_MINIAPP_AUTH bucket MUST survive millisecond-based expired-row prune');
+
+    // Window expiry resets attempts cleanly back to 1
+    await db
+      .prepare("UPDATE ip_rate_limits SET locked_until = ? WHERE ip_address = ? AND action_type = 'TG_MINIAPP_AUTH'")
+      .bind(Date.now() - 1000, spamIp)
+      .run();
+    const rAfterExpire = await miniAppAuthApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/telegram/miniapp-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': spamIp },
+        body: JSON.stringify({ seller_slug: 'wave2-store', init_data: freshInit }),
+      }),
+      env,
+    } as any);
+    assert.equal(rAfterExpire.status, 200, 'Expired rate-limit window MUST reset cleanly to allow requests');
+
+    // Fail-closed 503 when D1 rate limiter throws
+    const brokenDbEnv = {
+      ...env,
+      DB: {
+        prepare() {
+          throw new Error('SIMULATED_D1_RATE_LIMIT_FAULT');
+        },
+      },
+    };
+    const r503 = await miniAppAuthApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/telegram/miniapp-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.99' },
+        body: JSON.stringify({ seller_slug: 'wave2-store', init_data: freshInit }),
+      }),
+      env: brokenDbEnv,
+    } as any);
+    assert.equal(r503.status, 503, 'D1 failure in MiniApp rate limiter MUST fail closed with 503');
+    assert.equal(((await r503.json()) as any).code, 'RATE_LIMIT_UNAVAILABLE');
 
     // Distinct IP remains unaffected
     const rOtherIp = await miniAppAuthApi.onRequestPost({

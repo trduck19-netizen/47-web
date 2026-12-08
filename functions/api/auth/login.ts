@@ -129,8 +129,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       cleanIdentifier === 'usr_admin';
 
     // 2. IP Rate Limiting via D1 (Max 5 failed attempts in 15 minutes)
-    // Lazy prune expired rate limits to prevent unbounded table growth
-    await env.DB.prepare('DELETE FROM ip_rate_limits WHERE locked_until > 0 AND locked_until < ?')
+    // Lazy prune expired LOGIN rate limits only (never wipe other action_types sharing ip_rate_limits)
+    await env.DB.prepare("DELETE FROM ip_rate_limits WHERE action_type = 'LOGIN' AND locked_until > 0 AND locked_until < ?")
       .bind(nowMs)
       .run()
       .catch(() => {});
