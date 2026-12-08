@@ -1523,7 +1523,31 @@ CREATE TABLE seller_telegram_customers (
       linked_at TEXT DEFAULT NULL,
       last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      rate_window_started_at TEXT DEFAULT NULL,
+      rate_window_count INTEGER NOT NULL DEFAULT 0,
       UNIQUE(seller_id, telegram_user_id)
+    );
+CREATE TABLE seller_telegram_owner_sessions (
+      seller_id TEXT NOT NULL,
+      telegram_chat_id TEXT NOT NULL,
+      action_type TEXT NOT NULL CHECK (action_type IN ('STOCK_LINES', 'STOCK_BLOCK')),
+      target_product_id TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (seller_id, telegram_chat_id)
+    );
+CREATE TABLE seller_telegram_stock_watches (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      telegram_user_id TEXT NOT NULL,
+      telegram_chat_id TEXT NOT NULL,
+      lang TEXT NOT NULL DEFAULT 'vi' CHECK (lang IN ('vi', 'en')),
+      status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'NOTIFIED', 'CANCELLED')),
+      notified_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(seller_id, product_id, telegram_user_id)
     );
 CREATE TABLE seller_telegram_link_tokens (
       token TEXT PRIMARY KEY,

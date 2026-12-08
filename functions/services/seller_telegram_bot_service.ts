@@ -9,8 +9,17 @@
  *   max 2 concurrent PENDING_PAYMENT orders per Telegram buyer (anti stock-locking DoS), idempotent delivery hook.
  */
 
-import { decryptCode, getMarketplaceConfig, recordLedgerTransaction } from './marketplace_service';
+import {
+  checkAndFreezeBatchIfHighErrorRate,
+  decryptCode,
+  encryptCode,
+  getMarketplaceConfig,
+  hashCode,
+  recordLedgerTransaction,
+} from './marketplace_service';
 import { checkAndExpireSellerOrdersD1, logAdminAudit, syncSettingMemoryCacheAfterConfirmedWrite } from './d1_service';
+import { syncAffiliatePriceAndStock } from './seller_affiliate_service';
+import { evaluateDigitalWatchRules } from './digital_watch_service';
 import {
   decryptGatewaySecret,
   evaluateGatewayRateLimit,
@@ -38,6 +47,13 @@ export const LOW_STOCK_ALERT_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 export const TELEGRAM_API_TIMEOUT_MS = 8000;
 export const BOT_PRODUCTS_PER_PAGE = 6;
 export const TELEGRAM_BOT_TOKEN_REGEX = /^\d{6,15}:[A-Za-z0-9_-]{30,64}$/;
+export const PER_CHAT_RATE_WINDOW_MS = 60 * 1000;
+export const PER_CHAT_MAX_UPDATES_PER_WINDOW = 20;
+export const OWNER_STOCK_SESSION_TTL_MS = 10 * 60 * 1000;
+export const OWNER_STOCK_MAX_ITEMS_PER_MSG = 100;
+export const OWNER_STOCK_MAX_ITEM_CHARS = 2000;
+export const MAX_ACTIVE_STOCK_WATCHES_PER_USER = 10;
+export const RESTOCK_NOTIFY_BATCH_LIMIT = 25;
 
 export type SellerBotApprovalStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 export type SellerBotLang = 'vi' | 'en';
@@ -138,15 +154,23 @@ export function resetSellerTelegramSchemaCacheForTest(): void {
 
 export async function ensureSellerTelegramBotSchema(db: D1Database): Promise<void> {
   if (sellerBotSchemaEnsured) return;
-  // Fast probe: avoid running 12 DDL statements on hot paths when Migration 0080 is already applied
+  // Fast probe: avoid running DDL statements on hot paths when Migrations 0080 + 0081 are already applied
   try {
-    const existingCnt = await db
-      .prepare(
-        `SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table'
-         AND name IN ('seller_telegram_bots', 'seller_telegram_product_overrides', 'seller_telegram_customers', 'seller_telegram_bot_orders', 'seller_telegram_webhook_dedup', 'seller_telegram_link_tokens')`
-      )
-      .first<{ cnt: number }>();
-    if (Number(existingCnt?.cnt || 0) === 6) {
+    const [existingCnt, stcInfo] = await Promise.all([
+      db
+        .prepare(
+          `SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table'
+           AND name IN ('seller_telegram_bots', 'seller_telegram_product_overrides', 'seller_telegram_customers', 'seller_telegram_bot_orders', 'seller_telegram_webhook_dedup', 'seller_telegram_link_tokens', 'seller_telegram_owner_sessions', 'seller_telegram_stock_watches')`
+        )
+        .first<{ cnt: number }>(),
+      db.prepare('PRAGMA table_info(seller_telegram_customers)').all<{ name: string }>(),
+    ]);
+    const stcCols = new Set((stcInfo?.results || []).map((c) => String(c.name || '')));
+    if (
+      Number(existingCnt?.cnt || 0) === 8 &&
+      stcCols.has('rate_window_started_at') &&
+      stcCols.has('rate_window_count')
+    ) {
       sellerBotSchemaEnsured = true;
       return;
     }
@@ -215,6 +239,8 @@ export async function ensureSellerTelegramBotSchema(db: D1Database): Promise<voi
       linked_at TEXT DEFAULT NULL,
       last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      rate_window_started_at TEXT DEFAULT NULL,
+      rate_window_count INTEGER NOT NULL DEFAULT 0,
       UNIQUE(seller_id, telegram_user_id)
     )`,
     'CREATE INDEX IF NOT EXISTS idx_stc_seller_member ON seller_telegram_customers(seller_id, linked_member_id)',
@@ -251,6 +277,31 @@ export async function ensureSellerTelegramBotSchema(db: D1Database): Promise<voi
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )`,
     'CREATE INDEX IF NOT EXISTS idx_stlt_seller_member ON seller_telegram_link_tokens(seller_id, member_id, expires_at DESC)',
+    `CREATE TABLE IF NOT EXISTS seller_telegram_owner_sessions (
+      seller_id TEXT NOT NULL,
+      telegram_chat_id TEXT NOT NULL,
+      action_type TEXT NOT NULL CHECK (action_type IN ('STOCK_LINES', 'STOCK_BLOCK')),
+      target_product_id TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (seller_id, telegram_chat_id)
+    )`,
+    'CREATE INDEX IF NOT EXISTS idx_stos_expires ON seller_telegram_owner_sessions(expires_at)',
+    `CREATE TABLE IF NOT EXISTS seller_telegram_stock_watches (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      telegram_user_id TEXT NOT NULL,
+      telegram_chat_id TEXT NOT NULL,
+      lang TEXT NOT NULL DEFAULT 'vi' CHECK (lang IN ('vi', 'en')),
+      status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'NOTIFIED', 'CANCELLED')),
+      notified_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(seller_id, product_id, telegram_user_id)
+    )`,
+    'CREATE INDEX IF NOT EXISTS idx_stsw_seller_product_status ON seller_telegram_stock_watches(seller_id, product_id, status, created_at ASC)',
+    'CREATE INDEX IF NOT EXISTS idx_stsw_seller_user ON seller_telegram_stock_watches(seller_id, telegram_user_id, status)',
   ];
   let allOk = true;
   for (const sql of ddlStatements) {
@@ -259,6 +310,19 @@ export async function ensureSellerTelegramBotSchema(db: D1Database): Promise<voi
     } catch {
       allOk = false;
     }
+  }
+  // Idempotently ensure Wave 2 rate-limit columns on existing seller_telegram_customers tables
+  try {
+    const info = await db.prepare('PRAGMA table_info(seller_telegram_customers)').all<{ name: string }>();
+    const cols = new Set((info?.results || []).map((c) => String(c.name || '')));
+    if (!cols.has('rate_window_started_at')) {
+      await db.prepare('ALTER TABLE seller_telegram_customers ADD COLUMN rate_window_started_at TEXT DEFAULT NULL').run();
+    }
+    if (!cols.has('rate_window_count')) {
+      await db.prepare('ALTER TABLE seller_telegram_customers ADD COLUMN rate_window_count INTEGER NOT NULL DEFAULT 0').run();
+    }
+  } catch {
+    allOk = false;
   }
   if (allOk) {
     sellerBotSchemaEnsured = true;
@@ -1850,7 +1914,23 @@ export async function notifySellerTelegramBotOrderSettled(
             ? `✅ <b>Payment Confirmed!</b>\n📦 Product: <b>${escapeTelegramHtml(order.product_name)}</b>\n🧾 Order: <code>${escapeTelegramHtml(order.order_code)}</code>\n⏳ The shop owner will fulfill your order shortly.`
             : `✅ <b>Đã nhận thanh toán thành công!</b>\n📦 Sản phẩm: <b>${escapeTelegramHtml(order.product_name)}</b>\n🧾 Mã đơn: <code>${escapeTelegramHtml(order.order_code)}</code>\n⏳ Chủ shop sẽ sớm gửi thông tin bàn giao cho bạn.`;
 
-        const sendRes = await telegramSendMessage(botToken, botOrder.telegram_chat_id, html, undefined, fetchImpl);
+        const deliveryMarkup = finalCode
+          ? {
+              inline_keyboard: [
+                [
+                  {
+                    text: lang === 'en' ? '🛠️ Report Issue / Support' : '🛠️ Báo lỗi / Hỗ trợ đơn',
+                    callback_data: `rp:${orderId}`,
+                  },
+                  {
+                    text: lang === 'en' ? '📦 My Orders' : '📦 Đơn hàng của tôi',
+                    callback_data: 'o:list',
+                  },
+                ],
+              ],
+            }
+          : undefined;
+        const sendRes = await telegramSendMessage(botToken, botOrder.telegram_chat_id, html, deliveryMarkup, fetchImpl);
         if (sendRes.ok) {
           buyerSentCount++;
           try {
@@ -2082,6 +2162,152 @@ function buildMainMenuMarkup(
 }
 
 /**
+ * Wave 2.2: Parse owner stock import payload from Telegram chat.
+ * - STOCK_LINES: 1 digital code/item per non-empty line.
+ * - STOCK_BLOCK: multi-line blocks separated by a standalone `|` or `---` line.
+ */
+export function parseOwnerStockPayload(
+  rawText: string,
+  mode: 'STOCK_LINES' | 'STOCK_BLOCK'
+): { items: string[]; skippedTooLong: number } {
+  const normalized = String(rawText || '').replace(/\r\n/g, '\n').trim();
+  if (!normalized) return { items: [], skippedTooLong: 0 };
+
+  const rawItems =
+    mode === 'STOCK_BLOCK'
+      ? normalized
+          .split(/\n\s*(?:\||-{3,})\s*\n/)
+          .map((b) => b.trim())
+          .filter((b) => b.length > 0 && b !== '|')
+      : normalized
+          .split('\n')
+          .map((l) => l.trim())
+          .filter((l) => l.length > 0);
+
+  const items: string[] = [];
+  let skippedTooLong = 0;
+  for (const item of rawItems) {
+    if (item.length > OWNER_STOCK_MAX_ITEM_CHARS) {
+      skippedTooLong += 1;
+      continue;
+    }
+    items.push(item);
+  }
+  return { items, skippedTooLong };
+}
+
+/**
+ * Wave 2.3: Atomically notify opted-in Telegram buyers waiting for an out-of-stock product.
+ * Triggered when stock is replenished via Seller Portal OR in-chat `/stock`.
+ * Caps each batch at RESTOCK_NOTIFY_BATCH_LIMIT (25) to protect Worker CPU & subrequest budgets.
+ */
+export async function notifySellerTelegramRestockWatchers(
+  db: D1Database,
+  env: SellerTelegramServiceEnv,
+  sellerId: string,
+  productId: string,
+  addedCount: number,
+  origin: string = 'https://universal-mall-shop.pages.dev'
+): Promise<{ attempted: number; notified: number }> {
+  if (!sellerId || !productId || addedCount <= 0) {
+    return { attempted: 0, notified: 0 };
+  }
+  await ensureSellerTelegramBotSchema(db);
+  const policy = await getSellerTelegramBotGlobalPolicy(db);
+  if (!policy.global_enabled) {
+    return { attempted: 0, notified: 0 };
+  }
+
+  const [bot, seller, prod] = await Promise.all([
+    db.prepare('SELECT * FROM seller_telegram_bots WHERE seller_id = ? LIMIT 1').bind(sellerId).first<SellerTelegramBotRow>(),
+    db
+      .prepare("SELECT id, name, slug FROM sellers WHERE id = ? AND status = 'ACTIVE' AND COALESCE(fraud_banned, 0) = 0 AND deleted_at IS NULL LIMIT 1")
+      .bind(sellerId)
+      .first<{ id: string; name: string; slug: string }>(),
+    db
+      .prepare("SELECT id, name, price_core FROM seller_products WHERE id = ? AND seller_id = ? AND status = 'ACTIVE' AND deleted_at IS NULL LIMIT 1")
+      .bind(productId, sellerId)
+      .first<{ id: string; name: string; price_core: number }>(),
+  ]);
+
+  if (!bot || !seller || !prod || Number(bot.is_enabled) !== 1 || Number(bot.admin_locked) === 1 || bot.approval_status !== 'APPROVED') {
+    return { attempted: 0, notified: 0 };
+  }
+
+  let botToken = '';
+  try {
+    botToken = await decryptGatewaySecret(bot.bot_token_encrypted, env.MARKETPLACE_CODE_KEY);
+  } catch {
+    return { attempted: 0, notified: 0 };
+  }
+
+  const watchersRes = await db
+    .prepare(
+      `SELECT id, telegram_user_id, telegram_chat_id, lang
+       FROM seller_telegram_stock_watches
+       WHERE seller_id = ? AND product_id = ? AND status = 'ACTIVE'
+       ORDER BY created_at ASC
+       LIMIT ?`
+    )
+    .bind(sellerId, productId, RESTOCK_NOTIFY_BATCH_LIMIT)
+    .all<{ id: string; telegram_user_id: string; telegram_chat_id: string; lang: SellerBotLang }>();
+
+  const watchers = watchersRes?.results || [];
+  if (watchers.length === 0) {
+    return { attempted: 0, notified: 0 };
+  }
+
+  const stockRow = await db
+    .prepare("SELECT COUNT(*) AS cnt FROM seller_codes WHERE seller_id = ? AND product_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL")
+    .bind(sellerId, productId)
+    .first<{ cnt: number }>();
+  const currentStock = Number(stockRow?.cnt || addedCount);
+
+  const nowIso = new Date().toISOString();
+  const fetchImpl = env.fetchImpl || fetch;
+  let notified = 0;
+
+  for (const w of watchers) {
+    // Atomic claim prevents duplicate restock alerts across concurrent imports
+    const claimRes = await db
+      .prepare(
+        `UPDATE seller_telegram_stock_watches
+         SET status = 'NOTIFIED', notified_at = ?, updated_at = ?
+         WHERE id = ? AND status = 'ACTIVE'`
+      )
+      .bind(nowIso, nowIso, w.id)
+      .run();
+    const claimed = Number((claimRes as any)?.meta?.changes ?? (claimRes as any)?.changes ?? 0) === 1;
+    if (!claimed) continue;
+
+    const lang: SellerBotLang = w.lang === 'en' ? 'en' : 'vi';
+    const miniUrl = buildSellerMiniAppUrl(origin, seller.slug, lang, prod.id);
+    const html =
+      lang === 'en'
+        ? `🔔 <b>Back in Stock!</b>\n\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\n💰 Price: <b>${escapeTelegramHtml(formatVnd(Number(prod.price_core || 0)))}</b>\n📊 Available now: <b>${currentStock}</b>\n\n<i>Tap below to buy before it sells out again!</i>`
+        : `🔔 <b>Hàng đã về kho!</b>\n\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\n💰 Giá bán: <b>${escapeTelegramHtml(formatVnd(Number(prod.price_core || 0)))}</b>\n📊 Tồn kho hiện có: <b>${currentStock}</b>\n\n<i>Bấm nút bên dưới để mua ngay kẻo hết!</i>`;
+
+    const sendRes = await telegramSendMessage(
+      botToken,
+      w.telegram_chat_id,
+      html,
+      {
+        inline_keyboard: [
+          [{ text: lang === 'en' ? '⚡ View & Buy Now' : '⚡ Xem & Mua ngay', callback_data: `i:${prod.id}` }],
+          [{ text: lang === 'en' ? '🛒 Open Mini App' : '🛒 Mở Mini App', web_app: { url: miniUrl } }],
+        ],
+      },
+      fetchImpl
+    );
+    if (sendRes.ok) {
+      notified += 1;
+    }
+  }
+
+  return { attempted: watchers.length, notified };
+}
+
+/**
  * Process a verified Telegram Update for a specific Seller Bot.
  */
 export async function processSellerTelegramUpdate(params: {
@@ -2143,9 +2369,60 @@ export async function processSellerTelegramUpdate(params: {
       telegram_first_name: string | null;
       preferred_lang: SellerBotLang;
       linked_member_id: string | null;
+      rate_window_started_at?: string | null;
+      rate_window_count?: number;
     }>();
 
   let lang: SellerBotLang = customer?.preferred_lang === 'en' ? 'en' : bot.default_lang || 'vi';
+  const isVerifiedOwnerPrivateChat = Boolean(
+    bot.owner_notify_chat_id &&
+      String(bot.owner_notify_chat_id).trim() === tgChatId &&
+      !tgChatId.startsWith('-')
+  );
+
+  // §4(d): Per-chat D1 sliding-window rate limit (20 updates / 60s per buyer per bot; single warning on exact threshold)
+  if (customer) {
+    const nowMs = Date.now();
+    const prevStartMs = customer.rate_window_started_at ? Date.parse(customer.rate_window_started_at) : 0;
+    const withinWindow = Number.isFinite(prevStartMs) && prevStartMs > 0 && nowMs - prevStartMs < PER_CHAT_RATE_WINDOW_MS;
+    const prevCount = withinWindow ? Number(customer.rate_window_count || 0) : 0;
+    const nextCount = prevCount + 1;
+    const nextStartIso = withinWindow ? String(customer.rate_window_started_at) : nowIso;
+
+    await db
+      .prepare(
+        `UPDATE seller_telegram_customers
+         SET rate_window_started_at = ?, rate_window_count = ?
+         WHERE seller_id = ? AND telegram_user_id = ?`
+      )
+      .bind(nextStartIso, nextCount, seller.id, tgUserId)
+      .run()
+      .catch(() => {});
+
+    if (nextCount > PER_CHAT_MAX_UPDATES_PER_WINDOW) {
+      if (callback?.id) {
+        await telegramAnswerCallbackQuery(
+          botToken,
+          String(callback.id),
+          lang === 'en' ? 'Too many requests. Please wait a moment.' : 'Bạn thao tác quá nhanh. Vui lòng đợi vài giây.',
+          true,
+          fetchImpl
+        ).catch(() => {});
+      }
+      if (nextCount === PER_CHAT_MAX_UPDATES_PER_WINDOW + 1) {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? '⏳ You are sending messages too quickly. Please wait ~1 minute before continuing.'
+            : '⏳ Bạn đang gửi thao tác quá nhanh. Vui lòng chờ khoảng 1 phút rồi thử lại.',
+          undefined,
+          fetchImpl
+        );
+      }
+      return { handled: true, action: 'rate_limited' };
+    }
+  }
   const sendWelcome = async (notice?: string) => {
     const rawCustomWelcome =
       lang === 'en'
@@ -2279,6 +2556,30 @@ export async function processSellerTelegramUpdate(params: {
             },
           ]);
         }
+      } else if (prod.real_stock <= 0 && !prod.is_affiliate) {
+        // Wave 2.3: Out-of-stock Restock Watch toggle ("🔔 Báo tôi khi có hàng")
+        const existingWatch = await db
+          .prepare(
+            `SELECT id, status FROM seller_telegram_stock_watches
+             WHERE seller_id = ? AND product_id = ? AND telegram_user_id = ? LIMIT 1`
+          )
+          .bind(seller.id, prod.id, tgUserId)
+          .first<{ id: string; status: string }>();
+        if (existingWatch?.status === 'ACTIVE') {
+          rows.push([
+            {
+              text: lang === 'en' ? '🔕 Cancel Restock Alert' : '🔕 Hủy nhắc khi có hàng',
+              callback_data: `w:off:${prod.id}`,
+            },
+          ]);
+        } else {
+          rows.push([
+            {
+              text: lang === 'en' ? '🔔 Notify Me When Back in Stock' : '🔔 Báo tôi khi có hàng',
+              callback_data: `w:on:${prod.id}`,
+            },
+          ]);
+        }
       }
     }
 
@@ -2336,7 +2637,12 @@ export async function processSellerTelegramUpdate(params: {
 
     const buttons: any[][] = [];
     for (const o of rows.slice(0, 5)) {
-      if (o.status === 'PAID' || o.status === 'DELIVERED' || o.status === 'COMPLETED') {
+      if (o.status === 'PAID' || o.status === 'DELIVERED') {
+        buttons.push([
+          { text: `🔑 ${o.order_code}`, callback_data: `r:${o.id}` },
+          { text: lang === 'en' ? '🛠️ Report Issue' : '🛠️ Báo lỗi', callback_data: `rp:${o.id}` },
+        ]);
+      } else if (o.status === 'COMPLETED' || o.status === 'REPORTED' || o.status === 'DISPUTED') {
         buttons.push([{ text: `🔑 ${o.order_code}`, callback_data: `r:${o.id}` }]);
       } else if (o.status === 'PENDING_PAYMENT') {
         buttons.push([
@@ -2351,6 +2657,86 @@ export async function processSellerTelegramUpdate(params: {
       (lang === 'en' ? '📦 <b>Your Recent Bot Orders:</b>\n\n' : '📦 <b>Đơn hàng Bot gần đây của bạn:</b>\n\n') +
       lines.join('\n');
     await telegramSendMessage(botToken, tgChatId, html, { inline_keyboard: buttons }, fetchImpl);
+  };
+
+  // Wave 2.2: Helper to display Owner Stock Import product picker
+  const sendOwnerStockPicker = async (mode: 'STOCK_LINES' | 'STOCK_BLOCK', explicitProductId?: string) => {
+    const autoVaultProducts = (await listSellerProductsWithTelegramChannels(db, seller.id)).filter(
+      (p) => p.product_type === 'digital' && !p.is_affiliate
+    );
+    if (explicitProductId) {
+      const target = autoVaultProducts.find((p) => p.id === explicitProductId);
+      if (!target) {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          '❌ Không tìm thấy sản phẩm số hợp lệ thuộc gian hàng của bạn để nạp kho.',
+          undefined,
+          fetchImpl
+        );
+        return;
+      }
+      const expIso = new Date(Date.now() + OWNER_STOCK_SESSION_TTL_MS).toISOString();
+      await db
+        .prepare(
+          `INSERT INTO seller_telegram_owner_sessions (seller_id, telegram_chat_id, action_type, target_product_id, expires_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(seller_id, telegram_chat_id) DO UPDATE SET
+             action_type = excluded.action_type,
+             target_product_id = excluded.target_product_id,
+             expires_at = excluded.expires_at`
+        )
+        .bind(seller.id, tgChatId, mode, target.id, expIso, nowIso)
+        .run();
+
+      const modeHint =
+        mode === 'STOCK_BLOCK'
+          ? 'Gửi các khối nhiều dòng ngăn cách nhau bằng 1 dòng chứa dấu <code>|</code> hoặc <code>---</code>.'
+          : 'Gửi danh sách mã, <b>mỗi dòng 1 mã/tài khoản</b>.';
+      await telegramSendMessage(
+        botToken,
+        tgChatId,
+        `📥 <b>Chế độ nhập kho nhanh (${mode === 'STOCK_BLOCK' ? 'Khối nhiều dòng' : 'Từng dòng'})</b>\n` +
+          `📦 Sản phẩm: <b>${escapeTelegramHtml(target.name)}</b> (Tồn hiện tại: <b>${target.real_stock}</b>)\n\n` +
+          `${modeHint}\n` +
+          `• Tối đa <b>${OWNER_STOCK_MAX_ITEMS_PER_MSG}</b> mã mỗi tin nhắn (tự mã hóa AES-256-GCM & lọc trùng).\n` +
+          `• Phiên nhập kho tự hết hạn sau <b>10 phút</b>.`,
+        {
+          inline_keyboard: [[{ text: '❌ Hủy nhập kho', callback_data: 'st:cancel' }]],
+        },
+        fetchImpl
+      );
+      return;
+    }
+
+    if (autoVaultProducts.length === 0) {
+      await telegramSendMessage(
+        botToken,
+        tgChatId,
+        '📦 Gian hàng chưa có sản phẩm số nào để nạp kho qua Bot. Hãy tạo sản phẩm trong Kênh Người Bán trước.',
+        undefined,
+        fetchImpl
+      );
+      return;
+    }
+
+    const modeCode = mode === 'STOCK_BLOCK' ? 'B' : 'L';
+    const buttons: any[][] = autoVaultProducts.slice(0, 12).map((p) => [
+      {
+        text: `${mode === 'STOCK_BLOCK' ? '🧱' : '📥'} ${p.name.slice(0, 32)} (tồn: ${p.real_stock})`,
+        callback_data: `st:pick:${modeCode}:${p.id}`,
+      },
+    ]);
+    buttons.push([{ text: '❌ Đóng', callback_data: 'st:cancel' }]);
+
+    await telegramSendMessage(
+      botToken,
+      tgChatId,
+      `🔐 <b>Nhập kho nhanh cho Chủ shop (${mode === 'STOCK_BLOCK' ? '/stock_block — Khối |' : '/stock — Từng dòng'})</b>\n` +
+        `Chọn sản phẩm bạn muốn nạp thêm mã kho ngay trong chat:`,
+      { inline_keyboard: buttons },
+      fetchImpl
+    );
   };
 
   // Handle text commands
@@ -2487,14 +2873,219 @@ export async function processSellerTelegramUpdate(params: {
     }
     if (text.startsWith('/help')) {
       const warranty = lang === 'en' ? bot.warranty_note_en || bot.warranty_note_vi : bot.warranty_note_vi || bot.warranty_note_en;
+      const ownerCmdHint = isVerifiedOwnerPrivateChat ? '\n🔐 <i>Owner: /stock, /stock_block</i>' : '';
       const supportHtml =
         `💬 <b>${escapeTelegramHtml(seller.name)} — ${lang === 'en' ? 'Support & Warranty' : 'Hỗ trợ & Bảo hành'}</b>\n\n` +
         (bot.support_contact ? `📞 ${lang === 'en' ? 'Support' : 'CSKH'}: ${escapeTelegramHtml(bot.support_contact)}\n` : '') +
         (warranty ? `🛡️ ${lang === 'en' ? 'Warranty' : 'Bảo hành'}: ${escapeTelegramHtml(warranty)}\n` : '') +
         (isSafeHttpsUrl(bot.channel_url) ? `📢 ${lang === 'en' ? 'Channel' : 'Kênh thông báo'}: ${escapeTelegramHtml(bot.channel_url)}\n` : '') +
-        `\n<i>Commands: /start, /shop, /orders, /link, /lang, /help</i>`;
+        `\n<i>Commands: /start, /shop, /orders, /link, /lang, /help</i>${ownerCmdHint}`;
       await telegramSendMessage(botToken, tgChatId, supportHtml, buildMainMenuMarkup(origin, seller.slug, lang), fetchImpl);
       return { handled: true, action: 'help' };
+    }
+
+    // Wave 2.2: Verified owner-only in-chat stock import commands (/stock & /stock_block)
+    if (isVerifiedOwnerPrivateChat && (text === '/stock' || text.startsWith('/stock ') || text === '/stock_block' || text.startsWith('/stock_block '))) {
+      const isBlock = text === '/stock_block' || text.startsWith('/stock_block ');
+      const argProdId = text.split(/\s+/)[1]?.trim() || undefined;
+      await sendOwnerStockPicker(isBlock ? 'STOCK_BLOCK' : 'STOCK_LINES', argProdId);
+      return { handled: true, action: isBlock ? 'owner_stock_block_prompt' : 'owner_stock_prompt' };
+    }
+
+    // Wave 2.2: Handle owner raw stock payload reply when an active unexpired session exists
+    if (isVerifiedOwnerPrivateChat && !text.startsWith('/')) {
+      const activeSession = await db
+        .prepare(
+          `SELECT action_type, target_product_id, expires_at
+           FROM seller_telegram_owner_sessions
+           WHERE seller_id = ? AND telegram_chat_id = ? LIMIT 1`
+        )
+        .bind(seller.id, tgChatId)
+        .first<{ action_type: 'STOCK_LINES' | 'STOCK_BLOCK'; target_product_id: string; expires_at: string }>();
+
+      if (activeSession) {
+        if (Date.parse(activeSession.expires_at) <= Date.now()) {
+          await db
+            .prepare('DELETE FROM seller_telegram_owner_sessions WHERE seller_id = ? AND telegram_chat_id = ?')
+            .bind(seller.id, tgChatId)
+            .run()
+            .catch(() => {});
+          await telegramSendMessage(
+            botToken,
+            tgChatId,
+            '⌛ Phiên nhập kho đã hết hạn (quá 10 phút). Gõ /stock hoặc /stock_block để mở phiên mới.',
+            undefined,
+            fetchImpl
+          );
+          return { handled: true, action: 'owner_stock_session_expired' };
+        }
+
+        const parsed = parseOwnerStockPayload(text, activeSession.action_type);
+        if (parsed.items.length === 0) {
+          await telegramSendMessage(
+            botToken,
+            tgChatId,
+            '⚠️ Không nhận diện được mã hợp lệ nào. Gửi lại danh sách mã hoặc bấm Hủy nhập kho.',
+            { inline_keyboard: [[{ text: '❌ Hủy nhập kho', callback_data: 'st:cancel' }]] },
+            fetchImpl
+          );
+          return { handled: true, action: 'owner_stock_empty' };
+        }
+        if (parsed.items.length > OWNER_STOCK_MAX_ITEMS_PER_MSG) {
+          await telegramSendMessage(
+            botToken,
+            tgChatId,
+            `⚠️ Mỗi tin nhắn nhập kho qua Bot tối đa <b>${OWNER_STOCK_MAX_ITEMS_PER_MSG}</b> mã (bạn vừa gửi ${parsed.items.length} mã). Hãy chia nhỏ tin nhắn hoặc dùng Kênh Người Bán (tối đa 1.000 mã/lần).`,
+            { inline_keyboard: [[{ text: '❌ Hủy nhập kho', callback_data: 'st:cancel' }]] },
+            fetchImpl
+          );
+          return { handled: true, action: 'owner_stock_over_limit' };
+        }
+
+        const codeSecretKey = String(env.MARKETPLACE_CODE_KEY || '').trim();
+        if (codeSecretKey.length < 16) {
+          await telegramSendMessage(
+            botToken,
+            tgChatId,
+            '❌ Máy chủ chưa cấu hình khóa mã hóa kho mã (MARKETPLACE_CODE_KEY). Không thể nhập kho lúc này.',
+            undefined,
+            fetchImpl
+          );
+          return { handled: true, action: 'owner_stock_missing_key' };
+        }
+
+        const targetProd = await db
+          .prepare("SELECT id, name FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1")
+          .bind(activeSession.target_product_id, seller.id)
+          .first<{ id: string; name: string }>();
+        if (!targetProd) {
+          await db
+            .prepare('DELETE FROM seller_telegram_owner_sessions WHERE seller_id = ? AND telegram_chat_id = ?')
+            .bind(seller.id, tgChatId)
+            .run()
+            .catch(() => {});
+          await telegramSendMessage(botToken, tgChatId, '❌ Sản phẩm mục tiêu không còn tồn tại.', undefined, fetchImpl);
+          return { handled: true, action: 'owner_stock_product_missing' };
+        }
+
+        const existingHashesRows = await db
+          .prepare('SELECT code_hash FROM seller_codes WHERE seller_id = ? AND deleted_at IS NULL')
+          .bind(seller.id)
+          .all<{ code_hash: string }>();
+        const existingHashSet = new Set((existingHashesRows?.results || []).map((r) => r.code_hash).filter(Boolean));
+        const inputHashSet = new Set<string>();
+        const batchId = `tgbat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+        let addedCount = 0;
+        let duplicateCount = 0;
+        const insertStmts: D1PreparedStatement[] = [];
+
+        for (const rawCode of parsed.items) {
+          const cHash = await hashCode(rawCode);
+          if (inputHashSet.has(cHash) || existingHashSet.has(cHash)) {
+            duplicateCount += 1;
+            continue;
+          }
+          inputHashSet.add(cHash);
+          const encrypted = await encryptCode(rawCode, codeSecretKey);
+          const codeId = `scd_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+          insertStmts.push(
+            db
+              .prepare(
+                `INSERT INTO seller_codes (
+                   id, seller_id, product_id, code_encrypted, code_hash,
+                   status, batch_id, created_at, updated_at
+                 ) VALUES (?, ?, ?, ?, ?, 'IN_STOCK', ?, ?, ?)`
+              )
+              .bind(codeId, seller.id, targetProd.id, encrypted, cHash, batchId, nowIso, nowIso)
+          );
+          addedCount += 1;
+        }
+
+        const batchStmts: D1PreparedStatement[] = [
+          db
+            .prepare(
+              `SELECT CASE WHEN EXISTS(
+                 SELECT 1 FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL
+               ) THEN 1 ELSE json('{"bad_invariant') END`
+            )
+            .bind(targetProd.id, seller.id),
+          ...insertStmts,
+          db
+            .prepare(
+              `UPDATE seller_products
+               SET stock_quantity = (
+                     SELECT COUNT(*) FROM seller_codes
+                     WHERE product_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL
+                   ),
+                   updated_at = ?
+               WHERE id = ? AND seller_id = ?`
+            )
+            .bind(targetProd.id, nowIso, targetProd.id, seller.id),
+          db
+            .prepare('DELETE FROM seller_telegram_owner_sessions WHERE seller_id = ? AND telegram_chat_id = ?')
+            .bind(seller.id, tgChatId),
+        ];
+
+        await db.batch(batchStmts);
+
+        const newStockRow = await db
+          .prepare("SELECT COUNT(*) AS cnt FROM seller_codes WHERE product_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL")
+          .bind(targetProd.id)
+          .first<{ cnt: number }>();
+        const newStock = Number(newStockRow?.cnt || 0);
+
+        // Audit strictly to real security_logs table (ZERO plaintext codes!)
+        const secId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        await db
+          .prepare(
+            `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)
+             VALUES (?, ?, ?, 'SELLER_TG_BOT_OWNER_STOCK_IMPORT', ?, 'INFO', ?, datetime('now'))`
+          )
+          .bind(
+            secId,
+            `TG_OWNER:${tgUserId}`,
+            `${seller.slug}@store.local`,
+            targetProd.id,
+            JSON.stringify({
+              seller_id: seller.id,
+              batch_id: batchId,
+              mode: activeSession.action_type,
+              added_count: addedCount,
+              duplicate_count: duplicateCount,
+              skipped_too_long: parsed.skippedTooLong,
+              new_stock: newStock,
+            })
+          )
+          .run()
+          .catch(() => {});
+
+        let restockNotified = 0;
+        if (addedCount > 0) {
+          await syncAffiliatePriceAndStock(db, targetProd.id, 'STOCK_CHANGE', { newStock }).catch(() => {});
+          await evaluateDigitalWatchRules(db, { productId: targetProd.id, sellerId: seller.id, limit: 50 }).catch(() => {});
+          const watchRes = await notifySellerTelegramRestockWatchers(db, env, seller.id, targetProd.id, addedCount, origin).catch(() => ({
+            attempted: 0,
+            notified: 0,
+          }));
+          restockNotified = watchRes.notified;
+        }
+
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          `✅ <b>Nhập kho thành công!</b>\n` +
+            `📦 Sản phẩm: <b>${escapeTelegramHtml(targetProd.name)}</b>\n` +
+            `➕ Đã thêm mới: <b>${addedCount}</b> mã\n` +
+            `♻️ Bỏ qua trùng lặp: <b>${duplicateCount}</b> mã` +
+            (parsed.skippedTooLong > 0 ? `\n⚠️ Bỏ qua quá dài (>2000 ký tự): <b>${parsed.skippedTooLong}</b>` : '') +
+            `\n📊 Tồn kho hiện tại: <b>${newStock}</b>` +
+            (restockNotified > 0 ? `\n🔔 Đã báo có hàng lại cho <b>${restockNotified}</b> khách đang chờ.` : ''),
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'owner_stock_imported' };
+      }
     }
 
     await sendWelcome();
@@ -2665,7 +3256,24 @@ export async function processSellerTelegramUpdate(params: {
           lang === 'en'
             ? `✅ <b>Core Wallet Payment Successful!</b>\n\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\n🧾 Order: <code>${escapeTelegramHtml(orderRes.orderCode)}</code>\n🔑 <b>Code:</b>\n<code>${escapeTelegramHtml(orderRes.deliveredCode)}</code>`
             : `✅ <b>Thanh toán Ví Core thành công!</b>\n\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\n🧾 Mã đơn: <code>${escapeTelegramHtml(orderRes.orderCode)}</code>\n🔑 <b>Mã sản phẩm của bạn:</b>\n<code>${escapeTelegramHtml(orderRes.deliveredCode)}</code>`;
-        await telegramSendMessage(botToken, tgChatId, html, buildMainMenuMarkup(origin, seller.slug, lang), fetchImpl);
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          html,
+          {
+            inline_keyboard: [
+              [
+                {
+                  text: lang === 'en' ? '🛠️ Report Issue / Support' : '🛠️ Báo lỗi / Hỗ trợ đơn',
+                  callback_data: `rp:${orderRes.orderId}`,
+                },
+                { text: lang === 'en' ? '📦 My Orders' : '📦 Đơn hàng của tôi', callback_data: 'o:list' },
+              ],
+              [{ text: lang === 'en' ? '🏠 Home' : '🏠 Menu chính', callback_data: 'm:home' }],
+            ],
+          },
+          fetchImpl
+        );
         return { handled: true, action: 'cb_buy_core_ok' };
       }
 
@@ -2789,13 +3397,28 @@ export async function processSellerTelegramUpdate(params: {
         } catch {
           // Already SENT — display code again without re-incrementing stats
         }
+        const recallMarkup =
+          row.status === 'PAID' || row.status === 'DELIVERED'
+            ? {
+                inline_keyboard: [
+                  [
+                    {
+                      text: lang === 'en' ? '🛠️ Report Issue / Support' : '🛠️ Báo lỗi / Hỗ trợ đơn',
+                      callback_data: `rp:${row.id}`,
+                    },
+                    { text: lang === 'en' ? '📦 My Orders' : '📦 Đơn hàng của tôi', callback_data: 'o:list' },
+                  ],
+                  [{ text: lang === 'en' ? '🏠 Home' : '🏠 Menu chính', callback_data: 'm:home' }],
+                ],
+              }
+            : buildMainMenuMarkup(origin, seller.slug, lang);
         await telegramSendMessage(
           botToken,
           tgChatId,
           lang === 'en'
             ? `🔑 <b>Order ${escapeTelegramHtml(row.order_code)}</b>\n📦 ${escapeTelegramHtml(row.product_name)}\n\n<code>${escapeTelegramHtml(row.delivered_code)}</code>`
             : `🔑 <b>Đơn hàng ${escapeTelegramHtml(row.order_code)}</b>\n📦 ${escapeTelegramHtml(row.product_name)}\n\n<code>${escapeTelegramHtml(row.delivered_code)}</code>`,
-          buildMainMenuMarkup(origin, seller.slug, lang),
+          recallMarkup,
           fetchImpl
         );
       } else if (row.status === 'PENDING_PAYMENT') {
@@ -2820,6 +3443,342 @@ export async function processSellerTelegramUpdate(params: {
         );
       }
       return { handled: true, action: 'cb_recheck' };
+    }
+
+    // Wave 2.2: Owner stock picker & cancel callbacks (strictly verified owner private chat)
+    if (data === 'st:cancel' || data.startsWith('st:pick:')) {
+      if (!isVerifiedOwnerPrivateChat) {
+        return { handled: true, action: 'cb_owner_stock_denied' };
+      }
+      if (data === 'st:cancel') {
+        await db
+          .prepare('DELETE FROM seller_telegram_owner_sessions WHERE seller_id = ? AND telegram_chat_id = ?')
+          .bind(seller.id, tgChatId)
+          .run()
+          .catch(() => {});
+        await telegramSendMessage(botToken, tgChatId, '✅ Đã đóng phiên nhập kho nhanh.', undefined, fetchImpl);
+        return { handled: true, action: 'cb_owner_stock_cancelled' };
+      }
+      const parts = data.split(':');
+      const modeCode = parts[2];
+      const prodId = parts.slice(3).join(':');
+      await sendOwnerStockPicker(modeCode === 'B' ? 'STOCK_BLOCK' : 'STOCK_LINES', prodId);
+      return { handled: true, action: 'cb_owner_stock_picked' };
+    }
+
+    // Wave 2.3: Out-of-stock Restock Watch toggle (w:on:<prodId> | w:off:<prodId>)
+    if (data.startsWith('w:on:') || data.startsWith('w:off:')) {
+      const enable = data.startsWith('w:on:');
+      const prodId = data.slice(enable ? 5 : 6).trim();
+      const products = await listSellerProductsWithTelegramChannels(db, seller.id);
+      const prod = products.find((p) => p.id === prodId && p.channel_mode === 'BOT_CHAT_DIRECT');
+      if (!prod) {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en' ? '❌ Product is no longer available.' : '❌ Sản phẩm không còn khả dụng.',
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'cb_watch_missing' };
+      }
+
+      if (!enable) {
+        await db
+          .prepare(
+            `UPDATE seller_telegram_stock_watches
+             SET status = 'CANCELLED', updated_at = ?
+             WHERE seller_id = ? AND product_id = ? AND telegram_user_id = ?`
+          )
+          .bind(nowIso, seller.id, prod.id, tgUserId)
+          .run();
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? `🔕 Cancelled restock alert for <b>${escapeTelegramHtml(prod.name)}</b>.`
+            : `🔕 Đã hủy thông báo có hàng cho <b>${escapeTelegramHtml(prod.name)}</b>.`,
+          { inline_keyboard: [[{ text: lang === 'en' ? '⬅️ Back to Product' : '⬅️ Xem lại sản phẩm', callback_data: `i:${prod.id}` }]] },
+          fetchImpl
+        );
+        return { handled: true, action: 'cb_watch_off' };
+      }
+
+      const activeCntRow = await db
+        .prepare(
+          `SELECT COUNT(*) AS cnt FROM seller_telegram_stock_watches
+           WHERE seller_id = ? AND telegram_user_id = ? AND status = 'ACTIVE' AND product_id <> ?`
+        )
+        .bind(seller.id, tgUserId, prod.id)
+        .first<{ cnt: number }>();
+      if (Number(activeCntRow?.cnt || 0) >= MAX_ACTIVE_STOCK_WATCHES_PER_USER) {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? `⚠️ You can watch up to ${MAX_ACTIVE_STOCK_WATCHES_PER_USER} out-of-stock products at a time in this shop.`
+            : `⚠️ Bạn chỉ có thể bật tối đa ${MAX_ACTIVE_STOCK_WATCHES_PER_USER} sản phẩm chờ hàng cùng lúc tại gian hàng này.`,
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'cb_watch_limit' };
+      }
+
+      const watchId = `tgw_${seller.id}_${prod.id}_${tgUserId}`;
+      await db
+        .prepare(
+          `INSERT INTO seller_telegram_stock_watches (
+             id, seller_id, product_id, telegram_user_id, telegram_chat_id,
+             lang, status, notified_at, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', NULL, ?, ?)
+           ON CONFLICT(seller_id, product_id, telegram_user_id) DO UPDATE SET
+             telegram_chat_id = excluded.telegram_chat_id,
+             lang = excluded.lang,
+             status = 'ACTIVE',
+             notified_at = NULL,
+             updated_at = excluded.updated_at`
+        )
+        .bind(watchId, seller.id, prod.id, tgUserId, tgChatId, lang, nowIso, nowIso)
+        .run();
+
+      await telegramSendMessage(
+        botToken,
+        tgChatId,
+        lang === 'en'
+          ? `🔔 <b>Restock Alert Enabled!</b>\nWe will message you here as soon as <b>${escapeTelegramHtml(prod.name)}</b> is back in stock.`
+          : `🔔 <b>Đã bật nhắc có hàng!</b>\nBot sẽ nhắn tin ngay cho bạn khi <b>${escapeTelegramHtml(prod.name)}</b> được chủ shop nạp kho.`,
+        {
+          inline_keyboard: [
+            [{ text: lang === 'en' ? '🔕 Cancel Alert' : '🔕 Hủy nhắc', callback_data: `w:off:${prod.id}` }],
+            [{ text: lang === 'en' ? '🏠 Home' : '🏠 Menu chính', callback_data: 'm:home' }],
+          ],
+        },
+        fetchImpl
+      );
+      return { handled: true, action: 'cb_watch_on' };
+    }
+
+    // Wave 2.3: Order Issue / Warranty Report — Step 1 Reason Picker (rp:<orderId>)
+    if (data.startsWith('rp:')) {
+      const orderId = data.slice(3).trim();
+      const row = await db
+        .prepare(
+          `SELECT so.id, so.order_code, so.product_name, so.status, so.created_at, sp.warranty_hours
+           FROM seller_telegram_bot_orders stbo
+           JOIN seller_orders so ON so.id = stbo.order_id
+           LEFT JOIN seller_products sp ON sp.id = so.product_id
+           WHERE stbo.order_id = ? AND stbo.seller_id = ? AND stbo.telegram_user_id = ? AND so.deleted_at IS NULL
+           LIMIT 1`
+        )
+        .bind(orderId, seller.id, tgUserId)
+        .first<any>();
+
+      if (!row) {
+        await telegramSendMessage(botToken, tgChatId, lang === 'en' ? '❌ Order not found.' : '❌ Không tìm thấy đơn hàng.', undefined, fetchImpl);
+        return { handled: true, action: 'cb_report_missing' };
+      }
+      if (row.status === 'REPORTED' || row.status === 'DISPUTED') {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? `ℹ️ Order <code>${escapeTelegramHtml(row.order_code)}</code> already has an open issue report awaiting seller resolution.`
+            : `ℹ️ Đơn <code>${escapeTelegramHtml(row.order_code)}</code> đã được ghi nhận báo lỗi và đang chờ chủ shop xử lý.`,
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'cb_report_already' };
+      }
+      if (row.status !== 'PAID' && row.status !== 'DELIVERED') {
+        const contactHint = bot.support_contact ? `\n📞 ${escapeTelegramHtml(bot.support_contact)}` : '';
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? `ℹ️ Order <code>${escapeTelegramHtml(row.order_code)}</code> is in status <b>${escapeTelegramHtml(row.status)}</b> and cannot be auto-reported.${contactHint}`
+            : `ℹ️ Đơn <code>${escapeTelegramHtml(row.order_code)}</code> đang ở trạng thái <b>${escapeTelegramHtml(row.status)}</b> nên không thể gửi báo lỗi tự động.${contactHint}`,
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'cb_report_ineligible' };
+      }
+
+      const warrantyHours = Math.max(1, Number(row.warranty_hours || 48));
+      const createdMs = Date.parse(String(row.created_at || ''));
+      if (Number.isFinite(createdMs) && Date.now() - createdMs > warrantyHours * 60 * 60 * 1000) {
+        const contactHint = bot.support_contact ? `\n📞 ${escapeTelegramHtml(bot.support_contact)}` : '';
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? `⌛ Order <code>${escapeTelegramHtml(row.order_code)}</code> is past its ${warrantyHours}h automatic warranty window.${contactHint}`
+            : `⌛ Đơn <code>${escapeTelegramHtml(row.order_code)}</code> đã quá hạn bảo hành tự động ${warrantyHours} giờ.${contactHint}`,
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'cb_report_expired_warranty' };
+      }
+
+      await telegramSendMessage(
+        botToken,
+        tgChatId,
+        lang === 'en'
+          ? `🛠️ <b>Report Issue — Order ${escapeTelegramHtml(row.order_code)}</b>\n📦 ${escapeTelegramHtml(row.product_name)}\n\nPlease select the issue reason to notify the shop owner immediately:`
+          : `🛠️ <b>Báo lỗi / Hỗ trợ — Đơn ${escapeTelegramHtml(row.order_code)}</b>\n📦 ${escapeTelegramHtml(row.product_name)}\n\nVui lòng chọn lý do sự cố để chuyển ngay cho chủ shop kiểm tra & đổi mã/hoàn tiền:`,
+        {
+          inline_keyboard: [
+            [
+              {
+                text: lang === 'en' ? '❌ Code Not Working / Wrong Code' : '❌ Mã không hoạt động / Sai mã',
+                callback_data: `rpr:not_working:${row.id}`,
+              },
+            ],
+            [
+              {
+                text: lang === 'en' ? '⌛ Code Expired / Already Used' : '⌛ Mã đã hết hạn / Đã dùng',
+                callback_data: `rpr:expired:${row.id}`,
+              },
+            ],
+            [{ text: lang === 'en' ? '⬅️ Back' : '⬅️ Quay lại', callback_data: `r:${row.id}` }],
+          ],
+        },
+        fetchImpl
+      );
+      return { handled: true, action: 'cb_report_prompt' };
+    }
+
+    // Wave 2.3: Order Issue / Warranty Report — Step 2 Atomic Commit (rpr:<reason>:<orderId>)
+    if (data.startsWith('rpr:')) {
+      const rest = data.slice(4);
+      const firstColon = rest.indexOf(':');
+      if (firstColon <= 0) {
+        return { handled: true, action: 'cb_report_bad_payload' };
+      }
+      const rawReason = rest.slice(0, firstColon);
+      const orderId = rest.slice(firstColon + 1).trim();
+      const validReason = rawReason === 'expired' ? 'expired' : 'not_working';
+
+      const row = await db
+        .prepare(
+          `SELECT so.id, so.order_code, so.product_name, so.status, so.code_id, sc.batch_id
+           FROM seller_telegram_bot_orders stbo
+           JOIN seller_orders so ON so.id = stbo.order_id
+           LEFT JOIN seller_codes sc ON sc.id = so.code_id
+           WHERE stbo.order_id = ? AND stbo.seller_id = ? AND stbo.telegram_user_id = ? AND so.deleted_at IS NULL
+           LIMIT 1`
+        )
+        .bind(orderId, seller.id, tgUserId)
+        .first<any>();
+
+      if (!row) {
+        await telegramSendMessage(botToken, tgChatId, lang === 'en' ? '❌ Order not found.' : '❌ Không tìm thấy đơn hàng.', undefined, fetchImpl);
+        return { handled: true, action: 'cb_report_missing' };
+      }
+
+      const batchStmts: D1PreparedStatement[] = [
+        db
+          .prepare(
+            `SELECT CASE WHEN (
+               (SELECT status FROM seller_orders WHERE id = ? AND seller_id = ?) IN ('PAID', 'DELIVERED')
+             ) THEN 1 ELSE json('{"bad_invariant') END`
+          )
+          .bind(row.id, seller.id),
+        db
+          .prepare(
+            `UPDATE seller_orders
+             SET status = 'REPORTED',
+                 report_reason = ?,
+                 report_note = '[Telegram Bot]',
+                 reported_at = ?,
+                 updated_at = ?
+             WHERE id = ? AND seller_id = ? AND status IN ('PAID', 'DELIVERED')`
+          )
+          .bind(validReason, nowIso, nowIso, row.id, seller.id),
+      ];
+      if (row.code_id) {
+        batchStmts.push(
+          db
+            .prepare("UPDATE seller_codes SET status = 'REPORTED', reported_at = ?, updated_at = ? WHERE id = ? AND seller_id = ?")
+            .bind(nowIso, nowIso, row.code_id, seller.id)
+        );
+      }
+      batchStmts.push(
+        db
+          .prepare(
+            `SELECT CASE WHEN (
+               (SELECT status FROM seller_orders WHERE id = ?) = 'REPORTED'
+             ) THEN 1 ELSE json('{"bad_invariant') END`
+          )
+          .bind(row.id)
+      );
+
+      try {
+        await db.batch(batchStmts);
+      } catch {
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? `ℹ️ Order <code>${escapeTelegramHtml(row.order_code)}</code> was already reported or is no longer eligible.`
+            : `ℹ️ Đơn <code>${escapeTelegramHtml(row.order_code)}</code> đã được báo lỗi trước đó hoặc không còn hợp lệ.`,
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'cb_report_conflict' };
+      }
+
+      if (row.batch_id) {
+        await checkAndFreezeBatchIfHighErrorRate(db, row.batch_id).catch(() => {});
+      }
+
+      const secId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      await db
+        .prepare(
+          `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)
+           VALUES (?, ?, ?, 'SELLER_TG_BOT_ORDER_REPORT', ?, 'WARN', ?, datetime('now'))`
+        )
+        .bind(
+          secId,
+          tgUsername ? `@${tgUsername}` : `TG:${tgUserId}`,
+          `tg_${tgUserId}@telegram.local`,
+          row.id,
+          JSON.stringify({ seller_id: seller.id, order_code: row.order_code, reason: validReason })
+        )
+        .run()
+        .catch(() => {});
+
+      // Notify verified shop owner chat immediately
+      if (bot.owner_notify_chat_id) {
+        const reasonLabel = validReason === 'expired' ? 'Mã hết hạn / Đã dùng' : 'Mã không hoạt động / Sai mã';
+        await telegramSendMessage(
+          botToken,
+          bot.owner_notify_chat_id,
+          `⚠️ <b>Khách báo lỗi đơn Bot Telegram!</b>\n` +
+            `🧾 Mã đơn: <code>${escapeTelegramHtml(row.order_code)}</code>\n` +
+            `📦 Sản phẩm: <b>${escapeTelegramHtml(row.product_name)}</b>\n` +
+            `❗ Lý do: <b>${reasonLabel}</b>\n` +
+            `👤 Khách: ${escapeTelegramHtml(tgUsername ? `@${tgUsername}` : tgFirstName || tgUserId)}\n\n` +
+            `<i>Vui lòng vào Kênh Người Bán để đổi mã mới hoặc hoàn tiền kịp thời.</i>`,
+          undefined,
+          fetchImpl
+        ).catch(() => {});
+      }
+
+      const supportHint = bot.support_contact
+        ? lang === 'en'
+          ? `\n📞 Direct support: ${escapeTelegramHtml(bot.support_contact)}`
+          : `\n📞 CSKH trực tiếp: ${escapeTelegramHtml(bot.support_contact)}`
+        : '';
+      await telegramSendMessage(
+        botToken,
+        tgChatId,
+        lang === 'en'
+          ? `✅ <b>Issue Report Submitted!</b>\n🧾 Order: <code>${escapeTelegramHtml(row.order_code)}</code>\nThe shop owner has been alerted to replace your code or issue a refund.${supportHint}`
+          : `✅ <b>Đã gửi báo lỗi thành công!</b>\n🧾 Mã đơn: <code>${escapeTelegramHtml(row.order_code)}</code>\nChủ shop đã nhận cảnh báo để kiểm tra, đổi mã mới hoặc hoàn tiền cho bạn.${supportHint}`,
+        buildMainMenuMarkup(origin, seller.slug, lang),
+        fetchImpl
+      );
+      return { handled: true, action: 'cb_report_submitted' };
     }
   }
 

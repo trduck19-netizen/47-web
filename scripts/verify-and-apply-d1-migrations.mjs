@@ -124,6 +124,7 @@ function main() {
       PRAGMA table_info(scam_expire_recompute_jobs);
       PRAGMA table_info(sponsored_campaigns);
       PRAGMA table_info(seller_core_payment_attempts);
+      PRAGMA table_info(seller_telegram_customers);
     `,
   });
 
@@ -148,6 +149,7 @@ function main() {
   const serjCols = new Set((inspectRes[14]?.results || []).map((r) => String(r.name || '')));
   const spCampCols = new Set((inspectRes[15]?.results || []).map((r) => String(r.name || '')));
   const corePayAttemptCols = new Set((inspectRes[16]?.results || []).map((r) => String(r.name || '')));
+  const stcCols = new Set((inspectRes[17]?.results || []).map((r) => String(r.name || '')));
   const statementsToApply = [];
 
   if (!memberCols.has('trust_score')) {
@@ -1194,6 +1196,40 @@ function main() {
     );`);
     statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_stlt_seller_member ON seller_telegram_link_tokens(seller_id, member_id, expires_at DESC);');
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0080_seller_telegram_bot_v1');`);
+
+    // Migration 0081: Seller Telegram Bot Wave 2 (per-chat rate limit + /stock owner sessions + restock watches)
+    if (!stcCols.has('rate_window_started_at')) {
+      statementsToApply.push('ALTER TABLE seller_telegram_customers ADD COLUMN rate_window_started_at TEXT DEFAULT NULL;');
+    }
+    if (!stcCols.has('rate_window_count')) {
+      statementsToApply.push('ALTER TABLE seller_telegram_customers ADD COLUMN rate_window_count INTEGER NOT NULL DEFAULT 0;');
+    }
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS seller_telegram_owner_sessions (
+      seller_id TEXT NOT NULL,
+      telegram_chat_id TEXT NOT NULL,
+      action_type TEXT NOT NULL CHECK (action_type IN ('STOCK_LINES', 'STOCK_BLOCK')),
+      target_product_id TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (seller_id, telegram_chat_id)
+    );`);
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_stos_expires ON seller_telegram_owner_sessions(expires_at);');
+    statementsToApply.push(`CREATE TABLE IF NOT EXISTS seller_telegram_stock_watches (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      telegram_user_id TEXT NOT NULL,
+      telegram_chat_id TEXT NOT NULL,
+      lang TEXT NOT NULL DEFAULT 'vi' CHECK (lang IN ('vi', 'en')),
+      status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'NOTIFIED', 'CANCELLED')),
+      notified_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(seller_id, product_id, telegram_user_id)
+    );`);
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_stsw_seller_product_status ON seller_telegram_stock_watches(seller_id, product_id, status, created_at ASC);');
+    statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_stsw_seller_user ON seller_telegram_stock_watches(seller_id, telegram_user_id, status);');
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0081_seller_telegram_bot_wave2');`);
   }
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
@@ -1237,7 +1273,8 @@ function main() {
         MAX(CASE WHEN id = '0077_sponsored_slots_and_auctions_v1' THEN 1 ELSE 0 END) AS has_0077,
         MAX(CASE WHEN id = '0078_sponsored_hardening_and_reaper_v1' THEN 1 ELSE 0 END) AS has_0078,
         MAX(CASE WHEN id = '0079_post_fb59add_and_digital_features_v1' THEN 1 ELSE 0 END) AS has_0079,
-        MAX(CASE WHEN id = '0080_seller_telegram_bot_v1' THEN 1 ELSE 0 END) AS has_0080
+        MAX(CASE WHEN id = '0080_seller_telegram_bot_v1' THEN 1 ELSE 0 END) AS has_0080,
+        MAX(CASE WHEN id = '0081_seller_telegram_bot_wave2' THEN 1 ELSE 0 END) AS has_0081
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -1268,6 +1305,9 @@ function main() {
       SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table'
         AND name IN ('seller_telegram_bots', 'seller_telegram_product_overrides', 'seller_telegram_customers', 'seller_telegram_bot_orders', 'seller_telegram_webhook_dedup', 'seller_telegram_link_tokens');
       SELECT COUNT(*) AS cnt FROM system_settings WHERE key IN ('seller_telegram_bot_global_enabled', 'seller_telegram_bot_require_approval');
+      SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table'
+        AND name IN ('seller_telegram_owner_sessions', 'seller_telegram_stock_watches');
+      PRAGMA table_info(seller_telegram_customers);
     `,
   });
 
@@ -1294,6 +1334,7 @@ function main() {
   const has0078 = Number(verifyRes[6]?.results?.[0]?.has_0078 || 0) === 1;
   const has0079 = Number(verifyRes[6]?.results?.[0]?.has_0079 || 0) === 1;
   const has0080 = Number(verifyRes[6]?.results?.[0]?.has_0080 || 0) === 1;
+  const has0081 = Number(verifyRes[6]?.results?.[0]?.has_0081 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -1317,6 +1358,9 @@ function main() {
   const digitalFlagsCount = Number(verifyRes[27]?.results?.[0]?.cnt || 0);
   const sellerTgTablesCount = Number(verifyRes[28]?.results?.[0]?.cnt || 0);
   const sellerTgSettingsCount = Number(verifyRes[29]?.results?.[0]?.cnt || 0);
+  const sellerTgWave2TablesCount = Number(verifyRes[30]?.results?.[0]?.cnt || 0);
+  const postStcCols = new Set((verifyRes[31]?.results || []).map((r) => String(r.name || '')));
+  const hasStcRateCols = postStcCols.size === 0 || (postStcCols.has('rate_window_started_at') && postStcCols.has('rate_window_count'));
   const hasSpForfeitCol = postSpCampCols.size === 0 || postSpCampCols.has('needs_manual_forfeit');
   const hasAttemptLeaseOwnerCol =
     postAttemptCols.size === 0 || (postAttemptCols.has('lease_owner_token') && postAttemptCols.has('voucher_released_at'));
@@ -1345,6 +1389,9 @@ function main() {
   const has0080State =
     !tableSet.has('sellers') ||
     (sellerTgTablesCount === 6 && sellerTgSettingsCount >= 2 && has0080);
+  const has0081State =
+    !tableSet.has('sellers') ||
+    (sellerTgWave2TablesCount === 2 && hasStcRateCols && has0081);
   const hasSellerSuspensionState =
     !tableSet.has('sellers') || (postSellerCols.has('suspended_from_status') && hasSellerSuspensionTrigger);
 
@@ -1376,8 +1423,8 @@ function main() {
   log(`PASS | seller_momo_config=${hasSellerMomoConfig} seller_momo_transactions=${hasSellerMomoTx}`);
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
-  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080}`);
+  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2 has_0081=${has0081} seller_tg_wave2_tables=${sellerTgWave2TablesCount}/2 stc_rate_cols=${hasStcRateCols}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081}`);
 
   if (
     !hasMemberTrustScore ||
@@ -1400,9 +1447,10 @@ function main() {
     !has0078State ||
     !has0079State ||
     !has0080State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080))
+    !has0081State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0080 columns/table/trigger/index/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0081 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

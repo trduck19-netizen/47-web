@@ -61,6 +61,7 @@ import { HolidayEmblemSvg, HolidayParticlesLayer } from './StorefrontHolidayFx';
 import { ShopRiskBanner } from '../ShopRiskBanner';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 import type { StoreProduct } from '../../types/game';
+import { extractTelegramMiniAppInitData } from '../../utils/telegramMiniApp';
 
 interface PublicStoreViewProps {
   slug: string;
@@ -116,6 +117,14 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   const [inStockOnly, setInStockOnly] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<StoreSortId>('newest');
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const [tgMiniAppSession, setTgMiniAppSession] = useState<{
+    bot_username: string;
+    display_name: string;
+    username: string | null;
+    wallet_linked: boolean;
+    miniapp_session_token: string;
+  } | null>(null);
+  const [tgAutoLinking, setTgAutoLinking] = useState<boolean>(false);
   const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   // Share Store & QR Modal
@@ -292,6 +301,38 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       .then((list) => setPlatformVouchersList(list.filter((v) => v.isActive)))
       .catch(() => {});
   };
+
+  // Wave 2.1: Automatically recognize Telegram Mini App buyer via signed initData (seller-scoped, zero JWT takeover)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !store?.id || !store?.telegram_bot?.active) return;
+    const rawInitData = extractTelegramMiniAppInitData(window);
+    if (!rawInitData) return;
+
+    let cancelled = false;
+    fetch('/api/telegram/miniapp-auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ seller_id: store.id, init_data: rawInitData }),
+      signal: AbortSignal.timeout(10000),
+    })
+      .then((res) => res.json())
+      .then((data: any) => {
+        if (!cancelled && data?.success && data.telegram_user) {
+          setTgMiniAppSession({
+            bot_username: String(data.bot_username || store.telegram_bot.bot_username || ''),
+            display_name: String(data.telegram_user.display_name || ''),
+            username: data.telegram_user.username || null,
+            wallet_linked: Boolean(data.wallet_linked),
+            miniapp_session_token: String(data.miniapp_session_token || ''),
+          });
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [store?.id, store?.telegram_bot?.active]);
 
   // Auto-open product modal when opened from Telegram Bot Mini App deep-link (?product=<id>&src=tg_bot)
   useEffect(() => {
@@ -1177,6 +1218,68 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Wave 2.1: Telegram Mini App Recognized Buyer Strip */}
+        {tgMiniAppSession && (
+          <div
+            data-testid="tg-miniapp-recognized-banner"
+            className="px-4 py-2.5 border-b border-sky-200 dark:border-sky-800/60 bg-sky-50/90 dark:bg-sky-950/35 flex flex-wrap items-center justify-between gap-2 text-xs"
+          >
+            <div className="flex items-center gap-2 min-w-0 text-sky-900 dark:text-sky-200">
+              <CheckCircle2 className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+              <span className="truncate font-semibold">
+                {t('publicStore.tgMiniAppWelcome', {
+                  name: tgMiniAppSession.display_name,
+                  bot: tgMiniAppSession.bot_username,
+                })}
+              </span>
+              {tgMiniAppSession.wallet_linked && (
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold shrink-0">
+                  {t('publicStore.tgMiniAppWalletLinkedBadge')}
+                </span>
+              )}
+            </div>
+            {currentUser && !tgMiniAppSession.wallet_linked && (
+              <button
+                type="button"
+                data-testid="tg-miniapp-autolink-btn"
+                disabled={tgAutoLinking}
+                onClick={async () => {
+                  const rawInitData = extractTelegramMiniAppInitData(window);
+                  const tok = getAuthToken();
+                  if (!rawInitData || !tok || !store?.id) return;
+                  setTgAutoLinking(true);
+                  try {
+                    const res = await fetch('/api/telegram/miniapp-auth', {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${tok}`,
+                      },
+                      body: JSON.stringify({ seller_id: store.id, init_data: rawInitData, auto_link: true }),
+                      signal: AbortSignal.timeout(10000),
+                    });
+                    const data: any = await res.json();
+                    if (data?.success && data.wallet_linked) {
+                      setTgMiniAppSession((prev) => (prev ? { ...prev, wallet_linked: true } : prev));
+                      setCartToast({ message: t('publicStore.tgMiniAppAutoLinkSuccess'), success: true });
+                    } else {
+                      setCartToast({ message: data?.error || t('publicStore.linkTelegramBotError'), success: false });
+                    }
+                  } catch {
+                    setCartToast({ message: t('publicStore.linkTelegramBotError'), success: false });
+                  } finally {
+                    setTgAutoLinking(false);
+                    setTimeout(() => setCartToast(null), 5000);
+                  }
+                }}
+                className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-60 shrink-0"
+              >
+                {tgAutoLinking ? t('publicStore.linkTelegramBotLoading') : t('publicStore.tgMiniAppAutoLinkBtn')}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* 6-Metric Live Trust Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-border/70 border-b border-border bg-background/60">

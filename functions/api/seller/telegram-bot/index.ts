@@ -138,7 +138,7 @@ export const onRequestGet: PagesFunction<SellerTelegramServiceEnv> = async (cont
     }
 
     const seller = storeAuth.seller;
-    const [policy, bot, products, sepayCfg, momoCfg, mConfig, custStats, recentOrders] = await Promise.all([
+    const [policy, bot, products, sepayCfg, momoCfg, mConfig, custStats, watchStats, recentOrders] = await Promise.all([
       getSellerTelegramBotGlobalPolicy(env.DB),
       env.DB.prepare('SELECT * FROM seller_telegram_bots WHERE seller_id = ? LIMIT 1')
         .bind(seller.id)
@@ -158,6 +158,14 @@ export const onRequestGet: PagesFunction<SellerTelegramServiceEnv> = async (cont
       )
         .bind(seller.id)
         .first<{ total_customers: number; linked_customers: number }>(),
+      env.DB.prepare(
+        `SELECT COUNT(*) AS active_watches
+         FROM seller_telegram_stock_watches
+         WHERE seller_id = ? AND status = 'ACTIVE'`
+      )
+        .bind(seller.id)
+        .first<{ active_watches: number }>()
+        .catch(() => ({ active_watches: 0 })),
       env.DB.prepare(
         `SELECT stbo.order_id, stbo.telegram_user_id, stbo.delivery_notify_status, stbo.owner_notify_status,
                 stbo.last_notify_error, stbo.created_at,
@@ -209,6 +217,7 @@ export const onRequestGet: PagesFunction<SellerTelegramServiceEnv> = async (cont
         stats: {
           total_customers: Number(custStats?.total_customers || 0),
           linked_customers: Number(custStats?.linked_customers || 0),
+          active_stock_watches: Number(watchStats?.active_watches || 0),
           total_bot_orders: Number(bot?.total_bot_orders || 0),
           total_bot_revenue_vnd: Number(bot?.total_bot_revenue_vnd || 0),
         },

@@ -4,6 +4,7 @@ import { encryptCode, decryptCode, hashCode, maskCode } from '../../../../servic
 import { verifyStoreApiAccess } from '../../../../services/store_api_service';
 import { syncAffiliatePriceAndStock } from '../../../../services/seller_affiliate_service';
 import { evaluateDigitalWatchRules } from '../../../../services/digital_watch_service';
+import { notifySellerTelegramRestockWatchers } from '../../../../services/seller_telegram_bot_service';
 
 interface Env {
   DB: D1Database;
@@ -296,6 +297,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         await evaluateDigitalWatchRules(env.DB, { productId: product.id, sellerId: product.seller_id, limit: 50 }).catch((err) =>
           console.warn('[DigitalWatch] Restock evaluate warning:', err?.message || err)
         );
+        await notifySellerTelegramRestockWatchers(
+          env.DB,
+          env as any,
+          product.seller_id,
+          product.id,
+          addedCount,
+          new URL(request.url).origin
+        ).catch((err) => console.warn('[SellerTgRestock] Notify warning:', err?.message || err));
       }
     }
 

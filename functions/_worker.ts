@@ -211,6 +211,7 @@ import * as sellerTelegramBotActionsApi from './api/seller/telegram-bot/actions'
 import * as sellerTelegramBotWebhookApi from './api/webhooks/telegram/seller/[botPublicId]';
 import * as adminSellerTelegramBotsApi from './api/admin/seller-telegram-bots/index';
 import * as telegramSellerLinkApi from './api/telegram/seller-link';
+import * as telegramMiniAppAuthApi from './api/telegram/miniapp-auth';
 import * as messagesRouter from './api/messages/_router';
 import * as sellerBillingApi from './api/seller/billing/index';
 import * as buyerBillingApi from './api/billing/index';
@@ -1515,6 +1516,13 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       if (pathname === '/api/telegram/seller-link') {
         if (method === 'OPTIONS') return await telegramSellerLinkApi.onRequestOptions(context);
         if (method === 'POST') return await telegramSellerLinkApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      // 6a-tg-miniapp. /api/telegram/miniapp-auth (Wave 2.1: Telegram WebApp initData HMAC verification, seller-scoped)
+      if (pathname === '/api/telegram/miniapp-auth') {
+        if (method === 'OPTIONS') return await telegramMiniAppAuthApi.onRequestOptions(context);
+        if (method === 'POST') return await telegramMiniAppAuthApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
 

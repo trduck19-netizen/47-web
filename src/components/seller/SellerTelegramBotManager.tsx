@@ -81,6 +81,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
   const [stats, setStats] = useState({
     total_customers: 0,
     linked_customers: 0,
+    active_stock_watches: 0,
     total_bot_orders: 0,
     total_bot_revenue_vnd: 0,
   });
@@ -493,7 +494,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
           </div>
           <div className="text-xl font-extrabold text-slate-900 dark:text-white mt-1">{stats.total_customers}</div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400">
-            {t('sellerTelegramBot.kpiLinkedSub', { count: stats.linked_customers })}
+            {t('sellerTelegramBot.kpiLinkedSub', { count: stats.linked_customers })} · {t('sellerTelegramBot.kpiWatchesSub', { count: stats.active_stock_watches || 0 })}
           </div>
         </div>
         <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
@@ -575,6 +576,22 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
               </div>
             </div>
           )}
+
+          {/* Wave 2 Quick Guide: /stock, /stock_block, Restock Watch & Order Issue Button */}
+          <div
+            data-testid="seller-tg-wave2-tools"
+            className="p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800/60 space-y-1.5 text-[11px] text-slate-700 dark:text-slate-300"
+          >
+            <div className="font-extrabold text-sky-800 dark:text-sky-300 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('sellerTelegramBot.wave2Title')}</span>
+            </div>
+            <ul className="space-y-1 list-disc list-inside text-[11px]">
+              <li>{t('sellerTelegramBot.wave2StockTip')}</li>
+              <li>{t('sellerTelegramBot.wave2RestockTip', { count: stats.active_stock_watches || 0 })}</li>
+              <li>{t('sellerTelegramBot.wave2ReportTip')}</li>
+            </ul>
+          </div>
 
           {/* Switch: Enable Bot */}
           <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer">
