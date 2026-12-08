@@ -107,6 +107,7 @@ export type ApiKeyScope =
   | 'INTERSHOP_AFFILIATE_MANAGE'
   | 'SELLER_SEPAY_MANAGE'
   | 'SELLER_GATEWAYS_MANAGE'
+  | 'SELLER_TELEGRAM_BOT_MANAGE'
   | 'SELLER_MEDIA_MANAGE'
   | 'SELLER_VOUCHERS_MANAGE'
   | 'ADMIN_SELLER_VOUCHERS_MANAGE'
@@ -257,6 +258,17 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     badgeBg: 'bg-emerald-500/10',
     badgeText: 'text-emerald-500',
     badgeBorder: 'border-emerald-500/20',
+    icon: ShieldAlert,
+  },
+  {
+    id: 'SELLER_TELEGRAM_BOT_MANAGE',
+    name: 'Gian Hàng Bot Telegram Seller (Seller Telegram Bots Governance API)',
+    category: 'Sàn TMĐT',
+    description: 'Quản trị toàn quyền hệ thống Bot Telegram của các Gian hàng (/api/admin/seller-telegram-bots/*): bật/tắt toàn cục, bật/tắt chế độ duyệt thủ công, phê duyệt/từ chối bot mới, bật/tắt hoặc khóa nóng (admin_locked + deleteWebhook) và kiểm tra getWebhookInfo.',
+    color: 'sky',
+    badgeBg: 'bg-sky-500/10',
+    badgeText: 'text-sky-500',
+    badgeBorder: 'border-sky-500/20',
     icon: ShieldAlert,
   },
   {

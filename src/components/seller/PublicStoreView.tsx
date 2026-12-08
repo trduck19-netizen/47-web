@@ -119,6 +119,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   const [copiedStoreUrl, setCopiedStoreUrl] = useState<boolean>(false);
   const [showShareQrModal, setShowShareQrModal] = useState<boolean>(false);
   const [shareQrDataUrl, setShareQrDataUrl] = useState<string>('');
+  const [linkingTgBot, setLinkingTgBot] = useState<boolean>(false);
 
   // Ratings State
   const [ratingsData, setRatingsData] = useState<{ avg_stars: number | null; total_ratings: number; ratings: any[] }>({
@@ -133,6 +134,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
 
   // Interactive 10-Image Product Detail & Checkout <dialog> Modal State
   const productDialogRef = useRef<HTMLDialogElement>(null);
+  const deepLinkProductHandledRef = useRef<string>('');
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [activePhotoIdx, setActivePhotoIdx] = useState<number>(0);
   const [lightboxOpen, setLightboxOpen] = useState<boolean>(false);
@@ -287,6 +289,19 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       .then((list) => setPlatformVouchersList(list.filter((v) => v.isActive)))
       .catch(() => {});
   };
+
+  // Auto-open product modal when opened from Telegram Bot Mini App deep-link (?product=<id>&src=tg_bot)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !products.length) return;
+    const params = new URLSearchParams(window.location.search);
+    const targetProdId = (params.get('product') || '').trim();
+    if (!targetProdId || deepLinkProductHandledRef.current === `${slug}:${targetProdId}`) return;
+    const match = products.find((item) => String(item.id) === targetProdId);
+    if (match) {
+      deepLinkProductHandledRef.current = `${slug}:${targetProdId}`;
+      openProductModal(match);
+    }
+  }, [slug, products]);
 
   const closeProductModal = () => {
     activeModalSessionRef.current += 1;
@@ -1096,6 +1111,52 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                 <Share2 className="w-3.5 h-3.5" />
                 <span>{t('publicStore.shareQrBtn')}</span>
               </button>
+              {store?.telegram_bot?.active && store?.telegram_bot?.bot_username && (
+                <button
+                  type="button"
+                  disabled={linkingTgBot}
+                  onClick={async () => {
+                    if (!currentUser) {
+                      onOpenLogin();
+                      return;
+                    }
+                    setLinkingTgBot(true);
+                    try {
+                      const tok = getAuthToken();
+                      const res = await fetch('/api/telegram/seller-link', {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
+                        },
+                        body: JSON.stringify({ seller_id: store.id }),
+                        signal: AbortSignal.timeout(12000),
+                      });
+                      const data = await res.json();
+                      if (data.success && data.deep_link) {
+                        navigator.clipboard?.writeText(String(data.deep_link)).catch(() => {});
+                        window.open(String(data.deep_link), '_blank', 'noopener,noreferrer');
+                        setCartToast({ message: t('publicStore.linkTelegramBotSuccess', { bot: store.telegram_bot.bot_username }), success: true });
+                      } else {
+                        setCartToast({ message: data.error || t('publicStore.linkTelegramBotError'), success: false });
+                      }
+                    } catch {
+                      setCartToast({ message: t('publicStore.linkTelegramBotError'), success: false });
+                    } finally {
+                      setLinkingTgBot(false);
+                      setTimeout(() => setCartToast(null), 5000);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold shadow-md border border-white/25 transition cursor-pointer disabled:opacity-60"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>
+                    {linkingTgBot
+                      ? t('publicStore.linkTelegramBotLoading')
+                      : t('publicStore.linkTelegramBotBtn', { bot: store.telegram_bot.bot_username })}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         </div>

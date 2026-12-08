@@ -428,6 +428,18 @@ export async function settleDirectGatewayOrders(
       .catch(() => {});
   }
 
+  if (settledCount > 0 || anyManualCode) {
+    try {
+      const { notifySellerTelegramBotOrderSettled } = await import('./seller_telegram_bot_service');
+      await notifySellerTelegramBotOrderSettled(db, env as any, {
+        sellerId,
+        orders: pendingOrders,
+        deliveredCodes,
+        paymentChannel,
+      });
+    } catch {}
+  }
+
   return { deliveredCodes, anyManualCode, settledCount };
 }
 

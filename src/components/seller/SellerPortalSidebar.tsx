@@ -19,6 +19,7 @@ import {
   Ticket,
   MessageSquare,
   Sparkles,
+  Send,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
@@ -159,6 +160,11 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
           badgeCount: badges.sepayOpenExceptions > 0 ? badges.sepayOpenExceptions : undefined,
           badgeTone: 'danger',
           statusDot: badges.sepayLocked ? 'locked' : badges.sepayOnline ? 'online' : null,
+        },
+        {
+          id: 'telegram_bot',
+          labelKey: 'sellerPortal.sidebar.telegramBot',
+          icon: Send,
         },
         {
           id: 'billing',

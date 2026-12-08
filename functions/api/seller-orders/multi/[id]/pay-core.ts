@@ -564,6 +564,30 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         logSponsoredRoasSyncError(env.DB, { operation: 'credit', source: 'pay_core', parentOrderId: parentOrder.id }, err)
       );
 
+      // Post-settlement Seller Telegram Bot owner/low-stock notification hook (non-blocking, skip duplicate on recovery)
+      if (!recoveredFlag) {
+        try {
+          const bySeller = new Map<string, any[]>();
+          for (const ch of settledChildren) {
+            const sid = String(ch.seller_id || '');
+            if (!sid) continue;
+            const arr = bySeller.get(sid) || [];
+            arr.push(ch);
+            bySeller.set(sid, arr);
+          }
+          if (bySeller.size > 0) {
+            const { notifySellerTelegramBotOrderSettled } = await import('../../../../services/seller_telegram_bot_service');
+            for (const [sid, sOrders] of bySeller.entries()) {
+              await notifySellerTelegramBotOrderSettled(env.DB, env as any, {
+                sellerId: sid,
+                orders: sOrders,
+                paymentChannel: 'CORE',
+              }).catch(() => {});
+            }
+          }
+        } catch {}
+      }
+
       await logAdminAudit(env.DB, {
         actorName: buyer.username || buyer.email,
         actorEmail: buyer.email,

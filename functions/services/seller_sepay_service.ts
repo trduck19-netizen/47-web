@@ -1055,6 +1055,17 @@ export async function settleDirectSepayTransfer(
     }
   }
 
+  // 9. Post-settlement Seller Telegram Bot delivery & owner alert hook (idempotent, non-blocking)
+  try {
+    const { notifySellerTelegramBotOrderSettled } = await import('./seller_telegram_bot_service');
+    await notifySellerTelegramBotOrderSettled(db, env as any, {
+      sellerId,
+      orders: pendingOrders,
+      deliveredCodes,
+      paymentChannel: 'DIRECT_SEPAY',
+    });
+  } catch {}
+
   return {
     success: true,
     status: anyManualCode ? 'PENDING_MANUAL_CODE' : 'COMPLETED',

@@ -38,6 +38,7 @@ const TelegramModule = React.lazy(() => import('./modules/TelegramModule').then(
 const SellerModerationModule = React.lazy(() => import('./modules/SellerModerationModule').then((m) => ({ default: m.SellerModerationModule })));
 const InterShopAffiliateModule = React.lazy(() => import('./modules/InterShopAffiliateModule').then((m) => ({ default: m.InterShopAffiliateModule })));
 const SellerSepayGatewayModule = React.lazy(() => import('./modules/SellerSepayGatewayModule').then((m) => ({ default: m.SellerSepayGatewayModule })));
+const AdminSellerTelegramBotsModule = React.lazy(() => import('./modules/AdminSellerTelegramBotsModule').then((m) => ({ default: m.AdminSellerTelegramBotsModule })));
 const PlatformLeadsModule = React.lazy(() => import('./modules/PlatformLeadsModule').then((m) => ({ default: m.PlatformLeadsModule })));
 const MessagesModule = React.lazy(() => import('./modules/MessagesModule').then((m) => ({ default: m.MessagesModule })));
 const TranslationsModule = React.lazy(() => import('./modules/TranslationsModule').then((m) => ({ default: m.TranslationsModule })));
@@ -99,6 +100,7 @@ const tabTitlesVi: Record<AdminModuleTab, string> = {
   'digital-features': 'Tính Năng Hàng Số (Công Tắc)',
   'intershop-affiliate': 'Liên Kết Gian Hàng Nội Bộ',
   'seller-sepay': 'Cổng Thanh Toán Gian Hàng',
+  'seller-telegram-bots': 'Quản Trị Bot Telegram Gian Hàng',
   messages: 'Trung Tâm Nhắn Tin & CSKH',
   'platform-leads': 'Khách Thuê / Mua Sàn',
   translations: 'Quản Lý Bản Dịch (i18n)',
@@ -142,6 +144,7 @@ const tabTitlesEn: Record<AdminModuleTab, string> = {
   'digital-features': 'Digital Features Control Center',
   'intershop-affiliate': 'Inter-Shop Affiliate',
   'seller-sepay': 'Store Payment Gateways',
+  'seller-telegram-bots': 'Seller Telegram Bots Governance',
   messages: 'Live Messaging & Customer Support',
   'platform-leads': 'Platform SaaS Leads',
   translations: 'Translations & i18n Management',
@@ -199,6 +202,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
       'digital-features',
       'intershop-affiliate',
       'seller-sepay',
+      'seller-telegram-bots',
       'messages',
       'platform-leads',
       'translations',
@@ -526,6 +530,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
       'digital-features',
       'intershop-affiliate',
       'seller-sepay',
+      'seller-telegram-bots',
       'messages',
       'platform-leads',
       'translations',
@@ -890,6 +895,10 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
 
         {currentTab === 'seller-sepay' && (
           <SellerSepayGatewayModule onShowToast={showToast} />
+        )}
+
+        {currentTab === 'seller-telegram-bots' && (
+          <AdminSellerTelegramBotsModule onShowToast={showToast} />
         )}
 
         {currentTab === 'security-logs' && (

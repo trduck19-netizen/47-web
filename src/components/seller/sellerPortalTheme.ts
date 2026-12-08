@@ -17,6 +17,7 @@ export type SellerPortalTabId =
   | 'messages'
   | 'finance'
   | 'sepay'
+  | 'telegram_bot'
   | 'billing'
   | 'affiliate'
   | 'api_keys'
@@ -125,6 +126,7 @@ export const ALL_SELLER_TABS: SellerPortalTabId[] = [
   'messages',
   'finance',
   'sepay',
+  'telegram_bot',
   'billing',
   'affiliate',
   'api_keys',
@@ -133,8 +135,8 @@ export const ALL_SELLER_TABS: SellerPortalTabId[] = [
 
 const RBAC_ALLOWED_TABS: Record<SellerSubRole, SellerPortalTabId[]> = {
   OWNER: ALL_SELLER_TABS,
-  MANAGE_STOCK: ['dashboard', 'products', 'vouchers', 'codes', 'orders'],
-  VIEW_ORDERS: ['dashboard', 'orders', 'disputes', 'messages'],
+  MANAGE_STOCK: ['dashboard', 'products', 'vouchers', 'codes', 'orders', 'telegram_bot'],
+  VIEW_ORDERS: ['dashboard', 'orders', 'disputes', 'messages', 'telegram_bot'],
 };
 
 export function normalizeSellerSubRole(rawRole?: string | null): SellerSubRole {
@@ -164,6 +166,8 @@ const HASH_TO_TAB: Record<string, SellerPortalTabId> = {
   messages: 'messages',
   finance: 'finance',
   sepay: 'sepay',
+  'telegram-bot': 'telegram_bot',
+  telegram_bot: 'telegram_bot',
   billing: 'billing',
   affiliate: 'affiliate',
   'api-keys': 'api_keys',
@@ -182,6 +186,7 @@ const TAB_TO_HASH: Record<SellerPortalTabId, string> = {
   messages: '#/messages',
   finance: '#/finance',
   sepay: '#/sepay',
+  telegram_bot: '#/telegram-bot',
   billing: '#/billing',
   affiliate: '#/affiliate',
   api_keys: '#/api-keys',

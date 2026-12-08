@@ -206,6 +206,11 @@ import * as sellerMomoTestConnApi from './api/seller/momo/test-connection';
 import * as sellerMomoTxApi from './api/seller/momo/transactions';
 import * as sellerMomoWebhookApi from './api/webhooks/momo/seller/[sellerId]';
 import * as adminSellerMomoApi from './api/admin/seller-momo/index';
+import * as sellerTelegramBotIndexApi from './api/seller/telegram-bot/index';
+import * as sellerTelegramBotActionsApi from './api/seller/telegram-bot/actions';
+import * as sellerTelegramBotWebhookApi from './api/webhooks/telegram/seller/[botPublicId]';
+import * as adminSellerTelegramBotsApi from './api/admin/seller-telegram-bots/index';
+import * as telegramSellerLinkApi from './api/telegram/seller-link';
 import * as messagesRouter from './api/messages/_router';
 import * as sellerBillingApi from './api/seller/billing/index';
 import * as buyerBillingApi from './api/billing/index';
@@ -1494,6 +1499,22 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'OPTIONS') return await sellerMomoWebhookApi.onRequestOptions(context);
         if (method === 'GET') return await sellerMomoWebhookApi.onRequestGet(context);
         if (method === 'POST') return await sellerMomoWebhookApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      // 6a-tg-seller. /api/webhooks/telegram/seller/:botPublicId (Per-Seller Telegram Bot Storefront Webhook)
+      const matchSellerTgWebhook = pathname.match(/^\/api\/webhooks\/telegram\/seller\/([^/]+)$/);
+      if (matchSellerTgWebhook) {
+        context.params = { ...(context.params || {}), botPublicId: matchSellerTgWebhook[1] };
+        if (method === 'OPTIONS') return await sellerTelegramBotWebhookApi.onRequestOptions(context);
+        if (method === 'POST') return await sellerTelegramBotWebhookApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      // 6a-tg-link. /api/telegram/seller-link (Member 1-time link token to a specific Seller Bot)
+      if (pathname === '/api/telegram/seller-link') {
+        if (method === 'OPTIONS') return await telegramSellerLinkApi.onRequestOptions(context);
+        if (method === 'POST') return await telegramSellerLinkApi.onRequestPost(context);
         return new Response('Method Not Allowed', { status: 405 });
       }
 
@@ -3196,6 +3217,29 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           .split('/')
           .filter(Boolean);
         return await adminSellerSepayApi.handleAdminSellerSepayRequest(context as any, segs);
+      }
+
+      // Seller Telegram Bot Storefront & Admin Governance (/api/seller/telegram-bot/*, /api/admin/seller-telegram-bots/*)
+      if (pathname === '/api/seller/telegram-bot') {
+        if (method === 'OPTIONS') return await sellerTelegramBotIndexApi.onRequestOptions(context);
+        if (method === 'GET') return await sellerTelegramBotIndexApi.onRequestGet(context);
+        if (method === 'PUT') return await sellerTelegramBotIndexApi.onRequestPut(context);
+        if (method === 'DELETE') return await sellerTelegramBotIndexApi.onRequestDelete(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/seller/telegram-bot/actions') {
+        if (method === 'OPTIONS') return await sellerTelegramBotActionsApi.onRequestOptions(context);
+        if (method === 'POST') return await sellerTelegramBotActionsApi.onRequestPost(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/seller-telegram-bots' || pathname.startsWith('/api/admin/seller-telegram-bots/')) {
+        const segs = pathname
+          .replace(/^\/api\/admin\/seller-telegram-bots\/?/, '')
+          .split('/')
+          .filter(Boolean);
+        return await adminSellerTelegramBotsApi.handleAdminSellerTelegramBotsRequest(context as any, segs);
       }
 
       // =========================================================================

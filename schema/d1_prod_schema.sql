@@ -1456,6 +1456,97 @@ CREATE TABLE seller_third_party_apps (
             developer_email TEXT DEFAULT '',
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
           );
+CREATE TABLE seller_telegram_bot_orders (
+      order_id TEXT PRIMARY KEY,
+      parent_order_id TEXT DEFAULT NULL,
+      seller_id TEXT NOT NULL,
+      bot_public_id TEXT NOT NULL,
+      telegram_user_id TEXT NOT NULL,
+      telegram_chat_id TEXT NOT NULL,
+      delivery_notify_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (delivery_notify_status IN ('PENDING', 'SENDING', 'SENT', 'FAILED')),
+      delivery_notified_at TEXT DEFAULT NULL,
+      owner_notify_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (owner_notify_status IN ('PENDING', 'SENDING', 'SENT', 'FAILED')),
+      owner_notified_at TEXT DEFAULT NULL,
+      last_notify_error TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+CREATE TABLE seller_telegram_bots (
+      seller_id TEXT PRIMARY KEY,
+      bot_public_id TEXT NOT NULL UNIQUE,
+      bot_token_encrypted TEXT NOT NULL,
+      bot_token_hash TEXT NOT NULL UNIQUE,
+      bot_token_prefix TEXT NOT NULL,
+      bot_id TEXT DEFAULT NULL,
+      bot_username TEXT NOT NULL,
+      bot_display_name TEXT DEFAULT NULL,
+      webhook_secret_encrypted TEXT NOT NULL,
+      webhook_secret_hash TEXT NOT NULL,
+      is_enabled INTEGER NOT NULL DEFAULT 1,
+      approval_status TEXT NOT NULL DEFAULT 'PENDING_APPROVAL' CHECK (approval_status IN ('PENDING_APPROVAL', 'APPROVED', 'REJECTED')),
+      approval_note TEXT DEFAULT NULL,
+      approved_by TEXT DEFAULT NULL,
+      approved_at TEXT DEFAULT NULL,
+      admin_locked INTEGER NOT NULL DEFAULT 0,
+      admin_lock_reason TEXT DEFAULT NULL,
+      admin_locked_by TEXT DEFAULT NULL,
+      admin_locked_at TEXT DEFAULT NULL,
+      default_lang TEXT NOT NULL DEFAULT 'vi' CHECK (default_lang IN ('vi', 'en')),
+      welcome_message_vi TEXT DEFAULT NULL,
+      welcome_message_en TEXT DEFAULT NULL,
+      support_contact TEXT DEFAULT NULL,
+      warranty_note_vi TEXT DEFAULT NULL,
+      warranty_note_en TEXT DEFAULT NULL,
+      channel_url TEXT DEFAULT NULL,
+      owner_notify_chat_id TEXT DEFAULT NULL,
+      notify_new_order INTEGER NOT NULL DEFAULT 1,
+      notify_low_stock INTEGER NOT NULL DEFAULT 1,
+      webhook_synced_at TEXT DEFAULT NULL,
+      last_webhook_at TEXT DEFAULT NULL,
+      last_webhook_error TEXT DEFAULT NULL,
+      unauth_fail_count_1h INTEGER NOT NULL DEFAULT 0,
+      unauth_fail_window_started_at TEXT DEFAULT NULL,
+      total_bot_orders INTEGER NOT NULL DEFAULT 0,
+      total_bot_revenue_vnd REAL NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+CREATE TABLE seller_telegram_customers (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      telegram_user_id TEXT NOT NULL,
+      telegram_chat_id TEXT NOT NULL,
+      telegram_username TEXT DEFAULT NULL,
+      telegram_first_name TEXT DEFAULT NULL,
+      preferred_lang TEXT NOT NULL DEFAULT 'vi' CHECK (preferred_lang IN ('vi', 'en')),
+      linked_member_id TEXT DEFAULT NULL,
+      linked_at TEXT DEFAULT NULL,
+      last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(seller_id, telegram_user_id)
+    );
+CREATE TABLE seller_telegram_link_tokens (
+      token TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      member_id TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+CREATE TABLE seller_telegram_product_overrides (
+      seller_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      bot_visible INTEGER NOT NULL DEFAULT 1,
+      last_low_stock_alert_at TEXT DEFAULT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (seller_id, product_id)
+    );
+CREATE TABLE seller_telegram_webhook_dedup (
+      bot_public_id TEXT NOT NULL,
+      update_id INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (bot_public_id, update_id)
+    );
 CREATE TABLE seller_voucher_redemptions (
       id TEXT PRIMARY KEY, voucher_id TEXT NOT NULL, voucher_code TEXT NOT NULL, seller_id TEXT NOT NULL,
       member_id TEXT NOT NULL, order_id TEXT NOT NULL, parent_order_id TEXT DEFAULT NULL,
@@ -2260,6 +2351,12 @@ CREATE INDEX idx_sponsored_settlements_date ON sponsored_auction_settlements(auc
 CREATE INDEX idx_sra_appeals_seller ON shop_risk_appeals(seller_id, created_at DESC);
 CREATE INDEX idx_sra_appeals_status ON shop_risk_appeals(status, sla_deadline_at ASC);
 CREATE INDEX idx_sra_tier_assessed ON shop_risk_assessments(risk_tier, assessed_at DESC);
+CREATE INDEX idx_stb_approval_locked ON seller_telegram_bots(approval_status, admin_locked, is_enabled, updated_at DESC);
+CREATE INDEX idx_stbo_parent ON seller_telegram_bot_orders(parent_order_id);
+CREATE INDEX idx_stbo_seller_user ON seller_telegram_bot_orders(seller_id, telegram_user_id, created_at DESC);
+CREATE INDEX idx_stc_seller_member ON seller_telegram_customers(seller_id, linked_member_id);
+CREATE INDEX idx_stlt_seller_member ON seller_telegram_link_tokens(seller_id, member_id, expires_at DESC);
+CREATE INDEX idx_stwd_created ON seller_telegram_webhook_dedup(created_at);
 CREATE INDEX idx_store_products_active ON store_products(is_active);
 CREATE INDEX idx_store_products_search_v2 ON store_products(is_active, current_price, created_at);
 CREATE INDEX idx_store_products_seller_v2 ON store_products(seller_id, is_active);

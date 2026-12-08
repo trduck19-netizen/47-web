@@ -66,6 +66,9 @@ import type { SellerSepayTopbarSummary } from './SellerPortalTopbar';
 
 const SellerMessagesTab = lazyWithRetry(() => import('./SellerMessagesTab'));
 const SellerDailyBillingManager = lazyWithRetry(() => import('./SellerDailyBillingManager'));
+const SellerTelegramBotManager = lazyWithRetry(() =>
+  import('./SellerTelegramBotManager').then((m) => ({ default: m.SellerTelegramBotManager }))
+);
 
 export interface SellerPortalContextSnapshot {
   loading: boolean;
@@ -1573,6 +1576,14 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           }`}
         >
           <QrCode className="w-3.5 h-3.5 shrink-0" /> {t('sellerSepay.tabTitle')}
+        </button>
+        <button
+          onClick={() => setActiveTab('telegram_bot')}
+          className={`px-2 sm:px-2.5 2xl:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all shrink-0 ${
+            activeTab === 'telegram_bot' ? 'bg-sky-600 text-white shadow-sm' : 'text-muted-foreground hover:bg-muted/60'
+          }`}
+        >
+          <Send className="w-3.5 h-3.5 shrink-0" /> {t('sellerPortal.sidebar.telegramBot')}
         </button>
         <button
           onClick={() => setActiveTab('settings')}
@@ -3316,6 +3327,21 @@ const data = await res.json();`}
           getHeaders={getHeaders}
           onRefreshSeller={fetchSellerInfoSilent}
         />
+      )}
+
+      {activeTab === 'telegram_bot' && (
+        <React.Suspense
+          fallback={
+            <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-500 text-center">
+              {t('sellerTelegramBot.loading')}
+            </div>
+          }
+        >
+          <SellerTelegramBotManager
+            getHeaders={getHeaders}
+            onRefreshSeller={fetchSellerInfoSilent}
+          />
+        </React.Suspense>
       )}
 
       {activeTab === 'billing' && (

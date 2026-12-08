@@ -38,7 +38,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         SELECT 
           id, name, slug, avatar_url, cover_url, description,
           support_hours, warranty_policy, refund_policy, reputation_score,
-          status, is_vacation, banner_preset, pinned_notice, shop_categories_json,
+          status, is_vacation, COALESCE(fraud_banned, 0) AS fraud_banned, banner_preset, pinned_notice, shop_categories_json,
           COALESCE(holiday_opt_in, 0) AS holiday_opt_in,
           COALESCE(holiday_fx_enabled, 1) AS holiday_fx_enabled,
           COALESCE(holiday_preset, '') AS holiday_preset,
@@ -153,6 +153,27 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const isHolidayActive = isHolidayPresetId(effectiveBannerPreset);
     const riskSummaryMap = await getPublicShopRiskSummaries(env.DB, [seller.id]).catch(() => ({}));
     const storeRiskSummary = (riskSummaryMap as Record<string, any>)[seller.id] || null;
+    let telegramBotPublic: { active: boolean; bot_username: string | null } = {
+      active: false,
+      bot_username: null,
+    };
+    if (seller.status === 'ACTIVE' && !seller.is_vacation && Number(seller.fraud_banned || 0) === 0) {
+      try {
+        const { getSellerTelegramBotGlobalPolicy } = await import('../../../services/seller_telegram_bot_service');
+        const tgPolicy = await getSellerTelegramBotGlobalPolicy(env.DB);
+        if (tgPolicy.global_enabled) {
+          const tgRow = await env.DB.prepare(
+            `SELECT bot_username FROM seller_telegram_bots
+             WHERE seller_id = ? AND approval_status = 'APPROVED' AND is_enabled = 1 AND admin_locked = 0 LIMIT 1`
+          )
+            .bind(seller.id)
+            .first<{ bot_username: string }>();
+          if (tgRow?.bot_username) {
+            telegramBotPublic = { active: true, bot_username: tgRow.bot_username };
+          }
+        }
+      } catch {}
+    }
 
     return new Response(
       JSON.stringify({
@@ -193,6 +214,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           completed_orders_count: Number(completedOrdersCount?.count || 0),
           has_available_products: hasAvailableProducts,
           sepay_qr_available: qrEligibility.eligible,
+          telegram_bot: telegramBotPublic,
           momo_available: momoEligibility.eligible,
           available_gateways: {
             core: true,

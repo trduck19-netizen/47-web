@@ -73,6 +73,7 @@ export type AdminModuleTab =
   | 'digital-features'
   | 'intershop-affiliate'
   | 'seller-sepay'
+  | 'seller-telegram-bots'
   | 'messages'
   | 'platform-leads'
   | 'translations'
@@ -352,6 +353,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           label: t('adminSellerSepay.menuLabel'),
           icon: QrCode,
           keywords: ['sepay', 'bank', 'ngan hang', 'vietqr', 'momo', 'zalopay', 'vnpay', 'payment', 'gateway', 'thanh toan', 'shop'],
+        },
+        {
+          id: 'seller-telegram-bots',
+          label: t('adminSellerTelegramBots.menuLabel'),
+          icon: Bot,
+          badge: 'BOT',
+          badgeColor: 'bg-sky-600 text-white font-bold',
+          keywords: ['telegram', 'bot', 'seller bot', 'gian hang bot', 'mini app', 'webhook', 'shop'],
         },
         {
           id: 'messages',
