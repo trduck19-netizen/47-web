@@ -192,10 +192,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const adminCheck = await verifyAdminAuth(request, env);
+    let adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
+    if (!adminCheck.authorized) {
+      // Cho phép phiên đăng nhập ADMIN thường xem danh sách với capabilities hạn chế (canManageMasterKey=false),
+      // nhưng TUYỆT ĐỐI CHẶN các khóa API quyền thấp (MISSIONS_FULL, NEWS_FULL...) leo thang vào /api/api-keys.
+      const sessionFallback = await verifyAdminAuth(request, env, 'NEWS_FULL');
+      if (sessionFallback.authorized && sessionFallback.adminRole === 'ADMIN') {
+        adminCheck = sessionFallback;
+      }
+    }
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL hoặc tài khoản quản trị.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -277,10 +285,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const adminCheck = await verifyAdminAuth(request, env);
+    const adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL hoặc SUPER_ADMIN.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -406,7 +414,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       await env.DB.prepare(`
         INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)
-        VALUES (?, ?, ?, 'MASTER_ADMIN_API_KEY_GENERATED', 'key_system_master', 'WARNING', ?, ?)
+        VALUES (?, ?, ?, 'MASTER_ADMIN_API_KEY_GENERATED', 'key_system_master', 'WARN', ?, ?)
       `).bind(
         `sec_${Date.now()}_${idSuffix}`,
         adminCheck.adminName || 'Super Admin',

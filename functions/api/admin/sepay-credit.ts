@@ -60,7 +60,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // 1. Kiểm tra quyền Admin
-    const adminCheck = await verifyAdminAuth(request, env as any, 'WALLET_MANAGE');
+    const adminCheck = await verifyAdminAuth(request, env as any, 'SEPAY_FULL');
     let isAuthorized = adminCheck.authorized;
 
     if (!isAuthorized) {

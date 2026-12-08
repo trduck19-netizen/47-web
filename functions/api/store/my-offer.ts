@@ -6,7 +6,8 @@ import {
   isMemberEmailVerified,
   getEscalatingPriceD1,
 } from '../../services/d1_service';
-import { verifyToken } from '../../services/auth_service';
+import { authenticateCaller, verifyToken } from '../../services/auth_service';
+import { extractUserAiKeyFromRequest } from '../../services/user_ai_api_service';
 
 interface Env {
   DB: D1Database;
@@ -45,21 +46,22 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const url = new URL(request.url);
     const gameSlug = (url.searchParams.get('game') || '').trim();
 
-    // 1. Authenticate user via Authorization header
+    // 1. Authenticate user via Authorization header or Personal User API Key
     const authHeader = request.headers.get('Authorization') || '';
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    const token = extractUserAiKeyFromRequest(request) || authHeader.replace(/^Bearer\s+/i, '').trim();
 
     let member: any = null;
     if (token) {
-      const { valid, userId: tokenUserId } = await verifyToken(token, [env.JWT_SECRET]);
-      member = await env.DB.prepare(
-        'SELECT * FROM members WHERE session_token = ? LIMIT 1'
-      ).bind(token).first<any>();
-
-      if (!member && valid && tokenUserId) {
-        member = await env.DB.prepare(
-          'SELECT * FROM members WHERE id = ? OR username = ? OR email = ? LIMIT 1'
-        ).bind(tokenUserId, tokenUserId, tokenUserId).first<any>();
+      const callerAuth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
+      if (callerAuth.authenticated && callerAuth.member) {
+        member = callerAuth.member;
+      } else {
+        const { valid, userId: tokenUserId } = await verifyToken(token, [env.JWT_SECRET]);
+        if (valid && tokenUserId) {
+          member = await env.DB.prepare(
+            'SELECT * FROM members WHERE id = ? OR username = ? OR email = ? LIMIT 1'
+          ).bind(tokenUserId, tokenUserId, tokenUserId).first<any>();
+        }
       }
     }
 

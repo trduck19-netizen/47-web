@@ -45,7 +45,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const auth = await verifyAdminAuth(request, env as any, 'STORE_FULL');
+    const auth = await verifyAdminAuth(request, env as any, 'UTILITIES_FULL');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }),
@@ -93,7 +93,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const auth = await verifyAdminAuth(request, env as any, 'STORE_FULL');
+    const auth = await verifyAdminAuth(request, env as any, 'UTILITIES_FULL');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }),
@@ -236,7 +236,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const auth = await verifyAdminAuth(request, env as any, 'STORE_FULL');
+    const auth = await verifyAdminAuth(request, env as any, 'UTILITIES_FULL');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }),

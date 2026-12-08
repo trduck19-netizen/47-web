@@ -34,11 +34,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const auth = await verifyAdminAuth(request, env as any, 'STORE_FULL');
+    const auth = await verifyAdminAuth(request, env as any, 'UTILITIES_FULL');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền STORE_FULL hoặc ADMIN_FULL.' }),
-        { status: 401, headers: CORS_HEADERS }
+        { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 
@@ -78,11 +78,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const auth = await verifyAdminAuth(request, env as any, 'STORE_FULL');
+    const auth = await verifyAdminAuth(request, env as any, 'UTILITIES_FULL');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }),
-        { status: 401, headers: CORS_HEADERS }
+        { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 

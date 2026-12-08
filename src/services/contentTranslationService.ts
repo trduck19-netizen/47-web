@@ -383,11 +383,24 @@ class ContentTranslationService {
 
     this.saveLocal();
 
-    // Đồng bộ lên Cloudflare D1
+    // Đồng bộ lên Cloudflare D1 (kèm Admin Auth headers theo phân quyền TRANSLATIONS_MANAGE)
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (typeof window !== 'undefined') {
+        const token =
+          localStorage.getItem('pine_auth_token') ||
+          sessionStorage.getItem('pine_auth_token') ||
+          '';
+        const syncKey =
+          sessionStorage.getItem('pine_admin_sync_key') ||
+          localStorage.getItem('pine_admin_sync_key') ||
+          '';
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        if (syncKey) headers['X-Sync-Key'] = syncKey;
+      }
       await fetch('/api/translations', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(updatedRecord),
       }).catch(() => {});
     } catch {}
@@ -409,6 +422,28 @@ class ContentTranslationService {
         )
     );
     this.saveLocal();
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (typeof window !== 'undefined') {
+        const token =
+          localStorage.getItem('pine_auth_token') ||
+          sessionStorage.getItem('pine_auth_token') ||
+          '';
+        const syncKey =
+          sessionStorage.getItem('pine_admin_sync_key') ||
+          localStorage.getItem('pine_admin_sync_key') ||
+          '';
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        if (syncKey) headers['X-Sync-Key'] = syncKey;
+      }
+      const qs = new URLSearchParams({
+        object_type: objectType,
+        object_id: objectId,
+        field,
+        language,
+      });
+      fetch(`/api/translations?${qs.toString()}`, { method: 'DELETE', headers }).catch(() => {});
+    } catch {}
     return true;
   }
 }

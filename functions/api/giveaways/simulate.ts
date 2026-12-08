@@ -1,5 +1,5 @@
 import { runGiveawaySimulation } from '../../services/giveaway_simulation_service';
-import { authenticateAdmin } from '../../services/auth_service';
+import { verifyAdminAuth } from '../../services/mission_service';
 import { invalidateCatalogEdgeCache, wasEpochBumpedForRequest } from '../../services/cache_service';
 
 interface Env {
@@ -16,32 +16,8 @@ const CORS_HEADERS = {
 };
 
 async function isAuthorized(request: Request, env: Env): Promise<boolean> {
-  const configuredSecret = (env.ADMIN_API_KEY || '').trim();
-  const authHeader = request.headers.get('Authorization') || '';
-  const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
-  const adminKeyHeader = request.headers.get('X-Admin-Key') || '';
-  const apiKeyHeader = request.headers.get('X-Api-Key') || '';
-
-  if (configuredSecret && configuredSecret.length >= 16) {
-    if (syncKeyHeader && syncKeyHeader === configuredSecret) return true;
-    if (adminKeyHeader && adminKeyHeader === configuredSecret) return true;
-    if (apiKeyHeader && apiKeyHeader === configuredSecret) return true;
-    const cleanAuth = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (cleanAuth === configuredSecret) return true;
-  }
-
-  const candidateToken = (
-    authHeader.replace(/^Bearer\s+/i, '').trim() ||
-    adminKeyHeader.trim() ||
-    apiKeyHeader.trim() ||
-    syncKeyHeader.trim()
-  );
-  if (candidateToken && env.DB) {
-    const adminAuth = await authenticateAdmin(env.DB, candidateToken, env);
-    if (adminAuth.authenticated) return true;
-  }
-
-  return false;
+  const auth = await verifyAdminAuth(request, env as any, 'GIVEAWAYS_FULL');
+  return auth.authorized;
 }
 
 export const onRequestOptions: PagesFunction<Env> = async () => {

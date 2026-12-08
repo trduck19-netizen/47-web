@@ -21,7 +21,7 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 async function requireAdmin(request: Request, env: Env): Promise<{ ok: boolean; actor: string }> {
-  const adminCheck = await verifyAdminAuth(request, env);
+  const adminCheck = await verifyAdminAuth(request, env, 'ADMIN_SELLER_VOUCHERS_MANAGE');
   if (adminCheck.authorized) {
     return {
       ok: true,

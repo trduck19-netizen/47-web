@@ -34,7 +34,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const auth = await verifyAdminAuth(request, env as any, 'WALLET_MANAGE');
+    const auth = await verifyAdminAuth(request, env as any, 'SEPAY_FULL');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền WALLET_MANAGE hoặc MEMBERS_FULL.' }),

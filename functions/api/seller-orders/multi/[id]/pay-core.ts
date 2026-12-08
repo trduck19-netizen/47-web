@@ -11,6 +11,7 @@ import {
   releasePlatformVoucherAtomic,
 } from '../../../../services/voucher_helper';
 import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from '../../../../services/sponsored_slots_service';
+import { enforceUserApiPaymentGuard } from '../../../../services/user_ai_api_service';
 
 interface Env {
   DB: D1Database;
@@ -387,6 +388,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     const buyer = auth.member;
+
+    // 1.5. Personal User API Pre-flight Payment Switch Check (block early if payment/auto_approve OFF)
+    const prePayGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: 0,
+      endpoint: '/api/seller-orders/multi/pay-core',
+    });
+    if (!prePayGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: prePayGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          error: prePayGuard.error,
+        }),
+        { status: prePayGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
     const walletTxCols = await getWalletTransactionColumns(env.DB);
     const hasWalletTx = walletTxCols.size > 0;
 
@@ -1160,6 +1180,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    // 4.5. Personal User API Atomic Quota Reservation (daily_spend_limit & per_order_spend_limit)
+    const payGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: totalToPay,
+      endpoint: '/api/seller-orders/multi/pay-core',
+    });
+    if (!payGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: payGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          error: payGuard.error,
+        }),
+        { status: payGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
     let claimedPlatformVoucherObj: any = null;
     const parentPlatCode = String(parentOrder.platform_voucher_code || '').trim().toUpperCase();
     if (parentPlatCode && effectivePlatDiscount > 0) {
@@ -1175,6 +1213,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         productCategory: childOrders[0]?.game_slug || '',
       });
       if (!pvCheck.valid || !pvCheck.voucher) {
+        await payGuard.releaseReservation();
         return new Response(
           JSON.stringify({ success: false, error: pvCheck.error || `Mã sàn "${parentPlatCode}" không còn hợp lệ.` }),
           { status: 400, headers: CORS_HEADERS }
@@ -1189,6 +1228,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         perUserLimit: Number(pvCheck.voucher.per_user_limit || 1),
       });
       if (!pvClaim.ok) {
+        await payGuard.releaseReservation();
         return new Response(
           JSON.stringify({ success: false, error: pvClaim.error || `Không thể áp dụng mã sàn "${parentPlatCode}".` }),
           { status: 409, headers: CORS_HEADERS }
@@ -1252,6 +1292,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (lockChanges !== 1) {
+      await payGuard.releaseReservation();
       await releasePreLockVoucher();
       return new Response(
         JSON.stringify({ success: false, error: 'Đơn hàng đang được thanh toán hoặc đã thay đổi trạng thái ở yêu cầu song song.' }),
@@ -1319,6 +1360,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (!debitSucceeded) {
+      await payGuard.releaseReservation();
       const failIso = new Date().toISOString();
       const baseErr = (debitErrMessage || 'INSUFFICIENT_BALANCE_OR_RACE').slice(0, 500);
       // Nhả voucher + đóng COMPENSATED + mở lại PENDING_PAYMENT nguyên tử trong 1 db.batch() duy nhất (Muse M1)
@@ -1375,15 +1417,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       hold_recorded_order_ids_json: '[]',
     };
 
-    return await runPhase3Fulfill(
-      attemptObj,
-      childOrders,
-      totalToPay,
-      voucherCodeVal,
-      voucherIdVal,
-      effectivePlatDiscount,
-      false
-    );
+    try {
+      return await runPhase3Fulfill(
+        attemptObj,
+        childOrders,
+        totalToPay,
+        voucherCodeVal,
+        voucherIdVal,
+        effectivePlatDiscount,
+        false
+      );
+    } catch (phase3Err) {
+      await payGuard.releaseReservation();
+      throw phase3Err;
+    }
   } catch (err: any) {
     console.error('[Multi Seller Order Pay Core Error]', err);
     return new Response(

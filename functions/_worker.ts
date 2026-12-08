@@ -1,6 +1,13 @@
 import * as syncApi from './api/sync';
 import { confirmReceivedAndRelease, fileOrderDispute, autoReleaseDueEscrow, resolveAdminDispute } from './services/escrow_service';
-import { verifyUserAiApiAccess } from './services/user_ai_api_service';
+import {
+  extractUserAiKeyFromRequest,
+  resolveUserAiEndpointPolicy,
+  verifyUserAiApiAccess,
+} from './services/user_ai_api_service';
+import { verifyAdminAuth } from './services/mission_service';
+import * as translationsApi from './api/translations/index';
+import * as adminFloatingNotificationApi from './api/admin/floating-notification';
 import { getProductReviews, createProductReview, approveReview, rejectReview, deleteReview, listAdminReviews } from './services/review_service';
 import { authenticateCaller, authenticateAdmin } from './services/auth_service';
 import * as syncLiteApi from './api/sync-lite';
@@ -608,7 +615,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         headers: {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, x-admin-key, X-Tenant-Id, x-tenant-id, x-admin-sync-key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, Apikey, apikey, x-api-key, X-Api-Key, X-Store-Key, x-store-key, X-Telegram-Init-Data, x-telegram-init-data, Cache-Control, cache-control, Pragma, pragma',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, x-admin-key, X-Tenant-Id, x-tenant-id, x-admin-sync-key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, Apikey, apikey, x-api-key, X-Api-Key, X-Store-Key, x-store-key, X-User-AI-Key, x-user-ai-key, X-Device-Id, x-device-id, X-Telegram-Init-Data, x-telegram-init-data, Cache-Control, cache-control, Pragma, pragma',
           'Access-Control-Max-Age': '86400',
         },
       });
@@ -624,51 +631,81 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
     };
 
     try {
-      // Global Enforcement of Scopes & Device Limits for User AI API Keys (wcg_ai_usr_...)
-      const rawAuthHeader = request.headers.get('Authorization') || '';
-      const rawAiKeyHeader = request.headers.get('X-User-AI-Key') || request.headers.get('x-user-ai-key') || '';
-      const aiTokenCandidate = (rawAiKeyHeader || rawAuthHeader.replace(/^Bearer\s+/i, '')).trim();
+      // Global Enforcement of Scopes, Hard-Blocks & Device/Rate Limits for ALL Personal User API Keys (wcg_ai_usr_...)
+      const aiTokenCandidate = extractUserAiKeyFromRequest(request);
 
       if (aiTokenCandidate.startsWith('wcg_ai_usr_') && pathname.startsWith('/api') && method !== 'OPTIONS') {
-        let requiredScope = '';
-        if (pathname.match(/^\/api\/orders\/[^\/]+\/dispute/) || pathname.match(/^\/api\/seller-orders\/[^\/]+\/dispute/)) {
-          requiredScope = 'disputes';
-        } else if (pathname.startsWith('/api/reviews') || pathname.match(/\/rate$/)) {
-          requiredScope = 'reviews';
-        } else if (pathname.startsWith('/api/seller')) {
-          requiredScope = 'seller';
-        } else if (
-          pathname.startsWith('/api/orders') ||
-          pathname.startsWith('/api/seller-orders') ||
-          pathname.startsWith('/api/shipping') ||
-          pathname.startsWith('/api/cart') ||
-          pathname.startsWith('/api/checkout') ||
-          pathname.startsWith('/api/my-seller-orders') ||
-          pathname.startsWith('/api/user/wishlist')
-        ) {
-          requiredScope = 'shopping';
-        } else if (pathname.startsWith('/api/rewards') || pathname.startsWith('/api/giveaways')) {
-          requiredScope = 'rewards';
-        } else if (pathname.startsWith('/api/notifications')) {
-          requiredScope = 'notifications';
-        } else if (pathname === '/api/me' || pathname.startsWith('/api/user/profile') || pathname.startsWith('/api/telegram')) {
-          requiredScope = 'profile';
+        const policy = resolveUserAiEndpointPolicy(pathname, method);
+        if (policy.kind === 'FORBIDDEN') {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'FORBIDDEN_OPERATION',
+              error: `CẤM TUYỆT ĐỐI: ${policy.reason}`,
+            }),
+            {
+              status: 403,
+              headers: {
+                'Content-Type': 'application/json; charset=utf-8',
+                'Cache-Control': 'no-store',
+                'Access-Control-Allow-Origin': '*',
+              },
+            }
+          );
         }
 
-        if (requiredScope && env.DB) {
-          const aiAccess = await verifyUserAiApiAccess(request, env, { requiredScope });
+        if (env.DB) {
+          const aiAccess = await verifyUserAiApiAccess(request, env as any, {
+            requiredScope: policy.kind === 'SCOPED' ? policy.scope : undefined,
+          });
           if (!aiAccess.authorized) {
-            return new Response(JSON.stringify({
-              success: false,
-              error: aiAccess.error || 'Khóa API không có quyền truy cập phạm vi này',
-              required_scope: requiredScope,
-              code: aiAccess.errorCode || 'FORBIDDEN_SCOPE',
-            }), {
-              status: aiAccess.status || 403,
-              headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
-            });
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: aiAccess.error || 'Khóa API không có quyền truy cập phạm vi này',
+                required_scope: policy.kind === 'SCOPED' ? policy.scope : undefined,
+                code: aiAccess.errorCode || 'FORBIDDEN_SCOPE',
+              }),
+              {
+                status: aiAccess.status || 403,
+                headers: {
+                  'Content-Type': 'application/json; charset=utf-8',
+                  'Cache-Control': 'no-store',
+                  'Access-Control-Allow-Origin': '*',
+                },
+              }
+            );
           }
         }
+      }
+
+      // Dedicated Translations API (/api/translations & /api/admin/translations)
+      if (pathname === '/api/translations' || pathname === '/api/admin/translations') {
+        if (method === 'OPTIONS') return await translationsApi.onRequestOptions(context);
+        if (method === 'POST' || method === 'PUT') return await translationsApi.onRequestPost(context);
+        if (method === 'DELETE') return await translationsApi.onRequestDelete(context);
+        return await translationsApi.onRequestGet(context);
+      }
+
+      // Dedicated Floating Notification API (/api/admin/floating-notification)
+      if (pathname === '/api/admin/floating-notification') {
+        if (method === 'OPTIONS') return await adminFloatingNotificationApi.onRequestOptions(context);
+        if (method === 'PUT' || method === 'POST' || method === 'PATCH') {
+          return await adminFloatingNotificationApi.onRequestPut(context);
+        }
+        return await adminFloatingNotificationApi.onRequestGet(context);
+      }
+
+      // Permanently lock legacy /api/migrate
+      if (pathname === '/api/migrate') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'ENDPOINT_PERMANENTLY_LOCKED',
+            error: 'Tuyến đường /api/migrate đã bị khóa vĩnh viễn vì lý do bảo mật.',
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } }
+        );
       }
 
       // 0a. /api/health (Zero-DDL lightweight liveness & D1 readiness check)
@@ -719,13 +756,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
           });
         }
-        const dbStatusToken = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim() ||
-                              (request.headers.get('X-Sync-Key') || '').trim() ||
-                              (request.headers.get('X-Api-Key') || '').trim();
-        const adminAuth = await authenticateAdmin(env.DB, dbStatusToken, env);
-        if (!adminAuth.authenticated) {
-          return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Yêu cầu quyền quản trị viên' }), {
-            status: 401,
+        const dbStatusAuth = await verifyAdminAuth(request, env as any, 'SYSTEM_DIAGNOSTICS_READ');
+        if (!dbStatusAuth.authorized) {
+          return new Response(JSON.stringify({ success: false, error: dbStatusAuth.error || 'Unauthorized: Yêu cầu quyền SYSTEM_DIAGNOSTICS_READ' }), {
+            status: dbStatusAuth.statusCode || 401,
             headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
           });
         }
@@ -783,13 +817,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
           });
         }
-        const initToken = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim() ||
-                          (request.headers.get('X-Sync-Key') || '').trim() ||
-                          (request.headers.get('X-Api-Key') || '').trim();
-        const adminAuth = await authenticateAdmin(env.DB, initToken, env);
-        if (!adminAuth.authenticated) {
-          return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Yêu cầu quyền quản trị viên' }), {
-            status: 401,
+        const initAuth = await verifyAdminAuth(request, env as any, 'SYSTEM_MAINTENANCE_MANAGE');
+        if (!initAuth.authorized) {
+          return new Response(JSON.stringify({ success: false, error: initAuth.error || 'Unauthorized: Yêu cầu quyền SYSTEM_MAINTENANCE_MANAGE' }), {
+            status: initAuth.statusCode || 401,
             headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
           });
         }
@@ -1328,10 +1359,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         const authHeader = request.headers.get('Authorization') || '';
         const token = authHeader.replace(/^Bearer\s+/i, '').trim();
         const isCronSecret = Boolean(env.CRON_SECRET && env.CRON_SECRET.length >= 16 && token === env.CRON_SECRET.trim());
-        const adminAuth = await authenticateAdmin(env.DB, token, env);
-        if (!isCronSecret && !adminAuth.authenticated) {
-          return new Response(JSON.stringify({ success: false, message: 'Yêu cầu quyền Quản trị viên hoặc Cron Secret hợp lệ để chạy giải ngân tự động.' }), {
-            status: 401,
+        const escrowAdminAuth = isCronSecret ? { authorized: true } : await verifyAdminAuth(request, env as any, 'ESCROW_MANAGE');
+        if (!isCronSecret && !escrowAdminAuth.authorized) {
+          return new Response(JSON.stringify({ success: false, message: 'Yêu cầu quyền ESCROW_MANAGE hoặc Cron Secret hợp lệ để chạy giải ngân tự động.' }), {
+            status: (escrowAdminAuth as any).statusCode || 401,
             headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
           });
         }
@@ -1349,18 +1380,16 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         }
         if (method === 'POST') {
           if (!env.DB) return new Response(JSON.stringify({ success: false, message: 'D1 binding DB is missing' }), { status: 500, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
-          const authHeader = request.headers.get('Authorization') || '';
-          const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-          const adminAuth = await authenticateAdmin(env.DB, token, env);
-          if (!adminAuth.authenticated) {
-            return new Response(JSON.stringify({ success: false, message: 'Yêu cầu quyền Quản trị viên để xử lý khiếu nại đơn hàng.' }), {
-              status: 403,
+          const disputeAdminAuth = await verifyAdminAuth(request, env as any, 'ORDERS_DISPUTES_MANAGE');
+          if (!disputeAdminAuth.authorized) {
+            return new Response(JSON.stringify({ success: false, message: disputeAdminAuth.error || 'Yêu cầu quyền ORDERS_DISPUTES_MANAGE để xử lý khiếu nại đơn hàng.' }), {
+              status: disputeAdminAuth.statusCode || 403,
               headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
             });
           }
           const match = pathname.match(/^\/api\/admin\/orders\/([^\/]+)\/resolve-dispute$/);
           const orderId = match ? match[1] : '';
-          const adminId = adminAuth.adminId || 'admin';
+          const adminId = disputeAdminAuth.adminId || 'admin';
           const body: any = await request.json().catch(() => ({}));
           const resolution = body?.resolution === 'REFUND' ? 'REFUND' : 'RELEASE';
           const note = body?.note || '';
@@ -1445,12 +1474,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         }
         if (!env.DB) return new Response(JSON.stringify({ success: false, message: 'D1 binding DB is missing' }), { status: 500, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
 
-        const authHeader = request.headers.get('Authorization') || '';
-        const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-        const adminAuth = await authenticateAdmin(env.DB, token, env);
-        if (!adminAuth.authenticated) {
-          return new Response(JSON.stringify({ success: false, message: 'Yêu cầu quyền Quản trị viên để kiểm duyệt đánh giá.' }), {
-            status: 403,
+        const reviewsAdminAuth = await verifyAdminAuth(request, env as any, 'REVIEWS_MANAGE');
+        if (!reviewsAdminAuth.authorized) {
+          return new Response(JSON.stringify({ success: false, message: reviewsAdminAuth.error || 'Yêu cầu quyền REVIEWS_MANAGE để kiểm duyệt đánh giá.' }), {
+            status: reviewsAdminAuth.statusCode || 403,
             headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
           });
         }

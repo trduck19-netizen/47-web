@@ -1,6 +1,19 @@
-import { authenticateCaller } from '../../../services/auth_service';
+import {
+  authenticateCaller,
+  computeHash,
+  verifyPasswordPBKDF2,
+  isBcryptHash,
+  verifyBcryptPassword,
+} from '../../../services/auth_service';
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
-import { ALL_USER_AI_SCOPES, UserAiApiKeyRecord, UserAiWalletPermissions } from '../../../services/user_ai_api_service';
+import {
+  ALL_USER_AI_SCOPES,
+  USER_AI_FULL_ACCOUNT_SCOPES,
+  UserAiApiKeyRecord,
+  UserAiWalletPermissions,
+  extractUserAiKeyFromRequest,
+  parseUserAiWalletPermissions,
+} from '../../../services/user_ai_api_service';
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
@@ -8,6 +21,67 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With',
 };
+
+async function verifyStepUpForPaymentToggle(
+  member: any,
+  body: any,
+  env: { PASSWORD_PEPPER?: string }
+): Promise<{ ok: boolean; status?: number; code?: string; error?: string }> {
+  const storedHash = String(member?.password_hash || '').trim();
+  if (storedHash) {
+    const currentPassword = String(body?.current_password || body?.confirm_password || '').trim();
+    if (!currentPassword) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'STEP_UP_AUTH_REQUIRED',
+        error: 'Bật công tắc Thanh toán hoặc tăng hạn mức yêu cầu xác nhận mật khẩu tài khoản hiện tại.',
+      };
+    }
+    const pepper = String(env?.PASSWORD_PEPPER || '').trim();
+    const salt = String(member?.salt || '');
+    let matched = false;
+    if (storedHash.startsWith('pbkdf2_sha256$')) {
+      if (pepper) {
+        matched = await verifyPasswordPBKDF2(currentPassword, storedHash, pepper);
+      }
+      if (!matched) {
+        matched = await verifyPasswordPBKDF2(currentPassword, storedHash, '');
+      }
+    } else if (isBcryptHash(storedHash)) {
+      matched = await verifyBcryptPassword(currentPassword, storedHash);
+    } else if (salt) {
+      if (pepper && (await computeHash(currentPassword, salt, pepper)) === storedHash) {
+        matched = true;
+      } else if ((await computeHash(currentPassword, salt, '')) === storedHash) {
+        matched = true;
+      }
+    }
+    if (!matched) {
+      return {
+        ok: false,
+        status: 401,
+        code: 'INVALID_PASSWORD',
+        error: 'Mật khẩu xác nhận không chính xác. Không thể bật quyền Thanh toán cho Khóa API.',
+      };
+    }
+    return { ok: true };
+  }
+
+  // Tài khoản đăng nhập Google OAuth (không có mật khẩu nội bộ): yêu cầu khớp email + cụm từ xác nhận tường minh
+  const memberEmail = String(member?.email || '').trim().toLowerCase();
+  const confirmEmail = String(body?.oauth_confirm_email || '').trim().toLowerCase();
+  const confirmPhrase = String(body?.confirm_phrase || '').trim().toUpperCase();
+  if (!memberEmail || confirmEmail !== memberEmail || confirmPhrase !== 'ENABLE_PAYMENT') {
+    return {
+      ok: false,
+      status: 403,
+      code: 'STEP_UP_AUTH_REQUIRED',
+      error: 'Tài khoản OAuth cần nhập đúng email tài khoản và cụm từ xác nhận "ENABLE_PAYMENT" để bật quyền Thanh toán.',
+    };
+  }
+  return { ok: true };
+}
 
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -17,20 +91,30 @@ export async function onRequestOptions() {
  * PUT /api/user/ai-keys/:id
  * Cập nhật tên, gia hạn ngày hết hạn, cấu hình quyền, hạn mức ví, giới hạn thiết bị
  */
-export async function onRequestPut(context: { request: Request; params: any; env: { DB: D1Database; JWT_SECRET?: string } }) {
+export async function onRequestPut(context: {
+  request: Request;
+  params: any;
+  env: { DB: D1Database; JWT_SECRET?: string; PASSWORD_PEPPER?: string };
+}) {
   const { request, params, env } = context;
   try {
     if (!env.DB) {
       return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
     }
 
+    await ensureSchemaUpgrades(env.DB);
+
     const keyId = params.id as string;
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
-    if (token.startsWith('wcg_ai_usr_')) {
+    if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự thay đổi cấu hình khóa.' }),
+        JSON.stringify({
+          success: false,
+          code: 'API_KEY_CANNOT_SELF_MANAGE',
+          error: 'Khóa API cá nhân không thể tự bật quyền thanh toán hoặc tự thay đổi cấu hình khóa.',
+        }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -38,6 +122,16 @@ export async function onRequestPut(context: { request: Request; params: any; env
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
     if (!auth.authenticated || !auth.member) {
       return new Response(JSON.stringify({ success: false, error: 'Yêu cầu đăng nhập.' }), { status: 401, headers: CORS_HEADERS });
+    }
+    if (auth.authType === 'USER_AI_KEY') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'API_KEY_CANNOT_SELF_MANAGE',
+          error: 'Khóa API cá nhân không thể tự bật quyền thanh toán hoặc tự thay đổi cấu hình khóa.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
     }
 
     const memberId = auth.member.id;
@@ -81,38 +175,96 @@ export async function onRequestPut(context: { request: Request; params: any; env
       newMaxDevices = Math.max(1, parseInt(body.max_devices, 10) || 3);
     }
 
-    // Scopes
+    // Scopes (12 quyền phi-thanh-toán)
     let newScopes = current.scopes;
     if (Array.isArray(body.scopes)) {
-      const validScopes = body.scopes.filter((s: string) => (ALL_USER_AI_SCOPES as readonly string[]).includes(s));
-      newScopes = JSON.stringify(validScopes);
+      if (body.scopes.includes('full_account') || body.scopes.includes('*')) {
+        newScopes = JSON.stringify(USER_AI_FULL_ACCOUNT_SCOPES);
+      } else {
+        const validScopes = body.scopes.filter((s: string) => (ALL_USER_AI_SCOPES as readonly string[]).includes(s));
+        newScopes = JSON.stringify(validScopes);
+      }
     }
 
-    // Quyền ví
-    let newWalletPerms = current.wallet_permissions;
+    // Quyền Thanh Toán & Hạn mức (Bật thủ công có xác minh Step-Up Auth)
+    const prevWallet = parseUserAiWalletPermissions(current.wallet_permissions);
+    let nextWallet: UserAiWalletPermissions = { ...prevWallet };
+
     if (body.wallet_permissions && typeof body.wallet_permissions === 'object') {
-      const w: UserAiWalletPermissions = {
-        wallet_view: Boolean(body.wallet_permissions.wallet_view),
-        wallet_deposit: Boolean(body.wallet_permissions.wallet_deposit),
-        wallet_pay: Boolean(body.wallet_permissions.wallet_pay),
-        seller_withdraw: Boolean(body.wallet_permissions.seller_withdraw),
+      const wp = body.wallet_permissions;
+      const masterOn =
+        wp.payment_enabled !== undefined ? Boolean(wp.payment_enabled) : prevWallet.payment_enabled;
+      const nextPerOrder =
+        wp.per_order_spend_limit !== undefined
+          ? Math.max(0, Math.floor(Number(wp.per_order_spend_limit) || 0))
+          : Number(prevWallet.per_order_spend_limit || 0);
+
+      nextWallet = {
+        payment_enabled: masterOn,
+        auto_approve_pay: masterOn && Boolean(wp.auto_approve_pay !== undefined ? wp.auto_approve_pay : prevWallet.auto_approve_pay),
+        wallet_view: masterOn && Boolean(wp.wallet_view !== undefined ? wp.wallet_view : prevWallet.wallet_view),
+        wallet_deposit: masterOn && Boolean(wp.wallet_deposit !== undefined ? wp.wallet_deposit : prevWallet.wallet_deposit),
+        wallet_pay: masterOn && Boolean(wp.wallet_pay !== undefined ? wp.wallet_pay : prevWallet.wallet_pay),
+        seller_withdraw: masterOn && Boolean(wp.seller_withdraw !== undefined ? wp.seller_withdraw : prevWallet.seller_withdraw),
+        per_order_spend_limit: masterOn ? nextPerOrder : 0,
+        payment_confirmed_at: prevWallet.payment_confirmed_at || null,
       };
-      newWalletPerms = JSON.stringify(w);
     }
 
-    // Hạn mức chi tiêu
-    let newDailySpendLimit = current.daily_spend_limit;
+    let newDailySpendLimit = Number(current.daily_spend_limit || 0);
     if (body.daily_spend_limit !== undefined) {
-      newDailySpendLimit = Math.max(0, parseInt(body.daily_spend_limit, 10) || 0);
+      newDailySpendLimit = Math.max(0, Math.floor(Number(body.daily_spend_limit) || 0));
     }
 
-    // Hạn mức rút tiền
-    let newDailyWithdrawLimit = current.daily_withdraw_limit;
+    let newDailyWithdrawLimit = Number(current.daily_withdraw_limit || 0);
     if (body.daily_withdraw_limit !== undefined) {
-      newDailyWithdrawLimit = Math.max(0, parseInt(body.daily_withdraw_limit, 10) || 0);
+      newDailyWithdrawLimit = Math.max(0, Math.floor(Number(body.daily_withdraw_limit) || 0));
     }
 
-    await env.DB
+    const enablingAnyPaymentFlag =
+      (!prevWallet.payment_enabled && nextWallet.payment_enabled) ||
+      (!prevWallet.auto_approve_pay && nextWallet.auto_approve_pay) ||
+      (!prevWallet.wallet_view && nextWallet.wallet_view) ||
+      (!prevWallet.wallet_deposit && nextWallet.wallet_deposit) ||
+      (!prevWallet.wallet_pay && nextWallet.wallet_pay) ||
+      (!prevWallet.seller_withdraw && nextWallet.seller_withdraw);
+
+    const increasingAnyLimit =
+      newDailySpendLimit > Number(current.daily_spend_limit || 0) ||
+      newDailyWithdrawLimit > Number(current.daily_withdraw_limit || 0) ||
+      Number(nextWallet.per_order_spend_limit || 0) > Number(prevWallet.per_order_spend_limit || 0);
+
+    const paymentSettingsChanged =
+      enablingAnyPaymentFlag ||
+      increasingAnyLimit ||
+      prevWallet.payment_enabled !== nextWallet.payment_enabled ||
+      prevWallet.auto_approve_pay !== nextWallet.auto_approve_pay ||
+      prevWallet.wallet_view !== nextWallet.wallet_view ||
+      prevWallet.wallet_deposit !== nextWallet.wallet_deposit ||
+      prevWallet.wallet_pay !== nextWallet.wallet_pay ||
+      prevWallet.seller_withdraw !== nextWallet.seller_withdraw ||
+      newDailySpendLimit !== Number(current.daily_spend_limit || 0) ||
+      newDailyWithdrawLimit !== Number(current.daily_withdraw_limit || 0) ||
+      Number(nextWallet.per_order_spend_limit || 0) !== Number(prevWallet.per_order_spend_limit || 0);
+
+    const nowIso = new Date().toISOString();
+    if (enablingAnyPaymentFlag || increasingAnyLimit) {
+      const stepUp = await verifyStepUpForPaymentToggle(auth.member, body, env);
+      if (!stepUp.ok) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: stepUp.code || 'STEP_UP_AUTH_REQUIRED',
+            error: stepUp.error,
+          }),
+          { status: stepUp.status || 403, headers: CORS_HEADERS }
+        );
+      }
+      nextWallet.payment_confirmed_at = nowIso;
+    }
+
+    const newWalletPermsStr = JSON.stringify(nextWallet);
+    const updateStmt = env.DB
       .prepare(`
         UPDATE user_ai_api_keys
         SET name = ?, expires_at = ?, max_devices = ?, scopes = ?, wallet_permissions = ?,
@@ -124,15 +276,58 @@ export async function onRequestPut(context: { request: Request; params: any; env
         newExpiresAt,
         newMaxDevices,
         newScopes,
-        newWalletPerms,
+        newWalletPermsStr,
         newDailySpendLimit,
         newDailyWithdrawLimit,
         keyId,
         memberId
-      )
-      .run();
+      );
 
-    return new Response(JSON.stringify({ success: true, message: 'Cập nhật cấu hình Khóa AI thành công!' }), { headers: CORS_HEADERS });
+    if (paymentSettingsChanged) {
+      const secId = `sec_upay_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '';
+      const logStmt = env.DB
+        .prepare(`
+          INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
+          VALUES (?, ?, ?, 'USER_API_PAYMENT_TOGGLE', ?, ?, 'WARN', ?, ?)
+        `)
+        .bind(
+          secId,
+          auth.member.username || auth.member.display_name || memberId,
+          auth.member.email || '',
+          keyId,
+          clientIp,
+          JSON.stringify({
+            key_name: newName,
+            key_prefix: current.key_prefix,
+            before: {
+              wallet_permissions: prevWallet,
+              daily_spend_limit: current.daily_spend_limit,
+              daily_withdraw_limit: current.daily_withdraw_limit,
+            },
+            after: {
+              wallet_permissions: nextWallet,
+              daily_spend_limit: newDailySpendLimit,
+              daily_withdraw_limit: newDailyWithdrawLimit,
+            },
+          }),
+          nowIso
+        );
+      await env.DB.batch([updateStmt, logStmt]);
+    } else {
+      await updateStmt.run();
+    }
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        message: 'Cập nhật cấu hình Khóa API cá nhân thành công!',
+        wallet_permissions: nextWallet,
+        daily_spend_limit: newDailySpendLimit,
+        daily_withdraw_limit: newDailyWithdrawLimit,
+      }),
+      { headers: CORS_HEADERS }
+    );
   } catch (err: any) {
     return new Response(JSON.stringify({ success: false, error: String(err?.message || err) }), { status: 500, headers: CORS_HEADERS });
   }
@@ -153,9 +348,9 @@ export async function onRequestDelete(context: { request: Request; params: any; 
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
-    if (token.startsWith('wcg_ai_usr_')) {
+    if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự thu hồi khóa.' }),
+        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Khóa API cá nhân không có quyền tự thu hồi khóa.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -163,6 +358,12 @@ export async function onRequestDelete(context: { request: Request; params: any; 
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
     if (!auth.authenticated || !auth.member) {
       return new Response(JSON.stringify({ success: false, error: 'Yêu cầu đăng nhập.' }), { status: 401, headers: CORS_HEADERS });
+    }
+    if (auth.authType === 'USER_AI_KEY') {
+      return new Response(
+        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Khóa API cá nhân không có quyền tự thu hồi khóa.' }),
+        { status: 403, headers: CORS_HEADERS }
+      );
     }
 
     const memberId = auth.member.id;

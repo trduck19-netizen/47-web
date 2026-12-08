@@ -120,11 +120,140 @@ export type ApiKeyScope =
   | 'SPONSORED_SLOTS_MANAGE'
   | 'DIGITAL_FEATURES_READ'
   | 'DIGITAL_FEATURES_MANAGE'
+  | 'REVIEWS_MANAGE'
+  | 'ORDERS_DISPUTES_MANAGE'
+  | 'ESCROW_MANAGE'
+  | 'MARKETING_AUDIT_READ'
+  | 'TRANSLATIONS_MANAGE'
+  | 'FLOATING_NOTIFICATIONS_MANAGE'
+  | 'HOMEPAGE_SECTIONS_READ'
+  | 'SYSTEM_SETTINGS_READ'
+  | 'SYSTEM_DIAGNOSTICS_READ'
+  | 'SYSTEM_MAINTENANCE_MANAGE'
+  | 'WALLET_ADJUST_MANAGE'
+  | 'UPCOMING_GAMES_FULL'
+  | 'BUNDLE_CONTENT_SEO'
+  | 'BUNDLE_COMMERCE_OPS'
+  | 'BUNDLE_MARKETPLACE_MOD'
+  | 'BUNDLE_FINANCE_WALLET'
+  | 'BUNDLE_GROWTH_CRM'
+  | 'BUNDLE_FULL_OPERATIONS'
   | 'SYNC_FULL' 
   | 'API_KEYS_FULL'
   | 'HISTORY_FULL'
   | 'ADMIN_FULL'
   | string;
+
+export interface RoleBundlePreset {
+  id: string;
+  labelKey: string;
+  isTier0?: boolean;
+  scopes: string[];
+}
+
+export const ADMIN_ROLE_BUNDLES_UI: RoleBundlePreset[] = [
+  {
+    id: 'BUNDLE_CONTENT_SEO',
+    labelKey: 'apiKeys.bundleContentSeo',
+    scopes: [
+      'BUNDLE_CONTENT_SEO',
+      'GAMES_FULL',
+      'GAME_ICONS_FULL',
+      'UPCOMING_GAMES_FULL',
+      'FREE_CODES_FULL',
+      'SUBMISSIONS_FULL',
+      'NEWS_FULL',
+      'EVENTS_FULL',
+      'CONTENT_FULL',
+      'TRANSLATIONS_MANAGE',
+      'HOMEPAGE_SECTIONS_READ',
+      'HOMEPAGE_SECTIONS_MANAGE',
+      'FLOATING_NOTIFICATIONS_MANAGE',
+      'CRAWLER_MANAGE',
+      'EVENT_SCHEDULER_FULL',
+      'GIVEAWAYS_FULL',
+    ],
+  },
+  {
+    id: 'BUNDLE_COMMERCE_OPS',
+    labelKey: 'apiKeys.bundleCommerceOps',
+    scopes: [
+      'BUNDLE_COMMERCE_OPS',
+      'STORE_FULL',
+      'PRODUCTS_FULL',
+      'CATEGORIES_FULL',
+      'INVENTORY_ITEMS_MANAGE',
+      'UTILITIES_FULL',
+      'ORDERS_FULL',
+      'ORDERS_DISPUTES_MANAGE',
+      'SHIPPING_FULL',
+      'VOUCHERS_MANAGE',
+      'ADMIN_SELLER_VOUCHERS_MANAGE',
+      'FIRST_PURCHASE_MANAGE',
+      'ESCALATING_MANAGE',
+      'REVIEWS_MANAGE',
+    ],
+  },
+  {
+    id: 'BUNDLE_MARKETPLACE_MOD',
+    labelKey: 'apiKeys.bundleMarketplaceMod',
+    scopes: [
+      'BUNDLE_MARKETPLACE_MOD',
+      'MARKETPLACE_MANAGE',
+      'MARKETPLACE_DISPUTES_MANAGE',
+      'MARKETPLACE_RATINGS_MANAGE',
+      'SCAM_RISK_MANAGE',
+      'INTERSHOP_AFFILIATE_MANAGE',
+      'PEER_MARKET_MANAGE',
+      'PEER_MARKET_DISPUTES_MANAGE',
+      'SPONSORED_SLOTS_MANAGE',
+      'DIGITAL_FEATURES_READ',
+      'DIGITAL_FEATURES_MANAGE',
+      'MESSAGES_MANAGE',
+    ],
+  },
+  {
+    id: 'BUNDLE_FINANCE_WALLET',
+    labelKey: 'apiKeys.bundleFinanceWallet',
+    isTier0: true,
+    scopes: [
+      'BUNDLE_FINANCE_WALLET',
+      'WALLET_MANAGE',
+      'WALLET_ADJUST_MANAGE',
+      'SEPAY_FULL',
+      'MARKETPLACE_FINANCE_MANAGE',
+      'ESCROW_MANAGE',
+      'SELLER_SEPAY_MANAGE',
+      'SELLER_GATEWAYS_MANAGE',
+      'DASHBOARD_STATS_FULL',
+    ],
+  },
+  {
+    id: 'BUNDLE_GROWTH_CRM',
+    labelKey: 'apiKeys.bundleGrowthCrm',
+    scopes: [
+      'BUNDLE_GROWTH_CRM',
+      'MEMBERS_FULL',
+      'MISSIONS_FULL',
+      'MISSIONS_REVIEW',
+      'GROWTH_FULL',
+      'MARKETING_FULL',
+      'MARKETING_AUDIT_READ',
+      'NOTIFICATIONS_FULL',
+      'TELEGRAM_FULL',
+      'TELEGRAM_NOTIFY',
+      'PLATFORM_LEADS_FULL',
+      'AI_AUTOMATION_MANAGE',
+      'SUPPLIER_CONNECTORS_FULL',
+      'SUPPLIER_FULFILLMENT_MANAGE',
+    ],
+  },
+  {
+    id: 'BUNDLE_FULL_OPERATIONS',
+    labelKey: 'apiKeys.bundleFullOps',
+    scopes: ['BUNDLE_FULL_OPERATIONS'],
+  },
+];
 
 export interface ScopeOption {
   id: string;
@@ -440,7 +569,7 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     id: 'STORE_FULL',
     name: 'Kho Code Bán & Gói Sản Phẩm (Store & Paid Codes API)',
     category: 'Thương Mại & Kho',
-    description: 'Toàn quyền quản trị gói sản phẩm bán, kho mã code bán, tiện ích, đơn hàng và kế thừa toàn diện các quyền quản lý thành viên, ví số dư, code miễn phí, duyệt mã đóng góp và nội dung CMS.',
+    description: 'Toàn quyền quản trị gói sản phẩm bán, kho mã code bán, tiện ích và đơn hàng kho sàn (/api/store/manage, /api/admin/store/*, /api/admin/utilities/*). Tách biệt an toàn khỏi Thành viên và Ví tiền.',
     color: 'purple',
     badgeBg: 'bg-purple-500/10',
     badgeText: 'text-purple-400',
@@ -528,7 +657,7 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     id: 'MEMBERS_FULL',
     name: 'Quản Lý Thành Viên (Members API)',
     category: 'Hệ Thống',
-    description: 'Tra cứu thông tin tài khoản, nạp/trừ số dư ví thành viên (/api/admin/members/adjust-balance), xem danh sách thành viên, cập nhật thông tin và khóa/mở tài khoản.',
+    description: 'Tra cứu thông tin tài khoản, xem danh sách thành viên, cập nhật thông tin cơ bản và khóa/mở tài khoản (/api/admin/members/*). Điều chỉnh số dư thủ công tách riêng sang WALLET_ADJUST_MANAGE.',
     color: 'blue',
     badgeBg: 'bg-blue-500/10',
     badgeText: 'text-blue-500',
@@ -867,6 +996,204 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     icon: Ticket,
   },
   {
+    id: 'REVIEWS_MANAGE',
+    name: 'Kiểm Duyệt Đánh Giá Sản Phẩm (Product Reviews Moderation API)',
+    category: 'Thương Mại & Kho',
+    description: 'Tra cứu, phê duyệt, từ chối và xóa đánh giá sản phẩm trên sàn qua /api/admin/reviews, /api/admin/reviews/:id/approve, /reject.',
+    color: 'amber',
+    badgeBg: 'bg-amber-500/10',
+    badgeText: 'text-amber-500',
+    badgeBorder: 'border-amber-500/20',
+    icon: Star,
+  },
+  {
+    id: 'ORDERS_DISPUTES_MANAGE',
+    name: 'Xử Lý Tranh Chấp Đơn Hàng (Order Disputes Resolution API)',
+    category: 'Thương Mại & Kho',
+    description: 'Giải quyết khiếu nại đơn hàng sàn, hoàn tiền hoặc giữ kết quả giao dịch qua POST /api/admin/orders/:id/resolve-dispute.',
+    color: 'rose',
+    badgeBg: 'bg-rose-500/10',
+    badgeText: 'text-rose-500',
+    badgeBorder: 'border-rose-500/20',
+    icon: ShieldAlert,
+  },
+  {
+    id: 'ESCROW_MANAGE',
+    name: 'Giải Ngân Ký Quỹ Tự Động (Escrow Auto-Release API)',
+    category: 'Tài Chính & Ví',
+    description: 'Kích hoạt quét và tự động giải ngân các đơn hàng hết hạn giữ tiền ký quỹ (Escrow) qua POST /api/orders/auto-release-escrow.',
+    color: 'emerald',
+    badgeBg: 'bg-emerald-500/10',
+    badgeText: 'text-emerald-500',
+    badgeBorder: 'border-emerald-500/20',
+    icon: Coins,
+  },
+  {
+    id: 'WALLET_ADJUST_MANAGE',
+    name: 'Điều Chỉnh Số Dư Ví Thủ Công (Manual Core Balance Adjust — Tier-0)',
+    category: 'Tài Chính & Ví',
+    description: 'Quyền Tier-0 đặc biệt: cộng hoặc trừ thủ công số dư Core của thành viên kèm nhật ký kiểm toán qua POST /api/admin/members/adjust-balance.',
+    color: 'rose',
+    badgeBg: 'bg-rose-500/10',
+    badgeText: 'text-rose-500',
+    badgeBorder: 'border-rose-500/20',
+    icon: ShieldAlert,
+  },
+  {
+    id: 'MARKETING_AUDIT_READ',
+    name: 'Kiểm Toán Marketing & FOMO — Chỉ Đọc (Marketing Audit Read API)',
+    category: 'Tiếp Thị & FOMO',
+    description: 'Truy vấn chỉ đọc cấu hình FOMO, trọng số thông báo và danh sách sự kiện gần đây qua /api/crawler/marketing.',
+    color: 'cyan',
+    badgeBg: 'bg-cyan-500/10',
+    badgeText: 'text-cyan-500',
+    badgeBorder: 'border-cyan-500/20',
+    icon: Megaphone,
+  },
+  {
+    id: 'TRANSLATIONS_MANAGE',
+    name: 'Quản Lý Bản Dịch Nội Dung D1 (Translations CRUD API)',
+    category: 'Nội Dung',
+    description: 'Tạo, cập nhật và xóa bản dịch nội dung đa ngôn ngữ VI/EN lưu trong D1 qua /api/translations và /api/admin/translations.',
+    color: 'sky',
+    badgeBg: 'bg-sky-500/10',
+    badgeText: 'text-sky-500',
+    badgeBorder: 'border-sky-500/20',
+    icon: Globe,
+  },
+  {
+    id: 'FLOATING_NOTIFICATIONS_MANAGE',
+    name: 'Quản Lý Thông Báo Nổi & Bảo Trì (Floating Notification API)',
+    category: 'Giao Diện',
+    description: 'Đọc và cập nhật cấu hình hộp thoại thông báo nổi, lịch phát sóng và thông báo bảo trì qua /api/admin/floating-notification.',
+    color: 'amber',
+    badgeBg: 'bg-amber-500/10',
+    badgeText: 'text-amber-500',
+    badgeBorder: 'border-amber-500/20',
+    icon: Megaphone,
+  },
+  {
+    id: 'HOMEPAGE_SECTIONS_READ',
+    name: 'Đọc Bố Cục Trang Chủ (Homepage Sections Read API)',
+    category: 'Giao Diện',
+    description: 'Chỉ đọc cấu hình hiển thị và thứ tự các khối trên trang chủ qua GET /api/admin/homepage-sections.',
+    color: 'teal',
+    badgeBg: 'bg-teal-500/10',
+    badgeText: 'text-teal-500',
+    badgeBorder: 'border-teal-500/20',
+    icon: SlidersHorizontal,
+  },
+  {
+    id: 'SYSTEM_SETTINGS_READ',
+    name: 'Đọc Cấu Hình Hệ Thống (System Settings Read API)',
+    category: 'Hệ Thống',
+    description: 'Quyền chỉ đọc các tham số cấu hình không nhạy cảm của hệ thống.',
+    color: 'blue',
+    badgeBg: 'bg-blue-500/10',
+    badgeText: 'text-blue-500',
+    badgeBorder: 'border-blue-500/20',
+    icon: Settings,
+  },
+  {
+    id: 'SYSTEM_DIAGNOSTICS_READ',
+    name: 'Chẩn Đoán Hệ Thống & Kiểm Toán Kho (Diagnostics & Audit Counters API)',
+    category: 'Bảo Mật',
+    description: 'Kiểm tra trạng thái bảng CSDL D1 (/api/db-status) và chạy kiểm toán đối soát bộ đếm kho (/api/admin/audit-counters).',
+    color: 'cyan',
+    badgeBg: 'bg-cyan-500/10',
+    badgeText: 'text-cyan-500',
+    badgeBorder: 'border-cyan-500/20',
+    icon: Terminal,
+  },
+  {
+    id: 'SYSTEM_MAINTENANCE_MANAGE',
+    name: 'Bảo Trì Hệ Thống & Token Kiểm Toán Tạm (Maintenance — Tier-0)',
+    category: 'Bảo Mật',
+    description: 'Quyền Tier-0: tạo/thu hồi Token kiểm toán tạm thời (/api/admin/temporary-token), chạy init/schema maintenance (/api/init-database) và tự tái cân bằng kho.',
+    color: 'rose',
+    badgeBg: 'bg-rose-500/10',
+    badgeText: 'text-rose-500',
+    badgeBorder: 'border-rose-500/20',
+    icon: ShieldAlert,
+  },
+  {
+    id: 'UPCOMING_GAMES_FULL',
+    name: 'Quản Lý Game Sắp Ra Mắt (Upcoming Games API)',
+    category: 'Dữ Liệu',
+    description: 'Thêm, sửa, xóa và cập nhật lịch phát hành các tựa game sắp ra mắt trên sàn.',
+    color: 'indigo',
+    badgeBg: 'bg-indigo-500/10',
+    badgeText: 'text-indigo-500',
+    badgeBorder: 'border-indigo-500/20',
+    icon: Gamepad2,
+  },
+  {
+    id: 'BUNDLE_CONTENT_SEO',
+    name: 'Gói Đa Năng: Nội Dung, Tin Tức & SEO (Role Bundle)',
+    category: 'Gói Đa Năng',
+    description: 'Tổ hợp sẵn cho biên tập & bot nội dung: Game, Icon, Free Codes, Submissions, Tin tức, Sự kiện, CMS, Bản dịch, Trang chủ, Thông báo nổi, Crawler & Giveaway.',
+    color: 'emerald',
+    badgeBg: 'bg-emerald-500/10',
+    badgeText: 'text-emerald-500',
+    badgeBorder: 'border-emerald-500/20',
+    icon: Layers,
+  },
+  {
+    id: 'BUNDLE_COMMERCE_OPS',
+    name: 'Gói Đa Năng: Thương Mại, Đơn Hàng & Kho (Role Bundle)',
+    category: 'Gói Đa Năng',
+    description: 'Tổ hợp sẵn cho vận hành kho bán: Store, Sản phẩm, Danh mục, Mã kho, Tiện ích, Đơn hàng, Tranh chấp đơn, Vận chuyển, Voucher & Kiểm duyệt đánh giá.',
+    color: 'amber',
+    badgeBg: 'bg-amber-500/10',
+    badgeText: 'text-amber-500',
+    badgeBorder: 'border-amber-500/20',
+    icon: ShoppingBag,
+  },
+  {
+    id: 'BUNDLE_MARKETPLACE_MOD',
+    name: 'Gói Đa Năng: Kiểm Duyệt Sàn TMĐT & Gian Hàng (Role Bundle)',
+    category: 'Gói Đa Năng',
+    description: 'Tổ hợp sẵn cho kiểm duyệt Marketplace: Gian hàng, Tranh chấp, Đánh giá shop, Cảnh báo lừa đảo, Affiliate, Mua bán 0đ, Slot tài trợ, Hàng số & Tin nhắn.',
+    color: 'violet',
+    badgeBg: 'bg-violet-500/10',
+    badgeText: 'text-violet-500',
+    badgeBorder: 'border-violet-500/20',
+    icon: Store,
+  },
+  {
+    id: 'BUNDLE_FINANCE_WALLET',
+    name: 'Gói Đa Năng: Tài Chính, Ví & Đối Soát (Role Bundle — Tier-0)',
+    category: 'Gói Đa Năng',
+    description: 'Tổ hợp tài chính cấp cao: Ví tiền, Điều chỉnh số dư, SePay, Tài chính gian hàng, Ký quỹ Escrow, Cổng thanh toán shop & Thống kê doanh thu.',
+    color: 'rose',
+    badgeBg: 'bg-rose-500/10',
+    badgeText: 'text-rose-500',
+    badgeBorder: 'border-rose-500/20',
+    icon: Coins,
+  },
+  {
+    id: 'BUNDLE_GROWTH_CRM',
+    name: 'Gói Đa Năng: Tăng Trưởng, CRM & Marketing (Role Bundle)',
+    category: 'Gói Đa Năng',
+    description: 'Tổ hợp tăng trưởng: Thành viên, Nhiệm vụ, AI Reviewer, Tăng trưởng, Marketing/FOMO, Email Broadcast, Telegram, Leads B2B, AI CSKH & Nhà cung cấp ngoài.',
+    color: 'sky',
+    badgeBg: 'bg-sky-500/10',
+    badgeText: 'text-sky-500',
+    badgeBorder: 'border-sky-500/20',
+    icon: TrendingUp,
+  },
+  {
+    id: 'BUNDLE_FULL_OPERATIONS',
+    name: 'Gói Đa Năng: Toàn Bộ Vận Hành Sàn (Full Operational Bundle)',
+    category: 'Gói Đa Năng',
+    description: 'Cấp toàn bộ quyền vận hành hằng ngày trên mọi phân hệ (tự động loại trừ nhóm khóa hệ thống tối mật Tier-0 như API_KEYS_FULL, SYSTEM_SETTINGS_FULL, ADMIN_FULL).',
+    color: 'purple',
+    badgeBg: 'bg-purple-500/10',
+    badgeText: 'text-purple-500',
+    badgeBorder: 'border-purple-500/20',
+    icon: Sparkles,
+  },
+  {
     id: 'UNIVERSAL_MALL_FULL',
     name: 'Toàn Quyền Nền Tảng Sàn TMĐT Đa Ngành (Universal Mall Platform Full)',
     category: 'Tối Cao',
@@ -955,6 +1282,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
   const [recentlyRotatedKeyId, setRecentlyRotatedKeyId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
+  const [modalScopeSearch, setModalScopeSearch] = useState<string>('');
   const [isSavingPermissions, setIsSavingPermissions] = useState(false);
 
   // Modal Extend / Change Expiration
@@ -4343,57 +4671,58 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                 </button>
               </div>
 
-              {/* Fast Presets Toolbar */}
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                  Chọn nhanh:
-                </span>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedScopes(selectableApiScopes.map((s) => s.id))
-                    }
-                    className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-500/10 text-purple-400 hover:bg-purple-500/20 border border-purple-500/30 transition-all"
-                  >
-                    ⚡ Chọn Tất Cả
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedScopes(['NEWS_FULL', 'MISSIONS_FULL', 'MISSIONS_REVIEW'])
-                    }
-                    className="px-2.5 py-1 rounded-lg text-xs font-medium bg-card border border-border text-muted-foreground hover:text-foreground transition-all"
-                  >
-                    📰 Gói Nội Dung
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedScopes(['GAMES_FULL', 'GIVEAWAYS_FULL', 'STORE_FULL', 'SYNC_FULL'])
-                    }
-                    className="px-2.5 py-1 rounded-lg text-xs font-medium bg-card border border-border text-muted-foreground hover:text-foreground transition-all"
-                  >
-                    🔄 Gói Vận Hành
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedScopes(['STORE_FULL', 'FIRST_PURCHASE_MANAGE', 'ESCALATING_MANAGE'])
-                    }
-                    className="px-2.5 py-1 rounded-lg text-xs font-medium bg-card border border-border text-rose-400 hover:text-rose-300 border-rose-500/20 transition-all"
-                  >
-                    🎁 Gói Ưu Đãi & Nâng Giá
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedScopes([])}
-                    className="px-2.5 py-1 rounded-lg text-xs font-medium bg-card border border-border text-rose-400 hover:bg-rose-500/10 transition-all"
-                  >
-                    🧹 Bỏ Chọn Hết
-                  </button>
+              {/* Fast Role Bundle Presets Toolbar (3-Tier Multi-Purpose Bundles) */}
+              <div className="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-purple-500" />
+                    {t('apiKeys.roleBundlesTitle')}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedScopes(selectableApiScopes.map((s) => s.id))}
+                      className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-600/10 text-purple-600 dark:text-purple-300 hover:bg-purple-600/20 border border-purple-500/30 transition-all"
+                    >
+                      {t('apiKeys.selectAllBtn')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedScopes([])}
+                      className="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-all"
+                    >
+                      {t('apiKeys.clearAllBtn')}
+                    </button>
+                  </div>
                 </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400">{t('apiKeys.roleBundlesHint')}</p>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {ADMIN_ROLE_BUNDLES_UI.filter((b) => !b.isTier0 || capabilities.canCreateAdminFull).map((bundle) => (
+                    <button
+                      key={bundle.id}
+                      type="button"
+                      onClick={() =>
+                        setSelectedScopes((prev) =>
+                          Array.from(new Set([...prev, ...bundle.scopes.filter((s) => selectableApiScopes.some((opt) => opt.id === s))]))
+                        )
+                      }
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all ${
+                        bundle.isTier0
+                          ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300 hover:bg-rose-500/20'
+                          : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-purple-500/50 hover:text-purple-600 dark:hover:text-purple-300'
+                      }`}
+                    >
+                      {t(bundle.labelKey)}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={modalScopeSearch}
+                  onChange={(e) => setModalScopeSearch(e.target.value)}
+                  placeholder={t('apiKeys.modalScopeSearchPlaceholder')}
+                  className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/40"
+                />
               </div>
 
               {/* Permissions Checkbox Grid */}
@@ -4404,7 +4733,18 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {selectableApiScopes.map((scopeItem) => {
+                  {selectableApiScopes
+                    .filter((s) => {
+                      const q = modalScopeSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        s.id.toLowerCase().includes(q) ||
+                        s.name.toLowerCase().includes(q) ||
+                        s.category.toLowerCase().includes(q) ||
+                        s.description.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((scopeItem) => {
                     const Icon = scopeItem.icon;
                     const isChecked = selectedScopes.includes(scopeItem.id);
 
@@ -4580,10 +4920,10 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
 
               {/* Multi-Scope Checkboxes */}
               {createMode === 'MULTI' ? (
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-foreground">
-                      Tổ Hợp Các Quyền Cấp Cho Khóa Đa Năng:
+                      Tổ Hợp Các Quyền Cấp Cho Khóa Đa Năng ({newKeyScopes.length}/{selectableApiScopes.length}):
                     </label>
                     <button
                       type="button"
@@ -4597,9 +4937,31 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                       className="text-[11px] text-purple-400 hover:underline font-semibold"
                     >
                       {newKeyScopes.length === selectableApiScopes.length
-                        ? 'Bỏ chọn hết'
-                        : 'Chọn tất cả'}
+                        ? t('apiKeys.clearAllBtn')
+                        : t('apiKeys.selectAllBtn')}
                     </button>
+                  </div>
+
+                  {/* 1-Click Role Bundles inside Create Modal */}
+                  <div className="flex items-center gap-1.5 flex-wrap p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                    {ADMIN_ROLE_BUNDLES_UI.filter((b) => !b.isTier0 || capabilities.canCreateAdminFull).map((bundle) => (
+                      <button
+                        key={bundle.id}
+                        type="button"
+                        onClick={() =>
+                          setNewKeyScopes((prev) =>
+                            Array.from(new Set([...prev, ...bundle.scopes.filter((s) => selectableApiScopes.some((opt) => opt.id === s))]))
+                          )
+                        }
+                        className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition-all ${
+                          bundle.isTier0
+                            ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300 hover:bg-rose-500/20'
+                            : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-purple-500/50'
+                        }`}
+                      >
+                        {t(bundle.labelKey)}
+                      </button>
+                    ))}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-1 border border-border/60 rounded-xl bg-background/50">

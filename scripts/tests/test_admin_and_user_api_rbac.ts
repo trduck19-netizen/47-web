@@ -1,0 +1,1050 @@
+/**
+ * Suite #60 — Comprehensive Admin 3-Tier API RBAC + Personal User Account API & Manual Payment Switch
+ * Runs against real Cloudflare Pages Function handlers + production D1 schema (`schema/d1_prod_schema.sql`).
+ */
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
+import {
+  createSignedToken,
+  hashPasswordPBKDF2,
+} from '../../functions/services/auth_service';
+import {
+  ADMIN_SCOPE_BUNDLES,
+  computeSha256,
+  hasScope,
+  verifyAdminAuth,
+} from '../../functions/services/mission_service';
+import {
+  ALL_USER_AI_SCOPES,
+  enforceUserApiPaymentGuard,
+  resolveUserAiEndpointPolicy,
+} from '../../functions/services/user_ai_api_service';
+import { authenticateMarketingAuditor } from '../../functions/services/marketingAuditService';
+
+import * as migrateApi from '../../functions/api/migrate';
+import * as translationsApi from '../../functions/api/translations/index';
+import * as floatingNotifApi from '../../functions/api/admin/floating-notification';
+import * as apiKeysIndexApi from '../../functions/api/api-keys/index';
+import * as apiKeysIdApi from '../../functions/api/api-keys/[id]';
+import * as missionsAiKeysApi from '../../functions/api/missions/ai-keys';
+import * as adminMemberIdApi from '../../functions/api/admin/members/[id]';
+import * as adminAdjustBalanceApi from '../../functions/api/admin/members/adjust-balance';
+import * as adminReviewsApi from '../../functions/api/admin/reviews/index';
+import * as notifLogsApi from '../../functions/api/notifications/logs';
+import * as giveawaySimApi from '../../functions/api/giveaways/simulate';
+import * as auditCountersApi from '../../functions/api/admin/audit-counters';
+import * as tempTokenApi from '../../functions/api/admin/temporary-token';
+import * as freeCodesApi from '../../functions/api/admin/free-codes/index';
+import * as utilitiesApi from '../../functions/api/admin/utilities/index';
+import * as platformLeadIdApi from '../../functions/api/platform-leads/[id]';
+
+import * as userAiKeysIndexApi from '../../functions/api/user/ai-keys/index';
+import * as userAiKeysIdApi from '../../functions/api/user/ai-keys/[id]';
+import * as userAiKeysRevokeAllApi from '../../functions/api/user/ai-keys/revoke-all';
+import * as authMeApi from '../../functions/api/auth/me';
+import * as verifyEmailApi from '../../functions/api/auth/verify-email';
+import * as ordersCreateApi from '../../functions/api/orders/create';
+import * as ordersCreateQrApi from '../../functions/api/orders/create-qr';
+import * as sellerOrdersApi from '../../functions/api/seller-orders/index';
+import * as payCoreApi from '../../functions/api/seller-orders/multi/[id]/pay-core';
+import * as gatewayInitApi from '../../functions/api/seller-orders/multi/[id]/gateway-init';
+import * as verifySepayApi from '../../functions/api/seller-orders/multi/[id]/verify-sepay';
+import * as sellerSepayPayDebtApi from '../../functions/api/seller/sepay/pay-debt';
+import * as sellerWithdrawApi from '../../functions/api/seller/finance/withdraw';
+import { handleSponsoredRequest } from '../../functions/api/sponsored/_router';
+
+const REPO_ROOT = process.cwd();
+const TEST_JWT_SECRET = 'synthetic_suite60_jwt_secret_key_for_unit_test_001';
+const TEST_PEPPER = 'synthetic_suite60_password_pepper_001';
+const TEST_MASTER_KEY = 'synthetic_suite60_master_admin_api_key_000001';
+
+let passed = 0;
+async function step(name: string, fn: () => Promise<void> | void) {
+  await fn();
+  passed += 1;
+  console.log(`  ✅ [${passed}] ${name}`);
+}
+
+async function seedAdminKey(
+  raw: any,
+  id: string,
+  rawKey: string,
+  scope: string,
+  name = 'Test Key'
+) {
+  const hash = await computeSha256(rawKey);
+  raw
+    .prepare(
+      `INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, raw_key, is_active, created_at)
+       VALUES (?, ?, ?, ?, ?, '', 1, datetime('now'))`
+    )
+    .run(id, name, hash, `${rawKey.slice(0, 10)}••••`, scope);
+}
+
+async function main() {
+  console.log('=== Suite #60: Admin 3-Tier API RBAC & Personal User Account API ===');
+  const { db, raw: sqlite } = createProdSchemaD1Harness();
+  const env: any = {
+    DB: db,
+    JWT_SECRET: TEST_JWT_SECRET,
+    PASSWORD_PEPPER: TEST_PEPPER,
+    ADMIN_API_KEY: TEST_MASTER_KEY,
+    MARKETPLACE_CODE_KEY: 'synthetic_suite60_code_key_32chars_00000001',
+  };
+
+  // Seed Members (Super Admin, Regular Admin, Password Buyer/Seller, Google OAuth User)
+  const superToken = await createSignedToken('usr_s60_super', TEST_JWT_SECRET);
+  const regAdminToken = await createSignedToken('usr_s60_admin', TEST_JWT_SECRET);
+  const userPassToken = await createSignedToken('usr_s60_member', TEST_JWT_SECRET);
+  const userOauthToken = await createSignedToken('usr_s60_oauth', TEST_JWT_SECRET);
+
+  const memberPwHash = await hashPasswordPBKDF2('MySecretPass!60', TEST_PEPPER);
+
+  sqlite
+    .prepare(
+      `INSERT INTO members (id, username, full_name, display_name, email, role, status, balance, password_hash, session_token, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, datetime('now'))`
+    )
+    .run('usr_s60_super', 's60_super', 'Super Admin', 'Super Admin', 'super60@example.com', 'SUPER_ADMIN', 0, memberPwHash, superToken);
+  sqlite
+    .prepare(
+      `INSERT INTO members (id, username, full_name, display_name, email, role, status, balance, password_hash, session_token, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, datetime('now'))`
+    )
+    .run('usr_s60_admin', 's60_admin', 'Regular Admin', 'Regular Admin', 'admin60@example.com', 'ADMIN', 0, memberPwHash, regAdminToken);
+  sqlite
+    .prepare(
+      `INSERT INTO members (id, username, full_name, display_name, email, role, status, balance, password_hash, session_token, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, datetime('now'))`
+    )
+    .run('usr_s60_member', 's60_member', 'Member 60', 'Member 60', 'member60@example.com', 'MEMBER', 500000, memberPwHash, userPassToken);
+  sqlite
+    .prepare(
+      `INSERT INTO members (id, username, full_name, display_name, email, role, status, balance, password_hash, session_token, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, '', ?, datetime('now'))`
+    )
+    .run('usr_s60_oauth', 's60_oauth', 'OAuth User 60', 'OAuth User 60', 'oauth60@example.com', 'MEMBER', 300000, userOauthToken);
+
+  // Seed Seller for usr_s60_member (for withdraw & pay-debt tests)
+  sqlite
+    .prepare(
+      `INSERT INTO sellers (
+         id, owner_member_id, name, slug, status, available_balance_core,
+         bank_name, bank_account, bank_account_name, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, 'ACTIVE', ?, 'Vietcombank', '0123456789', 'NGUYEN VAN TEST', datetime('now'), datetime('now'))`
+    )
+    .run('sel_s60_shop', 'usr_s60_member', 'Suite 60 Shop', 'suite-60-shop', 120000);
+
+  sqlite
+    .prepare(
+      `INSERT INTO seller_sepay_configs (seller_id, is_enabled, fee_debt_core, updated_at)
+       VALUES ('sel_s60_shop', 1, 25000, datetime('now'))`
+    )
+    .run();
+
+  // Seed Product & Inventory Code for orders/create test
+  sqlite
+    .prepare(
+      `INSERT INTO store_products (id, title, game_slug, game_name, current_price, original_price, is_active, created_at)
+       VALUES ('sp_s60_1', 'Gói Test 60', 'test-game', 'Test Game', 30000, 30000, 1, datetime('now'))`
+    )
+    .run();
+  sqlite
+    .prepare(
+      `INSERT INTO inventory_codes (id, product_id, code_content, status, created_at)
+       VALUES ('ic_s60_1', 'sp_s60_1', 'CODE-S60-ALPHA', 'AVAILABLE', datetime('now'))`
+    )
+    .run();
+
+  // Seed Scoped Admin Keys
+  const kAdminFull = 'wcg_adm_suite60_full_0000000000000000000001';
+  const kMissions = 'wcg_mis_suite60_only_0000000000000000000002';
+  const kApiKeysOnly = 'wcg_sec_suite60_apikeys_0000000000000000003';
+  const kMembersOnly = 'wcg_mem_suite60_only_0000000000000000000004';
+  const kReviews = 'wcg_rev_suite60_only_0000000000000000000005';
+  const kNotif = 'wcg_ntf_suite60_only_0000000000000000000006';
+  const kDiag = 'wcg_dig_suite60_only_0000000000000000000007';
+  const kMaint = 'wcg_mnt_suite60_only_0000000000000000000008';
+  const kTranslations = 'wcg_trn_suite60_only_0000000000000000000009';
+  const kFloating = 'wcg_flt_suite60_only_0000000000000000000010';
+  const kFreeCodes = 'wcg_fcd_suite60_only_0000000000000000000011';
+  const kUtilities = 'wcg_utl_suite60_only_0000000000000000000012';
+  const kMarketingAudit = 'wcg_mka_suite60_only_0000000000000000000013';
+  const kBundleContent = 'wcg_bnd_suite60_content_0000000000000000014';
+  const kWalletAdjust = 'wcg_wad_suite60_only_0000000000000000000015';
+
+  await seedAdminKey(sqlite, 'ak_s60_full', kAdminFull, 'ADMIN_FULL', 'Admin Full 60');
+  await seedAdminKey(sqlite, 'ak_s60_mis', kMissions, 'MISSIONS_FULL', 'Missions Only 60');
+  await seedAdminKey(sqlite, 'ak_s60_ak', kApiKeysOnly, 'API_KEYS_FULL', 'ApiKeys Manager 60');
+  await seedAdminKey(sqlite, 'ak_s60_mem', kMembersOnly, 'MEMBERS_FULL', 'Members Only 60');
+  await seedAdminKey(sqlite, 'ak_s60_rev', kReviews, 'REVIEWS_MANAGE', 'Reviews Only 60');
+  await seedAdminKey(sqlite, 'ak_s60_ntf', kNotif, 'NOTIFICATIONS_FULL', 'Notif Only 60');
+  await seedAdminKey(sqlite, 'ak_s60_dig', kDiag, 'SYSTEM_DIAGNOSTICS_READ', 'Diag Only 60');
+  await seedAdminKey(sqlite, 'ak_s60_mnt', kMaint, 'SYSTEM_MAINTENANCE_MANAGE', 'Maint Only 60');
+  await seedAdminKey(sqlite, 'ak_s60_trn', kTranslations, 'TRANSLATIONS_MANAGE', 'Translations Only 60');
+  await seedAdminKey(sqlite, 'ak_s60_flt', kFloating, 'FLOATING_NOTIFICATIONS_MANAGE', 'Floating Only 60');
+  await seedAdminKey(sqlite, 'ak_s60_fcd', kFreeCodes, 'FREE_CODES_FULL', 'FreeCodes Only 60');
+  await seedAdminKey(sqlite, 'ak_s60_utl', kUtilities, 'UTILITIES_FULL', 'Utilities Only 60');
+  await seedAdminKey(sqlite, 'ak_s60_mka', kMarketingAudit, 'MARKETING_AUDIT_READ', 'MarketingAudit Only 60');
+  await seedAdminKey(sqlite, 'ak_s60_bnd', kBundleContent, 'BUNDLE_CONTENT_SEO', 'Bundle Content 60');
+  await seedAdminKey(sqlite, 'ak_s60_wad', kWalletAdjust, 'WALLET_ADJUST_MANAGE', 'Wallet Adjust 60');
+
+  // ---------------------------------------------------------------------------
+  // 1. Admin 3-Tier Scope Engine & Zero Inverted Escalations
+  // ---------------------------------------------------------------------------
+  await step('Admin 3-tier hasScope(), 6 role bundles, ADMIN_FULL 100%, zero inverted escalations', () => {
+    assert.equal(Object.keys(ADMIN_SCOPE_BUNDLES).length, 6);
+
+    const allCriticalTargets = [
+      'REVIEWS_MANAGE',
+      'ORDERS_DISPUTES_MANAGE',
+      'ESCROW_MANAGE',
+      'WALLET_ADJUST_MANAGE',
+      'MARKETING_AUDIT_READ',
+      'TRANSLATIONS_MANAGE',
+      'FLOATING_NOTIFICATIONS_MANAGE',
+      'HOMEPAGE_SECTIONS_READ',
+      'HOMEPAGE_SECTIONS_MANAGE',
+      'SYSTEM_SETTINGS_FULL',
+      'SYSTEM_DIAGNOSTICS_READ',
+      'SYSTEM_MAINTENANCE_MANAGE',
+      'API_KEYS_FULL',
+      'MESSAGES_OVERSIGHT',
+      'CARRIER_API_MANAGE',
+      'SELLER_SEPAY_MANAGE',
+    ];
+    for (const sc of allCriticalTargets) {
+      assert.equal(hasScope('ADMIN_FULL', sc), true, `ADMIN_FULL must cover ${sc}`);
+    }
+
+    // Bundles expand cleanly without Tier-0 leaks
+    assert.equal(hasScope('BUNDLE_CONTENT_SEO', 'TRANSLATIONS_MANAGE'), true);
+    assert.equal(hasScope('BUNDLE_CONTENT_SEO', 'FLOATING_NOTIFICATIONS_MANAGE'), true);
+    assert.equal(hasScope('BUNDLE_CONTENT_SEO', 'WALLET_ADJUST_MANAGE'), false);
+    assert.equal(hasScope('BUNDLE_CONTENT_SEO', 'API_KEYS_FULL'), false);
+
+    assert.equal(hasScope('BUNDLE_FULL_OPERATIONS', 'REVIEWS_MANAGE'), true);
+    assert.equal(hasScope('BUNDLE_FULL_OPERATIONS', 'ESCROW_MANAGE'), true);
+    assert.equal(hasScope('BUNDLE_FULL_OPERATIONS', 'API_KEYS_FULL'), false);
+    assert.equal(hasScope('BUNDLE_FULL_OPERATIONS', 'SYSTEM_SETTINGS_FULL'), false);
+    assert.equal(hasScope('BUNDLE_FULL_OPERATIONS', 'WALLET_ADJUST_MANAGE'), false);
+    assert.equal(hasScope('BUNDLE_FULL_OPERATIONS', 'SYSTEM_MAINTENANCE_MANAGE'), false);
+
+    assert.equal(hasScope('BUNDLE_FINANCE_WALLET', 'WALLET_ADJUST_MANAGE'), true);
+    assert.equal(hasScope('BUNDLE_FINANCE_WALLET', 'ESCROW_MANAGE'), true);
+
+    // Zero inverted escalations
+    assert.equal(hasScope('MARKETPLACE_RATINGS_MANAGE', 'MARKETPLACE_MANAGE'), false);
+    assert.equal(hasScope('STORE_FULL', 'WALLET_MANAGE'), false);
+    assert.equal(hasScope('STORE_FULL', 'MEMBERS_FULL'), false);
+    assert.equal(hasScope('HOMEPAGE_SECTIONS_MANAGE', 'SYSTEM_SETTINGS_FULL'), false);
+    assert.equal(hasScope('WALLET_MANAGE', 'WALLET_ADJUST_MANAGE'), false);
+    assert.equal(hasScope('SHIPPING_FULL', 'CARRIER_API_MANAGE'), false);
+    assert.equal(hasScope('CARRIER_API_MANAGE', 'SHIPPING_FULL'), true);
+    assert.equal(hasScope('SEPAY_FULL', 'SELLER_SEPAY_MANAGE'), true);
+    assert.equal(hasScope('SELLER_SEPAY_MANAGE', 'SELLER_GATEWAYS_MANAGE'), true);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 2. Legacy 0-Auth & Privilege Escalation Locks
+  // ---------------------------------------------------------------------------
+  await step('GET /api/migrate permanently locked 403; /api/translations POST gated; /api/admin/floating-notification D1+audit', async () => {
+    const migRes = await migrateApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/migrate', {
+        headers: { 'X-Admin-Key': TEST_MASTER_KEY },
+      }),
+      env,
+    } as any);
+    assert.equal(migRes.status, 403);
+
+    // Unauth POST /api/translations -> 401
+    const trUnauth = await translationsApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/translations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ object_type: 'category', object_id: 's60', field: 'name', language: 'en', content: 'Hacked' }),
+      }),
+      env,
+    } as any);
+    assert.equal(trUnauth.status, 401);
+
+    // MISSIONS_FULL key POST /api/translations -> 403
+    const trMis = await translationsApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/translations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kMissions },
+        body: JSON.stringify({ object_type: 'category', object_id: 's60', field: 'name', language: 'en', content: 'Blocked' }),
+      }),
+      env,
+    } as any);
+    assert.equal(trMis.status, 403);
+
+    // TRANSLATIONS_MANAGE key POST + GET -> 200
+    const trOk = await translationsApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/translations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kTranslations },
+        body: JSON.stringify({ object_type: 'category', object_id: 's60', field: 'name', language: 'en', content: 'Suite 60 Cat' }),
+      }),
+      env,
+    } as any);
+    assert.equal(trOk.status, 200);
+    const trGet = await translationsApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/translations?lang=en'),
+      env,
+    } as any);
+    assert.equal(trGet.status, 200);
+
+    // Floating notification: MISSIONS_FULL -> 403; FLOATING_NOTIFICATIONS_MANAGE -> 200 + security_logs WARN
+    const flBad = await floatingNotifApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/floating-notification', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kMissions },
+        body: JSON.stringify({ config: { enabled: true, title: 'No' } }),
+      }),
+      env,
+    } as any);
+    assert.equal(flBad.status, 403);
+
+    const flOk = await floatingNotifApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/floating-notification', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kFloating },
+        body: JSON.stringify({ config: { enabled: true, title: 'S60 Notice', message: 'Hello' } }),
+      }),
+      env,
+    } as any);
+    assert.equal(flOk.status, 200);
+    const flLog: any = sqlite
+      .prepare("SELECT severity FROM security_logs WHERE action = 'FLOATING_NOTIFICATION_UPDATE' LIMIT 1")
+      .get();
+    assert.equal(flLog?.severity, 'INFO');
+
+    // BUNDLE_CONTENT_SEO can read floating notification too
+    const flBundleGet = await floatingNotifApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/floating-notification', {
+        headers: { 'X-Api-Key': kBundleContent },
+      }),
+      env,
+    } as any);
+    assert.equal(flBundleGet.status, 200);
+  });
+
+  await step('MISSIONS_FULL blocked on /api/api-keys, /api/missions/ai-keys, /api/platform-leads/:id, adjust-balance; SUPER_ADMIN promotion guard', async () => {
+    const akGetMis = await apiKeysIndexApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/api-keys', { headers: { 'X-Api-Key': kMissions } }),
+      env,
+    } as any);
+    assert.equal(akGetMis.status, 403);
+
+    const akPostMis = await apiKeysIndexApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/api-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kMissions },
+        body: JSON.stringify({ key_name: 'Escalate', scope: 'NEWS_FULL' }),
+      }),
+      env,
+    } as any);
+    assert.equal(akPostMis.status, 403);
+
+    const akDelMis = await apiKeysIdApi.onRequestDelete({
+      request: new Request('https://admin-universal-mall.pages.dev/api/api-keys/ak_s60_rev', {
+        method: 'DELETE',
+        headers: { 'X-Api-Key': kMissions },
+      }),
+      params: { id: 'ak_s60_rev' },
+      env,
+    } as any);
+    assert.equal(akDelMis.status, 403);
+
+    // /api/missions/ai-keys: MISSIONS_FULL -> 403; API_KEYS_FULL requesting FULL -> 403; API_KEYS_FULL default -> MISSIONS_REVIEW
+    const makMis = await missionsAiKeysApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/missions/ai-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kMissions },
+        body: JSON.stringify({ key_name: 'Escalated' }),
+      }),
+      env,
+    } as any);
+    assert.equal(makMis.status, 403);
+
+    const makEscFull = await missionsAiKeysApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/missions/ai-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kApiKeysOnly },
+        body: JSON.stringify({ key_name: 'Try Full', scope: 'FULL' }),
+      }),
+      env,
+    } as any);
+    assert.equal(makEscFull.status, 403);
+
+    const makSafe = await missionsAiKeysApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/missions/ai-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kApiKeysOnly },
+        body: JSON.stringify({ key_name: 'Reviewer Default' }),
+      }),
+      env,
+    } as any);
+    assert.equal(makSafe.status, 201);
+    const makSafeJson: any = await makSafe.json();
+    assert.equal(makSafeJson.key?.scope, 'MISSIONS_REVIEW');
+
+    // /api/platform-leads/:id: MISSIONS_FULL blocked 403
+    const plMis = await platformLeadIdApi.onRequestPatch({
+      request: new Request('https://admin-universal-mall.pages.dev/api/platform-leads/lead_none', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kMissions },
+        body: JSON.stringify({ status: 'CONTACTED' }),
+      }),
+      params: { id: 'lead_none' },
+      env,
+    } as any);
+    assert.equal(plMis.status, 403);
+
+    // /api/admin/members/:id: MEMBERS_FULL cannot promote to SUPER_ADMIN (403)
+    const promBad = await adminMemberIdApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/members/usr_s60_member', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kMembersOnly },
+        body: JSON.stringify({ role: 'SUPER_ADMIN' }),
+      }),
+      params: { id: 'usr_s60_member' },
+      env,
+    } as any);
+    assert.equal(promBad.status, 403);
+
+    // /api/admin/members/adjust-balance: MEMBERS_FULL blocked (403), WALLET_ADJUST_MANAGE allowed (validation 400 passes auth)
+    const adjBad = await adminAdjustBalanceApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/members/adjust-balance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kMembersOnly },
+        body: JSON.stringify({ memberId: 'usr_s60_member', amount: 1000, type: 'ADD', reason: 'Test' }),
+      }),
+      env,
+    } as any);
+    assert.equal(adjBad.status, 403);
+
+    const adjGoodAuth = await adminAdjustBalanceApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/members/adjust-balance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kWalletAdjust },
+        body: JSON.stringify({ memberId: '', amount: 0 }),
+      }),
+      env,
+    } as any);
+    assert.equal(adjGoodAuth.status, 400); // Passed 403 auth gate, hit payload validation
+  });
+
+  // ---------------------------------------------------------------------------
+  // 3. Newly Covered Admin Endpoints & Granular Sub-Scopes
+  // ---------------------------------------------------------------------------
+  await step('Newly covered Admin endpoints (reviews, notifications, giveaways/sim, diagnostics, temp-token, marketing audit) & granular sub-scopes', async () => {
+    const revBad = await adminReviewsApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/reviews', { headers: { 'X-Api-Key': kMissions } }),
+      env,
+    } as any);
+    assert.equal(revBad.status, 403);
+    const revOk = await adminReviewsApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/reviews', { headers: { 'X-Api-Key': kReviews } }),
+      env,
+    } as any);
+    assert.equal(revOk.status, 200);
+
+    const ntfBad = await notifLogsApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/notifications/logs', { headers: { 'X-Api-Key': kMissions } }),
+      env,
+    } as any);
+    assert.equal(ntfBad.status, 401);
+    const ntfOk = await notifLogsApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/notifications/logs', { headers: { 'X-Api-Key': kNotif } }),
+      env,
+    } as any);
+    assert.equal(ntfOk.status, 200);
+
+    const simBad = await giveawaySimApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/giveaways/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kReviews },
+        body: JSON.stringify({ bypassCooldown: true }),
+      }),
+      env,
+    } as any);
+    assert.equal(simBad.status, 401);
+
+    const diagBad = await auditCountersApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/audit-counters', { headers: { 'X-Api-Key': kReviews } }),
+      env,
+    } as any);
+    assert.equal(diagBad.status, 401);
+    const diagOk = await auditCountersApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/audit-counters', { headers: { 'X-Api-Key': kDiag } }),
+      env,
+    } as any);
+    assert.equal(diagOk.status, 200);
+
+    const tmpRegAdmin = await tempTokenApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/temporary-token', {
+        headers: { Authorization: `Bearer ${regAdminToken}` },
+      }),
+      env,
+    } as any);
+    assert.equal(tmpRegAdmin.status, 401);
+    const tmpMaintOk = await tempTokenApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/temporary-token', {
+        headers: { 'X-Api-Key': kMaint },
+      }),
+      env,
+    } as any);
+    assert.equal(tmpMaintOk.status, 200);
+
+    // Marketing audit accepts D1 MARKETING_AUDIT_READ key
+    const mkaOk = await authenticateMarketingAuditor(
+      new Request('https://admin-universal-mall.pages.dev/api/crawler/marketing', {
+        headers: { Authorization: `Bearer ${kMarketingAudit}` },
+      }),
+      env
+    );
+    assert.equal(mkaOk.authorized, true);
+
+    // Granular isolation: FREE_CODES_FULL works on free-codes but blocked on utilities; UTILITIES_FULL vice versa
+    const fcOk = await freeCodesApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/free-codes', { headers: { 'X-Api-Key': kFreeCodes } }),
+      env,
+    } as any);
+    assert.equal(fcOk.status, 200);
+    const fcOnUtil = await utilitiesApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/utilities', { headers: { 'X-Api-Key': kFreeCodes } }),
+      env,
+    } as any);
+    assert.equal(fcOnUtil.status, 403);
+    const utilOk = await utilitiesApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/utilities', { headers: { 'X-Api-Key': kUtilities } }),
+      env,
+    } as any);
+    assert.equal(utilOk.status, 200);
+    const utilOnFc = await freeCodesApi.onRequestGet({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/free-codes', { headers: { 'X-Api-Key': kUtilities } }),
+      env,
+    } as any);
+    assert.equal(utilOnFc.status, 403);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 4. Personal User Account API Keys: Creation forces payment OFF, Self-Manage Hard-Blocked,
+  //    Admin Escalation Blocked, Profile Edits Allowed vs Password/Email Hard-Blocked
+  // ---------------------------------------------------------------------------
+  let userRawKey = '';
+  let userKeyId = '';
+  let oauthKeyId = '';
+
+  await step('POST /api/user/ai-keys creates 12-scope key & ALWAYS forces payment OFF + 0 limits', async () => {
+    const createRes = await userAiKeysIndexApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/user/ai-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({
+          name: 'My Full Account Bot',
+          scopes: ['full_account'],
+          // Attacker tries to force payment ON during creation — server MUST ignore and keep OFF!
+          wallet_permissions: { payment_enabled: true, auto_approve_pay: true, wallet_pay: true, seller_withdraw: true },
+          daily_spend_limit: 9999999,
+          daily_withdraw_limit: 9999999,
+        }),
+      }),
+      env,
+    });
+    assert.equal(createRes.status, 200);
+    const data: any = await createRes.json();
+    assert.equal(data.success, true);
+    userRawKey = data.key.rawKey;
+    userKeyId = data.key.id;
+    assert.ok(userRawKey.startsWith('wcg_ai_usr_'));
+    assert.equal(data.key.scopes.length, ALL_USER_AI_SCOPES.length);
+    assert.equal(data.key.wallet_permissions.payment_enabled, false);
+    assert.equal(data.key.wallet_permissions.auto_approve_pay, false);
+    assert.equal(data.key.wallet_permissions.wallet_pay, false);
+    assert.equal(data.key.wallet_permissions.seller_withdraw, false);
+    assert.equal(data.key.daily_spend_limit, 0);
+    assert.equal(data.key.daily_withdraw_limit, 0);
+
+    // Also create a key for SUPER_ADMIN member and verify it CANNOT authenticate as Admin!
+    const superUserKeyRes = await userAiKeysIndexApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/user/ai-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+        body: JSON.stringify({ name: 'Super Personal Key' }),
+      }),
+      env,
+    });
+    const superUserKeyJson: any = await superUserKeyRes.json();
+    const superPersonalRaw = superUserKeyJson.key.rawKey;
+    const escCheck = await verifyAdminAuth(
+      new Request('https://admin-universal-mall.pages.dev/api/admin/settings', {
+        headers: { Authorization: `Bearer ${superPersonalRaw}` },
+      }),
+      env,
+      'SYSTEM_SETTINGS_FULL'
+    );
+    assert.equal(escCheck.authorized, false, 'Personal User API key of SUPER_ADMIN must NEVER escalate to Admin');
+
+    // Create key for OAuth-only user
+    const oauthCreate = await userAiKeysIndexApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/user/ai-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userOauthToken}` },
+        body: JSON.stringify({ name: 'OAuth Assistant' }),
+      }),
+      env,
+    });
+    const oauthData: any = await oauthCreate.json();
+    oauthKeyId = oauthData.key.id;
+  });
+
+  await step('User API Key hard-blocked from self-managing keys, changing password/email, or accessing Admin/Seller creds', async () => {
+    const selfGet = await userAiKeysIndexApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/user/ai-keys', {
+        headers: { 'X-User-AI-Key': userRawKey },
+      }),
+      env,
+    });
+    assert.equal(selfGet.status, 403);
+
+    const selfEnablePay = await userAiKeysIdApi.onRequestPut({
+      request: new Request(`https://universal-mall-shop.pages.dev/api/user/ai-keys/${userKeyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userRawKey}` },
+        body: JSON.stringify({
+          wallet_permissions: { payment_enabled: true, wallet_pay: true, auto_approve_pay: true },
+          daily_spend_limit: 500000,
+          current_password: 'MySecretPass!60',
+        }),
+      }),
+      params: { id: userKeyId },
+      env,
+    });
+    assert.equal(selfEnablePay.status, 403);
+
+    const selfRevokeAll = await userAiKeysRevokeAllApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/user/ai-keys/revoke-all', {
+        method: 'POST',
+        headers: { 'X-User-AI-Key': userRawKey },
+      }),
+      env,
+    });
+    assert.equal(selfRevokeAll.status, 403);
+
+    // Profile edit allowed, password change blocked 403
+    const profOk = await authMeApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/auth/me', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey },
+        body: JSON.stringify({ displayName: 'Member 60 Renamed', phone: '0901234567' }),
+      }),
+      env,
+    } as any);
+    assert.equal(profOk.status, 200);
+
+    const pwBlocked = await authMeApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/auth/me', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey },
+        body: JSON.stringify({ oldPassword: 'MySecretPass!60', newPassword: 'NewPassword!99' }),
+      }),
+      env,
+    } as any);
+    assert.equal(pwBlocked.status, 403);
+
+    const verifyEmailBlocked = await verifyEmailApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/auth/verify-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey },
+        body: JSON.stringify({ action: 'send' }),
+      }),
+      env,
+    } as any);
+    assert.equal(verifyEmailBlocked.status, 403);
+
+    // Worker policy mapping checks
+    assert.equal(resolveUserAiEndpointPolicy('/api/admin/settings', 'GET').kind, 'FORBIDDEN');
+    assert.equal(resolveUserAiEndpointPolicy('/api/user/ai-keys', 'POST').kind, 'FORBIDDEN');
+    assert.equal(resolveUserAiEndpointPolicy('/api/seller/api-keys', 'POST').kind, 'FORBIDDEN');
+    assert.equal(resolveUserAiEndpointPolicy('/api/seller/apps/auth', 'POST').kind, 'FORBIDDEN');
+    assert.equal(resolveUserAiEndpointPolicy('/api/seller/subaccounts', 'POST').kind, 'FORBIDDEN');
+    assert.equal(resolveUserAiEndpointPolicy('/api/seller/sepay/rotate-key', 'POST').kind, 'FORBIDDEN');
+    assert.deepEqual(resolveUserAiEndpointPolicy('/api/seller-orders/multi', 'POST'), { kind: 'SCOPED', scope: 'shopping' });
+    assert.deepEqual(resolveUserAiEndpointPolicy('/api/peer-market/listings', 'POST'), { kind: 'SCOPED', scope: 'peer_market' });
+    assert.deepEqual(resolveUserAiEndpointPolicy('/api/messages/rooms', 'GET'), { kind: 'SCOPED', scope: 'messages' });
+  });
+
+  // ---------------------------------------------------------------------------
+  // 5. All Payment Endpoints Blocked When OFF, Step-Up Auth (Password & OAuth),
+  //    AI Auto-Approve Gate, Atomic Quota & Withdraw TDZ Fix
+  // ---------------------------------------------------------------------------
+  await step('Payment endpoints return 403 PAYMENT_PERMISSION_DISABLED when master switch is OFF', async () => {
+    const rOrderCreate = await ordersCreateApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/orders/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey, 'Idempotency-Key': 'idem_s60_1' },
+        body: JSON.stringify({ productId: 'sp_s60_1', quantity: 1 }),
+      }),
+      env,
+    } as any);
+    assert.equal(rOrderCreate.status, 403);
+    const jOrderCreate: any = await rOrderCreate.json();
+    assert.equal(jOrderCreate.code, 'PAYMENT_PERMISSION_DISABLED');
+
+    const rQr = await ordersCreateQrApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/orders/create-qr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey },
+        body: JSON.stringify({ productId: 'sp_s60_1', quantity: 1 }),
+      }),
+      env,
+    } as any);
+    assert.equal(rQr.status, 403);
+
+    const rPayCore = await payCoreApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller-orders/multi/pord_fake/pay-core', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey },
+      }),
+      params: { id: 'pord_fake' },
+      env,
+    } as any);
+    assert.equal(rPayCore.status, 403);
+
+    const rGwInit = await gatewayInitApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller-orders/multi/pord_fake/gateway-init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey },
+        body: JSON.stringify({ gateway: 'MOMO' }),
+      }),
+      params: { id: 'pord_fake' },
+      env,
+    } as any);
+    assert.equal(rGwInit.status, 403);
+
+    const rVerifySepay = await verifySepayApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller-orders/multi/pord_fake/verify-sepay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey },
+      }),
+      params: { id: 'pord_fake' },
+      env,
+    } as any);
+    assert.equal(rVerifySepay.status, 403);
+
+    const rPayDebt = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey },
+        body: JSON.stringify({ amount_core: 10000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(rPayDebt.status, 403);
+
+    const rWithdraw = await sellerWithdrawApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/finance/withdraw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey },
+        body: JSON.stringify({ amount_core: 20000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(rWithdraw.status, 403);
+
+    const rSponsoredBuy = await handleSponsoredRequest(
+      {
+        request: new Request('https://universal-mall-shop.pages.dev/api/sponsored/purchase', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey },
+          body: JSON.stringify({ zone_id: 'FEATURED_STORES_STRIP', duration_days: 1 }),
+        }),
+        env,
+      },
+      ['purchase']
+    );
+    assert.equal(rSponsoredBuy.status, 403);
+
+    const rSponsoredBid = await handleSponsoredRequest(
+      {
+        request: new Request('https://universal-mall-shop.pages.dev/api/sponsored/bids', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey },
+          body: JSON.stringify({ zone_id: 'FEATURED_STORES_STRIP', bid_amount_core: 10000 }),
+        }),
+        env,
+      },
+      ['bids']
+    );
+    assert.equal(rSponsoredBid.status, 403);
+  });
+
+  await step('Step-Up Auth (Password & OAuth) required to enable Payment or increase limits; 1-click disable needs no password', async () => {
+    // Missing password -> 403 STEP_UP_AUTH_REQUIRED
+    const noPw = await userAiKeysIdApi.onRequestPut({
+      request: new Request(`https://universal-mall-shop.pages.dev/api/user/ai-keys/${userKeyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({
+          wallet_permissions: { payment_enabled: true, wallet_pay: true, auto_approve_pay: false, wallet_view: true },
+          daily_spend_limit: 100000,
+        }),
+      }),
+      params: { id: userKeyId },
+      env,
+    });
+    assert.equal(noPw.status, 403);
+
+    // Wrong password -> 401 INVALID_PASSWORD
+    const badPw = await userAiKeysIdApi.onRequestPut({
+      request: new Request(`https://universal-mall-shop.pages.dev/api/user/ai-keys/${userKeyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({
+          wallet_permissions: { payment_enabled: true, wallet_pay: true, auto_approve_pay: false, wallet_view: true },
+          daily_spend_limit: 100000,
+          current_password: 'WrongPassword!',
+        }),
+      }),
+      params: { id: userKeyId },
+      env,
+    });
+    assert.equal(badPw.status, 401);
+
+    // Correct password -> 200 + security_logs WARN
+    const okPw = await userAiKeysIdApi.onRequestPut({
+      request: new Request(`https://universal-mall-shop.pages.dev/api/user/ai-keys/${userKeyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({
+          wallet_permissions: {
+            payment_enabled: true,
+            auto_approve_pay: false,
+            wallet_view: true,
+            wallet_deposit: true,
+            wallet_pay: true,
+            seller_withdraw: true,
+            per_order_spend_limit: 60000,
+          },
+          daily_spend_limit: 100000,
+          daily_withdraw_limit: 50000,
+          current_password: 'MySecretPass!60',
+        }),
+      }),
+      params: { id: userKeyId },
+      env,
+    });
+    assert.equal(okPw.status, 200);
+    const toggleLog: any = sqlite
+      .prepare("SELECT severity FROM security_logs WHERE action = 'USER_API_PAYMENT_TOGGLE' AND target_id = ? LIMIT 1")
+      .get(userKeyId);
+    assert.equal(toggleLog?.severity, 'WARN');
+
+    // AI auto_approve_pay is STILL OFF -> orders/create MUST return 403 AI_AUTO_APPROVE_DISABLED!
+    const autoOffRes = await ordersCreateApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/orders/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey, 'Idempotency-Key': 'idem_s60_auto_off' },
+        body: JSON.stringify({ productId: 'sp_s60_1', quantity: 1 }),
+      }),
+      env,
+    } as any);
+    assert.equal(autoOffRes.status, 403);
+    const autoOffJson: any = await autoOffRes.json();
+    assert.equal(autoOffJson.code, 'AI_AUTO_APPROVE_DISABLED');
+
+    // Raising limit without password -> 403
+    const raiseNoPw = await userAiKeysIdApi.onRequestPut({
+      request: new Request(`https://universal-mall-shop.pages.dev/api/user/ai-keys/${userKeyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({ daily_spend_limit: 200000 }),
+      }),
+      params: { id: userKeyId },
+      env,
+    });
+    assert.equal(raiseNoPw.status, 403);
+
+    // OAuth-only user step-up: missing phrase -> 403; matching email + ENABLE_PAYMENT -> 200; 1-click disable -> 200 without phrase
+    const oauthBad = await userAiKeysIdApi.onRequestPut({
+      request: new Request(`https://universal-mall-shop.pages.dev/api/user/ai-keys/${oauthKeyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userOauthToken}` },
+        body: JSON.stringify({
+          wallet_permissions: { payment_enabled: true, wallet_view: true },
+          oauth_confirm_email: 'oauth60@example.com',
+          confirm_phrase: 'WRONG',
+        }),
+      }),
+      params: { id: oauthKeyId },
+      env,
+    });
+    assert.equal(oauthBad.status, 403);
+
+    const oauthOk = await userAiKeysIdApi.onRequestPut({
+      request: new Request(`https://universal-mall-shop.pages.dev/api/user/ai-keys/${oauthKeyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userOauthToken}` },
+        body: JSON.stringify({
+          wallet_permissions: { payment_enabled: true, wallet_view: true },
+          oauth_confirm_email: 'oauth60@example.com',
+          confirm_phrase: 'ENABLE_PAYMENT',
+        }),
+      }),
+      params: { id: oauthKeyId },
+      env,
+    });
+    assert.equal(oauthOk.status, 200);
+
+    const oauthQuickOff = await userAiKeysIdApi.onRequestPut({
+      request: new Request(`https://universal-mall-shop.pages.dev/api/user/ai-keys/${oauthKeyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userOauthToken}` },
+        body: JSON.stringify({ wallet_permissions: { payment_enabled: false } }),
+      }),
+      params: { id: oauthKeyId },
+      env,
+    });
+    assert.equal(oauthQuickOff.status, 200);
+    const oauthOffJson: any = await oauthQuickOff.json();
+    assert.equal(oauthOffJson.wallet_permissions.payment_enabled, false);
+    assert.equal(oauthOffJson.wallet_permissions.wallet_view, false);
+  });
+
+  await step('Atomic per-order/daily spend quota reservation + releaseReservation() + withdraw TDZ fix verified live on D1', async () => {
+    // Enable auto_approve_pay with password
+    const enableAuto = await userAiKeysIdApi.onRequestPut({
+      request: new Request(`https://universal-mall-shop.pages.dev/api/user/ai-keys/${userKeyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({
+          wallet_permissions: {
+            payment_enabled: true,
+            auto_approve_pay: true,
+            wallet_view: true,
+            wallet_deposit: true,
+            wallet_pay: true,
+            seller_withdraw: true,
+            per_order_spend_limit: 60000,
+          },
+          daily_spend_limit: 100000,
+          daily_withdraw_limit: 50000,
+          current_password: 'MySecretPass!60',
+        }),
+      }),
+      params: { id: userKeyId },
+      env,
+    });
+    assert.equal(enableAuto.status, 200);
+
+    const fakeAuth = { authSource: 'USER_API_KEY', apiKey: { id: userKeyId } };
+
+    // 70,000 exceeds per-order cap (60,000)
+    const gOverOrder = await enforceUserApiPaymentGuard(db, fakeAuth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: 70000,
+    });
+    assert.equal(gOverOrder.allowed, false);
+    assert.equal(gOverOrder.code, 'WALLET_PER_ORDER_LIMIT_EXCEEDED');
+
+    // Reserve 60,000 -> allowed
+    const g1 = await enforceUserApiPaymentGuard(db, fakeAuth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: 60000,
+    });
+    assert.equal(g1.allowed, true);
+
+    // Reserve another 50,000 -> exceeds daily 100,000
+    const g2 = await enforceUserApiPaymentGuard(db, fakeAuth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: 50000,
+    });
+    assert.equal(g2.allowed, false);
+    assert.equal(g2.code, 'WALLET_DAILY_LIMIT_EXCEEDED');
+
+    // Release first reservation -> 50,000 now allowed!
+    await g1.releaseReservation();
+    const g3 = await enforceUserApiPaymentGuard(db, fakeAuth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: 50000,
+    });
+    assert.equal(g3.allowed, true);
+    await g3.releaseReservation();
+
+    // Seller withdraw with User API Key (verifies TDZ `amount` bug is GONE + atomic daily_withdraw_limit works!)
+    const w1 = await sellerWithdrawApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/finance/withdraw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey },
+        body: JSON.stringify({ amount_core: 35000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(w1.status, 200);
+
+    // Clear pending status so second request tests daily_withdraw_limit (50,000 - 35,000 = 15,000 remaining; 20,000 blocked!)
+    sqlite.prepare("UPDATE seller_withdrawals SET status = 'PAID' WHERE seller_id = 'sel_s60_shop'").run();
+    const w2 = await sellerWithdrawApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/finance/withdraw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': userRawKey },
+        body: JSON.stringify({ amount_core: 20000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(w2.status, 403);
+    const w2Json: any = await w2.json();
+    assert.equal(w2Json.code, 'WALLET_DAILY_WITHDRAW_EXCEEDED');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 6. UI Structural & Bilingual Contracts
+  // ---------------------------------------------------------------------------
+  await step('UI structural & bilingual VI/EN contracts verified for Admin ApiKeysModule & User /tai-khoan Personal API', () => {
+    const adminSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/admin/modules/ApiKeysModule.tsx'), 'utf8');
+    assert.ok(adminSrc.includes('ADMIN_ROLE_BUNDLES_UI'), 'ApiKeysModule must export ADMIN_ROLE_BUNDLES_UI');
+    for (const bundleId of Object.keys(ADMIN_SCOPE_BUNDLES)) {
+      assert.ok(adminSrc.includes(bundleId), `ApiKeysModule must register ${bundleId}`);
+    }
+    assert.ok(adminSrc.includes('TRANSLATIONS_MANAGE'));
+    assert.ok(adminSrc.includes('FLOATING_NOTIFICATIONS_MANAGE'));
+    assert.ok(adminSrc.includes('WALLET_ADJUST_MANAGE'));
+    assert.ok(adminSrc.includes('REVIEWS_MANAGE'));
+
+    const mallSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/mall/UniversalMallView.tsx'), 'utf8');
+    assert.ok(mallSrc.includes('account-personal-api-section'), 'UniversalMallView must render Personal API section in /tai-khoan');
+    assert.ok(mallSrc.includes("import('../UserAiKeysManager')"), 'UniversalMallView must lazy-load UserAiKeysManager');
+
+    const userMgrSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/UserAiKeysManager.tsx'), 'utf8');
+    assert.ok(userMgrSrc.includes('AccessibleModalShell'), 'UserAiKeysManager must use Top-Layer AccessibleModalShell');
+    assert.ok(!/window\.confirm\s*\(/.test(userMgrSrc), 'UserAiKeysManager must not call window.confirm()');
+    assert.ok(userMgrSrc.includes('role="switch"'), 'UserAiKeysManager must use accessible role="switch" toggles');
+    assert.ok(userMgrSrc.includes('ENABLE_PAYMENT'), 'UserAiKeysManager must support OAuth step-up phrase');
+
+    const viJson = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'src/locales/vi.json'), 'utf8'));
+    const enJson = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'src/locales/en.json'), 'utf8'));
+    for (const k of Object.keys(viJson.aiApiKeys)) {
+      assert.ok(k in enJson.aiApiKeys, `Missing en.json aiApiKeys.${k}`);
+    }
+    for (const k of Object.keys(viJson.apiKeys)) {
+      assert.ok(k in enJson.apiKeys, `Missing en.json apiKeys.${k}`);
+    }
+  });
+
+  console.log(`\n🎉 Suite #60 PASSED (${passed}/${passed} checks)!`);
+}
+
+main().catch((err) => {
+  console.error('❌ Suite #60 FAILED:', err);
+  process.exit(1);
+});

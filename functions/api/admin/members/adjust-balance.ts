@@ -60,15 +60,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 1. Xác thực Quản trị viên (Master Secret, Session Token D1, Scoped API Key)
-    const adminCheck = await verifyAdminAuth(request, env as any, 'MEMBERS_FULL');
+    // 1. Xác thực Quản trị viên (Tier-0: yêu cầu SUPER_ADMIN, Master Secret, hoặc API Key có quyền WALLET_ADJUST_MANAGE / ADMIN_FULL)
+    const adminCheck = await verifyAdminAuth(request, env as any, 'WALLET_ADJUST_MANAGE');
     if (!adminCheck.authorized) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: adminCheck.error || 'Yêu cầu quyền Quản trị viên (ADMIN hoặc SUPER_ADMIN) hoặc API Key có quyền MEMBERS_FULL.',
+          error: adminCheck.error || 'Yêu cầu quyền SUPER_ADMIN hoặc API Key có quyền WALLET_ADJUST_MANAGE / ADMIN_FULL.',
         }),
-        { status: 401, headers: CORS_HEADERS }
+        { status: adminCheck.statusCode || 403, headers: CORS_HEADERS }
       );
     }
 

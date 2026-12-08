@@ -115,10 +115,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const activeScopesList = parseScopes(formattedScope);
-    const grantsFullMasterAccess = activeScopesList.some((s) =>
-      ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s)
-    );
-    if (grantsFullMasterAccess) {
+    const existingScopesList = parseScopes(existing.scope);
+    const touchesFullMasterAccess =
+      existingScopesList.some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s)) ||
+      activeScopesList.some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s));
+    if (touchesFullMasterAccess) {
       const callerHasSuperPrivilege =
         adminCheck.adminRole === 'SUPER_ADMIN' ||
         adminCheck.adminRole === 'OWNER_MASTER' ||

@@ -1,5 +1,5 @@
 import { ensureSchemaUpgrades } from '../../../../services/d1_service';
-import { authenticateAdmin } from '../../../../services/auth_service';
+import { verifyAdminAuth } from '../../../../services/mission_service';
 import { approveReview } from '../../../../services/review_service';
 
 interface Env {
@@ -12,7 +12,7 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Key, X-Api-Key, X-Sync-Key',
 };
 
 export const onRequestOptions: PagesFunction = async () => {
@@ -35,14 +35,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await ensureSchemaUpgrades(env.DB);
 
-    const authHeader = request.headers.get('Authorization') || '';
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-
-    const authAdmin = await authenticateAdmin(env.DB, token, env);
-    if (!authAdmin.authenticated) {
+    const authAdmin = await verifyAdminAuth(request, env as any, 'REVIEWS_MANAGE');
+    if (!authAdmin.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu quyền Quản trị viên.' }),
-        { status: 403, headers: CORS_HEADERS }
+        JSON.stringify({ success: false, message: authAdmin.error || 'Yêu cầu quyền REVIEWS_MANAGE hoặc Quản trị viên.' }),
+        { status: authAdmin.statusCode || 403, headers: CORS_HEADERS }
       );
     }
 

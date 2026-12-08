@@ -7,7 +7,11 @@ import {
   isMemberEmailVerified,
   getEscalatingPriceD1,
 } from '../../services/d1_service';
-import { verifyToken } from '../../services/auth_service';
+import { authenticateCaller, verifyToken } from '../../services/auth_service';
+import {
+  extractUserAiKeyFromRequest,
+  enforceUserApiPaymentGuard,
+} from '../../services/user_ai_api_service';
 import { getBrandIdentity } from '../../services/brand_service';
 import {
   validatePlatformVoucher,
@@ -170,9 +174,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const qty = Math.max(1, Math.min(999, Math.floor(Number(quantity) || 1)));
 
-    // 1. Xác thực tài khoản khách hàng bắt buộc (Session Token hoặc Bearer Token)
+    // 1. Xác thực tài khoản khách hàng bắt buộc (Session Token, Bearer Token, hoặc Personal User API Key đã bật wallet_deposit)
     const authHeader = request.headers.get('Authorization') || '';
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    const userAiKeyHeader = extractUserAiKeyFromRequest(request);
+    const token = userAiKeyHeader || authHeader.replace(/^Bearer\s+/i, '').trim();
 
     if (!token) {
       return new Response(
@@ -184,19 +189,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const { valid, userId: tokenUserId } = await verifyToken(token, [env.JWT_SECRET]);
-
-    let member: any = null;
-    if (token) {
-      member = await env.DB.prepare(
-        'SELECT * FROM members WHERE session_token = ? LIMIT 1'
-      ).bind(token).first<any>();
-    }
-
-    if (!member && valid && tokenUserId) {
-      member = await env.DB.prepare(
-        'SELECT * FROM members WHERE id = ? OR username = ? OR email = ? LIMIT 1'
-      ).bind(tokenUserId, tokenUserId, tokenUserId).first<any>();
+    const callerAuth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
+    let member: any = callerAuth.authenticated ? callerAuth.member : null;
+    if (!member && !token.startsWith('wcg_ai_usr_')) {
+      const { valid, userId: tokenUserId } = await verifyToken(token, [env.JWT_SECRET]);
+      if (valid && tokenUserId) {
+        member = await env.DB.prepare(
+          'SELECT * FROM members WHERE id = ? OR username = ? OR email = ? LIMIT 1'
+        ).bind(tokenUserId, tokenUserId, tokenUserId).first<any>();
+      }
     }
 
     if (!member) {
@@ -216,6 +217,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           message: 'Tài khoản của bạn đã bị khóa.',
         }),
         { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
+    // Personal User API Payment Guard: Tạo QR nạp/chuyển khoản yêu cầu bật thủ công payment_enabled + wallet_deposit
+    const depositGuard = await enforceUserApiPaymentGuard(env.DB, callerAuth, {
+      action: 'wallet_deposit',
+      endpoint: '/api/orders/create-qr',
+    });
+    if (!depositGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: depositGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          message: depositGuard.error,
+        }),
+        { status: depositGuard.status || 403, headers: CORS_HEADERS }
       );
     }
 

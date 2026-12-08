@@ -1,4 +1,5 @@
 import { verifyMemberAuth } from '../../services/mission_service';
+import { enforceUserApiPaymentGuard } from '../../services/user_ai_api_service';
 import { readJsonBodyWithLimit } from '../../services/security_utils';
 import {
   adminCancelCampaignProRata,
@@ -342,6 +343,33 @@ export async function handleSponsoredRequest(
       const idempotencyKey =
         String(request.headers.get('Idempotency-Key') || body.idempotency_key || '').trim() || undefined;
 
+      // Personal User API Payment Guard: mua gói tài trợ tiêu Ví Core / Doanh thu shop
+      let estimatedSpendCore = 0;
+      if (auth.authSource === 'USER_API_KEY') {
+        const zones = await listSponsoredZones(env.DB);
+        const z = zones.find((item: any) => item.id === zoneId);
+        const days = [1, 3, 7, 30].includes(Number(body.duration_days || 1)) ? Number(body.duration_days || 1) : 1;
+        if (z) {
+          const discPct = Number((z.package_discounts || {})[String(days)] || 0);
+          estimatedSpendCore = Math.max(1, Math.round(Number(z.base_daily_core || 0) * days * (1 - discPct / 100)));
+          if (body.voucher_code) {
+            const vPrev = await previewAdVoucher(env.DB, String(body.voucher_code), estimatedSpendCore, advType).catch(() => null);
+            if (vPrev && vPrev.ok && typeof vPrev.finalCore === 'number') {
+              estimatedSpendCore = Math.max(0, Math.round(vPrev.finalCore));
+            }
+          }
+        }
+      }
+      const payGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
+        action: 'wallet_pay',
+        requireAutoApprove: true,
+        amountCore: estimatedSpendCore,
+        endpoint: '/api/sponsored/purchase',
+      });
+      if (!payGuard.allowed) {
+        return jsonRes({ success: false, code: payGuard.code, error: payGuard.error }, payGuard.status || 403);
+      }
+
       const result = await purchaseFixedSponsoredSlot({
         db: env.DB,
         env,
@@ -364,6 +392,7 @@ export async function handleSponsoredRequest(
         extTargetUrl: body.ext_target_url,
       });
       if (!result.ok) {
+        await payGuard.releaseReservation();
         return jsonRes({ success: false, code: result.code, error: result.error }, 400);
       }
       return jsonRes({
@@ -393,6 +422,28 @@ export async function handleSponsoredRequest(
       const idempotencyKey =
         String(request.headers.get('Idempotency-Key') || body.idempotency_key || '').trim() || undefined;
 
+      // Personal User API Payment Guard: đặt/nâng giá thầu đấu giá trừ Ví Core
+      let bidDeltaCore = Math.max(0, Math.round(Number(body.bid_amount_core || 0)));
+      if (auth.authSource === 'USER_API_KEY' && body.existing_bid_id) {
+        const oldBid = await env.DB
+          .prepare('SELECT bid_amount_core FROM sponsored_auction_bids WHERE id = ? AND advertiser_member_id = ? LIMIT 1')
+          .bind(String(body.existing_bid_id), memberId)
+          .first<{ bid_amount_core?: number }>()
+          .catch(() => null);
+        if (oldBid && Number(oldBid.bid_amount_core || 0) > 0) {
+          bidDeltaCore = Math.max(0, bidDeltaCore - Number(oldBid.bid_amount_core));
+        }
+      }
+      const bidGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
+        action: 'wallet_pay',
+        requireAutoApprove: true,
+        amountCore: bidDeltaCore,
+        endpoint: '/api/sponsored/bids',
+      });
+      if (!bidGuard.allowed) {
+        return jsonRes({ success: false, code: bidGuard.code, error: bidGuard.error }, bidGuard.status || 403);
+      }
+
       const result = await placeOrRaiseAuctionBid({
         db: env.DB,
         env,
@@ -415,6 +466,7 @@ export async function handleSponsoredRequest(
         extTargetUrl: body.ext_target_url,
       });
       if (!result.ok) {
+        await bidGuard.releaseReservation();
         return jsonRes({ success: false, code: result.code, error: result.error }, 400);
       }
       return jsonRes({
@@ -442,6 +494,16 @@ export async function handleSponsoredRequest(
         return jsonRes({ success: false, error: 'Không tìm thấy chiến dịch của bạn.' }, 404);
       }
       const nextVal = Number(camp.auto_renew) === 1 ? 0 : 1;
+      if (nextVal === 1) {
+        const renewGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
+          action: 'wallet_pay',
+          requireAutoApprove: true,
+          endpoint: '/api/sponsored/campaigns/toggle-renew',
+        });
+        if (!renewGuard.allowed) {
+          return jsonRes({ success: false, code: renewGuard.code, error: renewGuard.error }, renewGuard.status || 403);
+        }
+      }
       await env.DB
         .prepare("UPDATE sponsored_campaigns SET auto_renew = ?, updated_at = datetime('now') WHERE id = ?")
         .bind(nextVal, campId)

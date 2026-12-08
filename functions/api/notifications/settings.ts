@@ -1,4 +1,4 @@
-import { authenticateAdmin } from '../../services/auth_service';
+import { verifyAdminAuth } from '../../services/mission_service';
 import { getBrandIdentity } from '../../services/brand_service';
 import { DEFAULT_EMAIL_CONFIG, EmailProviderConfig } from './_emailHelper';
 
@@ -12,32 +12,14 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Requested-With',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key, X-Requested-With',
 };
 
 async function isAuthorizedAdmin(request: Request, env: Env): Promise<{ authorized: boolean; adminId?: string }> {
-  const configuredSecret = (env.ADMIN_API_KEY || '').trim();
-  const authHeader = request.headers.get('Authorization') || '';
-  const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
-
-  if (configuredSecret && configuredSecret.length >= 16) {
-    if (syncKeyHeader && syncKeyHeader === configuredSecret) return { authorized: true, adminId: 'admin_sync' };
-    if (authHeader.startsWith('Bearer ') && authHeader.replace('Bearer ', '').trim() === configuredSecret) {
-      return { authorized: true, adminId: 'admin_sync' };
-    }
+  const auth = await verifyAdminAuth(request, env as any, 'NOTIFICATIONS_FULL');
+  if (auth.authorized) {
+    return { authorized: true, adminId: auth.adminId || auth.adminName || 'admin' };
   }
-
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-  if (token && env.DB) {
-    const adminAuth = await authenticateAdmin(env.DB, token, {
-      JWT_SECRET: env.JWT_SECRET,
-      ADMIN_API_KEY: env.ADMIN_API_KEY,
-    });
-    if (adminAuth.authenticated) {
-      return { authorized: true, adminId: adminAuth.adminId || 'admin' };
-    }
-  }
-
   return { authorized: false };
 }
 

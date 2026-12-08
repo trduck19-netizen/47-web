@@ -1,5 +1,5 @@
 import { authenticateCaller } from '../../../../services/auth_service';
-import { UserAiApiCallLogRecord } from '../../../../services/user_ai_api_service';
+import { UserAiApiCallLogRecord, extractUserAiKeyFromRequest } from '../../../../services/user_ai_api_service';
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
@@ -27,7 +27,7 @@ export async function onRequestGet(context: { request: Request; params: any; env
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
-    if (token.startsWith('wcg_ai_usr_')) {
+    if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(
         JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự xem nhật ký.' }),
         { status: 403, headers: CORS_HEADERS }

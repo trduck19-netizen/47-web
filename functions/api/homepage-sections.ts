@@ -134,7 +134,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
     await ensureSchemaUpgrades(env.DB);
-    const auth = await verifyAdminAuth(request, env as any, 'SYSTEM_SETTINGS_UPDATE');
+    const auth = await verifyAdminAuth(request, env as any, 'HOMEPAGE_SECTIONS_MANAGE');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Từ chối truy cập: Chỉ Quản Trị Viên mới có quyền thay đổi cấu hình trang chủ.' }),

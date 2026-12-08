@@ -347,17 +347,37 @@ export async function verifyTemporaryAuditToken(
  * Xác thực danh tính người dùng dựa trên D1 Database session_token hoặc mã ký JWT hợp lệ.
  * Tuyệt đối không chấp nhận token giả mạo, token rỗng hoặc unsigned token.
  */
+function matchesUserApiScope(allowedScopes: string[], reqScope: string): boolean {
+  if (!reqScope) return true;
+  if (allowedScopes.includes('full_account') || allowedScopes.includes('*')) return true;
+  if (allowedScopes.includes(reqScope)) return true;
+  if (reqScope === 'profile' && allowedScopes.includes('read_profile')) return true;
+  if (reqScope === 'addresses_wishlist' && (allowedScopes.includes('profile') || allowedScopes.includes('shopping'))) return true;
+  if (reqScope === 'shopping' && (allowedScopes.includes('orders') || allowedScopes.includes('shop'))) return true;
+  if (reqScope === 'digital' && allowedScopes.includes('shopping')) return true;
+  if (reqScope === 'messages' && allowedScopes.includes('notifications')) return true;
+  return false;
+}
+
 export async function authenticateCaller(
   db: D1Database,
   token: string,
   envSecret?: string,
   options?: { requiredScope?: string }
-): Promise<{ authenticated: boolean; member: any | null; authType?: string; apiKey?: any; error?: string; required_scope?: string }> {
+): Promise<{
+  authenticated: boolean;
+  member: any | null;
+  authType?: string;
+  authSource?: 'SESSION' | 'USER_API_KEY';
+  apiKey?: any;
+  error?: string;
+  required_scope?: string;
+}> {
   if (!token || !db) return { authenticated: false, member: null };
   const clean = token.replace(/^Bearer\s+/i, '').trim();
   if (!clean) return { authenticated: false, member: null };
 
-  // 0. Xác thực Khóa API AI của người dùng (Personal AI API Key: wcg_ai_usr_...)
+  // 0. Xác thực Khóa API cá nhân của người dùng (Personal User API Key: wcg_ai_usr_...)
   if (clean.startsWith('wcg_ai_usr_')) {
     try {
       const keyHash = await computeSha256(clean);
@@ -380,7 +400,6 @@ export async function authenticateCaller(
           .first<any>();
 
         if (member && member.status !== 'BANNED') {
-          // Kiểm tra scope nếu được yêu cầu
           if (options?.requiredScope) {
             let allowedScopes: string[] = [];
             try {
@@ -388,24 +407,26 @@ export async function authenticateCaller(
             } catch {
               allowedScopes = [];
             }
-            const reqScope = options.requiredScope;
-            const hasScope = allowedScopes.includes(reqScope) ||
-              (reqScope === 'profile' && allowedScopes.includes('read_profile')) ||
-              (reqScope === 'shopping' && (allowedScopes.includes('orders') || allowedScopes.includes('shop')));
-
-            if (!hasScope) {
+            if (!matchesUserApiScope(allowedScopes, options.requiredScope)) {
               return {
                 authenticated: false,
                 member: null,
                 authType: 'USER_AI_KEY',
+                authSource: 'USER_API_KEY',
                 apiKey,
                 error: `Khóa API không có quyền truy cập phạm vi này`,
-                required_scope: reqScope,
+                required_scope: options.requiredScope,
               };
             }
           }
 
-          return { authenticated: true, member, authType: 'USER_AI_KEY', apiKey };
+          return {
+            authenticated: true,
+            member,
+            authType: 'USER_AI_KEY',
+            authSource: 'USER_API_KEY',
+            apiKey,
+          };
         }
       }
     } catch {}
@@ -555,9 +576,7 @@ export function checkAiScope(
   } catch {
     allowedScopes = [];
   }
-  const hasScope = allowedScopes.includes(requiredScope) ||
-    (requiredScope === 'profile' && allowedScopes.includes('read_profile')) ||
-    (requiredScope === 'shopping' && (allowedScopes.includes('orders') || allowedScopes.includes('shop')));
+  const hasScope = matchesUserApiScope(allowedScopes, requiredScope);
 
   if (!hasScope) {
     return {

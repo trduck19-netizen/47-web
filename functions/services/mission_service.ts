@@ -153,60 +153,400 @@ export function formatScopes(scopes: string[] | string): string {
 }
 
 /**
- * Check if a scope string or record has a required permission
+ * Canonical 3-tier Admin API multi-purpose role bundles (Tier 2).
+ * Expanding a bundle grants its atomic operational scopes without inverted escalation.
+ */
+export const ADMIN_SCOPE_BUNDLES: Record<string, readonly string[]> = {
+  BUNDLE_CONTENT_SEO: [
+    'GAMES_FULL',
+    'GAMES_MANAGE',
+    'GAME_ICONS_FULL',
+    'UPCOMING_GAMES_FULL',
+    'FREE_CODES_FULL',
+    'SUBMISSIONS_FULL',
+    'NEWS_FULL',
+    'EVENTS_FULL',
+    'CONTENT_FULL',
+    'TRANSLATIONS_MANAGE',
+    'HOMEPAGE_SECTIONS_READ',
+    'HOMEPAGE_SECTIONS_MANAGE',
+    'FLOATING_NOTIFICATIONS_MANAGE',
+    'CRAWLER_MANAGE',
+    'CRAWLER_WRITE',
+    'EVENT_SCHEDULER_FULL',
+    'GIVEAWAYS_FULL',
+  ],
+  BUNDLE_COMMERCE_OPS: [
+    'STORE_FULL',
+    'PRODUCTS_FULL',
+    'CATEGORIES_FULL',
+    'INVENTORY_ITEMS_MANAGE',
+    'UTILITIES_FULL',
+    'ORDERS_FULL',
+    'ORDERS_DISPUTES_MANAGE',
+    'SHIPPING_FULL',
+    'SHIPPING_MANAGE',
+    'VOUCHERS_MANAGE',
+    'ADMIN_SELLER_VOUCHERS_MANAGE',
+    'FIRST_PURCHASE_MANAGE',
+    'ESCALATING_MANAGE',
+    'REVIEWS_MANAGE',
+  ],
+  BUNDLE_MARKETPLACE_MOD: [
+    'MARKETPLACE_MANAGE',
+    'MARKETPLACE_DISPUTES_MANAGE',
+    'MARKETPLACE_RATINGS_MANAGE',
+    'SCAM_RISK_MANAGE',
+    'TRUST_MANAGE',
+    'INTERSHOP_AFFILIATE_MANAGE',
+    'PEER_MARKET_MANAGE',
+    'PEER_MARKET_DISPUTES_MANAGE',
+    'SPONSORED_SLOTS_MANAGE',
+    'DIGITAL_FEATURES_READ',
+    'DIGITAL_FEATURES_MANAGE',
+    'SELLER_TELEGRAM_BOT_MANAGE',
+    'MESSAGES_MANAGE',
+  ],
+  BUNDLE_FINANCE_WALLET: [
+    'WALLET_MANAGE',
+    'WALLET_ADJUST_MANAGE',
+    'SEPAY_FULL',
+    'MARKETPLACE_FINANCE_MANAGE',
+    'ESCROW_MANAGE',
+    'SELLER_SEPAY_MANAGE',
+    'SELLER_GATEWAYS_MANAGE',
+    'DASHBOARD_STATS_FULL',
+  ],
+  BUNDLE_GROWTH_CRM: [
+    'MEMBERS_FULL',
+    'MISSIONS_FULL',
+    'MISSIONS_REVIEW',
+    'GROWTH_FULL',
+    'MARKETING_FULL',
+    'MARKETING_AUDIT_READ',
+    'NOTIFICATIONS_FULL',
+    'TELEGRAM_FULL',
+    'TELEGRAM_NOTIFY',
+    'PLATFORM_LEADS_FULL',
+    'AI_AUTOMATION_MANAGE',
+    'SUPPLIER_CONNECTORS_FULL',
+    'SUPPLIER_FULFILLMENT_MANAGE',
+  ],
+  BUNDLE_FULL_OPERATIONS: [
+    'GAMES_FULL',
+    'GAMES_MANAGE',
+    'GAME_ICONS_FULL',
+    'UPCOMING_GAMES_FULL',
+    'FREE_CODES_FULL',
+    'SUBMISSIONS_FULL',
+    'NEWS_FULL',
+    'EVENTS_FULL',
+    'CONTENT_FULL',
+    'TRANSLATIONS_MANAGE',
+    'HOMEPAGE_SECTIONS_READ',
+    'HOMEPAGE_SECTIONS_MANAGE',
+    'FLOATING_NOTIFICATIONS_MANAGE',
+    'CRAWLER_MANAGE',
+    'CRAWLER_WRITE',
+    'EVENT_SCHEDULER_FULL',
+    'GIVEAWAYS_FULL',
+    'STORE_FULL',
+    'PRODUCTS_FULL',
+    'CATEGORIES_FULL',
+    'INVENTORY_ITEMS_MANAGE',
+    'UTILITIES_FULL',
+    'ORDERS_FULL',
+    'ORDERS_DISPUTES_MANAGE',
+    'SHIPPING_FULL',
+    'SHIPPING_MANAGE',
+    'VOUCHERS_MANAGE',
+    'ADMIN_SELLER_VOUCHERS_MANAGE',
+    'FIRST_PURCHASE_MANAGE',
+    'ESCALATING_MANAGE',
+    'REVIEWS_MANAGE',
+    'MARKETPLACE_MANAGE',
+    'MARKETPLACE_FINANCE_MANAGE',
+    'MARKETPLACE_DISPUTES_MANAGE',
+    'MARKETPLACE_RATINGS_MANAGE',
+    'SCAM_RISK_MANAGE',
+    'INTERSHOP_AFFILIATE_MANAGE',
+    'PEER_MARKET_MANAGE',
+    'PEER_MARKET_DISPUTES_MANAGE',
+    'SPONSORED_SLOTS_MANAGE',
+    'DIGITAL_FEATURES_READ',
+    'DIGITAL_FEATURES_MANAGE',
+    'MESSAGES_MANAGE',
+    'WALLET_MANAGE',
+    'ESCROW_MANAGE',
+    'DASHBOARD_STATS_FULL',
+    'MEMBERS_FULL',
+    'MISSIONS_FULL',
+    'MISSIONS_REVIEW',
+    'GROWTH_FULL',
+    'MARKETING_FULL',
+    'MARKETING_AUDIT_READ',
+    'NOTIFICATIONS_FULL',
+    'TELEGRAM_FULL',
+    'TELEGRAM_NOTIFY',
+    'PLATFORM_LEADS_FULL',
+    'AI_AUTOMATION_MANAGE',
+    'SUPPLIER_CONNECTORS_FULL',
+    'SUPPLIER_FULFILLMENT_MANAGE',
+    'BRAND_MANAGE',
+    'SYSTEM_SETTINGS_READ',
+    'SYSTEM_DIAGNOSTICS_READ',
+    'HISTORY_FULL',
+    'SYNC_FULL',
+  ],
+};
+
+function expandScopeSet(rawScopes: string[]): Set<string> {
+  const expanded = new Set<string>();
+  for (const s of rawScopes) {
+    expanded.add(s);
+    const bundle = ADMIN_SCOPE_BUNDLES[s];
+    if (bundle) {
+      for (const b of bundle) expanded.add(b);
+    }
+  }
+  return expanded;
+}
+
+/**
+ * Check if a scope string or record has a required permission.
+ * 3-Tier Clean Model:
+ * - Tier 3 (ADMIN_FULL / FULL / * / SUPER_ADMIN / ALL): 100% platform coverage.
+ * - Tier 2 (Role Bundles & UNIVERSAL_MALL_FULL): expands explicitly to member scopes.
+ * - Tier 1 (Atomic feature scopes): exact match + safe same-level/downward aliases ONLY (zero inverted escalation).
  */
 export function hasScope(scopeStr: string | undefined | null, requiredScope: string): boolean {
   if (!scopeStr) return false;
-  const scopes = parseScopes(scopeStr);
-  if (scopes.some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s))) {
+  const rawScopes = parseScopes(scopeStr);
+  if (rawScopes.some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s))) {
     return true;
   }
+  const scopes = expandScopeSet(rawScopes);
+  const has = (s: string) => scopes.has(s);
   const target = requiredScope.toUpperCase().trim();
-  if ((target === 'GAMES_MANAGE' || target === 'GAMES_FULL') && (scopes.includes('GAMES_FULL') || scopes.includes('GAMES_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'GAMES_UPDATE' || target === 'CODES_DELETE' || target === 'CRAWLER_WRITE' || target === 'FREE_CODES_FULL' || target === 'SUBMISSIONS_FULL') && (scopes.includes('GAMES_FULL') || scopes.includes('GAMES_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'EVENTS_FULL' || target === 'EVENTS_MANAGE' || target === 'CONTENT_FULL') && (scopes.includes('NEWS_FULL') || scopes.includes('CONTENT_FULL') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if (target === 'NEWS_FULL' && (scopes.includes('EVENTS_FULL') || scopes.includes('CONTENT_FULL') || scopes.includes('NEWS_FULL') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if (target === 'GAME_ICONS_FULL' && (scopes.includes('NEWS_FULL') || scopes.includes('EVENTS_FULL') || scopes.includes('GAMES_FULL') || scopes.includes('GAMES_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'TELEGRAM_NOTIFY' || target === 'TELEGRAM_FULL' || target === 'TELEGRAM_MANAGE') && (scopes.includes('TELEGRAM_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'STORE_FULL' || target === 'STORE_PRODUCTS_FULL' || target === 'INVENTORY_FULL' || target === 'UTILITIES_FULL' || target === 'ORDERS_FULL') && (scopes.includes('STORE_FULL') || scopes.includes('STORE_PRODUCTS_FULL') || scopes.includes('INVENTORY_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'INVENTORY_ITEMS_MANAGE' || target === 'INVENTORY_CODES_MANAGE') && (scopes.includes('INVENTORY_ITEMS_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('INVENTORY_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'MARKETING_FULL' || target === 'MARKETING_MANAGE') && (scopes.includes('MARKETING_FULL') || scopes.includes('MARKETING_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'CRAWLER_MANAGE' || target === 'CRAWLER_FULL') && (scopes.includes('CRAWLER_MANAGE') || scopes.includes('CRAWLER_FULL') || scopes.includes('GAMES_FULL') || scopes.includes('GAMES_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'DASHBOARD_STATS_FULL' || target === 'DASHBOARD_STATS_VIEW') && (scopes.includes('DASHBOARD_STATS_FULL') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'NOTIFICATIONS_FULL' || target === 'NOTIFICATIONS_MANAGE') && (scopes.includes('NOTIFICATIONS_FULL') || scopes.includes('NOTIFICATIONS_MANAGE') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'SECURITY_LOGS_FULL' || target === 'SECURITY_LOGS_VIEW') && (scopes.includes('SECURITY_LOGS_FULL') || scopes.includes('SECURITY_LOGS_VIEW') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'SYSTEM_SETTINGS_FULL' || target === 'SYSTEM_SETTINGS_MANAGE' || target === 'SYSTEM_SETTINGS_READ' || target === 'SYSTEM_SETTINGS_WRITE' || target === 'HOMEPAGE_SECTIONS_MANAGE') && (scopes.includes('SYSTEM_SETTINGS_FULL') || scopes.includes('SYSTEM_SETTINGS_MANAGE') || scopes.includes('HOMEPAGE_SECTIONS_MANAGE') || scopes.includes('ADMIN_FULL') || scopes.includes('UNIVERSAL_MALL_FULL'))) return true;
-  if ((target === 'BRAND_MANAGE' || target === 'BRAND_FULL') && (scopes.includes('BRAND_MANAGE') || scopes.includes('BRAND_FULL') || scopes.includes('SYSTEM_SETTINGS_FULL') || scopes.includes('SYSTEM_SETTINGS_MANAGE') || scopes.includes('CONTENT_FULL') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'FIRST_PURCHASE_MANAGE' || target === 'STORE_OFFERS') && (scopes.includes('FIRST_PURCHASE_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'MARKETPLACE_MANAGE' || target === 'SELLER_MANAGE' || target === 'SELLERS_FULL' || target === 'MARKETPLACE_FINANCE_MANAGE' || target === 'MARKETPLACE_RATINGS_MANAGE' || target === 'MARKETPLACE_DISPUTES_MANAGE') && (scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('MARKETPLACE_FINANCE_MANAGE') || scopes.includes('MARKETPLACE_RATINGS_MANAGE') || scopes.includes('MARKETPLACE_DISPUTES_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if (target === 'INTERSHOP_AFFILIATE_MANAGE' && (scopes.includes('INTERSHOP_AFFILIATE_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('UNIVERSAL_MALL_FULL'))) return true;
-  if ((target === 'SELLER_SEPAY_MANAGE' || target === 'SELLER_GATEWAYS_MANAGE') && (scopes.includes('SELLER_SEPAY_MANAGE') || scopes.includes('SELLER_GATEWAYS_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('MARKETPLACE_FINANCE_MANAGE') || scopes.includes('SEPAY_FULL') || scopes.includes('STORE_FULL') || scopes.includes('UNIVERSAL_MALL_FULL'))) return true;
-  if (target === 'SELLER_TELEGRAM_BOT_MANAGE' && (scopes.includes('SELLER_TELEGRAM_BOT_MANAGE') || scopes.includes('TELEGRAM_FULL') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if (target === 'AI_AUTOMATION_MANAGE' && (scopes.includes('AI_AUTOMATION_MANAGE') || scopes.includes('SYSTEM_SETTINGS_FULL') || scopes.includes('SYSTEM_SETTINGS_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('NOTIFICATIONS_FULL') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if (target === 'SCAM_RISK_MANAGE' && (scopes.includes('SCAM_RISK_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if (target === 'PEER_MARKET_MANAGE' && (scopes.includes('PEER_MARKET_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if (target === 'PEER_MARKET_DISPUTES_MANAGE' && (scopes.includes('PEER_MARKET_DISPUTES_MANAGE') || scopes.includes('PEER_MARKET_MANAGE') || scopes.includes('MARKETPLACE_DISPUTES_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if (target === 'SPONSORED_SLOTS_MANAGE' && (scopes.includes('SPONSORED_SLOTS_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if (target === 'DIGITAL_FEATURES_READ' && (scopes.includes('DIGITAL_FEATURES_READ') || scopes.includes('DIGITAL_FEATURES_MANAGE') || scopes.includes('SYSTEM_SETTINGS_READ') || scopes.includes('SYSTEM_SETTINGS_FULL') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if (target === 'DIGITAL_FEATURES_MANAGE' && (scopes.includes('DIGITAL_FEATURES_MANAGE') || scopes.includes('SYSTEM_SETTINGS_FULL') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'SELLER_MEDIA_MANAGE' || target === 'SELLER_VOUCHERS_MANAGE') && (scopes.includes('SELLER_MEDIA_MANAGE') || scopes.includes('SELLER_VOUCHERS_MANAGE') || scopes.includes('ADMIN_SELLER_VOUCHERS_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('PRODUCTS_FULL') || scopes.includes('VOUCHERS_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'ADMIN_SELLER_VOUCHERS_MANAGE' || target === 'ADMIN_SELLER_VOUCHERS_VIEW') && (scopes.includes('ADMIN_SELLER_VOUCHERS_MANAGE') || scopes.includes('ADMIN_SELLER_VOUCHERS_VIEW') || scopes.includes('VOUCHERS_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'MESSAGES_MANAGE' || target === 'MESSAGES_FULL') && (scopes.includes('MESSAGES_MANAGE') || scopes.includes('MESSAGES_FULL') || scopes.includes('MESSAGES_OVERSIGHT') || scopes.includes('MARKETPLACE_DISPUTES_MANAGE') || scopes.includes('MARKETPLACE_MANAGE') || scopes.includes('UNIVERSAL_MALL_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if (target === 'MESSAGES_OVERSIGHT' && (scopes.includes('MESSAGES_OVERSIGHT') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'ESCALATING_MANAGE' || target === 'ESCALATING_FULL') && (scopes.includes('ESCALATING_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  // Cấp MEMBERS_FULL, WALLET_MANAGE, SEPAY_FULL cho khóa có MEMBERS_FULL, STORE_FULL hoặc ADMIN_FULL
-  if ((target === 'MEMBERS_FULL' || target === 'MEMBERS_MANAGE' || target === 'WALLET_MANAGE' || target === 'SEPAY_FULL') && (scopes.includes('MEMBERS_FULL') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'GROWTH_FULL' || target === 'GROWTH_MANAGE') && (scopes.includes('GROWTH_FULL') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if ((target === 'SHIPPING_MANAGE' || target === 'SHIPPING_FULL') && (scopes.includes('SHIPPING_MANAGE') || scopes.includes('SHIPPING_FULL') || scopes.includes('CARRIER_API_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL') || scopes.includes('UNIVERSAL_MALL_FULL'))) return true;
-  if (target === 'CARRIER_API_MANAGE' && (scopes.includes('CARRIER_API_MANAGE') || scopes.includes('ADMIN_FULL') || scopes.includes('UNIVERSAL_MALL_FULL'))) return true;
-  if ((target === 'VOUCHERS_MANAGE' || target === 'VOUCHERS_FULL' || target === 'DISCOUNT_MANAGE') && (scopes.includes('VOUCHERS_MANAGE') || scopes.includes('VOUCHERS_FULL') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL') || scopes.includes('UNIVERSAL_MALL_FULL'))) return true;
-  if ((target === 'PRODUCTS_FULL' || target === 'PRODUCTS_MANAGE') && (scopes.includes('PRODUCTS_FULL') || scopes.includes('PRODUCTS_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL') || scopes.includes('UNIVERSAL_MALL_FULL'))) return true;
-  if ((target === 'CATEGORIES_FULL' || target === 'CATEGORIES_MANAGE') && (scopes.includes('CATEGORIES_FULL') || scopes.includes('CATEGORIES_MANAGE') || scopes.includes('STORE_FULL') || scopes.includes('ADMIN_FULL') || scopes.includes('UNIVERSAL_MALL_FULL'))) return true;
-  if ((target === 'PLATFORM_LEADS_FULL' || target === 'PLATFORM_LEADS_MANAGE') && (scopes.includes('PLATFORM_LEADS_FULL') || scopes.includes('PLATFORM_LEADS_MANAGE') || scopes.includes('ADMIN_FULL') || scopes.includes('UNIVERSAL_MALL_FULL'))) return true;
-  if (target === 'AUTOMATION_CENTER_FULL' && (scopes.includes('AUTOMATION_CENTER_FULL') || scopes.includes('ADMIN_FULL') || scopes.includes('SYSTEM_SETTINGS_FULL') || scopes.includes('UNIVERSAL_MALL_FULL'))) return true;
-  if ((target === 'TRUST_MANAGE' || target === 'TRUST_FULL') && (scopes.includes('TRUST_MANAGE') || scopes.includes('TRUST_FULL') || scopes.includes('ADMIN_FULL'))) return true;
-  if (target === 'UNIVERSAL_MALL_FULL' && (scopes.includes('ADMIN_FULL') || scopes.includes('UNIVERSAL_MALL_FULL'))) return true;
-  return scopes.includes(target);
+  if (has(target)) return true;
+
+  // Games, Free Codes, Submissions & Crawler
+  if (target === 'GAMES_MANAGE' || target === 'GAMES_FULL') {
+    return has('GAMES_FULL') || has('GAMES_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'GAMES_UPDATE' || target === 'CODES_DELETE' || target === 'CRAWLER_WRITE') {
+    return has('CRAWLER_WRITE') || has('CRAWLER_MANAGE') || has('GAMES_FULL') || has('GAMES_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'UPCOMING_GAMES_FULL') {
+    return has('GAMES_FULL') || has('GAMES_MANAGE') || has('CRAWLER_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'FREE_CODES_FULL') {
+    return has('GAMES_FULL') || has('GAMES_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'SUBMISSIONS_FULL') {
+    return has('GAMES_FULL') || has('GAMES_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'CRAWLER_MANAGE' || target === 'CRAWLER_FULL') {
+    return has('CRAWLER_MANAGE') || has('CRAWLER_FULL') || has('GAMES_FULL') || has('GAMES_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+
+  // News, Events, Content, Icons, Translations & Floating Notifications
+  if (target === 'NEWS_FULL') return has('UNIVERSAL_MALL_FULL');
+  if (target === 'EVENTS_FULL' || target === 'EVENTS_MANAGE') {
+    return has('EVENTS_FULL') || has('EVENTS_MANAGE') || has('NEWS_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'CONTENT_FULL') {
+    return has('NEWS_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'TRANSLATIONS_MANAGE') {
+    return has('CONTENT_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'FLOATING_NOTIFICATIONS_MANAGE') {
+    return has('MARKETING_FULL') || has('CONTENT_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'GAME_ICONS_FULL') {
+    return has('NEWS_FULL') || has('EVENTS_FULL') || has('GAMES_FULL') || has('GAMES_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'GIVEAWAYS_FULL' || target === 'EVENT_SCHEDULER_FULL') {
+    return has('UNIVERSAL_MALL_FULL');
+  }
+
+  // Telegram & Notifications
+  if (target === 'TELEGRAM_NOTIFY' || target === 'TELEGRAM_FULL' || target === 'TELEGRAM_MANAGE') {
+    return has('TELEGRAM_FULL') || (target === 'TELEGRAM_NOTIFY' && has('TELEGRAM_NOTIFY')) || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'NOTIFICATIONS_FULL' || target === 'NOTIFICATIONS_MANAGE') {
+    return has('NOTIFICATIONS_FULL') || has('NOTIFICATIONS_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+
+  // Missions
+  if (target === 'MISSIONS_REVIEW' || target === 'REVIEW_ONLY') {
+    return has('MISSIONS_REVIEW') || has('REVIEW_ONLY') || has('MISSIONS_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'MISSIONS_FULL') {
+    return has('UNIVERSAL_MALL_FULL');
+  }
+
+  // Store, Products, Categories, Utilities, Inventory, Orders, Reviews, Vouchers & Shipping
+  if (target === 'STORE_FULL' || target === 'STORE_PRODUCTS_FULL' || target === 'INVENTORY_FULL') {
+    return has('STORE_FULL') || has('STORE_PRODUCTS_FULL') || has('INVENTORY_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'UTILITIES_FULL') {
+    return has('STORE_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'INVENTORY_ITEMS_MANAGE' || target === 'INVENTORY_CODES_MANAGE') {
+    return has('INVENTORY_ITEMS_MANAGE') || has('STORE_FULL') || has('INVENTORY_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'ORDERS_FULL') {
+    return has('STORE_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'ORDERS_DISPUTES_MANAGE') {
+    return has('ORDERS_FULL') || has('MARKETPLACE_DISPUTES_MANAGE') || has('MARKETPLACE_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'REVIEWS_MANAGE') {
+    return has('MARKETPLACE_RATINGS_MANAGE') || has('MARKETPLACE_MANAGE') || has('STORE_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'FIRST_PURCHASE_MANAGE' || target === 'STORE_OFFERS') {
+    return has('FIRST_PURCHASE_MANAGE') || has('STORE_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'ESCALATING_MANAGE' || target === 'ESCALATING_FULL') {
+    return has('ESCALATING_MANAGE') || has('STORE_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'PRODUCTS_FULL' || target === 'PRODUCTS_MANAGE') {
+    return has('PRODUCTS_FULL') || has('PRODUCTS_MANAGE') || has('STORE_FULL') || has('STORE_PRODUCTS_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'CATEGORIES_FULL' || target === 'CATEGORIES_MANAGE') {
+    return has('CATEGORIES_FULL') || has('CATEGORIES_MANAGE') || has('STORE_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'VOUCHERS_MANAGE' || target === 'VOUCHERS_FULL' || target === 'DISCOUNT_MANAGE') {
+    return has('VOUCHERS_MANAGE') || has('VOUCHERS_FULL') || has('STORE_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'ADMIN_SELLER_VOUCHERS_MANAGE' || target === 'ADMIN_SELLER_VOUCHERS_VIEW') {
+    return has('ADMIN_SELLER_VOUCHERS_MANAGE') || has('ADMIN_SELLER_VOUCHERS_VIEW') || has('VOUCHERS_MANAGE') || has('VOUCHERS_FULL') || has('MARKETPLACE_MANAGE') || has('STORE_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'SHIPPING_MANAGE' || target === 'SHIPPING_FULL') {
+    return has('SHIPPING_MANAGE') || has('SHIPPING_FULL') || has('CARRIER_API_MANAGE') || has('STORE_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'CARRIER_API_MANAGE') {
+    return has('UNIVERSAL_MALL_FULL');
+  }
+
+  // Marketplace & Seller Moderation (downward ONLY: MARKETPLACE_MANAGE -> sub-scopes; NEVER inverted!)
+  if (target === 'MARKETPLACE_MANAGE' || target === 'SELLER_MANAGE' || target === 'SELLERS_FULL') {
+    return has('MARKETPLACE_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'MARKETPLACE_FINANCE_MANAGE' || target === 'MARKETPLACE_RATINGS_MANAGE' || target === 'MARKETPLACE_DISPUTES_MANAGE') {
+    return has('MARKETPLACE_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'ESCROW_MANAGE') {
+    return has('MARKETPLACE_FINANCE_MANAGE') || has('ORDERS_FULL') || has('MARKETPLACE_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'INTERSHOP_AFFILIATE_MANAGE') {
+    return has('MARKETPLACE_MANAGE') || has('STORE_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'SELLER_SEPAY_MANAGE' || target === 'SELLER_GATEWAYS_MANAGE') {
+    return has('SELLER_SEPAY_MANAGE') || has('SELLER_GATEWAYS_MANAGE') || has('MARKETPLACE_MANAGE') || has('MARKETPLACE_FINANCE_MANAGE') || has('SEPAY_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'SELLER_TELEGRAM_BOT_MANAGE') {
+    return has('TELEGRAM_FULL') || has('MARKETPLACE_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'SCAM_RISK_MANAGE' || target === 'PEER_MARKET_MANAGE' || target === 'SPONSORED_SLOTS_MANAGE') {
+    return has('MARKETPLACE_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'PEER_MARKET_DISPUTES_MANAGE') {
+    return has('PEER_MARKET_MANAGE') || has('MARKETPLACE_DISPUTES_MANAGE') || has('MARKETPLACE_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'DIGITAL_FEATURES_READ') {
+    return has('DIGITAL_FEATURES_MANAGE') || has('SYSTEM_SETTINGS_READ') || has('SYSTEM_SETTINGS_FULL') || has('MARKETPLACE_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'DIGITAL_FEATURES_MANAGE') {
+    return has('SYSTEM_SETTINGS_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'SELLER_MEDIA_MANAGE' || target === 'SELLER_VOUCHERS_MANAGE') {
+    return has('ADMIN_SELLER_VOUCHERS_MANAGE') || has('MARKETPLACE_MANAGE') || has('PRODUCTS_FULL') || has('VOUCHERS_MANAGE') || has('STORE_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'MESSAGES_MANAGE' || target === 'MESSAGES_FULL') {
+    return has('MESSAGES_MANAGE') || has('MESSAGES_FULL') || has('MESSAGES_OVERSIGHT') || has('MARKETPLACE_DISPUTES_MANAGE') || has('MARKETPLACE_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'MESSAGES_OVERSIGHT') {
+    return false; // Tier-0 strict: only MESSAGES_OVERSIGHT or ADMIN_FULL
+  }
+
+  // Members, Wallet & SePay (no STORE_FULL -> WALLET_MANAGE/MEMBERS_FULL escalation!)
+  if (target === 'MEMBERS_FULL' || target === 'MEMBERS_MANAGE') {
+    return has('MEMBERS_FULL') || has('MEMBERS_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'WALLET_MANAGE') {
+    return has('SEPAY_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'SEPAY_FULL') {
+    return has('WALLET_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'WALLET_ADJUST_MANAGE') {
+    return false; // Tier-0 strict: explicit WALLET_ADJUST_MANAGE, BUNDLE_FINANCE_WALLET, or ADMIN_FULL only
+  }
+
+  // Growth, Marketing, Leads, AI Automation, Suppliers
+  if (target === 'GROWTH_FULL' || target === 'GROWTH_MANAGE') {
+    return has('GROWTH_FULL') || has('GROWTH_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'MARKETING_FULL' || target === 'MARKETING_MANAGE') {
+    return has('MARKETING_FULL') || has('MARKETING_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'MARKETING_AUDIT_READ') {
+    return has('MARKETING_FULL') || has('MARKETING_MANAGE') || has('DASHBOARD_STATS_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'DASHBOARD_STATS_FULL' || target === 'DASHBOARD_STATS_VIEW') {
+    return has('DASHBOARD_STATS_FULL') || has('DASHBOARD_STATS_VIEW') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'PLATFORM_LEADS_FULL' || target === 'PLATFORM_LEADS_MANAGE') {
+    return has('PLATFORM_LEADS_FULL') || has('PLATFORM_LEADS_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'AI_AUTOMATION_MANAGE') {
+    return has('SYSTEM_SETTINGS_FULL') || has('MARKETPLACE_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'SUPPLIER_CONNECTORS_FULL' || target === 'SUPPLIER_FULFILLMENT_MANAGE') {
+    return has('UNIVERSAL_MALL_FULL');
+  }
+
+  // Homepage Sections, Brand, System Settings, Security, Diagnostics & Automation
+  if (target === 'HOMEPAGE_SECTIONS_READ') {
+    return has('HOMEPAGE_SECTIONS_MANAGE') || has('SYSTEM_SETTINGS_READ') || has('SYSTEM_SETTINGS_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'HOMEPAGE_SECTIONS_MANAGE' || target === 'SYSTEM_SETTINGS_UPDATE' || target === 'SYSTEM_SETTINGS_WRITE') {
+    return has('HOMEPAGE_SECTIONS_MANAGE') || has('SYSTEM_SETTINGS_FULL') || has('SYSTEM_SETTINGS_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'SYSTEM_SETTINGS_READ') {
+    return has('SYSTEM_SETTINGS_FULL') || has('SYSTEM_SETTINGS_MANAGE') || has('HOMEPAGE_SECTIONS_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'SYSTEM_SETTINGS_FULL' || target === 'SYSTEM_SETTINGS_MANAGE') {
+    return has('SYSTEM_SETTINGS_FULL') || has('SYSTEM_SETTINGS_MANAGE'); // Never inherited from HOMEPAGE_SECTIONS_MANAGE!
+  }
+  if (target === 'BRAND_MANAGE' || target === 'BRAND_FULL') {
+    return has('BRAND_MANAGE') || has('BRAND_FULL') || has('SYSTEM_SETTINGS_FULL') || has('SYSTEM_SETTINGS_MANAGE') || has('CONTENT_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'SECURITY_LOGS_FULL' || target === 'SECURITY_LOGS_VIEW') {
+    return has('SECURITY_LOGS_FULL') || has('SECURITY_LOGS_VIEW');
+  }
+  if (target === 'SYSTEM_DIAGNOSTICS_READ') {
+    return has('DASHBOARD_STATS_FULL') || has('SECURITY_LOGS_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'SYSTEM_MAINTENANCE_MANAGE') {
+    return false; // Tier-0 strict: SYSTEM_MAINTENANCE_MANAGE or ADMIN_FULL
+  }
+  if (target === 'AUTOMATION_CENTER_FULL') {
+    return has('SYSTEM_SETTINGS_FULL') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'TRUST_MANAGE' || target === 'TRUST_FULL') {
+    return has('TRUST_MANAGE') || has('TRUST_FULL');
+  }
+  if (target === 'HISTORY_FULL' || target === 'SYNC_FULL') {
+    return has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'API_KEYS_FULL') {
+    return false; // Tier-0 strict: API_KEYS_FULL or ADMIN_FULL
+  }
+  return false;
 }
 
 /**
@@ -317,30 +657,59 @@ export async function verifyAiKeyAuth(
  */
 const ADMIN_DEFAULT_OPERATIONAL_SCOPES = new Set<string>([
   'MISSIONS_FULL',
+  'MISSIONS_REVIEW',
   'DASHBOARD_STATS_FULL',
   'GAMES_FULL',
+  'GAMES_MANAGE',
+  'GAME_ICONS_FULL',
+  'UPCOMING_GAMES_FULL',
+  'FREE_CODES_FULL',
+  'SUBMISSIONS_FULL',
   'NEWS_FULL',
+  'EVENTS_FULL',
+  'CONTENT_FULL',
+  'TRANSLATIONS_MANAGE',
+  'FLOATING_NOTIFICATIONS_MANAGE',
+  'HOMEPAGE_SECTIONS_READ',
   'CRAWLER_MANAGE',
+  'CRAWLER_WRITE',
+  'GIVEAWAYS_FULL',
+  'EVENT_SCHEDULER_FULL',
   'GROWTH_FULL',
   'MARKETING_FULL',
+  'MARKETING_AUDIT_READ',
   'MEMBERS_FULL',
   'NOTIFICATIONS_FULL',
   'STORE_FULL',
+  'PRODUCTS_FULL',
+  'CATEGORIES_FULL',
+  'UTILITIES_FULL',
   'ORDERS_FULL',
+  'ORDERS_DISPUTES_MANAGE',
+  'REVIEWS_MANAGE',
+  'ESCROW_MANAGE',
   'SHIPPING_FULL',
   'SHIPPING_MANAGE',
+  'VOUCHERS_MANAGE',
+  'ADMIN_SELLER_VOUCHERS_MANAGE',
   'INVENTORY_ITEMS_MANAGE',
   'FIRST_PURCHASE_MANAGE',
   'ESCALATING_MANAGE',
   'MESSAGES_MANAGE',
   'BRAND_MANAGE',
   'SYSTEM_SETTINGS_READ',
+  'SYSTEM_DIAGNOSTICS_READ',
   'MARKETPLACE_MANAGE',
+  'MARKETPLACE_FINANCE_MANAGE',
+  'MARKETPLACE_RATINGS_MANAGE',
+  'MARKETPLACE_DISPUTES_MANAGE',
   'INTERSHOP_AFFILIATE_MANAGE',
   'SUPPLIER_CONNECTORS_FULL',
   'SUPPLIER_FULFILLMENT_MANAGE',
   'WALLET_MANAGE',
+  'SEPAY_FULL',
   'TELEGRAM_FULL',
+  'TELEGRAM_NOTIFY',
   'AI_AUTOMATION_MANAGE',
   'SCAM_RISK_MANAGE',
   'PEER_MARKET_MANAGE',
@@ -349,6 +718,8 @@ const ADMIN_DEFAULT_OPERATIONAL_SCOPES = new Set<string>([
   'DIGITAL_FEATURES_READ',
   'DIGITAL_FEATURES_MANAGE',
   'PLATFORM_LEADS_FULL',
+  'HISTORY_FULL',
+  'SYNC_FULL',
 ]);
 
 /**
@@ -460,11 +831,12 @@ export async function verifyAdminAuth(
     }
   }
 
-  // 3. Admin Member Token Session
+  // 3. Admin Member Token Session (CẤM TUYỆT ĐỐI Personal User API Key wcg_ai_usr_* leo thang vào Admin)
   if (env.DB) {
     for (const token of allTokens) {
+      if (token.startsWith('wcg_ai_usr_')) continue;
       const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
-      if (auth.authenticated && auth.member) {
+      if (auth.authenticated && auth.member && auth.authType !== 'USER_AI_KEY') {
         const member = auth.member;
         const roleUpper = String(member.role || '').toUpperCase();
         if ((roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN') && member.status !== 'BANNED') {
@@ -511,14 +883,29 @@ export async function verifyAdminAuth(
 }
 
 /**
- * Authenticate Logged-in Member Session
+ * Authenticate Logged-in Member Session OR Personal User API Key (`wcg_ai_usr_*`).
+ * Always propagates `authSource` (`'SESSION' | 'USER_API_KEY'`) and `apiKey` so downstream
+ * payment/security handlers enforce manual payment toggles and session-only restrictions.
  */
 export async function verifyMemberAuth(
   request: Request,
   env: Env
-): Promise<{ authorized: boolean; member?: any; error?: string }> {
+): Promise<{
+  authorized: boolean;
+  member?: any;
+  authSource?: 'SESSION' | 'USER_API_KEY';
+  authType?: string;
+  apiKey?: any;
+  error?: string;
+}> {
+  const userAiHeader = (request.headers.get('X-User-AI-Key') || request.headers.get('x-user-ai-key') || '').trim();
+  const apiKeyHeader = (request.headers.get('X-Api-Key') || request.headers.get('x-api-key') || '').trim();
   const authHeader = request.headers.get('Authorization') || '';
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const bearerToken = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const token =
+    (userAiHeader.startsWith('wcg_ai_usr_') ? userAiHeader : '') ||
+    bearerToken ||
+    (apiKeyHeader.startsWith('wcg_ai_usr_') ? apiKeyHeader : '');
 
   if (!token) {
     return { authorized: false, error: 'Vui lòng đăng nhập tài khoản để thực hiện chức năng này.' };
@@ -530,14 +917,21 @@ export async function verifyMemberAuth(
 
   const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
   if (!auth.authenticated || !auth.member) {
-    return { authorized: false, error: 'Phiên đăng nhập đã hết hạn hoặc không tồn tại.' };
+    return { authorized: false, error: auth.error || 'Phiên đăng nhập đã hết hạn hoặc không tồn tại.' };
   }
 
   if (auth.member.status === 'BANNED') {
     return { authorized: false, error: 'Tài khoản của bạn đã bị khóa bởi Quản trị viên.' };
   }
 
-  return { authorized: true, member: auth.member };
+  const isUserApiKey = auth.authType === 'USER_AI_KEY' || token.startsWith('wcg_ai_usr_');
+  return {
+    authorized: true,
+    member: auth.member,
+    authSource: isUserApiKey ? 'USER_API_KEY' : 'SESSION',
+    authType: auth.authType || (isUserApiKey ? 'USER_AI_KEY' : 'SESSION'),
+    apiKey: auth.apiKey,
+  };
 }
 
 /**

@@ -10,7 +10,7 @@ import {
   ShoppingBag, Package, User, Plus, 
   Layers, Clock, Send, Rocket,
   Calendar, Newspaper, Store, List, FileText, ArrowUpDown, 
-  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2
+  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2, KeyRound
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { broadcastCrossTabEvent } from '../../utils/crossTabSync';
@@ -69,6 +69,9 @@ const PrivacyPolicyView = lazyWithRetry(() => import('../legal/PrivacyPolicyView
 const SupportCenterView = lazyWithRetry(() => import('../legal/SupportCenterView'));
 const CommercePolicyView = lazyWithRetry(() => import('../legal/CommercePolicyView'));
 const SponsoredAdsPortalView = lazyWithRetry(() => import('../sponsored/SponsoredAdsPortalView'));
+const UserAiKeysManager = lazyWithRetry(() =>
+  import('../UserAiKeysManager').then((m) => ({ default: m.UserAiKeysManager }))
+);
 
 export type MallSubView =
   | 'home'
@@ -4074,6 +4077,61 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   </button>
                 </div>
               </div>
+            </div>
+
+            {/* Mục 5 (Full-Width): API Tài Khoản Cá Nhân (Toàn quyền 12 nhóm — Trừ Thanh toán cần công tắc bật thủ công) */}
+            <div
+              id="account-personal-api-section"
+              className="p-4 sm:p-5 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-gradient-to-br from-indigo-50/70 via-white to-slate-50 dark:from-indigo-950/25 dark:via-slate-900 dark:to-slate-950 space-y-4"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-indigo-100 dark:border-slate-800">
+                <div className="flex items-start gap-3">
+                  <div className="p-2.5 rounded-xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 shrink-0">
+                    <KeyRound className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                      <span>{t('aiApiKeys.accountCardTitle')}</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-300/60 dark:border-amber-500/30">
+                        {t('aiApiKeys.paymentManualBadgeOff')}
+                      </span>
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
+                      {t('aiApiKeys.accountCardDesc')}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {currentUser ? (
+                <Suspense
+                  fallback={
+                    <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400 animate-pulse">
+                      {t('aiApiKeys.loadingKeys')}
+                    </div>
+                  }
+                >
+                  <UserAiKeysManager
+                    currentUser={currentUser}
+                    onShowToast={(title: string, msg?: string, type?: 'success' | 'error' | 'info') =>
+                      onShowToast(msg ? `${title}: ${msg}` : title, type as any)
+                    }
+                  />
+                </Suspense>
+              ) : (
+                <div className="p-4 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {t('aiApiKeys.accountLoginPrompt')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onOpenAuth}
+                    className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition cursor-pointer shrink-0"
+                  >
+                    {t('aiApiKeys.accountLoginCta')}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}

@@ -1,5 +1,6 @@
 import { ensureSchemaUpgrades, getSettingD1 } from '../../services/d1_service';
 import { verifyToken, hashOtp } from '../../services/auth_service';
+import { extractUserAiKeyFromRequest } from '../../services/user_ai_api_service';
 import { getBrandIdentity, DEFAULT_BRAND_IDENTITY } from '../../services/brand_service';
 
 interface Env {
@@ -138,6 +139,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+
+    if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'FORBIDDEN_OPERATION',
+          message: 'Khóa API cá nhân bị chặn vĩnh viễn thao tác xác minh hoặc thay đổi email.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
 
     if (!token) {
       return new Response(

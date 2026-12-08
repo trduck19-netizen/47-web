@@ -1,4 +1,5 @@
 import { verifyMemberAuth } from '../../../../services/mission_service';
+import { enforceUserApiPaymentGuard } from '../../../../services/user_ai_api_service';
 import { checkAndExpireSellerOrdersD1 } from '../../../../services/d1_service';
 import {
   SellerSepayConfigError,
@@ -43,6 +44,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập.' }),
         { status: 401, headers: CORS_HEADERS }
+      );
+    }
+
+    const depositGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
+      action: 'wallet_deposit',
+      endpoint: '/api/seller-orders/multi/verify-sepay',
+    });
+    if (!depositGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: depositGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          error: depositGuard.error,
+        }),
+        { status: depositGuard.status || 403, headers: CORS_HEADERS }
       );
     }
 

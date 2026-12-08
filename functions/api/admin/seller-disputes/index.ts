@@ -25,7 +25,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
     await ensureMarketplaceSchema(env.DB);
-    const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_MANAGE');
+    const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_DISPUTES_MANAGE');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên.' }),

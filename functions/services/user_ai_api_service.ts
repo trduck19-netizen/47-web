@@ -26,10 +26,39 @@ export interface UserAiApiKeyRecord {
 }
 
 export interface UserAiWalletPermissions {
+  payment_enabled: boolean;        // Master manual switch (default FALSE; API cannot self-enable)
+  auto_approve_pay: boolean;       // Manual switch allowing AI to auto-approve & pay orders within daily/per-order cap
   wallet_view: boolean;
   wallet_deposit: boolean;
   wallet_pay: boolean;
   seller_withdraw: boolean;
+  per_order_spend_limit?: number;  // Optional per-order Core cap (0 = governed by daily_spend_limit)
+  payment_confirmed_at?: string | null;
+}
+
+export function parseUserAiWalletPermissions(raw: unknown): UserAiWalletPermissions {
+  let obj: any = {};
+  if (typeof raw === 'string') {
+    try {
+      obj = JSON.parse(raw || '{}');
+    } catch {
+      obj = {};
+    }
+  } else if (raw && typeof raw === 'object') {
+    obj = raw;
+  }
+  const paymentEnabled = Boolean(obj.payment_enabled);
+  const perOrderLimit = Math.max(0, Math.floor(Number(obj.per_order_spend_limit || 0) || 0));
+  return {
+    payment_enabled: paymentEnabled,
+    auto_approve_pay: paymentEnabled && Boolean(obj.auto_approve_pay),
+    wallet_view: paymentEnabled && Boolean(obj.wallet_view),
+    wallet_deposit: paymentEnabled && Boolean(obj.wallet_deposit),
+    wallet_pay: paymentEnabled && Boolean(obj.wallet_pay),
+    seller_withdraw: paymentEnabled && Boolean(obj.seller_withdraw),
+    per_order_spend_limit: perOrderLimit,
+    payment_confirmed_at: typeof obj.payment_confirmed_at === 'string' ? obj.payment_confirmed_at : null,
+  };
 }
 
 export interface UserAiApiDeviceRecord {
@@ -87,18 +116,135 @@ export interface UserAiAuthResult {
   walletPermissions?: UserAiWalletPermissions;
 }
 
-// Danh mục tất cả các quyền thành viên hợp pháp (Nhóm 2)
+// Danh mục 12 quyền thành viên đầy đủ phi-thanh-toán (Full Account Management except Payment)
 export const ALL_USER_AI_SCOPES = [
-  'profile',       // Xem và cập nhật hồ sơ, avatar, SĐT, địa chỉ giao hàng
-  'shopping',      // Xem/tìm kiếm game, sản phẩm, giỏ hàng, đặt hàng, voucher, phí ship
-  'reviews',       // Đánh giá sản phẩm đã mua
-  'disputes',      // Gửi khiếu nại đơn hàng của mình
-  'seller',        // Quản lý gian hàng, sản phẩm, kho mã, đơn bán (nếu có gian hàng)
-  'rewards',       // Làm nhiệm vụ, nhận giveaway, vòng quay may mắn, theo dõi game, tin tức
-  'notifications', // Bật/tắt thông báo, liên kết bot Telegram
+  'profile',            // Xem và cập nhật hồ sơ, avatar, SĐT (cấm đổi mật khẩu/email)
+  'addresses_wishlist', // Sổ địa chỉ giao hàng, danh sách yêu thích, tủ game theo dõi
+  'shopping',           // Giỏ hàng, tra cứu đơn/vận đơn, tạo đơn chờ thanh toán (PENDING_PAYMENT, 0đ trừ ví)
+  'reviews',            // Đánh giá sản phẩm đã mua, bình luận game, báo lỗi mã
+  'disputes',           // Xác nhận nhận hàng, gửi khiếu nại/báo lỗi đơn hàng
+  'rewards',            // Nhiệm vụ, giveaway, phần thưởng
+  'digital',            // Săn mã giảm giá/có hàng (digital/watch) & tạo báo giá combo
+  'messages',           // Đọc & nhắn tin CSKH / người bán
+  'peer_market',        // Quản lý tin đăng, đề nghị & giao dịch Mua bán trực tiếp 0đ
+  'sponsored_read',     // Xem chiến dịch/đấu giá quảng cáo & tự hủy trước khi lên sóng (mua/đấu giá thuộc Thanh toán)
+  'notifications',      // Cài đặt thông báo, liên kết Telegram cá nhân, xem hóa đơn định kỳ
+  'seller',             // Quản lý gian hàng, sản phẩm, kho mã, đơn bán, bot Telegram, liên kết đối tác (nếu có shop)
 ] as const;
 
 export type UserAiScope = typeof ALL_USER_AI_SCOPES[number];
+
+export const USER_AI_FULL_ACCOUNT_SCOPES: readonly UserAiScope[] = [...ALL_USER_AI_SCOPES];
+
+export function extractUserAiKeyFromRequest(request: Request): string {
+  const customHeader = (request.headers.get('X-User-AI-Key') || request.headers.get('x-user-ai-key') || '').trim();
+  if (customHeader.startsWith('wcg_ai_usr_')) return customHeader;
+  const authHeader = request.headers.get('Authorization') || '';
+  const bearer = authHeader.replace(/^Bearer\s+/i, '').trim();
+  if (bearer.startsWith('wcg_ai_usr_')) return bearer;
+  const apiKeyHeader = (request.headers.get('X-Api-Key') || request.headers.get('x-api-key') || '').trim();
+  if (apiKeyHeader.startsWith('wcg_ai_usr_')) return apiKeyHeader;
+  return '';
+}
+
+export type UserAiRoutePolicy =
+  | { kind: 'FORBIDDEN'; reason: string }
+  | { kind: 'SCOPED'; scope: UserAiScope }
+  | { kind: 'PUBLIC' };
+
+/**
+ * Central policy mapper for every `/api/*` request carrying a User Personal API key (`wcg_ai_usr_*`).
+ * Hard-blocks all Admin, API-key self-management, password/email security, and Seller credential routes.
+ */
+export function resolveUserAiEndpointPolicy(pathname: string, method: string): UserAiRoutePolicy {
+  const p = String(pathname || '').toLowerCase();
+  const m = String(method || 'GET').toUpperCase();
+
+  // 1. Hard-blocked security-sensitive & admin routes (Session-only forever)
+  const forbidden: Array<{ re: RegExp; reason: string }> = [
+    { re: /^\/api\/admin(\/|$)/, reason: 'Khóa API cá nhân không được truy cập khu vực Quản trị (/api/admin/*).' },
+    { re: /^\/api\/api-keys(\/|$)/, reason: 'Khóa API cá nhân không được truy cập API Quản trị Khóa.' },
+    { re: /^\/api\/user\/ai-keys(\/|$)/, reason: 'Khóa API cá nhân không được tự tạo, sửa, bật thanh toán hoặc thu hồi khóa API.' },
+    { re: /^\/api\/auth\/reset-password(\/|$)/, reason: 'Đặt lại mật khẩu bắt buộc thực hiện trực tiếp trên phiên Web.' },
+    { re: /^\/api\/auth\/change-password(\/|$)/, reason: 'Đổi mật khẩu bắt buộc thực hiện trực tiếp trên phiên Web.' },
+    { re: /^\/api\/auth\/change-email(\/|$)/, reason: 'Đổi email bắt buộc thực hiện trực tiếp trên phiên Web.' },
+    { re: /^\/api\/auth\/verify-email(\/|$)/, reason: 'Xác minh email bắt buộc thực hiện trực tiếp trên phiên Web.' },
+    { re: /^\/api\/seller\/api-keys(\/|$)/, reason: 'Quản lý khóa API gian hàng (wcg_sk_*) bắt buộc dùng phiên Web.' },
+    { re: /^\/api\/seller\/apps(\/|$)/, reason: 'Quản lý ứng dụng bên thứ 3 gian hàng bắt buộc dùng phiên Web.' },
+    { re: /^\/api\/seller\/subaccounts(\/|$)/, reason: 'Quản lý tài khoản phụ gian hàng bắt buộc dùng phiên Web.' },
+    { re: /^\/api\/seller\/(sepay|momo)\/rotate-key(\/|$)/, reason: 'Xoay khóa bí mật cổng thanh toán gian hàng bắt buộc dùng phiên Web.' },
+    { re: /^\/api\/(db-status|init-database|migrate|sync|translations)(\/|$)/, reason: 'Endpoint hệ thống quản trị không cho phép Khóa API cá nhân.' },
+  ];
+  for (const item of forbidden) {
+    if (item.re.test(p)) return { kind: 'FORBIDDEN', reason: item.reason };
+  }
+
+  // 2. Scoped user-account feature routes
+  if (
+    /^\/api\/orders\/[^/]+\/(dispute|confirm-received)(\/|$)/.test(p) ||
+    /^\/api\/seller-orders\/[^/]+\/(dispute|report)(\/|$)/.test(p)
+  ) {
+    return { kind: 'SCOPED', scope: 'disputes' };
+  }
+  if (
+    p.startsWith('/api/reviews') ||
+    /^\/api\/products\/[^/]+\/reviews(\/|$)/.test(p) ||
+    /^\/api\/games\/[^/]+\/comments(\/|$)/.test(p) ||
+    p.startsWith('/api/code-reports') ||
+    /\/rate$/.test(p)
+  ) {
+    return { kind: 'SCOPED', scope: 'reviews' };
+  }
+  if (p.startsWith('/api/seller/') || p === '/api/seller') {
+    return { kind: 'SCOPED', scope: 'seller' };
+  }
+  if (p.startsWith('/api/user/addresses') || p.startsWith('/api/user/wishlist')) {
+    return { kind: 'SCOPED', scope: 'addresses_wishlist' };
+  }
+  if (p.startsWith('/api/messages')) {
+    return { kind: 'SCOPED', scope: 'messages' };
+  }
+  if (p.startsWith('/api/peer-market')) {
+    return { kind: 'SCOPED', scope: 'peer_market' };
+  }
+  if (p.startsWith('/api/digital/watch') || /^\/api\/digital\/bundles\/[^/]+\/quotes/.test(p)) {
+    return { kind: 'SCOPED', scope: 'digital' };
+  }
+  if (p.startsWith('/api/sponsored')) {
+    if (m === 'GET' && (p === '/api/sponsored/active' || p === '/api/sponsored/zones')) {
+      return { kind: 'PUBLIC' };
+    }
+    return { kind: 'SCOPED', scope: 'sponsored_read' };
+  }
+  if (
+    p.startsWith('/api/orders') ||
+    p.startsWith('/api/seller-orders') ||
+    p.startsWith('/api/shipping') ||
+    p.startsWith('/api/cart') ||
+    p.startsWith('/api/checkout') ||
+    p.startsWith('/api/my-seller-orders') ||
+    p === '/api/store/my-offer' ||
+    p === '/api/vouchers/redeem'
+  ) {
+    return { kind: 'SCOPED', scope: 'shopping' };
+  }
+  if (p.startsWith('/api/missions') || p.startsWith('/api/rewards') || p.startsWith('/api/giveaways')) {
+    return { kind: 'SCOPED', scope: 'rewards' };
+  }
+  if (p.startsWith('/api/notifications') || p.startsWith('/api/billing') || p.startsWith('/api/telegram')) {
+    return { kind: 'SCOPED', scope: 'notifications' };
+  }
+  if (
+    p === '/api/auth/me' ||
+    p === '/api/me' ||
+    p.startsWith('/api/user/profile') ||
+    p === '/api/legal/terms-acceptance'
+  ) {
+    return { kind: 'SCOPED', scope: 'profile' };
+  }
+
+  return { kind: 'PUBLIC' };
+}
 
 /**
  * Sinh khóa API AI ngẫu nhiên cho người dùng
@@ -152,11 +298,8 @@ export async function verifyUserAiApiAccess(
     deviceId = `dev_${uaHash.substring(0, 16)}`;
   }
 
-  // 1. Trích xuất Authorization Bearer hoặc X-User-AI-Key
-  const customHeader = request.headers.get('X-User-AI-Key') || request.headers.get('x-user-ai-key') || '';
-  const authHeader = request.headers.get('Authorization') || '';
-  const bearerToken = authHeader.replace(/^Bearer\s+/i, '').trim();
-  const tokenCandidate = (customHeader.trim() || bearerToken).trim();
+  // 1. Trích xuất Authorization Bearer, X-User-AI-Key hoặc X-Api-Key
+  const tokenCandidate = extractUserAiKeyFromRequest(request);
 
   if (!tokenCandidate || !tokenCandidate.startsWith('wcg_ai_usr_')) {
     return {
@@ -168,24 +311,15 @@ export async function verifyUserAiApiAccess(
   }
 
   // CẤM TUYỆT ĐỐI các hành vi quản trị hoặc nhạy cảm qua khóa API
-  const forbiddenPatterns = [
-    /^\/api\/admin/i,
-    /^\/api\/auth\/reset-password/i,
-    /^\/api\/auth\/change-password/i,
-    /^\/api\/auth\/change-email/i,
-    /^\/api\/user\/ai-keys/i, // Khóa không tự tạo, gia hạn hoặc thu hồi khóa khác
-  ];
-
-  for (const pat of forbiddenPatterns) {
-    if (pat.test(pathname)) {
-      await logAiCall(env.DB, 'FORBIDDEN', 'system', 'N/A', pathname, method, 403, clientIp, deviceId, 'FORBIDDEN_ENDPOINT', 'Cố gắng truy cập endpoint bị cấm qua khóa AI.', Date.now() - startTime);
-      return {
-        authorized: false,
-        status: 403,
-        error: 'CẤM TUYỆT ĐỐI: Thao tác quản trị hoặc đổi bảo mật tài khoản không được phép thực hiện qua Khóa API.',
-        errorCode: 'FORBIDDEN_OPERATION',
-      };
-    }
+  const routePolicy = resolveUserAiEndpointPolicy(pathname, method);
+  if (routePolicy.kind === 'FORBIDDEN') {
+    await logAiCall(env.DB, 'FORBIDDEN', 'system', 'N/A', pathname, method, 403, clientIp, deviceId, 'FORBIDDEN_ENDPOINT', routePolicy.reason, Date.now() - startTime);
+    return {
+      authorized: false,
+      status: 403,
+      error: `CẤM TUYỆT ĐỐI: ${routePolicy.reason}`,
+      errorCode: 'FORBIDDEN_OPERATION',
+    };
   }
 
   // 2. Tính mã băm SHA-256 để tìm khóa trong D1
@@ -302,11 +436,17 @@ export async function verifyUserAiApiAccess(
     allowedScopes = [];
   }
 
-  const reqScope = options.requiredScope;
-  const hasScope = !reqScope ||
+  const reqScope = options.requiredScope || (routePolicy.kind === 'SCOPED' ? routePolicy.scope : undefined);
+  const hasScope =
+    !reqScope ||
+    allowedScopes.includes('full_account') ||
+    allowedScopes.includes('*') ||
     allowedScopes.includes(reqScope) ||
     (reqScope === 'profile' && allowedScopes.includes('read_profile')) ||
-    (reqScope === 'shopping' && (allowedScopes.includes('orders') || allowedScopes.includes('shop')));
+    (reqScope === 'addresses_wishlist' && (allowedScopes.includes('profile') || allowedScopes.includes('shopping'))) ||
+    (reqScope === 'shopping' && (allowedScopes.includes('orders') || allowedScopes.includes('shop'))) ||
+    (reqScope === 'digital' && allowedScopes.includes('shopping')) ||
+    (reqScope === 'messages' && allowedScopes.includes('notifications'));
 
   if (!hasScope) {
     await logAiCall(env.DB, apiKey.id, apiKey.member_id, apiKey.key_prefix, pathname, method, 403, clientIp, deviceId, 'SCOPE_FORBIDDEN', `Yêu cầu quyền ${reqScope}.`, Date.now() - startTime);
@@ -318,16 +458,8 @@ export async function verifyUserAiApiAccess(
     };
   }
 
-  // 7. Kiểm tra Quyền Ví & Hạn Mức Chi (Nhóm 3)
-  let walletPerms: UserAiWalletPermissions = {
-    wallet_view: false,
-    wallet_deposit: false,
-    wallet_pay: false,
-    seller_withdraw: false,
-  };
-  try {
-    walletPerms = JSON.parse(apiKey.wallet_permissions || '{}');
-  } catch {}
+  // 7. Kiểm tra Quyền Ví & Hạn Mức Chi (Nhóm 3 — fail-closed theo payment_enabled)
+  const walletPerms = parseUserAiWalletPermissions(apiKey.wallet_permissions);
 
   if (options.requiredWalletPerm) {
     if (!walletPerms[options.requiredWalletPerm]) {
@@ -464,20 +596,254 @@ export async function logAiCall(
 }
 
 /**
- * Ghi nhận số tiền đã chi hôm nay khi hoàn tất thanh toán thành công
+ * Central Payment & Auto-Approve Guard for Personal User API Keys (`wcg_ai_usr_*`).
+ * Re-reads live D1 key flags (bypassing stale memory), enforces master `payment_enabled` +
+ * sub-permission (`wallet_pay` / `auto_approve_pay` / `wallet_deposit` / `seller_withdraw` / `wallet_view`),
+ * per-order cap, and ATOMICALLY reserves daily spend/withdraw quota in D1 so concurrent API calls
+ * can never bypass `daily_spend_limit` or `daily_withdraw_limit`.
+ *
+ * Always call `guard.releaseReservation()` if downstream payment fails!
+ */
+export async function enforceUserApiPaymentGuard(
+  db: D1Database,
+  auth: { authSource?: string; authType?: string; apiKey?: any; userApiKey?: any } | null | undefined,
+  options: {
+    action: 'wallet_view' | 'wallet_deposit' | 'wallet_pay' | 'seller_withdraw';
+    requireAutoApprove?: boolean;
+    amountCore?: number;
+    endpoint?: string;
+  }
+): Promise<{
+  allowed: boolean;
+  status?: number;
+  code?: string;
+  error?: string;
+  releaseReservation: () => Promise<void>;
+}> {
+  const noopRelease = async () => {};
+  const isUserApiKey =
+    auth?.authSource === 'USER_API_KEY' ||
+    auth?.authType === 'USER_AI_KEY' ||
+    Boolean(auth?.userApiKey);
+  if (!isUserApiKey) {
+    return { allowed: true, releaseReservation: noopRelease };
+  }
+
+  const keyObj = auth?.apiKey || auth?.userApiKey;
+  const keyId = String(keyObj?.id || '').trim();
+  if (!keyId || !db) {
+    return {
+      allowed: false,
+      status: 403,
+      code: 'PAYMENT_PERMISSION_DISABLED',
+      error: 'Không thể xác minh công tắc thanh toán của Khóa API cá nhân.',
+      releaseReservation: noopRelease,
+    };
+  }
+
+  const liveKey = await db
+    .prepare(
+      `SELECT id, member_id, name, key_prefix, wallet_permissions,
+              daily_spend_limit, daily_spent_today, daily_spent_date,
+              daily_withdraw_limit, daily_withdrawn_today, is_active, revoked_at, expires_at
+       FROM user_ai_api_keys
+       WHERE id = ? AND is_active = 1 AND (revoked_at IS NULL OR revoked_at = '')
+       LIMIT 1`
+    )
+    .bind(keyId)
+    .first<UserAiApiKeyRecord>();
+
+  if (!liveKey) {
+    return {
+      allowed: false,
+      status: 401,
+      code: 'KEY_REVOKED_OR_NOT_FOUND',
+      error: 'Khóa API cá nhân không còn hoạt động hoặc đã bị thu hồi.',
+      releaseReservation: noopRelease,
+    };
+  }
+
+  if (liveKey.expires_at && new Date(liveKey.expires_at).getTime() < Date.now()) {
+    return {
+      allowed: false,
+      status: 401,
+      code: 'KEY_EXPIRED',
+      error: 'Khóa API cá nhân đã hết hạn.',
+      releaseReservation: noopRelease,
+    };
+  }
+
+  const perms = parseUserAiWalletPermissions(liveKey.wallet_permissions);
+  if (!perms.payment_enabled) {
+    return {
+      allowed: false,
+      status: 403,
+      code: 'PAYMENT_PERMISSION_DISABLED',
+      error: `Khóa API '${liveKey.name}' đang TẮT công tắc Thanh toán. Chủ tài khoản phải đăng nhập Web và bật thủ công trong mục API Tài Khoản (khóa API không thể tự bật).`,
+      releaseReservation: noopRelease,
+    };
+  }
+
+  if (!perms[options.action]) {
+    return {
+      allowed: false,
+      status: 403,
+      code: 'PAYMENT_SUBPERM_DISABLED',
+      error: `Khóa API '${liveKey.name}' chưa được bật quyền con '${options.action}'. Vui lòng bật thủ công trên Web.`,
+      releaseReservation: noopRelease,
+    };
+  }
+
+  if (options.requireAutoApprove && !perms.auto_approve_pay) {
+    return {
+      allowed: false,
+      status: 403,
+      code: 'AI_AUTO_APPROVE_DISABLED',
+      error: `Khóa API '${liveKey.name}' chưa bật công tắc "Cho phép AI tự động duyệt & thanh toán". Vui lòng tự duyệt trên Web hoặc bật thủ công trong mục API Tài Khoản.`,
+      releaseReservation: noopRelease,
+    };
+  }
+
+  const amount = Math.max(0, Math.round(Number(options.amountCore || 0) || 0));
+  if (amount <= 0) {
+    return { allowed: true, releaseReservation: noopRelease };
+  }
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  if (options.action === 'wallet_pay') {
+    const perOrderCap = Number(perms.per_order_spend_limit || 0);
+    if (perOrderCap > 0 && amount > perOrderCap) {
+      return {
+        allowed: false,
+        status: 403,
+        code: 'WALLET_PER_ORDER_LIMIT_EXCEEDED',
+        error: `Giao dịch ${amount.toLocaleString('vi-VN')} Core vượt quá hạn mức tối đa mỗi đơn (${perOrderCap.toLocaleString('vi-VN')} Core) của khóa API '${liveKey.name}'.`,
+        releaseReservation: noopRelease,
+      };
+    }
+
+    const res: any = await db
+      .prepare(
+        `UPDATE user_ai_api_keys
+         SET daily_spent_today = CASE WHEN daily_spent_date = ? THEN daily_spent_today + ? ELSE ? END,
+             daily_withdrawn_today = CASE WHEN daily_spent_date = ? THEN daily_withdrawn_today ELSE 0 END,
+             daily_spent_date = ?,
+             updated_at = datetime('now')
+         WHERE id = ?
+           AND is_active = 1
+           AND (revoked_at IS NULL OR revoked_at = '')
+           AND daily_spend_limit > 0
+           AND (CASE WHEN daily_spent_date = ? THEN daily_spent_today ELSE 0 END) + ? <= daily_spend_limit`
+      )
+      .bind(todayStr, amount, amount, todayStr, todayStr, keyId, todayStr, amount)
+      .run();
+
+    const changes = Number(res?.meta?.changes ?? res?.changes ?? 0);
+    if (changes !== 1) {
+      const limit = Number(liveKey.daily_spend_limit || 0);
+      const spentToday = liveKey.daily_spent_date === todayStr ? Number(liveKey.daily_spent_today || 0) : 0;
+      return {
+        allowed: false,
+        status: 403,
+        code: limit <= 0 ? 'WALLET_SPEND_LIMIT_ZERO' : 'WALLET_DAILY_LIMIT_EXCEEDED',
+        error:
+          limit <= 0
+            ? `Hạn mức chi tiêu ngày của khóa '${liveKey.name}' đang bằng 0 Core. Vui lòng thiết lập thủ công trên Web.`
+            : `Giao dịch ${amount.toLocaleString('vi-VN')} Core vượt quá hạn mức chi ngày còn lại (${Math.max(0, limit - spentToday).toLocaleString('vi-VN')} / ${limit.toLocaleString('vi-VN')} Core). Tiền không bị trừ.`,
+        releaseReservation: noopRelease,
+      };
+    }
+
+    let released = false;
+    return {
+      allowed: true,
+      releaseReservation: async () => {
+        if (released) return;
+        released = true;
+        await db
+          .prepare(
+            `UPDATE user_ai_api_keys
+             SET daily_spent_today = MAX(0, daily_spent_today - ?), updated_at = datetime('now')
+             WHERE id = ? AND daily_spent_date = ?`
+          )
+          .bind(amount, keyId, todayStr)
+          .run()
+          .catch(() => {});
+      },
+    };
+  }
+
+  if (options.action === 'seller_withdraw') {
+    const res: any = await db
+      .prepare(
+        `UPDATE user_ai_api_keys
+         SET daily_withdrawn_today = CASE WHEN daily_spent_date = ? THEN daily_withdrawn_today + ? ELSE ? END,
+             daily_spent_today = CASE WHEN daily_spent_date = ? THEN daily_spent_today ELSE 0 END,
+             daily_spent_date = ?,
+             updated_at = datetime('now')
+         WHERE id = ?
+           AND is_active = 1
+           AND (revoked_at IS NULL OR revoked_at = '')
+           AND daily_withdraw_limit > 0
+           AND (CASE WHEN daily_spent_date = ? THEN daily_withdrawn_today ELSE 0 END) + ? <= daily_withdraw_limit`
+      )
+      .bind(todayStr, amount, amount, todayStr, todayStr, keyId, todayStr, amount)
+      .run();
+
+    const changes = Number(res?.meta?.changes ?? res?.changes ?? 0);
+    if (changes !== 1) {
+      const limit = Number(liveKey.daily_withdraw_limit || 0);
+      const withdrawnToday = liveKey.daily_spent_date === todayStr ? Number(liveKey.daily_withdrawn_today || 0) : 0;
+      return {
+        allowed: false,
+        status: 403,
+        code: limit <= 0 ? 'WALLET_WITHDRAW_LIMIT_ZERO' : 'WALLET_DAILY_WITHDRAW_EXCEEDED',
+        error:
+          limit <= 0
+            ? `Hạn mức rút tiền ngày của khóa '${liveKey.name}' đang bằng 0 Core.`
+            : `Số tiền rút ${amount.toLocaleString('vi-VN')} Core vượt quá hạn mức rút ngày còn lại (${Math.max(0, limit - withdrawnToday).toLocaleString('vi-VN')} / ${limit.toLocaleString('vi-VN')} Core).`,
+        releaseReservation: noopRelease,
+      };
+    }
+
+    let released = false;
+    return {
+      allowed: true,
+      releaseReservation: async () => {
+        if (released) return;
+        released = true;
+        await db
+          .prepare(
+            `UPDATE user_ai_api_keys
+             SET daily_withdrawn_today = MAX(0, daily_withdrawn_today - ?), updated_at = datetime('now')
+             WHERE id = ? AND daily_spent_date = ?`
+          )
+          .bind(amount, keyId, todayStr)
+          .run()
+          .catch(() => {});
+      },
+    };
+  }
+
+  return { allowed: true, releaseReservation: noopRelease };
+}
+
+/**
+ * Ghi nhận số tiền đã chi hôm nay khi hoàn tất thanh toán thành công (legacy helper; atomic guard preferred)
  */
 export async function recordAiDailySpend(db: D1Database, keyId: string, amount: number): Promise<void> {
   try {
     const todayStr = new Date().toISOString().slice(0, 10);
-    const key = await db.prepare('SELECT daily_spent_today, daily_spent_date FROM user_ai_api_keys WHERE id = ?').bind(keyId).first<any>();
-    if (!key) return;
-
-    let currentSpent = key.daily_spent_date === todayStr ? Number(key.daily_spent_today || 0) : 0;
-    const newSpent = currentSpent + amount;
-
     await db
-      .prepare('UPDATE user_ai_api_keys SET daily_spent_today = ?, daily_spent_date = ? WHERE id = ?')
-      .bind(newSpent, todayStr, keyId)
+      .prepare(
+        `UPDATE user_ai_api_keys
+         SET daily_spent_today = CASE WHEN daily_spent_date = ? THEN daily_spent_today + ? ELSE ? END,
+             daily_spent_date = ?,
+             updated_at = datetime('now')
+         WHERE id = ?`
+      )
+      .bind(todayStr, amount, amount, todayStr, keyId)
       .run();
   } catch (e) {
     console.warn('[recordAiDailySpend error]', e);
@@ -558,14 +924,21 @@ async function sendDeviceAlertNotification(
     const userEmail = member?.email || 'N/A';
     const alertMessage = `⚠️ CẢNH BÁO BẢO MẬT KHÓA AI: Khóa '${apiKey.name}' của tài khoản ${member?.username || apiKey.member_id} vừa bị chặn do vượt giới hạn kết nối!\n- Địa chỉ IP lạ: ${ipAddress}\n- Mã thiết bị: ${deviceId || 'Không cung cấp'}\n- Giới hạn tối đa: ${apiKey.max_devices} thiết bị\n- Email tài khoản: ${userEmail}\nVui lòng truy cập Cài đặt tài khoản để xác nhận hoặc nâng giới hạn kết nối.`;
     
-    // Ghi log vào security_logs
+    // Ghi log vào security_logs đúng schema D1 thật (severity IN ('INFO', 'WARN', 'CRITICAL'))
     const secLogId = `sec_ai_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     await env.DB
       .prepare(`
-        INSERT INTO security_logs (id, event_type, severity, description, ip_address, user_id, created_at)
-        VALUES (?, 'AI_KEY_DEVICE_LIMIT_BLOCKED', 'WARNING', ?, ?, ?, datetime('now'))
+        INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
+        VALUES (?, ?, ?, 'AI_KEY_DEVICE_LIMIT_BLOCKED', ?, ?, 'WARN', ?, datetime('now'))
       `)
-      .bind(secLogId, alertMessage, ipAddress, apiKey.member_id)
+      .bind(
+        secLogId,
+        member?.username || apiKey.member_id,
+        userEmail,
+        apiKey.id,
+        ipAddress,
+        JSON.stringify({ key_name: apiKey.name, device_id: deviceId || '', max_devices: apiKey.max_devices, message: alertMessage })
+      )
       .run()
       .catch(() => {});
 

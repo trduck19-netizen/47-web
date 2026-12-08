@@ -5,7 +5,7 @@
  * - Bóc tách Title, Meta Description, OG Image, Text content, Code patterns, và Image URLs
  */
 
-import { authenticateAdmin, authenticateCaller } from '../services/auth_service';
+import { verifyAdminAuth } from '../services/mission_service';
 
 interface Env {
   DB?: D1Database;
@@ -44,7 +44,7 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Key, X-Api-Key, X-Sync-Key',
   };
 
   if (request.method.toUpperCase() === 'OPTIONS') {
@@ -58,19 +58,7 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     });
   }
 
-  // 1. Authenticate caller (Admin session required for SSRF proxy)
-  const authHeader = request.headers.get('Authorization') || '';
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim() ||
-                (request.headers.get('X-Sync-Key') || '').trim() ||
-                (request.headers.get('X-Api-Key') || '').trim();
-
-  if (!token) {
-    return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Vui lòng đăng nhập quyền quản trị' }), {
-      status: 401,
-      headers,
-    });
-  }
-
+  // 1. Authenticate caller (Admin session OR scoped NEWS_FULL / CRAWLER_MANAGE / ADMIN_FULL key)
   if (!context.env.DB) {
     return new Response(JSON.stringify({ success: false, error: 'Internal Error: D1 Database binding is missing' }), {
       status: 500,
@@ -78,18 +66,15 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     });
   }
 
-  const adminAuth = await authenticateAdmin(context.env.DB, token, {
-    JWT_SECRET: context.env.JWT_SECRET,
-    ADMIN_API_KEY: context.env.ADMIN_API_KEY,
-  });
-  if (!adminAuth.authenticated) {
-    const callerAuth = await authenticateCaller(context.env.DB, token, context.env.JWT_SECRET);
-    if (!callerAuth.authenticated || (callerAuth.member?.role !== 'ADMIN' && callerAuth.member?.role !== 'SUPER_ADMIN')) {
-      return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Quyền quản trị viên bắt buộc' }), {
-        status: 401,
-        headers,
-      });
-    }
+  const newsAuth = await verifyAdminAuth(request, context.env as any, 'NEWS_FULL');
+  const crawlerAuth = newsAuth.authorized
+    ? newsAuth
+    : await verifyAdminAuth(request, context.env as any, 'CRAWLER_MANAGE');
+  if (!crawlerAuth.authorized) {
+    return new Response(JSON.stringify({ success: false, error: crawlerAuth.error || 'Unauthorized: Yêu cầu quyền NEWS_FULL, CRAWLER_MANAGE hoặc Quản trị viên' }), {
+      status: crawlerAuth.statusCode || 401,
+      headers,
+    });
   }
 
   try {

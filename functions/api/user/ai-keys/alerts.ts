@@ -1,5 +1,5 @@
 import { authenticateCaller } from '../../../services/auth_service';
-import { UserAiSecurityAlertRecord } from '../../../services/user_ai_api_service';
+import { UserAiSecurityAlertRecord, extractUserAiKeyFromRequest } from '../../../services/user_ai_api_service';
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
@@ -26,7 +26,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
-    if (token.startsWith('wcg_ai_usr_')) {
+    if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự xem cảnh báo.' }), { status: 403, headers: CORS_HEADERS });
     }
 
@@ -67,7 +67,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
-    if (token.startsWith('wcg_ai_usr_')) {
+    if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự xác nhận cảnh báo.' }), { status: 403, headers: CORS_HEADERS });
     }
 

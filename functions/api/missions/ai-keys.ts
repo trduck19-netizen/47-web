@@ -3,7 +3,17 @@ import {
   Env,
   verifyAdminAuth,
   computeSha256,
+  parseScopes,
 } from '../../services/mission_service';
+
+function hasSuperAdminPrivilege(adminCheck: { adminRole?: string; scope?: string }): boolean {
+  return (
+    adminCheck.adminRole === 'SUPER_ADMIN' ||
+    adminCheck.adminRole === 'OWNER_MASTER' ||
+    adminCheck.scope === 'FULL' ||
+    adminCheck.scope === 'ADMIN_FULL'
+  );
+}
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -20,10 +30,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const adminCheck = await verifyAdminAuth(request, env);
+    const adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -58,16 +68,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const adminCheck = await verifyAdminAuth(request, env);
+    const adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
     const body: any = await request.json().catch(() => ({}));
-    const { key_name, scope = 'FULL' } = body;
+    const { key_name, scope = 'MISSIONS_REVIEW' } = body;
 
     if (!key_name || typeof key_name !== 'string' || !key_name.trim()) {
       return new Response(
@@ -76,7 +86,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const validScope = scope === 'REVIEW_ONLY' ? 'REVIEW_ONLY' : 'FULL';
+    const requestedScope = String(scope || 'MISSIONS_REVIEW').toUpperCase().trim();
+    const isRequestedMaster = ['FULL', 'ADMIN_FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(requestedScope);
+    if (isRequestedMaster && !hasSuperAdminPrivilege(adminCheck)) {
+      return new Response(
+        JSON.stringify({ success: false, message: 'Chỉ SUPER_ADMIN hoặc Master Key mới có quyền tạo khóa ADMIN_FULL / FULL.' }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+    const validScope =
+      requestedScope === 'REVIEW_ONLY' || requestedScope === 'MISSIONS_REVIEW'
+        ? requestedScope
+        : requestedScope === 'MISSIONS_FULL'
+        ? 'MISSIONS_FULL'
+        : isRequestedMaster
+        ? 'ADMIN_FULL'
+        : 'MISSIONS_REVIEW';
 
     // Generate random 32-hex string
     const randomBytes = new Uint8Array(24);
@@ -130,10 +155,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const adminCheck = await verifyAdminAuth(request, env);
+    const adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -145,6 +170,19 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, message: 'Thiếu id khóa API.' }),
         { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const targetRow = await env.DB.prepare('SELECT id, scope FROM mission_ai_api_keys WHERE id = ? LIMIT 1')
+      .bind(id)
+      .first<any>();
+    const isTargetPrivileged =
+      id === 'key_system_master' ||
+      (targetRow && parseScopes(targetRow.scope).some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s)));
+    if (isTargetPrivileged && !hasSuperAdminPrivilege(adminCheck)) {
+      return new Response(
+        JSON.stringify({ success: false, message: 'Chỉ SUPER_ADMIN mới có quyền thay đổi trạng thái khóa ADMIN_FULL / Master Key.' }),
+        { status: 403, headers: CORS_HEADERS }
       );
     }
 
@@ -175,10 +213,10 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const adminCheck = await verifyAdminAuth(request, env);
+    const adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -190,6 +228,19 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, message: 'Thiếu id khóa API cần xóa.' }),
         { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const targetRow = await env.DB.prepare('SELECT id, scope FROM mission_ai_api_keys WHERE id = ? LIMIT 1')
+      .bind(id)
+      .first<any>();
+    const isTargetPrivileged =
+      id === 'key_system_master' ||
+      (targetRow && parseScopes(targetRow.scope).some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s)));
+    if (isTargetPrivileged && !hasSuperAdminPrivilege(adminCheck)) {
+      return new Response(
+        JSON.stringify({ success: false, message: 'Chỉ SUPER_ADMIN mới có quyền xóa khóa ADMIN_FULL / Master Key.' }),
+        { status: 403, headers: CORS_HEADERS }
       );
     }
 

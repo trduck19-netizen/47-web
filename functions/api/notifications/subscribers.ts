@@ -1,4 +1,4 @@
-import { authenticateAdmin } from '../../services/auth_service';
+import { verifyAdminAuth } from '../../services/mission_service';
 import { ensureNotificationTablesD1 } from './_emailHelper';
 
 interface Env {
@@ -15,31 +15,8 @@ const CORS_HEADERS = {
 };
 
 async function isAuthorizedAdmin(request: Request, env: Env): Promise<boolean> {
-  const configuredSecret = (env.ADMIN_API_KEY || '').trim();
-  const authHeader = request.headers.get('Authorization') || '';
-  const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
-  const adminKeyHeader = request.headers.get('X-Admin-Key') || '';
-  const apiKeyHeader = request.headers.get('X-Api-Key') || '';
-
-  if (configuredSecret && configuredSecret.length >= 16) {
-    if (syncKeyHeader && syncKeyHeader === configuredSecret) return true;
-    if (adminKeyHeader && adminKeyHeader === configuredSecret) return true;
-    if (apiKeyHeader && apiKeyHeader === configuredSecret) return true;
-    if (authHeader.startsWith('Bearer ') && authHeader.replace('Bearer ', '').trim() === configuredSecret) return true;
-  }
-
-  const candidateToken = (
-    authHeader.replace(/^Bearer\s+/i, '').trim() ||
-    adminKeyHeader.trim() ||
-    apiKeyHeader.trim() ||
-    syncKeyHeader.trim()
-  );
-  if (candidateToken && env.DB) {
-    const adminAuth = await authenticateAdmin(env.DB, candidateToken, env);
-    if (adminAuth.authenticated) return true;
-  }
-
-  return false;
+  const auth = await verifyAdminAuth(request, env as any, 'NOTIFICATIONS_FULL');
+  return auth.authorized;
 }
 
 export const onRequestOptions = async () => new Response(null, { status: 204, headers: CORS_HEADERS });

@@ -8,6 +8,7 @@
 import { getSettingD1 } from './d1_service';
 import { getRealEventsHub, maskServerName } from './realEventsHub';
 import { verifyTemporaryAuditToken } from './auth_service';
+import { verifyAdminAuth } from './mission_service';
 import { getOrRefreshSnapshot } from './snapshotService';
 import { PRESET_VIRTUAL_ACCOUNTS } from '../../src/services/marketingService';
 
@@ -250,6 +251,16 @@ export async function authenticateMarketingAuditor(request: Request, env: any): 
           authorized: true,
           role: 'marketing_auditor',
           botName: crawlerConfig?.botName || 'External Bot (Crawler Key)',
+        };
+      }
+
+      // 4. Hỗ trợ D1 Scoped Admin API Key có quyền MARKETING_AUDIT_READ / MARKETING_FULL / ADMIN_FULL
+      const scopedCheck = await verifyAdminAuth(request, env, 'MARKETING_AUDIT_READ');
+      if (scopedCheck.authorized) {
+        return {
+          authorized: true,
+          role: scopedCheck.isSuperAdminOwner ? 'admin' : 'marketing_auditor',
+          botName: scopedCheck.adminName || 'Scoped Marketing Audit Key',
         };
       }
     } catch (err: any) {

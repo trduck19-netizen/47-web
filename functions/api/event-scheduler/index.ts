@@ -121,8 +121,8 @@ async function authorizeEventSchedulerRequest(
   request: Request,
   env: Env
 ): Promise<{ authorized: boolean; keyRecord?: any; error?: string }> {
-  // 1. Kiểm tra Admin Session / Sync Key / Secret
-  const adminCheck = await verifyAdminAuth(request, env);
+  // 1. Kiểm tra Admin Session / Sync Key / Scoped Key (EVENT_SCHEDULER_FULL)
+  const adminCheck = await verifyAdminAuth(request, env, 'EVENT_SCHEDULER_FULL');
   if (adminCheck.authorized) {
     return {
       authorized: true,

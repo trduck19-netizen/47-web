@@ -1,6 +1,10 @@
 import { ensureSchemaUpgrades, getSettingD1, isMemberEmailVerified, withD1Timeout } from '../../services/d1_service';
 import { getTrustTierInfo, MEMBER_INITIAL_TRUST } from '../../services/trust_service';
 import {
+  extractUserAiKeyFromRequest,
+  parseUserAiWalletPermissions,
+} from '../../services/user_ai_api_service';
+import {
   authenticateCaller,
   verifyToken,
   computeHash,
@@ -38,7 +42,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   try {
     const authHeader = request.headers.get('Authorization') || '';
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    const userAiKeyHeader = extractUserAiKeyFromRequest(request);
+    const token = userAiKeyHeader || authHeader.replace(/^Bearer\s+/i, '').trim();
 
     // Fast-path fail-closed: trả 401 ngay trước khi đụng vào D1 để chống bão tải & 504/500 trên /api/auth/me
     if (!token) {
@@ -92,8 +97,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Nếu mật khẩu tài khoản vừa bị đổi / reset (session_token bị set NULL), yêu cầu đăng nhập lại bằng mật khẩu mới
-    if (member.session_token === null || member.session_token === '') {
+    const isUserApiKeyCall = callerAuth.authType === 'USER_AI_KEY' || token.startsWith('wcg_ai_usr_');
+    const apiWalletPerms = isUserApiKeyCall
+      ? parseUserAiWalletPermissions(callerAuth.apiKey?.wallet_permissions)
+      : null;
+    const canViewWalletHistory = !isUserApiKeyCall || Boolean(apiWalletPerms?.payment_enabled && apiWalletPerms?.wallet_view);
+
+    // Nếu mật khẩu tài khoản vừa bị đổi / reset (session_token bị set NULL), yêu cầu đăng nhập lại bằng mật khẩu mới (chỉ áp dụng cho phiên Web)
+    if (!isUserApiKeyCall && (member.session_token === null || member.session_token === '')) {
       return new Response(
         JSON.stringify({ success: false, message: 'Mật khẩu tài khoản đã được thay đổi. Vui lòng đăng nhập lại bằng mật khẩu mới.' }),
         { status: 401, headers: CORS_HEADERS }
@@ -236,19 +247,21 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return String(b.id || '').localeCompare(String(a.id || ''));
     });
 
-    const userTransactions = rawTxRows.map((r: any) => ({
-      id: r.id,
-      txId: r.id,
-      memberId: member.id,
-      memberEmail: member.email,
-      type: r.type,
-      amount: r.amount,
-      balanceBefore: r.balance_before,
-      balanceAfter: r.balance_after,
-      description: r.description,
-      status: r.status,
-      createdAt: r.created_at,
-    }));
+    const userTransactions = canViewWalletHistory
+      ? rawTxRows.map((r: any) => ({
+          id: r.id,
+          txId: r.id,
+          memberId: member.id,
+          memberEmail: member.email,
+          type: r.type,
+          amount: r.amount,
+          balanceBefore: r.balance_before,
+          balanceAfter: r.balance_after,
+          description: r.description,
+          status: r.status,
+          createdAt: r.created_at,
+        }))
+      : [];
 
     const userGiveawayClaims = (d1ClaimsRes?.results || []).map((r: any) => ({
       id: r.id,
@@ -354,7 +367,8 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
     await ensureSchemaUpgrades(env.DB);
 
     const authHeader = request.headers.get('Authorization') || '';
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    const userAiKeyHeader = extractUserAiKeyFromRequest(request);
+    const token = userAiKeyHeader || authHeader.replace(/^Bearer\s+/i, '').trim();
 
     if (!token) {
       return new Response(
@@ -363,27 +377,30 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
       );
     }
 
-    const { valid, userId: tokenUserId } = await verifyToken(token, [env.JWT_SECRET]);
-    if (!valid || !tokenUserId) {
-      return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' }),
-        { status: 401, headers: CORS_HEADERS }
-      );
-    }
+    const callerAuth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
+    const isUserApiKey = callerAuth.authType === 'USER_AI_KEY' || token.startsWith('wcg_ai_usr_');
+    let member: any = callerAuth.authenticated ? callerAuth.member : null;
 
-    const member: any = await env.DB.prepare(
-      'SELECT * FROM members WHERE id = ? LIMIT 1'
-    ).bind(tokenUserId).first<any>();
+    if (!member && !isUserApiKey) {
+      const { valid, userId: tokenUserId } = await verifyToken(token, [env.JWT_SECRET]);
+      if (!valid || !tokenUserId) {
+        return new Response(
+          JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' }),
+          { status: 401, headers: CORS_HEADERS }
+        );
+      }
+      member = await env.DB.prepare('SELECT * FROM members WHERE id = ? LIMIT 1').bind(tokenUserId).first<any>();
+    }
 
     if (!member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Tài khoản không tồn tại trong hệ thống.' }),
+        JSON.stringify({ success: false, message: 'Tài khoản không tồn tại hoặc phiên đã hết hạn.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
-    // Ép kiểm tra thu hồi phiên như handler GET: nếu session_token là NULL hoặc không khớp token trình ra thì trả 401
-    if (!member.session_token || member.session_token !== token) {
+    // Ép kiểm tra thu hồi phiên như handler GET (chỉ áp dụng cho phiên Web, không áp dụng cho Khóa API cá nhân hợp lệ)
+    if (!isUserApiKey && (!member.session_token || member.session_token !== token)) {
       return new Response(
         JSON.stringify({ success: false, message: 'Phiên đăng nhập đã bị thu hồi hoặc không còn hiệu lực. Vui lòng đăng nhập lại.' }),
         { status: 401, headers: CORS_HEADERS }
@@ -399,6 +416,18 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
 
     const body: any = await request.json().catch(() => ({}));
     const { displayName, avatar_url, phone, oldPassword, newPassword } = body;
+
+    // HARD-BLOCK BẢO MẬT: Khóa API cá nhân TUYỆT ĐỐI KHÔNG được đổi mật khẩu hoặc email tài khoản
+    if (isUserApiKey && (newPassword !== undefined || oldPassword !== undefined || body.email !== undefined)) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'FORBIDDEN_OPERATION',
+          message: 'Khóa API cá nhân bị chặn vĩnh viễn thao tác đổi mật khẩu hoặc đổi email tài khoản.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
 
     let targetDisplayName = member.display_name;
     if (typeof displayName === 'string' && displayName.trim().length > 0) {

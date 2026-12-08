@@ -1,5 +1,5 @@
 import { authenticateCaller } from '../../../../services/auth_service';
-import { UserAiApiDeviceRecord } from '../../../../services/user_ai_api_service';
+import { UserAiApiDeviceRecord, extractUserAiKeyFromRequest } from '../../../../services/user_ai_api_service';
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
@@ -27,7 +27,7 @@ export async function onRequestGet(context: { request: Request; params: any; env
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
-    if (token.startsWith('wcg_ai_usr_')) {
+    if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự xem thiết bị.' }), { status: 403, headers: CORS_HEADERS });
     }
 
@@ -84,7 +84,7 @@ export async function onRequestDelete(context: { request: Request; params: any; 
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
-    if (token.startsWith('wcg_ai_usr_')) {
+    if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự xóa thiết bị.' }), { status: 403, headers: CORS_HEADERS });
     }
 

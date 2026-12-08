@@ -46,10 +46,10 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const adminCheck = await verifyAdminAuth(request, env);
+    const adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -162,7 +162,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       // Ghi nhật ký kiểm toán an ninh
       await env.DB.prepare(`
         INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)
-        VALUES (?, ?, ?, ?, ?, 'WARNING', ?, ?)
+        VALUES (?, ?, ?, ?, ?, 'WARN', ?, ?)
       `).bind(
         `sec_${Date.now()}_${generateCsprngHex(4)}`,
         adminCheck.adminName || 'Admin Portal',
@@ -236,7 +236,8 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     }
 
     if (
-      parseScopes(nextScope).some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s)) &&
+      (parseScopes(existing.scope).some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s)) ||
+        parseScopes(nextScope).some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s))) &&
       !hasSuperAdminKeyPrivilege(adminCheck)
     ) {
       return new Response(
@@ -306,10 +307,10 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const adminCheck = await verifyAdminAuth(request, env);
+    const adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -336,7 +337,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       const nowIso = new Date().toISOString();
       await env.DB.prepare(`
         INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)
-        VALUES (?, ?, 'admin-portal', 'MASTER_ADMIN_API_KEY_REVOKED', 'key_system_master', 'WARNING', ?, ?)
+        VALUES (?, ?, 'admin-portal', 'MASTER_ADMIN_API_KEY_REVOKED', 'key_system_master', 'WARN', ?, ?)
       `).bind(
         `sec_${Date.now()}_${generateCsprngHex(4)}`,
         adminCheck.adminName || 'Super Admin',
@@ -351,6 +352,23 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
           id: keyId,
         }),
         { status: 200, headers: CORS_HEADERS }
+      );
+    }
+
+    const existingTarget = await env.DB.prepare(
+      'SELECT id, scope FROM mission_ai_api_keys WHERE id = ? LIMIT 1'
+    ).bind(keyId).first<any>();
+    if (
+      existingTarget &&
+      parseScopes(existingTarget.scope).some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s)) &&
+      !hasSuperAdminKeyPrivilege(adminCheck)
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          message: 'Chỉ SUPER_ADMIN mới có quyền xóa khóa sở hữu quyền tối cao ADMIN_FULL.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
       );
     }
 

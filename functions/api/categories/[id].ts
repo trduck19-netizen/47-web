@@ -20,7 +20,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const adminCheck = await verifyAdminAuth(request, env);
+    const adminCheck = await verifyAdminAuth(request, env, 'CATEGORIES_FULL');
     let isAuthorized = adminCheck.authorized;
     if (!isAuthorized) {
       const aiCheck = await verifyAiKeyAuth(request, env.DB, env, 'CATEGORIES_FULL');
@@ -83,7 +83,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const adminCheck = await verifyAdminAuth(request, env);
+    const adminCheck = await verifyAdminAuth(request, env, 'CATEGORIES_FULL');
     let isAuthorized = adminCheck.authorized;
     if (!isAuthorized) {
       const aiCheck = await verifyAiKeyAuth(request, env.DB, env, 'CATEGORIES_FULL');

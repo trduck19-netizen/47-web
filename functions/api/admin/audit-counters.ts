@@ -1,5 +1,6 @@
 import { auditAndRebalanceStockCounters } from '../../services/d1_service';
-import { verifyTemporaryAuditToken, authenticateAdmin } from '../../services/auth_service';
+import { verifyTemporaryAuditToken } from '../../services/auth_service';
+import { verifyAdminAuth } from '../../services/mission_service';
 
 interface Env {
   DB: D1Database;
@@ -16,21 +17,12 @@ const CORS_HEADERS = {
 };
 
 async function isAuthorizedAdmin(request: Request, env: Env): Promise<boolean> {
-  const configuredSecret = (env.ADMIN_API_KEY || '').trim();
   const authHeader = request.headers.get('Authorization') || '';
   const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
   const adminKeyHeader = request.headers.get('X-Admin-Key') || '';
   const apiKeyHeader = request.headers.get('X-Api-Key') || '';
 
-  // 1. Sync Secret Key header
-  if (configuredSecret && configuredSecret.length >= 16) {
-    if (syncKeyHeader && syncKeyHeader === configuredSecret) return true;
-    if (adminKeyHeader && adminKeyHeader === configuredSecret) return true;
-    if (apiKeyHeader && apiKeyHeader === configuredSecret) return true;
-    if (authHeader.startsWith('Bearer ') && authHeader.replace('Bearer ', '').trim() === configuredSecret) return true;
-  }
-
-  // 1.5. Khóa Kiểm Toán Tạm Thời (Tự hủy sau 2 giờ - CHỈ CHO PHÉP GET)
+  // 1. Khóa Kiểm Toán Tạm Thời (Tự hủy sau 2 giờ - CHỈ CHO PHÉP GET)
   const incomingAuthToken = (
     syncKeyHeader ||
     adminKeyHeader ||
@@ -41,7 +33,6 @@ async function isAuthorizedAdmin(request: Request, env: Env): Promise<boolean> {
     const candidateSecrets = [env.JWT_SECRET].filter(Boolean) as string[];
     const auditCheck = await verifyTemporaryAuditToken(incomingAuthToken, candidateSecrets, env.DB);
     if (auditCheck.valid) {
-      // Chỉ cho phép GET (DRY_RUN audit)
       if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS') {
         return true;
       }
@@ -49,12 +40,13 @@ async function isAuthorizedAdmin(request: Request, env: Env): Promise<boolean> {
     return false;
   }
 
-  // 2. Bearer Admin Token or D1 Master/ADMIN_FULL API Key
-  if (incomingAuthToken && env.DB) {
-    const adminAuth = await authenticateAdmin(env.DB, incomingAuthToken, env);
-    if (adminAuth.authenticated) return true;
+  // 2. Scoped Admin API Key hoặc phiên đăng nhập Admin (GET: SYSTEM_DIAGNOSTICS_READ; POST: SYSTEM_DIAGNOSTICS_READ / SYSTEM_MAINTENANCE_MANAGE)
+  const diagAuth = await verifyAdminAuth(request, env as any, 'SYSTEM_DIAGNOSTICS_READ');
+  if (diagAuth.authorized) return true;
+  if (request.method === 'POST') {
+    const maintAuth = await verifyAdminAuth(request, env as any, 'SYSTEM_MAINTENANCE_MANAGE');
+    if (maintAuth.authorized) return true;
   }
-
   return false;
 }
 

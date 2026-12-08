@@ -30,8 +30,8 @@ async function authorizeStoreRequest(
   request: Request,
   env: Env
 ): Promise<{ authorized: boolean; keyRecord?: any; actor: string; error?: string }> {
-  // 1. Kiểm tra Admin Cookie / Bearer JWT / Admin Sync Key
-  const adminCheck = await verifyAdminAuth(request, env);
+  // 1. Kiểm tra Admin Cookie / Bearer JWT / Scoped Key (STORE_FULL)
+  const adminCheck = await verifyAdminAuth(request, env, 'STORE_FULL');
   if (adminCheck.authorized) {
     return {
       authorized: true,

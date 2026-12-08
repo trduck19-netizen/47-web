@@ -25,6 +25,7 @@ import {
   recordPlatformVoucherSubsidy,
 } from '../../services/voucher_helper';
 import { resolveServerEnforcedShippingFee } from '../../services/shipping_carrier_service';
+import { enforceUserApiPaymentGuard } from '../../services/user_ai_api_service';
 
 interface Env {
   DB: D1Database;
@@ -497,11 +498,30 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const currentWithdrawn = Number(product.withdrawn_balance_core) || 0;
     const newHeld = currentHeld + priceCore;
 
+    // 4.5. Personal User API Payment Guard (manual switch + auto_approve_pay + atomic daily/per-order cap)
+    const payGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: buyerPayCore,
+      endpoint: '/api/seller-orders',
+    });
+    if (!payGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: payGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          error: payGuard.error,
+        }),
+        { status: payGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
     // 5. Giao dịch 3 pha Reserve-First có hoàn tác rõ ràng (chống đua tranh tồn kho & số dư):
     // - Pha 1: Khóa kho vật lý (stock_quantity - 1) hoặc giữ mã số (IN_STOCK -> RESERVED) TRƯỚC khi chạm tiền/đơn
     // - Pha 2: Trừ ví Core người mua (balance >= priceCore); nếu thất bại -> hoàn tác Pha 1 ngay lập tức
     // - Pha 3: Batch chốt đơn (SOLD nếu hàng số + cộng pending + ghi HOLD ledger + INSERT seller_orders PAID); nếu lỗi -> hoàn tác cả Pha 2 & Pha 1
     const rollbackStockOrCode = async () => {
+      await payGuard.releaseReservation();
       if (usesStockQuantity) {
         await env.DB.prepare(`
           UPDATE seller_products
@@ -532,6 +552,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const reserveChanges = Number(reserveRes?.meta?.changes ?? reserveRes?.changes ?? 0);
     if (reserveChanges !== 1) {
+      await payGuard.releaseReservation();
       return new Response(
         JSON.stringify({
           success: false,

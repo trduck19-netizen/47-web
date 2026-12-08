@@ -34,7 +34,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const auth = await verifyAdminAuth(request, env as any, 'GAMES_FULL');
+    const auth = await verifyAdminAuth(request, env as any, 'SUBMISSIONS_FULL');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }),

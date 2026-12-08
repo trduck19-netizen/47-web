@@ -3,8 +3,11 @@ import { ensureSchemaUpgrades } from '../../../services/d1_service';
 import {
   generateUserAiApiKey,
   ALL_USER_AI_SCOPES,
+  USER_AI_FULL_ACCOUNT_SCOPES,
   UserAiApiKeyRecord,
   UserAiWalletPermissions,
+  extractUserAiKeyFromRequest,
+  parseUserAiWalletPermissions,
 } from '../../../services/user_ai_api_service';
 
 const CORS_HEADERS = {
@@ -36,10 +39,14 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
-    // CHỐNG CỬA SAU: Không cho phép gọi qua chính khóa API (wcg_ai_usr_)
-    if (token.startsWith('wcg_ai_usr_')) {
+    // CHỐNG CỬA SAU: Không cho phép gọi qua chính khóa API (wcg_ai_usr_) từ bất kỳ header nào
+    if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự truy vấn hoặc quản lý các khóa khác.' }),
+        JSON.stringify({
+          success: false,
+          code: 'API_KEY_CANNOT_SELF_MANAGE',
+          error: 'Khóa API cá nhân không có quyền tự truy vấn hoặc quản lý các khóa API.',
+        }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -48,6 +55,12 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
     if (!auth.authenticated || !auth.member) {
       return new Response(JSON.stringify({ success: false, error: 'Yêu cầu đăng nhập để xem danh sách Khóa API.' }), { status: 401, headers: CORS_HEADERS });
     }
+    if (auth.authType === 'USER_AI_KEY') {
+      return new Response(
+        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Khóa API cá nhân không có quyền tự quản lý khóa.' }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
 
     const memberId = auth.member.id;
 
@@ -55,7 +68,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
     const rows = await env.DB
       .prepare(`
         SELECT id, member_id, name, key_prefix, scopes, wallet_permissions,
-               daily_spend_limit, daily_spent_today, daily_spent_date, daily_withdraw_limit,
+               daily_spend_limit, daily_spent_today, daily_spent_date, daily_withdraw_limit, daily_withdrawn_today,
                max_devices, is_active, call_count, expires_at, revoked_at,
                last_used_at, last_used_endpoint, last_used_ip, created_at, updated_at
         FROM user_ai_api_keys
@@ -73,13 +86,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
         let parsedScopes: string[] = [];
         try { parsedScopes = JSON.parse(k.scopes || '[]'); } catch {}
 
-        let parsedWallet: UserAiWalletPermissions = {
-          wallet_view: false,
-          wallet_deposit: false,
-          wallet_pay: false,
-          seller_withdraw: false,
-        };
-        try { parsedWallet = JSON.parse(k.wallet_permissions || '{}'); } catch {}
+        const parsedWallet: UserAiWalletPermissions = parseUserAiWalletPermissions(k.wallet_permissions);
 
         const devCountRes = await env.DB
           .prepare('SELECT COUNT(*) as count FROM user_ai_api_devices WHERE key_id = ?')
@@ -103,6 +110,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
           daily_spent_today: k.daily_spent_today,
           daily_spent_date: k.daily_spent_date,
           daily_withdraw_limit: k.daily_withdraw_limit,
+          daily_withdrawn_today: k.daily_withdrawn_today || 0,
           max_devices: k.max_devices,
           connected_devices: devCountRes?.count || 0,
           unacknowledged_alerts: alertCountRes?.count || 0,
@@ -118,7 +126,19 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
       })
     );
 
-    return new Response(JSON.stringify({ success: true, keys: enrichedKeys }), { headers: CORS_HEADERS });
+    const hasPasswordAuth = Boolean(auth.member.password_hash && String(auth.member.password_hash).trim().length > 0);
+    return new Response(
+      JSON.stringify({
+        success: true,
+        keys: enrichedKeys,
+        available_scopes: USER_AI_FULL_ACCOUNT_SCOPES,
+        account_security: {
+          auth_mode: hasPasswordAuth ? 'password' : 'oauth',
+          email: auth.member.email || '',
+        },
+      }),
+      { headers: CORS_HEADERS }
+    );
   } catch (err: any) {
     return new Response(JSON.stringify({ success: false, error: String(err?.message || err) }), { status: 500, headers: CORS_HEADERS });
   }
@@ -142,9 +162,13 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
     // CHỐNG CỬA SAU: Không cho phép tạo khóa bằng khóa API
-    if (token.startsWith('wcg_ai_usr_')) {
+    if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự tạo thêm khóa mới.' }),
+        JSON.stringify({
+          success: false,
+          code: 'API_KEY_CANNOT_SELF_MANAGE',
+          error: 'Khóa API cá nhân không có quyền tự tạo thêm khóa mới.',
+        }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -152,6 +176,12 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
     if (!auth.authenticated || !auth.member) {
       return new Response(JSON.stringify({ success: false, error: 'Yêu cầu đăng nhập để tạo Khóa API.' }), { status: 401, headers: CORS_HEADERS });
+    }
+    if (auth.authType === 'USER_AI_KEY') {
+      return new Response(
+        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Khóa API cá nhân không có quyền tự tạo thêm khóa mới.' }),
+        { status: 403, headers: CORS_HEADERS }
+      );
     }
 
     const memberId = auth.member.id;
@@ -173,32 +203,30 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
       }
     }
 
-    // Phạm vi quyền: mặc định bật hết 7 quyền thành viên hợp pháp (Nhóm 2)
+    // Phạm vi quyền: mặc định bật đủ 12 quyền quản lý tài khoản cá nhân phi-thanh-toán
     let requestedScopes: string[] = ALL_USER_AI_SCOPES.slice();
     if (Array.isArray(body.scopes)) {
-      requestedScopes = body.scopes.filter((s: string) => (ALL_USER_AI_SCOPES as readonly string[]).includes(s));
+      if (body.scopes.includes('full_account') || body.scopes.includes('*')) {
+        requestedScopes = USER_AI_FULL_ACCOUNT_SCOPES.slice();
+      } else {
+        requestedScopes = body.scopes.filter((s: string) => (ALL_USER_AI_SCOPES as readonly string[]).includes(s));
+      }
     }
 
-    // Quyền ví (Nhóm 3): Mặc định TẮT HOÀN TOÀN
-    const walletInput = body.wallet_permissions || {};
+    // BẮT BUỘC AN TOÀN (Fail-Closed): Khi tạo khóa mới, CÔNG TẮC THANH TOÁN LUÔN TẮT HOÀN TOÀN (server-enforced).
+    // Chủ tài khoản phải tự bật thủ công sau bằng bước xác minh mật khẩu/OAuth tại PUT /api/user/ai-keys/:id.
     const walletPermissions: UserAiWalletPermissions = {
-      wallet_view: Boolean(walletInput.wallet_view),
-      wallet_deposit: Boolean(walletInput.wallet_deposit),
-      wallet_pay: Boolean(walletInput.wallet_pay),
-      seller_withdraw: Boolean(walletInput.seller_withdraw),
+      payment_enabled: false,
+      auto_approve_pay: false,
+      wallet_view: false,
+      wallet_deposit: false,
+      wallet_pay: false,
+      seller_withdraw: false,
+      per_order_spend_limit: 0,
+      payment_confirmed_at: null,
     };
-
-    // Hạn mức chi tiêu theo ngày (BẮT BUỘC nếu bật wallet_pay)
-    let dailySpendLimit = Math.max(0, parseInt(body.daily_spend_limit, 10) || 0);
-    if (walletPermissions.wallet_pay && dailySpendLimit <= 0) {
-      dailySpendLimit = 500000; // Gợi ý mặc định 500.000đ/ngày
-    }
-
-    // Hạn mức rút tiền bán hàng theo ngày
-    let dailyWithdrawLimit = Math.max(0, parseInt(body.daily_withdraw_limit, 10) || 0);
-    if (walletPermissions.seller_withdraw && dailyWithdrawLimit <= 0) {
-      dailyWithdrawLimit = 1000000;
-    }
+    const dailySpendLimit = 0;
+    const dailyWithdrawLimit = 0;
 
     // Giới hạn số thiết bị / kết nối (Nhóm 4): mặc định 3, tối thiểu 1
     const maxDevices = Math.max(1, parseInt(body.max_devices, 10) || 3);

@@ -1,5 +1,6 @@
 import { authenticateCaller } from '../../../services/auth_service';
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
+import { extractUserAiKeyFromRequest } from '../../../services/user_ai_api_service';
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
@@ -28,9 +29,9 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
-    if (token.startsWith('wcg_ai_usr_')) {
+    if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự thu hồi các khóa khác.' }),
+        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Khóa API cá nhân không có quyền tự thu hồi các khóa khác.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }

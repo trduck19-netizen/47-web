@@ -415,7 +415,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     await ensureSchemaUpgrades(env.DB);
 
     // Xác thực quyền Quản trị viên
-    const auth = await verifyAdminAuth(request, env as any, 'SYSTEM_SETTINGS_UPDATE');
+    const auth = await verifyAdminAuth(request, env as any, 'HOMEPAGE_SECTIONS_MANAGE');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên để tải hoặc nén ảnh.' }),

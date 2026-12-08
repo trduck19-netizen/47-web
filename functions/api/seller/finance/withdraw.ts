@@ -1,7 +1,8 @@
 import { verifyMemberAuth } from '../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../services/d1_service';
 import { getMarketplaceConfig, SellerRecord } from '../../../services/marketplace_service';
-import { authenticateCaller } from '../../../services/auth_service';
+import { authenticateCaller, checkAiScope } from '../../../services/auth_service';
+import { enforceUserApiPaymentGuard, extractUserAiKeyFromRequest } from '../../../services/user_ai_api_service';
 
 interface Env {
   DB: D1Database;
@@ -46,8 +47,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 1. Xác thực đăng nhập qua session_token hoặc mã ký HMAC hợp lệ (chống giả mạo chủ gian hàng)
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    // 1. Xác thực đăng nhập qua session_token, mã ký HMAC hợp lệ, hoặc Khóa API cá nhân (X-User-AI-Key / Bearer wcg_ai_usr_*)
+    const token = extractUserAiKeyFromRequest(request) || authHeader.replace(/^Bearer\s+/i, '').trim();
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET, { requiredScope: 'seller' });
     if (!auth.authenticated || !auth.member) {
       return new Response(
@@ -57,55 +58,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // Nếu gọi bằng Khóa API AI của người dùng: bắt buộc kiểm tra quyền rút ví & hạn mức ngày
-    if ((auth as any).authType === 'USER_AI_KEY') {
-      const apiKey = (auth as any).apiKey;
-      let allowedScopes: string[] = [];
-      try {
-        allowedScopes = JSON.parse(apiKey?.scopes || '[]');
-      } catch {}
-
-      if (!allowedScopes.includes('seller')) {
+    if (auth.authType === 'USER_AI_KEY') {
+      const scopeCheck = checkAiScope(auth, 'seller');
+      if (!scopeCheck.allowed) {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Khóa API không có quyền truy cập phạm vi seller.',
+            error: scopeCheck.error || 'Khóa API không có quyền truy cập phạm vi seller.',
             required_scope: 'seller',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
-      }
-
-      let walletPerms: any = {};
-      try {
-        walletPerms = JSON.parse(apiKey?.wallet_permissions || '{}');
-      } catch {}
-
-      if (!walletPerms.seller_withdraw) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: `Khóa API '${apiKey?.name}' chưa được bật quyền rút tiền ví gian hàng (seller_withdraw). Vui lòng bật trong Cài đặt tài khoản.`,
-            required_permission: 'seller_withdraw',
-          }),
-          { status: 403, headers: CORS_HEADERS }
-        );
-      }
-
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const dailyWithdrawLimit = Number(apiKey?.daily_withdraw_limit || 0);
-      if (dailyWithdrawLimit > 0) {
-        const withdrawnToday = apiKey?.daily_spent_date === todayStr ? Number(apiKey?.daily_withdrawn_today || 0) : 0;
-        if (withdrawnToday + amount > dailyWithdrawLimit) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: `Yêu cầu rút tiền bị từ chối: Số tiền rút ${amount.toLocaleString('vi-VN')} Core vượt quá hạn mức rút theo ngày còn lại của khóa AI (${Math.max(0, dailyWithdrawLimit - withdrawnToday).toLocaleString('vi-VN')} Core / ${dailyWithdrawLimit.toLocaleString('vi-VN')} Core).`,
-              daily_withdraw_limit: dailyWithdrawLimit,
-              withdrawn_today: withdrawnToday,
-            }),
-            { status: 403, headers: CORS_HEADERS }
-          );
-        }
       }
     }
 
@@ -188,39 +151,63 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const withdrawalId = `wdr_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
 
+    // 5.5. Personal User API Payment Guard (sau khi parse & validate amount, chống TDZ & đua tranh hạn mức rút ngày)
+    const withdrawGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
+      action: 'seller_withdraw',
+      amountCore: amount,
+      endpoint: '/api/seller/finance/withdraw',
+    });
+    if (!withdrawGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: withdrawGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          error: withdrawGuard.error,
+        }),
+        { status: withdrawGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
     // 6. Thực thi nguyên tử:
     // Tạm khóa số tiền trong ngăn khả dụng (available_balance_core -= amount)
     // Tạo bản ghi seller_withdrawals
-    const batchRes = await env.DB.batch([
-      env.DB.prepare(`
-        UPDATE sellers
-        SET available_balance_core = available_balance_core - ?, updated_at = ?
-        WHERE id = ? AND available_balance_core >= ?
-      `).bind(amount, nowIso, seller.id, amount),
+    let batchRes: any[];
+    try {
+      batchRes = await env.DB.batch([
+        env.DB.prepare(`
+          UPDATE sellers
+          SET available_balance_core = available_balance_core - ?, updated_at = ?
+          WHERE id = ? AND available_balance_core >= ?
+        `).bind(amount, nowIso, seller.id, amount),
 
-      env.DB.prepare(`
-        INSERT INTO seller_withdrawals (
-          id, seller_id, amount_core, bank_name, bank_account, bank_account_name,
-          status, requested_by, reviewed_by, review_note, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).bind(
-        withdrawalId,
-        seller.id,
-        amount,
-        seller.bank_name,
-        seller.bank_account,
-        seller.bank_account_name,
-        initialStatus,
-        auth.member.username || auth.member.email,
-        isAutoApproved ? 'system_auto' : null,
-        initialNote,
-        nowIso,
-        nowIso
-      ),
-    ]);
+        env.DB.prepare(`
+          INSERT INTO seller_withdrawals (
+            id, seller_id, amount_core, bank_name, bank_account, bank_account_name,
+            status, requested_by, reviewed_by, review_note, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          withdrawalId,
+          seller.id,
+          amount,
+          seller.bank_name,
+          seller.bank_account,
+          seller.bank_account_name,
+          initialStatus,
+          auth.member.username || auth.member.email,
+          isAutoApproved ? 'system_auto' : null,
+          initialNote,
+          nowIso,
+          nowIso
+        ),
+      ]);
+    } catch (batchErr) {
+      await withdrawGuard.releaseReservation();
+      throw batchErr;
+    }
 
     const updateSellerMeta = (batchRes[0] as any)?.meta;
     if (updateSellerMeta && updateSellerMeta.changes === 0) {
+      await withdrawGuard.releaseReservation();
       return new Response(
         JSON.stringify({ success: false, error: 'Số dư khả dụng không đủ hoặc có giao dịch khác thực hiện song song.' }),
         { status: 409, headers: CORS_HEADERS }
@@ -240,17 +227,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         status: initialStatus,
       },
     });
-
-    if ((auth as any).authType === 'USER_AI_KEY') {
-      const apiKey = (auth as any).apiKey;
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const currentWithdrawn = apiKey.daily_spent_date === todayStr ? Number(apiKey.daily_withdrawn_today || 0) : 0;
-      await env.DB
-        .prepare("UPDATE user_ai_api_keys SET daily_withdrawn_today = ?, daily_spent_date = ? WHERE id = ?")
-        .bind(currentWithdrawn + amount, todayStr, apiKey.id)
-        .run()
-        .catch(() => {});
-    }
 
     return new Response(
       JSON.stringify({

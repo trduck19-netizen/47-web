@@ -45,7 +45,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const auth = await verifyAdminAuth(request, env as any, 'GAMES_FULL');
+    const auth = await verifyAdminAuth(request, env as any, 'FREE_CODES_FULL');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }),
@@ -155,7 +155,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const auth = await verifyAdminAuth(request, env as any, 'GAMES_FULL');
+    const auth = await verifyAdminAuth(request, env as any, 'FREE_CODES_FULL');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }),

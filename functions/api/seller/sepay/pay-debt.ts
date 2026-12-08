@@ -1,4 +1,5 @@
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
+import { enforceUserApiPaymentGuard } from '../../../services/user_ai_api_service';
 import { ensureSellerSepaySchema, SellerSepayConfigRow } from '../../../services/seller_sepay_service';
 import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
 
@@ -51,6 +52,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const payAmount = Math.min(currentDebt, Math.max(1, requestedAmount || currentDebt));
     const nowIso = new Date().toISOString();
 
+    const payGuard = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: payAmount,
+      endpoint: '/api/seller/sepay/pay-debt',
+    });
+    if (!payGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: payGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          error: payGuard.error,
+        }),
+        { status: payGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
     // Atomic deduction from seller owner's real Core wallet (WHERE balance >= payAmount)
     const deductRes: any = await env.DB.prepare(`
       UPDATE members
@@ -62,6 +80,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const changes = Number(deductRes?.meta?.changes ?? deductRes?.changes ?? 0);
     if (changes !== 1) {
+      await payGuard.releaseReservation();
       return new Response(
         JSON.stringify({
           success: false,

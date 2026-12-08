@@ -30,7 +30,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
     await ensureSchemaUpgrades(env.DB);
-    const auth = await verifyAdminAuth(request, env as any, 'SYSTEM_SETTINGS_READ');
+    const auth = await verifyAdminAuth(request, env as any, 'HOMEPAGE_SECTIONS_READ');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên hợp lệ.' }),
@@ -74,7 +74,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
     await ensureSchemaUpgrades(env.DB);
-    const auth = await verifyAdminAuth(request, env as any, 'SYSTEM_SETTINGS_UPDATE');
+    const auth = await verifyAdminAuth(request, env as any, 'HOMEPAGE_SECTIONS_MANAGE');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên để lưu cấu hình.' }),

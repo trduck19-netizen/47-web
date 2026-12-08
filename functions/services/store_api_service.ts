@@ -46,7 +46,9 @@ export interface SellerAppAuthRecord {
 
 export interface StoreAuthResult {
   authorized: boolean;
-  authType?: 'STORE_API_KEY' | 'THIRD_PARTY_TOKEN' | 'MEMBER_SESSION';
+  authType?: 'STORE_API_KEY' | 'THIRD_PARTY_TOKEN' | 'MEMBER_SESSION' | 'USER_API_KEY';
+  authSource?: 'SESSION' | 'USER_API_KEY' | 'STORE_API_KEY' | 'THIRD_PARTY_TOKEN';
+  userApiKey?: any;
   seller?: SellerRecord;
   sellerId?: string;
   memberId?: string;
@@ -456,6 +458,9 @@ export async function verifyStoreApiAccess(
     } catch {}
   }
 
+  let memberAuthSource: 'SESSION' | 'USER_API_KEY' = 'SESSION';
+  let memberUserApiKey: any = undefined;
+
   if (!resolvedMember) {
     const memberAuth = await verifyMemberAuth(request, env as any);
     if (!memberAuth.authorized || !memberAuth.member) {
@@ -466,6 +471,25 @@ export async function verifyStoreApiAccess(
       };
     }
     resolvedMember = memberAuth.member;
+    memberAuthSource = memberAuth.authSource || 'SESSION';
+    memberUserApiKey = memberAuth.apiKey;
+
+    // Personal User API Keys (`wcg_ai_usr_*`) are strictly forbidden from Seller credential/key management routes
+    if (memberAuthSource === 'USER_API_KEY') {
+      const pLower = pathname.toLowerCase();
+      if (
+        pLower.startsWith('/api/seller/api-keys') ||
+        pLower.startsWith('/api/seller/apps') ||
+        pLower.startsWith('/api/seller/subaccounts') ||
+        pLower.includes('/rotate-key')
+      ) {
+        return {
+          authorized: false,
+          status: 403,
+          error: 'Khóa API cá nhân không được phép tạo/xoay khóa gian hàng, ứng dụng hoặc tài khoản phụ. Vui lòng thao tác trực tiếp trên Web.',
+        };
+      }
+    }
   }
 
   const memberId = resolvedMember.id;
@@ -540,7 +564,9 @@ export async function verifyStoreApiAccess(
 
   return {
     authorized: true,
-    authType: 'MEMBER_SESSION',
+    authType: memberAuthSource === 'USER_API_KEY' ? 'USER_API_KEY' : 'MEMBER_SESSION',
+    authSource: memberAuthSource,
+    userApiKey: memberUserApiKey,
     seller,
     sellerId: seller.id,
     memberId,

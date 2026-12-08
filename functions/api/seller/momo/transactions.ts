@@ -1,4 +1,5 @@
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
+import { enforceUserApiPaymentGuard } from '../../../services/user_ai_api_service';
 import { SellerGatewayConfigError } from '../../../services/seller_gateway_shared';
 import {
   SellerMomoConfigRow,
@@ -200,6 +201,22 @@ export const handleRefundSellerMomoTx = async (
     const note = String(body.note || '').trim().slice(0, 300) || 'Chủ shop hoàn tiền giao dịch MoMo trùng lặp / ngoại lệ';
     const refundOrderId = String(txRow.order_id || txRow.parent_order_id || txRow.gateway_trans_id || txRow.id);
 
+    const refundGuard = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
+      action: 'seller_withdraw',
+      amountCore: Math.max(0, Math.round(Number(txRow.amount_vnd || 0))),
+      endpoint: '/api/seller/momo/transactions/refund',
+    });
+    if (!refundGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: refundGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          error: refundGuard.error,
+        }),
+        { status: refundGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
     const refundRes = await refundMomoTransaction({
       cfg,
       secretKeyMaster: env.MARKETPLACE_CODE_KEY,
@@ -210,6 +227,7 @@ export const handleRefundSellerMomoTx = async (
     });
 
     if (!refundRes.success) {
+      await refundGuard.releaseReservation();
       return new Response(
         JSON.stringify({
           success: false,

@@ -277,6 +277,25 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
     try {
       setIsSaving(true);
       await adminDataService.saveFloatingNotificationConfig(config);
+      // Đồng bộ song song qua endpoint D1 chuẩn hóa có phân quyền FLOATING_NOTIFICATIONS_MANAGE
+      try {
+        const token =
+          localStorage.getItem('pine_auth_token') ||
+          sessionStorage.getItem('pine_auth_token') ||
+          '';
+        const syncKey =
+          sessionStorage.getItem('pine_admin_sync_key') ||
+          localStorage.getItem('pine_admin_sync_key') ||
+          '';
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        if (syncKey) headers['X-Sync-Key'] = syncKey;
+        await fetch('/api/admin/floating-notification', {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify({ config }),
+        }).catch(() => {});
+      } catch {}
       onShowToast(
         'Đã lưu thông báo nổi thành công!',
         'Cài đặt đã được đồng bộ lên hệ thống và sẽ áp dụng ngay lập tức cho khách truy cập.',

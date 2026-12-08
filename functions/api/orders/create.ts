@@ -7,7 +7,11 @@ import {
   isMemberEmailVerified,
   getEscalatingPriceD1,
 } from '../../services/d1_service';
-import { verifyToken } from '../../services/auth_service';
+import { authenticateCaller, verifyToken } from '../../services/auth_service';
+import {
+  extractUserAiKeyFromRequest,
+  enforceUserApiPaymentGuard,
+} from '../../services/user_ai_api_service';
 import { getRealEventsHub, saveRealEventsHub } from '../../services/realEventsHub';
 import { sendOutOfStockAlert, sendNewOrderAlert } from '../../services/telegram_service';
 import {
@@ -90,9 +94,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const qty = Math.max(1, Math.min(999, Math.floor(Number(quantity) || 1)));
     const nowIso = new Date().toISOString();
 
-    // 1. Authenticate Buyer strictly via Session / Bearer Token
+    // 1. Authenticate Buyer via Session / Bearer Token OR Personal User API Key (payment guarded below)
     const authHeader = request.headers.get('Authorization') || '';
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    const userAiKeyHeader = extractUserAiKeyFromRequest(request);
+    const token = userAiKeyHeader || authHeader.replace(/^Bearer\s+/i, '').trim();
 
     if (!token) {
       return new Response(
@@ -104,20 +109,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const { valid, userId: tokenUserId } = await verifyToken(token, [env.JWT_SECRET]);
-
-    let member: any = null;
-    // Look up member by stored session_token or verified cryptographic token
-    if (token) {
-      member = await env.DB.prepare(
-        'SELECT * FROM members WHERE session_token = ? LIMIT 1'
-      ).bind(token).first<any>();
-    }
-
-    if (!member && valid && tokenUserId) {
-      member = await env.DB.prepare(
-        'SELECT * FROM members WHERE id = ? OR username = ? OR email = ? LIMIT 1'
-      ).bind(tokenUserId, tokenUserId, tokenUserId).first<any>();
+    const callerAuth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
+    let member: any = callerAuth.authenticated ? callerAuth.member : null;
+    if (!member && !token.startsWith('wcg_ai_usr_')) {
+      const { valid, userId: tokenUserId } = await verifyToken(token, [env.JWT_SECRET]);
+      if (valid && tokenUserId) {
+        member = await env.DB.prepare(
+          'SELECT * FROM members WHERE id = ? OR username = ? OR email = ? LIMIT 1'
+        ).bind(tokenUserId, tokenUserId, tokenUserId).first<any>();
+      }
     }
 
     if (!member) {
@@ -496,6 +496,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
+    // 4.5. Personal User API Payment Guard (manual switch + auto_approve_pay + atomic daily/per-order quota)
+    const payGuard = await enforceUserApiPaymentGuard(env.DB, callerAuth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: finalTotalAmount,
+      endpoint: '/api/orders/create',
+    });
+    if (!payGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: payGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          message: payGuard.error,
+        }),
+        { status: payGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
     // 5. Execute 100% Atomic Purchase via purchaseOrderD1 (Single db.batch ACID transaction)
     let randSuffix = '';
     if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -505,6 +523,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       crypto.getRandomValues(b);
       randSuffix = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
     } else {
+      await payGuard.releaseReservation();
       throw new Error('WebCrypto API is required for order generation. Failing closed.');
     }
     const newOrderId = (isPhysicalOrder ? 'ORD-PHY-' : isUtility ? 'UTL-' : 'ORD-') + Date.now() + '-' + randSuffix;
@@ -512,37 +531,44 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const effectiveTitleForOrder =
       product.title || product.name || productTitle || 'Sản phẩm';
 
-    const d1Result = await purchaseOrderD1(env.DB, {
-      orderId: newOrderId,
-      txId: newTxId,
-      userId: member.id,
-      productId: product.id,
-      productSku: prodSku,
-      productTitle: effectiveTitleForOrder,
-      quantity: qty,
-      unitPrice: effectiveUnitPrice,
-      totalAmount: finalTotalAmount,
-      idempotencyKey,
-      nowIso,
-      originalPrice: originalPriceTotal,
-      pricePaid: pricePaidTotal,
-      discountType,
-      discountAmount,
-      priceRule,
-      isPhysical: isPhysicalOrder,
-      productType: isPhysicalOrder ? 'physical' : 'digital',
-      subtotalAmount: originalPriceTotal,
-      shippingFee: resolvedShippingFee,
-      shippingCarrier: isPhysicalOrder ? resolvedShippingCarrier : null,
-      shippingName: isPhysicalOrder ? reqShipName : (buyerName || member.display_name || member.username || ''),
-      shippingPhone: isPhysicalOrder ? reqShipPhone : (buyerPhone || member.phone || ''),
-      shippingAddress: isPhysicalOrder ? reqShipAddress : null,
-      shippingNotes: isPhysicalOrder ? reqShipNote : null,
-      variantId: reqVariantId ? String(reqVariantId) : null,
-      voucherCode: appliedPlatformVoucher?.code || null,
-    });
+    let d1Result: any;
+    try {
+      d1Result = await purchaseOrderD1(env.DB, {
+        orderId: newOrderId,
+        txId: newTxId,
+        userId: member.id,
+        productId: product.id,
+        productSku: prodSku,
+        productTitle: effectiveTitleForOrder,
+        quantity: qty,
+        unitPrice: effectiveUnitPrice,
+        totalAmount: finalTotalAmount,
+        idempotencyKey,
+        nowIso,
+        originalPrice: originalPriceTotal,
+        pricePaid: pricePaidTotal,
+        discountType,
+        discountAmount,
+        priceRule,
+        isPhysical: isPhysicalOrder,
+        productType: isPhysicalOrder ? 'physical' : 'digital',
+        subtotalAmount: originalPriceTotal,
+        shippingFee: resolvedShippingFee,
+        shippingCarrier: isPhysicalOrder ? resolvedShippingCarrier : null,
+        shippingName: isPhysicalOrder ? reqShipName : (buyerName || member.display_name || member.username || ''),
+        shippingPhone: isPhysicalOrder ? reqShipPhone : (buyerPhone || member.phone || ''),
+        shippingAddress: isPhysicalOrder ? reqShipAddress : null,
+        shippingNotes: isPhysicalOrder ? reqShipNote : null,
+        variantId: reqVariantId ? String(reqVariantId) : null,
+        voucherCode: appliedPlatformVoucher?.code || null,
+      });
+    } catch (purchaseErr) {
+      await payGuard.releaseReservation();
+      throw purchaseErr;
+    }
 
     if (!d1Result.success) {
+      await payGuard.releaseReservation();
       return new Response(
         JSON.stringify({
           success: false,
@@ -554,6 +580,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (d1Result.isIdempotentReplay && d1Result.order) {
+      await payGuard.releaseReservation();
       const existingOrder = d1Result.order;
       const replayCodesList = d1Result.deliveredCodes || [];
       const deliveredContent = replayCodesList.join('\n');

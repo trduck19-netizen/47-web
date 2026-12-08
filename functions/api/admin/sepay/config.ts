@@ -134,7 +134,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const auth = await verifyAdminAuth(request, env as any, 'WALLET_MANAGE');
+    const auth = await verifyAdminAuth(request, env as any, 'SEPAY_FULL');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }),
@@ -181,7 +181,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const auth = await verifyAdminAuth(request, env as any, 'WALLET_MANAGE');
+    const auth = await verifyAdminAuth(request, env as any, 'SEPAY_FULL');
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }),

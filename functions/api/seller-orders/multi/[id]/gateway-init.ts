@@ -1,6 +1,7 @@
 import { checkAndExpireSellerOrdersD1 } from '../../../../services/d1_service';
 import { getMarketplaceConfig } from '../../../../services/marketplace_service';
 import { verifyMemberAuth } from '../../../../services/mission_service';
+import { enforceUserApiPaymentGuard } from '../../../../services/user_ai_api_service';
 import { SellerGatewayConfigError } from '../../../../services/seller_gateway_shared';
 import {
   SellerMomoConfigRow,
@@ -58,6 +59,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập để tiếp tục thanh toán.' }),
         { status: 401, headers: CORS_HEADERS }
+      );
+    }
+
+    const depositGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
+      action: 'wallet_deposit',
+      endpoint: '/api/seller-orders/multi/gateway-init',
+    });
+    if (!depositGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: depositGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          error: depositGuard.error,
+        }),
+        { status: depositGuard.status || 403, headers: CORS_HEADERS }
       );
     }
 

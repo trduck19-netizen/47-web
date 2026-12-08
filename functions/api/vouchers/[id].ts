@@ -100,7 +100,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     await ensureSchemaUpgrades(env.DB);
 
-    const adminCheck = await verifyAdminAuth(request, env);
+    const adminCheck = await verifyAdminAuth(request, env, 'VOUCHERS_MANAGE');
     let isAuthorized = adminCheck.authorized;
     if (!isAuthorized) {
       const aiCheck = await verifyAiKeyAuth(request, env.DB, env, 'VOUCHERS_FULL');
@@ -249,7 +249,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     await ensureSchemaUpgrades(env.DB);
 
-    const adminCheck = await verifyAdminAuth(request, env);
+    const adminCheck = await verifyAdminAuth(request, env, 'VOUCHERS_MANAGE');
     let isAuthorized = adminCheck.authorized;
     if (!isAuthorized) {
       const aiCheck = await verifyAiKeyAuth(request, env.DB, env, 'VOUCHERS_FULL');
