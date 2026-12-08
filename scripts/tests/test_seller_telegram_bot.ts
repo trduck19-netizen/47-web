@@ -19,6 +19,11 @@ import {
   hashSecretSha256,
   settleDirectSepayTransfer,
 } from '../../functions/services/seller_sepay_service';
+import {
+  applyHtmlSecurityHeaders,
+  STANDARD_HTML_CSP,
+  TELEGRAM_MINIAPP_STORE_HTML_CSP,
+} from '../../functions/services/html_security_headers';
 import * as sellerBotApi from '../../functions/api/seller/telegram-bot/index';
 import * as sellerBotActionsApi from '../../functions/api/seller/telegram-bot/actions';
 import * as sellerBotWebhookApi from '../../functions/api/webhooks/telegram/seller/[botPublicId]';
@@ -784,6 +789,40 @@ async function run() {
     const i18nCheck = fs.readFileSync(path.join(REPO_ROOT, 'scripts/check-hardcoded-i18n.cjs'), 'utf8');
     assert.ok(i18nCheck.includes('SellerTelegramBotManager.tsx'));
     assert.ok(i18nCheck.includes('AdminSellerTelegramBotsModule.tsx'));
+  });
+
+  // -------------------------------------------------------------------------
+  // 10. Worker HTML Security Headers: Telegram Mini App framing scoped strictly to storefront /gian-hang/*
+  // -------------------------------------------------------------------------
+  await step('10. Worker HTML Security Headers allow Telegram Web framing ONLY on storefront /gian-hang/* & /en/gian-hang/*', () => {
+    for (const urlStr of [
+      'https://universal-mall-shop.pages.dev/gian-hang/alpha-digital',
+      'https://universal-mall-shop.pages.dev/en/gian-hang/alpha-digital',
+    ]) {
+      const h = new Headers({ 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'DENY' });
+      const u = new URL(urlStr);
+      assert.equal(applyHtmlSecurityHeaders(h, u.pathname, u), true);
+      assert.equal(h.get('X-Frame-Options'), null);
+      assert.equal(h.get('Content-Security-Policy'), TELEGRAM_MINIAPP_STORE_HTML_CSP);
+      assert.ok((h.get('Content-Security-Policy') || '').includes('https://web.telegram.org'));
+      assert.ok((h.get('Content-Security-Policy') || '').includes('https://webk.telegram.org'));
+      assert.ok((h.get('Content-Security-Policy') || '').includes('https://webz.telegram.org'));
+    }
+
+    for (const urlStr of [
+      'https://universal-mall-shop.pages.dev/',
+      'https://universal-mall-shop.pages.dev/seller',
+      'https://universal-mall-shop.pages.dev/gian-hang',
+      'https://admin-universal-mall.pages.dev/admin',
+      'https://admin-universal-mall.pages.dev/gian-hang/alpha-digital',
+    ]) {
+      const h = new Headers({ 'Content-Type': 'text/html; charset=utf-8' });
+      const u = new URL(urlStr);
+      assert.equal(applyHtmlSecurityHeaders(h, u.pathname, u), true);
+      assert.equal(h.get('X-Frame-Options'), 'DENY');
+      assert.equal(h.get('Content-Security-Policy'), STANDARD_HTML_CSP);
+      assert.ok((h.get('Content-Security-Policy') || '').includes("frame-ancestors 'none'"));
+    }
   });
 
   harness.sqlite?.close?.();
