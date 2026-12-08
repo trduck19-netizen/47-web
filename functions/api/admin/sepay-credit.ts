@@ -1,6 +1,5 @@
 import { getRealEventsHub, saveRealEventsHub } from '../../services/realEventsHub';
 import { ensureSchemaUpgrades } from '../../services/d1_service';
-import { verifyToken, getSigningSecret } from '../../services/auth_service';
 import { verifyAdminAuth } from '../../services/mission_service';
 
 interface Env {
@@ -81,9 +80,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const memberId = String(body.memberId || body.member_id || body.userId || '').trim();
     const amount = Math.round(Number(body.amount || body.coreAmount || 0));
-    const transactionId = String(body.transactionId || body.txId || `MANUAL_DEP_${Date.now()}`).trim();
-    const note = String(body.note || body.description || 'Nạp tiền / Bù Core thủ công SePay').trim();
-    const gateway = String(body.gateway || 'SePay-Manual').trim();
+    const rawTxId = String(body.transactionId ?? body.txId ?? '').trim();
+    const transactionId = rawTxId || `MANUAL_DEP_${Date.now()}`;
+    const rawNote = String(body.note ?? body.description ?? '').trim();
+    const note = rawNote || 'Nạp tiền / Bù Core thủ công SePay';
+    const rawGateway = String(body.gateway ?? '').trim();
+    const gateway = rawGateway || 'SePay-Manual';
 
     if (!memberId) {
       return new Response(
@@ -155,17 +157,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       END
     `).bind(transactionId, txId, webhookTxId);
 
-    const stmt1 = existingTx
-      ? env.DB.prepare(`
-          UPDATE sepay_transactions
-          SET status = 'SUCCESS', member_id = ?, amount_in = ?, transaction_content = ?, gateway = ?, note = NULL
-          WHERE transaction_id = ? AND status != 'SUCCESS'
-        `).bind(member.id, amount, note, gateway, transactionId)
-      : env.DB.prepare(`
-          INSERT INTO sepay_transactions (
-            transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status, note, created_at
-          ) VALUES (?, ?, 'MANUAL_OVERRIDE', ?, ?, ?, 'SUCCESS', NULL, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-        `).bind(transactionId, gateway, amount, note, member.id);
+    // Atomic upsert: an toàn ngay cả khi dòng UNMATCHED bị xóa đồng thời giữa lúc SELECT và batch()
+    const stmt1 = env.DB.prepare(`
+      INSERT INTO sepay_transactions (
+        transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status, note, created_at
+      ) VALUES (?, ?, 'MANUAL_OVERRIDE', ?, ?, ?, 'SUCCESS', NULL, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      ON CONFLICT(transaction_id) DO UPDATE SET
+        status = 'SUCCESS',
+        member_id = excluded.member_id,
+        amount_in = excluded.amount_in,
+        transaction_content = excluded.transaction_content,
+        gateway = excluded.gateway,
+        note = NULL
+      WHERE sepay_transactions.status != 'SUCCESS'
+    `).bind(transactionId, gateway, amount, note, member.id);
 
     const stmt2 = env.DB.prepare(`
       UPDATE members
@@ -191,7 +196,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       note
     );
 
-    await env.DB.batch([stmtGuard, stmt1, stmt2, stmt3]);
+    // Rào hậu điều kiện độc lập schema: bắt buộc cả sepay_transactions (SUCCESS) lẫn wallet_transactions (TX-MANUAL-*) đều tồn tại
+    const stmtPostGuard = env.DB.prepare(`
+      SELECT CASE
+        WHEN EXISTS (SELECT 1 FROM sepay_transactions WHERE transaction_id = ? AND status = 'SUCCESS')
+         AND EXISTS (SELECT 1 FROM wallet_transactions WHERE id = ?)
+        THEN 1
+        ELSE json('{"bad_sepay_dup_invariant')
+      END
+    `).bind(transactionId, txId);
+
+    await env.DB.batch([stmtGuard, stmt1, stmt2, stmt3, stmtPostGuard]);
 
     // 5. Lấy số dư mới
     const updatedMem = await env.DB.prepare('SELECT balance FROM members WHERE id = ?').bind(member.id).first<any>();

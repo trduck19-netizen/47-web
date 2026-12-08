@@ -3923,74 +3923,61 @@ class AdminDataService {
       return { success: false, message: 'Số tiền nạp phải lớn hơn 0.' };
     }
 
-    const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
-    const isLocalhost = currentHost === 'localhost' || currentHost === '127.0.0.1';
-    const endpoints = isLocalhost
-      ? ['https://admin-universal-mall.pages.dev/api/admin/sepay-credit', 'https://universal-mall-shop.pages.dev/api/admin/sepay-credit', '/api/admin/sepay-credit']
-      : ['/api/admin/sepay-credit', 'https://admin-universal-mall.pages.dev/api/admin/sepay-credit', 'https://universal-mall-shop.pages.dev/api/admin/sepay-credit'];
-
-    let serverSuccess = false;
+    // Chỉ gọi đúng 1 endpoint same-origin `/api/admin/sepay-credit` (tuyệt đối không retry cross-origin hay chuyển hướng preview/localhost lên production)
     let serverResponse: any = null;
-    let lastServerError = '';
+    try {
+      const res = await fetch('/api/admin/sepay-credit', {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({
+          memberId: cleanMemberId,
+          amount: cleanAmount,
+          transactionId: txId,
+          note,
+          gateway,
+        }),
+      });
 
-    for (const url of endpoints) {
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: this.getAuthHeaders(),
-          body: JSON.stringify({
-            memberId: cleanMemberId,
-            amount: cleanAmount,
-            transactionId: txId,
-            note,
-            gateway,
-          }),
-        });
+      const json = await res.json().catch(() => null as any);
 
-        const json = await res.json().catch(() => ({} as any));
-
-        if (res.ok && json?.success) {
-          serverSuccess = true;
-          serverResponse = json;
-          break;
-        }
-        if (res.ok && json && json.success === false) {
-          return {
-            success: false,
-            message: json.error || 'Duyệt nạp SePay thất bại trên máy chủ.',
-          };
-        }
-
-        if (res.status === 401 || res.status === 403) {
-          return {
-            success: false,
-            message: json?.error || 'Bạn không có quyền quản trị để thực hiện nạp tiền.',
-          };
-        }
-        if (res.status === 409) {
-          return {
-            success: false,
-            message: json?.error || `Giao dịch #${txId} đã được duyệt trước đó. Không thể duyệt lại!`,
-          };
-        }
-        if (res.status >= 400 && res.status < 500) {
-          return {
-            success: false,
-            message: json?.error || `Yêu cầu duyệt nạp SePay không hợp lệ (HTTP ${res.status}).`,
-          };
-        }
-
-        lastServerError = json?.error || `Máy chủ duyệt nạp SePay trả về lỗi HTTP ${res.status}.`;
-      } catch (err: any) {
-        lastServerError = err?.message || 'Không thể kết nối đến máy chủ duyệt nạp SePay.';
+      if (res.status === 401 || res.status === 403) {
+        return {
+          success: false,
+          message: json?.error || 'Bạn không có quyền quản trị để thực hiện nạp tiền.',
+        };
       }
+      if (res.status === 409) {
+        return {
+          success: false,
+          message: json?.error || `Giao dịch #${txId} đã được duyệt trước đó. Không thể duyệt lại!`,
+        };
+      }
+      if (!res.ok) {
+        return {
+          success: false,
+          message: json?.error || `Máy chủ duyệt nạp SePay trả về lỗi HTTP ${res.status}.`,
+        };
+      }
+      if (!json || json.success !== true) {
+        return {
+          success: false,
+          message: json?.error || 'Phản hồi duyệt nạp SePay từ máy chủ không hợp lệ.',
+        };
+      }
+
+      serverResponse = json;
+    } catch (err: any) {
+      return {
+        success: false,
+        message: err?.message || 'Không thể kết nối đến máy chủ duyệt nạp SePay. Vui lòng thử lại.',
+      };
     }
 
     // Fail-closed: tuyệt đối không cập nhật UI / localStorage hay sinh bản ghi giả khi Backend chưa commit D1 thành công
-    if (!serverSuccess || !serverResponse?.success) {
+    if (!serverResponse || serverResponse.success !== true) {
       return {
         success: false,
-        message: lastServerError || 'Không thể kết nối máy chủ duyệt nạp SePay. Vui lòng thử lại.',
+        message: 'Không thể xác nhận giao dịch duyệt nạp SePay từ máy chủ.',
       };
     }
 

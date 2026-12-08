@@ -2478,6 +2478,65 @@ async function main() {
     assert.equal(((await dupAfterPurgeRes.json()) as any).isDuplicate, true);
     assert.equal((sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_s60_member'").get() as any).balance, balBefore + 2000);
 
+    // 17b-ii. Pre-existing webhook TX-DEP-<id> row MUST also block manual credit with 409 isDuplicate
+    const webhookDupNum = '97108888';
+    sqlite
+      .prepare(
+        `INSERT INTO wallet_transactions (id, member_id, member_email, type, amount, balance_before, balance_after, description, status, created_at)
+         VALUES (?, 'usr_s60_member', 'member60@example.com', 'DEPOSIT', 2000, 1000, 3000, 'Nạp tự động SePay #97108888', 'COMPLETED', datetime('now'))`
+      )
+      .run(`TX-DEP-${webhookDupNum}`);
+    const dupWebhookRes = await adminSepayCreditApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/sepay-credit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+        body: JSON.stringify({
+          memberId: 'usr_s60_member',
+          amount: 2000,
+          transactionId: webhookDupNum,
+          note: `Bù nạp SePay (GD: ${webhookDupNum})`,
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(dupWebhookRes.status, 409, 'Pre-existing webhook TX-DEP-* must block manual credit 409');
+    assert.equal(((await dupWebhookRes.json()) as any).isDuplicate, true);
+    sqlite.prepare('DELETE FROM wallet_transactions WHERE id = ?').run(`TX-DEP-${webhookDupNum}`);
+
+    // 17b-iii. UNMATCHED -> SUCCESS atomic upsert + post-invariant exit guard
+    const unmatchedNum = '97107777';
+    sqlite
+      .prepare(
+        `INSERT INTO sepay_transactions (transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status, note, created_at)
+         VALUES (?, 'MBBank', '0123456', 3000, 'WCG unmatched', NULL, 'UNMATCHED', 'pending', datetime('now'))`
+      )
+      .run(unmatchedNum);
+    const upgradeRes = await adminSepayCreditApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/sepay-credit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+        body: JSON.stringify({
+          memberId: 'usr_s60_member',
+          amount: 3000,
+          transactionId: unmatchedNum,
+          note: `Bù nạp SePay UNMATCHED (GD: ${unmatchedNum})`,
+          gateway: 'MBBank',
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(upgradeRes.status, 200);
+    const upgradedSepayRow = sqlite.prepare('SELECT status, member_id FROM sepay_transactions WHERE transaction_id = ?').get(unmatchedNum) as any;
+    assert.equal(upgradedSepayRow?.status, 'SUCCESS');
+    assert.equal(upgradedSepayRow?.member_id, 'usr_s60_member');
+    assert.equal(
+      (sqlite.prepare('SELECT COUNT(*) AS cnt FROM wallet_transactions WHERE id = ?').get(`TX-MANUAL-${unmatchedNum}`) as any).cnt,
+      1
+    );
+    sqlite.prepare('DELETE FROM wallet_transactions WHERE id = ?').run(`TX-MANUAL-${unmatchedNum}`);
+    sqlite.prepare('DELETE FROM sepay_transactions WHERE transaction_id = ?').run(unmatchedNum);
+    sqlite.prepare("UPDATE members SET balance = ? WHERE id = 'usr_s60_member'").run(balBefore + 2000);
+
     // 17c. Even if a later unrelated sync calls syncTransactionsToD1 with canonical TX-MANUAL-* id, ON CONFLICT(id) produces 0 duplicate rows
     await syncTransactionsToD1(env.DB, [
       {
@@ -2510,7 +2569,9 @@ async function main() {
     assert.equal(methodBody.includes('this.saveSePayLogs()'), false, 'creditSepayDepositManually must NOT call saveSePayLogs() -> /api/sync');
     assert.equal(methodBody.includes('id: `tx_${Date.now()}`'), false, 'creditSepayDepositManually must NOT invent ghost tx_${Date.now()} IDs');
     assert.equal(methodBody.includes('Nạp duyệt thủ công:'), false, 'creditSepayDepositManually must NOT prepend duplicate ghost description prefix');
-    assert.ok(methodBody.includes('if (!serverSuccess || !serverResponse?.success)'), 'creditSepayDepositManually must fail closed when backend fails');
+    assert.ok(methodBody.includes("fetch('/api/admin/sepay-credit'"), 'creditSepayDepositManually must call strictly same-origin /api/admin/sepay-credit');
+    assert.equal(methodBody.includes('universal-mall-shop.pages.dev/api/admin/sepay-credit'), false, 'creditSepayDepositManually must NOT retry cross-origin prod hosts');
+    assert.ok(methodBody.includes('if (!serverResponse || serverResponse.success !== true)'), 'creditSepayDepositManually must fail closed when backend fails');
     assert.ok(methodBody.includes('`TX-MANUAL-${canonicalBackendTxId}`'), 'creditSepayDepositManually must use canonical TX-MANUAL-${txId}');
 
     // Runtime execution of adminDataService.creditSepayDepositManually() with mocked fetch
@@ -2552,6 +2613,8 @@ async function main() {
       })) as any;
     try {
       const { adminDataService } = await import('../../src/admin/services/adminDataService');
+      // Seed active admin credentials AFTER import so syncToCloudflareKV() is LIVE (proving non-vacuous /api/sync assertions!)
+      mockStorage.setItem('pine_auth_token', 'test_admin_jwt_step17');
       const svcAny = adminDataService as any;
       svcAny.members = [
         { id: 'usr_s60_member', username: 's60_member', email: 'member60@example.com', balance: 27 },
@@ -2561,32 +2624,70 @@ async function main() {
 
       const fetchedCalls: { url: string; body: string }[] = [];
 
-      // Case 1: Backend returns 500 -> MUST fail closed (0 mutation, 0 /api/sync calls)
-      globalThis.fetch = (async (url: any, init?: any) => {
-        fetchedCalls.push({ url: String(url), body: String(init?.body || '') });
-        return new Response(JSON.stringify({ success: false, error: 'DB unavailable' }), {
-          status: 500,
-          headers: { 'Content-Type': 'application/json' },
+      // Case 1: Backend returns 500, 409, 403, 400, 200 {success:false}, 200 {}, and network throw ->
+      // EVERY single one MUST make strictly 1 same-origin call, fail closed, mutate 0 state, and make 0 /api/sync calls!
+      const failureScenarios: Array<{ label: string; handler: () => Promise<Response> }> = [
+        {
+          label: 'HTTP 500',
+          handler: async () => new Response(JSON.stringify({ success: false, error: 'DB unavailable' }), { status: 500 }),
+        },
+        {
+          label: 'HTTP 409',
+          handler: async () => new Response(JSON.stringify({ success: false, isDuplicate: true, error: 'Dup' }), { status: 409 }),
+        },
+        {
+          label: 'HTTP 403',
+          handler: async () => new Response(JSON.stringify({ success: false, error: 'Forbidden' }), { status: 403 }),
+        },
+        {
+          label: 'HTTP 400',
+          handler: async () => new Response(JSON.stringify({ success: false, error: 'Bad req' }), { status: 400 }),
+        },
+        {
+          label: 'HTTP 200 {success:false}',
+          handler: async () => new Response(JSON.stringify({ success: false, error: 'Rejected' }), { status: 200 }),
+        },
+        {
+          label: 'HTTP 200 {} malformed',
+          handler: async () => new Response(JSON.stringify({}), { status: 200 }),
+        },
+        {
+          label: 'Network reject',
+          handler: async () => {
+            throw new TypeError('Failed to fetch');
+          },
+        },
+      ];
+
+      for (const sc of failureScenarios) {
+        fetchedCalls.length = 0;
+        globalThis.fetch = (async (url: any, init?: any) => {
+          fetchedCalls.push({ url: String(url), body: String(init?.body || '') });
+          return sc.handler();
+        }) as any;
+
+        const failRes = await adminDataService.creditSepayDepositManually({
+          memberId: 'usr_s60_member',
+          amount: 2000,
+          transactionId: '97104172',
+          note: 'Bù nạp SePay (GD: 97104172)',
         });
-      }) as any;
+        assert.equal(failRes.success, false, `${sc.label} must return success: false`);
+        assert.equal(fetchedCalls.length, 1, `${sc.label} must issue strictly 1 same-origin POST (no cross-origin retries)`);
+        assert.equal(fetchedCalls[0].url, '/api/admin/sepay-credit', `${sc.label} must target same-origin /api/admin/sepay-credit`);
+        assert.equal(svcAny.members[0].balance, 27, `${sc.label} must NOT mutate member balance`);
+        assert.equal(svcAny.walletTransactions.length, 0, `${sc.label} must NOT insert ghost wallet tx`);
+        assert.equal(svcAny.sepayLogs.length, 0, `${sc.label} must NOT mutate sepayLogs`);
+        assert.equal(fetchedCalls.some((c) => c.url.includes('/api/sync')), false, `${sc.label} must NEVER call /api/sync`);
+      }
 
-      const fail500Res = await adminDataService.creditSepayDepositManually({
-        memberId: 'usr_s60_member',
-        amount: 2000,
-        transactionId: '97104172',
-        note: 'Bù nạp SePay (GD: 97104172)',
-      });
-      assert.equal(fail500Res.success, false, 'Backend 500 must return success: false');
-      assert.equal(svcAny.members[0].balance, 27, 'Member balance must NOT mutate on backend 500');
-      assert.equal(svcAny.walletTransactions.length, 0, 'walletTransactions must NOT gain ghost row on backend 500');
-      assert.equal(svcAny.sepayLogs.length, 0, 'sepayLogs must NOT mutate on backend 500');
-      assert.equal(fetchedCalls.some((c) => c.url.includes('/api/sync')), false, 'Must NEVER call /api/sync on backend 500');
-
-      // Case 2: Backend returns 200 OK -> updates local UI with exact TX-MANUAL-97104172 and pushes ZERO transactions/members/sepay_logs to /api/sync!
+      // Case 2: Backend returns 200 OK -> updates local UI with exact TX-MANUAL-97104172.
+      // With active admin credentials, syncToCloudflareKV IS live (logAction pushes pine_admin_security_logs_v4),
+      // while ZERO /api/sync calls push transactions/members/sepay_logs!
       fetchedCalls.length = 0;
       globalThis.fetch = (async (url: any, init?: any) => {
         fetchedCalls.push({ url: String(url), body: String(init?.body || '') });
-        if (String(url).includes('/api/admin/sepay-credit')) {
+        if (String(url) === '/api/admin/sepay-credit') {
           return new Response(
             JSON.stringify({
               success: true,
@@ -2621,10 +2722,15 @@ async function main() {
       assert.equal(svcAny.walletTransactions[0].balanceAfter, 2027);
       assert.equal(svcAny.walletTransactions[0].note, 'Bù nạp SePay (GD: 97104172 - WCG usr_s60_member)');
       assert.equal(
-        fetchedCalls.filter((c) => c.url.includes('/api/admin/sepay-credit')).length,
+        fetchedCalls.filter((c) => c.url === '/api/admin/sepay-credit').length,
         1,
-        'Must call /api/admin/sepay-credit exactly once'
+        'Must call same-origin /api/admin/sepay-credit exactly once'
       );
+      // Confirm syncToCloudflareKV was actually LIVE (security log pushed) so the absence of transaction sync is non-vacuous!
+      const secSyncPushes = fetchedCalls.filter(
+        (c) => c.url.includes('/api/sync') && c.body.includes('security_logs')
+      );
+      assert.ok(secSyncPushes.length >= 1, 'syncToCloudflareKV must be active in test so non-push assertion is non-vacuous');
       const badSyncPushes = fetchedCalls.filter(
         (c) =>
           c.url.includes('/api/sync') &&
