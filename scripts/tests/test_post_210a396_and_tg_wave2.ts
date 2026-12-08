@@ -27,6 +27,8 @@ import * as adminSellerBotsApi from '../../functions/api/admin/seller-telegram-b
 import * as miniAppAuthApi from '../../functions/api/telegram/miniapp-auth';
 import * as adminWalletTxApi from '../../functions/api/admin/wallets/transactions';
 import * as sellerCodesApi from '../../functions/api/seller/products/[id]/codes';
+import * as platformLeadsVisibilityApi from '../../functions/api/platform-leads/visibility';
+import * as platformLeadsIndexApi from '../../functions/api/platform-leads/index';
 
 const REPO_ROOT = process.cwd();
 const TEST_JWT_SECRET = 'synthetic_suite59_jwt_secret_key_for_unit_test_001';
@@ -933,6 +935,123 @@ async function run() {
 
     const metricsScript = readRepo('scripts/extract-release-metrics.mjs');
     assert.ok(metricsScript.includes('--require-exact'));
+  });
+
+  // -------------------------------------------------------------------------
+  // 11. Admin Toggle for Buy/Rent Platform Visibility (GET/PUT /api/platform-leads/visibility + public POST guard)
+  // -------------------------------------------------------------------------
+  await step('Platform Solutions Visibility Toggle: default ON, Admin PUT OFF/ON persists D1 + security_logs, blocks public POST when OFF while Admin POST succeeds', async () => {
+    // 1. Default uninitialized -> enabled: true
+    const g1 = await platformLeadsVisibilityApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/platform-leads/visibility'),
+      env,
+    } as any);
+    assert.equal(g1.status, 200);
+    const b1: any = await g1.json();
+    assert.equal(b1.success, true);
+    assert.equal(b1.enabled, true);
+    assert.equal(b1.initialized, false);
+
+    // 2. Unauthenticated PUT -> rejected (401/403)
+    const pUnauth = await platformLeadsVisibilityApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/platform-leads/visibility', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: false }),
+      }),
+      env,
+    } as any);
+    assert.ok(pUnauth.status === 401 || pUnauth.status === 403);
+
+    // 3. Invalid non-boolean payload from Admin -> 400
+    const pBad = await platformLeadsVisibilityApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/platform-leads/visibility', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ enabled: 'false' }),
+      }),
+      env,
+    } as any);
+    assert.equal(pBad.status, 400);
+
+    // 4. Admin PUT { enabled: false } -> persists 'false' in D1 + writes security_logs audit
+    const pOff = await platformLeadsVisibilityApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/platform-leads/visibility', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ enabled: false }),
+      }),
+      env,
+    } as any);
+    assert.equal(pOff.status, 200);
+    assert.equal(((await pOff.json()) as any).enabled, false);
+
+    const gOff = await platformLeadsVisibilityApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/platform-leads/visibility'),
+      env,
+    } as any);
+    assert.equal(gOff.status, 200);
+    assert.equal(((await gOff.json()) as any).enabled, false);
+
+    const auditRow = await db
+      .prepare("SELECT action, severity FROM security_logs WHERE action = 'PLATFORM_SOLUTIONS_VISIBILITY_UPDATE' LIMIT 1")
+      .first<any>();
+    assert.equal(auditRow?.severity, 'WARN');
+
+    // 5. Public POST /api/platform-leads blocked with 403 PLATFORM_SOLUTIONS_DISABLED while OFF
+    const pubPostBlocked = await platformLeadsIndexApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/platform-leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ full_name: 'Public Guest', phone: '0900000111' }),
+      }),
+      env,
+    } as any);
+    assert.equal(pubPostBlocked.status, 403);
+    assert.equal(((await pubPostBlocked.json()) as any).code, 'PLATFORM_SOLUTIONS_DISABLED');
+
+    // 6. Admin POST /api/platform-leads STILL succeeds while OFF
+    const adminPostOk = await platformLeadsIndexApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/platform-leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ full_name: 'Admin Added Lead', phone: '0900000222', email: 'adminlead@test.local' }),
+      }),
+      env,
+    } as any);
+    assert.equal(adminPostOk.status, 201);
+
+    // 7. Corrupt DB value fails closed (500 CORRUPT_SETTING)
+    await db
+      .prepare("UPDATE system_settings SET value = 'not_a_bool' WHERE key = 'platform_solutions_public_enabled'")
+      .run();
+    const gCorrupt = await platformLeadsVisibilityApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/platform-leads/visibility'),
+      env,
+    } as any);
+    assert.equal(gCorrupt.status, 500);
+    assert.equal(((await gCorrupt.json()) as any).code, 'CORRUPT_SETTING');
+
+    // 8. Admin PUT { enabled: true } restores ON cleanly
+    const pOn = await platformLeadsVisibilityApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/platform-leads/visibility', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ enabled: true }),
+      }),
+      env,
+    } as any);
+    assert.equal(pOn.status, 200);
+    assert.equal(((await pOn.json()) as any).enabled, true);
+
+    // 9. Static UI wiring checks
+    const modSrc = readRepo('src/admin/modules/PlatformLeadsModule.tsx');
+    assert.ok(modSrc.includes('data-testid="platform-solutions-visibility-toggle"'));
+    assert.ok(modSrc.includes('/api/platform-leads/visibility'));
+    const footerSrc = readRepo('src/components/mall/MallFooter.tsx');
+    assert.ok(footerSrc.includes('{showPlatformSolutions && ('));
+    const mallSrc = readRepo('src/components/mall/UniversalMallView.tsx');
+    assert.ok(mallSrc.includes('data-testid="platform-solutions-hidden-notice"'));
   });
 
   harness.raw?.close?.();

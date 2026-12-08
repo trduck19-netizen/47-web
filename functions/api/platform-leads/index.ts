@@ -1,4 +1,5 @@
 import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth } from '../../services/mission_service';
+import { readPlatformSolutionsVisibility } from './visibility';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -91,6 +92,27 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    // Respect Admin visibility switch for public storefront lead submissions (Admins can still add leads in Portal)
+    const vis = await readPlatformSolutionsVisibility(env.DB);
+    if (vis.status !== 'OK' || !vis.enabled) {
+      const adminCheck = await verifyAdminAuth(request, env);
+      let isAdminCaller = adminCheck.authorized;
+      if (!isAdminCaller) {
+        const aiCheck = await verifyAiKeyAuth(request, env.DB, env, 'PLATFORM_LEADS_FULL');
+        if (aiCheck.authorized) isAdminCaller = true;
+      }
+      if (!isAdminCaller) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'PLATFORM_SOLUTIONS_DISABLED',
+            message: 'Mục đăng ký Thuê / Mua Sàn hiện đang tạm ẩn.',
+          }),
+          { status: vis.status === 'OK' ? 403 : 503, headers: CORS_HEADERS }
+        );
+      }
+    }
+
     const body: any = await request.json().catch(() => ({}));
     const {
       full_name,
@@ -122,7 +144,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       leadCode,
       full_name.trim(),
       phone.trim(),
-      email ? email.trim() : null,
+      email ? email.trim() : '',
       package_type,
       domain_requested || null,
       industry_focus || null,

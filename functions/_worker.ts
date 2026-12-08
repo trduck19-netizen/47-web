@@ -316,6 +316,7 @@ import * as adminShippingConfigApi from './api/admin/shipping/config';
 import * as shippingCarrierWebhookApi from './api/webhooks/shipping/[carrier]';
 import * as platformLeadsIndexApi from './api/platform-leads/index';
 import * as platformLeadsIdApi from './api/platform-leads/[id]';
+import * as platformLeadsVisibilityApi from './api/platform-leads/visibility';
 import * as brandPublicApi from './api/brand';
 import * as adminBrandApi from './api/admin/brand';
 import {
@@ -1711,7 +1712,12 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return await shippingIdApi.onRequestGet(customContext);
       }
 
-      // Platform Leads API (/api/platform-leads, /api/tenant-leads & /api/platform-leads/:id)
+      // Platform Leads API (/api/platform-leads/visibility, /api/platform-leads, /api/tenant-leads & /api/platform-leads/:id)
+      if (pathname === '/api/platform-leads/visibility' || pathname === '/api/platform-solutions/visibility') {
+        if (method === 'OPTIONS') return await platformLeadsVisibilityApi.onRequestOptions(context);
+        if (method === 'PUT' || method === 'PATCH') return await platformLeadsVisibilityApi.onRequestPut(context);
+        return await platformLeadsVisibilityApi.onRequestGet(context);
+      }
       if (pathname === '/api/platform-leads' || pathname === '/api/tenant-leads') {
         if (method === 'OPTIONS') return await platformLeadsIndexApi.onRequestOptions(context);
         if (method === 'POST') return await platformLeadsIndexApi.onRequestPost(context);

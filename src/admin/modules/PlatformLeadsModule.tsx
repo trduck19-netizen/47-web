@@ -19,17 +19,27 @@ import {
   FileText,
   Copy,
   Check,
+  Eye,
+  EyeOff,
+  RefreshCw,
 } from 'lucide-react';
 import { adminDataService } from '../services/adminDataService';
 import type { TenantLeadRecord } from '../types/adminTypes';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface PlatformLeadsModuleProps {
   onShowToast?: (type: 'success' | 'error' | 'info' | 'warning', message: string) => void;
 }
 
 export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShowToast }) => {
+  const { t } = useLanguage();
   const [leads, setLeads] = useState<TenantLeadRecord[]>([]);
+  const [visStatus, setVisStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [publicEnabled, setPublicEnabled] = useState<boolean>(true);
+  const [visUpdatedAt, setVisUpdatedAt] = useState<string | null>(null);
+  const [visError, setVisError] = useState<string>('');
+  const [savingVis, setSavingVis] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [planFilter, setPlanFilter] = useState<string>('all');
@@ -60,8 +70,69 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
     setLeads(data);
   };
 
+  const getAdminHeaders = () => {
+    const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
+    const syncKey = localStorage.getItem('pine_admin_sync_key') || sessionStorage.getItem('pine_admin_sync_key') || '';
+    const h: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) h['Authorization'] = `Bearer ${token}`;
+    if (syncKey) h['X-Admin-Key'] = syncKey;
+    return h;
+  };
+
+  const loadVisibility = async () => {
+    setVisStatus('loading');
+    setVisError('');
+    try {
+      const res = await fetch('/api/platform-leads/visibility', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10000),
+      });
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data?.success || typeof data.enabled !== 'boolean') {
+        throw new Error(data?.message || `HTTP ${res.status}`);
+      }
+      setPublicEnabled(Boolean(data.enabled));
+      setVisUpdatedAt(data.updated_at ? String(data.updated_at) : null);
+      setVisStatus('ready');
+    } catch (err: any) {
+      setVisError(err?.message || t('platformSolutionsToggle.loadError'));
+      setVisStatus('error');
+    }
+  };
+
+  const handleToggleVisibility = async () => {
+    if (visStatus !== 'ready' || savingVis) return;
+    const nextEnabled = !publicEnabled;
+    setSavingVis(true);
+    try {
+      const res = await fetch('/api/platform-leads/visibility', {
+        method: 'PUT',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ enabled: nextEnabled }),
+        signal: AbortSignal.timeout(12000),
+      });
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data?.success || typeof data.enabled !== 'boolean') {
+        throw new Error(data?.message || `HTTP ${res.status}`);
+      }
+      setPublicEnabled(Boolean(data.enabled));
+      setVisUpdatedAt(data.updated_at ? String(data.updated_at) : null);
+      onShowToast?.(
+        'success',
+        data.enabled
+          ? t('platformSolutionsToggle.toastEnabled')
+          : t('platformSolutionsToggle.toastDisabled')
+      );
+    } catch (err: any) {
+      onShowToast?.('error', err?.message || t('platformSolutionsToggle.saveError'));
+    } finally {
+      setSavingVis(false);
+    }
+  };
+
   useEffect(() => {
     loadLeads();
+    void loadVisibility();
     const handleUpdate = () => loadLeads();
     window.addEventListener('tenant_leads_updated', handleUpdate);
     return () => window.removeEventListener('tenant_leads_updated', handleUpdate);
@@ -208,6 +279,125 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
 
   return (
     <div className="space-y-4">
+      {/* Storefront Visibility Control Card (Rule 9 Explicit Light/Dark + Accessible role="switch") */}
+      <div
+        data-testid="platform-solutions-visibility-card"
+        className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <div className="flex items-start gap-3 min-w-0">
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+              visStatus === 'error'
+                ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-600 dark:text-amber-400'
+                : publicEnabled
+                  ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            {publicEnabled ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                {t('platformSolutionsToggle.adminTitle')}
+              </h3>
+              {visStatus === 'ready' && (
+                <span
+                  data-testid="platform-solutions-visibility-badge"
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                    publicEnabled
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                      : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {publicEnabled
+                    ? t('platformSolutionsToggle.statusOn')
+                    : t('platformSolutionsToggle.statusOff')}
+                </span>
+              )}
+              {visStatus === 'loading' && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                  {t('platformSolutionsToggle.statusLoading')}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              {visStatus === 'error'
+                ? `${t('platformSolutionsToggle.loadError')} (${visError})`
+                : publicEnabled
+                  ? t('platformSolutionsToggle.descOn')
+                  : t('platformSolutionsToggle.descOff')}
+            </p>
+            {visUpdatedAt && visStatus === 'ready' && (
+              <p className="text-[10px] text-slate-500 dark:text-slate-500 mt-1 font-mono">
+                {t('platformSolutionsToggle.lastUpdated', { time: new Date(visUpdatedAt).toLocaleString('vi-VN') })}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-center">
+          {visStatus === 'error' ? (
+            <button
+              type="button"
+              onClick={() => void loadVisibility()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{t('platformSolutionsToggle.retryBtn')}</span>
+            </button>
+          ) : (
+            <>
+              {publicEnabled && visStatus === 'ready' && (
+                <a
+                  href="https://universal-mall-shop.pages.dev/giai-phap-san"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>{t('platformSolutionsToggle.previewLink')}</span>
+                </a>
+              )}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={publicEnabled}
+                aria-label={t('platformSolutionsToggle.adminTitle')}
+                data-testid="platform-solutions-visibility-toggle"
+                disabled={visStatus !== 'ready' || savingVis}
+                onClick={() => void handleToggleVisibility()}
+                className={`inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
+                  publicEnabled
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:border-emerald-500/40 dark:text-emerald-300 dark:hover:bg-emerald-500/25'
+                    : 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                    publicEnabled ? 'bg-emerald-500' : 'bg-slate-400 dark:bg-slate-600'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                      publicEnabled ? 'translate-x-4.5' : 'translate-x-1'
+                    }`}
+                  />
+                </span>
+                <span>
+                  {savingVis
+                    ? t('platformSolutionsToggle.savingLabel')
+                    : publicEnabled
+                      ? t('platformSolutionsToggle.toggleOnLabel')
+                      : t('platformSolutionsToggle.toggleOffLabel')}
+                </span>
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
       {/* KPI Cards Header */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">

@@ -27,6 +27,7 @@ export interface MallFooterProps {
   shopBrand: MallFooterBrandInfo;
   banner?: MallFooterBannerInfo;
   showPeerMarketNav: boolean;
+  showPlatformSolutions?: boolean;
   onBannerClick?: () => void;
   onNavigateHome: () => void;
   onNavigateStore: () => void;
@@ -54,6 +55,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
   shopBrand,
   banner,
   showPeerMarketNav,
+  showPlatformSolutions = true,
   onBannerClick,
   onNavigateHome,
   onNavigateStore,
@@ -295,15 +297,17 @@ export const MallFooter: React.FC<MallFooterProps> = ({
                   {t('mall.footer.prohibitedItems')}
                 </a>
               </li>
-              <li>
-                <a
-                  href={`${langPrefix}/giai-phap-san`}
-                  onClick={handleSpaLink(onNavigatePlatformSolutions)}
-                  className={linkClass}
-                >
-                  {t('mall.footer.platformSolutionsLink')}
-                </a>
-              </li>
+              {showPlatformSolutions && (
+                <li>
+                  <a
+                    href={`${langPrefix}/giai-phap-san`}
+                    onClick={handleSpaLink(onNavigatePlatformSolutions)}
+                    className={linkClass}
+                  >
+                    {t('mall.footer.platformSolutionsLink')}
+                  </a>
+                </li>
+              )}
               <li>
                 <a
                   href={language === 'en' ? '/en/ads' : '/quang-cao'}

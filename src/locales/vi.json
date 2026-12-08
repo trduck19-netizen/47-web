@@ -5554,5 +5554,26 @@
     "inspectPendingUpdates": "Tin nhắn tồn đọng",
     "inspectLastError": "Lỗi gần nhất từ Telegram",
     "closeBtn": "Đóng"
+  },
+  "platformSolutionsToggle": {
+    "adminTitle": "Hiển thị mục Thuê / Mua Sàn trên Web Khách",
+    "statusOn": "Đang hiển thị công khai",
+    "statusOff": "Đang ẩn khỏi Web Khách",
+    "statusLoading": "Đang kiểm tra D1...",
+    "descOn": "Khách hàng thấy liên kết \"Giải pháp mở sàn\" ở Chân trang và có thể truy cập /giai-phap-san để gửi hồ sơ đăng ký.",
+    "descOff": "Đã ẩn liên kết Chân trang, khóa truy cập trang /giai-phap-san và chặn form đăng ký công khai (Admin vẫn quản lý hồ sơ tại đây).",
+    "lastUpdated": "Cập nhật gần nhất: {time}",
+    "previewLink": "Xem trang",
+    "toggleOnLabel": "Đang BẬT",
+    "toggleOffLabel": "Đang TẮT",
+    "savingLabel": "Đang lưu...",
+    "retryBtn": "Thử lại",
+    "loadError": "Không thể tải trạng thái hiển thị từ CSDL D1",
+    "saveError": "Lưu trạng thái hiển thị thất bại",
+    "toastEnabled": "Đã BẬT hiển thị mục Thuê / Mua Sàn trên Web Khách",
+    "toastDisabled": "Đã TẮT (ẩn) mục Thuê / Mua Sàn khỏi Web Khách",
+    "hiddenPageTitle": "Mục Thuê / Mua Sàn hiện đang tạm ẩn",
+    "hiddenPageDesc": "Quản trị viên hiện đang tắt hiển thị chương trình Thuê / Mua Sàn công khai trên hệ thống. Bạn vẫn có thể mua sắm và mở gian hàng bán trên sàn như bình thường.",
+    "hiddenPageBackBtn": "Quay lại Trang chủ"
   }
 }

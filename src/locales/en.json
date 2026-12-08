@@ -5554,5 +5554,26 @@
     "inspectPendingUpdates": "Pending Updates",
     "inspectLastError": "Last Telegram Error",
     "closeBtn": "Close"
+  },
+  "platformSolutionsToggle": {
+    "adminTitle": "Show Buy / Rent Platform on Storefront",
+    "statusOn": "Publicly Visible",
+    "statusOff": "Hidden from Storefront",
+    "statusLoading": "Checking D1...",
+    "descOn": "Visitors see the \"Platform Solutions\" footer link and can open /giai-phap-san to submit inquiries.",
+    "descOff": "Footer link is hidden, /giai-phap-san shows a closed notice, and public lead submissions are blocked (Admins can still manage leads here).",
+    "lastUpdated": "Last updated: {time}",
+    "previewLink": "Preview page",
+    "toggleOnLabel": "ON",
+    "toggleOffLabel": "OFF",
+    "savingLabel": "Saving...",
+    "retryBtn": "Retry",
+    "loadError": "Could not load storefront visibility from D1",
+    "saveError": "Failed to save storefront visibility",
+    "toastEnabled": "Enabled Buy / Rent Platform visibility on Storefront",
+    "toastDisabled": "Disabled (hidden) Buy / Rent Platform on Storefront",
+    "hiddenPageTitle": "Buy / Rent Platform is Currently Unavailable",
+    "hiddenPageDesc": "Platform rental & source-code inquiry showcase is currently turned off by the administrator. You can continue shopping or selling on the marketplace as usual.",
+    "hiddenPageBackBtn": "Back to Home"
   }
 }
