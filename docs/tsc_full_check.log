@@ -182,7 +182,6 @@ functions/api/admin/seller-ratings/index.ts(101,27): error TS2347: Untyped funct
 functions/api/admin/seller-ratings/index.ts(104,26): error TS2347: Untyped function calls may not accept type arguments.
 functions/api/admin/seller-ratings/index.ts(122,27): error TS2347: Untyped function calls may not accept type arguments.
 functions/api/admin/sellers/index.ts(2,35): error TS6133: 'logAdminAudit' is declared but its value is never read.
-functions/api/admin/sepay-credit.ts(3,1): error TS6192: All imports in import declaration are unused.
 functions/api/admin/settings/index.ts(124,37): error TS2558: Expected 0 type arguments, but got 1.
 functions/api/admin/settings/index.ts(173,18): error TS2339: Property 'keyRecord' does not exist on type '{ authorized: boolean; statusCode?: 401 | 403 | undefined; adminId?: string | undefined; adminName?: string | undefined; adminRole?: "ADMIN" | "SUPER_ADMIN" | "OWNER_MASTER" | "API_KEY" | undefined; isSuperAdminOwner?: boolean | undefined; error?: string | undefined; scope?: string | undefined; }'.
 functions/api/admin/settings/index.ts(174,18): error TS2339: Property 'keyRecord' does not exist on type '{ authorized: boolean; statusCode?: 401 | 403 | undefined; adminId?: string | undefined; adminName?: string | undefined; adminRole?: "ADMIN" | "SUPER_ADMIN" | "OWNER_MASTER" | "API_KEY" | undefined; isSuperAdminOwner?: boolean | undefined; error?: string | undefined; scope?: string | undefined; }'.
@@ -863,27 +862,26 @@ src/admin/services/adminDataService.ts(1565,189): error TS2339: Property 'status
 src/admin/services/adminDataService.ts(1585,52): error TS2339: Property 'updated_at' does not exist on type 'GiveawayCampaign'.
 src/admin/services/adminDataService.ts(1585,95): error TS2339: Property 'updated_at' does not exist on type 'GiveawayCampaign'.
 src/admin/services/adminDataService.ts(2615,34): error TS2551: Property 'iconUrl' does not exist on type 'GameAdminRecord'. Did you mean 'icon_url'?
-src/admin/services/adminDataService.ts(3932,9): error TS6133: 'serverSuccess' is declared but its value is never read.
-src/admin/services/adminDataService.ts(4379,38): error TS2339: Property 'created_at' does not exist on type 'GiveawayCampaign'.
-src/admin/services/adminDataService.ts(4379,88): error TS2339: Property 'created_at' does not exist on type 'Omit<GiveawayCampaign, "id"> & { id?: string | undefined; }'.
-src/admin/services/adminDataService.ts(4414,28): error TS2339: Property 'created_at' does not exist on type 'Omit<GiveawayCampaign, "id"> & { id?: string | undefined; }'.
-src/admin/services/adminDataService.ts(4426,7): error TS2353: Object literal may only specify known properties, and 'created_at' does not exist in type 'GiveawayCampaign'.
-src/admin/services/adminDataService.ts(4494,10): error TS2339: Property 'updated_at' does not exist on type 'GiveawayCampaign'.
-src/admin/services/adminDataService.ts(4496,12): error TS2339: Property 'clear_pool' does not exist on type 'GiveawayCampaign'.
-src/admin/services/adminDataService.ts(4518,10): error TS2339: Property 'updated_at' does not exist on type 'GiveawayCampaign'.
-src/admin/services/adminDataService.ts(4520,12): error TS2339: Property 'clear_pool' does not exist on type 'GiveawayCampaign'.
-src/admin/services/adminDataService.ts(4544,38): error TS2339: Property 'created_at' does not exist on type 'StoreProduct'.
-src/admin/services/adminDataService.ts(4544,88): error TS2339: Property 'created_at' does not exist on type 'Omit<StoreProduct, "id"> & { id?: string | undefined; }'.
-src/admin/services/adminDataService.ts(4568,28): error TS2339: Property 'created_at' does not exist on type 'Omit<StoreProduct, "id"> & { id?: string | undefined; }'.
-src/admin/services/adminDataService.ts(4572,7): error TS2353: Object literal may only specify known properties, and 'created_at' does not exist in type 'StoreProduct'.
-src/admin/services/adminDataService.ts(4691,38): error TS2339: Property 'created_at' does not exist on type 'UtilityProduct'.
-src/admin/services/adminDataService.ts(4691,88): error TS2339: Property 'created_at' does not exist on type 'Omit<UtilityProduct, "id"> & { id?: string | undefined; }'.
-src/admin/services/adminDataService.ts(4715,28): error TS2339: Property 'created_at' does not exist on type 'Omit<UtilityProduct, "id"> & { id?: string | undefined; }'.
-src/admin/services/adminDataService.ts(4719,7): error TS2353: Object literal may only specify known properties, and 'created_at' does not exist in type 'UtilityProduct'.
-src/admin/services/adminDataService.ts(5010,51): error TS2367: This comparison appears to be unintentional because the types '"AVAILABLE" | "SOLD" | "RESERVED"' and '"HOLD"' have no overlap.
-src/admin/services/adminDataService.ts(5019,11): error TS2322: Type '"HOLD"' is not assignable to type '"AVAILABLE" | "SOLD" | "RESERVED"'.
-src/admin/services/adminDataService.ts(5479,42): error TS6133: 'forceReset' is declared but its value is never read.
-src/admin/services/adminDataService.ts(6446,18): error TS2551: Property 'saveGame' does not exist on type 'AdminDataService'. Did you mean 'saveGames'?
+src/admin/services/adminDataService.ts(4432,38): error TS2339: Property 'created_at' does not exist on type 'GiveawayCampaign'.
+src/admin/services/adminDataService.ts(4432,88): error TS2339: Property 'created_at' does not exist on type 'Omit<GiveawayCampaign, "id"> & { id?: string | undefined; }'.
+src/admin/services/adminDataService.ts(4467,28): error TS2339: Property 'created_at' does not exist on type 'Omit<GiveawayCampaign, "id"> & { id?: string | undefined; }'.
+src/admin/services/adminDataService.ts(4479,7): error TS2353: Object literal may only specify known properties, and 'created_at' does not exist in type 'GiveawayCampaign'.
+src/admin/services/adminDataService.ts(4547,10): error TS2339: Property 'updated_at' does not exist on type 'GiveawayCampaign'.
+src/admin/services/adminDataService.ts(4549,12): error TS2339: Property 'clear_pool' does not exist on type 'GiveawayCampaign'.
+src/admin/services/adminDataService.ts(4571,10): error TS2339: Property 'updated_at' does not exist on type 'GiveawayCampaign'.
+src/admin/services/adminDataService.ts(4573,12): error TS2339: Property 'clear_pool' does not exist on type 'GiveawayCampaign'.
+src/admin/services/adminDataService.ts(4597,38): error TS2339: Property 'created_at' does not exist on type 'StoreProduct'.
+src/admin/services/adminDataService.ts(4597,88): error TS2339: Property 'created_at' does not exist on type 'Omit<StoreProduct, "id"> & { id?: string | undefined; }'.
+src/admin/services/adminDataService.ts(4621,28): error TS2339: Property 'created_at' does not exist on type 'Omit<StoreProduct, "id"> & { id?: string | undefined; }'.
+src/admin/services/adminDataService.ts(4625,7): error TS2353: Object literal may only specify known properties, and 'created_at' does not exist in type 'StoreProduct'.
+src/admin/services/adminDataService.ts(4744,38): error TS2339: Property 'created_at' does not exist on type 'UtilityProduct'.
+src/admin/services/adminDataService.ts(4744,88): error TS2339: Property 'created_at' does not exist on type 'Omit<UtilityProduct, "id"> & { id?: string | undefined; }'.
+src/admin/services/adminDataService.ts(4768,28): error TS2339: Property 'created_at' does not exist on type 'Omit<UtilityProduct, "id"> & { id?: string | undefined; }'.
+src/admin/services/adminDataService.ts(4772,7): error TS2353: Object literal may only specify known properties, and 'created_at' does not exist in type 'UtilityProduct'.
+src/admin/services/adminDataService.ts(5063,51): error TS2367: This comparison appears to be unintentional because the types '"AVAILABLE" | "SOLD" | "RESERVED"' and '"HOLD"' have no overlap.
+src/admin/services/adminDataService.ts(5072,11): error TS2322: Type '"HOLD"' is not assignable to type '"AVAILABLE" | "SOLD" | "RESERVED"'.
+src/admin/services/adminDataService.ts(5532,42): error TS6133: 'forceReset' is declared but its value is never read.
+src/admin/services/adminDataService.ts(6499,18): error TS2551: Property 'saveGame' does not exist on type 'AdminDataService'. Did you mean 'saveGames'?
 src/App.tsx(1817,29): error TS2339: Property 'image_url' does not exist on type 'UtilityProduct'.
 src/App.tsx(1817,50): error TS2339: Property 'icon' does not exist on type 'UtilityProduct'.
 src/App.tsx(2039,33): error TS7006: Parameter 'prod' implicitly has an 'any' type.
@@ -1731,6 +1729,6 @@ src/utils/productPackageUtils.ts(522,113): error TS2339: Property 'status' does 
 src/utils/productPackageUtils.ts(531,9): error TS2353: Object literal may only specify known properties, and 'status' does not exist in type 'GiveawayCampaign'.
 
 ---
-VERIFIED_SHA=a242eba DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T12:32:42.895Z FINISHED_AT=2026-12-08T12:33:08.675Z
+VERIFIED_SHA=3cf75ed DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T13:35:35.996Z FINISHED_AT=2026-12-08T13:36:03.374Z
 PASS2_EXIT=2
-TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1568,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-33,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-44,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",128],["src/components/seller/SellerCenterView.tsx",85],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/admin/services/adminDataService.ts",37],["src/services/dataService.ts",37],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",401],["TS2353",285],["TS2339",283],["TS2554",127],["TS2322",120],["TS2345",99],["TS2367",47],["TS7006",40],["TS2304",30],["TS2551",29]],"perFileRatchet":{"effectiveMaxTotal":1568,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"88c7e1d","scopeLimited":false,"checkedChangedTsFiles":9,"checkedChangedTsFileList":["functions/api/orders/create.ts","functions/api/seller/finance/withdraw.ts","functions/api/seller/sepay/pay-debt.ts","functions/services/mission_service.ts","scripts/tests/test_admin_and_user_api_rbac.ts","scripts/tests/test_engineering_guardrails_v1.ts","src/admin/modules/ApiKeysModule.tsx","src/components/seller/SellerSepayManager.tsx","src/shared/tier0Scopes.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":false}}
+TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1566,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-35,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-46,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",128],["src/components/seller/SellerCenterView.tsx",85],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",37],["src/admin/services/adminDataService.ts",36],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",400],["TS2353",285],["TS2339",283],["TS2554",127],["TS2322",120],["TS2345",99],["TS2367",47],["TS7006",40],["TS2304",30],["TS2551",29]],"perFileRatchet":{"effectiveMaxTotal":1568,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"88c7e1d","scopeLimited":false,"checkedChangedTsFiles":11,"checkedChangedTsFileList":["functions/api/admin/sepay-credit.ts","functions/api/orders/create.ts","functions/api/seller/finance/withdraw.ts","functions/api/seller/sepay/pay-debt.ts","functions/services/mission_service.ts","scripts/tests/test_admin_and_user_api_rbac.ts","scripts/tests/test_engineering_guardrails_v1.ts","src/admin/modules/ApiKeysModule.tsx","src/admin/services/adminDataService.ts","src/components/seller/SellerSepayManager.tsx","src/shared/tier0Scopes.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":true}}

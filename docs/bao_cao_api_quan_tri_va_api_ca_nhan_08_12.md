@@ -79,10 +79,26 @@
 
 ---
 
-## 5. Lệnh Khôi Phục (`Rollback`)
+## 5. Phụ Lục Chống Trùng Dòng Sổ Cái Bù Nạp SePay Thủ Công (`48b8108` → `3cf75ed`, 08/12/2026)
+
+1. **Đối Chiếu Thực Tế `GD: 97104172` (Chỉ Đọc, Không Sửa Dữ Liệu D1 Lịch Sử):**
+   - Tài khoản `usr_1792759505915_tzfh` (`maingochuyen21@gmail.com`) **KHÔNG bị cộng đúp số dư ví thật** (`TX-MANUAL-97104172` và `tx_1794059441134` đều ghi `27 → 2.027`; giao dịch kế tiếp `+70.000` bắt đầu từ đúng `balance_before = 2.027`).
+   - Dòng thứ 2 `tx_1794059441134` phát sinh do `adminDataService.creditSepayDepositManually()` tạo bản ghi cục bộ `tx_${Date.now()}` rồi gọi `saveTransactions()` đẩy ngược lên `/api/sync` (`syncTransactionsToD1`), làm KPI tổng nạp ví `wallet_transactions` bị cộng đúp `+2.000 Core` (`80.000` thay vì thực nạp `78.000 Core`).
+2. **Sửa Mã Chống Tái Diễn (`src/admin/services/adminDataService.ts`, `functions/api/admin/sepay-credit.ts`, `scripts/tests/test_admin_and_user_api_rbac.ts`):**
+   - `adminDataService.creditSepayDepositManually()`: chỉ gọi duy nhất 1 `POST` same-origin `/api/admin/sepay-credit` (xóa vòng lặp fallback cross-origin), fail-closed hoàn toàn khi `!res.ok` / `!json || json.success !== true` / lỗi mạng; khi thành công chỉ cập nhật local cache/UI bằng mã chuẩn Backend `TX-MANUAL-${canonicalBackendTxId}` và **không** gọi `saveTransactions()` / `saveMembers()` / `saveSePayLogs()` đẩy ngược lên `/api/sync`.
+   - `functions/api/admin/sepay-credit.ts`: trả `walletTransactionId: TX-MANUAL-${transactionId}`, dùng atomic 5-lệnh `env.DB.batch([stmtGuard, stmt1, stmt2, stmt3, stmtPostGuard])` (`INSERT ... ON CONFLICT(transaction_id) DO UPDATE ... WHERE status != 'SUCCESS'` + rào vào chặn trùng kể cả `TX-DEP-*` hay sau khi dọn `sepay_transactions` + rào ra `stmtPostGuard`), ánh xạ trùng sang HTTP `409 isDuplicate: true`, giữ fallback alias `txId`/`description` và xóa import thừa (`tsc = 0`).
+   - Mở rộng **Suite `#60` Step 17** (`17/17 PASS`) kiểm thử đồng thời Backend (`TX-DEP-*`, `UNMATCHED -> SUCCESS`, purged `sepay_transactions`), `syncTransactionsToD1` `ON CONFLICT(id)`, và runtime `adminDataService.creditSepayDepositManually()` với `pine_auth_token` thật + allowlist nghiêm ngặt `pine_admin_security_logs_v4` + bất biến `localStorage`.
+3. **Kiểm Chứng Thực Tế Trên SHA `3cf75ed` (Trích Xuất Tự Động Từ [`docs/release_metrics_3cf75ed.json`](release_metrics_3cf75ed.json)):**
+   - **Cold-Context Adversarial Review (3 vòng — [`docs/cold_review_3cf75ed.md`](cold_review_3cf75ed.md)):** Đóng sạch 4 điểm P0–P2 (0 P0 / 1 P1 / 3 P2) và 1 điểm LOW (tổng 5 điểm) → Vòng 3 chốt **`SIGN_OFF: PASS (0 P0 / 0 P1 / 0 P2)`**.
+   - **8-Gate Clean-Worktree ([`docs/release_verification_summary.json`](release_verification_summary.json), `dirtyFiles = 0`, `8/8 PASS`, `0 skipped`):** `tscPass1 = 0`, **`tscPass2 = 1,566 <= 1,601` (`delta = -35`, `checkedChangedTsFiles = 11`, `perFileDiffZeroPassed = true`, `perFileRegressions = []`)**, `check:rule10 = 0`, `check:i18n = 0` (`77/77`, `5,276/5,276`), **`leanMatchesDeployExact = true`** (`AdminApp-THoKuOHC.js = 252,846 B / 246.92 KiB < 600 KiB`, dư `353.08 KiB`, `_worker.js = 7,856,994 B / 7.49 MiB`, `dist = 2,582 files / 75,296,419 B / 71.81 MiB`), **`npm test` `60/60` bộ PASS (`289` `✅` + `22` `✓` = `311` pass markers, `0` failed; `Suite #60 17/17 PASS`)**, `cartRiskBrowser` PASS, `utf8LogGuard` PASS (`9/9` scratch, `114/114` deploy).
+   - **Dual-Pages Deploy & Live Probes ([`docs/deploy_all_3cf75ed.log`](deploy_all_3cf75ed.log), [`docs/verify_pages_release_3cf75ed.log`](verify_pages_release_3cf75ed.log), [`docs/live_security_probes_3cf75ed.log`](live_security_probes_3cf75ed.log)):** `DIRTY_PRE=0`, `DIRTY_POST=0`, `DIST_MANIFEST_VERIFIED=true`, `D1_MIGRATE_VERIFY_EXIT=0` (`81/81`), Shop `4055c01b` (`91` files), Admin `d9f8eaed` (`91` files), `DEPLOY_ALL_EXIT=0`; `PRODUCTION_VERIFY_EXIT=0` (`X-Build-Id=3cf75ed`, `shop_d1_ms: 8–12 ms`, `admin_d1_ms: 8–10 ms`); Live HTTP Security Probes `8/8 PASS` (`SHOP_X_BUILD_ID=3cf75ed`, `ADMIN_X_BUILD_ID=3cf75ed`, `LIVE_SECURITY_PROBES_EXIT=0`).
+
+---
+
+## 6. Lệnh Khôi Phục (`Rollback`)
 
 ```bash
-git revert --no-edit a242eba 8ab0445
+git revert --no-edit 3cf75ed 0a27129 c20f95e 48b8108
 node scripts/run-release-verification.mjs --clean-worktree --export-dist dist --manifest-out .verified-dist-manifest.json
 node scripts/deploy-all.mjs --use-verified-dist dist --manifest .verified-dist-manifest.json
 ```

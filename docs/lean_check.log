@@ -4,7 +4,7 @@
 
 ================================================================================
 🛡️  LEAN GUARD SCANNER — HỆ THỐNG GIÁM SÁT NGÂN SÁCH KÍCH THƯỚC DỰ ÁN
-   Chế độ kiểm tra: [ALL] | Thư mục gốc: C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-91g5So\repo
+   Chế độ kiểm tra: [ALL] | Thư mục gốc: C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-oVqOrU\repo
 ================================================================================
 
 🔍 [STAGE: PRE-BUILD] Đang quét tài nguyên Media & Dữ liệu tĩnh...
@@ -16,13 +16,13 @@
    ✅ [Check 5 PASS] Không có tệp dữ liệu tĩnh nặng trái phép trong src/data/.
 
 🔍 [STAGE: POST-BUILD] Đang quét đầu ra Vite & Cloudflare Edge Worker bundle...
-   ✅ [Check 6.1 PASS] Chunk AdminApp (245.98 KB | AdminApp-CqHbjlst.js | 251888 B | margin=354.02 KiB / 362512 B) duy trì mức tối ưu (< 600 KB).
+   ✅ [Check 6.1 PASS] Chunk AdminApp (246.92 KB | AdminApp-THoKuOHC.js | 252846 B | margin=353.08 KiB / 361554 B) duy trì mức tối ưu (< 600 KB).
    ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).
    ⚡ Edge Worker Bundle (dist/_worker.js): 7.49 MB
    ✅ [Check 7 PASS] Edge Worker Bundle (7.49 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
    📦 Tổng dung lượng thư mục phân phối dist/: 71.81 MB
    ✅ [Check 8 PASS] Thư mục dist/ (71.81 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
-CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-CqHbjlst.js","adminAppBytes":251888,"adminAppKiB":245.98,"adminAppMarginBytes":362512,"adminAppMarginKiB":354.02,"adminAppSha256":"67912d62431f77fd2b9f86416249f237715316a7e655d26451a1c3a64d6d7dee","workerBytes":7855768,"workerMiB":7.49,"workerSha256":"df4c3725fb6f2d86411df53963ed86c6002edf0f3f80a9ea3d42f92337ea9eda","distFileCount":2582,"distBytes":75294235,"distMiB":71.81}
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-THoKuOHC.js","adminAppBytes":252846,"adminAppKiB":246.92,"adminAppMarginBytes":361554,"adminAppMarginKiB":353.08,"adminAppSha256":"2dcd8acde3224857de6a4d4b237cafb8192e814dbfd20ccb311f041183a8c76f","workerBytes":7856994,"workerMiB":7.49,"workerSha256":"f2075dd1e600a1bb570eb363ba68092487576e627ff52cf799e597b0afe8d232","distFileCount":2582,"distBytes":75296419,"distMiB":71.81}
 
 --------------------------------------------------------------------------------
 📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
@@ -34,5 +34,5 @@ CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppC
 ================================================================================
 
 ---
-VERIFIED_SHA=a242eba DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T12:33:11.247Z FINISHED_AT=2026-12-08T12:33:11.862Z
+VERIFIED_SHA=3cf75ed DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T13:36:05.943Z FINISHED_AT=2026-12-08T13:36:06.638Z
 LEAN_EXIT=0
