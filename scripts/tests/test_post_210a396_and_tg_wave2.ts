@@ -36,7 +36,7 @@ const TEST_BOT_TOKEN_1 = ['777000111', 'SYNTHETIC_SUITE59_BOT_TOKEN_ALPHA_00001'
 const TEST_BOT_TOKEN_2 = ['777000222', 'SYNTHETIC_SUITE59_BOT_TOKEN_BETA_000002'].join(':');
 
 function readRepo(rel: string): string {
-  return fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+  return fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
 }
 
 let passed = 0;
