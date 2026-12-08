@@ -306,6 +306,27 @@ function syncUrlWithLanguage(targetLang: string) {
   }
 }
 
+function applyDocumentLocaleGuard(nextLang: string) {
+  if (typeof document === 'undefined' || !document.documentElement) return;
+  document.documentElement.lang = nextLang;
+  if (nextLang === 'en') {
+    document.documentElement.setAttribute('translate', 'no');
+    document.documentElement.classList.add('notranslate');
+    if (document.head && !document.querySelector('meta[name="google"][content="notranslate"]')) {
+      const m = document.createElement('meta');
+      m.setAttribute('name', 'google');
+      m.setAttribute('content', 'notranslate');
+      m.setAttribute('data-en-notranslate', '1');
+      document.head.appendChild(m);
+    }
+  } else {
+    document.documentElement.removeAttribute('translate');
+    document.documentElement.classList.remove('notranslate');
+    const dynMeta = document.querySelector('meta[name="google"][data-en-notranslate="1"]');
+    if (dynMeta) dynMeta.remove();
+  }
+}
+
 export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [language, setLanguageState] = useState<string>(detectInitialLanguage);
   const languageRef = useRef<string>(language);
@@ -339,21 +360,13 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
     if (nextLang !== languageRef.current) {
       languageRef.current = nextLang;
-      if (typeof document !== 'undefined' && document.documentElement) {
-        document.documentElement.lang = nextLang;
-        document.documentElement.setAttribute('translate', 'no');
-        document.documentElement.classList.add('notranslate');
-      }
+      applyDocumentLocaleGuard(nextLang);
       setLanguageState(nextLang);
       try {
         window.dispatchEvent(new CustomEvent('pine_language_changed', { detail: nextLang }));
       } catch {}
     } else if (typeof document !== 'undefined' && document.documentElement) {
-      if (document.documentElement.lang !== nextLang) {
-        document.documentElement.lang = nextLang;
-      }
-      document.documentElement.setAttribute('translate', 'no');
-      document.documentElement.classList.add('notranslate');
+      applyDocumentLocaleGuard(nextLang);
       if (
         document.documentElement.classList.contains('translated-ltr') ||
         document.documentElement.classList.contains('translated-rtl')
@@ -379,11 +392,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     } else {
       safeClearStaleEnglishStorage();
     }
-    if (typeof document !== 'undefined' && document.documentElement) {
-      document.documentElement.lang = targetLang;
-      document.documentElement.setAttribute('translate', 'no');
-      document.documentElement.classList.add('notranslate');
-    }
+    applyDocumentLocaleGuard(targetLang);
 
     // Chuẩn hóa và đồng bộ URL tức thì mà không reload trang (Việc 2)
     syncUrlWithLanguage(targetLang);
@@ -403,9 +412,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   // Khóa tuyệt đối sự kiện cross-tab StorageEvent('pine_language'): tab nền (/en/admin, /en/*) không bao giờ
   // được tự ý đổi ngôn ngữ hay gọi syncUrlWithLanguage() làm nhảy URL của tab đang mở tại /, /quang-cao hay /en/*.
   useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = languageRef.current;
-    }
+    applyDocumentLocaleGuard(languageRef.current);
     syncUrlWithLanguage(languageRef.current);
 
     const handlePopState = () => {

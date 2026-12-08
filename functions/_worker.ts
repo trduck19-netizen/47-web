@@ -4639,11 +4639,13 @@ async function renderSeoHtml(
     .replace(/<meta\s+name="apple-mobile-web-app-title"\s+content=".*?"\s*\/?>/i, `<meta name="apple-mobile-web-app-title" content="${shortName}" />`)
     .replace(/<meta\s+property="og:site_name"\s+content=".*?"\s*\/?>/i, `<meta property="og:site_name" content="${brandName}" />`)
     .replace(/alt="Pine Universal Mall Logo"/gi, `alt="${brandName} Logo"`);
-  if (!/<html\b[^>]*\btranslate="no"/i.test(html)) {
-    html = html.replace(/<html\b/i, '<html translate="no"');
-  }
-  if (!/<meta\s+name="google"\s+content="notranslate"/i.test(html) && html.includes('<head>')) {
-    html = html.replace('<head>', '<head>\n    <meta name="google" content="notranslate" />');
+  if (isEnglishPath) {
+    if (!/<html\b[^>]*\btranslate="no"/i.test(html)) {
+      html = html.replace(/<html\b/i, '<html translate="no"');
+    }
+    if (!/<meta\s+name="google"\s+content="notranslate"/i.test(html) && html.includes('<head>')) {
+      html = html.replace('<head>', '<head>\n    <meta name="google" content="notranslate" />');
+    }
   }
 
   const inlineBrandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};</script>`;

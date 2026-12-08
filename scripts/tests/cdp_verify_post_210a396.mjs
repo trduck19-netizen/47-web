@@ -190,7 +190,9 @@ try {
         new RegExp(`<html[^>]+lang="${expectLang}"`, 'i').test(html),
         `${pathStr} SSR HTML must contain <html lang="${expectLang}">`
       );
-      assert.ok(html.includes('content="notranslate"'), `${pathStr} HTML must contain meta google notranslate`);
+      if (expectLang === 'en') {
+        assert.ok(html.includes('content="notranslate"'), `${pathStr} EN SSR HTML must contain meta google notranslate`);
+      }
       const csp = r.headers.get('content-security-policy') || '';
       assert.ok(!csp.includes("'unsafe-eval'"), `${pathStr} CSP must not include 'unsafe-eval'`);
       assert.ok(!csp.includes('my.sepay.vn'), `${pathStr} CSP must not include unused my.sepay.vn`);

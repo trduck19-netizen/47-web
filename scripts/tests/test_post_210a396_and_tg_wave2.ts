@@ -184,14 +184,15 @@ async function run() {
   // -------------------------------------------------------------------------
   await step('§1: EN SSR routes, notranslate guard, LanguageContext re-click nonce, and NewsView popstate guard', () => {
     const indexHtml = readRepo('index.html');
-    assert.ok(indexHtml.includes('translate="no"'), 'index.html must include translate="no"');
-    assert.ok(indexHtml.includes('<meta name="google" content="notranslate" />'), 'index.html must include google notranslate meta');
+    assert.equal(/<html[^>]*translate\s*=\s*["']no["']/i.test(indexHtml), false, 'index.html must NOT place global translate="no" on VI <html> (I1.1)');
+    assert.ok(indexHtml.includes('if (isEnBoot)'), 'index.html boot script must scope notranslate guard to EN routes');
     assert.ok(indexHtml.includes("document.documentElement.lang = isEnBoot ? 'en' : 'vi'"), 'index.html boot script must set html lang early');
 
     const workerSrc = readRepo('functions/_worker.ts');
     assert.ok(workerSrc.includes("pathname === '/en/news'"), '_worker.ts must route /en/news through dynamic SSR shell');
     assert.ok(workerSrc.includes("pathname === '/en/store'"), '_worker.ts must route /en/store through dynamic SSR shell');
     assert.ok(workerSrc.includes("'Content-Language': isEnglishPath ? 'en' : 'vi'"), '_worker.ts must emit Content-Language header');
+    assert.ok(workerSrc.includes('if (isEnglishPath)'), '_worker.ts must scope SSR notranslate to EN routes');
 
     const langSrc = readRepo('src/context/LanguageContext.tsx');
     assert.ok(langSrc.includes('localeRenderNonce'), 'LanguageContext must expose localeRenderNonce');
