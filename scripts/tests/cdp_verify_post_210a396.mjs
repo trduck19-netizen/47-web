@@ -488,25 +488,18 @@ try {
   await waitFor(
     () =>
       evaluate(`(function(){
-        const buttons = Array.from(document.querySelectorAll('button, [role="button"]'));
-        return document.body.innerText.length > 100 && buttons.length > 5;
+        return !!document.body
+          && (document.body.innerText || '').length > 100
+          && !!document.querySelector('article .cursor-pointer');
       })()`),
-    `/gian-hang/${args.storeSlug} store render`
+    `/gian-hang/${args.storeSlug} store product cards render`
   );
-  await delay(700);
+  await delay(300);
 
   const storeOverflow = await evaluate(`Math.max(0, document.documentElement.scrollWidth - window.innerWidth)`);
   assert.equal(storeOverflow, 0, `/gian-hang/${args.storeSlug} overflowPx must be 0, got ${storeOverflow}`);
 
   // Open the first product detail dialog on the store page
-  await waitFor(
-    () =>
-      evaluate(`(function(){
-        const els = Array.from(document.querySelectorAll('article, [role="button"], button, .group'));
-        return els.some(e => /₫|đ|VND|Core|Xem chi tiết|Mua ngay/i.test(e.textContent || ''));
-      })()`),
-    'Store product cards rendered'
-  );
   const openedCard = await evaluate(`(function(){
     const mediaTrigger = document.querySelector('article .cursor-pointer');
     if (mediaTrigger) {

@@ -1,0 +1,16 @@
+{"url":"https://universal-mall-shop.pages.dev/","http":200,"build":"a2319da","expected":"a2319da","htmlLang":"vi","expectedLang":"vi","ok":true}
+{"url":"https://universal-mall-shop.pages.dev/en/","http":200,"build":"a2319da","expected":"a2319da","htmlLang":"en","expectedLang":"en","ok":true}
+{"url":"https://admin-universal-mall.pages.dev/","http":302,"build":"a2319da","expected":"a2319da","htmlLang":null,"expectedLang":null,"ok":true}
+{"url":"https://universal-mall-shop.pages.dev/api/health","http":200,"build":"a2319da","expected":"a2319da","d1_ok":true,"d1_ms_min":8,"d1_ms_max":10,"d1_ms_samples":[8,9,10,10,8],"ok":true}
+{"url":"https://admin-universal-mall.pages.dev/api/health","http":200,"build":"a2319da","expected":"a2319da","d1_ok":true,"d1_ms_min":7,"d1_ms_max":9,"d1_ms_samples":[9,8,8,7,7],"ok":true}
+{"name":"shop_sitemap","url":"https://universal-mall-shop.pages.dev/sitemap.xml","http":200,"ms":128,"build":"a2319da","expected":"a2319da","allow":null,"robots":null,"ok":true}
+{"name":"admin_sitemap","url":"https://admin-universal-mall.pages.dev/sitemap.xml","http":200,"ms":38,"build":"a2319da","expected":"a2319da","allow":null,"robots":"noindex, nofollow","ok":true}
+{"name":"seller_media_upload_get","url":"https://universal-mall-shop.pages.dev/api/seller/media/upload","http":405,"ms":39,"build":"a2319da","expected":"a2319da","allow":"POST, OPTIONS","robots":null,"ok":true}
+{"name":"auth_me_unauth","url":"https://universal-mall-shop.pages.dev/api/auth/me","http":401,"ms":717,"build":"a2319da","expected":"a2319da","allow":null,"robots":null,"ok":true}
+{"name":"queue_worker_health","url":"https://scam-risk-queue-consumer.synqpe.workers.dev/health","http":200,"ms":269,"build":null,"expected":null,"allow":null,"robots":null,"ok":true}
+HEALTH_D1_MS_SUMMARY {"name":"shop_health","url":"https://universal-mall-shop.pages.dev/api/health","d1_ms_min":8,"d1_ms_max":10,"samples":[{"sample":1,"http":200,"build":"a2319da","d1_ok":true,"d1_ms":8,"wall_ms":93,"ok":true},{"sample":2,"http":200,"build":"a2319da","d1_ok":true,"d1_ms":9,"wall_ms":649,"ok":true},{"sample":3,"http":200,"build":"a2319da","d1_ok":true,"d1_ms":10,"wall_ms":79,"ok":true},{"sample":4,"http":200,"build":"a2319da","d1_ok":true,"d1_ms":10,"wall_ms":52,"ok":true},{"sample":5,"http":200,"build":"a2319da","d1_ok":true,"d1_ms":8,"wall_ms":77,"ok":true}]}
+HEALTH_D1_MS_SUMMARY {"name":"admin_health","url":"https://admin-universal-mall.pages.dev/api/health","d1_ms_min":7,"d1_ms_max":9,"samples":[{"sample":1,"http":200,"build":"a2319da","d1_ok":true,"d1_ms":9,"wall_ms":74,"ok":true},{"sample":2,"http":200,"build":"a2319da","d1_ok":true,"d1_ms":8,"wall_ms":64,"ok":true},{"sample":3,"http":200,"build":"a2319da","d1_ok":true,"d1_ms":8,"wall_ms":308,"ok":true},{"sample":4,"http":200,"build":"a2319da","d1_ok":true,"d1_ms":7,"wall_ms":74,"ok":true},{"sample":5,"http":200,"build":"a2319da","d1_ok":true,"d1_ms":7,"wall_ms":50,"ok":true}]}
+VERIFY_PAGES_CANONICAL_METRICS={"sha":"a2319da","verifiedAtUtc":"2026-12-08T08:43:39.169Z","shop_d1_ms_min":8,"shop_d1_ms_max":10,"shop_d1_ms_samples":[8,9,10,10,8],"admin_d1_ms_min":7,"admin_d1_ms_max":9,"admin_d1_ms_samples":[9,8,8,7,7]}
+VERIFIED_AT_UTC=2026-12-08T08:43:39.169Z
+EXPECTED_BUILD_ID=a2319da
+PRODUCTION_VERIFY_EXIT=0

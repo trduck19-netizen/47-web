@@ -1,0 +1,20 @@
+=== LIVE POST-DEPLOY BROWSER QA LOG (SHA=a2319da) ===
+VERIFIED_AT_UTC=2026-12-08T08:44:46Z
+SUBAGENT_ID=4bee4f9d-3baf-452d-947c-f1ce08726fce
+BROWSER_HOST_FACTS_VISITED_ORIGINS=https://universal-mall-shop.pages.dev, https://admin-universal-mall.pages.dev
+BROWSER_HOST_FACTS_BLOCKED_ORIGINS=none
+EVIDENCE_WEBP=docs/visual_evidence/post_210a396_wave2_08_12/live_a2319da_dashboard_sepay_chip.webp
+
+[1] Desktop 1366x768 — https://universal-mall-shop.pages.dev/en/news
+- HTTP=200 html.lang=en overflowPx=0 consoleErrors=0
+- [data-testid="news-pagination-summary"]="Showing 1 - 6 of 252 more articles (253 total with featured)•Page 1 / 42"
+
+[2] Desktop 1366x768 — https://universal-mall-shop.pages.dev/news
+- HTTP=200 html.lang=vi overflowPx=0 consoleErrors=0
+- [data-testid="news-pagination-summary"]="Hiển thị 1 - 6 trên 252 bài tiếp theo (tổng 253 bài gồm bài nổi bật)•Trang 1 / 42"
+
+[3] Desktop 1366x768 — https://admin-universal-mall.pages.dev/admin#/dashboard
+- HTTP=200 overflowPx=0 consoleErrors=0
+- [data-testid="dashboard-deposits-alltime-chip"]="Nạp ví (lũy kế): 80.000 Core · SePay: 0 ₫" (x=508.9, y=98, 237.1x25.6px)
+
+BROWSER_QA_EXIT=0

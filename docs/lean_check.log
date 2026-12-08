@@ -4,7 +4,7 @@
 
 ================================================================================
 🛡️  LEAN GUARD SCANNER — HỆ THỐNG GIÁM SÁT NGÂN SÁCH KÍCH THƯỚC DỰ ÁN
-   Chế độ kiểm tra: [ALL] | Thư mục gốc: C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-lflYXn\repo
+   Chế độ kiểm tra: [ALL] | Thư mục gốc: C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wvVsVi\repo
 ================================================================================
 
 🔍 [STAGE: PRE-BUILD] Đang quét tài nguyên Media & Dữ liệu tĩnh...
@@ -16,13 +16,13 @@
    ✅ [Check 5 PASS] Không có tệp dữ liệu tĩnh nặng trái phép trong src/data/.
 
 🔍 [STAGE: POST-BUILD] Đang quét đầu ra Vite & Cloudflare Edge Worker bundle...
-   ✅ [Check 6.1 PASS] Chunk AdminApp (245.69 KB | AdminApp-MjotiWoj.js | 251582 B | margin=354.31 KiB / 362818 B) duy trì mức tối ưu (< 600 KB).
+   ✅ [Check 6.1 PASS] Chunk AdminApp (245.69 KB | AdminApp-1CTfyHmG.js | 251582 B | margin=354.31 KiB / 362818 B) duy trì mức tối ưu (< 600 KB).
    ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).
-   ⚡ Edge Worker Bundle (dist/_worker.js): 7.40 MB
-   ✅ [Check 7 PASS] Edge Worker Bundle (7.40 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
-   📦 Tổng dung lượng thư mục phân phối dist/: 71.66 MB
-   ✅ [Check 8 PASS] Thư mục dist/ (71.66 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
-CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-MjotiWoj.js","adminAppBytes":251582,"adminAppKiB":245.69,"adminAppMarginBytes":362818,"adminAppMarginKiB":354.31,"adminAppSha256":"9309bd596bbcd913344a1926dbd889c34b2e8273d7c21aa7ef00220f01d63cbc","workerBytes":7764570,"workerMiB":7.4,"workerSha256":"6bf3acd58c1341dc62bc1549b68d410049c869c8c34756b9489317218e814331","distFileCount":2581,"distBytes":75145970,"distMiB":71.66}
+   ⚡ Edge Worker Bundle (dist/_worker.js): 7.41 MB
+   ✅ [Check 7 PASS] Edge Worker Bundle (7.41 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
+   📦 Tổng dung lượng thư mục phân phối dist/: 71.67 MB
+   ✅ [Check 8 PASS] Thư mục dist/ (71.67 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-1CTfyHmG.js","adminAppBytes":251582,"adminAppKiB":245.69,"adminAppMarginBytes":362818,"adminAppMarginKiB":354.31,"adminAppSha256":"9f254785d622eaae0e238b85d18bb9ea51f2b2a1339d83ba2f4aaa4132832adb","workerBytes":7767905,"workerMiB":7.41,"workerSha256":"4505764123625c5b5222d31d32f583fc0bb07415c9274c851ea40dc13097b4ea","distFileCount":2581,"distBytes":75149698,"distMiB":71.67}
 
 --------------------------------------------------------------------------------
 📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
@@ -34,5 +34,5 @@ CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppC
 ================================================================================
 
 ---
-VERIFIED_SHA=8fd7b5d DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T07:47:25.776Z FINISHED_AT=2026-12-08T07:47:26.447Z
+VERIFIED_SHA=a2319da DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T08:37:48.654Z FINISHED_AT=2026-12-08T08:37:49.480Z
 LEAN_EXIT=0

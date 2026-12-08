@@ -120,11 +120,26 @@
 
 - **Hoàn tác mã nguồn không phá hủy lịch sử (`git revert`)**:
   ```bash
-  git revert --no-commit 5514ea3^..8fd7b5d
-  git commit -m "revert(post-210a396-wave2): rollback 5514ea3..8fd7b5d to pre-release state ebfc818"
+  git revert --no-commit 5514ea3^..a2319da
+  git commit -m "revert(post-210a396-wave2): rollback 5514ea3..a2319da to pre-release state ebfc818"
   ```
 - **Triển khai lại bản đã hoàn tác (không cần xóa bảng Migration `0081` — các cột/bảng mới hoàn toàn additive & tương thích ngược với code cũ)**:
   ```bash
   node scripts/run-release-verification.mjs --clean-worktree --export-dist dist --manifest-out .verified-dist-manifest.json
   node scripts/deploy-all.mjs --use-verified-dist dist --manifest .verified-dist-manifest.json --log-file docs/deploy_all_rollback.log
   ```
+
+---
+
+## 7. Phụ Lục Đợt Hoàn Thiện Sau Hậu Kiểm `8fd7b5d` → `a2319da` (`0adf7b4` → `a2319da`)
+
+- **4 hạng mục hoàn thiện đã triển khai & xác minh live**:
+  1. **Rate Limit IP nguyên tử cho `POST /api/telegram/miniapp-auth`** (`functions/api/telegram/miniapp-auth.ts`, `functions/api/auth/login.ts`): Bổ sung chốt `30` lượt / `60` giây theo IP (`CF-Connecting-IP`) dùng 1 câu SQL `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` trên `ip_rate_limits` (`action_type='TG_MINIAPP_AUTH'`) lưu mốc **mili-giây** khớp `login.ts`/`reset-password.ts`, chạy trước truy vấn `sellers`/`seller_telegram_bots`/giải mã AES, trả `429 RATE_LIMITED` + `Retry-After` (`Access-Control-Expose-Headers: Retry-After`), fail-closed `503 RATE_LIMIT_UNAVAILABLE` khi D1 lỗi; đồng thời khoanh vùng câu dọn `login.ts:133` chỉ xóa `WHERE action_type = 'LOGIN'` để không xóa nhầm action khác (vá phát hiện **P1-1 Cold Review**).
+  2. **Làm rõ nhãn phân trang `/news` & `/en/news`** (`NewsView.tsx`, `vi.json`, `en.json` — `5,184 / 5,184` khóa): Khi có Hero Banner (`1` bài mới nhất), hiển thị `"Hiển thị 1 - 6 trên 252 bài tiếp theo (tổng 253 bài gồm bài nổi bật)"` / `"Showing 1 - 6 of 252 more articles (253 total with featured)"`.
+  3. **Hiển thị luôn SePay trên chip Ví đầu trang Dashboard** (`DashboardModule.tsx:299`): Đổi điều kiện sang `sepayVnd !== null` để chip `[data-testid="dashboard-deposits-alltime-chip"]` luôn hiển thị rõ `"Nạp ví (lũy kế): 80.000 Core · SePay: 0 ₫"` kể cả khi SePay bằng `0 ₫` (vẫn hiện màu vàng `· SePay: — (lỗi đối soát)` khi lỗi SQL thật).
+  4. **Chuẩn hóa tên biến môi trường `TEST_*` cho script E2E `@BotFather`** (khớp 100% `scripts/tests/e2e_live_seller_telegram_bot.mjs:23-30`).
+- **Bằng chứng xác minh `a2319da`**:
+  - Cold Review 2 vòng (`PASS: 0 P0 / 0 P1 / 0 P2 / 0 LOW`): [`docs/cold_review_a2319da.md`](cold_review_a2319da.md)
+  - 8-Gate Clean-Worktree (`8/8` PASS, `59/59` suite, `292` pass markers, `tscPass2=1,581/1,581`, **`leanMatchesDeployExact=true`**, `AdminApp-1CTfyHmG.js=251,582 B`, `_worker.js=7,767,905 B`, `dist=2,581 files / 75,149,698 B`): [`docs/release_metrics_a2319da.json`](release_metrics_a2319da.json)
+  - Dual-Pages Deploy (`DIRTY_PRE=0`, `DIRTY_POST=0`, `DIST_MANIFEST_VERIFIED=true`, D1 `81/81`, Shop `9a84026a`, Admin `54b73038`) & Live Verify (`X-Build-Id=a2319da`, `shop_d1_ms: 8–10 ms`, `admin_d1_ms: 7–9 ms`): [`docs/deploy_all_a2319da.log`](deploy_all_a2319da.log), [`docs/verify_pages_release_a2319da.log`](verify_pages_release_a2319da.log)
+  - Live CDP (`CDP_VERIFY_POST_210A396_PASS=1`) & Live Browser QA (`BROWSER_QA_EXIT=0`, `0` console errors, `0px` overflow, xác nhận sống `"Showing 1 - 6 of 252 more articles (253 total with featured)"`, bản VI tương ứng, và chip `"Nạp ví (lũy kế): 80.000 Core · SePay: 0 ₫"`): [`docs/cdp_verify_a2319da.log`](cdp_verify_a2319da.log), [`docs/browser_qa_a2319da.log`](browser_qa_a2319da.log), [`live_a2319da_dashboard_sepay_chip.webp`](visual_evidence/post_210a396_wave2_08_12/live_a2319da_dashboard_sepay_chip.webp) (`41.47 KiB`).

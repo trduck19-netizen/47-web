@@ -1,0 +1,9 @@
+=== Post-210a396 Real Chromium CDP Verification (LIVE) ===
+Origin: https://universal-mall-shop.pages.dev
+  ✅ [SSR & CSP] /en/, /en/news, /gian-hang/* host-scoped headers & CSP verified
+  ✅ [§1 & §2 Home /en/] lang=en, notranslate=ok, 3 thumbnails loaded, scope="Showing 3 latest of 253 articles", overflow=0
+  ✅ [§2 /en/news] path=/en/news, pagination="Showing 1 - 6 of 252 more articles (253 total with featured)" (hero+grid=253), 0 VI leaks, overflow=0
+  ✅ [§1 Back + Re-click EN + Reload] /en/ -> /en/news -> Back -> re-click English DOM recovery -> reload all EN!
+  ✅ [§3 /gian-hang/anhlinh] Click #1 on Find Similar closed store dialog & opened SimilarProductsModal, overflow=0
+  ✅ [Console & CSP] 0 CSP errors, 0 uncaught runtime exceptions
+CDP_VERIFY_POST_210A396_PASS=1
