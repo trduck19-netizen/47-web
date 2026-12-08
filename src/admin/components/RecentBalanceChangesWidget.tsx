@@ -29,6 +29,13 @@ interface RecentBalanceChangesWidgetProps {
   onViewAll?: () => void;
   onAdjustWallet?: () => void;
   onRefresh?: () => void;
+  /**
+   * §4(d)(q) post-55979bb: real ledger row count from the D1 wallet API (`total` / pagination).
+   * When omitted the widget falls back to `transactions.length` (local preview mode).
+   */
+  totalCount?: number | null;
+  /** ISO timestamp of the newest D1 ledger row (shown as a small provenance note in compact mode). */
+  latestLedgerAt?: string | null;
 }
 
 export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProps> = ({
@@ -41,6 +48,8 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
   onViewAll,
   onAdjustWallet,
   onRefresh,
+  totalCount,
+  latestLedgerAt,
 }) => {
   const { language } = useLanguage();
   const isEn = language === 'en';
@@ -101,8 +110,26 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
         else outflow += Math.abs(tx.amount);
       }
     });
-    return { inflow, outflow, totalCount: transactions.length };
-  }, [transactions]);
+    const realTotal =
+      typeof totalCount === 'number' && Number.isFinite(totalCount) && totalCount >= transactions.length
+        ? Math.floor(totalCount)
+        : transactions.length;
+    return { inflow, outflow, totalCount: realTotal };
+  }, [transactions, totalCount]);
+
+  const latestLedgerLabel = useMemo(() => {
+    const raw = latestLedgerAt || transactions[0]?.createdAt || '';
+    if (!raw) return '';
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString(isEn ? 'en-US' : 'vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  }, [latestLedgerAt, transactions, isEn]);
 
   // Helper icon for transaction direction
   const getTransactionVisual = (tx: WalletTransaction) => {
@@ -441,17 +468,28 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
       </div>
 
       {/* Footer Info / View All */}
-      {compact && transactions.length > limit && onViewAll && (
+      {compact && stats.totalCount > Math.min(limit, displayList.length) && onViewAll && (
         <div className="mt-4 border-t border-slate-100 pt-3 text-center dark:border-slate-800">
           <button
             onClick={onViewAll}
+            data-testid="recent-balance-view-all"
             className="text-xs font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
           >
             {isEn
-              ? `View all ${transactions.length} balance changes in Ledger ➔`
-              : `Xem tất cả ${transactions.length} biến động trong Sổ Cái Ví ➔`}
+              ? `View all ${stats.totalCount} balance changes in Ledger ➔`
+              : `Xem tất cả ${stats.totalCount} biến động trong Sổ Cái Ví ➔`}
           </button>
         </div>
+      )}
+      {compact && latestLedgerLabel && (
+        <p
+          data-testid="recent-balance-latest-note"
+          className="mt-1.5 text-center text-[10px] text-slate-500 dark:text-slate-400"
+        >
+          {isEn
+            ? `Showing the ${displayList.length} newest of ${stats.totalCount} D1 ledger rows · latest entry ${latestLedgerLabel} (test rows are auto-deleted)`
+            : `Hiển thị ${displayList.length} dòng mới nhất / ${stats.totalCount} dòng sổ cái D1 · giao dịch gần nhất ${latestLedgerLabel} (dòng test tự xóa sau kiểm thử)`}
+        </p>
       )}
     </div>
   );

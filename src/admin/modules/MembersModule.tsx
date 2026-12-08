@@ -272,19 +272,41 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
     }
   };
 
-  const handleChangeRoleSubmit = (e: React.FormEvent) => {
+  // §4(m) post-55979bb: role changes are persisted to D1 via PUT /api/admin/members/:id (fail-closed on 403).
+  const [isSubmittingRole, setIsSubmittingRole] = useState(false);
+  const handleChangeRoleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!roleChangingMember) return;
+    if (!roleChangingMember || isSubmittingRole) return;
 
-    const updated = adminDataService.updateMember(roleChangingMember.id, { role: newRole });
-    if (updated) {
+    setIsSubmittingRole(true);
+    try {
+      const res = await adminDataService.updateMemberD1(roleChangingMember.id, { role: newRole });
+      if (!res.ok) {
+        const forbidden = res.status === 403;
+        onShowToast(
+          forbidden ? (isEn ? 'Permission Denied' : 'Không đủ quyền') : (isEn ? 'Role Not Saved' : 'Chưa lưu được vai trò'),
+          forbidden
+            ? isEn
+              ? `Only SUPER_ADMIN or an ADMIN_FULL key can grant or change ADMIN / SUPER_ADMIN (${res.code || 'HTTP 403'}). Nothing was changed.`
+              : `Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới được cấp/đổi vai trò ADMIN / SUPER_ADMIN (${res.code || 'HTTP 403'}). Không có thay đổi nào được lưu.`
+            : isEn
+              ? `D1 rejected the change: ${res.error}`
+              : `D1 từ chối thay đổi: ${res.error}`,
+          'error'
+        );
+        return;
+      }
       onShowToast(
         isEn ? 'Role Updated' : 'Cập nhật vai trò',
-        isEn ? `Updated ${updated.displayName}'s role to ${newRole}.` : `Đã chuyển vai trò của ${updated.displayName} sang ${newRole}.`,
+        isEn
+          ? `Saved ${roleChangingMember.displayName || roleChangingMember.id}'s role as ${res.member.role} in D1.`
+          : `Đã lưu vai trò ${res.member.role} cho ${roleChangingMember.displayName || roleChangingMember.id} trên D1.`,
         'success'
       );
       setRoleChangingMember(null);
       setRefreshTrigger((prev) => prev + 1);
+    } finally {
+      setIsSubmittingRole(false);
     }
   };
 
@@ -457,7 +479,12 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
           <button
             onClick={() => {
               setRoleChangingMember(item);
-              setNewRole((item?.role as UserRole) || 'MEMBER');
+              const normalizedRole = String(item?.role || '').toUpperCase().trim();
+              setNewRole(
+                (['MEMBER', 'VIP', 'ADMIN', 'SUPER_ADMIN'].includes(normalizedRole)
+                  ? normalizedRole
+                  : 'MEMBER') as UserRole
+              );
             }}
             title={isEn ? 'Change member role' : 'Đổi phân quyền'}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer shadow-xs whitespace-nowrap"
@@ -687,10 +714,28 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
             >
               <option value="MEMBER">{isEn ? 'Regular Member' : 'Thành viên thông thường'}</option>
               <option value="VIP">{isEn ? 'VIP Gold (Discounts & Codes)' : 'VIP Gold (Ưu đãi nạp & code)'}</option>
-              <option value="MODERATOR">{isEn ? 'Moderator (Review codes)' : 'Moderator (Kiểm duyệt code)'}</option>
               <option value="ADMIN">{isEn ? 'Admin (Content & inventory)' : 'Admin (Quản lý nội dung & kho)'}</option>
               <option value="SUPER_ADMIN">{isEn ? 'Super Admin (Full access)' : 'Super Admin (Toàn quyền)'}</option>
             </select>
+          </div>
+
+          <div
+            data-testid="member-role-vs-api-scope-note"
+            className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-[11px] leading-relaxed text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200"
+          >
+            <p className="font-bold">
+              {isEn ? 'Human account role ≠ API key scope' : 'Vai trò tài khoản người ≠ Phạm vi khóa API'}
+            </p>
+            <p className="mt-1">
+              {isEn
+                ? 'This sets the human login role stored in D1 members.role: MEMBER / VIP (no admin access), ADMIN (admin portal), SUPER_ADMIN (full, incl. Tier-0). Only SUPER_ADMIN or an ADMIN_FULL key can grant or change ADMIN / SUPER_ADMIN (server answers 403 otherwise).'
+                : 'Mục này đổi vai trò đăng nhập của người dùng lưu tại D1 members.role: MEMBER / VIP (không vào quản trị), ADMIN (cổng quản trị), SUPER_ADMIN (toàn quyền, gồm Tier-0). Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới cấp/đổi được ADMIN / SUPER_ADMIN (máy chủ trả 403 nếu không đủ quyền).'}
+            </p>
+            <p className="mt-1">
+              {isEn
+                ? 'Machine/bot access is separate: API keys (mission_ai_api_keys) carry Tier-0 / Tier-1 / Tier-2 scopes managed in the API Keys module.'
+                : 'Quyền cho máy/bot là riêng biệt: khóa API (mission_ai_api_keys) mang phạm vi Tier-0 / Tier-1 / Tier-2, quản lý tại mục Khóa API.'}
+            </p>
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
@@ -703,10 +748,11 @@ export const MembersModule: React.FC<MembersModuleProps> = ({ onShowToast }) => 
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 cursor-pointer"
+              disabled={isSubmittingRole}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
             >
               <Save className="h-4 w-4" />
-              <span>{isEn ? 'Save Role Permission' : 'Lưu Phân Quyền'}</span>
+              <span>{isSubmittingRole ? (isEn ? 'Saving to D1...' : 'Đang lưu D1...') : (isEn ? 'Save Role Permission' : 'Lưu Phân Quyền')}</span>
             </button>
           </div>
         </form>

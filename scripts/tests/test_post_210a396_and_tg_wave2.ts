@@ -194,7 +194,7 @@ async function run() {
     const workerSrc = readRepo('functions/_worker.ts');
     assert.ok(workerSrc.includes("pathname === '/en/news'"), '_worker.ts must route /en/news through dynamic SSR shell');
     assert.ok(workerSrc.includes("pathname === '/en/store'"), '_worker.ts must route /en/store through dynamic SSR shell');
-    assert.ok(workerSrc.includes("'Content-Language': isEnglishPath ? 'en' : 'vi'"), '_worker.ts must emit Content-Language header');
+    assert.ok(workerSrc.includes("'Content-Language': targetBcp47"), '_worker.ts must emit BCP-47 Content-Language header (vi-VN/en-US/zh-CN/lo-LA/th-TH/ru-RU)');
     assert.ok(workerSrc.includes('if (isEnglishPath)'), '_worker.ts must scope SSR notranslate to EN routes');
 
     const langSrc = readRepo('src/context/LanguageContext.tsx');
@@ -205,7 +205,10 @@ async function run() {
     assert.ok(appSrc.includes('key={`mall-locale-${localeRenderNonce}`}'), 'App must key UniversalMallView by localeRenderNonce');
 
     const floatSrc = readRepo('src/components/FloatingAnnouncement.tsx');
-    assert.ok(floatSrc.includes("replace(/^\\/(en|vi)(?=\\/|$)/i, '')"), 'FloatingAnnouncement home_only must recognize /en/');
+    assert.ok(
+      floatSrc.includes("replace(/^\\/(en|vi|zh|lo|th|ru)(?=\\/|$)/i, '')"),
+      'FloatingAnnouncement home_only must recognize all 6 storefront locale prefixes (/en, /vi, /zh, /lo, /th, /ru)'
+    );
 
     const newsSrc = readRepo('src/components/NewsView.tsx');
     assert.ok(newsSrc.includes('if (!isNewsRoute) return;'), 'NewsView popstate listener must ignore non-news routes');

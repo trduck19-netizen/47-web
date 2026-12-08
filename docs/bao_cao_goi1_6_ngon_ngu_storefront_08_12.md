@@ -2,7 +2,8 @@
 
 > **SHA Mã Nguồn Đã Triển Khai:** `55979bb` (`55979bb88051b4922e2b5c261b8a4a943a613b1a`, chuỗi commit `052ea69 → 55979bb`)  
 > **Miền Sản Xuất Live:** [`https://universal-mall-shop.pages.dev`](https://universal-mall-shop.pages.dev) (`c0c1a92b`) & [`https://admin-universal-mall.pages.dev`](https://admin-universal-mall.pages.dev) (`5fa7bf36`)  
-> **Phạm Vi Bảo Toàn:** `0` migration D1 mới (`schema_migrations = 81/81`), `0` chỉnh sửa `apps/scamer/**`, giữ nguyên Admin Portal (`src/admin/**`) & Seller Center (`src/components/seller/**`) ở song ngữ chuẩn `vi`/`en`, giữ nguyên `key_system_master`, Cloudflare Secrets, dữ liệu demo live, `7/7` cờ Digital OFF và P2P Pilot OFF.
+> **Phạm Vi Bảo Toàn:** `0` migration D1 mới (`schema_migrations = 81/81`), `0` chỉnh sửa `apps/scamer/**`, giữ Admin Portal (`src/admin/**`) ở song ngữ chuẩn `vi`/`en` và giữ Seller Center ở song ngữ `vi`/`en` (phạm vi ngôn ngữ; `src/components/seller/PublicStoreView.tsx` chỉ cập nhật phần hiển thị Storefront công khai cho 6 ngôn ngữ), giữ nguyên `key_system_master`, Cloudflare Secrets, dữ liệu demo live, `7/7` cờ Digital OFF và P2P Pilot OFF.
+> **Đính Chính (Hậu Kiểm Sau `55979bb`):** Trên bản `55979bb`, `index.html:196-200` vẫn còn 3 thẻ `<link>` tải Google Fonts (`Inter` + `Noto Sans Thai`) và chưa được gỡ hoàn toàn — đã được xử lý dứt điểm (gỡ toàn bộ `<link>` Google Fonts & siết CSP `public/_headers` + `html_security_headers.ts`) ở đợt hậu kiểm sau `55979bb`.
 
 ---
 

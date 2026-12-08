@@ -2,6 +2,13 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import { TIER0_RESTRICTED_SCOPES } from '../../shared/tier0Scopes';
 import {
+  getScopeSecurityTier,
+  getHighestScopeTier,
+  SCOPE_TIER_LABEL,
+  SCOPE_TIER_CHIP_CLASS,
+  type ScopeSecurityTier,
+} from '../../shared/apiScopeTiers';
+import {
   Table,
   LayoutGrid,
   KeyRound,
@@ -1448,10 +1455,17 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
       }
       finalPayload.scopes = effectiveNewScopes;
     } else {
-      finalPayload.scope =
-        !capabilities.canCreateAdminFull && TIER0_RESTRICTED_SCOPES.has(String(newKeyScope).toUpperCase().trim())
-          ? 'NEWS_FULL'
-          : newKeyScope;
+      // §4(o) post-55979bb: never silently downgrade a Tier-0 pick to NEWS_FULL — refuse explicitly.
+      if (!capabilities.canCreateAdminFull && TIER0_RESTRICTED_SCOPES.has(String(newKeyScope).toUpperCase().trim())) {
+        showToast(
+          isEn
+            ? `Scope ${newKeyScope} is Tier-0 (SUPER_ADMIN / ADMIN_FULL only). Pick a Tier-1 or Tier-2 scope.`
+            : `Quyền ${newKeyScope} thuộc Tier-0 (chỉ SUPER_ADMIN / ADMIN_FULL được cấp). Vui lòng chọn quyền Tier-1 hoặc Tier-2.`,
+          'error'
+        );
+        return;
+      }
+      finalPayload.scope = newKeyScope;
     }
 
     setIsCreating(true);
@@ -1818,8 +1832,64 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
     }
   };
 
-  // Render scope badges for each key
+  // §4(l) post-55979bb: visible 3-tier security chips (Tier-0 rose / Tier-1 amber / Tier-2 emerald)
+  const getTierTitle = (tier: ScopeSecurityTier) => {
+    if (tier === 'TIER_0') {
+      return isEn
+        ? 'Tier-0: super-admin only (SUPER_ADMIN / ADMIN_FULL) — keys, system settings, wallet adjust, gateways, security logs'
+        : 'Tier-0: chỉ SUPER_ADMIN / ADMIN_FULL — khóa API, cấu hình hệ thống, điều chỉnh ví, cổng thanh toán, nhật ký bảo mật';
+    }
+    if (tier === 'TIER_1') {
+      return isEn
+        ? 'Tier-1: sensitive operations — finance, wallet, escrow/settlement, disputes, member data'
+        : 'Tier-1: vận hành nhạy cảm — tài chính, ví, bảo chứng/đối soát, khiếu nại, dữ liệu thành viên';
+    }
+    return isEn
+      ? 'Tier-2: routine — content, catalogue, read-only and day-to-day tasks'
+      : 'Tier-2: tác vụ thường — nội dung, danh mục, tra cứu chỉ đọc và vận hành hằng ngày';
+  };
+
+  const renderTierChip = (tier: ScopeSecurityTier) => (
+    <span
+      data-testid={`scope-tier-chip-${tier}`}
+      className={`inline-flex items-center shrink-0 px-1.5 py-0.5 rounded-md border text-[10px] font-bold leading-none ${SCOPE_TIER_CHIP_CLASS[tier]}`}
+      title={getTierTitle(tier)}
+    >
+      {SCOPE_TIER_LABEL[tier]}
+    </span>
+  );
+
+  const renderTierLegend = () => (
+    <div data-testid="scope-tier-legend" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+      {(['TIER_0', 'TIER_1', 'TIER_2'] as ScopeSecurityTier[]).map((tier) => (
+        <span key={tier} className="inline-flex items-center gap-1 min-w-0">
+          {renderTierChip(tier)}
+          <span className="truncate">
+            {tier === 'TIER_0'
+              ? isEn ? 'Super-admin only' : 'Chỉ Super Admin'
+              : tier === 'TIER_1'
+                ? isEn ? 'Finance / sensitive ops' : 'Tài chính / vận hành nhạy cảm'
+                : isEn ? 'Content / read / routine' : 'Nội dung / tra cứu / tác vụ thường'}
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+
+  // Render scope badges for each key (highest tier chip first, then scope badges)
   const renderScopeBadges = (scopeStr?: string) => {
+    const scopes = parseScopesList(scopeStr);
+    const inner = renderScopeBadgesInner(scopeStr);
+    if (scopes.length === 0) return inner;
+    return (
+      <div className="flex items-center gap-1 flex-wrap min-w-0">
+        {renderTierChip(getHighestScopeTier(scopes))}
+        {inner}
+      </div>
+    );
+  };
+
+  const renderScopeBadgesInner = (scopeStr?: string) => {
     const scopes = parseScopesList(scopeStr);
     if (scopes.includes('ADMIN_FULL')) {
       return (
@@ -2781,6 +2851,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {t('apiKeys.permissionsBannerDesc')}
                 </p>
+                <div className="mt-1.5">{renderTierLegend()}</div>
               </div>
             </div>
             <div className="w-full sm:w-64 shrink-0">
@@ -2816,8 +2887,11 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
                       <Icon className="w-3.5 h-3.5" />
                       {scopeItem.category}
                     </span>
-                    <span className="text-[11px] font-mono text-muted-foreground font-semibold">
-                      {scopeItem.id}
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      {renderTierChip(getScopeSecurityTier(scopeItem.id))}
+                      <span className="text-[11px] font-mono text-muted-foreground font-semibold truncate">
+                        {scopeItem.id}
+                      </span>
                     </span>
                   </div>
                   <h4 className="text-sm font-bold text-foreground">{scopeItem.name}</h4>
@@ -4742,6 +4816,7 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                 <div className="text-xs font-semibold text-foreground">
                   {t('apiKeys.multiScopeLabel', { selected: selectedScopes.length, total: selectableApiScopes.length })}
                 </div>
+                {renderTierLegend()}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {selectableApiScopes
@@ -4793,6 +4868,7 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                               <Icon className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                               {scopeItem.name}
                             </span>
+                            {renderTierChip(getScopeSecurityTier(scopeItem.id))}
                           </div>
                           <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed line-clamp-2">
                             {scopeItem.description}
@@ -5003,7 +5079,8 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                           >
                             {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
                           </div>
-                          <span className="truncate">{s.name.split(' (')[0]}</span>
+                          <span className="truncate flex-1 min-w-0">{s.name.split(' (')[0]}</span>
+                          {renderTierChip(getScopeSecurityTier(s.id))}
                         </div>
                       );
                     })}
@@ -5031,9 +5108,12 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                           <div className="flex items-center gap-2">
                             <Icon className={`w-4 h-4 ${isSelected ? 'text-primary' : 'text-muted-foreground'}`} />
                             <div className="flex-1">
-                              <div className="text-xs font-bold flex items-center justify-between">
-                                <span>{s.name}</span>
-                                {isSelected && <Check className="w-3.5 h-3.5 text-primary" />}
+                              <div className="text-xs font-bold flex items-center justify-between gap-1.5">
+                                <span className="min-w-0 truncate">{s.name}</span>
+                                <span className="inline-flex items-center gap-1 shrink-0">
+                                  {renderTierChip(getScopeSecurityTier(s.id))}
+                                  {isSelected && <Check className="w-3.5 h-3.5 text-primary" />}
+                                </span>
                               </div>
                               <div className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">
                                 {s.description}

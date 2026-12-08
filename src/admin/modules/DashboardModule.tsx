@@ -28,6 +28,8 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [topGames, setTopGames] = useState<GameAdminRecord[]>([]);
   const [recentTransactions, setRecentTransactions] = useState<WalletTransaction[]>([]);
+  // §4(d)(q) post-55979bb: real D1 ledger row count (API `total`) instead of the fetched page length.
+  const [d1WalletTotalCount, setD1WalletTotalCount] = useState<number | null>(null);
   const [pendingSubmissions, setPendingSubmissions] = useState<GiftcodeSubmission[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -86,6 +88,9 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           error: null,
         });
         setRecentTransactions(walletTxRes.data.transactions.slice(0, 10));
+        setD1WalletTotalCount(
+          Number.isFinite(Number(walletTxRes.data.total)) ? Math.max(0, Number(walletTxRes.data.total)) : null
+        );
       } else if (!walletTxRes.aborted) {
         setD1WalletState({
           status: 'error',
@@ -622,6 +627,8 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           title={isEn ? 'Recent Balance Changes' : 'Biến Động Số Dư Gần Nhất'}
           subtitle={isEn ? 'Real-time ledger updates' : 'Ghi nhận giao dịch thời gian thực'}
           limit={5}
+          totalCount={d1WalletTotalCount}
+          latestLedgerAt={recentTransactions[0]?.createdAt || null}
           compact={true}
           showFilters={false}
           onViewAll={() => onNavigate('wallet')}

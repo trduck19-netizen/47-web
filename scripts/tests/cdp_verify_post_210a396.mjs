@@ -185,7 +185,8 @@ try {
       const html = await r.text();
       assert.equal(r.status, 200, `${pathStr} should return 200`);
       const cl = (r.headers.get('content-language') || '').toLowerCase();
-      assert.ok(cl.includes(expectLang), `${pathStr} Content-Language (${cl}) must include ${expectLang}`);
+      const expectBcp47 = { vi: 'vi-vn', en: 'en-us', zh: 'zh-cn', lo: 'lo-la', th: 'th-th', ru: 'ru-ru' }[expectLang] || expectLang;
+      assert.equal(cl, expectBcp47, `${pathStr} Content-Language (${cl}) must equal BCP-47 ${expectBcp47}`);
       assert.ok(
         new RegExp(`<html[^>]+lang="${expectLang}"`, 'i').test(html),
         `${pathStr} SSR HTML must contain <html lang="${expectLang}">`

@@ -5080,78 +5080,58 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
   }
 
   // ==================== TENANT LEADS & PLATFORM SOLUTIONS ====================
+  // §4(g) post-55979bb: D1 `platform_leads` (GET/PATCH/DELETE /api/platform-leads) is the single source of truth.
+  // The legacy localStorage cache `tenant_leads_records` used to be auto-seeded with 3 synthetic demo leads
+  // (LEAD-20261116-001 / LEAD-20261115-002 / LEAD-20261114-003). Those seeds are removed and purged here.
+  static readonly LEGACY_TENANT_LEADS_STORAGE_KEY = 'tenant_leads_records';
+  static readonly DEMO_TENANT_LEAD_IDS: readonly string[] = [
+    'LEAD-20261116-001',
+    'LEAD-20261115-002',
+    'LEAD-20261114-003',
+  ];
+
+  /** Removes the 3 legacy demo leads (and the whole legacy cache when nothing real is left). Returns removed count. */
+  purgeLegacyDemoTenantLeads(): number {
+    const STORAGE_KEY = DataService.LEGACY_TENANT_LEADS_STORAGE_KEY;
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return 0;
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return 0;
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) {
+        localStorage.removeItem(STORAGE_KEY);
+        return 0;
+      }
+      const kept = parsed.filter(
+        (l: any) => l && !DataService.DEMO_TENANT_LEAD_IDS.includes(String(l.id || ''))
+      );
+      const removed = parsed.length - kept.length;
+      if (kept.length === 0) {
+        localStorage.removeItem(STORAGE_KEY);
+      } else if (removed > 0) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(kept));
+      }
+      return removed;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** Legacy local cache reader (no synthetic seeding). Admin reads D1 via adminDataService.fetchPlatformLeadsD1(). */
   getTenantLeads(): TenantLeadRecord[] {
-    const STORAGE_KEY = 'tenant_leads_records';
+    this.purgeLegacyDemoTenantLeads();
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(DataService.LEGACY_TENANT_LEADS_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            return parsed;
-          }
+          if (Array.isArray(parsed)) return parsed;
         }
       }
     } catch (e) {
       console.warn('Failed to read tenant leads from localStorage:', e);
     }
-
-    // Default sample leads for initial showcase (strictly synthetic dummy data)
-    const defaultLeads: TenantLeadRecord[] = [
-      {
-        id: 'LEAD-20261116-001',
-        full_name: 'Khách Hàng Mẫu 1 (Demo)',
-        phone: '0900000001',
-        email: 'sample.lead1@example.com',
-        shop_name: 'Demo Fashion Store',
-        industry: 'fashion',
-        plan_type: 'rental_business',
-        expected_domain: 'sample-fashion.example.com',
-        budget_range: 'Dưới 10 triệu',
-        note: 'Muốn mở shop thời trang tích hợp giao hàng GHTK và thanh toán QR tự động.',
-        status: 'NEW',
-        admin_notes: 'Khách quan tâm gói Thuê Chuyên Nghiệp 790k/tháng, hẹn gọi lại lúc 14h.',
-        created_at: new Date(Date.now() - 3600000 * 5).toISOString(),
-      },
-      {
-        id: 'LEAD-20261115-002',
-        full_name: 'Khách Hàng Mẫu 2 (Demo)',
-        phone: '0900000002',
-        email: 'sample.lead2@example.com',
-        shop_name: 'Demo Cosmetics Shop',
-        industry: 'beauty',
-        plan_type: 'buyout_full',
-        expected_domain: 'sample-beauty.example.com',
-        budget_range: '15 - 25 triệu',
-        note: 'Cần mua đứt mã nguồn để tự host và quản lý độc lập cho chuỗi 3 cửa hàng mỹ phẩm.',
-        status: 'QUALIFIED',
-        admin_notes: 'Đã tư vấn qua Zalo, khách đồng ý gói Mua Đứt 15 triệu, đang chuẩn bị hợp đồng bàn giao.',
-        created_at: new Date(Date.now() - 3600000 * 28).toISOString(),
-      },
-      {
-        id: 'LEAD-20261114-003',
-        full_name: 'Khách Hàng Mẫu 3 (Demo)',
-        phone: '0900000003',
-        email: 'sample.lead3@example.com',
-        shop_name: 'Demo Gaming Gear',
-        industry: 'tech',
-        plan_type: 'rental_starter',
-        expected_domain: 'sample-gaming.example.com',
-        budget_range: 'Dưới 5 triệu',
-        note: 'Shop bán phụ kiện gaming và acc game, cần giao code số tự động 0s.',
-        status: 'CLOSED_WON',
-        admin_notes: 'Đã thanh toán cọc 6 tháng gói Khởi Nghiệp, đã bàn giao tên miền và link admin.',
-        created_at: new Date(Date.now() - 3600000 * 72).toISOString(),
-      },
-    ];
-
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultLeads));
-      }
-    } catch {}
-
-    return defaultLeads;
+    return [];
   }
 
   async submitTenantLead(
@@ -5163,7 +5143,6 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     code?: string;
     message?: string;
   }> {
-    const STORAGE_KEY = 'tenant_leads_records';
     const newLead: TenantLeadRecord = {
       id: `LEAD-${Date.now()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`,
       ...leadInput,
@@ -5205,10 +5184,8 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         newLead.id = String(payload.data.lead_code);
       }
 
-      const currentLeads = this.getTenantLeads();
-      const updatedLeads = [newLead, ...currentLeads];
-      if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedLeads));
+      // D1 is the single source of truth: no local cache write, just notify listeners to refetch.
+      if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('tenant_leads_updated', { detail: { lead: newLead } }));
       }
 
@@ -5227,44 +5204,8 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       };
     }
   }
-
-  updateTenantLeadStatus(id: string, status: string, adminNotes?: string): boolean {
-    const STORAGE_KEY = 'tenant_leads_records';
-    try {
-      const leads = this.getTenantLeads();
-      const idx = leads.findIndex((l) => l.id === id);
-      if (idx !== -1) {
-        leads[idx].status = status;
-        if (adminNotes !== undefined) {
-          leads[idx].admin_notes = adminNotes;
-        }
-        if (typeof window !== 'undefined' && window.localStorage) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(leads));
-          window.dispatchEvent(new CustomEvent('tenant_leads_updated', { detail: { updatedId: id } }));
-        }
-        return true;
-      }
-    } catch (e) {
-      console.error('Error updating tenant lead:', e);
-    }
-    return false;
-  }
-
-  deleteTenantLead(id: string): boolean {
-    const STORAGE_KEY = 'tenant_leads_records';
-    try {
-      const leads = this.getTenantLeads();
-      const filtered = leads.filter((l) => l.id !== id);
-      if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
-        window.dispatchEvent(new CustomEvent('tenant_leads_updated', { detail: { deletedId: id } }));
-      }
-      return true;
-    } catch (e) {
-      console.error('Error deleting tenant lead:', e);
-    }
-    return false;
-  }
 }
+
+export const DEMO_TENANT_LEAD_IDS: readonly string[] = DataService.DEMO_TENANT_LEAD_IDS;
 
 export const dataService = new DataService();

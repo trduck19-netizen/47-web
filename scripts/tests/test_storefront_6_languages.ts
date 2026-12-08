@@ -5,7 +5,7 @@
  * 1. `src/i18n/config.ts`: exact 6 active languages (`vi, en, zh, lo, th, ru`) with flags & nativeNames,
  *    remaining languages strictly `coming_soon`, and `LANG_PREFIX_REGEX` / `NON_DEFAULT_ACTIVE_CODES`.
  * 2. Full 6-locale dictionary parity (`scripts/check-locale-parity.mjs`): all 6 JSON files exist, valid UTF-8
- *    without BOM, exact `5,276` leaf keys, `0` empty values where `vi` is non-empty, `0` `{placeholder}` mismatches,
+ *    without BOM, exact `5,361` leaf keys, `0` empty values where `vi` is non-empty, `0` `{placeholder}` mismatches,
  *    and authentic target Unicode scripts (Han, Lao, Thai, Cyrillic).
  * 3. `LanguageContext` helpers (`detectExplicitLanguageFromUrl`, `detectInitialLanguage`,
  *    `resolveSyncedUrlForLanguage`, `preloadLocale`, `tStatic`): URL-first resolution, zero clobbering back to `/`,
@@ -161,7 +161,7 @@ async function main(): Promise<void> {
   // 2. Full 6-locale dictionary parity via scripts/check-locale-parity.mjs
   // ---------------------------------------------------------------------------
   await runCase(
-    'All 6 locale JSON files are clean UTF-8 without BOM, pass check-locale-parity.mjs (5,276 leaves, 0 empty, 0 placeholder mismatches), and contain native scripts',
+    'All 6 locale JSON files are clean UTF-8 without BOM, pass check-locale-parity.mjs (5,361 leaves, 0 empty, 0 placeholder mismatches), and contain native scripts',
     () => {
       const scriptMatchers: Partial<Record<StorefrontActiveLang, RegExp>> = {
         zh: /\p{Script=Han}/u,
@@ -212,14 +212,14 @@ async function main(): Promise<void> {
       const report = JSON.parse(proc.stdout.trim()) as ParityReport;
       assert.equal(report.ok, true);
       assert.equal(report.reference, 'vi');
-      assert.equal(report.referenceLeafCount, 5276, `Expected exact 5,276 leaf keys, got ${report.referenceLeafCount}`);
+      assert.equal(report.referenceLeafCount, 5361, `Expected exact 5,361 leaf keys, got ${report.referenceLeafCount}`);
       assert.deepEqual(report.checkedLanguages, [...EXPECTED_ACTIVE_CODES]);
 
       for (const code of EXPECTED_ACTIVE_CODES) {
         const res = report.results[code];
         assert.ok(res, `Missing parity result entry for ${code}`);
         assert.equal(res.ok, true, `Locale ${code} parity ok must be true`);
-        assert.equal(res.leafCount, 5276, `Locale ${code} must have exact 5,276 leaf keys`);
+        assert.equal(res.leafCount, 5361, `Locale ${code} must have exact 5,361 leaf keys`);
         assert.equal(res.missingCount, 0, `Locale ${code} must have 0 missing keys`);
         assert.equal(res.extraCount, 0, `Locale ${code} must have 0 extra keys`);
         assert.equal(res.emptyCount, 0, `Locale ${code} must have 0 empty values where vi is non-empty`);
@@ -597,7 +597,19 @@ async function main(): Promise<void> {
           null,
           `${tc.path} must be handled by isDynamicShellPath SSR, not raw static passthrough`
         );
-        assert.equal(res.headers.get('content-language'), tc.lang, `Unexpected Content-Language on ${tc.path}`);
+        const expectedContentLanguage: Record<string, string> = {
+          vi: 'vi-VN',
+          en: 'en-US',
+          zh: 'zh-CN',
+          lo: 'lo-LA',
+          th: 'th-TH',
+          ru: 'ru-RU',
+        };
+        assert.equal(
+          res.headers.get('content-language'),
+          expectedContentLanguage[tc.lang],
+          `Unexpected Content-Language on ${tc.path} (must be BCP-47 matching JSON-LD inLanguage)`
+        );
 
         const html = await res.text();
         assert.equal(
@@ -610,6 +622,26 @@ async function main(): Promise<void> {
           true,
           `Expected og:locale=${tc.ogLocale} on ${tc.path}`
         );
+
+        if (['zh', 'lo', 'th', 'ru'].includes(tc.lang) && tc.expectedViRel === '/') {
+          const titleMatch = /<title>([^<]*)<\/title>/i.exec(html);
+          const titleText = titleMatch ? titleMatch[1] : '';
+          assert.equal(
+            /Official Multi-Industry E-Commerce Marketplace/i.test(titleText),
+            false,
+            `${tc.path} <title> must use a localized tagline, not brand.taglineEn (got "${titleText}")`
+          );
+          assert.equal(
+            /Official multi-industry shopping/i.test(html),
+            false,
+            `${tc.path} meta description / JSON-LD must not fall back to the English description`
+          );
+          assert.equal(
+            html.includes(`"inLanguage":"${expectedContentLanguage[tc.lang]}"`) || html.includes(`"inLanguage": "${expectedContentLanguage[tc.lang]}"`),
+            true,
+            `${tc.path} JSON-LD inLanguage must equal Content-Language ${expectedContentLanguage[tc.lang]}`
+          );
+        }
 
         if (tc.lang === 'vi') {
           assert.equal(
@@ -649,8 +681,31 @@ async function main(): Promise<void> {
         );
       }
 
-      // Excluded paths MUST bypass isDynamicShellPath and hit ASSETS.fetch directly
-      for (const excludedPath of ['/zh/admin', '/ru/seller', '/th/ban-hang', '/lo/seller-center', '/zh/app.js']) {
+      // Admin & Seller Portal stay VI/EN: /{zh,lo,th,ru}/admin* and /{zh,lo,th,ru}/{seller,ban-hang,seller-center}* → 302 to /en/admin* / /en/seller* (query preserved)
+      const portalRedirectCases: Array<{ path: string; location: string }> = [
+        { path: '/zh/admin', location: '/en/admin' },
+        { path: '/LO/admin/', location: '/en/admin' },
+        { path: '/th/admin/settings?tab=1', location: '/en/admin/settings?tab=1' },
+        { path: '/ru/seller', location: '/en/seller' },
+        { path: '/zh/seller/orders?x=1', location: '/en/seller/orders?x=1' },
+        { path: '/th/ban-hang', location: '/en/seller' },
+        { path: '/lo/seller-center', location: '/en/seller' },
+      ];
+      for (const rc of portalRedirectCases) {
+        directAssetHits.length = 0;
+        const res = await workerMod.default.fetch(new Request(`${origin}${rc.path}`), mockEnv, mockCtx);
+        assert.equal(res.status, 302, `${rc.path} must 302 to the VI/EN-only portal`);
+        assert.equal(res.headers.get('location'), `${origin}${rc.location}`, `Unexpected Location for ${rc.path}`);
+        assert.equal(directAssetHits.length, 0, `${rc.path} must redirect before any ASSETS.fetch`);
+      }
+      // Lookalike paths must NOT be captured by the portal redirect
+      for (const nonPortalPath of ['/zh/administrator', '/ru/sellers']) {
+        const res = await workerMod.default.fetch(new Request(`${origin}${nonPortalPath}`), mockEnv, mockCtx);
+        assert.notEqual(res.status, 302, `${nonPortalPath} must not be redirected as a portal path`);
+      }
+
+      // Static files under extra-lang prefixes MUST bypass isDynamicShellPath and hit ASSETS.fetch directly
+      for (const excludedPath of ['/zh/app.js', '/zh/admin/app.js']) {
         directAssetHits.length = 0;
         const res = await workerMod.default.fetch(new Request(`${origin}${excludedPath}`), mockEnv, mockCtx);
         assert.equal(res.status, 200);

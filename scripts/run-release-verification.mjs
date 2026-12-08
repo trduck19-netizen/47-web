@@ -449,7 +449,7 @@ function main() {
     );
 
     // 1. Pass 1: tsc -p tsconfig.homepage.json --noEmit
-    console.log('1/8 Running tsc Pass 1 (tsconfig.homepage.json)...');
+    console.log('1/10 Running tsc Pass 1 (tsconfig.homepage.json)...');
     const tsc1 = runAndLog({
       cmd: process.execPath,
       args: [TSC_BIN, '-p', 'tsconfig.homepage.json', '--noEmit'],
@@ -465,7 +465,7 @@ function main() {
     };
 
     // 2. Pass 2: Full repo tsc --noEmit + strict <= 1601 baseline + Per-File Diff-Zero Auto-Ratchet gate
-    console.log(`2/8 Running tsc Pass 2 (full repo tsconfig.json, strict baseline <= ${TSC_PASS2_BASELINE_CURRENT} + per-file diff-zero)...`);
+    console.log(`2/10 Running tsc Pass 2 (full repo tsconfig.json, strict baseline <= ${TSC_PASS2_BASELINE_CURRENT} + per-file diff-zero)...`);
     const tsc2 = runAndLog({
       cmd: process.execPath,
       args: [TSC_BIN, '--noEmit'],
@@ -532,7 +532,7 @@ function main() {
     };
 
     // 3. Rule 10 secrets check
-    console.log('3/8 Running check:rule10...');
+    console.log('3/10 Running check:rule10...');
     const rule10 = runAndLog({
       cmd: NPM_CMD,
       args: ['run', 'check:rule10'],
@@ -548,7 +548,7 @@ function main() {
     };
 
     // 4. i18n check
-    console.log('4/8 Running check:i18n...');
+    console.log('4/10 Running check:i18n...');
     const i18n = runAndLog({
       cmd: NPM_CMD,
       args: ['run', 'check:i18n'],
@@ -563,8 +563,39 @@ function main() {
       finishedAt: i18n.finishedAt,
     };
 
-    // 5. Lean budgets check (+ canonical metrics)
-    console.log('5/8 Running check:lean...');
+    // 4b (§5b post-55979bb). Locale parity check (6-language symmetric leaf-key & placeholder verification)
+    console.log('5/10 Running check:locale-parity...');
+    const localeParity = runAndLog({
+      cmd: NPM_CMD,
+      args: ['run', 'check:locale-parity'],
+      logFile: 'locale_parity_check.log',
+      exitLabel: 'LOCALE_PARITY_EXIT',
+    });
+    let localeParityMeta = null;
+    try {
+      const jsonStart = localeParity.rawOutput.indexOf('{');
+      const jsonEnd = localeParity.rawOutput.lastIndexOf('}');
+      if (jsonStart !== -1 && jsonEnd > jsonStart) {
+        const parsed = JSON.parse(localeParity.rawOutput.slice(jsonStart, jsonEnd + 1));
+        if (parsed && typeof parsed.referenceLeafCount === 'number') {
+          localeParityMeta = {
+            referenceLeafCount: parsed.referenceLeafCount,
+            checkedLanguages: Array.isArray(parsed.checkedLanguages) ? parsed.checkedLanguages : [],
+          };
+        }
+      }
+    } catch {}
+    checks.localeParity = {
+      status: localeParity.exitCode === 0 ? 'passed' : 'failed',
+      exitCode: localeParity.exitCode,
+      logFile: localeParity.logFile,
+      dirtyFiles: localeParity.dirtyFilesAfter,
+      finishedAt: localeParity.finishedAt,
+      ...(localeParityMeta || {}),
+    };
+
+    // 6. Lean budgets check (+ canonical metrics)
+    console.log('6/10 Running check:lean...');
     const lean = runAndLog({
       cmd: NPM_CMD,
       args: ['run', 'check:lean'],
@@ -584,7 +615,7 @@ function main() {
     // 6. Full automated test suite
     let executedSuitesCount = 0;
     if (!SKIP_FULL_TEST) {
-      console.log(`6/8 Running npm test (full ${totalTestSuites}-script regression suite)...`);
+      console.log(`7/10 Running npm test (full ${totalTestSuites}-script regression suite)...`);
       const tests = runAndLog({
         cmd: NPM_CMD,
         args: ['test'],
@@ -624,7 +655,7 @@ function main() {
 
     // 7. Real Chromium cart risk browser test
     if (!SKIP_BROWSER) {
-      console.log('7/8 Running test:cart-risk-browser...');
+      console.log('8/10 Running test:cart-risk-browser...');
       const chromeBin = process.env.CHROMIUM || (fs.existsSync(DEFAULT_CHROME) ? DEFAULT_CHROME : '');
       const browserTest = runAndLog({
         cmd: NPM_CMD,
@@ -649,11 +680,30 @@ function main() {
       };
     }
 
-    // 8. UTF-8 Log Guard on OUT_DOCS_DIR (AFTER Gates 1-7 finished writing logs; excludes utf8_log_guard.log while writing!)
-    console.log('8/8 Running UTF-8 Log Guard on generated logs...');
+    // 9 (§4p post-55979bb). Release report & cold-review integrity check
+    console.log('9/10 Running check:report-integrity...');
+    const reportIntegrity = runAndLog({
+      cmd: NPM_CMD,
+      args: ['run', 'check:report-integrity'],
+      logFile: 'report_integrity_check.log',
+      exitLabel: 'REPORT_INTEGRITY_EXIT',
+    });
+    checks.reportIntegrity = {
+      status: reportIntegrity.exitCode === 0 ? 'passed' : 'failed',
+      exitCode: reportIntegrity.exitCode,
+      logFile: reportIntegrity.logFile,
+      dirtyFiles: reportIntegrity.dirtyFilesAfter,
+      finishedAt: reportIntegrity.finishedAt,
+    };
+
+    // 10. UTF-8 Log Guard on OUT_DOCS_DIR (AFTER prior gates finished writing logs; excludes utf8_log_guard.log while writing!)
+    console.log('10/10 Running UTF-8 Log Guard on generated logs...');
     const utf8StartedAt = new Date().toISOString();
     const utf8LogPath = path.join(OUT_DOCS_DIR, 'utf8_log_guard.log');
-    const utf8Scan = scanDocsLogEncodings(OUT_DOCS_DIR, [], { excludeNames: ['utf8_log_guard.log'] });
+    const extraGateLogs = ['locale_parity_check.log', 'report_integrity_check.log']
+      .map((name) => path.join(OUT_DOCS_DIR, name))
+      .filter((p) => fs.existsSync(p));
+    const utf8Scan = scanDocsLogEncodings(OUT_DOCS_DIR, extraGateLogs, { excludeNames: ['utf8_log_guard.log'] });
     const utf8Exit = utf8Scan.ok ? 0 : 1;
     const utf8FinishedAt = new Date().toISOString();
     const gitNow8 = getGitSha(execRoot);
@@ -729,6 +779,19 @@ function main() {
     const failedGatesCount = allGateEntries.filter((c) => c.status === 'failed').length;
     const skippedGatesCount = allGateEntries.filter((c) => c.status === 'skipped').length;
 
+    const mergedCanonicalLeanMetrics = exportedManifestInfo?.canonicalLeanMetrics
+      ? {
+          ...exportedManifestInfo.canonicalLeanMetrics,
+          ...(canonicalLeanMetrics?.adminAppMarginBytes !== undefined
+            ? {
+                adminAppMarginBytes: canonicalLeanMetrics.adminAppMarginBytes,
+                adminAppMarginKiB: canonicalLeanMetrics.adminAppMarginKiB,
+              }
+            : {}),
+          ...(canonicalLeanMetrics?.trackedChunks ? { trackedChunks: canonicalLeanMetrics.trackedChunks } : {}),
+        }
+      : canonicalLeanMetrics || null;
+
     // Set finishedAt & timestamp strictly AFTER the final gate has completed (Koda K6 / Appendix §4)
     const runFinishedAt = new Date().toISOString();
     const summary = {
@@ -748,7 +811,7 @@ function main() {
       startedAt: runStartedAt,
       finishedAt: runFinishedAt,
       timestamp: runFinishedAt,
-      canonicalLeanMetrics: exportedManifestInfo?.canonicalLeanMetrics || canonicalLeanMetrics || null,
+      canonicalLeanMetrics: mergedCanonicalLeanMetrics,
       verifiedArtifact: exportedManifestInfo,
       checks,
     };
@@ -779,9 +842,11 @@ function main() {
     if (tsc2Stats.ts2339CodeInventory > 0) failures.push('TS2339 refreshFromServer still present');
     if (rule10.exitCode !== 0) failures.push('rule10');
     if (i18n.exitCode !== 0) failures.push('i18n');
+    if (localeParity.exitCode !== 0) failures.push('localeParity');
     if (lean.exitCode !== 0) failures.push('lean');
     if (checks.fullTestSuite.status === 'failed') failures.push('fullTestSuite');
     if (checks.cartRiskBrowser.status === 'failed') failures.push('cartRiskBrowser');
+    if (reportIntegrity.exitCode !== 0) failures.push('reportIntegrity');
     if (!utf8FinalOk) failures.push('utf8LogGuard');
 
     if (failures.length > 0) {

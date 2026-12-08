@@ -236,11 +236,36 @@ if (stage === 'post' || stage === 'all') {
       let oversizedChunks = [];
       let adminAppChunk = null;
 
-      for (const chunk of jsChunks) {
+      const TRACKED_CHUNK_SPECS = [
+        { key: 'index', prefix: 'index-' },
+        { key: 'AdminApp', prefix: 'AdminApp-' },
+        { key: 'locale-vi', prefix: 'locale-vi-' },
+        { key: 'locale-en', prefix: 'locale-en-' },
+        { key: 'zh', prefix: 'zh-' },
+        { key: 'lo', prefix: 'lo-' },
+        { key: 'th', prefix: 'th-' },
+        { key: 'ru', prefix: 'ru-' },
+      ];
+      const trackedChunks = {};
+      for (const spec of TRACKED_CHUNK_SPECS) {
+        trackedChunks[spec.key] = null;
+      }
+
+      for (const chunk of jsChunks.slice().sort()) {
         const p = path.join(distAssetsDir, chunk);
         const s = fs.statSync(p).size;
         if (chunk.startsWith('AdminApp-')) {
           adminAppChunk = { name: chunk, size: s };
+        }
+        for (const spec of TRACKED_CHUNK_SPECS) {
+          if (chunk.startsWith(spec.prefix) && (!trackedChunks[spec.key] || s > trackedChunks[spec.key].bytes)) {
+            trackedChunks[spec.key] = {
+              name: chunk,
+              bytes: s,
+              kib: Number((s / 1024).toFixed(2)),
+              sha256: sha256File(p),
+            };
+          }
         }
         const isWhitelisted = OFFLINE_CATALOG_WHITELIST.some(prefix => chunk.startsWith(prefix));
         if (!isWhitelisted && s > 650 * 1024) {
@@ -273,6 +298,17 @@ if (stage === 'post' || stage === 'all') {
       } else {
         console.log(`   ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).`);
         passCount++;
+      }
+
+      // §5(c) post-55979bb: deterministic chunk inventory for index, AdminApp & all 6 locale chunks
+      console.log(`   📦 [Check 6.3 INFO] Core & Locale Chunk Inventory (name | bytes | KiB | sha256):`);
+      for (const spec of TRACKED_CHUNK_SPECS) {
+        const info = trackedChunks[spec.key];
+        if (info) {
+          console.log(`      - ${spec.key}: ${info.name} | ${info.bytes} B | ${info.kib.toFixed(2)} KiB | sha256=${info.sha256}`);
+        } else {
+          console.log(`      - ${spec.key}: MISSING`);
+        }
       }
 
       // Check 7: Cloudflare Pages Edge Worker Bundle (dist/_worker.js)
@@ -326,6 +362,7 @@ if (stage === 'post' || stage === 'all') {
         distFileCount: distStats.fileCount,
         distBytes: distTotalBytes,
         distMiB: Number((distTotalBytes / (1024 * 1024)).toFixed(2)),
+        trackedChunks,
       };
       console.log(`CANONICAL_LEAN_METRICS=${JSON.stringify(canonicalLeanMetrics)}`);
     } else {

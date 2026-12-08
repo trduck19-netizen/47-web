@@ -47,7 +47,14 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
   // Selected lead for detail/edit modal
   const [editingLead, setEditingLead] = useState<TenantLeadRecord | null>(null);
   const [modalStatus, setModalStatus] = useState<string>('NEW');
-  const [modalAdminNotes, setModalAdminNotes] = useState<string>('');
+  const [savingLead, setSavingLead] = useState(false);
+
+  // §4(g) post-55979bb: D1 is the single source of truth (no synthetic demo leads)
+  const [leadsState, setLeadsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [leadsError, setLeadsError] = useState('');
+  const [leadsTotal, setLeadsTotal] = useState(0);
+  const [pendingDelete, setPendingDelete] = useState<TenantLeadRecord | null>(null);
+  const [deletingLead, setDeletingLead] = useState(false);
 
   // Add new lead modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -64,10 +71,20 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
 
   useModalEscape(Boolean(editingLead), () => setEditingLead(null));
   useModalEscape(isAddModalOpen, () => setIsAddModalOpen(false));
+  useModalEscape(Boolean(pendingDelete), () => setPendingDelete(null));
 
-  const loadLeads = () => {
-    const data = adminDataService.getTenantLeads();
-    setLeads(data);
+  const loadLeads = async () => {
+    setLeadsState((prev) => (prev === 'ready' ? prev : 'loading'));
+    const res = await adminDataService.fetchPlatformLeadsD1({ page: 1, limit: 100 });
+    if (res.ok) {
+      setLeads(res.leads);
+      setLeadsTotal(res.total);
+      setLeadsError('');
+      setLeadsState('ready');
+    } else if (!res.aborted) {
+      setLeadsError(`${res.error} (HTTP ${res.status})`);
+      setLeadsState('error');
+    }
   };
 
   const getAdminHeaders = () => {
@@ -131,9 +148,9 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
   };
 
   useEffect(() => {
-    loadLeads();
+    void loadLeads();
     void loadVisibility();
-    const handleUpdate = () => loadLeads();
+    const handleUpdate = () => void loadLeads();
     window.addEventListener('tenant_leads_updated', handleUpdate);
     return () => window.removeEventListener('tenant_leads_updated', handleUpdate);
   }, []);
@@ -164,43 +181,45 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
 
   // KPIs
   const stats = useMemo(() => {
-    const total = leads.length;
+    const total = Math.max(leadsTotal, leads.length);
     const newCount = leads.filter((l) => l.status === 'NEW').length;
     const qualifiedCount = leads.filter((l) => l.status === 'QUALIFIED').length;
     const wonCount = leads.filter((l) => l.status === 'CLOSED_WON').length;
     return { total, newCount, qualifiedCount, wonCount };
-  }, [leads]);
+  }, [leads, leadsTotal]);
 
-  const handleSaveModal = () => {
-    if (!editingLead) return;
-    const success = adminDataService.updateTenantLeadStatus(
-      editingLead.id,
-      modalStatus,
-      modalAdminNotes
-    );
-    if (success) {
-      onShowToast?.('success', `Đã cập nhật hồ sơ ${editingLead.id}`);
+  const handleSaveModal = async () => {
+    if (!editingLead || savingLead) return;
+    setSavingLead(true);
+    const res = await adminDataService.updatePlatformLeadStatusD1(editingLead.id, modalStatus);
+    setSavingLead(false);
+    if (res.ok) {
+      onShowToast?.('success', `Đã cập nhật hồ sơ ${editingLead.id} trên D1`);
       setEditingLead(null);
-      loadLeads();
+      void loadLeads();
     } else {
-      onShowToast?.('error', 'Cập nhật thất bại');
+      onShowToast?.('error', `Cập nhật thất bại: ${res.error || 'HTTP ' + res.status}`);
     }
   };
 
-  const handleDeleteLead = (id: string, name: string) => {
-    if (window.confirm(`Bạn có chắc muốn xóa hồ sơ của khách [${name}]?`)) {
-      const success = adminDataService.deleteTenantLead(id);
-      if (success) {
-        onShowToast?.('info', 'Đã xóa hồ sơ khách hàng');
-        loadLeads();
-      }
+  const handleConfirmDeleteLead = async () => {
+    if (!pendingDelete || deletingLead) return;
+    setDeletingLead(true);
+    const res = await adminDataService.deletePlatformLeadD1(pendingDelete.id);
+    setDeletingLead(false);
+    if (res.ok) {
+      onShowToast?.('info', `Đã xóa hồ sơ ${pendingDelete.id} khỏi D1`);
+      setPendingDelete(null);
+      void loadLeads();
+    } else {
+      onShowToast?.('error', `Xóa thất bại: ${res.error || 'HTTP ' + res.status}`);
     }
   };
 
   const handleCreateLead = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newFullName.trim() || !newPhone.trim() || !newShopName.trim()) {
-      alert('Vui lòng điền đủ Họ tên, Số điện thoại và Tên shop.');
+      onShowToast?.('error', 'Vui lòng điền đủ Họ tên, Số điện thoại và Tên shop.');
       return;
     }
 
@@ -212,7 +231,8 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
       industry: newIndustry,
       plan_type: newPlanType,
       expected_domain: newDomain.trim() || undefined,
-      note: newNote.trim() || undefined,
+      // D1 platform_leads has no shop_name column → keep it inside the note so it is not lost.
+      note: [`Shop: ${newShopName.trim()}`, newNote.trim()].filter(Boolean).join(' — '),
     });
 
     if (res.success) {
@@ -510,7 +530,33 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-800/60 text-xs">
-            {filteredLeads.length === 0 ? (
+            {leadsState === 'loading' && leads.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="px-3 py-8 text-center text-neutral-500" data-testid="platform-leads-loading">
+                  Đang tải hồ sơ từ D1 platform_leads...
+                </td>
+              </tr>
+            ) : leadsState === 'error' ? (
+              <tr>
+                <td colSpan={5} className="px-3 py-8 text-center text-amber-400" data-testid="platform-leads-error">
+                  <div>Không tải được hồ sơ từ D1: {leadsError}</div>
+                  <button
+                    type="button"
+                    onClick={() => void loadLeads()}
+                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Thử lại</span>
+                  </button>
+                </td>
+              </tr>
+            ) : leads.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="px-3 py-8 text-center text-neutral-500" data-testid="platform-leads-empty">
+                  Chưa có khách đăng ký thật nào trong D1 (platform_leads = 0). Hồ sơ mẫu demo đã được gỡ bỏ.
+                </td>
+              </tr>
+            ) : filteredLeads.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-3 py-8 text-center text-neutral-500">
                   Không tìm thấy hồ sơ đăng ký thuê/mua web nào phù hợp.
@@ -524,8 +570,8 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                     <div className="font-bold text-white truncate" title={item.full_name}>
                       {item.full_name}
                     </div>
-                    <div className="text-[11px] text-amber-400 font-medium truncate" title={item.shop_name}>
-                      Shop: {item.shop_name}
+                    <div className="text-[11px] text-amber-400 font-medium truncate" title={item.shop_name || ''}>
+                      Shop: {item.shop_name || '—'}
                     </div>
                     <div className="text-[10px] text-neutral-400 font-mono truncate" title={item.id}>
                       {item.id}
@@ -614,17 +660,16 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                         onClick={() => {
                           setEditingLead(item);
                           setModalStatus(item.status);
-                          setModalAdminNotes(item.admin_notes || '');
                         }}
                         className="p-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white transition-colors"
-                        title="Cập nhật trạng thái & ghi chú"
+                        title="Cập nhật trạng thái (D1)"
                       >
                         <Edit className="w-3.5 h-3.5" />
                       </button>
 
-                      {/* Delete button */}
+                      {/* Delete button (in-app confirmation dialog) */}
                       <button
-                        onClick={() => handleDeleteLead(item.id, item.full_name)}
+                        onClick={() => setPendingDelete(item)}
                         className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-colors"
                         title="Xóa hồ sơ"
                       >
@@ -704,18 +749,9 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                 </select>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-neutral-300 mb-1">
-                  Ghi Chú Nội Bộ Của Quản Trị Viên
-                </label>
-                <textarea
-                  rows={3}
-                  value={modalAdminNotes}
-                  onChange={(e) => setModalAdminNotes(e.target.value)}
-                  placeholder="Nhập tiến độ đàm phán, thỏa thuận giá, link shop demo..."
-                  className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500 resize-none"
-                />
-              </div>
+              <p className="text-[11px] text-neutral-400">
+                Trạng thái được lưu trực tiếp vào D1 (PATCH /api/platform-leads/:id). Cột ghi chú D1 là yêu cầu gốc của khách nên không bị ghi đè.
+              </p>
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
@@ -727,12 +763,54 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                 </button>
                 <button
                   type="button"
-                  onClick={handleSaveModal}
-                  className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 text-xs font-bold"
+                  onClick={() => void handleSaveModal()}
+                  disabled={savingLead}
+                  className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 text-xs font-bold disabled:opacity-50"
                 >
-                  Lưu Cập Nhật
+                  {savingLead ? 'Đang lưu...' : 'Lưu Cập Nhật'}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete confirmation (in-app dialog, no native browser confirm) */}
+      {pendingDelete && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          data-testid="platform-leads-delete-confirm"
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-sm p-5 shadow-2xl"
+          >
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-500" />
+              <span>Xóa hồ sơ khỏi D1?</span>
+            </h3>
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+              Hồ sơ <strong className="font-mono">{pendingDelete.id}</strong> của khách{' '}
+              <strong>{pendingDelete.full_name}</strong> sẽ bị xóa vĩnh viễn khỏi bảng platform_leads.
+            </p>
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setPendingDelete(null)}
+                className="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 text-xs font-semibold"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={deletingLead}
+                onClick={() => void handleConfirmDeleteLead()}
+                className="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {deletingLead ? 'Đang xóa...' : 'Xóa vĩnh viễn'}
+              </button>
             </div>
           </div>
         </div>

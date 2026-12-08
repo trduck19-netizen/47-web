@@ -65,6 +65,9 @@ export function extractReleaseMetrics(docsDir, sha) {
       : matchCheckedCount(utf8Log);
   const utf8DeployDocsCheckedFiles = matchCheckedCount(deployLog);
   const perFileRatchet = summary?.sha === sha ? summary?.checks?.tscPass2?.perFileRatchet || null : null;
+  const diffBaseSha = perFileRatchet?.diffBaseSha || null;
+  const localeParity = summary?.sha === sha ? summary?.checks?.localeParity || null : null;
+  const reportIntegrity = summary?.sha === sha ? summary?.checks?.reportIntegrity || null : null;
 
   const effectiveLean = summary?.sha === sha ? leanMetrics : deployLeanMetrics;
   const adminAppMarginBytes =
@@ -94,6 +97,10 @@ export function extractReleaseMetrics(docsDir, sha) {
         ? summary?.checks?.tscPass2?.tscFullExitCode ?? summary?.checks?.tscPass2?.exitCode ?? null
         : null,
     perFileRatchet,
+    diffBaseSha,
+    localeParity,
+    reportIntegrity,
+    trackedChunks: effectiveLean?.trackedChunks || leanMetrics?.trackedChunks || null,
     suitesExecuted:
       summary?.sha === sha
         ? summary?.executedSuitesCount ?? summary?.checks?.fullTestSuite?.suitesCount ?? null

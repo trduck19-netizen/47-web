@@ -25,7 +25,7 @@ import {
   TenantLeadRecord,
 } from '../types/adminTypes';
 import type { GiveawayCampaign, StoreProduct, UtilityProduct, UtilityCategory, StoreCategory, CrawlerSource, ProductCategoriesConfig, ProductCategoryItem } from '../../types/game';
-import { dataService } from '../../services/dataService';
+import { dataService, DEMO_TENANT_LEAD_IDS } from '../../services/dataService';
 import { reconcileStoreProductsStock } from '../../utils/inventoryStockReconcile';
 import { getDefaultCategoriesConfig, INDUSTRY_PRESETS } from '../../data/industryPresets';
 import rawGamesData from '../../data/games188.json';
@@ -2971,6 +2971,65 @@ class AdminDataService {
     this.saveMembers();
     this.logAction('UPDATE_MEMBER', id, 'INFO', data);
     return this.members[idx];
+  }
+
+  /**
+   * §4(m) post-55979bb: persist member edits (role/status/profile) to D1 via `PUT /api/admin/members/:id`.
+   * Fail-closed: any non-2xx (incl. 403 FORBIDDEN_SUPER_ADMIN_ROLE / FORBIDDEN_ADMIN_TARGET) returns ok=false and the
+   * local cache is NOT touched. If the server silently ignores a role (unknown role), we also report ok=false.
+   */
+  public async updateMemberD1(
+    id: string,
+    data: { role?: string; status?: string; displayName?: string; email?: string; phone?: string }
+  ): Promise<
+    | { ok: true; member: { id: string; role: string; status: string; displayName?: string } }
+    | { ok: false; status: number; code?: string; error: string }
+  > {
+    if (!this.hasActiveAdminCredentials()) {
+      return { ok: false, status: 401, error: 'Missing admin credentials' };
+    }
+    try {
+      const res = await fetch(`/api/admin/members/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { ...this.getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+        cache: 'no-store',
+      });
+      const json: any = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json?.member) {
+        return {
+          ok: false,
+          status: res.status || 500,
+          code: json?.code ? String(json.code) : undefined,
+          error: json?.error || json?.message || `HTTP ${res.status || 500}`,
+        };
+      }
+      const savedRole = String(json.member.role || '').toUpperCase();
+      if (data.role !== undefined && savedRole !== String(data.role).toUpperCase()) {
+        return { ok: false, status: 422, code: 'ROLE_NOT_APPLIED', error: `Server kept role ${savedRole || '—'}` };
+      }
+      const idx = this.members.findIndex((m) => m.id === id || m.id === String(json.member.id));
+      if (idx !== -1) {
+        this.members[idx] = {
+          ...this.members[idx],
+          role: (savedRole || this.members[idx].role) as any,
+          status: (json.member.status || this.members[idx].status) as any,
+        };
+        this.saveMembers();
+      }
+      this.logAction('UPDATE_MEMBER_D1', id, data.role ? 'WARNING' : 'INFO', data);
+      return {
+        ok: true,
+        member: {
+          id: String(json.member.id),
+          role: savedRole,
+          status: String(json.member.status || ''),
+          displayName: json.member.displayName ? String(json.member.displayName) : undefined,
+        },
+      };
+    } catch (e: any) {
+      return { ok: false, status: 0, error: e?.message || 'Network error updating member' };
+    }
   }
 
   public banMember(id: string, reason: string): boolean {
@@ -6664,16 +6723,105 @@ class AdminDataService {
   }
 
   // ==================== TENANT LEADS MANAGEMENT ====================
-  public getTenantLeads(): TenantLeadRecord[] {
-    return dataService.getTenantLeads();
+  // §4(g) post-55979bb: D1 `platform_leads` via /api/platform-leads is the only source (no synthetic demo seeds).
+  public static readonly PLATFORM_LEAD_STATUSES = ['NEW', 'CONTACTED', 'QUALIFIED', 'CLOSED_WON', 'CANCELLED'] as const;
+
+  /** Purges the 3 legacy demo leads (LEAD-20261116-001/…15-002/…14-003) from the old localStorage cache. */
+  public purgeLegacyDemoTenantLeads(): number {
+    return dataService.purgeLegacyDemoTenantLeads();
   }
 
-  public updateTenantLeadStatus(id: string, status: string, adminNotes?: string): boolean {
-    return dataService.updateTenantLeadStatus(id, status, adminNotes);
+  private mapPlatformLeadRow(row: any): TenantLeadRecord {
+    const rawCreated = String(row?.created_at || '');
+    // D1 datetime('now') is UTC "YYYY-MM-DD HH:MM:SS" without zone → normalise to ISO-8601 UTC.
+    const createdIso = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(rawCreated)
+      ? `${rawCreated.replace(' ', 'T')}Z`
+      : rawCreated;
+    return {
+      id: String(row?.lead_code || row?.id || ''),
+      full_name: String(row?.full_name || ''),
+      phone: String(row?.phone || ''),
+      email: row?.email ? String(row.email) : undefined,
+      shop_name: String(row?.shop_name || ''),
+      industry: String(row?.industry_focus || row?.industry || 'other'),
+      plan_type: String(row?.package_type || row?.plan_type || ''),
+      expected_domain: row?.domain_requested ? String(row.domain_requested) : undefined,
+      note: row?.note ? String(row.note) : undefined,
+      status: String(row?.status || 'NEW').toUpperCase(),
+      created_at: createdIso,
+    };
   }
 
-  public deleteTenantLead(id: string): boolean {
-    return dataService.deleteTenantLead(id);
+  public async fetchPlatformLeadsD1(opts: { status?: string; page?: number; limit?: number; signal?: AbortSignal } = {}): Promise<
+    | { ok: true; leads: TenantLeadRecord[]; total: number }
+    | { ok: false; status: number; aborted?: boolean; error: string }
+  > {
+    try {
+      this.purgeLegacyDemoTenantLeads();
+      const params = new URLSearchParams();
+      params.set('page', String(Math.max(1, Number(opts.page || 1))));
+      params.set('limit', String(Math.min(100, Math.max(1, Number(opts.limit || 100)))));
+      if (opts.status && opts.status !== 'all' && opts.status !== 'ALL') params.set('status', opts.status);
+      const headers: Record<string, string> = { ...this.getAuthHeaders() };
+      const res = await fetch(`/api/platform-leads?${params.toString()}`, {
+        headers,
+        cache: 'no-store',
+        signal: opts.signal,
+      });
+      const json: any = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !Array.isArray(json.data)) {
+        return { ok: false, status: res.status || 500, error: json?.message || json?.error || `HTTP ${res.status || 500}` };
+      }
+      const leads = (json.data as any[])
+        .map((row) => this.mapPlatformLeadRow(row))
+        .filter((l) => !DEMO_TENANT_LEAD_IDS.includes(l.id));
+      const total = Number(json.pagination?.total ?? leads.length);
+      return { ok: true, leads, total: Number.isFinite(total) ? Math.max(0, total) : leads.length };
+    } catch (e: any) {
+      if (e?.name === 'AbortError' || opts.signal?.aborted) {
+        return { ok: false, status: 0, aborted: true, error: 'Aborted' };
+      }
+      return { ok: false, status: 0, error: e?.message || 'Network error fetching platform leads' };
+    }
+  }
+
+  public async updatePlatformLeadStatusD1(id: string, status: string): Promise<{ ok: boolean; status: number; error?: string }> {
+    const normalized = String(status || '').toUpperCase();
+    if (!(AdminDataService.PLATFORM_LEAD_STATUSES as readonly string[]).includes(normalized)) {
+      return { ok: false, status: 400, error: 'INVALID_STATUS' };
+    }
+    try {
+      const res = await fetch(`/api/platform-leads/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { ...this.getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: normalized }),
+      });
+      const json: any = await res.json().catch(() => null);
+      if (!res.ok || json?.success === false) {
+        return { ok: false, status: res.status || 500, error: json?.message || json?.code || `HTTP ${res.status || 500}` };
+      }
+      this.logAction('UPDATE_PLATFORM_LEAD_STATUS', id, 'INFO', { status: normalized });
+      return { ok: true, status: res.status };
+    } catch (e: any) {
+      return { ok: false, status: 0, error: e?.message || 'Network error updating platform lead' };
+    }
+  }
+
+  public async deletePlatformLeadD1(id: string): Promise<{ ok: boolean; status: number; error?: string }> {
+    try {
+      const res = await fetch(`/api/platform-leads/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: this.getAuthHeaders(),
+      });
+      const json: any = await res.json().catch(() => null);
+      if (!res.ok || json?.success === false) {
+        return { ok: false, status: res.status || 500, error: json?.message || json?.code || `HTTP ${res.status || 500}` };
+      }
+      this.logAction('DELETE_PLATFORM_LEAD', id, 'WARNING', {});
+      return { ok: true, status: res.status };
+    } catch (e: any) {
+      return { ok: false, status: 0, error: e?.message || 'Network error deleting platform lead' };
+    }
   }
 
   public async createTenantLead(leadInput: Omit<TenantLeadRecord, 'id' | 'status' | 'created_at'>): Promise<{
