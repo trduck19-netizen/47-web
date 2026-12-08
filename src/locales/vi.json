@@ -806,6 +806,21 @@
       "physicalBadge": "Hàng Vật Lý",
       "digitalBadge": "Hàng Số"
     },
+    "similarProducts": {
+      "title": "Sản phẩm tương tự",
+      "subtitleCount": "Tìm thấy {count} gợi ý phù hợp trên sàn",
+      "basedOnLabel": "Đang đối chiếu từ sản phẩm",
+      "reasonSameGame": "Cùng tựa game",
+      "reasonSameCategory": "Cùng danh mục",
+      "reasonSameType": "Cùng loại sản phẩm",
+      "reasonRelatedCatalog": "Gợi ý khác trên sàn",
+      "fallbackNotice": "Danh mục hiện có ít sản phẩm — đang hiển thị thêm gợi ý liên quan trên sàn.",
+      "viewDetailBtn": "Xem chi tiết",
+      "quickAddBtn": "Thêm giỏ",
+      "exploreAllBtn": "Xem tất cả cùng danh mục",
+      "emptyTitle": "Chưa có thêm sản phẩm tương tự khác",
+      "emptyDesc": "Hiện danh mục chỉ có đúng sản phẩm bạn đang xem. Hãy khám phá toàn bộ cửa hàng để xem thêm sản phẩm mới."
+    },
     "safeSteps": {
       "heading": "Mua sắm an toàn trong 3 bước",
       "step1Title": "1. Chọn sản phẩm & Shop uy tín",

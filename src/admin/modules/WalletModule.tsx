@@ -35,15 +35,23 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
   const { language } = useLanguage();
   const isEn = language === 'en';
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
-  const [d1Summary, setD1Summary] = useState<{ totalDeposit: number; totalPurchase: number; totalRefund: number } | null>(null);
-  const [members, setMembers] = useState<MemberRecord[]>([]);
+  const [d1Summary, setD1Summary] = useState<{
+    totalDeposit: number;
+    totalPurchase: number;
+    totalRefund: number;
+    totalMemberBalance: number;
+    memberCount: number;
+  } | null>(null);
+  const [d1Error, setD1Error] = useState<string | null>(null);
+  const [members, setMembers] = useState<MemberRecord[]>(() => adminDataService.getMembers());
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [isLoading, setIsLoading] = useState(false);
   const reqSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const isMountedRef = useRef(true);
-  const activeKvPullCountRef = useRef(0);
-  const lastOwnKvPullDoneAtRef = useRef(0);
+  const typeFilterRef = useRef(typeFilter);
+  typeFilterRef.current = typeFilter;
+  const loadedTypeFilterRef = useRef<string | null>(null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -52,66 +60,6 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       abortRef.current?.abort();
     };
   }, []);
-
-  const getAdminWalletAuthHeaders = (): Record<string, string> => {
-    const token =
-      localStorage.getItem('pine_auth_token') ||
-      sessionStorage.getItem('pine_auth_token') ||
-      localStorage.getItem('pine_admin_token') ||
-      sessionStorage.getItem('pine_admin_token') ||
-      '';
-    const syncKey = localStorage.getItem('pine_admin_sync_key') || sessionStorage.getItem('pine_admin_sync_key') || '';
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-    if (syncKey) headers['X-Sync-Key'] = syncKey;
-    return headers;
-  };
-
-  const fetchD1WalletTransactions = useCallback(
-    async (
-      activeType: string,
-      signal?: AbortSignal
-    ): Promise<{ list: WalletTransaction[]; summary: { totalDeposit: number; totalPurchase: number; totalRefund: number } | null } | null> => {
-      try {
-        const params = new URLSearchParams({ limit: '100', page: '1' });
-        if (activeType && activeType !== 'ALL') {
-          params.set('type', activeType);
-        }
-        const res = await fetch(`/api/admin/wallets/transactions?${params.toString()}`, {
-          headers: getAdminWalletAuthHeaders(),
-          cache: 'no-store',
-          signal,
-        });
-        if (!res.ok) return null;
-        const json: any = await res.json();
-        if (!json?.success || !Array.isArray(json.transactions)) return null;
-        const list: WalletTransaction[] = json.transactions.map((t: any) => ({
-          id: String(t.id || ''),
-          referenceId: String(t.orderId || t.id || ''),
-          memberId: String(t.memberId || ''),
-          memberEmail: String(t.memberEmail || ''),
-          type: (t.type || 'DEPOSIT') as any,
-          amount: Number(t.amount || 0),
-          balanceBefore: Number(t.balanceBefore || 0),
-          balanceAfter: Number(t.balanceAfter || 0),
-          status: (t.status || 'COMPLETED') as any,
-          note: String(t.description || ''),
-          createdAt: String(t.createdAt || ''),
-        }));
-        const summary = json.summary
-          ? {
-              totalDeposit: Math.max(0, Number(json.summary.totalDeposit || 0)),
-              totalPurchase: Math.abs(Number(json.summary.totalPurchase || 0)),
-              totalRefund: Math.abs(Number(json.summary.totalRefund || 0)),
-            }
-          : null;
-        return { list, summary };
-      } catch {
-        return null;
-      }
-    },
-    []
-  );
 
   // Manual Adjustment Form
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
@@ -192,17 +140,6 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     payload?: any;
   } | null>(null);
 
-  const loadTransactions = useCallback(
-    (activeType: string = typeFilter) => {
-      const filterObj: any = {};
-      if (activeType !== 'ALL') filterObj.type = activeType;
-
-      const data = adminDataService.getTransactions(filterObj);
-      setTransactions(data);
-    },
-    [typeFilter]
-  );
-
   const loadFromD1Sequenced = useCallback(
     async (activeType: string, opts?: { alsoPullKv?: boolean; showSpinner?: boolean }) => {
       const seq = ++reqSeqRef.current;
@@ -211,70 +148,76 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       abortRef.current = controller;
 
       if (opts?.showSpinner) setIsLoading(true);
+      if (opts?.alsoPullKv) {
+        // Refresh member dropdown asynchronously in background without blocking or aborting D1 ledger render
+        adminDataService
+          .fetchFromCloudflareKV()
+          .then(() => {
+            if (isMountedRef.current) setMembers(adminDataService.getMembers());
+          })
+          .catch(() => {});
+      }
+
       try {
-        const pullKvPromise = opts?.alsoPullKv
-          ? (() => {
-              activeKvPullCountRef.current += 1;
-              return adminDataService
-                .fetchFromCloudflareKV()
-                .catch(() => {})
-                .finally(() => {
-                  activeKvPullCountRef.current = Math.max(0, activeKvPullCountRef.current - 1);
-                  lastOwnKvPullDoneAtRef.current = Date.now();
-                });
-            })()
-          : Promise.resolve();
-        const [d1Res] = await Promise.all([
-          fetchD1WalletTransactions(activeType, controller.signal),
-          pullKvPromise,
-        ]);
+        const res = await adminDataService.fetchAdminWalletTransactions({
+          page: 1,
+          limit: 100,
+          type: activeType,
+          signal: controller.signal,
+        });
         if (!isMountedRef.current || controller.signal.aborted || seq !== reqSeqRef.current) {
           return false;
         }
         setMembers(adminDataService.getMembers());
-        if (d1Res) {
-          setTransactions(d1Res.list);
-          if (d1Res.summary) {
-            setD1Summary(d1Res.summary);
-          }
-        } else {
-          loadTransactions(activeType);
+        if (res.ok) {
+          loadedTypeFilterRef.current = activeType;
+          setTransactions(res.data.transactions);
+          setD1Summary(res.data.summary);
+          setD1Error(null);
+          return true;
         }
-        return true;
+        if (!res.aborted) {
+          if (loadedTypeFilterRef.current !== activeType) {
+            // Avoid displaying rows from a different filter under the newly selected filter dropdown
+            setTransactions([]);
+          }
+          setD1Error(res.error || 'Failed to load D1 wallet ledger');
+        }
+        return false;
       } finally {
         if (isMountedRef.current && seq === reqSeqRef.current) {
           setIsLoading(false);
         }
       }
     },
-    [fetchD1WalletTransactions, loadTransactions]
+    []
   );
 
+  // Mount-only background KV pull (for member adjust dropdown) + cross-tab wallet/order listeners
   useEffect(() => {
-    loadFromD1Sequenced(typeFilter, { alsoPullKv: true, showSpinner: true });
+    adminDataService
+      .fetchFromCloudflareKV()
+      .then(() => {
+        if (isMountedRef.current) setMembers(adminDataService.getMembers());
+      })
+      .catch(() => {});
 
-    const isOwnKvPullEcho = (evType?: string) =>
-      evType === 'KV_DATA_PULLED' &&
-      (activeKvPullCountRef.current > 0 || Date.now() - lastOwnKvPullDoneAtRef.current < 1500);
-
-    // Instant cross-tab & KV sync listener
     let channel: BroadcastChannel | null = null;
     if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
       channel = new BroadcastChannel('pine_data_sync');
       channel.onmessage = (e) => {
         if (!isMountedRef.current) return;
         const evType = e.data?.type;
-        if (isOwnKvPullEcho(evType)) {
+        if (evType === 'KV_DATA_PULLED') {
           setMembers(adminDataService.getMembers());
           return;
         }
         if (
           evType === 'TRANSACTIONS_UPDATED' ||
           evType === 'ORDERS_UPDATED' ||
-          evType === 'MEMBERS_UPDATED' ||
-          evType === 'KV_DATA_PULLED'
+          evType === 'MEMBERS_UPDATED'
         ) {
-          loadFromD1Sequenced(typeFilter);
+          loadFromD1Sequenced(typeFilterRef.current);
         }
       };
     }
@@ -282,11 +225,17 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     const onDataUpdated = (ev: Event) => {
       if (!isMountedRef.current) return;
       const evType = (ev as CustomEvent)?.detail?.type;
-      if (isOwnKvPullEcho(evType)) {
+      if (!evType || evType === 'KV_DATA_PULLED') {
         setMembers(adminDataService.getMembers());
         return;
       }
-      loadFromD1Sequenced(typeFilter);
+      if (
+        evType === 'TRANSACTIONS_UPDATED' ||
+        evType === 'ORDERS_UPDATED' ||
+        evType === 'MEMBERS_UPDATED'
+      ) {
+        loadFromD1Sequenced(typeFilterRef.current);
+      }
     };
 
     window.addEventListener('pine_admin_data_updated', onDataUpdated);
@@ -295,6 +244,11 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       channel?.close();
       window.removeEventListener('pine_admin_data_updated', onDataUpdated);
     };
+  }, [loadFromD1Sequenced]);
+
+  // Reload D1 ledger whenever typeFilter changes (no redundant full KV pull or channel churn)
+  useEffect(() => {
+    loadFromD1Sequenced(typeFilter, { alsoPullKv: false, showSpinner: true });
   }, [typeFilter, loadFromD1Sequenced]);
 
   const handleManualRefresh = async () => {
@@ -340,7 +294,10 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
           .filter((t) => t.type === 'REFUND' && t.status === 'COMPLETED')
           .reduce((sum, t) => sum + Math.abs(t.amount), 0);
 
-  const totalMemberBalance = members.reduce((sum, m) => sum + (Number(m?.balance) || 0), 0);
+  const totalMemberBalance =
+    d1Summary !== null && Number.isFinite(d1Summary.totalMemberBalance)
+      ? d1Summary.totalMemberBalance
+      : members.reduce((sum, m) => sum + (Number(m?.balance) || 0), 0);
 
   const handleAdjustSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -424,8 +381,9 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       await adminDataService.resetAllWalletsAndRevenueToZero('Xác thực bước 2 thành công: Reset toàn bộ ví và doanh thu về 0 đồng');
       setMembers(adminDataService.getMembers());
       setTransactions([]);
-      setD1Summary({ totalDeposit: 0, totalPurchase: 0, totalRefund: 0 });
+      setD1Summary({ totalDeposit: 0, totalPurchase: 0, totalRefund: 0, totalMemberBalance: 0, memberCount: members.length });
       setIsResetAllModalOpen(false);
+      await loadFromD1Sequenced(typeFilterRef.current);
       onShowToast('Thành công', 'Đã xác minh mật khẩu bước 2! Đã reset toàn bộ ví thành viên, sổ cái và tổng doanh thu về 0 đồng.', 'success');
     } else if (step2Action.type === 'ADJUST_BALANCE' && step2Action.payload) {
       const { targetMemberId, amount, adjReason } = step2Action.payload;
@@ -580,35 +538,68 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {d1Error && (
+        <div
+          role="alert"
+          data-testid="wallet-d1-error-banner"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+            <span className="truncate">
+              {isEn
+                ? `Unable to load D1 wallet ledger: ${d1Error}`
+                : `Không thể tải sổ cái ví D1: ${d1Error}`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleManualRefresh}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer shrink-0"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{isEn ? 'Retry' : 'Thử lại'}</span>
+          </button>
+        </div>
+      )}
+
       {/* Financial KPIs (Consistent Core Unit · 1 Core = 1 đ · Direct D1 Admin API SSOT) */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title={isEn ? 'Total Deposits (Core)' : 'Tổng Tiền Nạp (Deposit)'}
-          value={formatCore(totalDeposits, language)}
+          value={d1Error && d1Summary === null ? '—' : formatCore(totalDeposits, language)}
           icon={ArrowDownLeft}
           color="emerald"
           subtext={isEn ? 'Bank VietQR & SePay (1 Core = 1 VND)' : 'Qua ngân hàng & SePay (1 Core = 1 đ)'}
         />
         <StatCard
           title={isEn ? 'Wallet Order Spend' : 'Chi Tiêu Đơn Hàng Ví'}
-          value={formatCore(totalSpent, language)}
+          value={d1Error && d1Summary === null ? '—' : formatCore(totalSpent, language)}
           icon={ArrowUpRight}
           color="indigo"
           subtext={isEn ? 'Paid via member wallets' : 'Thanh toán từ số dư ví'}
         />
         <StatCard
           title={isEn ? 'Total Refunds' : 'Tổng Hoàn Tiền (Refund)'}
-          value={formatCore(totalRefunds, language)}
+          value={d1Error && d1Summary === null ? '—' : formatCore(totalRefunds, language)}
           icon={RefreshCw}
           color="amber"
           subtext={isEn ? 'Dispute & order refunds' : 'Các đơn khiếu nại & hoàn tiền'}
         />
         <StatCard
           title={isEn ? 'Total Member Balance' : 'Tổng Số Dư Thành Viên'}
-          value={formatCore(totalMemberBalance, language)}
+          value={d1Error && d1Summary === null ? '—' : formatCore(totalMemberBalance, language)}
           icon={Scale}
           color="purple"
-          subtext={isEn ? 'Available across all members' : 'Khả dụng trên toàn hệ thống'}
+          subtext={
+            d1Summary !== null
+              ? isEn
+                ? `Available across ${d1Summary.memberCount} D1 members`
+                : `Khả dụng trên ${d1Summary.memberCount} thành viên (D1)`
+              : isEn
+                ? 'Available across all members'
+                : 'Khả dụng trên toàn hệ thống'
+          }
         />
       </div>
 

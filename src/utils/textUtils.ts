@@ -531,9 +531,9 @@ function isCurrentEn(language?: string): boolean {
   if (typeof document !== 'undefined' && document.documentElement.lang) {
     return document.documentElement.lang.startsWith('en');
   }
-  if (typeof localStorage !== 'undefined') {
-    const saved = localStorage.getItem('pine_language');
-    if (saved && saved.startsWith('en')) return true;
+  if (typeof window !== 'undefined') {
+    const p = window.location.pathname.toLowerCase();
+    if (p === '/en' || p.startsWith('/en/')) return true;
   }
   return false;
 }

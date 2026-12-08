@@ -1,0 +1,42 @@
+# D1 Production Read-Only Audit (§3 Wallet SSOT, §4 Synthetic Code Audit, §7(d) Catalog Scope)
+timestamp_utc=2026-12-08T00:31:53.080Z
+database=47webdanganh
+served_by_primary=true
+served_by_region=APAC
+
+[SECTION_4_SYNTHETIC_CODE_AUDIT]
+pattern=^[A-Z0-9]{1,8}-[A-Z0-9]{4}-[A-Z0-9]{4}$
+{
+  "inventory_codes_total": 0,
+  "inventory_codes_glob_candidate": 0,
+  "orders_total": 0,
+  "seller_orders_total": 0,
+  "seller_codes_total": 3,
+  "seller_codes_sold": 0,
+  "seller_codes_in_stock": 3
+}
+verdict=0 synthetic codes in inventory_codes; 0 delivered in orders/seller_orders/seller_codes(SOLD=0)
+
+[SECTION_3_WALLET_D1_SSOT_GROUND_TRUTH]
+{
+  "wallet_tx_total": 67,
+  "wallet_deposit_net_core": 80000,
+  "wallet_spend_core": 137189,
+  "wallet_refund_core": 0,
+  "members_total": 4,
+  "members_balance_sum_core": 760
+}
+
+[SECTION_7D_CATALOG_STATS_SCOPE]
+[
+  {
+    "key": "wcg_admin_games_v5",
+    "byte_len": 834587,
+    "arr_len": 593
+  },
+  {
+    "key": "wcg_catalog_stats_checkpoint_v1",
+    "byte_len": 283,
+    "arr_len": -1
+  }
+]

@@ -52,7 +52,7 @@ let passed = 0;
 async function step(name: string, fn: () => Promise<void>) {
   await fn();
   passed += 1;
-  console.log(`  ✓ [${passed}] ${name}`);
+  console.log(`  ✅ [${passed}] ${name}`);
 }
 
 function readRepo(relPath: string): string {
@@ -590,8 +590,8 @@ async function main() {
     );
     assert.equal(
       detectInitialLanguage({ pathname: '/', search: '', savedLang: 'en', browserLang: 'vi-VN' }),
-      'en',
-      'Explicit savedLang=en (written only by setLanguage) must still be honored on /'
+      'vi',
+      'URL-first 100%: unprefixed / must always resolve vi even when stale savedLang=en exists in storage'
     );
     assert.equal(
       detectInitialLanguage({ pathname: '/en/dieu-khoan', search: '', savedLang: 'vi', browserLang: 'vi-VN' }),

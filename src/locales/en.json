@@ -806,6 +806,21 @@
       "physicalBadge": "Physical Goods",
       "digitalBadge": "Digital"
     },
+    "similarProducts": {
+      "title": "Similar Products",
+      "subtitleCount": "Found {count} matching suggestions on the mall",
+      "basedOnLabel": "Matching based on",
+      "reasonSameGame": "Same game",
+      "reasonSameCategory": "Same category",
+      "reasonSameType": "Same product type",
+      "reasonRelatedCatalog": "More on the mall",
+      "fallbackNotice": "Few items in this category right now — showing additional related picks from the mall.",
+      "viewDetailBtn": "Details",
+      "quickAddBtn": "Add to cart",
+      "exploreAllBtn": "Browse all in category",
+      "emptyTitle": "No other similar products yet",
+      "emptyDesc": "This is currently the only item available here. Explore the full store to discover more listings."
+    },
     "safeSteps": {
       "heading": "Shop safely in 3 steps",
       "step1Title": "1. Choose Products & Trusted Shops",

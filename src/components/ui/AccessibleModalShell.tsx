@@ -164,9 +164,11 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
           dialog.close();
         } catch {}
       }
-      // Restore focus to invoker only when no other top-layer modal remains open
-      if (openTopLayerModalCount === 0) {
-        const invoker = prevFocusedRef.current;
+      // Restore focus to invoker when all modals closed OR when invoker belongs to the remaining top-layer dialog
+      const invoker = prevFocusedRef.current;
+      const remainingTopDialog = openTopLayerDialogStack[openTopLayerDialogStack.length - 1] || null;
+      const invokerInsideRemainingTop = Boolean(invoker && remainingTopDialog && remainingTopDialog.contains(invoker));
+      if (openTopLayerModalCount === 0 || invokerInsideRemainingTop) {
         if (invoker && invoker.isConnected && typeof invoker.focus === 'function') {
           try {
             invoker.focus({ preventScroll: true });

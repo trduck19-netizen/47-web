@@ -99,6 +99,8 @@ export function extractReleaseMetrics(docsDir, sha) {
         ? summary?.executedSuitesCount ?? summary?.checks?.fullTestSuite?.suitesCount ?? null
         : null,
     checkmarksPassed: summary?.sha === sha ? summary?.checks?.fullTestSuite?.checkmarksPassed ?? null : null,
+    subCheckmarksPassed: summary?.sha === sha ? summary?.checks?.fullTestSuite?.subCheckmarksPassed ?? null : null,
+    totalPassMarkers: summary?.sha === sha ? summary?.checks?.fullTestSuite?.totalPassMarkers ?? null : null,
     checkmarksFailed: summary?.sha === sha ? summary?.checks?.fullTestSuite?.checkmarksFailed ?? null : null,
     utf8GuardSummary: matchScalar(utf8Log, 'UTF8_LOG_GUARD_EXIT'),
     utf8GateScratchCheckedFiles,

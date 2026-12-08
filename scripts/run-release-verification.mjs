@@ -596,6 +596,7 @@ function main() {
         timeoutMs: 600000,
       });
       const passCount = (tests.rawOutput.match(/✅/g) || []).length;
+      const subCheckCount = (tests.rawOutput.match(/✓/g) || []).length;
       const failCount = (tests.rawOutput.match(/❌/g) || []).length;
       executedSuitesCount = totalTestSuites;
       checks.fullTestSuite = {
@@ -607,6 +608,8 @@ function main() {
         suitesCount: totalTestSuites,
         executedSuitesCount,
         checkmarksPassed: passCount,
+        subCheckmarksPassed: subCheckCount,
+        totalPassMarkers: passCount + subCheckCount,
         checkmarksFailed: failCount,
       };
     } else {

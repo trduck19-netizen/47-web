@@ -32,6 +32,7 @@ const CodePlaygroundModal = lazyWithRetry(() => import('./components/CodePlaygro
 const GrowthCenterModal = lazyWithRetry(() => import('./components/GrowthCenterModal').then((m) => ({ default: m.GrowthCenterModal })));
 const ShareModal = lazyWithRetry(() => import('./components/ShareModal').then((m) => ({ default: m.ShareModal })));
 const ProductDetailModal = lazyWithRetry(() => import('./components/ProductDetailModal').then((m) => ({ default: m.ProductDetailModal })));
+const SimilarProductsModal = lazyWithRetry(() => import('./components/mall/SimilarProductsModal').then((m) => ({ default: m.SimilarProductsModal })));
 const ProductCheckoutModal = lazyWithRetry(() => import('./components/ProductCheckoutModal').then((m) => ({ default: m.ProductCheckoutModal })));
 const AuthModal = lazyWithRetry(() => import('./components/AuthModal').then((m) => ({ default: m.AuthModal })));
 const UserWalletModal = lazyWithRetry(() => import('./components/UserWalletModal').then((m) => ({ default: m.UserWalletModal })));
@@ -205,7 +206,7 @@ export const App: React.FC = () => {
       const path = window.location.pathname.toLowerCase();
 
       const isAdminDomain = host.includes('admin-universal-mall') || host.startsWith('admin.');
-      const isAdminPath = path.startsWith('/admin') || path.startsWith('/en/admin');
+      const isAdminPath = path.startsWith('/admin') || path.startsWith('/en/admin') || path.startsWith('/vi/admin');
       // Kiểm tra đường dẫn Cổng Người Bán TRƯỚC isAdminHash để /seller#/dashboard, /seller#/orders, /seller#/sepay không va chạm AdminApp!
       const isSellerPath = !isAdminDomain && isSellerPortalPathname(path);
       if (isSellerPath) {
@@ -302,6 +303,7 @@ export const App: React.FC = () => {
   // Modals & Drawers
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
+  const [similarSourceProduct, setSimilarSourceProduct] = useState<StoreProduct | null>(null);
   const [selectedPackageIdParam, setSelectedPackageIdParam] = useState<string | null>(null);
   const [selectedProductDescExpanded, setSelectedProductDescExpanded] = useState<boolean>(false);
   const [productRestoreFocusReq, setProductRestoreFocusReq] = useState<ProductRestoreFocusRequest | null>(null);
@@ -409,6 +411,7 @@ export const App: React.FC = () => {
       setIsWalletModalOpen(false);
       setIsAuthModalOpen(false);
       setSelectedProduct(null);
+      setSimilarSourceProduct(null);
       setSelectedPackageIdParam(null);
     };
     window.addEventListener('wcg_close_storefront_modals', handleCloseStorefrontModals);
@@ -725,7 +728,7 @@ export const App: React.FC = () => {
 
         // 2.5. Admin routes on client domain or localhost
         const isAdminHash = ADMIN_HASH_PREFIXES.some((p) => hashLower.startsWith(p));
-        if (isAdminHash || currentPath.startsWith('/admin') || currentPath.startsWith('/en/admin')) {
+        if (isAdminHash || currentPath.startsWith('/admin') || currentPath.startsWith('/en/admin') || currentPath.startsWith('/vi/admin')) {
           setCurrentTab('admin');
           return;
         }
@@ -932,7 +935,7 @@ export const App: React.FC = () => {
 
   const pendingModalBackRef = useRef(false);
 
-  const pushProductModalHistory = useCallback((prodId: string) => {
+  const pushProductModalHistory = useCallback((prodId: string, opts?: { replace?: boolean }) => {
     if (typeof window === 'undefined' || !prodId) return;
     try {
       pendingModalBackRef.current = false;
@@ -940,11 +943,22 @@ export const App: React.FC = () => {
       if (nextUrl.searchParams.get('pkg') === prodId) return;
       nextUrl.searchParams.set('pkg', prodId);
       nextUrl.searchParams.delete('game');
-      window.history.pushState(
-        { pineModalProduct: prodId },
-        '',
-        `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`
-      );
+      if (opts?.replace) {
+        const nextState = window.history.state?.pineModalProduct
+          ? { ...window.history.state, pineModalProduct: prodId }
+          : window.history.state;
+        window.history.replaceState(
+          nextState,
+          '',
+          `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`
+        );
+      } else {
+        window.history.pushState(
+          { pineModalProduct: prodId },
+          '',
+          `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`
+        );
+      }
     } catch {}
   }, []);
 
@@ -1047,6 +1061,7 @@ export const App: React.FC = () => {
     }
 
     setSelectedProduct(null);
+    setSimilarSourceProduct(null);
     if (extra?.storeSlug !== undefined) setCurrentStoreSlug(extra.storeSlug);
     if (extra?.storeCategory !== undefined) setStoreCategoryFilter(extra.storeCategory || 'all');
     if (extra?.newsSlug !== undefined) setInitialNewsSlug(extra.newsSlug);
@@ -1323,13 +1338,14 @@ export const App: React.FC = () => {
         (popQueryLang !== 'vi' && (path === '/en' || path.startsWith('/en/')));
       const popLang = popIsEn ? 'en' : 'vi';
 
-      // Always close checkout modal when popping history so no orphaned checkout overlay remains
+      // Always close checkout & similar modals when popping history so no orphaned overlay remains
       setCheckoutProduct(null);
       setCheckoutPackage(null);
+      setSimilarSourceProduct(null);
 
       // 0. Dedicated Seller Portal or Admin domain/route
       const isAdminDomain = host.includes('admin-universal-mall') || host.startsWith('admin.');
-      const isAdminPath = path.startsWith('/admin') || path.startsWith('/en/admin');
+      const isAdminPath = path.startsWith('/admin') || path.startsWith('/en/admin') || path.startsWith('/vi/admin');
       if (!isAdminDomain && isSellerPortalPathname(path)) {
         setSelectedProduct(null);
         setSelectedProductDescExpanded(false);
@@ -1832,7 +1848,11 @@ export const App: React.FC = () => {
               }
             } else {
               const targetPath = isEn ? '/en/' : '/';
-              if (window.location.pathname.toLowerCase().startsWith('/admin') || window.location.pathname.toLowerCase().startsWith('/en/admin')) {
+              if (
+                window.location.pathname.toLowerCase().startsWith('/admin') ||
+                window.location.pathname.toLowerCase().startsWith('/en/admin') ||
+                window.location.pathname.toLowerCase().startsWith('/vi/admin')
+              ) {
                 window.location.href = targetPath;
               } else {
                 handleSelectMallView('store');
@@ -1967,6 +1987,7 @@ export const App: React.FC = () => {
                 }
               }}
               onOpenShareProduct={handleOpenShareProduct}
+              onFindSimilar={(prod: StoreProduct) => setSimilarSourceProduct(prod)}
               onOpenShareGiveaway={handleOpenShareGiveaway}
               onOpenShareUtility={handleOpenShareUtility}
               onOpenAuth={() => {
@@ -2046,6 +2067,7 @@ export const App: React.FC = () => {
             restoreFocusRequest={productRestoreFocusReq}
             onRestoreFocusApplied={() => setProductRestoreFocusReq(null)}
             onOpenShare={handleOpenShareProduct}
+            onFindSimilar={(prod: StoreProduct) => setSimilarSourceProduct(prod)}
             onClose={() => {
               setProductRestoreFocusReq(null);
               setSelectedProduct(null);
@@ -2072,6 +2094,34 @@ export const App: React.FC = () => {
                 setCheckoutQuantity(qty || 1);
               }
             }}
+          />
+        )}
+
+        {similarSourceProduct && (
+          <SimilarProductsModal
+            sourceProduct={similarSourceProduct}
+            onClose={() => setSimilarSourceProduct(null)}
+            onSelectProduct={(prod: StoreProduct) => {
+              const replacingOpenProduct = Boolean(selectedProduct);
+              setSimilarSourceProduct(null);
+              setProductRestoreFocusReq(null);
+              setSelectedProductDescExpanded(false);
+              setSelectedPackageIdParam(null);
+              setSelectedProduct(prod);
+              pushProductModalHistory(prod.id, { replace: replacingOpenProduct });
+            }}
+            onExploreCategory={(prod: StoreProduct) => {
+              const targetCategory = String(prod.category || prod.game_slug || 'all').trim() || 'all';
+              setSimilarSourceProduct(null);
+              setSelectedProduct(null);
+              setSelectedPackageIdParam(null);
+              setSelectedProductDescExpanded(false);
+              clearProductModalUrlParam();
+              setStoreCategoryFilter(targetCategory);
+              handleSelectMallView('store', { storeCategory: targetCategory });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onShowToast={showToast}
           />
         )}
 

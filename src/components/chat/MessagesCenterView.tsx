@@ -526,7 +526,7 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
               className="fixed inset-0 bg-slate-950/40 z-30 xl:hidden"
               onClick={() => setShowContextPanel(false)}
             />
-            <div className="fixed inset-y-0 right-0 z-40 w-[290px] max-w-[85vw] shadow-2xl xl:static xl:z-auto xl:w-[272px] 2xl:w-[296px] xl:shadow-none border-l border-slate-200 dark:border-slate-800 flex flex-col min-h-0 shrink-0 bg-white dark:bg-slate-900">
+            <div className="fixed inset-y-0 right-0 z-40 w-[290px] max-w-[85vw] pb-[calc(60px+env(safe-area-inset-bottom,0px))] sm:pb-0 shadow-2xl xl:static xl:z-auto xl:w-[272px] 2xl:w-[296px] xl:shadow-none border-l border-slate-200 dark:border-slate-800 flex flex-col min-h-0 shrink-0 bg-white dark:bg-slate-900">
               <ConversationContextPanel
                 conversation={activeConv}
                 viewerRole="BUYER"

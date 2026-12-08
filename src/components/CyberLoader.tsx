@@ -26,7 +26,8 @@ export const CyberLoader: React.FC<CyberLoaderProps> = ({
     isEn = langCtx.language === 'en';
   } catch {
     if (typeof window !== 'undefined') {
-      isEn = window.location.pathname.startsWith('/en') || localStorage.getItem('pine_language') === 'en';
+      const p = window.location.pathname.toLowerCase();
+      isEn = p === '/en' || p.startsWith('/en/') || new URLSearchParams(window.location.search).get('lang')?.toLowerCase() === 'en';
     }
   }
 

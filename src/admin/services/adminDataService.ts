@@ -1041,10 +1041,10 @@ class AdminDataService {
     if (typeof window === 'undefined') return false;
     try {
       const token =
-        localStorage.getItem('pine_admin_token') ||
         localStorage.getItem('pine_auth_token') ||
-        sessionStorage.getItem('pine_admin_token') ||
         sessionStorage.getItem('pine_auth_token') ||
+        localStorage.getItem('pine_admin_token') ||
+        sessionStorage.getItem('pine_admin_token') ||
         '';
       const syncKey =
         localStorage.getItem('pine_admin_sync_key') ||
@@ -1059,7 +1059,10 @@ class AdminDataService {
   private getAuthHeaders(): Record<string, string> {
     const token =
       (typeof window !== 'undefined'
-        ? localStorage.getItem('pine_admin_token') || localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_admin_token') || sessionStorage.getItem('pine_auth_token')
+        ? localStorage.getItem('pine_auth_token') ||
+          sessionStorage.getItem('pine_auth_token') ||
+          localStorage.getItem('pine_admin_token') ||
+          sessionStorage.getItem('pine_admin_token')
         : '')?.trim() || '';
     const syncKey =
       (typeof window !== 'undefined'
@@ -1073,6 +1076,7 @@ class AdminDataService {
     };
     if (syncKey) {
       headers['X-Sync-Key'] = syncKey;
+      headers['X-Admin-Key'] = syncKey;
     }
     if (isTestAdmin) {
       headers['X-Tenant-Id'] = 'test';
@@ -2259,6 +2263,105 @@ class AdminDataService {
     }
   }
 
+  public async fetchAdminWalletTransactions(opts: {
+    page?: number;
+    limit?: number;
+    type?: string;
+    status?: string;
+    memberId?: string;
+    search?: string;
+    signal?: AbortSignal;
+  } = {}): Promise<
+    | {
+        ok: true;
+        data: {
+          transactions: WalletTransaction[];
+          total: number;
+          page: number;
+          totalPages: number;
+          summary: {
+            totalDeposit: number;
+            totalPurchase: number;
+            totalRefund: number;
+            totalMemberBalance: number;
+            memberCount: number;
+          };
+        };
+      }
+    | { ok: false; status: number; aborted?: boolean; error: string }
+  > {
+    if (!this.hasActiveAdminCredentials()) {
+      return { ok: false, status: 401, error: 'Missing admin credentials' };
+    }
+    try {
+      const params = new URLSearchParams();
+      params.set('page', String(Math.max(1, Number(opts.page || 1))));
+      params.set('limit', String(Math.min(100, Math.max(1, Number(opts.limit || 100)))));
+      if (opts.type && opts.type !== 'ALL') params.set('type', opts.type);
+      if (opts.status && opts.status !== 'ALL') params.set('status', opts.status);
+      if (opts.memberId) params.set('memberId', opts.memberId);
+      if (opts.search) params.set('search', opts.search);
+
+      const headers: Record<string, string> = { ...this.getAuthHeaders() };
+      delete headers['Cache-Control'];
+
+      const res = await fetch(`/api/admin/wallets/transactions?${params.toString()}`, {
+        headers,
+        cache: 'no-store',
+        signal: opts.signal,
+      });
+      const json: any = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !Array.isArray(json.transactions)) {
+        return {
+          ok: false,
+          status: res.status || 500,
+          error: json?.error || `HTTP ${res.status || 500}`,
+        };
+      }
+
+      const transactions: WalletTransaction[] = json.transactions.map((t: any) => ({
+        id: String(t.id || ''),
+        referenceId: String(t.orderId || t.id || ''),
+        memberId: String(t.memberId || ''),
+        memberEmail: String(t.memberEmail || ''),
+        type: (t.type || 'DEPOSIT') as any,
+        amount: Number(t.amount || 0),
+        balanceBefore: Number(t.balanceBefore || 0),
+        balanceAfter: Number(t.balanceAfter || 0),
+        status: (t.status || 'COMPLETED') as any,
+        note: String(t.description || ''),
+        createdAt: String(t.createdAt || ''),
+      }));
+
+      const rawSummary = json.summary || {};
+      return {
+        ok: true,
+        data: {
+          transactions,
+          total: Number(json.total ?? transactions.length) || 0,
+          page: Number(json.page || 1) || 1,
+          totalPages: Number(json.totalPages || 1) || 1,
+          summary: {
+            totalDeposit: Math.max(0, Number(rawSummary.totalDeposit || 0)),
+            totalPurchase: Math.abs(Number(rawSummary.totalPurchase || 0)),
+            totalRefund: Math.abs(Number(rawSummary.totalRefund || 0)),
+            totalMemberBalance: Math.max(0, Number(rawSummary.totalMemberBalance || 0)),
+            memberCount: Math.max(0, Number(rawSummary.memberCount || 0)),
+          },
+        },
+      };
+    } catch (e: any) {
+      if (e?.name === 'AbortError' || opts.signal?.aborted) {
+        return { ok: false, status: 0, aborted: true, error: 'Aborted' };
+      }
+      return {
+        ok: false,
+        status: 0,
+        error: e?.message || 'Network error fetching D1 wallet ledger',
+      };
+    }
+  }
+
   public getDashboardMetrics(): DashboardMetrics {
     const recognizedStatuses = new Set(['COMPLETED', 'DELIVERED']);
     const dedupOrders = new Map<string, AdminOrderRecord>();
@@ -3084,27 +3187,10 @@ class AdminDataService {
       } catch {}
     }
 
-    // 6. Broadcast across tabs
-    this.broadcastSync('MEMBERS_UPDATED', this.members);
-    this.broadcastSync('TRANSACTIONS_UPDATED', []);
-    this.broadcastSync('ORDERS_UPDATED', []);
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('pine_admin_data_updated'));
-      window.dispatchEvent(new CustomEvent('pine_user_registered'));
-    }
-
-    // 7. Push to Cloudflare D1
+    // 6. Push to Cloudflare D1 FIRST so cross-tab/D1 listeners never read stale pre-reset rows
     try {
-      const token =
-        typeof window !== 'undefined'
-          ? localStorage.getItem('pine_auth_token') ||
-            sessionStorage.getItem('pine_auth_token') ||
-            localStorage.getItem('pine_admin_sync_key') ||
-            sessionStorage.getItem('pine_admin_sync_key') ||
-            ''
-          : '';
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const headers: Record<string, string> = { ...this.getAuthHeaders() };
+      delete headers['Cache-Control'];
 
       await fetch('/api/sync', {
         method: 'POST',
@@ -3118,6 +3204,15 @@ class AdminDataService {
         this.syncToCloudflareKV(this.KEYS.ORDERS, []),
       ]);
     } catch {}
+
+    // 7. Broadcast across tabs AFTER D1 reset settles
+    this.broadcastSync('MEMBERS_UPDATED', this.members);
+    this.broadcastSync('TRANSACTIONS_UPDATED', []);
+    this.broadcastSync('ORDERS_UPDATED', []);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pine_admin_data_updated', { detail: { type: 'TRANSACTIONS_UPDATED' } }));
+      window.dispatchEvent(new CustomEvent('pine_user_registered'));
+    }
 
     this.logAction('RESET_ALL_WALLETS_AND_REVENUE_TO_ZERO', 'SYSTEM', 'CRITICAL', {
       note,

@@ -6,6 +6,7 @@ const emptyRisks: Record<string, ClientShopRiskSummary> = Object.create(null);
 const emptyProductSellers: Record<string, string> = Object.create(null);
 
 const RISK_CACHE_TTL_MS = 60_000;
+const PREFETCH_TIMEOUT_MS = 8_000;
 
 interface RiskCacheEntry {
   risks: Record<string, ClientShopRiskSummary>;
@@ -14,19 +15,66 @@ interface RiskCacheEntry {
 }
 
 const riskResponseCache = new Map<string, RiskCacheEntry>();
+const inFlightRiskRequests = new Map<
+  string,
+  {
+    promise: Promise<{ risks: Record<string, ClientShopRiskSummary>; productSellers: Record<string, string> }>;
+    controller: AbortController;
+  }
+>();
+let cacheGeneration = 0;
+let fetchStartSeq = 0;
+const latestAppliedSeqByKey = new Map<string, number>();
+
+function raceWithAbortSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    return Promise.reject(new Error('Shop risk request aborted'));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new Error('Shop risk request aborted'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (val) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(val);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      }
+    );
+  });
+}
 
 function buildCacheKey(sellerKey: string, productKey: string): string {
   return `s:${sellerKey}|p:${productKey}`;
 }
 
 export function clearShopRiskCache(): void {
+  cacheGeneration += 1;
   riskResponseCache.clear();
+  for (const entry of inFlightRiskRequests.values()) {
+    try {
+      entry.controller.abort();
+    } catch {}
+  }
+  inFlightRiskRequests.clear();
+  latestAppliedSeqByKey.clear();
 }
 
 export function invalidateShopRiskCache(sellerKey: string, productKey = ''): void {
+  cacheGeneration += 1;
   const compositeKey = buildCacheKey(sellerKey, productKey);
   const existing = riskResponseCache.get(compositeKey);
   riskResponseCache.delete(compositeKey);
+  const existingInFlight = inFlightRiskRequests.get(compositeKey);
+  if (existingInFlight) {
+    try {
+      existingInFlight.controller.abort();
+    } catch {}
+    inFlightRiskRequests.delete(compositeKey);
+  }
 
   const sellersToClear = new Set<string>();
   for (const sid of String(sellerKey || '').split(',')) {
@@ -67,65 +115,101 @@ export async function fetchShopRiskBatches(params: {
   const productKey = params.productKey || '';
   const fetchFn = params.fetchImpl || fetch;
 
+  const cacheKey = buildCacheKey(sellerKey, productKey);
+
   if (!params.bypassCache) {
     const cached = getCachedShopRisk(sellerKey, productKey);
     if (cached) return cached;
+    if (!params.fetchImpl) {
+      const inFlight = inFlightRiskRequests.get(cacheKey);
+      if (inFlight) return raceWithAbortSignal(inFlight.promise, params.signal);
+    }
   }
 
-  const batchesFor = (key: string, param: 'seller_ids' | 'product_ids') => {
-    const ids = [...new Set(key.split(',').filter(Boolean))];
-    return Array.from({ length: Math.ceil(ids.length / 50) }, (_, index) => ({
-      param,
-      ids: ids.slice(index * 50, (index + 1) * 50),
-    }));
-  };
+  const startGeneration = cacheGeneration;
+  const startSeq = ++fetchStartSeq;
 
-  const batches = await Promise.all(
-    [...batchesFor(sellerKey, 'seller_ids'), ...batchesFor(productKey, 'product_ids')].map(async ({ param, ids }) => {
-      const response = await fetchFn(
-        `/api/marketplace/shop-risk?${param}=${encodeURIComponent(ids.join(','))}`,
-        { signal: params.signal, cache: 'no-store' }
-      );
-      if (!response.ok) throw new Error(`Shop risk request failed (${response.status})`);
-      const data: any = await response.json();
-      const productSellers: Record<string, string> = param === 'product_ids' ? data.product_sellers : emptyProductSellers;
-      const expectedSellers = param === 'product_ids' ? Object.values(productSellers ?? {}) : ids;
-      if (
-        !data.success ||
-        (param === 'product_ids' && (!productSellers || typeof productSellers !== 'object')) ||
-        !expectedSellers.every((id) => data.risks?.[id]?.seller_id === id)
-      ) {
-        throw new Error('Incomplete shop risk response');
+  const runFetch = async (effectiveSignal?: AbortSignal) => {
+    const batchesFor = (key: string, param: 'seller_ids' | 'product_ids') => {
+      const ids = [...new Set(key.split(',').filter(Boolean))];
+      return Array.from({ length: Math.ceil(ids.length / 50) }, (_, index) => ({
+        param,
+        ids: ids.slice(index * 50, (index + 1) * 50),
+      }));
+    };
+
+    const batches = await Promise.all(
+      [...batchesFor(sellerKey, 'seller_ids'), ...batchesFor(productKey, 'product_ids')].map(async ({ param, ids }) => {
+        const response = await fetchFn(
+          `/api/marketplace/shop-risk?${param}=${encodeURIComponent(ids.join(','))}`,
+          { signal: effectiveSignal, cache: 'no-store' }
+        );
+        if (!response.ok) throw new Error(`Shop risk request failed (${response.status})`);
+        const data: any = await response.json();
+        const productSellers: Record<string, string> = param === 'product_ids' ? data.product_sellers : emptyProductSellers;
+        const expectedSellers = param === 'product_ids' ? Object.values(productSellers ?? {}) : ids;
+        if (
+          !data.success ||
+          (param === 'product_ids' && (!productSellers || typeof productSellers !== 'object')) ||
+          !expectedSellers.every((id) => data.risks?.[id]?.seller_id === id)
+        ) {
+          throw new Error('Incomplete shop risk response');
+        }
+        return { risks: data.risks as Record<string, ClientShopRiskSummary>, productSellers };
+      })
+    );
+
+    const merged = {
+      risks: Object.assign(Object.create(null), ...batches.map((batch) => batch.risks)) as Record<string, ClientShopRiskSummary>,
+      productSellers: Object.assign(Object.create(null), ...batches.map((batch) => batch.productSellers)) as Record<string, string>,
+    };
+
+    // Guard against stale detached prefetch overwriting newer invalidated or revalidated cache entries
+    const prevAppliedSeq = latestAppliedSeqByKey.get(cacheKey) || 0;
+    if (startGeneration === cacheGeneration && startSeq >= prevAppliedSeq) {
+      latestAppliedSeqByKey.set(cacheKey, startSeq);
+      const expiresAt = Date.now() + RISK_CACHE_TTL_MS;
+      riskResponseCache.set(cacheKey, {
+        ...merged,
+        expiresAt,
+      });
+
+      // Populate individual per-seller cache keys (`s:<sid>|p:`) so a batched prefetchShopRisk('sel_1,sel_2,...')
+      // serves synchronous 0ms hits for single-seller lookups like getCachedShopRisk(realSellerId).
+      for (const [sid, summary] of Object.entries(merged.risks)) {
+        if (!sid || !summary) continue;
+        const singleKey = buildCacheKey(sid, '');
+        const prevSingleSeq = latestAppliedSeqByKey.get(singleKey) || 0;
+        if (startSeq < prevSingleSeq) continue;
+        latestAppliedSeqByKey.set(singleKey, startSeq);
+        const singleRisks: Record<string, ClientShopRiskSummary> = Object.create(null);
+        singleRisks[sid] = summary;
+        riskResponseCache.set(singleKey, {
+          risks: singleRisks,
+          productSellers: emptyProductSellers,
+          expiresAt,
+        });
       }
-      return { risks: data.risks as Record<string, ClientShopRiskSummary>, productSellers };
-    })
-  );
+    }
 
-  const merged = {
-    risks: Object.assign(Object.create(null), ...batches.map((batch) => batch.risks)) as Record<string, ClientShopRiskSummary>,
-    productSellers: Object.assign(Object.create(null), ...batches.map((batch) => batch.productSellers)) as Record<string, string>,
+    return merged;
   };
 
-  const expiresAt = Date.now() + RISK_CACHE_TTL_MS;
-  riskResponseCache.set(buildCacheKey(sellerKey, productKey), {
-    ...merged,
-    expiresAt,
-  });
-
-  // Populate individual per-seller cache keys (`s:<sid>|p:`) so a batched prefetchShopRisk('sel_1,sel_2,...')
-  // serves synchronous 0ms hits for single-seller lookups like getCachedShopRisk(realSellerId).
-  for (const [sid, summary] of Object.entries(merged.risks)) {
-    if (!sid || !summary) continue;
-    const singleRisks: Record<string, ClientShopRiskSummary> = Object.create(null);
-    singleRisks[sid] = summary;
-    riskResponseCache.set(buildCacheKey(sid, ''), {
-      risks: singleRisks,
-      productSellers: emptyProductSellers,
-      expiresAt,
-    });
+  if (params.fetchImpl || params.signal) {
+    return runFetch(params.signal);
   }
 
-  return merged;
+  const sharedController = new AbortController();
+  const sharedTimeout = setTimeout(() => sharedController.abort(), PREFETCH_TIMEOUT_MS);
+  const sharedPromise = runFetch(sharedController.signal).finally(() => {
+    clearTimeout(sharedTimeout);
+    const cur = inFlightRiskRequests.get(cacheKey);
+    if (cur && cur.promise === sharedPromise) {
+      inFlightRiskRequests.delete(cacheKey);
+    }
+  });
+  inFlightRiskRequests.set(cacheKey, { promise: sharedPromise, controller: sharedController });
+  return sharedPromise;
 }
 
 /**
@@ -179,12 +263,19 @@ export function useShopRiskCheck(sellerKey: string, productKey = '') {
     const timeout = setTimeout(() => controller.abort(), 8000);
     let active = true;
 
-    fetchShopRiskBatches({
-      sellerKey,
-      productKey,
-      signal: controller.signal,
-      bypassCache: true,
-    }).then(
+    const existingInFlight =
+      attempt === 0 && !cached ? inFlightRiskRequests.get(buildCacheKey(sellerKey, productKey)) : undefined;
+
+    const requestPromise = existingInFlight
+      ? raceWithAbortSignal(existingInFlight.promise, controller.signal)
+      : fetchShopRiskBatches({
+          sellerKey,
+          productKey,
+          signal: controller.signal,
+          bypassCache: true,
+        });
+
+    requestPromise.then(
       (data) => {
         if (active) {
           setResult({

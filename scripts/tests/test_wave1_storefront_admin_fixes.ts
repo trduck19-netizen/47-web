@@ -30,7 +30,7 @@ let passed = 0;
 async function step(name: string, fn: () => Promise<void> | void) {
   await fn();
   passed += 1;
-  console.log(`  ✓ [${passed}] ${name}`);
+  console.log(`  ✅ [${passed}] ${name}`);
 }
 
 function readRepo(relPath: string): string {
@@ -284,10 +284,15 @@ async function run() {
   // -------------------------------------------------------------------------
   await step('W1.7: Admin WalletModule D1 SSOT, Crawler 401 fix, Theme sync, Sidebar/Topbar/CMS/Profile hygiene', () => {
     const walletModSrc = readRepo('src/admin/modules/WalletModule.tsx');
-    assert.ok(walletModSrc.includes('/api/admin/wallets/transactions'), 'WalletModule must query D1 Admin API directly');
+    const adminSvcSrc = readRepo('src/admin/services/adminDataService.ts');
+    assert.ok(
+      walletModSrc.includes('adminDataService.fetchAdminWalletTransactions') &&
+        adminSvcSrc.includes('/api/admin/wallets/transactions'),
+      'WalletModule must query D1 Admin API via shared adminDataService.fetchAdminWalletTransactions'
+    );
     assert.equal(walletModSrc.includes('formatVnd('), false, 'WalletModule must unify all amounts to Core without formatVnd');
     assert.ok(walletModSrc.includes('reqSeqRef') && walletModSrc.includes('AbortController'), 'WalletModule must sequence D1 fetches to prevent stale filter races');
-    assert.ok(walletModSrc.includes('activeKvPullCountRef') && walletModSrc.includes('isOwnKvPullEcho'), 'WalletModule must count in-flight KV pulls to avoid self-aborting overlapping D1 fetches');
+    assert.ok(walletModSrc.includes("evType === 'KV_DATA_PULLED'") && walletModSrc.includes('data-testid="wallet-d1-error-banner"'), 'WalletModule must ignore KV pull echoes without self-aborting and surface D1 errors explicitly');
     assert.equal(
       walletModSrc.includes('if (opts?.showSpinner && isMountedRef.current && seq === reqSeqRef.current)'),
       false,

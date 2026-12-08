@@ -21,6 +21,7 @@ import { SearchableGameSelect } from '../components/ui/SearchableGameSelect';
 import { adminDataService } from '../services/adminDataService';
 import { FreeCodeRecord, GameAdminRecord } from '../types/adminTypes';
 import { smartVietnameseMatch } from '../../utils/textUtils';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface FreeCodesModuleProps {
   initialGameSlug?: string;
@@ -31,6 +32,8 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
   initialGameSlug,
   onShowToast,
 }) => {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
   const [codes, setCodes] = useState<FreeCodeRecord[]>([]);
   const [games, setGames] = useState<GameAdminRecord[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -416,8 +419,62 @@ export const FreeCodesModule: React.FC<FreeCodesModuleProps> = ({
     },
   ];
 
+  const totalDetailedRowsUnfiltered = React.useMemo(() => {
+    return adminDataService.getFreeCodes().length;
+  }, [codes]);
+
+  const totalCatalogCodesAcrossGames = React.useMemo(() => {
+    const cachedStats = adminDataService.getCachedServerDashboardStats();
+    const serverTotal = Number(cachedStats?.stats?.catalog?.totalCodes);
+    if (Number.isFinite(serverTotal) && serverTotal > 0) return serverTotal;
+    return games.reduce((sum, g: any) => {
+      const activeCnt = Math.max(0, Number(g?.active_codes_count ?? g?.codes_count ?? g?.free_codes_count ?? 0) || 0);
+      const totalCnt = Math.max(activeCnt, Number(g?.total_codes_count ?? g?.codes_count ?? 0) || 0);
+      return sum + totalCnt;
+    }, 0);
+  }, [games]);
+
+  const isFilteredTable = gameFilter !== 'ALL' || statusFilter !== 'ALL';
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-4 animate-in fade-in duration-200">
+      {/* §7(d) Scope clarification: detailed per-code table rows vs aggregated game counters on Dashboard */}
+      <div
+        data-testid="free-codes-scope-banner"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300"
+      >
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>
+            {isEn ? 'Detailed table rows:' : 'Bảng mã chi tiết:'}{' '}
+            <strong className="font-mono text-slate-900 dark:text-white">
+              {codes.length.toLocaleString(isEn ? 'en-US' : 'vi-VN')}
+            </strong>
+            {isFilteredTable && totalDetailedRowsUnfiltered !== codes.length && (
+              <span className="text-slate-500 dark:text-slate-400">
+                {' '}
+                / {totalDetailedRowsUnfiltered.toLocaleString(isEn ? 'en-US' : 'vi-VN')}
+              </span>
+            )}{' '}
+            <span className="text-slate-500 dark:text-slate-400">
+              {isEn ? '(editable rows from codes_database + custom)' : '(dòng mã tách riêng từ codes_database + tùy chỉnh)'}
+            </span>
+          </span>
+          {totalCatalogCodesAcrossGames > 0 && (
+            <span className="text-slate-500 dark:text-slate-400">
+              • {isEn ? 'Dashboard total across ' : 'Tổng toàn hệ thống trên Dashboard ('}
+              <strong className="font-mono text-indigo-600 dark:text-indigo-400">
+                {games.length.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'games' : 'game'}
+              </strong>
+              {isEn ? ':' : '):'}{' '}
+              <strong className="font-mono text-slate-900 dark:text-white">
+                {totalCatalogCodesAcrossGames.toLocaleString(isEn ? 'en-US' : 'vi-VN')}
+              </strong>{' '}
+              {isEn ? '(embedded per-game counters)' : '(cộng dồn bộ đếm trên metadata game)'}
+            </span>
+          )}
+        </div>
+      </div>
+
       <DataTable
         data={codes}
         columns={columns}

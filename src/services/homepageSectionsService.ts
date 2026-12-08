@@ -35,6 +35,8 @@ class HomepageSectionsService {
       path.startsWith('/admin/') ||
       path === '/en/admin' ||
       path.startsWith('/en/admin/') ||
+      path === '/vi/admin' ||
+      path.startsWith('/vi/admin/') ||
       hash.includes('/admin')
     );
   }

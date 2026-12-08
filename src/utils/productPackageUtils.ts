@@ -23,7 +23,6 @@ function isEnglishActive(langOverride?: string): boolean {
       if (qLang === 'en') return true;
       if (qLang === 'vi') return false;
       if (path === '/vi' || path.startsWith('/vi/')) return false;
-      if (localStorage.getItem('pine_language') === 'en') return true;
     } catch {}
   }
   if (typeof document !== 'undefined' && document.documentElement?.lang === 'en') {

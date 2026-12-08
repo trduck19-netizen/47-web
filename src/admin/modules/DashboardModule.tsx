@@ -38,6 +38,37 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
     return cached.stats.catalog.stale || cached.stats.catalog.degraded ? 'server_stale' : 'server_fresh';
   });
   const lastServerStatsRef = useRef<any>(adminDataService.getCachedServerDashboardStats());
+  const hasD1WalletLedgerRef = useRef(false);
+  const walletReqSeqRef = useRef(0);
+  const walletAbortRef = useRef<AbortController | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      walletAbortRef.current?.abort();
+    };
+  }, []);
+
+  const refreshD1WalletFeed = useCallback(async () => {
+    const seq = ++walletReqSeqRef.current;
+    walletAbortRef.current?.abort();
+    const controller = new AbortController();
+    walletAbortRef.current = controller;
+    try {
+      const walletTxRes = await adminDataService.fetchAdminWalletTransactions({
+        page: 1,
+        limit: 10,
+        signal: controller.signal,
+      });
+      if (!isMountedRef.current || controller.signal.aborted || seq !== walletReqSeqRef.current) return;
+      if (walletTxRes.ok) {
+        hasD1WalletLedgerRef.current = true;
+        setRecentTransactions(walletTxRes.data.transactions.slice(0, 10));
+      }
+    } catch {}
+  }, []);
 
   const loadDashboardData = useCallback((serverStatsOverride?: any, hadSyncError: boolean = false) => {
     if (serverStatsOverride?.stats) {
@@ -143,8 +174,10 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
     const games = adminDataService.getGames();
     setTopGames(games.slice(0, 5));
 
-    const txs = adminDataService.getTransactions();
-    setRecentTransactions(txs.slice(0, 10));
+    if (!hasD1WalletLedgerRef.current) {
+      const txs = adminDataService.getTransactions();
+      setRecentTransactions(txs.slice(0, 10));
+    }
 
     const subs = adminDataService.getSubmissions({ status: 'PENDING' });
     setPendingSubmissions(subs.slice(0, 5));
@@ -157,7 +190,9 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       const [, statsRes] = await Promise.all([
         adminDataService.fetchFromCloudflareKV(),
         adminDataService.fetchDashboardStatsFromServer(30),
+        refreshD1WalletFeed(),
       ]);
+      if (!isMountedRef.current) return;
       if (statsRes.ok) {
         loadDashboardData(statsRes.data, false);
         setLastSyncedAt(statsRes.data?.timestamp || new Date().toISOString());
@@ -166,12 +201,13 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         setSyncError(statsRes.error);
       }
     } catch (e: any) {
+      if (!isMountedRef.current) return;
       loadDashboardData(undefined, true);
       setSyncError(e?.message || (isEn ? 'Failed to refresh KPI data' : 'Không thể làm mới số liệu KPI'));
     } finally {
-      setIsSyncing(false);
+      if (isMountedRef.current) setIsSyncing(false);
     }
-  }, [isEn, loadDashboardData]);
+  }, [isEn, loadDashboardData, refreshD1WalletFeed]);
 
   useEffect(() => {
     loadDashboardData();
@@ -181,19 +217,30 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
     if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
       channel = new BroadcastChannel('pine_data_sync');
       channel.onmessage = (e) => {
+        const evType = e.data?.type;
         if (
-          e.data?.type === 'TRANSACTIONS_UPDATED' ||
-          e.data?.type === 'ORDERS_UPDATED' ||
-          e.data?.type === 'MEMBERS_UPDATED' ||
-          e.data?.type === 'KV_DATA_PULLED'
+          evType === 'TRANSACTIONS_UPDATED' ||
+          evType === 'ORDERS_UPDATED' ||
+          evType === 'MEMBERS_UPDATED'
         ) {
+          loadDashboardData();
+          refreshD1WalletFeed();
+        } else if (evType === 'KV_DATA_PULLED') {
           loadDashboardData();
         }
       };
     }
 
-    const onDataUpdated = () => {
+    const onDataUpdated = (ev: Event) => {
+      const evType = (ev as CustomEvent)?.detail?.type;
       loadDashboardData();
+      if (
+        evType === 'TRANSACTIONS_UPDATED' ||
+        evType === 'ORDERS_UPDATED' ||
+        evType === 'MEMBERS_UPDATED'
+      ) {
+        refreshD1WalletFeed();
+      }
     };
     window.addEventListener('pine_admin_data_updated', onDataUpdated);
 
@@ -201,7 +248,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       channel?.close();
       window.removeEventListener('pine_admin_data_updated', onDataUpdated);
     };
-  }, [loadDashboardData, refreshFromServer]);
+  }, [loadDashboardData, refreshFromServer, refreshD1WalletFeed]);
 
   const formatVnd = (val: number) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);

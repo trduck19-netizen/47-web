@@ -539,7 +539,13 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
     }
 
     if (
-      (isAdminHost || pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/en/admin' || pathname.startsWith('/en/admin/')) &&
+      (isAdminHost ||
+        pathname === '/admin' ||
+        pathname.startsWith('/admin/') ||
+        pathname === '/en/admin' ||
+        pathname.startsWith('/en/admin/') ||
+        pathname === '/vi/admin' ||
+        pathname.startsWith('/vi/admin/')) &&
       method === 'GET' &&
       !pathname.startsWith('/api') &&
       !pathname.startsWith('/sync-bridge') &&
@@ -590,7 +596,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         headers: {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, Apikey, apikey, x-api-key, X-Api-Key, Cache-Control, cache-control, Pragma, pragma',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, x-admin-key, X-Tenant-Id, x-tenant-id, x-admin-sync-key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, Apikey, apikey, x-api-key, X-Api-Key, Cache-Control, cache-control, Pragma, pragma',
           'Access-Control-Max-Age': '86400',
         },
       });

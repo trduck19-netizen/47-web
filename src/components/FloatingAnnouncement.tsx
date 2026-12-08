@@ -34,7 +34,22 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
   );
   const [isVisible, setIsVisible] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
-  const [doNotShowAgainChecked, setDoNotShowAgainChecked] = useState(false);
+  const [userInteracted, setUserInteracted] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const syncViewport = () => setIsCompactViewport(mq.matches);
+    syncViewport();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', syncViewport);
+      return () => mq.removeEventListener('change', syncViewport);
+    }
+    return undefined;
+  }, []);
   const [isTopLayerModalOpen, setIsTopLayerModalOpen] = useState<boolean>(() => {
     if (typeof document === 'undefined') return false;
     return Number(document.documentElement.dataset.topLayerModalOpen || '0') > 0;
@@ -138,6 +153,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
       }
       setConfig(fresh);
       setIsDismissed(false);
+      setUserInteracted(false);
     };
 
     window.addEventListener('pine_admin_content_updated', handleUpdate);
@@ -184,50 +200,57 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
     return () => clearTimeout(showTimer);
   }, [config, isDismissed, checkSuppression, checkTimeSchedule]);
 
-  // Auto-dismiss timer
+  const handleDismiss = useCallback(
+    (forceDoNotShowToday: boolean = false) => {
+      setIsVisible(false);
+      setIsDismissed(true);
+
+      if (typeof window !== 'undefined') {
+        const todayStr = new Date().toDateString();
+        const announcementFingerprint = `${config.updatedAt || ''}_${config.title}_${config.position}_${(config.message || '').slice(0, 30)}`;
+
+        sessionStorage.setItem('pine_floating_dismissed_session', 'true');
+        sessionStorage.setItem('pine_floating_dismissed_version', announcementFingerprint);
+        localStorage.setItem('pine_floating_dismissed_version', announcementFingerprint);
+
+        if (forceDoNotShowToday) {
+          localStorage.setItem('pine_floating_do_not_show_today', todayStr);
+        }
+
+        if (config.frequency === 'once_session') {
+          sessionStorage.setItem('pine_floating_dismissed_session', 'true');
+        } else if (config.frequency === 'once_day') {
+          localStorage.setItem('pine_floating_dismissed_date', todayStr);
+        }
+      }
+    },
+    [config]
+  );
+
+  // Auto-dismiss timer: honor admin autoDismissSeconds; on mobile (< 640px) default to 8s if user hasn't interacted; paused while hidden behind Top-Layer modals
   useEffect(() => {
-    if (!isVisible || !config.autoDismissSeconds || config.autoDismissSeconds <= 0) return;
+    if (!isVisible || !config.enabled || isTopLayerModalOpen || userInteracted) return;
+    const configuredSec = Number(config.autoDismissSeconds || 0);
+    const effectiveMs =
+      configuredSec > 0 ? configuredSec * 1000 : isCompactViewport ? 8000 : 0;
+    if (effectiveMs <= 0) return;
 
     const dismissTimer = setTimeout(() => {
-      handleDismiss();
-    }, config.autoDismissSeconds * 1000);
+      handleDismiss(false);
+    }, effectiveMs);
 
     return () => clearTimeout(dismissTimer);
-  }, [isVisible, config.autoDismissSeconds]);
+  }, [isVisible, config.enabled, isTopLayerModalOpen, userInteracted, isCompactViewport, config.autoDismissSeconds, handleDismiss]);
 
-  // Allow Escape key to dismiss non-blocking announcement card cleanly (must stay above early return!)
+  // Allow Escape key to dismiss non-blocking announcement card cleanly ONLY when visible & no Top-Layer modal is open
   useEffect(() => {
-    if (!isVisible) return;
+    if (!isVisible || !config.enabled || isTopLayerModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleDismiss();
+      if (e.key === 'Escape') handleDismiss(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isVisible]);
-
-  const handleDismiss = () => {
-    setIsVisible(false);
-    setIsDismissed(true);
-
-    if (typeof window !== 'undefined') {
-      const todayStr = new Date().toDateString();
-      const announcementFingerprint = `${config.updatedAt || ''}_${config.title}_${config.position}_${(config.message || '').slice(0, 30)}`;
-
-      sessionStorage.setItem('pine_floating_dismissed_session', 'true');
-      sessionStorage.setItem('pine_floating_dismissed_version', announcementFingerprint);
-      localStorage.setItem('pine_floating_dismissed_version', announcementFingerprint);
-
-      if (doNotShowAgainChecked) {
-        localStorage.setItem('pine_floating_do_not_show_today', todayStr);
-      }
-
-      if (config.frequency === 'once_session') {
-        sessionStorage.setItem('pine_floating_dismissed_session', 'true');
-      } else if (config.frequency === 'once_day') {
-        localStorage.setItem('pine_floating_dismissed_date', todayStr);
-      }
-    }
-  };
+  }, [isVisible, config.enabled, isTopLayerModalOpen, handleDismiss]);
 
   const handleCtaClick = (e: React.MouseEvent, overrideLink?: string) => {
     const link = overrideLink || config.ctaLink;
@@ -460,7 +483,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
     return (
       <div
         className={`fixed left-0 right-0 z-[90] p-2.5 sm:p-3 border-y backdrop-blur-md shadow-2xl transition-all duration-300 ${
-          isTop ? 'top-0 animate-in slide-in-from-top' : 'bottom-0 md:bottom-0 mb-16 md:mb-0 animate-in slide-in-from-bottom'
+          isTop ? 'top-0 animate-in slide-in-from-top' : 'bottom-[calc(64px+env(safe-area-inset-bottom,0px))] sm:bottom-0 animate-in slide-in-from-bottom'
         } ${themeStyles.bar}`}
       >
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -494,7 +517,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
             {config.showSecondaryButton && (
               <button
                 type="button"
-                onClick={handleDismiss}
+                onClick={() => handleDismiss()}
                 className="px-2.5 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white bg-black/30 border border-white/10"
               >
                 {localized.secondaryButtonText || t('floatingAnnouncement.closeBtn')}
@@ -503,7 +526,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
 
             <button
               type="button"
-              onClick={handleDismiss}
+              onClick={() => handleDismiss()}
               className="p-1.5 rounded-md text-zinc-400 hover:text-white"
               title={t('floatingAnnouncement.closeBtn')}
               aria-label={t('floatingAnnouncement.closeBtn')}
@@ -521,16 +544,20 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
 
   return (
     <div
-      className={`fixed z-[90] transition-all duration-300 max-w-[340px] sm:max-w-sm w-[calc(100vw-2rem)] ${
-        isLeft ? 'left-4' : 'right-4'
-      } bottom-6 md:bottom-6 animate-in slide-in-from-bottom-5 fade-in duration-300`}
+      data-testid="floating-announcement-card"
+      onPointerEnter={() => setUserInteracted(true)}
+      onTouchStart={() => setUserInteracted(true)}
+      onFocusCapture={() => setUserInteracted(true)}
+      className={`fixed z-[90] transition-all duration-300 max-w-[320px] sm:max-w-sm w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-2rem)] ${
+        isLeft ? 'left-3 sm:left-4' : 'right-3 sm:right-4'
+      } bottom-[calc(132px+env(safe-area-inset-bottom,0px))] sm:bottom-[72px] animate-in slide-in-from-bottom-5 fade-in duration-300`}
     >
-      <div className={`relative rounded-2xl p-4 sm:p-5 border backdrop-blur-xl ${themeStyles.card}`}>
+      <div className={`relative rounded-2xl p-3 sm:p-5 border backdrop-blur-xl ${themeStyles.card}`}>
         {/* Close button */}
         <button
           type="button"
-          onClick={handleDismiss}
-          className="absolute top-2.5 right-2.5 min-w-[36px] min-h-[36px] flex items-center justify-center p-1.5 rounded-lg text-zinc-300 hover:text-white bg-white/5 hover:bg-white/15 transition-colors z-10 cursor-pointer"
+          onClick={() => handleDismiss()}
+          className="absolute top-2 right-2 sm:top-2.5 sm:right-2.5 min-w-[32px] min-h-[32px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center p-1.5 rounded-lg text-zinc-300 hover:text-white bg-white/5 hover:bg-white/15 transition-colors z-10 cursor-pointer"
           title={t('floatingAnnouncement.closeTitle')}
           aria-label={t('floatingAnnouncement.closeTitle')}
         >
@@ -539,7 +566,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
 
         {/* Banner tùy chỉnh từ cấu hình mục floating_notification */}
         {sectionImageUrl && (
-          <div className="w-full h-24 rounded-xl overflow-hidden mb-3 border border-white/10 shadow-inner">
+          <div className="hidden sm:block w-full h-24 rounded-xl overflow-hidden mb-3 border border-white/10 shadow-inner">
             <img
               src={sectionImageUrl}
               alt={localized.title}
@@ -548,12 +575,12 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
           </div>
         )}
 
-        <div className="flex items-start gap-3 mb-2.5">
-          <div className="p-2.5 rounded-xl bg-black/40 border border-white/10 shrink-0">
-            {renderIcon(config.iconType, config.customIconUrl, 'w-6 h-6')}
+        <div className="flex items-start gap-2.5 sm:gap-3 mb-2 sm:mb-2.5">
+          <div className="p-2 sm:p-2.5 rounded-xl bg-black/40 border border-white/10 shrink-0">
+            {renderIcon(config.iconType, config.customIconUrl, 'w-5 h-5 sm:w-6 sm:h-6')}
           </div>
           <div className="pr-7" lang={localized.isSourceFallbackVi ? 'vi' : undefined}>
-            <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border mb-1 ${themeStyles.badge}`}>
+            <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border mb-0.5 sm:mb-1 ${themeStyles.badge}`}>
               {t('floatingAnnouncement.newNoticeBadge')}
             </span>
             <h4 className={`text-xs sm:text-sm font-bold leading-tight ${themeStyles.title}`}>
@@ -563,24 +590,24 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
         </div>
 
         <div
-          className="text-xs text-zinc-300 leading-relaxed mb-3 line-clamp-3"
+          className="text-[11px] sm:text-xs text-zinc-300 leading-snug sm:leading-relaxed mb-2 sm:mb-3 line-clamp-2 sm:line-clamp-3"
           lang={localized.isSourceFallbackVi ? 'vi' : undefined}
         >
           <RichTextRenderer content={localized.message} />
         </div>
 
         {/* Thẻ Sự Kiện Đang Diễn Ra (Event Spotlight) */}
-        {renderEventSpotlightCard(localizedSpotlight, true)}
+        <div className="hidden sm:block">{renderEventSpotlightCard(localizedSpotlight, true)}</div>
 
         {/* CTA & Actions */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 sm:gap-2.5">
           {config.showCta && (
             <a
               href={config.ctaLink}
               target={config.ctaTargetBlank ? '_blank' : '_self'}
               rel="noreferrer"
               onClick={handleCtaClick}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs text-center transition-transform active:scale-95 ${themeStyles.cta}`}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 sm:py-2 px-2.5 sm:px-3 rounded-xl text-xs text-center transition-transform active:scale-95 ${themeStyles.cta}`}
             >
               <span>{localized.ctaText || t('floatingAnnouncement.viewNow')}</span>
               <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -589,8 +616,8 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
           {config.showSecondaryButton && (
             <button
               type="button"
-              onClick={handleDismiss}
-              className="py-2 px-3 rounded-xl text-xs text-zinc-300 hover:text-white bg-zinc-900 border border-zinc-800 transition-colors cursor-pointer"
+              onClick={() => handleDismiss()}
+              className="py-1.5 sm:py-2 px-2.5 sm:px-3 rounded-xl text-xs text-zinc-300 hover:text-white bg-zinc-900 border border-zinc-800 transition-colors cursor-pointer"
             >
               {localized.secondaryButtonText || t('floatingAnnouncement.closeBtn')}
             </button>
@@ -598,14 +625,11 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
         </div>
 
         {config.showDoNotShowAgain && (
-          <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-center gap-1.5">
+          <div className="mt-2 pt-2 sm:mt-3 sm:pt-2.5 border-t border-white/10 flex items-center justify-center gap-1.5">
             <button
               type="button"
-              onClick={() => {
-                setDoNotShowAgainChecked(true);
-                handleDismiss();
-              }}
-              className="text-[10px] text-zinc-400 hover:text-zinc-200 transition-colors"
+              onClick={() => handleDismiss(true)}
+              className="text-[10px] text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
             >
               {t('floatingAnnouncement.dismissTodayCompact')}
             </button>

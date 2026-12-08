@@ -855,11 +855,26 @@ export async function releaseDirectGatewayOrderAtomic(
   } catch (batchErr: any) {
     const msg = String(batchErr?.message || batchErr || 'DIRECT_GATEWAY_RELEASE_FAILED');
     if (/malformed JSON/i.test(msg)) {
-      const freshOrd = await db
-        .prepare('SELECT status, released_at, pending_manual_code, payment_channel FROM seller_orders WHERE id = ? LIMIT 1')
-        .bind(order.id)
-        .first<{ status?: string; released_at?: string | null; pending_manual_code?: number | null; payment_channel?: string | null }>()
-        .catch(() => null);
+      let freshOrd: {
+        status?: string;
+        released_at?: string | null;
+        pending_manual_code?: number | null;
+        payment_channel?: string | null;
+      } | null = null;
+      try {
+        freshOrd = await db
+          .prepare('SELECT status, released_at, pending_manual_code, payment_channel FROM seller_orders WHERE id = ? LIMIT 1')
+          .bind(order.id)
+          .first<{ status?: string; released_at?: string | null; pending_manual_code?: number | null; payment_channel?: string | null }>();
+      } catch (readErr: any) {
+        const readMsg = String(readErr?.message || readErr || 'D1 read error');
+        return {
+          success: false,
+          alreadySettledOrIneligible: false,
+          releasedAmount: 0,
+          error: `DIRECT_GATEWAY_RECHECK_READ_FAILED: Không thể đọc lại trạng thái đơn ${order.order_code || order.id} sau xung đột giải ngân (${readMsg})`,
+        };
+      }
       const freshStatus = String(freshOrd?.status || '').toUpperCase();
       const freshChannel = String(freshOrd?.payment_channel || params.paymentChannelUpper || '').toUpperCase();
       const isDirectPendingManual =

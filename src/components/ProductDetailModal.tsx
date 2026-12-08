@@ -88,6 +88,7 @@ export interface ProductDetailModalProps {
   restoreFocusRequest?: ProductRestoreFocusRequest | null;
   onRestoreFocusApplied?: () => void;
   onOpenShare?: (product: any) => void;
+  onFindSimilar?: (product: any) => void;
   onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
 }
 
@@ -102,6 +103,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   restoreFocusRequest,
   onRestoreFocusApplied,
   onOpenShare,
+  onFindSimilar,
   onShowToast,
 }) => {
   const { t, language, formatCurrency } = useLanguage();
@@ -1877,6 +1879,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         </div>
                       )}
                   </div>
+                  {onFindSimilar && (
+                    <button
+                      type="button"
+                      data-testid="product-detail-find-similar-btn"
+                      onClick={() => onFindSimilar(product as any)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-orange-200 dark:border-orange-500/30 bg-orange-50/70 dark:bg-orange-500/10 hover:bg-orange-100 dark:hover:bg-orange-500/20 text-[#ee4d2d] dark:text-orange-300 text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{t('mall.products.findSimilar')}</span>
+                    </button>
+                  )}
                 </div>
 
                 {(product as any).product_type !== 'physical' && digitalFlags.features.offer_compare && product?.id && (

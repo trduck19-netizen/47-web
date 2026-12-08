@@ -148,13 +148,12 @@ function safeSetLanguageStorage(lang: string): void {
   } catch {}
 }
 
-function safeGetLanguageStorage(): string | null {
+function safeClearStaleEnglishStorage(): void {
   try {
-    if (typeof localStorage !== 'undefined') {
-      return localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(LANGUAGE_STORAGE_KEY) === 'en') {
+      localStorage.removeItem(LANGUAGE_STORAGE_KEY);
     }
   } catch {}
-  return null;
 }
 
 /**
@@ -215,15 +214,12 @@ export function isCanonicalVietnameseOnlyPath(pathname: string): boolean {
 }
 
 /**
- * Phát hiện ngôn ngữ ban đầu theo thứ tự ưu tiên:
+ * Phát hiện ngôn ngữ ban đầu theo chuẩn URL-first 100%:
  * 1. Tham số truy vấn URL (?lang=en hoặc ?lang=vi)
  * 2. Tiền tố URL path (/en/, /en, /vi/, /vi) — KHÔNG ghi ngầm vào localStorage (chỉ setLanguage chủ động mới ghi)
- * 3. Đường dẫn slug tiếng Việt chuẩn (/quang-cao, /dieu-khoan, /bao-mat, /ho-tro, /chinh-sach-*, ...) -> luôn 'vi'
- * 4. Lựa chọn đã lưu chủ động của user trong localStorage (từ nút chuyển ngôn ngữ)
- * 5. Mặc định là Tiếng Việt (DEFAULT_LANGUAGE = 'vi') — không tự nhảy EN theo navigator.language='en-US'
- *
- * Mọi thao tác localStorage đều bọc try/catch độc lập để lỗi storage (ví dụ trình duyệt chặn cookie/storage)
- * không bao giờ làm rơi đường dẫn /en/* về 'vi'.
+ * 3. Mọi đường dẫn không có tiền tố /en/ và không có ?lang=en (bao gồm /, /store, /admin, /quang-cao, /dieu-khoan...)
+ *    LUÔN khởi tạo Tiếng Việt (DEFAULT_LANGUAGE = 'vi') và tự dọn tàn dư `pine_language='en'` cũ trong localStorage.
+ *    Người dùng chuyển sang EN chủ động sẽ điều hướng URL sang /en/* nên reload vẫn giữ EN.
  */
 export function detectInitialLanguage(overrides?: {
   pathname?: string;
@@ -240,32 +236,23 @@ export function detectInitialLanguage(overrides?: {
   // 1 & 2. Tham số URL query hoặc tiền tố URL path (/en/, /vi/)
   const urlLang = detectExplicitLanguageFromUrl(pathname, search);
   if (urlLang) {
-    if (!overrides && typeof document !== 'undefined') {
-      document.documentElement.lang = urlLang;
+    if (!overrides) {
+      if (urlLang === DEFAULT_LANGUAGE) {
+        safeClearStaleEnglishStorage();
+      }
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = urlLang;
+      }
     }
     return urlLang;
   }
 
-  // 3. Đường dẫn slug tiếng Việt chuẩn luôn giữ Tiếng Việt (tránh nhảy /quang-cao -> /en/ads)
-  if (isCanonicalVietnameseOnlyPath(pathname)) {
-    if (!overrides && typeof document !== 'undefined') {
+  // 3. URL không mang /en/ hoặc ?lang=en -> URL-first 100% Tiếng Việt & tự dọn tàn dư pine_language='en'
+  if (!overrides) {
+    safeClearStaleEnglishStorage();
+    if (typeof document !== 'undefined') {
       document.documentElement.lang = DEFAULT_LANGUAGE;
     }
-    return DEFAULT_LANGUAGE;
-  }
-
-  // 4. Lựa chọn đã lưu chủ động của user trong localStorage (chỉ được ghi khi gọi setLanguage)
-  const saved = overrides && 'savedLang' in overrides ? overrides.savedLang : safeGetLanguageStorage();
-  if (saved && ACTIVE_LANGUAGES.some((l) => l.code === saved)) {
-    if (!overrides && typeof document !== 'undefined') {
-      document.documentElement.lang = saved;
-    }
-    return saved;
-  }
-
-  // 5. Mặc định là Tiếng Việt (không tự ép EN theo navigator.language trên trình duyệt cloud/OS tiếng Anh)
-  if (!overrides && typeof document !== 'undefined') {
-    document.documentElement.lang = DEFAULT_LANGUAGE;
   }
   return DEFAULT_LANGUAGE;
 }
@@ -333,6 +320,9 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     if (typeof window === 'undefined') return languageRef.current;
     const explicitLang = detectExplicitLanguageFromUrl(window.location.pathname, window.location.search);
     const nextLang = explicitLang || DEFAULT_LANGUAGE;
+    if (nextLang === DEFAULT_LANGUAGE) {
+      safeClearStaleEnglishStorage();
+    }
     if (nextLang !== languageRef.current) {
       languageRef.current = nextLang;
       if (typeof document !== 'undefined') {
@@ -355,7 +345,13 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     languageRef.current = targetLang;
     setLanguageState(targetLang);
 
-    safeSetLanguageStorage(targetLang);
+    // URL-first 100%: ngôn ngữ EN bám theo tiền tố /en/ (không ghi 'en' vào localStorage để tránh rò rỉ sang tab/utility VI)
+    if (targetLang === DEFAULT_LANGUAGE) {
+      safeClearStaleEnglishStorage();
+      safeSetLanguageStorage(DEFAULT_LANGUAGE);
+    } else {
+      safeClearStaleEnglishStorage();
+    }
     if (typeof document !== 'undefined') {
       document.documentElement.lang = targetLang;
     }

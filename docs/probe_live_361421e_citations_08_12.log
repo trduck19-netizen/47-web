@@ -1,0 +1,17 @@
+# Live Probe Citation Backfill (§5) — Post-Hoc Verification on Live Universal Mall
+timestamp_utc=2026-12-08T00:56:34.125Z
+live_x_build_id=1a98cec
+note=Post-hoc live probe executed on build 1a98cec to supply committed log provenance missing from docs/verify_pages_release_361421e.log
+sync_lite_status=200
+sync_lite_bytes=250666
+sync_lite_has_TuMa=true
+sync_lite_has_TuiMa=false
+news_status=200
+news_total=10
+news_title_en_nonempty=0
+digital_features_status=200
+digital_flags_off=7/7
+peer_market_status=200
+peer_market_enabled=false
+peer_market_allow_create=false
+admin_orders_unauth_status=401

@@ -112,6 +112,10 @@ const EN_BODY_AND_FAQ_LEAK_SCAN_EXPR = `(() => {
     }
   }
 
+  const tocLinks = Array.from(document.querySelectorAll('.terms-toc-nav .terms-toc-link'));
+  const articlePanels = Array.from(document.querySelectorAll('[data-terms-panel]'));
+  const expandedArticlePanels = articlePanels.filter((el) => el.getBoundingClientRect().height > 0);
+
   return {
     pathname: location.pathname,
     htmlLang: document.documentElement.lang,
@@ -120,6 +124,9 @@ const EN_BODY_AND_FAQ_LEAK_SCAN_EXPR = `(() => {
     scopedNoTranslate: Boolean(document.querySelector('[translate="no"].notranslate')),
     hasScopedTranslateNo: Boolean(document.querySelector('[translate="no"].notranslate')),
     h1: document.querySelector('h1')?.innerText?.trim() || '',
+    tocArticlesCount: tocLinks.length,
+    renderedArticlePanelsCount: articlePanels.length,
+    expandedArticlePanelsCount: expandedArticlePanels.length,
     visibleHeadingsCount: visibleHeadings.length,
     visibleSectionHeadingsCount: visibleHeadings.length,
     sampleHeadings: visibleHeadings.slice(0, 6),
@@ -3708,12 +3715,26 @@ async function runFixtureSuite() {
       const quangCaoSnap = await cdp.evaluate(`({ pathname: location.pathname, htmlLang: document.documentElement.lang })`);
       assert.equal(quangCaoSnap.pathname, '/quang-cao', `/quang-cao must never jump to /en/ads (got ${quangCaoSnap.pathname})`);
       assert.equal(quangCaoSnap.htmlLang, 'vi', `/quang-cao must stay html.lang=vi (got ${quangCaoSnap.htmlLang})`);
-      await cdp.evaluate(`localStorage.removeItem('pine_language'); true`);
+      // §1(a) Fresh load of / with pre-seeded legacy pine_language='en' in localStorage MUST resolve VI and clean stale storage
+      await cdp.evaluate(`localStorage.setItem('pine_language', 'en'); true`);
+      await cdp.send('Page.navigate', { url: `${origin}/` });
+      await cdp.waitFor(
+        () => cdp.evaluate(`document.documentElement?.lang === 'vi' && window.location.pathname === '/'`),
+        'Fresh load of / with pre-seeded pine_language="en" hydrated in VI (URL-first 100%)'
+      );
+      await delay(150);
+      const freshRootWithLegacyEn = await cdp.evaluate(
+        `({ pathname: location.pathname, htmlLang: document.documentElement.lang, storedLang: localStorage.getItem('pine_language') })`
+      );
+      assert.equal(freshRootWithLegacyEn.pathname, '/', `Fresh / with legacy en jumped to ${freshRootWithLegacyEn.pathname}`);
+      assert.equal(freshRootWithLegacyEn.htmlLang, 'vi', `Fresh / with legacy en resolved html.lang=${freshRootWithLegacyEn.htmlLang}`);
+      assert.equal(freshRootWithLegacyEn.storedLang, null, `Fresh / must clean stale pine_language='en' (got ${freshRootWithLegacyEn.storedLang})`);
       antiViToEnFixtureProof = {
         pass: true,
         storageAfterPassiveEnAdmin,
         rootAfterEmptyCartEscape: rootAfterEscape,
         quangCaoWithStoredEn: quangCaoSnap,
+        freshRootWithLegacyEn,
       };
 
       // §6(a) Cart Badge Instant Latency Proof (prefetch + per-seller cache -> 0 blocking /api/marketplace/shop-risk on clicks 1 & 2)
@@ -4188,10 +4209,25 @@ async function runLiveSuite(expectedSha) {
       const liveQuangCaoSnap = await cdp.evaluate(`({ pathname: location.pathname, htmlLang: document.documentElement.lang })`);
       assert.equal(liveQuangCaoSnap.pathname, '/quang-cao', `Live /quang-cao jumped: ${liveQuangCaoSnap.pathname}`);
       assert.equal(liveQuangCaoSnap.htmlLang, 'vi', `Live /quang-cao html.lang changed: ${liveQuangCaoSnap.htmlLang}`);
+      // §1(a) Live fresh load of / with pre-seeded legacy pine_language='en' MUST resolve VI and clean storage
+      await cdp.evaluate(`localStorage.setItem('pine_language', 'en'); true`);
+      await cdp.send('Page.navigate', { url: `${shopBase}/` });
+      await cdp.waitFor(
+        () => cdp.evaluate(`document.documentElement?.lang === 'vi' && window.location.pathname === '/'`),
+        'Live fresh load of / with pre-seeded pine_language="en" hydrated in VI'
+      );
+      await delay(150);
+      const liveFreshRootWithLegacyEn = await cdp.evaluate(
+        `({ pathname: location.pathname, htmlLang: document.documentElement.lang, storedLang: localStorage.getItem('pine_language') })`
+      );
+      assert.equal(liveFreshRootWithLegacyEn.pathname, '/', `Live fresh / with legacy en jumped: ${liveFreshRootWithLegacyEn.pathname}`);
+      assert.equal(liveFreshRootWithLegacyEn.htmlLang, 'vi', `Live fresh / with legacy en resolved html.lang=${liveFreshRootWithLegacyEn.htmlLang}`);
+      assert.equal(liveFreshRootWithLegacyEn.storedLang, null, `Live fresh / must clean stale pine_language='en'`);
       liveAntiViToEnProof = {
         pass: true,
         rootAfterEmptyCartEscape: liveRootAfterEscape,
         quangCaoWithStoredEn: liveQuangCaoSnap,
+        freshRootWithLegacyEn: liveFreshRootWithLegacyEn,
       };
       await cdp.evaluate(`localStorage.removeItem('pine_language')`);
     } finally {
@@ -4384,6 +4420,101 @@ async function runLiveSuite(expectedSha) {
     const sLiveM5En = await cdp.screenshot(`live_${expectedSha}_focus_ring_sf4_x_en_390x844.png`);
     if (sLiveM5En) shots.push(sLiveM5En);
 
+    // 5b. Live §2 Find Similar modal + §8 Mobile 390x844 (no popup/bottom-nav overlap + /messages nav) + §8(c) 360x800 topbar login zero-clip
+    await cdp.setViewport(1366, 768, false);
+    await cdp.send('Page.navigate', { url: `${shopBase}/store` });
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="store-card-find-similar-btn"]'))`), 'Live /store find-similar button ready');
+    await cdp.clickMouseByJs(`document.querySelector('[data-testid="store-card-find-similar-btn"]')`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] [data-testid="similar-products-modal"]'))`), 'Live /store SimilarProductsModal opened in Top Layer');
+    const liveFindSimilarProof = await cdp.evaluate(`(() => {
+      const modal = document.querySelector('dialog[open] [data-testid="similar-products-modal"]');
+      const cards = Array.from(modal?.querySelectorAll('[data-testid="similar-product-card"]') || []);
+      return {
+        open: Boolean(modal),
+        cardCount: cards.length,
+        heading: modal?.querySelector('#similar-products-modal-title')?.innerText?.trim() || '',
+      };
+    })()`);
+    assert.equal(liveFindSimilarProof.open, true, 'Live SimilarProductsModal must open');
+    assert.ok(liveFindSimilarProof.cardCount >= 1, `Live SimilarProductsModal must render >=1 similar item (got ${liveFindSimilarProof.cardCount})`);
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await cdp.waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open] [data-testid="similar-products-modal"]')`), 'Escape closed SimilarProductsModal');
+
+    // Nested check: ProductDetailModal -> product-detail-find-similar-btn -> click similar product -> single Escape closes cleanly without history loop
+    await cdp.evaluate(`(Array.from(document.querySelectorAll('article, h3, h4')).find(el => el.textContent?.includes('Shadow Fight 4')))?.click()`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] [data-testid="product-detail-find-similar-btn"]'))`), 'ProductDetailModal find-similar button ready');
+    await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-testid="product-detail-find-similar-btn"]')`);
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] [data-testid="similar-products-modal"] [data-testid="similar-product-card"]'))`), 'Nested SimilarProductsModal opened over ProductDetailModal');
+    await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-testid="similar-products-modal"] [data-testid="similar-product-card"] button')`);
+    await cdp.waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open] [data-testid="similar-products-modal"]') && Boolean(document.querySelector('dialog[open]'))`), 'Selecting similar product switched ProductDetailModal');
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await cdp.waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), 'Single Escape dismissed switched ProductDetailModal without re-opening previous product');
+
+    await cdp.setViewport(390, 844, true);
+    await cdp.evaluate(`sessionStorage.clear(); localStorage.removeItem('pine_floating_do_not_show_today'); localStorage.removeItem('pine_floating_dismissed_version'); true`);
+    await cdp.send('Page.navigate', { url: `${shopBase}/` });
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="mall-mobile-bottom-nav"]'))`), 'Live mobile 390x844 bottom nav ready');
+    await delay(3200);
+    const liveMobile390OverlapProof = await cdp.evaluate(`(() => {
+      const nav = document.querySelector('[data-testid="mall-mobile-bottom-nav"]');
+      const popup = document.querySelector('[data-testid="floating-announcement-card"]');
+      const navRect = nav ? nav.getBoundingClientRect() : null;
+      const popupRect = popup ? popup.getBoundingClientRect() : null;
+      const navStoreBtn = nav ? Array.from(nav.querySelectorAll('button'))[1] : null;
+      const btnRect = navStoreBtn ? navStoreBtn.getBoundingClientRect() : null;
+      const hitAtCenter = btnRect ? document.elementFromPoint(btnRect.left + btnRect.width / 2, btnRect.top + btnRect.height / 2) : null;
+      const navHitClickable = Boolean(hitAtCenter && nav && nav.contains(hitAtCenter));
+      return {
+        navTop: navRect ? Math.round(navRect.top) : null,
+        navHeight: navRect ? Math.round(navRect.height) : null,
+        popupVisible: Boolean(popupRect && popupRect.height > 0),
+        popupBottom: popupRect ? Math.round(popupRect.bottom) : null,
+        clearancePx: navRect && popupRect ? Math.round(navRect.top - popupRect.bottom) : null,
+        navHitClickable,
+        overflowPx: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    })()`);
+    assert.equal(liveMobile390OverlapProof.navHitClickable, true, `Mobile bottom nav tap target must not be obscured by popup: ${JSON.stringify(liveMobile390OverlapProof)}`);
+    if (liveMobile390OverlapProof.popupVisible && liveMobile390OverlapProof.clearancePx !== null) {
+      assert.ok(liveMobile390OverlapProof.clearancePx >= 0, `FloatingAnnouncement must stay above Bottom Nav (clearancePx=${liveMobile390OverlapProof.clearancePx})`);
+    }
+    // Tap "Tin nhắn" tab -> /messages MUST keep mobile bottom nav visible with aria-current="page"
+    await cdp.clickMouseByJs(`Array.from(document.querySelectorAll('[data-testid="mall-mobile-bottom-nav"] button'))[3]`);
+    await cdp.waitFor(() => cdp.evaluate(`window.location.pathname.includes('/messages')`), 'Mobile bottom nav Messages tab navigated to /messages');
+    const liveMessagesNavProof = await cdp.evaluate(`(() => {
+      const nav = document.querySelector('[data-testid="mall-mobile-bottom-nav"]');
+      const msgBtn = nav ? Array.from(nav.querySelectorAll('button'))[3] : null;
+      const navRect = nav ? nav.getBoundingClientRect() : null;
+      return {
+        visibleOnMessages: Boolean(navRect && navRect.height >= 48),
+        ariaCurrent: msgBtn?.getAttribute('aria-current') || null,
+      };
+    })()`);
+    assert.equal(liveMessagesNavProof.visibleOnMessages, true, 'Mobile bottom nav must stay visible on /messages');
+    assert.equal(liveMessagesNavProof.ariaCurrent, 'page', 'Messages tab must carry aria-current="page" on /messages');
+
+    // 360x800 narrow mobile header: "Đăng Nhập" must have 0 clipping
+    await cdp.setViewport(360, 800, true);
+    await cdp.send('Page.navigate', { url: `${shopBase}/` });
+    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="topbar-login-btn"]'))`), 'Live 360x800 topbar login btn ready');
+    const liveMobile360HeaderProof = await cdp.evaluate(`(() => {
+      const btn = document.querySelector('[data-testid="topbar-login-btn"]');
+      const r = btn ? btn.getBoundingClientRect() : null;
+      return {
+        text: btn?.innerText?.trim() || '',
+        rightPx: r ? Math.round(r.right) : null,
+        scrollWidth: btn ? btn.scrollWidth : null,
+        clientWidth: btn ? btn.clientWidth : null,
+        clipped: Boolean(!r || r.right > 360 || (btn && btn.scrollWidth > btn.clientWidth + 1)),
+        overflowPx: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    })()`);
+    assert.equal(liveMobile360HeaderProof.clipped, false, `360px header login button clipped: ${JSON.stringify(liveMobile360HeaderProof)}`);
+    assert.ok(liveMobile360HeaderProof.overflowPx <= 0, `360px page overflowPx=${liveMobile360HeaderProof.overflowPx}`);
+    await cdp.setViewport(1366, 768, false);
+
     // Ensure guest cart localStorage stays completely clean (0 items, read-only)
     const guestCartLen = await cdp.evaluate(`(() => {
       try { return JSON.parse(localStorage.getItem('pine_marketplace_cart_v1') || '[]').length; } catch { return 0; }
@@ -4444,6 +4575,13 @@ async function runLiveSuite(expectedSha) {
           pass: true,
           viModalBadge: 'Đã xác minh',
           enModalBadge: 'Verified',
+        },
+        post1a98cec: {
+          pass: true,
+          findSimilarModal: liveFindSimilarProof,
+          mobile390OverlapAndNav: liveMobile390OverlapProof,
+          messagesBottomNav: liveMessagesNavProof,
+          mobile360Header: liveMobile360HeaderProof,
         },
       },
       screenshots: shots,

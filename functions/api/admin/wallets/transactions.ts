@@ -4,6 +4,8 @@ import { verifyAdminAuth } from '../../../services/mission_service';
 interface Env {
   DB: D1Database;
   ADMIN_SYNC_SECRET?: string;
+  ADMIN_API_KEY?: string;
+  JWT_SECRET?: string;
   PINE_API_KEY?: string;
   MUSE_API_KEY?: string;
 }
@@ -12,7 +14,8 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key, x-admin-sync-key, X-Requested-With',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key, x-admin-sync-key, X-Forwarded-Sync, X-Tenant-Id, X-Requested-With',
+  'Cache-Control': 'private, no-cache, no-store, must-revalidate',
 };
 
 export const onRequestOptions: PagesFunction = async () => {
@@ -38,7 +41,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền WALLET_MANAGE hoặc MEMBERS_FULL.' }),
-        { status: 401, headers: CORS_HEADERS }
+        { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 
@@ -110,7 +113,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       FROM wallet_transactions
       ${summaryWhereClause}
     `;
-    const summaryRow = await env.DB.prepare(summarySql).bind(...summaryParams).first<any>().catch(() => ({}));
+    const summaryRow = await env.DB.prepare(summarySql).bind(...summaryParams).first<any>();
+
+    const memberBalanceRow = memberId
+      ? await env.DB
+          .prepare('SELECT COALESCE(SUM(balance), 0) as totalMemberBalance, COUNT(*) as memberCount FROM members WHERE id = ? OR email = ?')
+          .bind(memberId, memberId)
+          .first<any>()
+      : await env.DB
+          .prepare('SELECT COALESCE(SUM(balance), 0) as totalMemberBalance, COUNT(*) as memberCount FROM members')
+          .first<any>();
 
     const dataSql = `
       SELECT id, member_id, member_email, type, amount, balance_before, balance_after, description, status, order_id, created_at
@@ -138,6 +150,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
+        meta: {
+          ledgerSource: 'd1.wallet_transactions',
+          membersSource: 'd1.members',
+          totalDepositFormula: 'DEPOSIT - ABS(DEPOSIT_REVERSAL) [COMPLETED]',
+        },
         page,
         limit,
         total,
@@ -146,6 +163,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           totalDeposit: Number(summaryRow?.totalDeposit || 0),
           totalPurchase: Number(summaryRow?.totalPurchase || 0),
           totalRefund: Number(summaryRow?.totalRefund || 0),
+          totalMemberBalance: Number(memberBalanceRow?.totalMemberBalance || 0),
+          memberCount: Number(memberBalanceRow?.memberCount || 0),
         },
         transactions,
       }),

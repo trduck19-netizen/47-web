@@ -36,6 +36,7 @@ import { presentStorefrontProductCard } from '../utils/productCardPresenter';
 
 interface StoreViewProps {
   onSelectProduct: (product: StoreProduct) => void;
+  onFindSimilar?: (product: StoreProduct) => void;
   onDirectCheckout?: (product: StoreProduct, packageVariant?: ProductPackageVariant | null) => void;
   onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
   currentUser?: UserProfile | null;
@@ -50,6 +51,7 @@ const STORE_VIEW_MODE_STORAGE_KEY = 'pine_store_view_mode';
 
 export const StoreView: React.FC<StoreViewProps> = ({
   onSelectProduct,
+  onFindSimilar,
   onDirectCheckout,
   onShowToast,
   currentUser,
@@ -170,7 +172,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
       productType: isPhysical ? 'physical' : 'digital',
     });
     if (result.success && result.committed) {
-      onShowToast(t('mall.toasts.addedToCart', { title: product.title }), result.message, 'success');
+      onShowToast(t('mall.toasts.addedToCart', { title: product.title }), '', 'success');
     } else if (result.storageError) {
       onShowToast(t('cart.storageSaveFailedToast'), '', 'error');
     } else {
@@ -203,6 +205,10 @@ export const StoreView: React.FC<StoreViewProps> = ({
 
   const handleFindSimilar = (product: StoreProduct, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (onFindSimilar) {
+      onFindSimilar(product);
+      return;
+    }
     const targetCat = String(product.category || '').trim();
     if (targetCat && targetCat !== 'all') {
       setSearch('');
