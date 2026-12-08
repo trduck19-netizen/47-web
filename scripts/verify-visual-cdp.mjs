@@ -301,10 +301,16 @@ async function launchCdpBrowser(width = 1366, height = 768) {
 
     const clickMouseByJs = async (findElExpr) => {
       await delay(120);
+      await evaluate(`(() => {
+        const el = (${findElExpr});
+        if (!el) return false;
+        el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
+        return true;
+      })()`);
+      await delay(80);
       const rect = await evaluate(`(() => {
         const el = (${findElExpr});
         if (!el) return null;
-        el.scrollIntoView({ block: 'center', inline: 'center' });
         const r = el.getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
       })()`);
@@ -4423,7 +4429,14 @@ async function runLiveSuite(expectedSha) {
     // 5b. Live §2 Find Similar modal + §8 Mobile 390x844 (no popup/bottom-nav overlap + /messages nav) + §8(c) 360x800 topbar login zero-clip
     await cdp.setViewport(1366, 768, false);
     await cdp.send('Page.navigate', { url: `${shopBase}/store` });
-    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="store-card-find-similar-btn"]'))`), 'Live /store find-similar button ready');
+    await cdp.waitFor(
+      () =>
+        cdp.evaluate(
+          `window.location.pathname === '/store' && document.documentElement?.lang === 'vi' && !document.querySelector('dialog[open]') && Boolean(document.querySelector('[data-testid="store-card-find-similar-btn"]'))`
+        ),
+      'Live /store VI hydrated cleanly with find-similar button ready'
+    );
+    await delay(250);
     await cdp.clickMouseByJs(`document.querySelector('[data-testid="store-card-find-similar-btn"]')`);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] [data-testid="similar-products-modal"]'))`), 'Live /store SimilarProductsModal opened in Top Layer');
     const liveFindSimilarProof = await cdp.evaluate(`(() => {
@@ -4455,7 +4468,13 @@ async function runLiveSuite(expectedSha) {
     await cdp.setViewport(390, 844, true);
     await cdp.evaluate(`sessionStorage.clear(); localStorage.removeItem('pine_floating_do_not_show_today'); localStorage.removeItem('pine_floating_dismissed_version'); true`);
     await cdp.send('Page.navigate', { url: `${shopBase}/` });
-    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="mall-mobile-bottom-nav"]'))`), 'Live mobile 390x844 bottom nav ready');
+    await cdp.waitFor(
+      () =>
+        cdp.evaluate(
+          `window.location.pathname === '/' && !document.querySelector('dialog[open]') && Boolean(document.querySelector('[data-testid="mall-mobile-bottom-nav"]'))`
+        ),
+      'Live mobile 390x844 homepage bottom nav ready'
+    );
     await delay(3200);
     const liveMobile390OverlapProof = await cdp.evaluate(`(() => {
       const nav = document.querySelector('[data-testid="mall-mobile-bottom-nav"]');
@@ -4498,7 +4517,13 @@ async function runLiveSuite(expectedSha) {
     // 360x800 narrow mobile header: "Đăng Nhập" must have 0 clipping
     await cdp.setViewport(360, 800, true);
     await cdp.send('Page.navigate', { url: `${shopBase}/` });
-    await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="topbar-login-btn"]'))`), 'Live 360x800 topbar login btn ready');
+    await cdp.waitFor(
+      () =>
+        cdp.evaluate(
+          `window.location.pathname === '/' && Boolean(document.querySelector('[data-testid="topbar-login-btn"]'))`
+        ),
+      'Live 360x800 topbar login btn ready'
+    );
     const liveMobile360HeaderProof = await cdp.evaluate(`(() => {
       const btn = document.querySelector('[data-testid="topbar-login-btn"]');
       const r = btn ? btn.getBoundingClientRect() : null;

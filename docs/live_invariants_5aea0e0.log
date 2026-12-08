@@ -1,0 +1,23 @@
+# Live Production Invariants & Chunk SHA-256 Probe (Build 5aea0e0)
+timestamp_utc=2026-12-08T01:16:19.300Z
+shop_x_build_id=5aea0e0
+admin_x_build_id=5aea0e0
+live_admin_chunk_status=200
+live_admin_chunk_bytes=249792
+live_admin_chunk_sha256=1fdfc0a69365ed230a0441f20aac7bcd3c27adf006e427ce57488d9368236a73
+live_admin_chunk_matches_manifest=true
+vi_admin_shop_status=200
+vi_admin_admin_status=200
+wallet_tx_unauth_status=401
+wallet_tx_options_status=204
+wallet_tx_cors_has_x_admin_key=true
+wallet_tx_cors_has_x_tenant_id=true
+sync_lite_status=200
+sync_lite_has_TuMa=true
+sync_lite_has_TuiMa=false
+news_total=10
+news_title_en_nonempty=0
+digital_flags_off=7/7
+peer_market_enabled=false
+peer_market_allow_create=false
+admin_orders_unauth_status=401

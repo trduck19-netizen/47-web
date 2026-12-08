@@ -1,0 +1,349 @@
+{
+  "live": {
+    "mode": "live",
+    "sha": "5aea0e0",
+    "period": "live_point_in_time_readonly",
+    "localesChecked": [
+      "vi",
+      "en"
+    ],
+    "timestampUtc": "2026-12-08T01:23:39.870Z",
+    "finishedAtUtc": "2026-12-08T01:25:04.395Z",
+    "shopBase": "https://universal-mall-shop.pages.dev",
+    "adminBase": "https://admin-universal-mall.pages.dev",
+    "adminLoginCspPresent": true,
+    "liveProductionApiNumbers": {
+      "source": "live_production_api_sync_lite",
+      "syncLiteStoreProductsCount": 2,
+      "guestCartItemCount": 0
+    },
+    "checks": {
+      "enRoutes": {
+        "pass": true,
+        "routes": [
+          {
+            "route": "/en/dieu-khoan",
+            "pathname": "/en/dieu-khoan",
+            "htmlLang": "en",
+            "hasGlobalHtmlTranslateNo": false,
+            "hasGlobalTranslateNo": false,
+            "scopedNoTranslate": true,
+            "hasScopedTranslateNo": true,
+            "h1": "Terms of Service",
+            "tocArticlesCount": 22,
+            "renderedArticlePanelsCount": 22,
+            "expandedArticlePanelsCount": 2,
+            "visibleHeadingsCount": 28,
+            "visibleSectionHeadingsCount": 28,
+            "sampleHeadings": [
+              "Terms of Service",
+              "01\nPreamble & Scope of Application\nIntroduction to Pine Universal Mall and the legally binding effect of these Terms.",
+              "02\nDefinitions & Interpretation\nClear definitions of core concepts used across the Pine Universal Mall ecosystem.",
+              "03\nEligibility, Registration & Account Security\nAge requirements, IP registration limits, anti-self-dealing rules, and account security duties.",
+              "04\nOrder Workflow & Multi-Tier Escrow Protection\nEnd-to-end fulfillment for AES-GCM digital vaults and physical shipping, 48h/168h escrow holds, and payouts.",
+              "05\nZero-Fee Direct Peer Trading (Peer Direct Market)\n0 VND Fee Pilot\n0 VND platform fee, non-custodial direct settlement, atomic item hold, and mutual confirmation."
+            ],
+            "visibleSectionSample": [
+              "Terms of Service",
+              "01\nPreamble & Scope of Application\nIntroduction to Pine Universal Mall and the legally binding effect of these Terms.",
+              "02\nDefinitions & Interpretation\nClear definitions of core concepts used across the Pine Universal Mall ecosystem.",
+              "03\nEligibility, Registration & Account Security\nAge requirements, IP registration limits, anti-self-dealing rules, and account security duties.",
+              "04\nOrder Workflow & Multi-Tier Escrow Protection\nEnd-to-end fulfillment for AES-GCM digital vaults and physical shipping, 48h/168h escrow holds, and payouts.",
+              "05\nZero-Fee Direct Peer Trading (Peer Direct Market)\n0 VND Fee Pilot\n0 VND platform fee, non-custodial direct settlement, atomic item hold, and mutual confirmation."
+            ],
+            "visibleBodyNodesCount": 379,
+            "visibleFaqCount": 37,
+            "hasVietnameseLeakInHeadings": false,
+            "hasVietnameseHeadingLeak": false,
+            "hasVietnameseBodyOrFaqLeak": false,
+            "vietnameseLeakSamples": [],
+            "overflowPx": 0
+          },
+          {
+            "route": "/en/bao-mat",
+            "pathname": "/en/bao-mat",
+            "htmlLang": "en",
+            "hasGlobalHtmlTranslateNo": false,
+            "hasGlobalTranslateNo": false,
+            "scopedNoTranslate": true,
+            "hasScopedTranslateNo": true,
+            "h1": "Privacy Policy & Data Security",
+            "tocArticlesCount": 9,
+            "renderedArticlePanelsCount": 9,
+            "expandedArticlePanelsCount": 2,
+            "visibleHeadingsCount": 15,
+            "visibleSectionHeadingsCount": 15,
+            "sampleHeadings": [
+              "Privacy Policy & Data Security",
+              "01\nPreamble & Personal Data Protection Commitment\nPrivacy-first principles aligned with Decree 13/2023/ND-CP and Vietnam’s Personal Data Protection Law 2025.",
+              "02\nCategories of Information We Collect\nAccount profile, physical shipping details, payout/gateway info, transaction history, and security telemetry.",
+              "03\nPurposes of Data Processing\nOrder fulfillment, 48h/168h escrow, 0s delivery, courier logistics, Trust/Scam Risk protection, and customer support.",
+              "04\nCryptographic Standards & Cloudflare Edge Security\nAES-256-GCM & Zero Raw Keys\nServer-side peppered password hashing, AES-256-GCM vaults, SHA-256+Pepper scam screening, and hash-only API keys.",
+              "05\nControlled Sharing & Disclosure of Information\nNever sold; minimal necessary sharing only with physical couriers, payment reconcilers, and lawful authorities."
+            ],
+            "visibleSectionSample": [
+              "Privacy Policy & Data Security",
+              "01\nPreamble & Personal Data Protection Commitment\nPrivacy-first principles aligned with Decree 13/2023/ND-CP and Vietnam’s Personal Data Protection Law 2025.",
+              "02\nCategories of Information We Collect\nAccount profile, physical shipping details, payout/gateway info, transaction history, and security telemetry.",
+              "03\nPurposes of Data Processing\nOrder fulfillment, 48h/168h escrow, 0s delivery, courier logistics, Trust/Scam Risk protection, and customer support.",
+              "04\nCryptographic Standards & Cloudflare Edge Security\nAES-256-GCM & Zero Raw Keys\nServer-side peppered password hashing, AES-256-GCM vaults, SHA-256+Pepper scam screening, and hash-only API keys.",
+              "05\nControlled Sharing & Disclosure of Information\nNever sold; minimal necessary sharing only with physical couriers, payment reconcilers, and lawful authorities."
+            ],
+            "visibleBodyNodesCount": 150,
+            "visibleFaqCount": 20,
+            "hasVietnameseLeakInHeadings": false,
+            "hasVietnameseHeadingLeak": false,
+            "hasVietnameseBodyOrFaqLeak": false,
+            "vietnameseLeakSamples": [],
+            "overflowPx": 0
+          },
+          {
+            "route": "/en/ho-tro",
+            "pathname": "/en/ho-tro",
+            "htmlLang": "en",
+            "hasGlobalHtmlTranslateNo": false,
+            "hasGlobalTranslateNo": false,
+            "scopedNoTranslate": true,
+            "hasScopedTranslateNo": true,
+            "h1": "Support Center & Frequently Asked Questions",
+            "tocArticlesCount": 0,
+            "renderedArticlePanelsCount": 0,
+            "expandedArticlePanelsCount": 0,
+            "visibleHeadingsCount": 12,
+            "visibleSectionHeadingsCount": 12,
+            "sampleHeadings": [
+              "Support Center & Frequently Asked Questions",
+              "SAFE MARKETPLACE TRANSACTION FLOW",
+              "For Buyers",
+              "Sellers & Store Setup",
+              "Orders, Shipping & Disputes",
+              "Core Wallet, Payments & Payouts"
+            ],
+            "visibleSectionSample": [
+              "Support Center & Frequently Asked Questions",
+              "SAFE MARKETPLACE TRANSACTION FLOW",
+              "For Buyers",
+              "Sellers & Store Setup",
+              "Orders, Shipping & Disputes",
+              "Core Wallet, Payments & Payouts"
+            ],
+            "visibleBodyNodesCount": 62,
+            "visibleFaqCount": 36,
+            "hasVietnameseLeakInHeadings": false,
+            "hasVietnameseHeadingLeak": false,
+            "hasVietnameseBodyOrFaqLeak": false,
+            "vietnameseLeakSamples": [],
+            "overflowPx": 0
+          },
+          {
+            "route": "/en/ads",
+            "pathname": "/en/ads",
+            "htmlLang": "en",
+            "hasGlobalHtmlTranslateNo": false,
+            "hasGlobalTranslateNo": false,
+            "scopedNoTranslate": true,
+            "hasScopedTranslateNo": true,
+            "h1": "External Partner Ads & Daily Slot Auction Portal",
+            "tocArticlesCount": 0,
+            "renderedArticlePanelsCount": 0,
+            "expandedArticlePanelsCount": 0,
+            "visibleHeadingsCount": 5,
+            "visibleSectionHeadingsCount": 5,
+            "sampleHeadings": [
+              "External Partner Ads & Daily Slot Auction Portal",
+              "Build Your Ad Card & Choose Placement Mode",
+              "SHOP",
+              "SELLERS",
+              "SUPPORT"
+            ],
+            "visibleSectionSample": [
+              "External Partner Ads & Daily Slot Auction Portal",
+              "Build Your Ad Card & Choose Placement Mode",
+              "SHOP",
+              "SELLERS",
+              "SUPPORT"
+            ],
+            "visibleBodyNodesCount": 18,
+            "visibleFaqCount": 0,
+            "hasVietnameseLeakInHeadings": false,
+            "hasVietnameseHeadingLeak": false,
+            "hasVietnameseBodyOrFaqLeak": false,
+            "vietnameseLeakSamples": [],
+            "overflowPx": 0
+          }
+        ],
+        "enBodyAndFaqLeakZero": true,
+        "soakTerms66sProof": {
+          "pathname": "/en/dieu-khoan",
+          "htmlLang": "en",
+          "hasGlobalHtmlTranslateNo": false,
+          "hasGlobalTranslateNo": false,
+          "scopedNoTranslate": true,
+          "hasScopedTranslateNo": true,
+          "h1": "Terms of Service",
+          "tocArticlesCount": 22,
+          "renderedArticlePanelsCount": 22,
+          "expandedArticlePanelsCount": 2,
+          "visibleHeadingsCount": 28,
+          "visibleSectionHeadingsCount": 28,
+          "sampleHeadings": [
+            "Terms of Service",
+            "01\nPreamble & Scope of Application\nIntroduction to Pine Universal Mall and the legally binding effect of these Terms.",
+            "02\nDefinitions & Interpretation\nClear definitions of core concepts used across the Pine Universal Mall ecosystem.",
+            "03\nEligibility, Registration & Account Security\nAge requirements, IP registration limits, anti-self-dealing rules, and account security duties.",
+            "04\nOrder Workflow & Multi-Tier Escrow Protection\nEnd-to-end fulfillment for AES-GCM digital vaults and physical shipping, 48h/168h escrow holds, and payouts.",
+            "05\nZero-Fee Direct Peer Trading (Peer Direct Market)\n0 VND Fee Pilot\n0 VND platform fee, non-custodial direct settlement, atomic item hold, and mutual confirmation."
+          ],
+          "visibleSectionSample": [
+            "Terms of Service",
+            "01\nPreamble & Scope of Application\nIntroduction to Pine Universal Mall and the legally binding effect of these Terms.",
+            "02\nDefinitions & Interpretation\nClear definitions of core concepts used across the Pine Universal Mall ecosystem.",
+            "03\nEligibility, Registration & Account Security\nAge requirements, IP registration limits, anti-self-dealing rules, and account security duties.",
+            "04\nOrder Workflow & Multi-Tier Escrow Protection\nEnd-to-end fulfillment for AES-GCM digital vaults and physical shipping, 48h/168h escrow holds, and payouts.",
+            "05\nZero-Fee Direct Peer Trading (Peer Direct Market)\n0 VND Fee Pilot\n0 VND platform fee, non-custodial direct settlement, atomic item hold, and mutual confirmation."
+          ],
+          "visibleBodyNodesCount": 379,
+          "visibleFaqCount": 37,
+          "hasVietnameseLeakInHeadings": false,
+          "hasVietnameseHeadingLeak": false,
+          "hasVietnameseBodyOrFaqLeak": false,
+          "vietnameseLeakSamples": [],
+          "overflowPx": 0,
+          "soakElapsedMs": 66804
+        },
+        "antiViToEnProof": {
+          "pass": true,
+          "rootAfterEmptyCartEscape": {
+            "pathname": "/",
+            "htmlLang": "vi"
+          },
+          "quangCaoWithStoredEn": {
+            "pathname": "/quang-cao",
+            "htmlLang": "vi"
+          },
+          "freshRootWithLegacyEn": {
+            "pathname": "/",
+            "htmlLang": "vi",
+            "storedLang": null
+          }
+        },
+        "popstateBackForwardSynced": true,
+        "popstateClosedProductDetailModal": true,
+        "sf4TwoPackagesAvailableAligned": true,
+        "hkhOnePackageAvailableAligned": true
+      },
+      "a6": {
+        "pass": true,
+        "enTabCount": 9,
+        "viTabCount": 9,
+        "enStoreCategoryTabLabels": [
+          "📦All Packages",
+          "📦Top-Up Packs",
+          "🎫Monthly Cards / Pass",
+          "🎁VIP Codes",
+          "🎮Accounts",
+          "🏷️Digital Goods",
+          "🏷️Fashion & Accessories",
+          "🏷️Digital Services",
+          "🏷️Digital Entertainment & Top-Up"
+        ],
+        "viStoreCategoryTabLabels": [
+          "📦Tất cả gói",
+          "📦Gói nạp",
+          "🎫Thẻ tháng / Pass",
+          "🎁Code VIP",
+          "🎮Tài khoản",
+          "🏷️Hàng số",
+          "🏷️Thời trang & Phụ kiện",
+          "🏷️Dịch vụ số",
+          "🏷️Giải trí số & Thẻ nạp"
+        ],
+        "enDigitalGoodsTabCount": 1,
+        "viDigitalGoodsTabCount": 1,
+        "clickedDigitalAriaPressed": true
+      },
+      "focusRingAndM5": {
+        "pass": true,
+        "enDesktop1366Sf4DesktopBuyCloseX": {
+          "activeTrigger": "desktop-buy",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": false,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(124, 58, 237)",
+          "primaryTokenColor": "rgb(124, 58, 237)",
+          "outlineMatchesPrimaryToken": true
+        },
+        "enDesktop1366Sf4DesktopBuyEscape": {
+          "activeTrigger": "desktop-buy",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": true,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(124, 58, 237)",
+          "primaryTokenColor": "rgb(124, 58, 237)",
+          "outlineMatchesPrimaryToken": true
+        },
+        "enDesktop1366Sf4DescExpandedPreservedX": true,
+        "enDesktop1366Sf4DescExpandedPreservedEscape": true,
+        "viDesktop1366HkhReviewsCloseX": {
+          "activeTrigger": "reviews",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": false,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(124, 58, 237)",
+          "primaryTokenColor": "rgb(124, 58, 237)",
+          "outlineMatchesPrimaryToken": true
+        },
+        "enMobile390Sf4MobileBuyCloseX": {
+          "activeTrigger": "mobile-buy",
+          "hasFocusRestoredAttr": true,
+          "matchesFocusVisible": false,
+          "outlineStyle": "solid",
+          "outlineWidthPx": 2,
+          "outlineColor": "rgb(124, 58, 237)",
+          "primaryTokenColor": "rgb(124, 58, 237)",
+          "outlineMatchesPrimaryToken": true
+        }
+      },
+      "m6": {
+        "pass": true,
+        "viModalBadge": "Đã xác minh",
+        "enModalBadge": "Verified"
+      },
+      "post1a98cec": {
+        "pass": true,
+        "findSimilarModal": {
+          "open": true,
+          "cardCount": 1,
+          "heading": "Sản phẩm tương tự"
+        },
+        "mobile390OverlapAndNav": {
+          "navTop": 785,
+          "navHeight": 59,
+          "popupVisible": true,
+          "popupBottom": 712,
+          "clearancePx": 73,
+          "navHitClickable": true,
+          "overflowPx": 0
+        },
+        "messagesBottomNav": {
+          "visibleOnMessages": true,
+          "ariaCurrent": "page"
+        },
+        "mobile360Header": {
+          "text": "Đăng Nhập",
+          "rightPx": 352,
+          "scrollWidth": 59,
+          "clientWidth": 59,
+          "clipped": false,
+          "overflowPx": 0
+        }
+      }
+    },
+    "screenshots": [],
+    "consoleErrors": []
+  }
+}
+VISUAL_CDP_VERIFY_EXIT=0
