@@ -57,6 +57,7 @@ import { offerService } from '../services/offerService';
 import { getProductPackages } from '../utils/productPackageUtils';
 import { GuideLinksBanner } from './GuideLinksBanner';
 import { useLanguage } from '../context/LanguageContext';
+import { getStorefrontLangPrefix } from '../i18n/storefrontMultilangText';
 import { PackageShareModal } from './PackageShareModal';
 import { ProductReviewsSection, type ProductReviewsLoadState } from './ProductReviewsSection';
 import { ShopRiskBanner, ShopRiskRetry } from './ShopRiskBanner';
@@ -1414,10 +1415,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           if (!rawSellerSlug) {
                             return <span className="font-bold text-foreground">{(product as any).brand}</span>;
                           }
-                          const storeHref =
-                            language === 'en'
-                              ? `/en/gian-hang/${encodeURIComponent(rawSellerSlug)}`
-                              : `/gian-hang/${encodeURIComponent(rawSellerSlug)}`;
+                          const storeHref = `${getStorefrontLangPrefix(language)}/gian-hang/${encodeURIComponent(rawSellerSlug)}`;
                           return (
                             <a
                               href={storeHref}

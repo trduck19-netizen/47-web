@@ -49,6 +49,11 @@ import { ShippingTrackingModal } from '../shipping/ShippingTrackingModal';
 import { addressService } from '../../services/addressService';
 import { useBrand } from '../../context/BrandContext';
 import { useLanguage } from '../../context/LanguageContext';
+import {
+  getStorefrontLangPrefix,
+  getStorefrontLocaleTag,
+  pickBilingualRecordField,
+} from '../../i18n/storefrontMultilangText';
 import { formatCore } from '../../utils/textUtils';
 import { resolveProductCoverImage, sanitizeImageUrl, PHYSICAL_DEFAULT_IMAGE_URL } from '../../utils/safeImageUrl';
 import {
@@ -101,7 +106,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
 }) => {
   const { t, language, formatCurrency } = useLanguage();
   const { brand } = useBrand();
-  const isEn = language === 'en';
+  const localeTag = getStorefrontLocaleTag(language);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [store, setStore] = useState<any>(null);
@@ -689,9 +694,9 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   };
 
   const storePublicUrl = useMemo(() => {
-    const path = isEn ? `/en/gian-hang/${slug}` : `/gian-hang/${slug}`;
+    const path = `${getStorefrontLangPrefix(language)}/gian-hang/${slug}`;
     return typeof window !== 'undefined' ? `${window.location.origin}${path}` : path;
-  }, [slug, isEn]);
+  }, [slug, language]);
 
   const handleCopyStoreUrl = async () => {
     try {
@@ -1031,7 +1036,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   const isHolidayStore = isHolidayPresetId(bannerPreset.id);
   const holidayFxActive = isHolidayStore && store.holiday_fx_enabled !== false && !holidayFxPaused;
   const joinedLabel = store.created_at
-    ? new Date(store.created_at).toLocaleDateString(isEn ? 'en-US' : 'vi-VN', {
+    ? new Date(store.created_at).toLocaleDateString(localeTag, {
         month: 'short',
         year: 'numeric',
       })
@@ -1096,7 +1101,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                   <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border backdrop-blur-sm inline-flex items-center gap-1 ${bannerPreset.pillClass}`}>
                     <Award className="w-3 h-3" />
                     {isHolidayStore
-                      ? `${bannerPreset.tagText} · ${isEn ? bannerPreset.labelEn : bannerPreset.labelVi}`
+                      ? `${bannerPreset.tagText} · ${pickBilingualRecordField(language, bannerPreset.labelVi, bannerPreset.labelEn)}`
                       : store.status === 'ACTIVE'
                       ? t('publicStore.badgeOfficial')
                       : t('publicStore.badgePartner')}
@@ -1926,7 +1931,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                             </span>
                           </div>
                           <span className="text-[11px] text-muted-foreground font-mono">
-                            {r.created_at ? new Date(r.created_at).toLocaleDateString(isEn ? 'en-US' : 'vi-VN') : ''}
+                            {r.created_at ? new Date(r.created_at).toLocaleDateString(localeTag) : ''}
                           </span>
                         </div>
                         {r.comment && (

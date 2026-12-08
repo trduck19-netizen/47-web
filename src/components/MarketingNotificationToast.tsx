@@ -802,9 +802,9 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
   const posStyle = getPositionStyles(toastPosition);
 
   const isEn =
-    language === 'en' ||
+    language !== 'vi' ||
     (typeof window !== 'undefined' &&
-      (window.location.pathname === '/en' || window.location.pathname.startsWith('/en/')));
+      /^\/(en|zh|lo|th|ru)(?:\/|$)/i.test(window.location.pathname));
 
   const localizeToastActor = (rawActor?: string): string => {
     const trimmed = (rawActor || '').trim();

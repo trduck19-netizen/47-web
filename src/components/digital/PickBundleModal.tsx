@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Package, Check, AlertCircle, X, Plus, Minus } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag, pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import {
   createOrderFromBundleQuote,
@@ -22,7 +23,8 @@ export const PickBundleModal: React.FC<PickBundleModalProps> = ({
   onOrderCreated,
 }) => {
   const { t, language } = useLanguage();
-  const isEn = language === 'en';
+  const isNonVi = language !== 'vi';
+  const localeTag = getStorefrontLocaleTag(language);
 
   const [loading, setLoading] = useState(true);
   const [bundles, setBundles] = useState<any[]>([]);
@@ -93,7 +95,7 @@ export const PickBundleModal: React.FC<PickBundleModalProps> = ({
     } else if (res.code === 'FEATURE_DISABLED') {
       setErrorMsg(t('digitalFeatures.bundle.featureDisabledError'));
     } else {
-      setErrorMsg((isEn && res.error_en) || res.error || t('digitalFeatures.bundle.stalePriceError'));
+      setErrorMsg((isNonVi && res.error_en) || res.error || t('digitalFeatures.bundle.stalePriceError'));
     }
     setQuoting(false);
   };
@@ -116,15 +118,15 @@ export const PickBundleModal: React.FC<PickBundleModalProps> = ({
       res.code === 'BUNDLE_INSUFFICIENT_STOCK' ||
       res.code === 'BUNDLE_BUYER_LIMIT_REACHED'
     ) {
-      setErrorMsg((isEn && res.error_en) || res.error || t('digitalFeatures.bundle.stalePriceError'));
+      setErrorMsg((isNonVi && res.error_en) || res.error || t('digitalFeatures.bundle.stalePriceError'));
       setQuote(null);
     } else {
-      setErrorMsg((isEn && res.error_en) || res.error || t('digitalFeatures.bundle.stalePriceError'));
+      setErrorMsg((isNonVi && res.error_en) || res.error || t('digitalFeatures.bundle.stalePriceError'));
     }
     setCheckingOut(false);
   };
 
-  const formatNum = (n: number) => Number(n || 0).toLocaleString(isEn ? 'en-US' : 'vi-VN');
+  const formatNum = (n: number) => Number(n || 0).toLocaleString(localeTag);
 
   return (
     <div
@@ -178,13 +180,13 @@ export const PickBundleModal: React.FC<PickBundleModalProps> = ({
                       setQuote(null);
                       setErrorMsg('');
                     }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border min-w-0 break-words ${
                       b.id === activeBundle.id
                         ? 'bg-violet-600 text-white border-violet-600'
                         : 'bg-background text-foreground border-border hover:bg-muted'
                     }`}
                   >
-                    {isEn ? b.title_en : b.title_vi}
+                    {pickBilingualRecordField(language, b.title_vi, b.title_en)}
                   </button>
                 ))}
               </div>
@@ -192,7 +194,9 @@ export const PickBundleModal: React.FC<PickBundleModalProps> = ({
 
             <div className="rounded-xl border border-border bg-muted/30 p-3 flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="font-bold text-foreground">{isEn ? activeBundle.title_en : activeBundle.title_vi}</div>
+                <div className="font-bold text-foreground break-words">
+                  {pickBilingualRecordField(language, activeBundle.title_vi, activeBundle.title_en)}
+                </div>
                 <div className="text-[11px] text-muted-foreground">{activeBundle.seller_name}</div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -271,7 +275,7 @@ export const PickBundleModal: React.FC<PickBundleModalProps> = ({
                   <Check className="w-4 h-4 shrink-0" />
                   <span>
                     {t('digitalFeatures.bundle.quoteSummaryTitle', {
-                      time: new Date(quote.expires_at).toLocaleTimeString(isEn ? 'en-US' : 'vi-VN', {
+                      time: new Date(quote.expires_at).toLocaleTimeString(localeTag, {
                         hour12: false,
                         hour: '2-digit',
                         minute: '2-digit',

@@ -3,17 +3,36 @@
  * Tuân thủ yêu cầu: Tiền tệ luôn là VND (không đổi USD), giữ múi giờ gốc GMT+7 của Việt Nam
  */
 
+const BCP47_LOCALE_MAP: Record<string, string> = {
+  vi: 'vi-VN',
+  en: 'en-US',
+  zh: 'zh-CN',
+  lo: 'lo-LA',
+  th: 'th-TH',
+  ru: 'ru-RU',
+};
+
+function resolveBaseLanguage(language: string = 'vi'): string {
+  const base = String(language || 'vi').trim().toLowerCase().split(/[-_]/)[0];
+  return base in BCP47_LOCALE_MAP ? base : 'vi';
+}
+
+export function resolveBcp47Locale(language: string = 'vi'): string {
+  return BCP47_LOCALE_MAP[resolveBaseLanguage(language)] || 'vi-VN';
+}
+
 /**
  * Định dạng tiền tệ VND theo ngôn ngữ:
- * - Tiếng Việt: "20.000đ" hoặc "20.000 VNĐ"
- * - Tiếng Anh: "VND 20,000"
+ * - Tiếng Việt: "20.000đ"
+ * - Các ngôn ngữ quốc tế (en, zh, lo, th, ru): "VND 20,000" (theo dấu phân cách chuẩn BCP-47)
  */
 export function formatCurrency(amount: number | undefined | null, language: string = 'vi'): string {
   const val = typeof amount === 'number' && !isNaN(amount) ? amount : 0;
-  const isEn = language.startsWith('en');
+  const baseLang = resolveBaseLanguage(language);
+  const bcp47 = BCP47_LOCALE_MAP[baseLang] || 'vi-VN';
 
-  if (isEn) {
-    const formatted = new Intl.NumberFormat('en-US', {
+  if (baseLang !== 'vi') {
+    const formatted = new Intl.NumberFormat(bcp47, {
       maximumFractionDigits: 0,
     }).format(val);
     return `VND ${formatted}`;
@@ -29,7 +48,7 @@ export function formatCurrency(amount: number | undefined | null, language: stri
 /**
  * Định dạng ngày giờ:
  * Múi giờ gốc luôn là giờ Việt Nam (Asia/Ho_Chi_Minh - GMT+7) cho hạn dùng mã code và thời gian sự kiện.
- * Khi ở giao diện Tiếng Anh: ghi rõ "(GMT+7)"
+ * Khi ở giao diện quốc tế (en, zh, lo, th, ru): ghi rõ "(GMT+7)"
  */
 export function formatDateTime(
   dateInput: string | number | Date | null | undefined,
@@ -44,13 +63,14 @@ export function formatDateTime(
   const date = new Date(dateInput);
   if (isNaN(date.getTime())) return String(dateInput);
 
-  const isEn = language.startsWith('en');
+  const baseLang = resolveBaseLanguage(language);
+  const bcp47 = BCP47_LOCALE_MAP[baseLang] || 'vi-VN';
   const showTz = options?.showTimezone ?? true;
   const includeTime = options?.includeTime ?? true;
 
   try {
-    if (isEn) {
-      const datePart = new Intl.DateTimeFormat('en-US', {
+    if (baseLang !== 'vi') {
+      const datePart = new Intl.DateTimeFormat(bcp47, {
         timeZone: 'Asia/Ho_Chi_Minh',
         month: 'short',
         day: '2-digit',
@@ -61,11 +81,11 @@ export function formatDateTime(
         return showTz ? `${datePart} (GMT+7)` : datePart;
       }
 
-      const timePart = new Intl.DateTimeFormat('en-US', {
+      const timePart = new Intl.DateTimeFormat(bcp47, {
         timeZone: 'Asia/Ho_Chi_Minh',
         hour: '2-digit',
         minute: '2-digit',
-        hour12: true,
+        hour12: baseLang === 'en',
       }).format(date);
 
       return showTz ? `${datePart}, ${timePart} (GMT+7)` : `${datePart}, ${timePart}`;
@@ -91,16 +111,16 @@ export function formatDateTime(
     }).format(date);
 
     return `${timePart} ${datePart}`;
-  } catch (e) {
+  } catch {
     return date.toLocaleDateString();
   }
 }
 
 /**
- * Định dạng số nguyên có dấu phân cách
+ * Định dạng số nguyên có dấu phân cách theo chuẩn BCP-47
  */
 export function formatNumber(num: number | undefined | null, language: string = 'vi'): string {
   const val = typeof num === 'number' && !isNaN(num) ? num : 0;
-  const isEn = language.startsWith('en');
-  return new Intl.NumberFormat(isEn ? 'en-US' : 'vi-VN').format(val);
+  const bcp47 = resolveBcp47Locale(language);
+  return new Intl.NumberFormat(bcp47).format(val);
 }

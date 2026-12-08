@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { NON_DEFAULT_ACTIVE_CODES } from '../../i18n/config';
 
 interface LanguageSeoHeadProps {
   title?: string;
@@ -8,14 +9,16 @@ interface LanguageSeoHeadProps {
   path?: string;
 }
 
+const SEO_HREFLANG_CODES = ['vi', ...NON_DEFAULT_ACTIVE_CODES] as const;
+
 export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
   title,
   description,
   path = '',
 }) => {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const { brand } = useBrand();
-  const isEn = language === 'en';
+  const isNonVi = language !== 'vi';
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -23,13 +26,27 @@ export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
     // 1. Cập nhật document.title theo ngôn ngữ & Brand SSOT
     const defaultViTitle = `${brand.brandName} - ${brand.taglineVi}`;
     const defaultEnTitle = `${brand.brandName} - ${brand.taglineEn}`;
-    const finalTitle = title || (isEn ? defaultEnTitle : defaultViTitle);
+    const localizedHomeTitle = language !== 'vi' && language !== 'en' ? t('mall.pageTitles.home') : '';
+    const finalTitle =
+      title ||
+      (localizedHomeTitle && localizedHomeTitle !== 'home'
+        ? localizedHomeTitle
+        : isNonVi
+          ? defaultEnTitle
+          : defaultViTitle);
     document.title = finalTitle;
 
     // 2. Cập nhật meta description
     const defaultViDesc = `${brand.brandName} - ${brand.taglineVi}. Mua sắm trực tuyến chất lượng cao, thanh toán VietQR tự động 0s.`;
     const defaultEnDesc = `${brand.brandName} - ${brand.taglineEn}. Multi-industry e-commerce store with instant 0s digital delivery.`;
-    const finalDesc = description || (isEn ? defaultEnDesc : defaultViDesc);
+    const localizedHomeDesc = language !== 'vi' && language !== 'en' ? t('mall.pageTitles.homeMetaDesc') : '';
+    const finalDesc =
+      description ||
+      (localizedHomeDesc && localizedHomeDesc !== 'homeMetaDesc'
+        ? localizedHomeDesc
+        : isNonVi
+          ? defaultEnDesc
+          : defaultViDesc);
 
     let metaDesc = document.querySelector('meta[name="description"]');
     if (!metaDesc) {
@@ -39,9 +56,16 @@ export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
     }
     metaDesc.setAttribute('content', finalDesc);
 
-    // 3. Quản lý thẻ hreflang và canonical
+    // 3. Quản lý thẻ hreflang và canonical cho cả 6 ngôn ngữ (vi, en, zh, lo, th, ru) + x-default
     const origin = window.location.origin;
-    const cleanPath = path || window.location.pathname.replace(/^\/(?:vi|en)\//i, '/');
+    const rawPath = path || window.location.pathname || '/';
+    const stripped = rawPath.replace(/^\/(?:vi|en|zh|lo|th|ru)(?=\/|$)/i, '');
+    const cleanPath = stripped ? (stripped.startsWith('/') ? stripped : `/${stripped}`) : '/';
+
+    const buildLocalizedPath = (code: string): string => {
+      if (!code || code === 'vi') return cleanPath;
+      return cleanPath === '/' ? `/${code}/` : `/${code}${cleanPath}`;
+    };
 
     const updateLinkTag = (rel: string, hreflang: string | null, href: string) => {
       const selector = hreflang
@@ -58,14 +82,16 @@ export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
     };
 
     // Canonical
-    const currentLangPath = isEn ? `/en${cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`}` : cleanPath;
+    const activeCode = /^(en|zh|lo|th|ru)$/i.test(language) ? language.toLowerCase() : 'vi';
+    const currentLangPath = buildLocalizedPath(activeCode);
     updateLinkTag('canonical', null, `${origin}${currentLangPath}`);
 
-    // Hreflang alternates
-    updateLinkTag('alternate', 'vi', `${origin}${cleanPath}`);
-    updateLinkTag('alternate', 'en', `${origin}/en${cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`}`);
+    // Hreflang alternates (vi, en, zh, lo, th, ru + x-default)
+    for (const code of SEO_HREFLANG_CODES) {
+      updateLinkTag('alternate', code, `${origin}${buildLocalizedPath(code)}`);
+    }
     updateLinkTag('alternate', 'x-default', `${origin}${cleanPath}`);
-  }, [language, isEn, title, description, path, brand.brandName, brand.taglineVi, brand.taglineEn]);
+  }, [language, isNonVi, t, title, description, path, brand.brandName, brand.taglineVi, brand.taglineEn]);
 
   return null;
 };

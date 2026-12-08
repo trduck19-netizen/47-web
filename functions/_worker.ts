@@ -3701,7 +3701,21 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return await handleDynamicSitemap(request, env, ctx);
       }
 
-      // Root Homepage, Bilingual /en, Standalone Seller Portal & Public Partner Storefronts — Dynamic Brand SSR + Epoch-Keyed Worker Cache
+      // Root Homepage, 6-Locale Storefront (/en, /zh, /lo, /th, /ru), Standalone Seller Portal & Public Partner Storefronts — Dynamic Brand SSR + Epoch-Keyed Worker Cache
+      const extraLangMatch = /^\/(zh|lo|th|ru)(?:\/(.*))?$/i.exec(pathname);
+      const extraLangSub = extraLangMatch ? `/${(extraLangMatch[2] || '').toLowerCase()}` : '';
+      const isExtraLangShellPath =
+        Boolean(extraLangMatch) &&
+        extraLangSub !== '/admin' &&
+        !extraLangSub.startsWith('/admin/') &&
+        extraLangSub !== '/seller' &&
+        !extraLangSub.startsWith('/seller/') &&
+        extraLangSub !== '/ban-hang' &&
+        !extraLangSub.startsWith('/ban-hang/') &&
+        extraLangSub !== '/seller-center' &&
+        !extraLangSub.startsWith('/seller-center/') &&
+        !/\.[a-zA-Z0-9]+$/.test(pathname);
+
       const isDynamicShellPath =
         pathname === '/' ||
         pathname === '/index.html' ||
@@ -3830,7 +3844,8 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           !pathname.toLowerCase().startsWith('/en/ban-hang/') &&
           pathname.toLowerCase() !== '/en/seller-center' &&
           !pathname.toLowerCase().startsWith('/en/seller-center/') &&
-          !/\.[a-zA-Z0-9]+$/.test(pathname));
+          !/\.[a-zA-Z0-9]+$/.test(pathname)) ||
+        isExtraLangShellPath;
 
       if ((request.method === 'GET' || request.method === 'HEAD') && isDynamicShellPath) {
         const reqStart = performance.now();
@@ -4687,14 +4702,42 @@ async function renderSeoHtml(
   }
 
   // Always update static shell <html lang>, notranslate anti-browser-override tags, brand tags & Zero-FOUC window.__WCG_BRAND__ (C-B2 / §1)
+  const langPrefixMatch = /^\/(en|zh|lo|th|ru)(?=\/|$)/i.exec(pathname);
+  const targetHtmlLang = langPrefixMatch ? langPrefixMatch[1].toLowerCase() : 'vi';
   const isEnglishPath = pathname === '/en' || pathname.startsWith('/en/');
-  const targetHtmlLang = isEnglishPath ? 'en' : 'vi';
+  const isNonViPath = targetHtmlLang !== 'vi';
+  const OG_LOCALE_BY_LANG: Record<string, string> = {
+    vi: 'vi_VN',
+    en: 'en_US',
+    zh: 'zh_CN',
+    lo: 'lo_LA',
+    th: 'th_TH',
+    ru: 'ru_RU',
+  };
+  const BCP47_BY_LANG: Record<string, string> = {
+    vi: 'vi-VN',
+    en: 'en-US',
+    zh: 'zh-CN',
+    lo: 'lo_LA',
+    th: 'th-TH',
+    ru: 'ru_RU',
+  };
+  const targetOgLocale = OG_LOCALE_BY_LANG[targetHtmlLang] || 'vi_VN';
+  const targetBcp47 = BCP47_BY_LANG[targetHtmlLang] || 'vi-VN';
+
   html = html
     .replace(/<html\b([^>]*?)\blang="[^"]*"/i, `<html$1lang="${targetHtmlLang}"`)
     .replace(/<meta\s+name="apple-mobile-web-app-title"\s+content=".*?"\s*\/?>/i, `<meta name="apple-mobile-web-app-title" content="${shortName}" />`)
     .replace(/<meta\s+property="og:site_name"\s+content=".*?"\s*\/?>/i, `<meta property="og:site_name" content="${brandName}" />`)
     .replace(/alt="Pine Universal Mall Logo"/gi, `alt="${brandName} Logo"`);
   if (isEnglishPath) {
+    if (!/<html\b[^>]*\btranslate="no"/i.test(html)) {
+      html = html.replace(/<html\b/i, '<html translate="no"');
+    }
+    if (!/<meta\s+name="google"\s+content="notranslate"/i.test(html) && html.includes('<head>')) {
+      html = html.replace('<head>', '<head>\n    <meta name="google" content="notranslate" />');
+    }
+  } else if (isNonViPath) {
     if (!/<html\b[^>]*\btranslate="no"/i.test(html)) {
       html = html.replace(/<html\b/i, '<html translate="no"');
     }
@@ -4724,19 +4767,26 @@ async function renderSeoHtml(
     // 2. Meta description
     html = html.replace(/<meta\s+name="description"\s+content=".*?"\s*\/?>/i, `<meta name="description" content="${description}">`);
 
-    // 3. Canonical & bidirectional VI/EN hreflang alternate tags
+    // 3. Canonical & 6-language hreflang alternate tags (vi, en, zh, lo, th, ru + x-default)
     const cleanCanonPath = canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`;
-    const viRelPath = cleanCanonPath.replace(/^\/en(?=\/|$)/i, '') || '/';
-    const enRelPath = viRelPath === '/' ? '/en/' : `/en${viRelPath}`;
-    const viHref = `${origin}${viRelPath}`;
-    const enHref = `${origin}${enRelPath}`;
+    const viRelPath = cleanCanonPath.replace(/^\/(en|zh|lo|th|ru)(?=\/|$)/i, '') || '/';
+    const buildLangHref = (code: string): string => {
+      if (code === 'vi') return `${origin}${viRelPath}`;
+      const rel = viRelPath === '/' ? `/${code}/` : `/${code}${viRelPath}`;
+      return `${origin}${rel}`;
+    };
+    const viHref = buildLangHref('vi');
     html = html
       .replace(/<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>\s*/gi, '')
       .replace(
         /<link\s+rel="canonical"\s+href=".*?"\s*\/?>/i,
         `<link rel="canonical" href="${fullCanonical}" />\n` +
           `    <link rel="alternate" hreflang="vi" href="${viHref}" />\n` +
-          `    <link rel="alternate" hreflang="en" href="${enHref}" />\n` +
+          `    <link rel="alternate" hreflang="en" href="${buildLangHref('en')}" />\n` +
+          `    <link rel="alternate" hreflang="zh" href="${buildLangHref('zh')}" />\n` +
+          `    <link rel="alternate" hreflang="lo" href="${buildLangHref('lo')}" />\n` +
+          `    <link rel="alternate" hreflang="th" href="${buildLangHref('th')}" />\n` +
+          `    <link rel="alternate" hreflang="ru" href="${buildLangHref('ru')}" />\n` +
           `    <link rel="alternate" hreflang="x-default" href="${viHref}" />`
       );
 
@@ -4748,7 +4798,7 @@ async function renderSeoHtml(
     html = html.replace(/<meta\s+property="og:title"\s+content=".*?"\s*\/?>/i, `<meta property="og:title" content="${title}">`);
     html = html.replace(/<meta\s+property="og:description"\s+content=".*?"\s*\/?>/i, `<meta property="og:description" content="${description}">`);
     html = html.replace(/<meta\s+property="og:url"\s+content=".*?"\s*\/?>/i, `<meta property="og:url" content="${fullCanonical}">`);
-    html = html.replace(/<meta\s+property="og:locale"\s+content=".*?"\s*\/?>/i, `<meta property="og:locale" content="${isEnglishPath ? 'en_US' : 'vi_VN'}">`);
+    html = html.replace(/<meta\s+property="og:locale"\s+content=".*?"\s*\/?>/i, `<meta property="og:locale" content="${targetOgLocale}">`);
 
     const ogImageBlock = `<meta property="og:image" content="${fullOgImage}">\n` +
       `    <meta property="og:image:secure_url" content="${fullOgImage}">\n` +
@@ -5606,6 +5656,40 @@ async function renderSeoHtml(
       }
     ];
     replaceTitleAndMeta(title, description, '/en/', '/og-image.jpg', enHomeSchema);
+  } else if (isNonViPath && !isEnglishPath) {
+    const isLangRoot = pathname.toLowerCase() === `/${targetHtmlLang}` || pathname.toLowerCase() === `/${targetHtmlLang}/`;
+    const canonicalForLang = isLangRoot
+      ? `/${targetHtmlLang}/`
+      : (pathname.replace(/\/$/, '') || `/${targetHtmlLang}/`);
+    const title = `${brandName} - ${brand.taglineEn}`;
+    const description = `${brandName} — ${brand.taglineEn}. Official multi-industry shopping, digital services, instant 0s VietQR & ${coreUnit} wallet checkout.`;
+    const extraLangHomeSchema = isLangRoot
+      ? [
+          {
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            "@id": `${origin}/${targetHtmlLang}/#website`,
+            "url": `${origin}/${targetHtmlLang}/`,
+            "name": brandName,
+            "description": brand.taglineEn,
+            "inLanguage": targetBcp47
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            "@id": `${origin}/#organization`,
+            "name": brandName,
+            "url": `${origin}/${targetHtmlLang}/`,
+            "logo": {
+              "@type": "ImageObject",
+              "url": brand.logoUrl?.startsWith('http') ? brand.logoUrl : `${origin}${brand.logoUrl?.startsWith('/') ? brand.logoUrl : '/logo.webp'}`,
+              "width": 512,
+              "height": 512
+            }
+          }
+        ]
+      : undefined;
+    replaceTitleAndMeta(title, description, canonicalForLang, '/og-image.jpg', extraLangHomeSchema);
   } else if (pathname === '/' || pathname === '' || pathname === '/index.html' || pathname === '/vi' || pathname === '/vi/') {
     const urlObj = new URL(request.url);
     const pageParam = urlObj.searchParams.get('page');
@@ -5697,16 +5781,21 @@ async function renderSeoHtml(
     replaceTitleAndMeta(title, description, canonicalPath, '/og-image.jpg', homeSchema);
   }
 
+  const ssrHeaders: Record<string, string> = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Language': isEnglishPath ? 'en' : 'vi',
+    'Cache-Control': 'public, max-age=0, must-revalidate',
+    'CDN-Cache-Control': 'no-store',
+    'X-Catalog-Epoch': brandEpoch,
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (isNonViPath) {
+    ssrHeaders['Content-Language'] = targetHtmlLang;
+  }
+
   return new Response(html, {
     status: 200,
-    headers: {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Content-Language': isEnglishPath ? 'en' : 'vi',
-      'Cache-Control': 'public, max-age=0, must-revalidate',
-      'CDN-Cache-Control': 'no-store',
-      'X-Catalog-Epoch': brandEpoch,
-      'X-Content-Type-Options': 'nosniff',
-    },
+    headers: ssrHeaders,
   });
 }
 

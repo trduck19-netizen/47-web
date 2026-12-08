@@ -32,6 +32,7 @@ import type { UserProfile } from '../types/game';
 import { formatCore, formatFullDateTime } from '../utils/textUtils';
 import { buildVietQrUrl, generateVietQrDataUrl } from '../utils/vietQrUtils';
 import { useLanguage } from '../context/LanguageContext';
+import { getStorefrontLocaleTag, st } from '../i18n/storefrontMultilangText';
 
 interface UserWalletModalProps {
   isOpen: boolean;
@@ -53,7 +54,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
   onOpenAuth,
 }) => {
   const { t, language } = useLanguage();
-  const isEn = language === 'en';
+  const localeTag = getStorefrontLocaleTag(language);
   const [activeTab, setActiveTab] = useState<'TOPUP' | 'HISTORY'>('TOPUP');
   const [customInput, setCustomInput] = useState<string>('');
   const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
@@ -152,7 +153,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
   }, [isOpen, user?.id, loadHistory]);
 
   const triggerSuccessModal = (amount: number, newBalance: number) => {
-    marketingService.recordRealDeposit(amount, user?.full_name || user?.username || 'Thành viên');
+    marketingService.recordRealDeposit(amount, user?.full_name || user?.username || st(language, 'walletMemberDefault'));
     if (user?.id) {
       try {
         growthService.handleDepositCommission(user.id, amount);
@@ -171,7 +172,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
       amount,
       newBalance,
       txId: `MBB_${Date.now().toString().slice(-6)}`,
-      timestamp: new Date().toLocaleTimeString('vi-VN', {
+      timestamp: new Date().toLocaleTimeString(localeTag, {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
@@ -179,8 +180,8 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
     });
 
     onShowToast(
-      'Nạp Core Thành Công!',
-      `Hệ thống đã tự động ghi nhận +${formatCore(amount)} vào ví của bạn.`,
+      st(language, 'walletSuccessToastTitle'),
+      st(language, 'walletSuccessToastDesc', { amount: formatCore(amount) }),
       'success'
     );
   };
@@ -222,7 +223,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
 
   const displayBankName = isPlatformSepayConfigured
     ? qrData.bankInfo.name
-    : (isEn ? 'Not configured yet' : 'Chưa cấu hình');
+    : st(language, 'walletNotConfigured');
 
   // Generate local Base64 VietQR data URL immediately for 0ms render & 100% adblocker immunity
   useEffect(() => {
@@ -268,7 +269,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
     navigator.clipboard.writeText(text);
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 1500);
-    onShowToast('Đã sao chép!', text, 'info');
+    onShowToast(st(language, 'walletCopiedToastTitle'), text, 'info');
   };
 
   const handleCustomInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -288,8 +289,8 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
   const handleCloseAndWait = () => {
     onClose();
     onShowToast(
-      'Hệ thống đang xác minh giao dịch',
-      'Hệ thống SePay sẽ tự động kiểm tra và cộng Core vào ví trong 30s - 2 phút. Bạn có thể mở lại mục Lịch Sử Nạp Core để kiểm tra.',
+      st(language, 'walletVerifyingToastTitle'),
+      st(language, 'walletVerifyingToastDesc'),
       'info'
     );
   };
@@ -319,8 +320,8 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                 onClose();
               }}
               className="absolute top-4 right-4 p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 cursor-pointer transition-all active:scale-95 shadow-md"
-              aria-label="Đóng"
-              title="Đóng"
+              aria-label={t('common.close')}
+              title={t('common.close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -335,36 +336,36 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
               <span className="text-[11px] font-mono font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 px-3 py-1 rounded-full border border-emerald-500/30 inline-flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5" /> SePay Auto Confirmed
               </span>
-              <h2 id="user-wallet-modal-title" className="font-heading font-black text-2xl sm:text-3xl text-slate-900 dark:text-white tracking-tight">
-                NẠP CORE THÀNH CÔNG!
+              <h2 id="user-wallet-modal-title" className="font-heading font-black text-2xl sm:text-3xl text-slate-900 dark:text-white tracking-tight break-words">
+                {st(language, 'walletSuccessHeading')}
               </h2>
               <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-                Hệ thống SePay đã tự động nhận diện giao dịch và cộng tiền vào tài khoản của bạn.
+                {st(language, 'walletSuccessDesc')}
               </p>
             </div>
 
             {/* Receipt Card */}
             <div className="w-full rounded-2xl bg-muted/50 border border-border p-4 space-y-3 text-xs">
-              <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                <span className="text-muted-foreground">Số Core đã nhận:</span>
+              <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
+                <span className="text-muted-foreground">{st(language, 'walletReceivedCoreLabel')}</span>
                 <span className="font-display font-black text-xl text-emerald-400 font-mono">
                   +{formatCore(successInfo.amount)}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Số dư khả dụng mới:</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">{st(language, 'walletNewBalanceLabel')}</span>
                 <span className="font-bold text-foreground font-mono text-sm">
                   {formatCore(successInfo.newBalance)}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Tài khoản nhận:</span>
-                <span className="font-semibold text-foreground">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">{st(language, 'walletRecipientLabel')}</span>
+                <span className="font-semibold text-foreground truncate">
                   {user?.displayName || user?.username} ({cleanId})
                 </span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Thời gian ghi nhận:</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">{st(language, 'walletRecordedTimeLabel')}</span>
                 <span className="font-mono text-muted-foreground">{successInfo.timestamp}</span>
               </div>
             </div>
@@ -375,10 +376,10 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                 setSuccessInfo(null);
                 onClose();
               }}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 hover:opacity-95 text-white font-display font-bold text-sm shadow-glow-primary transition-all cursor-pointer flex items-center justify-center gap-2"
+              className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 hover:opacity-95 text-white font-display font-bold text-sm shadow-glow-primary transition-all cursor-pointer flex items-center justify-center gap-2 min-w-0"
             >
-              <span>Xác Nhận & Tiếp Tục Mua Sắm</span>
-              <ArrowRight className="w-4 h-4" />
+              <span className="break-words">{st(language, 'walletConfirmContinueBtn')}</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
           </div>
         ) : !isLoggedIn ? (
@@ -388,8 +389,8 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
             <button
               onClick={onClose}
               className="absolute top-4 right-4 p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 cursor-pointer transition-all active:scale-95"
-              aria-label="Đóng"
-              title="Đóng"
+              aria-label={t('common.close')}
+              title={t('common.close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -399,11 +400,11 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
             </div>
 
             <div className="space-y-2 max-w-sm">
-              <h2 id="user-wallet-modal-title" className="font-heading font-extrabold text-xl sm:text-2xl text-slate-900 dark:text-white">
-                {t.authModal?.loginRequiredTitle || (isEn ? 'Login Required' : 'Yêu Cầu Đăng Nhập')}
+              <h2 id="user-wallet-modal-title" className="font-heading font-extrabold text-xl sm:text-2xl text-slate-900 dark:text-white break-words">
+                {t('authModal.loginRequiredTitle')}
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {t.authModal?.walletLoginRequiredDesc || (isEn ? 'Please log in or create a member account to top up Core automatically via SePay and ensure funds are credited safely to your wallet.' : 'Bạn cần đăng nhập hoặc tạo tài khoản thành viên để nạp Core tự động qua cổng SePay và đảm bảo tiền được cộng chính xác vào ví của bạn.')}
+                {t('authModal.walletLoginRequiredDesc')}
               </p>
             </div>
 
@@ -414,22 +415,22 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                   onClose();
                   if (onOpenAuth) onOpenAuth();
                 }}
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-primary to-indigo-600 hover:opacity-95 text-white font-bold text-xs shadow-glow-primary cursor-pointer flex items-center justify-center gap-2"
+                className="w-full py-3.5 px-3 rounded-2xl bg-gradient-to-r from-primary to-indigo-600 hover:opacity-95 text-white font-bold text-xs shadow-glow-primary cursor-pointer flex items-center justify-center gap-2 min-w-0"
               >
-                <LogIn className="w-4 h-4" />
-                <span>{t.authModal?.loginOrRegisterNow || (isEn ? 'Log In / Register Now' : 'Đăng Nhập / Đăng Ký Ngay')}</span>
+                <LogIn className="w-4 h-4 shrink-0" />
+                <span className="break-words">{t('authModal.loginOrRegisterNow')}</span>
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full py-3.5 rounded-2xl bg-muted text-muted-foreground hover:text-foreground text-xs font-semibold cursor-pointer border border-border"
+                className="w-full py-3.5 px-3 rounded-2xl bg-muted text-muted-foreground hover:text-foreground text-xs font-semibold cursor-pointer border border-border min-w-0 break-words"
               >
-                {t.authModal?.later || (isEn ? 'Later' : 'Để sau')}
+                {t('authModal.later')}
               </button>
             </div>
           </div>
         ) : (
-          /* ================= MAIN INTERFACE: NẠP CORE VÀ LỊCH SỬ ================= */
+          /* ================= MAIN INTERFACE: TOPUP & HISTORY ================= */
           <>
             {/* Header - Fixed at top */}
             <div className="p-3.5 sm:p-5 border-b border-border/70 bg-card/95 backdrop-blur-md shrink-0 sticky top-0 z-20 space-y-3">
@@ -443,13 +444,13 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                   </div>
                   <div className="min-w-0 flex-1">
                     <h2 id="user-wallet-modal-title" className="font-heading font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
-                      <span>Nạp Core & Lịch Sử</span>
-                      <span className="text-[10px] font-mono font-bold bg-primary/15 text-primary-light px-2 py-0.5 rounded-full border border-primary/30">
-                        Tự Động 24/7
+                      <span className="break-words">{st(language, 'walletHeaderTitle')}</span>
+                      <span className="text-[10px] font-mono font-bold bg-primary/15 text-primary-light px-2 py-0.5 rounded-full border border-primary/30 shrink-0">
+                        {st(language, 'walletAuto247')}
                       </span>
                     </h2>
                     <p className="text-xs text-muted-foreground truncate">
-                      Tài khoản: <strong className="text-foreground">{user?.displayName || user?.username || 'Khách'}</strong> (ID: {cleanId})
+                      {st(language, 'walletAccountLabel')} <strong className="text-foreground">{user?.displayName || user?.username || st(language, 'walletGuestDefault')}</strong> (ID: {cleanId})
                     </p>
                   </div>
                 </div>
@@ -457,26 +458,26 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                 <button
                   onClick={onClose}
                   className="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600 shadow-md cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
-                  aria-label="Đóng"
-                  title="Đóng"
+                  aria-label={t('common.close')}
+                  title={t('common.close')}
                 >
                   <X className="w-5 h-5 text-white" />
                 </button>
               </div>
 
-              {/* Tab Switcher: Nạp Core / Lịch Sử Nạp */}
+              {/* Tab Switcher */}
               <div className="grid grid-cols-2 gap-1.5 p-1 bg-muted/70 rounded-2xl border border-border">
                 <button
                   type="button"
                   onClick={() => setActiveTab('TOPUP')}
-                  className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                  className={`py-2 px-2 sm:px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer min-w-0 ${
                     activeTab === 'TOPUP'
                       ? 'bg-card text-foreground shadow-sm border border-border'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <Zap className={`w-3.5 h-3.5 ${activeTab === 'TOPUP' ? 'text-teal-400' : ''}`} />
-                  <span>Nạp Core (VietQR)</span>
+                  <Zap className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'TOPUP' ? 'text-teal-400' : ''}`} />
+                  <span className="truncate">{st(language, 'walletTabTopup')}</span>
                 </button>
                 <button
                   type="button"
@@ -484,16 +485,16 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                     setActiveTab('HISTORY');
                     loadHistory();
                   }}
-                  className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                  className={`py-2 px-2 sm:px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer min-w-0 ${
                     activeTab === 'HISTORY'
                       ? 'bg-card text-foreground shadow-sm border border-border'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <History className={`w-3.5 h-3.5 ${activeTab === 'HISTORY' ? 'text-amber-400' : ''}`} />
-                  <span>Lịch Sử Nạp</span>
+                  <History className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'HISTORY' ? 'text-amber-400' : ''}`} />
+                  <span className="truncate">{st(language, 'walletTabHistory')}</span>
                   {depositHistory.length > 0 && (
-                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">
+                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-400 font-bold shrink-0">
                       {depositHistory.length}
                     </span>
                   )}
@@ -504,44 +505,44 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
             {/* Modal Body */}
             <div className="flex-1 min-h-0 overflow-y-auto touch-pan-y p-4 sm:p-6 space-y-5">
               {activeTab === 'TOPUP' ? (
-                /* ================= TAB 1: NẠP CORE (VIETQR) ================= */
+                /* ================= TAB 1: TOPUP (VIETQR) ================= */
                 <div className="space-y-3.5 animate-fade-in">
-                  {/* 1. Gọn gàng: Thanh Số Dư Khả Dụng */}
-                  <div className="flex items-center justify-between p-2.5 sm:p-3 rounded-2xl bg-gradient-to-r from-indigo-950/80 via-primary/20 to-slate-900 border border-primary/30 shadow-sm">
+                  {/* 1. Available Balance Bar */}
+                  <div className="flex items-center justify-between gap-2 p-2.5 sm:p-3 rounded-2xl bg-gradient-to-r from-indigo-950/80 via-primary/20 to-slate-900 border border-primary/30 shadow-sm">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-8 h-8 rounded-xl bg-primary/25 text-primary-light flex items-center justify-center border border-primary/30 shrink-0">
                         <Wallet className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block leading-tight tracking-wider">
-                          Số Dư Khả Dụng
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block leading-tight tracking-wider truncate">
+                          {st(language, 'walletAvailableBalance')}
                         </span>
                         <div className="font-display font-black text-base sm:text-lg text-white leading-tight flex items-baseline gap-1 truncate">
-                          <span>{Number(currentBalance).toLocaleString('vi-VN')}</span>
+                          <span>{Number(currentBalance).toLocaleString(localeTag)}</span>
                           <span className="text-xs font-bold text-amber-400">Core</span>
                         </div>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                        ⚡ Tự Động 24/7
+                        ⚡ {st(language, 'walletAuto247')}
                       </span>
                     </div>
                   </div>
 
-                  {/* 2. SỐ TIỀN MẪU THAM KHẢO (CHO LÊN TRÊN) */}
+                  {/* 2. Quick Amount Presets */}
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                        <Zap className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Số tiền mẫu tham khảo:</span>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-xs font-bold text-foreground flex items-center gap-1.5 min-w-0">
+                        <Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span className="break-words">{st(language, 'walletSampleAmounts')}</span>
                       </span>
-                      <span className="text-[10px] text-muted-foreground">
-                        Tối thiểu: <span className="font-mono font-bold text-emerald-400">{Number(MIN_TOPUP).toLocaleString('vi-VN')} đ</span>
+                      <span className="text-[10px] text-muted-foreground shrink-0">
+                        {st(language, 'walletMinLabel')} <span className="font-mono font-bold text-emerald-400">{Number(MIN_TOPUP).toLocaleString(localeTag)} đ</span>
                       </span>
                     </div>
 
-                    {/* Presets Grid - Siêu gọn gàng 4 cột */}
+                    {/* Presets Grid */}
                     <div className="grid grid-cols-4 gap-1.5">
                       {quickAmounts.map((amt) => {
                         const isSelected = topupAmount === amt.core;
@@ -553,14 +554,14 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                               setCustomInput(amt.core.toString());
                               setIsInputFocused(false);
                             }}
-                            className={`py-2 px-1 rounded-xl text-center border transition-all cursor-pointer ${
+                            className={`py-2 px-1 rounded-xl text-center border transition-all cursor-pointer min-w-0 ${
                               isSelected
                                 ? 'bg-primary text-white border-primary shadow-sm font-bold scale-[1.02]'
                                 : 'bg-muted/40 hover:bg-muted/70 border-border text-foreground hover:border-slate-600 font-medium'
                             }`}
                           >
-                            <span className="font-mono text-xs block leading-tight">
-                              +{Number(amt.core).toLocaleString('vi-VN')}
+                            <span className="font-mono text-xs block leading-tight truncate">
+                              +{Number(amt.core).toLocaleString(localeTag)}
                             </span>
                           </button>
                         );
@@ -570,25 +571,25 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                     {isBelowMin && (
                       <div className="text-[11px] text-rose-400 flex items-center gap-1.5 font-medium bg-rose-500/10 border border-rose-500/20 px-2.5 py-1.5 rounded-xl animate-fade-in">
                         <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                        <span>Mức nạp tối thiểu là {Number(MIN_TOPUP).toLocaleString('vi-VN')} đ</span>
+                        <span>{st(language, 'walletBelowMinWarn', { min: Number(MIN_TOPUP).toLocaleString(localeTag) })}</span>
                       </div>
                     )}
                   </div>
 
-                  {/* 3. KHUNG MÃ QR VÀ CHI TIẾT CHUYỂN KHOẢN */}
+                  {/* 3. QR Code & Transfer Details */}
                   <div className="p-3.5 sm:p-4 rounded-2xl bg-card border border-border space-y-3 shadow-sm">
-                    <div className="flex items-center justify-between text-xs border-b border-border/50 pb-2">
-                      <span className="font-bold text-foreground flex items-center gap-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs border-b border-border/50 pb-2">
+                      <span className="font-bold text-foreground flex items-center gap-1.5 min-w-0">
                         <QrCode className="w-4 h-4 text-primary-light shrink-0" />
-                        <span>Quét mã VietQR hoặc chuyển khoản:</span>
+                        <span className="break-words">{st(language, 'walletScanOrTransfer')}</span>
                       </span>
                       {topupAmount > 0 ? (
                         <span className="text-[11px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20 shrink-0">
-                          +{Number(topupAmount).toLocaleString('vi-VN')} Core
+                          +{Number(topupAmount).toLocaleString(localeTag)} Core
                         </span>
                       ) : (
                         <span className="text-[11px] font-mono font-medium text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20 shrink-0">
-                          Tự do số tiền
+                          {st(language, 'walletFreeAmount')}
                         </span>
                       )}
                     </div>
@@ -599,19 +600,19 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                         {!isPlatformSepayConfigured ? (
                           <div className="text-center p-2 text-slate-500 text-[10.5px] font-medium flex flex-col items-center justify-center gap-1.5 h-full">
                             <QrCode className="w-6 h-6 text-slate-400" />
-                            <span>{isEn ? 'Bank gateway awaiting setup' : 'Cổng ngân hàng đang chờ cấu hình'}</span>
+                            <span>{st(language, 'walletBankAwaitingSetup')}</span>
                           </div>
                         ) : !isBelowMin ? (
                           qrDataUrl ? (
                             <img
                               src={qrDataUrl}
-                              alt="Mã QR Chuyển Khoản Nạp Core"
+                              alt={st(language, 'walletQrAlt')}
                               className="w-full h-full object-contain"
                             />
                           ) : (
                             <img
                               src={qrData.primaryUrl}
-                              alt="Mã QR Chuyển Khoản Nạp Core"
+                              alt={st(language, 'walletQrAlt')}
                               className="w-full h-full object-contain"
                               crossOrigin="anonymous"
                               referrerPolicy="no-referrer"
@@ -628,14 +629,14 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                         ) : (
                           <div className="text-center p-2 text-rose-400 text-[10.5px] font-medium flex flex-col items-center justify-center gap-1.5 h-full">
                             <AlertCircle className="w-5 h-5 text-rose-400" />
-                            <span>Tối thiểu {Number(MIN_TOPUP).toLocaleString('vi-VN')} đ</span>
+                            <span>{st(language, 'walletMinShort', { min: Number(MIN_TOPUP).toLocaleString(localeTag) })}</span>
                           </div>
                         )}
                       </div>
 
                       {/* Bank Transfer Details */}
                       <div className="flex-1 space-y-1.5 text-xs w-full min-w-0">
-                        {/* Nhập số tiền - Ô input tùy chọn số tiền */}
+                        {/* Amount input */}
                         <div
                           className={`flex items-center justify-between gap-1.5 p-1.5 sm:p-2 rounded-xl border transition-all ${
                             isBelowMin
@@ -647,8 +648,8 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                             htmlFor="topup-amount-input"
                             className="text-muted-foreground text-[11px] font-medium shrink-0 pl-1 cursor-pointer flex items-center gap-1"
                           >
-                            <span>Nhập số tiền:</span>
-                            <SlidersHorizontal className="w-3 h-3 text-amber-400/80" title="Bấm để nhập số tiền" />
+                            <span>{st(language, 'walletEnterAmountLabel')}</span>
+                            <SlidersHorizontal className="w-3 h-3 text-amber-400/80" title={st(language, 'walletEnterAmountTitle')} />
                           </label>
                           <div className="flex items-center gap-1 min-w-0 flex-1 justify-end">
                             <div className="relative flex items-center min-w-0 max-w-[140px] sm:max-w-[165px]">
@@ -665,7 +666,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                                 value={
                                   isInputFocused
                                     ? customInput
-                                    : (customInput ? Number(customInput).toLocaleString('vi-VN') : '')
+                                    : (customInput ? Number(customInput).toLocaleString(localeTag) : '')
                                 }
                                 onChange={handleCustomInputChange}
                                 onFocus={(e) => {
@@ -682,16 +683,15 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                                 onBlur={() => {
                                   setIsInputFocused(false);
                                 }}
-                                placeholder="Nhập số tiền"
+                                placeholder={st(language, 'walletEnterAmountPlaceholder')}
                                 className={`w-full text-right font-mono font-black text-sm bg-transparent border-0 focus:outline-none focus:ring-0 ${
                                   customInput ? 'pr-8' : 'pr-4'
                                 } p-0 ${
                                   isBelowMin ? 'text-rose-400' : 'text-emerald-400'
                                 }`}
-                                title="Bấm để nhập số tiền"
+                                title={st(language, 'walletEnterAmountTitle')}
                               />
 
-                              {/* Nút xóa nhanh số tiền để nhập mới không lo bị đúp số */}
                               {customInput && (
                                 <button
                                   type="button"
@@ -703,7 +703,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                                     el?.focus();
                                   }}
                                   className="absolute right-4 p-0.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-700/60 transition-all cursor-pointer"
-                                  title="Xóa số tiền để nhập lại"
+                                  title={st(language, 'walletClearAmountTitle')}
                                 >
                                   <X className="w-3 h-3" />
                                 </button>
@@ -721,45 +721,45 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                                 }
                               }}
                               className="text-primary-light hover:underline p-1 cursor-pointer shrink-0"
-                              title="Sao chép số tiền"
+                              title={st(language, 'walletCopyAmountTitle')}
                             >
                               {copiedKey === 'amount' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                             </button>
                           </div>
                         </div>
 
-                        {/* Nội dung CK */}
-                        <div className="flex items-center justify-between bg-indigo-500/10 border border-indigo-500/30 p-2 rounded-xl">
-                          <span className="text-indigo-300 font-semibold text-[11px]">Nội dung CK:</span>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-mono font-black text-indigo-400 bg-indigo-500/20 px-2 py-0.5 rounded tracking-wider text-xs">
+                        {/* Transfer Memo */}
+                        <div className="flex items-center justify-between gap-1.5 bg-indigo-500/10 border border-indigo-500/30 p-2 rounded-xl min-w-0">
+                          <span className="text-indigo-300 font-semibold text-[11px] shrink-0">{st(language, 'walletTransferNoteLabel')}</span>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-mono font-black text-indigo-400 bg-indigo-500/20 px-2 py-0.5 rounded tracking-wider text-xs truncate">
                               {transferContent}
                             </span>
                             <button
                               type="button"
                               onClick={() => handleCopy(transferContent, 'des')}
-                              className="px-2 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer transition-all shadow-sm"
-                              title="Sao chép nội dung chuyển khoản"
+                              className="px-2 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer transition-all shadow-sm shrink-0"
+                              title={st(language, 'walletCopyNoteTitle')}
                             >
                               {copiedKey === 'des' ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
-                              <span>{copiedKey === 'des' ? 'Đã chép' : 'Sao chép'}</span>
+                              <span>{copiedKey === 'des' ? st(language, 'walletCopiedShort') : st(language, 'walletCopyBtn')}</span>
                             </button>
                           </div>
                         </div>
 
-                        {/* Số tài khoản */}
-                        <div className="flex items-center justify-between bg-muted/40 p-2 rounded-xl border border-border">
-                          <span className="text-muted-foreground text-[11px]">Số tài khoản:</span>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-mono font-bold text-foreground">
-                              {isPlatformSepayConfigured ? accountNumber : (isEn ? 'Not configured yet' : 'Chưa cấu hình')}
+                        {/* Account Number */}
+                        <div className="flex items-center justify-between gap-1.5 bg-muted/40 p-2 rounded-xl border border-border min-w-0">
+                          <span className="text-muted-foreground text-[11px] shrink-0">{st(language, 'walletAccountNumberLabel')}</span>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-mono font-bold text-foreground truncate">
+                              {isPlatformSepayConfigured ? accountNumber : st(language, 'walletNotConfigured')}
                             </span>
                             {isPlatformSepayConfigured && (
                               <button
                                 type="button"
                                 onClick={() => handleCopy(accountNumber, 'acc')}
-                                className="text-primary-light hover:underline p-0.5 cursor-pointer"
-                                title="Sao chép STK"
+                                className="text-primary-light hover:underline p-0.5 cursor-pointer shrink-0"
+                                title={st(language, 'walletCopyAccTitle')}
                               >
                                 {copiedKey === 'acc' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                               </button>
@@ -767,9 +767,9 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                           </div>
                         </div>
 
-                        {/* Ngân hàng */}
-                        <div className="flex items-center justify-between bg-muted/40 p-2 rounded-xl border border-border">
-                          <span className="text-muted-foreground text-[11px]">Ngân hàng:</span>
+                        {/* Bank */}
+                        <div className="flex items-center justify-between gap-1.5 bg-muted/40 p-2 rounded-xl border border-border min-w-0">
+                          <span className="text-muted-foreground text-[11px] shrink-0">{st(language, 'walletBankLabel')}</span>
                           <span className="font-semibold text-foreground text-[11px] truncate max-w-[180px]" title={displayBankName}>
                             {displayBankName}
                           </span>
@@ -778,37 +778,40 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                     </div>
                   </div>
 
-                  {/* 4. DÒNG GHI CHÚ NHẬN TIỀN (CHUYỂN ĐẾN CUỐI TRANG) */}
+                  {/* 4. Exact Memo Hint */}
                   <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-300/90 flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span>Giữ <strong>đúng nội dung chuyển khoản</strong> để hệ thống tự động nhận tiền và cộng Core sau 15s - 2 phút.</span>
+                    <span>{st(language, 'walletExactMemoHint')}</span>
                   </div>
 
-                  {/* 5. Nút Đóng & Chờ Xác Minh */}
+                  {/* 5. Close & Wait Button */}
                   <button
                     type="button"
                     onClick={handleCloseAndWait}
-                    className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-900 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 dark:text-white font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+                    className="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-900 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 dark:text-white font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm active:scale-95 min-w-0"
                   >
-                    <Clock className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Đóng và chờ hệ thống xác minh (15s - 2 phút)</span>
+                    <Clock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="break-words">{st(language, 'walletCloseAndWaitBtn')}</span>
                   </button>
                 </div>
               ) : (
-                /* ================= TAB 2: LỊCH SỬ NẠP CORE ================= */
+                /* ================= TAB 2: HISTORY ================= */
                 <div className="space-y-4">
                   {/* Summary Bar */}
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="p-3.5 rounded-2xl bg-muted/50 border border-border">
-                      <span className="text-[11px] text-muted-foreground block">Tổng số lần nạp</span>
+                    <div className="p-3.5 rounded-2xl bg-muted/50 border border-border min-w-0">
+                      <span className="text-[11px] text-muted-foreground block break-words">{st(language, 'walletTotalTopupsLabel')}</span>
                       <span className="font-display font-black text-lg text-foreground">
-                        {depositHistory.filter((t) => t && (t.status === 'COMPLETED' || t.status === 'SUCCESS' || t.status === 'completed')).length} <span className="text-xs font-normal text-muted-foreground">lần</span>
+                        {depositHistory.filter((t) => t && (t.status === 'COMPLETED' || t.status === 'SUCCESS' || t.status === 'completed')).length}{' '}
+                        {st(language, 'walletTimesUnit') && (
+                          <span className="text-xs font-normal text-muted-foreground">{st(language, 'walletTimesUnit')}</span>
+                        )}
                       </span>
                     </div>
 
-                    <div className="p-3.5 rounded-2xl bg-muted/50 border border-border">
-                      <span className="text-[11px] text-muted-foreground block">Tổng Core đã nạp</span>
-                      <span className="font-display font-black text-lg text-emerald-400 font-mono">
+                    <div className="p-3.5 rounded-2xl bg-muted/50 border border-border min-w-0">
+                      <span className="text-[11px] text-muted-foreground block break-words">{st(language, 'walletTotalCoreLabel')}</span>
+                      <span className="font-display font-black text-lg text-emerald-400 font-mono truncate block">
                         +{formatCore(totalDeposited)}
                       </span>
                     </div>
@@ -821,30 +824,30 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                         <Receipt className="w-6 h-6" />
                       </div>
                       <h4 className="font-heading font-bold text-sm text-foreground">
-                        Chưa có lịch sử nạp Core
+                        {st(language, 'walletEmptyHistoryTitle')}
                       </h4>
                       <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-                        Các giao dịch nạp tiền qua cổng VietQR SePay sẽ được tự động lưu và hiển thị chi tiết tại đây.
+                        {st(language, 'walletEmptyHistoryDesc')}
                       </p>
                       <button
                         type="button"
                         onClick={() => setActiveTab('TOPUP')}
                         className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover shadow-glow-primary cursor-pointer transition-all inline-flex items-center gap-1.5"
                       >
-                        <Zap className="w-3.5 h-3.5" />
-                        <span>Nạp Core Ngay</span>
+                        <Zap className="w-3.5 h-3.5 shrink-0" />
+                        <span>{st(language, 'walletTopupNowBtn')}</span>
                       </button>
                     </div>
                   ) : (
                     <div className="space-y-2.5">
-                      <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-                        <span>Danh sách giao dịch ({depositHistory.length})</span>
+                      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground px-1">
+                        <span className="truncate">{st(language, 'walletTxListHeading', { count: depositHistory.length })}</span>
                         <button
                           onClick={loadHistory}
-                          className="hover:text-foreground flex items-center gap-1 cursor-pointer text-[11px]"
+                          className="hover:text-foreground flex items-center gap-1 cursor-pointer text-[11px] shrink-0"
                         >
                           <RefreshCw className="w-3 h-3" />
-                          <span>Làm mới</span>
+                          <span>{st(language, 'walletRefreshBtn')}</span>
                         </button>
                       </div>
 
@@ -867,10 +870,10 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <span className="font-bold text-xs text-foreground block truncate">
-                                    Nạp Core qua SePay (VietQR)
+                                    {st(language, 'walletSepayTxTitle')}
                                   </span>
                                   <span className="text-[10px] font-mono text-muted-foreground block truncate">
-                                    Mã GD: {tx.referenceId || tx.txId || tx.id || 'SEPAY'}
+                                    {st(language, 'walletTxCodePrefix')} {tx.referenceId || tx.txId || tx.id || 'SEPAY'}
                                   </span>
                                 </div>
                               </div>
@@ -886,7 +889,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                                       : 'text-amber-400 bg-amber-500/10 border border-amber-500/20'
                                   }`}
                                 >
-                                  ● {isSuccess ? 'Thành công' : 'Đang xử lý'}
+                                  ● {isSuccess ? st(language, 'walletStatusSuccess') : st(language, 'walletStatusProcessing')}
                                 </span>
                               </div>
                             </div>
@@ -898,14 +901,14 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                               </span>
                               {tx.balanceAfter !== undefined && (
                                 <span>
-                                  Số dư sau nạp: <strong className="text-foreground font-mono">{formatCore(tx.balanceAfter)}</strong>
+                                  {st(language, 'walletBalanceAfterLabel')} <strong className="text-foreground font-mono">{formatCore(tx.balanceAfter)}</strong>
                                 </span>
                               )}
                             </div>
 
                             {noteText && (
                               <div className="text-[10px] bg-card/60 px-2 py-1 rounded-lg border border-border/60 text-slate-600 dark:text-slate-300 font-mono truncate">
-                                Nội dung CK: {noteText}
+                                {st(language, 'walletTransferNoteLabel')} {noteText}
                               </div>
                             )}
                           </div>

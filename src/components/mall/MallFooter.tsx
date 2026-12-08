@@ -2,6 +2,7 @@ import React from 'react';
 import { Send, Smartphone, Store } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { LanguageSelector } from '../LanguageSelector';
+import { getSellerPortalHref, getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
 import type { CommercePolicyType } from '../../data/commercePoliciesData';
 import { LegalEntityIdentityBlock } from '../legal/LegalEntityIdentityBlock';
 
@@ -78,7 +79,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
   onOpenDownloadApp,
 }) => {
   const { t, language } = useLanguage();
-  const langPrefix = language === 'en' ? '/en' : '';
+  const langPrefix = getStorefrontLangPrefix(language);
 
   const handleSpaLink =
     (action: () => void) => (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -89,7 +90,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
     };
 
   const linkClass =
-    'inline-flex items-center min-h-[24px] hover:text-[#ee4d2d] focus-visible:outline-2 focus-visible:outline-[#ee4d2d] focus-visible:outline-offset-2 rounded transition text-left cursor-pointer';
+    'inline-flex items-center min-h-[24px] min-w-0 break-words hover:text-[#ee4d2d] focus-visible:outline-2 focus-visible:outline-[#ee4d2d] focus-visible:outline-offset-2 rounded transition text-left cursor-pointer';
 
   const paymentBadges = [
     { label: 'VietQR', cls: 'text-blue-700 dark:text-blue-300' },
@@ -272,7 +273,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
             <ul className="space-y-2 text-[12px] font-medium text-slate-600 dark:text-slate-300 list-none p-0 m-0">
               <li>
                 <a
-                  href={`${langPrefix}/seller`}
+                  href={getSellerPortalHref(language)}
                   onClick={handleSpaLink(onOpenSellerPortal)}
                   className={linkClass}
                 >
@@ -310,7 +311,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
               )}
               <li>
                 <a
-                  href={language === 'en' ? '/en/ads' : '/quang-cao'}
+                  href={language === 'vi' ? '/quang-cao' : `${langPrefix}/ads`}
                   onClick={handleSpaLink(() => onNavigateSponsoredAds?.())}
                   className={linkClass}
                 >

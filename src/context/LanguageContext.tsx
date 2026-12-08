@@ -1,11 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode, useCallback } from 'react';
 import viLocale from '../locales/vi.json';
-import enLocale from '../locales/en.json';
-import thLocale from '../locales/th.json';
 import {
   AVAILABLE_LANGUAGES,
   ACTIVE_LANGUAGES,
   DEFAULT_LANGUAGE,
+  NON_DEFAULT_ACTIVE_CODES,
   type LanguageMeta,
 } from '../i18n/config';
 import { formatCurrency, formatDateTime, formatNumber } from '../utils/formatUtils';
@@ -43,12 +42,123 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 const LANGUAGE_STORAGE_KEY = 'pine_language';
 
-// Từ điển ngôn ngữ nội bộ
+// Từ điển ngôn ngữ nội bộ (vi nạp tĩnh 0ms cho '/', các ngôn ngữ khác tách lazy chunks <= 400 KB)
 const dictionaries: Record<string, any> = {
   vi: viLocale,
-  en: enLocale,
-  th: thLocale,
 };
+
+const localeModules: Record<string, () => Promise<any>> = (() => {
+  try {
+    // @ts-ignore — Vite transforms literal import.meta.glob('../locales/*.json') into separate lazy chunks
+    const globMap = import.meta.glob('../locales/*.json');
+    if (globMap && typeof globMap === 'object') {
+      return globMap as Record<string, () => Promise<any>>;
+    }
+  } catch {
+    // Fallback for Node / tsx unit-test runtime where import.meta.glob is unavailable
+  }
+  return {};
+})();
+
+const LOCALE_LOADERS: Record<string, () => Promise<any>> = {};
+for (const [globPath, loader] of Object.entries(localeModules)) {
+  const m = /\/([a-z]{2,5})\.json$/i.exec(globPath);
+  if (m && m[1].toLowerCase() !== 'vi' && typeof loader === 'function') {
+    LOCALE_LOADERS[m[1].toLowerCase()] = loader;
+  }
+}
+
+const inflightLocaleLoads: Record<string, Promise<any>> = {};
+const localeLoadListeners = new Set<() => void>();
+
+function notifyLocaleLoaded(): void {
+  localeLoadListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {}
+  });
+}
+
+function loadLocaleSyncInNode(code: string): any | null {
+  const cleanCode = String(code || '').trim().toLowerCase();
+  if (!/^[a-z]{2,5}$/.test(cleanCode)) return null;
+  if (dictionaries[cleanCode]) return dictionaries[cleanCode];
+  const nodeProc = (globalThis as any).process;
+  if (!nodeProc || !nodeProc.versions?.node || typeof nodeProc.getBuiltinModule !== 'function') {
+    return null;
+  }
+  try {
+    const nodeFs = nodeProc.getBuiltinModule('node:fs');
+    const nodePath = nodeProc.getBuiltinModule('node:path');
+    const nodeUrl = nodeProc.getBuiltinModule('node:url');
+    if (nodeFs && nodePath && nodeUrl) {
+      const currentFilePath = nodeUrl.fileURLToPath(import.meta.url);
+      const jsonPath = nodePath.resolve(nodePath.dirname(currentFilePath), '..', 'locales', `${cleanCode}.json`);
+      if (nodeFs.existsSync(jsonPath)) {
+        const raw = nodeFs.readFileSync(jsonPath, 'utf8');
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          dictionaries[cleanCode] = parsed;
+          return parsed;
+        }
+      }
+    }
+  } catch {
+    // Ignore missing or mid-write locale file in concurrent test environments
+  }
+  return null;
+}
+
+async function loadLocaleChunk(code: string): Promise<any | null> {
+  const cleanCode = String(code || '').trim().toLowerCase();
+  if (!cleanCode || cleanCode === 'vi') return dictionaries.vi;
+  if (dictionaries[cleanCode]) return dictionaries[cleanCode];
+
+  const syncLoaded = loadLocaleSyncInNode(cleanCode);
+  if (syncLoaded) {
+    notifyLocaleLoaded();
+    return syncLoaded;
+  }
+
+  if (cleanCode in inflightLocaleLoads) {
+    return inflightLocaleLoads[cleanCode];
+  }
+
+  const loader = LOCALE_LOADERS[cleanCode];
+  if (typeof loader !== 'function') {
+    return null;
+  }
+
+  const loadPromise = loader()
+    .then((mod: any) => {
+      const dict = mod && typeof mod === 'object' && 'default' in mod ? mod.default : mod;
+      if (dict && typeof dict === 'object') {
+        dictionaries[cleanCode] = dict;
+        notifyLocaleLoaded();
+        return dict;
+      }
+      return null;
+    })
+    .catch((err) => {
+      console.warn(`[i18n] Failed to load locale chunk "${cleanCode}":`, err);
+      return null;
+    })
+    .finally(() => {
+      delete inflightLocaleLoads[cleanCode];
+    });
+
+  inflightLocaleLoads[cleanCode] = loadPromise;
+  return loadPromise;
+}
+
+export async function preloadLocale(code: string): Promise<void> {
+  await loadLocaleChunk(code);
+}
+
+// Preload en.json synchronously in Node so all existing synchronous EN unit tests pass 100%
+if (typeof window === 'undefined' || Boolean((globalThis as any).process?.versions?.node)) {
+  loadLocaleSyncInNode('en');
+}
 
 /**
  * Hàm tra cứu giá trị theo dot notation: "checkout.shippingSectionTitle"
@@ -152,14 +262,17 @@ function safeSetLanguageStorage(lang: string): void {
 
 function safeClearStaleEnglishStorage(): void {
   try {
-    if (typeof localStorage !== 'undefined' && localStorage.getItem(LANGUAGE_STORAGE_KEY) === 'en') {
-      localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+    if (typeof localStorage !== 'undefined') {
+      const stored = (localStorage.getItem(LANGUAGE_STORAGE_KEY) || '').toLowerCase();
+      if (stored && (stored !== DEFAULT_LANGUAGE || (NON_DEFAULT_ACTIVE_CODES as readonly string[]).includes(stored))) {
+        localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+      }
     }
   } catch {}
 }
 
 /**
- * Xác định ngôn ngữ tường minh từ URL (?lang= hoặc tiền tố /en, /vi).
+ * Xác định ngôn ngữ tường minh từ URL (?lang= hoặc tiền tố /en, /zh, /lo, /th, /ru, /vi).
  * Trả null nếu URL không chứa chỉ thị ngôn ngữ tường minh.
  */
 export function detectExplicitLanguageFromUrl(pathname: string, search = ''): string | null {
@@ -178,6 +291,17 @@ export function detectExplicitLanguageFromUrl(pathname: string, search = ''): st
     }
   }
   return null;
+}
+
+// On browser startup, immediately trigger lazy chunk download if initial URL targets a non-vi locale
+if (typeof window !== 'undefined' && !Boolean((globalThis as any).process?.versions?.node)) {
+  const initialBootLang = detectExplicitLanguageFromUrl(
+    window.location?.pathname || '/',
+    window.location?.search || ''
+  );
+  if (initialBootLang && initialBootLang !== DEFAULT_LANGUAGE) {
+    void loadLocaleChunk(initialBootLang);
+  }
 }
 
 const CANONICAL_VI_ONLY_PATHS = [
@@ -261,7 +385,7 @@ export function detectInitialLanguage(overrides?: {
 
 /**
  * Tính toán URL đã chuẩn hóa cho ngôn ngữ mục tiêu:
- * - Tiếng Anh: luôn có tiền tố /en/ (hoặc /en/subpath), loại bỏ sạch tham số ?lang=...
+ * - Các ngôn ngữ quốc tế (en, zh, lo, th, ru): luôn có tiền tố /{lang}/ (hoặc /{lang}/subpath), loại bỏ sạch ?lang=...
  * - Tiếng Việt: bảo toàn nguyên tiền tố tường minh /vi/admin (đối xứng /en/admin),
  *   các tuyến storefront chuẩn hóa về / (hoặc subpath không tiền tố), loại bỏ sạch ?lang=...
  */
@@ -274,12 +398,13 @@ export function resolveSyncedUrlForLanguage(currentHref: string, targetLang: str
   // 2. Chuẩn hóa path sạch không có tiền tố ngôn ngữ cũ
   const rawPath = url.pathname || '/';
   const hasExplicitViAdminPrefix = /^\/vi\/admin(\/|$)/i.test(rawPath);
-  let cleanPath = rawPath.replace(/^\/(en|vi)(\/|$)/i, '/');
+  let cleanPath = rawPath.replace(/^\/(vi|en|zh|lo|th|ru)(\/|$)/i, '/');
   if (!cleanPath.startsWith('/')) cleanPath = '/' + cleanPath;
 
   // 3. Gán tiền tố chuẩn theo ngôn ngữ mục tiêu
-  if (targetLang === 'en') {
-    url.pathname = cleanPath === '/' ? '/en/' : `/en${cleanPath}`;
+  const normalizedTarget = String(targetLang || '').toLowerCase();
+  if (normalizedTarget !== 'vi' && ACTIVE_LANGUAGES.some((l) => l.code === normalizedTarget)) {
+    url.pathname = cleanPath === '/' ? `/${normalizedTarget}/` : `/${normalizedTarget}${cleanPath}`;
   } else if (hasExplicitViAdminPrefix) {
     url.pathname = `/vi${cleanPath}`;
   } else {
@@ -309,7 +434,7 @@ function syncUrlWithLanguage(targetLang: string) {
 function applyDocumentLocaleGuard(nextLang: string) {
   if (typeof document === 'undefined' || !document.documentElement) return;
   document.documentElement.lang = nextLang;
-  if (nextLang === 'en') {
+  if (nextLang !== 'vi') {
     document.documentElement.setAttribute('translate', 'no');
     document.documentElement.classList.add('notranslate');
     if (document.head && !document.querySelector('meta[name="google"][content="notranslate"]')) {
@@ -324,6 +449,8 @@ function applyDocumentLocaleGuard(nextLang: string) {
     document.documentElement.classList.remove('notranslate');
     const dynMeta = document.querySelector('meta[name="google"][data-en-notranslate="1"]');
     if (dynMeta) dynMeta.remove();
+    const ssrNotranslateMeta = document.querySelector('meta[name="google"][content="notranslate"]');
+    if (ssrNotranslateMeta) ssrNotranslateMeta.remove();
   }
 }
 
@@ -331,9 +458,30 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [language, setLanguageState] = useState<string>(detectInitialLanguage);
   const languageRef = useRef<string>(language);
   languageRef.current = language;
+  const [dictVersion, setDictVersion] = useState<number>(0);
+  const hadInitialDictRef = useRef<boolean>(Boolean(dictionaries[language]));
   const [localeRenderNonce, setLocaleRenderNonce] = useState<number>(0);
   const [isPseudo, setIsPseudoState] = useState<boolean>(detectInitialPseudoMode);
   const [brandVersion, setBrandVersion] = useState<number>(0);
+
+  // Đăng ký nhận sự kiện hoàn tất nạp chunk từ điển bất đồng bộ để re-render t() & Proxy tức thì
+  useEffect(() => {
+    const onLoaded = () => setDictVersion((v) => v + 1);
+    localeLoadListeners.add(onLoaded);
+    if (!hadInitialDictRef.current && dictionaries[languageRef.current]) {
+      hadInitialDictRef.current = true;
+      setDictVersion((v) => v + 1);
+    }
+    return () => {
+      localeLoadListeners.delete(onLoaded);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (language !== DEFAULT_LANGUAGE && !dictionaries[language]) {
+      void loadLocaleChunk(language);
+    }
+  }, [language]);
 
   // Tự động làm mới mọi chuỗi dịch & Proxy t.x.y ngay khi Admin cập nhật Tên sàn / Nhãn AI / Đơn vị Core
   useEffect(() => {
@@ -357,6 +505,8 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     const nextLang = explicitLang || DEFAULT_LANGUAGE;
     if (nextLang === DEFAULT_LANGUAGE) {
       safeClearStaleEnglishStorage();
+    } else if (!dictionaries[nextLang]) {
+      void loadLocaleChunk(nextLang);
     }
     if (nextLang !== languageRef.current) {
       languageRef.current = nextLang;
@@ -379,10 +529,14 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   const setLanguage = useCallback((newLang: string) => {
     // Nhận bất kỳ ngôn ngữ nào trong ACTIVE_LANGUAGES, mặc định về DEFAULT_LANGUAGE ('vi')
-    const isValid = ACTIVE_LANGUAGES.some((l) => l.code === newLang);
-    const targetLang = isValid ? newLang : DEFAULT_LANGUAGE;
+    const normalized = String(newLang || '').toLowerCase();
+    const isValid = ACTIVE_LANGUAGES.some((l) => l.code === normalized);
+    const targetLang = isValid ? normalized : DEFAULT_LANGUAGE;
     const isSameLang = targetLang === languageRef.current;
     languageRef.current = targetLang;
+    if (targetLang !== DEFAULT_LANGUAGE && !dictionaries[targetLang]) {
+      void loadLocaleChunk(targetLang);
+    }
     setLanguageState(targetLang);
 
     // URL-first 100%: ngôn ngữ EN bám theo tiền tố /en/ (không ghi 'en' vào localStorage để tránh rò rỉ sang tab/utility VI)
@@ -459,7 +613,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       }
       return translated;
     },
-    [language, isPseudo, brandVersion]
+    [language, isPseudo, brandVersion, dictVersion]
   );
 
   // Tạo Proxy để hỗ trợ cả t('path') và t.section.key đa tầng đệ quy (tự động nội suy brand tokens!)
@@ -516,7 +670,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     };
 
     return new Proxy(translateFn, handler) as any;
-  }, [language, isPseudo, translateFn, brandVersion]);
+  }, [language, isPseudo, translateFn, brandVersion, dictVersion]);
 
   // Helpers định dạng tiền tệ và ngày giờ gắn liền ngôn ngữ
   const handleFormatCurrency = useCallback(
@@ -614,6 +768,11 @@ export function tStatic(key: string, lang?: string, params?: Record<string, any>
       : '';
   const explicitLang = typeof lang === 'string' && lang.trim() ? lang.trim().toLowerCase().split('-')[0] : '';
   const currentLang = explicitLang || urlLang || docLang || DEFAULT_LANGUAGE;
+  if (currentLang !== 'vi' && !dictionaries[currentLang]) {
+    if (!loadLocaleSyncInNode(currentLang)) {
+      void loadLocaleChunk(currentLang);
+    }
+  }
   const activeDict = dictionaries[currentLang] || dictionaries.vi;
   let val = getNestedValue(activeDict, key);
   if (!val && currentLang !== 'vi') {

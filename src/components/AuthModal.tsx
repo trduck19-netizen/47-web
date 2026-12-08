@@ -17,6 +17,7 @@ import { authService } from '../services/authService';
 import { calculatePasswordStrength, isValidUsername, isValidEmail } from '../utils/cryptoUtils';
 import type { UserProfile } from '../types/game';
 import { useLanguage } from '../context/LanguageContext';
+import { getStorefrontLangPrefix } from '../i18n/storefrontMultilangText';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -32,7 +33,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onShowToast,
 }) => {
   const { t, language } = useLanguage();
-  const isEn = language === 'en';
   const [tab, setTab] = useState<'login' | 'register' | 'forgot'>('login');
 
   // Login Form
@@ -135,7 +135,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }, 200);
       return () => clearInterval(interval);
     }
-  }, [isOpen, isLoginTurnstileEnabled, isRegisterTurnstileEnabled, turnstileSiteKey, isEn]);
+  }, [isOpen, isLoginTurnstileEnabled, isRegisterTurnstileEnabled, turnstileSiteKey, language]);
 
   // Load Google Identity Services SDK dynamically
   useEffect(() => {
@@ -242,7 +242,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         loginWidgetIdRef.current = null;
       }
     };
-  }, [isOpen, isLoginTurnstileEnabled, isTurnstileLoaded, turnstileSiteKey, tab, isEn]);
+  }, [isOpen, isLoginTurnstileEnabled, isTurnstileLoaded, turnstileSiteKey, tab, language]);
 
   // Render Turnstile widget for Register Tab
   useEffect(() => {
@@ -291,7 +291,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         regWidgetIdRef.current = null;
       }
     };
-  }, [isOpen, isRegisterTurnstileEnabled, isTurnstileLoaded, turnstileSiteKey, tab, isEn]);
+  }, [isOpen, isRegisterTurnstileEnabled, isTurnstileLoaded, turnstileSiteKey, tab, language]);
 
   if (!isOpen) return null;
 
@@ -850,7 +850,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <span className="text-xs text-muted-foreground leading-tight">
                   {t('authStrict.k56')}
                   <a
-                    href={language === 'en' ? '/en/dieu-khoan' : '/dieu-khoan'}
+                    href={`${getStorefrontLangPrefix(language)}/dieu-khoan`}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}

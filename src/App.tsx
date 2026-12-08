@@ -85,14 +85,22 @@ const ADMIN_HASH_PREFIXES = [
 ];
 
 const stripLangPrefix = (pathnameInput: string): string => {
-  const cleaned = (pathnameInput || '/').replace(/^\/(en|vi)(?=\/|$)/i, '');
+  const cleaned = (pathnameInput || '/').replace(/^\/(vi|en|zh|lo|th|ru)(?=\/|$)/i, '');
   return cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
 };
 
-const withLangPrefix = (cleanPathInput: string, isEnMode: boolean): string => {
+const withLangPrefix = (cleanPathInput: string, langOrIsEn: string | boolean): string => {
   const cleanPath = stripLangPrefix(cleanPathInput);
-  if (!isEnMode) return cleanPath;
-  return cleanPath === '/' ? '/en/' : `/en${cleanPath}`;
+  const langCode =
+    typeof langOrIsEn === 'boolean'
+      ? langOrIsEn
+        ? 'en'
+        : 'vi'
+      : String(langOrIsEn || 'vi').toLowerCase();
+  if (!langCode || langCode === 'vi' || !/^(en|zh|lo|th|ru)$/.test(langCode)) {
+    return cleanPath;
+  }
+  return cleanPath === '/' ? `/${langCode}/` : `/${langCode}${cleanPath}`;
 };
 
 const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): MallSubView => {
@@ -397,10 +405,10 @@ export const App: React.FC = () => {
     if (typeof window !== 'undefined') {
       const cleanPath = stripLangPrefix(window.location.pathname).toLowerCase();
       if (cleanPath === '/gio-hang' || cleanPath === '/cart') {
-        window.history.pushState(null, '', withLangPrefix('/', isEn));
+        window.history.pushState(null, '', withLangPrefix('/', language));
       }
     }
-  }, [isEn]);
+  }, [language]);
 
   // Centralized LIFO Escape fallbacks ONLY for modals/drawers that do NOT register their own useModalEscape.
   // All other storefront modals/drawers register useModalEscape internally (avoiding double-pop on nested Escape).
@@ -458,7 +466,7 @@ export const App: React.FC = () => {
         setInitialMessageIntent(detail);
         setCurrentTab('mall');
         setMallSubView('messages');
-        const target = withLangPrefix('/messages', language === 'en');
+        const target = withLangPrefix('/messages', language);
         if (window.location.pathname !== target) {
           window.history.pushState(null, '', target);
         }
@@ -833,7 +841,7 @@ export const App: React.FC = () => {
           setInitialGiveawayId(gwId);
           return;
         } else if (urlParams.get('g') || urlParams.get('game') || hashLower.includes('game=') || hashLower.includes('g=')) {
-          window.history.replaceState(null, '', isEn ? '/en/' : '/');
+          window.history.replaceState(null, '', withLangPrefix('/', language));
           setCurrentTab('mall');
           setMallSubView('home');
           return;
@@ -852,7 +860,7 @@ export const App: React.FC = () => {
           hashLower.startsWith('#catalog') ||
           (resolvedSub === 'home' && !isRootOrCart)
         ) {
-          window.history.replaceState(null, '', isEn ? '/en/' : '/');
+          window.history.replaceState(null, '', withLangPrefix('/', language));
           setCurrentTab('mall');
           setMallSubView('home');
           return;
@@ -1020,61 +1028,60 @@ export const App: React.FC = () => {
 
   // Unified Single-Click Mall SubView Switcher (History pushState routing)
   const getPathForMallSubView = useCallback((sub: MallSubView, storeSlugOverride?: string): string => {
-    const isEnMode = language === 'en';
     switch (sub) {
       case 'home':
-        return withLangPrefix('/', isEnMode);
+        return withLangPrefix('/', language);
       case 'store':
-        return withLangPrefix('/store', isEnMode);
+        return withLangPrefix('/store', language);
       case 'seller':
-        return withLangPrefix('/seller', isEnMode);
+        return withLangPrefix('/seller', language === 'vi' ? 'vi' : 'en');
       case 'store-detail':
-        return withLangPrefix(`/gian-hang/${storeSlugOverride || currentStoreSlug}`, isEnMode);
+        return withLangPrefix(`/gian-hang/${storeSlugOverride || currentStoreSlug}`, language);
       case 'messages':
-        return withLangPrefix('/messages', isEnMode);
+        return withLangPrefix('/messages', language);
       case 'peer-market':
-        return withLangPrefix('/peer-market', isEnMode);
+        return withLangPrefix('/peer-market', language);
       case 'missions':
-        return withLangPrefix('/nhiem-vu', isEnMode);
+        return withLangPrefix('/nhiem-vu', language);
       case 'today-codes':
-        return withLangPrefix('/ma-hom-nay', isEnMode);
+        return withLangPrefix('/ma-hom-nay', language);
       case 'events':
-        return withLangPrefix('/su-kien', isEnMode);
+        return withLangPrefix('/su-kien', language);
       case 'platform-solutions':
-        return withLangPrefix('/giai-phap-san', isEnMode);
+        return withLangPrefix('/giai-phap-san', language);
       case 'account':
-        return withLangPrefix('/tai-khoan', isEnMode);
+        return withLangPrefix('/tai-khoan', language);
       case 'a-z':
-        return withLangPrefix('/a-z', isEnMode);
+        return withLangPrefix('/a-z', language);
       case 'upcoming':
-        return withLangPrefix('/sap-ra-mat', isEnMode);
+        return withLangPrefix('/sap-ra-mat', language);
       case 'terms':
-        return withLangPrefix('/dieu-khoan', isEnMode);
+        return withLangPrefix('/dieu-khoan', language);
       case 'seller-rules':
-        return withLangPrefix('/quy-dinh-nguoi-ban', isEnMode);
+        return withLangPrefix('/quy-dinh-nguoi-ban', language);
       case 'support':
-        return withLangPrefix('/ho-tro', isEnMode);
+        return withLangPrefix('/ho-tro', language);
       case 'privacy':
-        return withLangPrefix('/bao-mat', isEnMode);
+        return withLangPrefix('/bao-mat', language);
       case 'policy-pricing':
-        return withLangPrefix('/chinh-sach-gia', isEnMode);
+        return withLangPrefix('/chinh-sach-gia', language);
       case 'policy-payment':
-        return withLangPrefix('/chinh-sach-thanh-toan', isEnMode);
+        return withLangPrefix('/chinh-sach-thanh-toan', language);
       case 'policy-delivery-refund':
-        return withLangPrefix('/chinh-sach-cung-cap-hoan-tien', isEnMode);
+        return withLangPrefix('/chinh-sach-cung-cap-hoan-tien', language);
       case 'policy-complaint':
-        return withLangPrefix('/chinh-sach-khieu-nai', isEnMode);
+        return withLangPrefix('/chinh-sach-khieu-nai', language);
       case 'policy-restrictions':
-        return withLangPrefix('/dieu-kien-han-che-cung-cap', isEnMode);
+        return withLangPrefix('/dieu-kien-han-che-cung-cap', language);
       case 'sponsored-ads':
-        return isEnMode ? '/en/ads' : '/quang-cao';
+        return language === 'vi' ? '/quang-cao' : withLangPrefix('/ads', language);
       case 'news':
       case 'giveaways':
       case 'utilities':
       case 'telegram':
-        return withLangPrefix(`/${sub}`, isEnMode);
+        return withLangPrefix(`/${sub}`, language);
       default:
-        return withLangPrefix('/', isEnMode);
+        return withLangPrefix('/', language);
     }
   }, [currentStoreSlug, language]);
 
@@ -1082,9 +1089,9 @@ export const App: React.FC = () => {
     sub: MallSubView,
     extra?: { storeSlug?: string; storeCategory?: string; newsSlug?: string | null; utilityId?: string | null; giveawayId?: string | null; missionId?: string | null; hash?: string }
   ) => {
-    // Kênh Người Bán mở sang tab trình duyệt riêng (Shopee Seller Centre UX)
+    // Kênh Người Bán mở sang tab trình duyệt riêng (Shopee Seller Centre UX — giữ nguyên song ngữ VI/EN)
     if (sub === 'seller') {
-      const targetUrl = withLangPrefix('/seller', language === 'en');
+      const targetUrl = withLangPrefix('/seller', language === 'vi' ? 'vi' : 'en');
       const opened = window.open(targetUrl, '_blank', 'noopener,noreferrer');
       if (!opened) {
         window.location.href = targetUrl;
@@ -1126,7 +1133,7 @@ export const App: React.FC = () => {
     setStoreCategoryFilter(slug || 'all');
     setCurrentTab('mall');
     setMallSubView('store');
-    const targetPath = withLangPrefix('/store', language === 'en');
+    const targetPath = withLangPrefix('/store', language);
     if (window.location.pathname !== targetPath || window.location.hash) {
       window.history.pushState(null, '', targetPath);
     }
@@ -1166,33 +1173,32 @@ export const App: React.FC = () => {
       detectExplicitLanguageFromUrl(window.location.pathname, window.location.search) || 'vi';
     if (urlDerivedLang !== language) return;
 
-    const isEnMode = language === 'en';
     const cleanCurPath = stripLangPrefix(window.location.pathname);
     const cleanCurPathLower = cleanCurPath.toLowerCase();
 
     if (mallSubView === 'news' || mallSubView === 'events' || mallSubView === 'today-codes') {
       if ((cleanCurPathLower.startsWith('/news/') && cleanCurPath.length > 6) || (cleanCurPathLower.startsWith('/tin-tuc/') && cleanCurPath.length > 9)) {
         const normalizedArticlePath = cleanCurPath.replace(/^\/tin-tuc\//i, '/news/');
-        const expectedArticlePath = withLangPrefix(normalizedArticlePath, isEnMode);
+        const expectedArticlePath = withLangPrefix(normalizedArticlePath, language);
         if (window.location.pathname !== expectedArticlePath) {
           window.history.replaceState(null, '', expectedArticlePath);
         }
       } else if (mallSubView === 'today-codes') {
         document.title = t('mall.pageTitles.todayCodes');
-        const expectedPath = withLangPrefix('/ma-hom-nay', isEnMode);
+        const expectedPath = withLangPrefix('/ma-hom-nay', language);
         if (window.location.pathname !== expectedPath) {
           window.history.replaceState(null, '', expectedPath);
         }
       } else if (mallSubView === 'events') {
         document.title = t('mall.pageTitles.events');
         const baseEventsPath = cleanCurPathLower === '/events' ? '/events' : '/su-kien';
-        const expectedPath = withLangPrefix(baseEventsPath, isEnMode);
+        const expectedPath = withLangPrefix(baseEventsPath, language);
         if (window.location.pathname !== expectedPath) {
           window.history.replaceState(null, '', expectedPath);
         }
       } else {
         document.title = t('mall.pageTitles.news');
-        const expectedPath = withLangPrefix('/news', isEnMode);
+        const expectedPath = withLangPrefix('/news', language);
         if (window.location.pathname !== expectedPath || window.location.hash) {
           window.history.replaceState(null, '', expectedPath);
         }
@@ -1200,13 +1206,13 @@ export const App: React.FC = () => {
     } else if (mallSubView === 'giveaways') {
       document.title = t('mall.pageTitles.giveaways');
       const baseGwPath = cleanCurPathLower.startsWith('/giveaways/') ? cleanCurPath : '/giveaways';
-      const expectedPath = withLangPrefix(baseGwPath, isEnMode);
+      const expectedPath = withLangPrefix(baseGwPath, language);
       if (window.location.pathname !== expectedPath || window.location.hash) {
         window.history.replaceState(null, '', expectedPath);
       }
     } else if (mallSubView === 'store') {
       document.title = t('mall.pageTitles.store');
-      const expectedStorePath = withLangPrefix('/store', isEnMode);
+      const expectedStorePath = withLangPrefix('/store', language);
       if (window.location.pathname !== expectedStorePath || window.location.hash) {
         const curParams = new URLSearchParams(window.location.search);
         const preservedSearch =
@@ -1217,7 +1223,7 @@ export const App: React.FC = () => {
       }
     } else if (mallSubView === 'utilities') {
       document.title = t('mall.pageTitles.utilities');
-      const expectedPath = withLangPrefix('/utilities', isEnMode);
+      const expectedPath = withLangPrefix('/utilities', language);
       if (window.location.pathname !== expectedPath || window.location.hash) {
         window.history.replaceState(null, '', expectedPath);
       }
@@ -1229,39 +1235,39 @@ export const App: React.FC = () => {
           : cleanCurPathLower === '/missions'
           ? '/missions'
           : '/nhiem-vu';
-      const expectedPath = withLangPrefix(baseMissionPath, isEnMode);
+      const expectedPath = withLangPrefix(baseMissionPath, language);
       if (window.location.pathname !== expectedPath || window.location.hash) {
         window.history.replaceState(null, '', expectedPath);
       }
     } else if (mallSubView === 'telegram') {
       document.title = t('mall.pageTitles.telegram');
-      const expectedPath = withLangPrefix('/telegram', isEnMode);
+      const expectedPath = withLangPrefix('/telegram', language);
       if (window.location.pathname !== expectedPath || window.location.hash) {
         window.history.replaceState(null, '', expectedPath);
       }
     } else if (mallSubView === 'seller') {
       document.title = t('mall.pageTitles.seller');
-      const expectedSellerPath = withLangPrefix('/ban-hang', isEnMode);
+      const expectedSellerPath = withLangPrefix('/ban-hang', language === 'vi' ? 'vi' : 'en');
       if (window.location.pathname !== expectedSellerPath || window.location.hash) {
         window.history.replaceState(null, '', expectedSellerPath);
       }
     } else if (mallSubView === 'store-detail') {
       document.title = t('mall.pageTitles.storeDetail');
       if (currentStoreSlug) {
-        const expectedStoreDetailPath = withLangPrefix(`/gian-hang/${currentStoreSlug}`, isEnMode);
+        const expectedStoreDetailPath = withLangPrefix(`/gian-hang/${currentStoreSlug}`, language);
         if (window.location.pathname !== expectedStoreDetailPath || window.location.hash) {
           window.history.replaceState(null, '', expectedStoreDetailPath);
         }
       }
     } else if (mallSubView === 'messages') {
       document.title = t('mall.pageTitles.messages');
-      const expectedMessagesPath = withLangPrefix('/messages', isEnMode);
+      const expectedMessagesPath = withLangPrefix('/messages', language);
       if (window.location.pathname !== expectedMessagesPath || window.location.hash) {
         window.history.replaceState(null, '', `${expectedMessagesPath}${window.location.search}`);
       }
     } else if (mallSubView === 'platform-solutions') {
       document.title = t('mall.pageTitles.platformSolutions');
-      const expectedSolutionsPath = withLangPrefix('/giai-phap-san', isEnMode);
+      const expectedSolutionsPath = withLangPrefix('/giai-phap-san', language);
       if (window.location.pathname !== expectedSolutionsPath || window.location.hash) {
         window.history.replaceState(null, '', expectedSolutionsPath);
       }
@@ -1300,7 +1306,7 @@ export const App: React.FC = () => {
         cleanCurPathLower === '/ho-tro-truc-tuyen' || cleanCurPathLower === '/online-support'
           ? '/ho-tro-truc-tuyen'
           : '/ho-tro';
-      const expectedSupportPath = withLangPrefix(baseSupportPath, isEnMode);
+      const expectedSupportPath = withLangPrefix(baseSupportPath, language);
       if (window.location.pathname !== expectedSupportPath || window.location.hash) {
         window.history.replaceState(null, '', expectedSupportPath);
       }
@@ -1345,7 +1351,7 @@ export const App: React.FC = () => {
       if (metaDesc) {
         metaDesc.setAttribute('content', t('mall.pageTitles.homeMetaDesc'));
       }
-      const expectedHome = withLangPrefix('/', isEnMode);
+      const expectedHome = withLangPrefix('/', language);
       const isCartPath = cleanCurPathLower === '/gio-hang' || cleanCurPathLower === '/cart';
       if (mallSubView === 'home' && !isCartPath && (window.location.pathname !== expectedHome || window.location.hash)) {
         window.history.replaceState(null, '', expectedHome);
@@ -1366,12 +1372,7 @@ export const App: React.FC = () => {
       const cleanPathLower = cleanPath.toLowerCase();
       const hash = window.location.hash.toLowerCase();
       const host = window.location.hostname.toLowerCase();
-      const popParamsInit = new URLSearchParams(window.location.search);
-      const popQueryLang = popParamsInit.get('lang')?.toLowerCase();
-      const popIsEn =
-        popQueryLang === 'en' ||
-        (popQueryLang !== 'vi' && (path === '/en' || path.startsWith('/en/')));
-      const popLang = popIsEn ? 'en' : 'vi';
+      const popLang = detectExplicitLanguageFromUrl(rawPath, window.location.search) || 'vi';
 
       // Always close checkout & similar modals when popping history so no orphaned overlay remains
       setCheckoutProduct(null);
@@ -1407,7 +1408,7 @@ export const App: React.FC = () => {
         hash.startsWith('#catalog') ||
         (resolvedSub === 'home' && !isRootOrCart)
       ) {
-        window.history.replaceState(null, '', popIsEn ? '/en/' : '/');
+        window.history.replaceState(null, '', withLangPrefix('/', popLang));
         setSelectedProduct(null);
         setSelectedProductDescExpanded(false);
         setSelectedPackageIdParam(null);
@@ -2028,7 +2029,7 @@ export const App: React.FC = () => {
                 setInitialNewsSlug(cleanSlug);
                 setCurrentTab('mall');
                 setMallSubView('news');
-                const targetPath = withLangPrefix(`/news/${encodeURIComponent(cleanSlug)}`, language === 'en');
+                const targetPath = withLangPrefix(`/news/${encodeURIComponent(cleanSlug)}`, language);
                 if (window.location.pathname !== targetPath || window.location.hash) {
                   window.history.pushState(null, '', targetPath);
                 }
@@ -2352,7 +2353,7 @@ export const App: React.FC = () => {
           onOpenReceivedCodes={handleOpenReceivedCodes}
           onNavigateToSellerCenter={() => {
             setIsProfileModalOpen(false);
-            window.open(isEn ? '/en/seller' : '/seller', '_blank', 'noopener,noreferrer');
+            window.open(withLangPrefix('/seller', language === 'vi' ? 'vi' : 'en'), '_blank', 'noopener,noreferrer');
           }}
           onLogout={handleLogout}
           onShowToast={showToast}
@@ -2369,7 +2370,7 @@ export const App: React.FC = () => {
               setIsCartOpen(false);
               const cleanPath = stripLangPrefix(window.location.pathname).toLowerCase();
               if (cleanPath === '/gio-hang' || cleanPath === '/cart') {
-                window.history.pushState(null, '', withLangPrefix('/', isEn));
+                window.history.pushState(null, '', withLangPrefix('/', language));
               }
             }}
             currentUser={currentUser}

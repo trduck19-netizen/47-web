@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useId, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Globe, Check, ChevronDown } from 'lucide-react';
-import { useLanguage } from '../context/LanguageContext';
+import { useLanguage, preloadLocale } from '../context/LanguageContext';
 
 interface LanguageSelectorProps {
   variant?: 'header' | 'footer' | 'compact' | 'pill' | 'admin';
@@ -33,14 +33,21 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
   const groupRef = useRef<HTMLDivElement>(null);
   const enterOnOpenRef = useRef(false);
 
-  const displayLanguages = activeLanguages.length > 0 ? activeLanguages : availableLanguages.slice(0, 2);
+  const isAdmin = variant === 'admin';
+  const baseLanguages = activeLanguages.length > 0 ? activeLanguages : availableLanguages.slice(0, 2);
+  const displayLanguages = isAdmin
+    ? baseLanguages.filter((l) => l.code === 'vi' || l.code === 'en')
+    : baseLanguages;
 
   const computeFixedCoords = useCallback(() => {
     const trig = triggerRef.current;
     if (!trig || typeof window === 'undefined') return { top: 44, left: 8 };
     const rect = trig.getBoundingClientRect();
-    const menuW = popoverRef.current?.offsetWidth || 176;
-    const menuH = popoverRef.current?.offsetHeight || 148;
+    const menuW = popoverRef.current?.offsetWidth || (isAdmin ? 176 : 192);
+    const estimatedMenuH = isAdmin
+      ? 148
+      : Math.min(320, Math.round(window.innerHeight * 0.75), 48 + displayLanguages.length * 46);
+    const menuH = popoverRef.current?.offsetHeight || estimatedMenuH;
     const pad = 8;
     let left = rect.right - menuW;
     if (left < pad) left = Math.min(rect.left, window.innerWidth - menuW - pad);
@@ -51,7 +58,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
     }
     top = Math.max(pad, Math.min(top, window.innerHeight - menuH - pad));
     return { top: Math.round(top), left: Math.round(left) };
-  }, []);
+  }, [isAdmin, displayLanguages.length]);
 
   const applyManualPopoverCoords = useCallback(() => {
     const pop = popoverRef.current;
@@ -244,6 +251,12 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
               aria-pressed={isSelected}
               data-lang-option={lang.code}
               data-lang-variant={variant}
+              onMouseEnter={() => {
+                void preloadLocale(lang.code);
+              }}
+              onFocus={() => {
+                void preloadLocale(lang.code);
+              }}
               onClick={() => handleSelect(lang.code)}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                 isSelected
@@ -261,7 +274,6 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
     );
   }
 
-  const isAdmin = variant === 'admin';
   const isCompactTopbar = variant === 'compact';
   const menuInner = (
     <div
@@ -269,7 +281,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
       className={
         isAdmin
           ? 'w-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-1 text-xs space-y-0.5 text-left'
-          : 'w-44 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 text-xs space-y-1 focus:outline-none text-left'
+          : 'w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 text-xs space-y-1 focus:outline-none text-left'
       }
     >
       <div
@@ -289,7 +301,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
         role={SUPPORTS_FOCUSGROUP ? undefined : 'menu'}
         aria-labelledby={triggerId}
         aria-orientation="vertical"
-        className={isAdmin ? 'space-y-0.5 pt-0.5' : 'py-1 space-y-0.5'}
+        className={isAdmin ? 'space-y-0.5 pt-0.5' : 'py-1 space-y-0.5 max-h-[min(320px,75vh)] overflow-y-auto'}
       >
         {displayLanguages.map((item) => {
           const isSelected = language === item.code;
@@ -300,6 +312,12 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
               role={SUPPORTS_FOCUSGROUP ? undefined : 'menuitem'}
               data-lang-option={item.code}
               data-lang-variant={variant}
+              onMouseEnter={() => {
+                void preloadLocale(item.code);
+              }}
+              onFocus={() => {
+                void preloadLocale(item.code);
+              }}
               onClick={() => handleSelect(item.code)}
               className={
                 isAdmin

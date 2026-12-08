@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useBrand } from '../context/BrandContext';
+import { normalizeStorefrontLang, st } from '../i18n/storefrontMultilangText';
 
 export interface CyberLoaderProps {
   title?: string;
@@ -20,45 +21,48 @@ export const CyberLoader: React.FC<CyberLoaderProps> = ({
   className = '',
 }) => {
   const { brand } = useBrand();
-  let isEn = false;
+  let activeLang = 'vi';
   try {
     const langCtx = useLanguage();
-    isEn = langCtx.language === 'en';
+    activeLang = normalizeStorefrontLang(langCtx.language);
   } catch {
     if (typeof window !== 'undefined') {
       const p = window.location.pathname.toLowerCase();
-      isEn = p === '/en' || p.startsWith('/en/') || new URLSearchParams(window.location.search).get('lang')?.toLowerCase() === 'en';
+      const prefixMatch = p.match(/^\/(vi|en|zh|lo|th|ru)(?=\/|$)/i);
+      const queryLang = new URLSearchParams(window.location.search).get('lang');
+      activeLang = normalizeStorefrontLang(prefixMatch ? prefixMatch[1] : queryLang);
     }
   }
+  const isNonVi = activeLang !== 'vi';
 
   const dynamicShortUpper = (brand.shortName || brand.brandName || 'PINE MALL').toUpperCase();
 
-  // Automatic bilingual + brand-aware fallback mapping
+  // Automatic multilingual + brand-aware fallback mapping
   let resolvedTitle = title;
   if (!resolvedTitle) {
     resolvedTitle = dynamicShortUpper;
   } else if (resolvedTitle === 'CODE GAME' || resolvedTitle === 'PINE MALL') {
     resolvedTitle = dynamicShortUpper;
-  } else if (isEn) {
-    if (resolvedTitle === 'ĐANG GIẬT CODE...') resolvedTitle = 'CLAIMING CODE...';
-    else if (resolvedTitle === 'ĐANG XỬ LÝ ĐƠN...') resolvedTitle = 'PROCESSING ORDER...';
-    else if (resolvedTitle === 'ĐANG TẠO MÃ QR...') resolvedTitle = 'CREATING QR CODE...';
-    else if (resolvedTitle === 'ĐANG XỬ LÝ TIỆN ÍCH...') resolvedTitle = 'PROCESSING UTILITY...';
-    else if (resolvedTitle === 'ĐANG TẢI GIAO DIỆN...') resolvedTitle = 'LOADING INTERFACE...';
+  } else if (isNonVi) {
+    if (resolvedTitle === 'ĐANG GIẬT CODE...') resolvedTitle = st(activeLang, 'loaderClaimingCode');
+    else if (resolvedTitle === 'ĐANG XỬ LÝ ĐƠN...') resolvedTitle = st(activeLang, 'loaderProcessingOrder');
+    else if (resolvedTitle === 'ĐANG TẠO MÃ QR...') resolvedTitle = st(activeLang, 'loaderCreatingQr');
+    else if (resolvedTitle === 'ĐANG XỬ LÝ TIỆN ÍCH...') resolvedTitle = st(activeLang, 'loaderProcessingUtility');
+    else if (resolvedTitle === 'ĐANG TẢI GIAO DIỆN...') resolvedTitle = st(activeLang, 'loaderLoadingInterface');
   }
 
   let resolvedSubText = subText;
-  if (isEn && resolvedSubText) {
+  if (isNonVi && resolvedSubText) {
     if (resolvedSubText.includes('kết nối kho giftcode Cloudflare D1')) {
-      resolvedSubText = 'Connecting to Cloudflare D1 vault to distribute giftcode reward...';
+      resolvedSubText = st(activeLang, 'loaderSubVaultConnect');
     } else if (resolvedSubText.includes('kiểm tra số dư ví & xuất mã quà tặng')) {
-      resolvedSubText = 'Verifying wallet balance & exporting voucher from Cloudflare D1 secure vault...';
+      resolvedSubText = st(activeLang, 'loaderSubWalletCheck');
     } else if (resolvedSubText.includes('tạm giữ mã quà tặng trong kho bảo mật')) {
-      resolvedSubText = 'Temporarily reserving giftcode in secure vault for your order...';
+      resolvedSubText = st(activeLang, 'loaderSubReserveCode');
     } else if (resolvedSubText.includes('kiểm tra ví & xuất mã tiện ích')) {
-      resolvedSubText = 'Verifying balance & exporting utility code from Cloudflare D1 secure vault...';
+      resolvedSubText = st(activeLang, 'loaderSubUtilityCheck');
     } else if (resolvedSubText.includes('Đang nạp dữ liệu')) {
-      resolvedSubText = 'Loading data...';
+      resolvedSubText = st(activeLang, 'loaderSubLoadingData');
     }
   }
 
@@ -92,7 +96,7 @@ export const CyberLoader: React.FC<CyberLoaderProps> = ({
 
       {/* Bouncing neon letters */}
       {resolvedTitle && (
-        <div className="flex items-center justify-center gap-0.5 sm:gap-1 text-sm sm:text-base font-extrabold text-white tracking-widest font-display drop-shadow-[0_0_12px_rgba(139,92,246,0.6)]">
+        <div className="flex flex-wrap items-center justify-center gap-0.5 sm:gap-1 max-w-full px-2 text-sm sm:text-base font-extrabold text-white tracking-widest font-display drop-shadow-[0_0_12px_rgba(139,92,246,0.6)]">
           {letters.map((char, idx) => (
             <span
               key={idx}

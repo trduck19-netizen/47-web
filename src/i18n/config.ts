@@ -1,4 +1,17 @@
-export type SupportedLanguage = 'vi' | 'en' | 'th' | 'zh' | 'ja' | 'ko' | 'id' | 'ms' | 'ph' | 'fr' | string;
+export type SupportedLanguage =
+  | 'vi'
+  | 'en'
+  | 'zh'
+  | 'lo'
+  | 'th'
+  | 'ru'
+  | 'ja'
+  | 'ko'
+  | 'id'
+  | 'ms'
+  | 'ph'
+  | 'fr'
+  | string;
 
 export interface LanguageMeta {
   code: string;
@@ -11,11 +24,14 @@ export interface LanguageMeta {
 
 export const DEFAULT_LANGUAGE: string = 'vi';
 
+export const NON_DEFAULT_ACTIVE_CODES = ['en', 'zh', 'lo', 'th', 'ru'] as const;
+
+export const LANG_PREFIX_REGEX = /^\/(vi|en|zh|lo|th|ru)(?=\/|$)/i;
+
 /**
  * Danh sách ngôn ngữ hệ thống.
- * Đợt 1 kích hoạt Tiếng Việt (vi) và Tiếng Anh (en).
- * Để kích hoạt thêm ngôn ngữ mới (ví dụ 'th'), chỉ cần thêm file locales/th.json
- * và đổi status thành 'active' tại đây mà không cần sửa bất kỳ component nào!
+ * Sàn Mua Sắm (Storefront) kích hoạt 6 ngôn ngữ: vi, en, zh, lo, th, ru.
+ * Admin Portal và Seller Center giữ nguyên song ngữ vi / en.
  */
 export const AVAILABLE_LANGUAGES: LanguageMeta[] = [
   {
@@ -32,21 +48,35 @@ export const AVAILABLE_LANGUAGES: LanguageMeta[] = [
     flag: '🇺🇸',
     status: 'active',
   },
-  // 8 Ngôn ngữ mở rộng đợt sau (sẵn sàng không sửa code)
-  {
-    code: 'th',
-    name: 'Thai',
-    nativeName: 'ไทย',
-    flag: '🇹🇭',
-    status: 'coming_soon',
-  },
   {
     code: 'zh',
     name: 'Chinese',
     nativeName: '中文',
     flag: '🇨🇳',
-    status: 'coming_soon',
+    status: 'active',
   },
+  {
+    code: 'lo',
+    name: 'Lao',
+    nativeName: 'ລາວ',
+    flag: '🇱🇦',
+    status: 'active',
+  },
+  {
+    code: 'th',
+    name: 'Thai',
+    nativeName: 'ไทย',
+    flag: '🇹🇭',
+    status: 'active',
+  },
+  {
+    code: 'ru',
+    name: 'Russian',
+    nativeName: 'Русский',
+    flag: '🇷🇺',
+    status: 'active',
+  },
+  // Các ngôn ngữ mở rộng đợt sau
   {
     code: 'ja',
     name: 'Japanese',

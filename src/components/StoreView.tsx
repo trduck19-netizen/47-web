@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLanguage } from '../context/LanguageContext';
+import { pickBilingualRecordField } from '../i18n/storefrontMultilangText';
 import {
   ShoppingBag,
   ShoppingCart,
@@ -374,9 +375,9 @@ export const StoreView: React.FC<StoreViewProps> = ({
               const cmsDescRaw = String(cmsIntro?.content || '').trim();
               const isLegacyCmsTitle = legacyDefaultTitles.has(cmsTitleRaw.toLowerCase());
               const isLegacyCmsBadge = legacyDefaultBadges.has(cmsBadgeRaw.toLowerCase());
-              const resolvedBadge = language === 'en' ? t('store.badge') : (cmsBadgeRaw && !isLegacyCmsBadge ? cmsBadgeRaw : t('store.badge'));
-              const resolvedTitle = language === 'en' ? t('store.headerTitle') : (cmsTitleRaw && !isLegacyCmsTitle ? cmsTitleRaw : t('store.headerTitle'));
-              const resolvedDesc = language === 'en' ? t('store.headerDesc') : (cmsDescRaw && !isLegacyCmsTitle ? cmsDescRaw : t('store.headerDesc'));
+              const resolvedBadge = language !== 'vi' ? t('store.badge') : (cmsBadgeRaw && !isLegacyCmsBadge ? cmsBadgeRaw : t('store.badge'));
+              const resolvedTitle = language !== 'vi' ? t('store.headerTitle') : (cmsTitleRaw && !isLegacyCmsTitle ? cmsTitleRaw : t('store.headerTitle'));
+              const resolvedDesc = language !== 'vi' ? t('store.headerDesc') : (cmsDescRaw && !isLegacyCmsTitle ? cmsDescRaw : t('store.headerDesc'));
               return (
                 <>
                   <div className="flex items-center gap-2 flex-wrap">
@@ -401,14 +402,14 @@ export const StoreView: React.FC<StoreViewProps> = ({
             })()}
           </div>
 
-          <div className="flex items-center gap-2.5 bg-white/15 backdrop-blur-xs border border-white/25 px-3 py-2 rounded-xl shrink-0">
+          <div className="flex items-center gap-2.5 bg-white/15 backdrop-blur-xs border border-white/25 px-3 py-2 rounded-xl min-w-0 max-w-full">
             <ShieldCheck className="w-5 h-5 text-[#ffe97a] shrink-0" aria-hidden="true" />
-            <div>
-              <span className="font-heading font-bold text-xs text-white block">
-                {language === 'en' ? t('store.warrantyTitle') : (cmsIntro?.extraData?.warrantyTitle || t('store.warrantyTitle'))}
+            <div className="min-w-0">
+              <span className="font-heading font-bold text-xs text-white block break-words">
+                {language !== 'vi' ? t('store.warrantyTitle') : (cmsIntro?.extraData?.warrantyTitle || t('store.warrantyTitle'))}
               </span>
-              <span className="text-[10px] sm:text-[11px] text-orange-50/90">
-                {language === 'en' ? t('store.warrantyDesc') : (cmsIntro?.extraData?.warrantyDesc || t('store.warrantyDesc'))}
+              <span className="text-[10px] sm:text-[11px] text-orange-50/90 break-words">
+                {language !== 'vi' ? t('store.warrantyDesc') : (cmsIntro?.extraData?.warrantyDesc || t('store.warrantyDesc'))}
               </span>
             </div>
           </div>
@@ -560,7 +561,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 ? 0
                 : marketingService.getDisplayStock(product.id, product.stock_quantity);
             const displaySold = marketingService.getSoldDisplay(product);
-            const localizedTitle = language === 'en' && (product as any).title_en ? (product as any).title_en : product.title;
+            const localizedTitle = pickBilingualRecordField(language, product.title, (product as any).title_en);
 
             return (
               <article
@@ -788,7 +789,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
               ? (isPhysical ? PHYSICAL_DEFAULT_IMAGE_URL : '/package-placeholder.svg')
               : rawCoverSrc;
             const isPlaceholder = coverSrc.includes('package-placeholder.svg');
-            const localizedTitle = language === 'en' && (product as any).title_en ? (product as any).title_en : product.title;
+            const localizedTitle = pickBilingualRecordField(language, product.title, (product as any).title_en);
             const displayStock =
               product.stock_quantity <= 0
                 ? 0
