@@ -82,8 +82,9 @@ export function applyHtmlSecurityHeaders(
       const hostLower = parsed.hostname.toLowerCase();
       isAdminHost =
         hostLower.includes('admin-universal-mall') ||
-        hostLower.startsWith('admin.') ||
-        hostLower.includes('admin-codegame');
+        hostLower.includes('admin-code-game-shop') ||
+        hostLower.includes('admin-test-code-game-shop') ||
+        hostLower.startsWith('admin.');
     } catch {}
   }
   if (isHttps) {

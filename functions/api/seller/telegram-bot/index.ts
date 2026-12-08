@@ -605,8 +605,11 @@ export const onRequestDelete: PagesFunction<SellerTelegramServiceEnv> = async (c
       );
     }
 
-    // Delete D1 row FIRST (fail-closed), then invoke Telegram deleteWebhook
-    await env.DB.prepare('DELETE FROM seller_telegram_bots WHERE seller_id = ?').bind(storeAuth.seller.id).run();
+    // Delete D1 row & stale owner sessions FIRST (fail-closed), then invoke Telegram deleteWebhook
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM seller_telegram_bots WHERE seller_id = ?').bind(storeAuth.seller.id),
+      env.DB.prepare('DELETE FROM seller_telegram_owner_sessions WHERE seller_id = ?').bind(storeAuth.seller.id),
+    ]);
     const delRes = await disconnectBotWebhookSafe({ db: env.DB, env, bot: existing, dropPending: false });
 
     return new Response(

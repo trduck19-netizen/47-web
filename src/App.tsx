@@ -1122,6 +1122,7 @@ export const App: React.FC = () => {
   }, [getPathForMallSubView, language]);
 
   const handleFilterStoreByGame = useCallback((slug: string) => {
+    popStateSeqRef.current += 1;
     setStoreCategoryFilter(slug || 'all');
     setCurrentTab('mall');
     setMallSubView('store');
@@ -2016,6 +2017,7 @@ export const App: React.FC = () => {
               initialMissionId={initialMissionId}
               onSubViewChange={handleSelectMallView}
               onSelectNewsSlug={(slug: string) => {
+                popStateSeqRef.current += 1;
                 const cleanSlug = String(slug || '').trim();
                 if (!cleanSlug) {
                   handleSelectMallView('news', { newsSlug: null });
@@ -2035,6 +2037,7 @@ export const App: React.FC = () => {
               onClearInitialGiveawayId={() => setInitialGiveawayId(null)}
               onClearSelectedUtility={() => setSelectedUtilityId(null)}
               onSelectProduct={(prod) => {
+                popStateSeqRef.current += 1;
                 const prodSellerId = String((prod as any)?.seller_id || (prod as any)?.sellerId || '').trim();
                 if (prodSellerId && prodSellerId !== 'admin_store') {
                   prefetchShopRisk(prodSellerId);

@@ -3768,7 +3768,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/en/ads/' ||
         pathname.startsWith('/gian-hang/') ||
         pathname === '/en' ||
-        (pathname.startsWith('/en/') && !pathname.startsWith('/en/admin'));
+        (pathname.startsWith('/en/') &&
+          pathname !== '/en/admin' &&
+          !pathname.startsWith('/en/admin/') &&
+          pathname.toLowerCase() !== '/en/ban-hang' &&
+          !pathname.toLowerCase().startsWith('/en/ban-hang/') &&
+          pathname.toLowerCase() !== '/en/seller-center' &&
+          !pathname.toLowerCase().startsWith('/en/seller-center/') &&
+          !/\.[a-zA-Z0-9]+$/.test(pathname));
 
       if ((request.method === 'GET' || request.method === 'HEAD') && isDynamicShellPath) {
         const reqStart = performance.now();
