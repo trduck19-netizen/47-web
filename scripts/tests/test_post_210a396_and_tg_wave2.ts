@@ -492,6 +492,42 @@ async function run() {
     } as any);
     assert.equal(resDup.status, 401);
     assert.equal(((await resDup.json()) as any).code, 'DUPLICATE_PARAM');
+
+    // 6. Per-IP atomic rate limit on /api/telegram/miniapp-auth (30 req / 60s -> 31st returns 429 + Retry-After)
+    const spamIp = '203.0.113.77';
+    for (let i = 1; i <= miniAppAuthApi.MINIAPP_AUTH_MAX_PER_WINDOW; i++) {
+      const rOk = await miniAppAuthApi.onRequestPost({
+        request: new Request('https://universal-mall-shop.pages.dev/api/telegram/miniapp-auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': spamIp },
+          body: JSON.stringify({ seller_slug: 'wave2-store', init_data: freshInit }),
+        }),
+        env,
+      } as any);
+      assert.equal(rOk.status, 200, `MiniApp auth call ${i} from ${spamIp} should pass`);
+    }
+    const r429 = await miniAppAuthApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/telegram/miniapp-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': spamIp },
+        body: JSON.stringify({ seller_slug: 'wave2-store', init_data: freshInit }),
+      }),
+      env,
+    } as any);
+    assert.equal(r429.status, 429, '31st MiniApp auth request within 60s MUST return 429');
+    assert.equal(((await r429.json()) as any).code, 'RATE_LIMITED');
+    assert.ok(Number(r429.headers.get('Retry-After')) >= 1, '429 response MUST include Retry-After header');
+
+    // Distinct IP remains unaffected
+    const rOtherIp = await miniAppAuthApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/telegram/miniapp-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.42' },
+        body: JSON.stringify({ seller_slug: 'wave2-store', init_data: freshInit }),
+      }),
+      env,
+    } as any);
+    assert.equal(rOtherIp.status, 200, 'Distinct IP must not be blocked by spam IP rate limit');
   });
 
   // -------------------------------------------------------------------------
@@ -835,7 +871,11 @@ async function run() {
 
     const dashSrc = readRepo('src/admin/modules/DashboardModule.tsx');
     assert.ok(dashSrc.includes('sepayReconcileError') && dashSrc.includes('SePay: —'));
+    assert.ok(dashSrc.includes(': sepayVnd !== null\n          ? isEn'), 'Dashboard chip must always display SePay amount including 0 VND when healthy');
     assert.ok(dashSrc.includes("const d1WalletSummary = d1WalletState.status === 'ready' ? d1WalletState.summary : null;"));
+
+    const newsSrc = readRepo('src/components/NewsView.tsx');
+    assert.ok(newsSrc.includes("t('news.paginationShowingWithHero'"), 'NewsView pagination must clarify total including featured hero article');
 
     const appSrc = readRepo('src/App.tsx');
     assert.ok(appSrc.includes('popStateSeqRef') && appSrc.includes('waitBounded(fetchShopRiskBatches({ sellerKey: popSellerId }), 600)'));

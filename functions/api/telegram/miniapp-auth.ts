@@ -29,11 +29,98 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Telegram-Init-Data',
+  'Access-Control-Expose-Headers': 'Retry-After',
 };
 
 const MAX_INIT_DATA_AGE_SEC = 24 * 60 * 60;
 const MAX_INIT_DATA_FUTURE_SKEW_SEC = 5 * 60;
 const MINIAPP_SESSION_TTL_SEC = 6 * 60 * 60;
+export const MINIAPP_AUTH_RATE_WINDOW_SEC = 60;
+export const MINIAPP_AUTH_MAX_PER_WINDOW = 30;
+const MINIAPP_RATE_ACTION = 'TG_MINIAPP_AUTH';
+const ipRateTableReadyDbs = new WeakSet<object>();
+
+async function ensureIpRateLimitsTable(db: D1Database): Promise<void> {
+  const key = db as unknown as object;
+  if (ipRateTableReadyDbs.has(key)) return;
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS ip_rate_limits (
+        ip_address TEXT NOT NULL,
+        action_type TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 1,
+        locked_until INTEGER DEFAULT 0,
+        last_attempt INTEGER NOT NULL,
+        PRIMARY KEY (ip_address, action_type)
+      )`
+    )
+    .run();
+  ipRateTableReadyDbs.add(key);
+}
+
+function resolveClientIp(request: Request): string {
+  const cfIp = String(request.headers.get('CF-Connecting-IP') || '').trim();
+  if (cfIp) return cfIp.slice(0, 120);
+  const xff = String(request.headers.get('X-Forwarded-For') || '')
+    .split(',')[0]
+    .trim();
+  if (xff) return xff.slice(0, 120);
+  return 'unknown';
+}
+
+async function checkMiniAppAuthIpRateLimit(
+  db: D1Database,
+  request: Request
+): Promise<
+  | { ok: true }
+  | { ok: false; status: 429 | 503; code: string; error: string; retryAfter?: number }
+> {
+  const ip = resolveClientIp(request);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const nextWindowEnd = nowSec + MINIAPP_AUTH_RATE_WINDOW_SEC;
+  try {
+    await ensureIpRateLimitsTable(db);
+    const row = await db
+      .prepare(
+        `INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
+         VALUES (?, ?, 1, ?, ?)
+         ON CONFLICT(ip_address, action_type) DO UPDATE SET
+           attempts = CASE
+             WHEN ip_rate_limits.locked_until <= excluded.last_attempt THEN 1
+             ELSE ip_rate_limits.attempts + 1
+           END,
+           locked_until = CASE
+             WHEN ip_rate_limits.locked_until <= excluded.last_attempt THEN excluded.locked_until
+             ELSE ip_rate_limits.locked_until
+           END,
+           last_attempt = excluded.last_attempt
+         RETURNING attempts, locked_until`
+      )
+      .bind(ip, MINIAPP_RATE_ACTION, nextWindowEnd, nowSec)
+      .first<{ attempts?: number; locked_until?: number }>();
+
+    const attempts = Number(row?.attempts || 1);
+    const lockedUntil = Number(row?.locked_until || nextWindowEnd);
+    if (attempts > MINIAPP_AUTH_MAX_PER_WINDOW) {
+      const retryAfter = Math.max(1, lockedUntil - nowSec);
+      return {
+        ok: false,
+        status: 429,
+        code: 'RATE_LIMITED',
+        error: `Bạn gửi quá nhiều yêu cầu xác thực Mini App (tối đa ${MINIAPP_AUTH_MAX_PER_WINDOW} lượt/phút). Vui lòng thử lại sau ${retryAfter} giây.`,
+        retryAfter,
+      };
+    }
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      code: 'RATE_LIMIT_UNAVAILABLE',
+      error: 'Hệ thống kiểm soát tần suất tạm thời gián đoạn. Vui lòng thử lại sau.',
+    };
+  }
+}
 
 export interface VerifiedTelegramWebAppUser {
   id: string;
@@ -174,6 +261,20 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
         status: 500,
         headers: CORS_HEADERS,
       });
+    }
+    // Per-IP atomic D1 rate limit BEFORE seller/bot lookup or AES decrypt (30 req / 60s)
+    const rateCheck = await checkMiniAppAuthIpRateLimit(env.DB, request);
+    if (!rateCheck.ok) {
+      return new Response(
+        JSON.stringify({ success: false, code: rateCheck.code, error: rateCheck.error }),
+        {
+          status: rateCheck.status,
+          headers: {
+            ...CORS_HEADERS,
+            ...(rateCheck.retryAfter ? { 'Retry-After': String(rateCheck.retryAfter) } : {}),
+          },
+        }
+      );
     }
     await ensureSellerTelegramBotSchema(env.DB);
     const policy = await getSellerTelegramBotGlobalPolicy(env.DB);

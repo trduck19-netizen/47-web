@@ -2791,6 +2791,7 @@
     "noArticlesDesc": "Try searching with different keywords or clear filters to view all latest gaming news.",
     "viewAllArticles": "View all articles",
     "paginationShowing": "Showing {from} - {to} of {total} articles",
+    "paginationShowingWithHero": "Showing {from} - {to} of {total} more articles ({allTotal} total with featured)",
     "paginationPage": "Page {current} / {totalPages}",
     "paginationShowLabel": "Show:",
     "paginationFirst": "First page",

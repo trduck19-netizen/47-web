@@ -30,8 +30,8 @@
    - **`§4(c)`**: Xóa `/gian-hang/*` không phân biệt host khỏi `public/_headers` (giao hoàn toàn cho Edge Worker `html_security_headers.ts` khóa `!isAdminHost` khớp 100% danh sách admin host của `_worker.ts:510`), gỡ `'unsafe-eval'` và `https://my.sepay.vn` thừa khỏi CSP.
    - **`§4(d)`**: Giới hạn tần suất theo từng chat trên D1 (`20` cập nhật / `60s`) bằng **1 câu SQL nguyên tử `UPDATE ... RETURNING rate_window_count`**, phát tối đa 1 thông báo ở mốc thứ 21 (`0` cuộc gọi Telegram API thừa khi flood callback hoặc tin nhắn).
    - **`§4(e)` (Minh bạch trạng thái `@BotFather` live)**: Đã xây dựng script tái sử dụng `0` bí mật [`scripts/tests/e2e_live_seller_telegram_bot.mjs`](../scripts/tests/e2e_live_seller_telegram_bot.mjs) (đã vá đúng đường dẫn Admin `POST /api/admin/seller-telegram-bots/:sellerId/approve`). **Chưa chạy live tới `api.telegram.org` trong đợt này** vì chưa có bot token thử tạm từ `@BotFather` do chủ sở hữu cung cấp — không bịa kết quả. Chủ sở hữu có thể chạy ngay bằng 1 lệnh:
-     ```bash
-     TG_TEST_BOT_TOKEN="<botfather_temp_token>" SELLER_JWT="<seller_jwt>" ADMIN_JWT="<admin_jwt>" SELLER_ID="<seller_id>" node scripts/tests/e2e_live_seller_telegram_bot.mjs
+     ```powershell
+     $env:TEST_TG_BOT_TOKEN="<botfather_temp_token>"; $env:TEST_TG_OWNER_CHAT_ID="<numeric_chat_id>"; $env:TEST_SELLER_TOKEN="<seller_jwt>"; $env:TEST_ADMIN_TOKEN="<admin_jwt>"; $env:TEST_SELLER_ID="<seller_id>"; $env:E2E_LOG_OUT="docs/e2e_live_seller_bot.log"; node scripts/tests/e2e_live_seller_telegram_bot.mjs
      ```
 5. **`§5` (RC-4 Vệ sinh báo cáo & `leanMatchesDeployExact=true`)**:
    - Lưu đầy đủ bản ghi Cold Review gốc tại [`docs/cold_review_8fd7b5d.md`](cold_review_8fd7b5d.md), log Browser QA live tại [`docs/browser_qa_8fd7b5d.log`](browser_qa_8fd7b5d.log), log CDP live tại [`docs/cdp_verify_8fd7b5d.log`](cdp_verify_8fd7b5d.log), và bằng chứng WebP (`42.85 KiB`) tại [`docs/visual_evidence/post_210a396_wave2_08_12/live_8fd7b5d_admin_seller_bots.webp`](visual_evidence/post_210a396_wave2_08_12/live_8fd7b5d_admin_seller_bots.webp).

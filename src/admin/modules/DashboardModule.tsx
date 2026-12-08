@@ -296,7 +296,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         ? isEn
           ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)} · SePay: — (reconcile error)`
           : `Nạp ví (lũy kế): ${formatCore(creditedCore)} · SePay: — (lỗi đối soát)`
-        : sepayVnd !== null && sepayVnd > 0
+        : sepayVnd !== null
           ? isEn
             ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}`
             : `Nạp ví (lũy kế): ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}`

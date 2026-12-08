@@ -2791,6 +2791,7 @@
     "noArticlesDesc": "Hãy thử tìm bằng từ khóa khác hoặc xóa bộ lọc để xem toàn bộ tin tức game mới nhất.",
     "viewAllArticles": "Xem tất cả bài viết",
     "paginationShowing": "Hiển thị {from} - {to} trong tổng số {total} bài viết",
+    "paginationShowingWithHero": "Hiển thị {from} - {to} trên {total} bài tiếp theo (tổng {allTotal} bài gồm bài nổi bật)",
     "paginationPage": "Trang {current} / {totalPages}",
     "paginationShowLabel": "Hiển thị:",
     "paginationFirst": "Trang đầu",

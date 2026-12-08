@@ -393,12 +393,13 @@ try {
 
   const newsSnap = await evaluate(`(function(){
     const text = document.body.innerText || '';
-    const mShowing = text.match(/Showing\\s+\\d+\\s*-\\s*\\d+\\s+of\\s+(\\d+)\\s+articles/i);
+    const mShowing = text.match(/Showing\\s+\\d+\\s*-\\s*\\d+\\s+of\\s+(\\d+)\\s+more\\s+articles\\s+\\((\\d+)\\s+total\\s+with\\s+featured\\)/i);
     return {
       path: location.pathname,
       lang: document.documentElement.lang,
       showingMatch: mShowing ? mShowing[0] : '',
       gridTotal: mShowing ? Number(mShowing[1]) : 0,
+      allTotal: mShowing ? Number(mShowing[2]) : 0,
       hasViPaginationLeak: /Đang hiển thị|Trang\\s+\\d+|Tiếp theo|bài viết/i.test(text),
       hasHeroPlusGridConsistent: text.includes(${JSON.stringify(String(homeNewsTotal))}),
       overflowPx: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
@@ -412,6 +413,11 @@ try {
     newsSnap.gridTotal,
     homeNewsTotal - 1,
     `/en/news grid pagination (${newsSnap.gridTotal}) should equal total (${homeNewsTotal}) - 1 hero article`
+  );
+  assert.equal(
+    newsSnap.allTotal,
+    homeNewsTotal,
+    `/en/news pagination allTotal (${newsSnap.allTotal}) must match homepage total (${homeNewsTotal})`
   );
   assert.equal(newsSnap.overflowPx, 0, `/en/news overflowPx must be 0, got ${newsSnap.overflowPx}`);
   log(`  ✅ [§2 /en/news] path=/en/news, pagination="${newsSnap.showingMatch}" (hero+grid=${homeNewsTotal}), 0 VI leaks, overflow=0`);

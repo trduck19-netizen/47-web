@@ -799,11 +799,18 @@ export const NewsView: React.FC<NewsViewProps> = ({
                 className="text-xs text-muted-foreground font-mono flex items-center gap-2 flex-wrap"
               >
                 <span>
-                  {t('news.paginationShowing', {
-                    from: (currentPage - 1) * pageSize + 1,
-                    to: Math.min(currentPage * pageSize, totalGridCount),
-                    total: totalGridCount,
-                  })}
+                  {featuredArticle && !searchQuery && selectedGameSlug === 'all' && selectedTag === 'all' && filteredArticles.length > totalGridCount
+                    ? t('news.paginationShowingWithHero', {
+                        from: (currentPage - 1) * pageSize + 1,
+                        to: Math.min(currentPage * pageSize, totalGridCount),
+                        total: totalGridCount,
+                        allTotal: filteredArticles.length,
+                      })
+                    : t('news.paginationShowing', {
+                        from: (currentPage - 1) * pageSize + 1,
+                        to: Math.min(currentPage * pageSize, totalGridCount),
+                        total: totalGridCount,
+                      })}
                 </span>
                 <span>•</span>
                 <span>
