@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-384` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-385` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,13 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-404 → ISSUE-385)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-405 → ISSUE-386)
+
+### ISSUE-405: Gian Hàng Bot Telegram Seller (`dc76f1f`, Mục 567) — `html_security_headers.ts` Ghi Đè `public/_headers` Trên Response Từ Edge Worker, Tách `locale-vi`/`locale-en` Giữ `index < 650 KB`, Hợp Đồng `HOLD` Gộp (`fee_core = 0`) & Khóa `DELETE` Khi `admin_locked` (08/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Edge Worker `functions/services/html_security_headers.ts` ghi đè `public/_headers` cho mọi phản hồi `text/html`*: Khi mở ngoại lệ CSP cho Telegram Web Mini App (`/gian-hang/*`, `/en/gian-hang/*`), nếu chỉ sửa `public/_headers` thì live vẫn trả `X-Frame-Options: DENY` và `frame-ancestors 'none'` từ `attachBuildHeaders` → `applyHtmlSecurityHeaders`. **Quy chuẩn bắt buộc**: Mọi ngoại lệ `frame-ancestors` theo route PHẢI cập nhật đồng bộ cả `functions/services/html_security_headers.ts` (khóa `!isAdminHost` để miền `admin-universal-mall.pages.dev` luôn giữ `DENY` trên mọi đường dẫn) lẫn `public/_headers` và kiểm chứng bằng live probe HTTP.
+  2. *Tách `locale-vi` & `locale-en` thành `manualChunks` riêng trong `vite.config.ts` khi từ điển song ngữ vượt `5.000` khóa*: Khi bổ sung `186` khóa i18n cho Seller Bot + Admin Console (`5,157` khóa), chunk `index-*.js` chạm `665.93 KB > 650 KB` kích chặn Lean Guard Check 6.2. Tách `src/locales/vi.json` → `locale-vi` (`247.54 kB`) và `src/locales/en.json` → `locale-en` (`243.40 kB`) đưa `index-*.js` xuống `140.59 kB` với `> 500 kB` dư địa.
+  3. *Hợp đồng Escrow `HOLD` gộp & bảo toàn `admin_locked` trên Bot Telegram*: Thanh toán Ví Core trong Bot (`seller_telegram_bot_service.ts`) PHẢI giữ `seller_orders.fee_core = 0` và ghi bút toán `seller_ledger (HOLD)` theo tổng gộp `price_core` (khớp `pay-core.ts`/`escrow_service.ts`), kiểm `quotedPrice` chống đổi giá giữa 2 bước xác nhận, thoát HTML cho lời chào `/start` tùy chỉnh, chống đếm trùng thống kê bằng `delivery_notify_status <> 'SENT'`, và chặn cả `DELETE /api/seller/telegram-bot` (`403 BOT_ADMIN_LOCKED`) khi bot đang bị Admin khóa nóng.
 
 ### ISSUE-404: Hậu Kiểm Sau `1a98cec` (`5aea0e0`, Mục 566) — Bẫy `html { scroll-behavior: smooth }` Làm Lệch Tọa Độ Click CDP, Bảo Toàn `history.state` Khi Đổi Sản Phẩm Trong Modal Lồng Nhau, Khóa URL-First VI & Tạm Dừng Timer `FloatingAnnouncement` Sau Top-Layer Modal (08/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -180,13 +186,6 @@
   1. *Email duyệt chính thức của Bộ Công Thương (`online.gov.vn`) cấp mã nhúng có thể dùng `http://online.gov.vn/Home/WebDetails/...` hoặc `https://online.gov.vn/...`*: Do đó `isValidMoitVerificationUrl()` chấp nhận cả `http:` và `https:` nhưng khóa chặt hostname `=== 'online.gov.vn' || endsWith('.online.gov.vn')`, đồng thời chặn tuyệt đối `ftp:`, `javascript:`, tên miền giả mạo (`fake-online.gov.vn.evil.com`) và ảnh huy hiệu dạng `data:image/svg+xml`.
   2. *Tương thích ngược khi đổi nhãn & thêm alias đường dẫn cho mục Hỗ trợ*: `test_footer_and_policy_pages.ts` khóa kiểm tra liên kết `href={`${langPrefix}/ho-tro`}` ở Cột 4 Chân trang. Cách làm sạch là giữ `/ho-tro` ở Cột 4 và gắn `/ho-tro-truc-tuyen` vào vị trí #6 trên dải ngang 6 Chính sách giao dịch, đồng thời để cả `/ho-tro`, `/ho-tro-truc-tuyen`, `/support`, `/online-support` đều trả HTTP `200 OK` tại Edge Worker.
   3. *Giữ `AdminApp` không phình to khi thêm thẻ Cấu hình Pháp nhân SSOT & Khiên BCT*: Đặt toàn bộ UI mới trong chunk lazy `BrandIdentityModule.tsx` (không import vào `AdminApp.tsx`) giúp `AdminApp` duy trì `587.96 KB < 600 KB`, và toàn bộ chuỗi UI của `BrandIdentityModule.tsx` phải đi qua `t('brandIdentity.*')` vì file nằm trong danh sách quét của `check-hardcoded-i18n.cjs`.
-
-### ISSUE-385: Tái Cấu Trúc Chân Trang & Hệ Thống Trang Chính Sách (`74df820`) — Bảo Toàn Fragment `#hash` Khi Chuyển SPA Trong `App.tsx`, Giữ Ngân Sách `AdminApp` (`+0 KB`) Bằng `LegalDocumentShell` & Tham Số Vị Trí Của `verify-pages-release.mjs` (05/12/2026)
-- **Nguyên nhân gốc rễ & Bài học (Mục 547)**:
-  1. *`handleSelectMallView` trong `src/App.tsx` mặc định xóa sạch `window.location.hash` khi đẩy URL mới (`window.history.pushState(null, '', targetPath)`)*: Khi bấm liên kết chân trang `Sản phẩm cấm bán` mở `/dieu-khoan#san-pham-cam-ban`, nếu không truyền `extra.hash` và tự phát `new HashChangeEvent('hashchange')`, trang `TermsOfServiceView` sẽ không nhận được sự kiện để tự bung & cuộn tới Điều 09. Luôn truyền `{ hash: 'san-pham-cam-ban' }` qua `onSubViewChange` / `handleSelectMallView`.
-  2. *Tách lõi `LegalDocumentShell.tsx` & cập nhật CMS trong chunk lazy `ContentCMSModule.tsx` giữ `AdminApp` tăng đúng `0.00 KB` (`589.05 KB < 600 KB`, trích trực tiếp từ tệp log bất biến `docs/deploy_all_74df820.log:187`)*: Đồng thời giảm `TermsOfServiceView` từ `104.60 kB` xuống `75.68 kB` (`docs/deploy_all_74df820.log:151`) và bảo đảm 100% đồng nhất `modern-web-guidance` (`hidden="until-found"`, `beforematch`, Scrollspy, Breadcrumbs `<ol>`, không lồng heading trong `<summary>`) cho cả 3 trang pháp lý.
-  3. *Tiêu đề `privacy_policy` trong D1 `wcg_admin_content_v4` ghi đè H1 bản Tiếng Việt của `/bao-mat`*: Nếu thấy H1 `/bao-mat` hiển thị `"Chính Sách Bảo Mật Quyền Riêng Tư"`, đó là giá trị CMS thật từ D1 đang có hiệu lực (có thể đổi bất cứ lúc nào trong Admin → Nội Dung & Giao Diện → Tab 7).
-  4. *Cú pháp `scripts/verify-pages-release.mjs` nhận SHA là tham số vị trí (`node scripts/verify-pages-release.mjs <sha>`), KHÔNG nhận cờ `--expected-sha=<sha>`*.
 
 ---
 

@@ -1,0 +1,17 @@
+[LIVE_INVARIANTS_dc76f1f] UTC=2026-12-08T04:50:42.923Z
+PASS | shop_health | status=200 | build=dc76f1f | xfo=none | csp_fa=none
+PASS | admin_health | status=200 | build=dc76f1f | xfo=none | csp_fa=none
+PASS | admin_seller_tg_bots_unauth_401 | status=401 | build=dc76f1f | xfo=none | csp_fa=none
+PASS | admin_seller_tg_bots_options_204 | status=204 | build=dc76f1f | xfo=none | csp_fa=none
+PASS | seller_tg_bot_unauth_401_403 | status=401 | build=dc76f1f | xfo=none | csp_fa=none
+PASS | seller_tg_bot_options_204 | status=204 | build=dc76f1f | xfo=none | csp_fa=none
+PASS | seller_tg_webhook_unknown_404 | status=404 | build=dc76f1f | xfo=none | csp_fa=none
+PASS | seller_tg_link_unauth_401 | status=401 | build=dc76f1f | xfo=none | csp_fa=none
+PASS | miniapp_gian_hang_csp_tg_frame | status=200 | build=dc76f1f | xfo=none | csp_fa=frame-ancestors 'self' https://web.telegram.org https://webk.telegram.org https://webz.telegram.org
+PASS | miniapp_en_gian_hang_csp_tg_frame | status=200 | build=dc76f1f | xfo=none | csp_fa=frame-ancestors 'self' https://web.telegram.org https://webk.telegram.org https://webz.telegram.org
+PASS | shop_root_csp_deny_frame | status=200 | build=dc76f1f | xfo=DENY | csp_fa=frame-ancestors 'none'
+PASS | shop_seller_csp_deny_frame | status=200 | build=dc76f1f | xfo=DENY | csp_fa=frame-ancestors 'none'
+PASS | admin_csp_deny_frame | status=200 | build=dc76f1f | xfo=DENY | csp_fa=frame-ancestors 'none'
+PASS | admin_gian_hang_csp_deny_frame | status=200 | build=dc76f1f | xfo=DENY | csp_fa=frame-ancestors 'none'
+PASS | live_admin_chunk_matches_dc76f1f | status=200 | build=- | xfo=DENY | csp_fa=frame-ancestors 'none'
+LIVE_INVARIANTS_EXIT=0
