@@ -28,6 +28,8 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes('locales/vi.json') || id.includes('locales\\vi.json')) return 'locale-vi';
+          if (id.includes('locales/en.json') || id.includes('locales\\en.json')) return 'locale-en';
           if (id.includes('crawled_codes_188.json')) return 'crawled-codes-offline-fallback';
           if (id.includes('games188.json')) return 'games-catalog-fallback';
           if (id.includes('seedNews.ts') || id.includes('seedNews')) return 'seed-news-fallback';
