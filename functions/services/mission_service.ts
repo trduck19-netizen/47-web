@@ -552,8 +552,11 @@ export function hasScope(scopeStr: string | undefined | null, requiredScope: str
   if (target === 'HOMEPAGE_SECTIONS_READ') {
     return has('HOMEPAGE_SECTIONS_MANAGE') || has('SYSTEM_SETTINGS_READ') || has('SYSTEM_SETTINGS_FULL') || has('UNIVERSAL_MALL_FULL');
   }
-  if (target === 'HOMEPAGE_SECTIONS_MANAGE' || target === 'SYSTEM_SETTINGS_UPDATE' || target === 'SYSTEM_SETTINGS_WRITE') {
+  if (target === 'HOMEPAGE_SECTIONS_MANAGE') {
     return has('HOMEPAGE_SECTIONS_MANAGE') || has('SYSTEM_SETTINGS_FULL') || has('SYSTEM_SETTINGS_MANAGE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'SYSTEM_SETTINGS_UPDATE' || target === 'SYSTEM_SETTINGS_WRITE') {
+    return has('SYSTEM_SETTINGS_FULL') || has('SYSTEM_SETTINGS_MANAGE');
   }
   if (target === 'SYSTEM_SETTINGS_READ') {
     return has('SYSTEM_SETTINGS_FULL') || has('SYSTEM_SETTINGS_MANAGE') || has('HOMEPAGE_SECTIONS_MANAGE') || has('UNIVERSAL_MALL_FULL');

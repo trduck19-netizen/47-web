@@ -6,6 +6,7 @@ import {
   resolveEffectiveStorefrontPresetId,
 } from '../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../services/store_api_service';
+import { parseUserAiWalletPermissions } from '../../services/user_ai_api_service';
 import { bumpCatalogEpoch } from '../../services/cache_service';
 import { SELLER_INITIAL_REPUTATION } from '../../services/trust_service';
 import { enqueueScamRiskJob, syncSellerPaymentIdentifiersAndAssess } from '../../services/scam_risk_service';
@@ -178,8 +179,27 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         ]);
     }
 
+    const apiWalletPerms =
+      storeAuth.authSource === 'USER_API_KEY'
+        ? parseUserAiWalletPermissions(storeAuth.userApiKey?.wallet_permissions)
+        : null;
+    const canViewWallet =
+      storeAuth.authSource !== 'USER_API_KEY' ||
+      Boolean(apiWalletPerms?.payment_enabled && apiWalletPerms?.wallet_view);
+
     const enrichedSeller = {
       ...seller,
+      ...(canViewWallet
+        ? { wallet_hidden: false }
+        : {
+            available_balance_core: null,
+            pending_balance_core: null,
+            withdrawn_balance_core: null,
+            bank_name: null,
+            bank_account: null,
+            bank_account_name: null,
+            wallet_hidden: true,
+          }),
       holiday_opt_in: Number(seller.holiday_opt_in || 0) === 1,
       holiday_fx_enabled: seller.holiday_fx_enabled === undefined ? true : Number(seller.holiday_fx_enabled) !== 0,
       holiday_preset: seller.holiday_preset || '',
@@ -204,16 +224,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           configured: Boolean(sepayCfgRow),
           is_enabled: Number(sepayCfgRow?.is_enabled || 0) === 1,
           admin_locked: Number(sepayCfgRow?.admin_locked || 0) === 1,
-          fee_debt_core: Number(sepayCfgRow?.fee_debt_core || 0),
+          fee_debt_core: canViewWallet ? Number(sepayCfgRow?.fee_debt_core || 0) : null,
           open_exceptions: Number(sepayExRow?.count || 0),
         },
         stats: {
-          today_revenue_core: todayRevenue?.total || 0,
-          month_revenue_core: monthRevenue?.total || 0,
+          today_revenue_core: canViewWallet ? todayRevenue?.total || 0 : null,
+          month_revenue_core: canViewWallet ? monthRevenue?.total || 0 : null,
           reported_orders_count: reportedOrdersCount?.count || 0,
           low_stock_products_count: lowStockCount?.count || 0,
           total_products: totalProducts?.count || 0,
-          pending_balance_core: seller.pending_balance_core || 0,
+          pending_balance_core: canViewWallet ? seller.pending_balance_core || 0 : null,
           reputation_score: seller.reputation_score ?? SELLER_INITIAL_REPUTATION,
         },
       }),
@@ -311,6 +331,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // 3. Kiểm tra số tài khoản ngân hàng trùng nếu có nhập
+    if (
+      auth.authSource === 'USER_API_KEY' &&
+      ((bank_name && String(bank_name).trim()) ||
+        (bank_account && String(bank_account).trim()) ||
+        (bank_account_name && String(bank_account_name).trim()))
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'FORBIDDEN_OPERATION',
+          error: 'Thiết lập hoặc thay đổi tài khoản ngân hàng nhận tiền của gian hàng bắt buộc thực hiện trực tiếp trên phiên Web.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     if (bank_account && bank_account.trim()) {
       const bankConflict = await env.DB
         .prepare("SELECT id FROM sellers WHERE bank_account = ? AND id != COALESCE(?, '') AND deleted_at IS NULL LIMIT 1")
@@ -477,6 +513,23 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       shop_categories,
     } = body;
 
+    // HARD-BLOCK BẢO MẬT: Khóa API cá nhân TUYỆT ĐỐI KHÔNG được thay đổi tài khoản ngân hàng nhận tiền của gian hàng
+    if (
+      storeAuth.authSource === 'USER_API_KEY' &&
+      ((bank_name !== undefined && String(bank_name || '').trim().length > 0) ||
+        (bank_account !== undefined && String(bank_account || '').trim().length > 0) ||
+        (bank_account_name !== undefined && String(bank_account_name || '').trim().length > 0))
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'FORBIDDEN_OPERATION',
+          error: 'Thay đổi tài khoản ngân hàng nhận tiền của gian hàng bắt buộc thực hiện trực tiếp trên phiên Web.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     let cleanName: string | null = null;
     if (name !== undefined && typeof name === 'string') {
       const trimmedName = name.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
@@ -633,8 +686,26 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     ]);
     const holidayAdminGate = evaluateAdminHolidayGate(mConfig);
     const mergedSeller = updatedSeller || seller;
+    const putApiWalletPerms =
+      storeAuth.authSource === 'USER_API_KEY'
+        ? parseUserAiWalletPermissions(storeAuth.userApiKey?.wallet_permissions)
+        : null;
+    const putCanViewWallet =
+      storeAuth.authSource !== 'USER_API_KEY' ||
+      Boolean(putApiWalletPerms?.payment_enabled && putApiWalletPerms?.wallet_view);
     const enrichedUpdatedSeller = {
       ...mergedSeller,
+      ...(putCanViewWallet
+        ? { wallet_hidden: false }
+        : {
+            available_balance_core: null,
+            pending_balance_core: null,
+            withdrawn_balance_core: null,
+            bank_name: null,
+            bank_account: null,
+            bank_account_name: null,
+            wallet_hidden: true,
+          }),
       holiday_opt_in: Number(mergedSeller.holiday_opt_in || 0) === 1,
       holiday_fx_enabled:
         mergedSeller.holiday_fx_enabled === undefined ? true : Number(mergedSeller.holiday_fx_enabled) !== 0,

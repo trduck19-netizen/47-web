@@ -37,7 +37,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (!auth.authorized) {
       return new Response(
         JSON.stringify({ success: false, error: auth.error || 'Unauthorized' }),
-        { status: 401, headers: CORS_HEADERS }
+        { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 
@@ -71,6 +71,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, error: `Không tìm thấy thành viên "${targetId}".` }),
         { status: 404, headers: CORS_HEADERS }
+      );
+    }
+
+    const targetRoleUpper = String(member.role || '').toUpperCase();
+    const callerIsSuper =
+      auth.adminRole === 'SUPER_ADMIN' ||
+      auth.adminRole === 'OWNER_MASTER' ||
+      auth.scope === 'FULL' ||
+      auth.scope === 'ADMIN_FULL';
+    if ((targetRoleUpper === 'SUPER_ADMIN' || targetRoleUpper === 'ADMIN') && !callerIsSuper) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'FORBIDDEN_ADMIN_TARGET',
+          error: 'Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới có quyền mở khóa tài khoản ADMIN / SUPER_ADMIN.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
       );
     }
 

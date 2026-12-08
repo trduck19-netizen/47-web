@@ -1,4 +1,5 @@
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
+import { parseUserAiWalletPermissions } from '../../../services/user_ai_api_service';
 import { getMarketplaceConfig } from '../../../services/marketplace_service';
 import {
   SellerSepayConfigError,
@@ -37,7 +38,7 @@ function buildSafeConfigPayload(
   cfg: SellerSepayConfigRow | null,
   origin: string,
   mConfig: any,
-  ownerCoreBalance: number,
+  ownerCoreBalance: number | null,
   affiliateMinWholesale: number
 ) {
   const webhookUrl = `${origin}/api/webhooks/sepay/seller/${seller.id}`;
@@ -69,8 +70,9 @@ function buildSafeConfigPayload(
       direct_sepay_debt_limit_core: Number(mConfig.direct_sepay_debt_limit_core || 0),
     },
     owner_core_balance: ownerCoreBalance,
+    wallet_hidden: ownerCoreBalance === null,
     affiliate_min_wholesale_core: affiliateMinWholesale,
-    affiliate_wholesale_warning: affiliateMinWholesale > 0 && ownerCoreBalance < affiliateMinWholesale,
+    affiliate_wholesale_warning: ownerCoreBalance !== null && affiliateMinWholesale > 0 && ownerCoreBalance < affiliateMinWholesale,
   };
 }
 
@@ -86,14 +88,23 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
     const seller = storeAuth.seller;
+    const apiWalletPerms =
+      storeAuth.authSource === 'USER_API_KEY'
+        ? parseUserAiWalletPermissions(storeAuth.userApiKey?.wallet_permissions)
+        : null;
+    const canViewWallet =
+      storeAuth.authSource !== 'USER_API_KEY' ||
+      Boolean(apiWalletPerms?.payment_enabled && apiWalletPerms?.wallet_view);
     const [cfg, mConfig, ownerRow, affRow] = await Promise.all([
       env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
         .bind(seller.id)
         .first<SellerSepayConfigRow>(),
       getMarketplaceConfig(env.DB),
-      env.DB.prepare('SELECT COALESCE(balance, 0) as balance FROM members WHERE id = ? LIMIT 1')
-        .bind(seller.owner_member_id)
-        .first<{ balance: number }>(),
+      canViewWallet
+        ? env.DB.prepare('SELECT COALESCE(balance, 0) as balance FROM members WHERE id = ? LIMIT 1')
+            .bind(seller.owner_member_id)
+            .first<{ balance: number }>()
+        : Promise.resolve(null),
       env.DB.prepare(`
         SELECT MAX(ROUND(orig.price_core * (1 - COALESCE(orig.resell_discount_pct, 0) / 100.0) * (1 - COALESCE(orig.resell_commission_pct, 0) / 100.0))) as max_wholesale
         FROM seller_products sp
@@ -114,7 +125,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           cfg || null,
           origin,
           mConfig,
-          Number(ownerRow?.balance || 0),
+          canViewWallet ? Number(ownerRow?.balance || 0) : null,
           Math.max(0, Number(affRow?.max_wholesale || 0))
         ),
       }),

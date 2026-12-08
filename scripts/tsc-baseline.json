@@ -1,7 +1,7 @@
 {
   "maxTotalErrors": 1568,
-  "baselineSha": "4111123",
-  "updatedAt": "2026-12-08T10:42:20.754Z",
+  "baselineSha": "b90659b",
+  "updatedAt": "2026-12-08T10:54:07.850Z",
   "filesWithDebtCount": 171,
   "byFile": {
     "functions/_worker.ts": 128,

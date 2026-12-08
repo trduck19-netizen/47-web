@@ -2,6 +2,7 @@ import { verifyMemberAuth } from '../../../services/mission_service';
 import { ensureMarketplaceSchema } from '../../../services/d1_service';
 import { SellerRecord } from '../../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
+import { enforceUserApiPaymentGuard } from '../../../services/user_ai_api_service';
 
 interface Env {
   DB: D1Database;
@@ -13,7 +14,7 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Store-Key',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Store-Key, X-User-AI-Key',
 };
 
 export const onRequestOptions: PagesFunction = async () => {
@@ -38,6 +39,22 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
+      );
+    }
+
+    const viewGuard = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
+      action: 'wallet_view',
+      amountCore: 0,
+      endpoint: '/api/seller/finance/withdrawals',
+    });
+    if (!viewGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: viewGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          error: viewGuard.error,
+        }),
+        { status: viewGuard.status || 403, headers: CORS_HEADERS }
       );
     }
 

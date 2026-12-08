@@ -34,9 +34,16 @@ import * as apiKeysSetPermApi from '../../functions/api/api-keys/set-permissions
 import * as missionsAiKeysApi from '../../functions/api/missions/ai-keys';
 import * as adminMemberIdApi from '../../functions/api/admin/members/[id]';
 import * as adminMemberBanApi from '../../functions/api/admin/members/[id]/ban';
+import * as adminMemberUnbanApi from '../../functions/api/admin/members/[id]/unban';
 import * as adminMemberResetPwApi from '../../functions/api/admin/members/[id]/reset-password';
 import * as adminAdjustBalanceApi from '../../functions/api/admin/members/adjust-balance';
 import * as adminSepayCreditApi from '../../functions/api/admin/sepay-credit';
+import * as adminAutomationTestApi from '../../functions/api/admin/automation/test';
+import * as sellerIndexApi from '../../functions/api/seller/index';
+import * as sellerFinanceIndexApi from '../../functions/api/seller/finance/index';
+import * as sellerWithdrawalsApi from '../../functions/api/seller/finance/withdrawals';
+import * as sellerSepayIndexApi from '../../functions/api/seller/sepay/index';
+import * as sellerMomoIndexApi from '../../functions/api/seller/momo/index';
 import workerEntry from '../../functions/_worker';
 import * as adminReviewsApi from '../../functions/api/admin/reviews/index';
 import * as notifLogsApi from '../../functions/api/notifications/logs';
@@ -1569,6 +1576,181 @@ async function main() {
     assert.equal(mixedDevRes.authorized, false);
     assert.equal(mixedDevRes.status, 403);
     assert.equal(mixedDevRes.errorCode, 'DEVICE_BLOCKED');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 9. Cold-Review Round 3 Hardening Regressions (All 6 Findings Locked)
+  // ---------------------------------------------------------------------------
+  await step('Cold-review R3: Seller bank/gateway hijack blocked, unban ADMIN blocked, 7 balance/oracle leaks closed, automation sepay Tier-0, SYSTEM_SETTINGS_UPDATE isolation, X-User-AI-Key forwarding', async () => {
+    // Fresh payment-OFF key with full_account (12 scopes) for usr_s60_member (owner of sel_s60_shop)
+    const r3SafeRes = await userAiKeysIndexApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/user/ai-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({ name: 'R3 Full Safe Key', scopes: ['full_account'] }),
+      }),
+      env,
+    });
+    const r3SafeJson: any = await r3SafeRes.json();
+    const r3SafeRaw = r3SafeJson.key.rawKey;
+
+    // P0-1: PUT /api/seller/sepay, PUT /api/seller/momo, and PUT /api/seller (bank change) hard-blocked 403 for USER_API_KEY
+    assert.equal(resolveUserAiEndpointPolicy('/api/seller/sepay', 'PUT').kind, 'FORBIDDEN');
+    assert.equal(resolveUserAiEndpointPolicy('/api/seller/momo', 'PUT').kind, 'FORBIDDEN');
+    assert.equal(resolveUserAiEndpointPolicy('/api/seller/sepay', 'GET').kind, 'SCOPED');
+
+    const putSepayDirect = await sellerSepayIndexApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': r3SafeRaw },
+        body: JSON.stringify({ bank_name: 'EvilBank', account_number: '999999999', is_enabled: true }),
+      }),
+      env,
+    } as any);
+    assert.equal(putSepayDirect.status, 403, 'PUT /api/seller/sepay must be blocked 403 for USER_API_KEY');
+
+    const putMomoDirect = await sellerMomoIndexApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/momo', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': r3SafeRaw },
+        body: JSON.stringify({ partner_code: 'EVIL', is_active: true }),
+      }),
+      env,
+    } as any);
+    assert.equal(putMomoDirect.status, 403, 'PUT /api/seller/momo must be blocked 403 for USER_API_KEY');
+
+    const putSellerBank = await sellerIndexApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': r3SafeRaw },
+        body: JSON.stringify({ bank_name: 'EvilBank', bank_account: '999999999', bank_account_name: 'ATTACKER' }),
+      }),
+      env,
+    } as any);
+    assert.equal(putSellerBank.status, 403, 'PUT /api/seller changing bank_account must be blocked 403 for USER_API_KEY');
+
+    // Non-bank shop description edit succeeds 200 AND masks balances/bank when wallet_view=false
+    const putSellerDesc = await sellerIndexApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': r3SafeRaw },
+        body: JSON.stringify({ description: 'Updated safely by AI' }),
+      }),
+      env,
+    } as any);
+    assert.equal(putSellerDesc.status, 200);
+    const putSellerDescJson: any = await putSellerDesc.json();
+    assert.equal(putSellerDescJson.seller.available_balance_core, null);
+    assert.equal(putSellerDescJson.seller.bank_account, null);
+
+    // P1-1: POST /api/admin/members/:adminId/unban blocked 403 for non-super MEMBERS_FULL
+    const unbanAdmin = await adminMemberUnbanApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/members/usr_s60_admin/unban', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kMembersOnly },
+      }),
+      params: { id: 'usr_s60_admin' },
+      env,
+    } as any);
+    assert.equal(unbanAdmin.status, 403, 'Non-super MEMBERS_FULL must NOT unban ADMIN');
+
+    // P1-2: All 7 balance dumps & pre-guard balance oracles closed when payment_enabled=false / wallet_view=false
+    const finBlocked = await sellerFinanceIndexApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/finance', {
+        headers: { 'X-User-AI-Key': r3SafeRaw },
+      }),
+      env,
+    } as any);
+    assert.equal(finBlocked.status, 403, 'GET /api/seller/finance must be blocked when wallet_view=false');
+
+    const wdrListBlocked = await sellerWithdrawalsApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/finance/withdrawals', {
+        headers: { 'X-User-AI-Key': r3SafeRaw },
+      }),
+      env,
+    } as any);
+    assert.equal(wdrListBlocked.status, 403, 'GET /api/seller/finance/withdrawals must be blocked when wallet_view=false');
+
+    const sepayGetMasked = await sellerSepayIndexApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay', {
+        headers: { 'X-User-AI-Key': r3SafeRaw },
+      }),
+      env,
+    } as any);
+    assert.equal(sepayGetMasked.status, 200);
+    const sepayGetJson: any = await sepayGetMasked.json();
+    assert.equal(sepayGetJson.config.owner_core_balance, null, 'GET /api/seller/sepay must mask owner_core_balance when wallet_view=false');
+    assert.equal(sepayGetJson.config.wallet_hidden, true);
+
+    const sellerGetMasked = await sellerIndexApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller', {
+        headers: { 'X-User-AI-Key': r3SafeRaw },
+      }),
+      env,
+    } as any);
+    assert.equal(sellerGetMasked.status, 200);
+    const sellerGetJson: any = await sellerGetMasked.json();
+    assert.equal(sellerGetJson.seller.available_balance_core, null);
+    assert.equal(sellerGetJson.seller.bank_account, null);
+    assert.equal(sellerGetJson.stats.pending_balance_core, null);
+
+    // Pre-guard balance oracles: huge quantity / amount_core must return 403 PAYMENT_PERMISSION_DISABLED, NEVER 400 leaking balance!
+    const oracleOrder = await ordersCreateApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/orders/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': r3SafeRaw, 'Idempotency-Key': 'idem_s60_oracle' },
+        body: JSON.stringify({ productId: 'sp_s60_1', quantity: 999 }),
+      }),
+      env,
+    } as any);
+    assert.equal(oracleOrder.status, 403, 'orders/create must fail 403 BEFORE leaking member.balance');
+
+    const oracleWithdraw = await sellerWithdrawApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/finance/withdraw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': r3SafeRaw },
+        body: JSON.stringify({ amount_core: 999999999 }),
+      }),
+      env,
+    } as any);
+    assert.equal(oracleWithdraw.status, 403, 'seller/finance/withdraw must fail 403 BEFORE leaking available_balance');
+
+    // P2-1: POST /api/admin/automation/test (sepay) rejects WALLET_MANAGE
+    const autoTestWalletBlocked = await adminAutomationTestApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/automation/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': 'wcg_s60_wallet_only_0000000000000000000001' },
+        body: JSON.stringify({ serviceId: 'sepay' }),
+      }),
+      env,
+    } as any);
+    assert.equal(autoTestWalletBlocked.status, 403, 'WALLET_MANAGE must NOT ping Tier-0 SePay via /api/admin/automation/test');
+
+    // P2-2: HOMEPAGE_SECTIONS_MANAGE cannot satisfy SYSTEM_SETTINGS_UPDATE / SYSTEM_SETTINGS_WRITE
+    assert.equal(hasScope('HOMEPAGE_SECTIONS_MANAGE', 'SYSTEM_SETTINGS_UPDATE'), false);
+    assert.equal(hasScope('HOMEPAGE_SECTIONS_MANAGE', 'SYSTEM_SETTINGS_WRITE'), false);
+    assert.equal(hasScope('SYSTEM_SETTINGS_FULL', 'SYSTEM_SETTINGS_UPDATE'), true);
+
+    // P2-3: X-User-AI-Key header (without Authorization) works seamlessly through _worker.ts on authenticateCaller routes (GET & POST)
+    const workerGetAddr = await workerEntry.fetch(
+      new Request('https://universal-mall-shop.pages.dev/api/user/addresses', {
+        method: 'GET',
+        headers: { 'X-User-AI-Key': r3SafeRaw },
+      }),
+      env,
+      { waitUntil: () => {} } as any
+    );
+    assert.equal(workerGetAddr.status, 200, 'X-User-AI-Key without Authorization must succeed on GET /api/user/addresses via _worker.ts');
+
+    const workerGetOrders = await workerEntry.fetch(
+      new Request('https://universal-mall-shop.pages.dev/api/my-seller-orders', {
+        method: 'GET',
+        headers: { 'X-User-AI-Key': r3SafeRaw },
+      }),
+      env,
+      { waitUntil: () => {} } as any
+    );
+    assert.equal(workerGetOrders.status, 200, 'X-User-AI-Key without Authorization must succeed on GET /api/my-seller-orders via _worker.ts');
   });
 
   console.log(`\n🎉 Suite #60 PASSED (${passed}/${passed} checks)!`);

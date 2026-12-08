@@ -109,6 +109,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    // 4.5. Personal User API Payment Pre-Flight Guard (chặn sớm trước khi đọc/lộ available_balance)
+    const preflightWithdrawGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
+      action: 'seller_withdraw',
+      amountCore: 0,
+      endpoint: '/api/seller/finance/withdraw',
+    });
+    if (!preflightWithdrawGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: preflightWithdrawGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          error: preflightWithdrawGuard.error,
+        }),
+        { status: preflightWithdrawGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
     const availableBalance = Number(seller.available_balance_core) || 0;
     if (amount > availableBalance) {
       return new Response(

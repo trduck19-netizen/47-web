@@ -474,19 +474,21 @@ export async function verifyStoreApiAccess(
     memberAuthSource = memberAuth.authSource || 'SESSION';
     memberUserApiKey = memberAuth.apiKey;
 
-    // Personal User API Keys (`wcg_ai_usr_*`) are strictly forbidden from Seller credential/key management routes
+    // Personal User API Keys (`wcg_ai_usr_*`) are strictly forbidden from Seller credential/key & gateway config mutation routes
     if (memberAuthSource === 'USER_API_KEY') {
       const pLower = pathname.toLowerCase();
+      const methodUpper = request.method.toUpperCase();
       if (
         pLower.startsWith('/api/seller/api-keys') ||
         pLower.startsWith('/api/seller/apps') ||
         pLower.startsWith('/api/seller/subaccounts') ||
-        pLower.includes('/rotate-key')
+        pLower.includes('/rotate-key') ||
+        (methodUpper !== 'GET' && /^\/api\/seller\/(sepay|momo)\/?$/.test(pLower))
       ) {
         return {
           authorized: false,
           status: 403,
-          error: 'Khóa API cá nhân không được phép tạo/xoay khóa gian hàng, ứng dụng hoặc tài khoản phụ. Vui lòng thao tác trực tiếp trên Web.',
+          error: 'Khóa API cá nhân không được phép tạo/xoay khóa gian hàng, ứng dụng, tài khoản phụ hoặc sửa cấu hình cổng thanh toán SePay/MoMo. Vui lòng thao tác trực tiếp trên Web.',
         };
       }
     }

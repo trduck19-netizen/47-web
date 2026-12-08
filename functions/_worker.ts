@@ -676,6 +676,13 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
               }
             );
           }
+          // Chuyển tiếp khóa X-User-AI-Key thành Authorization: Bearer cho mọi handler dùng authenticateCaller()
+          if (!request.headers.get('Authorization')) {
+            const forwardedHeaders = new Headers(request.headers);
+            forwardedHeaders.set('Authorization', `Bearer ${aiTokenCandidate}`);
+            request = new Request(request, { headers: forwardedHeaders });
+            context.request = request;
+          }
         }
       }
 

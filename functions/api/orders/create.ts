@@ -442,6 +442,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       pricePaidTotal += resolvedShippingFee;
     }
 
+    // 2.9. Personal User API Payment Pre-Flight Guard (chặn sớm trước khi đọc/lộ số dư ví nếu công tắc thanh toán đang TẮT)
+    const preflightPayGuard = await enforceUserApiPaymentGuard(env.DB, callerAuth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: 0,
+      endpoint: '/api/orders/create',
+    });
+    if (!preflightPayGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: preflightPayGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          message: preflightPayGuard.error,
+        }),
+        { status: preflightPayGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
     // 3. Pre-flight Balance check
     const currentBalance = Number(member.balance) || 0;
     if (currentBalance < finalTotalAmount) {

@@ -60,7 +60,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     let authCheck = await verifyAdminAuth(request, env as any, 'AUTOMATION_CENTER_FULL');
     if (!authCheck.authorized && serviceId === 'sepay') {
-      const sepayAuthCheck = await verifyAdminAuth(request, env as any, 'WALLET_MANAGE');
+      const sepayAuthCheck = await verifyAdminAuth(request, env as any, 'SEPAY_FULL');
       if (sepayAuthCheck.authorized) {
         authCheck = sepayAuthCheck;
       }

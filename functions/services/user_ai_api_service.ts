@@ -178,6 +178,12 @@ export function resolveUserAiEndpointPolicy(pathname: string, method: string): U
   for (const item of forbidden) {
     if (item.re.test(p)) return { kind: 'FORBIDDEN', reason: item.reason };
   }
+  if (m !== 'GET' && /^\/api\/seller\/(sepay|momo)\/?$/.test(p)) {
+    return {
+      kind: 'FORBIDDEN',
+      reason: 'Thay đổi cấu hình cổng thanh toán trực tiếp gian hàng (SePay / MoMo) bắt buộc thực hiện trực tiếp trên phiên Web.',
+    };
+  }
 
   // 2. Scoped user-account feature routes
   if (

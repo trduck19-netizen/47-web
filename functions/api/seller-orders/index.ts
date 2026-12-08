@@ -452,6 +452,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       normalizedShippingCarrier = feeResolution.carrier;
     }
 
+    // 2.9. Personal User API Payment Pre-Flight Guard (chặn sớm trước khi đọc/lộ current_balance_core)
+    const preflightPayGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: 0,
+      endpoint: '/api/seller-orders',
+    });
+    if (!preflightPayGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: preflightPayGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          error: preflightPayGuard.error,
+        }),
+        { status: preflightPayGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
     // 3. Kiểm tra số dư Core của người mua
     const memberRow = await env.DB
       .prepare("SELECT id, balance, email, username FROM members WHERE id = ? LIMIT 1")
