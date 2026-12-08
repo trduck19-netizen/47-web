@@ -1092,6 +1092,7 @@ export const App: React.FC = () => {
       return;
     }
 
+    popStateSeqRef.current += 1;
     setSelectedProduct(null);
     setSimilarSourceProduct(null);
     if (extra?.storeSlug !== undefined) setCurrentStoreSlug(extra.storeSlug);
@@ -1512,6 +1513,7 @@ export const App: React.FC = () => {
     window.addEventListener('popstate', handlePopState);
     window.addEventListener('hashchange', handlePopState);
     return () => {
+      popStateSeqRef.current += 1;
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('hashchange', handlePopState);
     };
@@ -1713,6 +1715,7 @@ export const App: React.FC = () => {
   };
 
   const handleSelectProductById = async (productId: string) => {
+    popStateSeqRef.current += 1;
     const cleanId = String(productId || '').trim();
     if (!cleanId) return;
     const prods = dataService.getStoreProducts();

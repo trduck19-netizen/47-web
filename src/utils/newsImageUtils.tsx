@@ -129,7 +129,9 @@ export const SafeNewsCover: React.FC<{
   article: NewsArticle;
   className?: string;
   isHero?: boolean;
-}> = ({ article, className = '', isHero = false }) => {
+  altText?: string;
+}> = ({ article, className = '', isHero = false, altText }) => {
+  const resolvedAlt = altText || article.title;
   const [src, setSrc] = useState<string>(() => resolveArticleCover(article));
   const [hasError, setHasError] = useState<boolean>(false);
   const [fallbackStage, setFallbackStage] = useState<number>(0);
@@ -198,7 +200,7 @@ export const SafeNewsCover: React.FC<{
               <div className="relative group-hover:scale-110 transition-transform duration-300">
                 <img
                   src={src}
-                  alt={article.title}
+                  alt={resolvedAlt}
                   className={`${
                     isHero ? 'w-24 h-24 sm:w-28 sm:h-28' : 'w-20 h-20 sm:w-24 sm:h-24'
                   } rounded-2xl object-cover shadow-2xl ring-2 ring-white/30 group-hover:ring-primary/80`}
@@ -239,7 +241,7 @@ export const SafeNewsCover: React.FC<{
         <>
           <img
             src={src}
-            alt={article.title}
+            alt={resolvedAlt}
             className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${className}`}
             loading={isHero ? 'eager' : 'lazy'}
             referrerPolicy="no-referrer"

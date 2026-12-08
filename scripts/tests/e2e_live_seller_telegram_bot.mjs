@@ -81,12 +81,15 @@ async function main() {
     log(`STEP_2_SELLER_PUT=OK approval_status=${putJson.bot?.approval_status}`);
 
     // 3. Admin APPROVE -> syncs live Telegram setWebhook + Menu Button
-    const apprRes = await fetch(`${ADMIN_ORIGIN}/api/admin/seller-telegram-bots`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ADMIN_TOKEN}` },
-      body: JSON.stringify({ action: 'APPROVE', seller_id: SELLER_ID }),
-      signal: AbortSignal.timeout(15000),
-    });
+    const apprRes = await fetch(
+      `${ADMIN_ORIGIN}/api/admin/seller-telegram-bots/${encodeURIComponent(SELLER_ID)}/approve`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ADMIN_TOKEN}` },
+        body: JSON.stringify({}),
+        signal: AbortSignal.timeout(15000),
+      }
+    );
     const apprJson = await apprRes.json();
     if (!apprRes.ok || !apprJson?.success) {
       throw new Error(`Admin APPROVE failed (${apprRes.status}): ${JSON.stringify(apprJson)}`);

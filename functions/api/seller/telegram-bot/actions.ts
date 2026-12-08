@@ -24,12 +24,10 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Store-Key',
 };
 
-const TEST_NOTIFY_WINDOW_MS = 10 * 60 * 1000;
 const TEST_NOTIFY_MAX_PER_WINDOW = 5;
-const testNotifyRateBuckets = new Map<string, { windowStart: number; count: number }>();
 
 export function resetTestNotifyRateLimitForTest() {
-  testNotifyRateBuckets.clear();
+  // Rate limit is now durably tracked in D1 security_logs; kept as no-op export for test compatibility.
 }
 
 export const onRequestOptions: PagesFunction = async () =>
@@ -197,23 +195,33 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
         }
       }
 
-      const nowMs = Date.now();
-      const bucket = testNotifyRateBuckets.get(seller.id);
-      if (bucket && nowMs - bucket.windowStart < TEST_NOTIFY_WINDOW_MS) {
-        if (bucket.count >= TEST_NOTIFY_MAX_PER_WINDOW) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              code: 'TEST_NOTIFY_RATE_LIMITED',
-              error: 'Bạn đã gửi tin thử quá 5 lần trong 10 phút. Vui lòng thử lại sau ít phút.',
-            }),
-            { status: 429, headers: CORS_HEADERS }
-          );
-        }
-        bucket.count += 1;
-      } else {
-        testNotifyRateBuckets.set(seller.id, { windowStart: nowMs, count: 1 });
+      // P2-8: Durable D1 rate limit (5 test_owner_notify attempts per 10 minutes across all Edge isolates)
+      const recentTests = await env.DB.prepare(
+        `SELECT COUNT(*) AS cnt FROM security_logs
+         WHERE action = 'SELLER_TG_TEST_OWNER_NOTIFY'
+           AND target_id = ?
+           AND created_at >= datetime('now', '-10 minutes')`
+      )
+        .bind(seller.id)
+        .first<{ cnt: number }>();
+      if (Number(recentTests?.cnt || 0) >= TEST_NOTIFY_MAX_PER_WINDOW) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'TEST_NOTIFY_RATE_LIMITED',
+            error: 'Bạn đã gửi tin thử quá 5 lần trong 10 phút. Vui lòng thử lại sau ít phút.',
+          }),
+          { status: 429, headers: CORS_HEADERS }
+        );
       }
+
+      const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      await env.DB.prepare(
+        `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)
+         VALUES (?, ?, '', 'SELLER_TG_TEST_OWNER_NOTIFY', ?, 'INFO', ?, datetime('now'))`
+      )
+        .bind(logId, seller.name || seller.id, seller.id, JSON.stringify({ target_chat_id: savedChatId, bot_username: bot.bot_username }))
+        .run();
 
       const botToken = await decryptGatewaySecret(bot.bot_token_encrypted, env.MARKETPLACE_CODE_KEY);
       const sendRes = await telegramSendMessage(

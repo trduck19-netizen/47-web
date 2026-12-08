@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { getClientTrustTier } from '../../utils/trustTier';
 import {
   Store,
@@ -119,6 +119,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [tgMiniAppSession, setTgMiniAppSession] = useState<{
     bot_username: string;
+    tg_user_id: string;
     display_name: string;
     username: string | null;
     wallet_linked: boolean;
@@ -225,8 +226,8 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     };
   };
 
-  // Sync native <dialog> open/close state cleanly (Modern Web Guidance)
-  useEffect(() => {
+  // Sync native <dialog> open/close state cleanly BEFORE paint/AccessibleModalShell useLayoutEffect (P2-3)
+  useLayoutEffect(() => {
     const dialog = productDialogRef.current;
     if (!dialog) return;
     if (selectedProduct) {
@@ -302,8 +303,11 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       .catch(() => {});
   };
 
-  // Wave 2.1: Automatically recognize Telegram Mini App buyer via signed initData (seller-scoped, zero JWT takeover)
+  // Wave 2.1: Automatically recognize Telegram Mini App buyer via signed initData (seller-scoped, read-only, zero JWT/Wallet takeover)
   useEffect(() => {
+    // P2-1: Always clear prior store Mini App session on store switch or inactive bot
+    setTgMiniAppSession(null);
+    setTgAutoLinking(false);
     if (typeof window === 'undefined' || !store?.id || !store?.telegram_bot?.active) return;
     const rawInitData = extractTelegramMiniAppInitData(window);
     if (!rawInitData) return;
@@ -320,6 +324,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         if (!cancelled && data?.success && data.telegram_user) {
           setTgMiniAppSession({
             bot_username: String(data.bot_username || store.telegram_bot.bot_username || ''),
+            tg_user_id: String(data.telegram_user.id || ''),
             display_name: String(data.telegram_user.display_name || ''),
             username: data.telegram_user.username || null,
             wallet_linked: Boolean(data.wallet_linked),
@@ -332,7 +337,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [store?.id, store?.telegram_bot?.active]);
+  }, [slug, store?.id, store?.telegram_bot?.active]);
 
   // Auto-open product modal when opened from Telegram Bot Mini App deep-link (?product=<id>&src=tg_bot)
   useEffect(() => {
@@ -348,6 +353,12 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   }, [slug, products]);
 
   const closeProductModal = () => {
+    // P2-3: Synchronously close native Top Layer <dialog> before sibling modals open (prevents Top Layer overlap & focus drop)
+    if (productDialogRef.current?.open) {
+      try {
+        productDialogRef.current.close();
+      } catch {}
+    }
     activeModalSessionRef.current += 1;
     setLightboxOpen(false);
     setSelectedProduct(null);
@@ -407,6 +418,8 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       setErrorMsg('');
       setBrokenImages({});
       setSelectedCollection('all');
+      setTgMiniAppSession(null);
+      setTgAutoLinking(false);
       try {
         const storeRes = await fetch(`/api/stores/${encodeURIComponent(slug)}`);
         const storeData = await storeRes.json().catch(() => ({}));
@@ -1229,7 +1242,9 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
               <CheckCircle2 className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
               <span className="truncate font-semibold">
                 {t('publicStore.tgMiniAppWelcome', {
-                  name: tgMiniAppSession.display_name,
+                  name: tgMiniAppSession.username
+                    ? `${tgMiniAppSession.display_name} (@${tgMiniAppSession.username})`
+                    : `${tgMiniAppSession.display_name} (#${tgMiniAppSession.tg_user_id})`,
                   bot: tgMiniAppSession.bot_username,
                 })}
               </span>
@@ -1245,24 +1260,29 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                 data-testid="tg-miniapp-autolink-btn"
                 disabled={tgAutoLinking}
                 onClick={async () => {
-                  const rawInitData = extractTelegramMiniAppInitData(window);
+                  // P0-1: Route Core Wallet linking strictly through buyer-initiated /api/telegram/seller-link deep-link
+                  // so buyer's own Telegram client proves ownership via /start link_<token> (zero seller-forged initData hijack).
                   const tok = getAuthToken();
-                  if (!rawInitData || !tok || !store?.id) return;
+                  if (!tok || !store?.id) return;
                   setTgAutoLinking(true);
                   try {
-                    const res = await fetch('/api/telegram/miniapp-auth', {
+                    const res = await fetch('/api/telegram/seller-link', {
                       method: 'POST',
                       headers: {
                         'Content-Type': 'application/json',
                         Authorization: `Bearer ${tok}`,
                       },
-                      body: JSON.stringify({ seller_id: store.id, init_data: rawInitData, auto_link: true }),
-                      signal: AbortSignal.timeout(10000),
+                      body: JSON.stringify({ seller_id: store.id }),
+                      signal: AbortSignal.timeout(12000),
                     });
                     const data: any = await res.json();
-                    if (data?.success && data.wallet_linked) {
-                      setTgMiniAppSession((prev) => (prev ? { ...prev, wallet_linked: true } : prev));
-                      setCartToast({ message: t('publicStore.tgMiniAppAutoLinkSuccess'), success: true });
+                    if (data?.success && data.deep_link) {
+                      navigator.clipboard?.writeText(String(data.deep_link)).catch(() => {});
+                      window.open(String(data.deep_link), '_blank', 'noopener,noreferrer');
+                      setCartToast({
+                        message: t('publicStore.linkTelegramBotSuccess', { bot: tgMiniAppSession.bot_username }),
+                        success: true,
+                      });
                     } else {
                       setCartToast({ message: data?.error || t('publicStore.linkTelegramBotError'), success: false });
                     }

@@ -420,22 +420,25 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
       webhookSecretEncrypted = await encryptGatewaySecret(plainWebhookSecret, env.MARKETPLACE_CODE_KEY);
       webhookSecretHash = await hashSecretSha256(plainWebhookSecret);
 
-      // Disconnect previous webhook whenever public ID rotates or bot re-enters PENDING_APPROVAL
+      // Disconnect previous webhook & clear stale owner sessions whenever token rotates
       if (existing) {
         await disconnectBotWebhookSafe({ db: env.DB, env, bot: existing, dropPending: false }).catch(() => {});
+        await env.DB.prepare('DELETE FROM seller_telegram_owner_sessions WHERE seller_id = ?')
+          .bind(seller.id)
+          .run()
+          .catch(() => {});
       }
 
       // If approval policy is ON, a newly attached/replaced bot requires Admin approval before setWebhook!
-      // §4(b): Clear stale approved_by / approved_at / webhook_synced_at whenever token replacement resets to PENDING_APPROVAL.
+      // §4(b) & LOW-1: Always clear stale approved_by / approved_at / approval_note / webhook_synced_at on token replacement.
+      approvalNote = null;
+      approvedBy = null;
+      approvedAt = null;
+      webhookSyncedAt = null;
       if (policy.require_approval) {
         approvalStatus = 'PENDING_APPROVAL';
-        approvalNote = null;
-        approvedBy = null;
-        approvedAt = null;
-        webhookSyncedAt = null;
       } else {
         approvalStatus = 'APPROVED';
-        webhookSyncedAt = null;
       }
     }
 

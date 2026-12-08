@@ -1101,12 +1101,15 @@ export async function createTelegramBotDirectOrder(params: {
         message_en: 'Please link your Universal Mall account before paying with Core Wallet.',
       };
     }
-    if (String(customer.linked_member_id) === String(seller.owner_member_id)) {
+    if (
+      String(customer.linked_member_id) === String(seller.owner_member_id) ||
+      (bot.owner_notify_chat_id && String(customer.telegram_chat_id) === String(bot.owner_notify_chat_id).trim())
+    ) {
       return {
         ok: false,
         code: 'SELF_PURCHASE_FORBIDDEN',
-        message_vi: 'Chủ gian hàng không được phép tự mua sản phẩm của chính gian hàng mình.',
-        message_en: 'Shop owners cannot purchase products from their own store.',
+        message_vi: 'Chủ gian hàng không được phép tự mua sản phẩm của chính gian hàng mình bằng Ví Core.',
+        message_en: 'Shop owners cannot purchase products from their own store via Core Wallet.',
       };
     }
     if (!env.MARKETPLACE_CODE_KEY || env.MARKETPLACE_CODE_KEY.trim().length < 16) {
@@ -2225,7 +2228,14 @@ export async function notifySellerTelegramRestockWatchers(
       .bind(sellerId)
       .first<{ id: string; name: string; slug: string }>(),
     db
-      .prepare("SELECT id, name, price_core FROM seller_products WHERE id = ? AND seller_id = ? AND status = 'ACTIVE' AND deleted_at IS NULL LIMIT 1")
+      .prepare(
+        `SELECT id, name, price_core FROM seller_products
+         WHERE id = ? AND seller_id = ?
+           AND status IN ('APPROVED', 'ACTIVE')
+           AND COALESCE(is_paused, 0) = 0
+           AND deleted_at IS NULL
+         LIMIT 1`
+      )
       .bind(productId, sellerId)
       .first<{ id: string; name: string; price_core: number }>(),
   ]);
@@ -2301,6 +2311,13 @@ export async function notifySellerTelegramRestockWatchers(
     );
     if (sendRes.ok) {
       notified += 1;
+    } else if (sendRes.error_code !== 403 && sendRes.error_code !== 400) {
+      // Revert transient Telegram errors (429/5xx/network) so watcher isn't permanently dropped
+      await db
+        .prepare("UPDATE seller_telegram_stock_watches SET status = 'ACTIVE', notified_at = NULL, updated_at = ? WHERE id = ? AND status = 'NOTIFIED'")
+        .bind(new Date().toISOString(), w.id)
+        .run()
+        .catch(() => {});
     }
   }
 
@@ -2380,36 +2397,40 @@ export async function processSellerTelegramUpdate(params: {
       !tgChatId.startsWith('-')
   );
 
-  // §4(d): Per-chat D1 sliding-window rate limit (20 updates / 60s per buyer per bot; single warning on exact threshold)
+  // §4(d): Atomic single-statement D1 sliding-window rate limit (20 updates / 60s per buyer per bot; zero outbound amplification)
   if (customer) {
-    const nowMs = Date.now();
-    const prevStartMs = customer.rate_window_started_at ? Date.parse(customer.rate_window_started_at) : 0;
-    const withinWindow = Number.isFinite(prevStartMs) && prevStartMs > 0 && nowMs - prevStartMs < PER_CHAT_RATE_WINDOW_MS;
-    const prevCount = withinWindow ? Number(customer.rate_window_count || 0) : 0;
-    const nextCount = prevCount + 1;
-    const nextStartIso = withinWindow ? String(customer.rate_window_started_at) : nowIso;
-
-    await db
+    const windowCutoffIso = new Date(Date.now() - PER_CHAT_RATE_WINDOW_MS).toISOString();
+    const rateRow = await db
       .prepare(
         `UPDATE seller_telegram_customers
-         SET rate_window_started_at = ?, rate_window_count = ?
-         WHERE seller_id = ? AND telegram_user_id = ?`
+         SET rate_window_started_at = CASE
+               WHEN rate_window_started_at IS NOT NULL AND rate_window_started_at > ? THEN rate_window_started_at
+               ELSE ?
+             END,
+             rate_window_count = CASE
+               WHEN rate_window_started_at IS NOT NULL AND rate_window_started_at > ? THEN COALESCE(rate_window_count, 0) + 1
+               ELSE 1
+             END
+         WHERE seller_id = ? AND telegram_user_id = ?
+         RETURNING rate_window_count`
       )
-      .bind(nextStartIso, nextCount, seller.id, tgUserId)
-      .run()
-      .catch(() => {});
+      .bind(windowCutoffIso, nowIso, windowCutoffIso, seller.id, tgUserId)
+      .first<{ rate_window_count: number }>()
+      .catch(() => null);
 
+    const nextCount = Number(rateRow?.rate_window_count || 1);
     if (nextCount > PER_CHAT_MAX_UPDATES_PER_WINDOW) {
-      if (callback?.id) {
-        await telegramAnswerCallbackQuery(
-          botToken,
-          String(callback.id),
-          lang === 'en' ? 'Too many requests. Please wait a moment.' : 'Bạn thao tác quá nhanh. Vui lòng đợi vài giây.',
-          true,
-          fetchImpl
-        ).catch(() => {});
-      }
+      // Strictly emit at most ONE outbound notification/answer at threshold + 1 to prevent API amplification
       if (nextCount === PER_CHAT_MAX_UPDATES_PER_WINDOW + 1) {
+        if (callback?.id) {
+          await telegramAnswerCallbackQuery(
+            botToken,
+            String(callback.id),
+            lang === 'en' ? 'Too many requests. Please wait a moment.' : 'Bạn thao tác quá nhanh. Vui lòng đợi vài giây.',
+            true,
+            fetchImpl
+          ).catch(() => {});
+        }
         await telegramSendMessage(
           botToken,
           tgChatId,
@@ -2659,10 +2680,10 @@ export async function processSellerTelegramUpdate(params: {
     await telegramSendMessage(botToken, tgChatId, html, { inline_keyboard: buttons }, fetchImpl);
   };
 
-  // Wave 2.2: Helper to display Owner Stock Import product picker
+  // Wave 2.2: Helper to display Owner Stock Import product picker (strictly digital AUTO_VAULT non-affiliate)
   const sendOwnerStockPicker = async (mode: 'STOCK_LINES' | 'STOCK_BLOCK', explicitProductId?: string) => {
     const autoVaultProducts = (await listSellerProductsWithTelegramChannels(db, seller.id)).filter(
-      (p) => p.product_type === 'digital' && !p.is_affiliate
+      (p) => p.product_type === 'digital' && p.fulfillment_mode === 'AUTO_VAULT' && !p.is_affiliate
     );
     if (explicitProductId) {
       const target = autoVaultProducts.find((p) => p.id === explicitProductId);
@@ -2955,7 +2976,15 @@ export async function processSellerTelegramUpdate(params: {
         }
 
         const targetProd = await db
-          .prepare("SELECT id, name FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1")
+          .prepare(
+            `SELECT id, name FROM seller_products
+             WHERE id = ? AND seller_id = ?
+               AND LOWER(COALESCE(product_type, 'digital')) = 'digital'
+               AND UPPER(COALESCE(fulfillment_mode, 'AUTO_VAULT')) = 'AUTO_VAULT'
+               AND COALESCE(is_affiliate, 0) = 0
+               AND deleted_at IS NULL
+             LIMIT 1`
+          )
           .bind(activeSession.target_product_id, seller.id)
           .first<{ id: string; name: string }>();
         if (!targetProd) {
@@ -2964,7 +2993,13 @@ export async function processSellerTelegramUpdate(params: {
             .bind(seller.id, tgChatId)
             .run()
             .catch(() => {});
-          await telegramSendMessage(botToken, tgChatId, '❌ Sản phẩm mục tiêu không còn tồn tại.', undefined, fetchImpl);
+          await telegramSendMessage(
+            botToken,
+            tgChatId,
+            '❌ Sản phẩm mục tiêu không còn hợp lệ (chỉ hỗ trợ sản phẩm số giao tự động AUTO_VAULT).',
+            undefined,
+            fetchImpl
+          );
           return { handled: true, action: 'owner_stock_product_missing' };
         }
 
@@ -3006,7 +3041,12 @@ export async function processSellerTelegramUpdate(params: {
           db
             .prepare(
               `SELECT CASE WHEN EXISTS(
-                 SELECT 1 FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL
+                 SELECT 1 FROM seller_products
+                 WHERE id = ? AND seller_id = ?
+                   AND LOWER(COALESCE(product_type, 'digital')) = 'digital'
+                   AND UPPER(COALESCE(fulfillment_mode, 'AUTO_VAULT')) = 'AUTO_VAULT'
+                   AND COALESCE(is_affiliate, 0) = 0
+                   AND deleted_at IS NULL
                ) THEN 1 ELSE json('{"bad_invariant') END`
             )
             .bind(targetProd.id, seller.id),
@@ -3603,7 +3643,7 @@ export async function processSellerTelegramUpdate(params: {
         return { handled: true, action: 'cb_report_ineligible' };
       }
 
-      const warrantyHours = Math.max(1, Number(row.warranty_hours || 48));
+      const warrantyHours = Math.max(1, Number(row.warranty_hours ?? 24));
       const createdMs = Date.parse(String(row.created_at || ''));
       if (Number.isFinite(createdMs) && Date.now() - createdMs > warrantyHours * 60 * 60 * 1000) {
         const contactHint = bot.support_contact ? `\n📞 ${escapeTelegramHtml(bot.support_contact)}` : '';
@@ -3660,10 +3700,12 @@ export async function processSellerTelegramUpdate(params: {
 
       const row = await db
         .prepare(
-          `SELECT so.id, so.order_code, so.product_name, so.status, so.code_id, sc.batch_id
+          `SELECT so.id, so.order_code, so.product_name, so.status, so.code_id, so.created_at,
+                  sc.batch_id, sp.warranty_hours
            FROM seller_telegram_bot_orders stbo
            JOIN seller_orders so ON so.id = stbo.order_id
            LEFT JOIN seller_codes sc ON sc.id = so.code_id
+           LEFT JOIN seller_products sp ON sp.id = so.product_id
            WHERE stbo.order_id = ? AND stbo.seller_id = ? AND stbo.telegram_user_id = ? AND so.deleted_at IS NULL
            LIMIT 1`
         )
@@ -3673,6 +3715,23 @@ export async function processSellerTelegramUpdate(params: {
       if (!row) {
         await telegramSendMessage(botToken, tgChatId, lang === 'en' ? '❌ Order not found.' : '❌ Không tìm thấy đơn hàng.', undefined, fetchImpl);
         return { handled: true, action: 'cb_report_missing' };
+      }
+
+      // P1-2: Re-enforce warranty window in Step 2 (prevents clicking old inline report buttons after expiry)
+      const warrantyHours = Math.max(1, Number(row.warranty_hours ?? 24));
+      const createdMs = Date.parse(String(row.created_at || ''));
+      if (Number.isFinite(createdMs) && Date.now() - createdMs > warrantyHours * 60 * 60 * 1000) {
+        const contactHint = bot.support_contact ? `\n📞 ${escapeTelegramHtml(bot.support_contact)}` : '';
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? `⌛ Order <code>${escapeTelegramHtml(row.order_code)}</code> is past its ${warrantyHours}h automatic warranty window.${contactHint}`
+            : `⌛ Đơn <code>${escapeTelegramHtml(row.order_code)}</code> đã quá hạn bảo hành tự động ${warrantyHours} giờ.${contactHint}`,
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'cb_report_expired_warranty' };
       }
 
       const batchStmts: D1PreparedStatement[] = [

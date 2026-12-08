@@ -79,7 +79,11 @@ export function applyHtmlSecurityHeaders(
     try {
       const parsed = typeof requestUrl === 'string' ? new URL(requestUrl) : requestUrl;
       isHttps = parsed.protocol === 'https:';
-      isAdminHost = parsed.hostname.toLowerCase().includes('admin-universal-mall');
+      const hostLower = parsed.hostname.toLowerCase();
+      isAdminHost =
+        hostLower.includes('admin-universal-mall') ||
+        hostLower.startsWith('admin.') ||
+        hostLower.includes('admin-codegame');
     } catch {}
   }
   if (isHttps) {

@@ -2412,6 +2412,9 @@ CREATE INDEX idx_tsl_entity_time ON trust_score_logs(entity_type, entity_id, cre
 CREATE INDEX idx_tsl_pair_cap ON trust_score_logs(entity_type, entity_id, counterparty_id, reason_code, created_at DESC);
 CREATE INDEX idx_uai_dev_ip_dev ON user_ai_api_devices(key_id, ip_address, device_id);
 CREATE INDEX idx_uai_dev_key ON user_ai_api_devices(key_id);
+CREATE INDEX idx_stos_expires ON seller_telegram_owner_sessions(expires_at);
+CREATE INDEX idx_stsw_seller_product_status ON seller_telegram_stock_watches(seller_id, product_id, status, created_at ASC);
+CREATE INDEX idx_stsw_seller_user ON seller_telegram_stock_watches(seller_id, telegram_user_id, status);
 CREATE INDEX idx_uak_active ON user_ai_api_keys(is_active);
 CREATE INDEX idx_uak_hash ON user_ai_api_keys(key_hash);
 CREATE INDEX idx_uak_member ON user_ai_api_keys(member_id);

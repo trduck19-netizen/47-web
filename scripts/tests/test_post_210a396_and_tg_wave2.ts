@@ -157,8 +157,9 @@ async function run() {
       id, seller_id, game_slug, game_name, name, cover_url, price_core, warranty_hours,
       delivery_type, fulfillment_mode, product_type, status, stock_quantity
     ) VALUES
-      ('prod_w2_instock', 'seller_w2', 'roblox', 'Roblox', 'Robux 400 Instant', '/logo.webp', 50000, 48, 'AUTO', 'AUTO_VAULT', 'digital', 'ACTIVE', 1),
-      ('prod_w2_oos', 'seller_w2', 'valorant', 'Valorant', 'VP 1000 OOS', '/logo.webp', 99000, 48, 'AUTO', 'AUTO_VAULT', 'digital', 'ACTIVE', 0)`),
+      ('prod_w2_instock', 'seller_w2', 'roblox', 'Roblox', 'Robux 400 Instant', '/logo.webp', 50000, 24, 'AUTO', 'AUTO_VAULT', 'digital', 'APPROVED', 1),
+      ('prod_w2_oos', 'seller_w2', 'valorant', 'Valorant', 'VP 1000 OOS', '/logo.webp', 99000, 24, 'AUTO', 'AUTO_VAULT', 'digital', 'APPROVED', 0),
+      ('prod_w2_manual', 'seller_w2', 'service', 'Service', 'Manual Boost Service', '/logo.webp', 150000, 24, 'MANUAL', 'MANUAL', 'digital', 'APPROVED', 500)`),
     db.prepare(`INSERT INTO system_settings (key, value) VALUES
       ('seller_telegram_bot_global_enabled', 'true'),
       ('seller_telegram_bot_require_approval', 'true')
@@ -212,7 +213,7 @@ async function run() {
   await step('§2 & §7(c): Unified news SSOT count, localized pagination, homepage thumbnails & refined VI scope copy', () => {
     const mallSrc = readRepo('src/components/mall/UniversalMallView.tsx');
     assert.ok(mallSrc.includes('const [publishedNewsArticles, setPublishedNewsArticles]'), 'UniversalMallView must derive news count synchronously from newsService');
-    assert.ok(mallSrc.includes('<SafeNewsCover article={art} />'), 'Homepage news cards must render SafeNewsCover thumbnail');
+    assert.ok(mallSrc.includes('<SafeNewsCover'), 'Homepage news cards must render SafeNewsCover thumbnail');
     assert.equal(mallSrc.includes('fetch(`/api/news?limit=1'), false, 'Homepage must NOT split count between /api/news?limit=1 (10) and newsService (253)');
 
     const newsSrc = readRepo('src/components/NewsView.tsx');
@@ -394,7 +395,7 @@ async function run() {
   // -------------------------------------------------------------------------
   // 6. Wave 2.1 — Mini App initData HMAC Verification (timing-safe before auth_date) & Zero Account Takeover
   // -------------------------------------------------------------------------
-  await step('Wave 2.1: /api/telegram/miniapp-auth verifies HMAC before auth_date, issues seller-scoped session (never Member JWT), and supports 2-factor auto-link', async () => {
+  await step('Wave 2.1: /api/telegram/miniapp-auth verifies HMAC before auth_date, issues seller-scoped session (never Member JWT), and blocks direct auto_link wallet hijack (P0-1)', async () => {
     const nowSec = Math.floor(Date.now() / 1000);
     const expiredTs = nowSec - 90_000;
 
@@ -433,7 +434,7 @@ async function run() {
     assert.equal(resExp.status, 401);
     assert.equal(((await resExp.json()) as any).code, 'EXPIRED_INIT_DATA');
 
-    // 3. Valid fresh initData WITHOUT Member JWT -> seller-scoped session ONLY, never auto-links or issues site JWT
+    // 3. Valid fresh initData -> seller-scoped session ONLY, never issues site JWT, stores 'miniapp_only' chat_id
     const freshInit = await buildSignedTelegramInitData({
       botToken: TEST_BOT_TOKEN_2,
       user: { id: 8881001, username: 'tg_buyer', first_name: 'Alice', language_code: 'en' },
@@ -443,7 +444,7 @@ async function run() {
       request: new Request('https://universal-mall-shop.pages.dev/api/telegram/miniapp-auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ seller_slug: 'wave2-store', init_data: freshInit, auto_link: true }),
+        body: JSON.stringify({ seller_slug: 'wave2-store', init_data: freshInit }),
       }),
       env,
     } as any);
@@ -454,9 +455,15 @@ async function run() {
     assert.equal(freshBody.token, undefined, 'MUST NEVER issue a site-wide Member JWT from seller-owned bot token');
     assert.equal(freshBody.wallet_linked, false);
     assert.equal(freshBody.auto_linked_now, false);
+    const miniCust = await db
+      .prepare('SELECT telegram_chat_id, linked_member_id FROM seller_telegram_customers WHERE seller_id = ? AND telegram_user_id = ?')
+      .bind('seller_w2', '8881001')
+      .first<any>();
+    assert.equal(miniCust?.telegram_chat_id, 'miniapp_only', 'Mini App visit must not spoof numeric telegram_chat_id for /start');
+    assert.equal(miniCust?.linked_member_id, null);
 
-    // 4. Valid fresh initData + valid Member JWT + auto_link: true -> binds Core Wallet & audits to security_logs
-    const resLink = await miniAppAuthApi.onRequestPost({
+    // 4. P0-1 Security Gate: auto_link: true MUST BE REJECTED (403 DIRECT_AUTOLINK_DISABLED) even with valid Member JWT!
+    const resHijack = await miniAppAuthApi.onRequestPost({
       request: new Request('https://universal-mall-shop.pages.dev/api/telegram/miniapp-auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}` },
@@ -464,14 +471,26 @@ async function run() {
       }),
       env,
     } as any);
-    assert.equal(resLink.status, 200);
-    const linkBody: any = await resLink.json();
-    assert.equal(linkBody.wallet_linked, true);
-    assert.equal(linkBody.auto_linked_now, true);
-    const secRow = await db
-      .prepare("SELECT action, target_id FROM security_logs WHERE action = 'SELLER_TG_MINIAPP_AUTO_LINK' LIMIT 1")
+    assert.equal(resHijack.status, 403);
+    assert.equal(((await resHijack.json()) as any).code, 'DIRECT_AUTOLINK_DISABLED');
+    const afterHijack = await db
+      .prepare('SELECT linked_member_id FROM seller_telegram_customers WHERE seller_id = ? AND telegram_user_id = ?')
+      .bind('seller_w2', '8881001')
       .first<any>();
-    assert.equal(secRow?.target_id, 'seller_w2');
+    assert.equal(afterHijack?.linked_member_id, null, 'Blocked auto_link MUST NOT mutate linked_member_id');
+
+    // 5. LOW-3: Duplicate query parameter pollution MUST be rejected with DUPLICATE_PARAM
+    const dupInit = `${freshInit}&auth_date=${nowSec}`;
+    const resDup = await miniAppAuthApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/telegram/miniapp-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seller_slug: 'wave2-store', init_data: dupInit }),
+      }),
+      env,
+    } as any);
+    assert.equal(resDup.status, 401);
+    assert.equal(((await resDup.json()) as any).code, 'DUPLICATE_PARAM');
   });
 
   // -------------------------------------------------------------------------
@@ -528,6 +547,22 @@ async function run() {
       origin: 'https://universal-mall-shop.pages.dev',
     });
     assert.equal(nonOwnerStock.action, 'fallback_welcome');
+
+    // P1-3: Owner trying /stock on a MANUAL digital product MUST be rejected & stock_quantity=500 stays untouched!
+    const manualStockAttempt = await processSellerTelegramUpdate({
+      db,
+      env,
+      bot: botRow,
+      seller: sellerObj,
+      botToken: TEST_BOT_TOKEN_2,
+      update: { update_id: 1201, message: { from: { id: 555111222 }, chat: { id: 555111222, type: 'private' }, text: '/stock prod_w2_manual' } },
+      origin: 'https://universal-mall-shop.pages.dev',
+    });
+    assert.equal(manualStockAttempt.action, 'owner_stock_prompt');
+    const manualProdAfter = await db.prepare('SELECT stock_quantity FROM seller_products WHERE id = ?').bind('prod_w2_manual').first<any>();
+    assert.equal(Number(manualProdAfter?.stock_quantity), 500, 'MANUAL product stock_quantity must remain untouched');
+    const sessManual = await db.prepare('SELECT * FROM seller_telegram_owner_sessions WHERE seller_id = ?').bind('seller_w2').first<any>();
+    assert.equal(sessManual, null, 'MANUAL product must NOT create an owner stock import session');
     const badSess = await db.prepare('SELECT * FROM seller_telegram_owner_sessions WHERE telegram_chat_id = ?').bind('8881001').first();
     assert.equal(badSess, null);
 
@@ -685,6 +720,33 @@ async function run() {
       origin: 'https://universal-mall-shop.pages.dev',
     });
     assert.equal(rpDup.action, 'cb_report_conflict');
+
+    // P1-2: Direct Step 2 click (rpr:) on an EXPIRED-WARRANTY order MUST be rejected (cb_report_expired_warranty)
+    const expiredIso = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
+    await db.batch([
+      db.prepare(`INSERT INTO seller_orders (
+        id, order_code, buyer_member_id, buyer_name, seller_id, product_id, product_name,
+        price_core, status, payment_method, created_at, updated_at
+      ) VALUES ('ord_w2_expired', 'TGB-W2-EXP', 'mem_w2_buyer', 'tg_buyer', 'seller_w2', 'prod_w2_instock', 'Robux 400 Instant', 50000, 'DELIVERED', 'SEPAY_DIRECT', ?, ?)`).bind(expiredIso, expiredIso),
+      db.prepare(`INSERT INTO seller_telegram_bot_orders (
+        order_id, seller_id, bot_public_id, telegram_user_id, telegram_chat_id, delivery_notify_status, owner_notify_status
+      ) VALUES ('ord_w2_expired', 'seller_w2', ?, '8881001', '8881001', 'SENT', 'SENT')`).bind(botRow.bot_public_id),
+    ]);
+    const rpExp = await processSellerTelegramUpdate({
+      db,
+      env,
+      bot: botRow,
+      seller: sellerObj,
+      botToken: TEST_BOT_TOKEN_2,
+      update: {
+        update_id: 23,
+        callback_query: { id: 'cb23', from: { id: 8881001, username: 'tg_buyer' }, message: { chat: { id: 8881001, type: 'private' } }, data: 'rpr:not_working:ord_w2_expired' },
+      },
+      origin: 'https://universal-mall-shop.pages.dev',
+    });
+    assert.equal(rpExp.action, 'cb_report_expired_warranty', 'Step 2 rpr: MUST re-enforce warranty window');
+    const expAfter = await db.prepare('SELECT status FROM seller_orders WHERE id = ?').bind('ord_w2_expired').first<any>();
+    assert.equal(expAfter?.status, 'DELIVERED', 'Expired order status must remain DELIVERED');
   });
 
   // -------------------------------------------------------------------------
@@ -732,6 +794,23 @@ async function run() {
     });
     assert.equal(rl2.action, 'rate_limited');
     assert.equal(tgLogs.filter((c) => c.method === 'sendMessage').length, 0);
+
+    // P2-2: 23rd update as callback_query -> rate_limited + ZERO answerCallbackQuery/sendMessage amplification
+    tgLogs.length = 0;
+    const rl3 = await processSellerTelegramUpdate({
+      db,
+      env,
+      bot: botRow,
+      seller: sellerObj,
+      botToken: TEST_BOT_TOKEN_2,
+      update: {
+        update_id: 203,
+        callback_query: { id: 'cb_rl_203', from: { id: 9993331 }, message: { chat: { id: 9993331, type: 'private' } }, data: 'm:home' },
+      },
+      origin: 'https://universal-mall-shop.pages.dev',
+    });
+    assert.equal(rl3.action, 'rate_limited');
+    assert.equal(tgLogs.length, 0, 'Rate-limited callback bursts beyond threshold+1 must make ZERO outbound Telegram API calls');
   });
 
   // -------------------------------------------------------------------------

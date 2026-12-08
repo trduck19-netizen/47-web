@@ -565,8 +565,12 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           const epoch = env.DB ? await getCatalogEpoch(env.DB) : '0';
           const brandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};</script>`;
           let adminHtml = await res.text();
+          const isEnAdminPath = pathname === '/en/admin' || pathname.startsWith('/en/admin/');
+          if (isEnAdminPath) {
+            adminHtml = adminHtml.replace(/<html([^>]*?)lang=["'][^"']*["']/i, '<html$1lang="en"');
+          }
           adminHtml = adminHtml
-            .replace(/<title>.*?<\/title>/i, `<title>Trang Quản Trị | ${brand.adminPortalName}</title>`)
+            .replace(/<title>.*?<\/title>/i, `<title>${isEnAdminPath ? 'Admin Console' : 'Trang Quản Trị'} | ${brand.adminPortalName}</title>`)
             .replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, '<meta name="robots" content="noindex, nofollow" />')
             .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/gi, '')
             .replace(/<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>\s*/gi, '');
@@ -580,6 +584,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             status: 200,
             headers: {
               'Content-Type': 'text/html; charset=utf-8',
+              'Content-Language': isEnAdminPath ? 'en' : 'vi',
               'Cache-Control': 'no-cache, no-store, must-revalidate',
               'CDN-Cache-Control': 'no-store',
               'X-Robots-Tag': 'noindex, nofollow',
@@ -602,7 +607,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         headers: {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, x-admin-key, X-Tenant-Id, x-tenant-id, x-admin-sync-key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, Apikey, apikey, x-api-key, X-Api-Key, Cache-Control, cache-control, Pragma, pragma',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, x-admin-key, X-Tenant-Id, x-tenant-id, x-admin-sync-key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, Apikey, apikey, x-api-key, X-Api-Key, X-Store-Key, x-store-key, X-Telegram-Init-Data, x-telegram-init-data, Cache-Control, cache-control, Pragma, pragma',
           'Access-Control-Max-Age': '86400',
         },
       });
@@ -3762,37 +3767,8 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/en/ads' ||
         pathname === '/en/ads/' ||
         pathname.startsWith('/gian-hang/') ||
-        pathname.startsWith('/en/gian-hang/') ||
-        pathname === '/en/news' ||
-        pathname.startsWith('/en/news/') ||
-        pathname === '/en/store' ||
-        pathname.startsWith('/en/store/') ||
-        pathname === '/en/giveaways' ||
-        pathname.startsWith('/en/giveaways/') ||
-        pathname === '/en/giveaway' ||
-        pathname.startsWith('/en/giveaway/') ||
-        pathname === '/en/utilities' ||
-        pathname.startsWith('/en/utilities/') ||
-        pathname === '/en/ma-hom-nay' ||
-        pathname.startsWith('/en/ma-hom-nay/') ||
-        pathname === '/en/su-kien' ||
-        pathname.startsWith('/en/su-kien/') ||
-        pathname === '/en/events' ||
-        pathname.startsWith('/en/events/') ||
-        pathname === '/en/nhiem-vu' ||
-        pathname.startsWith('/en/nhiem-vu/') ||
-        pathname === '/en/missions' ||
-        pathname.startsWith('/en/missions/') ||
-        pathname === '/en/telegram' ||
-        pathname.startsWith('/en/telegram/') ||
-        pathname === '/en/a-z' ||
-        pathname.startsWith('/en/a-z/') ||
-        pathname === '/en/sap-ra-mat' ||
-        pathname.startsWith('/en/sap-ra-mat/') ||
-        pathname === '/en/tai-khoan' ||
-        pathname.startsWith('/en/tai-khoan/') ||
-        pathname === '/en/giai-phap-san' ||
-        pathname.startsWith('/en/giai-phap-san/');
+        pathname === '/en' ||
+        (pathname.startsWith('/en/') && !pathname.startsWith('/en/admin'));
 
       if ((request.method === 'GET' || request.method === 'HEAD') && isDynamicShellPath) {
         const reqStart = performance.now();
@@ -4708,6 +4684,7 @@ async function renderSeoHtml(
     html = html.replace(/<meta\s+property="og:title"\s+content=".*?"\s*\/?>/i, `<meta property="og:title" content="${title}">`);
     html = html.replace(/<meta\s+property="og:description"\s+content=".*?"\s*\/?>/i, `<meta property="og:description" content="${description}">`);
     html = html.replace(/<meta\s+property="og:url"\s+content=".*?"\s*\/?>/i, `<meta property="og:url" content="${fullCanonical}">`);
+    html = html.replace(/<meta\s+property="og:locale"\s+content=".*?"\s*\/?>/i, `<meta property="og:locale" content="${isEnglishPath ? 'en_US' : 'vi_VN'}">`);
 
     const ogImageBlock = `<meta property="og:image" content="${fullOgImage}">\n` +
       `    <meta property="og:image:secure_url" content="${fullOgImage}">\n` +

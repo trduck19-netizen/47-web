@@ -2,17 +2,19 @@
  * Telegram Mini App initData Verification & Seller-Scoped Buyer Recognition API (Wave 2.1)
  * POST /api/telegram/miniapp-auth
  *
- * Security invariants (Zero Account Takeover):
+ * Security invariants (Zero Account Takeover / Zero Cross-Channel Wallet Hijack):
  * 1. Cryptographically verifies Telegram WebApp initData using HMAC-SHA256("WebAppData", botToken)
- *    with timing-safe comparison BEFORE checking auth_date (<= 24h, future skew <= 5m).
- * 2. NEVER issues a site-wide Universal Mall Member JWT from a Seller-owned bot_token!
- *    A malicious seller knows their own bot_token and could forge initData for arbitrary telegram_user_id;
- *    therefore this endpoint ONLY issues a seller-scoped Mini App buyer session (`tgma_v1.*`).
- * 3. Optional 1-click Core Wallet linking (`auto_link: true`) requires BOTH a valid Member JWT
- *    (`Authorization: Bearer ...`) AND valid Telegram `initData` simultaneously.
+ *    with timing-safe comparison BEFORE checking auth_date (<= 24h, future skew <= 5m),
+ *    and rejects duplicate query parameter keys (parameter-pollution hardening).
+ * 2. NEVER issues a site-wide Universal Mall Member JWT and NEVER mutates `linked_member_id`
+ *    from a Seller-owned bot_token! Because a malicious Seller knows their own bot_token and
+ *    could forge `#tgWebAppData=...` for any attacker `telegram_user_id`, Core Wallet binding
+ *    MUST go strictly through the buyer-initiated Telegram deep-link flow
+ *    (`POST /api/telegram/seller-link` -> `https://t.me/<bot>?start=link_<token>`).
+ * 3. Stores `'miniapp_only'` as `telegram_chat_id` on new rows (preserving any real numeric
+ *    chat_id on conflict) so Mini App visits cannot spoof `/start` ownership for `test_owner_notify`.
  */
 
-import { verifyMemberAuth } from '../../services/mission_service';
 import { getSigningSecret } from '../../services/auth_service';
 import { decryptGatewaySecret, timingSafeEqualStr } from '../../services/seller_gateway_shared';
 import {
@@ -43,7 +45,7 @@ export interface VerifiedTelegramWebAppUser {
 
 export interface VerifyInitDataResult {
   ok: boolean;
-  code?: 'EMPTY_INIT_DATA' | 'MISSING_HASH' | 'INVALID_SIGNATURE' | 'INVALID_AUTH_DATE' | 'EXPIRED_INIT_DATA' | 'INVALID_USER';
+  code?: 'EMPTY_INIT_DATA' | 'MISSING_HASH' | 'DUPLICATE_PARAM' | 'INVALID_SIGNATURE' | 'INVALID_AUTH_DATE' | 'EXPIRED_INIT_DATA' | 'INVALID_USER';
   auth_date?: number;
   user?: VerifiedTelegramWebAppUser;
 }
@@ -82,17 +84,21 @@ export async function verifyTelegramWebAppInitData(
   }
 
   const params = new URLSearchParams(clean);
+  const seenKeys = new Set<string>();
+  const pairs: Array<[string, string]> = [];
+  for (const [key, value] of params.entries()) {
+    if (seenKeys.has(key)) {
+      return { ok: false, code: 'DUPLICATE_PARAM' };
+    }
+    seenKeys.add(key);
+    if (key !== 'hash') {
+      pairs.push([key, value]);
+    }
+  }
   const providedHash = String(params.get('hash') || '').trim().toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(providedHash)) {
     return { ok: false, code: 'MISSING_HASH' };
   }
-
-  const pairs: Array<[string, string]> = [];
-  params.forEach((value, key) => {
-    if (key !== 'hash') {
-      pairs.push([key, value]);
-    }
-  });
   pairs.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   const dataCheckString = pairs.map(([k, v]) => `${k}=${v}`).join('\n');
 
@@ -248,63 +254,34 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
 
     const tgUser = verified.user;
     const nowIso = new Date().toISOString();
+    if (body?.auto_link === true) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'DIRECT_AUTOLINK_DISABLED',
+          error:
+            'Vì lý do bảo mật Ví Core, liên kết tài khoản phải thực hiện qua nút Mở Bot Telegram (/api/telegram/seller-link) để xác nhận chính chủ từ ứng dụng Telegram của bạn.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     const custId = `tgc_${seller.id}_${tgUser.id}`;
     const preferredLang = tgUser.language_code?.toLowerCase().startsWith('en') ? 'en' : bot.default_lang || 'vi';
 
-    // Upsert recognized Telegram customer (preserves existing linked_member_id)
+    // Upsert recognized Telegram customer (preserves existing linked_member_id and numeric telegram_chat_id)
     await env.DB.prepare(
       `INSERT INTO seller_telegram_customers (
          id, seller_id, telegram_user_id, telegram_chat_id,
          telegram_username, telegram_first_name, preferred_lang, last_seen_at, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ) VALUES (?, ?, ?, 'miniapp_only', ?, ?, ?, ?, ?)
        ON CONFLICT(seller_id, telegram_user_id) DO UPDATE SET
          telegram_username = excluded.telegram_username,
          telegram_first_name = excluded.telegram_first_name,
          last_seen_at = excluded.last_seen_at`
     )
-      .bind(custId, seller.id, tgUser.id, tgUser.id, tgUser.username, tgUser.first_name, preferredLang, nowIso, nowIso)
+      .bind(custId, seller.id, tgUser.id, tgUser.username, tgUser.first_name, preferredLang, nowIso, nowIso)
       .run();
-
-    // Optional 1-click Core Wallet binding ONLY when BOTH valid Member JWT AND verified initData are presented!
-    let autoLinkedNow = false;
-    if (body?.auto_link === true && request.headers.get('Authorization')) {
-      const memberAuth = await verifyMemberAuth(request, env as any);
-      if (memberAuth.authorized && memberAuth.member) {
-        const memberId = String(memberAuth.member.id);
-        await env.DB.batch([
-          env.DB.prepare(
-            `UPDATE seller_telegram_customers
-             SET linked_member_id = NULL, linked_at = NULL
-             WHERE seller_id = ? AND linked_member_id = ? AND telegram_user_id <> ?`
-          ).bind(seller.id, memberId, tgUser.id),
-          env.DB.prepare(
-            `UPDATE seller_telegram_customers
-             SET linked_member_id = ?, linked_at = ?, last_seen_at = ?
-             WHERE seller_id = ? AND telegram_user_id = ?`
-          ).bind(memberId, nowIso, nowIso, seller.id, tgUser.id),
-          env.DB.prepare(
-            `SELECT CASE WHEN (
-               (SELECT linked_member_id FROM seller_telegram_customers WHERE seller_id = ? AND telegram_user_id = ?) = ?
-             ) THEN 1 ELSE json('{"bad_invariant') END`
-          ).bind(seller.id, tgUser.id, memberId),
-        ]);
-        autoLinkedNow = true;
-        const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        await env.DB.prepare(
-          `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)
-           VALUES (?, ?, ?, 'SELLER_TG_MINIAPP_AUTO_LINK', ?, 'INFO', ?, datetime('now'))`
-        )
-          .bind(
-            logId,
-            memberAuth.member.username || memberId,
-            memberAuth.member.email || '',
-            seller.id,
-            JSON.stringify({ seller_id: seller.id, telegram_user_id: tgUser.id, bot_username: bot.bot_username })
-          )
-          .run()
-          .catch(() => {});
-      }
-    }
 
     const custRow = await env.DB.prepare(
       'SELECT linked_member_id, preferred_lang FROM seller_telegram_customers WHERE seller_id = ? AND telegram_user_id = ? LIMIT 1'
@@ -346,7 +323,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
           preferred_lang: custRow?.preferred_lang === 'en' ? 'en' : 'vi',
         },
         wallet_linked: Boolean(custRow?.linked_member_id),
-        auto_linked_now: autoLinkedNow,
+        auto_linked_now: false,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

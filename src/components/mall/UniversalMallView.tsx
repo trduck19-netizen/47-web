@@ -2784,7 +2784,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   }`}
                 >
                   <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-950 shrink-0">
-                    <SafeNewsCover article={art} />
+                    <SafeNewsCover
+                      article={art}
+                      altText={(isEn && (art as any).title_en) ? String((art as any).title_en) : art.title}
+                    />
                   </div>
                   <div className="p-3 flex-1 flex flex-col justify-between">
                     <div
