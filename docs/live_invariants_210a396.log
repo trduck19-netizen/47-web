@@ -1,0 +1,31 @@
+{
+  "sha": "210a396",
+  "checkedAtUtc": "2026-12-08T05:55:23.574Z",
+  "liveAdminChunkStatus": 200,
+  "liveAdminChunkBytes": 251239,
+  "liveAdminChunkSha256": "3b69699f6033bdec56c2f682312579059869165c8193650b53df7ca75d2ae31b",
+  "liveAdminChunkMatchesManifest": true,
+  "coaAtlanWebp": {
+    "status": 200,
+    "contentType": "image/webp",
+    "bytes": 14490,
+    "buildId": "210a396"
+  },
+  "coaAtlanThumbStatus": 200,
+  "coaAtlanThumb256Status": 200,
+  "idleHeroesWebp": {
+    "status": 200,
+    "contentType": "image/webp",
+    "bytes": 12362
+  },
+  "viAdminShopStatus": 200,
+  "viAdminAdminStatus": 200,
+  "walletTxUnauthStatus": 401,
+  "walletTxOptionsStatus": 204,
+  "digitalFlagsOff": "7/7",
+  "peerMarketConfig": {
+    "enabled": false,
+    "allow_create": false
+  }
+}
+LIVE_INVARIANTS_EXIT=0

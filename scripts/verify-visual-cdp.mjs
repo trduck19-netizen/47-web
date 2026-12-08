@@ -4523,9 +4523,10 @@ async function runLiveSuite(expectedSha) {
       assert.equal(liveColdClick1FindSimilar.hasProductDetail, true);
       assert.equal(liveColdClick1FindSimilar.hasSimilarModal, true);
 
-      // 2x Escape -> 2 -> 1 -> 0 cleanly
+      // 2x Escape -> 2 -> 1 -> 0 cleanly (pause > 120ms nested-child CloseWatcher debounce window between presses)
       await cdp.pressKey('Escape', 'Escape', 27);
       await cdp.waitFor(() => cdp.evaluate(`document.querySelectorAll('dialog[open]').length === 1`), 'Escape #1 closed SimilarProductsModal leaving ProductDetailModal open');
+      await delay(220);
       await cdp.pressKey('Escape', 'Escape', 27);
       await cdp.waitFor(() => cdp.evaluate(`document.querySelectorAll('dialog[open]').length === 0`), 'Escape #2 closed ProductDetailModal cleanly');
     } finally {

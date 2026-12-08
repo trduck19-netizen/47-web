@@ -2,7 +2,7 @@
 
 > **CẢNH BÁO BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
 > 1. **ĐỌC MỤC 1 TRƯỚC TIÊN**: Mục 1 cô đọng toàn bộ quy chuẩn bất biến theo 4 mảng kỹ thuật rút ra từ hơn 390 đợt sửa lỗi thực chiến.
-> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-385` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **GIỚI HẠN TINH GỌN (`<= 20` ISSUE hoạt động, `<= 350` dòng theo `AGENTS.md`)**: Mục 2 chỉ giữ 18–20 ISSUE gần nhất để luôn nằm trọn trong 1 lần đọc file (`<= 800` dòng). Toàn bộ lịch sử `ISSUE-386` trở về trước được bảo toàn tại [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,14 @@
 
 ---
 
-## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-405 → ISSUE-386)
+## 2. NHẬT KÝ 20 ISSUE GẦN NHẤT (ISSUE-406 → ISSUE-387)
+
+### ISSUE-406: Sửa 8 Lỗi Hậu Kiểm Sau `dc76f1f` (`210a396`, Mục 568) — Cô Lập `<Suspense>` Cho Từng Lazy Modal Chống Đóng Dialog Cha, Chốt WHATWG Async `'close'`, 1 Nguồn D1 Duy Nhất Cho Ví Admin, Prefetch Rủi Ro `?pkg=`, `tStatic` URL-First & Debounce `120ms` Khi Test `Escape` Kép (08/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Không gộp nhiều `React.lazy()` modal dùng chung 1 `<Suspense fallback={null}>` trong `src/App.tsx`*: Khi mở modal con (`SimilarProductsModal`) từ bên trong modal cha (`ProductDetailModal`), lần tải chunk đầu tiên khiến React suspend và unmount toàn bộ nhánh sibling, làm đóng dialog cha trên cú bấm đầu tiên. **Quy chuẩn bắt buộc**: Bọc `<Suspense fallback={null}>` cô lập cho từng lazy modal độc lập, đồng thời trong `AccessibleModalShell.tsx` phải giữ `isProgrammaticCloseRef` + chốt `if (dialog.open) return;` ở listener `'close'` (phòng sự kiện `'close'` bất đồng bộ của WHATWG sau remount).
+  2. *Admin KPI tài chính (`DashboardModule` & `WalletModule`) cấm rơi về cache local hay trộn endpoint thứ hai*: Cả 2 màn hình phải đọc duy nhất `GET /api/admin/wallets/transactions` (`data-wallet-source="d1.wallets.transactions"`, kèm `summary.sepayReceivedVnd` lọc theo email thành viên khớp `summaryConditions`/`summaryParams`), giữ rõ cảnh báo `· lỗi đồng bộ`/`· sync error` khi refresh thất bại thay vì im lặng hiện số cũ từ localStorage.
+  3. *Deep-link `?pkg=` & `tStatic()` đa ngôn ngữ*: Cần `prefetchShopRisk` có timeout giới hạn + đối chiếu `findMatchingPackage` không phân biệt hoa-thường + bảo toàn `fetchedDetail` qua `prevFetchedProductIdRef` để nút `"Thêm vào giỏ"` mở khóa ngay không cần bấm lại ô gói; `tStatic()` trong `LanguageContext.tsx` phải đọc URL-first (`window.location?.pathname`) trước `<html lang>` (kèm guard an toàn cho mock Node thiếu `window.location`) để toast dịch vụ ngoài React không rò tiếng Việt ở `/en/`.
+  4. *Kiểm thử `Escape` đóng 2 dialog xếp chồng trong CDP*: `AccessibleModalShell.tsx` có chốt debounce `120ms` chống `CloseWatcher` đóng lan từ dialog con sang dialog cha; mọi script E2E/CDP gửi 2 phím `Escape` liên tiếp phải chèn `delay >= 200ms` giữa 2 lần bấm.
 
 ### ISSUE-405: Gian Hàng Bot Telegram Seller (`dc76f1f`, Mục 567) — `html_security_headers.ts` Ghi Đè `public/_headers` Trên Response Từ Edge Worker, Tách `locale-vi`/`locale-en` Giữ `index < 650 KB`, Hợp Đồng `HOLD` Gộp (`fee_core = 0`) & Khóa `DELETE` Khi `admin_locked` (08/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -180,12 +187,6 @@
   3. *Đối soát chữ ký `runDeterministicProductRules` & `checkProductTextAgainstScamReports` qua `tscPass2`*:
      - `runDeterministicProductRules` yêu cầu `{ name, description, priceCore, productType }` và trả `flags`/`reasonVi`/`reasonEn` (không phải `title`/`code`/`reason`); `checkProductTextAgainstScamReports` yêu cầu `{ db, env, name, description }` (không phải `rawText`). `tscPass1` (`tsconfig.homepage.json`) không quét sâu `functions/services/`, nên luôn chạy đủ `run-release-verification.mjs` (`tscPass2`) để bắt triệt để lỗi kiểu trước khi triển khai.
   4. *Mọi bài test liên quan số lượng tab Seller Portal*: Khi thêm tab mới vào `ALL_SELLER_TABS` (`13 → 14` với tab `'sponsored'`), cần cập nhật đồng thời cả `hash_format_roundtrip_all_14_tabs` lẫn `rbac_owner_gets_all_14_tabs` trong `scripts/tests/test_seller_portal_standalone.ts`.
-
-### ISSUE-386: Chuẩn Hóa Pháp Lý Bộ Công Thương & 6 Trang Chính Sách (`c4e6d01`) — Link Xác Minh `online.gov.vn` Hỗ Trợ Cả HTTP/HTTPS, Giữ Nguyên Đường Dẫn `/ho-tro` Song Song `/ho-tro-truc-tuyen` & Lưu Ý Tệp Untracked Khác Phiên Khi Chạy `--require-clean` (05/12/2026)
-- **Nguyên nhân gốc rễ & Bài học (Mục 548)**:
-  1. *Email duyệt chính thức của Bộ Công Thương (`online.gov.vn`) cấp mã nhúng có thể dùng `http://online.gov.vn/Home/WebDetails/...` hoặc `https://online.gov.vn/...`*: Do đó `isValidMoitVerificationUrl()` chấp nhận cả `http:` và `https:` nhưng khóa chặt hostname `=== 'online.gov.vn' || endsWith('.online.gov.vn')`, đồng thời chặn tuyệt đối `ftp:`, `javascript:`, tên miền giả mạo (`fake-online.gov.vn.evil.com`) và ảnh huy hiệu dạng `data:image/svg+xml`.
-  2. *Tương thích ngược khi đổi nhãn & thêm alias đường dẫn cho mục Hỗ trợ*: `test_footer_and_policy_pages.ts` khóa kiểm tra liên kết `href={`${langPrefix}/ho-tro`}` ở Cột 4 Chân trang. Cách làm sạch là giữ `/ho-tro` ở Cột 4 và gắn `/ho-tro-truc-tuyen` vào vị trí #6 trên dải ngang 6 Chính sách giao dịch, đồng thời để cả `/ho-tro`, `/ho-tro-truc-tuyen`, `/support`, `/online-support` đều trả HTTP `200 OK` tại Edge Worker.
-  3. *Giữ `AdminApp` không phình to khi thêm thẻ Cấu hình Pháp nhân SSOT & Khiên BCT*: Đặt toàn bộ UI mới trong chunk lazy `BrandIdentityModule.tsx` (không import vào `AdminApp.tsx`) giúp `AdminApp` duy trì `587.96 KB < 600 KB`, và toàn bộ chuỗi UI của `BrandIdentityModule.tsx` phải đi qua `t('brandIdentity.*')` vì file nằm trong danh sách quét của `check-hardcoded-i18n.cjs`.
 
 ---
 

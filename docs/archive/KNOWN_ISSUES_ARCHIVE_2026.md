@@ -1,4 +1,10 @@
-# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-385)
+# KNOWN ISSUES ARCHIVE 2026 (ISSUE-01 - ISSUE-386)
+
+### ISSUE-386: Chuẩn Hóa Pháp Lý Bộ Công Thương & 6 Trang Chính Sách (`c4e6d01`) — Link Xác Minh `online.gov.vn` Hỗ Trợ Cả HTTP/HTTPS, Giữ Nguyên Đường Dẫn `/ho-tro` Song Song `/ho-tro-truc-tuyen` & Lưu Ý Tệp Untracked Khác Phiên Khi Chạy `--require-clean` (05/12/2026)
+- **Nguyên nhân gốc rễ & Bài học (Mục 548)**:
+  1. *Email duyệt chính thức của Bộ Công Thương (`online.gov.vn`) cấp mã nhúng có thể dùng `http://online.gov.vn/Home/WebDetails/...` hoặc `https://online.gov.vn/...`*: Do đó `isValidMoitVerificationUrl()` chấp nhận cả `http:` và `https:` nhưng khóa chặt hostname `=== 'online.gov.vn' || endsWith('.online.gov.vn')`, đồng thời chặn tuyệt đối `ftp:`, `javascript:`, tên miền giả mạo (`fake-online.gov.vn.evil.com`) và ảnh huy hiệu dạng `data:image/svg+xml`.
+  2. *Tương thích ngược khi đổi nhãn & thêm alias đường dẫn cho mục Hỗ trợ*: `test_footer_and_policy_pages.ts` khóa kiểm tra liên kết `href={`${langPrefix}/ho-tro`}` ở Cột 4 Chân trang. Cách làm sạch là giữ `/ho-tro` ở Cột 4 và gắn `/ho-tro-truc-tuyen` vào vị trí #6 trên dải ngang 6 Chính sách giao dịch, đồng thời để cả `/ho-tro`, `/ho-tro-truc-tuyen`, `/support`, `/online-support` đều trả HTTP `200 OK` tại Edge Worker.
+  3. *Giữ `AdminApp` không phình to khi thêm thẻ Cấu hình Pháp nhân SSOT & Khiên BCT*: Đặt toàn bộ UI mới trong chunk lazy `BrandIdentityModule.tsx` (không import vào `AdminApp.tsx`) giúp `AdminApp` duy trì `587.96 KB < 600 KB`, và toàn bộ chuỗi UI của `BrandIdentityModule.tsx` phải đi qua `t('brandIdentity.*')` vì file nằm trong danh sách quét của `check-hardcoded-i18n.cjs`.
 
 ### ISSUE-385: Tái Cấu Trúc Chân Trang & Hệ Thống Trang Chính Sách (`74df820`) — Bảo Toàn Fragment `#hash` Khi Chuyển SPA Trong `App.tsx`, Giữ Ngân Sách `AdminApp` (`+0 KB`) Bằng `LegalDocumentShell` & Tham Số Vị Trí Của `verify-pages-release.mjs` (05/12/2026)
 - **Nguyên nhân gốc rễ & Bài học (Mục 547)**:
