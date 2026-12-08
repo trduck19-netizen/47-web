@@ -1301,7 +1301,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           if (!env.DB) return new Response(JSON.stringify({ success: false, message: 'D1 binding DB is missing' }), { status: 500, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
           const authHeader = request.headers.get('Authorization') || '';
           const token = extractUserAiKeyFromRequest(request) || authHeader.replace(/^Bearer\s+/i, '').trim();
-          const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET, { requiredScope: 'shopping' });
+          const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET, { requiredScope: 'disputes' });
           if (!auth.authenticated || !auth.member) {
             const status = auth.required_scope ? 403 : 401;
             return new Response(JSON.stringify({ success: false, message: auth.error || 'Yêu cầu đăng nhập hợp lệ để xác nhận nhận hàng.', code: auth.required_scope ? 'MISSING_SCOPE' : 'UNAUTHORIZED' }), {

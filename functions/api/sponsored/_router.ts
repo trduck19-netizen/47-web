@@ -1,5 +1,5 @@
 import { verifyMemberAuth } from '../../services/mission_service';
-import { enforceUserApiPaymentGuard } from '../../services/user_ai_api_service';
+import { enforceUserApiPaymentGuard, parseUserAiWalletPermissions } from '../../services/user_ai_api_service';
 import { readJsonBodyWithLimit } from '../../services/security_utils';
 import {
   adminCancelCampaignProRata,
@@ -294,6 +294,14 @@ export async function handleSponsoredRequest(
         bidsWithRank.push({ ...b, projected_rank: projectedRank });
       }
 
+      const apiWalletPerms =
+        auth.authSource === 'USER_API_KEY'
+          ? parseUserAiWalletPermissions(auth.apiKey?.wallet_permissions)
+          : null;
+      const canViewWallet =
+        auth.authSource !== 'USER_API_KEY' ||
+        Boolean(apiWalletPerms?.payment_enabled && apiWalletPerms?.wallet_view);
+
       return jsonRes({
         success: true,
         config,
@@ -303,7 +311,8 @@ export async function handleSponsoredRequest(
           id: memberId,
           display_name: memRow?.display_name || memRow?.username || '',
           email: memRow?.email || memberEmail,
-          balance_core: Number(memRow?.balance || 0),
+          balance_core: canViewWallet ? Number(memRow?.balance || 0) : null,
+          wallet_hidden: !canViewWallet,
         },
         seller: sellerRow
           ? {
@@ -314,7 +323,8 @@ export async function handleSponsoredRequest(
               fraud_banned: Number(sellerRow.fraud_banned || 0) === 1,
               reputation_score: Number(sellerRow.reputation_score ?? 75),
               risk_tier: sellerRiskTier,
-              available_balance_core: Number(sellerRow.available_balance_core || 0),
+              available_balance_core: canViewWallet ? Number(sellerRow.available_balance_core || 0) : null,
+              wallet_hidden: !canViewWallet,
               products: sellerProducts,
             }
           : null,

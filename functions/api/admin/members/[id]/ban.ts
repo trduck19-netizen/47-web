@@ -81,9 +81,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    if (member.role === 'SUPER_ADMIN') {
+    const targetRoleUpper = String(member.role || '').toUpperCase();
+    const callerIsSuper =
+      auth.adminRole === 'SUPER_ADMIN' ||
+      auth.adminRole === 'OWNER_MASTER' ||
+      auth.scope === 'FULL' ||
+      auth.scope === 'ADMIN_FULL';
+
+    if (targetRoleUpper === 'SUPER_ADMIN') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không thể khóa tài khoản SUPER_ADMIN tối cao.' }),
+        JSON.stringify({ success: false, code: 'FORBIDDEN_SUPER_ADMIN_TARGET', error: 'Không thể khóa tài khoản SUPER_ADMIN tối cao.' }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+    if (targetRoleUpper === 'ADMIN' && !callerIsSuper) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'FORBIDDEN_ADMIN_TARGET', error: 'Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới có quyền khóa tài khoản ADMIN.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }

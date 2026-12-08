@@ -386,33 +386,40 @@ export async function verifyUserAiApiAccess(
   const deviceList = existingDevices.results || [];
   let isMatched = false;
 
+  // Ưu tiên quét toàn bộ danh sách để chặn mọi IP/Device bị đánh dấu is_blocked = 1 TRƯỚC khi khớp dòng hợp lệ
+  for (const dev of deviceList) {
+    if (Number(dev.is_blocked || 0) !== 1) continue;
+    const ipMatch = dev.ip_address === clientIp;
+    const deviceMatch = Boolean(deviceId && dev.device_id && dev.device_id === deviceId);
+    if (ipMatch || deviceMatch) {
+      await logAiCall(
+        env.DB,
+        apiKey.id,
+        apiKey.member_id,
+        apiKey.key_prefix,
+        pathname,
+        method,
+        403,
+        clientIp,
+        deviceId,
+        'DEVICE_BLOCKED',
+        'Thiết bị hoặc IP này đã bị chủ tài khoản chặn truy cập.',
+        Date.now() - startTime
+      );
+      return {
+        authorized: false,
+        status: 403,
+        error: `Thiết bị hoặc địa chỉ mạng (${clientIp}) đã bị chặn khỏi Khóa API '${apiKey.name}'.`,
+        errorCode: 'DEVICE_BLOCKED',
+      };
+    }
+  }
+
   for (const dev of deviceList) {
     const ipMatch = dev.ip_address === clientIp;
     const deviceMatch = Boolean(deviceId && dev.device_id && dev.device_id === deviceId);
 
     if (ipMatch || deviceMatch) {
-      if (Number(dev.is_blocked || 0) === 1) {
-        await logAiCall(
-          env.DB,
-          apiKey.id,
-          apiKey.member_id,
-          apiKey.key_prefix,
-          pathname,
-          method,
-          403,
-          clientIp,
-          deviceId,
-          'DEVICE_BLOCKED',
-          'Thiết bị hoặc IP này đã bị chủ tài khoản chặn truy cập.',
-          Date.now() - startTime
-        );
-        return {
-          authorized: false,
-          status: 403,
-          error: `Thiết bị hoặc địa chỉ mạng (${clientIp}) đã bị chặn khỏi Khóa API '${apiKey.name}'.`,
-          errorCode: 'DEVICE_BLOCKED',
-        };
-      }
       isMatched = true;
       await env.DB
         .prepare("UPDATE user_ai_api_devices SET last_seen_at = datetime('now'), ip_address = ?, device_id = ? WHERE id = ?")

@@ -519,7 +519,7 @@ export function hasScope(scopeStr: string | undefined | null, requiredScope: str
     return has('SEPAY_FULL') || has('UNIVERSAL_MALL_FULL');
   }
   if (target === 'SEPAY_FULL') {
-    return has('WALLET_MANAGE') || has('UNIVERSAL_MALL_FULL');
+    return false; // Tier-0 strict: explicit SEPAY_FULL, BUNDLE_FINANCE_WALLET, or ADMIN_FULL only
   }
   if (target === 'WALLET_ADJUST_MANAGE') {
     return false; // Tier-0 strict: explicit WALLET_ADJUST_MANAGE, BUNDLE_FINANCE_WALLET, or ADMIN_FULL only
@@ -746,7 +746,6 @@ const ADMIN_DEFAULT_OPERATIONAL_SCOPES = new Set<string>([
   'SUPPLIER_CONNECTORS_FULL',
   'SUPPLIER_FULFILLMENT_MANAGE',
   'WALLET_MANAGE',
-  'SEPAY_FULL',
   'TELEGRAM_FULL',
   'TELEGRAM_NOTIFY',
   'AI_AUTOMATION_MANAGE',

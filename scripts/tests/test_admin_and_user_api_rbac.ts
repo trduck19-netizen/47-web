@@ -33,8 +33,11 @@ import * as apiKeysIdApi from '../../functions/api/api-keys/[id]';
 import * as apiKeysSetPermApi from '../../functions/api/api-keys/set-permissions';
 import * as missionsAiKeysApi from '../../functions/api/missions/ai-keys';
 import * as adminMemberIdApi from '../../functions/api/admin/members/[id]';
+import * as adminMemberBanApi from '../../functions/api/admin/members/[id]/ban';
 import * as adminMemberResetPwApi from '../../functions/api/admin/members/[id]/reset-password';
 import * as adminAdjustBalanceApi from '../../functions/api/admin/members/adjust-balance';
+import * as adminSepayCreditApi from '../../functions/api/admin/sepay-credit';
+import workerEntry from '../../functions/_worker';
 import * as adminReviewsApi from '../../functions/api/admin/reviews/index';
 import * as notifLogsApi from '../../functions/api/notifications/logs';
 import * as giveawaySimApi from '../../functions/api/giveaways/simulate';
@@ -1388,6 +1391,184 @@ async function main() {
     assert.equal(blockedDevRes.authorized, false);
     assert.equal(blockedDevRes.status, 403);
     assert.equal(blockedDevRes.errorCode, 'DEVICE_BLOCKED');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 8. Cold-Review Round 2 Hardening Regressions (All 7 Findings Locked)
+  // ---------------------------------------------------------------------------
+  await step('Cold-review R2: SEPAY_FULL Tier-0 lock, missions/ai-keys Tier-0 guard, ADMIN member hijack/ban guard, disputes confirm-received, PUT /me & sponsored/my balance masking, multi-row blocked device', async () => {
+    // P0-1: WALLET_MANAGE & BUNDLE_FULL_OPERATIONS cannot satisfy Tier-0 SEPAY_FULL; sepay-credit blocks WALLET_MANAGE & regular ADMIN
+    assert.equal(hasScope('WALLET_MANAGE', 'SEPAY_FULL'), false);
+    assert.equal(hasScope('BUNDLE_FULL_OPERATIONS', 'SEPAY_FULL'), false);
+    assert.equal(hasScope('UNIVERSAL_MALL_FULL', 'SEPAY_FULL'), false);
+    assert.equal(hasScope('BUNDLE_FINANCE_WALLET', 'SEPAY_FULL'), true);
+
+    const kWalletOnly = 'wcg_s60_wallet_only_0000000000000000000001';
+    const kSepayOnly = 'wcg_s60_sepay_only_00000000000000000000002';
+    await seedAdminKey(sqlite, 'ak_s60_wal', kWalletOnly, 'WALLET_MANAGE', 'Wallet Only 60');
+    await seedAdminKey(sqlite, 'ak_s60_sep', kSepayOnly, 'SEPAY_FULL', 'SePay Full 60');
+
+    const scWalletBlocked = await adminSepayCreditApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/sepay-credit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kWalletOnly },
+        body: JSON.stringify({ memberId: 'usr_s60_member', amount: 10000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(scWalletBlocked.status, 403, 'WALLET_MANAGE must NOT authorize /api/admin/sepay-credit');
+
+    const scRegAdminBlocked = await adminSepayCreditApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/sepay-credit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regAdminToken}` },
+        body: JSON.stringify({ memberId: 'usr_s60_member', amount: 10000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(scRegAdminBlocked.status, 403, 'Regular ADMIN session must NOT authorize /api/admin/sepay-credit');
+
+    const scSepayAuthOk = await adminSepayCreditApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/sepay-credit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kSepayOnly },
+        body: JSON.stringify({ memberId: '', amount: 0 }),
+      }),
+      env,
+    } as any);
+    assert.equal(scSepayAuthOk.status, 400, 'SEPAY_FULL key must pass auth gate on /api/admin/sepay-credit');
+
+    // P0-2: /api/missions/ai-keys blocks non-super API_KEYS_FULL from tampering with Tier-0 keys (ak_s60_wad)
+    const missionsPutTier0 = await missionsAiKeysApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/missions/ai-keys', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kApiKeysOnly },
+        body: JSON.stringify({ id: 'ak_s60_wad', is_active: 0 }),
+      }),
+      env,
+    } as any);
+    assert.equal(missionsPutTier0.status, 403, 'API_KEYS_FULL must NOT toggle Tier-0 key via /api/missions/ai-keys PUT');
+
+    const missionsDelTier0 = await missionsAiKeysApi.onRequestDelete({
+      request: new Request('https://admin-universal-mall.pages.dev/api/missions/ai-keys?id=ak_s60_wad', {
+        method: 'DELETE',
+        headers: { 'X-Api-Key': kApiKeysOnly },
+      }),
+      env,
+    } as any);
+    assert.equal(missionsDelTier0.status, 403, 'API_KEYS_FULL must NOT delete Tier-0 key via /api/missions/ai-keys DELETE');
+
+    // P0-3: Non-super MEMBERS_FULL cannot edit ADMIN email or ban ADMIN
+    const editAdminEmail = await adminMemberIdApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/members/usr_s60_admin', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kMembersOnly },
+        body: JSON.stringify({ email: 'hijack-admin@evil.example' }),
+      }),
+      params: { id: 'usr_s60_admin' },
+      env,
+    } as any);
+    assert.equal(editAdminEmail.status, 403, 'Non-super MEMBERS_FULL must NOT edit ADMIN email');
+
+    const banAdmin = await adminMemberBanApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/members/usr_s60_admin/ban', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': kMembersOnly },
+        body: JSON.stringify({ reason: 'Unauthorized ban try' }),
+      }),
+      params: { id: 'usr_s60_admin' },
+      env,
+    } as any);
+    assert.equal(banAdmin.status, 403, 'Non-super MEMBERS_FULL must NOT ban ADMIN');
+
+    // P1-1: Single-scope ['disputes'] key works end-to-end on POST /api/orders/:id/confirm-received via _worker.ts (no scope deadlock)
+    const dispKeyRes = await userAiKeysIndexApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/user/ai-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({ name: 'Disputes Only Bot', scopes: ['disputes'] }),
+      }),
+      env,
+    });
+    const dispKeyJson: any = await dispKeyRes.json();
+    const dispRaw = dispKeyJson.key.rawKey;
+    const confirmRes = await workerEntry.fetch(
+      new Request('https://universal-mall-shop.pages.dev/api/orders/nonexistent_ord_s60/confirm-received', {
+        method: 'POST',
+        headers: { 'X-User-AI-Key': dispRaw },
+      }),
+      env,
+      { waitUntil: () => {} } as any
+    );
+    assert.equal(confirmRes.status, 400, 'Single-scope disputes key must pass both worker middleware & route auth on confirm-received');
+
+    // P1-2: PUT /api/auth/me & GET /api/sponsored/my mask wallet_balance / available_balance_core when wallet_view=false
+    const profOnlyRes = await userAiKeysIndexApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/user/ai-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({ name: 'Profile+Sponsored Read Bot', scopes: ['profile', 'sponsored_read'] }),
+      }),
+      env,
+    });
+    const profOnlyJson: any = await profOnlyRes.json();
+    const profOnlyRaw = profOnlyJson.key.rawKey;
+    const profOnlyId = profOnlyJson.key.id;
+
+    const putMeRes = await authMeApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/auth/me', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': profOnlyRaw },
+        body: JSON.stringify({ displayName: 'Member 60 R2' }),
+      }),
+      env,
+    } as any);
+    assert.equal(putMeRes.status, 200);
+    const putMeJson: any = await putMeRes.json();
+    assert.equal(putMeJson.user.wallet_balance, null, 'PUT /api/auth/me must mask wallet_balance when wallet_view=false');
+    assert.equal(putMeJson.user.wallet_hidden, true);
+
+    const sponMyRes = await handleSponsoredRequest(
+      {
+        request: new Request('https://universal-mall-shop.pages.dev/api/sponsored/my', {
+          headers: { 'X-User-AI-Key': profOnlyRaw },
+        }),
+        env,
+      },
+      ['my']
+    );
+    assert.equal(sponMyRes.status, 200);
+    const sponMyJson: any = await sponMyRes.json();
+    assert.equal(sponMyJson.member.balance_core, null, 'GET /api/sponsored/my must mask member.balance_core when wallet_view=false');
+    assert.equal(sponMyJson.seller.available_balance_core, null, 'GET /api/sponsored/my must mask seller.available_balance_core when wallet_view=false');
+
+    // P2-1: Blocked device row AFTER an unblocked row must still block matching device_id or ip_address
+    sqlite
+      .prepare(
+        `INSERT INTO user_ai_api_devices (id, key_id, member_id, ip_address, device_id, first_seen_at, last_seen_at, is_blocked)
+         VALUES ('dev_s60_r2_ok', ?, 'usr_s60_member', '203.0.113.10', 'clean-dev-1', datetime('now'), datetime('now'), 0)`
+      )
+      .run(profOnlyId);
+    sqlite
+      .prepare(
+        `INSERT INTO user_ai_api_devices (id, key_id, member_id, ip_address, device_id, first_seen_at, last_seen_at, is_blocked)
+         VALUES ('dev_s60_r2_blk', ?, 'usr_s60_member', '203.0.113.20', 'blocked-dev-2', datetime('now'), datetime('now'), 1)`
+      )
+      .run(profOnlyId);
+    const mixedDevRes = await verifyUserAiApiAccess(
+      new Request('https://universal-mall-shop.pages.dev/api/auth/me', {
+        headers: {
+          'X-User-AI-Key': profOnlyRaw,
+          'cf-connecting-ip': '203.0.113.10',
+          'X-Device-Id': 'blocked-dev-2',
+        },
+      }),
+      env,
+      { requiredScope: 'profile' }
+    );
+    assert.equal(mixedDevRes.authorized, false);
+    assert.equal(mixedDevRes.status, 403);
+    assert.equal(mixedDevRes.errorCode, 'DEVICE_BLOCKED');
   });
 
   console.log(`\n🎉 Suite #60 PASSED (${passed}/${passed} checks)!`);

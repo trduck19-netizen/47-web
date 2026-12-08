@@ -59,35 +59,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 1. Kiểm tra quyền Admin
+    // 1. Kiểm tra quyền Admin (Tier-0 SEPAY_FULL — bắt buộc SUPER_ADMIN, Master Key, hoặc khóa được cấp SEPAY_FULL/BUNDLE_FINANCE_WALLET)
     const adminCheck = await verifyAdminAuth(request, env as any, 'SEPAY_FULL');
-    let isAuthorized = adminCheck.authorized;
-
-    if (!isAuthorized) {
-      const authHeader = request.headers.get('Authorization') || '';
-      const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
-      const cleanToken = authHeader.replace(/^Bearer\s+/i, '').trim();
-      const configuredSecret = (env.ADMIN_API_KEY || '').trim();
-
-      if (configuredSecret && (syncKeyHeader === configuredSecret || cleanToken === configuredSecret)) {
-        isAuthorized = true;
-      }
-
-      if (!isAuthorized && cleanToken) {
-        const member = await env.DB.prepare(
-          "SELECT id, role, status FROM members WHERE session_token = ? LIMIT 1"
-        ).bind(cleanToken).first<any>();
-
-        if (member && (member.role === 'ADMIN' || member.role === 'SUPER_ADMIN') && member.status !== 'BANNED') {
-          isAuthorized = true;
-        }
-      }
-    }
-
-    if (!isAuthorized) {
+    if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: adminCheck.error || 'Unauthorized: Bạn không có quyền quản trị để thực hiện thao tác này.' }),
-        { status: 401, headers: CORS_HEADERS }
+        JSON.stringify({ success: false, error: adminCheck.error || 'Unauthorized: Yêu cầu quyền Tier-0 SEPAY_FULL / SUPER_ADMIN để thực hiện thao tác nạp/bù Core SePay.' }),
+        { status: adminCheck.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 

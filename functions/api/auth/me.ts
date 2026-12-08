@@ -579,6 +579,10 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
 
     const roleUpper = String(member.role || '').toUpperCase();
     const isAdmin = roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN';
+    const apiWalletPerms = isUserApiKey
+      ? parseUserAiWalletPermissions(callerAuth.apiKey?.wallet_permissions)
+      : null;
+    const canViewWallet = !isUserApiKey || Boolean(apiWalletPerms?.payment_enabled && apiWalletPerms?.wallet_view);
 
     const updatedUser = {
       id: member.id,
@@ -587,7 +591,8 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
       email: member.email,
       phone: targetPhone,
       role: isAdmin ? 'admin' : member.role === 'VIP' ? 'VIP' : 'user',
-      wallet_balance: Number(member.balance) || 0,
+      wallet_balance: canViewWallet ? Number(member.balance) || 0 : null,
+      wallet_hidden: !canViewWallet,
       avatar_url: targetAvatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(targetDisplayName)}`,
       registered_ip: member.registered_ip || clientIp,
       created_at: member.created_at,

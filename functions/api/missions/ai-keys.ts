@@ -3,7 +3,7 @@ import {
   Env,
   verifyAdminAuth,
   computeSha256,
-  parseScopes,
+  containsTier0RestrictedScope,
 } from '../../services/mission_service';
 
 function hasSuperAdminPrivilege(adminCheck: { adminRole?: string; scope?: string }): boolean {
@@ -88,9 +88,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const requestedScope = String(scope || 'MISSIONS_REVIEW').toUpperCase().trim();
     const isRequestedMaster = ['FULL', 'ADMIN_FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(requestedScope);
-    if (isRequestedMaster && !hasSuperAdminPrivilege(adminCheck)) {
+    if ((isRequestedMaster || containsTier0RestrictedScope(requestedScope)) && !hasSuperAdminPrivilege(adminCheck)) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Chỉ SUPER_ADMIN hoặc Master Key mới có quyền tạo khóa ADMIN_FULL / FULL.' }),
+        JSON.stringify({ success: false, code: 'FORBIDDEN_TIER0_SCOPE', message: 'Chỉ SUPER_ADMIN hoặc Master Key mới có quyền tạo khóa Tier-0 / ADMIN_FULL.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -178,10 +178,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       .first<any>();
     const isTargetPrivileged =
       id === 'key_system_master' ||
-      (targetRow && parseScopes(targetRow.scope).some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s)));
+      (targetRow && containsTier0RestrictedScope(targetRow.scope));
     if (isTargetPrivileged && !hasSuperAdminPrivilege(adminCheck)) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Chỉ SUPER_ADMIN mới có quyền thay đổi trạng thái khóa ADMIN_FULL / Master Key.' }),
+        JSON.stringify({ success: false, code: 'FORBIDDEN_TIER0_SCOPE', message: 'Chỉ SUPER_ADMIN mới có quyền thay đổi trạng thái khóa Tier-0 / ADMIN_FULL / Master Key.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -236,10 +236,10 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       .first<any>();
     const isTargetPrivileged =
       id === 'key_system_master' ||
-      (targetRow && parseScopes(targetRow.scope).some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s)));
+      (targetRow && containsTier0RestrictedScope(targetRow.scope));
     if (isTargetPrivileged && !hasSuperAdminPrivilege(adminCheck)) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Chỉ SUPER_ADMIN mới có quyền xóa khóa ADMIN_FULL / Master Key.' }),
+        JSON.stringify({ success: false, code: 'FORBIDDEN_TIER0_SCOPE', message: 'Chỉ SUPER_ADMIN mới có quyền xóa khóa Tier-0 / ADMIN_FULL / Master Key.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }

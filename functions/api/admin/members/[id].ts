@@ -166,13 +166,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       auth.scope === 'ADMIN_FULL';
     const existingRoleUpper = String(existing.role || '').toUpperCase();
 
-    // Chống chiếm quyền SUPER_ADMIN qua đổi email/status hoặc tác động bất kỳ lên tài khoản SUPER_ADMIN
-    if (existingRoleUpper === 'SUPER_ADMIN' && !callerIsSuper) {
+    // Chống chiếm quyền SUPER_ADMIN / ADMIN qua đổi email/status hoặc tác động bất kỳ lên tài khoản quản trị
+    if ((existingRoleUpper === 'SUPER_ADMIN' || existingRoleUpper === 'ADMIN') && !callerIsSuper) {
       return new Response(
         JSON.stringify({
           success: false,
-          code: 'FORBIDDEN_SUPER_ADMIN_TARGET',
-          error: 'Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới được chỉnh sửa tài khoản SUPER_ADMIN.',
+          code: 'FORBIDDEN_ADMIN_TARGET',
+          error: 'Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới được chỉnh sửa tài khoản ADMIN / SUPER_ADMIN.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );

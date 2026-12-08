@@ -1588,7 +1588,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
     try {
       const effectiveSelected = capabilities.canCreateAdminFull
         ? selectedScopes
-        : selectedScopes.filter((s) => s !== 'ADMIN_FULL');
+        : selectedScopes.filter((s) => !TIER0_RESTRICTED_SCOPE_IDS.has(s));
       const hasAdminFull =
         capabilities.canCreateAdminFull &&
         (effectiveSelected.includes('ADMIN_FULL') || effectiveSelected.length === ALL_API_SCOPES.length);
@@ -4746,8 +4746,7 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
               {/* Permissions Checkbox Grid */}
               <div className="space-y-2">
                 <div className="text-xs font-semibold text-foreground">
-                  Danh sách quyền có thể cấp ({selectedScopes.length}/
-                  {selectableApiScopes.length} quyền đã chọn):
+                  {t('apiKeys.multiScopeLabel', { selected: selectedScopes.length, total: selectableApiScopes.length })}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
