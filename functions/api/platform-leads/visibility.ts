@@ -1,4 +1,4 @@
-import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth } from '../../services/mission_service';
+import { CORS_HEADERS, Env, verifyAdminAuth } from '../../services/mission_service';
 
 export const PLATFORM_SOLUTIONS_VISIBILITY_KEY = 'platform_solutions_public_enabled';
 
@@ -117,28 +117,22 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const adminCheck = await verifyAdminAuth(request, env);
-    let isAuthorized = adminCheck.authorized;
-    let actorName = adminCheck.adminName || 'Admin';
-    let actorEmail = '';
-    if (!isAuthorized) {
-      const aiCheck = await verifyAiKeyAuth(request, env.DB, env, 'PLATFORM_LEADS_FULL');
-      if (aiCheck.authorized) {
-        isAuthorized = true;
-        actorName = String(aiCheck.keyRecord?.name || 'API_KEY');
-      }
-    }
-
-    if (!isAuthorized) {
+    const adminCheck = await verifyAdminAuth(request, env, 'PLATFORM_LEADS_FULL');
+    if (!adminCheck.authorized) {
       return new Response(
         JSON.stringify({
           success: false,
-          code: 'UNAUTHORIZED',
-          message: 'Yêu cầu quyền Quản trị viên (PLATFORM_LEADS_FULL) để đổi hiển thị Thuê / Mua Sàn.',
+          code: adminCheck.statusCode === 403 ? 'FORBIDDEN' : 'UNAUTHORIZED',
+          message:
+            adminCheck.error ||
+            'Yêu cầu quyền Quản trị viên (PLATFORM_LEADS_FULL) để đổi hiển thị Thuê / Mua Sàn.',
         }),
-        { status: adminCheck.statusCode === 401 ? 401 : 403, headers: NO_STORE_HEADERS }
+        { status: adminCheck.statusCode || 401, headers: NO_STORE_HEADERS }
       );
     }
+
+    const actorName = String(adminCheck.adminName || adminCheck.adminId || 'Admin');
+    const actorEmail = '';
 
     const body: any = await request.json().catch(() => null);
     if (!body || typeof body.enabled !== 'boolean') {

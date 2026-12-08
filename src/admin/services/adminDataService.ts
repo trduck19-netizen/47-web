@@ -6626,9 +6626,19 @@ class AdminDataService {
   public async createTenantLead(leadInput: Omit<TenantLeadRecord, 'id' | 'status' | 'created_at'>): Promise<{
     success: boolean;
     lead: TenantLeadRecord;
+    code?: string;
     message?: string;
   }> {
-    return dataService.submitTenantLead(leadInput);
+    const headers: Record<string, string> = {};
+    if (typeof window !== 'undefined') {
+      try {
+        const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
+        const syncKey = localStorage.getItem('pine_admin_sync_key') || sessionStorage.getItem('pine_admin_sync_key') || '';
+        if (token) headers.Authorization = `Bearer ${token}`;
+        if (syncKey) headers['X-Admin-Key'] = syncKey;
+      } catch {}
+    }
+    return dataService.submitTenantLead(leadInput, { headers });
   }
 }
 

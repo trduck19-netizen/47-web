@@ -33,7 +33,7 @@ interface PlatformLeadsModuleProps {
 }
 
 export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShowToast }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [leads, setLeads] = useState<TenantLeadRecord[]>([]);
   const [visStatus, setVisStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [publicEnabled, setPublicEnabled] = useState<boolean>(true);
@@ -282,7 +282,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
       {/* Storefront Visibility Control Card (Rule 9 Explicit Light/Dark + Accessible role="switch") */}
       <div
         data-testid="platform-solutions-visibility-card"
-        className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
         <div className="flex items-start gap-3 min-w-0">
           <div
@@ -330,7 +330,9 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
             </p>
             {visUpdatedAt && visStatus === 'ready' && (
               <p className="text-[10px] text-slate-500 dark:text-slate-500 mt-1 font-mono">
-                {t('platformSolutionsToggle.lastUpdated', { time: new Date(visUpdatedAt).toLocaleString('vi-VN') })}
+                {t('platformSolutionsToggle.lastUpdated', {
+                  time: new Date(visUpdatedAt).toLocaleString(language === 'en' ? 'en-US' : 'vi-VN'),
+                })}
               </p>
             )}
           </div>
@@ -350,7 +352,11 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
             <>
               {publicEnabled && visStatus === 'ready' && (
                 <a
-                  href="https://universal-mall-shop.pages.dev/giai-phap-san"
+                  href={
+                    language === 'en'
+                      ? 'https://universal-mall-shop.pages.dev/en/giai-phap-san'
+                      : 'https://universal-mall-shop.pages.dev/giai-phap-san'
+                  }
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
@@ -375,13 +381,13 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
               >
                 <span
                   aria-hidden="true"
-                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
                     publicEnabled ? 'bg-emerald-500' : 'bg-slate-400 dark:bg-slate-600'
                   }`}
                 >
                   <span
-                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
-                      publicEnabled ? 'translate-x-4.5' : 'translate-x-1'
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                      publicEnabled ? 'translate-x-6' : 'translate-x-1'
                     }`}
                   />
                 </span>

@@ -414,7 +414,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
   const [showPeerMarketNav, setShowPeerMarketNav] = useState(false);
-  const [showPlatformSolutions, setShowPlatformSolutions] = useState(true);
+  const [platformSolutionsVis, setPlatformSolutionsVis] = useState<'loading' | 'on' | 'off'>('loading');
 
   useEffect(() => {
     let active = true;
@@ -422,10 +422,17 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     fetch('/api/platform-leads/visibility', { cache: 'no-store', signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((payload: any) => {
-        if (!active || !payload?.success || typeof payload.enabled !== 'boolean') return;
-        setShowPlatformSolutions(Boolean(payload.enabled));
+        if (!active) return;
+        if (!payload?.success || typeof payload.enabled !== 'boolean') {
+          setPlatformSolutionsVis('off');
+          return;
+        }
+        setPlatformSolutionsVis(payload.enabled ? 'on' : 'off');
       })
-      .catch(() => {});
+      .catch((err: any) => {
+        if (!active || err?.name === 'AbortError') return;
+        setPlatformSolutionsVis('off');
+      });
     return () => {
       active = false;
       controller.abort();
@@ -3831,7 +3838,19 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         {/* SUBVIEW 5.8: GIẢI PHÁP SÀN & MỞ WEB */}
         {subView === 'platform-solutions' && (
           <div className="rounded-xl overflow-hidden shadow-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            {showPlatformSolutions ? (
+            {platformSolutionsVis === 'loading' ? (
+              <div
+                data-testid="platform-solutions-loading"
+                aria-busy="true"
+                className="p-8 sm:p-12 text-center space-y-3 max-w-xl mx-auto"
+              >
+                <div className="h-5 w-44 mx-auto rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse" />
+                <div className="h-3.5 w-72 mx-auto rounded-lg bg-slate-100 dark:bg-slate-800/70 animate-pulse" />
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {t('platformSolutionsToggle.statusLoading')}
+                </p>
+              </div>
+            ) : platformSolutionsVis === 'on' ? (
               <PlatformSolutionsView
                 onNavigateBack={() => setSubView('home')}
                 onOpenStoreDemo={() => setSubView('store')}
@@ -4490,7 +4509,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 : undefined
             }
             showPeerMarketNav={showPeerMarketNav}
-            showPlatformSolutions={showPlatformSolutions}
+            showPlatformSolutions={platformSolutionsVis === 'on'}
             onBannerClick={() =>
               footerLinkUrl && handleNavigation(footerLinkUrl, footerLinkTarget, footerLinkType)
             }

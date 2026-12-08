@@ -4,6 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
@@ -940,19 +941,44 @@ async function run() {
   // -------------------------------------------------------------------------
   // 11. Admin Toggle for Buy/Rent Platform Visibility (GET/PUT /api/platform-leads/visibility + public POST guard)
   // -------------------------------------------------------------------------
-  await step('Platform Solutions Visibility Toggle: default ON, Admin PUT OFF/ON persists D1 + security_logs, blocks public POST when OFF while Admin POST succeeds', async () => {
-    // 1. Default uninitialized -> enabled: true
+  await step('Platform Solutions Visibility Toggle: default ON, scoped auth, no-store, fail-closed 500/503, D1 + security_logs & storefront wiring', async () => {
+    const sha256Hex = (val: string) => createHash('sha256').update(val).digest('hex');
+    const missionsOnlyKey = 'synthetic_suite59_missions_only_key_0001';
+    const platformLeadsKey = 'synthetic_suite59_platform_leads_key_0002';
+
+    await db
+      .prepare(
+        `INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, is_active)
+         VALUES (?, ?, ?, ?, ?, 1), (?, ?, ?, ?, ?, 1)`
+      )
+      .bind(
+        'key_suite59_missions',
+        'Missions Only Bot Key',
+        sha256Hex(missionsOnlyKey),
+        'syn_mis_',
+        'MISSIONS_FULL',
+        'key_suite59_leads',
+        'Leads Ops Key',
+        sha256Hex(platformLeadsKey),
+        'syn_led_',
+        'PLATFORM_LEADS_FULL'
+      )
+      .run();
+
+    // 1. Default uninitialized -> enabled: true + strict no-store headers
     const g1 = await platformLeadsVisibilityApi.onRequestGet({
       request: new Request('https://universal-mall-shop.pages.dev/api/platform-leads/visibility'),
       env,
     } as any);
     assert.equal(g1.status, 200);
+    assert.ok((g1.headers.get('Cache-Control') || '').includes('no-store'));
+    assert.ok((g1.headers.get('CDN-Cache-Control') || '').includes('no-store'));
     const b1: any = await g1.json();
     assert.equal(b1.success, true);
     assert.equal(b1.enabled, true);
     assert.equal(b1.initialized, false);
 
-    // 2. Unauthenticated PUT -> rejected (401/403)
+    // 2. Unauthenticated PUT -> rejected (401)
     const pUnauth = await platformLeadsVisibilityApi.onRequestPut({
       request: new Request('https://admin-universal-mall.pages.dev/api/platform-leads/visibility', {
         method: 'PUT',
@@ -961,7 +987,19 @@ async function run() {
       }),
       env,
     } as any);
-    assert.ok(pUnauth.status === 401 || pUnauth.status === 403);
+    assert.equal(pUnauth.status, 401);
+    assert.ok((pUnauth.headers.get('Cache-Control') || '').includes('no-store'));
+
+    // 2b. MISSIONS_FULL-only API key -> REJECTED (403, no default MISSIONS_FULL scope bypass!)
+    const pLowScope = await platformLeadsVisibilityApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/platform-leads/visibility', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': missionsOnlyKey },
+        body: JSON.stringify({ enabled: false }),
+      }),
+      env,
+    } as any);
+    assert.equal(pLowScope.status, 403);
 
     // 3. Invalid non-boolean payload from Admin -> 400
     const pBad = await platformLeadsVisibilityApi.onRequestPut({
@@ -974,16 +1012,18 @@ async function run() {
     } as any);
     assert.equal(pBad.status, 400);
 
-    // 4. Admin PUT { enabled: false } -> persists 'false' in D1 + writes security_logs audit
+    // 4. PLATFORM_LEADS_FULL API key PUT { enabled: false } -> persists 'false' in D1 + writes security_logs with real key_name
     const pOff = await platformLeadsVisibilityApi.onRequestPut({
       request: new Request('https://admin-universal-mall.pages.dev/api/platform-leads/visibility', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': platformLeadsKey },
         body: JSON.stringify({ enabled: false }),
       }),
       env,
     } as any);
     assert.equal(pOff.status, 200);
+    assert.ok((pOff.headers.get('Cache-Control') || '').includes('no-store'));
+    assert.ok((pOff.headers.get('CDN-Cache-Control') || '').includes('no-store'));
     assert.equal(((await pOff.json()) as any).enabled, false);
 
     const gOff = await platformLeadsVisibilityApi.onRequestGet({
@@ -994,11 +1034,12 @@ async function run() {
     assert.equal(((await gOff.json()) as any).enabled, false);
 
     const auditRow = await db
-      .prepare("SELECT action, severity FROM security_logs WHERE action = 'PLATFORM_SOLUTIONS_VISIBILITY_UPDATE' LIMIT 1")
+      .prepare("SELECT actor_name, action, severity FROM security_logs WHERE action = 'PLATFORM_SOLUTIONS_VISIBILITY_UPDATE' ORDER BY rowid DESC LIMIT 1")
       .first<any>();
     assert.equal(auditRow?.severity, 'WARN');
+    assert.equal(auditRow?.actor_name, 'Leads Ops Key');
 
-    // 5. Public POST /api/platform-leads blocked with 403 PLATFORM_SOLUTIONS_DISABLED while OFF
+    // 5. Public POST & MISSIONS_FULL-only key POST /api/platform-leads blocked with 403 PLATFORM_SOLUTIONS_DISABLED while OFF
     const pubPostBlocked = await platformLeadsIndexApi.onRequestPost({
       request: new Request('https://universal-mall-shop.pages.dev/api/platform-leads', {
         method: 'POST',
@@ -1010,18 +1051,43 @@ async function run() {
     assert.equal(pubPostBlocked.status, 403);
     assert.equal(((await pubPostBlocked.json()) as any).code, 'PLATFORM_SOLUTIONS_DISABLED');
 
-    // 6. Admin POST /api/platform-leads STILL succeeds while OFF
+    const lowScopePostBlocked = await platformLeadsIndexApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/tenant-leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': missionsOnlyKey },
+        body: JSON.stringify({ full_name: 'Low Scope Key', phone: '0900000112' }),
+      }),
+      env,
+    } as any);
+    assert.equal(lowScopePostBlocked.status, 403);
+    assert.equal(((await lowScopePostBlocked.json()) as any).code, 'PLATFORM_SOLUTIONS_DISABLED');
+
+    // 6. Admin POST /api/tenant-leads with frontend alias fields (plan_type/expected_domain/industry) STILL succeeds while OFF
     const adminPostOk = await platformLeadsIndexApi.onRequestPost({
-      request: new Request('https://admin-universal-mall.pages.dev/api/platform-leads', {
+      request: new Request('https://admin-universal-mall.pages.dev/api/tenant-leads', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
-        body: JSON.stringify({ full_name: 'Admin Added Lead', phone: '0900000222', email: 'adminlead@test.local' }),
+        body: JSON.stringify({
+          full_name: 'Admin Added Lead',
+          phone: '0900000222',
+          email: 'adminlead@test.local',
+          plan_type: 'buyout_full',
+          expected_domain: 'shop.example.com',
+          industry: 'gaming',
+        }),
       }),
       env,
     } as any);
     assert.equal(adminPostOk.status, 201);
+    const savedLead = await db
+      .prepare('SELECT package_type, domain_requested, industry_focus FROM platform_leads WHERE phone = ? LIMIT 1')
+      .bind('0900000222')
+      .first<any>();
+    assert.equal(savedLead?.package_type, 'buyout_full');
+    assert.equal(savedLead?.domain_requested, 'shop.example.com');
+    assert.equal(savedLead?.industry_focus, 'gaming');
 
-    // 7. Corrupt DB value fails closed (500 CORRUPT_SETTING)
+    // 7. Corrupt DB value fails closed (500 CORRUPT_SETTING on GET, 503 VISIBILITY_UNAVAILABLE on public POST)
     await db
       .prepare("UPDATE system_settings SET value = 'not_a_bool' WHERE key = 'platform_solutions_public_enabled'")
       .run();
@@ -1031,6 +1097,44 @@ async function run() {
     } as any);
     assert.equal(gCorrupt.status, 500);
     assert.equal(((await gCorrupt.json()) as any).code, 'CORRUPT_SETTING');
+
+    const postCorrupt = await platformLeadsIndexApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/platform-leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ full_name: 'Public Guest Corrupt', phone: '0900000113' }),
+      }),
+      env,
+    } as any);
+    assert.equal(postCorrupt.status, 503);
+    assert.equal(((await postCorrupt.json()) as any).code, 'VISIBILITY_UNAVAILABLE');
+
+    // 7b. D1 READ_ERROR fails closed (503 READ_ERROR on GET, 503 on public POST)
+    const brokenEnv = {
+      ...env,
+      DB: {
+        prepare: () => {
+          throw new Error('simulated D1 read timeout');
+        },
+      },
+    };
+    const gReadErr = await platformLeadsVisibilityApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/platform-leads/visibility'),
+      env: brokenEnv,
+    } as any);
+    assert.equal(gReadErr.status, 503);
+    assert.equal(((await gReadErr.json()) as any).code, 'READ_ERROR');
+    assert.ok((gReadErr.headers.get('Cache-Control') || '').includes('no-store'));
+
+    const postReadErr = await platformLeadsIndexApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/platform-leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ full_name: 'Public Guest ReadErr', phone: '0900000114' }),
+      }),
+      env: brokenEnv,
+    } as any);
+    assert.equal(postReadErr.status, 503);
 
     // 8. Admin PUT { enabled: true } restores ON cleanly
     const pOn = await platformLeadsVisibilityApi.onRequestPut({
@@ -1044,14 +1148,31 @@ async function run() {
     assert.equal(pOn.status, 200);
     assert.equal(((await pOn.json()) as any).enabled, true);
 
-    // 9. Static UI wiring checks
+    // 9. Static routing, Tailwind v3 switch, fail-closed storefront & submitTenantLead guard checks
+    const workerSrc = readRepo('functions/_worker.ts');
+    const visRouteIdx = workerSrc.indexOf("pathname === '/api/platform-leads/visibility' || pathname === '/api/platform-solutions/visibility'");
+    const wildcardIdx = workerSrc.indexOf("pathname.startsWith('/api/platform-leads/') || pathname.startsWith('/api/tenant-leads/')");
+    assert.ok(visRouteIdx > 0 && wildcardIdx > visRouteIdx, 'visibility routes must be matched before :id wildcard');
+    assert.ok(workerSrc.includes("code: 'METHOD_NOT_ALLOWED'"), 'visibility route must return 405 on unsupported methods');
+
     const modSrc = readRepo('src/admin/modules/PlatformLeadsModule.tsx');
     assert.ok(modSrc.includes('data-testid="platform-solutions-visibility-toggle"'));
     assert.ok(modSrc.includes('/api/platform-leads/visibility'));
+    assert.ok(modSrc.includes("publicEnabled ? 'translate-x-6' : 'translate-x-1'"), 'must use standard Tailwind v3 translate classes');
+    assert.ok(!modSrc.includes('translate-x-4.5') && !modSrc.includes('shadow-xs'), 'must not use Tailwind v4-only utilities');
+
     const footerSrc = readRepo('src/components/mall/MallFooter.tsx');
     assert.ok(footerSrc.includes('{showPlatformSolutions && ('));
+
     const mallSrc = readRepo('src/components/mall/UniversalMallView.tsx');
+    assert.ok(mallSrc.includes("useState<'loading' | 'on' | 'off'>('loading')"), 'storefront must initialize to loading and fail closed');
+    assert.ok(mallSrc.includes('data-testid="platform-solutions-loading"'));
     assert.ok(mallSrc.includes('data-testid="platform-solutions-hidden-notice"'));
+
+    const dataSrc = readRepo('src/services/dataService.ts');
+    assert.ok(dataSrc.includes('!response.ok || (payload && payload.success === false)'), 'submitTenantLead must fail closed on 403/503');
+    const adminDataSrc = readRepo('src/admin/services/adminDataService.ts');
+    assert.ok(adminDataSrc.includes('return dataService.submitTenantLead(leadInput, { headers })'), 'admin createTenantLead must pass auth headers');
   });
 
   harness.raw?.close?.();

@@ -1712,11 +1712,23 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return await shippingIdApi.onRequestGet(customContext);
       }
 
-      // Platform Leads API (/api/platform-leads/visibility, /api/platform-leads, /api/tenant-leads & /api/platform-leads/:id)
+      // Platform Leads API (/api/platform-leads/visibility, /api/platform-solutions/visibility, /api/platform-leads, /api/tenant-leads & /api/platform-leads/:id)
       if (pathname === '/api/platform-leads/visibility' || pathname === '/api/platform-solutions/visibility') {
         if (method === 'OPTIONS') return await platformLeadsVisibilityApi.onRequestOptions(context);
+        if (method === 'GET' || method === 'HEAD') return await platformLeadsVisibilityApi.onRequestGet(context);
         if (method === 'PUT' || method === 'PATCH') return await platformLeadsVisibilityApi.onRequestPut(context);
-        return await platformLeadsVisibilityApi.onRequestGet(context);
+        return new Response(
+          JSON.stringify({ success: false, code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' }),
+          {
+            status: 405,
+            headers: {
+              'Content-Type': 'application/json',
+              'Access-Control-Allow-Origin': '*',
+              Allow: 'GET, HEAD, PUT, PATCH, OPTIONS',
+              'Cache-Control': 'no-store',
+            },
+          }
+        );
       }
       if (pathname === '/api/platform-leads' || pathname === '/api/tenant-leads') {
         if (method === 'OPTIONS') return await platformLeadsIndexApi.onRequestOptions(context);

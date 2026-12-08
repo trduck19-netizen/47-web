@@ -5154,9 +5154,13 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     return defaultLeads;
   }
 
-  async submitTenantLead(leadInput: Omit<TenantLeadRecord, 'id' | 'status' | 'created_at'>): Promise<{
+  async submitTenantLead(
+    leadInput: Omit<TenantLeadRecord, 'id' | 'status' | 'created_at'>,
+    options?: { headers?: Record<string, string> }
+  ): Promise<{
     success: boolean;
     lead: TenantLeadRecord;
+    code?: string;
     message?: string;
   }> {
     const STORAGE_KEY = 'tenant_leads_records';
@@ -5168,6 +5172,39 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     };
 
     try {
+      // Submit to Cloudflare worker endpoint first so disabled guard (403/503) fails closed
+      const response = await fetch('/api/tenant-leads', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(options?.headers || {}),
+        },
+        body: JSON.stringify({
+          ...newLead,
+          package_type: newLead.plan_type || 'startup',
+          domain_requested: newLead.expected_domain || null,
+          industry_focus: newLead.industry || null,
+        }),
+      });
+
+      const payload: any = await response.json().catch(() => null);
+      if (!response.ok || (payload && payload.success === false)) {
+        return {
+          success: false,
+          lead: newLead,
+          code: payload?.code,
+          message:
+            payload?.message ||
+            (response.status === 403
+              ? 'Mục đăng ký Thuê / Mua Sàn hiện đang tạm ẩn.'
+              : `Không thể gửi hồ sơ (HTTP ${response.status}).`),
+        };
+      }
+
+      if (payload?.data?.lead_code) {
+        newLead.id = String(payload.data.lead_code);
+      }
+
       const currentLeads = this.getTenantLeads();
       const updatedLeads = [newLead, ...currentLeads];
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -5175,25 +5212,18 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         window.dispatchEvent(new CustomEvent('tenant_leads_updated', { detail: { lead: newLead } }));
       }
 
-      // Try sending to Cloudflare worker endpoint if available
-      try {
-        await fetch('/api/tenant-leads', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(newLead),
-        }).catch(() => {});
-      } catch {}
-
       return {
         success: true,
         lead: newLead,
-        message: 'Đăng ký tư vấn thành công! Chuyên viên sẽ liên hệ với bạn trong vòng 15 phút qua Zalo/SĐT.',
+        message:
+          payload?.message ||
+          'Đăng ký tư vấn thành công! Chuyên viên sẽ liên hệ với bạn trong vòng 15 phút qua Zalo/SĐT.',
       };
     } catch (e: any) {
       return {
         success: false,
         lead: newLead,
-        message: 'Lỗi lưu thông tin: ' + (e?.message || 'Không xác định'),
+        message: 'Lỗi gửi hồ sơ tới máy chủ: ' + (e?.message || 'Không xác định'),
       };
     }
   }

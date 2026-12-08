@@ -1,4 +1,4 @@
-import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth } from '../../services/mission_service';
+import { CORS_HEADERS, Env, verifyAdminAuth } from '../../services/mission_service';
 import { readPlatformSolutionsVisibility } from './visibility';
 
 export const onRequestOptions: PagesFunction = async () => {
@@ -20,17 +20,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const adminCheck = await verifyAdminAuth(request, env);
-    let isAuthorized = adminCheck.authorized;
-    if (!isAuthorized) {
-      const aiCheck = await verifyAiKeyAuth(request, env.DB, env, 'PLATFORM_LEADS_FULL');
-      if (aiCheck.authorized) isAuthorized = true;
-    }
-
-    if (!isAuthorized) {
+    const adminCheck = await verifyAdminAuth(request, env, 'PLATFORM_LEADS_FULL');
+    if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Quyền truy cập bị từ chối (yêu cầu quyền PLATFORM_LEADS_FULL).' }),
-        { status: 403, headers: CORS_HEADERS }
+        JSON.stringify({
+          success: false,
+          message: adminCheck.error || 'Quyền truy cập bị từ chối (yêu cầu quyền PLATFORM_LEADS_FULL).',
+        }),
+        { status: adminCheck.statusCode || 403, headers: CORS_HEADERS }
       );
     }
 
@@ -92,21 +89,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Respect Admin visibility switch for public storefront lead submissions (Admins can still add leads in Portal)
+    // Respect Admin visibility switch for public storefront lead submissions (Admins with PLATFORM_LEADS_FULL can still add leads in Portal)
     const vis = await readPlatformSolutionsVisibility(env.DB);
     if (vis.status !== 'OK' || !vis.enabled) {
-      const adminCheck = await verifyAdminAuth(request, env);
-      let isAdminCaller = adminCheck.authorized;
-      if (!isAdminCaller) {
-        const aiCheck = await verifyAiKeyAuth(request, env.DB, env, 'PLATFORM_LEADS_FULL');
-        if (aiCheck.authorized) isAdminCaller = true;
-      }
-      if (!isAdminCaller) {
+      const adminCheck = await verifyAdminAuth(request, env, 'PLATFORM_LEADS_FULL');
+      if (!adminCheck.authorized) {
         return new Response(
           JSON.stringify({
             success: false,
-            code: 'PLATFORM_SOLUTIONS_DISABLED',
-            message: 'Mục đăng ký Thuê / Mua Sàn hiện đang tạm ẩn.',
+            code: vis.status === 'OK' ? 'PLATFORM_SOLUTIONS_DISABLED' : 'VISIBILITY_UNAVAILABLE',
+            message:
+              vis.status === 'OK'
+                ? 'Mục đăng ký Thuê / Mua Sàn hiện đang tạm ẩn.'
+                : 'Không thể xác minh trạng thái hiển thị Thuê / Mua Sàn, vui lòng thử lại sau.',
           }),
           { status: vis.status === 'OK' ? 403 : 503, headers: CORS_HEADERS }
         );
@@ -114,15 +109,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const body: any = await request.json().catch(() => ({}));
-    const {
-      full_name,
-      phone,
-      email,
-      package_type = 'startup',
-      domain_requested,
-      industry_focus,
-      note,
-    } = body;
+    const full_name = body.full_name;
+    const phone = body.phone;
+    const email = body.email;
+    const package_type = body.package_type || body.plan_type || 'startup';
+    const domain_requested = body.domain_requested ?? body.expected_domain ?? null;
+    const industry_focus = body.industry_focus ?? body.industry ?? null;
+    const note = body.note ?? body.notes ?? null;
 
     if (!full_name || !phone) {
       return new Response(
