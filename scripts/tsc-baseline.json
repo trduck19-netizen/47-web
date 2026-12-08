@@ -1,7 +1,7 @@
 {
-  "maxTotalErrors": 1566,
-  "baselineSha": "55979bb",
-  "updatedAt": "2026-12-08T14:31:00.549Z",
+  "maxTotalErrors": 1565,
+  "baselineSha": "80969b7",
+  "updatedAt": "2026-12-08T17:28:34.100Z",
   "filesWithDebtCount": 170,
   "byFile": {
     "functions/_worker.ts": 128,
@@ -111,7 +111,7 @@
     "src/admin/modules/MissionsModule.tsx": 10,
     "src/admin/modules/NewsModule.tsx": 39,
     "src/admin/modules/OrdersModule.tsx": 1,
-    "src/admin/modules/PlatformLeadsModule.tsx": 8,
+    "src/admin/modules/PlatformLeadsModule.tsx": 7,
     "src/admin/modules/PrivateCodesModule.tsx": 29,
     "src/admin/modules/ProductsModule.tsx": 6,
     "src/admin/modules/SePayModule.tsx": 10,

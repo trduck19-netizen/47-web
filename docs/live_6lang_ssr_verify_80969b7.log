@@ -1,0 +1,34 @@
+[LIVE 6-LANG SSR & REDIRECT VERIFY] startedAt=2026-12-08T17:23:23.540Z baseUrl=https://universal-mall-shop.pages.dev expectedSha=80969b7
+[PASS] SSR / HTTP=200 X-Build-Id=80969b7 Content-Language=vi-VN html.lang=vi translateNo=false og:locale=vi_VN hreflangs=7/7 googleFonts=0 titleLocalized=true
+[PASS] SSR /en/ HTTP=200 X-Build-Id=80969b7 Content-Language=en-US html.lang=en translateNo=true og:locale=en_US hreflangs=7/7 googleFonts=0 titleLocalized=true
+[PASS] SSR /zh/ HTTP=200 X-Build-Id=80969b7 Content-Language=zh-CN html.lang=zh translateNo=true og:locale=zh_CN hreflangs=7/7 googleFonts=0 titleLocalized=true
+[PASS] SSR /lo/ HTTP=200 X-Build-Id=80969b7 Content-Language=lo-LA html.lang=lo translateNo=true og:locale=lo_LA hreflangs=7/7 googleFonts=0 titleLocalized=true
+[PASS] SSR /th/ HTTP=200 X-Build-Id=80969b7 Content-Language=th-TH html.lang=th translateNo=true og:locale=th_TH hreflangs=7/7 googleFonts=0 titleLocalized=true
+[PASS] SSR /ru/ HTTP=200 X-Build-Id=80969b7 Content-Language=ru-RU html.lang=ru translateNo=true og:locale=ru_RU hreflangs=7/7 googleFonts=0 titleLocalized=true
+[PASS] SSR /zh/store HTTP=200 X-Build-Id=80969b7 Content-Language=zh-CN html.lang=zh translateNo=true og:locale=zh_CN hreflangs=7/7 googleFonts=0 titleLocalized=true
+[PASS] SSR /lo/store HTTP=200 X-Build-Id=80969b7 Content-Language=lo-LA html.lang=lo translateNo=true og:locale=lo_LA hreflangs=7/7 googleFonts=0 titleLocalized=true
+[PASS] SSR /th/store HTTP=200 X-Build-Id=80969b7 Content-Language=th-TH html.lang=th translateNo=true og:locale=th_TH hreflangs=7/7 googleFonts=0 titleLocalized=true
+[PASS] SSR /ru/store HTTP=200 X-Build-Id=80969b7 Content-Language=ru-RU html.lang=ru translateNo=true og:locale=ru_RU hreflangs=7/7 googleFonts=0 titleLocalized=true
+[PASS] SSR /ru/news HTTP=200 X-Build-Id=80969b7 Content-Language=ru-RU html.lang=ru translateNo=true og:locale=ru_RU hreflangs=7/7 googleFonts=0 titleLocalized=true
+[PASS] SSR /ru/dieu-khoan HTTP=200 X-Build-Id=80969b7 Content-Language=ru-RU html.lang=ru translateNo=true og:locale=ru_RU hreflangs=7/7 googleFonts=0 titleLocalized=true
+[PASS] SSR /th/ads HTTP=200 X-Build-Id=80969b7 Content-Language=th-TH html.lang=th translateNo=true og:locale=th_TH hreflangs=7/7 googleFonts=0 titleLocalized=true
+[PASS] REDIRECT GET /zh/admin HTTP=302 Location=https://universal-mall-shop.pages.dev/en/admin X-Build-Id=80969b7 noStore=true noindex=true
+[PASS] REDIRECT GET /lo/admin?x=1 HTTP=302 Location=https://universal-mall-shop.pages.dev/en/admin?x=1 X-Build-Id=80969b7 noStore=true noindex=true
+[PASS] REDIRECT GET /th/admin/settings HTTP=302 Location=https://universal-mall-shop.pages.dev/en/admin/settings X-Build-Id=80969b7 noStore=true noindex=true
+[PASS] REDIRECT GET /ru/admin HTTP=302 Location=https://universal-mall-shop.pages.dev/en/admin X-Build-Id=80969b7 noStore=true noindex=true
+[PASS] REDIRECT GET /zh/seller HTTP=302 Location=https://universal-mall-shop.pages.dev/en/seller X-Build-Id=80969b7 noStore=true noindex=true
+[PASS] REDIRECT HEAD /lo/seller/orders HTTP=302 Location=https://universal-mall-shop.pages.dev/en/seller/orders X-Build-Id=80969b7 noStore=true noindex=true
+[PASS] REDIRECT GET /th/ban-hang/abc HTTP=302 Location=https://universal-mall-shop.pages.dev/en/seller/abc X-Build-Id=80969b7 noStore=true noindex=true
+[PASS] REDIRECT GET /ru/seller-center HTTP=302 Location=https://universal-mall-shop.pages.dev/en/seller X-Build-Id=80969b7 noStore=true noindex=true
+[PASS] READONLY_SHOP_EN_ADMIN /en/admin HTTP=200 X-Build-Id=80969b7 Content-Language=en-US html.lang=en googleFontsHtml=0 googleFontsCsp=0
+[PASS] API PLATFORM_LEADS_405_INDEX DELETE /api/platform-leads HTTP=405 (exp 405) Allow="GET, HEAD, POST, OPTIONS" X-Build-Id=80969b7 snippet={"success":false,"code":"METHOD_NOT_ALLOWED","message":"Method not allowed"}
+[PASS] API PLATFORM_LEADS_405_VISIBILITY POST /api/platform-leads/visibility HTTP=405 (exp 405) Allow="GET, HEAD, PUT, PATCH, OPTIONS" X-Build-Id=80969b7 snippet={"success":false,"code":"METHOD_NOT_ALLOWED","message":"Method not allowed"}
+[PASS] API PLATFORM_LEADS_405_ID GET /api/platform-leads/nonexistent_probe_id HTTP=405 (exp 405) Allow="PATCH, PUT, DELETE, OPTIONS" X-Build-Id=80969b7 snippet={"success":false,"code":"METHOD_NOT_ALLOWED","message":"Method not allowed"}
+[PASS] API PLATFORM_LEADS_POST_VALIDATION_400 POST /api/platform-leads HTTP=400 (exp 400) Allow="" X-Build-Id=80969b7 snippet={"success":false,"code":"INVALID_FULL_NAME","message":"Họ tên phải dài 2–120 ký tự."}
+---
+SHOP_X_BUILD_ID=80969b7
+ROUTES_CHECKED=26
+PROBES_PASSED=26
+PROBES_FAILED=0
+FINISHED_AT=2026-12-08T17:23:25.222Z
+LIVE_6LANG_SSR_VERIFY_EXIT=0

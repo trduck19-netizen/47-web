@@ -1,6 +1,6 @@
 
 > universal-commerce-platform@1.0.0 test
-> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:post-2460494-sepay-cart && npm run test:post-2460494-auth-csp && npm run test:post-2460494-ui-polish && npm run test:pr1-security && npm run test:pr2-d1-ci && npm run test:pr3-business-ui && npm run test:hau-kiem-a3f59aa && npm run test:hau-kiem-66dfb63 && npm run test:peer-market && npm run test:cf-audit-p0-p1 && npm run test:terms-page && npm run test:footer-policy-pages && npm run test:moit-policies && npm run test:sponsored-slots && npm run test:post-audit-2981b5b && npm run test:post-audit-3aa639a && npm run test:post-fb59add-digital && npm run test:ui-sync-admin && npm run test:post-84465ed-handoff && npm run test:post-4b4e86c-handoff && npm run test:post-a199188-handoff && npm run test:post-387393f-handoff && npm run test:post-5b082f0-handoff && npm run test:post-075637c-cart && npm run test:post-65e387c-refund-shipping && npm run test:post-46b68df-cart-audit && npm run test:post-3b6b28c-adversarial && npm run test:post-d700151-open-items && npm run test:wave1-fixes && npm run test:post-1a98cec && npm run test:seller-telegram-bot && npm run test:post-dc76f1f-8-fixes && npm run test:post-210a396-wave2 && npm run test:guardrails && npm run test:admin-user-api-rbac && npm run test:6lang && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
+> npm run test:icons && npm run test:products && npm run test:suppliers && npm run test:sync-epoch && npm run test:intershop && npm run test:seller-sepay && npm run test:seller-portal && npm run test:brand && npm run test:seller-10img && npm run test:messaging && npm run test:daily-billing && npm run test:trust && npm run test:vouchers-p1 && npm run test:vouchers-p2 && npm run test:momo-p1 && npm run test:ai-dot2 && npm run test:auth-admin-reset && npm run test:scam-risk && npm run test:scam-risk-queues && npm run test:shipping-carriers && npm run test:master-api-key && npm run test:risk-retry-hook && npm run test:cart-risk-endpoint && npm run test:post-2460494-sepay-cart && npm run test:post-2460494-auth-csp && npm run test:post-2460494-ui-polish && npm run test:pr1-security && npm run test:pr2-d1-ci && npm run test:pr3-business-ui && npm run test:hau-kiem-a3f59aa && npm run test:hau-kiem-66dfb63 && npm run test:peer-market && npm run test:cf-audit-p0-p1 && npm run test:terms-page && npm run test:footer-policy-pages && npm run test:moit-policies && npm run test:sponsored-slots && npm run test:post-audit-2981b5b && npm run test:post-audit-3aa639a && npm run test:post-fb59add-digital && npm run test:ui-sync-admin && npm run test:post-84465ed-handoff && npm run test:post-4b4e86c-handoff && npm run test:post-a199188-handoff && npm run test:post-387393f-handoff && npm run test:post-5b082f0-handoff && npm run test:post-075637c-cart && npm run test:post-65e387c-refund-shipping && npm run test:post-46b68df-cart-audit && npm run test:post-3b6b28c-adversarial && npm run test:post-d700151-open-items && npm run test:wave1-fixes && npm run test:post-1a98cec && npm run test:seller-telegram-bot && npm run test:post-dc76f1f-8-fixes && npm run test:post-210a396-wave2 && npm run test:guardrails && npm run test:admin-user-api-rbac && npm run test:6lang && npm run test:post-55979bb-closure && npm run test:e2e-wrangler-messages && npm run test:e2e-wrangler-trust
 
 
 > universal-commerce-platform@1.0.0 test:icons
@@ -567,13 +567,13 @@ SUMMARY: 32/32 checks passed.
 > node --import tsx --test scripts/tests/test_admin_reset_password.ts
 
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (22.9354ms)
-  ✔ reports no successful write for an absent member (0.5671ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (16.3873ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.1299ms)
-  ✔ only authorized operators see no-store deployment fingerprints (8.9335ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (29.7851ms)
-✔ admin password reset and storefront login with shared configuration (113.622ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (29.9091ms)
+  ✔ reports no successful write for an absent member (0.7984ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (16.2539ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (20.5807ms)
+  ✔ only authorized operators see no-store deployment fingerprints (11.1891ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (34.8945ms)
+✔ admin password reset and storefront login with shared configuration (136.8847ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -581,7 +581,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 512.6585
+ℹ duration_ms 680.9081
 
 > universal-commerce-platform@1.0.0 test:scam-risk
 > node --import tsx scripts/tests/test_scam_risk_dot1.ts
@@ -1417,7 +1417,7 @@ Summary: 5 passed, 0 failed
 
 === Suite #61: Storefront 6-Language Expansion (vi, en, zh, lo, th, ru) ===
   ✅ [1] src/i18n/config.ts exposes exact 6 active languages (vi, en, zh, lo, th, ru) with flags & nativeNames and keeps others coming_soon
-  ✅ [2] All 6 locale JSON files are clean UTF-8 without BOM, pass check-locale-parity.mjs (5,276 leaves, 0 empty, 0 placeholder mismatches), and contain native scripts
+  ✅ [2] All 6 locale JSON files are clean UTF-8 without BOM, pass check-locale-parity.mjs (5,361 leaves, 0 empty, 0 placeholder mismatches), and contain native scripts
   ✅ [3] LanguageContext URL helpers resolve /zh/, /lo/store, /th/dieu-khoan, /ru/ads, ?lang=ru without clobbering and keep / & /quang-cao strictly vi
   ✅ [4] preloadLocale loads zh, lo, th, ru dictionaries and tStatic returns localized non-Vietnamese strings with {brandName} interpolation intact
   ✅ [5] formatUtils formats vi as 20.000đ without GMT suffix and en/zh/lo/th/ru as VND + Asia/Ho_Chi_Minh (GMT+7)
@@ -1427,10 +1427,28 @@ Summary: 5 passed, 0 failed
 🎉 Suite #61 PASSED (7/7 checks)!
 
 
+> universal-commerce-platform@1.0.0 test:post-55979bb-closure
+> node --import tsx scripts/tests/test_post_55979bb_full_closure.ts
+
+=== Suite #62: Post-55979bb Full Audit Closure Verification ===
+  ✅ [1] §4(d)(q) Dashboard passes real D1 wallet totalCount & latestLedgerAt to RecentBalanceChangesWidget
+  ✅ [2] §4(g) Hardcoded demo leads removed, localStorage purged, and PlatformLeads wired to D1 API
+  ✅ [3] §4(l)(o) ApiKeys classifies Tier-0/Tier-1/Tier-2 cleanly and refuses non-super single-mode Tier-0 explicitly
+  ✅ [4] §4(m) MembersModule persists role edits via PUT /api/admin/members/:id, fails closed on 403 & explains human role vs API scopes
+  ✅ [5] §5(b)(c) §4(p)(s)(n) §5(d) Release gates, trackedChunks, diffBaseSha=55979bb & doc corrections
+  ✅ [6] §2 & §3(a–c) Edge 302 redirects for /{zh,lo,th,ru}/admin|seller, BCP-47 Content-Language, localized SSR & 0 Google Fonts
+  ✅ [7] §4(c,h,i,j) + #28 Platform Leads filtered COUNT, POST validation, 405 Allow, PATCH/DELETE & visibility 120/60s rate limit
+  ✅ [8] §4(e,f) MiniApp auth UA-bucket isolation + 60/60s per-bot rate limit & st:cancel D1 error handling
+[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+  ✅ [9] §4(r,m) sepay-credit atomic ledger balance inside db.batch() & PUT /api/admin/members/:id VIP vs ADMIN gate
+  ✅ [10] §1 & §3(d) Zero Vietnamese leaks for zh/lo/th/ru in policy, card presenter, category tabs, floating popup & lo/ru dict fixes
+
+🎉 Suite #62 PASSED (10 checks)!
+
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 > node scripts/tests/e2e_wrangler_messages.mjs
 
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-08T14:27:26.329Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-08T17:19:08.052Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -1457,7 +1475,7 @@ Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 > universal-commerce-platform@1.0.0 test:e2e-wrangler-trust
 > node scripts/tests/e2e_wrangler_trust_visual.mjs
 
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-08T14:27:41.612Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-08T17:19:27.524Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -1488,12 +1506,12 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Telegram Webhook] Rejected request: webhook secret not configured { code: 'TELEGRAM_WEBHOOK_NOT_CONFIGURED', windowCount: 1 }
 [Telegram Webhook] Rejected request: invalid secret token { code: 'TELEGRAM_WEBHOOK_UNAUTHORIZED', windowCount: 1 }
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr1_security_hardening.ts:310:24)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10)
-    at <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync-lite.ts:187:11)
-    at timed (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync-lite.ts:173:27)
-    at onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync-lite.ts:186:9)
-    at async runTests (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr1_security_hardening.ts:701:25) {
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr1_security_hardening.ts:310:24)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10)
+    at <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync-lite.ts:187:11)
+    at timed (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync-lite.ts:173:27)
+    at onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync-lite.ts:186:9)
+    at async runTests (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr1_security_hardening.ts:701:25) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1501,32 +1519,32 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [loadAllGiveawaysD1 error] no such table: giveaway_codes
 [loadAllGiveawaysD1 error] no such table: giveaway_codes
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr1_security_hardening.ts:310:24)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10)
-    at <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync-lite.ts:187:11)
-    at timed (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync-lite.ts:173:27)
-    at onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync-lite.ts:186:9)
-    at async runTests (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr1_security_hardening.ts:799:23) {
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr1_security_hardening.ts:310:24)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10)
+    at <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync-lite.ts:187:11)
+    at timed (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync-lite.ts:173:27)
+    at onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync-lite.ts:186:9)
+    at async runTests (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr1_security_hardening.ts:799:23) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
 }
 [Heal order error] table orders has no column named balance_before
 [Dashboard Stats API Error] Error: SQLITE_CORRUPT_TEST
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:453:31)
-    at onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\admin\dashboard\stats.ts:69:99)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:461:17)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
-    at async main (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:442:3)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:453:31)
+    at onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\admin\dashboard\stats.ts:69:99)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:461:17)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
+    at async main (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:442:3)
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10)
     at async Promise.all (index 0)
-    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync.ts:499:55)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:481:17)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
-    at async main (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:467:3) {
+    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync.ts:499:55)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:481:17)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
+    at async main (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:467:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1535,28 +1553,28 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Tombstones] Error reading tombstones: no such table: deleted_records_history
 [Sync D1 Seller Orders Join Err, fallback simple SELECT *] no such table: seller_products
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10)
     at async Promise.all (index 0)
-    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync.ts:499:55)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:638:17)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
-    at async main (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:625:3) {
+    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync.ts:499:55)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:638:17)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
+    at async main (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:625:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
 }
 [loadAllGiveawaysD1 error] no such table: giveaway_codes
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:255:27)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:276:38)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10)
     at async Promise.all (index 0)
-    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync.ts:499:55)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:705:20)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
-    at async main (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:698:3) {
+    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync.ts:499:55)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:705:20)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:57:5)
+    at async main (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_pr3_kpi_inventory_auth_ui.ts:698:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1564,13 +1582,13 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [loadAllGiveawaysD1 error] no such table: giveaway_codes
 [Heal order error] table orders has no column named balance_before
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10)
     at async Promise.all (index 0)
-    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync.ts:499:55)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:515:17)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:510:3) {
+    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync.ts:499:55)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:515:17)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:510:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1579,13 +1597,13 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Tombstones] Error reading tombstones: no such table: deleted_records_history
 [Sync D1 Seller Orders Join Err, fallback simple SELECT *] no such table: seller_products
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10)
     at async Promise.all (index 0)
-    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync.ts:499:55)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:529:17)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:523:3) {
+    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync.ts:499:55)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:529:17)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:523:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1594,13 +1612,13 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Sync D1 Seller Orders Join Err, fallback simple SELECT *] Simulated D1 failure on table seller_orders
 [Sync D1 Seller Orders Fallback Err] Simulated D1 failure on table seller_orders
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10)
     at async Promise.all (index 0)
-    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync.ts:499:55)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:544:17)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:539:3) {
+    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync.ts:499:55)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:544:17)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:539:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1611,13 +1629,13 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Sync D1 Orders Fallback Err] Simulated D1 failure on table orders
 [Sync D1 Seller Orders Fallback Err] Simulated D1 failure on table seller_orders
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10)
     at async Promise.all (index 0)
-    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync.ts:499:55)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:561:17)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:552:3) {
+    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync.ts:499:55)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:561:17)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:552:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1625,30 +1643,30 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [loadAllGiveawaysD1 error] no such table: giveaway_codes
 [Sync D1 Seller Orders Join Err, fallback simple SELECT *] no such table: seller_products
 [GET /api/admin/orders Error] Error: Simulated D1 failure on table seller_orders
-    at checkFail (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:293:15)
-    at Object.first (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:300:7)
-    at onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\admin\orders\index.ts:738:70)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:601:20)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:571:3)
+    at checkFail (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:293:15)
+    at Object.first (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:300:7)
+    at onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\admin\orders\index.ts:738:70)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:601:20)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:571:3)
 [CrossOriginSync] Bridge init warning: TypeError: document.createElement is not a function
-    at CrossOriginSync.initBridge (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\src\services\crossOriginSync.ts:32:31)
-    at new CrossOriginSync (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\src\services\crossOriginSync.ts:19:12)
-    at <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\src\services\crossOriginSync.ts:111:32)
+    at CrossOriginSync.initBridge (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\src\services\crossOriginSync.ts:32:31)
+    at new CrossOriginSync (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\src\services\crossOriginSync.ts:19:12)
+    at <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\src\services\crossOriginSync.ts:111:32)
     at ModuleJob.run (node:internal/modules/esm/module_job:437:25)
     at async node:internal/modules/esm/loader:639:26
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
-[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1796739943134
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
+[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1796750219316
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10)
     at async Promise.all (index 0)
-    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync.ts:499:55)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:863:23)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
+    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync.ts:499:55)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:863:23)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1657,13 +1675,13 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Sync D1 Seller Orders Join Err, fallback simple SELECT *] no such table: seller_products
 [loadAllGiveawaysD1 error] no such table: giveaway_codes
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10)
     at async Promise.all (index 0)
-    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync.ts:499:55)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:894:24)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
+    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync.ts:499:55)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:894:24)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1671,26 +1689,26 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [loadAllGiveawaysD1 error] no such table: giveaway_codes
 [Sync D1 Seller Orders Join Err, fallback simple SELECT *] no such table: seller_products
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10)
     at async Promise.all (index 0)
-    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync.ts:499:55)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:921:24)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
+    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync.ts:499:55)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:921:24)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_a3f59aa.ts:841:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
 }
 [loadAllGiveawaysD1 error] no such table: giveaway_codes
 [Migration 0044 schema fixes error] Error: no such table: seller_disputes
-    at Object.run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_66dfb63.ts:281:26)
-    at <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:3016:12)
-    at async ensureSchemaUpgrades (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:5916:27)
-    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\admin\orders\index.ts:610:5)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_66dfb63.ts:703:23)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_66dfb63.ts:48:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_66dfb63.ts:671:3) {
+    at Object.run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_66dfb63.ts:281:26)
+    at <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:3016:12)
+    at async ensureSchemaUpgrades (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:5916:27)
+    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\admin\orders\index.ts:610:5)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_66dfb63.ts:703:23)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_66dfb63.ts:48:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_66dfb63.ts:671:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1698,25 +1716,25 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Heal tx error] table wallet_transactions has no column named member_email
 [Heal order error] table orders has no column named balance_before
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_codes
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_66dfb63.ts:272:29)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_66dfb63.ts:272:29)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10)
     at async Promise.all (index 0)
-    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync.ts:499:55)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_66dfb63.ts:772:21)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_66dfb63.ts:48:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_hau_kiem_66dfb63.ts:671:3) {
+    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync.ts:499:55)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_66dfb63.ts:772:21)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_66dfb63.ts:48:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_hau_kiem_66dfb63.ts:671:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
 }
 [Migration 0044 schema fixes error] Error: no such table: seller_disputes
-    at Object.run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_cloudflare_audit_p0_p1.ts:306:28)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:3006:9)
-    at async ensureSchemaUpgrades (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:5916:27)
-    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\vouchers\index.ts:24:5)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_cloudflare_audit_p0_p1.ts:468:29)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_cloudflare_audit_p0_p1.ts:43:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_cloudflare_audit_p0_p1.ts:459:3) {
+    at Object.run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_cloudflare_audit_p0_p1.ts:306:28)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:3006:9)
+    at async ensureSchemaUpgrades (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:5916:27)
+    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\vouchers\index.ts:24:5)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_cloudflare_audit_p0_p1.ts:468:29)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_cloudflare_audit_p0_p1.ts:43:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_cloudflare_audit_p0_p1.ts:459:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1724,34 +1742,34 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Heal tx error] table wallet_transactions has no column named member_email
 [Heal order error] table orders has no column named product_id
 [Multi Seller Order Pay Core Error] Error: INJECTED_PHASE3_MID_BATCH_FAILURE
-    at Object.onStatement (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:688:17)
-    at Object.run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:488:42)
-    at Object.batch (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:522:35)
-    at async runPhase3Fulfill (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\seller-orders\multi\[id]\pay-core.ts:852:9)
-    at async onRequestPost (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\seller-orders\multi\[id]\pay-core.ts:1469:14)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:694:21)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:682:3)
+    at Object.onStatement (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:688:17)
+    at Object.run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:488:42)
+    at Object.batch (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:522:35)
+    at async runPhase3Fulfill (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\seller-orders\multi\[id]\pay-core.ts:852:9)
+    at async onRequestPost (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\seller-orders\multi\[id]\pay-core.ts:1469:14)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:694:21)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:682:3)
 [Multi Seller Order Pay Core Error] Error: RESERVED_CODE_STATE_CONFLICT: code sc_1 is no longer RESERVED
-    at runPhase3Fulfill (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\seller-orders\multi\[id]\pay-core.ts:703:23)
-    at async onRequestPost (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\seller-orders\multi\[id]\pay-core.ts:1469:14)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:711:25)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:682:3)
+    at runPhase3Fulfill (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\seller-orders\multi\[id]\pay-core.ts:703:23)
+    at async onRequestPost (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\seller-orders\multi\[id]\pay-core.ts:1469:14)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:711:25)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:682:3)
 [recordLedgerTransaction error] Error: INJECTED_PHASE4_HOLD_LEDGER_FAIL
-    at Object.onStatement (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:730:17)
-    at Object.run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:488:42)
-    at Object.batch (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:522:35)
-    at async recordLedgerTransaction (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\marketplace_service.ts:659:5)
-    at async finalizeHoldAndSettle (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\seller-orders\multi\[id]\pay-core.ts:516:27)
-    at async runPhase3Fulfill (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\seller-orders\multi\[id]\pay-core.ts:923:14)
-    at async onRequestPost (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\seller-orders\multi\[id]\pay-core.ts:1469:14)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:736:18)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:724:3)
+    at Object.onStatement (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:730:17)
+    at Object.run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:488:42)
+    at Object.batch (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:522:35)
+    at async recordLedgerTransaction (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\marketplace_service.ts:659:5)
+    at async finalizeHoldAndSettle (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\seller-orders\multi\[id]\pay-core.ts:516:27)
+    at async runPhase3Fulfill (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\seller-orders\multi\[id]\pay-core.ts:923:14)
+    at async onRequestPost (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\seller-orders\multi\[id]\pay-core.ts:1469:14)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:736:18)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:724:3)
 [Migration 0044 schema fixes error] Error: no such table: seller_disputes
-    at Object.run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:489:26)
-    at <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:3016:12) {
+    at Object.run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:489:26)
+    at <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:3016:12) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1759,14 +1777,14 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Heal tx error] table wallet_transactions has no column named description
 [Heal order error] table orders has no column named product_id
 [loadAllStoreProductsD1 seller_products error] Error: no such column: sp.industry_id
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:483:29)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:483:29)
     at async Promise.all (index 2)
-    at async loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7805:104)
+    at async loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7805:104)
     at async Promise.all (index 0)
-    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\sync.ts:499:55)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1299:17)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1291:3) {
+    at async onRequestGet (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\sync.ts:499:55)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1299:17)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1291:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1776,21 +1794,21 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Sync D1 SepayTx Err] INJECTED_SEPAY_TX_ERR
 [Sync D1 Seller Orders Join Err, fallback simple SELECT *] no such column: sp.delivery_type
 [searchUnified games error] Error: no such column: banner_url
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:483:29)
-    at runGamesSearch (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\search_service.ts:461:14)
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:483:29)
+    at runGamesSearch (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\search_service.ts:461:14)
     at async Promise.all (index 1)
-    at async searchUnified (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\search_service.ts:487:3)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1322:23)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
-    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1314:3) {
+    at async searchUnified (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\search_service.ts:487:3)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1322:23)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:69:5)
+    at async run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_73afb96_2981b5b.ts:1314:3) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
 }
 [Heal order error] table orders has no column named product_id
 [loadAllStoreProductsD1 seller_products error] Error: no such column: sp.game_slug
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_audit_3aa639a_hardening.ts:70:29)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10) {
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_audit_3aa639a_hardening.ts:70:29)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1798,8 +1816,8 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [loadAllGiveawaysD1 error] no such table: giveaways
 [Heal order error] table orders has no column named product_id
 [loadAllStoreProductsD1 seller_products error] Error: no such column: sp.industry_id
-    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_fb59add_and_digital_features.ts:128:30)
-    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:7772:10) {
+    at Object.all (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_fb59add_and_digital_features.ts:128:30)
+    at loadAllStoreProductsD1 (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:7772:10) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
@@ -1808,21 +1826,21 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Stats] Hourly FOMO computation warning: context.waitUntil is not a function
 [SponsoredROAS] credit failed (unit_test) target=po_roas_1: SIMULATED_ROAS_DB_ERR
 [Migration 0044 schema fixes error] Error: no such table: seller_disputes
-    at runExec (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_84465ed_handoff_fixes.ts:74:25)
-    at Object.run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_84465ed_handoff_fixes.ts:122:19)
-    at <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:3016:12)
-    at async ensureSchemaUpgrades (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\d1_service.ts:5916:27)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\billing_service.ts:98:7)
-    at async evaluateAndSweepBillingState (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\services\billing_service.ts:1190:3)
-    at async onRequestPost (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\functions\api\cron\billing-sweep.ts:68:22)
-    at async callCron (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_84465ed_handoff_fixes.ts:1062:20)
-    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_84465ed_handoff_fixes.ts:1070:16)
-    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-Q8giSp\repo\scripts\tests\test_post_84465ed_handoff_fixes.ts:57:5) {
+    at runExec (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_84465ed_handoff_fixes.ts:74:25)
+    at Object.run (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_84465ed_handoff_fixes.ts:122:19)
+    at <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:3016:12)
+    at async ensureSchemaUpgrades (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\d1_service.ts:5916:27)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\billing_service.ts:98:7)
+    at async evaluateAndSweepBillingState (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\services\billing_service.ts:1190:3)
+    at async onRequestPost (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\functions\api\cron\billing-sweep.ts:68:22)
+    at async callCron (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_84465ed_handoff_fixes.ts:1062:20)
+    at async <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_84465ed_handoff_fixes.ts:1070:16)
+    at async test (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\scripts\tests\test_post_84465ed_handoff_fixes.ts:57:5) {
   code: 'ERR_SQLITE_ERROR',
   errcode: 1,
   errstr: 'SQL logic error'
 }
-[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1796739956208_fa9fe4d130a7cd18 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
+[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1796750235721_bd3e151829b09c77 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_03 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
 [DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwr_m4_03 WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED SQLITE_BUSY: raw_internal_stack_should_not_leak_write
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_01 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
@@ -1839,7 +1857,24 @@ SUMMARY: ALL E2E WRANGLER TRUST & MIGRATION CHECKS PASSED
 [Migration 0073_purge_unverified_sepay_and_orphan_carts error] INJECTED_CART_DELETE_FAILURE
 [order_shipping_service] Failed to settle failure state for shipment op lease: wcg_ship_create_op_v1:sord_8f_lease SIMULATED_D1_WRITE_ERROR: UPDATE system_settings
            SET value = ?, updated_at 
+[d1_ip_rate_limit] bucket consume failed (fail-closed 503): SIMULATED_D1_RATE_LIMIT_FAULT
+[d1_ip_rate_limit] bucket consume failed (fail-closed 503): simulated D1 read timeout
+DataService processing error: ReferenceError: localStorage is not defined
+    at DataService.processData (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\src\services\dataService.ts:1183:26)
+    at new DataService (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\src\services\dataService.ts:155:10)
+    at <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\src\services\dataService.ts:5211:28)
+    at ModuleJob.run (node:internal/modules/esm/module_job:437:25)
+    at async node:internal/modules/esm/loader:639:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+Error initializing AdminDataService: ReferenceError: localStorage is not defined
+    at AdminDataService.init (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\src\admin\services\adminDataService.ts:366:29)
+    at new AdminDataService (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\src\admin\services\adminDataService.ts:270:10)
+    at <anonymous> (C:\Users\farm2\AppData\Local\Temp\wcg-clean-verify-wj50lj\repo\src\admin\services\adminDataService.ts:6846:33)
+    at ModuleJob.run (node:internal/modules/esm/module_job:437:25)
+    at async node:internal/modules/esm/loader:639:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+[seller-telegram-bot] st:cancel failed to clear owner session: { seller_id: 'sel_s62', error: 'SIMULATED_D1_SESSION_DELETE_FAULT' }
 
 ---
-VERIFIED_SHA=55979bb DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T14:24:46.052Z FINISHED_AT=2026-12-08T14:28:07.533Z
+VERIFIED_SHA=80969b7 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T17:15:42.995Z FINISHED_AT=2026-12-08T17:20:00.375Z
 FULL_SUITE_EXIT=0

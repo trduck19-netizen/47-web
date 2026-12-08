@@ -1,0 +1,27 @@
+[VISUAL CDP POST-55979BB LIVE] startedAt=2026-12-08T17:25:26.453Z shop=https://universal-mall-shop.pages.dev admin=https://admin-universal-mall.pages.dev expectedSha=80969b7
+[PASS] CDP 1366x768 /zh/ htmlLang=zh overflowPx=0 brokenImgs=0/10 consoleErrors=0 viLeaks=[] popupSample="新通知\n🎁 欢迎来到 Pine Universal Mall\n官方多行业电商平台：每天发现已验证的数字特惠，自动即时发" webp=live_zh_home_1366x768.webp(54.42KiB)
+[PASS] CDP 1366x768 /lo/ (Hero + Footer) htmlLang=lo overflowPx=0 brokenImgs=0/10 consoleErrors=0 brokenSpacing=false enLeftovers=[] viLeaks=[] webp=live_lo_home_1366x768.webp(66.21KiB),live_lo_footer_1366x768.webp(60.89KiB)
+[PASS] CDP 1366x768 /ru/ (VietQR 0 с) htmlLang=ru overflowPx=0 brokenImgs=0/10 consoleErrors=0 bad0C=false good0c=true viLeaks=[] webp=live_ru_home_1366x768.webp(74.42KiB)
+[PASS] CDP 1366x768 /ru/news htmlLang=ru overflowPx=0 brokenImgs=0/16 consoleErrors=0 awkwardOld=false naturalNew=true viLeaks=[] webp=live_ru_news_1366x768.webp(65.07KiB)
+[PASS] CDP 1366x768 /zh/store (Chips & Cards) htmlLang=zh overflowPx=0 brokenImgs=0/4 consoleErrors=0 chips=9 sampleChips=["📦\n全部套餐","📦\n充值套餐","🎫\n月卡 / 通行证","🎁\nVIP 兑换码"] viLeaks=[] webp=live_zh_store_1366x768.webp(59.39KiB)
+[PASS] CDP 1366x768 /zh/store ProductDetailModal open=true textLen=828 consoleErrors=0 viLeaks=[] webp=live_zh_modal_1366x768.webp(48.35KiB)
+[PASS] CDP 390x844 /zh/store (Mobile) htmlLang=zh overflowPx=0 brokenImgs=0/4 consoleErrors=0 viLeaks=[]
+[PASS] CDP 1366x768 /lo/store (Chips & Cards) htmlLang=lo overflowPx=0 brokenImgs=0/4 consoleErrors=0 chips=9 sampleChips=["📦\nແພັກເກດທັງໝົດ","📦\nແພັກເກດເຕີມເງິນ","🎫\nບັດລາຍເດືອນ / Pass","🎁\nລະຫັດ VIP"] viLeaks=[] webp=live_lo_store_1366x768.webp(63.74KiB)
+[PASS] CDP 1366x768 /lo/store ProductDetailModal open=true textLen=1445 consoleErrors=0 viLeaks=[] webp=live_lo_modal_1366x768.webp(50.90KiB)
+[PASS] CDP 390x844 /lo/store (Mobile) htmlLang=lo overflowPx=0 brokenImgs=0/4 consoleErrors=0 viLeaks=[]
+[PASS] CDP 1366x768 /th/store (Chips & Cards) htmlLang=th overflowPx=0 brokenImgs=0/4 consoleErrors=0 chips=9 sampleChips=["📦\nแพ็กเกจทั้งหมด","📦\nแพ็กเติมเงิน","🎫\nบัตรรายเดือน / Pass","🎁\nโค้ด VIP"] viLeaks=[] webp=live_th_store_1366x768.webp(67.09KiB)
+[PASS] CDP 1366x768 /th/store ProductDetailModal open=true textLen=1387 consoleErrors=0 viLeaks=[]
+[PASS] CDP 390x844 /th/store (Mobile) htmlLang=th overflowPx=0 brokenImgs=0/4 consoleErrors=0 viLeaks=[] webp=live_th_store_390x844.webp(87.36KiB)
+[PASS] CDP 1366x768 /ru/store (Chips & Cards) htmlLang=ru overflowPx=0 brokenImgs=0/4 consoleErrors=0 chips=9 sampleChips=["📦\nВсе пакеты","📦\nПакеты пополнения","🎫\nМесячные карты / Pass","🎁\nVIP-коды"] viLeaks=[] webp=live_ru_store_1366x768.webp(66.52KiB)
+[PASS] CDP 1366x768 /ru/store ProductDetailModal open=true textLen=1460 consoleErrors=0 viLeaks=[]
+[PASS] CDP 390x844 /ru/store (Mobile) htmlLang=ru overflowPx=0 brokenImgs=0/4 consoleErrors=0 viLeaks=[] webp=live_ru_store_390x844.webp(81.75KiB)
+[PASS] CDP 1366x768 /en/admin (Shop Domain READ-ONLY) pathname=/en/admin htmlLang=en hasLoginInput=true overflowPx=0 consoleErrors=0 webp=live_shop_en_admin_readonly_1366x768.webp(17.64KiB)
+[INFO] ADMIN_PORTAL_LANDING href=https://admin-universal-mall.pages.dev/admin#/dashboard hasTurnstile=false hasPasswordInput=true
+[INFO] ADMIN_LIVE_AUTH_UNAVAILABLE Admin live login returned HTTP 400 (LOGIN_FAILED) — Admin authenticated panels not verified live (no bypass attempted).
+---
+SHOP_X_BUILD_ID=80969b7
+SAVED_WEBP_FILES=14
+CHECKS_PASSED=17
+PROBES_FAILED=0
+FINISHED_AT=2026-12-08T17:26:30.477Z
+VISUAL_CDP_POST_55979BB_EXIT=0

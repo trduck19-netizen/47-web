@@ -1,0 +1,78 @@
+DIRTY_PRE=0
+
+=== [deploy:all] Verify Full Every-File SHA-256 Dist Manifest ===
+DIST_DIR=C:\4 Antigravity all\47 web da nganh\dist
+DIST_MANIFEST_PATH=C:\Users\farm2\.gemini\antigravity\brain\5a9b2670-cd89-44f4-a86e-0e8147c999b8\scratch\verify_80969b7\manifest.json
+[deploy:all] PASS: Verified 2587/2587 files (77136498 B) SHA=80969b7 digest=4ac6e8f97aa3817c7f81593f89475a83713315244fe8556e5bb3281c1135fdcf
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-CcCrmLQn.js","adminAppBytes":257200,"adminAppKiB":251.17,"adminAppSha256":"20f3367b59cc349c739b918e2c1725614336ad0037e2ad591a516fc5fc7b56c0","workerBytes":7884000,"workerMiB":7.52,"workerSha256":"32bb853a4efdb71f4e70286457ee181c82645952dc419657ec8c70a45b4100ab","distFileCount":2587,"distBytes":77136498,"distMiB":73.56}
+
+=== [deploy:all] UTF-8 Release Log Guard (check:utf8-logs) ===
+
+> universal-commerce-platform@1.0.0 check:utf8-logs
+> node scripts/check-docs-logs-utf8.mjs
+
+[UTF-8 Log Guard] Dir=C:\4 Antigravity all\47 web da nganh\docs
+[UTF-8 Log Guard] Scanned 119 monitored release log file(s).
+SCANNED_AT_UTC=2026-12-08T17:20:59.806Z
+UTF8_LOG_GUARD_EXIT=0 (checked=119, failed=0)
+
+=== [deploy:all] Shared D1 Migration Verify & Apply ===
+
+> universal-commerce-platform@1.0.0 d1:migrate-verify:deploy
+> node scripts/verify-and-apply-d1-migrations.mjs --remote
+
+[D1-MIGRATE-VERIFY] Mode=REMOTE VerifyOnly=false UTC=2026-12-08T17:21:00.528Z
+PASS | members.trust_score=true members.trust_updated_at=true
+PASS | sellers.reputation_updated_at=true sellers.holiday_cols=true
+PASS | trust_score_logs=true platform_voucher_ledger=true seller_voucher_redemptions=true
+PASS | seller_momo_config=true seller_momo_transactions=true
+PASS | seller_vouchers.0065_cols=true
+PASS | scam_risk_dot2_prep_cols=true dot2_appeals=true has_0069=true has_0070=true has_0071=true
+PASS | seller_suspension_state=true has_0072=true has_0073=true has_0074=true expire_recompute_jobs=true has_0075=true peer_market_tables=6/6 peer_hold_idx=true has_0076=true core_pay_attempts=true shipping_wh_events=true serj_lease_cols=true has_0077=true sponsored_tables=6/6 has_0078=true sponsored_hardening_tables=3/3 sp_forfeit_col=true has_0079=true digital_tables=7/7 digital_flags=7/7 attempt_lease_owner=true so_bundle_cols=true has_0080=true seller_tg_tables=6/6 seller_tg_settings=2/2 has_0081=true seller_tg_wave2_tables=2/2 stc_rate_cols=true
+PASS | schema_migrations total=81 has_0063=true has_0064=true has_0065=true has_0066=true has_0069=true has_0070=true has_0071=true has_0072=true has_0073=true has_0074=true has_0075=true has_0076=true has_0077=true has_0078=true has_0079=true has_0080=true has_0081=true
+D1_MIGRATE_VERIFY_EXIT=0
+
+=== [deploy:all] Deploy universal-mall-shop (Client Storefront) ===
+
+ ⛅️ wrangler 4.163.0 (update available 4.171.1)
+───────────────────────────────────────────────
+Uploading... (2461/2584)
+Uploading... (2502/2584)
+Uploading... (2543/2584)
+Uploading... (2584/2584)
+✨ Success! Uploaded 123 files (2461 already uploaded) (3.49 sec)
+
+✨ Uploading _headers
+✨ Compiled Worker successfully
+✨ Uploading Worker bundle
+✨ Uploading _routes.json
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://fc48e2f5.universal-mall-shop.pages.dev
+
+=== [deploy:all] Deploy admin-universal-mall (Admin Console) ===
+
+ ⛅️ wrangler 4.163.0 (update available 4.171.1)
+───────────────────────────────────────────────
+Uploading... (2461/2584)
+Uploading... (2502/2584)
+Uploading... (2543/2584)
+Uploading... (2584/2584)
+✨ Success! Uploaded 123 files (2461 already uploaded) (2.95 sec)
+
+✨ Uploading _headers
+✨ Compiled Worker successfully
+✨ Uploading Worker bundle
+✨ Uploading _routes.json
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://59f66a0e.admin-universal-mall.pages.dev
+
+=== DEPLOY_ALL_MACHINE_SUMMARY ===
+DIRTY_PRE=0
+DIST_MANIFEST_VERIFIED=true
+DIST_MANIFEST_DIGEST=4ac6e8f97aa3817c7f81593f89475a83713315244fe8556e5bb3281c1135fdcf
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-CcCrmLQn.js","adminAppBytes":257200,"adminAppKiB":251.17,"adminAppSha256":"20f3367b59cc349c739b918e2c1725614336ad0037e2ad591a516fc5fc7b56c0","workerBytes":7884000,"workerMiB":7.52,"workerSha256":"32bb853a4efdb71f4e70286457ee181c82645952dc419657ec8c70a45b4100ab","distFileCount":2587,"distBytes":77136498,"distMiB":73.56}
+DIRTY_WARNINGS=0
+DEPLOY_SHOP_UPLOADED=123
+DEPLOY_ADMIN_UPLOADED=123
+DIRTY_POST=0
+DEPLOY_ALL_EXIT=0

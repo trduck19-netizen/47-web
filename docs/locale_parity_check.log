@@ -1,0 +1,72 @@
+
+> universal-commerce-platform@1.0.0 check:locale-parity
+> node scripts/check-locale-parity.mjs
+
+{
+  "ok": true,
+  "reference": "vi",
+  "referenceLeafCount": 5361,
+  "checkedLanguages": [
+    "vi",
+    "en",
+    "zh",
+    "lo",
+    "th",
+    "ru"
+  ],
+  "results": {
+    "vi": {
+      "ok": true,
+      "leafCount": 5361,
+      "missingCount": 0,
+      "extraCount": 0,
+      "emptyCount": 0,
+      "placeholderMismatchCount": 0
+    },
+    "en": {
+      "ok": true,
+      "leafCount": 5361,
+      "missingCount": 0,
+      "extraCount": 0,
+      "emptyCount": 0,
+      "placeholderMismatchCount": 0,
+      "baselineEnEquivalentKeys": 4
+    },
+    "zh": {
+      "ok": true,
+      "leafCount": 5361,
+      "missingCount": 0,
+      "extraCount": 0,
+      "emptyCount": 0,
+      "placeholderMismatchCount": 0
+    },
+    "lo": {
+      "ok": true,
+      "leafCount": 5361,
+      "missingCount": 0,
+      "extraCount": 0,
+      "emptyCount": 0,
+      "placeholderMismatchCount": 0
+    },
+    "th": {
+      "ok": true,
+      "leafCount": 5361,
+      "missingCount": 0,
+      "extraCount": 0,
+      "emptyCount": 0,
+      "placeholderMismatchCount": 0
+    },
+    "ru": {
+      "ok": true,
+      "leafCount": 5361,
+      "missingCount": 0,
+      "extraCount": 0,
+      "emptyCount": 0,
+      "placeholderMismatchCount": 0
+    }
+  }
+}
+
+---
+VERIFIED_SHA=80969b7 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T17:15:41.226Z FINISHED_AT=2026-12-08T17:15:42.025Z
+LOCALE_PARITY_EXIT=0
