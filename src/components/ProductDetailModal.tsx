@@ -140,9 +140,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     return () => window.removeEventListener('pine_store_products_updated', handleSync);
   }, []);
 
+  const prevFetchedProductIdRef = useRef<string>('');
   useEffect(() => {
-    setFetchedDetail(null);
     const id = rawProduct?.id ? String(rawProduct.id).trim() : '';
+    if (prevFetchedProductIdRef.current !== id) {
+      prevFetchedProductIdRef.current = id;
+      setFetchedDetail(null);
+    }
     if (!id) return;
     const rawAny = rawProduct as any;
     const localHit = dataService.getStoreProducts().find((p) => String(p.id) === id);
@@ -264,10 +268,20 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     return getProductPackages(product, language);
   }, [product, language]);
 
+  const packagesKey = useMemo(
+    () => packages.map((p) => `${p.id}:${typeof p.stock_quantity === 'number' ? p.stock_quantity : ''}`).join('|'),
+    [packages]
+  );
+
+  const findMatchingPackage = (pkgs: ProductPackageVariant[], targetId?: string): ProductPackageVariant | undefined => {
+    const clean = String(targetId || '').trim().toLowerCase();
+    if (!clean) return undefined;
+    return pkgs.find((p) => String(p.id || '').trim().toLowerCase() === clean);
+  };
+
   const getInitialPkgId = () => {
-    if (initialPackageId && packages.some((p) => p.id === initialPackageId)) {
-      return initialPackageId;
-    }
+    const matched = findMatchingPackage(packages, initialPackageId);
+    if (matched) return matched.id;
     const firstInStock = packages.find((p) => {
       const s = typeof p.stock_quantity === 'number' ? p.stock_quantity : (product?.stock_quantity ?? 0);
       return s > 0;
@@ -276,6 +290,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   };
 
   const [selectedPackageId, setSelectedPackageId] = useState<string>(getInitialPkgId);
+  const hasUserPickedPackageRef = useRef<boolean>(false);
   const [isWishlisted, setIsWishlisted] = useState<boolean>(() => Boolean(product?.id && wishlistService.isInWishlist(product.id, 'product')));
 
   useEffect(() => {
@@ -285,13 +300,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   }, [product?.id]);
 
   useEffect(() => {
+    hasUserPickedPackageRef.current = false;
     setActiveImageIdx(0);
     setIsZoomed(false);
     setIsDescExpanded(Boolean(initialDescExpanded));
     setQuantity(1);
     setLiveStock(null);
-    if (initialPackageId && packages.some((p) => p.id === initialPackageId)) {
-      setSelectedPackageId(initialPackageId);
+    const matched = findMatchingPackage(packages, initialPackageId);
+    if (matched) {
+      setSelectedPackageId(matched.id);
     } else if (packages.length > 0) {
       const firstInStock = packages.find((p) => {
         const s = typeof p.stock_quantity === 'number' ? p.stock_quantity : (product?.stock_quantity ?? 0);
@@ -300,6 +317,38 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       setSelectedPackageId(firstInStock?.id || packages[0].id);
     }
   }, [product?.id, initialPackageId, initialDescExpanded]);
+
+  // Đồng bộ gói đang chọn khi `packages` hydrate sau từ D1 hoặc cập nhật tồn kho (không đè lựa chọn thủ công của người dùng)
+  useEffect(() => {
+    if (packages.length === 0) return;
+    const currentValid = packages.find((p) => p.id === selectedPackageId);
+    if (!hasUserPickedPackageRef.current) {
+      const matched = findMatchingPackage(packages, initialPackageId);
+      if (matched) {
+        if (matched.id !== selectedPackageId) setSelectedPackageId(matched.id);
+        return;
+      }
+      const currentStock = currentValid
+        ? (typeof currentValid.stock_quantity === 'number' ? currentValid.stock_quantity : (product?.stock_quantity ?? 0))
+        : 0;
+      if (!currentValid || currentStock <= 0) {
+        const firstInStock = packages.find((p) => {
+          const s = typeof p.stock_quantity === 'number' ? p.stock_quantity : (product?.stock_quantity ?? 0);
+          return s > 0;
+        });
+        const nextId = firstInStock?.id || packages[0].id;
+        if (nextId && nextId !== selectedPackageId) {
+          setSelectedPackageId(nextId);
+        }
+      }
+    } else if (!currentValid) {
+      const firstInStock = packages.find((p) => {
+        const s = typeof p.stock_quantity === 'number' ? p.stock_quantity : (product?.stock_quantity ?? 0);
+        return s > 0;
+      });
+      setSelectedPackageId(firstInStock?.id || packages[0].id);
+    }
+  }, [product?.id, initialPackageId, packagesKey]);
 
   useEffect(() => {
     const handleUpdate = () => setTick((t) => t + 1);
@@ -388,9 +437,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     if (!targetId) return;
 
     let active = true;
-    dataService.refreshRealStock(targetId).then((freshStock) => {
-      if (active && freshStock !== null) {
+    dataService.refreshRealStock(targetId).then(async (freshStock) => {
+      if (!active) return;
+      if (freshStock !== null) {
         setLiveStock(freshStock);
+        return;
+      }
+      if (product?.id && targetId !== product.id && typeof selectedPackage?.stock_quantity !== 'number') {
+        const parentStock = await dataService.refreshRealStock(product.id).catch(() => null);
+        if (active && parentStock !== null) {
+          setLiveStock(parentStock);
+        }
       }
     }).catch(() => {});
 
@@ -804,8 +861,19 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         weightGrams: Number((product as any).weight_grams || 0) || undefined,
         warehouseAddress: isPhysicalProduct ? ((product as any).warehouse_address || (product as any).origin || undefined) : undefined,
       });
+      const displayLabel =
+        result.displayName ||
+        (selectedPackage.name && selectedPackage.name.trim().toLowerCase() !== product.title.trim().toLowerCase()
+          ? `${product.title} (${selectedPackage.name})`
+          : product.title);
       if (result.success && result.committed) {
-        if (onShowToast) onShowToast(t('productDetailModal.success'), result.message, 'success');
+        if (onShowToast) {
+          onShowToast(
+            t('productDetailModal.success'),
+            t('cart.toasts.addedItem', { name: displayLabel }),
+            'success'
+          );
+        }
         try {
           confetti({
             particleCount: 25,
@@ -813,8 +881,18 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             origin: { x: clickX / window.innerWidth, y: clickY / window.innerHeight }
           });
         } catch {}
-      } else if (result.storageError) {
+      } else if (result.storageError || result.code === 'STORAGE_ERROR') {
         if (onShowToast) onShowToast(t('productDetailModal.notice'), t('cart.storageSaveFailedToast'), 'error');
+      } else if (result.alreadyInCart || result.code === 'ALREADY_IN_CART') {
+        if (onShowToast) {
+          onShowToast(
+            t('productDetailModal.notice'),
+            t('cart.toasts.alreadyInCart', { name: displayLabel }),
+            'info'
+          );
+        }
+      } else if (result.code === 'INVALID_PRODUCT') {
+        if (onShowToast) onShowToast(t('productDetailModal.notice'), t('cart.toasts.invalidProduct'), 'info');
       } else {
         if (onShowToast) onShowToast(t('productDetailModal.notice'), result.message, 'info');
       }
@@ -1781,33 +1859,44 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       <button
                         type="button"
                         data-testid="product-detail-add-to-cart-btn"
+                        aria-busy={isRiskChecking}
                         disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
                         onClick={handleAddToCart}
                         className="flex-1 px-3 min-h-[44px] h-[46px] rounded-lg font-bold text-xs sm:text-sm border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                        title={t('productDetailModal.addToCartTitle')}
+                        title={isRiskChecking ? t('shopRisk.checkingRiskHint') : t('productDetailModal.addToCartTitle')}
                       >
                         <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{isPhysicalProduct ? t('shopeePhysical.addToCart') : t('productDetailModal.addToCart')}</span>
+                        <span className="truncate">
+                          {isRiskChecking
+                            ? t('shopRisk.checkingRiskHint')
+                            : isPhysicalProduct
+                              ? t('shopeePhysical.addToCart')
+                              : t('productDetailModal.addToCart')}
+                        </span>
                       </button>
                       {!currentUser ? (
                         <button
                           type="button"
                           data-auth-trigger="desktop-buy"
+                          aria-busy={isRiskChecking}
                           disabled={isRiskChecking || isRiskBlocked}
                           onClick={() => handleTriggerBuyNow('desktop-buy')}
                           className="flex-1 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
                         >
                           <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
                           <span className="truncate">
-                            {offerData.campaign?.enabled
-                              ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
-                              : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
+                            {isRiskChecking
+                              ? t('shopRisk.checkingRiskHint')
+                              : offerData.campaign?.enabled
+                                ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
+                                : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
                           </span>
                         </button>
                       ) : (
                         <button
                           type="button"
                           data-auth-trigger="desktop-buy"
+                          aria-busy={isRiskChecking}
                           disabled={isOutOfStock || isRiskChecking || isRiskBlocked || isRiskHighUnacked}
                           onClick={() => handleTriggerBuyNow('desktop-buy')}
                           className={`flex-1 min-h-[44px] h-[46px] py-2.5 px-3 rounded-lg font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
@@ -1818,14 +1907,20 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               : 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
                           }`}
                         >
-                          {isPhysicalProduct ? <Truck className="w-4 h-4 shrink-0" aria-hidden="true" /> : <Zap className={`w-4 h-4 shrink-0 ${isSelectedEscalating ? 'fill-slate-950 text-slate-950' : ''}`} aria-hidden="true" />}
-                          <span className="truncate">
-                            {!isOutOfStock
-                              ? (isSelectedEscalating || isSelectedOfferEligible
-                                  ? t('productDetailModal.buyNowOffer', { price: formatPriceVal(totalPrice) })
-                                  : t('productDetailModal.buyNow', { price: formatPriceVal(totalPrice) }))
-                              : (t('productDetailModal.outOfStock'))}
-                          </span>
+                          {isRiskChecking ? (
+                            <span className="truncate">{t('shopRisk.checkingRiskHint')}</span>
+                          ) : (
+                            <>
+                              {isPhysicalProduct ? <Truck className="w-4 h-4 shrink-0" aria-hidden="true" /> : <Zap className={`w-4 h-4 shrink-0 ${isSelectedEscalating ? 'fill-slate-950 text-slate-950' : ''}`} aria-hidden="true" />}
+                              <span className="truncate">
+                                {!isOutOfStock
+                                  ? (isSelectedEscalating || isSelectedOfferEligible
+                                      ? t('productDetailModal.buyNowOffer', { price: formatPriceVal(totalPrice) })
+                                      : t('productDetailModal.buyNow', { price: formatPriceVal(totalPrice) }))
+                                  : (t('productDetailModal.outOfStock'))}
+                              </span>
+                            </>
+                          )}
                         </button>
                       )}
                       <button
@@ -2035,6 +2130,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                                       return p.name.includes(val);
                                     });
                                     if (matchedPkg) {
+                                      hasUserPickedPackageRef.current = true;
                                       setSelectedPackageId(matchedPkg.id);
                                     }
                                   }}
@@ -2141,6 +2237,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           aria-disabled={isPkgOut}
                           onClick={() => {
                             if (isPkgOut) return;
+                            hasUserPickedPackageRef.current = true;
                             setSelectedPackageId(pkg.id);
                             setQuantity(1);
                             setIsDescExpanded(false);
@@ -2149,6 +2246,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             if (isPkgOut) return;
                             if (e.key === 'Enter' || e.key === ' ') {
                               e.preventDefault();
+                              hasUserPickedPackageRef.current = true;
                               setSelectedPackageId(pkg.id);
                               setQuantity(1);
                               setIsDescExpanded(false);
@@ -2358,18 +2456,20 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             <button
               type="button"
               data-testid="product-detail-mobile-add-to-cart-btn"
+              aria-busy={isRiskChecking}
               disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
               onClick={handleAddToCart}
               className="min-h-[44px] px-3 rounded-xl font-bold text-xs border border-[#ee4d2d] bg-[#ee4d2d]/10 hover:bg-[#ee4d2d]/20 text-[#ee4d2d] transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
               aria-label={t('productDetailModal.addToCart')}
             >
               <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{t('productDetailModal.addToCart')}</span>
+              <span>{isRiskChecking ? t('shopRisk.checkingRiskHint') : t('productDetailModal.addToCart')}</span>
             </button>
             {!currentUser ? (
               <button
                 type="button"
                 data-auth-trigger="mobile-buy"
+                aria-busy={isRiskChecking}
                 disabled={isRiskChecking || isRiskBlocked}
                 onClick={() => handleTriggerBuyNow('mobile-buy')}
                 className="flex-1 min-h-[44px] py-2.5 px-3 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
@@ -2387,6 +2487,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <button
                 type="button"
                 data-auth-trigger="mobile-buy"
+                aria-busy={isRiskChecking}
                 disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
                 onClick={() => handleTriggerBuyNow('mobile-buy')}
                 className={`flex-1 min-h-[44px] py-2.5 px-3 rounded-xl font-display font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
@@ -2459,6 +2560,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             packageItem={packageToShare}
             onBuyNow={(pkg) => {
               setPackageToShare(null);
+              hasUserPickedPackageRef.current = true;
               setSelectedPackageId(pkg.id);
               onBuyNow(product, pkg, 1);
             }}

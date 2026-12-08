@@ -294,6 +294,15 @@
     "clearGuestChangedBanner": "Giỏ hàng khách vừa thay đổi ở một tab khác. Danh sách mới đã được cập nhật — vui lòng kiểm tra lại trước khi xác nhận xóa.",
     "clearOwnerChangedBanner": "Tài khoản đang đăng nhập vừa thay đổi. Lệnh xóa cũ đã bị hủy để bảo vệ giỏ hàng hiện tại.",
     "storageSaveFailedToast": "Không thể lưu giỏ hàng vào bộ nhớ trình duyệt. Vui lòng kiểm tra dung lượng trống và thử lại.",
+    "toasts": {
+      "invalidProduct": "Sản phẩm không hợp lệ.",
+      "addedItem": "Đã thêm \"{name}\" vào giỏ hàng!",
+      "alreadyInCart": "Sản phẩm \"{name}\" đã có trong giỏ hàng.",
+      "storageAddFailed": "Không thể lưu \"{name}\" vào bộ nhớ trình duyệt. Vui lòng thử lại.",
+      "quantityUpdated": "Đã cập nhật số lượng sản phẩm.",
+      "storageUpdateFailed": "Không thể lưu thay đổi giỏ hàng vào bộ nhớ trình duyệt.",
+      "mergeGuestFailed": "Không thể gộp giỏ khách cũ."
+    },
     "rejectedOpBannerTitle": "Một số thao tác giỏ hàng chưa được áp dụng:",
     "rejectedOpReconcileRequired": "Không đủ bằng chứng biên nhận cho \"{product}\"; giỏ đã được đối soát theo máy chủ để tránh nhân đôi.",
     "rejectedOpServerDenied": "Máy chủ từ chối cập nhật \"{product}\". Trạng thái hiển thị đã được hoàn tác.",
@@ -820,6 +829,10 @@
       "exploreAllBtn": "Xem tất cả cùng danh mục",
       "emptyTitle": "Chưa có thêm sản phẩm tương tự khác",
       "emptyDesc": "Hiện danh mục chỉ có đúng sản phẩm bạn đang xem. Hãy khám phá toàn bộ cửa hàng để xem thêm sản phẩm mới."
+    },
+    "newsPreview": {
+      "showingOfTotal": "Hiển thị {shown} mới nhất / {total} bài viết",
+      "viewAllCount": "Xem tất cả {count} bài viết"
     },
     "safeSteps": {
       "heading": "Mua sắm an toàn trong 3 bước",

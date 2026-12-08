@@ -1,4 +1,5 @@
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
+import { aggregateDepositKpis } from '../../../services/kpi_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
 
 interface Env {
@@ -124,6 +125,44 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           .prepare('SELECT COALESCE(SUM(balance), 0) as totalMemberBalance, COUNT(*) as memberCount FROM members')
           .first<any>();
 
+    // Reconciled SePay cash VND (only structurally linked wallet deposits matching the active filter scope;
+    // safe when sepay_transactions is absent in minimal mocks)
+    let sepayReceivedVnd = 0;
+    try {
+      const sepayTable = await env.DB
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sepay_transactions' LIMIT 1")
+        .first<any>();
+      if (sepayTable?.name) {
+        const depositConditions = ["type IN ('DEPOSIT', 'DEPOSIT_REVERSAL')", ...summaryConditions];
+        const depositWhereClause = `WHERE ${depositConditions.join(' AND ')}`;
+        const [sepayRowsRes, depositWalletRowsRes] = await Promise.all([
+          memberId
+            ? env.DB
+                .prepare(
+                  'SELECT id, transaction_id, COALESCE(amount_in, 0) AS amount_in, status, created_at FROM sepay_transactions WHERE member_id = ? OR member_id IN (SELECT id FROM members WHERE email = ?)'
+                )
+                .bind(memberId, memberId)
+                .all<any>()
+            : env.DB
+                .prepare('SELECT id, transaction_id, COALESCE(amount_in, 0) AS amount_in, status, created_at FROM sepay_transactions')
+                .all<any>(),
+          env.DB
+            .prepare(
+              `SELECT id, order_id, type, status, COALESCE(amount, 0) AS amount, created_at FROM wallet_transactions ${depositWhereClause}`
+            )
+            .bind(...summaryParams)
+            .all<any>(),
+        ]);
+        const depositKpis = aggregateDepositKpis(
+          sepayRowsRes?.results || [],
+          depositWalletRowsRes?.results || []
+        );
+        sepayReceivedVnd = Math.max(0, Number(depositKpis.sepayReceivedVnd || 0));
+      }
+    } catch {
+      sepayReceivedVnd = 0;
+    }
+
     const dataSql = `
       SELECT id, member_id, member_email, type, amount, balance_before, balance_after, description, status, order_id, created_at
       FROM wallet_transactions
@@ -153,6 +192,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         meta: {
           ledgerSource: 'd1.wallet_transactions',
           membersSource: 'd1.members',
+          sepayReconciliationSource: 'd1.sepay_transactions',
           totalDepositFormula: 'DEPOSIT - ABS(DEPOSIT_REVERSAL) [COMPLETED]',
         },
         page,
@@ -165,6 +205,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           totalRefund: Number(summaryRow?.totalRefund || 0),
           totalMemberBalance: Number(memberBalanceRow?.totalMemberBalance || 0),
           memberCount: Number(memberBalanceRow?.memberCount || 0),
+          sepayReceivedVnd,
         },
         transactions,
       }),

@@ -141,6 +141,13 @@ export const FeaturedStoresStrip: React.FC<FeaturedStoresStripProps> = ({
                       src={imgUrl}
                       alt={title}
                       loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (img.dataset.fallbackApplied === '1') return;
+                        img.dataset.fallbackApplied = '1';
+                        img.src = '/package-placeholder.svg';
+                      }}
                       className="w-full h-full object-cover"
                     />
                   </div>

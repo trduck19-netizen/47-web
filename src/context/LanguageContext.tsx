@@ -230,8 +230,8 @@ export function detectInitialLanguage(overrides?: {
   const hasWindow = typeof window !== 'undefined';
   if (!hasWindow && !overrides) return DEFAULT_LANGUAGE;
 
-  const pathname = overrides?.pathname ?? (hasWindow ? window.location.pathname : '/');
-  const search = overrides?.search ?? (hasWindow ? window.location.search : '');
+  const pathname = overrides?.pathname ?? (hasWindow ? window.location?.pathname || '/' : '/');
+  const search = overrides?.search ?? (hasWindow ? window.location?.search || '' : '');
 
   // 1 & 2. Tham số URL query hoặc tiền tố URL path (/en/, /vi/)
   const urlLang = detectExplicitLanguageFromUrl(pathname, search);
@@ -240,7 +240,7 @@ export function detectInitialLanguage(overrides?: {
       if (urlLang === DEFAULT_LANGUAGE) {
         safeClearStaleEnglishStorage();
       }
-      if (typeof document !== 'undefined') {
+      if (typeof document !== 'undefined' && document.documentElement) {
         document.documentElement.lang = urlLang;
       }
     }
@@ -250,7 +250,7 @@ export function detectInitialLanguage(overrides?: {
   // 3. URL không mang /en/ hoặc ?lang=en -> URL-first 100% Tiếng Việt & tự dọn tàn dư pine_language='en'
   if (!overrides) {
     safeClearStaleEnglishStorage();
-    if (typeof document !== 'undefined') {
+    if (typeof document !== 'undefined' && document.documentElement) {
       document.documentElement.lang = DEFAULT_LANGUAGE;
     }
   }
@@ -258,31 +258,42 @@ export function detectInitialLanguage(overrides?: {
 }
 
 /**
- * Chuẩn hóa URL đồng bộ với ngôn ngữ hiển thị:
+ * Tính toán URL đã chuẩn hóa cho ngôn ngữ mục tiêu:
  * - Tiếng Anh: luôn có tiền tố /en/ (hoặc /en/subpath), loại bỏ sạch tham số ?lang=...
- * - Tiếng Việt: luôn chuẩn hóa về / (hoặc subpath không tiền tố), loại bỏ sạch tham số ?lang=...
+ * - Tiếng Việt: bảo toàn nguyên tiền tố tường minh /vi/admin (đối xứng /en/admin),
+ *   các tuyến storefront chuẩn hóa về / (hoặc subpath không tiền tố), loại bỏ sạch ?lang=...
+ */
+export function resolveSyncedUrlForLanguage(currentHref: string, targetLang: string): string {
+  const url = new URL(currentHref);
+
+  // 1. Loại bỏ tham số ?lang=...
+  url.searchParams.delete('lang');
+
+  // 2. Chuẩn hóa path sạch không có tiền tố ngôn ngữ cũ
+  const rawPath = url.pathname || '/';
+  const hasExplicitViAdminPrefix = /^\/vi\/admin(\/|$)/i.test(rawPath);
+  let cleanPath = rawPath.replace(/^\/(en|vi)(\/|$)/i, '/');
+  if (!cleanPath.startsWith('/')) cleanPath = '/' + cleanPath;
+
+  // 3. Gán tiền tố chuẩn theo ngôn ngữ mục tiêu
+  if (targetLang === 'en') {
+    url.pathname = cleanPath === '/' ? '/en/' : `/en${cleanPath}`;
+  } else if (hasExplicitViAdminPrefix) {
+    url.pathname = `/vi${cleanPath}`;
+  } else {
+    url.pathname = cleanPath; // Tiếng Việt mặc định là / hoặc path gốc
+  }
+
+  return url.pathname + (url.search ? url.search : '') + (url.hash ? url.hash : '');
+}
+
+/**
+ * Chuẩn hóa URL đồng bộ với ngôn ngữ hiển thị mà không reload trang.
  */
 function syncUrlWithLanguage(targetLang: string) {
   if (typeof window === 'undefined') return;
   try {
-    const url = new URL(window.location.href);
-
-    // 1. Loại bỏ tham số ?lang=...
-    url.searchParams.delete('lang');
-
-    // 2. Chuẩn hóa path sạch không có tiền tố ngôn ngữ cũ
-    let cleanPath = url.pathname;
-    cleanPath = cleanPath.replace(/^\/(en|vi)(\/|$)/i, '/');
-    if (!cleanPath.startsWith('/')) cleanPath = '/' + cleanPath;
-
-    // 3. Gán tiền tố chuẩn theo ngôn ngữ mục tiêu
-    if (targetLang === 'en') {
-      url.pathname = cleanPath === '/' ? '/en/' : `/en${cleanPath}`;
-    } else {
-      url.pathname = cleanPath; // Tiếng Việt mặc định là / hoặc path gốc
-    }
-
-    const newUrl = url.pathname + (url.search ? url.search : '') + (url.hash ? url.hash : '');
+    const newUrl = resolveSyncedUrlForLanguage(window.location.href, targetLang);
     const currentUrl = window.location.pathname + window.location.search + window.location.hash;
 
     if (newUrl !== currentUrl) {
@@ -559,10 +570,16 @@ export const useLanguage = (): LanguageContextType => {
  * Hàm dịch tĩnh tra cứu từ điển trực tiếp cho non-hook contexts (như React Class Component ErrorBoundary)
  */
 export function tStatic(key: string, lang?: string, params?: Record<string, any>): string {
-  const currentLang =
-    lang ||
-    (typeof document !== 'undefined' && document.documentElement.lang) ||
-    detectInitialLanguage();
+  const urlLang =
+    typeof window !== 'undefined'
+      ? detectExplicitLanguageFromUrl(window.location?.pathname || '/', window.location?.search || '')
+      : null;
+  const docLang =
+    typeof document !== 'undefined' && document.documentElement
+      ? String(document.documentElement.lang || '').trim().toLowerCase().split('-')[0]
+      : '';
+  const explicitLang = typeof lang === 'string' && lang.trim() ? lang.trim().toLowerCase().split('-')[0] : '';
+  const currentLang = explicitLang || urlLang || docLang || DEFAULT_LANGUAGE;
   const activeDict = dictionaries[currentLang] || dictionaries.vi;
   let val = getNestedValue(activeDict, key);
   if (!val && currentLang !== 'vi') {

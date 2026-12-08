@@ -17,6 +17,7 @@ import { isSellerPortalPathname } from './components/seller/sellerPortalTheme';
 import { broadcastCrossTabEvent, subscribeCrossTabEvents } from './utils/crossTabSync';
 import { QuickChatIntent, useChatNotificationSettings, useUnreadSummaryPolling } from './hooks/useAdaptiveMessaging';
 import { useModalEscape } from './hooks/useModalEscape';
+import { fetchShopRiskBatches, getCachedShopRisk, prefetchShopRisk } from './hooks/useShopRiskCheck';
 
 // P4: Code Splitting & Lazy Loaded Views / Modals with auto-recovery on stale deployment chunks
 const QuickChatWidget = lazyWithRetry(() => import('./components/chat/QuickChatWidget'));
@@ -165,6 +166,20 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
 
   return 'home';
 };
+
+async function waitBounded(promise: Promise<unknown>, ms: number): Promise<void> {
+  let timerId: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      promise.catch(() => null),
+      new Promise<void>((resolve) => {
+        timerId = setTimeout(resolve, ms);
+      }),
+    ]);
+  } finally {
+    if (timerId !== undefined) clearTimeout(timerId);
+  }
+}
 
 async function fetchPublicProductById(productId: string): Promise<StoreProduct | null> {
   const cleanId = String(productId || '').trim();
@@ -770,21 +785,37 @@ export const App: React.FC = () => {
             ) ||
             storeProducts.find((p) => p.id === pkgIdParam || p.id.toLowerCase() === pkgIdParam.toLowerCase());
           if (found) {
-            setSelectedProduct(found);
+            const foundSellerId = String((found as any).seller_id || (found as any).sellerId || '').trim();
+            if (foundSellerId && foundSellerId !== 'admin_store' && !getCachedShopRisk(foundSellerId)) {
+              prefetchShopRisk(foundSellerId);
+              await waitBounded(fetchShopRiskBatches({ sellerKey: foundSellerId }), 600);
+            }
             const allPkgs = getProductPackages(found);
-            const pkgExists = allPkgs.some((pkg) => pkg.id.toLowerCase() === pkgIdParam.toLowerCase());
-            if (pkgExists) {
-              setSelectedPackageIdParam(pkgIdParam);
+            const matchedPkg = allPkgs.find((pkg) => pkg.id.toLowerCase() === pkgIdParam.toLowerCase());
+            setSelectedProduct(found);
+            if (matchedPkg) {
+              setSelectedPackageIdParam(matchedPkg.id);
             } else {
               setSelectedPackageIdParam(null);
               showToast(tRef.current('toast.noticeTitle'), tRef.current('toast.packageUnavailableDesc'), 'info');
             }
             return;
           } else {
+            prefetchShopRisk('', pkgIdParam);
+            const riskPromise = fetchShopRiskBatches({ sellerKey: '', productKey: pkgIdParam }).catch(() => null);
             const remoteProd = await fetchPublicProductById(pkgIdParam);
             if (remoteProd) {
+              await waitBounded(riskPromise, 800);
+              const remoteSellerId = String((remoteProd as any).seller_id || (remoteProd as any).sellerId || '').trim();
+              if (remoteSellerId && remoteSellerId !== 'admin_store' && !getCachedShopRisk(remoteSellerId)) {
+                prefetchShopRisk(remoteSellerId);
+              }
+              const remotePkgs = getProductPackages(remoteProd);
+              const matchedRemotePkg = remotePkgs.find(
+                (pkg) => pkg.id.toLowerCase() === pkgIdParam.toLowerCase()
+              );
               setSelectedProduct(remoteProd);
-              setSelectedPackageIdParam(null);
+              setSelectedPackageIdParam(matchedRemotePkg ? matchedRemotePkg.id : null);
               return;
             }
             showToast(t('messaging.productUnavailableTitle'), t('messaging.productUnavailableDesc'), 'info');
@@ -1438,12 +1469,16 @@ export const App: React.FC = () => {
             ) || storeProducts.find((p) => p.id === popPkg || p.id.toLowerCase() === popPkg.toLowerCase());
         }
         if (found) {
+          const popSellerId = String((found as any).seller_id || (found as any).sellerId || '').trim();
+          if (popSellerId && popSellerId !== 'admin_store') {
+            prefetchShopRisk(popSellerId);
+          }
           setSelectedProduct(found);
           if (popPkg) {
             const allPkgs = getProductPackages(found, popLang);
-            const pkgExists = allPkgs.some((pkg) => pkg.id.toLowerCase() === popPkg.toLowerCase());
-            if (pkgExists) {
-              setSelectedPackageIdParam(popPkg);
+            const matchedPkg = allPkgs.find((pkg) => pkg.id.toLowerCase() === popPkg.toLowerCase());
+            if (matchedPkg) {
+              setSelectedPackageIdParam(matchedPkg.id);
             } else {
               setSelectedPackageIdParam(null);
               showToast(tRef.current('toast.noticeTitle'), tRef.current('toast.packageUnavailableDesc'), 'info');
@@ -1682,6 +1717,10 @@ export const App: React.FC = () => {
           (p.packages && p.packages.some((pkg) => pkg.id.toLowerCase() === cleanId.toLowerCase()))
       ) || prods.find((p) => p.id === cleanId || p.id.toLowerCase() === cleanId.toLowerCase());
     if (found) {
+      const foundSellerId = String((found as any).seller_id || (found as any).sellerId || '').trim();
+      if (foundSellerId && foundSellerId !== 'admin_store') {
+        prefetchShopRisk(foundSellerId);
+      }
       setSelectedProduct(found);
       const allPkgs = getProductPackages(found);
       const matchedPkg = allPkgs.find((pkg) => pkg.id.toLowerCase() === cleanId.toLowerCase());
@@ -1690,12 +1729,21 @@ export const App: React.FC = () => {
       pushProductModalHistory(matchedPkg?.id || found.id);
       return;
     }
+    prefetchShopRisk('', cleanId);
+    const riskPromise = fetchShopRiskBatches({ sellerKey: '', productKey: cleanId }).catch(() => null);
     const remoteProd = await fetchPublicProductById(cleanId);
     if (remoteProd) {
+      await waitBounded(riskPromise, 800);
+      const remoteSellerId = String((remoteProd as any).seller_id || (remoteProd as any).sellerId || '').trim();
+      if (remoteSellerId && remoteSellerId !== 'admin_store' && !getCachedShopRisk(remoteSellerId)) {
+        prefetchShopRisk(remoteSellerId);
+      }
+      const remotePkgs = getProductPackages(remoteProd);
+      const matchedRemotePkg = remotePkgs.find((pkg) => pkg.id.toLowerCase() === cleanId.toLowerCase());
       setSelectedProduct(remoteProd);
-      setSelectedPackageIdParam(null);
+      setSelectedPackageIdParam(matchedRemotePkg ? matchedRemotePkg.id : null);
       setSelectedProductDescExpanded(false);
-      pushProductModalHistory(remoteProd.id);
+      pushProductModalHistory(matchedRemotePkg?.id || remoteProd.id);
       return;
     }
     showToast(t('messaging.productUnavailableTitle'), t('messaging.productUnavailableDesc'), 'info');
@@ -1955,10 +2003,30 @@ export const App: React.FC = () => {
               selectedUtilityId={selectedUtilityId}
               initialMissionId={initialMissionId}
               onSubViewChange={handleSelectMallView}
+              onSelectNewsSlug={(slug: string) => {
+                const cleanSlug = String(slug || '').trim();
+                if (!cleanSlug) {
+                  handleSelectMallView('news', { newsSlug: null });
+                  return;
+                }
+                setSelectedProduct(null);
+                setSimilarSourceProduct(null);
+                setInitialNewsSlug(cleanSlug);
+                setCurrentTab('mall');
+                setMallSubView('news');
+                const targetPath = withLangPrefix(`/news/${encodeURIComponent(cleanSlug)}`, language === 'en');
+                if (window.location.pathname !== targetPath || window.location.hash) {
+                  window.history.pushState(null, '', targetPath);
+                }
+              }}
               onStoreCategoryChange={(cat: string) => setStoreCategoryFilter(cat || 'all')}
               onClearInitialGiveawayId={() => setInitialGiveawayId(null)}
               onClearSelectedUtility={() => setSelectedUtilityId(null)}
               onSelectProduct={(prod) => {
+                const prodSellerId = String((prod as any)?.seller_id || (prod as any)?.sellerId || '').trim();
+                if (prodSellerId && prodSellerId !== 'admin_store') {
+                  prefetchShopRisk(prodSellerId);
+                }
                 setIsCartOpen(false);
                 setIsWishlistOpen(false);
                 setIsBookmarkDrawerOpen(false);
@@ -2043,7 +2111,7 @@ export const App: React.FC = () => {
           </Suspense>
         </main>
       </div>
-      {/* Modals & Drawers (P4: Lazy loaded via Suspense to keep main bundle tiny) */}
+      {/* Modals & Drawers (P4: Isolated Suspense boundaries so lazy-loading one modal NEVER suspends or closes another open <dialog>) */}
       <Suspense fallback={null}>
         <ShareModal
           isOpen={Boolean(sharePayload)}
@@ -2056,8 +2124,10 @@ export const App: React.FC = () => {
           badge={sharePayload?.badge}
           onShowToast={showToast}
         />
+      </Suspense>
 
-        {selectedProduct && (
+      {selectedProduct && (
+        <Suspense fallback={null}>
           <ProductDetailModal
             product={selectedProduct}
             initialPackageId={selectedPackageIdParam || undefined}
@@ -2095,9 +2165,11 @@ export const App: React.FC = () => {
               }
             }}
           />
-        )}
+        </Suspense>
+      )}
 
-        {similarSourceProduct && (
+      {similarSourceProduct && (
+        <Suspense fallback={null}>
           <SimilarProductsModal
             sourceProduct={similarSourceProduct}
             onClose={() => setSimilarSourceProduct(null)}
@@ -2123,9 +2195,11 @@ export const App: React.FC = () => {
             }}
             onShowToast={showToast}
           />
-        )}
+        </Suspense>
+      )}
 
-        {checkoutProduct && (
+      {checkoutProduct && (
+        <Suspense fallback={null}>
           <ProductCheckoutModal
             product={checkoutProduct}
             selectedPackage={checkoutPackage}
@@ -2141,8 +2215,10 @@ export const App: React.FC = () => {
             }}
             onShowToast={showToast}
           />
-        )}
+        </Suspense>
+      )}
 
+      <Suspense fallback={null}>
         <SubmitCodeModal
           isOpen={isSubmitModalOpen}
           onClose={() => setIsSubmitModalOpen(false)}
@@ -2153,7 +2229,9 @@ export const App: React.FC = () => {
             if (freshGames && freshGames.length > 0) setAllGamesList(freshGames);
           }}
         />
+      </Suspense>
 
+      <Suspense fallback={null}>
         <BookmarkDrawer
           isOpen={isBookmarkDrawerOpen}
           onClose={() => setIsBookmarkDrawerOpen(false)}
@@ -2165,7 +2243,9 @@ export const App: React.FC = () => {
           }}
           onClearAll={handleClearAllBookmarks}
         />
+      </Suspense>
 
+      <Suspense fallback={null}>
         <AllUpcomingGamesModal
           isOpen={isAllUpcomingModalOpen}
           onClose={() => {
@@ -2178,7 +2258,9 @@ export const App: React.FC = () => {
           onShowToast={showToast}
           initialSelectedSlug={selectedUpcomingSlug}
         />
+      </Suspense>
 
+      <Suspense fallback={null}>
         <CodePlaygroundModal
           isOpen={isPlaygroundModalOpen}
           onClose={() => setIsPlaygroundModalOpen(false)}
@@ -2189,7 +2271,9 @@ export const App: React.FC = () => {
           }}
           onShowToast={showToast}
         />
+      </Suspense>
 
+      <Suspense fallback={null}>
         <GrowthCenterModal
           isOpen={isGrowthCenterOpen}
           onClose={() => setIsGrowthCenterOpen(false)}
@@ -2199,14 +2283,18 @@ export const App: React.FC = () => {
           onShowToast={showToast}
           initialTab={growthInitialTab}
         />
+      </Suspense>
 
+      <Suspense fallback={null}>
         <AuthModal
           isOpen={isAuthModalOpen}
           onClose={handleAuthModalClose}
           onSuccess={handleAuthModalSuccess}
           onShowToast={showToast}
         />
+      </Suspense>
 
+      <Suspense fallback={null}>
         <UserWalletModal
           isOpen={isWalletModalOpen}
           onClose={() => setIsWalletModalOpen(false)}
@@ -2215,7 +2303,9 @@ export const App: React.FC = () => {
           onShowToast={showToast}
           onOpenAuth={openAuthModalStandalone}
         />
+      </Suspense>
 
+      <Suspense fallback={null}>
         <MyReceivedCodesModal
           isOpen={isReceivedCodesOpen}
           initialTab={receivedCodesInitialTab}
@@ -2230,7 +2320,9 @@ export const App: React.FC = () => {
             openAuthModalStandalone();
           }}
         />
+      </Suspense>
 
+      <Suspense fallback={null}>
         <UserProfileModal
           isOpen={isProfileModalOpen}
           onClose={() => setIsProfileModalOpen(false)}
@@ -2252,8 +2344,10 @@ export const App: React.FC = () => {
           isDarkMode={isDarkMode}
           onToggleTheme={handleToggleTheme}
         />
+      </Suspense>
 
-        {isCartOpen && (
+      {isCartOpen && (
+        <Suspense fallback={null}>
           <CartDrawerModal
             isOpen={isCartOpen}
             onClose={() => {
@@ -2281,9 +2375,11 @@ export const App: React.FC = () => {
               handleSelectMallView('store-detail', { storeSlug: slug });
             }}
           />
-        )}
+        </Suspense>
+      )}
 
-        {isWishlistOpen && (
+      {isWishlistOpen && (
+        <Suspense fallback={null}>
           <WishlistDrawerModal
             isOpen={isWishlistOpen}
             onClose={() => setIsWishlistOpen(false)}
@@ -2306,15 +2402,19 @@ export const App: React.FC = () => {
               }
             }}
           />
-        )}
+        </Suspense>
+      )}
 
+      <Suspense fallback={null}>
         <DownloadAppModal
           isOpen={isDownloadModalOpen}
           onClose={() => setIsDownloadModalOpen(false)}
         />
+      </Suspense>
 
-        {/* Email Subscription & Notification Preferences Modal (2 Cột: Bảng 1 Code Mới & Chia Sẻ, Bảng 2 Đăng Ký) */}
-        {isEmailModalOpen && (
+      {/* Email Subscription & Notification Preferences Modal (2 Cột: Bảng 1 Code Mới & Chia Sẻ, Bảng 2 Đăng Ký) */}
+      {isEmailModalOpen && (
+        <Suspense fallback={null}>
           <EmailSubscriptionModal
             isOpen={isEmailModalOpen}
             onClose={() => setIsEmailModalOpen(false)}
@@ -2329,8 +2429,8 @@ export const App: React.FC = () => {
             }}
             onShowToast={showToast}
           />
-        )}
-      </Suspense>
+        </Suspense>
+      )}
 
       {/* Social Proof Marketing Notifications Toast (Customer Web tabs) */}
       {isFloatingEnabled && (

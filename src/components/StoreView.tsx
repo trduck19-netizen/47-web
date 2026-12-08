@@ -173,8 +173,12 @@ export const StoreView: React.FC<StoreViewProps> = ({
     });
     if (result.success && result.committed) {
       onShowToast(t('mall.toasts.addedToCart', { title: product.title }), '', 'success');
-    } else if (result.storageError) {
+    } else if (result.storageError || result.code === 'STORAGE_ERROR') {
       onShowToast(t('cart.storageSaveFailedToast'), '', 'error');
+    } else if (result.alreadyInCart || result.code === 'ALREADY_IN_CART') {
+      onShowToast(t('cart.toasts.alreadyInCart', { name: result.displayName || product.title }), '', 'info');
+    } else if (result.code === 'INVALID_PRODUCT') {
+      onShowToast(t('cart.toasts.invalidProduct'), '', 'info');
     } else {
       onShowToast(result.message || t('store.outOfStock'), '', 'info');
     }

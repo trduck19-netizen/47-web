@@ -2285,6 +2285,7 @@ class AdminDataService {
             totalRefund: number;
             totalMemberBalance: number;
             memberCount: number;
+            sepayReceivedVnd: number;
           };
         };
       }
@@ -2347,6 +2348,7 @@ class AdminDataService {
             totalRefund: Math.abs(Number(rawSummary.totalRefund || 0)),
             totalMemberBalance: Math.max(0, Number(rawSummary.totalMemberBalance || 0)),
             memberCount: Math.max(0, Number(rawSummary.memberCount || 0)),
+            sepayReceivedVnd: Math.max(0, Number(rawSummary.sepayReceivedVnd || 0)),
           },
         },
       };

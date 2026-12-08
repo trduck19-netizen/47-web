@@ -38,7 +38,18 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
     return cached.stats.catalog.stale || cached.stats.catalog.degraded ? 'server_stale' : 'server_fresh';
   });
   const lastServerStatsRef = useRef<any>(adminDataService.getCachedServerDashboardStats());
-  const hasD1WalletLedgerRef = useRef(false);
+  const [d1WalletState, setD1WalletState] = useState<{
+    status: 'loading' | 'ready' | 'error';
+    summary: {
+      totalDeposit: number;
+      totalPurchase: number;
+      totalRefund: number;
+      totalMemberBalance: number;
+      memberCount: number;
+      sepayReceivedVnd: number;
+    } | null;
+    error: string | null;
+  }>({ status: 'loading', summary: null, error: null });
   const walletReqSeqRef = useRef(0);
   const walletAbortRef = useRef<AbortController | null>(null);
   const isMountedRef = useRef(true);
@@ -56,6 +67,9 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
     walletAbortRef.current?.abort();
     const controller = new AbortController();
     walletAbortRef.current = controller;
+    setD1WalletState((prev) =>
+      prev.summary === null ? { ...prev, status: 'loading', error: null } : prev
+    );
     try {
       const walletTxRes = await adminDataService.fetchAdminWalletTransactions({
         page: 1,
@@ -64,10 +78,27 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       });
       if (!isMountedRef.current || controller.signal.aborted || seq !== walletReqSeqRef.current) return;
       if (walletTxRes.ok) {
-        hasD1WalletLedgerRef.current = true;
+        setD1WalletState({
+          status: 'ready',
+          summary: walletTxRes.data.summary,
+          error: null,
+        });
         setRecentTransactions(walletTxRes.data.transactions.slice(0, 10));
+      } else if (!walletTxRes.aborted) {
+        setD1WalletState((prev) => ({
+          status: 'error',
+          summary: prev.summary,
+          error: walletTxRes.error || 'D1 wallet ledger unavailable',
+        }));
       }
-    } catch {}
+    } catch (e: any) {
+      if (!isMountedRef.current || controller.signal.aborted || seq !== walletReqSeqRef.current) return;
+      setD1WalletState((prev) => ({
+        status: 'error',
+        summary: prev.summary,
+        error: e?.message || 'D1 wallet ledger unavailable',
+      }));
+    }
   }, []);
 
   const loadDashboardData = useCallback((serverStatsOverride?: any, hadSyncError: boolean = false) => {
@@ -103,39 +134,6 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
             effectiveServerStats.stats.orders?.revenueChangePercent !== undefined
               ? effectiveServerStats.stats.orders.revenueChangePercent
               : baseMetrics.revenueChangePercent,
-          totalDeposits: Number(
-            effectiveServerStats.stats.deposits?.totalCreditedCore ??
-              effectiveServerStats.stats.deposits?.totalAmount ??
-              baseMetrics.totalDeposits ??
-              0
-          ),
-          depositsToday: Number(
-            effectiveServerStats.stats.deposits?.creditedCoreToday ??
-              effectiveServerStats.stats.deposits?.amountToday ??
-              baseMetrics.depositsToday ??
-              0
-          ),
-          totalDepositsCreditedCore: Number(
-            effectiveServerStats.stats.deposits?.totalCreditedCore ??
-              effectiveServerStats.stats.deposits?.totalAmount ??
-              baseMetrics.totalDeposits ??
-              0
-          ),
-          depositsTodayCreditedCore: Number(
-            effectiveServerStats.stats.deposits?.creditedCoreToday ??
-              effectiveServerStats.stats.deposits?.amountToday ??
-              baseMetrics.depositsToday ??
-              0
-          ),
-          sepayReceivedVnd: Number(
-            effectiveServerStats.stats.deposits?.sepayReconciliation?.receivedVnd ?? 0
-          ),
-          sepayReceivedTodayVnd: Number(
-            effectiveServerStats.stats.deposits?.sepayReconciliation?.receivedTodayVnd ?? 0
-          ),
-          sepayMatchedDepositCount: Number(
-            effectiveServerStats.stats.deposits?.sepayReconciliation?.matchedCount ?? 0
-          ),
           totalMembers: Number(effectiveServerStats.stats.members?.total ?? baseMetrics.totalMembers),
           totalOrders: Number(effectiveServerStats.stats.orders?.total ?? baseMetrics.totalOrders),
           completedOrders: Number(effectiveServerStats.stats.orders?.completed ?? baseMetrics.completedOrders),
@@ -174,11 +172,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
     const games = adminDataService.getGames();
     setTopGames(games.slice(0, 5));
 
-    if (!hasD1WalletLedgerRef.current) {
-      const txs = adminDataService.getTransactions();
-      setRecentTransactions(txs.slice(0, 10));
-    }
-
+    // Recent balance changes come strictly from GET /api/admin/wallets/transactions (zero local cache fallback)
     const subs = adminDataService.getSubmissions({ status: 'PENDING' });
     setPendingSubmissions(subs.slice(0, 5));
   }, []);
@@ -285,16 +279,32 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           }
         : undefined;
 
-  const creditedCore = Number(metrics.totalDepositsCreditedCore ?? metrics.totalDeposits ?? 0);
-  const sepayVnd = Number(metrics.sepayReceivedVnd ?? 0);
-  const depositSummaryLabel =
-    sepayVnd > 0
+  // Strict D1 SSOT: wallet chip reads ONLY from GET /api/admin/wallets/transactions (zero /stats or local cache fallback)
+  const d1WalletSummary = d1WalletState.summary;
+  const creditedCore = d1WalletSummary !== null ? d1WalletSummary.totalDeposit : null;
+  const sepayVnd = d1WalletSummary !== null ? d1WalletSummary.sepayReceivedVnd : 0;
+  const staleErrorSuffix =
+    d1WalletState.status === 'error'
       ? isEn
-        ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}`
-        : `Nạp ví (lũy kế): ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}`
-      : isEn
-        ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)}`
-        : `Nạp ví (lũy kế): ${formatCore(creditedCore)}`;
+        ? ' · sync error'
+        : ' · lỗi đồng bộ'
+      : '';
+  const depositSummaryLabel =
+    creditedCore !== null
+      ? sepayVnd > 0
+        ? isEn
+          ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}${staleErrorSuffix}`
+          : `Nạp ví (lũy kế): ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}${staleErrorSuffix}`
+        : isEn
+          ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)}${staleErrorSuffix}`
+          : `Nạp ví (lũy kế): ${formatCore(creditedCore)}${staleErrorSuffix}`
+      : d1WalletState.status === 'error'
+        ? isEn
+          ? 'Wallet Top-ups (D1 error): —'
+          : 'Nạp ví (lỗi D1): —'
+        : isEn
+          ? 'Wallet Top-ups (all-time): ...'
+          : 'Nạp ví (lũy kế): ...';
 
   const revenueSubtext = !revenueChangeBadge
     ? isEn
@@ -331,23 +341,46 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
             ? `${metrics.activeGames} active`
             : `${metrics.activeGames} đang hoạt động`;
 
+  const activeCodesFormatted = (metrics.activeFreeCodes ?? 0).toLocaleString(isEn ? 'en-US' : 'vi-VN');
+  const gamesCountFormatted = (metrics.totalGames ?? 0).toLocaleString(isEn ? 'en-US' : 'vi-VN');
+  const giftcodeScopeNote =
+    metrics.codesSource === 'SETTINGS_GAMES_AGGREGATED'
+      ? isEn
+        ? `Summed across ${gamesCountFormatted} games (differs from #/codes rows)`
+        : `Cộng dồn ${gamesCountFormatted} game (khác bảng #/codes)`
+      : metrics.codesSource === 'SETTINGS_FREE_CODES'
+        ? isEn
+          ? 'Synced with #/codes list'
+          : 'Đồng bộ danh sách #/codes'
+        : metrics.codesSource === 'SQL_CODES'
+          ? isEn
+            ? 'SQL codes table'
+            : 'Nguồn bảng SQL codes'
+          : isEn
+            ? 'Aggregated count (see detail rows in #/codes)'
+            : 'Tổng hợp danh mục (xem bảng chi tiết tại #/codes)';
+
+  const giftcodeScopeTooltip = isEn
+    ? `Dashboard total (${(metrics.totalGiftcodes ?? 0).toLocaleString('en-US')}) is aggregated across ${gamesCountFormatted} game counters (${metrics.codesSource || 'catalog'}). The Free Giftcodes page (#/codes) lists individual editable code rows.`
+    : `Tổng trên Dashboard (${(metrics.totalGiftcodes ?? 0).toLocaleString('vi-VN')}) cộng dồn bộ đếm trên ${gamesCountFormatted} game (${metrics.codesSource || 'danh mục'}). Trang Giftcode Công Khai (#/codes) hiển thị các dòng mã chi tiết để chỉnh sửa.`;
+
   const giftcodeSubtext = isCatalogLoading
     ? isEn
       ? 'Syncing live counts from server...'
       : 'Đang đồng bộ số liệu máy chủ...'
     : isCatalogLocalFallback
       ? isEn
-        ? `${(metrics.activeFreeCodes ?? 0).toLocaleString('en-US')} active · Local estimate (server error)`
-        : `${(metrics.activeFreeCodes ?? 0).toLocaleString('vi-VN')} hoạt động · Ước tính cục bộ (lỗi máy chủ)`
+        ? `${activeCodesFormatted} active · Local estimate (server error)`
+        : `${activeCodesFormatted} hoạt động · Ước tính cục bộ (lỗi máy chủ)`
       : isCatalogStale
         ? isEn
-          ? `${(metrics.activeFreeCodes ?? 0).toLocaleString('en-US')} active · Cached snapshot (stale)`
-          : `${(metrics.activeFreeCodes ?? 0).toLocaleString('vi-VN')} hoạt động · Ảnh chụp tạm (cũ)`
+          ? `${activeCodesFormatted} active · Cached snapshot (stale)`
+          : `${activeCodesFormatted} hoạt động · Ảnh chụp tạm (cũ)`
         : metrics.activeFreeCodes !== undefined
           ? isEn
-            ? `${metrics.activeFreeCodes.toLocaleString('en-US')} active free codes`
-            : `${metrics.activeFreeCodes.toLocaleString('vi-VN')} mã miễn phí hoạt động`
-          : undefined;
+            ? `${activeCodesFormatted} active · ${giftcodeScopeNote}`
+            : `${activeCodesFormatted} hoạt động · ${giftcodeScopeNote}`
+          : giftcodeScopeNote;
 
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
@@ -375,17 +408,28 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
               </strong>
             </span>
           )}
-          <span
+          <button
+            type="button"
+            onClick={() => onNavigate('wallet')}
             data-testid="dashboard-deposits-alltime-chip"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/20 bg-violet-500/5 px-2.5 py-1 text-[11px] font-semibold text-violet-700 dark:text-violet-300 tabular-nums"
+            data-wallet-source="d1.wallets.transactions"
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
+              d1WalletState.status === 'error'
+                ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15'
+                : 'border-violet-500/20 bg-violet-500/5 text-violet-700 dark:text-violet-300 hover:bg-violet-500/10'
+            }`}
             title={
-              isEn
-                ? 'All-time wallet top-ups (Core), tracked separately from VND order revenue and period chart totals'
-                : 'Tổng tiền nạp ví Core lũy kế toàn thời gian, tách riêng với Doanh thu đơn hàng VNĐ và tổng theo kỳ của biểu đồ'
+              d1WalletState.status === 'error' && d1WalletState.error
+                ? (isEn
+                    ? `D1 wallet ledger error (${d1WalletState.error}) — click to open Wallet module`
+                    : `Lỗi tải sổ cái ví D1 (${d1WalletState.error}) — bấm để mở mục Quản lý Ví`)
+                : isEn
+                  ? 'Single source of truth: GET /api/admin/wallets/transactions (all-time Core top-ups, separated from VND order revenue)'
+                  : 'Nguồn duy nhất: GET /api/admin/wallets/transactions (lũy kế nạp ví Core toàn thời gian, tách riêng doanh thu đơn VNĐ)'
             }
           >
             {depositSummaryLabel}
-          </span>
+          </button>
         </div>
         <button
           type="button"
@@ -426,6 +470,9 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           onClick={() => onNavigate('games')}
         />
         <StatCard
+          testId="dashboard-giftcodes-stat-card"
+          subtextTestId="dashboard-giftcodes-scope-note"
+          subtextTitle={giftcodeScopeTooltip}
           title={isEn ? 'Free Giftcodes' : 'Giftcode Công Khai'}
           value={giftcodesDisplayValue}
           icon={Gift}

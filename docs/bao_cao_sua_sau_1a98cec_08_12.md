@@ -126,6 +126,12 @@
 - [`04_mobile_390x844_popup_above_bottom_nav.webp`](visual_evidence/sua_sau_1a98cec_5aea0e0_08_12/04_mobile_390x844_popup_above_bottom_nav.webp) (`47.6 KB`) — Mobile `390×844`: thẻ thông báo cách Bottom Nav 5 tab **`+73.20 px`**, không che nút chạm.
 - [`05_mobile_360x800_topbar_zero_clip.webp`](visual_evidence/sua_sau_1a98cec_5aea0e0_08_12/05_mobile_360x800_topbar_zero_clip.webp) (`42.9 KB`) — Mobile `360×800`: topbar & nút `"Đăng Nhập"` `0px` tràn ngang, không cắt xén.
 
+### D. Đính Chính Hậu Kiểm (`Erratum` — 08/12/2026)
+
+Đối chiếu mã nguồn thực tế sau khi rà soát hậu kiểm ghi nhận 2 điểm tại Mục `4.B` ở bản báo cáo đợt `5aea0e0` đã mô tả quá phạm vi triển khai lúc đó và đã được sửa dứt điểm ở đợt kế tiếp ([`docs/bao_cao_sua_8_loi_hau_kiem_08_12.md`](bao_cao_sua_8_loi_hau_kiem_08_12.md)):
+1. **Mục `4.B.3` (Chip ví Dashboard & fallback cục bộ)**: Tại commit `5aea0e0`, số liệu tổng nạp ví khớp `80,000 Core`, nhưng chip `dashboard-deposits-alltime-chip` của `DashboardModule.tsx` vẫn đọc `/api/admin/dashboard/stats` (endpoint khác) kèm fallback `baseMetrics.totalDeposits` / `adminDataService.getTransactions()`, và `WalletModule.tsx` vẫn còn nhánh fallback `transactions.filter()` / `members.reduce()` khi `d1Summary === null`. Đợt sửa hậu kiểm đã hợp nhất 100% về duy nhất `GET /api/admin/wallets/transactions` (`data-wallet-source="d1.wallets.transactions"`) và xóa sạch mọi nhánh fallback cache cục bộ.
+2. **Mục `4.B.5` (Ghi chú phạm vi thẻ Giftcode trên Dashboard)**: Tại commit `5aea0e0`, chỉ `FreeCodesModule.tsx` (`#/codes`) hiển thị banner giải thích phạm vi `2.503` vs `14.370`, trong khi thẻ KPI Giftcode trên `DashboardModule.tsx` chưa gắn chú thích phạm vi đếm. Đợt sửa hậu kiểm đã bổ sung `data-testid="dashboard-giftcodes-scope-note"` và tooltip phân biệt rõ `Cộng dồn 593 game (khác bảng #/codes)` ngay trên Dashboard.
+
 ---
 
 ## 5. Commit ID

@@ -53,7 +53,9 @@
           pathname === '/admin' ||
           pathname.startsWith('/admin/') ||
           pathname === '/en/admin' ||
-          pathname.startsWith('/en/admin/');
+          pathname.startsWith('/en/admin/') ||
+          pathname === '/vi/admin' ||
+          pathname.startsWith('/vi/admin/');
         var savedTheme = isAdminSurface ? 'dark' : 'light';
         try {
           if (isAdminSurface) {

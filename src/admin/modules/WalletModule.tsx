@@ -41,6 +41,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     totalRefund: number;
     totalMemberBalance: number;
     memberCount: number;
+    sepayReceivedVnd?: number;
   } | null>(null);
   const [d1Error, setD1Error] = useState<string | null>(null);
   const [members, setMembers] = useState<MemberRecord[]>(() => adminDataService.getMembers());
@@ -272,32 +273,16 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     }
   };
 
-  // Financial summary calculations (D1 Admin API SSOT — consistent with Dashboard & Members)
-  const totalDeposits =
-    d1Summary !== null
-      ? d1Summary.totalDeposit
-      : transactions
-          .filter((t) => t.type === 'DEPOSIT' && t.status === 'COMPLETED')
-          .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-
-  const totalSpent =
-    d1Summary !== null
-      ? d1Summary.totalPurchase
-      : transactions
-          .filter((t) => (t.type === 'ORDER_PAYMENT' || (t.type as string) === 'PURCHASE') && t.status === 'COMPLETED')
-          .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-
-  const totalRefunds =
-    d1Summary !== null
-      ? d1Summary.totalRefund
-      : transactions
-          .filter((t) => t.type === 'REFUND' && t.status === 'COMPLETED')
-          .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-
+  // Financial summary calculations (strict D1 Admin API SSOT via GET /api/admin/wallets/transactions — zero local cache fallback)
+  const totalDeposits = d1Summary !== null ? d1Summary.totalDeposit : null;
+  const totalSpent = d1Summary !== null ? d1Summary.totalPurchase : null;
+  const totalRefunds = d1Summary !== null ? d1Summary.totalRefund : null;
   const totalMemberBalance =
     d1Summary !== null && Number.isFinite(d1Summary.totalMemberBalance)
       ? d1Summary.totalMemberBalance
-      : members.reduce((sum, m) => sum + (Number(m?.balance) || 0), 0);
+      : null;
+  const formatD1CoreKpi = (val: number | null) =>
+    val !== null ? formatCore(val, language) : d1Error ? '—' : '...';
 
   const handleAdjustSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -379,9 +364,10 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
 
     if (step2Action.type === 'RESET_ALL') {
       await adminDataService.resetAllWalletsAndRevenueToZero('Xác thực bước 2 thành công: Reset toàn bộ ví và doanh thu về 0 đồng');
-      setMembers(adminDataService.getMembers());
+      const refreshedMembers = adminDataService.getMembers();
+      setMembers(refreshedMembers);
       setTransactions([]);
-      setD1Summary({ totalDeposit: 0, totalPurchase: 0, totalRefund: 0, totalMemberBalance: 0, memberCount: members.length });
+      setD1Summary({ totalDeposit: 0, totalPurchase: 0, totalRefund: 0, totalMemberBalance: 0, memberCount: refreshedMembers.length, sepayReceivedVnd: 0 });
       setIsResetAllModalOpen(false);
       await loadFromD1Sequenced(typeFilterRef.current);
       onShowToast('Thành công', 'Đã xác minh mật khẩu bước 2! Đã reset toàn bộ ví thành viên, sổ cái và tổng doanh thu về 0 đồng.', 'success');
@@ -564,31 +550,34 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
       )}
 
       {/* Financial KPIs (Consistent Core Unit · 1 Core = 1 đ · Direct D1 Admin API SSOT) */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        data-wallet-source="d1.wallets.transactions"
+        className="grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
         <StatCard
           title={isEn ? 'Total Deposits (Core)' : 'Tổng Tiền Nạp (Deposit)'}
-          value={d1Error && d1Summary === null ? '—' : formatCore(totalDeposits, language)}
+          value={formatD1CoreKpi(totalDeposits)}
           icon={ArrowDownLeft}
           color="emerald"
           subtext={isEn ? 'Bank VietQR & SePay (1 Core = 1 VND)' : 'Qua ngân hàng & SePay (1 Core = 1 đ)'}
         />
         <StatCard
           title={isEn ? 'Wallet Order Spend' : 'Chi Tiêu Đơn Hàng Ví'}
-          value={d1Error && d1Summary === null ? '—' : formatCore(totalSpent, language)}
+          value={formatD1CoreKpi(totalSpent)}
           icon={ArrowUpRight}
           color="indigo"
           subtext={isEn ? 'Paid via member wallets' : 'Thanh toán từ số dư ví'}
         />
         <StatCard
           title={isEn ? 'Total Refunds' : 'Tổng Hoàn Tiền (Refund)'}
-          value={d1Error && d1Summary === null ? '—' : formatCore(totalRefunds, language)}
+          value={formatD1CoreKpi(totalRefunds)}
           icon={RefreshCw}
           color="amber"
           subtext={isEn ? 'Dispute & order refunds' : 'Các đơn khiếu nại & hoàn tiền'}
         />
         <StatCard
           title={isEn ? 'Total Member Balance' : 'Tổng Số Dư Thành Viên'}
-          value={d1Error && d1Summary === null ? '—' : formatCore(totalMemberBalance, language)}
+          value={formatD1CoreKpi(totalMemberBalance)}
           icon={Scale}
           color="purple"
           subtext={
@@ -596,9 +585,13 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
               ? isEn
                 ? `Available across ${d1Summary.memberCount} D1 members`
                 : `Khả dụng trên ${d1Summary.memberCount} thành viên (D1)`
-              : isEn
-                ? 'Available across all members'
-                : 'Khả dụng trên toàn hệ thống'
+              : d1Error
+                ? isEn
+                  ? 'D1 ledger unavailable'
+                  : 'Chưa tải được sổ cái D1'
+                : isEn
+                  ? 'Loading D1 member balances...'
+                  : 'Đang tải số dư thành viên (D1)...'
           }
         />
       </div>

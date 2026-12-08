@@ -6,7 +6,7 @@ import type { StoreProduct } from '../../types/game';
 import { dataService } from '../../services/dataService';
 import { templateService } from '../../services/templateService';
 import { cartService } from '../../services/cartService';
-import { resolveProductCoverImage, PHYSICAL_DEFAULT_IMAGE_URL } from '../../utils/safeImageUrl';
+import { applyImageFallback, resolveProductCoverImage, PHYSICAL_DEFAULT_IMAGE_URL } from '../../utils/safeImageUrl';
 import { getProductPackages, groupStoreProductsByGame } from '../../utils/productPackageUtils';
 import { getActiveBrandIdentity } from '../../utils/brandRuntime';
 import { fetchShopRiskBatches, getCachedShopRisk } from '../../hooks/useShopRiskCheck';
@@ -137,8 +137,12 @@ export const SimilarProductsModal: React.FC<SimilarProductsModalProps> = ({
       });
       if (res.success && res.committed) {
         onShowToast?.(t('mall.toasts.addedToCart', { title: prod.title }), '', 'success');
-      } else if (res.storageError) {
+      } else if (res.storageError || res.code === 'STORAGE_ERROR') {
         onShowToast?.(t('cart.storageSaveFailedToast'), '', 'error');
+      } else if (res.alreadyInCart || res.code === 'ALREADY_IN_CART') {
+        onShowToast?.(t('cart.toasts.alreadyInCart', { name: res.displayName || prod.title }), '', 'info');
+      } else if (res.code === 'INVALID_PRODUCT') {
+        onShowToast?.(t('cart.toasts.invalidProduct'), '', 'info');
       } else {
         onShowToast?.(res.message || t('store.outOfStock'), '', 'info');
       }
@@ -196,6 +200,7 @@ export const SimilarProductsModal: React.FC<SimilarProductsModalProps> = ({
             src={sourceCover}
             alt={sourceProduct.title}
             className="w-11 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0 bg-slate-100 dark:bg-slate-800"
+            onError={(e) => applyImageFallback(e.currentTarget, '/package-placeholder.svg')}
           />
           <div className="min-w-0 flex-1">
             <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -254,7 +259,14 @@ export const SimilarProductsModal: React.FC<SimilarProductsModalProps> = ({
                         }}
                         className="w-16 h-16 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shrink-0 cursor-pointer"
                       >
-                        <img src={cover} alt={product.title} className="w-full h-full object-cover" loading="lazy" />
+                        <img
+                          src={cover}
+                          alt={product.title}
+                          className="w-full h-full object-cover"
+                          loading="lazy"
+                          decoding="async"
+                          onError={(e) => applyImageFallback(e.currentTarget, '/package-placeholder.svg')}
+                        />
                       </button>
 
                       <div className="min-w-0 flex-1 space-y-1.5">

@@ -4426,6 +4426,203 @@ async function runLiveSuite(expectedSha) {
     const sLiveM5En = await cdp.screenshot(`live_${expectedSha}_focus_ring_sf4_x_en_390x844.png`);
     if (sLiveM5En) shots.push(sLiveM5En);
 
+    // 5a-post-dc76f1f: Live verification of the 8 post-dc76f1f fixes BEFORE SimilarProductsModal chunk is cached!
+    const clearGuestCartStorage = async () => {
+      await cdp.evaluate(`(async () => {
+        try { localStorage.removeItem('pine_marketplace_cart_v1'); localStorage.removeItem('pine_marketplace_cart_v1_mirror_meta'); } catch {}
+        try {
+          await new Promise((resolve) => {
+            const timer = setTimeout(() => resolve(false), 3000);
+            const req = indexedDB.deleteDatabase('universal_mall_cart_v2');
+            req.onsuccess = () => { clearTimeout(timer); resolve(true); };
+            req.onerror = () => { clearTimeout(timer); resolve(false); };
+            // Do NOT resolve on onblocked: let onversionchange close open handles so onsuccess fires
+          });
+        } catch {}
+        return true;
+      })()`);
+    };
+
+    await cdp.setViewport(1366, 768, false);
+    await clearGuestCartStorage();
+    await cdp.send('Page.navigate', { url: `${shopBase}/en/store?pkg=sprod_1795767321621_14zva` });
+    await cdp.waitFor(
+      () =>
+        cdp.evaluate(
+          `(() => { const b = document.querySelector('dialog[open] [data-testid="product-detail-add-to-cart-btn"]'); return Boolean(b && !b.disabled); })()`
+        ),
+      'Live ?pkg= deep-link Add to Cart button enabled automatically without clicking package card',
+      10000
+    );
+    const liveDeepLinkState = await cdp.evaluate(`(() => {
+      const b = document.querySelector('dialog[open] [data-testid="product-detail-add-to-cart-btn"]');
+      return {
+        url: location.href,
+        htmlLang: document.documentElement.lang,
+        openDialogs: document.querySelectorAll('dialog[open]').length,
+        addBtnDisabled: b ? b.disabled : null,
+        addBtnText: b ? b.innerText.trim() : null,
+      };
+    })()`);
+    assert.equal(liveDeepLinkState.addBtnDisabled, false, `Deep-link ?pkg= Add to Cart must be enabled: ${JSON.stringify(liveDeepLinkState)}`);
+    assert.equal(liveDeepLinkState.htmlLang, 'en');
+
+    let liveEnCartToastProof = null;
+    let liveColdClick1FindSimilar = null;
+    try {
+      // Click Add to Cart once -> assert 100% EN toast (no Vietnamese leak and no duplicated "(same name)")
+      await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-testid="product-detail-add-to-cart-btn"]')`);
+      await cdp.waitFor(
+        () =>
+          cdp.evaluate(
+            `Array.from(document.querySelectorAll('[role="alert"], [role="status"]')).some((el) => /Added\\s+".*"\\s+to\\s+cart/i.test(el.innerText || ''))`
+          ),
+        'Live EN add-to-cart toast appeared in English',
+        5000
+      );
+      liveEnCartToastProof = await cdp.evaluate(`(() => {
+        const texts = Array.from(document.querySelectorAll('[role="alert"], [role="status"]'))
+          .map((el) => (el.innerText || '').trim())
+          .filter(Boolean);
+        const joined = texts.join(' | ');
+        const quoted = joined.match(/"([^"]+)"/)?.[1] || '';
+        const parenMatch = quoted.match(/^(.*?)\\s*\\(([^()]+)\\)$/);
+        const hasDuplicateVariantParen = Boolean(
+          parenMatch && parenMatch[1].trim().toLowerCase() === parenMatch[2].trim().toLowerCase()
+        );
+        return {
+          toastTexts: texts,
+          hasVietnameseLeak: /Đã thêm|giỏ hàng|Sản phẩm/i.test(joined),
+          hasDuplicateVariantParen,
+        };
+      })()`);
+      assert.equal(liveEnCartToastProof.hasVietnameseLeak, false, `EN cart toast leaked Vietnamese: ${JSON.stringify(liveEnCartToastProof)}`);
+      assert.equal(liveEnCartToastProof.hasDuplicateVariantParen, false, `EN cart toast duplicated identical variant name: ${JSON.stringify(liveEnCartToastProof)}`);
+
+      // Cold click #1 on "Find Similar" inside ProductDetailModal -> MUST keep BOTH dialogs open (openDialogs === 2)
+      await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-testid="product-detail-find-similar-btn"]')`);
+      await cdp.waitFor(
+        () =>
+          cdp.evaluate(
+            `Boolean(document.querySelector('dialog[open] [data-testid="similar-products-modal"]'))`
+          ),
+        'Live cold click #1 Find Similar opened SimilarProductsModal',
+        8000
+      );
+      liveColdClick1FindSimilar = await cdp.evaluate(`({
+        openDialogs: document.querySelectorAll('dialog[open]').length,
+        url: location.href,
+        hasProductDetail: Boolean(document.querySelector('dialog[open] [data-testid="product-detail-find-similar-btn"]')),
+        hasSimilarModal: Boolean(document.querySelector('dialog[open] [data-testid="similar-products-modal"]')),
+      })`);
+      assert.equal(
+        liveColdClick1FindSimilar.openDialogs,
+        2,
+        `Cold click #1 Find Similar must keep ProductDetailModal open underneath: ${JSON.stringify(liveColdClick1FindSimilar)}`
+      );
+      assert.equal(liveColdClick1FindSimilar.hasProductDetail, true);
+      assert.equal(liveColdClick1FindSimilar.hasSimilarModal, true);
+
+      // 2x Escape -> 2 -> 1 -> 0 cleanly
+      await cdp.pressKey('Escape', 'Escape', 27);
+      await cdp.waitFor(() => cdp.evaluate(`document.querySelectorAll('dialog[open]').length === 1`), 'Escape #1 closed SimilarProductsModal leaving ProductDetailModal open');
+      await cdp.pressKey('Escape', 'Escape', 27);
+      await cdp.waitFor(() => cdp.evaluate(`document.querySelectorAll('dialog[open]').length === 0`), 'Escape #2 closed ProductDetailModal cleanly');
+    } finally {
+      await clearGuestCartStorage();
+    }
+
+    // Live /en/ homepage scroll (Desktop 1366x768 & Mobile 390x844): 0 broken images + explicit 3-of-N news preview
+    const scrollAndAuditEnHome = async (vw, vh, isMobile) => {
+      await cdp.setViewport(vw, vh, isMobile);
+      await cdp.send('Page.navigate', { url: `${shopBase}/en/` });
+      await cdp.waitFor(
+        () =>
+          cdp.evaluate(
+            `document.documentElement.lang === 'en' && Boolean(document.querySelector('[data-testid="mall-news-preview-scope"]'))`
+          ),
+        `Live /en/ (${vw}x${vh}) hydrated with news preview scope`,
+        12000
+      );
+      // Scroll top -> bottom in steps so every lazy image enters viewport and decodes
+      await cdp.evaluate(`(async () => {
+        const step = Math.max(280, Math.floor(window.innerHeight * 0.7));
+        for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
+          window.scrollTo(0, y);
+          await new Promise((r) => setTimeout(r, 140));
+        }
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        await new Promise((r) => setTimeout(r, 450));
+        const imgs = Array.from(document.querySelectorAll('img'));
+        await Promise.all(
+          imgs.map((img) =>
+            img.complete
+              ? Promise.resolve()
+              : new Promise((res) => {
+                  const t = setTimeout(res, 2500);
+                  img.addEventListener('load', () => { clearTimeout(t); res(); }, { once: true });
+                  img.addEventListener('error', () => { clearTimeout(t); res(); }, { once: true });
+                })
+          )
+        );
+        return true;
+      })()`);
+      return await cdp.evaluate(`(() => {
+        const imgs = Array.from(document.querySelectorAll('img'));
+        const broken = imgs
+          .filter((img) => !(img.complete && img.naturalWidth > 0))
+          .map((img) => ({ src: img.getAttribute('src') || '', alt: img.alt || '', loading: img.loading || '' }));
+        const scopeEl = document.querySelector('[data-testid="mall-news-preview-scope"]');
+        const viewAllEl = document.querySelector('[data-testid="mall-news-view-all-link"]');
+        const newsCards = document.querySelectorAll('[data-testid="mall-home-news-card"]').length;
+        return {
+          totalImages: imgs.length,
+          brokenImagesCount: broken.length,
+          brokenSamples: broken.slice(0, 5),
+          newsScopeText: scopeEl ? scopeEl.innerText.trim() : '',
+          newsViewAllTag: viewAllEl ? viewAllEl.tagName : '',
+          newsViewAllHref: viewAllEl ? viewAllEl.getAttribute('href') : '',
+          newsViewAllText: viewAllEl ? viewAllEl.innerText.trim() : '',
+          newsCards,
+          overflowPx: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      })()`);
+    };
+    const liveEnHomeDesktopAudit = await scrollAndAuditEnHome(1366, 768, false);
+    assert.equal(liveEnHomeDesktopAudit.brokenImagesCount, 0, `Live /en/ 1366x768 has broken images: ${JSON.stringify(liveEnHomeDesktopAudit)}`);
+    const newsScopeMatch = liveEnHomeDesktopAudit.newsScopeText.match(/Showing\s+3\s+latest\s+of\s+(\d+)\s+articles/i);
+    assert.ok(newsScopeMatch && Number(newsScopeMatch[1]) > 3, `Unexpected EN news scope text: ${liveEnHomeDesktopAudit.newsScopeText}`);
+    assert.equal(liveEnHomeDesktopAudit.newsViewAllTag, 'A');
+    assert.match(liveEnHomeDesktopAudit.newsViewAllText, new RegExp(`View\\s+all\\s+${newsScopeMatch[1]}\\s+articles`, 'i'));
+    assert.equal(liveEnHomeDesktopAudit.newsCards, 3);
+    assert.ok(liveEnHomeDesktopAudit.overflowPx <= 0, `Live /en/ 1366x768 overflowPx=${liveEnHomeDesktopAudit.overflowPx}`);
+
+    const liveEnHomeMobileAudit = await scrollAndAuditEnHome(390, 844, true);
+    assert.equal(liveEnHomeMobileAudit.brokenImagesCount, 0, `Live /en/ 390x844 has broken images: ${JSON.stringify(liveEnHomeMobileAudit)}`);
+    assert.ok(liveEnHomeMobileAudit.overflowPx <= 0, `Live /en/ 390x844 overflowPx=${liveEnHomeMobileAudit.overflowPx}`);
+
+    // Live /vi/admin preserves /vi/admin URL path
+    await cdp.setViewport(1366, 768, false);
+    await cdp.send('Page.navigate', { url: `${adminBase}/vi/admin` });
+    await cdp.waitFor(
+      () => cdp.evaluate(`document.documentElement.lang === 'vi' && document.body?.innerText?.trim().length > 20`),
+      'Live /vi/admin hydrated cleanly in Vietnamese',
+      10000
+    );
+    await delay(500);
+    const liveViAdminUrlProof = await cdp.evaluate(`({
+      pathname: location.pathname,
+      hash: location.hash,
+      href: location.href,
+      htmlLang: document.documentElement.lang,
+    })`);
+    assert.equal(
+      liveViAdminUrlProof.pathname,
+      '/vi/admin',
+      `Live /vi/admin must preserve /vi/admin pathname (got ${JSON.stringify(liveViAdminUrlProof)})`
+    );
+    assert.equal(liveViAdminUrlProof.htmlLang, 'vi');
+
     // 5b. Live §2 Find Similar modal + §8 Mobile 390x844 (no popup/bottom-nav overlap + /messages nav) + §8(c) 360x800 topbar login zero-clip
     await cdp.setViewport(1366, 768, false);
     await cdp.send('Page.navigate', { url: `${shopBase}/store` });
@@ -4607,6 +4804,15 @@ async function runLiveSuite(expectedSha) {
           mobile390OverlapAndNav: liveMobile390OverlapProof,
           messagesBottomNav: liveMessagesNavProof,
           mobile360Header: liveMobile360HeaderProof,
+        },
+        postDc76f1f8Fixes: {
+          pass: true,
+          deepLinkPkgAutoEnabled: liveDeepLinkState,
+          enCartToast: liveEnCartToastProof,
+          coldClick1FindSimilar: liveColdClick1FindSimilar,
+          enHomeDesktop1366: liveEnHomeDesktopAudit,
+          enHomeMobile390: liveEnHomeMobileAudit,
+          viAdminPreservedUrl: liveViAdminUrlProof,
         },
       },
       screenshots: shots,

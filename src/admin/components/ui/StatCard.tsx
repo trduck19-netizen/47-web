@@ -14,6 +14,9 @@ export interface StatCardProps {
   color?: 'indigo' | 'violet' | 'emerald' | 'amber' | 'rose' | 'sky' | 'purple';
   subtext?: string;
   subtitle?: string;
+  testId?: string;
+  subtextTestId?: string;
+  subtextTitle?: string;
   compact?: boolean;
   onClick?: () => void;
 }
@@ -71,6 +74,9 @@ export const StatCard: React.FC<StatCardProps> = ({
   color = 'indigo',
   subtext,
   subtitle,
+  testId,
+  subtextTestId,
+  subtextTitle,
   compact = false,
   onClick,
 }) => {
@@ -96,6 +102,7 @@ export const StatCard: React.FC<StatCardProps> = ({
 
   return (
     <div
+      data-testid={testId}
       onClick={onClick}
       className={`relative h-full flex flex-col justify-between overflow-hidden rounded-xl sm:rounded-2xl border bg-white transition-all duration-200 dark:bg-slate-900/90 ${
         compact ? 'p-2.5 sm:p-3.5' : 'p-3.5 sm:p-4.5'
@@ -158,8 +165,9 @@ export const StatCard: React.FC<StatCardProps> = ({
 
           {displaySubtext && (
             <span
+              data-testid={subtextTestId}
               className="font-medium text-slate-500 dark:text-slate-400 break-words leading-snug text-right ml-auto"
-              title={typeof displaySubtext === 'string' ? displaySubtext : undefined}
+              title={subtextTitle || (typeof displaySubtext === 'string' ? displaySubtext : undefined)}
             >
               {displaySubtext}
             </span>

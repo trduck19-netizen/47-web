@@ -45,7 +45,7 @@ import { fetchShopRiskBatches, getCachedShopRisk, prefetchShopRisk } from '../..
 import { useBrand } from '../../context/BrandContext';
 import { groupStoreProductsByGame } from '../../utils/productPackageUtils';
 import { presentStorefrontProductCard } from '../../utils/productCardPresenter';
-import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage, safeGameIconUrl, sanitizeImageUrl } from '../../utils/safeImageUrl';
+import { PHYSICAL_DEFAULT_IMAGE_URL, applyImageFallback, resolveGameIconUrl, resolveProductCoverImage, sanitizeImageUrl } from '../../utils/safeImageUrl';
 import { getStorefrontBannerPreset, isHolidayPresetId } from '../seller/storefrontThemes';
 import { HolidayEmblemSvg } from '../seller/StorefrontHolidayFx';
 import type { CommercePolicyType } from '../../data/commercePoliciesData';
@@ -113,6 +113,7 @@ interface UniversalMallViewProps {
     sub: MallSubView,
     extra?: { storeSlug?: string; storeCategory?: string; newsSlug?: string | null; utilityId?: string | null; giveawayId?: string | null; missionId?: string | null; hash?: string }
   ) => void;
+  onSelectNewsSlug?: (slug: string) => void;
   onStoreCategoryChange?: (category: string) => void;
   onClearInitialGiveawayId?: () => void;
   onClearSelectedUtility?: () => void;
@@ -251,6 +252,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   selectedUtilityId,
   initialMissionId,
   onSubViewChange,
+  onSelectNewsSlug,
   onStoreCategoryChange,
   onClearInitialGiveawayId,
   onClearSelectedUtility,
@@ -1049,8 +1051,12 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           origin: { x: clickX / window.innerWidth, y: clickY / window.innerHeight }
         });
       } catch {}
-    } else if (result.storageError) {
+    } else if (result.storageError || result.code === 'STORAGE_ERROR') {
       onShowToast(t('cart.storageSaveFailedToast'), 'error');
+    } else if (result.alreadyInCart || result.code === 'ALREADY_IN_CART') {
+      onShowToast(t('cart.toasts.alreadyInCart', { name: result.displayName || prod.title }), 'warning');
+    } else if (result.code === 'INVALID_PRODUCT') {
+      onShowToast(t('cart.toasts.invalidProduct'), 'warning');
     } else {
       onShowToast(result.message, 'warning');
     }
@@ -1208,8 +1214,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               src={sub.image_url}
               alt={altText}
               loading="lazy"
+              decoding="async"
               width="44"
               height="44"
+              onError={(e) => applyImageFallback(e.currentTarget)}
               className="w-full h-full object-cover rounded-2xl"
             />
           ) : (
@@ -1567,6 +1575,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       height={450}
                       alt={isEn ? (heroSection.image_alt_en || customHeroTitle || 'Hero Banner') : (heroSection.image_alt_vi || customHeroTitle || 'Banner lớn')}
                       loading="eager"
+                      decoding="async"
+                      fetchPriority="high"
+                      onError={(e) => applyImageFallback(e.currentTarget)}
                       onClick={() => {
                         if (heroLinkUrl) {
                           handleNavigation(heroLinkUrl, heroLinkTarget, heroLinkType);
@@ -1832,6 +1843,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   width={1200}
                   height={220}
                   loading="lazy"
+                  decoding="async"
+                  onError={(e) => applyImageFallback(e.currentTarget)}
                   alt={isEn ? (categoriesSection.image_alt_en || customCategoriesTitle || 'Categories Banner') : (categoriesSection.image_alt_vi || customCategoriesTitle || 'Banner Danh Mục')}
                   className="w-full h-auto max-h-[160px] sm:max-h-[200px] object-cover"
                 />
@@ -1936,6 +1949,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   width={1200}
                   height={220}
                   loading="lazy"
+                  decoding="async"
+                  onError={(e) => applyImageFallback(e.currentTarget)}
                   alt={isEn ? (flashSection.image_alt_en || customFlashTitle || 'Flash Sale Banner') : (flashSection.image_alt_vi || customFlashTitle || 'Banner Flash Sale')}
                   className="w-full h-auto max-h-[160px] sm:max-h-[200px] object-cover"
                 />
@@ -2000,7 +2015,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     return (currentStoreProducts && currentStoreProducts.length > 0 ? currentStoreProducts : storeProducts)
                       .filter((p) => !sponsoredFlashProdIds.has(p.id))
                       .slice(0, organicCap);
-                  })().map((prod) => {
+                  })().map((prod, flashIdx) => {
                     const flashCardImg = resolveSafeCardImage(prod);
                     const isFlashPlaceholder = flashCardImg.includes('package-placeholder.svg');
                     const isFlashPhysical = prod.product_type === 'physical';
@@ -2037,7 +2052,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                             key={flashCardImg}
                             src={flashCardImg}
                             alt={prod.title}
-                            loading="lazy"
+                            width={240}
+                            height={240}
+                            loading={flashIdx < 6 ? 'eager' : 'lazy'}
+                            decoding="async"
                             onError={(e) => {
                               const img = e.currentTarget;
                               if (isFlashPhysical && !img.src.includes(PHYSICAL_DEFAULT_IMAGE_URL)) {
@@ -2131,12 +2149,14 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     {voucherSec?.image_url ? (
-                      <img 
-                        src={voucherSec.image_url} 
-                        alt={customVoucherTitle || 'Vouchers'} 
-                        width={40} 
-                        height={40} 
-                        className="w-10 h-10 rounded-xl object-cover shrink-0 border border-slate-200 dark:border-slate-700" 
+                      <img
+                        src={voucherSec.image_url}
+                        alt={customVoucherTitle || 'Vouchers'}
+                        width={40}
+                        height={40}
+                        decoding="async"
+                        onError={(e) => applyImageFallback(e.currentTarget)}
+                        className="w-10 h-10 rounded-xl object-cover shrink-0 border border-slate-200 dark:border-slate-700"
                       />
                     ) : (
                       <div className="w-10 h-10 rounded-xl bg-orange-500/10 text-[#ee4d2d] flex items-center justify-center font-bold text-xl">
@@ -2216,6 +2236,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   width={1200}
                   height={220}
                   loading="lazy"
+                  decoding="async"
+                  onError={(e) => applyImageFallback(e.currentTarget)}
                   alt={isEn ? (gamesSection.image_alt_en || customGamesTitle || 'Games & Codes Banner') : (gamesSection.image_alt_vi || customGamesTitle || 'Banner Kệ Hàng Sàn')}
                   className="w-full h-auto max-h-[160px] sm:max-h-[200px] object-cover"
                 />
@@ -2375,7 +2397,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                           (s) => s.product_id && s.product_id === p.id
                         )
                     )
-                    .map((prod) => {
+                    .map((prod, shelfIdx) => {
                     const isOutOfStock = (prod.stock_quantity ?? 0) <= 0;
                     const rawFirstPrice = prod.first_purchase_price ? Number(prod.first_purchase_price) : 0;
                     const hasFirstOffer = rawFirstPrice > 0 && rawFirstPrice < Number(prod.current_price || 0);
@@ -2425,7 +2447,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                                   key={shelfCardImg}
                                   src={shelfCardImg}
                                   alt={prod.title}
-                                  loading="lazy"
+                                  width={240}
+                                  height={240}
+                                  loading={shelfIdx < 6 ? 'eager' : 'lazy'}
+                                  decoding="async"
                                   onError={(e) => {
                                     const img = e.currentTarget;
                                     if (isPhysicalProd && !img.src.includes(PHYSICAL_DEFAULT_IMAGE_URL)) {
@@ -2675,20 +2700,26 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         const newsLinkTarget = newsSec?.link_target || '_self';
         const newsLinkType = newsSec?.link_type || 'internal';
 
+        const newsHref = newsLinkUrl || (language === 'en' ? '/en/news' : '/news');
+        const effectiveTotalNews = newsCount !== null ? newsCount : homeNewsArticles.length;
+        const newsLangPrefix = language === 'en' ? '/en' : '';
+
         return (
           <div className={`rounded-xl shadow-sm border p-4 space-y-3 ${isShopeeDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-            <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-800">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-slate-800">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 {newsSec?.image_url ? (
-                  <img 
-                    src={newsSec.image_url} 
-                    alt={customNewsTitle || 'News'} 
-                    width={20} 
-                    height={20} 
-                    className="w-5 h-5 rounded object-cover shrink-0" 
+                  <img
+                    src={newsSec.image_url}
+                    alt={customNewsTitle || 'News'}
+                    width={20}
+                    height={20}
+                    decoding="async"
+                    onError={(e) => applyImageFallback(e.currentTarget)}
+                    className="w-5 h-5 rounded object-cover shrink-0"
                   />
                 ) : (
-                  <Newspaper className="w-5 h-5 text-[#ee4d2d]" />
+                  <Newspaper className="w-5 h-5 text-[#ee4d2d]" aria-hidden="true" />
                 )}
                 <h3 className="text-sm font-bold uppercase tracking-wider text-[#ee4d2d] flex items-center gap-1.5">
                   <span>{customNewsTitle || (isEn ? 'GAMING & TECH NEWS' : 'TIN TỨC GAME & CẨM NANG MUA SẮM')}</span>
@@ -2699,32 +2730,61 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   )}
                 </h3>
                 {newsCount !== null && (
-                  <span className="text-xs text-slate-500 font-medium">
-                    ({newsCount} {isEn ? 'Articles' : 'Bài viết'})
+                  <span
+                    data-testid="mall-news-preview-scope"
+                    className="text-xs text-slate-500 dark:text-slate-400 font-medium"
+                  >
+                    {homeNewsArticles.length > 0 && newsCount > homeNewsArticles.length
+                      ? t('mall.newsPreview.showingOfTotal', { shown: homeNewsArticles.length, total: newsCount })
+                      : `(${newsCount} ${isEn ? 'Articles' : 'Bài viết'})`}
                   </span>
                 )}
               </div>
-              <button
-                onClick={() => {
+              <a
+                href={newsHref}
+                target={newsLinkUrl ? newsLinkTarget : undefined}
+                rel={newsLinkUrl && newsLinkTarget === '_blank' ? 'noopener noreferrer' : undefined}
+                data-testid="mall-news-view-all-link"
+                onClick={(e) => {
+                  if (newsLinkUrl && newsLinkType === 'external') {
+                    return;
+                  }
+                  e.preventDefault();
                   if (newsLinkUrl) {
                     handleNavigation(newsLinkUrl, newsLinkTarget, newsLinkType);
                   } else {
-                    setSubView('news');
+                    setSubView('news', { newsSlug: null });
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }
                 }}
-                className="text-xs text-[#ee4d2d] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+                className="text-xs text-[#ee4d2d] hover:underline font-semibold flex items-center gap-1 cursor-pointer shrink-0"
               >
-                <span>{isEn ? 'View all news' : 'Xem tất cả tin'}</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
+                <span>
+                  {effectiveTotalNews > 0
+                    ? t('mall.newsPreview.viewAllCount', { count: effectiveTotalNews })
+                    : (isEn ? 'View all news' : 'Xem tất cả tin')}
+                </span>
+                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </a>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-              {homeNewsArticles.map((art) => (
-                <div
+              {homeNewsArticles.map((art) => {
+                const artSlug = String(art.slug || '').trim();
+                const artHref = artSlug
+                  ? `${newsLangPrefix}/news/${encodeURIComponent(artSlug)}`
+                  : `${newsLangPrefix}/news`;
+                return (
+                <a
                   key={art.id || art.slug}
-                  onClick={() => {
-                    setSubView('news');
+                  href={artHref}
+                  data-testid="mall-home-news-card"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (artSlug && onSelectNewsSlug) {
+                      onSelectNewsSlug(artSlug);
+                    } else {
+                      setSubView('news', { newsSlug: artSlug || null });
+                    }
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   className={`rounded-lg border p-3 flex flex-col justify-between hover:border-[#ee4d2d] hover:shadow-sm transition cursor-pointer ${
@@ -2754,8 +2814,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     </span>
                     <span>{art.views || 0} {isEn ? 'reads' : 'lượt xem'}</span>
                   </div>
-                </div>
-              ))}
+                </a>
+                );
+              })}
             </div>
           </div>
         );
@@ -3062,7 +3123,15 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           <div onClick={() => setSubView('home')} className="order-1 flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 sm:flex-initial shrink-0 cursor-pointer">
             <div className={`w-9 h-9 sm:w-11 sm:h-11 bg-white rounded-xl shadow-md flex items-center justify-center ${currentAccent.textColor} font-black text-lg sm:text-2xl tracking-tighter overflow-hidden shrink-0`}>
               {shopBrand.logoUrl && shopBrand.logoUrl !== '/logo.png' ? (
-                <img src={shopBrand.logoUrl} alt={shopBrand.name} className="w-full h-full object-contain p-1" />
+                <img
+                  src={shopBrand.logoUrl}
+                  alt={shopBrand.name}
+                  width={44}
+                  height={44}
+                  decoding="async"
+                  onError={(e) => applyImageFallback(e.currentTarget)}
+                  className="w-full h-full object-contain p-1"
+                />
               ) : (
                 '🛍️'
               )}
@@ -3178,7 +3247,13 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       >
                         <div className="w-8 h-8 rounded bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
                           {sanitizeImageUrl(prod.coverUrl) && !String(prod.coverUrl).includes('test-game.webp') ? (
-                            <img src={sanitizeImageUrl(prod.coverUrl)} alt={prod.title} className="w-full h-full object-cover" />
+                            <img
+                              src={sanitizeImageUrl(prod.coverUrl)}
+                              alt={prod.title}
+                              decoding="async"
+                              onError={(e) => applyImageFallback(e.currentTarget)}
+                              className="w-full h-full object-cover"
+                            />
                           ) : (
                             <ShoppingBag className="w-4 h-4 text-slate-400" />
                           )}
@@ -3205,10 +3280,12 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                         className="w-full text-left flex items-center gap-2.5 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg cursor-pointer transition"
                       >
                         <div className="w-8 h-8 rounded bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
-                          {sanitizeImageUrl(g.coverUrl) || safeGameIconUrl(g.slug || g.gameSlug, '') ? (
+                          {resolveGameIconUrl(g.coverUrl, g.slug || g.gameSlug, '') ? (
                             <img
-                              src={sanitizeImageUrl(g.coverUrl) || safeGameIconUrl(g.slug || g.gameSlug, '')}
+                              src={resolveGameIconUrl(g.coverUrl, g.slug || g.gameSlug, '')}
                               alt={g.title || g.gameName || ''}
+                              decoding="async"
+                              onError={(e) => applyImageFallback(e.currentTarget)}
                               className="w-full h-full object-cover"
                             />
                           ) : (
@@ -3542,8 +3619,15 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     <div>
                       <div className="flex items-start gap-2.5 mb-2">
                         <div className="w-11 h-11 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 flex items-center justify-center border border-slate-300 dark:border-slate-700">
-                          {game.icon_url || game.iconUrl ? (
-                            <img src={game.icon_url || game.iconUrl} alt={game.name} className="w-full h-full object-cover" />
+                          {resolveGameIconUrl(game.icon_url || game.iconUrl, game.slug, '') ? (
+                            <img
+                              src={resolveGameIconUrl(game.icon_url || game.iconUrl, game.slug, '')}
+                              alt={game.name}
+                              loading="lazy"
+                              decoding="async"
+                              onError={(e) => applyImageFallback(e.currentTarget)}
+                              className="w-full h-full object-cover"
+                            />
                           ) : (
                             <span className="text-xl">🎮</span>
                           )}
@@ -3746,7 +3830,13 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               <div className="flex items-center gap-3">
                 <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#ee4d2d] to-amber-500 text-white font-bold text-2xl flex items-center justify-center shadow-md overflow-hidden shrink-0">
                   {currentUser?.avatar ? (
-                    <img src={currentUser.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                    <img
+                      src={currentUser.avatar}
+                      alt="Avatar"
+                      decoding="async"
+                      onError={(e) => applyImageFallback(e.currentTarget)}
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
                     <span>{currentUser?.displayName?.charAt(0).toUpperCase() || currentUser?.username?.charAt(0).toUpperCase() || 'U'}</span>
                   )}
@@ -4008,8 +4098,15 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                             className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 hover:bg-orange-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-left transition flex items-center gap-2 cursor-pointer group"
                           >
                             <div className="w-7 h-7 rounded bg-slate-200 dark:bg-slate-700 shrink-0 overflow-hidden flex items-center justify-center text-xs">
-                              {sanitizeImageUrl(g.icon_url) || safeGameIconUrl(g.slug, '') ? (
-                                <img src={sanitizeImageUrl(g.icon_url) || safeGameIconUrl(g.slug)} alt={g.name} className="w-full h-full object-cover" />
+                              {resolveGameIconUrl(g.icon_url, g.slug, '') ? (
+                                <img
+                                  src={resolveGameIconUrl(g.icon_url, g.slug)}
+                                  alt={g.name}
+                                  loading="lazy"
+                                  decoding="async"
+                                  onError={(e) => applyImageFallback(e.currentTarget)}
+                                  className="w-full h-full object-cover"
+                                />
                               ) : (
                                 '🎮'
                               )}

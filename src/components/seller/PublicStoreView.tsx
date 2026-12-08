@@ -694,8 +694,22 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       weightGrams: Number(p.weight_grams || 0) || undefined,
       warehouseAddress: p.product_type === 'physical' ? p.warehouse_address || undefined : undefined,
     });
+    const toastDisplayName =
+      res.displayName ||
+      (variantOverride?.name && variantOverride.name.trim().toLowerCase() !== String(p.name || '').trim().toLowerCase()
+        ? `${p.name} (${variantOverride.name})`
+        : String(p.name || ''));
+    const toastMessage = res.storageError || res.code === 'STORAGE_ERROR'
+      ? t('cart.storageSaveFailedToast')
+      : res.success && res.committed
+        ? t('cart.toasts.addedItem', { name: toastDisplayName })
+        : res.alreadyInCart || res.code === 'ALREADY_IN_CART'
+          ? t('cart.toasts.alreadyInCart', { name: toastDisplayName })
+          : res.code === 'INVALID_PRODUCT'
+            ? t('cart.toasts.invalidProduct')
+            : res.message;
     setCartToast({
-      message: res.storageError ? t('cart.storageSaveFailedToast') : res.message,
+      message: toastMessage,
       success: Boolean(res.success && res.committed),
     });
     setTimeout(() => setCartToast(null), 3000);

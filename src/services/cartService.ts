@@ -15,6 +15,7 @@
  */
 
 import { broadcastCrossTabEvent, subscribeCrossTabEvents } from '../utils/crossTabSync';
+import { tStatic } from '../context/LanguageContext';
 import {
   AtomicCartRecordV2,
   CART_V1_STORAGE_KEY,
@@ -149,9 +150,18 @@ export interface CartAuthContextOptions {
   timeoutMs?: number;
 }
 
+export type CartMutationCode =
+  | 'ADDED'
+  | 'ALREADY_IN_CART'
+  | 'INVALID_PRODUCT'
+  | 'STORAGE_ERROR'
+  | 'UPDATED';
+
 export interface DurableCartMutationResult {
   success: boolean;
   committed: boolean;
+  code?: CartMutationCode;
+  displayName?: string;
   alreadyInCart?: boolean;
   storageError?: boolean;
   error?: string;
@@ -159,6 +169,14 @@ export interface DurableCartMutationResult {
   count: number;
   items: CartItem[];
   opId?: string;
+}
+
+function formatCartItemDisplayName(productName: string, variantName?: string): string {
+  const cleanProduct = String(productName || '').trim();
+  const cleanVariant = String(variantName || '').trim();
+  if (!cleanVariant) return cleanProduct;
+  if (cleanVariant.toLowerCase() === cleanProduct.toLowerCase()) return cleanProduct;
+  return `${cleanProduct} (${cleanVariant})`;
 }
 
 export interface AddToCartOptions {
@@ -1063,12 +1081,14 @@ export class CartService {
     options?: AddToCartOptions
   ): Promise<DurableCartMutationResult> {
     const item = normalizeCartItemInput(rawItem);
-    const variantSuffix = item.variantName ? ` (${item.variantName})` : '';
+    const displayName = formatCartItemDisplayName(item.productName, item.variantName);
     if (!item.productId) {
       return {
         success: false,
         committed: false,
-        message: 'Sản phẩm không hợp lệ.',
+        code: 'INVALID_PRODUCT',
+        displayName,
+        message: tStatic('cart.toasts.invalidProduct'),
         count: this.getCart().length,
         items: this.getCart(),
       };
@@ -1179,8 +1199,10 @@ export class CartService {
         return {
           success: false,
           committed: false,
+          code: 'ALREADY_IN_CART',
+          displayName,
           alreadyInCart: txOutcome.result.alreadyInCart,
-          message: `Sản phẩm "${item.productName}${variantSuffix}" đã có trong giỏ hàng.`,
+          message: tStatic('cart.toasts.alreadyInCart', undefined, { name: displayName }),
           count: currentItems.length,
           items: currentItems,
         };
@@ -1199,13 +1221,15 @@ export class CartService {
       return {
         success: true,
         committed: true,
-        message: `Đã thêm "${item.productName}${variantSuffix}" vào giỏ hàng!`,
+        code: 'ADDED',
+        displayName,
+        message: tStatic('cart.toasts.addedItem', undefined, { name: displayName }),
         count: nextItems.length,
         items: nextItems,
         opId: txOutcome.result.opId,
       };
     } catch (err: any) {
-      const errMsg = String(err?.message || err || 'Lỗi lưu giỏ hàng');
+      const errMsg = String(err?.message || err || tStatic('cart.toasts.storageUpdateFailed'));
       const isQuotaExceeded =
         err?.name === 'QuotaExceededError' || /quota/i.test(errMsg);
       this.emitStorageError({
@@ -1219,9 +1243,11 @@ export class CartService {
       return {
         success: false,
         committed: false,
+        code: 'STORAGE_ERROR',
+        displayName,
         storageError: true,
         error: errMsg,
-        message: `Không thể lưu "${item.productName}${variantSuffix}" vào bộ nhớ trình duyệt. Vui lòng thử lại.`,
+        message: tStatic('cart.toasts.storageAddFailed', undefined, { name: displayName }),
         count: fallbackItems.length,
         items: fallbackItems,
       };
@@ -1315,13 +1341,14 @@ export class CartService {
       return {
         success: true,
         committed: true,
-        message: 'Đã cập nhật số lượng sản phẩm.',
+        code: 'UPDATED',
+        message: tStatic('cart.toasts.quantityUpdated'),
         count: nextItems.length,
         items: nextItems,
         opId: txOutcome.result.opId,
       };
     } catch (err: any) {
-      const errMsg = String(err?.message || err || 'Lỗi lưu số lượng giỏ hàng');
+      const errMsg = String(err?.message || err || tStatic('cart.toasts.storageUpdateFailed'));
       this.emitStorageError({
         operation: 'update_qty',
         productId,
@@ -1332,9 +1359,10 @@ export class CartService {
       return {
         success: false,
         committed: false,
+        code: 'STORAGE_ERROR',
         storageError: true,
         error: errMsg,
-        message: 'Không thể lưu thay đổi giỏ hàng vào bộ nhớ trình duyệt.',
+        message: tStatic('cart.toasts.storageUpdateFailed'),
         count: fallback.length,
         items: fallback,
       };
@@ -1352,11 +1380,13 @@ export class CartService {
    */
   public addToCart(rawItem: Omit<CartItem, 'addedAt'> | Record<string, any>): {
     success: boolean;
+    code?: CartMutationCode;
+    displayName?: string;
     message: string;
     count: number;
   } {
     const item = normalizeCartItemInput(rawItem);
-    const variantSuffix = item.variantName ? ` (${item.variantName})` : '';
+    const displayName = formatCartItemDisplayName(item.productName, item.variantName);
     const cart = this.getCart();
 
     const existingIndex = cart.findIndex(
@@ -1365,7 +1395,9 @@ export class CartService {
     if (existingIndex >= 0) {
       return {
         success: false,
-        message: `Sản phẩm "${item.productName}${variantSuffix}" đã có trong giỏ hàng.`,
+        code: 'ALREADY_IN_CART',
+        displayName,
+        message: tStatic('cart.toasts.alreadyInCart', undefined, { name: displayName }),
         count: cart.length,
       };
     }
@@ -1389,7 +1421,9 @@ export class CartService {
 
     return {
       success: true,
-      message: `Đã thêm "${item.productName}${variantSuffix}" vào giỏ hàng!`,
+      code: 'ADDED',
+      displayName,
+      message: tStatic('cart.toasts.addedItem', undefined, { name: displayName }),
       count: nextPreview.length,
     };
   }
@@ -1979,7 +2013,7 @@ export class CartService {
             productName: mergeOp.items[0]?.productName || 'Giỏ khách',
             reason: data?.error_code === 'CART_OP_ID_PAYLOAD_MISMATCH' ? 'payload_mismatch' : 'rejected_by_server',
             errorCode: String(data?.error_code || `HTTP_${res.status}`),
-            message: String(data?.message || 'Không thể gộp giỏ khách cũ.'),
+            message: String(data?.message || tStatic('cart.toasts.mergeGuestFailed')),
             createdAtMs: Date.now(),
           });
           next.rejectedOpNoticesByOwner[activeOwnerId] = notices.slice(-10);

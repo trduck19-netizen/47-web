@@ -88,6 +88,7 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
   const cleanupRestoredFocusRingRef = useRef<(() => void) | null>(null);
   const pressedOutsideRef = useRef(false);
   const prevFocusedRef = useRef<HTMLElement | null>(null);
+  const isProgrammaticCloseRef = useRef(false);
 
   onCloseRef.current = onClose;
   disableDismissRef.current = disableDismiss;
@@ -101,6 +102,7 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
 
     prevFocusedRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    isProgrammaticCloseRef.current = false;
 
     if (!dialog.open) {
       if (typeof dialog.showModal === 'function') {
@@ -160,9 +162,12 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
       if (stackIdx !== -1) openTopLayerDialogStack.splice(stackIdx, 1);
       updateTopLayerModalState(-1);
       if (dialog.open && typeof dialog.close === 'function') {
+        isProgrammaticCloseRef.current = true;
         try {
           dialog.close();
-        } catch {}
+        } catch {
+          isProgrammaticCloseRef.current = false;
+        }
       }
       // Restore focus to invoker when all modals closed OR when invoker belongs to the remaining top-layer dialog
       const invoker = prevFocusedRef.current;
@@ -217,6 +222,17 @@ export const AccessibleModalShell: React.FC<AccessibleModalShellProps> = ({
       // Sync React state if browser closed the dialog via native closedby="any"
       if (dialog.returnValue) {
         dialog.returnValue = '';
+      }
+      // Guard against stale async 'close' tasks queued before showModal() reopened the dialog
+      // (e.g. React.StrictMode double-effect or fast Suspense hide/show flips per WHATWG <dialog> spec)
+      if (dialog.open) {
+        isProgrammaticCloseRef.current = false;
+        return;
+      }
+      // Ignore native `close` events fired by our own unmount / Suspense cleanup `dialog.close()`
+      if (isProgrammaticCloseRef.current) {
+        isProgrammaticCloseRef.current = false;
+        return;
       }
       const topDialog = openTopLayerDialogStack[openTopLayerDialogStack.length - 1];
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();

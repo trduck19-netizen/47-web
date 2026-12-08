@@ -130,7 +130,15 @@ export const MallFooter: React.FC<MallFooterProps> = ({
               width={1200}
               height={160}
               loading="lazy"
+              decoding="async"
               alt={banner.imageAlt || shopBrand.name}
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (img.dataset.fallbackApplied === '1') return;
+                img.dataset.fallbackApplied = '1';
+                img.removeAttribute('srcset');
+                img.src = '/package-placeholder.svg';
+              }}
               className="w-full h-auto max-h-[140px] sm:max-h-[180px] object-cover"
             />
           </div>
@@ -150,6 +158,15 @@ export const MallFooter: React.FC<MallFooterProps> = ({
                   <img
                     src={shopBrand.logoUrl}
                     alt={shopBrand.name}
+                    width={32}
+                    height={32}
+                    decoding="async"
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      if (img.dataset.fallbackApplied === '1') return;
+                      img.dataset.fallbackApplied = '1';
+                      img.src = '/package-placeholder.svg';
+                    }}
                     className="w-full h-full object-contain bg-white p-0.5"
                   />
                 ) : (
