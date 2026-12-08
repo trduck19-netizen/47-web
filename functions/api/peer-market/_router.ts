@@ -1,5 +1,6 @@
 import { decode } from 'imagescript';
 import { verifyMemberAuth, verifyAdminAuth } from '../../services/mission_service';
+import { extractUserAiKeyFromRequest } from '../../services/user_ai_api_service';
 import {
   PEER_NO_STORE_HEADERS,
   PeerActorMember,
@@ -64,7 +65,7 @@ async function resolveOptionalMember(
   request: Request,
   env: PeerMarketEnv
 ): Promise<{ member: PeerActorMember | null; isAdmin: boolean }> {
-  const hasBearer = Boolean((request.headers.get('Authorization') || '').trim());
+  const hasBearer = Boolean((request.headers.get('Authorization') || '').trim() || extractUserAiKeyFromRequest(request));
   const hasKey = Boolean(
     (request.headers.get('X-Api-Key') || '').trim() ||
       (request.headers.get('X-Admin-Key') || '').trim() ||
@@ -73,9 +74,11 @@ async function resolveOptionalMember(
   if (!hasBearer && !hasKey) return { member: null, isAdmin: false };
 
   let member: PeerActorMember | null = null;
+  let isUserApiKeyAuth = false;
   if (hasBearer) {
-    const auth = await verifyMemberAuth(request, env as any).catch(() => ({ authorized: false, member: null }));
+    const auth = await verifyMemberAuth(request, env as any).catch(() => ({ authorized: false, member: null, authSource: undefined as any }));
     if (auth.authorized && auth.member) {
+      isUserApiKeyAuth = auth.authSource === 'USER_API_KEY';
       member = {
         id: String(auth.member.id),
         username: auth.member.username || null,
@@ -85,7 +88,8 @@ async function resolveOptionalMember(
     }
   }
   const roleUpper = String(member?.role || '').toUpperCase();
-  if (roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN') {
+  // Khóa API cá nhân (wcg_ai_usr_*) TUYỆT ĐỐI KHÔNG được kế thừa cờ isAdmin từ tài khoản chủ sở hữu
+  if (!isUserApiKeyAuth && (roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN')) {
     return { member, isAdmin: true };
   }
   if (hasKey) {

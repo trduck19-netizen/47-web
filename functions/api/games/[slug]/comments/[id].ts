@@ -11,7 +11,7 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key, X-Requested-With',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key, X-User-AI-Key, X-Requested-With',
 };
 
 export const onRequestOptions: PagesFunction = async () => {
@@ -49,7 +49,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy bình luận' }), { status: 404, headers: CORS_HEADERS });
     }
 
-    if (comment.user_id !== auth.member.id && auth.member.role !== 'ADMIN' && auth.member.role !== 'SUPER_ADMIN') {
+    const isAdminSession = auth.authSource !== 'USER_API_KEY' && (auth.member.role === 'ADMIN' || auth.member.role === 'SUPER_ADMIN');
+    if (comment.user_id !== auth.member.id && !isAdminSession) {
       return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền sửa bình luận này' }), { status: 403, headers: CORS_HEADERS });
     }
 
@@ -128,7 +129,8 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy bình luận' }), { status: 404, headers: CORS_HEADERS });
     }
 
-    if (comment.user_id !== auth.member.id && auth.member.role !== 'ADMIN' && auth.member.role !== 'SUPER_ADMIN') {
+    const isAdminSession = auth.authSource !== 'USER_API_KEY' && (auth.member.role === 'ADMIN' || auth.member.role === 'SUPER_ADMIN');
+    if (comment.user_id !== auth.member.id && !isAdminSession) {
       return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền xóa bình luận này' }), { status: 403, headers: CORS_HEADERS });
     }
 

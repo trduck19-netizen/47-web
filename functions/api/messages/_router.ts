@@ -1,6 +1,7 @@
 import { authenticateCaller } from '../../services/auth_service';
-import { verifyAdminAuth } from '../../services/mission_service';
+import { verifyAdminAuth, hasScope } from '../../services/mission_service';
 import { verifyStoreApiAccess } from '../../services/store_api_service';
+import { extractUserAiKeyFromRequest } from '../../services/user_ai_api_service';
 import {
   AccessContext,
   MESSAGING_NO_STORE_HEADERS,
@@ -49,7 +50,8 @@ async function resolveActor(
   env: Env
 ): Promise<{ ok: true; actor: AccessContext } | { ok: false; response: Response }> {
   const authHeader = request.headers.get('Authorization') || '';
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const userAiKeyToken = extractUserAiKeyFromRequest(request);
+  const token = userAiKeyToken || authHeader.replace(/^Bearer\s+/i, '').trim();
 
   if (portalRole === 'BUYER') {
     if (!token) {
@@ -61,7 +63,7 @@ async function resolveActor(
         ),
       };
     }
-    const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET, { requiredScope: 'notifications' });
+    const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET, { requiredScope: 'messages' });
     if (!auth.authenticated || !auth.member) {
       const status = auth.required_scope ? 403 : 401;
       return {
@@ -150,7 +152,7 @@ async function resolveActor(
       memberId: String(adminAuth.adminId || 'admin'),
       displayName: String(adminAuth.adminName || 'CSKH Sàn'),
       adminRole: adminAuth.adminRole,
-      isSuperAdminOwner: Boolean(adminAuth.isSuperAdminOwner),
+      isSuperAdminOwner: Boolean(adminAuth.isSuperAdminOwner) || hasScope(adminAuth.scope, 'MESSAGES_OVERSIGHT'),
     },
   };
 }

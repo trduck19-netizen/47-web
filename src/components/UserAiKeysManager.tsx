@@ -142,8 +142,7 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
   onShowToast,
 }) => {
   const { t, language } = useLanguage();
-  const isEn = language === 'en';
-  const locale = isEn ? 'en-US' : 'vi-VN';
+  const locale = language === 'en' ? 'en-US' : 'vi-VN';
 
   const [keys, setKeys] = useState<UserAiKey[]>([]);
   const [alerts, setAlerts] = useState<SecurityAlert[]>([]);
@@ -251,7 +250,7 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
   useEffect(() => {
     fetchKeys();
     fetchAlerts();
-  }, []);
+  }, [currentUser?.id]);
 
   const resetStepUpInputs = () => {
     setStepUpPassword('');
@@ -260,7 +259,7 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
   };
 
   const handleOpenCreate = () => {
-    setFormName(isEn ? 'My Personal AI Key' : 'Khóa API Cá Nhân của tôi');
+    setFormName(t('aiApiKeys.defaultKeyName'));
     setFormExpiresAt('');
     setFormMaxDevices(3);
     setFormScopes([...ALL_12_SCOPES]);
@@ -305,10 +304,15 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
       (!prev.wallet_deposit && next.wallet_deposit) ||
       (!prev.wallet_pay && next.wallet_pay) ||
       (!prev.seller_withdraw && next.seller_withdraw);
+    const removingPerOrderCap =
+      next.payment_enabled &&
+      Number(prev.per_order_spend_limit || 0) > 0 &&
+      Number(next.per_order_spend_limit || 0) === 0;
     const raisingLimit =
       formDailySpendLimit > Number(editingKey.daily_spend_limit || 0) ||
       formDailyWithdrawLimit > Number(editingKey.daily_withdraw_limit || 0) ||
-      Number(next.per_order_spend_limit || 0) > Number(prev.per_order_spend_limit || 0);
+      Number(next.per_order_spend_limit || 0) > Number(prev.per_order_spend_limit || 0) ||
+      removingPerOrderCap;
     return enablingFlag || raisingLimit;
   })();
 
@@ -336,23 +340,23 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
       const data: any = await res.json();
       if (data.success) {
         onShowToast(
-          isEn ? 'Payment Disabled' : 'Đã Tắt Thanh Toán',
+          t('aiApiKeys.toastPaymentDisabled'),
           t('aiApiKeys.paymentQuickDisabled', { name: key.name }),
           'success'
         );
         fetchKeys();
       } else {
-        onShowToast(isEn ? 'Error' : 'Lỗi', data.error || 'Failed to update key.', 'error');
+        onShowToast(t('aiApiKeys.toastError'), data.error || t('aiApiKeys.updateFailed'), 'error');
       }
     } catch (e: any) {
-      onShowToast(isEn ? 'Network Error' : 'Lỗi Mạng', String(e?.message || e), 'error');
+      onShowToast(t('aiApiKeys.toastNetworkError'), String(e?.message || e), 'error');
     }
   };
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formName.trim()) {
-      onShowToast(isEn ? 'Error' : 'Lỗi', isEn ? 'Please enter a key name.' : 'Vui lòng nhập tên gợi ý cho khóa.', 'error');
+      onShowToast(t('aiApiKeys.toastError'), t('aiApiKeys.keyNameRequired'), 'error');
       return;
     }
 
@@ -377,13 +381,13 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
       if (data.success && data.key?.rawKey) {
         setShowCreateModal(false);
         setCreatedRawKey(data.key.rawKey);
-        onShowToast(isEn ? 'Key Created!' : 'Tạo Khóa Thành Công!', data.message, 'success');
+        onShowToast(t('aiApiKeys.toastKeyCreated'), data.message, 'success');
         fetchKeys();
       } else {
-        onShowToast(isEn ? 'Error' : 'Lỗi', data.error || 'Failed to create key.', 'error');
+        onShowToast(t('aiApiKeys.toastError'), data.error || t('aiApiKeys.createFailed'), 'error');
       }
     } catch (e: any) {
-      onShowToast(isEn ? 'Network Error' : 'Lỗi Mạng', String(e?.message || e), 'error');
+      onShowToast(t('aiApiKeys.toastNetworkError'), String(e?.message || e), 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -395,14 +399,14 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
 
     if (editRequiresStepUp) {
       if (accountSecurity.auth_mode === 'password' && !stepUpPassword.trim()) {
-        onShowToast(isEn ? 'Verification Required' : 'Cần Xác Minh', t('aiApiKeys.stepUpRequiredError'), 'error');
+        onShowToast(t('aiApiKeys.toastVerificationRequired'), t('aiApiKeys.stepUpRequiredError'), 'error');
         return;
       }
       if (
         accountSecurity.auth_mode === 'oauth' &&
         (!stepUpOauthEmail.trim() || stepUpPhrase.trim().toUpperCase() !== 'ENABLE_PAYMENT')
       ) {
-        onShowToast(isEn ? 'Verification Required' : 'Cần Xác Minh', t('aiApiKeys.stepUpRequiredError'), 'error');
+        onShowToast(t('aiApiKeys.toastVerificationRequired'), t('aiApiKeys.stepUpRequiredError'), 'error');
         return;
       }
     }
@@ -442,16 +446,16 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
         setShowEditModal(false);
         resetStepUpInputs();
         onShowToast(
-          isEn ? 'Success' : 'Thành Công',
-          isEn ? 'Updated key configuration successfully.' : 'Cập nhật cấu hình khóa thành công.',
+          t('aiApiKeys.toastSuccess'),
+          t('aiApiKeys.keyUpdatedSuccess'),
           'success'
         );
         fetchKeys();
       } else {
-        onShowToast(isEn ? 'Error' : 'Lỗi', data.error || 'Failed to update key.', 'error');
+        onShowToast(t('aiApiKeys.toastError'), data.error || t('aiApiKeys.updateFailed'), 'error');
       }
     } catch (e: any) {
-      onShowToast(isEn ? 'Network Error' : 'Lỗi Mạng', String(e?.message || e), 'error');
+      onShowToast(t('aiApiKeys.toastNetworkError'), String(e?.message || e), 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -471,13 +475,13 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
         });
         const data: any = await res.json();
         if (data.success) {
-          onShowToast(isEn ? 'Revoked' : 'Đã Thu Hồi', t('aiApiKeys.revokeSuccess'), 'success');
+          onShowToast(t('aiApiKeys.toastRevoked'), t('aiApiKeys.revokeSuccess'), 'success');
           fetchKeys();
         } else {
-          onShowToast(isEn ? 'Error' : 'Lỗi', data.error || 'Failed to revoke key.', 'error');
+          onShowToast(t('aiApiKeys.toastError'), data.error || t('aiApiKeys.revokeFailed'), 'error');
         }
       } catch (e: any) {
-        onShowToast(isEn ? 'Network Error' : 'Lỗi Mạng', String(e?.message || e), 'error');
+        onShowToast(t('aiApiKeys.toastNetworkError'), String(e?.message || e), 'error');
       }
     });
   };
@@ -493,16 +497,16 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
         const data: any = await res.json();
         if (data.success) {
           onShowToast(
-            isEn ? 'Emergency Disconnect' : 'Ngắt Khẩn Cấp',
+            t('aiApiKeys.toastEmergencyDisconnect'),
             t('aiApiKeys.emergencyRevokeSuccess', { count: data.revokedCount }),
             'success'
           );
           fetchKeys();
         } else {
-          onShowToast(isEn ? 'Error' : 'Lỗi', data.error || 'Failed to revoke keys.', 'error');
+          onShowToast(t('aiApiKeys.toastError'), data.error || t('aiApiKeys.revokeAllFailed'), 'error');
         }
       } catch (e: any) {
-        onShowToast(isEn ? 'Network Error' : 'Lỗi Mạng', String(e?.message || e), 'error');
+        onShowToast(t('aiApiKeys.toastNetworkError'), String(e?.message || e), 'error');
       }
     });
   };
@@ -520,7 +524,7 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
       });
       const data: any = await res.json();
       if (data.success) {
-        onShowToast(isEn ? 'Confirmed' : 'Đã Xác Nhận', t('aiApiKeys.alertAcknowledged'), 'success');
+        onShowToast(t('aiApiKeys.toastConfirmed'), t('aiApiKeys.alertAcknowledged'), 'success');
         fetchAlerts();
         fetchKeys();
       }
@@ -584,14 +588,14 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
         });
         const data: any = await res.json();
         if (data.success) {
-          onShowToast(isEn ? 'Success' : 'Thành Công', t('aiApiKeys.removeDeviceSuccess'), 'success');
+          onShowToast(t('aiApiKeys.toastSuccess'), t('aiApiKeys.removeDeviceSuccess'), 'success');
           handleViewDevices(activeDevicesKey);
           fetchKeys();
         } else {
-          onShowToast(isEn ? 'Error' : 'Lỗi', data.error || 'Failed to remove device.', 'error');
+          onShowToast(t('aiApiKeys.toastError'), data.error || t('aiApiKeys.removeDeviceFailed'), 'error');
         }
       } catch (e: any) {
-        onShowToast(isEn ? 'Network Error' : 'Lỗi Mạng', String(e?.message || e), 'error');
+        onShowToast(t('aiApiKeys.toastNetworkError'), String(e?.message || e), 'error');
       }
     });
   };
@@ -816,7 +820,8 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
                         type="button"
                         onClick={() => handleCopyText(key.key_prefix)}
                         className="p-1 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                        title={t('aiApiKeys.copyKey')}
+                        title={t('aiApiKeys.copyPrefix')}
+                        aria-label={t('aiApiKeys.copyPrefix')}
                       >
                         <Copy className="w-3.5 h-3.5" />
                       </button>
@@ -964,11 +969,14 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
           </div>
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={() => {
-              setShowCreateModal(false);
-              setShowEditModal(false);
+              if (!isSubmitting) {
+                setShowCreateModal(false);
+                setShowEditModal(false);
+              }
             }}
-            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer"
+            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer disabled:opacity-40"
           >
             <X className="w-5 h-5" />
           </button>
@@ -1294,11 +1302,14 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={() => {
-                setShowCreateModal(false);
-                setShowEditModal(false);
+                if (!isSubmitting) {
+                  setShowCreateModal(false);
+                  setShowEditModal(false);
+                }
               }}
-              className="px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold cursor-pointer disabled:opacity-40"
             >
               {t('aiApiKeys.cancel')}
             </button>

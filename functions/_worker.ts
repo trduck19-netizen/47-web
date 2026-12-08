@@ -1300,18 +1300,20 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'POST') {
           if (!env.DB) return new Response(JSON.stringify({ success: false, message: 'D1 binding DB is missing' }), { status: 500, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
           const authHeader = request.headers.get('Authorization') || '';
-          const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-          const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
+          const token = extractUserAiKeyFromRequest(request) || authHeader.replace(/^Bearer\s+/i, '').trim();
+          const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET, { requiredScope: 'shopping' });
           if (!auth.authenticated || !auth.member) {
-            return new Response(JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập hợp lệ để xác nhận nhận hàng.', code: 'UNAUTHORIZED' }), {
-              status: 401,
+            const status = auth.required_scope ? 403 : 401;
+            return new Response(JSON.stringify({ success: false, message: auth.error || 'Yêu cầu đăng nhập hợp lệ để xác nhận nhận hàng.', code: auth.required_scope ? 'MISSING_SCOPE' : 'UNAUTHORIZED' }), {
+              status,
               headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
             });
           }
           const match = pathname.match(/^\/api\/orders\/([^\/]+)\/confirm-received$/);
           const orderId = match ? match[1] : '';
           const userId = auth.member.id;
-          const isAdmin = auth.member.role === 'admin' || auth.member.role === 'SUPER_ADMIN';
+          const roleUpper = String(auth.member.role || '').toUpperCase();
+          const isAdmin = auth.authType !== 'USER_AI_KEY' && (roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN');
           const result = await confirmReceivedAndRelease(env.DB, orderId, userId, `user_${userId}`, isAdmin);
           return new Response(JSON.stringify(result), {
             status: result.success ? 200 : 400,
@@ -1328,11 +1330,12 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'POST') {
           if (!env.DB) return new Response(JSON.stringify({ success: false, message: 'D1 binding DB is missing' }), { status: 500, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
           const authHeader = request.headers.get('Authorization') || '';
-          const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-          const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
+          const token = extractUserAiKeyFromRequest(request) || authHeader.replace(/^Bearer\s+/i, '').trim();
+          const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET, { requiredScope: 'disputes' });
           if (!auth.authenticated || !auth.member) {
-            return new Response(JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập hợp lệ để khiếu nại đơn hàng.', code: 'UNAUTHORIZED' }), {
-              status: 401,
+            const status = auth.required_scope ? 403 : 401;
+            return new Response(JSON.stringify({ success: false, message: auth.error || 'Yêu cầu đăng nhập hợp lệ để khiếu nại đơn hàng.', code: auth.required_scope ? 'MISSING_SCOPE' : 'UNAUTHORIZED' }), {
+              status,
               headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
             });
           }

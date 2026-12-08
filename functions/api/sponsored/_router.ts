@@ -347,16 +347,17 @@ export async function handleSponsoredRequest(
       let estimatedSpendCore = 0;
       if (auth.authSource === 'USER_API_KEY') {
         const zones = await listSponsoredZones(env.DB);
-        const z = zones.find((item: any) => item.id === zoneId);
+        const z = zones.find((item: any) => item.zone_id === zoneId);
+        if (!z) {
+          return jsonRes({ success: false, code: 'ZONE_NOT_FOUND', error: 'Khu vực quảng cáo (zone_id) không tồn tại hoặc chưa được cấu hình.' }, 400);
+        }
         const days = [1, 3, 7, 30].includes(Number(body.duration_days || 1)) ? Number(body.duration_days || 1) : 1;
-        if (z) {
-          const discPct = Number((z.package_discounts || {})[String(days)] || 0);
-          estimatedSpendCore = Math.max(1, Math.round(Number(z.base_daily_core || 0) * days * (1 - discPct / 100)));
-          if (body.voucher_code) {
-            const vPrev = await previewAdVoucher(env.DB, String(body.voucher_code), estimatedSpendCore, advType).catch(() => null);
-            if (vPrev && vPrev.ok && typeof vPrev.finalCore === 'number') {
-              estimatedSpendCore = Math.max(0, Math.round(vPrev.finalCore));
-            }
+        const discPct = Number((z.package_discounts || {})[String(days)] || 0);
+        estimatedSpendCore = Math.max(1, Math.round(Number(z.base_daily_core || 0) * days * (1 - discPct / 100)));
+        if (body.voucher_code) {
+          const vPrev = await previewAdVoucher(env.DB, String(body.voucher_code), estimatedSpendCore, advType).catch(() => null);
+          if (vPrev && vPrev.ok && typeof vPrev.finalCore === 'number') {
+            estimatedSpendCore = Math.max(0, Math.round(vPrev.finalCore));
           }
         }
       }
@@ -370,30 +371,39 @@ export async function handleSponsoredRequest(
         return jsonRes({ success: false, code: payGuard.code, error: payGuard.error }, payGuard.status || 403);
       }
 
-      const result = await purchaseFixedSponsoredSlot({
-        db: env.DB,
-        env,
-        memberId,
-        memberEmail,
-        advertiserType: advType,
-        zoneId,
-        targetIndustryId: String(body.target_industry_id || ''),
-        productId: body.product_id ? String(body.product_id) : null,
-        durationDays: Number(body.duration_days || 1),
-        walletSource,
-        autoRenew: Boolean(body.auto_renew),
-        voucherCode: body.voucher_code ? String(body.voucher_code) : undefined,
-        idempotencyKey,
-        extTitleVi: body.ext_title_vi,
-        extTitleEn: body.ext_title_en,
-        extDescVi: body.ext_desc_vi,
-        extDescEn: body.ext_desc_en,
-        extImageUrl: body.ext_image_url,
-        extTargetUrl: body.ext_target_url,
-      });
+      let result: Awaited<ReturnType<typeof purchaseFixedSponsoredSlot>>;
+      try {
+        result = await purchaseFixedSponsoredSlot({
+          db: env.DB,
+          env,
+          memberId,
+          memberEmail,
+          advertiserType: advType,
+          zoneId,
+          targetIndustryId: String(body.target_industry_id || ''),
+          productId: body.product_id ? String(body.product_id) : null,
+          durationDays: Number(body.duration_days || 1),
+          walletSource,
+          autoRenew: Boolean(body.auto_renew),
+          voucherCode: body.voucher_code ? String(body.voucher_code) : undefined,
+          idempotencyKey,
+          extTitleVi: body.ext_title_vi,
+          extTitleEn: body.ext_title_en,
+          extDescVi: body.ext_desc_vi,
+          extDescEn: body.ext_desc_en,
+          extImageUrl: body.ext_image_url,
+          extTargetUrl: body.ext_target_url,
+        });
+      } catch (err) {
+        await payGuard.releaseReservation();
+        throw err;
+      }
       if (!result.ok) {
         await payGuard.releaseReservation();
         return jsonRes({ success: false, code: result.code, error: result.error }, 400);
+      }
+      if (result.replayed) {
+        await payGuard.releaseReservation();
       }
       return jsonRes({
         success: true,
@@ -426,7 +436,7 @@ export async function handleSponsoredRequest(
       let bidDeltaCore = Math.max(0, Math.round(Number(body.bid_amount_core || 0)));
       if (auth.authSource === 'USER_API_KEY' && body.existing_bid_id) {
         const oldBid = await env.DB
-          .prepare('SELECT bid_amount_core FROM sponsored_auction_bids WHERE id = ? AND advertiser_member_id = ? LIMIT 1')
+          .prepare("SELECT bid_amount_core FROM sponsored_auction_bids WHERE id = ? AND owner_member_id = ? AND hold_status = 'HELD' LIMIT 1")
           .bind(String(body.existing_bid_id), memberId)
           .first<{ bid_amount_core?: number }>()
           .catch(() => null);
@@ -444,30 +454,39 @@ export async function handleSponsoredRequest(
         return jsonRes({ success: false, code: bidGuard.code, error: bidGuard.error }, bidGuard.status || 403);
       }
 
-      const result = await placeOrRaiseAuctionBid({
-        db: env.DB,
-        env,
-        memberId,
-        memberEmail,
-        advertiserType: advType,
-        zoneId,
-        targetIndustryId: String(body.target_industry_id || ''),
-        productId: body.product_id ? String(body.product_id) : null,
-        bidAmountCore: Number(body.bid_amount_core || 0),
-        auctionDate: body.auction_date ? String(body.auction_date) : undefined,
-        walletSource,
-        existingBidId: body.existing_bid_id ? String(body.existing_bid_id) : undefined,
-        idempotencyKey,
-        extTitleVi: body.ext_title_vi,
-        extTitleEn: body.ext_title_en,
-        extDescVi: body.ext_desc_vi,
-        extDescEn: body.ext_desc_en,
-        extImageUrl: body.ext_image_url,
-        extTargetUrl: body.ext_target_url,
-      });
+      let result: Awaited<ReturnType<typeof placeOrRaiseAuctionBid>>;
+      try {
+        result = await placeOrRaiseAuctionBid({
+          db: env.DB,
+          env,
+          memberId,
+          memberEmail,
+          advertiserType: advType,
+          zoneId,
+          targetIndustryId: String(body.target_industry_id || ''),
+          productId: body.product_id ? String(body.product_id) : null,
+          bidAmountCore: Number(body.bid_amount_core || 0),
+          auctionDate: body.auction_date ? String(body.auction_date) : undefined,
+          walletSource,
+          existingBidId: body.existing_bid_id ? String(body.existing_bid_id) : undefined,
+          idempotencyKey,
+          extTitleVi: body.ext_title_vi,
+          extTitleEn: body.ext_title_en,
+          extDescVi: body.ext_desc_vi,
+          extDescEn: body.ext_desc_en,
+          extImageUrl: body.ext_image_url,
+          extTargetUrl: body.ext_target_url,
+        });
+      } catch (err) {
+        await bidGuard.releaseReservation();
+        throw err;
+      }
       if (!result.ok) {
         await bidGuard.releaseReservation();
         return jsonRes({ success: false, code: result.code, error: result.error }, 400);
+      }
+      if (result.replayed) {
+        await bidGuard.releaseReservation();
       }
       return jsonRes({
         success: true,

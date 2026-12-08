@@ -1249,9 +1249,27 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
     canCreateAdminFull: boolean;
     actorRole: string;
   }>({ canManageMasterKey: false, canCreateAdminFull: false, actorRole: 'ADMIN' });
+  const TIER0_RESTRICTED_SCOPE_IDS = new Set<string>([
+    'ADMIN_FULL',
+    'API_KEYS_FULL',
+    'SYSTEM_SETTINGS_FULL',
+    'SYSTEM_MAINTENANCE_MANAGE',
+    'WALLET_ADJUST_MANAGE',
+    'SELLER_SEPAY_MANAGE',
+    'SELLER_GATEWAYS_MANAGE',
+    'SELLER_TELEGRAM_BOT_MANAGE',
+    'CARRIER_API_MANAGE',
+    'SECURITY_LOGS_FULL',
+    'AUTOMATION_CENTER_FULL',
+    'TRUST_MANAGE',
+    'MESSAGES_OVERSIGHT',
+    'SEPAY_FULL',
+    'BUNDLE_FINANCE_WALLET',
+    'UNIVERSAL_MALL_FULL',
+  ]);
   const selectableApiScopes = capabilities.canCreateAdminFull
     ? ALL_API_SCOPES
-    : ALL_API_SCOPES.filter((s) => s.id !== 'ADMIN_FULL');
+    : ALL_API_SCOPES.filter((s) => !TIER0_RESTRICTED_SCOPE_IDS.has(s.id));
   const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [scopeFilter, setScopeFilter] = useState<string>('ALL');
@@ -4923,7 +4941,7 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-foreground">
-                      Tổ Hợp Các Quyền Cấp Cho Khóa Đa Năng ({newKeyScopes.length}/{selectableApiScopes.length}):
+                      {t('apiKeys.multiScopeLabel', { selected: newKeyScopes.length, total: selectableApiScopes.length })}
                     </label>
                     <button
                       type="button"

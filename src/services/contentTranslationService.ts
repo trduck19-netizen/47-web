@@ -398,12 +398,19 @@ class ContentTranslationService {
         if (token) headers['Authorization'] = `Bearer ${token}`;
         if (syncKey) headers['X-Sync-Key'] = syncKey;
       }
-      await fetch('/api/translations', {
+      const res = await fetch('/api/translations', {
         method: 'POST',
         headers,
         body: JSON.stringify(updatedRecord),
-      }).catch(() => {});
-    } catch {}
+      });
+      if (!res.ok) {
+        console.warn('[contentTranslationService] D1 saveTranslation failed:', res.status, await res.text().catch(() => ''));
+        return false;
+      }
+    } catch (err) {
+      console.warn('[contentTranslationService] D1 saveTranslation error:', err);
+      return false;
+    }
 
     return true;
   }
@@ -442,7 +449,13 @@ class ContentTranslationService {
         field,
         language,
       });
-      fetch(`/api/translations?${qs.toString()}`, { method: 'DELETE', headers }).catch(() => {});
+      fetch(`/api/translations?${qs.toString()}`, { method: 'DELETE', headers })
+        .then(async (res) => {
+          if (!res.ok) {
+            console.warn('[contentTranslationService] D1 deleteTranslation failed:', res.status, await res.text().catch(() => ''));
+          }
+        })
+        .catch((err) => console.warn('[contentTranslationService] D1 deleteTranslation error:', err));
     } catch {}
     return true;
   }

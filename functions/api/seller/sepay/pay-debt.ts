@@ -70,13 +70,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // Atomic deduction from seller owner's real Core wallet (WHERE balance >= payAmount)
-    const deductRes: any = await env.DB.prepare(`
-      UPDATE members
-      SET balance = balance - ?, updated_at = ?
-      WHERE id = ? AND balance >= ?
-    `)
-      .bind(payAmount, nowIso, seller.owner_member_id, payAmount)
-      .run();
+    let deductRes: any;
+    try {
+      deductRes = await env.DB.prepare(`
+        UPDATE members
+        SET balance = balance - ?, updated_at = ?
+        WHERE id = ? AND balance >= ?
+      `)
+        .bind(payAmount, nowIso, seller.owner_member_id, payAmount)
+        .run();
+    } catch (deductErr) {
+      await payGuard.releaseReservation();
+      throw deductErr;
+    }
 
     const changes = Number(deductRes?.meta?.changes ?? deductRes?.changes ?? 0);
     if (changes !== 1) {

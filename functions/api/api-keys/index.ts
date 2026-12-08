@@ -5,6 +5,7 @@ import {
   computeSha256,
   formatScopes,
   parseScopes,
+  containsTier0RestrictedScope,
 } from '../../services/mission_service';
 
 export const onRequestOptions: PagesFunction = async () => {
@@ -330,12 +331,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const parsedScopesUpper = parseScopes(validScope);
-    const grantsFullMasterAccess =
-      isMasterKeyCreate ||
-      parsedScopesUpper.some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s));
+    const grantsPrivilegedAccess =
+      isMasterKeyCreate || containsTier0RestrictedScope(parsedScopesUpper);
 
-    // Chống leo thang đặc quyền (Rule 10.3): Chỉ SUPER_ADMIN, OWNER_MASTER hoặc khóa ADMIN_FULL mới được phát hành khóa tối cao
-    if (grantsFullMasterAccess) {
+    // Chống leo thang đặc quyền (Rule 10.3): Chỉ SUPER_ADMIN, OWNER_MASTER hoặc khóa ADMIN_FULL mới được phát hành khóa Tier-0 / ADMIN_FULL
+    if (grantsPrivilegedAccess) {
       const callerHasSuperPrivilege =
         adminCheck.adminRole === 'SUPER_ADMIN' ||
         adminCheck.adminRole === 'OWNER_MASTER' ||
@@ -345,7 +345,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: 'Chỉ tài khoản SUPER_ADMIN (Chủ Sàn) hoặc Master Key mới có quyền khởi tạo khóa ADMIN_API_KEY / Toàn Quyền Quản Trị Tối Cao.',
+            code: 'FORBIDDEN_TIER0_SCOPE',
+            message: 'Chỉ tài khoản SUPER_ADMIN (Chủ Sàn) hoặc Master Key mới có quyền khởi tạo khóa sở hữu quyền Tier-0 / ADMIN_FULL.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );

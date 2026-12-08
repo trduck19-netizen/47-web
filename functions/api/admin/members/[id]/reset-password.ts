@@ -64,6 +64,33 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    // Chống leo thang chiếm tài khoản SUPER_ADMIN / ADMIN qua reset-password từ regular ADMIN / MEMBERS_FULL
+    const targetRow = await env.DB.prepare('SELECT id, role FROM members WHERE id = ? LIMIT 1')
+      .bind(targetId)
+      .first<{ id: string; role?: string }>();
+    if (!targetRow) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Không tìm thấy thành viên để đổi mật khẩu.' }),
+        { status: 404, headers: CORS_HEADERS }
+      );
+    }
+    const targetRoleUpper = String(targetRow.role || '').toUpperCase();
+    const callerIsSuper =
+      auth.adminRole === 'SUPER_ADMIN' ||
+      auth.adminRole === 'OWNER_MASTER' ||
+      auth.scope === 'FULL' ||
+      auth.scope === 'ADMIN_FULL';
+    if ((targetRoleUpper === 'SUPER_ADMIN' || targetRoleUpper === 'ADMIN') && !callerIsSuper) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'FORBIDDEN_PRIVILEGED_PASSWORD_RESET',
+          error: 'Chỉ SUPER_ADMIN hoặc Master Key mới có quyền đặt lại mật khẩu cho tài khoản quản trị viên.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     const body: any = await request.json().catch(() => ({}));
     const submittedPassword = body?.newPassword ?? body?.password;
     const newPassword = typeof submittedPassword === 'string' ? submittedPassword.trim() : '';

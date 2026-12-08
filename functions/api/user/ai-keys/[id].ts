@@ -229,10 +229,16 @@ export async function onRequestPut(context: {
       (!prevWallet.wallet_pay && nextWallet.wallet_pay) ||
       (!prevWallet.seller_withdraw && nextWallet.seller_withdraw);
 
+    const removingPerOrderCap =
+      nextWallet.payment_enabled &&
+      Number(prevWallet.per_order_spend_limit || 0) > 0 &&
+      Number(nextWallet.per_order_spend_limit || 0) === 0;
+
     const increasingAnyLimit =
       newDailySpendLimit > Number(current.daily_spend_limit || 0) ||
       newDailyWithdrawLimit > Number(current.daily_withdraw_limit || 0) ||
-      Number(nextWallet.per_order_spend_limit || 0) > Number(prevWallet.per_order_spend_limit || 0);
+      Number(nextWallet.per_order_spend_limit || 0) > Number(prevWallet.per_order_spend_limit || 0) ||
+      removingPerOrderCap;
 
     const paymentSettingsChanged =
       enablingAnyPaymentFlag ||

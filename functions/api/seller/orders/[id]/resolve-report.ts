@@ -2,6 +2,7 @@ import { verifyMemberAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
 import { decryptCode, checkAndFreezeBatchIfHighErrorRate } from '../../../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../../../services/store_api_service';
+import { enforceUserApiPaymentGuard } from '../../../../services/user_ai_api_service';
 import { reverseOrderSponsoredAttribution, logSponsoredRoasSyncError } from '../../../../services/sponsored_slots_service';
 
 interface Env {
@@ -14,7 +15,7 @@ interface Env {
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Store-Key',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Store-Key, X-User-AI-Key',
   'Content-Type': 'application/json; charset=utf-8',
 };
 
@@ -157,80 +158,104 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const paymentChannelUpper = String(order.payment_channel || '').toUpperCase();
       const isDirectGateway = paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO';
 
-      if (isDirectGateway) {
-        // CHỐNG GIAN LẬN (DIRECT_SEPAY / DIRECT_MOMO): Tiền đơn đã vào cổng riêng chủ shop (pending_balance_core = 0).
-        // Chỉ cho phép hoàn Ví Core khi Ví Core thật của Chủ Shop đủ số dư để khấu trừ nguyên tử.
-        const deductRes: any = await env.DB.prepare(`
-          UPDATE members
-          SET balance = balance - ?, updated_at = ?
-          WHERE id = ? AND balance >= ?
-        `)
-          .bind(priceCore, nowIso, order.owner_member_id, priceCore)
-          .run();
+      // Personal User API Payment Guard: hoàn tiền Core từ Ví Core chủ shop hoặc Escrow của shop
+      const refundGuard = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
+        action: isDirectGateway ? 'wallet_pay' : 'seller_withdraw',
+        requireAutoApprove: isDirectGateway,
+        amountCore: priceCore,
+        endpoint: '/api/seller/orders/resolve-report',
+      });
+      if (!refundGuard.allowed) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: refundGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+            error: refundGuard.error,
+          }),
+          { status: refundGuard.status || 403, headers: CORS_HEADERS }
+        );
+      }
 
-        const deductedChanges = Number(deductRes?.meta?.changes ?? deductRes?.changes ?? 0);
-        if (deductedChanges !== 1) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
-              error: `Đơn thu qua cổng riêng (${paymentChannelUpper}) không có tiền giữ trên Sàn. Ví Core của chủ gian hàng không đủ ${priceCore.toLocaleString('vi-VN')} Core để hoàn tiền cho khách — vui lòng chọn Đổi mã mới (REPLACE_CODE) hoặc nạp thêm Ví Core.`,
-            }),
-            { status: 400, headers: CORS_HEADERS }
-          );
+      try {
+        if (isDirectGateway) {
+          // CHỐNG GIAN LẬN (DIRECT_SEPAY / DIRECT_MOMO): Tiền đơn đã vào cổng riêng chủ shop (pending_balance_core = 0).
+          // Chỉ cho phép hoàn Ví Core khi Ví Core thật của Chủ Shop đủ số dư để khấu trừ nguyên tử.
+          const deductRes: any = await env.DB.prepare(`
+            UPDATE members
+            SET balance = balance - ?, updated_at = ?
+            WHERE id = ? AND balance >= ?
+          `)
+            .bind(priceCore, nowIso, order.owner_member_id, priceCore)
+            .run();
+
+          const deductedChanges = Number(deductRes?.meta?.changes ?? deductRes?.changes ?? 0);
+          if (deductedChanges !== 1) {
+            await refundGuard.releaseReservation();
+            return new Response(
+              JSON.stringify({
+                success: false,
+                code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
+                error: `Đơn thu qua cổng riêng (${paymentChannelUpper}) không có tiền giữ trên Sàn. Ví Core của chủ gian hàng không đủ ${priceCore.toLocaleString('vi-VN')} Core để hoàn tiền cho khách — vui lòng chọn Đổi mã mới (REPLACE_CODE) hoặc nạp thêm Ví Core.`,
+              }),
+              { status: 400, headers: CORS_HEADERS }
+            );
+          }
+
+          await env.DB.batch([
+            env.DB.prepare(`
+              UPDATE members
+              SET balance = balance + ?, updated_at = ?
+              WHERE id = ?
+            `).bind(priceCore, nowIso, order.buyer_member_id),
+            env.DB.prepare(`
+              UPDATE seller_orders
+              SET status = 'REFUNDED',
+                  resolution_type = 'REFUND_CORE',
+                  resolution_note = ?,
+                  resolved_at = ?,
+                  updated_at = ?
+              WHERE id = ?
+            `).bind(
+              note?.trim() || `Chủ gian hàng đã hoàn Core trực tiếp từ Ví Core của shop (đơn ${paymentChannelUpper})`,
+              nowIso,
+              nowIso,
+              order.id
+            ),
+          ]);
+        } else {
+          // Đơn qua Ví Sàn / Escrow truyền thống: Trừ pending_balance_core của shop, hoàn ví Core cho khách
+          await env.DB.batch([
+            env.DB.prepare(`
+              UPDATE sellers
+              SET pending_balance_core = MAX(0, pending_balance_core - ?), updated_at = ?
+              WHERE id = ?
+            `).bind(priceCore, nowIso, order.seller_id),
+
+            env.DB.prepare(`
+              UPDATE members
+              SET balance = balance + ?, updated_at = ?
+              WHERE id = ?
+            `).bind(priceCore, nowIso, order.buyer_member_id),
+
+            env.DB.prepare(`
+              UPDATE seller_orders
+              SET status = 'REFUNDED',
+                  resolution_type = 'REFUND_CORE',
+                  resolution_note = ?,
+                  resolved_at = ?,
+                  updated_at = ?
+              WHERE id = ?
+            `).bind(
+              note?.trim() || 'Người bán đã hoàn lại số dư Core cho khách',
+              nowIso,
+              nowIso,
+              order.id
+            ),
+          ]);
         }
-
-        await env.DB.batch([
-          env.DB.prepare(`
-            UPDATE members
-            SET balance = balance + ?, updated_at = ?
-            WHERE id = ?
-          `).bind(priceCore, nowIso, order.buyer_member_id),
-          env.DB.prepare(`
-            UPDATE seller_orders
-            SET status = 'REFUNDED',
-                resolution_type = 'REFUND_CORE',
-                resolution_note = ?,
-                resolved_at = ?,
-                updated_at = ?
-            WHERE id = ?
-          `).bind(
-            note?.trim() || `Chủ gian hàng đã hoàn Core trực tiếp từ Ví Core của shop (đơn ${paymentChannelUpper})`,
-            nowIso,
-            nowIso,
-            order.id
-          ),
-        ]);
-      } else {
-        // Đơn qua Ví Sàn / Escrow truyền thống: Trừ pending_balance_core của shop, hoàn ví Core cho khách
-        await env.DB.batch([
-          env.DB.prepare(`
-            UPDATE sellers
-            SET pending_balance_core = MAX(0, pending_balance_core - ?), updated_at = ?
-            WHERE id = ?
-          `).bind(priceCore, nowIso, order.seller_id),
-
-          env.DB.prepare(`
-            UPDATE members
-            SET balance = balance + ?, updated_at = ?
-            WHERE id = ?
-          `).bind(priceCore, nowIso, order.buyer_member_id),
-
-          env.DB.prepare(`
-            UPDATE seller_orders
-            SET status = 'REFUNDED',
-                resolution_type = 'REFUND_CORE',
-                resolution_note = ?,
-                resolved_at = ?,
-                updated_at = ?
-            WHERE id = ?
-          `).bind(
-            note?.trim() || 'Người bán đã hoàn lại số dư Core cho khách',
-            nowIso,
-            nowIso,
-            order.id
-          ),
-        ]);
+      } catch (refundErr) {
+        await refundGuard.releaseReservation();
+        throw refundErr;
       }
 
       // Đảo ngược ghi nhận doanh thu ROAS nếu đơn này từng được quy nguồn cho chiến dịch tài trợ

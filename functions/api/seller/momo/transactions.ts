@@ -217,14 +217,20 @@ export const handleRefundSellerMomoTx = async (
       );
     }
 
-    const refundRes = await refundMomoTransaction({
-      cfg,
-      secretKeyMaster: env.MARKETPLACE_CODE_KEY,
-      orderId: refundOrderId,
-      transId: txRow.gateway_trans_id,
-      amountVnd: Number(txRow.amount_vnd || 0),
-      description: note,
-    });
+    let refundRes: Awaited<ReturnType<typeof refundMomoTransaction>>;
+    try {
+      refundRes = await refundMomoTransaction({
+        cfg,
+        secretKeyMaster: env.MARKETPLACE_CODE_KEY,
+        orderId: refundOrderId,
+        transId: txRow.gateway_trans_id,
+        amountVnd: Number(txRow.amount_vnd || 0),
+        description: note,
+      });
+    } catch (refundErr) {
+      await refundGuard.releaseReservation();
+      throw refundErr;
+    }
 
     if (!refundRes.success) {
       await refundGuard.releaseReservation();

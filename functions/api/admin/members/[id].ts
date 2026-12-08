@@ -159,6 +159,25 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const callerIsSuper =
+      auth.adminRole === 'SUPER_ADMIN' ||
+      auth.adminRole === 'OWNER_MASTER' ||
+      auth.scope === 'FULL' ||
+      auth.scope === 'ADMIN_FULL';
+    const existingRoleUpper = String(existing.role || '').toUpperCase();
+
+    // Chống chiếm quyền SUPER_ADMIN qua đổi email/status hoặc tác động bất kỳ lên tài khoản SUPER_ADMIN
+    if (existingRoleUpper === 'SUPER_ADMIN' && !callerIsSuper) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'FORBIDDEN_SUPER_ADMIN_TARGET',
+          error: 'Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới được chỉnh sửa tài khoản SUPER_ADMIN.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     const newDisplayName = body.displayName !== undefined || body.display_name !== undefined
       ? String(body.displayName ?? body.display_name ?? '').trim()
       : existing.display_name;
@@ -175,18 +194,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (body.role !== undefined) {
       const r = String(body.role).toUpperCase().trim();
       if (['MEMBER', 'ADMIN', 'SUPER_ADMIN'].includes(r)) {
-        const callerIsSuper =
-          auth.adminRole === 'SUPER_ADMIN' ||
-          auth.adminRole === 'OWNER_MASTER' ||
-          auth.scope === 'FULL' ||
-          auth.scope === 'ADMIN_FULL';
-        const existingIsSuper = String(existing.role || '').toUpperCase() === 'SUPER_ADMIN';
-        if ((r === 'SUPER_ADMIN' || existingIsSuper) && r !== existing.role && !callerIsSuper) {
+        if ((r === 'SUPER_ADMIN' || r === 'ADMIN' || existingRoleUpper === 'ADMIN') && r !== existingRoleUpper && !callerIsSuper) {
           return new Response(
             JSON.stringify({
               success: false,
               code: 'FORBIDDEN_SUPER_ADMIN_ROLE',
-              error: 'Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới có quyền cấp hoặc thay đổi vai trò SUPER_ADMIN.',
+              error: 'Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới có quyền cấp hoặc thay đổi vai trò ADMIN / SUPER_ADMIN.',
             }),
             { status: 403, headers: CORS_HEADERS }
           );

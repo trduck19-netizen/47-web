@@ -5,6 +5,7 @@ import {
   formatScopes,
   parseScopes,
   computeSha256,
+  containsTier0RestrictedScope,
 } from '../../services/mission_service';
 
 export const onRequestOptions: PagesFunction = async () => {
@@ -85,14 +86,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (!existing && targetKeyCode) {
       const codeHash = await computeSha256(targetKeyCode);
       existing = await env.DB.prepare(
-        'SELECT * FROM mission_ai_api_keys WHERE api_key_hash = ? OR key_prefix LIKE ? LIMIT 1'
-      ).bind(codeHash, `%${targetKeyCode.slice(-6)}`).first<any>();
+        'SELECT * FROM mission_ai_api_keys WHERE api_key_hash = ? LIMIT 1'
+      ).bind(codeHash).first<any>();
     }
 
     if (!existing) {
       return new Response(
         JSON.stringify({ success: false, message: 'Không tìm thấy khóa API trong hệ thống.' }),
         { status: 404, headers: CORS_HEADERS }
+      );
+    }
+
+    if (existing.id === 'key_system_master') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          message: 'Khóa Quản Trị Hệ Thống (Master Key) luôn mặc định sở hữu toàn quyền ADMIN_FULL và không thể chỉnh sửa.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
       );
     }
 
@@ -115,11 +126,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const activeScopesList = parseScopes(formattedScope);
-    const existingScopesList = parseScopes(existing.scope);
-    const touchesFullMasterAccess =
-      existingScopesList.some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s)) ||
-      activeScopesList.some((s) => ['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(s));
-    if (touchesFullMasterAccess) {
+    const touchesPrivilegedScope =
+      containsTier0RestrictedScope(existing.scope) ||
+      containsTier0RestrictedScope(activeScopesList);
+    if (touchesPrivilegedScope) {
       const callerHasSuperPrivilege =
         adminCheck.adminRole === 'SUPER_ADMIN' ||
         adminCheck.adminRole === 'OWNER_MASTER' ||
@@ -129,7 +139,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: 'Chỉ tài khoản SUPER_ADMIN (Chủ Sàn) hoặc Master Key mới có quyền gán quyền tối cao ADMIN_FULL.',
+            code: 'FORBIDDEN_TIER0_SCOPE',
+            message: 'Chỉ tài khoản SUPER_ADMIN (Chủ Sàn) hoặc Master Key mới có quyền chỉnh sửa hoặc gán quyền Tier-0 / ADMIN_FULL.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );

@@ -153,6 +153,44 @@ export function formatScopes(scopes: string[] | string): string {
 }
 
 /**
+ * Tier-0 / Super-Admin-Only Restricted Scopes.
+ * Only SUPER_ADMIN, OWNER_MASTER, or an ADMIN_FULL / Master key may create, modify, rotate,
+ * or delete API keys holding or requesting any of these scopes.
+ */
+export const TIER0_RESTRICTED_SCOPES = new Set<string>([
+  'ADMIN_FULL',
+  'FULL',
+  '*',
+  'SUPER_ADMIN',
+  'ALL',
+  'API_KEYS_FULL',
+  'SYSTEM_SETTINGS_FULL',
+  'SYSTEM_SETTINGS_MANAGE',
+  'SYSTEM_MAINTENANCE_MANAGE',
+  'WALLET_ADJUST_MANAGE',
+  'SELLER_SEPAY_MANAGE',
+  'SELLER_GATEWAYS_MANAGE',
+  'SELLER_TELEGRAM_BOT_MANAGE',
+  'CARRIER_API_MANAGE',
+  'SECURITY_LOGS_FULL',
+  'SECURITY_LOGS_VIEW',
+  'AUTOMATION_CENTER_FULL',
+  'TRUST_MANAGE',
+  'TRUST_FULL',
+  'MESSAGES_OVERSIGHT',
+  'SEPAY_FULL',
+  'BUNDLE_FINANCE_WALLET',
+  'UNIVERSAL_MALL_FULL',
+]);
+
+export function containsTier0RestrictedScope(scopeInput: string | string[] | undefined | null): boolean {
+  const tokens = Array.isArray(scopeInput)
+    ? scopeInput.map((s) => String(s).toUpperCase().trim()).filter(Boolean)
+    : parseScopes(scopeInput);
+  return tokens.some((s) => TIER0_RESTRICTED_SCOPES.has(s));
+}
+
+/**
  * Canonical 3-tier Admin API multi-purpose role bundles (Tier 2).
  * Expanding a bundle grants its atomic operational scopes without inverted escalation.
  */
@@ -197,14 +235,12 @@ export const ADMIN_SCOPE_BUNDLES: Record<string, readonly string[]> = {
     'MARKETPLACE_DISPUTES_MANAGE',
     'MARKETPLACE_RATINGS_MANAGE',
     'SCAM_RISK_MANAGE',
-    'TRUST_MANAGE',
     'INTERSHOP_AFFILIATE_MANAGE',
     'PEER_MARKET_MANAGE',
     'PEER_MARKET_DISPUTES_MANAGE',
     'SPONSORED_SLOTS_MANAGE',
     'DIGITAL_FEATURES_READ',
     'DIGITAL_FEATURES_MANAGE',
-    'SELLER_TELEGRAM_BOT_MANAGE',
     'MESSAGES_MANAGE',
   ],
   BUNDLE_FINANCE_WALLET: [
@@ -428,7 +464,7 @@ export function hasScope(scopeStr: string | undefined | null, requiredScope: str
     return has('SHIPPING_MANAGE') || has('SHIPPING_FULL') || has('CARRIER_API_MANAGE') || has('STORE_FULL') || has('UNIVERSAL_MALL_FULL');
   }
   if (target === 'CARRIER_API_MANAGE') {
-    return has('UNIVERSAL_MALL_FULL');
+    return false; // Tier-0 strict: explicit CARRIER_API_MANAGE or ADMIN_FULL only
   }
 
   // Marketplace & Seller Moderation (downward ONLY: MARKETPLACE_MANAGE -> sub-scopes; NEVER inverted!)
@@ -444,11 +480,14 @@ export function hasScope(scopeStr: string | undefined | null, requiredScope: str
   if (target === 'INTERSHOP_AFFILIATE_MANAGE') {
     return has('MARKETPLACE_MANAGE') || has('STORE_FULL') || has('UNIVERSAL_MALL_FULL');
   }
-  if (target === 'SELLER_SEPAY_MANAGE' || target === 'SELLER_GATEWAYS_MANAGE') {
-    return has('SELLER_SEPAY_MANAGE') || has('SELLER_GATEWAYS_MANAGE') || has('MARKETPLACE_MANAGE') || has('MARKETPLACE_FINANCE_MANAGE') || has('SEPAY_FULL') || has('UNIVERSAL_MALL_FULL');
+  if (target === 'SELLER_SEPAY_MANAGE') {
+    return has('SEPAY_FULL'); // Tier-0: explicit SELLER_SEPAY_MANAGE, SEPAY_FULL, BUNDLE_FINANCE_WALLET, or ADMIN_FULL only
+  }
+  if (target === 'SELLER_GATEWAYS_MANAGE') {
+    return has('SELLER_SEPAY_MANAGE') || has('SEPAY_FULL'); // Tier-0: explicit SELLER_GATEWAYS_MANAGE, SELLER_SEPAY_MANAGE, SEPAY_FULL, or ADMIN_FULL
   }
   if (target === 'SELLER_TELEGRAM_BOT_MANAGE') {
-    return has('TELEGRAM_FULL') || has('MARKETPLACE_MANAGE') || has('UNIVERSAL_MALL_FULL');
+    return false; // Tier-0 strict: explicit SELLER_TELEGRAM_BOT_MANAGE or ADMIN_FULL only
   }
   if (target === 'SCAM_RISK_MANAGE' || target === 'PEER_MARKET_MANAGE' || target === 'SPONSORED_SLOTS_MANAGE') {
     return has('MARKETPLACE_MANAGE') || has('UNIVERSAL_MALL_FULL');
@@ -824,7 +863,7 @@ export async function verifyAdminAuth(
           adminId: keyRecord.id,
           adminName: keyRecord.key_name || (isSystemMasterRecord ? 'Master API Key' : 'API Client'),
           adminRole: isSystemMasterRecord ? 'OWNER_MASTER' : 'API_KEY',
-          isSuperAdminOwner: isSystemMasterRecord || hasScope(keyRecord.scope, 'MESSAGES_OVERSIGHT'),
+          isSuperAdminOwner: isSystemMasterRecord || hasScope(keyRecord.scope, 'ADMIN_FULL'),
           scope: isSystemMasterRecord ? 'FULL' : hasScope(keyRecord.scope, 'ADMIN_FULL') ? 'ADMIN_FULL' : keyRecord.scope,
         };
       }

@@ -146,16 +146,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         4000,
         emptyRows
       ),
-      withD1Timeout<{ results: any[] }>(
-        env.DB.prepare(`
-          SELECT id, type, amount, balance_before, balance_after, description, status, created_at
-          FROM wallet_transactions
-          WHERE member_id = ? OR member_email = ?
-          ORDER BY replace(created_at, ' ', 'T') DESC, id DESC LIMIT 50
-        `).bind(member.id, member.email || '').all<any>().catch(() => emptyRows),
-        4000,
-        emptyRows
-      ),
+      canViewWalletHistory
+        ? withD1Timeout<{ results: any[] }>(
+            env.DB.prepare(`
+              SELECT id, type, amount, balance_before, balance_after, description, status, created_at
+              FROM wallet_transactions
+              WHERE member_id = ? OR member_email = ?
+              ORDER BY replace(created_at, ' ', 'T') DESC, id DESC LIMIT 50
+            `).bind(member.id, member.email || '').all<any>().catch(() => emptyRows),
+            4000,
+            emptyRows
+          )
+        : Promise.resolve(emptyRows),
       withD1Timeout<{ results: any[] }>(
         env.DB.prepare(`
           SELECT
@@ -309,7 +311,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           email: member.email,
           phone: member.phone || '',
           role: isAdmin ? 'admin' : member.role === 'VIP' ? 'VIP' : 'user',
-          wallet_balance: currentBalance,
+          wallet_balance: canViewWalletHistory ? currentBalance : null,
+          wallet_hidden: !canViewWalletHistory,
           trust_score: memberTrustScore,
           trust_tier: memberTrustTier,
           avatar_url: member.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(member.display_name || member.username)}&backgroundColor=0b0d19,16192e,241a45`,

@@ -278,6 +278,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
       setIsSaving(true);
       await adminDataService.saveFloatingNotificationConfig(config);
       // Đồng bộ song song qua endpoint D1 chuẩn hóa có phân quyền FLOATING_NOTIFICATIONS_MANAGE
+      let d1SyncWarning = '';
       try {
         const token =
           localStorage.getItem('pine_auth_token') ||
@@ -290,17 +291,33 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
         if (syncKey) headers['X-Sync-Key'] = syncKey;
-        await fetch('/api/admin/floating-notification', {
+        const d1Res = await fetch('/api/admin/floating-notification', {
           method: 'PUT',
           headers,
           body: JSON.stringify({ config }),
-        }).catch(() => {});
-      } catch {}
-      onShowToast(
-        'Đã lưu thông báo nổi thành công!',
-        'Cài đặt đã được đồng bộ lên hệ thống và sẽ áp dụng ngay lập tức cho khách truy cập.',
-        'success'
-      );
+        });
+        if (!d1Res.ok) {
+          const errPayload: any = await d1Res.json().catch(() => ({}));
+          d1SyncWarning = errPayload?.error || `HTTP ${d1Res.status}`;
+          console.warn('[FloatingNotificationModule] D1 sync failed:', d1Res.status, d1SyncWarning);
+        }
+      } catch (d1Err: any) {
+        d1SyncWarning = String(d1Err?.message || d1Err);
+        console.warn('[FloatingNotificationModule] D1 sync error:', d1SyncWarning);
+      }
+      if (d1SyncWarning) {
+        onShowToast(
+          'Đã lưu cục bộ — cảnh báo đồng bộ máy chủ',
+          `Không thể ghi trực tiếp lên /api/admin/floating-notification (${d1SyncWarning}). Vui lòng kiểm tra quyền FLOATING_NOTIFICATIONS_MANAGE.`,
+          'info'
+        );
+      } else {
+        onShowToast(
+          'Đã lưu thông báo nổi thành công!',
+          'Cài đặt đã được đồng bộ lên hệ thống và sẽ áp dụng ngay lập tức cho khách truy cập.',
+          'success'
+        );
+      }
     } catch (err: any) {
       onShowToast('Lỗi khi lưu cài đặt', err.message || 'Vui lòng thử lại', 'error');
     } finally {

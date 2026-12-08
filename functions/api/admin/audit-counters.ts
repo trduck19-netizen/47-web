@@ -40,14 +40,15 @@ async function isAuthorizedAdmin(request: Request, env: Env): Promise<boolean> {
     return false;
   }
 
-  // 2. Scoped Admin API Key hoặc phiên đăng nhập Admin (GET: SYSTEM_DIAGNOSTICS_READ; POST: SYSTEM_DIAGNOSTICS_READ / SYSTEM_MAINTENANCE_MANAGE)
-  const diagAuth = await verifyAdminAuth(request, env as any, 'SYSTEM_DIAGNOSTICS_READ');
-  if (diagAuth.authorized) return true;
+  // 2. Scoped Admin API Key hoặc phiên đăng nhập Admin:
+  //    - GET/HEAD (Dry-run chỉ đọc): yêu cầu SYSTEM_DIAGNOSTICS_READ
+  //    - POST (Auto-rebalance ghi CSDL): BẮT BUỘC SYSTEM_MAINTENANCE_MANAGE (không chấp nhận scope chỉ đọc!)
   if (request.method === 'POST') {
     const maintAuth = await verifyAdminAuth(request, env as any, 'SYSTEM_MAINTENANCE_MANAGE');
-    if (maintAuth.authorized) return true;
+    return maintAuth.authorized;
   }
-  return false;
+  const diagAuth = await verifyAdminAuth(request, env as any, 'SYSTEM_DIAGNOSTICS_READ');
+  return diagAuth.authorized;
 }
 
 export const onRequestOptions: PagesFunction = async () => {

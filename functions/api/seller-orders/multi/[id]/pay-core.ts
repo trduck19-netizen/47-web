@@ -1200,41 +1200,46 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     let claimedPlatformVoucherObj: any = null;
     const parentPlatCode = String(parentOrder.platform_voucher_code || '').trim().toUpperCase();
-    if (parentPlatCode && effectivePlatDiscount > 0) {
-      const totalGrossBeforeVoucher = childOrders.reduce(
-        (sum: number, co: any) => sum + Math.max(0, Number(co.price_core || 0)) + Math.max(0, Number(co.discount_core || 0)),
-        0
-      );
-      const pvCheck = await validatePlatformVoucher(env.DB, {
-        code: parentPlatCode,
-        memberId: buyer.id,
-        grossAmountCore: totalGrossBeforeVoucher,
-        isPhysical: childOrders.every((co: any) => co.product_type === 'physical'),
-        productCategory: childOrders[0]?.game_slug || '',
-      });
-      if (!pvCheck.valid || !pvCheck.voucher) {
-        await payGuard.releaseReservation();
-        return new Response(
-          JSON.stringify({ success: false, error: pvCheck.error || `Mã sàn "${parentPlatCode}" không còn hợp lệ.` }),
-          { status: 400, headers: CORS_HEADERS }
+    try {
+      if (parentPlatCode && effectivePlatDiscount > 0) {
+        const totalGrossBeforeVoucher = childOrders.reduce(
+          (sum: number, co: any) => sum + Math.max(0, Number(co.price_core || 0)) + Math.max(0, Number(co.discount_core || 0)),
+          0
         );
+        const pvCheck = await validatePlatformVoucher(env.DB, {
+          code: parentPlatCode,
+          memberId: buyer.id,
+          grossAmountCore: totalGrossBeforeVoucher,
+          isPhysical: childOrders.every((co: any) => co.product_type === 'physical'),
+          productCategory: childOrders[0]?.game_slug || '',
+        });
+        if (!pvCheck.valid || !pvCheck.voucher) {
+          await payGuard.releaseReservation();
+          return new Response(
+            JSON.stringify({ success: false, error: pvCheck.error || `Mã sàn "${parentPlatCode}" không còn hợp lệ.` }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+        const pvClaim = await claimPlatformVoucherSlot(env.DB, {
+          voucherId: pvCheck.voucher.id,
+          code: pvCheck.voucher.code,
+          orderId: parentOrder.id,
+          memberId: buyer.id,
+          discountAmount: effectivePlatDiscount,
+          perUserLimit: Number(pvCheck.voucher.per_user_limit || 1),
+        });
+        if (!pvClaim.ok) {
+          await payGuard.releaseReservation();
+          return new Response(
+            JSON.stringify({ success: false, error: pvClaim.error || `Không thể áp dụng mã sàn "${parentPlatCode}".` }),
+            { status: 409, headers: CORS_HEADERS }
+          );
+        }
+        claimedPlatformVoucherObj = { voucher: pvCheck.voucher, alreadyRedeemed: Boolean(pvClaim.alreadyRedeemed) };
       }
-      const pvClaim = await claimPlatformVoucherSlot(env.DB, {
-        voucherId: pvCheck.voucher.id,
-        code: pvCheck.voucher.code,
-        orderId: parentOrder.id,
-        memberId: buyer.id,
-        discountAmount: effectivePlatDiscount,
-        perUserLimit: Number(pvCheck.voucher.per_user_limit || 1),
-      });
-      if (!pvClaim.ok) {
-        await payGuard.releaseReservation();
-        return new Response(
-          JSON.stringify({ success: false, error: pvClaim.error || `Không thể áp dụng mã sàn "${parentPlatCode}".` }),
-          { status: 409, headers: CORS_HEADERS }
-        );
-      }
-      claimedPlatformVoucherObj = { voucher: pvCheck.voucher, alreadyRedeemed: Boolean(pvClaim.alreadyRedeemed) };
+    } catch (voucherPrepErr) {
+      await payGuard.releaseReservation();
+      throw voucherPrepErr;
     }
 
     const nowIso = new Date().toISOString();

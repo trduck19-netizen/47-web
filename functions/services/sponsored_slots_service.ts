@@ -1650,7 +1650,7 @@ export async function purchaseFixedSponsoredSlot(params: {
   extDescEn?: string;
   extImageUrl?: string;
   extTargetUrl?: string;
-}): Promise<{ ok: true; campaign: any; balanceAfter: number } | { ok: false; code: string; error: string }> {
+}): Promise<{ ok: true; campaign: any; balanceAfter: number; replayed?: boolean } | { ok: false; code: string; error: string }> {
   await ensureSponsoredHardeningTables(params.db);
   const cleanIdem = sanitizeText(params.idempotencyKey || '', 80);
   if (cleanIdem) {
@@ -1668,7 +1668,7 @@ export async function purchaseFixedSponsoredSlot(params: {
           .prepare('SELECT balance FROM members WHERE id = ? LIMIT 1')
           .bind(params.memberId)
           .first<{ balance?: number }>();
-        return { ok: true, campaign: existingCamp, balanceAfter: Number(balRow?.balance ?? 0) };
+        return { ok: true, campaign: existingCamp, balanceAfter: Number(balRow?.balance ?? 0), replayed: true };
       }
     }
   }
@@ -1984,7 +1984,7 @@ export async function placeOrRaiseAuctionBid(params: {
   extImageUrl?: string;
   extTargetUrl?: string;
 }): Promise<
-  | { ok: true; bid: any; campaign: any; projectedRank: number; maxSlots: number; balanceAfter: number }
+  | { ok: true; bid: any; campaign: any; projectedRank: number; maxSlots: number; balanceAfter: number; replayed?: boolean }
   | { ok: false; code: string; error: string }
 > {
   await ensureSponsoredHardeningTables(params.db);
@@ -2016,6 +2016,7 @@ export async function placeOrRaiseAuctionBid(params: {
           projectedRank: 1,
           maxSlots: zInfo?.max_slots || 4,
           balanceAfter: Number(balRow?.balance ?? 0),
+          replayed: true,
         };
       }
     }
