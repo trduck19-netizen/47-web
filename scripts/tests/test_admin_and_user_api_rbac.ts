@@ -2660,6 +2660,7 @@ async function main() {
       ];
 
       for (const sc of failureScenarios) {
+        const storageBeforeFail = new Map(memStorage);
         fetchedCalls.length = 0;
         globalThis.fetch = (async (url: any, init?: any) => {
           fetchedCalls.push({ url: String(url), body: String(init?.body || '') });
@@ -2678,7 +2679,7 @@ async function main() {
         assert.equal(svcAny.members[0].balance, 27, `${sc.label} must NOT mutate member balance`);
         assert.equal(svcAny.walletTransactions.length, 0, `${sc.label} must NOT insert ghost wallet tx`);
         assert.equal(svcAny.sepayLogs.length, 0, `${sc.label} must NOT mutate sepayLogs`);
-        assert.equal(memStorage.size, 1, `${sc.label} must NOT write members/transactions/sepay_logs to localStorage`);
+        assert.deepEqual([...memStorage.entries()], [...storageBeforeFail.entries()], `${sc.label} must NOT mutate localStorage`);
         assert.equal(fetchedCalls.some((c) => c.url.includes('/api/sync')), false, `${sc.label} must NEVER call /api/sync`);
       }
 
