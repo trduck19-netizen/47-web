@@ -2285,7 +2285,9 @@ class AdminDataService {
             totalRefund: number;
             totalMemberBalance: number;
             memberCount: number;
-            sepayReceivedVnd: number;
+            sepayReceivedVnd: number | null;
+            sepayReconciliationStatus: 'ok' | 'table_missing' | 'error';
+            sepayReconciliationError: string | null;
           };
         };
       }
@@ -2348,7 +2350,20 @@ class AdminDataService {
             totalRefund: Math.abs(Number(rawSummary.totalRefund || 0)),
             totalMemberBalance: Math.max(0, Number(rawSummary.totalMemberBalance || 0)),
             memberCount: Math.max(0, Number(rawSummary.memberCount || 0)),
-            sepayReceivedVnd: Math.max(0, Number(rawSummary.sepayReceivedVnd || 0)),
+            sepayReceivedVnd:
+              rawSummary.sepayReceivedVnd === null || rawSummary.sepayReconciliationStatus === 'error'
+                ? null
+                : Math.max(0, Number(rawSummary.sepayReceivedVnd || 0)),
+            sepayReconciliationStatus:
+              rawSummary.sepayReconciliationStatus === 'error'
+                ? 'error'
+                : rawSummary.sepayReconciliationStatus === 'table_missing'
+                  ? 'table_missing'
+                  : 'ok',
+            sepayReconciliationError:
+              typeof rawSummary.sepayReconciliationError === 'string' && rawSummary.sepayReconciliationError
+                ? rawSummary.sepayReconciliationError
+                : null,
           },
         },
       };

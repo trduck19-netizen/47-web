@@ -157,4 +157,10 @@ if (isDirectEntry) {
   }
 
   process.stdout.write(jsonText);
+  if (argv.includes('--require-exact') && metrics.leanMatchesDeployExact !== true) {
+    console.error(
+      `[extract-release-metrics] FAIL: leanMatchesDeployExact=${String(metrics.leanMatchesDeployExact)} (expected true). Build once via --clean-worktree --export-dist dist and deploy with --use-verified-dist.`
+    );
+    process.exit(1);
+  }
 }

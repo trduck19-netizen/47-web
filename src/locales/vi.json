@@ -714,7 +714,7 @@
     "breadcrumb": {
       "backHome": "Trang Chủ Sàn",
       "backToShelves": "← Quay Lại Kệ Hàng Sàn",
-      "news": "Tin Tức Game ({count} Bài Viết Chuẩn SEO)",
+      "news": "Tin Tức Game ({count} Bài Viết)",
       "newsLoading": "Tin Tức Game",
       "events": "Sự Kiện Game ({count} Sự Kiện Hot)",
       "todayCodes": "Mã Hôm Nay (Tự Đóng 22:30)",
@@ -831,7 +831,8 @@
       "emptyDesc": "Hiện danh mục chỉ có đúng sản phẩm bạn đang xem. Hãy khám phá toàn bộ cửa hàng để xem thêm sản phẩm mới."
     },
     "newsPreview": {
-      "showingOfTotal": "Hiển thị {shown} mới nhất / {total} bài viết",
+      "showingOfTotal": "Hiển thị {shown} bài mới nhất trên {total} bài",
+      "totalOnly": "({total} Bài viết)",
       "viewAllCount": "Xem tất cả {count} bài viết"
     },
     "safeSteps": {
@@ -2789,6 +2790,13 @@
     "noArticles": "Không tìm thấy bài viết nào",
     "noArticlesDesc": "Hãy thử tìm bằng từ khóa khác hoặc xóa bộ lọc để xem toàn bộ tin tức game mới nhất.",
     "viewAllArticles": "Xem tất cả bài viết",
+    "paginationShowing": "Hiển thị {from} - {to} trong tổng số {total} bài viết",
+    "paginationPage": "Trang {current} / {totalPages}",
+    "paginationShowLabel": "Hiển thị:",
+    "paginationFirst": "Trang đầu",
+    "paginationPrev": "Trang trước",
+    "paginationNext": "Trang sau",
+    "paginationLast": "Trang cuối",
     "backToList": "Quay lại danh sách tin tức",
     "share": "Chia sẻ",
     "shareTitle": "Chia sẻ liên kết bài viết",

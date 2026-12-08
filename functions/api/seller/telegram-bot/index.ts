@@ -342,6 +342,9 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
     let webhookSecretHash = existing?.webhook_secret_hash || '';
     let approvalStatus = existing?.approval_status || (policy.require_approval ? 'PENDING_APPROVAL' : 'APPROVED');
     let approvalNote = existing?.approval_note || null;
+    let approvedBy: string | null = existing?.approved_by || null;
+    let approvedAt: string | null = existing?.approved_at || null;
+    let webhookSyncedAt: string | null = existing?.webhook_synced_at || null;
 
     if (tokenChanged) {
       if (!validateTelegramBotTokenFormat(rawToken)) {
@@ -414,11 +417,16 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
       }
 
       // If approval policy is ON, a newly attached/replaced bot requires Admin approval before setWebhook!
+      // §4(b): Clear stale approved_by / approved_at / webhook_synced_at whenever token replacement resets to PENDING_APPROVAL.
       if (policy.require_approval) {
         approvalStatus = 'PENDING_APPROVAL';
         approvalNote = null;
+        approvedBy = null;
+        approvedAt = null;
+        webhookSyncedAt = null;
       } else {
         approvalStatus = 'APPROVED';
+        webhookSyncedAt = null;
       }
     }
 
@@ -426,12 +434,12 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
       `INSERT INTO seller_telegram_bots (
          seller_id, bot_public_id, bot_token_encrypted, bot_token_hash, bot_token_prefix,
          bot_id, bot_username, bot_display_name, webhook_secret_encrypted, webhook_secret_hash,
-         is_enabled, approval_status, approval_note,
+         is_enabled, approval_status, approval_note, approved_by, approved_at, webhook_synced_at,
          default_lang, welcome_message_vi, welcome_message_en,
          support_contact, warranty_note_vi, warranty_note_en, channel_url,
          owner_notify_chat_id, notify_new_order, notify_low_stock,
          created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(seller_id) DO UPDATE SET
          bot_public_id = excluded.bot_public_id,
          bot_token_encrypted = excluded.bot_token_encrypted,
@@ -445,6 +453,9 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
          is_enabled = excluded.is_enabled,
          approval_status = excluded.approval_status,
          approval_note = excluded.approval_note,
+         approved_by = excluded.approved_by,
+         approved_at = excluded.approved_at,
+         webhook_synced_at = excluded.webhook_synced_at,
          default_lang = excluded.default_lang,
          welcome_message_vi = excluded.welcome_message_vi,
          welcome_message_en = excluded.welcome_message_en,
@@ -471,6 +482,9 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
         isEnabled ? 1 : 0,
         approvalStatus,
         approvalNote,
+        approvedBy,
+        approvedAt,
+        webhookSyncedAt,
         defaultLang,
         welcomeVi,
         welcomeEn,

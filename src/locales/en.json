@@ -714,7 +714,7 @@
     "breadcrumb": {
       "backHome": "Mall Home",
       "backToShelves": "← Back to Product Shelves",
-      "news": "Game News ({count} SEO Articles)",
+      "news": "Game News ({count} Articles)",
       "newsLoading": "Game News",
       "events": "Game Events ({count} Trending Events)",
       "todayCodes": "Today's Codes (Closes at 22:30)",
@@ -832,6 +832,7 @@
     },
     "newsPreview": {
       "showingOfTotal": "Showing {shown} latest of {total} articles",
+      "totalOnly": "({total} Articles)",
       "viewAllCount": "View all {count} articles"
     },
     "safeSteps": {
@@ -2789,6 +2790,13 @@
     "noArticles": "No articles found",
     "noArticlesDesc": "Try searching with different keywords or clear filters to view all latest gaming news.",
     "viewAllArticles": "View all articles",
+    "paginationShowing": "Showing {from} - {to} of {total} articles",
+    "paginationPage": "Page {current} / {totalPages}",
+    "paginationShowLabel": "Show:",
+    "paginationFirst": "First page",
+    "paginationPrev": "Previous page",
+    "paginationNext": "Next page",
+    "paginationLast": "Last page",
     "backToList": "Back to news list",
     "share": "Share",
     "shareTitle": "Share article link",

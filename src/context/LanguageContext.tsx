@@ -21,6 +21,8 @@ interface LanguageContextType {
   setLanguage: (lang: string) => void;
   /** Đồng bộ ngôn ngữ từ URL hiện tại mà không ghi đè history (dùng cho popstate Back/Forward). */
   syncLanguageFromUrl: () => string;
+  /** Nonce tăng khi người dùng bấm chọn lại đúng ngôn ngữ đang bật (chống DOM stale do trình duyệt tự dịch). */
+  localeRenderNonce: number;
   /**
    * Hàm dịch hỗ trợ cả 2 cách gọi:
    * 1. t('nav.catalog')
@@ -308,6 +310,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [language, setLanguageState] = useState<string>(detectInitialLanguage);
   const languageRef = useRef<string>(language);
   languageRef.current = language;
+  const [localeRenderNonce, setLocaleRenderNonce] = useState<number>(0);
   const [isPseudo, setIsPseudoState] = useState<boolean>(detectInitialPseudoMode);
   const [brandVersion, setBrandVersion] = useState<number>(0);
 
@@ -336,15 +339,27 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
     if (nextLang !== languageRef.current) {
       languageRef.current = nextLang;
-      if (typeof document !== 'undefined') {
+      if (typeof document !== 'undefined' && document.documentElement) {
         document.documentElement.lang = nextLang;
+        document.documentElement.setAttribute('translate', 'no');
+        document.documentElement.classList.add('notranslate');
       }
       setLanguageState(nextLang);
       try {
         window.dispatchEvent(new CustomEvent('pine_language_changed', { detail: nextLang }));
       } catch {}
-    } else if (typeof document !== 'undefined' && document.documentElement.lang !== nextLang) {
-      document.documentElement.lang = nextLang;
+    } else if (typeof document !== 'undefined' && document.documentElement) {
+      if (document.documentElement.lang !== nextLang) {
+        document.documentElement.lang = nextLang;
+      }
+      document.documentElement.setAttribute('translate', 'no');
+      document.documentElement.classList.add('notranslate');
+      if (
+        document.documentElement.classList.contains('translated-ltr') ||
+        document.documentElement.classList.contains('translated-rtl')
+      ) {
+        setLocaleRenderNonce((n) => n + 1);
+      }
     }
     return nextLang;
   }, []);
@@ -353,6 +368,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     // Nhận bất kỳ ngôn ngữ nào trong ACTIVE_LANGUAGES, mặc định về DEFAULT_LANGUAGE ('vi')
     const isValid = ACTIVE_LANGUAGES.some((l) => l.code === newLang);
     const targetLang = isValid ? newLang : DEFAULT_LANGUAGE;
+    const isSameLang = targetLang === languageRef.current;
     languageRef.current = targetLang;
     setLanguageState(targetLang);
 
@@ -363,12 +379,20 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
     } else {
       safeClearStaleEnglishStorage();
     }
-    if (typeof document !== 'undefined') {
+    if (typeof document !== 'undefined' && document.documentElement) {
       document.documentElement.lang = targetLang;
+      document.documentElement.setAttribute('translate', 'no');
+      document.documentElement.classList.add('notranslate');
     }
 
     // Chuẩn hóa và đồng bộ URL tức thì mà không reload trang (Việc 2)
     syncUrlWithLanguage(targetLang);
+
+    // Nếu người dùng chủ động bấm chọn lại đúng ngôn ngữ đang bật (ví dụ bấm lại "English" trên /en/ sau khi trình duyệt tự dịch đè DOM),
+    // tăng localeRenderNonce để ép React vẽ lại cây DOM sạch theo đúng locale hiện tại ngay lập tức.
+    if (isSameLang) {
+      setLocaleRenderNonce((n) => n + 1);
+    }
 
     try {
       window.dispatchEvent(new CustomEvent('pine_language_changed', { detail: targetLang }));
@@ -509,6 +533,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       language,
       setLanguage,
       syncLanguageFromUrl,
+      localeRenderNonce,
       t,
       formatCurrency: handleFormatCurrency,
       formatDateTime: handleFormatDateTime,
@@ -523,6 +548,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       language,
       setLanguage,
       syncLanguageFromUrl,
+      localeRenderNonce,
       t,
       handleFormatCurrency,
       handleFormatDateTime,
@@ -552,6 +578,7 @@ export const useLanguage = (): LanguageContextType => {
       language: 'vi',
       setLanguage: () => {},
       syncLanguageFromUrl: () => 'vi',
+      localeRenderNonce: 0,
       t: fallbackTranslate as any,
       formatCurrency: (amount) => formatCurrency(amount, 'vi'),
       formatDateTime: (date, opt) => formatDateTime(date, 'vi', opt),

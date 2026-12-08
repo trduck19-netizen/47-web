@@ -46,7 +46,9 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       totalRefund: number;
       totalMemberBalance: number;
       memberCount: number;
-      sepayReceivedVnd: number;
+      sepayReceivedVnd: number | null;
+      sepayReconciliationStatus: 'ok' | 'table_missing' | 'error';
+      sepayReconciliationError: string | null;
     } | null;
     error: string | null;
   }>({ status: 'loading', summary: null, error: null });
@@ -85,19 +87,19 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
         });
         setRecentTransactions(walletTxRes.data.transactions.slice(0, 10));
       } else if (!walletTxRes.aborted) {
-        setD1WalletState((prev) => ({
+        setD1WalletState({
           status: 'error',
-          summary: prev.summary,
+          summary: null,
           error: walletTxRes.error || 'D1 wallet ledger unavailable',
-        }));
+        });
       }
     } catch (e: any) {
       if (!isMountedRef.current || controller.signal.aborted || seq !== walletReqSeqRef.current) return;
-      setD1WalletState((prev) => ({
+      setD1WalletState({
         status: 'error',
-        summary: prev.summary,
+        summary: null,
         error: e?.message || 'D1 wallet ledger unavailable',
-      }));
+      });
     }
   }, []);
 
@@ -279,29 +281,32 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           }
         : undefined;
 
-  // Strict D1 SSOT: wallet chip reads ONLY from GET /api/admin/wallets/transactions (zero /stats or local cache fallback)
-  const d1WalletSummary = d1WalletState.summary;
+  // Strict D1 SSOT: wallet chip reads ONLY from GET /api/admin/wallets/transactions (zero /stats or local cache fallback).
+  // On refresh error, clears stale figures to "—" (§7(b)); on SePay reconciliation error, shows "SePay: —" instead of silent 0 (§6(b)).
+  const d1WalletSummary = d1WalletState.status === 'ready' ? d1WalletState.summary : null;
   const creditedCore = d1WalletSummary !== null ? d1WalletSummary.totalDeposit : null;
-  const sepayVnd = d1WalletSummary !== null ? d1WalletSummary.sepayReceivedVnd : 0;
-  const staleErrorSuffix =
-    d1WalletState.status === 'error'
-      ? isEn
-        ? ' · sync error'
-        : ' · lỗi đồng bộ'
-      : '';
+  const sepayReconcileError =
+    d1WalletSummary !== null &&
+    (d1WalletSummary.sepayReconciliationStatus === 'error' || d1WalletSummary.sepayReceivedVnd === null);
+  const sepayVnd =
+    d1WalletSummary !== null && !sepayReconcileError ? Number(d1WalletSummary.sepayReceivedVnd || 0) : null;
   const depositSummaryLabel =
     creditedCore !== null
-      ? sepayVnd > 0
+      ? sepayReconcileError
         ? isEn
-          ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}${staleErrorSuffix}`
-          : `Nạp ví (lũy kế): ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}${staleErrorSuffix}`
-        : isEn
-          ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)}${staleErrorSuffix}`
-          : `Nạp ví (lũy kế): ${formatCore(creditedCore)}${staleErrorSuffix}`
+          ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)} · SePay: — (reconcile error)`
+          : `Nạp ví (lũy kế): ${formatCore(creditedCore)} · SePay: — (lỗi đối soát)`
+        : sepayVnd !== null && sepayVnd > 0
+          ? isEn
+            ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}`
+            : `Nạp ví (lũy kế): ${formatCore(creditedCore)} · SePay: ${formatVnd(sepayVnd)}`
+          : isEn
+            ? `Wallet Top-ups (all-time): ${formatCore(creditedCore)}`
+            : `Nạp ví (lũy kế): ${formatCore(creditedCore)}`
       : d1WalletState.status === 'error'
         ? isEn
-          ? 'Wallet Top-ups (D1 error): —'
-          : 'Nạp ví (lỗi D1): —'
+          ? 'Wallet Top-ups (D1 sync error): —'
+          : 'Nạp ví (lỗi đồng bộ D1): —'
         : isEn
           ? 'Wallet Top-ups (all-time): ...'
           : 'Nạp ví (lũy kế): ...';
@@ -414,7 +419,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
             data-testid="dashboard-deposits-alltime-chip"
             data-wallet-source="d1.wallets.transactions"
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
-              d1WalletState.status === 'error'
+              d1WalletState.status === 'error' || sepayReconcileError
                 ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15'
                 : 'border-violet-500/20 bg-violet-500/5 text-violet-700 dark:text-violet-300 hover:bg-violet-500/10'
             }`}
@@ -423,9 +428,13 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
                 ? (isEn
                     ? `D1 wallet ledger error (${d1WalletState.error}) — click to open Wallet module`
                     : `Lỗi tải sổ cái ví D1 (${d1WalletState.error}) — bấm để mở mục Quản lý Ví`)
-                : isEn
-                  ? 'Single source of truth: GET /api/admin/wallets/transactions (all-time Core top-ups, separated from VND order revenue)'
-                  : 'Nguồn duy nhất: GET /api/admin/wallets/transactions (lũy kế nạp ví Core toàn thời gian, tách riêng doanh thu đơn VNĐ)'
+                : sepayReconcileError
+                  ? (isEn
+                      ? `SePay reconciliation query failed (${d1WalletSummary?.sepayReconciliationError || 'unknown error'}) — showing "—" instead of 0`
+                      : `Lỗi đối soát SePay (${d1WalletSummary?.sepayReconciliationError || 'không rõ'}) — hiển thị "—" thay vì 0đ`)
+                  : isEn
+                    ? 'Single source of truth: GET /api/admin/wallets/transactions (all-time Core top-ups, separated from VND order revenue)'
+                    : 'Nguồn duy nhất: GET /api/admin/wallets/transactions (lũy kế nạp ví Core toàn thời gian, tách riêng doanh thu đơn VNĐ)'
             }
           >
             {depositSummaryLabel}

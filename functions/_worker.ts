@@ -3754,7 +3754,37 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/en/ads' ||
         pathname === '/en/ads/' ||
         pathname.startsWith('/gian-hang/') ||
-        pathname.startsWith('/en/gian-hang/');
+        pathname.startsWith('/en/gian-hang/') ||
+        pathname === '/en/news' ||
+        pathname.startsWith('/en/news/') ||
+        pathname === '/en/store' ||
+        pathname.startsWith('/en/store/') ||
+        pathname === '/en/giveaways' ||
+        pathname.startsWith('/en/giveaways/') ||
+        pathname === '/en/giveaway' ||
+        pathname.startsWith('/en/giveaway/') ||
+        pathname === '/en/utilities' ||
+        pathname.startsWith('/en/utilities/') ||
+        pathname === '/en/ma-hom-nay' ||
+        pathname.startsWith('/en/ma-hom-nay/') ||
+        pathname === '/en/su-kien' ||
+        pathname.startsWith('/en/su-kien/') ||
+        pathname === '/en/events' ||
+        pathname.startsWith('/en/events/') ||
+        pathname === '/en/nhiem-vu' ||
+        pathname.startsWith('/en/nhiem-vu/') ||
+        pathname === '/en/missions' ||
+        pathname.startsWith('/en/missions/') ||
+        pathname === '/en/telegram' ||
+        pathname.startsWith('/en/telegram/') ||
+        pathname === '/en/a-z' ||
+        pathname.startsWith('/en/a-z/') ||
+        pathname === '/en/sap-ra-mat' ||
+        pathname.startsWith('/en/sap-ra-mat/') ||
+        pathname === '/en/tai-khoan' ||
+        pathname.startsWith('/en/tai-khoan/') ||
+        pathname === '/en/giai-phap-san' ||
+        pathname.startsWith('/en/giai-phap-san/');
 
       if ((request.method === 'GET' || request.method === 'HEAD') && isDynamicShellPath) {
         const reqStart = performance.now();
@@ -4610,13 +4640,20 @@ async function renderSeoHtml(
     gScope.__wcg_base_html_build = buildTag;
   }
 
-  // Always update static shell <html lang>, brand tags & inject Zero-FOUC window.__WCG_BRAND__ (C-B2)
+  // Always update static shell <html lang>, notranslate anti-browser-override tags, brand tags & Zero-FOUC window.__WCG_BRAND__ (C-B2 / §1)
   const isEnglishPath = pathname === '/en' || pathname.startsWith('/en/');
+  const targetHtmlLang = isEnglishPath ? 'en' : 'vi';
   html = html
-    .replace(/<html\b([^>]*?)\blang="[^"]*"/i, `<html$1lang="${isEnglishPath ? 'en' : 'vi'}"`)
+    .replace(/<html\b([^>]*?)\blang="[^"]*"/i, `<html$1lang="${targetHtmlLang}"`)
     .replace(/<meta\s+name="apple-mobile-web-app-title"\s+content=".*?"\s*\/?>/i, `<meta name="apple-mobile-web-app-title" content="${shortName}" />`)
     .replace(/<meta\s+property="og:site_name"\s+content=".*?"\s*\/?>/i, `<meta property="og:site_name" content="${brandName}" />`)
     .replace(/alt="Pine Universal Mall Logo"/gi, `alt="${brandName} Logo"`);
+  if (!/<html\b[^>]*\btranslate="no"/i.test(html)) {
+    html = html.replace(/<html\b/i, '<html translate="no"');
+  }
+  if (!/<meta\s+name="google"\s+content="notranslate"/i.test(html) && html.includes('<head>')) {
+    html = html.replace('<head>', '<head>\n    <meta name="google" content="notranslate" />');
+  }
 
   const inlineBrandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};</script>`;
   if (html.includes('</head>')) {
@@ -5480,6 +5517,18 @@ async function renderSeoHtml(
     const title = `Kênh Người Bán & Quản Lý Gian Hàng | ${brand.sellerPortalName}`;
     const description = `Quản trị gian hàng, sản phẩm, kho mã tự động và doanh thu trực tiếp trên ${brandName}.`;
     replaceTitleAndMeta(title, description, '/seller', '/og-image.jpg');
+  } else if (pathname === '/en/news' || pathname.startsWith('/en/news/')) {
+    const title = `Gaming News & Giftcode Events | ${brandName}`;
+    const description = `Latest mobile gaming news, patch notes, reward events, and verified giftcodes updated daily on ${brandName}.`;
+    replaceTitleAndMeta(title, description, pathname.replace(/\/$/, '') || '/en/news', '/og-image.jpg');
+  } else if (pathname === '/en/store' || pathname.startsWith('/en/store/')) {
+    const title = `Multi-Industry Marketplace & Instant 0s Digital Deals | ${brandName}`;
+    const description = `Shop digital goods, giftcodes, and physical items with instant automated delivery and 48h–168h escrow on ${brandName}.`;
+    replaceTitleAndMeta(title, description, '/en/store', '/og-image.jpg');
+  } else if (pathname.startsWith('/en/') && pathname !== '/en/' && pathname !== '/en/seller' && !pathname.startsWith('/en/seller/')) {
+    const title = `${brandName} - ${brand.taglineEn}`;
+    const description = `${brandName} — ${brand.taglineEn}. Official multi-industry shopping, digital services, instant 0s VietQR & ${coreUnit} wallet checkout.`;
+    replaceTitleAndMeta(title, description, pathname.replace(/\/$/, '') || '/en/', '/og-image.jpg');
   } else if (pathname === '/en' || pathname === '/en/') {
     const title = `${brandName} - ${brand.taglineEn}`;
     const description = `${brandName} — ${brand.taglineEn}. Verified multi-industry shopping, digital services, instant 0s VietQR & ${coreUnit} wallet checkout.`;
@@ -5603,6 +5652,7 @@ async function renderSeoHtml(
     status: 200,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
+      'Content-Language': isEnglishPath ? 'en' : 'vi',
       'Cache-Control': 'public, max-age=0, must-revalidate',
       'CDN-Cache-Control': 'no-store',
       'X-Catalog-Epoch': brandEpoch,

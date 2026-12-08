@@ -126,8 +126,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           .first<any>();
 
     // Reconciled SePay cash VND (only structurally linked wallet deposits matching the active filter scope;
-    // safe when sepay_transactions is absent in minimal mocks)
-    let sepayReceivedVnd = 0;
+    // distinguishes missing table in minimal mocks vs actual SQL/query failure — never silently zeroes an error)
+    let sepayReceivedVnd: number | null = 0;
+    let sepayReconciliationStatus: 'ok' | 'table_missing' | 'error' = 'ok';
+    let sepayReconciliationError: string | null = null;
     try {
       const sepayTable = await env.DB
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sepay_transactions' LIMIT 1")
@@ -158,9 +160,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           depositWalletRowsRes?.results || []
         );
         sepayReceivedVnd = Math.max(0, Number(depositKpis.sepayReceivedVnd || 0));
+      } else {
+        sepayReconciliationStatus = 'table_missing';
+        sepayReceivedVnd = 0;
       }
-    } catch {
-      sepayReceivedVnd = 0;
+    } catch (sepayErr: any) {
+      sepayReceivedVnd = null;
+      sepayReconciliationStatus = 'error';
+      sepayReconciliationError = String(sepayErr?.message || sepayErr || 'SePay reconciliation query failed').slice(0, 240);
     }
 
     const dataSql = `
@@ -193,6 +200,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           ledgerSource: 'd1.wallet_transactions',
           membersSource: 'd1.members',
           sepayReconciliationSource: 'd1.sepay_transactions',
+          sepayReconciliationStatus,
+          sepayReconciliationError,
           totalDepositFormula: 'DEPOSIT - ABS(DEPOSIT_REVERSAL) [COMPLETED]',
         },
         page,
@@ -206,6 +215,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           totalMemberBalance: Number(memberBalanceRow?.totalMemberBalance || 0),
           memberCount: Number(memberBalanceRow?.memberCount || 0),
           sepayReceivedVnd,
+          sepayReconciliationStatus,
+          sepayReconciliationError,
         },
         transactions,
       }),

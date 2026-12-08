@@ -60,6 +60,7 @@ import { getStorefrontBannerPreset, isHolidayPresetId } from './storefrontThemes
 import { HolidayEmblemSvg, HolidayParticlesLayer } from './StorefrontHolidayFx';
 import { ShopRiskBanner } from '../ShopRiskBanner';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
+import type { StoreProduct } from '../../types/game';
 
 interface PublicStoreViewProps {
   slug: string;
@@ -68,6 +69,7 @@ interface PublicStoreViewProps {
   onNavigateHome: () => void;
   onOpenProfile?: () => void;
   onOpenCart?: () => void;
+  onFindSimilar?: (product: StoreProduct) => void;
 }
 
 type StoreTabId = 'all' | 'digital' | 'physical' | 'reviews' | 'about';
@@ -94,6 +96,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   onNavigateHome,
   onOpenProfile,
   onOpenCart,
+  onFindSimilar,
 }) => {
   const { t, language, formatCurrency } = useLanguage();
   const { brand } = useBrand();
@@ -2433,6 +2436,50 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         <ShoppingCart className="w-4 h-4" />
                         <span>{t('publicStore.addToCartBtn')}</span>
                       </button>
+
+                      {onFindSimilar && (
+                        <button
+                          type="button"
+                          data-testid="public-store-find-similar-btn"
+                          onClick={() => {
+                            const adaptedProduct = {
+                              id: String(selectedProduct.id || ''),
+                              title: String(selectedProduct.name || ''),
+                              name: String(selectedProduct.name || ''),
+                              game_slug: String(selectedProduct.game_slug || ''),
+                              game_name: String(
+                                selectedProduct.game_name ||
+                                  selectedProduct.shop_category ||
+                                  selectedProduct.category_name ||
+                                  store?.name ||
+                                  ''
+                              ),
+                              category_name: selectedProduct.category_name || selectedProduct.shop_category || undefined,
+                              category: selectedProduct.shop_category || selectedProduct.category_name || undefined,
+                              industry_id: selectedProduct.industry_id || undefined,
+                              product_type: selectedProduct.product_type === 'physical' ? 'physical' : 'digital',
+                              current_price: Number(activeUnitPrice || selectedProduct.price_core || 0),
+                              original_price: Number(
+                                selectedProduct.original_price_core || activeUnitPrice || selectedProduct.price_core || 0
+                              ),
+                              price_core: Number(activeUnitPrice || selectedProduct.price_core || 0),
+                              stock_quantity: Number(selectedProduct.stock_quantity ?? (selectedProduct.has_stock ? 1 : 0)),
+                              cover_image_url: resolveProductCoverImage(selectedProduct),
+                              cover_url: resolveProductCoverImage(selectedProduct),
+                              seller_id: store?.id || selectedProduct.seller_id,
+                              seller_name: store?.name,
+                              seller_slug: store?.slug || slug,
+                              description: selectedProduct.description || '',
+                            } as unknown as StoreProduct;
+                            closeProductModal();
+                            onFindSimilar(adaptedProduct);
+                          }}
+                          className="w-full py-2 rounded-xl border border-border bg-muted/40 hover:bg-muted text-foreground font-bold text-xs inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                        >
+                          <Search className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                          <span>{t('mall.products.findSimilar')}</span>
+                        </button>
+                      )}
 
                       {!currentUser ? (
                         <button

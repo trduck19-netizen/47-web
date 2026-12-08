@@ -24,6 +24,14 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Store-Key',
 };
 
+const TEST_NOTIFY_WINDOW_MS = 10 * 60 * 1000;
+const TEST_NOTIFY_MAX_PER_WINDOW = 5;
+const testNotifyRateBuckets = new Map<string, { windowStart: number; count: number }>();
+
+export function resetTestNotifyRateLimitForTest() {
+  testNotifyRateBuckets.clear();
+}
+
 export const onRequestOptions: PagesFunction = async () =>
   new Response(null, { status: 204, headers: CORS_HEADERS });
 
@@ -146,22 +154,71 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
           { status: 403, headers: CORS_HEADERS }
         );
       }
-      const targetChatId = String(body?.owner_notify_chat_id || bot.owner_notify_chat_id || '').trim();
-      if (!targetChatId || !/^-?\d{5,20}$/.test(targetChatId)) {
+      // §4(a): Strictly restrict test_owner_notify to the saved owner_notify_chat_id on this seller's bot (never arbitrary body chat_id)
+      const savedChatId = String(bot.owner_notify_chat_id || '').trim();
+      const requestedChatId = String(body?.owner_notify_chat_id || '').trim();
+      if (!savedChatId || !/^-?\d{5,20}$/.test(savedChatId)) {
         return new Response(
           JSON.stringify({
             success: false,
-            code: 'INVALID_OWNER_CHAT_ID',
-            error: 'Vui lòng nhập Telegram Chat ID chủ shop hợp lệ trước khi gửi thử.',
+            code: 'OWNER_CHAT_NOT_SAVED',
+            error: 'Vui lòng nhập và bấm Lưu Telegram Chat ID chủ shop trước khi gửi tin nhắn thử.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      if (requestedChatId && requestedChatId !== savedChatId) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'OWNER_CHAT_MISMATCH',
+            error: 'Chat ID vừa nhập chưa được lưu. Vui lòng bấm Lưu cấu hình trước khi gửi tin thử.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
 
+      // For private user chats (> 0), require that this chat already initiated /start with this bot
+      if (!savedChatId.startsWith('-')) {
+        const knownOwnerChat = await env.DB.prepare(
+          'SELECT id FROM seller_telegram_customers WHERE seller_id = ? AND telegram_chat_id = ? LIMIT 1'
+        )
+          .bind(seller.id, savedChatId)
+          .first<{ id: string }>();
+        if (!knownOwnerChat) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'OWNER_CHAT_NOT_STARTED',
+              error: `Chat ID ${savedChatId} chưa từng bấm /start với bot @${bot.bot_username}. Hãy mở bot trên Telegram, bấm /start rồi thử lại.`,
+            }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+      }
+
+      const nowMs = Date.now();
+      const bucket = testNotifyRateBuckets.get(seller.id);
+      if (bucket && nowMs - bucket.windowStart < TEST_NOTIFY_WINDOW_MS) {
+        if (bucket.count >= TEST_NOTIFY_MAX_PER_WINDOW) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'TEST_NOTIFY_RATE_LIMITED',
+              error: 'Bạn đã gửi tin thử quá 5 lần trong 10 phút. Vui lòng thử lại sau ít phút.',
+            }),
+            { status: 429, headers: CORS_HEADERS }
+          );
+        }
+        bucket.count += 1;
+      } else {
+        testNotifyRateBuckets.set(seller.id, { windowStart: nowMs, count: 1 });
+      }
+
       const botToken = await decryptGatewaySecret(bot.bot_token_encrypted, env.MARKETPLACE_CODE_KEY);
       const sendRes = await telegramSendMessage(
         botToken,
-        targetChatId,
+        savedChatId,
         `✅ <b>Kiểm tra kết nối Bot Gian Hàng thành công!</b>\n` +
           `🏪 Shop: <b>${escapeTelegramHtml(seller.name)}</b>\n` +
           `🤖 Bot: <b>@${escapeTelegramHtml(bot.bot_username)}</b>\n` +
@@ -181,7 +238,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
           { status: 400, headers: CORS_HEADERS }
         );
       }
-      return new Response(JSON.stringify({ success: true, delivered: true }), {
+      return new Response(JSON.stringify({ success: true, delivered: true, target_chat_id: savedChatId }), {
         status: 200,
         headers: CORS_HEADERS,
       });

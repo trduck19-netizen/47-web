@@ -208,9 +208,10 @@ async function fetchPublicProductById(productId: string): Promise<StoreProduct |
 }
 
 export const App: React.FC = () => {
-  const { language, syncLanguageFromUrl, t } = useLanguage();
+  const { language, syncLanguageFromUrl, localeRenderNonce, t } = useLanguage();
   const syncLanguageFromUrlRef = useRef(syncLanguageFromUrl);
   syncLanguageFromUrlRef.current = syncLanguageFromUrl;
+  const popStateSeqRef = useRef(0);
   const isEn = language === 'en';
 
   // Navigation Tab State (Dedicated Admin vs Dedicated Seller Portal vs Universal Mall Client Shell)
@@ -1353,6 +1354,7 @@ export const App: React.FC = () => {
   // Handle browser popstate and hashchange navigation (Back / Forward buttons & anchors)
   useEffect(() => {
     const handlePopState = () => {
+      const popSeq = ++popStateSeqRef.current;
       pendingModalBackRef.current = false;
       // Sync LanguageContext from the popped URL first in the same React batch (prevents App URL-sync from clobbering Back/Forward language)
       syncLanguageFromUrlRef.current();
@@ -1469,22 +1471,28 @@ export const App: React.FC = () => {
             ) || storeProducts.find((p) => p.id === popPkg || p.id.toLowerCase() === popPkg.toLowerCase());
         }
         if (found) {
-          const popSellerId = String((found as any).seller_id || (found as any).sellerId || '').trim();
-          if (popSellerId && popSellerId !== 'admin_store') {
-            prefetchShopRisk(popSellerId);
-          }
-          setSelectedProduct(found);
-          if (popPkg) {
-            const allPkgs = getProductPackages(found, popLang);
-            const matchedPkg = allPkgs.find((pkg) => pkg.id.toLowerCase() === popPkg.toLowerCase());
-            if (matchedPkg) {
-              setSelectedPackageIdParam(matchedPkg.id);
+          const openPopProduct = () => {
+            if (popSeq !== popStateSeqRef.current) return;
+            setSelectedProduct(found);
+            if (popPkg) {
+              const allPkgs = getProductPackages(found, popLang);
+              const matchedPkg = allPkgs.find((pkg) => pkg.id.toLowerCase() === popPkg.toLowerCase());
+              if (matchedPkg) {
+                setSelectedPackageIdParam(matchedPkg.id);
+              } else {
+                setSelectedPackageIdParam(null);
+                showToast(tRef.current('toast.noticeTitle'), tRef.current('toast.packageUnavailableDesc'), 'info');
+              }
             } else {
               setSelectedPackageIdParam(null);
-              showToast(tRef.current('toast.noticeTitle'), tRef.current('toast.packageUnavailableDesc'), 'info');
             }
+          };
+          const popSellerId = String((found as any).seller_id || (found as any).sellerId || '').trim();
+          if (popSellerId && popSellerId !== 'admin_store' && !getCachedShopRisk(popSellerId)) {
+            prefetchShopRisk(popSellerId);
+            void waitBounded(fetchShopRiskBatches({ sellerKey: popSellerId }), 600).then(openPopProduct);
           } else {
-            setSelectedPackageIdParam(null);
+            openPopProduct();
           }
         } else {
           setSelectedProduct(null);
@@ -1992,6 +2000,7 @@ export const App: React.FC = () => {
         <main className={isMessagesAppShell ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'flex-1'}>
           <Suspense fallback={<div className="py-20 flex justify-center"><CyberLoader title={isEn ? (t?.common?.loadingInterface || 'LOADING INTERFACE...') : (t?.common?.loadingInterface || 'ĐANG TẢI GIAO DIỆN...')} subText={isEn ? (t?.common?.loadingData || 'Loading data...') : (t?.common?.loadingData || 'Đang nạp dữ liệu...')} /></div>}>
             <UniversalMallView
+              key={`mall-locale-${localeRenderNonce}`}
               allGames={dataService.getGames().length > 0 ? dataService.getGames() : allGamesList}
               storeProducts={dataService.getStoreProducts()}
               upcomingGames={dataService.getAllUpcomingGamesRawSync ? dataService.getAllUpcomingGamesRawSync() : upcomingGames}

@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="vi" class="light w-full max-w-full">
+<html lang="vi" translate="no" class="light notranslate w-full max-w-full">
   <head>
     <meta charset="UTF-8" />
+    <meta name="google" content="notranslate" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#ee4d2d" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0D19" />
@@ -32,7 +33,16 @@
 
         var host = window.location.hostname.toLowerCase();
         var pathname = window.location.pathname.toLowerCase();
+        var searchStr = window.location.search || '';
         var hash = window.location.hash.toLowerCase();
+        var qLang = '';
+        try {
+          qLang = (new URLSearchParams(searchStr).get('lang') || '').toLowerCase();
+        } catch(e) {}
+        var isEnBoot = qLang === 'en' || (qLang !== 'vi' && (pathname === '/en' || pathname.indexOf('/en/') === 0));
+        document.documentElement.lang = isEnBoot ? 'en' : 'vi';
+        document.documentElement.setAttribute('translate', 'no');
+        document.documentElement.classList.add('notranslate');
         var bootBrand = null;
         try {
           bootBrand = window.__WCG_BRAND__ || JSON.parse(localStorage.getItem('pine_brand_identity_cache_v1') || 'null');

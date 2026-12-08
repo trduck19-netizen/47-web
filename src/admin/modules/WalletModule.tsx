@@ -41,7 +41,9 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     totalRefund: number;
     totalMemberBalance: number;
     memberCount: number;
-    sepayReceivedVnd?: number;
+    sepayReceivedVnd?: number | null;
+    sepayReconciliationStatus?: 'ok' | 'table_missing' | 'error';
+    sepayReconciliationError?: string | null;
   } | null>(null);
   const [d1Error, setD1Error] = useState<string | null>(null);
   const [members, setMembers] = useState<MemberRecord[]>(() => adminDataService.getMembers());

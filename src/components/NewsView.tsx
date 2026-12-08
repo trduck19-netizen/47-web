@@ -261,8 +261,8 @@ export const NewsView: React.FC<NewsViewProps> = ({
     setCurrentPage(1);
   }, [searchQuery, selectedGameSlug, selectedTag, pageSize]);
 
-  const totalArticlesCount = filteredArticles.length;
-  const totalPages = Math.max(1, Math.ceil(totalArticlesCount / pageSize));
+  const totalGridCount = gridArticles.length;
+  const totalPages = Math.max(1, Math.ceil(totalGridCount / pageSize));
 
   // Auto-clamp if page exceeds total available pages
   useEffect(() => {
@@ -334,12 +334,25 @@ export const NewsView: React.FC<NewsViewProps> = ({
     }
   };
 
-  // Sync with browser back/forward buttons (popstate)
+  // Sync with browser back/forward buttons (popstate) — only mutate news state when still on a news/events/today-codes route
   useEffect(() => {
     const handlePopState = () => {
-      const path = stripNewsLangPrefix(window.location.pathname);
-      if (path.toLowerCase().startsWith('/news/') && path.length > 6) {
-        const slug = path.replace(/^\/news\//i, '').replace(/\/$/, '').trim();
+      const path = stripNewsLangPrefix(window.location.pathname).toLowerCase();
+      const isNewsRoute =
+        path === '/news' ||
+        path.startsWith('/news/') ||
+        path === '/tin-tuc' ||
+        path.startsWith('/tin-tuc/') ||
+        path === '/ma-hom-nay' ||
+        path.startsWith('/ma-hom-nay/') ||
+        path === '/su-kien' ||
+        path.startsWith('/su-kien/') ||
+        path === '/events' ||
+        path.startsWith('/events/');
+      if (!isNewsRoute) return;
+
+      if ((path.startsWith('/news/') && path.length > 6) || (path.startsWith('/tin-tuc/') && path.length > 9)) {
+        const slug = path.replace(/^\/(?:news|tin-tuc)\//i, '').replace(/\/$/, '').trim();
         const found = newsService.getArticleBySlug(slug);
         if (found) {
           setSelectedArticle(found);
@@ -781,26 +794,27 @@ export const NewsView: React.FC<NewsViewProps> = ({
           {/* Pagination Controls */}
           {totalPages > 1 && (
             <div className="mt-8 pt-6 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="text-xs text-muted-foreground font-mono flex items-center gap-2">
+              <div
+                data-testid="news-pagination-summary"
+                className="text-xs text-muted-foreground font-mono flex items-center gap-2 flex-wrap"
+              >
                 <span>
-                  Hiển thị{' '}
-                  <strong className="text-foreground font-bold">
-                    {(currentPage - 1) * pageSize + 1} -{' '}
-                    {Math.min(currentPage * pageSize, totalArticlesCount)}
-                  </strong>{' '}
-                  trong tổng số{' '}
-                  <strong className="text-foreground font-bold">{totalArticlesCount}</strong> bài viết
+                  {t('news.paginationShowing', {
+                    from: (currentPage - 1) * pageSize + 1,
+                    to: Math.min(currentPage * pageSize, totalGridCount),
+                    total: totalGridCount,
+                  })}
                 </span>
                 <span>•</span>
                 <span>
-                  Trang <strong className="text-primary font-bold">{currentPage}</strong> / {totalPages}
+                  {t('news.paginationPage', { current: currentPage, totalPages })}
                 </span>
               </div>
 
               <div className="flex items-center gap-3">
                 {/* Page Size Selector */}
                 <div className="hidden sm:flex items-center gap-1 text-[11px] text-muted-foreground bg-muted/40 p-1 rounded-xl border border-border/50">
-                  <span className="px-1.5 font-medium">Hiển thị:</span>
+                  <span className="px-1.5 font-medium">{t('news.paginationShowLabel')}</span>
                   {[6, 9, 12].map((size) => (
                     <button
                       key={size}
@@ -828,8 +842,8 @@ export const NewsView: React.FC<NewsViewProps> = ({
                     onClick={() => handlePageChange(1)}
                     disabled={currentPage === 1}
                     className="p-2 rounded-xl bg-card hover:bg-muted border border-border/80 text-muted-foreground hover:text-foreground disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer shadow-sm"
-                    title="Trang đầu"
-                    aria-label="Trang đầu"
+                    title={t('news.paginationFirst')}
+                    aria-label={t('news.paginationFirst')}
                   >
                     <ChevronsLeft className="w-4 h-4" />
                   </button>
@@ -840,8 +854,8 @@ export const NewsView: React.FC<NewsViewProps> = ({
                     onClick={() => handlePageChange(currentPage - 1)}
                     disabled={currentPage === 1}
                     className="p-2 rounded-xl bg-card hover:bg-muted border border-border/80 text-muted-foreground hover:text-foreground disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer shadow-sm"
-                    title="Trang trước"
-                    aria-label="Trang trước"
+                    title={t('news.paginationPrev')}
+                    aria-label={t('news.paginationPrev')}
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -883,8 +897,8 @@ export const NewsView: React.FC<NewsViewProps> = ({
                     onClick={() => handlePageChange(currentPage + 1)}
                     disabled={currentPage === totalPages}
                     className="p-2 rounded-xl bg-card hover:bg-muted border border-border/80 text-muted-foreground hover:text-foreground disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer shadow-sm"
-                    title="Trang sau"
-                    aria-label="Trang sau"
+                    title={t('news.paginationNext')}
+                    aria-label={t('news.paginationNext')}
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -895,8 +909,8 @@ export const NewsView: React.FC<NewsViewProps> = ({
                     onClick={() => handlePageChange(totalPages)}
                     disabled={currentPage === totalPages}
                     className="p-2 rounded-xl bg-card hover:bg-muted border border-border/80 text-muted-foreground hover:text-foreground disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer shadow-sm"
-                    title="Trang cuối"
-                    aria-label="Trang cuối"
+                    title={t('news.paginationLast')}
+                    aria-label={t('news.paginationLast')}
                   >
                     <ChevronsRight className="w-4 h-4" />
                   </button>

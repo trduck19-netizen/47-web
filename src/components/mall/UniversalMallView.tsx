@@ -18,6 +18,7 @@ import { cartService } from '../../services/cartService';
 import { wishlistService } from '../../services/wishlistService';
 import { dataService } from '../../services/dataService';
 import { newsService } from '../../services/newsService';
+import { SafeNewsCover } from '../../utils/newsImageUtils';
 import { gameEventService } from '../../services/gameEventService';
 import { normalizeVietnamese } from '../../utils/textUtils';
 import { formatCurrency } from '../../utils/formatUtils';
@@ -680,8 +681,17 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Dynamic counts for news, events, and upcoming (đồng bộ thời gian thực từ live API — không dùng số cứng 277)
-  const [newsCount, setNewsCount] = useState<number | null>(null);
+  // Unified News SSOT (§2): both Homepage preview, "View all", Breadcrumb, and /news share the exact same
+  // published newsService catalog (D1 live articles merged with bundled archive after tombstone filtering)
+  // so numbers never flip between 3 <-> 10 <-> 253 across loads or views.
+  const [publishedNewsArticles, setPublishedNewsArticles] = useState(() => {
+    try {
+      return newsService.getPublishedArticles();
+    } catch {
+      return [];
+    }
+  });
+  const newsCount = publishedNewsArticles.length;
 
   const [eventsCount] = useState<number>(() => {
     try {
@@ -694,33 +704,19 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   useEffect(() => {
     let isMounted = true;
 
-    const fetchLiveNewsTotal = () => {
-      fetch(`/api/news?limit=1&_t=${Date.now()}`)
-        .then((res) => res.json())
-        .then((json: any) => {
-          if (isMounted && json && typeof json.total === 'number' && json.total >= 0) {
-            setNewsCount(json.total);
-          }
-        })
-        .catch(() => {});
+    const refreshPublishedNews = () => {
+      if (!isMounted) return;
+      try {
+        setPublishedNewsArticles(newsService.getPublishedArticles());
+      } catch {}
     };
 
-    // Truy vấn tổng bài viết trực tiếp từ SSOT /api/news
-    fetchLiveNewsTotal();
+    newsService.syncFromServer().then(refreshPublishedNews).catch(() => {});
 
-    const onNewsUpdated = (e: any) => {
-      const explicit = typeof e === 'number' ? e : e?.detail?.total;
-      if (typeof explicit === 'number' && explicit >= 0) {
-        if (isMounted) setNewsCount(explicit);
-      } else {
-        fetchLiveNewsTotal();
-      }
-    };
-
-    window.addEventListener('pine_news_updated', onNewsUpdated);
+    window.addEventListener('pine_news_updated', refreshPublishedNews);
     return () => {
       isMounted = false;
-      window.removeEventListener('pine_news_updated', onNewsUpdated);
+      window.removeEventListener('pine_news_updated', refreshPublishedNews);
     };
   }, []);
 
@@ -1106,12 +1102,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   };
 
   const homeNewsArticles = useMemo(() => {
-    try {
-      return newsService.getPublishedArticles().slice(0, 3);
-    } catch {
-      return [];
-    }
-  }, [newsCount]);
+    return publishedNewsArticles.slice(0, 3);
+  }, [publishedNewsArticles]);
 
   // Helper điều hướng liên kết an toàn cho mọi mục trang chủ (Nhóm 3)
   const handleNavigation = (linkUrl?: string, linkTarget: '_self' | '_blank' = '_self', linkType: string = 'internal') => {
@@ -2701,7 +2693,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         const newsLinkType = newsSec?.link_type || 'internal';
 
         const newsHref = newsLinkUrl || (language === 'en' ? '/en/news' : '/news');
-        const effectiveTotalNews = newsCount !== null ? newsCount : homeNewsArticles.length;
+        const effectiveTotalNews = newsCount;
         const newsLangPrefix = language === 'en' ? '/en' : '';
 
         return (
@@ -2729,14 +2721,14 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     </span>
                   )}
                 </h3>
-                {newsCount !== null && (
+                {newsCount > 0 && (
                   <span
                     data-testid="mall-news-preview-scope"
                     className="text-xs text-slate-500 dark:text-slate-400 font-medium"
                   >
                     {homeNewsArticles.length > 0 && newsCount > homeNewsArticles.length
                       ? t('mall.newsPreview.showingOfTotal', { shown: homeNewsArticles.length, total: newsCount })
-                      : `(${newsCount} ${isEn ? 'Articles' : 'Bài viết'})`}
+                      : t('mall.newsPreview.totalOnly', { total: newsCount })}
                   </span>
                 )}
               </div>
@@ -2787,32 +2779,37 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     }
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className={`rounded-lg border p-3 flex flex-col justify-between hover:border-[#ee4d2d] hover:shadow-sm transition cursor-pointer ${
+                  className={`rounded-lg border overflow-hidden flex flex-col justify-between hover:border-[#ee4d2d] hover:shadow-sm transition cursor-pointer ${
                     isShopeeDark ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-200'
                   }`}
                 >
-                  <div
-                    className="font-semibold text-xs text-slate-900 dark:text-white line-clamp-2"
-                    title={(isEn && (art as any).title_en) ? String((art as any).title_en) : art.title}
-                  >
-                    {(isEn && (art as any).title_en) ? String((art as any).title_en) : art.title}
+                  <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-950 shrink-0">
+                    <SafeNewsCover article={art} />
                   </div>
-                  <div className="text-[10px] text-slate-400 mt-2 flex items-center justify-between">
-                    <span>
-                      {(() => {
-                        const rawCat = String(art.category || '').trim();
-                        if (!isEn) return rawCat || 'Game';
-                        const low = rawCat.toLowerCase();
-                        if (!rawCat || low === 'game') return 'Gaming';
-                        if (low === 'tin tức' || low === 'tin tuc') return 'News';
-                        if (low === 'tin tức game' || low === 'tin tuc game') return 'Gaming News';
-                        if (low === 'sự kiện' || low === 'su kien') return 'Events';
-                        if (low === 'hướng dẫn' || low === 'huong dan') return 'Guides';
-                        if (low === 'khuyến mãi' || low === 'khuyen mai') return 'Promotions';
-                        return rawCat;
-                      })()}
-                    </span>
-                    <span>{art.views || 0} {isEn ? 'reads' : 'lượt xem'}</span>
+                  <div className="p-3 flex-1 flex flex-col justify-between">
+                    <div
+                      className="font-semibold text-xs text-slate-900 dark:text-white line-clamp-2"
+                      title={(isEn && (art as any).title_en) ? String((art as any).title_en) : art.title}
+                    >
+                      {(isEn && (art as any).title_en) ? String((art as any).title_en) : art.title}
+                    </div>
+                    <div className="text-[10px] text-slate-400 mt-2 flex items-center justify-between">
+                      <span>
+                        {(() => {
+                          const rawCat = String(art.category || '').trim();
+                          if (!isEn) return rawCat || 'Game';
+                          const low = rawCat.toLowerCase();
+                          if (!rawCat || low === 'game') return 'Gaming';
+                          if (low === 'tin tức' || low === 'tin tuc') return 'News';
+                          if (low === 'tin tức game' || low === 'tin tuc game') return 'Gaming News';
+                          if (low === 'sự kiện' || low === 'su kien') return 'Events';
+                          if (low === 'hướng dẫn' || low === 'huong dan') return 'Guides';
+                          if (low === 'khuyến mãi' || low === 'khuyen mai') return 'Promotions';
+                          return rawCat;
+                        })()}
+                      </span>
+                      <span>{art.views || 0} {isEn ? 'reads' : 'lượt xem'}</span>
+                    </div>
                   </div>
                 </a>
                 );
@@ -3514,7 +3511,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               <span className="text-slate-400">/</span>
               <span className="font-semibold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-[11px]">
                 {subView === 'news' &&
-                  (newsCount !== null
+                  (newsCount > 0
                     ? t('mall.breadcrumb.news', { count: newsCount })
                     : t('mall.breadcrumb.newsLoading'))}
                 {subView === 'events' && t('mall.breadcrumb.events', { count: eventsCount })}
@@ -3734,6 +3731,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               onNavigateHome={() => setSubView('home')}
               onOpenProfile={() => onOpenProfile?.()}
               onOpenCart={onOpenCart}
+              onFindSimilar={onFindSimilar}
             />
           </div>
         )}

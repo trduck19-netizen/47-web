@@ -355,7 +355,7 @@ async function run() {
   await step('Bug #7: Homepage news preview shows explicit 3-of-10 scope, semantic <a> CTA, and symmetric VI/EN keys', () => {
     const vi = JSON.parse(readRepo('src/locales/vi.json'));
     const en = JSON.parse(readRepo('src/locales/en.json'));
-    assert.equal(vi.mall.newsPreview.showingOfTotal, 'Hiển thị {shown} mới nhất / {total} bài viết');
+    assert.equal(vi.mall.newsPreview.showingOfTotal, 'Hiển thị {shown} bài mới nhất trên {total} bài');
     assert.equal(en.mall.newsPreview.showingOfTotal, 'Showing {shown} latest of {total} articles');
     assert.equal(vi.mall.newsPreview.viewAllCount, 'Xem tất cả {count} bài viết');
     assert.equal(en.mall.newsPreview.viewAllCount, 'View all {count} articles');
