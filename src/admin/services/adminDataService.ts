@@ -3931,6 +3931,7 @@ class AdminDataService {
 
     let serverSuccess = false;
     let serverResponse: any = null;
+    let lastServerError = '';
 
     for (const url of endpoints) {
       try {
@@ -3946,62 +3947,117 @@ class AdminDataService {
           }),
         });
 
-        if (res.ok) {
-          const json = await res.json();
-          if (json.success) {
-            serverSuccess = true;
-            serverResponse = json;
-            break;
-          }
-        } else if (res.status === 401 || res.status === 403) {
-          const errJson = await res.json().catch(() => ({}));
+        const json = await res.json().catch(() => ({} as any));
+
+        if (res.ok && json?.success) {
+          serverSuccess = true;
+          serverResponse = json;
+          break;
+        }
+        if (res.ok && json && json.success === false) {
           return {
             success: false,
-            message: errJson.error || 'Bạn không có quyền quản trị để thực hiện nạp tiền.',
-          };
-        } else if (res.status === 409) {
-          const errJson = await res.json().catch(() => ({}));
-          return {
-            success: false,
-            message: errJson.error || `Giao dịch #${txId} đã được duyệt trước đó. Không thể duyệt lại!`,
+            message: json.error || 'Duyệt nạp SePay thất bại trên máy chủ.',
           };
         }
-      } catch {}
+
+        if (res.status === 401 || res.status === 403) {
+          return {
+            success: false,
+            message: json?.error || 'Bạn không có quyền quản trị để thực hiện nạp tiền.',
+          };
+        }
+        if (res.status === 409) {
+          return {
+            success: false,
+            message: json?.error || `Giao dịch #${txId} đã được duyệt trước đó. Không thể duyệt lại!`,
+          };
+        }
+        if (res.status >= 400 && res.status < 500) {
+          return {
+            success: false,
+            message: json?.error || `Yêu cầu duyệt nạp SePay không hợp lệ (HTTP ${res.status}).`,
+          };
+        }
+
+        lastServerError = json?.error || `Máy chủ duyệt nạp SePay trả về lỗi HTTP ${res.status}.`;
+      } catch (err: any) {
+        lastServerError = err?.message || 'Không thể kết nối đến máy chủ duyệt nạp SePay.';
+      }
     }
 
-    // Cập nhật State nội bộ Admin (đảm bảo hiển thị tức thì ngay cả khi offline hoặc đang đồng bộ)
+    // Fail-closed: tuyệt đối không cập nhật UI / localStorage hay sinh bản ghi giả khi Backend chưa commit D1 thành công
+    if (!serverSuccess || !serverResponse?.success) {
+      return {
+        success: false,
+        message: lastServerError || 'Không thể kết nối máy chủ duyệt nạp SePay. Vui lòng thử lại.',
+      };
+    }
+
+    // Chỉ cập nhật cache giao diện nội bộ bằng đúng mã giao dịch chuẩn Backend (`TX-MANUAL-${txId}`).
+    // KHÔNG gọi saveMembers()/saveTransactions()/saveSePayLogs() để tránh đẩy ngược dòng bóng ma lên /api/sync.
+    const canonicalBackendTxId = String(serverResponse.transactionId || txId).trim();
+    const canonicalWalletTxId = String(
+      serverResponse.walletTransactionId || `TX-MANUAL-${canonicalBackendTxId}`
+    ).trim();
+    const responseMember = serverResponse.member || null;
     const member = this.members.find(
       (m) =>
+        (responseMember?.id && String(m.id).toLowerCase() === String(responseMember.id).toLowerCase()) ||
         String(m.id).toLowerCase() === cleanMemberId.toLowerCase() ||
         (m.email && String(m.email).toLowerCase() === cleanMemberId.toLowerCase()) ||
         (m.username && String(m.username).toLowerCase() === cleanMemberId.toLowerCase())
     );
 
-    if (member) {
-      const balanceBefore = Number(member.balance) || 0;
-      const balanceAfter = serverResponse?.member?.balanceAfter ?? (balanceBefore + cleanAmount);
-      member.balance = balanceAfter;
-      this.saveMembers();
+    const resolvedMemberId = String(responseMember?.id || member?.id || cleanMemberId);
+    const resolvedMemberEmail = String(
+      responseMember?.email || member?.email || `${resolvedMemberId}@member.pine-mall.internal`
+    );
+    const balanceBefore = Math.max(
+      0,
+      Number(responseMember?.balanceBefore ?? member?.balance ?? 0) || 0
+    );
+    const balanceAfter = Math.max(
+      0,
+      Number(responseMember?.balanceAfter ?? (balanceBefore + cleanAmount)) || 0
+    );
 
-      const tx: WalletTransaction = {
-        id: `tx_${Date.now()}`,
-        referenceId: `SEPAY-${txId}`,
-        memberId: member.id,
-        memberEmail: member.email,
-        type: 'DEPOSIT',
-        amount: cleanAmount,
-        balanceBefore,
-        balanceAfter,
-        status: 'COMPLETED',
-        note: `Nạp duyệt thủ công: +${cleanAmount.toLocaleString('vi-VN')} Core - ${note}`,
-        createdAt: new Date().toISOString(),
-      };
-      this.walletTransactions.unshift(tx);
-      this.saveTransactions();
+    if (member) {
+      member.balance = balanceAfter;
+      try {
+        localStorage.setItem(this.KEYS.MEMBERS, JSON.stringify(this.members));
+        crossOriginSync.setItem(this.KEYS.MEMBERS, this.members);
+        this.broadcastSync('MEMBERS_UPDATED');
+      } catch {}
     }
 
-    // Cập nhật SePay logs
-    const existingLogIdx = this.sepayLogs.findIndex((l) => String(l.transactionId) === String(txId));
+    const tx: WalletTransaction = {
+      id: canonicalWalletTxId,
+      referenceId: `SEPAY-${canonicalBackendTxId}`,
+      memberId: resolvedMemberId,
+      memberEmail: resolvedMemberEmail,
+      type: 'DEPOSIT',
+      amount: cleanAmount,
+      balanceBefore,
+      balanceAfter,
+      status: 'COMPLETED',
+      note,
+      createdAt: new Date().toISOString(),
+    };
+    const existingWalletIdx = this.walletTransactions.findIndex((item) => item.id === canonicalWalletTxId);
+    if (existingWalletIdx !== -1) {
+      this.walletTransactions[existingWalletIdx] = tx;
+    } else {
+      this.walletTransactions.unshift(tx);
+    }
+    try {
+      localStorage.setItem(this.KEYS.TRANSACTIONS, JSON.stringify(this.walletTransactions));
+      crossOriginSync.setItem(this.KEYS.TRANSACTIONS, this.walletTransactions);
+      this.broadcastSync('TRANSACTIONS_UPDATED');
+    } catch {}
+
+    // Cập nhật SePay logs cục bộ (chỉ local cache/UI, Backend đã ghi trực tiếp bảng sepay_transactions trong D1)
+    const existingLogIdx = this.sepayLogs.findIndex((l) => String(l.transactionId) === String(canonicalBackendTxId));
     if (existingLogIdx !== -1) {
       this.sepayLogs[existingLogIdx] = {
         ...this.sepayLogs[existingLogIdx],
@@ -4010,8 +4066,8 @@ class AdminDataService {
       };
     } else {
       const newLog: SePayWebhookLog = {
-        id: `sep_${Date.now()}`,
-        transactionId: txId,
+        id: `sep_${canonicalBackendTxId}`,
+        transactionId: canonicalBackendTxId,
         transferAmount: cleanAmount,
         content: note,
         gateway,
@@ -4021,8 +4077,18 @@ class AdminDataService {
       };
       this.sepayLogs.unshift(newLog);
     }
-    this.saveSePayLogs();
-    this.logAction('SEPAY_MANUAL_CREDIT', txId, 'INFO', { memberId: cleanMemberId, amount: cleanAmount, note });
+    try {
+      localStorage.setItem(this.KEYS.SEPAY_LOGS, JSON.stringify(this.sepayLogs));
+      crossOriginSync.setItem(this.KEYS.SEPAY_LOGS, this.sepayLogs);
+      this.broadcastSync('SEPAY_LOGS_UPDATED');
+    } catch {}
+
+    this.logAction('SEPAY_MANUAL_CREDIT', canonicalBackendTxId, 'INFO', {
+      memberId: resolvedMemberId,
+      walletTransactionId: canonicalWalletTxId,
+      amount: cleanAmount,
+      note,
+    });
 
     return {
       success: true,

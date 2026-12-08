@@ -43,6 +43,7 @@ import * as adminMemberUnbanApi from '../../functions/api/admin/members/[id]/unb
 import * as adminMemberResetPwApi from '../../functions/api/admin/members/[id]/reset-password';
 import * as adminAdjustBalanceApi from '../../functions/api/admin/members/adjust-balance';
 import * as adminSepayCreditApi from '../../functions/api/admin/sepay-credit';
+import { syncTransactionsToD1 } from '../../functions/services/d1_service';
 import * as adminAutomationTestApi from '../../functions/api/admin/automation/test';
 import * as sellerIndexApi from '../../functions/api/seller/index';
 import * as sellerFinanceIndexApi from '../../functions/api/seller/finance/index';
@@ -2404,7 +2405,255 @@ async function main() {
     sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 25000 WHERE seller_id = 'sel_s60_shop'").run();
   });
 
+  // ---------------------------------------------------------------------------
+  // 17. Manual SePay Credit No-Duplicate Ledger Guard (Backend + AdminDataService)
+  // ---------------------------------------------------------------------------
+  await step('Manual SePay credit prevents ghost wallet_transactions row: fail-closed UI, canonical TX-MANUAL-${txId}, zero /api/sync pushback', async () => {
+    const testTxNum = '97109999';
+    const expectedWalletTxId = `TX-MANUAL-${testTxNum}`;
+    const balBefore = (sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_s60_member'").get() as any).balance;
+
+    // 17a. Backend POST /api/admin/sepay-credit writes exactly 1 row (`TX-MANUAL-97109999`) & returns `walletTransactionId`
+    const creditRes = await adminSepayCreditApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/sepay-credit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+        body: JSON.stringify({
+          memberId: 'usr_s60_member',
+          amount: 2000,
+          transactionId: testTxNum,
+          note: `Bù nạp SePay (GD: ${testTxNum} - WCG usr_s60_member)`,
+          gateway: 'MBBank',
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(creditRes.status, 200);
+    const creditJson: any = await creditRes.json();
+    assert.equal(creditJson.success, true);
+    assert.equal(creditJson.walletTransactionId, expectedWalletTxId);
+    assert.equal(creditJson.member.balanceBefore, balBefore);
+    assert.equal(creditJson.member.balanceAfter, balBefore + 2000);
+
+    const rowsAfter1 = sqlite
+      .prepare("SELECT id, amount, balance_before, balance_after, description FROM wallet_transactions WHERE id LIKE ? OR description LIKE ?")
+      .all(`%${testTxNum}%`, `%${testTxNum}%`) as any[];
+    assert.equal(rowsAfter1.length, 1, 'Backend must insert strictly 1 wallet_transactions row');
+    assert.equal(rowsAfter1[0].id, expectedWalletTxId);
+
+    // 17b. Duplicate retry (even if sepay_transactions were later purged!) MUST return 409 isDuplicate & keep balance unchanged
+    const dupRes = await adminSepayCreditApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/sepay-credit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+        body: JSON.stringify({
+          memberId: 'usr_s60_member',
+          amount: 2000,
+          transactionId: testTxNum,
+          note: `Bù nạp SePay (GD: ${testTxNum} - WCG usr_s60_member)`,
+          gateway: 'MBBank',
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(dupRes.status, 409);
+    assert.equal(((await dupRes.json()) as any).isDuplicate, true);
+
+    sqlite.prepare('DELETE FROM sepay_transactions WHERE transaction_id = ?').run(testTxNum);
+    const dupAfterPurgeRes = await adminSepayCreditApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/sepay-credit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+        body: JSON.stringify({
+          memberId: 'usr_s60_member',
+          amount: 2000,
+          transactionId: testTxNum,
+          note: `Bù nạp SePay (GD: ${testTxNum} - WCG usr_s60_member)`,
+          gateway: 'MBBank',
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(dupAfterPurgeRes.status, 409, 'Pre-invariant must block double credit even if sepay_transactions was purged');
+    assert.equal(((await dupAfterPurgeRes.json()) as any).isDuplicate, true);
+    assert.equal((sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_s60_member'").get() as any).balance, balBefore + 2000);
+
+    // 17c. Even if a later unrelated sync calls syncTransactionsToD1 with canonical TX-MANUAL-* id, ON CONFLICT(id) produces 0 duplicate rows
+    await syncTransactionsToD1(env.DB, [
+      {
+        id: expectedWalletTxId,
+        memberId: 'usr_s60_member',
+        memberEmail: 'member60@example.com',
+        type: 'DEPOSIT',
+        amount: 2000,
+        balanceBefore: balBefore,
+        balanceAfter: balBefore + 2000,
+        note: `Bù nạp SePay (GD: ${testTxNum} - WCG usr_s60_member)`,
+        status: 'COMPLETED',
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+    const rowsAfterSync = sqlite
+      .prepare("SELECT id FROM wallet_transactions WHERE id LIKE ? OR description LIKE ?")
+      .all(`%${testTxNum}%`, `%${testTxNum}%`) as any[];
+    assert.equal(rowsAfterSync.length, 1, 'syncTransactionsToD1 with canonical TX-MANUAL-* id must NOT create a 2nd row');
+
+    // 17d. Static & runtime behavior check of adminDataService.creditSepayDepositManually()
+    const adminSvcSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/admin/services/adminDataService.ts'), 'utf8');
+    const methodStart = adminSvcSrc.indexOf('public async creditSepayDepositManually(');
+    const methodEnd = adminSvcSrc.indexOf('// --- MODULE 11: CONTENT CMS ---', methodStart);
+    assert.ok(methodStart > 0 && methodEnd > methodStart, 'Must locate creditSepayDepositManually method body');
+    const methodBody = adminSvcSrc.slice(methodStart, methodEnd);
+
+    assert.equal(methodBody.includes('this.saveTransactions()'), false, 'creditSepayDepositManually must NOT call saveTransactions() -> /api/sync');
+    assert.equal(methodBody.includes('this.saveMembers()'), false, 'creditSepayDepositManually must NOT call saveMembers() -> pushFullStateToKV');
+    assert.equal(methodBody.includes('this.saveSePayLogs()'), false, 'creditSepayDepositManually must NOT call saveSePayLogs() -> /api/sync');
+    assert.equal(methodBody.includes('id: `tx_${Date.now()}`'), false, 'creditSepayDepositManually must NOT invent ghost tx_${Date.now()} IDs');
+    assert.equal(methodBody.includes('Nạp duyệt thủ công:'), false, 'creditSepayDepositManually must NOT prepend duplicate ghost description prefix');
+    assert.ok(methodBody.includes('if (!serverSuccess || !serverResponse?.success)'), 'creditSepayDepositManually must fail closed when backend fails');
+    assert.ok(methodBody.includes('`TX-MANUAL-${canonicalBackendTxId}`'), 'creditSepayDepositManually must use canonical TX-MANUAL-${txId}');
+
+    // Runtime execution of adminDataService.creditSepayDepositManually() with mocked fetch
+    const origFetch = globalThis.fetch;
+    const origWindow = (globalThis as any).window;
+    const origDocument = (globalThis as any).document;
+    const origLocalStorage = (globalThis as any).localStorage;
+    const origSessionStorage = (globalThis as any).sessionStorage;
+    const memStorage = new Map<string, string>();
+    const mockStorage = {
+      getItem: (k: string) => (memStorage.has(k) ? memStorage.get(k)! : null),
+      setItem: (k: string, v: string) => memStorage.set(k, String(v)),
+      removeItem: (k: string) => memStorage.delete(k),
+      clear: () => memStorage.clear(),
+    };
+    (globalThis as any).localStorage = mockStorage;
+    (globalThis as any).sessionStorage = mockStorage;
+    (globalThis as any).document = {
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      createElement: () => ({ style: {}, setAttribute: () => {} }),
+      body: { appendChild: () => {} },
+      visibilityState: 'visible',
+      cookie: '',
+    };
+    (globalThis as any).window = {
+      location: { hostname: 'admin-universal-mall.pages.dev', origin: 'https://admin-universal-mall.pages.dev' },
+      dispatchEvent: () => true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      localStorage: mockStorage,
+      sessionStorage: mockStorage,
+    };
+    // Prevent background constructor network fetches from hitting live network during unit import
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })) as any;
+    try {
+      const { adminDataService } = await import('../../src/admin/services/adminDataService');
+      const svcAny = adminDataService as any;
+      svcAny.members = [
+        { id: 'usr_s60_member', username: 's60_member', email: 'member60@example.com', balance: 27 },
+      ];
+      svcAny.walletTransactions = [];
+      svcAny.sepayLogs = [];
+
+      const fetchedCalls: { url: string; body: string }[] = [];
+
+      // Case 1: Backend returns 500 -> MUST fail closed (0 mutation, 0 /api/sync calls)
+      globalThis.fetch = (async (url: any, init?: any) => {
+        fetchedCalls.push({ url: String(url), body: String(init?.body || '') });
+        return new Response(JSON.stringify({ success: false, error: 'DB unavailable' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }) as any;
+
+      const fail500Res = await adminDataService.creditSepayDepositManually({
+        memberId: 'usr_s60_member',
+        amount: 2000,
+        transactionId: '97104172',
+        note: 'Bù nạp SePay (GD: 97104172)',
+      });
+      assert.equal(fail500Res.success, false, 'Backend 500 must return success: false');
+      assert.equal(svcAny.members[0].balance, 27, 'Member balance must NOT mutate on backend 500');
+      assert.equal(svcAny.walletTransactions.length, 0, 'walletTransactions must NOT gain ghost row on backend 500');
+      assert.equal(svcAny.sepayLogs.length, 0, 'sepayLogs must NOT mutate on backend 500');
+      assert.equal(fetchedCalls.some((c) => c.url.includes('/api/sync')), false, 'Must NEVER call /api/sync on backend 500');
+
+      // Case 2: Backend returns 200 OK -> updates local UI with exact TX-MANUAL-97104172 and pushes ZERO transactions/members/sepay_logs to /api/sync!
+      fetchedCalls.length = 0;
+      globalThis.fetch = (async (url: any, init?: any) => {
+        fetchedCalls.push({ url: String(url), body: String(init?.body || '') });
+        if (String(url).includes('/api/admin/sepay-credit')) {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              message: 'OK',
+              transactionId: '97104172',
+              walletTransactionId: 'TX-MANUAL-97104172',
+              creditedCore: 2000,
+              member: {
+                id: 'usr_s60_member',
+                email: 'member60@example.com',
+                balanceBefore: 27,
+                balanceAfter: 2027,
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return new Response(JSON.stringify({ success: true }), { status: 200 });
+      }) as any;
+
+      const okRes = await adminDataService.creditSepayDepositManually({
+        memberId: 'usr_s60_member',
+        amount: 2000,
+        transactionId: '97104172',
+        note: 'Bù nạp SePay (GD: 97104172 - WCG usr_s60_member)',
+      });
+      assert.equal(okRes.success, true);
+      assert.equal(svcAny.members[0].balance, 2027);
+      assert.equal(svcAny.walletTransactions.length, 1);
+      assert.equal(svcAny.walletTransactions[0].id, 'TX-MANUAL-97104172');
+      assert.equal(svcAny.walletTransactions[0].balanceBefore, 27);
+      assert.equal(svcAny.walletTransactions[0].balanceAfter, 2027);
+      assert.equal(svcAny.walletTransactions[0].note, 'Bù nạp SePay (GD: 97104172 - WCG usr_s60_member)');
+      assert.equal(
+        fetchedCalls.filter((c) => c.url.includes('/api/admin/sepay-credit')).length,
+        1,
+        'Must call /api/admin/sepay-credit exactly once'
+      );
+      const badSyncPushes = fetchedCalls.filter(
+        (c) =>
+          c.url.includes('/api/sync') &&
+          (c.body.includes('wcg_admin_transactions') ||
+            c.body.includes('wcg_admin_members') ||
+            c.body.includes('wcg_sepay_logs') ||
+            c.body.includes('"transactions"'))
+      );
+      assert.equal(badSyncPushes.length, 0, 'Must NEVER push transactions/members/sepay_logs back to /api/sync after manual SePay credit');
+      assert.equal(
+        svcAny.walletTransactions.some((t: any) => /^tx_\d+$/.test(String(t.id))),
+        false,
+        'Zero ghost tx_<timestamp> rows allowed'
+      );
+    } finally {
+      globalThis.fetch = origFetch;
+      (globalThis as any).window = origWindow;
+      (globalThis as any).document = origDocument;
+      (globalThis as any).localStorage = origLocalStorage;
+      (globalThis as any).sessionStorage = origSessionStorage;
+    }
+
+    // Cleanup test balance & tx in isolated sqlite harness
+    sqlite.prepare("UPDATE members SET balance = ? WHERE id = 'usr_s60_member'").run(balBefore);
+    sqlite.prepare('DELETE FROM wallet_transactions WHERE id = ?').run(expectedWalletTxId);
+  });
+
   console.log(`\n🎉 Suite #60 PASSED (${passed}/${passed} checks)!`);
+  process.exit(0);
 }
 
 main().catch((err) => {

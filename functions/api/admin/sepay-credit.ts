@@ -125,6 +125,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // 4. Thực thi ACID Transaction Batch trên Cloudflare D1
     const txId = `TX-MANUAL-${transactionId}`;
+    const webhookTxId = `TX-DEP-${transactionId}`;
 
     const existingTx = await env.DB.prepare(
       "SELECT id, status, member_id, amount_in FROM sepay_transactions WHERE transaction_id = ? LIMIT 1"
@@ -142,6 +143,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 409, headers: CORS_HEADERS }
       );
     }
+
+    // Rào tiền điều kiện nguyên tử trong batch: chặn trùng kể cả khi webhook và duyệt thủ công đua tranh cùng mili-giây
+    // hoặc khi bảng sepay_transactions đã được dọn nhưng wallet_transactions vẫn giữ TX-MANUAL-* / TX-DEP-*
+    const stmtGuard = env.DB.prepare(`
+      SELECT CASE
+        WHEN NOT EXISTS (SELECT 1 FROM sepay_transactions WHERE transaction_id = ? AND status = 'SUCCESS')
+         AND NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE id IN (?, ?))
+        THEN 1
+        ELSE json('{"bad_sepay_dup_invariant')
+      END
+    `).bind(transactionId, txId, webhookTxId);
 
     const stmt1 = existingTx
       ? env.DB.prepare(`
@@ -179,7 +191,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       note
     );
 
-    await env.DB.batch([stmt1, stmt2, stmt3]);
+    await env.DB.batch([stmtGuard, stmt1, stmt2, stmt3]);
 
     // 5. Lấy số dư mới
     const updatedMem = await env.DB.prepare('SELECT balance FROM members WHERE id = ?').bind(member.id).first<any>();
@@ -197,18 +209,30 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           username: member.username,
           displayName: member.display_name,
           email: member.email,
-          balanceBefore: member.balance,
+          balanceBefore,
           balanceAfter: newBalance,
         },
         transactionId,
+        walletTransactionId: txId,
         creditedCore: amount,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
+    const errMsg = String(err?.message || err || '');
+    if (/UNIQUE constraint failed|PRIMARY KEY|bad_sepay_dup_invariant|malformed JSON/i.test(errMsg)) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          isDuplicate: true,
+          error: 'Giao dịch SePay này đã được duyệt nạp trước đó. Không thể duyệt lại để tránh cộng tiền nhân đôi!',
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
     console.error('[Admin SePay Credit Error]:', err);
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi nạp tiền: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi nạp tiền: ' + errMsg }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
