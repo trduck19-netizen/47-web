@@ -1,0 +1,16 @@
+BROWSER_QA_SHA=a73bdaf
+VERIFIED_AT_UTC=2026-12-08T11:36:29Z
+HOST_VERIFIED_ORIGINS=https://universal-mall-shop.pages.dev, https://admin-universal-mall.pages.dev
+BLOCKED_ORIGINS=none
+EVIDENCE_WEBP=docs/visual_evidence/api_rbac_08_12/live_en_tai_khoan_1366x768.webp (1024x576, 37.79KiB)
+
+| URL | Viewport | htmlLang | overflowPx | brokenImgs | consoleErrors | Notes |
+| https://universal-mall-shop.pages.dev/ | 1366x768 | vi | 0 | 0 (10/10) | 0 | HTTP 200; maxRight=1356 |
+| https://universal-mall-shop.pages.dev/tai-khoan | 1366x768 | vi | 0 | 0 (2/2) | 0 | HTTP 200; #account-personal-api-section rendered in VI |
+| https://universal-mall-shop.pages.dev/en/ | 1366x768 | en | 0 | 0 (10/10) | 0 | HTTP 200; EN storefront clean |
+| https://universal-mall-shop.pages.dev/en/tai-khoan | 1366x768 | en | 0 | 0 (2/2) | 0 | HTTP 200; #account-personal-api-section rendered in EN (0 VI leaks) |
+| https://admin-universal-mall.pages.dev/admin#/api-keys | 1366x768 | vi | 0 | 0 (3/3) | 0 | HTTP 200; Super Admin v3.0 UNIVERSAL, 6 Role Bundles, 86 scopes, maxRight=1356 |
+| https://universal-mall-shop.pages.dev/tai-khoan | 390x844 | vi | 0 | 0 (2/2) | 0 | HTTP 200; mobile responsive clean (maxRight=380) |
+| https://universal-mall-shop.pages.dev/en/tai-khoan | 390x844 | en | 0 | 0 (2/2) | 0 | HTTP 200; mobile responsive clean (maxRight=380) |
+
+BROWSER_QA_EXIT=0
