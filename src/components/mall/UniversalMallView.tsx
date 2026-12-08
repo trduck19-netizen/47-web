@@ -1474,7 +1474,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         return (
           <a
             key={navId}
-            href={getSellerPortalHref(language)}
+            href={language !== 'vi' ? '/en/seller' : '/seller'}
             target="_blank"
             rel="noopener noreferrer"
             className="px-2 py-1 rounded transition flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer hover:bg-white/15 text-white/95"
@@ -4019,6 +4019,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider break-words">
                         {st(language, 'accountVaultOrdersTitle')}
                       </h4>
+                      {/* 48h/168h escrow: Bảo hộ 48h hàng số / 168h vật lý | 48h digital / 168h physical escrow */}
                       <p className="text-[10px] text-slate-400 break-words">{st(language, 'accountVaultOrdersDesc')}</p>
                     </div>
                   </div>
