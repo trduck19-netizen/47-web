@@ -62,10 +62,27 @@
 
 ---
 
-## 4. Lệnh Khôi Phục (`Rollback`)
+## 4. Phụ Lục Gia Cố Hậu Kiểm — RC-4 Report Integrity Gate, Atomic `pay-debt` & Tier-0 SSOT `23/23` (`8ab0445` → `a242eba`, 08/12/2026)
+
+1. **Chặn Đứng Vĩnh Viễn RC-4 Bằng Máy (`scripts/check-release-report-integrity.mjs`, `scripts/run-live-security-probes.mjs`, `scripts/pre-commit-guard.mjs`, `package.json`, `scripts/tests/test_engineering_guardrails_v1.ts`):**
+   - Cổng `check:report-integrity` (nối thẳng vào Check #7 của `scripts/pre-commit-guard.mjs`) tự động cộng máy toàn bộ dòng `FAIL (...)` trong `docs/cold_review_*.md` (chống đếm nhầm phân số như `7/8 P2`), đối chiếu xuyên tệp trên cả dòng trích dẫn lẫn tối đa 4 dòng nối tiếp trong `docs/bao_cao_*.md` & `CHANGELOG.md`, đồng thời đọc nội dung thật của mọi `docs/live_security_probes_*.log` (chặn `[FAIL]`, `PROBES_FAILED>0`, `_EXIT!=0`, và `X-Build-Id` lệch SHA).
+   - Đã đính chính tổng Cold Review `a73bdaf` từ `31` sang tổng máy **`35 điểm (10 P0 / 10 P1 / 15 P2)`** trên cả 3 tệp (`docs/cold_review_a73bdaf.md`, báo cáo này và `CHANGELOG.md` `#571`), bổ sung log UTF-8 chính thức [`docs/live_security_probes_a73bdaf.log`](live_security_probes_a73bdaf.log) và [`docs/live_security_probes_a242eba.log`](live_security_probes_a242eba.log).
+2. **Đóng LOW #1 — Nguyên Tử Hóa 100% `POST /api/seller/sepay/pay-debt` + `Idempotency-Key` (`functions/api/seller/sepay/pay-debt.ts`, `src/components/seller/SellerSepayManager.tsx`):**
+   - Hợp nhất 2 câu `UPDATE` rời thành **1 giao dịch `env.DB.batch([...])` duy nhất 6 lệnh**: (1) rào vào `balance >= payAmount AND fee_debt_core >= payAmount`, (2) trừ `members.balance`, (3) giảm `seller_sepay_configs.fee_debt_core`, (4) ghi `security_logs` khóa chính `sepay_paydebt_idem_<sha256_32>` lưu `requested_amount_core` + `paid_core` + `remaining_debt_core` trực tiếp trong transaction, (5) rào ra xác nhận `>= 0` & bản ghi `security_logs` tồn tại, (6) đọc `fee_debt_core` cuối ngay trong batch (triệt tiêu lỗi `500` hậu commit).
+   - Hỗ trợ `Idempotency-Key` bền vững (không cần migration D1 mới, giữ `81/81`), xử lý trọn vẹn cả 2 nhánh đua tranh song song (Stmt #1 `malformed JSON` & Stmt #4 `UNIQUE constraint`), trả `409 IDEMPOTENCY_KEY_PAYLOAD_MISMATCH` nếu tái sử dụng key với `amount_core` khác, trả `400 INVALID_AMOUNT` nếu `amount_core` không nguyên dương, chặn `daily_spend_limit <= 0` trước Stage B replay, và gắn `Idempotency-Key` + hiển thị lỗi ngay trong modal xác nhận của `SellerSepayManager.tsx`.
+3. **Đóng LOW #2 — Nguồn Chân Lý Duy Nhất `TIER0_RESTRICTED_SCOPES` (`23/23`) (`src/shared/tier0Scopes.ts`, `functions/services/mission_service.ts`, `src/admin/modules/ApiKeysModule.tsx`):**
+   - Tách 23 quyền Tier-0 (`16` canonical + `7` alias legacy) vào `src/shared/tier0Scopes.ts`, import thống nhất ở cả Backend lẫn Admin UI (`selectableApiScopes`, `handleCreateKey`, `handleOpenPermissionModal`, `handleSavePermissions`, bổ sung `'ALL'` vào `parseScopesList`), xóa bỏ hoàn toàn bản sao cục bộ `TIER0_RESTRICTED_SCOPE_IDS`.
+4. **Kiểm Chứng Thực Tế Trên SHA `a242eba` (Trích Xuất Tự Động Từ [`docs/release_metrics_a242eba.json`](release_metrics_a242eba.json)):**
+   - **Cold-Context Adversarial Review (2 vòng — [`docs/cold_review_a242eba.md`](cold_review_a242eba.md)):** Đóng sạch 7 điểm P0–P2 (0 P0 / 3 P1 / 4 P2) và 5 điểm LOW (tổng 12 điểm) từ Vòng 1 → Vòng 2 chốt **`SIGN_OFF: PASS (0 P0 / 0 P1 / 0 P2)`**.
+   - **8-Gate Clean-Worktree ([`docs/release_verification_summary.json`](release_verification_summary.json), `dirtyFiles = 0`, `8/8 PASS`, `0 skipped`):** `tscPass1 = 0`, **`tscPass2 = 1,568 <= 1,601` (`checkedChangedTsFiles = 9`, `perFileDiffZeroPassed = true`, `perFileRegressions = []`)**, `check:rule10 = 0`, `check:i18n = 0` (`77/77`, `5,276/5,276`), **`leanMatchesDeployExact = true`** (`AdminApp-CqHbjlst.js = 251,888 B / 245.98 KiB < 600 KiB`, dư `354.02 KiB`, `_worker.js = 7,855,768 B / 7.49 MiB`, `dist = 2,582 files / 75,294,235 B / 71.81 MiB`, manifest digest `55199d66d5784af7...`), **`npm test` `60/60` bộ PASS (`288` `✅` + `22` `✓` = `310` pass markers, `0` failed; gồm `Suite #60 16/16 PASS` & `Suite #59 8/8 PASS`)**, `cartRiskBrowser` PASS, `utf8LogGuard` PASS (`9/9` scratch, `112/112` deploy).
+   - **Dual-Pages Deploy & Live Verification ([`docs/deploy_all_a242eba.log`](deploy_all_a242eba.log), [`docs/verify_pages_release_a242eba.log`](verify_pages_release_a242eba.log), [`docs/live_security_probes_a242eba.log`](live_security_probes_a242eba.log)):** `DIRTY_PRE=0`, `DIRTY_POST=0`, `DIST_MANIFEST_VERIFIED=true`, `D1_MIGRATE_VERIFY_EXIT=0` (`81/81`), Shop `a3e7d583` (`91` files), Admin `00d803f2` (`91` files), `DEPLOY_ALL_EXIT=0`; `PRODUCTION_VERIFY_EXIT=0` (`X-Build-Id=a242eba`, `shop_d1_ms: 9–24 ms`, `admin_d1_ms: 9–23 ms`); Live HTTP Security Probes `8/8 PASS` (`SHOP_X_BUILD_ID=a242eba`, `ADMIN_X_BUILD_ID=a242eba`, `LIVE_SECURITY_PROBES_EXIT=0`).
+
+---
+
+## 5. Lệnh Khôi Phục (`Rollback`)
 
 ```bash
-git revert --no-edit a73bdaf 88c7e1d 3cdeea8 bce029f b90659b 4111123 560e129
+git revert --no-edit a242eba 8ab0445
 node scripts/run-release-verification.mjs --clean-worktree --export-dist dist --manifest-out .verified-dist-manifest.json
 node scripts/deploy-all.mjs --use-verified-dist dist --manifest .verified-dist-manifest.json
 ```
