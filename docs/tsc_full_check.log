@@ -124,8 +124,8 @@ functions/_worker.ts(3446,73): error TS2554: Expected 1 arguments, but got 0.
 functions/_worker.ts(3454,75): error TS2554: Expected 1 arguments, but got 0.
 functions/_worker.ts(3462,74): error TS2554: Expected 1 arguments, but got 0.
 functions/_worker.ts(3470,76): error TS2554: Expected 1 arguments, but got 0.
-functions/_worker.ts(4314,26): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
-functions/_worker.ts(4627,24): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
+functions/_worker.ts(4329,26): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
+functions/_worker.ts(4642,24): error TS2339: Property 'SITE_URL' does not exist on type 'Env'.
 functions/api/admin/audit-log.ts(63,11): error TS6133: 'bindings' is declared but its value is never read.
 functions/api/admin/automation/status.ts(67,16): error TS6133: 'readSystemSettingJson' is declared but its value is never read.
 functions/api/admin/free-codes/index.ts(163,11): error TS6133: 'isHot' is declared but its value is never read.
@@ -882,29 +882,29 @@ src/admin/services/adminDataService.ts(5063,51): error TS2367: This comparison a
 src/admin/services/adminDataService.ts(5072,11): error TS2322: Type '"HOLD"' is not assignable to type '"AVAILABLE" | "SOLD" | "RESERVED"'.
 src/admin/services/adminDataService.ts(5532,42): error TS6133: 'forceReset' is declared but its value is never read.
 src/admin/services/adminDataService.ts(6499,18): error TS2551: Property 'saveGame' does not exist on type 'AdminDataService'. Did you mean 'saveGames'?
-src/App.tsx(1817,29): error TS2339: Property 'image_url' does not exist on type 'UtilityProduct'.
-src/App.tsx(1817,50): error TS2339: Property 'icon' does not exist on type 'UtilityProduct'.
-src/App.tsx(2039,33): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(2055,34): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(2055,40): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
-src/App.tsx(2164,24): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(2164,30): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
-src/App.tsx(2164,35): error TS7006: Parameter 'qty' implicitly has an 'any' type.
-src/App.tsx(2241,23): error TS7006: Parameter '_slug' implicitly has an 'any' type.
-src/App.tsx(2241,30): error TS7006: Parameter 'code' implicitly has an 'any' type.
-src/App.tsx(2254,30): error TS7006: Parameter 'id' implicitly has an 'any' type.
-src/App.tsx(2255,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(2283,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(2384,35): error TS7006: Parameter 'initialTab' implicitly has an 'any' type.
-src/App.tsx(2388,31): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(2410,32): error TS7006: Parameter 'id' implicitly has an 'any' type.
-src/App.tsx(2410,36): error TS7006: Parameter 'type' implicitly has an 'any' type.
-src/App.tsx(2440,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(2441,28): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(2454,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(2456,31): error TS7006: Parameter 'utilityId' implicitly has an 'any' type.
-src/App.tsx(2460,32): error TS7006: Parameter 'giveawayId' implicitly has an 'any' type.
-src/App.tsx(2470,51): error TS7006: Parameter 'tab' implicitly has an 'any' type.
+src/App.tsx(1818,29): error TS2339: Property 'image_url' does not exist on type 'UtilityProduct'.
+src/App.tsx(1818,50): error TS2339: Property 'icon' does not exist on type 'UtilityProduct'.
+src/App.tsx(2040,33): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(2056,34): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(2056,40): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
+src/App.tsx(2165,24): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(2165,30): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
+src/App.tsx(2165,35): error TS7006: Parameter 'qty' implicitly has an 'any' type.
+src/App.tsx(2242,23): error TS7006: Parameter '_slug' implicitly has an 'any' type.
+src/App.tsx(2242,30): error TS7006: Parameter 'code' implicitly has an 'any' type.
+src/App.tsx(2255,30): error TS7006: Parameter 'id' implicitly has an 'any' type.
+src/App.tsx(2256,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(2284,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(2385,35): error TS7006: Parameter 'initialTab' implicitly has an 'any' type.
+src/App.tsx(2389,31): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(2411,32): error TS7006: Parameter 'id' implicitly has an 'any' type.
+src/App.tsx(2411,36): error TS7006: Parameter 'type' implicitly has an 'any' type.
+src/App.tsx(2441,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(2442,28): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(2455,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(2457,31): error TS7006: Parameter 'utilityId' implicitly has an 'any' type.
+src/App.tsx(2461,32): error TS7006: Parameter 'giveawayId' implicitly has an 'any' type.
+src/App.tsx(2471,51): error TS7006: Parameter 'tab' implicitly has an 'any' type.
 src/components/AllUpcomingGamesModal.tsx(114,56): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
 src/components/AllUpcomingGamesModal.tsx(276,82): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
 src/components/AuthModal.tsx(64,40): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
@@ -970,60 +970,60 @@ src/components/LuckyWheelSection.tsx(13,3): error TS6133: 'AlertCircle' is decla
 src/components/LuckyWheelSection.tsx(14,3): error TS6133: 'HelpCircle' is declared but its value is never read.
 src/components/LuckyWheelSection.tsx(15,3): error TS6133: 'Flame' is declared but its value is never read.
 src/components/LuckyWheelSection.tsx(17,3): error TS6133: 'ExternalLink' is declared but its value is never read.
-src/components/mall/UniversalMallView.tsx(527,9): error TS6133: 'handleToggleBookmark' is declared but its value is never read.
-src/components/mall/UniversalMallView.tsx(949,91): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"LAUNCHED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(949,118): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"RELEASED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(949,181): error TS2769: No overload matches this call.
+src/components/mall/UniversalMallView.tsx(536,9): error TS6133: 'handleToggleBookmark' is declared but its value is never read.
+src/components/mall/UniversalMallView.tsx(963,91): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"LAUNCHED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(963,118): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"RELEASED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(963,181): error TS2769: No overload matches this call.
   Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number | Date'.
       Type 'undefined' is not assignable to type 'string | number | Date'.
   Overload 2 of 4, '(value: string | number): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number'.
       Type 'undefined' is not assignable to type 'string | number'.
-src/components/mall/UniversalMallView.tsx(953,60): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(953,123): error TS2769: No overload matches this call.
+src/components/mall/UniversalMallView.tsx(967,60): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(967,123): error TS2769: No overload matches this call.
   Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number | Date'.
       Type 'undefined' is not assignable to type 'string | number | Date'.
   Overload 2 of 4, '(value: string | number): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number'.
       Type 'undefined' is not assignable to type 'string | number'.
-src/components/mall/UniversalMallView.tsx(964,112): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"LAUNCHED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(964,139): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"RELEASED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(964,202): error TS2769: No overload matches this call.
+src/components/mall/UniversalMallView.tsx(978,112): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"LAUNCHED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(978,139): error TS2367: This comparison appears to be unintentional because the types '"UPCOMING" | "APPROVED"' and '"RELEASED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(978,202): error TS2769: No overload matches this call.
   Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number | Date'.
       Type 'undefined' is not assignable to type 'string | number | Date'.
   Overload 2 of 4, '(value: string | number): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number'.
       Type 'undefined' is not assignable to type 'string | number'.
-src/components/mall/UniversalMallView.tsx(974,81): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(974,144): error TS2769: No overload matches this call.
+src/components/mall/UniversalMallView.tsx(988,81): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(988,144): error TS2769: No overload matches this call.
   Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number | Date'.
       Type 'undefined' is not assignable to type 'string | number | Date'.
   Overload 2 of 4, '(value: string | number): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number'.
       Type 'undefined' is not assignable to type 'string | number'.
-src/components/mall/UniversalMallView.tsx(2591,35): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(2591,50): error TS2339: Property 'review_count' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(2591,71): error TS2339: Property 'review_count' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(2594,74): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(2829,53): error TS2339: Property 'category' does not exist on type 'NewsArticle'.
-src/components/mall/UniversalMallView.tsx(3102,59): error TS2339: Property 'name' does not exist on type 'UserProfile'.
-src/components/mall/UniversalMallView.tsx(3565,18): error TS2367: This comparison appears to be unintentional because the types '"account" | "telegram" | "store" | "giveaways" | "utilities" | "news" | "events" | "today-codes" | "seller" | "missions" | "upcoming" | "store-detail" | "peer-market" | "platform-solutions" | ... 5 more ... | "policy-restrictions"' and '"terms"' have no overlap.
-src/components/mall/UniversalMallView.tsx(3566,18): error TS2367: This comparison appears to be unintentional because the types '"account" | "telegram" | "store" | "giveaways" | "utilities" | "news" | "events" | "today-codes" | "seller" | "missions" | "upcoming" | "store-detail" | "peer-market" | "platform-solutions" | ... 5 more ... | "policy-restrictions"' and '"privacy"' have no overlap.
-src/components/mall/UniversalMallView.tsx(3678,46): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "LAUNCHED" | "CANCELLED"' and '"RELEASED"' have no overlap.
-src/components/mall/UniversalMallView.tsx(3678,145): error TS2769: No overload matches this call.
+src/components/mall/UniversalMallView.tsx(2613,35): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
+src/components/mall/UniversalMallView.tsx(2613,50): error TS2339: Property 'review_count' does not exist on type 'StoreProduct'.
+src/components/mall/UniversalMallView.tsx(2613,71): error TS2339: Property 'review_count' does not exist on type 'StoreProduct'.
+src/components/mall/UniversalMallView.tsx(2616,74): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
+src/components/mall/UniversalMallView.tsx(2852,53): error TS2339: Property 'category' does not exist on type 'NewsArticle'.
+src/components/mall/UniversalMallView.tsx(3124,59): error TS2339: Property 'name' does not exist on type 'UserProfile'.
+src/components/mall/UniversalMallView.tsx(3587,18): error TS2367: This comparison appears to be unintentional because the types '"account" | "telegram" | "store" | "giveaways" | "utilities" | "news" | "events" | "today-codes" | "seller" | "missions" | "upcoming" | "store-detail" | "peer-market" | "platform-solutions" | ... 5 more ... | "policy-restrictions"' and '"terms"' have no overlap.
+src/components/mall/UniversalMallView.tsx(3588,18): error TS2367: This comparison appears to be unintentional because the types '"account" | "telegram" | "store" | "giveaways" | "utilities" | "news" | "events" | "today-codes" | "seller" | "missions" | "upcoming" | "store-detail" | "peer-market" | "platform-solutions" | ... 5 more ... | "policy-restrictions"' and '"privacy"' have no overlap.
+src/components/mall/UniversalMallView.tsx(3700,46): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "LAUNCHED" | "CANCELLED"' and '"RELEASED"' have no overlap.
+src/components/mall/UniversalMallView.tsx(3700,145): error TS2769: No overload matches this call.
   Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number | Date'.
       Type 'undefined' is not assignable to type 'string | number | Date'.
   Overload 2 of 4, '(value: string | number): Date', gave the following error.
     Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | number'.
       Type 'undefined' is not assignable to type 'string | number'.
-src/components/mall/UniversalMallView.tsx(3896,33): error TS2339: Property 'avatar' does not exist on type 'UserProfile'.
-src/components/mall/UniversalMallView.tsx(3898,40): error TS2339: Property 'avatar' does not exist on type 'UserProfile'.
-src/components/mall/UniversalMallView.tsx(3911,65): error TS2339: Property 'name' does not exist on type 'UserProfile'.
+src/components/mall/UniversalMallView.tsx(3920,33): error TS2339: Property 'avatar' does not exist on type 'UserProfile'.
+src/components/mall/UniversalMallView.tsx(3922,40): error TS2339: Property 'avatar' does not exist on type 'UserProfile'.
+src/components/mall/UniversalMallView.tsx(3935,65): error TS2339: Property 'name' does not exist on type 'UserProfile'.
 src/components/MarketingNotificationToast.tsx(340,13): error TS6133: 'slotHideTimeMs' is declared but its value is never read.
 src/components/MissionsView.tsx(12,3): error TS6133: 'ShieldCheck' is declared but its value is never read.
 src/components/MyReceivedCodesModal.tsx(14,3): error TS6133: 'BookOpen' is declared but its value is never read.
@@ -1061,16 +1061,16 @@ src/components/ProductCheckoutModal.tsx(687,23): error TS2339: Property 'max_ori
 src/components/ProductCheckoutModal.tsx(1539,9): error TS2353: Object literal may only specify known properties, and 'productFallback' does not exist in type '{ expectedPrice?: number | undefined; paymentMethod?: "wallet" | "vietqr" | undefined; orderType?: "physical" | "digital" | undefined; shippingInfo?: { name: string; phone: string; address: string; note?: string | undefined; } | undefined; ... 7 more ...; voucherDiscount?: number | undefined; }'.
 src/components/ProductDetailModal.tsx(37,3): error TS6133: 'Lock' is declared but its value is never read.
 src/components/ProductDetailModal.tsx(38,3): error TS6133: 'TrendingUp' is declared but its value is never read.
-src/components/ProductDetailModal.tsx(671,101): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(673,33): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(703,5): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
-src/components/ProductDetailModal.tsx(709,29): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
-src/components/ProductDetailModal.tsx(1002,9): error TS2353: Object literal may only specify known properties, and 'isFirstPurchaseOffer' does not exist in type 'ProductPackageVariant'.
-src/components/ProductDetailModal.tsx(2066,131): error TS2339: Property 'require_verified_email' does not exist on type '{ enabled: boolean; offer_price: number; }'.
-src/components/ProductDetailModal.tsx(2166,99): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(2167,51): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(2189,25): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
-src/components/ProductDetailModal.tsx(2195,49): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
+src/components/ProductDetailModal.tsx(672,101): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(674,33): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(704,5): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
+src/components/ProductDetailModal.tsx(710,29): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
+src/components/ProductDetailModal.tsx(1003,9): error TS2353: Object literal may only specify known properties, and 'isFirstPurchaseOffer' does not exist in type 'ProductPackageVariant'.
+src/components/ProductDetailModal.tsx(2064,131): error TS2339: Property 'require_verified_email' does not exist on type '{ enabled: boolean; offer_price: number; }'.
+src/components/ProductDetailModal.tsx(2164,99): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(2165,51): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
+src/components/ProductDetailModal.tsx(2187,25): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
+src/components/ProductDetailModal.tsx(2193,49): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
 src/components/ProductModal.tsx(2,39): error TS6133: 'RotateCcw' is declared but its value is never read.
 src/components/ProductModal.tsx(2,70): error TS6133: 'Zap' is declared but its value is never read.
 src/components/ProductReviewsSection.tsx(2,70): error TS6133: 'ThumbsUp' is declared but its value is never read.
@@ -1078,7 +1078,7 @@ src/components/ProductReviewsSection.tsx(191,34): error TS2339: Property 'name' 
 src/components/ProductReviewsSection.tsx(286,26): error TS18048: 'averageRating' is possibly 'undefined'.
 src/components/ProductReviewsSection.tsx(294,44): error TS2345: Argument of type 'number | undefined' is not assignable to parameter of type 'number'.
   Type 'undefined' is not assignable to type 'number'.
-src/components/seller/PublicStoreView.tsx(85,68): error TS18048: 'u' is possibly 'undefined'.
+src/components/seller/PublicStoreView.tsx(90,68): error TS18048: 'u' is possibly 'undefined'.
 src/components/seller/SellerCenterView.tsx(2,10): error TS2300: Duplicate identifier 'lazyWithRetry'.
 src/components/seller/SellerCenterView.tsx(20,3): error TS6133: 'EyeOff' is declared but its value is never read.
 src/components/seller/SellerCenterView.tsx(30,3): error TS6133: 'FileText' is declared but its value is never read.
@@ -1192,11 +1192,11 @@ src/components/StorefrontView.tsx(110,39): error TS18046: 'ind' is of type 'unkn
 src/components/StorefrontView.tsx(115,49): error TS18046: 'ind' is of type 'unknown'.
 src/components/StorefrontView.tsx(116,65): error TS18046: 'ind' is of type 'unknown'.
 src/components/StorefrontView.tsx(159,43): error TS7006: Parameter 'cat' implicitly has an 'any' type.
-src/components/StoreView.tsx(303,36): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'number' have no overlap.
-src/components/StoreView.tsx(348,23): error TS2339: Property 'created_at' does not exist on type 'StoreProduct'.
-src/components/StoreView.tsx(348,47): error TS2339: Property 'created_at' does not exist on type 'StoreProduct'.
+src/components/StoreView.tsx(304,36): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'number' have no overlap.
 src/components/StoreView.tsx(349,23): error TS2339: Property 'created_at' does not exist on type 'StoreProduct'.
 src/components/StoreView.tsx(349,47): error TS2339: Property 'created_at' does not exist on type 'StoreProduct'.
+src/components/StoreView.tsx(350,23): error TS2339: Property 'created_at' does not exist on type 'StoreProduct'.
+src/components/StoreView.tsx(350,47): error TS2339: Property 'created_at' does not exist on type 'StoreProduct'.
 src/components/TelegramHomeBanner.tsx(2,43): error TS6133: 'ArrowRight' is declared but its value is never read.
 src/components/TelegramHomeBanner.tsx(33,30): error TS2339: Property 'getCurrentUser' does not exist on type 'AuthService'.
 src/components/TelegramHomeBanner.tsx(38,31): error TS2551: Property 'getAuthToken' does not exist on type 'AuthService'. Did you mean 'getToken'?
@@ -1229,8 +1229,8 @@ src/components/UserProfileModal.tsx(1516,78): error TS2339: Property 'link_url' 
 src/components/UserProfileModal.tsx(1705,44): error TS2339: Property 'is_expired' does not exist on type 'GiftCode'.
 src/components/UserProfileModal.tsx(1706,46): error TS2339: Property 'date' does not exist on type 'GiftCode'.
 src/components/UserWalletModal.tsx(16,3): error TS6133: 'Plus' is declared but its value is never read.
-src/components/UserWalletModal.tsx(194,9): error TS6133: 'rawUserId' is declared but its value is never read.
-src/components/UserWalletModal.tsx(651,86): error TS2322: Type '{ className: string; title: string; }' is not assignable to type 'IntrinsicAttributes & Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>'.
+src/components/UserWalletModal.tsx(195,9): error TS6133: 'rawUserId' is declared but its value is never read.
+src/components/UserWalletModal.tsx(652,86): error TS2322: Type '{ className: string; title: string; }' is not assignable to type 'IntrinsicAttributes & Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>'.
   Property 'title' does not exist on type 'IntrinsicAttributes & Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>'.
 src/components/UtilitiesView.tsx(7,3): error TS6133: 'LogIn' is declared but its value is never read.
 src/components/UtilitiesView.tsx(9,3): error TS6133: 'ChevronLeft' is declared but its value is never read.
@@ -1729,6 +1729,6 @@ src/utils/productPackageUtils.ts(522,113): error TS2339: Property 'status' does 
 src/utils/productPackageUtils.ts(531,9): error TS2353: Object literal may only specify known properties, and 'status' does not exist in type 'GiveawayCampaign'.
 
 ---
-VERIFIED_SHA=3cf75ed DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T13:35:35.996Z FINISHED_AT=2026-12-08T13:36:03.374Z
+VERIFIED_SHA=55979bb DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T14:24:17.089Z FINISHED_AT=2026-12-08T14:24:42.879Z
 PASS2_EXIT=2
-TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1566,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-35,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-46,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",128],["src/components/seller/SellerCenterView.tsx",85],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",37],["src/admin/services/adminDataService.ts",36],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",400],["TS2353",285],["TS2339",283],["TS2554",127],["TS2322",120],["TS2345",99],["TS2367",47],["TS7006",40],["TS2304",30],["TS2551",29]],"perFileRatchet":{"effectiveMaxTotal":1568,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"88c7e1d","scopeLimited":false,"checkedChangedTsFiles":11,"checkedChangedTsFileList":["functions/api/admin/sepay-credit.ts","functions/api/orders/create.ts","functions/api/seller/finance/withdraw.ts","functions/api/seller/sepay/pay-debt.ts","functions/services/mission_service.ts","scripts/tests/test_admin_and_user_api_rbac.ts","scripts/tests/test_engineering_guardrails_v1.ts","src/admin/modules/ApiKeysModule.tsx","src/admin/services/adminDataService.ts","src/components/seller/SellerSepayManager.tsx","src/shared/tier0Scopes.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":true}}
+TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1566,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-35,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-46,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",128],["src/components/seller/SellerCenterView.tsx",85],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",37],["src/admin/services/adminDataService.ts",36],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",400],["TS2353",285],["TS2339",283],["TS2554",127],["TS2322",120],["TS2345",99],["TS2367",47],["TS7006",40],["TS2304",30],["TS2551",29]],"perFileRatchet":{"effectiveMaxTotal":1568,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"88c7e1d","scopeLimited":false,"checkedChangedTsFiles":30,"checkedChangedTsFileList":["functions/_worker.ts","functions/api/admin/sepay-credit.ts","functions/api/orders/create.ts","functions/api/seller/finance/withdraw.ts","functions/api/seller/sepay/pay-debt.ts","functions/services/mission_service.ts","scripts/tests/test_admin_and_user_api_rbac.ts","scripts/tests/test_engineering_guardrails_v1.ts","scripts/tests/test_storefront_6_languages.ts","src/App.tsx","src/admin/modules/ApiKeysModule.tsx","src/admin/services/adminDataService.ts","src/components/AuthModal.tsx","src/components/CyberLoader.tsx","src/components/LanguageSelector.tsx","src/components/MarketingNotificationToast.tsx","src/components/ProductDetailModal.tsx","src/components/StoreView.tsx","src/components/UserWalletModal.tsx","src/components/digital/PickBundleModal.tsx","src/components/mall/MallFooter.tsx","src/components/mall/UniversalMallView.tsx","src/components/seller/PublicStoreView.tsx","src/components/seller/SellerSepayManager.tsx","src/components/seo/LanguageSeoHead.tsx","src/context/LanguageContext.tsx","src/i18n/config.ts","src/i18n/storefrontMultilangText.ts","src/shared/tier0Scopes.ts","src/utils/formatUtils.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":true}}

@@ -1,0 +1,23 @@
+[VISUAL CDP 6-LANG LIVE] startedAt=2026-12-08T14:30:09.252Z baseUrl=https://universal-mall-shop.pages.dev expectedSha=55979bb
+[PASS] 1366x768 / htmlLang=vi overflowPx=0 (1356/1356) brokenImgs=0/1 consoleErrors=0 webp=live_vi_home_1366x768.webp(14.46KiB)
+[PASS] 1366x768 /en/ htmlLang=en overflowPx=0 (1356/1356) brokenImgs=0/4 consoleErrors=0 webp=live_en_home_1366x768.webp(61.91KiB)
+[PASS] 1366x768 /zh/ htmlLang=zh overflowPx=0 (1356/1356) brokenImgs=0/4 consoleErrors=0 webp=live_zh_home_1366x768.webp(50.62KiB)
+[PASS] 1366x768 /lo/ htmlLang=lo overflowPx=0 (1356/1356) brokenImgs=0/4 consoleErrors=0 webp=live_lo_home_1366x768.webp(62.24KiB)
+[PASS] 1366x768 /th/ htmlLang=th overflowPx=0 (1356/1356) brokenImgs=0/4 consoleErrors=0 webp=live_th_home_1366x768.webp(60.83KiB)
+[PASS] 1366x768 /ru/ htmlLang=ru overflowPx=0 (1356/1356) brokenImgs=0/4 consoleErrors=0 webp=live_ru_home_1366x768.webp(62.38KiB)
+[PASS] 1366x768 /ru/store htmlLang=ru overflowPx=0 (1356/1356) brokenImgs=0/3 consoleErrors=0 webp=live_ru_store_1366x768.webp(69.29KiB)
+[PASS] 390x844 / htmlLang=vi overflowPx=0 (390/390) brokenImgs=0/2 consoleErrors=0
+[PASS] 390x844 /en/ htmlLang=en overflowPx=0 (390/390) brokenImgs=0/2 consoleErrors=0
+[PASS] 390x844 /zh/ htmlLang=zh overflowPx=0 (390/390) brokenImgs=0/2 consoleErrors=0
+[PASS] 390x844 /lo/ htmlLang=lo overflowPx=0 (390/390) brokenImgs=0/2 consoleErrors=0
+[PASS] 390x844 /th/ htmlLang=th overflowPx=0 (390/390) brokenImgs=0/2 consoleErrors=0 webp=live_th_home_390x844.webp(35.27KiB)
+[PASS] 390x844 /ru/ htmlLang=ru overflowPx=0 (390/390) brokenImgs=0/2 consoleErrors=0 webp=live_ru_home_390x844.webp(38.79KiB)
+[PASS] 390x844 /ru/store htmlLang=ru overflowPx=0 (390/390) brokenImgs=0/3 consoleErrors=0
+[PASS] F5_RELOAD 1366x768 /ru/store preserved pathname=/ru/store htmlLang=ru overflowPx=0 consoleErrors=0
+---
+SHOP_X_BUILD_ID=55979bb
+SAVED_WEBP_FILES=9
+CHECKS_PASSED=15
+PROBES_FAILED=0
+FINISHED_AT=2026-12-08T14:30:40.454Z
+VISUAL_CDP_6LANG_LIVE_EXIT=0

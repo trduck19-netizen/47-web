@@ -1,0 +1,20 @@
+[LIVE 6-LANG SSR VERIFY] startedAt=2026-12-08T14:30:05.953Z baseUrl=https://universal-mall-shop.pages.dev expectedSha=55979bb
+[PASS] / HTTP=200 X-Build-Id=55979bb Content-Language=vi html.lang=vi translateNo=false og:locale=vi_VN hreflangs=7/7
+[PASS] /en/ HTTP=200 X-Build-Id=55979bb Content-Language=en html.lang=en translateNo=true og:locale=en_US hreflangs=7/7
+[PASS] /zh/ HTTP=200 X-Build-Id=55979bb Content-Language=zh html.lang=zh translateNo=true og:locale=zh_CN hreflangs=7/7
+[PASS] /lo/ HTTP=200 X-Build-Id=55979bb Content-Language=lo html.lang=lo translateNo=true og:locale=lo_LA hreflangs=7/7
+[PASS] /th/ HTTP=200 X-Build-Id=55979bb Content-Language=th html.lang=th translateNo=true og:locale=th_TH hreflangs=7/7
+[PASS] /ru/ HTTP=200 X-Build-Id=55979bb Content-Language=ru html.lang=ru translateNo=true og:locale=ru_RU hreflangs=7/7
+[PASS] /zh/store HTTP=200 X-Build-Id=55979bb Content-Language=zh html.lang=zh translateNo=true og:locale=zh_CN hreflangs=7/7
+[PASS] /lo/store HTTP=200 X-Build-Id=55979bb Content-Language=lo html.lang=lo translateNo=true og:locale=lo_LA hreflangs=7/7
+[PASS] /th/store HTTP=200 X-Build-Id=55979bb Content-Language=th html.lang=th translateNo=true og:locale=th_TH hreflangs=7/7
+[PASS] /ru/store HTTP=200 X-Build-Id=55979bb Content-Language=ru html.lang=ru translateNo=true og:locale=ru_RU hreflangs=7/7
+[PASS] /ru/dieu-khoan HTTP=200 X-Build-Id=55979bb Content-Language=ru html.lang=ru translateNo=true og:locale=ru_RU hreflangs=7/7
+[PASS] /th/ads HTTP=200 X-Build-Id=55979bb Content-Language=th html.lang=th translateNo=true og:locale=th_TH hreflangs=7/7
+---
+SHOP_X_BUILD_ID=55979bb
+ROUTES_CHECKED=12
+PROBES_PASSED=12
+PROBES_FAILED=0
+FINISHED_AT=2026-12-08T14:30:08.569Z
+LIVE_6LANG_SSR_VERIFY_EXIT=0

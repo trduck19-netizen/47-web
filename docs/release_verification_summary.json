@@ -1,53 +1,53 @@
 {
-  "sha": "3cf75ed",
-  "fullSha": "3cf75ed9416dc589b42feb54f42ac06e73493c7f",
+  "sha": "55979bb",
+  "fullSha": "55979bb88051b4922e2b5c261b8a4a943a613b1a",
   "dirtyFiles": 0,
   "cleanWorktree": true,
   "publicEnvKeys": [
     "VITE_TURNSTILE_SITE_KEY"
   ],
-  "buildTime": "2026-12-08T13:35:06.809Z",
+  "buildTime": "2026-12-08T14:23:54.495Z",
   "totalGates": 8,
   "executedGatesCount": 8,
   "passedGatesCount": 8,
   "failedGatesCount": 0,
   "skippedGatesCount": 0,
-  "totalTestSuites": 60,
-  "executedSuitesCount": 60,
-  "startedAt": "2026-12-08T13:35:06.807Z",
-  "finishedAt": "2026-12-08T13:39:52.691Z",
-  "timestamp": "2026-12-08T13:39:52.691Z",
+  "totalTestSuites": 61,
+  "executedSuitesCount": 61,
+  "startedAt": "2026-12-08T14:23:54.493Z",
+  "finishedAt": "2026-12-08T14:28:19.959Z",
+  "timestamp": "2026-12-08T14:28:19.959Z",
   "canonicalLeanMetrics": {
     "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-    "adminAppChunk": "AdminApp-THoKuOHC.js",
-    "adminAppBytes": 252846,
-    "adminAppKiB": 246.92,
-    "adminAppSha256": "2dcd8acde3224857de6a4d4b237cafb8192e814dbfd20ccb311f041183a8c76f",
-    "workerBytes": 7856994,
-    "workerMiB": 7.49,
-    "workerSha256": "f2075dd1e600a1bb570eb363ba68092487576e627ff52cf799e597b0afe8d232",
-    "distFileCount": 2582,
-    "distBytes": 75296419,
-    "distMiB": 71.81
+    "adminAppChunk": "AdminApp-C3_tf64u.js",
+    "adminAppBytes": 252840,
+    "adminAppKiB": 246.91,
+    "adminAppSha256": "99e69d43b4ea897d767f58bd7edad356b4d269eacee45cf01a8c781c8a095359",
+    "workerBytes": 7859730,
+    "workerMiB": 7.5,
+    "workerSha256": "ff6f057fa19eb75e5dbfd987f181ff3322dd53d3a5d376475e01366801ab8f08",
+    "distFileCount": 2587,
+    "distBytes": 77059915,
+    "distMiB": 73.49
   },
   "verifiedArtifact": {
     "distDir": "dist",
-    "manifestPath": "../../Users/farm2/.gemini/antigravity/brain/c58a85f1-825d-41a8-9289-bc4c2394c6f8/scratch/verified-dist-manifest-3cf75ed.json",
-    "totalFiles": 2582,
-    "totalBytes": 75296419,
-    "manifestDigestSha256": "dfb182cda47c1c45430723c832c1642060d3414b859c10311fdde9fd00141652",
+    "manifestPath": ".verified-dist-manifest.json",
+    "totalFiles": 2587,
+    "totalBytes": 77059915,
+    "manifestDigestSha256": "f85d566c03cf94275eb455a00e7839a710a6cbb2270b23bdb9fd4a56f737a3f5",
     "canonicalLeanMetrics": {
       "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-      "adminAppChunk": "AdminApp-THoKuOHC.js",
-      "adminAppBytes": 252846,
-      "adminAppKiB": 246.92,
-      "adminAppSha256": "2dcd8acde3224857de6a4d4b237cafb8192e814dbfd20ccb311f041183a8c76f",
-      "workerBytes": 7856994,
-      "workerMiB": 7.49,
-      "workerSha256": "f2075dd1e600a1bb570eb363ba68092487576e627ff52cf799e597b0afe8d232",
-      "distFileCount": 2582,
-      "distBytes": 75296419,
-      "distMiB": 71.81
+      "adminAppChunk": "AdminApp-C3_tf64u.js",
+      "adminAppBytes": 252840,
+      "adminAppKiB": 246.91,
+      "adminAppSha256": "99e69d43b4ea897d767f58bd7edad356b4d269eacee45cf01a8c781c8a095359",
+      "workerBytes": 7859730,
+      "workerMiB": 7.5,
+      "workerSha256": "ff6f057fa19eb75e5dbfd987f181ff3322dd53d3a5d376475e01366801ab8f08",
+      "distFileCount": 2587,
+      "distBytes": 77059915,
+      "distMiB": 73.49
     }
   },
   "checks": {
@@ -56,7 +56,7 @@
       "exitCode": 0,
       "logFile": "docs/tsc_check_success.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-08T13:35:35.996Z"
+      "finishedAt": "2026-12-08T14:24:17.088Z"
     },
     "tscPass2": {
       "status": "passed",
@@ -64,7 +64,7 @@
       "exitCode": 2,
       "logFile": "docs/tsc_full_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-08T13:36:03.374Z",
+      "finishedAt": "2026-12-08T14:24:42.879Z",
       "totalErrors": 1566,
       "baselineCurrent": 1601,
       "baselineCurrentSha": "4b4e86c",
@@ -164,8 +164,9 @@
         "diffBaseMode": "baselineSha",
         "diffBaseSha": "88c7e1d",
         "scopeLimited": false,
-        "checkedChangedTsFiles": 11,
+        "checkedChangedTsFiles": 30,
         "checkedChangedTsFileList": [
+          "functions/_worker.ts",
           "functions/api/admin/sepay-credit.ts",
           "functions/api/orders/create.ts",
           "functions/api/seller/finance/withdraw.ts",
@@ -173,10 +174,28 @@
           "functions/services/mission_service.ts",
           "scripts/tests/test_admin_and_user_api_rbac.ts",
           "scripts/tests/test_engineering_guardrails_v1.ts",
+          "scripts/tests/test_storefront_6_languages.ts",
+          "src/App.tsx",
           "src/admin/modules/ApiKeysModule.tsx",
           "src/admin/services/adminDataService.ts",
+          "src/components/AuthModal.tsx",
+          "src/components/CyberLoader.tsx",
+          "src/components/LanguageSelector.tsx",
+          "src/components/MarketingNotificationToast.tsx",
+          "src/components/ProductDetailModal.tsx",
+          "src/components/StoreView.tsx",
+          "src/components/UserWalletModal.tsx",
+          "src/components/digital/PickBundleModal.tsx",
+          "src/components/mall/MallFooter.tsx",
+          "src/components/mall/UniversalMallView.tsx",
+          "src/components/seller/PublicStoreView.tsx",
           "src/components/seller/SellerSepayManager.tsx",
-          "src/shared/tier0Scopes.ts"
+          "src/components/seo/LanguageSeoHead.tsx",
+          "src/context/LanguageContext.tsx",
+          "src/i18n/config.ts",
+          "src/i18n/storefrontMultilangText.ts",
+          "src/shared/tier0Scopes.ts",
+          "src/utils/formatUtils.ts"
         ],
         "perFileDiffZeroPassed": true,
         "perFileRegressions": [],
@@ -189,35 +208,35 @@
       "exitCode": 0,
       "logFile": "docs/rule10_secrets_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-08T13:36:05.215Z"
+      "finishedAt": "2026-12-08T14:24:44.713Z"
     },
     "i18n": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/i18n_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-08T13:36:05.942Z"
+      "finishedAt": "2026-12-08T14:24:45.350Z"
     },
     "lean": {
       "status": "passed",
       "exitCode": 0,
       "logFile": "docs/lean_check.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-08T13:36:06.638Z",
+      "finishedAt": "2026-12-08T14:24:46.051Z",
       "canonicalLeanMetrics": {
         "unit": "KiB/MiB (1024-byte disk fs.statSync)",
-        "adminAppChunk": "AdminApp-THoKuOHC.js",
-        "adminAppBytes": 252846,
-        "adminAppKiB": 246.92,
-        "adminAppMarginBytes": 361554,
-        "adminAppMarginKiB": 353.08,
-        "adminAppSha256": "2dcd8acde3224857de6a4d4b237cafb8192e814dbfd20ccb311f041183a8c76f",
-        "workerBytes": 7856994,
-        "workerMiB": 7.49,
-        "workerSha256": "f2075dd1e600a1bb570eb363ba68092487576e627ff52cf799e597b0afe8d232",
-        "distFileCount": 2582,
-        "distBytes": 75296419,
-        "distMiB": 71.81
+        "adminAppChunk": "AdminApp-C3_tf64u.js",
+        "adminAppBytes": 252840,
+        "adminAppKiB": 246.91,
+        "adminAppMarginBytes": 361560,
+        "adminAppMarginKiB": 353.09,
+        "adminAppSha256": "99e69d43b4ea897d767f58bd7edad356b4d269eacee45cf01a8c781c8a095359",
+        "workerBytes": 7859730,
+        "workerMiB": 7.5,
+        "workerSha256": "ff6f057fa19eb75e5dbfd987f181ff3322dd53d3a5d376475e01366801ab8f08",
+        "distFileCount": 2587,
+        "distBytes": 77059915,
+        "distMiB": 73.49
       }
     },
     "fullTestSuite": {
@@ -225,12 +244,12 @@
       "exitCode": 0,
       "logFile": "docs/test_suite_full.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-08T13:39:35.659Z",
-      "suitesCount": 60,
-      "executedSuitesCount": 60,
-      "checkmarksPassed": 289,
+      "finishedAt": "2026-12-08T14:28:07.533Z",
+      "suitesCount": 61,
+      "executedSuitesCount": 61,
+      "checkmarksPassed": 296,
       "subCheckmarksPassed": 22,
-      "totalPassMarkers": 311,
+      "totalPassMarkers": 318,
       "checkmarksFailed": 0
     },
     "cartRiskBrowser": {
@@ -238,7 +257,7 @@
       "exitCode": 0,
       "logFile": "docs/cart_risk_browser.log",
       "dirtyFiles": 0,
-      "finishedAt": "2026-12-08T13:39:45.679Z"
+      "finishedAt": "2026-12-08T14:28:15.815Z"
     },
     "utf8LogGuard": {
       "status": "passed",
@@ -248,7 +267,7 @@
       "checkedFiles": 9,
       "failedFiles": 0,
       "selfLogEncoding": "UTF-8",
-      "finishedAt": "2026-12-08T13:39:45.687Z"
+      "finishedAt": "2026-12-08T14:28:15.821Z"
     }
   }
 }
