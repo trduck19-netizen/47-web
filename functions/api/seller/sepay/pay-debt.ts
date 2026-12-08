@@ -21,16 +21,37 @@ const IDEMPOTENCY_KEY_REGEX = /^[a-zA-Z0-9_\-:.]{4,128}$/;
 interface PayDebtReplayPayload {
   paid_core?: number;
   remaining_debt_core?: number;
+  requested_amount_core?: number | null;
 }
 
-function buildPayDebtReplayResponse(
+function resolveReplayResponseOrMismatch(
   saved: PayDebtReplayPayload,
+  incomingRequestedAmount: number | null,
   canViewWallet: boolean,
   cleanIdemKey: string
 ): Response {
-  const paidCore = Number.isFinite(Number(saved?.paid_core)) ? Math.max(0, Math.round(Number(saved.paid_core))) : 0;
+  // P2-1: Reject Idempotency-Key reuse when caller passes a different requested amount_core
+  if (saved && Object.prototype.hasOwnProperty.call(saved, 'requested_amount_core')) {
+    const storedReq = saved.requested_amount_core === null || saved.requested_amount_core === undefined
+      ? null
+      : Number(saved.requested_amount_core);
+    if (storedReq !== incomingRequestedAmount) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'IDEMPOTENCY_KEY_PAYLOAD_MISMATCH',
+          error: canViewWallet
+            ? 'Idempotency-Key đã được sử dụng cho một số tiền tất toán khác. Vui lòng tạo Idempotency-Key mới cho giao dịch này.'
+            : 'Idempotency-Key đã được sử dụng cho tham số thanh toán khác.',
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+  }
+
+  const paidCore = Number.isFinite(Number(saved?.paid_core)) ? Math.max(0, Math.floor(Number(saved.paid_core))) : 0;
   const remainingCore = Number.isFinite(Number(saved?.remaining_debt_core))
-    ? Math.max(0, Math.round(Number(saved.remaining_debt_core)))
+    ? Math.max(0, Math.floor(Number(saved.remaining_debt_core)))
     : 0;
   return new Response(
     JSON.stringify({
@@ -70,11 +91,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const seller = storeAuth.seller;
     const body = (await request.json().catch(() => ({}))) as any;
-    const parsedReq = body.amount_core !== undefined ? Math.round(Number(body.amount_core)) : 0;
-    const rawRequested = Number.isFinite(parsedReq) && parsedReq > 0 ? parsedReq : 0;
 
     // Stage A: Chặn sớm Personal User API khi công tắc thanh toán TẮT / thiếu quyền con / thiếu auto_approve
-    // TRƯỚC cả idempotency replay & truy vấn seller_sepay_configs
+    // TRƯỚC cả kiểm tra payload, idempotency replay & truy vấn seller_sepay_configs
     const preflightPerm = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
       action: 'wallet_pay',
       requireAutoApprove: true,
@@ -99,6 +118,42 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         parseUserAiWalletPermissions(storeAuth.userApiKey?.wallet_permissions).payment_enabled &&
           parseUserAiWalletPermissions(storeAuth.userApiKey?.wallet_permissions).wallet_view
       );
+
+    // LOW-1: Nếu chủ tài khoản hạ daily_spend_limit về 0, chặn cứng TRƯỚC cả Stage B idempotency replay
+    if (storeAuth.authSource === 'USER_API_KEY' && storeAuth.userApiKey?.id) {
+      const limitRow = await env.DB.prepare(
+        'SELECT daily_spend_limit FROM user_ai_api_keys WHERE id = ? AND is_active = 1 LIMIT 1'
+      )
+        .bind(storeAuth.userApiKey.id)
+        .first<{ daily_spend_limit?: number }>();
+      if (Number(limitRow?.daily_spend_limit || 0) <= 0) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'WALLET_SPEND_LIMIT_ZERO',
+            error: 'Khóa API cá nhân có hạn mức chi tiêu ngày bằng 0. Vui lòng tăng hạn mức thủ công trên Web.',
+          }),
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
+    }
+
+    // P2-3: Nếu caller truyền tường minh `amount_core`, bắt buộc là số nguyên dương >= 1 (không fail-open trừ sạch nợ)
+    let requestedAmountParam: number | null = null;
+    if (body.amount_core !== undefined && body.amount_core !== null && body.amount_core !== '') {
+      const parsedNum = Number(body.amount_core);
+      if (!Number.isFinite(parsedNum) || !Number.isInteger(parsedNum) || parsedNum < 1) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_AMOUNT',
+            error: 'Số Core cần tất toán (`amount_core`) phải là số nguyên dương lớn hơn 0.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      requestedAmountParam = parsedNum;
+    }
 
     // Optional Idempotency-Key (header ưu tiên hơn body; nếu truyền phải đúng định dạng an toàn)
     const rawIdemHeader =
@@ -134,15 +189,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         try {
           parsedDetails = JSON.parse(existingAudit.details || '{}');
         } catch {}
-        return buildPayDebtReplayResponse(parsedDetails, canViewWallet, cleanIdemKey);
+        return resolveReplayResponseOrMismatch(parsedDetails, requestedAmountParam, canViewWallet, cleanIdemKey);
       }
     }
 
-    // Stage C: Chặn sớm hạn mức = 0, hết hạn mức ngày, hoặc vượt trần TRƯỚC khi đọc fee_debt_core (chống oracle tồn tại công nợ)
+    // Stage C: Chặn sớm hết hạn mức ngày hoặc vượt trần TRƯỚC khi đọc fee_debt_core (chống oracle tồn tại công nợ)
     const preflightQuota = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
       action: 'wallet_pay',
       requireAutoApprove: true,
-      amountCore: Math.max(1, rawRequested || 1),
+      amountCore: Math.max(1, requestedAmountParam || 1),
       dryRun: true,
       endpoint: '/api/seller/sepay/pay-debt',
     });
@@ -163,7 +218,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .bind(seller.id)
       .first<SellerSepayConfigRow>();
 
-    const currentDebt = Math.max(0, Math.round(Number(cfg?.fee_debt_core || 0)));
+    // LOW-4: Dùng Math.floor tránh làm tròn lên vượt giá trị REAL thực trong D1
+    const currentDebt = Math.max(0, Math.floor(Number(cfg?.fee_debt_core || 0)));
     if (currentDebt <= 0) {
       return new Response(
         JSON.stringify({
@@ -176,8 +232,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const requestedAmount = body.amount_core !== undefined ? rawRequested : currentDebt;
-    const payAmount = Math.min(currentDebt, Math.max(1, requestedAmount || currentDebt));
+    const payAmount = requestedAmountParam !== null ? Math.min(currentDebt, requestedAmountParam) : currentDebt;
     const nowIso = new Date().toISOString();
 
     const payGuard = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
@@ -212,9 +267,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .slice(0, 64) || 'unknown';
     const authSourceTag = String(storeAuth.authSource || storeAuth.authType || 'SESSION');
 
-    // Stage E: 1 Giao dịch nguyên tử duy nhất `env.DB.batch([...])` (rào vào -> trừ ví -> giảm công nợ -> ghi audit/idempotency -> rào ra)
+    // Stage E: 1 Giao dịch nguyên tử duy nhất `env.DB.batch([...])`
+    // (rào vào -> trừ ví -> giảm công nợ -> ghi audit/idempotency -> rào ra -> đọc số dư nợ cuối cùng ngay trong batch)
+    let postBatchRemaining = Math.max(0, currentDebt - payAmount);
     try {
-      await env.DB.batch([
+      const batchResults = await env.DB.batch([
         env.DB.prepare(
           `SELECT CASE
              WHEN COALESCE((SELECT balance FROM members WHERE id = ?), -1) >= ?
@@ -243,6 +300,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
              ?, ?, ?, 'SELLER_SEPAY_PAY_DEBT', ?, ?, ?, 'INFO',
              json_object(
                'seller_id', ?,
+               'requested_amount_core', ?,
                'paid_core', ?,
                'remaining_debt_core', COALESCE((SELECT fee_debt_core FROM seller_sepay_configs WHERE seller_id = ?), 0),
                'idempotency_key', ?,
@@ -258,6 +316,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           seller.owner_member_id,
           clientIp,
           seller.id,
+          requestedAmountParam,
           payAmount,
           seller.id,
           cleanIdemKey || null,
@@ -274,13 +333,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
              ELSE json('{"bad_pay_debt_post_invariant')
            END`
         ).bind(seller.owner_member_id, seller.id, auditLogId, seller.id),
+
+        // P2-2: Đọc `fee_debt_core` ngay trong cùng giao dịch batch — đồng bộ 100% với security_logs & không thể throw 500 hậu commit
+        env.DB.prepare('SELECT fee_debt_core FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1').bind(seller.id),
       ]);
+
+      const remainingRow = (batchResults?.[5]?.results?.[0] as { fee_debt_core?: number } | undefined) || null;
+      if (remainingRow && Number.isFinite(Number(remainingRow.fee_debt_core))) {
+        postBatchRemaining = Math.max(0, Math.floor(Number(remainingRow.fee_debt_core)));
+      }
     } catch (batchErr: any) {
       await payGuard.releaseReservation();
       const errMsg = String(batchErr?.message || '');
 
-      // Trùng đồng thời Idempotency-Key (UNIQUE constraint trên security_logs.id) -> rollback tự động & trả bản ghi đã khớp
-      if (cleanIdemKey && /UNIQUE constraint failed|PRIMARY KEY|constraint failed/i.test(errMsg)) {
+      // P1-1: Khi có `cleanIdemKey`, LUÔN kiểm tra `security_logs` trước (bất kể lỗi là `UNIQUE constraint` ở Stmt #4
+      // hay `malformed JSON` ở Stmt #1 do yêu cầu song song trùng key đã trừ sạch nợ/ví trước đó).
+      if (cleanIdemKey) {
         const racedAudit = await env.DB.prepare(
           `SELECT details FROM security_logs WHERE id = ? AND action = 'SELLER_SEPAY_PAY_DEBT' AND target_id = ? LIMIT 1`
         )
@@ -291,7 +359,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           try {
             parsedDetails = JSON.parse(racedAudit.details || '{}');
           } catch {}
-          return buildPayDebtReplayResponse(parsedDetails, canViewWallet, cleanIdemKey);
+          return resolveReplayResponseOrMismatch(parsedDetails, requestedAmountParam, canViewWallet, cleanIdemKey);
         }
       }
 
@@ -328,10 +396,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await invalidateCatalogEdgeCache(context as any, request, env as any).catch(() => {});
 
-    const refreshed = await env.DB.prepare('SELECT fee_debt_core FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
-      .bind(seller.id)
-      .first<{ fee_debt_core: number }>();
-
     return new Response(
       JSON.stringify({
         success: true,
@@ -340,7 +404,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           ? `Đã tất toán ${payAmount.toLocaleString('vi-VN')} Core công nợ phí SePay thành công!`
           : 'Đã tất toán công nợ phí SePay thành công!',
         paid_core: canViewWallet ? payAmount : null,
-        remaining_debt_core: canViewWallet ? Number(refreshed?.fee_debt_core || 0) : null,
+        remaining_debt_core: canViewWallet ? postBatchRemaining : null,
         wallet_hidden: !canViewWallet,
       }),
       { status: 200, headers: CORS_HEADERS }

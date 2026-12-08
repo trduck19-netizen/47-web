@@ -27,6 +27,7 @@ function getFlag(name, fallback) {
 const shopOrigin = getFlag('shop-url', 'https://universal-mall-shop.pages.dev').replace(/\/+$/, '');
 const adminOrigin = getFlag('admin-url', 'https://admin-universal-mall.pages.dev').replace(/\/+$/, '');
 const logFileRel = getFlag('log-file', `docs/live_security_probes_${targetSha}.log`);
+const allowShaMismatch = args.includes('--allow-sha-mismatch');
 const curlBin = process.platform === 'win32' ? 'curl.exe' : 'curl';
 
 function runCurlProbe({ method, url, body }) {
@@ -166,6 +167,23 @@ lines.push('');
 
 let passed = 0;
 let failed = 0;
+
+// P1-2: Fail closed if live X-Build-Id does not match hex targetSha (unless --allow-sha-mismatch)
+if (!allowShaMismatch && /^[0-9a-f]{7,40}$/i.test(targetSha)) {
+  const matchesBuildId = (actual) =>
+    Boolean(actual) &&
+    actual !== 'UNKNOWN' &&
+    actual !== 'MISSING' &&
+    (actual.toLowerCase().startsWith(targetSha.toLowerCase()) ||
+      targetSha.toLowerCase().startsWith(actual.toLowerCase()));
+  const buildIdOk = matchesBuildId(shopBuildId) && matchesBuildId(adminBuildId);
+  if (!buildIdOk) {
+    failed++;
+    lines.push(
+      `[FAIL] P0_BUILD_ID_PARITY | expected=${targetSha} shop=${shopBuildId} admin=${adminBuildId} | Live X-Build-Id mismatch or missing`
+    );
+  }
+}
 
 for (const probe of PROBES) {
   const res = runCurlProbe(probe);

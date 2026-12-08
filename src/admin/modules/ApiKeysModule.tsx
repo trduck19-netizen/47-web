@@ -1405,7 +1405,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
   const parseScopesList = (scopeStr?: string): string[] => {
     if (!scopeStr) return [];
     const upper = scopeStr.toUpperCase().trim();
-    if (['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN'].includes(upper)) {
+    if (['ADMIN_FULL', 'FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(upper)) {
       return ['ADMIN_FULL'];
     }
     return upper
@@ -1558,9 +1558,13 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
     setPermissionModalKey(keyItem);
     const existing = parseScopesList(keyItem.scope);
     if (existing.includes('ADMIN_FULL')) {
-      setSelectedScopes(ALL_API_SCOPES.map((s) => s.id));
+      setSelectedScopes(selectableApiScopes.map((s) => s.id));
     } else {
-      setSelectedScopes(existing);
+      setSelectedScopes(
+        capabilities.canCreateAdminFull
+          ? existing
+          : existing.filter((s) => !TIER0_RESTRICTED_SCOPES.has(String(s).toUpperCase().trim()))
+      );
     }
   };
 

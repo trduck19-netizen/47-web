@@ -342,7 +342,19 @@ async function main() {
   });
 
   // 8. RC-4 Release Report Integrity Gate (machine cold-review sum parity & committed live probe logs)
-  await runCase('8. RC-4 Report Integrity Gate blocks cold-review sum mismatch (31 vs 35) and uncited live probes, passes when exact', () => {
+  await runCase('8. RC-4 Report Integrity Gate blocks sum/wording/multiline bypasses & failed/mismatched probe logs, passes when exact', () => {
+    // P1-3: Fraction ratios like `7/8 P2` and `5/6 LOW` in real docs/cold_review_8fd7b5d.md MUST NOT double-count!
+    const real8fdPath = path.join(ROOT, 'docs', 'cold_review_8fd7b5d.md');
+    if (fs.existsSync(real8fdPath)) {
+      const real8fdTotals = parseColdReviewTotals(fs.readFileSync(real8fdPath, 'utf8'));
+      assert.equal(real8fdTotals.p0, 1);
+      assert.equal(real8fdTotals.p1, 3);
+      assert.equal(real8fdTotals.p2, 8, '7/8 P2 denominator must NOT be double-counted as +8 P2');
+      assert.equal(real8fdTotals.low, 6, '5/6 LOW denominator must NOT be double-counted as +6 LOW');
+      assert.equal(real8fdTotals.totalP0P2, 12);
+      assert.equal(real8fdTotals.totalAll, 18);
+    }
+
     const sampleColdReviewBad = [
       '# Cold Review Sample',
       '| Vòng | SHA | Kết Quả | Ghi Chú |',
@@ -368,11 +380,25 @@ async function main() {
       fs.mkdirSync(path.join(tmpReportDir, 'schema'), { recursive: true });
       fs.writeFileSync(path.join(tmpReportDir, 'schema', 'd1_prod_schema.sql'), 'CREATE TABLE demo (id TEXT PRIMARY KEY);\n', 'utf8');
       fs.writeFileSync(path.join(tmpReportDir, 'docs', 'cold_review_9999999.md'), sampleColdReviewBad, 'utf8');
+      // Multi-line citation + alternative wordings + failed live probe log
+      fs.writeFileSync(
+        path.join(tmpReportDir, 'docs', 'live_security_probes_9999999.log'),
+        [
+          'SHOP_X_BUILD_ID=WRONGSHA',
+          'ADMIN_X_BUILD_ID=UNKNOWN',
+          '[FAIL] P1_MIGRATE_LOCKED | expected=403 actual=200',
+          'PROBES_PASSED=0/8',
+          'PROBES_FAILED=8',
+          'LIVE_SECURITY_PROBES_EXIT=1',
+        ].join('\n'),
+        'utf8'
+      );
       fs.writeFileSync(
         path.join(tmpReportDir, 'docs', 'bao_cao_demo_08_12.md'),
         [
-          '- Cold review ([`docs/cold_review_9999999.md`](cold_review_9999999.md)): đóng dứt điểm 31 điểm thực tế.',
-          '- Live HTTP Security Probes: `GET /api/migrate -> 403`.',
+          '- Cold review ([`docs/cold_review_9999999.md`](cold_review_9999999.md)):',
+          '  - Đóng sạch 31 lỗi; tổng: 31 điểm (3 P1 / 2 P2 / 4 LOW); fixed 31 issues; Vòng 1–6: 31 điểm.',
+          '- Live HTTP Security Probes ([`docs/live_security_probes_9999999.log`](live_security_probes_9999999.log)): `GET /api/migrate -> 403`.',
         ].join('\n'),
         'utf8'
       );
@@ -387,10 +413,14 @@ async function main() {
       );
 
       const failRes = checkReleaseReportIntegrity(tmpReportDir);
-      assert.equal(failRes.ok, false, 'Must FAIL when sum=31 vs machine 35 and live probe log is missing');
+      assert.equal(failRes.ok, false, 'Must FAIL on sum mismatch, multi-line/wording bypasses, failed probe log & build-id mismatch');
       assert.ok(failRes.errors.some((e: string) => e.includes('cold_review_9999999.md:9') && e.includes('35')));
-      assert.ok(failRes.errors.some((e: string) => e.includes('bao_cao_demo_08_12.md:1') && e.includes('35')));
-      assert.ok(failRes.errors.some((e: string) => e.includes('bao_cao_demo_08_12.md:2') && e.includes('Missing Live Probe Log')));
+      assert.ok(failRes.errors.some((e: string) => e.includes('bao_cao_demo_08_12.md:2') && e.includes('31 lỗi')));
+      assert.ok(failRes.errors.some((e: string) => e.includes('bao_cao_demo_08_12.md:2') && e.includes('fixed 31 issues')));
+      assert.ok(failRes.errors.some((e: string) => e.includes('bao_cao_demo_08_12.md:2') && e.includes('Vòng 1–6: 31 điểm')));
+      assert.ok(failRes.errors.some((e: string) => e.includes('bao_cao_demo_08_12.md:2') && e.includes('Severity Breakdown Mismatch')));
+      assert.ok(failRes.errors.some((e: string) => e.includes('Failed Live Probe Log')));
+      assert.ok(failRes.errors.some((e: string) => e.includes('Live Probe Build-ID Mismatch')));
       assert.ok(failRes.errors.some((e: string) => e.includes('CHANGELOG.md:2') && e.includes('35')));
       assert.ok(failRes.errors.some((e: string) => e.includes('CHANGELOG.md:3') && e.includes('Missing Live Probe Log')));
 
@@ -398,7 +428,7 @@ async function main() {
       const preCommitFail = runPreCommitGuard({ rootDir: tmpReportDir, skipRule10Process: true });
       assert.equal(preCommitFail.ok, false, 'runPreCommitGuard must block RC-4 violations');
 
-      // Fix sum to 35 (10 P0 / 10 P1 / 15 P2) + commit live probe log -> MUST PASS!
+      // Fix sum to 35 (10 P0 / 10 P1 / 15 P2) + valid passing live probe log with matching X-Build-Id -> MUST PASS!
       fs.writeFileSync(
         path.join(tmpReportDir, 'docs', 'cold_review_9999999.md'),
         sampleColdReviewBad.replace('31 điểm', '35 điểm (10 P0 / 10 P1 / 15 P2)'),
@@ -406,13 +436,21 @@ async function main() {
       );
       fs.writeFileSync(
         path.join(tmpReportDir, 'docs', 'live_security_probes_9999999.log'),
-        'LIVE_SECURITY_PROBES_EXIT=0\n',
+        [
+          'SHOP_X_BUILD_ID=9999999',
+          'ADMIN_X_BUILD_ID=9999999',
+          '[PASS] P1_MIGRATE_LOCKED | expected=403 actual=403',
+          'PROBES_PASSED=1/1',
+          'PROBES_FAILED=0',
+          'LIVE_SECURITY_PROBES_EXIT=0',
+        ].join('\n'),
         'utf8'
       );
       fs.writeFileSync(
         path.join(tmpReportDir, 'docs', 'bao_cao_demo_08_12.md'),
         [
-          '- Cold review ([`docs/cold_review_9999999.md`](cold_review_9999999.md)): đóng dứt điểm 35 điểm (10 P0 / 10 P1 / 15 P2).',
+          '- Cold review ([`docs/cold_review_9999999.md`](cold_review_9999999.md)):',
+          '  - Đóng dứt điểm 35 điểm (10 P0 / 10 P1 / 15 P2).',
           '- Live HTTP Security Probes ([`docs/live_security_probes_9999999.log`](live_security_probes_9999999.log)): `GET /api/migrate -> 403`.',
         ].join('\n'),
         'utf8'
@@ -428,7 +466,7 @@ async function main() {
       );
 
       const passRes = checkReleaseReportIntegrity(tmpReportDir);
-      assert.equal(passRes.ok, true, `Expected PASS after fixing counts & log: ${passRes.errors.join(' | ')}`);
+      assert.equal(passRes.ok, true, `Expected PASS after fixing counts & valid probe log: ${passRes.errors.join(' | ')}`);
       const preCommitPass = runPreCommitGuard({ rootDir: tmpReportDir, skipRule10Process: true });
       assert.equal(preCommitPass.ok, true, `Expected pre-commit PASS: ${preCommitPass.errors.join(' | ')}`);
     } finally {

@@ -327,6 +327,9 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
         onRefreshSeller?.();
       } else {
         setErrorMsg(data.error || t('sellerSepay.payDebtError'));
+        if (res.status === 409) {
+          fetchConfig({ silent: true });
+        }
       }
     } catch {
       setErrorMsg(t('sellerSepay.connectionError'));
@@ -1013,10 +1016,20 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
                 autoFocus
               />
             )}
+            {dialogState.kind === 'pay_debt' && errorMsg && (
+              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-500 font-medium">
+                {errorMsg}
+              </div>
+            )}
             <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => setDialogState(null)}
+                onClick={() => {
+                  if (!payingDebt && dialogState.kind === 'pay_debt') {
+                    payDebtIdemKeyRef.current = '';
+                  }
+                  setDialogState(null);
+                }}
                 className="px-3.5 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted cursor-pointer"
               >
                 {t('sellerSepay.cancelBtn')}

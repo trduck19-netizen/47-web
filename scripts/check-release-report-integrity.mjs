@@ -6,12 +6,15 @@
  *
  * Enforces:
  * 1. Every `docs/cold_review_<sha>.md` FAIL-round severity breakdown (`x P0 / y P1 / z P2 [/ w LOW]`)
- *    is summed by machine. Any aggregate prose claim (`N điểm` / `N phát hiện` / `N findings`) inside
- *    that cold-review file, any `docs/bao_cao_*.md` citing it, or any `CHANGELOG.md` entry citing it
- *    MUST match the exact machine total (`totalP0P2` or `totalAll`), and any aggregate `(X P0 / Y P1 / Z P2)`
- *    breakdown right after the total MUST match exact per-severity sums.
+ *    is summed by machine (ignoring fraction denominators like `7/8 P2` and `verified ... closed` clauses).
+ *    Any aggregate prose claim (`N điểm` / `N phát hiện` / `N lỗi` / `N issues` / `N findings`) inside
+ *    that cold-review file, any `docs/bao_cao_*.md` citing it (same line OR continuation lines), or any
+ *    `CHANGELOG.md` entry citing it MUST match the exact machine total (`totalP0P2` or `totalAll`), and any
+ *    aggregate severity breakdown `(X P0 / Y P1 / Z P2)` or `(Y P1 / Z P2 / W LOW)` MUST match exact sums.
  * 2. Every live HTTP security probe claim (`Live HTTP Security Probes`, `live security probe`, `live probes PASS`)
- *    in `docs/bao_cao_*.md` or `CHANGELOG.md` MUST cite at least one existing non-empty `.log` file under `docs/`.
+ *    in `docs/bao_cao_*.md` or `CHANGELOG.md` MUST cite at least one existing non-empty `.log` file under `docs/`,
+ *    AND the log file contents MUST prove PASS (0 `[FAIL]`, `PROBES_FAILED=0`, `_EXIT=0`, and matching
+ *    `SHOP_X_BUILD_ID` / `ADMIN_X_BUILD_ID` when `<sha>` is hex in `live_security_probes_<sha>.log`).
  *
  * CLI modes:
  *   node scripts/check-release-report-integrity.mjs
@@ -37,28 +40,32 @@ export function parseColdReviewTotals(content) {
     }
     if (inCodeFence) continue;
 
-    // Must represent a FAIL verdict line (never match SIGN_OFF: PASS or general prose without FAIL)
     if (!/\bFAIL\b/i.test(line)) continue;
-    // Skip lines that only mention FAIL inside a PASS summary without FAIL counts
     const failIdx = line.search(/\bFAIL\b/i);
     const afterFail = line.slice(failIdx);
 
-    // Extract severity tokens appearing inside parentheses after FAIL (e.g. `FAIL (6 P0 / 4 P1 / 2 P2)`,
-    // `**Verdict: FAIL** (3 P1, 2 P2, 4 LOW)`, `FAIL (fixes required) (caught 1 P0, 3 P1, 8 P2, 6 LOW)`).
+    // Extract severity tokens appearing inside parentheses after FAIL while ignoring fraction denominators
+    // (`7/8 P2`, `5/6 LOW`) and `verified ... closed` progress clauses.
     const parenMatches = [...afterFail.matchAll(/\(([^)]+)\)/g)];
     let matchedSegment = '';
     for (const m of parenMatches) {
-      if (/\d+\s*(?:P0|P1|P2|LOW)\b/i.test(m[1])) {
-        matchedSegment = m[1];
+      let candidate = m[1];
+      // Strip leading `verified ... closed;` progress summaries so prior-round closure ratios are never counted as new FAILs
+      candidate = candidate.replace(/\bverified\b[^;)]*\bclosed\b\s*;?/gi, ' ').trim();
+      if (/(?<![/\d])\d+\s*(?:P0|P1|P2|LOW)\b/i.test(candidate)) {
+        matchedSegment = candidate;
         break;
       }
     }
     if (!matchedSegment) continue;
 
-    const p0Match = matchedSegment.match(/(\d+)\s*P0\b/i);
-    const p1Match = matchedSegment.match(/(\d+)\s*P1\b/i);
-    const p2Match = matchedSegment.match(/(\d+)\s*P2\b/i);
-    const lowMatch = matchedSegment.match(/(\d+)\s*LOW\b/i);
+    // Strip any remaining `N/M` fraction ratios before matching severity counts
+    const cleanSeg = matchedSegment.replace(/\b\d+\s*\/\s*\d+\s*(?:P0|P1|P2|LOW)\b/gi, ' ');
+
+    const p0Match = cleanSeg.match(/(?<![/\d])(\d+)\s*P0\b/i);
+    const p1Match = cleanSeg.match(/(?<![/\d])(\d+)\s*P1\b/i);
+    const p2Match = cleanSeg.match(/(?<![/\d])(\d+)\s*P2\b/i);
+    const lowMatch = cleanSeg.match(/(?<![/\d])(\d+)\s*LOW\b/i);
 
     const p0 = p0Match ? Number(p0Match[1]) : 0;
     const p1 = p1Match ? Number(p1Match[1]) : 0;
@@ -99,13 +106,13 @@ export function parseColdReviewTotals(content) {
 }
 
 /**
- * Extract aggregate finding-count claims from a text line (e.g. `đóng dứt điểm 35 điểm`,
- * `đóng hoàn toàn toàn bộ 35 điểm`, `đóng sạch 35 điểm (10 P0 / 10 P1 / 15 P2)`).
+ * Extract aggregate finding-count claims from a text line (supports Vietnamese & English phrasings,
+ * colons, round ranges `Vòng 1–6: 31 điểm`, bare `lỗi`/`issues`, and breakdowns with or without `P0`).
  */
 export function extractAggregateCountClaims(line) {
   const claims = [];
   const regex =
-    /(?:toàn\s+bộ|tổng(?:\s+cộng|\s+số)?|đóng(?:\s+sạch|\s+hoàn\s+toàn|\s+dứt\s+điểm)?(?:\s+toàn\s+bộ)?|khắc\s+phục(?:\s+dứt\s+điểm|\s+sạch|\s+hoàn\s+toàn)?(?:\s+toàn\s+bộ)?)\s*(?:`)?(?:\*\*)?(\d+)(?:\*\*)?(?:`)?\s*(?:điểm|phát\s+hiện|lỗi\s+thực\s+tế|findings?)(?:\s+thực\s+tế)?(?:\s*\(([^)]+)\))?/gi;
+    /(?:toàn\s+bộ|tổng(?:\s+cộng|\s+số)?\s*:?|đóng(?:\s+sạch|\s+hoàn\s+toàn|\s+dứt\s+điểm)?(?:\s+toàn\s+bộ)?|khắc\s+phục(?:\s+dứt\s+điểm|\s+sạch|\s+hoàn\s+toàn)?(?:\s+toàn\s+bộ)?|xử\s+lý(?:\s+dứt\s+điểm|\s+sạch|\s+hoàn\s+toàn)?(?:\s+toàn\s+bộ)?|Vòng\s+\d+\s*[–-]\s*\d+\s*:|(?:fixed|closed|resolved|total)\s*(?::|\s+all)?)\s*(?:`)?(?:\*\*)?(\d+)(?:\*\*)?(?:`)?\s*(?:điểm|phát\s+hiện|lỗi(?:\s+thực\s+tế)?|findings?|issues?)(?:\s+thực\s+tế)?(?:\s*\(([^)]+)\))?/gi;
 
   let m;
   while ((m = regex.exec(line)) !== null) {
@@ -113,24 +120,26 @@ export function extractAggregateCountClaims(line) {
     if (!Number.isFinite(claimedTotal) || claimedTotal <= 0) continue;
 
     // Ignore explicit historical erratum comparisons like "ghi nhầm 31 thay vì 35" or "sửa 31 → 35"
-    const prefixWindow = line.slice(Math.max(0, m.index - 40), m.index);
+    const prefixWindow = line.slice(Math.max(0, m.index - 45), m.index);
     if (/(?:ghi\s+nhầm|đếm\s+nhầm|lệch|thay\s+vì|sửa\s+từ|erratum)/i.test(prefixWindow)) {
       continue;
     }
 
     let breakdown = null;
-    if (m[2] && /\d+\s*P0\b/i.test(m[2]) && !/\bPASS\b/i.test(m[2])) {
-      const bp0 = m[2].match(/(\d+)\s*P0\b/i);
-      const bp1 = m[2].match(/(\d+)\s*P1\b/i);
-      const bp2 = m[2].match(/(\d+)\s*P2\b/i);
-      const blow = m[2].match(/(\d+)\s*LOW\b/i);
-      if (bp0 && bp1 && bp2) {
+    if (m[2] && !/\bPASS\b/i.test(m[2])) {
+      const seg = m[2];
+      const bp0 = seg.match(/(?<![/\d])(\d+)\s*P0\b/i);
+      const bp1 = seg.match(/(?<![/\d])(\d+)\s*P1\b/i);
+      const bp2 = seg.match(/(?<![/\d])(\d+)\s*P2\b/i);
+      const blow = seg.match(/(?<![/\d])(\d+)\s*LOW\b/i);
+      const presentCount = [bp0, bp1, bp2, blow].filter(Boolean).length;
+      if (presentCount >= 2) {
         breakdown = {
-          p0: Number(bp0[1]),
-          p1: Number(bp1[1]),
-          p2: Number(bp2[1]),
+          p0: bp0 ? Number(bp0[1]) : 0,
+          p1: bp1 ? Number(bp1[1]) : 0,
+          p2: bp2 ? Number(bp2[1]) : 0,
           low: blow ? Number(blow[1]) : null,
-          raw: m[2].trim(),
+          raw: seg.trim(),
         };
       }
     }
@@ -169,6 +178,67 @@ function validateClaimAgainstTotals({ relFile, lineNo, coldReviewName, claim, to
       errors.push(
         `[RC-4 Severity Breakdown Mismatch] ${relFile}:${lineNo} cites "(${b.raw})" for ${coldReviewName}, but machine sum is (${totals.p0} P0 / ${totals.p1} P1 / ${totals.p2} P2${totals.low > 0 ? ` / ${totals.low} LOW` : ''}).`
       );
+    }
+  }
+}
+
+/**
+ * Inspect the actual contents of a cited live probe log file so FAILED or mismatched-SHA logs are rejected.
+ */
+function validateLiveProbeLogContents({ relFile, lineNo, logFile, logFullPath, errors }) {
+  const text = fs.readFileSync(logFullPath, 'utf8');
+
+  if (/^\[FAIL\]/m.test(text)) {
+    errors.push(
+      `[RC-4 Failed Live Probe Log] ${relFile}:${lineNo} cites docs/${logFile}, which contains [FAIL] probe entries.`
+    );
+  }
+  const failedCountMatch = text.match(/^PROBES_FAILED=(\d+)$/m);
+  if (failedCountMatch && Number(failedCountMatch[1]) > 0) {
+    errors.push(
+      `[RC-4 Failed Live Probe Log] ${relFile}:${lineNo} cites docs/${logFile}, which reports PROBES_FAILED=${failedCountMatch[1]}.`
+    );
+  }
+  const nonZeroExitMatch = text.match(/^([A-Z0-9_]*EXIT)=([1-9]\d*)$/m);
+  if (nonZeroExitMatch) {
+    errors.push(
+      `[RC-4 Failed Live Probe Log] ${relFile}:${lineNo} cites docs/${logFile}, which exited non-zero (${nonZeroExitMatch[1]}=${nonZeroExitMatch[2]}).`
+    );
+  }
+
+  // Strict schema & X-Build-Id parity for standardized `live_security_probes_<sha>.log` artifacts
+  const stdMatch = logFile.match(/^live_security_probes_([a-zA-Z0-9_-]+)\.log$/i);
+  if (stdMatch) {
+    const expectedSha = stdMatch[1];
+    if (!/^LIVE_SECURITY_PROBES_EXIT=0$/m.test(text)) {
+      errors.push(
+        `[RC-4 Incomplete Live Probe Log] ${relFile}:${lineNo} cites docs/${logFile}, which is missing LIVE_SECURITY_PROBES_EXIT=0.`
+      );
+    }
+    if (!/^PROBES_FAILED=0$/m.test(text)) {
+      errors.push(
+        `[RC-4 Incomplete Live Probe Log] ${relFile}:${lineNo} cites docs/${logFile}, which is missing PROBES_FAILED=0.`
+      );
+    }
+    if (!/^\[PASS\]/m.test(text)) {
+      errors.push(
+        `[RC-4 Incomplete Live Probe Log] ${relFile}:${lineNo} cites docs/${logFile}, which contains 0 [PASS] probes.`
+      );
+    }
+    if (/^[0-9a-f]{7,40}$/i.test(expectedSha)) {
+      const shopBuild = (text.match(/^SHOP_X_BUILD_ID=(.+)$/m) || [])[1]?.trim() || '';
+      const adminBuild = (text.match(/^ADMIN_X_BUILD_ID=(.+)$/m) || [])[1]?.trim() || '';
+      const matchesSha = (actual) =>
+        Boolean(actual) &&
+        actual !== 'UNKNOWN' &&
+        actual !== 'MISSING' &&
+        (actual.toLowerCase().startsWith(expectedSha.toLowerCase()) ||
+          expectedSha.toLowerCase().startsWith(actual.toLowerCase()));
+      if (!matchesSha(shopBuild) || !matchesSha(adminBuild)) {
+        errors.push(
+          `[RC-4 Live Probe Build-ID Mismatch] ${relFile}:${lineNo} cites docs/${logFile} (expected SHA ${expectedSha}), but log has SHOP_X_BUILD_ID=${shopBuild || 'MISSING'}, ADMIN_X_BUILD_ID=${adminBuild || 'MISSING'}.`
+        );
+      }
     }
   }
 }
@@ -253,17 +323,42 @@ export function checkReleaseReportIntegrity(rootDir = process.cwd()) {
         errors.push(
           `[RC-4 Empty Live Probe Log] ${relFile}:${firstClaimLineNo} cites docs/${logFile}, which is 0 bytes.`
         );
+      } else {
+        validateLiveProbeLogContents({
+          relFile,
+          lineNo: firstClaimLineNo,
+          logFile,
+          logFullPath,
+          errors,
+        });
       }
     }
   };
 
+  // P1-3: Check BOTH the citing line AND up to 4 continuation lines inside the same paragraph/bullet block
+  // (closing the multi-line citation bypass where the link is on line N and the wrong total is on line N+1).
   const inspectFileLinesForColdReviewParity = (relFile, lines) => {
+    const seenLineChecks = new Set();
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       const citedColdReviews = [...line.matchAll(/\b(cold_review_[a-zA-Z0-9_.-]+\.md)\b/g)].map((m) => m[1]);
       if (citedColdReviews.length === 0) continue;
       const uniqueCited = [...new Set(citedColdReviews)];
-      const claims = extractAggregateCountClaims(line);
+
+      // Gather the citing line + immediate continuation lines belonging to the same paragraph/sub-bullet
+      const windowIndices = [i];
+      for (let j = i + 1; j < Math.min(lines.length, i + 5); j++) {
+        const nextLine = lines[j];
+        if (!nextLine.trim()) break; // blank line ends paragraph
+        if (/^\s*#{1,6}\s+/.test(nextLine) || /^\s*---+\s*$/.test(nextLine)) break; // heading / hr
+        if (/\bcold_review_[a-zA-Z0-9_.-]+\.md\b/.test(nextLine)) break; // next citation has its own loop iter
+        // Stop at a new top-level bullet unless it looks like a sub-bullet or direct cold-review continuation
+        if (/^-\s+/.test(nextLine) && !/(?:cold\s*review|phản\s*biện|vòng\s+\d|sign_off|p0|p1|p2)/i.test(nextLine)) {
+          break;
+        }
+        windowIndices.push(j);
+      }
+
       for (const crName of uniqueCited) {
         const totals = coldReviews[crName];
         if (!totals) {
@@ -271,15 +366,21 @@ export function checkReleaseReportIntegrity(rootDir = process.cwd()) {
           continue;
         }
         if (totals.failingRoundCount === 0 || totals.totalAll === 0) continue;
-        for (const claim of claims) {
-          validateClaimAgainstTotals({
-            relFile,
-            lineNo: i + 1,
-            coldReviewName: crName,
-            claim,
-            totals,
-            errors,
-          });
+        for (const idx of windowIndices) {
+          const dedupeKey = `${crName}:${idx}`;
+          if (seenLineChecks.has(dedupeKey)) continue;
+          seenLineChecks.add(dedupeKey);
+          const claims = extractAggregateCountClaims(lines[idx]);
+          for (const claim of claims) {
+            validateClaimAgainstTotals({
+              relFile,
+              lineNo: idx + 1,
+              coldReviewName: crName,
+              claim,
+              totals,
+              errors,
+            });
+          }
         }
       }
     }
@@ -307,7 +408,6 @@ export function checkReleaseReportIntegrity(rootDir = process.cwd()) {
     const lines = content.split(/\r?\n/);
     inspectFileLinesForColdReviewParity('CHANGELOG.md', lines);
 
-    // Split CHANGELOG.md into per-entry `### ` sections so each release section must cite its own live probe log
     const sectionStarts = [];
     for (let i = 0; i < lines.length; i++) {
       if (/^###\s+/.test(lines[i])) sectionStarts.push(i);

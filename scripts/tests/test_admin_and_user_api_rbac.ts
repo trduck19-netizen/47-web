@@ -2102,6 +2102,20 @@ async function main() {
     assert.equal(badIdemRes.status, 400);
     assert.equal(((await badIdemRes.json()) as any).code, 'INVALID_IDEMPOTENCY_KEY');
 
+    // P2-3: Explicit non-positive or non-numeric amount_core MUST return 400 INVALID_AMOUNT (never fail-open full debt)
+    for (const badAmt of [0, -500, 'abc', 12.5]) {
+      const badAmtRes = await sellerSepayPayDebtApi.onRequestPost({
+        request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': atomicRawKey },
+          body: JSON.stringify({ amount_core: badAmt }),
+        }),
+        env,
+      } as any);
+      assert.equal(badAmtRes.status, 400, `amount_core=${String(badAmt)} must return 400`);
+      assert.equal(((await badAmtRes.json()) as any).code, 'INVALID_AMOUNT');
+    }
+
     // Prepare known balance (50,000) & debt (25,000)
     sqlite.prepare("UPDATE members SET balance = 50000 WHERE id = 'usr_s60_member'").run();
     sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 25000 WHERE seller_id = 'sel_s60_shop'").run();
@@ -2146,9 +2160,35 @@ async function main() {
     assert.equal(replayJson.paid_core, 15000);
     assert.equal(replayJson.remaining_debt_core, 10000);
 
+    // P2-1: Reusing SAME Idempotency-Key with DIFFERENT amount_core (or {}) -> 409 IDEMPOTENCY_KEY_PAYLOAD_MISMATCH
+    const mismatchPay = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': atomicRawKey, 'Idempotency-Key': idemKey1 },
+        body: JSON.stringify({ amount_core: 99999 }),
+      }),
+      env,
+    } as any);
+    assert.equal(mismatchPay.status, 409);
+    assert.equal(((await mismatchPay.json()) as any).code, 'IDEMPOTENCY_KEY_PAYLOAD_MISMATCH');
+
     assert.equal((sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_s60_member'").get() as any).balance, 35000, 'replay must NOT double-deduct balance');
     assert.equal((sqlite.prepare("SELECT fee_debt_core FROM seller_sepay_configs WHERE seller_id = 'sel_s60_shop'").get() as any).fee_debt_core, 10000, 'replay must NOT double-deduct debt');
     assert.equal((sqlite.prepare('SELECT daily_spent_today FROM user_ai_api_keys WHERE id = ?').get(atomicKeyId) as any).daily_spent_today, 15000, 'replay must NOT double-burn daily quota');
+
+    // LOW-1: Lowering daily_spend_limit to 0 blocks even Stage B replay (403 WALLET_SPEND_LIMIT_ZERO)
+    sqlite.prepare('UPDATE user_ai_api_keys SET daily_spend_limit = 0 WHERE id = ?').run(atomicKeyId);
+    const zeroLimReplay = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': atomicRawKey, 'Idempotency-Key': idemKey1 },
+        body: JSON.stringify({ amount_core: 15000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(zeroLimReplay.status, 403);
+    assert.equal(((await zeroLimReplay.json()) as any).code, 'WALLET_SPEND_LIMIT_ZERO');
+    sqlite.prepare('UPDATE user_ai_api_keys SET daily_spend_limit = 15000 WHERE id = ?').run(atomicKeyId);
 
     // Turn OFF payment_enabled -> replaying the SAME existing Idempotency-Key MUST STILL return 403!
     const disableAtomic = await userAiKeysIdApi.onRequestPut({
@@ -2172,7 +2212,7 @@ async function main() {
     } as any);
     assert.equal(replayBlockedWhenOff.status, 403, 'disabled payment key must NOT replay prior pay-debt receipt');
 
-    // Re-enable with high limit & test atomic rollback on insufficient balance (both tables + daily_spent_today untouched!)
+    // Re-enable with wallet_view=false & high limit -> verify replay masking + rollback + concurrent races!
     const reEnableRes = await userAiKeysIdApi.onRequestPut({
       request: new Request(`https://universal-mall-shop.pages.dev/api/user/ai-keys/${atomicKeyId}`, {
         method: 'PUT',
@@ -2194,6 +2234,22 @@ async function main() {
     });
     assert.equal(reEnableRes.status, 200);
 
+    // Replay with wallet_view=false masks paid_core & remaining_debt_core to null
+    const replayNoView = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': atomicRawKey, 'Idempotency-Key': idemKey1 },
+        body: JSON.stringify({ amount_core: 15000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(replayNoView.status, 200);
+    const replayNoViewJson: any = await replayNoView.json();
+    assert.equal(replayNoViewJson.idempotent_replay, true);
+    assert.equal(replayNoViewJson.paid_core, null);
+    assert.equal(replayNoViewJson.remaining_debt_core, null);
+    assert.equal(replayNoViewJson.wallet_hidden, true);
+
     sqlite.prepare("UPDATE members SET balance = 2000 WHERE id = 'usr_s60_member'").run();
     sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 10000 WHERE seller_id = 'sel_s60_shop'").run();
     const spentBeforeLowBal = (sqlite.prepare('SELECT daily_spent_today FROM user_ai_api_keys WHERE id = ?').get(atomicKeyId) as any).daily_spent_today;
@@ -2214,15 +2270,14 @@ async function main() {
     assert.equal((sqlite.prepare("SELECT fee_debt_core FROM seller_sepay_configs WHERE seller_id = 'sel_s60_shop'").get() as any).fee_debt_core, 10000, 'debt untouched on rollback');
     assert.equal((sqlite.prepare('SELECT daily_spent_today FROM user_ai_api_keys WHERE id = ?').get(atomicKeyId) as any).daily_spent_today, spentBeforeLowBal, 'daily quota released on rollback');
 
-    // Injected mid-batch failure on stmt #3 (seller_sepay_configs UPDATE) MUST roll back stmt #2 (members.balance) cleanly!
+    // Pre-invariant conflict test: concurrent debt drop right before batch commits -> Stmt #1 trips & returns 409 DEBT_CHANGED_CONCURRENTLY
     sqlite.prepare("UPDATE members SET balance = 50000 WHERE id = 'usr_s60_member'").run();
     sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 10000 WHERE seller_id = 'sel_s60_shop'").run();
-    const failingBatchEnv = {
+    const conflictBatchEnv = {
       ...env,
       DB: {
         prepare: env.DB.prepare.bind(env.DB),
         batch: async (stmts: any[]) => {
-          // Simulate concurrent debt drop right before atomic batch executes -> pre-invariant trips inside real SQLite transaction!
           sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 1000 WHERE seller_id = 'sel_s60_shop'").run();
           return env.DB.batch(stmts);
         },
@@ -2234,12 +2289,115 @@ async function main() {
         headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': atomicRawKey, 'Idempotency-Key': 'idem_paydebt_race_003' },
         body: JSON.stringify({ amount_core: 10000 }),
       }),
-      env: failingBatchEnv,
+      env: conflictBatchEnv,
     } as any);
     assert.equal(conflictRes.status, 409);
     assert.equal(((await conflictRes.json()) as any).code, 'DEBT_CHANGED_CONCURRENTLY');
     assert.equal((sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_s60_member'").get() as any).balance, 50000, 'members.balance MUST NOT be deducted when debt changed concurrently');
     assert.equal((sqlite.prepare('SELECT daily_spent_today FROM user_ai_api_keys WHERE id = ?').get(atomicKeyId) as any).daily_spent_today, spentBeforeLowBal, 'daily quota MUST be released on 409');
+
+    // P1-1 Race #1 (Full-debt concurrent retry hitting Stmt #1 malformed JSON after winner cleared debt):
+    // Winner commits full 25,000 while Request B is between Stage B and Stage E -> Request B MUST return 200 idempotent_replay: true!
+    sqlite.prepare("UPDATE members SET balance = 50000 WHERE id = 'usr_s60_member'").run();
+    sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 25000 WHERE seller_id = 'sel_s60_shop'").run();
+    const raceFullKey = 'idem_paydebt_race_full_004';
+    const spentBeforeRace1 = (sqlite.prepare('SELECT daily_spent_today FROM user_ai_api_keys WHERE id = ?').get(atomicKeyId) as any).daily_spent_today;
+    let raceFullInjected = false;
+    const raceFullEnv = {
+      ...env,
+      DB: {
+        prepare: env.DB.prepare.bind(env.DB),
+        batch: async (stmts: any[]) => {
+          if (!raceFullInjected) {
+            raceFullInjected = true;
+            // Simulate Request A winning the exact same Idempotency-Key right before Request B enters db.batch()
+            const winnerRes = await sellerSepayPayDebtApi.onRequestPost({
+              request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}`, 'Idempotency-Key': raceFullKey },
+                body: JSON.stringify({}),
+              }),
+              env,
+            } as any);
+            assert.equal(winnerRes.status, 200);
+          }
+          return env.DB.batch(stmts);
+        },
+      },
+    };
+    const loserFullRes = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': atomicRawKey, 'Idempotency-Key': raceFullKey },
+        body: JSON.stringify({}),
+      }),
+      env: raceFullEnv,
+    } as any);
+    assert.equal(loserFullRes.status, 200, 'P1-1: concurrent same-key full-debt race loser must return 200 idempotent_replay, NOT 400/409');
+    const loserFullJson: any = await loserFullRes.json();
+    assert.equal(loserFullJson.idempotent_replay, true);
+    assert.equal(loserFullJson.wallet_hidden, true);
+    assert.equal((sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_s60_member'").get() as any).balance, 25000, 'balance deducted exactly ONCE');
+    assert.equal((sqlite.prepare("SELECT fee_debt_core FROM seller_sepay_configs WHERE seller_id = 'sel_s60_shop'").get() as any).fee_debt_core, 0, 'debt cleared exactly ONCE');
+    assert.equal((sqlite.prepare('SELECT daily_spent_today FROM user_ai_api_keys WHERE id = ?').get(atomicKeyId) as any).daily_spent_today, spentBeforeRace1, 'loser released daily quota cleanly');
+
+    // P1-1 Race #2 (True mid-batch rollback on Stmt #4 UNIQUE constraint failed AFTER Stmt #2 & Stmt #3 executed!):
+    // Balance 50,000, debt 25,000, partial amount 5,000 -> winner leaves 45,000 & 20,000 -> loser passes Stmt #1, runs Stmt #2 & #3,
+    // hits REAL SQLite UNIQUE constraint on security_logs.id at Stmt #4 -> SQLite rolls back Stmt #2 & #3 cleanly -> returns 200 idempotent_replay!
+    sqlite.prepare("UPDATE members SET balance = 50000 WHERE id = 'usr_s60_member'").run();
+    sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 25000 WHERE seller_id = 'sel_s60_shop'").run();
+    const raceUniqueKey = 'idem_paydebt_unique_rb_005';
+    let raceUniqueInjected = false;
+    const raceUniqueEnv = {
+      ...env,
+      DB: {
+        prepare: env.DB.prepare.bind(env.DB),
+        batch: async (stmts: any[]) => {
+          if (!raceUniqueInjected) {
+            raceUniqueInjected = true;
+            const winnerPartial = await sellerSepayPayDebtApi.onRequestPost({
+              request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}`, 'Idempotency-Key': raceUniqueKey },
+                body: JSON.stringify({ amount_core: 5000 }),
+              }),
+              env,
+            } as any);
+            assert.equal(winnerPartial.status, 200);
+          }
+          return env.DB.batch(stmts);
+        },
+      },
+    };
+    const loserUniqueRes = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': atomicRawKey, 'Idempotency-Key': raceUniqueKey },
+        body: JSON.stringify({ amount_core: 5000 }),
+      }),
+      env: raceUniqueEnv,
+    } as any);
+    assert.equal(loserUniqueRes.status, 200, 'Stmt #4 UNIQUE race loser must roll back Stmt #2 & #3 and return 200 idempotent_replay');
+    assert.equal(((await loserUniqueRes.json()) as any).idempotent_replay, true);
+    assert.equal((sqlite.prepare("SELECT balance FROM members WHERE id = 'usr_s60_member'").get() as any).balance, 45000, 'Stmt #2 balance update rolled back atomically on Stmt #4 UNIQUE');
+    assert.equal((sqlite.prepare("SELECT fee_debt_core FROM seller_sepay_configs WHERE seller_id = 'sel_s60_shop'").get() as any).fee_debt_core, 20000, 'Stmt #3 debt update rolled back atomically on Stmt #4 UNIQUE');
+    assert.equal((sqlite.prepare('SELECT daily_spent_today FROM user_ai_api_keys WHERE id = ?').get(atomicKeyId) as any).daily_spent_today, spentBeforeRace1, 'quota released on Stmt #4 UNIQUE rollback');
+
+    // LOW-4 + P2-2: Fractional REAL fee_debt_core (10000.9) settles 10000 via Math.floor & reads remaining_debt_core atomically inside batch
+    sqlite.prepare("UPDATE members SET balance = 50000 WHERE id = 'usr_s60_member'").run();
+    sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 10000.9 WHERE seller_id = 'sel_s60_shop'").run();
+    const fracRes = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}`, 'Idempotency-Key': 'idem_paydebt_frac_006' },
+        body: JSON.stringify({}),
+      }),
+      env,
+    } as any);
+    assert.equal(fracRes.status, 200);
+    const fracJson: any = await fracRes.json();
+    assert.equal(fracJson.paid_core, 10000);
+    assert.equal(fracJson.remaining_debt_core, 0);
 
     // Restore clean balance & debt for hygiene
     sqlite.prepare("UPDATE members SET balance = 500000 WHERE id = 'usr_s60_member'").run();
