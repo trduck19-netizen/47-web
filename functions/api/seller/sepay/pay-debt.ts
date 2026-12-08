@@ -1,5 +1,5 @@
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
-import { enforceUserApiPaymentGuard } from '../../../services/user_ai_api_service';
+import { enforceUserApiPaymentGuard, parseUserAiWalletPermissions } from '../../../services/user_ai_api_service';
 import { ensureSellerSepaySchema, SellerSepayConfigRow } from '../../../services/seller_sepay_service';
 import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
 
@@ -35,6 +35,53 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const seller = storeAuth.seller;
+    // Chặn sớm Personal User API khi công tắc thanh toán TẮT TRƯỚC khi đọc fee_debt_core (chống oracle 200 vs 403)
+    const preflightPayDebt = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: 0,
+      endpoint: '/api/seller/sepay/pay-debt',
+    });
+    if (!preflightPayDebt.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: preflightPayDebt.code || 'PAYMENT_PERMISSION_DISABLED',
+          error: preflightPayDebt.error,
+        }),
+        { status: preflightPayDebt.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
+    const canViewWallet =
+      storeAuth.authSource !== 'USER_API_KEY' ||
+      Boolean(
+        parseUserAiWalletPermissions(storeAuth.userApiKey?.wallet_permissions).payment_enabled &&
+          parseUserAiWalletPermissions(storeAuth.userApiKey?.wallet_permissions).wallet_view
+      );
+
+    const body = (await request.json().catch(() => ({}))) as any;
+    const rawRequested = body.amount_core !== undefined ? Math.round(Number(body.amount_core)) : 0;
+    if (!canViewWallet && rawRequested > 0) {
+      const reqDryRun = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
+        action: 'wallet_pay',
+        requireAutoApprove: true,
+        amountCore: rawRequested,
+        dryRun: true,
+        endpoint: '/api/seller/sepay/pay-debt',
+      });
+      if (!reqDryRun.allowed) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: reqDryRun.code || 'WALLET_DAILY_LIMIT_EXCEEDED',
+            error: reqDryRun.error,
+          }),
+          { status: reqDryRun.status || 403, headers: CORS_HEADERS }
+        );
+      }
+    }
+
     const cfg = await env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
       .bind(seller.id)
       .first<SellerSepayConfigRow>();
@@ -42,13 +89,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const currentDebt = Math.max(0, Math.round(Number(cfg?.fee_debt_core || 0)));
     if (currentDebt <= 0) {
       return new Response(
-        JSON.stringify({ success: true, message: 'Gian hàng hiện không có công nợ phí SePay nào cần thanh toán.', remaining_debt_core: 0 }),
+        JSON.stringify({
+          success: true,
+          message: 'Gian hàng hiện không có công nợ phí SePay nào cần thanh toán.',
+          remaining_debt_core: canViewWallet ? 0 : null,
+          wallet_hidden: !canViewWallet,
+        }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
-    const body = (await request.json().catch(() => ({}))) as any;
-    const requestedAmount = body.amount_core !== undefined ? Math.round(Number(body.amount_core)) : currentDebt;
+    const requestedAmount = body.amount_core !== undefined ? rawRequested : currentDebt;
     const payAmount = Math.min(currentDebt, Math.max(1, requestedAmount || currentDebt));
     const nowIso = new Date().toISOString();
 
@@ -90,7 +141,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Số dư Ví Core của chủ gian hàng không đủ để thanh toán ${payAmount.toLocaleString('vi-VN')} Core công nợ phí SePay.`,
+          error: canViewWallet
+            ? `Số dư Ví Core của chủ gian hàng không đủ để thanh toán ${payAmount.toLocaleString('vi-VN')} Core công nợ phí SePay.`
+            : 'Số dư Ví Core của chủ gian hàng không đủ để tất toán công nợ phí SePay.',
           code: 'INSUFFICIENT_CORE_BALANCE',
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -114,9 +167,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã tất toán ${payAmount.toLocaleString('vi-VN')} Core công nợ phí SePay thành công!`,
-        paid_core: payAmount,
-        remaining_debt_core: Number(refreshed?.fee_debt_core || 0),
+        message: canViewWallet
+          ? `Đã tất toán ${payAmount.toLocaleString('vi-VN')} Core công nợ phí SePay thành công!`
+          : 'Đã tất toán công nợ phí SePay thành công!',
+        paid_core: canViewWallet ? payAmount : null,
+        remaining_debt_core: canViewWallet ? Number(refreshed?.fee_debt_core || 0) : null,
+        wallet_hidden: !canViewWallet,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

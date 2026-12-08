@@ -408,9 +408,23 @@ export async function handleSponsoredRequest(
         await payGuard.releaseReservation();
         throw err;
       }
+      const canViewBuyWallet =
+        auth.authSource !== 'USER_API_KEY' ||
+        Boolean(
+          parseUserAiWalletPermissions(auth.apiKey?.wallet_permissions).payment_enabled &&
+            parseUserAiWalletPermissions(auth.apiKey?.wallet_permissions).wallet_view
+        );
       if (!result.ok) {
         await payGuard.releaseReservation();
-        return jsonRes({ success: false, code: result.code, error: result.error }, 400);
+        const isBalErr = result.code === 'INSUFFICIENT_CORE_BALANCE' || result.code === 'INSUFFICIENT_SELLER_BALANCE';
+        return jsonRes(
+          {
+            success: false,
+            code: result.code,
+            error: !canViewBuyWallet && isBalErr ? 'Số dư không đủ để mua gói tài trợ này.' : result.error,
+          },
+          400
+        );
       }
       if (result.replayed) {
         await payGuard.releaseReservation();
@@ -418,7 +432,8 @@ export async function handleSponsoredRequest(
       return jsonRes({
         success: true,
         campaign: result.campaign,
-        balance_after: result.balanceAfter,
+        balance_after: canViewBuyWallet ? result.balanceAfter : null,
+        wallet_hidden: !canViewBuyWallet,
       });
     }
 
@@ -491,9 +506,23 @@ export async function handleSponsoredRequest(
         await bidGuard.releaseReservation();
         throw err;
       }
+      const canViewBidWallet =
+        auth.authSource !== 'USER_API_KEY' ||
+        Boolean(
+          parseUserAiWalletPermissions(auth.apiKey?.wallet_permissions).payment_enabled &&
+            parseUserAiWalletPermissions(auth.apiKey?.wallet_permissions).wallet_view
+        );
       if (!result.ok) {
         await bidGuard.releaseReservation();
-        return jsonRes({ success: false, code: result.code, error: result.error }, 400);
+        const isBalErr = result.code === 'INSUFFICIENT_CORE_BALANCE' || result.code === 'INSUFFICIENT_SELLER_BALANCE';
+        return jsonRes(
+          {
+            success: false,
+            code: result.code,
+            error: !canViewBidWallet && isBalErr ? 'Số dư không đủ để đặt thầu đấu giá này.' : result.error,
+          },
+          400
+        );
       }
       if (result.replayed) {
         await bidGuard.releaseReservation();
@@ -504,7 +533,8 @@ export async function handleSponsoredRequest(
         campaign: result.campaign,
         projected_rank: result.projectedRank,
         max_slots: result.maxSlots,
-        balance_after: result.balanceAfter,
+        balance_after: canViewBidWallet ? result.balanceAfter : null,
+        wallet_hidden: !canViewBidWallet,
       });
     }
 

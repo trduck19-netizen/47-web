@@ -622,11 +622,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         },
       }).catch(() => {});
 
-      const latestMember = await env.DB.prepare('SELECT balance FROM members WHERE id = ? LIMIT 1')
-        .bind(buyer.id)
-        .first<{ balance: number }>();
+      const canExposePayBalance =
+        auth.authSource !== 'USER_API_KEY' ||
+        Boolean(
+          parseUserAiWalletPermissions(auth.apiKey?.wallet_permissions).payment_enabled &&
+            parseUserAiWalletPermissions(auth.apiKey?.wallet_permissions).wallet_view
+        );
+      const latestMember = canExposePayBalance
+        ? await env.DB.prepare('SELECT balance FROM members WHERE id = ? LIMIT 1')
+            .bind(buyer.id)
+            .first<{ balance: number }>()
+        : null;
 
-      const latestBalance = Number(latestMember?.balance ?? 0);
+      const latestBalance = canExposePayBalance ? Number(latestMember?.balance ?? 0) : null;
       const deliveredResults = buildDeliveredResultsFromChildren(settledChildren);
 
       return new Response(
@@ -641,6 +649,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           total_paid_core: paidTotalCore,
           new_balance: latestBalance,
           remaining_balance: latestBalance,
+          wallet_hidden: !canExposePayBalance,
           platform_voucher_code: platVoucherCode || null,
           platform_discount_core: platDiscountCore,
           child_orders: deliveredResults,
@@ -1159,6 +1168,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
     const effectivePlatDiscount = parentPlatDiscount > 0 ? parentPlatDiscount : childPlatDiscountSum;
     const totalToPay = Math.max(1, totalBeforePlat - effectivePlatDiscount);
+
+    // 3.95 Dry-run Quota Check TRƯỚC kiểm tra số dư ví (chống oracle 400 vs 403 dò số dư)
+    const dryRunPayGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: totalToPay,
+      dryRun: true,
+      endpoint: '/api/seller-orders/multi/pay-core',
+    });
+    if (!dryRunPayGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: dryRunPayGuard.code || 'WALLET_DAILY_LIMIT_EXCEEDED',
+          error: dryRunPayGuard.error,
+        }),
+        { status: dryRunPayGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
 
     // 4. Kiểm tra số dư Core của khách trên bảng members (giữ nguyên SQL cho test race barrier)
     const memberRow = await env.DB.prepare(`

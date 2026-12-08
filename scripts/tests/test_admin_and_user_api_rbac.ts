@@ -1797,11 +1797,15 @@ async function main() {
       request: new Request('https://universal-mall-shop.pages.dev/api/giveaways/claim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superRewardsRaw}` },
-        body: JSON.stringify({ giveawayId: 'gw_s60_cap1' }),
+        body: JSON.stringify({ campaignId: 'gw_s60_cap1' }),
       }),
       env,
     } as any);
-    assert.equal(gwBypassTry.status, 400, 'SUPER_ADMIN personal API key must be subject to giveaway max_per_user limit');
+    assert.equal(gwBypassTry.status, 200);
+    const gwBypassJson: any = await gwBypassTry.json();
+    assert.equal(gwBypassJson.alreadyClaimed, true, 'SUPER_ADMIN personal API key must hit max_per_user cap (alreadyClaimed=true)');
+    assert.equal(gwBypassJson.isNewCode, false, 'SUPER_ADMIN personal API key must NOT claim a new code via isAdmin bypass');
+    assert.equal(gwBypassJson.code, 'GW-USED-1', 'Must return existing code, never GW-AVAIL-2');
 
     // P1-2: orders/create idempotency replay blocked 403 when payment_enabled = false
     const payOffReplayKeyRes = await userAiKeysIndexApi.onRequestPost({
@@ -1865,9 +1869,8 @@ async function main() {
       }),
       env,
     } as any);
-    assert.equal(oraclePayNoView.status, 400);
-    const oraclePayText = await oraclePayNoView.text();
-    assert.ok(!oraclePayText.includes('500.000') && !oraclePayText.includes('500,000'), '400 INSUFFICIENT_BALANCE must NOT reveal exact balance when wallet_view=false');
+    // Dry-run quota check runs BEFORE balance check -> oversized quantity hits 403 WALLET_DAILY_LIMIT_EXCEEDED (zero binary-search oracle!)
+    assert.equal(oraclePayNoView.status, 403, 'Oversized order must hit 403 quota guard BEFORE 400 balance check');
 
     const oracleWdrNoView = await sellerWithdrawApi.onRequestPost({
       request: new Request('https://universal-mall-shop.pages.dev/api/seller/finance/withdraw', {
@@ -1877,10 +1880,60 @@ async function main() {
       }),
       env,
     } as any);
-    assert.equal(oracleWdrNoView.status, 400);
-    const oracleWdrJson: any = await oracleWdrNoView.json();
-    assert.equal(oracleWdrJson.available_balance, undefined, 'withdraw 400 must NOT expose available_balance when wallet_view=false');
-    assert.equal(oracleWdrJson.wallet_hidden, true);
+    // Dry-run withdraw limit runs BEFORE balance check -> oversized amount hits 403 WALLET_DAILY_WITHDRAW_EXCEEDED (zero binary-search oracle!)
+    assert.equal(oracleWdrNoView.status, 403, 'Oversized withdraw must hit 403 daily_withdraw_limit BEFORE 400 balance check');
+
+    // Within quota (amount=30000 <= 50000) when available_balance < 30000 still hides exact numeric balance on 400!
+    sqlite.prepare("UPDATE sellers SET available_balance_core = 10000 WHERE id = 'sel_s60_shop'").run();
+    const wdrWithinQuotaLowBal = await sellerWithdrawApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/finance/withdraw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': payOffReplayRaw },
+        body: JSON.stringify({ amount_core: 30000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(wdrWithinQuotaLowBal.status, 400);
+    const wdrLowBalJson: any = await wdrWithinQuotaLowBal.json();
+    assert.equal(wdrLowBalJson.available_balance, undefined, 'withdraw 400 must NOT expose available_balance when wallet_view=false');
+    assert.equal(wdrLowBalJson.wallet_hidden, true);
+    sqlite.prepare("UPDATE sellers SET available_balance_core = 120000 WHERE id = 'sel_s60_shop'").run();
+
+    // P2-3: pay-debt returns 403 BEFORE 200 even when fee_debt_core = 0 if payment_enabled = false
+    const payOffZeroDebtKeyRes = await userAiKeysIndexApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/user/ai-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({ name: 'PayDebt Zero Oracle Key', scopes: ['seller'] }),
+      }),
+      env,
+    });
+    const payOffZeroDebtRaw = ((await payOffZeroDebtKeyRes.json()) as any).key.rawKey;
+    sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 0 WHERE seller_id = 'sel_s60_shop'").run();
+    const payDebtOracle = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': payOffZeroDebtRaw },
+        body: JSON.stringify({ amount_core: 1000 }),
+      }),
+      env,
+    } as any);
+    assert.equal(payDebtOracle.status, 403, 'pay-debt must return 403 when payment_enabled=false even if fee_debt_core=0');
+
+    // When wallet_view=false + payment_enabled=true + huge amount_core, pay-debt returns 403 without echoing fee_debt_core
+    sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 12345 WHERE seller_id = 'sel_s60_shop'").run();
+    const payDebtHugeNoView = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': payOffReplayRaw },
+        body: JSON.stringify({ amount_core: 9999999 }),
+      }),
+      env,
+    } as any);
+    assert.equal(payDebtHugeNoView.status, 403);
+    const payDebtHugeText = await payDebtHugeNoView.text();
+    assert.ok(!payDebtHugeText.includes('12.345') && !payDebtHugeText.includes('12345'), 'pay-debt 403 must NOT echo fee_debt_core when wallet_view=false');
+    sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 25000 WHERE seller_id = 'sel_s60_shop'").run();
 
     // P2-2: Direct SePay/MoMo test-connection hard-blocked 403; GET /sepay & /momo mask bank/fee/volume; GET /transactions blocked 403 when wallet_view=false
     assert.equal(resolveUserAiEndpointPolicy('/api/seller/sepay/test-connection', 'POST').kind, 'FORBIDDEN');

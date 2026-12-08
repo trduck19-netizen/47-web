@@ -468,6 +468,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       pricePaidTotal += resolvedShippingFee;
     }
 
+    // 2.95 Dry-run Quota Check TRƯỚC kiểm tra số dư ví (chống oracle 400 vs 403 dò số dư)
+    const dryRunPayGuard = await enforceUserApiPaymentGuard(env.DB, callerAuth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: finalTotalAmount,
+      dryRun: true,
+      endpoint: '/api/orders/create',
+    });
+    if (!dryRunPayGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: dryRunPayGuard.code || 'WALLET_DAILY_LIMIT_EXCEEDED',
+          message: dryRunPayGuard.error,
+        }),
+        { status: dryRunPayGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
     // 3. Pre-flight Balance check (ẩn số dư tuyệt đối nếu khóa API không có quyền wallet_view)
     const currentBalance = Number(member.balance) || 0;
     if (currentBalance < finalTotalAmount) {
@@ -643,8 +662,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           message: `Đơn hàng đã được thanh toán trước đó (Idempotent replay).`,
           order: returnedOrder,
           deliveredCodes: replayCodesList,
-          newBalance: currentBalance,
-          remainingBalance: currentBalance,
+          newBalance: canExposeBalance ? currentBalance : null,
+          remainingBalance: canExposeBalance ? currentBalance : null,
+          wallet_hidden: !canExposeBalance,
           updatedStock: availableStock,
         }),
         { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-cache, no-store, must-revalidate' } }
@@ -808,8 +828,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           : `Thanh toán thành công ${qty} mã! Đã xuất kho và bàn giao tức thì.`,
         order: returnedOrder,
         deliveredCodes: deliveredCodesList,
-        newBalance: finalBalance,
-        remainingBalance: finalBalance,
+        newBalance: canExposeBalance ? finalBalance : null,
+        remainingBalance: canExposeBalance ? finalBalance : null,
+        wallet_hidden: !canExposeBalance,
         updatedStock: remainingAvailCount,
       }),
       { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-cache, no-store, must-revalidate' } }

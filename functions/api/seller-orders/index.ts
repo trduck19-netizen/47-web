@@ -480,6 +480,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const priceCore = Math.max(1, unitPriceCore - discountCore) + resolvedShippingFee;
     const buyerPayCore = Math.max(1, priceCore - platformDiscountCore);
 
+    // Dry-run Quota Check TRƯỚC kiểm tra số dư ví (chống oracle 400 vs 403 dò số dư)
+    const dryRunPayGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: buyerPayCore,
+      dryRun: true,
+      endpoint: '/api/seller-orders',
+    });
+    if (!dryRunPayGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: dryRunPayGuard.code || 'WALLET_DAILY_LIMIT_EXCEEDED',
+          error: dryRunPayGuard.error,
+        }),
+        { status: dryRunPayGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
+
     const canExposeBalance =
       auth.authSource !== 'USER_API_KEY' ||
       Boolean(
@@ -907,7 +926,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         message: isPhysical
           ? 'Thanh toán thành công! Đơn hàng vật lý đã được chuyển tới gian hàng để đóng gói và vận chuyển.'
           : 'Thanh toán thành công! Mã của bạn đã được giao ngay lập tức.',
-        new_balance: newBalance,
+        new_balance: canExposeBalance ? newBalance : null,
+        wallet_hidden: !canExposeBalance,
         order: {
           id: orderId,
           order_code: orderCode,

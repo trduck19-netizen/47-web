@@ -109,10 +109,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 4.5. Personal User API Payment Pre-Flight Guard (chặn sớm trước khi đọc/lộ available_balance)
+    // 4.5. Personal User API Payment Pre-Flight + Dry-run Quota Guard (chặn sớm TRƯỚC kiểm tra số dư khả dụng — chống oracle 400 vs 403)
     const preflightWithdrawGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
       action: 'seller_withdraw',
-      amountCore: 0,
+      amountCore: amount,
+      dryRun: true,
       endpoint: '/api/seller/finance/withdraw',
     });
     if (!preflightWithdrawGuard.allowed) {
@@ -270,9 +271,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           id: withdrawalId,
           amount_core: amount,
           status: initialStatus,
-          bank_name: seller.bank_name,
-          bank_account: seller.bank_account,
-          bank_account_name: seller.bank_account_name,
+          bank_name: canExposeBalance ? seller.bank_name : null,
+          bank_account: canExposeBalance ? seller.bank_account : null,
+          bank_account_name: canExposeBalance ? seller.bank_account_name : null,
+          wallet_hidden: !canExposeBalance,
           created_at: nowIso,
         },
       }),

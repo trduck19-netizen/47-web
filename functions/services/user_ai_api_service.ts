@@ -646,6 +646,7 @@ export async function enforceUserApiPaymentGuard(
     action: 'wallet_view' | 'wallet_deposit' | 'wallet_pay' | 'seller_withdraw';
     requireAutoApprove?: boolean;
     amountCore?: number;
+    dryRun?: boolean;
     endpoint?: string;
   }
 ): Promise<{
@@ -758,6 +759,24 @@ export async function enforceUserApiPaymentGuard(
       };
     }
 
+    if (options.dryRun) {
+      const limit = Number(liveKey.daily_spend_limit || 0);
+      const spentToday = liveKey.daily_spent_date === todayStr ? Number(liveKey.daily_spent_today || 0) : 0;
+      if (limit <= 0 || spentToday + amount > limit) {
+        return {
+          allowed: false,
+          status: 403,
+          code: limit <= 0 ? 'WALLET_SPEND_LIMIT_ZERO' : 'WALLET_DAILY_LIMIT_EXCEEDED',
+          error:
+            limit <= 0
+              ? `Hạn mức chi tiêu ngày của khóa '${liveKey.name}' đang bằng 0 Core. Vui lòng thiết lập thủ công trên Web.`
+              : `Giao dịch ${amount.toLocaleString('vi-VN')} Core vượt quá hạn mức chi ngày còn lại (${Math.max(0, limit - spentToday).toLocaleString('vi-VN')} / ${limit.toLocaleString('vi-VN')} Core). Tiền không bị trừ.`,
+          releaseReservation: noopRelease,
+        };
+      }
+      return { allowed: true, releaseReservation: noopRelease };
+    }
+
     const res: any = await db
       .prepare(
         `UPDATE user_ai_api_keys
@@ -810,6 +829,24 @@ export async function enforceUserApiPaymentGuard(
   }
 
   if (options.action === 'seller_withdraw') {
+    if (options.dryRun) {
+      const limit = Number(liveKey.daily_withdraw_limit || 0);
+      const withdrawnToday = liveKey.daily_spent_date === todayStr ? Number(liveKey.daily_withdrawn_today || 0) : 0;
+      if (limit <= 0 || withdrawnToday + amount > limit) {
+        return {
+          allowed: false,
+          status: 403,
+          code: limit <= 0 ? 'WALLET_WITHDRAW_LIMIT_ZERO' : 'WALLET_DAILY_WITHDRAW_EXCEEDED',
+          error:
+            limit <= 0
+              ? `Hạn mức rút tiền ngày của khóa '${liveKey.name}' đang bằng 0 Core.`
+              : `Số tiền rút ${amount.toLocaleString('vi-VN')} Core vượt quá hạn mức rút ngày còn lại (${Math.max(0, limit - withdrawnToday).toLocaleString('vi-VN')} / ${limit.toLocaleString('vi-VN')} Core).`,
+          releaseReservation: noopRelease,
+        };
+      }
+      return { allowed: true, releaseReservation: noopRelease };
+    }
+
     const res: any = await db
       .prepare(
         `UPDATE user_ai_api_keys
