@@ -1,16 +1,91 @@
 import { CORS_HEADERS, Env, verifyAdminAuth } from '../../services/mission_service';
 import { readPlatformSolutionsVisibility } from './visibility';
 
+export const PLATFORM_LEADS_ALLOW_METHODS = 'GET, HEAD, POST, OPTIONS';
+
+/**
+ * Strict `package_type` whitelist (case-insensitive lookup -> stored canonical spelling).
+ * Frontend ids (`rental_starter` / `rental_business` / `buyout_full` from showcase + Admin,
+ * `startup` / `pro` / `buyout` from solutions view) are stored verbatim so existing Admin badges keep working.
+ */
+const PACKAGE_TYPE_CANONICAL = new Map<string, string>();
+for (const v of [
+  'rental_starter',
+  'rental_business',
+  'buyout_full',
+  'startup',
+  'pro',
+  'buyout',
+  'RENT_STARTER',
+  'RENT_PRO',
+  'RENT_BUSINESS',
+  'BUY_SOURCE',
+  'BUYOUT_FULL',
+  'ENTERPRISE',
+  'CUSTOM',
+]) {
+  // First registration wins, so `BUYOUT_FULL` / `Buyout_Full` normalise to the frontend id `buyout_full`
+  if (!PACKAGE_TYPE_CANONICAL.has(v.toLowerCase())) PACKAGE_TYPE_CANONICAL.set(v.toLowerCase(), v);
+}
+export const PLATFORM_LEAD_PACKAGE_TYPES = Array.from(PACKAGE_TYPE_CANONICAL.values());
+
+export const PLATFORM_LEAD_LIMITS = {
+  fullNameMin: 2,
+  fullNameMax: 120,
+  phoneDigitsMin: 8,
+  phoneDigitsMax: 20,
+  emailMax: 160,
+  domainMax: 253,
+  industryMax: 120,
+  noteMax: 2000,
+} as const;
+
+const LEAD_SELECT_COLUMNS =
+  'id, lead_code, full_name, phone, email, package_type, domain_requested, industry_focus, note, status, created_at';
+
+function methodNotAllowed(): Response {
+  return new Response(
+    JSON.stringify({ success: false, code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' }),
+    { status: 405, headers: { ...CORS_HEADERS, Allow: PLATFORM_LEADS_ALLOW_METHODS } }
+  );
+}
+
+function badRequest(code: string, message: string, extra: Record<string, unknown> = {}): Response {
+  return new Response(JSON.stringify({ success: false, code, message, ...extra }), {
+    status: 400,
+    headers: CORS_HEADERS,
+  });
+}
+
+function parsePositiveInt(raw: string | null, fallback: number): number {
+  const n = parseInt(String(raw ?? ''), 10);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 export const onRequestOptions: PagesFunction = async () => {
-  return new Response(null, { status: 204, headers: CORS_HEADERS });
+  return new Response(null, { status: 204, headers: { ...CORS_HEADERS, Allow: PLATFORM_LEADS_ALLOW_METHODS } });
+};
+
+/** Method dispatcher: supports GET, HEAD, POST, OPTIONS; returns 405 + Allow for all other methods. */
+export const onRequest: PagesFunction<Env> = async (context) => {
+  const m = String(context.request?.method || 'GET').toUpperCase();
+  if (m === 'OPTIONS') return onRequestOptions(context as any);
+  if (m === 'GET' || m === 'HEAD') return onRequestGet(context);
+  if (m === 'POST') return onRequestPost(context);
+  return methodNotAllowed();
 };
 
 /**
  * GET /api/platform-leads
  * Quản trị danh sách khách hàng doanh nghiệp đăng ký tư vấn giải pháp SaaS sàn TMĐT
+ * (the Edge router forwards every non-POST/OPTIONS method here, so unsupported methods get 405 + Allow).
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
+  const method = String(request.method || 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') {
+    return methodNotAllowed();
+  }
 
   try {
     if (!env.DB) {
@@ -32,25 +107,23 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     const url = new URL(request.url);
-    const status = url.searchParams.get('status') || '';
-    const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10));
-    const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get('limit') || '20', 10)));
+    const status = String(url.searchParams.get('status') || '').trim().toUpperCase().slice(0, 32);
+    const page = Math.max(1, parsePositiveInt(url.searchParams.get('page'), 1));
+    const limit = Math.min(100, Math.max(1, parsePositiveInt(url.searchParams.get('limit'), 20)));
     const offset = (page - 1) * limit;
 
-    let query = 'SELECT * FROM platform_leads';
-    const params: any[] = [];
+    // Same WHERE clause + binds for both the page query and the COUNT so pagination.total honours ?status=
+    const whereClause = status ? ' WHERE status = ?' : '';
+    const whereParams: any[] = status ? [status] : [];
 
-    if (status) {
-      query += ' WHERE status = ?';
-      params.push(status.toUpperCase());
-    }
+    const { results } = await env.DB.prepare(
+      `SELECT ${LEAD_SELECT_COLUMNS} FROM platform_leads${whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?`
+    )
+      .bind(...whereParams, limit, offset)
+      .all<any>();
 
-    query += ' ORDER BY created_at DESC LIMIT ? OFFSET ?';
-    params.push(limit, offset);
-
-    const { results } = await env.DB.prepare(query).bind(...params).all<any>();
-
-    const countRow = await env.DB.prepare('SELECT COUNT(*) as total FROM platform_leads').first<any>();
+    const countStmt = env.DB.prepare(`SELECT COUNT(*) as total FROM platform_leads${whereClause}`);
+    const countRow = await (whereParams.length ? countStmt.bind(...whereParams) : countStmt).first<any>();
     const total = Number(countRow?.total || 0);
 
     return new Response(
@@ -62,6 +135,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           limit,
           total,
           totalPages: Math.ceil(total / limit),
+          status: status || null,
         },
       }),
       { status: 200, headers: CORS_HEADERS }
@@ -73,6 +147,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   }
 };
+
+/** Returns `null` for absent/blank optional text, the trimmed string otherwise, or `undefined` for a non-string value. */
+function optionalText(...candidates: unknown[]): string | null | undefined {
+  for (const c of candidates) {
+    if (c === undefined || c === null) continue;
+    if (typeof c !== 'string') return undefined;
+    const t = c.trim();
+    if (t) return t;
+  }
+  return null;
+}
 
 /**
  * POST /api/platform-leads
@@ -108,20 +193,69 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    const body: any = await request.json().catch(() => ({}));
-    const full_name = body.full_name;
-    const phone = body.phone;
-    const email = body.email;
-    const package_type = body.package_type || body.plan_type || 'startup';
-    const domain_requested = body.domain_requested ?? body.expected_domain ?? null;
-    const industry_focus = body.industry_focus ?? body.industry ?? null;
-    const note = body.note ?? body.notes ?? null;
+    const parsed: any = await request.json().catch(() => null);
+    const body: any = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    const L = PLATFORM_LEAD_LIMITS;
 
-    if (!full_name || !phone) {
-      return new Response(
-        JSON.stringify({ success: false, message: 'Họ tên và Số điện thoại liên hệ là bắt buộc.' }),
-        { status: 400, headers: CORS_HEADERS }
+    if (!body.full_name || !body.phone) {
+      return badRequest('MISSING_REQUIRED_FIELDS', 'Họ tên và Số điện thoại liên hệ là bắt buộc.');
+    }
+
+    // full_name: 2–120 characters after trim
+    if (typeof body.full_name !== 'string') {
+      return badRequest('INVALID_FULL_NAME', `Họ tên phải dài ${L.fullNameMin}–${L.fullNameMax} ký tự.`);
+    }
+    const fullName = body.full_name.trim().replace(/\s+/g, ' ');
+    if (fullName.length < L.fullNameMin || fullName.length > L.fullNameMax) {
+      return badRequest('INVALID_FULL_NAME', `Họ tên phải dài ${L.fullNameMin}–${L.fullNameMax} ký tự.`);
+    }
+
+    // phone: optional leading '+', 8–20 digits (spaces, dots, dashes, parentheses are stripped)
+    const phoneCompact = String(typeof body.phone === 'number' ? body.phone : typeof body.phone === 'string' ? body.phone : '')
+      .trim()
+      .replace(/[\s.\-()]/g, '');
+    if (!new RegExp(`^\\+?\\d{${L.phoneDigitsMin},${L.phoneDigitsMax}}$`).test(phoneCompact)) {
+      return badRequest(
+        'INVALID_PHONE',
+        `Số điện thoại không hợp lệ (chỉ gồm ${L.phoneDigitsMin}–${L.phoneDigitsMax} chữ số, cho phép dấu + ở đầu).`
       );
+    }
+
+    // email: optional; when present must be basic RFC shape and <= 160 chars
+    const email = optionalText(body.email);
+    if (email === undefined || (email !== null && (email.length > L.emailMax || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)))) {
+      return badRequest('INVALID_EMAIL', `Email không hợp lệ (định dạng ten@mien.com, tối đa ${L.emailMax} ký tự).`);
+    }
+
+    // package_type (aliases: plan_type) — strict whitelist
+    const rawPackage = body.package_type ?? body.plan_type;
+    let packageType = 'startup';
+    if (rawPackage !== undefined && rawPackage !== null && rawPackage !== '') {
+      const canonical = typeof rawPackage === 'string' ? PACKAGE_TYPE_CANONICAL.get(rawPackage.trim().toLowerCase()) : undefined;
+      if (!canonical) {
+        return badRequest('INVALID_PACKAGE_TYPE', 'Gói dịch vụ không hợp lệ.', {
+          allowed: PLATFORM_LEAD_PACKAGE_TYPES,
+        });
+      }
+      packageType = canonical;
+    }
+
+    // Optional free-text fields with aliases + length caps
+    const domainRequested = optionalText(body.domain_requested, body.expected_domain, body.custom_domain);
+    const industryFocus = optionalText(body.industry_focus, body.industry, body.business_type);
+    const note = optionalText(body.note, body.notes);
+    const capped: Array<[string, string | null | undefined, number]> = [
+      ['domain_requested', domainRequested, L.domainMax],
+      ['industry_focus', industryFocus, L.industryMax],
+      ['note', note, L.noteMax],
+    ];
+    for (const [field, value, max] of capped) {
+      if (value === undefined) {
+        return badRequest('INVALID_FIELD_TYPE', `Trường ${field} phải là chuỗi văn bản.`, { field });
+      }
+      if (value !== null && value.length > max) {
+        return badRequest('FIELD_TOO_LONG', `Trường ${field} vượt quá ${max} ký tự.`, { field, max });
+      }
     }
 
     const id = `lead_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -135,12 +269,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     `).bind(
       id,
       leadCode,
-      full_name.trim(),
-      phone.trim(),
-      email ? email.trim() : '',
-      package_type,
-      domain_requested || null,
-      industry_focus || null,
+      fullName,
+      phoneCompact,
+      email || '',
+      packageType,
+      domainRequested || null,
+      industryFocus || null,
       note || null
     ).run();
 

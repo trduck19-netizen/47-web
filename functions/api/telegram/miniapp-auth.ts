@@ -17,6 +17,7 @@
 
 import { getSigningSecret } from '../../services/auth_service';
 import { decryptGatewaySecret, timingSafeEqualStr } from '../../services/seller_gateway_shared';
+import { consumeD1RateBucket, resolveRateLimitClientKey } from '../../services/d1_ip_rate_limit';
 import {
   SellerTelegramBotRow,
   SellerTelegramServiceEnv,
@@ -38,98 +39,73 @@ const MINIAPP_SESSION_TTL_SEC = 6 * 60 * 60;
 export const MINIAPP_AUTH_RATE_WINDOW_SEC = 60;
 export const MINIAPP_AUTH_MAX_PER_WINDOW = 30;
 const MINIAPP_RATE_ACTION = 'TG_MINIAPP_AUTH';
-const ipRateTableReadyDbs = new WeakSet<object>();
+// Second axis (§4e): per seller bot, so rotating IPs cannot hammer one bot's AES decrypt + HMAC path
+export const MINIAPP_AUTH_BOT_MAX_PER_WINDOW = 60;
+export const MINIAPP_RATE_BOT_ACTION = 'TG_MINIAPP_AUTH_BOT';
+const RATE_LIMIT_UNAVAILABLE_MSG = 'Hệ thống kiểm soát tần suất tạm thời gián đoạn. Vui lòng thử lại sau.';
 
-async function ensureIpRateLimitsTable(db: D1Database): Promise<void> {
-  const key = db as unknown as object;
-  if (ipRateTableReadyDbs.has(key)) return;
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS ip_rate_limits (
-        ip_address TEXT NOT NULL,
-        action_type TEXT NOT NULL,
-        attempts INTEGER NOT NULL DEFAULT 1,
-        locked_until INTEGER DEFAULT 0,
-        last_attempt INTEGER NOT NULL,
-        PRIMARY KEY (ip_address, action_type)
-      )`
-    )
-    .run();
-  ipRateTableReadyDbs.add(key);
-}
-
-function resolveClientIp(request: Request): string {
-  const cfIp = String(request.headers.get('CF-Connecting-IP') || '').trim();
-  if (cfIp) return cfIp.slice(0, 120);
-  const xff = String(request.headers.get('X-Forwarded-For') || '')
-    .split(',')[0]
-    .trim();
-  if (xff) return xff.slice(0, 120);
-  return 'unknown';
-}
-
-async function checkMiniAppAuthIpRateLimit(
-  db: D1Database,
-  request: Request
-): Promise<
+type MiniAppRateCheck =
   | { ok: true }
-  | { ok: false; status: 429 | 503; code: string; error: string; retryAfter?: number }
-> {
-  const ip = resolveClientIp(request);
-  // Store epoch timestamps in Unix milliseconds (aligned with login.ts / reset-password.ts on ip_rate_limits)
-  const nowMs = Date.now();
-  const nextWindowEndMs = nowMs + MINIAPP_AUTH_RATE_WINDOW_SEC * 1000;
+  | { ok: false; status: 429 | 503; code: string; error: string; retryAfter?: number };
+
+/** Axis 1: per client IP (30/60s). IP-less clients are bucketed by hashed User-Agent instead of one shared 'unknown'. */
+async function checkMiniAppAuthIpRateLimit(db: D1Database, request: Request): Promise<MiniAppRateCheck> {
+  let clientKey = 'unknown';
   try {
-    await ensureIpRateLimitsTable(db);
-    const row = await db
-      .prepare(
-        `INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
-         VALUES (?, ?, 1, ?, ?)
-         ON CONFLICT(ip_address, action_type) DO UPDATE SET
-           attempts = CASE
-             WHEN COALESCE(ip_rate_limits.locked_until, 0) <= excluded.last_attempt THEN 1
-             ELSE ip_rate_limits.attempts + 1
-           END,
-           locked_until = CASE
-             WHEN COALESCE(ip_rate_limits.locked_until, 0) <= excluded.last_attempt THEN excluded.locked_until
-             ELSE ip_rate_limits.locked_until
-           END,
-           last_attempt = excluded.last_attempt
-         RETURNING attempts, locked_until`
-      )
-      .bind(ip, MINIAPP_RATE_ACTION, nextWindowEndMs, nowMs)
-      .first<{ attempts?: number; locked_until?: number }>();
-
-    if (!row || !Number.isFinite(Number(row.attempts))) {
-      return {
-        ok: false,
-        status: 503,
-        code: 'RATE_LIMIT_UNAVAILABLE',
-        error: 'Hệ thống kiểm soát tần suất tạm thời gián đoạn. Vui lòng thử lại sau.',
-      };
-    }
-
-    const attempts = Number(row.attempts);
-    const lockedUntilMs = Number(row.locked_until || nextWindowEndMs);
-    if (attempts > MINIAPP_AUTH_MAX_PER_WINDOW) {
-      const retryAfter = Math.max(1, Math.ceil((lockedUntilMs - nowMs) / 1000));
-      return {
-        ok: false,
-        status: 429,
-        code: 'RATE_LIMITED',
-        error: `Bạn gửi quá nhiều yêu cầu xác thực Mini App (tối đa ${MINIAPP_AUTH_MAX_PER_WINDOW} lượt/phút). Vui lòng thử lại sau ${retryAfter} giây.`,
-        retryAfter,
-      };
-    }
-    return { ok: true };
+    clientKey = await resolveRateLimitClientKey(request);
   } catch {
+    return { ok: false, status: 503, code: 'RATE_LIMIT_UNAVAILABLE', error: RATE_LIMIT_UNAVAILABLE_MSG };
+  }
+  const res = await consumeD1RateBucket(
+    db,
+    clientKey,
+    MINIAPP_RATE_ACTION,
+    MINIAPP_AUTH_MAX_PER_WINDOW,
+    MINIAPP_AUTH_RATE_WINDOW_SEC
+  );
+  if (res.ok) return { ok: true };
+  if (res.status === 429) {
     return {
       ok: false,
-      status: 503,
-      code: 'RATE_LIMIT_UNAVAILABLE',
-      error: 'Hệ thống kiểm soát tần suất tạm thời gián đoạn. Vui lòng thử lại sau.',
+      status: 429,
+      code: 'RATE_LIMITED',
+      error: `Bạn gửi quá nhiều yêu cầu xác thực Mini App (tối đa ${MINIAPP_AUTH_MAX_PER_WINDOW} lượt/phút). Vui lòng thử lại sau ${res.retryAfter} giây.`,
+      retryAfter: res.retryAfter,
     };
   }
+  return { ok: false, status: 503, code: 'RATE_LIMIT_UNAVAILABLE', error: RATE_LIMIT_UNAVAILABLE_MSG };
+}
+
+/** Axis 2: per seller bot (`ip_address = 'bot:<seller_id>'`, 60/60s), checked after seller resolution and BEFORE AES decrypt. */
+async function checkMiniAppAuthBotRateLimit(db: D1Database, sellerId: string): Promise<MiniAppRateCheck> {
+  const res = await consumeD1RateBucket(
+    db,
+    `bot:${String(sellerId).trim().toLowerCase()}`,
+    MINIAPP_RATE_BOT_ACTION,
+    MINIAPP_AUTH_BOT_MAX_PER_WINDOW,
+    MINIAPP_AUTH_RATE_WINDOW_SEC
+  );
+  if (res.ok) return { ok: true };
+  if (res.status === 429) {
+    return {
+      ok: false,
+      status: 429,
+      code: 'BOT_RATE_LIMITED',
+      error: `Bot Telegram của gian hàng đang nhận quá nhiều yêu cầu xác thực Mini App (tối đa ${MINIAPP_AUTH_BOT_MAX_PER_WINDOW} lượt/phút). Vui lòng thử lại sau ${res.retryAfter} giây.`,
+      retryAfter: res.retryAfter,
+    };
+  }
+  return { ok: false, status: 503, code: 'RATE_LIMIT_UNAVAILABLE', error: RATE_LIMIT_UNAVAILABLE_MSG };
+}
+
+function rateLimitedResponse(rateCheck: Exclude<MiniAppRateCheck, { ok: true }>): Response {
+  return new Response(JSON.stringify({ success: false, code: rateCheck.code, error: rateCheck.error }), {
+    status: rateCheck.status,
+    headers: {
+      ...CORS_HEADERS,
+      ...(rateCheck.retryAfter ? { 'Retry-After': String(rateCheck.retryAfter) } : {}),
+    },
+  });
 }
 
 export interface VerifiedTelegramWebAppUser {
@@ -275,16 +251,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
     // Per-IP atomic D1 rate limit BEFORE seller/bot lookup or AES decrypt (30 req / 60s)
     const rateCheck = await checkMiniAppAuthIpRateLimit(env.DB, request);
     if (!rateCheck.ok) {
-      return new Response(
-        JSON.stringify({ success: false, code: rateCheck.code, error: rateCheck.error }),
-        {
-          status: rateCheck.status,
-          headers: {
-            ...CORS_HEADERS,
-            ...(rateCheck.retryAfter ? { 'Retry-After': String(rateCheck.retryAfter) } : {}),
-          },
-        }
-      );
+      return rateLimitedResponse(rateCheck);
     }
     await ensureSellerTelegramBotSchema(env.DB);
     const policy = await getSellerTelegramBotGlobalPolicy(env.DB);
@@ -337,6 +304,12 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
         JSON.stringify({ success: false, code: 'SELLER_NOT_FOUND', error: 'Gian hàng không tồn tại hoặc chưa hoạt động.' }),
         { status: 404, headers: CORS_HEADERS }
       );
+    }
+
+    // Per-bot atomic D1 rate limit (60 req / 60s per seller bot) BEFORE AES decrypt + HMAC verify
+    const botRateCheck = await checkMiniAppAuthBotRateLimit(env.DB, seller.id);
+    if (!botRateCheck.ok) {
+      return rateLimitedResponse(botRateCheck);
     }
 
     const bot = await env.DB.prepare('SELECT * FROM seller_telegram_bots WHERE seller_id = ? LIMIT 1')

@@ -3491,11 +3491,25 @@ export async function processSellerTelegramUpdate(params: {
         return { handled: true, action: 'cb_owner_stock_denied' };
       }
       if (data === 'st:cancel') {
-        await db
-          .prepare('DELETE FROM seller_telegram_owner_sessions WHERE seller_id = ? AND telegram_chat_id = ?')
-          .bind(seller.id, tgChatId)
-          .run()
-          .catch(() => {});
+        try {
+          await db
+            .prepare('DELETE FROM seller_telegram_owner_sessions WHERE seller_id = ? AND telegram_chat_id = ?')
+            .bind(seller.id, tgChatId)
+            .run();
+        } catch (cancelErr: any) {
+          console.error('[seller-telegram-bot] st:cancel failed to clear owner session:', {
+            seller_id: seller.id,
+            error: String(cancelErr?.message || cancelErr).slice(0, 300),
+          });
+          await telegramSendMessage(
+            botToken,
+            tgChatId,
+            '⚠️ Chưa đóng được phiên nhập kho nhanh do lỗi hệ thống. Vui lòng bấm Hủy lại sau ít phút.',
+            undefined,
+            fetchImpl
+          );
+          return { handled: true, action: 'cb_owner_stock_cancel_failed' };
+        }
         await telegramSendMessage(botToken, tgChatId, '✅ Đã đóng phiên nhập kho nhanh.', undefined, fetchImpl);
         return { handled: true, action: 'cb_owner_stock_cancelled' };
       }

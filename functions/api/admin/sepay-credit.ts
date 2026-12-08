@@ -177,26 +177,28 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const stmt2 = env.DB.prepare(`
       UPDATE members
-      SET balance = balance + ?
+      SET balance = COALESCE(balance, 0) + ?
       WHERE id = ?
     `).bind(amount, member.id);
 
-    const balanceBefore = Math.max(0, Number(member.balance) || 0);
-    const balanceAfter = balanceBefore + amount;
-
+    // §4(r): balance_before / balance_after are derived INSIDE the batch transaction from the row that
+    // stmt2 just updated (members.balance already includes +amount), so 2 concurrent credits can never
+    // write a stale balance_before. 0 rows inserted (member vanished) is caught by stmtPostGuard.
     const stmt3 = env.DB.prepare(`
       INSERT INTO wallet_transactions (
         id, member_id, member_email, type, amount,
         balance_before, balance_after, description, status, order_id, created_at
-      ) VALUES (?, ?, ?, 'DEPOSIT', ?, ?, ?, ?, 'COMPLETED', NULL, datetime('now'))
+      )
+      SELECT ?, m.id, ?, 'DEPOSIT', ?, COALESCE(m.balance, 0) - ?, COALESCE(m.balance, 0), ?, 'COMPLETED', NULL, datetime('now')
+      FROM members m
+      WHERE m.id = ?
     `).bind(
       txId,
-      member.id,
       member.email || `${member.id}@member.pine-mall.internal`,
       amount,
-      balanceBefore,
-      balanceAfter,
-      note
+      amount,
+      note,
+      member.id
     );
 
     // Rào hậu điều kiện độc lập schema: bắt buộc cả sepay_transactions (SUCCESS) lẫn wallet_transactions (TX-MANUAL-*) đều tồn tại
@@ -211,9 +213,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await env.DB.batch([stmtGuard, stmt1, stmt2, stmt3, stmtPostGuard]);
 
-    // 5. Lấy số dư mới
-    const updatedMem = await env.DB.prepare('SELECT balance FROM members WHERE id = ?').bind(member.id).first<any>();
-    const newBalance = updatedMem ? Number(updatedMem.balance) : Number(member.balance || 0) + amount;
+    // 5. Lấy số dư trước/sau đã ghi nguyên tử trong sổ cái (đảm bảo balanceBefore + creditedCore === balanceAfter ngay cả khi nạp đồng thời)
+    const ledgerRow = await env.DB.prepare('SELECT balance_before, balance_after FROM wallet_transactions WHERE id = ?')
+      .bind(txId)
+      .first<{ balance_before: number; balance_after: number }>();
+    const updatedMem = ledgerRow
+      ? null
+      : await env.DB.prepare('SELECT balance FROM members WHERE id = ?').bind(member.id).first<any>();
+    const balanceAfter = ledgerRow
+      ? Number(ledgerRow.balance_after)
+      : updatedMem
+        ? Number(updatedMem.balance)
+        : Number(member.balance || 0) + amount;
+    const balanceBefore = ledgerRow ? Number(ledgerRow.balance_before) : balanceAfter - amount;
 
     // 6. Broadcast sự kiện người dùng thật
     await broadcastRealDepositToHub(env, member, amount, amount);
@@ -228,7 +240,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           displayName: member.display_name,
           email: member.email,
           balanceBefore,
-          balanceAfter: newBalance,
+          balanceAfter,
         },
         transactionId,
         walletTransactionId: txId,

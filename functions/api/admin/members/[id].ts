@@ -193,7 +193,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     let newRole = existing.role;
     if (body.role !== undefined) {
       const r = String(body.role).toUpperCase().trim();
-      if (['MEMBER', 'ADMIN', 'SUPER_ADMIN'].includes(r)) {
+      // 'VIP' is a non-privileged member tier (same gate as MEMBER); ADMIN / SUPER_ADMIN stay gated by callerIsSuper
+      if (['MEMBER', 'VIP', 'ADMIN', 'SUPER_ADMIN'].includes(r)) {
         if ((r === 'SUPER_ADMIN' || r === 'ADMIN' || existingRoleUpper === 'ADMIN') && r !== existingRoleUpper && !callerIsSuper) {
           return new Response(
             JSON.stringify({

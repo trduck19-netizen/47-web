@@ -1,0 +1,118 @@
+{
+  "title": "SePay ghost ledger reconciliation (§4a, owner-approved Phương án A)",
+  "generated_at": "2026-12-08T15:59:33.488Z",
+  "database": "47webdanganh (remote, wrangler d1 execute --file, 1 batch)",
+  "target": "wallet_transactions.id = tx_1794059441134 (guard: status = COMPLETED)",
+  "untouched": [
+    "TX-MANUAL-97104172",
+    "tx_adj_1794063345090_bv0p2"
+  ],
+  "kpi_source": "functions/api/admin/wallets/transactions.ts summaryWhereClause: COALESCE(status,'COMPLETED')='COMPLETED'",
+  "sql_batch": [
+    "SELECT guard (ghost COMPLETED DEPOSIT 2000 + canonical TX-MANUAL-97104172 COMPLETED) ELSE json('{\"bad_reconcile_pre_invariant')",
+    "UPDATE wallet_transactions SET status='DUPLICATE_GHOST', description = description || ' [RECONCILE 2026-12-08: ...]' WHERE id='tx_1794059441134' AND status='COMPLETED'",
+    "INSERT INTO security_logs (... action='RECONCILE_SEPAY_GHOST_TX', id='sec_reconcile_ghost_tx_1794059441134', severity='WARN' ...)",
+    "SELECT post-guard (ghost DUPLICATE_GHOST, 2 untouched rows COMPLETED, 1 audit row) ELSE json('{\"bad_reconcile_post_invariant')"
+  ],
+  "execute_result": {
+    "success": true,
+    "total_queries": 4,
+    "rows_written": 3,
+    "changes": 2
+  },
+  "before": {
+    "ledger_rows": [
+      {
+        "id": "TX-MANUAL-97104172",
+        "member_id": "usr_1792…_tz…",
+        "type": "DEPOSIT",
+        "amount": 2000,
+        "balance_before": 27,
+        "balance_after": 2027,
+        "status": "COMPLETED",
+        "created_at": "2026-11-07 13:50:40",
+        "description_len": 56,
+        "has_reconcile_note": 0
+      },
+      {
+        "id": "tx_1794059441134",
+        "member_id": "usr_1792…_tz…",
+        "type": "DEPOSIT",
+        "amount": 2000,
+        "balance_before": 27,
+        "balance_after": 2027,
+        "status": "COMPLETED",
+        "created_at": "2026-11-07T13:50:41.135Z",
+        "description_len": 90,
+        "has_reconcile_note": 0
+      },
+      {
+        "id": "tx_adj_1794063345090_bv0p2",
+        "member_id": "usr_1792…_tz…",
+        "type": "ADMIN_ADJUST",
+        "amount": 70000,
+        "balance_before": 2027,
+        "balance_after": 72027,
+        "status": "COMPLETED",
+        "created_at": "2026-11-07T14:55:45.090Z",
+        "description_len": 34,
+        "has_reconcile_note": 0
+      }
+    ],
+    "kpi_completed_deposit_sum": 80000,
+    "kpi_completed_rows": 67,
+    "wallet_transactions_total_rows": 67,
+    "reconcile_audit_rows": 0
+  },
+  "after": {
+    "ledger_rows": [
+      {
+        "id": "TX-MANUAL-97104172",
+        "member_id": "usr_1792…_tz…",
+        "type": "DEPOSIT",
+        "amount": 2000,
+        "balance_before": 27,
+        "balance_after": 2027,
+        "status": "COMPLETED",
+        "created_at": "2026-11-07 13:50:40",
+        "description_len": 56,
+        "has_reconcile_note": 0
+      },
+      {
+        "id": "tx_1794059441134",
+        "member_id": "usr_1792…_tz…",
+        "type": "DEPOSIT",
+        "amount": 2000,
+        "balance_before": 27,
+        "balance_after": 2027,
+        "status": "DUPLICATE_GHOST",
+        "created_at": "2026-11-07T13:50:41.135Z",
+        "description_len": 355,
+        "has_reconcile_note": 1
+      },
+      {
+        "id": "tx_adj_1794063345090_bv0p2",
+        "member_id": "usr_1792…_tz…",
+        "type": "ADMIN_ADJUST",
+        "amount": 70000,
+        "balance_before": 2027,
+        "balance_after": 72027,
+        "status": "COMPLETED",
+        "created_at": "2026-11-07T14:55:45.090Z",
+        "description_len": 34,
+        "has_reconcile_note": 0
+      }
+    ],
+    "kpi_completed_deposit_sum": 78000,
+    "kpi_completed_rows": 66,
+    "wallet_transactions_total_rows": 67,
+    "reconcile_audit_rows": 1
+  },
+  "assertions": {
+    "kpi_80000_to_78000": true,
+    "ledger_rows_preserved_67": true,
+    "audit_row_written": true,
+    "balance_chain_27_2027_72027": true
+  },
+  "rollback": "UPDATE wallet_transactions SET status='COMPLETED' WHERE id='tx_1794059441134' AND status='DUPLICATE_GHOST'; (description note may stay as history)"
+}
