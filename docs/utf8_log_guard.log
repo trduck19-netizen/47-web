@@ -1,5 +1,5 @@
-[UTF-8 Log Guard] Dir=C:\Users\farm2\.gemini\antigravity\brain\c58a85f1-825d-41a8-9289-bc4c2394c6f8\scratch\verify_docs_a2319da
+[UTF-8 Log Guard] Dir=C:\Users\farm2\.gemini\antigravity\brain\c58a85f1-825d-41a8-9289-bc4c2394c6f8\scratch\verify_docs_68e66dd
 [UTF-8 Log Guard] Scanned 9 monitored release log file(s) (excluding self log while writing).
 ---
-VERIFIED_SHA=a2319da DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T08:41:39.630Z FINISHED_AT=2026-12-08T08:41:39.640Z
+VERIFIED_SHA=68e66dd DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-08T09:11:03.792Z FINISHED_AT=2026-12-08T09:11:03.798Z
 UTF8_LOG_GUARD_EXIT=0 (checked=9, failed=0)

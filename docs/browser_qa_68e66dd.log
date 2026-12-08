@@ -1,0 +1,17 @@
+BROWSER_QA_SHA=68e66dd
+VERIFIED_AT_UTC=2026-12-08T09:14:40Z
+SUBAGENT_ID=998abc68-45d5-481d-b821-c74a41205975
+VIEWPORT=1366x768
+HOST_VERIFIED_ORIGINS=https://admin-universal-mall.pages.dev, https://universal-mall-shop.pages.dev
+HOST_BLOCKED_ORIGINS=none
+STEP1_ADMIN_INITIAL=PASS (aria-checked=true, badge="Đang hiển thị công khai", thumb=translate-x-6, overflowPx=0, brokenImages=0, consoleErrors=0)
+STEP2_ADMIN_TOGGLE_OFF=PASS (aria-checked=false, badge="Đang ẩn khỏi Web Khách", thumb=translate-x-1, consoleErrors=0)
+STEP2_SHOP_HOME_OFF=PASS (footer_giai_phap_san_links=0, totalFooterLinks=18, overflowPx=0, consoleErrors=0)
+STEP2_SHOP_VI_ROUTE_OFF=PASS (notice="Mục Thuê / Mua Sàn hiện đang tạm ẩn", formCount=0, overflowPx=0, consoleErrors=0)
+STEP2_SHOP_EN_ROUTE_OFF=PASS (notice="Buy / Rent Platform is Currently Unavailable", formCount=0, overflowPx=0, consoleErrors=0)
+STEP2_ADMIN_RESTORE_ON=PASS (aria-checked=true, badge="Đang hiển thị công khai", thumb=translate-x-6, consoleErrors=0)
+STEP3_SHOP_HOME_ON=PASS (footer_giai_phap_san_links=1, totalFooterLinks=19, consoleErrors=0)
+STEP3_SHOP_VI_ROUTE_ON=PASS (hiddenNotice=0, formCount=1, overflowPx=0, consoleErrors=0)
+LIVE_API_FINAL_CHECK=200 {"success":true,"enabled":true,"initialized":true,"updated_at":"2026-12-08T09:14:01.700Z"}
+EVIDENCE_WEBP=docs/visual_evidence/platform_solutions_toggle_08_12/live_68e66dd_admin_toggle.webp (47.08 KiB)
+BROWSER_QA_EXIT=0
