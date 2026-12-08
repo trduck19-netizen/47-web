@@ -755,6 +755,47 @@ export const useLanguage = (): LanguageContextType => {
 };
 
 /**
+ * Pure translation helper for non-React utilities (product policy, card presenter, category tabs, popup templates).
+ * Reads from loaded `dictionaries`, synchronously loads locale JSON in Node/tsx test runtimes,
+ * triggers background chunk load in browsers if not yet loaded, and falls back cleanly: target -> en -> vi -> key.
+ */
+export function translateForLanguage(
+  lang: string | undefined | null,
+  key: string,
+  params?: Record<string, any>
+): string {
+  const cleanLang = String(lang || DEFAULT_LANGUAGE)
+    .trim()
+    .toLowerCase()
+    .split(/[-_]/)[0] || DEFAULT_LANGUAGE;
+
+  if (cleanLang !== 'vi' && !dictionaries[cleanLang]) {
+    if (!loadLocaleSyncInNode(cleanLang)) {
+      void loadLocaleChunk(cleanLang);
+    }
+  }
+
+  let val = getNestedValue(dictionaries[cleanLang], key);
+
+  if (!val && cleanLang !== 'en' && cleanLang !== 'vi') {
+    if (!dictionaries.en) {
+      loadLocaleSyncInNode('en');
+    }
+    val = getNestedValue(dictionaries.en, key);
+  }
+
+  if (!val && cleanLang !== 'vi') {
+    val = getNestedValue(dictionaries.vi, key);
+  }
+
+  if (!val) {
+    val = key.split('.').pop() || key;
+  }
+
+  return interpolate(val, params);
+}
+
+/**
  * Hàm dịch tĩnh tra cứu từ điển trực tiếp cho non-hook contexts (như React Class Component ErrorBoundary)
  */
 export function tStatic(key: string, lang?: string, params?: Record<string, any>): string {
@@ -768,19 +809,6 @@ export function tStatic(key: string, lang?: string, params?: Record<string, any>
       : '';
   const explicitLang = typeof lang === 'string' && lang.trim() ? lang.trim().toLowerCase().split('-')[0] : '';
   const currentLang = explicitLang || urlLang || docLang || DEFAULT_LANGUAGE;
-  if (currentLang !== 'vi' && !dictionaries[currentLang]) {
-    if (!loadLocaleSyncInNode(currentLang)) {
-      void loadLocaleChunk(currentLang);
-    }
-  }
-  const activeDict = dictionaries[currentLang] || dictionaries.vi;
-  let val = getNestedValue(activeDict, key);
-  if (!val && currentLang !== 'vi') {
-    val = getNestedValue(dictionaries.vi, key);
-  }
-  if (!val) {
-    val = key.split('.').pop() || key;
-  }
-  return interpolate(val, params);
+  return translateForLanguage(currentLang, key, params);
 }
 

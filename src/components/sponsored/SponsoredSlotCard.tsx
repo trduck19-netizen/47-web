@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { ExternalLink, Sparkles, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import { formatCurrency } from '../../utils/formatUtils';
 import {
   trackSponsoredEventClient,
@@ -31,15 +32,11 @@ export const SponsoredSlotCard: React.FC<SponsoredSlotCardProps> = ({
 
   const isExternal = slot.advertiser_type === 'EXTERNAL_PARTNER';
   const title = isExternal
-    ? language === 'en'
-      ? slot.ext_title_en || slot.ext_title_vi
-      : slot.ext_title_vi || slot.ext_title_en
+    ? pickBilingualRecordField(language, slot.ext_title_vi, slot.ext_title_en)
     : slot.product_title || slot.seller_name || slot.ext_title_vi;
 
   const desc = isExternal
-    ? language === 'en'
-      ? slot.ext_desc_en || slot.ext_desc_vi
-      : slot.ext_desc_vi || slot.ext_desc_en
+    ? pickBilingualRecordField(language, slot.ext_desc_vi, slot.ext_desc_en)
     : slot.seller_name || '';
 
   const imgUrl = isExternal

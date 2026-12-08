@@ -90,7 +90,7 @@ export const ToastContainer: React.FC<ToastProps> = ({
   position = 'bottom-right',
   maxVisible = 3,
 }) => {
-  const { language } = useLanguage();
+  const { t } = useLanguage();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const supportsPopover =
     typeof HTMLElement !== 'undefined' && Object.hasOwn(HTMLElement.prototype, 'popover');
@@ -158,7 +158,7 @@ export const ToastContainer: React.FC<ToastProps> = ({
             onClick={() => visibleToasts.forEach((t) => onDismiss(t.id))}
             className="pointer-events-auto text-[10px] font-medium text-slate-400 hover:text-white bg-slate-900/90 hover:bg-slate-800 border border-slate-700/60 px-2 py-0.5 rounded-full shadow-sm backdrop-blur-sm cursor-pointer transition-all active:scale-95"
           >
-            {language === 'en' ? `Dismiss all (${visibleToasts.length})` : `Đóng tất cả (${visibleToasts.length})`}
+            {t('toast.dismissAll', { count: visibleToasts.length })}
           </button>
         </div>
       )}

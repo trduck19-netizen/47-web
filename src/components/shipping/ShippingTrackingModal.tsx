@@ -21,6 +21,7 @@ import {
   CARRIERS,
 } from '../../services/shippingService';
 import { useLanguage } from '../../context/LanguageContext';
+import { pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 
 interface ShippingTrackingModalProps {
@@ -327,10 +328,10 @@ export const ShippingTrackingModal: React.FC<ShippingTrackingModalProps> = ({
                                 : 'text-slate-400 dark:text-slate-500'
                             }`}
                           >
-                            {language === 'en' ? (step.titleEn || step.title) : step.title}
+                            {pickBilingualRecordField(language, step.title, step.titleEn)}
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            {language === 'en' ? (step.descriptionEn || step.description) : step.description}
+                            {pickBilingualRecordField(language, step.description, step.descriptionEn)}
                           </div>
                         </div>
                         <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500 whitespace-nowrap">

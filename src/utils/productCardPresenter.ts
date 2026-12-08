@@ -13,6 +13,8 @@
 
 import { resolveProductFulfillmentAndEscrow, pickPolicyText } from './fulfillmentAndEscrowPolicy';
 import { formatCore } from './textUtils';
+import { resolveBcp47Locale } from './formatUtils';
+import { translateForLanguage } from '../context/LanguageContext';
 
 export interface TrustBadgeEvidenceLike {
   seller_id?: string | null;
@@ -109,7 +111,6 @@ export function resolveStorefrontTrustBadge(
   language: string
 ): StorefrontTrustBadge | null {
   if (!input) return null;
-  const isEn = language === 'en';
   const normalizedStatus = String(input.seller_status || '').trim().toUpperCase();
 
   // 1. Official platform Mall ONLY when explicitly proven by server-derived `is_official === true`
@@ -133,7 +134,7 @@ export function resolveStorefrontTrustBadge(
   // 3. Verified partner seller ONLY when backed by explicit server evidence (`seller_verified === true` or `ACTIVE`).
   if (input.seller_verified === true || normalizedStatus === 'ACTIVE') {
     return {
-      label: isEn ? 'Verified' : 'Đã xác minh',
+      label: translateForLanguage(language, 'productCard.verified'),
       tone: 'verified',
     };
   }
@@ -219,19 +220,18 @@ export function formatUnifiedStorefrontPrice(
   const safeVal = Number(amount) || 0;
   if (options.currencyMode === 'CORE') {
     const unit = options.coreUnitName || 'Core';
-    return `${safeVal.toLocaleString(options.language === 'en' ? 'en-US' : 'vi-VN')} ${unit}`;
+    return `${safeVal.toLocaleString(resolveBcp47Locale(options.language))} ${unit}`;
   }
   if (options.formatCurrency) {
     return options.formatCurrency(safeVal, options.language);
   }
-  return formatCore(safeVal);
+  return formatCore(safeVal, options.language);
 }
 
 export function presentStorefrontProductCard(
   product: ProductCardDataLike,
   options: PresentProductCardOptions
 ): ProductCardPresentation {
-  const isEn = options.language === 'en';
   const policy = resolveProductFulfillmentAndEscrow(product, 'CORE_WALLET');
   const isPhysical = policy.isPhysical;
 
@@ -266,22 +266,18 @@ export function presentStorefrontProductCard(
   let actionLabel: string;
   if (isOutOfStock) {
     actionKind = 'out_of_stock';
-    actionLabel = isEn ? 'Out of Stock' : 'Hết hàng';
+    actionLabel = translateForLanguage(options.language, 'productCard.outOfStock');
   } else if (options.hasMultiplePackages) {
     actionKind = 'select_package';
-    actionLabel = isEn ? 'Choose Package' : 'Chọn gói';
+    actionLabel = translateForLanguage(options.language, 'productCard.choosePackage');
   } else if (options.buttonBehavior === 'add_to_cart') {
     actionKind = 'add_to_cart';
-    actionLabel = isEn ? 'Add to Cart' : 'Thêm vào giỏ';
+    actionLabel = translateForLanguage(options.language, 'productCard.addToCart');
   } else {
     actionKind = 'buy_now';
     actionLabel = options.isFlashSaleLive
-      ? isEn
-        ? 'Flash Buy'
-        : 'Săn Sale'
-      : isEn
-        ? 'Buy Now'
-        : 'Mua ngay';
+      ? translateForLanguage(options.language, 'productCard.flashBuy')
+      : translateForLanguage(options.language, 'productCard.buyNow');
   }
 
   return {

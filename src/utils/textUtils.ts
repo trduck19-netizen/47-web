@@ -1,4 +1,5 @@
 import { getActiveCoreUnitName } from './brandRuntime';
+import { resolveBcp47Locale } from './formatUtils';
 
 // Remove Vietnamese accents for lightning-fast fuzzy & non-accent search
 export function stripAccents(str: string): string {
@@ -525,36 +526,128 @@ export function smartVietnameseMatch(
   return false;
 }
 
-// Helper phát hiện ngôn ngữ hiện hành cho utility định dạng
-function isCurrentEn(language?: string): boolean {
-  if (language) return language.startsWith('en');
-  if (typeof document !== 'undefined' && document.documentElement.lang) {
-    return document.documentElement.lang.startsWith('en');
+type SupportedFormatLang = 'vi' | 'en' | 'zh' | 'lo' | 'th' | 'ru';
+
+const SUPPORTED_FORMAT_LANGS = new Set<SupportedFormatLang>(['vi', 'en', 'zh', 'lo', 'th', 'ru']);
+
+// Compact pure 6-locale time table (kept React/JSON-free because functions/api/games.ts imports textUtils.ts)
+const COMMON_TIME_LABELS: Record<
+  SupportedFormatLang,
+  {
+    justNow: string;
+    secondsAgo: (n: number) => string;
+    minutesAgo: (n: number) => string;
+    hoursAgo: (n: number) => string;
+    yesterday: string;
+    daysAgo: (n: number) => string;
+    recent: string;
+    recently: string;
   }
-  if (typeof window !== 'undefined') {
-    const p = window.location.pathname.toLowerCase();
-    if (p === '/en' || p.startsWith('/en/')) return true;
-  }
-  return false;
+> = {
+  vi: {
+    justNow: 'Vừa xong',
+    secondsAgo: (n) => `${n} giây trước`,
+    minutesAgo: (n) => `${n} phút trước`,
+    hoursAgo: (n) => `${n} giờ trước`,
+    yesterday: 'Hôm qua',
+    daysAgo: (n) => `${n} ngày trước`,
+    recent: 'Gần đây',
+    recently: 'Gần đây',
+  },
+  en: {
+    justNow: 'Just now',
+    secondsAgo: (n) => `${n}s ago`,
+    minutesAgo: (n) => `${n}m ago`,
+    hoursAgo: (n) => `${n}h ago`,
+    yesterday: 'Yesterday',
+    daysAgo: (n) => `${n}d ago`,
+    recent: 'Recent',
+    recently: 'Recently',
+  },
+  zh: {
+    justNow: '刚刚',
+    secondsAgo: (n) => `${n}秒前`,
+    minutesAgo: (n) => `${n}分钟前`,
+    hoursAgo: (n) => `${n}小时前`,
+    yesterday: '昨天',
+    daysAgo: (n) => `${n}天前`,
+    recent: '最近',
+    recently: '最近',
+  },
+  lo: {
+    justNow: 'ຫາກໍ',
+    secondsAgo: (n) => `${n} ວິນາທີກ່ອນ`,
+    minutesAgo: (n) => `${n} ນາທີກ່ອນ`,
+    hoursAgo: (n) => `${n} ຊົ່ວໂມງກ່ອນ`,
+    yesterday: 'ມື້ວານນີ້',
+    daysAgo: (n) => `${n} ມື້ກ່ອນ`,
+    recent: 'ເມື່ອບໍ່ດົນມານີ້',
+    recently: 'ເມື່ອບໍ່ດົນມານີ້',
+  },
+  th: {
+    justNow: 'เมื่อสักครู่',
+    secondsAgo: (n) => `${n} วินาทีที่แล้ว`,
+    minutesAgo: (n) => `${n} นาทีที่แล้ว`,
+    hoursAgo: (n) => `${n} ชั่วโมงที่แล้ว`,
+    yesterday: 'เมื่อวาน',
+    daysAgo: (n) => `${n} วันที่แล้ว`,
+    recent: 'ล่าสุด',
+    recently: 'เมื่อเร็วๆ นี้',
+  },
+  ru: {
+    justNow: 'Только что',
+    secondsAgo: (n) => `${n} сек. назад`,
+    minutesAgo: (n) => `${n} мин. назад`,
+    hoursAgo: (n) => `${n} ч. назад`,
+    yesterday: 'Вчера',
+    daysAgo: (n) => `${n} дн. назад`,
+    recent: 'Недавно',
+    recently: 'Недавно',
+  },
+};
+
+function normalizeFormatLang(raw?: string | null): SupportedFormatLang | null {
+  if (!raw) return null;
+  const base = String(raw).trim().toLowerCase().split(/[-_]/)[0] as SupportedFormatLang;
+  return SUPPORTED_FORMAT_LANGS.has(base) ? base : null;
 }
 
-// Format currency VND chuẩn song ngữ: 20.000 đ (vi) vs 20,000 VND (en)
+// Helper phát hiện ngôn ngữ hiện hành (6 locale) cho utility định dạng
+function resolveCurrentFormatLang(language?: string): SupportedFormatLang {
+  const explicit = normalizeFormatLang(language);
+  if (explicit) return explicit;
+  if (typeof document !== 'undefined' && document.documentElement.lang) {
+    const docLang = normalizeFormatLang(document.documentElement.lang);
+    if (docLang) return docLang;
+  }
+  if (typeof window !== 'undefined') {
+    const m = /^\/(en|zh|lo|th|ru)(?:\/|$)/i.exec(window.location.pathname || '');
+    if (m) {
+      const pathLang = normalizeFormatLang(m[1]);
+      if (pathLang) return pathLang;
+    }
+  }
+  return 'vi';
+}
+
+// Format currency VND chuẩn đa ngôn ngữ: 20.000 đ (vi) vs 20,000 VND (en/zh/lo/th/ru theo BCP-47)
 export function formatCurrencyVND(amount: number, language?: string): string {
-  const isEn = isCurrentEn(language);
+  const lang = resolveCurrentFormatLang(language);
   const val = typeof amount === 'number' && !isNaN(amount) ? amount : 0;
-  if (isEn) {
-    const formatted = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(val);
+  const bcp47 = resolveBcp47Locale(lang);
+  if (lang !== 'vi') {
+    const formatted = new Intl.NumberFormat(bcp47, { maximumFractionDigits: 0 }).format(val);
     return `${formatted} VND`;
   }
   const formatted = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(val);
   return `${formatted} đ`;
 }
 
-// Format Core Currency (1 VND = 1 Core/Custom Unit) chuẩn song ngữ & đồng bộ nhãn đơn vị từ Admin
+// Format Core Currency (1 VND = 1 Core/Custom Unit) chuẩn đa ngôn ngữ & đồng bộ nhãn đơn vị từ Admin
 export function formatCore(amount: number, language?: string): string {
-  const isEn = isCurrentEn(language);
+  const lang = resolveCurrentFormatLang(language);
   const val = typeof amount === 'number' && !isNaN(amount) ? amount : 0;
-  const formatted = new Intl.NumberFormat(isEn ? 'en-US' : 'vi-VN', {
+  const formatted = new Intl.NumberFormat(resolveBcp47Locale(lang), {
     maximumFractionDigits: 0,
   }).format(val);
   return `${formatted} ${getActiveCoreUnitName()}`;
@@ -567,15 +660,16 @@ export function formatPriceDual(amount: number, language?: string): string {
   return `${core} (${vnd})`;
 }
 
-// Format relative date chuẩn song ngữ
+// Format relative date chuẩn 6 ngôn ngữ
 export function formatRelativeDate(dateStr?: string | null, language?: string): string {
-  const isEn = isCurrentEn(language);
-  if (!dateStr) return isEn ? 'Recent' : 'Gần đây';
+  const lang = resolveCurrentFormatLang(language);
+  const labels = COMMON_TIME_LABELS[lang];
+  if (!dateStr) return labels.recent;
   try {
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return dateStr;
-    if (isEn) {
-      return d.toLocaleDateString('en-US', {
+    if (lang !== 'vi') {
+      return d.toLocaleDateString(resolveBcp47Locale(lang), {
         timeZone: 'Asia/Ho_Chi_Minh',
         year: 'numeric',
         month: 'short',
@@ -589,13 +683,13 @@ export function formatRelativeDate(dateStr?: string | null, language?: string): 
       day: '2-digit',
     });
   } catch {
-    return String(dateStr || (isEn ? 'Recent' : 'Gần đây'));
+    return String(dateStr || labels.recent);
   }
 }
 
-// Safe full datetime format: "14:30:25 - 30/09/2026" (vi) vs "Sep 30, 2026, 02:30:25 PM (GMT+7)" (en)
+// Safe full datetime format: "14:30:25 - 30/09/2026" (vi) vs localized BCP-47 "(GMT+7)" (en/zh/lo/th/ru)
 export function formatFullDateTime(dateStr?: string | number | null, language?: string): string {
-  const isEn = isCurrentEn(language);
+  const lang = resolveCurrentFormatLang(language);
   if (!dateStr) return '—';
   try {
     let cleanStr = String(dateStr).trim();
@@ -608,9 +702,9 @@ export function formatFullDateTime(dateStr?: string | number | null, language?: 
     const d = new Date(cleanStr);
     if (isNaN(d.getTime())) return String(dateStr);
 
-    if (isEn) {
+    if (lang !== 'vi') {
       return (
-        new Intl.DateTimeFormat('en-US', {
+        new Intl.DateTimeFormat(resolveBcp47Locale(lang), {
           timeZone: 'Asia/Ho_Chi_Minh',
           month: 'short',
           day: '2-digit',
@@ -618,7 +712,7 @@ export function formatFullDateTime(dateStr?: string | number | null, language?: 
           hour: '2-digit',
           minute: '2-digit',
           second: '2-digit',
-          hour12: true,
+          hour12: lang === 'en',
         }).format(d) + ' (GMT+7)'
       );
     }
@@ -636,10 +730,11 @@ export function formatFullDateTime(dateStr?: string | number | null, language?: 
   }
 }
 
-// Relative time formatting bilingual: "Vừa xong" vs "Just now", "5 phút trước" vs "5m ago"
+// Relative time formatting for all 6 locales
 export function formatTimeAgo(dateStr?: string | number | null, language?: string): string {
-  const isEn = isCurrentEn(language);
-  if (!dateStr) return isEn ? 'Just now' : 'Vừa xong';
+  const lang = resolveCurrentFormatLang(language);
+  const labels = COMMON_TIME_LABELS[lang];
+  if (!dateStr) return labels.justNow;
   try {
     let cleanStr = String(dateStr).trim();
     if (/^\d{10,13}$/.test(cleanStr)) {
@@ -655,20 +750,28 @@ export function formatTimeAgo(dateStr?: string | number | null, language?: strin
     const now = Date.now();
     const diffSec = Math.floor((now - d.getTime()) / 1000);
 
-    if (diffSec < 30) return isEn ? 'Just now' : 'Vừa xong';
-    if (diffSec < 60) return isEn ? `${diffSec}s ago` : `${diffSec} giây trước`;
+    if (diffSec < 30) return labels.justNow;
+    if (diffSec < 60) return labels.secondsAgo(diffSec);
     const diffMin = Math.floor(diffSec / 60);
-    if (diffMin < 60) return isEn ? `${diffMin}m ago` : `${diffMin} phút trước`;
+    if (diffMin < 60) return labels.minutesAgo(diffMin);
     const diffHour = Math.floor(diffMin / 60);
-    if (diffHour < 24) return isEn ? `${diffHour}h ago` : `${diffHour} giờ trước`;
+    if (diffHour < 24) return labels.hoursAgo(diffHour);
     const diffDay = Math.floor(diffHour / 24);
-    if (diffDay === 1) return isEn ? 'Yesterday' : 'Hôm qua';
-    if (diffDay < 7) return isEn ? `${diffDay}d ago` : `${diffDay} ngày trước`;
+    if (diffDay === 1) return labels.yesterday;
+    if (diffDay < 7) return labels.daysAgo(diffDay);
 
+    if (lang !== 'vi') {
+      return d.toLocaleDateString(resolveBcp47Locale(lang), {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      });
+    }
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
   } catch {
-    return isEn ? 'Recently' : 'Gần đây';
+    return labels.recently;
   }
 }
 

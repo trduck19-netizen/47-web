@@ -24,6 +24,7 @@ import { cartService } from '../../services/cartService';
 import type { UserProfile } from '../../types/game';
 import { formatCore } from '../../utils/textUtils';
 import { useLanguage } from '../../context/LanguageContext';
+import { pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 
 interface WishlistDrawerModalProps {
   isOpen: boolean;
@@ -43,7 +44,8 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
   onNavigateDetail,
 }) => {
   const { t, language } = useLanguage();
-  const pickLocaleText = (enText: string, viText: string) => (language === 'en' ? enText : viText);
+  const pickLocaleText = (enText: string, viText: string) =>
+    pickBilingualRecordField(language, viText, enText);
   const [items, setItems] = useState<WishlistRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [drawerTab, setDrawerTab] = useState<'wishlist' | 'watch'>('wishlist');
@@ -126,7 +128,7 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
 
     const res = await cartService.addToCartDurable({
       product_id: record.target_id,
-      title: meta.title || 'Sản phẩm',
+      title: meta.title || t('wishlist.productFallback'),
       price: meta.price || 0,
       image_url: meta.image_url || '',
       category: meta.category || 'MALL',

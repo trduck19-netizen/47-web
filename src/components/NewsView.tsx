@@ -29,6 +29,8 @@ import { NewsDetailModal } from './NewsDetailModal';
 import { GameEventsList } from './GameEventsList';
 import { TodayCodesView } from './TodayCodesView';
 import { useLanguage } from '../context/LanguageContext';
+import { getStorefrontLangPrefix } from '../i18n/storefrontMultilangText';
+import { resolveBcp47Locale } from '../utils/formatUtils';
 
 interface NewsViewProps {
   onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -44,12 +46,13 @@ export const NewsView: React.FC<NewsViewProps> = ({
   initialSubTab,
 }) => {
   const { t, language } = useLanguage();
-  const isEn = language === 'en';
+  const langPrefix = getStorefrontLangPrefix(language);
+  const dateLocale = resolveBcp47Locale(language);
   const stripNewsLangPrefix = (p: string) => {
-    const cleaned = (p || '/').replace(/^\/(en|vi)(?=\/|$)/i, '');
+    const cleaned = (p || '/').replace(/^\/(en|vi|zh|lo|th|ru)(?=\/|$)/i, '');
     return cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
   };
-  const prefixNewsPath = (p: string) => (isEn ? `/en${p}` : p);
+  const prefixNewsPath = (p: string) => `${langPrefix}${p}`;
 
   const [subTab, setSubTab] = useState<'news' | 'today-codes' | 'events'>(() => {
     if (initialSubTab) return initialSubTab;
@@ -552,7 +555,7 @@ export const NewsView: React.FC<NewsViewProps> = ({
                   <span>•</span>
                   <span className="flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5" />
-                    {new Date(featuredArticle.published_at || (featuredArticle as any).created_at || Date.now()).toLocaleDateString(isEn ? 'en-US' : 'vi-VN')}
+                    {new Date(featuredArticle.published_at || (featuredArticle as any).created_at || Date.now()).toLocaleDateString(dateLocale)}
                   </span>
                   <span>•</span>
                   <span className="flex items-center gap-1">
@@ -751,7 +754,7 @@ export const NewsView: React.FC<NewsViewProps> = ({
                           {getActiveBrandIdentity().brandName}
                         </span>
                         <span>•</span>
-                        <span>{new Date(article.published_at || (article as any).created_at || Date.now()).toLocaleDateString(isEn ? 'en-US' : 'vi-VN')}</span>
+                        <span>{new Date(article.published_at || (article as any).created_at || Date.now()).toLocaleDateString(dateLocale)}</span>
                         <span>•</span>
                         <span>{t('news.minRead', { count: article.read_time_minutes || 3 })}</span>
                         <span>•</span>

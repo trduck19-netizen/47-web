@@ -1,5 +1,5 @@
-import viLocale from '../locales/vi.json';
-import enLocale from '../locales/en.json';
+import type viLocale from '../locales/vi.json';
+import { translateForLanguage } from '../context/LanguageContext';
 import type {
   StoreProduct,
   UtilityProduct,
@@ -10,25 +10,34 @@ import type {
 
 type ProductPackageLocaleKey = keyof typeof viLocale.productPackage;
 
-function isEnglishActive(langOverride?: string): boolean {
-  if (typeof langOverride === 'string' && langOverride.trim()) {
-    return langOverride.trim().toLowerCase().startsWith('en');
-  }
+const SUPPORTED_PACKAGE_LANGS = new Set(['vi', 'en', 'zh', 'lo', 'th', 'ru']);
+
+function normalizePackageLang(raw?: string | null): string | null {
+  if (!raw) return null;
+  const base = String(raw).trim().toLowerCase().split(/[-_]/)[0];
+  return SUPPORTED_PACKAGE_LANGS.has(base) ? base : null;
+}
+
+function resolveActivePackageLang(langOverride?: string): string {
+  const explicit = normalizePackageLang(langOverride);
+  if (explicit) return explicit;
   if (typeof window !== 'undefined') {
     try {
-      const path = window.location.pathname.toLowerCase();
-      if (path === '/en' || path.startsWith('/en/')) return true;
+      const pathMatch = /^\/(en|vi|zh|lo|th|ru)(?:\/|$)/i.exec(window.location.pathname || '');
+      if (pathMatch) {
+        const pathLang = normalizePackageLang(pathMatch[1]);
+        if (pathLang) return pathLang;
+      }
       const params = new URLSearchParams(window.location.search);
-      const qLang = params.get('lang')?.toLowerCase();
-      if (qLang === 'en') return true;
-      if (qLang === 'vi') return false;
-      if (path === '/vi' || path.startsWith('/vi/')) return false;
+      const qLang = normalizePackageLang(params.get('lang'));
+      if (qLang) return qLang;
     } catch {}
   }
-  if (typeof document !== 'undefined' && document.documentElement?.lang === 'en') {
-    return true;
+  if (typeof document !== 'undefined' && document.documentElement?.lang) {
+    const docLang = normalizePackageLang(document.documentElement.lang);
+    if (docLang) return docLang;
   }
-  return false;
+  return 'vi';
 }
 
 function pkgText(
@@ -36,10 +45,8 @@ function pkgText(
   params?: Record<string, string | number>,
   langOverride?: string
 ): string {
-  const dict = isEnglishActive(langOverride) ? enLocale.productPackage : viLocale.productPackage;
-  const raw = dict[key] || viLocale.productPackage[key] || key;
-  if (!params) return raw;
-  return raw.replace(/\{(\w+)\}/g, (match, k) => (params[k] !== undefined ? String(params[k]) : match));
+  const lang = resolveActivePackageLang(langOverride);
+  return translateForLanguage(lang, `productPackage.${key}`, params);
 }
 
 const KNOWN_DEFAULT_NOTE_KEYS: Array<{

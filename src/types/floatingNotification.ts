@@ -1,3 +1,5 @@
+import { translateForLanguage } from '../context/LanguageContext';
+
 export type FloatingNotificationPosition =
   | 'center_modal'
   | 'bottom_right'
@@ -162,17 +164,50 @@ const KNOWN_VI_TO_EN_SECONDARY: Record<string, string> = {
   'bỏ qua': 'Skip',
 };
 
+const KNOWN_CTA_KEY_MAP: Record<string, string> = {
+  'khám phá cửa hàng': 'floatingAnnouncement.defaultWelcome.ctaExploreStore',
+  'explore store': 'floatingAnnouncement.defaultWelcome.ctaExploreStore',
+  'khám phá giftcode': 'floatingAnnouncement.defaultWelcome.ctaExploreGiftcodes',
+  'explore giftcodes': 'floatingAnnouncement.defaultWelcome.ctaExploreGiftcodes',
+  'xem ngay': 'floatingAnnouncement.defaultWelcome.ctaViewNow',
+  'view now': 'floatingAnnouncement.defaultWelcome.ctaViewNow',
+  'đến ngay ➔': 'floatingAnnouncement.defaultWelcome.ctaGoNowArrow',
+  'go now ➔': 'floatingAnnouncement.defaultWelcome.ctaGoNowArrow',
+  'explore now ➔': 'floatingAnnouncement.defaultWelcome.ctaGoNowArrow',
+  'đến ngay': 'floatingAnnouncement.defaultWelcome.ctaGoNow',
+  'go now': 'floatingAnnouncement.defaultWelcome.ctaGoNow',
+  'săn quà ngay ➔': 'floatingAnnouncement.defaultWelcome.ctaClaimNowArrow',
+  'claim now ➔': 'floatingAnnouncement.defaultWelcome.ctaClaimNowArrow',
+  'đã hiểu & xem giftcode ngay ➔': 'floatingAnnouncement.defaultWelcome.ctaGotItGiftcodes',
+  'got it & browse giftcodes ➔': 'floatingAnnouncement.defaultWelcome.ctaGotItGiftcodes',
+};
+
+const KNOWN_SECONDARY_KEY_MAP: Record<string, string> = {
+  'để sau': 'floatingAnnouncement.defaultWelcome.secLater',
+  'later': 'floatingAnnouncement.defaultWelcome.secLater',
+  'đóng': 'floatingAnnouncement.defaultWelcome.secClose',
+  'close': 'floatingAnnouncement.defaultWelcome.secClose',
+  'đóng thông báo': 'floatingAnnouncement.defaultWelcome.secDismiss',
+  'dismiss': 'floatingAnnouncement.defaultWelcome.secDismiss',
+  'bỏ qua': 'floatingAnnouncement.defaultWelcome.secSkip',
+  'skip': 'floatingAnnouncement.defaultWelcome.secSkip',
+};
+
+const VIET_DIACRITICS_RE = /[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i;
+
 /**
- * Resolves bilingual display strings for FloatingAnnouncement.
- * - Uses explicit `*_en` fields when configured in Admin.
- * - Automatically localizes legacy built-in Vietnamese welcome templates on `/en/*`.
+ * Resolves localized display strings for FloatingAnnouncement across all 6 Storefront languages (vi, en, zh, lo, th, ru).
+ * - Preserves exact VI config for `vi` and explicit `*_en` overrides for `en`.
+ * - Automatically localizes built-in welcome / maintenance / giveaway spotlight templates for `en`, `zh`, `lo`, `th`, `ru`.
  * - Flags custom VI-only announcements (`isSourceFallbackVi: true`) so UI sets `lang="vi"` (WCAG 3.1.2).
  */
 export function resolveLocalizedFloatingNotification(
   cfg: FloatingNotificationConfig,
   language: string
 ): LocalizedFloatingContent {
-  if (language !== 'en') {
+  const normLang = String(language || 'vi').trim().toLowerCase().split(/[-_]/)[0] || 'vi';
+
+  if (normLang === 'vi') {
     return {
       title: cfg.title,
       message: cfg.message,
@@ -194,71 +229,182 @@ export function resolveLocalizedFloatingNotification(
   const rawMessage = String(cfg.message || '').trim();
   const rawCta = String(cfg.ctaText || '').trim();
   const rawSec = String(cfg.secondaryButtonText || '').trim();
+  const explicitTitleEn = String(cfg.title_en || '').trim();
+  const explicitMessageEn = String(cfg.message_en || '').trim();
+  const explicitCtaEn = String(cfg.ctaText_en || '').trim();
+  const explicitSecEn = String(cfg.secondaryButtonText_en || '').trim();
 
-  let title = String(cfg.title_en || '').trim();
-  let message = String(cfg.message_en || '').trim();
+  if (normLang === 'en') {
+    let title = explicitTitleEn;
+    let message = explicitMessageEn;
+    let isSourceFallbackVi = false;
+
+    if (!title) {
+      const welcomeMatch = rawTitle.match(/chào\s+mừng\s+đến\s+với\s+(.+)$/i);
+      if (welcomeMatch && welcomeMatch[1]) {
+        const prefix = rawTitle.startsWith('🎁') ? '🎁 ' : rawTitle.startsWith('🛍️') ? '🛍️ ' : '';
+        title = `${prefix}Welcome to ${welcomeMatch[1].trim()}`;
+      } else if (/web\s*bảo\s*trì/i.test(rawTitle)) {
+        title = 'Scheduled Maintenance Notice';
+      } else {
+        title = rawTitle;
+        if (VIET_DIACRITICS_RE.test(rawTitle)) {
+          isSourceFallbackVi = true;
+        }
+      }
+    }
+
+    if (!message) {
+      if (
+        /cập nhật hàng ngàn mã quà tặng/i.test(rawMessage) ||
+        /sàn thương mại điện tử đa ngành chính hãng/i.test(rawMessage)
+      ) {
+        message =
+          'Discover verified digital deals, instant automated code delivery, and transparent Core Wallet escrow every day.';
+      } else {
+        message = rawMessage;
+        if (VIET_DIACRITICS_RE.test(rawMessage)) {
+          isSourceFallbackVi = true;
+        }
+      }
+    }
+
+    const ctaText =
+      explicitCtaEn ||
+      KNOWN_VI_TO_EN_CTA[rawCta.toLowerCase()] ||
+      (rawCta ? (/^[\x00-\x7F]+$/.test(rawCta) ? rawCta : 'Explore Store') : 'View Now');
+
+    const secondaryButtonText =
+      explicitSecEn ||
+      KNOWN_VI_TO_EN_SECONDARY[rawSec.toLowerCase()] ||
+      (rawSec ? (/^[\x00-\x7F]+$/.test(rawSec) ? rawSec : 'Later') : 'Close');
+
+    const spotlight = cfg.eventSpotlight
+      ? {
+          title:
+            String(cfg.eventSpotlight.title_en || '').trim() ||
+            (/sự kiện giveaway đang diễn ra/i.test(cfg.eventSpotlight.title || '')
+              ? '🎁 Live Giveaway Event'
+              : cfg.eventSpotlight.title),
+          subtitle:
+            String(cfg.eventSpotlight.subtitle_en || '').trim() ||
+            (/nhanh tay nhận ngay mã quà tặng/i.test(cfg.eventSpotlight.subtitle || '')
+              ? 'Claim exclusive free giftcodes while stock lasts'
+              : cfg.eventSpotlight.subtitle),
+          badgeText:
+            String(cfg.eventSpotlight.badgeText_en || '').trim() ||
+            (/đang diễn ra/i.test(cfg.eventSpotlight.badgeText || '') ? '🔴 LIVE NOW' : cfg.eventSpotlight.badgeText),
+          ctaText:
+            String(cfg.eventSpotlight.ctaText_en || '').trim() ||
+            KNOWN_VI_TO_EN_CTA[String(cfg.eventSpotlight.ctaText || '').trim().toLowerCase()] ||
+            cfg.eventSpotlight.ctaText,
+        }
+      : undefined;
+
+    return {
+      title,
+      message,
+      ctaText,
+      secondaryButtonText,
+      isSourceFallbackVi,
+      spotlight,
+    };
+  }
+
+  // Additional Storefront locales (zh, lo, th, ru): localize built-in templates via locale dictionaries;
+  // for custom admin notices, prefer explicit EN copy or mark VI-only fallback with `isSourceFallbackVi: true`.
+  let title = '';
+  let message = '';
   let isSourceFallbackVi = false;
 
-  if (!title) {
-    const welcomeMatch = rawTitle.match(/chào\s+mừng\s+đến\s+với\s+(.+)$/i);
-    if (welcomeMatch && welcomeMatch[1]) {
-      const prefix = rawTitle.startsWith('🎁') ? '🎁 ' : rawTitle.startsWith('🛍️') ? '🛍️ ' : '';
-      title = `${prefix}Welcome to ${welcomeMatch[1].trim()}`;
-    } else if (/web\s*bảo\s*trì/i.test(rawTitle)) {
-      title = 'Scheduled Maintenance Notice';
-    } else {
-      title = rawTitle;
-      if (/[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i.test(rawTitle)) {
-        isSourceFallbackVi = true;
-      }
+  const welcomeMatchVi = rawTitle.match(/chào\s+mừng\s+đến\s+với\s+(.+)$/i);
+  const welcomeMatchEn = explicitTitleEn.match(/welcome\s+to\s+(.+)$/i);
+  if (welcomeMatchVi && welcomeMatchVi[1]) {
+    const prefix = rawTitle.startsWith('🎁') ? '🎁 ' : rawTitle.startsWith('🛍️') ? '🛍️ ' : '';
+    title = `${prefix}${translateForLanguage(normLang, 'floatingAnnouncement.defaultWelcome.title', {
+      siteName: welcomeMatchVi[1].trim(),
+    })}`;
+  } else if (welcomeMatchEn && welcomeMatchEn[1]) {
+    const prefix = explicitTitleEn.startsWith('🎁') ? '🎁 ' : explicitTitleEn.startsWith('🛍️') ? '🛍️ ' : '';
+    title = `${prefix}${translateForLanguage(normLang, 'floatingAnnouncement.defaultWelcome.title', {
+      siteName: welcomeMatchEn[1].trim(),
+    })}`;
+  } else if (/web\s*bảo\s*trì/i.test(rawTitle) || /scheduled maintenance notice/i.test(explicitTitleEn)) {
+    title = translateForLanguage(normLang, 'floatingAnnouncement.defaultWelcome.maintenanceTitle');
+  } else if (explicitTitleEn) {
+    title = explicitTitleEn;
+  } else {
+    title = rawTitle;
+    if (VIET_DIACRITICS_RE.test(rawTitle)) {
+      isSourceFallbackVi = true;
     }
   }
 
-  if (!message) {
-    if (
-      /cập nhật hàng ngàn mã quà tặng/i.test(rawMessage) ||
-      /sàn thương mại điện tử đa ngành chính hãng/i.test(rawMessage)
-    ) {
-      message =
-        'Discover verified digital deals, instant automated code delivery, and transparent Core Wallet escrow every day.';
-    } else {
-      message = rawMessage;
-      if (/[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i.test(rawMessage)) {
-        isSourceFallbackVi = true;
-      }
+  const isDefaultWelcomeMessage =
+    /cập nhật hàng ngàn mã quà tặng/i.test(rawMessage) ||
+    /sàn thương mại điện tử đa ngành chính hãng/i.test(rawMessage) ||
+    /official multi-industry marketplace/i.test(explicitMessageEn) ||
+    /discover verified digital deals/i.test(explicitMessageEn);
+
+  if (isDefaultWelcomeMessage) {
+    message = translateForLanguage(normLang, 'floatingAnnouncement.defaultWelcome.message');
+  } else if (explicitMessageEn) {
+    message = explicitMessageEn;
+  } else {
+    message = rawMessage;
+    if (VIET_DIACRITICS_RE.test(rawMessage)) {
+      isSourceFallbackVi = true;
     }
   }
 
-  const ctaText =
-    String(cfg.ctaText_en || '').trim() ||
-    KNOWN_VI_TO_EN_CTA[rawCta.toLowerCase()] ||
-    (rawCta ? (/^[\x00-\x7F]+$/.test(rawCta) ? rawCta : 'Explore Store') : 'View Now');
+  const ctaKey = KNOWN_CTA_KEY_MAP[rawCta.toLowerCase()] || KNOWN_CTA_KEY_MAP[explicitCtaEn.toLowerCase()];
+  const ctaText = ctaKey
+    ? translateForLanguage(normLang, ctaKey)
+    : explicitCtaEn ||
+      (rawCta
+        ? /^[\x00-\x7F]+$/.test(rawCta)
+          ? rawCta
+          : translateForLanguage(normLang, 'floatingAnnouncement.defaultWelcome.ctaExploreStore')
+        : translateForLanguage(normLang, 'floatingAnnouncement.defaultWelcome.ctaViewNow'));
 
-  const secondaryButtonText =
-    String(cfg.secondaryButtonText_en || '').trim() ||
-    KNOWN_VI_TO_EN_SECONDARY[rawSec.toLowerCase()] ||
-    (rawSec ? (/^[\x00-\x7F]+$/.test(rawSec) ? rawSec : 'Later') : 'Close');
+  const secKey = KNOWN_SECONDARY_KEY_MAP[rawSec.toLowerCase()] || KNOWN_SECONDARY_KEY_MAP[explicitSecEn.toLowerCase()];
+  const secondaryButtonText = secKey
+    ? translateForLanguage(normLang, secKey)
+    : explicitSecEn ||
+      (rawSec
+        ? /^[\x00-\x7F]+$/.test(rawSec)
+          ? rawSec
+          : translateForLanguage(normLang, 'floatingAnnouncement.defaultWelcome.secLater')
+        : translateForLanguage(normLang, 'floatingAnnouncement.defaultWelcome.secClose'));
 
   const spotlight = cfg.eventSpotlight
-    ? {
-        title:
-          String(cfg.eventSpotlight.title_en || '').trim() ||
-          (/sự kiện giveaway đang diễn ra/i.test(cfg.eventSpotlight.title || '')
-            ? '🎁 Live Giveaway Event'
-            : cfg.eventSpotlight.title),
-        subtitle:
-          String(cfg.eventSpotlight.subtitle_en || '').trim() ||
-          (/nhanh tay nhận ngay mã quà tặng/i.test(cfg.eventSpotlight.subtitle || '')
-            ? 'Claim exclusive free giftcodes while stock lasts'
-            : cfg.eventSpotlight.subtitle),
-        badgeText:
-          String(cfg.eventSpotlight.badgeText_en || '').trim() ||
-          (/đang diễn ra/i.test(cfg.eventSpotlight.badgeText || '') ? '🔴 LIVE NOW' : cfg.eventSpotlight.badgeText),
-        ctaText:
-          String(cfg.eventSpotlight.ctaText_en || '').trim() ||
-          KNOWN_VI_TO_EN_CTA[String(cfg.eventSpotlight.ctaText || '').trim().toLowerCase()] ||
-          cfg.eventSpotlight.ctaText,
-      }
+    ? (() => {
+        const sp = cfg.eventSpotlight;
+        const spTitle = String(sp.title || '').trim();
+        const spTitleEn = String(sp.title_en || '').trim();
+        const spSub = String(sp.subtitle || '').trim();
+        const spSubEn = String(sp.subtitle_en || '').trim();
+        const spBadge = String(sp.badgeText || '').trim();
+        const spBadgeEn = String(sp.badgeText_en || '').trim();
+        const spCta = String(sp.ctaText || '').trim();
+        const spCtaEn = String(sp.ctaText_en || '').trim();
+        const spCtaKey = KNOWN_CTA_KEY_MAP[spCta.toLowerCase()] || KNOWN_CTA_KEY_MAP[spCtaEn.toLowerCase()];
+        return {
+          title:
+            /sự kiện giveaway đang diễn ra/i.test(spTitle) || /live giveaway event/i.test(spTitleEn)
+              ? translateForLanguage(normLang, 'floatingAnnouncement.defaultWelcome.spotlightLiveTitle')
+              : spTitleEn || spTitle,
+          subtitle:
+            /nhanh tay nhận ngay mã quà tặng/i.test(spSub) || /claim .*free giftcodes/i.test(spSubEn)
+              ? translateForLanguage(normLang, 'floatingAnnouncement.defaultWelcome.spotlightClaimSubtitle')
+              : spSubEn || sp.subtitle,
+          badgeText:
+            /đang diễn ra/i.test(spBadge) || /live now/i.test(spBadgeEn)
+              ? translateForLanguage(normLang, 'floatingAnnouncement.defaultWelcome.spotlightLiveBadge')
+              : spBadgeEn || sp.badgeText,
+          ctaText: spCtaKey ? translateForLanguage(normLang, spCtaKey) : spCtaEn || sp.ctaText,
+        };
+      })()
     : undefined;
 
   return {

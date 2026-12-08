@@ -9,6 +9,8 @@
  * 3. Payment escrow window (48h digital / 168h physical for Core Wallet Escrow vs non-escrow direct methods)
  */
 
+import { translateForLanguage } from '../context/LanguageContext';
+
 export type FulfillmentPolicyCode =
   | 'DIGITAL_AUTO_INSTANT'
   | 'DIGITAL_MANUAL'
@@ -35,6 +37,8 @@ export interface ProductPolicyInput {
 export interface LocalizedText {
   vi: string;
   en: string;
+  i18nKey?: string;
+  i18nParams?: Record<string, string | number>;
 }
 
 export interface ResolvedProductPolicy {
@@ -93,43 +97,47 @@ export function resolveProductFulfillmentAndEscrow(
   const fulfillmentMap: Record<FulfillmentPolicyCode, ResolvedProductPolicy['fulfillment']> = {
     DIGITAL_AUTO_INSTANT: {
       code: 'DIGITAL_AUTO_INSTANT',
-      badge: { vi: 'Giao mã tự động', en: 'Instant Auto' },
-      headline: { vi: 'GIAO MÃ TỰ ĐỘNG', en: 'INSTANT AUTO DELIVERY' },
+      badge: { vi: 'Giao mã tự động', en: 'Instant Auto', i18nKey: 'productPolicy.fulfillment.autoInstant.badge' },
+      headline: { vi: 'GIAO MÃ TỰ ĐỘNG', en: 'INSTANT AUTO DELIVERY', i18nKey: 'productPolicy.fulfillment.autoInstant.headline' },
       detail: {
         vi: 'Trả mã tự động ngay trong tài khoản sau khi thanh toán',
         en: 'Automatic code delivery to your account right after payment',
+        i18nKey: 'productPolicy.fulfillment.autoInstant.detail',
       },
-      etaLabel: { vi: 'Tức thì (tự động)', en: 'Instant (automated)' },
+      etaLabel: { vi: 'Tức thì (tự động)', en: 'Instant (automated)', i18nKey: 'productPolicy.fulfillment.autoInstant.eta' },
     },
     DIGITAL_MANUAL: {
       code: 'DIGITAL_MANUAL',
-      badge: { vi: 'Xử lý theo yêu cầu', en: 'Manual Fulfillment' },
-      headline: { vi: 'XỬ LÝ THEO YÊU CẦU', en: 'ON-DEMAND PROCESSING' },
+      badge: { vi: 'Xử lý theo yêu cầu', en: 'Manual Fulfillment', i18nKey: 'productPolicy.fulfillment.manual.badge' },
+      headline: { vi: 'XỬ LÝ THEO YÊU CẦU', en: 'ON-DEMAND PROCESSING', i18nKey: 'productPolicy.fulfillment.manual.headline' },
       detail: {
         vi: 'Gian hàng xác nhận và gửi mã/tài khoản trong khoảng 5–15 phút',
         en: 'Seller verifies and delivers manually within ~5–15 minutes',
+        i18nKey: 'productPolicy.fulfillment.manual.detail',
       },
-      etaLabel: { vi: '5–15 phút (shop xử lý)', en: '5–15 min (seller processed)' },
+      etaLabel: { vi: '5–15 phút (shop xử lý)', en: '5–15 min (seller processed)', i18nKey: 'productPolicy.fulfillment.manual.eta' },
     },
     DIGITAL_SUPPLIER_API: {
       code: 'DIGITAL_SUPPLIER_API',
-      badge: { vi: 'Cấp tự động NCC', en: 'Supplier Auto' },
-      headline: { vi: 'CẤP MÃ TỰ ĐỘNG QUA NCC', en: 'SUPPLIER AUTO DELIVERY' },
+      badge: { vi: 'Cấp tự động NCC', en: 'Supplier Auto', i18nKey: 'productPolicy.fulfillment.supplierApi.badge' },
+      headline: { vi: 'CẤP MÃ TỰ ĐỘNG QUA NCC', en: 'SUPPLIER AUTO DELIVERY', i18nKey: 'productPolicy.fulfillment.supplierApi.headline' },
       detail: {
         vi: 'Hệ thống gọi kho nhà cung cấp và trả mã trong 0–2 phút',
         en: 'Fulfilled automatically via verified supplier API in 0–2 minutes',
+        i18nKey: 'productPolicy.fulfillment.supplierApi.detail',
       },
-      etaLabel: { vi: '0–2 phút (tự động NCC)', en: '0–2 min (supplier API)' },
+      etaLabel: { vi: '0–2 phút (tự động NCC)', en: '0–2 min (supplier API)', i18nKey: 'productPolicy.fulfillment.supplierApi.eta' },
     },
     PHYSICAL_COURIER: {
       code: 'PHYSICAL_COURIER',
-      badge: { vi: 'Giao toàn quốc', en: 'Nationwide Ship' },
-      headline: { vi: 'GIAO HÀNG TOÀN QUỐC', en: 'NATIONWIDE SHIPPING' },
+      badge: { vi: 'Giao toàn quốc', en: 'Nationwide Ship', i18nKey: 'productPolicy.fulfillment.physicalCourier.badge' },
+      headline: { vi: 'GIAO HÀNG TOÀN QUỐC', en: 'NATIONWIDE SHIPPING', i18nKey: 'productPolicy.fulfillment.physicalCourier.headline' },
       detail: {
         vi: 'Đóng gói và giao qua đơn vị vận chuyển trong 1–3 ngày làm việc',
         en: 'Packed and delivered via nationwide courier in 1–3 business days',
+        i18nKey: 'productPolicy.fulfillment.physicalCourier.detail',
       },
-      etaLabel: { vi: '1–3 ngày làm việc', en: '1–3 business days' },
+      etaLabel: { vi: '1–3 ngày làm việc', en: '1–3 business days', i18nKey: 'productPolicy.fulfillment.physicalCourier.eta' },
     },
   };
 
@@ -138,11 +146,12 @@ export function resolveProductFulfillmentAndEscrow(
     escrow = {
       eligible: false,
       hours: 0,
-      shortBadge: { vi: 'Chuyển trực tiếp shop', en: 'Direct to Shop' },
-      headline: { vi: 'Thanh toán trực tiếp tới gian hàng', en: 'Direct-to-shop settlement' },
+      shortBadge: { vi: 'Chuyển trực tiếp shop', en: 'Direct to Shop', i18nKey: 'productPolicy.escrow.directShop.shortBadge' },
+      headline: { vi: 'Thanh toán trực tiếp tới gian hàng', en: 'Direct-to-shop settlement', i18nKey: 'productPolicy.escrow.directShop.headline' },
       detail: {
         vi: 'Đơn thanh toán trực tiếp qua cổng riêng của shop không đi qua quỹ giữ tiền Ví Core. Xem điều kiện bảo chứng tại Chính sách cung cấp & hoàn tiền.',
         en: 'Payments made directly to a shop gateway are outside Core Wallet escrow. Review eligibility in our Delivery & Refund Policy.',
+        i18nKey: 'productPolicy.escrow.directShop.detail',
       },
       policyPathVi: '/chinh-sach-cung-cap-va-hoan-tien',
       policyPathEn: '/en/delivery-and-refund-policy',
@@ -151,11 +160,12 @@ export function resolveProductFulfillmentAndEscrow(
     escrow = {
       eligible: false,
       hours: 0,
-      shortBadge: { vi: 'Trao đổi trực tiếp 0 ₫', en: 'Direct Peer 0₫' },
-      headline: { vi: 'Giao dịch trực tiếp 0 ₫ (không ký quỹ)', en: 'Non-custodial 0₫ direct trade' },
+      shortBadge: { vi: 'Trao đổi trực tiếp 0 ₫', en: 'Direct Peer 0₫', i18nKey: 'productPolicy.escrow.peerDirect.shortBadge' },
+      headline: { vi: 'Giao dịch trực tiếp 0 ₫ (không ký quỹ)', en: 'Non-custodial 0₫ direct trade', i18nKey: 'productPolicy.escrow.peerDirect.headline' },
       detail: {
         vi: 'Sàn không thu hộ và không giữ tiền trong giao dịch trao đổi trực tiếp 0 ₫.',
         en: 'The platform does not collect or hold escrow funds for 0₫ direct peer trades.',
+        i18nKey: 'productPolicy.escrow.peerDirect.detail',
       },
       policyPathVi: '/chinh-sach-cung-cap-va-hoan-tien',
       policyPathEn: '/en/delivery-and-refund-policy',
@@ -164,11 +174,12 @@ export function resolveProductFulfillmentAndEscrow(
     escrow = {
       eligible: true,
       hours: 168,
-      shortBadge: { vi: 'Bảo chứng Ví Core 168h', en: '168h Core Escrow' },
-      headline: { vi: 'BẢO CHỨNG 168 GIỜ (VÍ CORE)', en: '168H ESCROW (CORE WALLET)' },
+      shortBadge: { vi: 'Bảo chứng Ví Core 168h', en: '168h Core Escrow', i18nKey: 'productPolicy.escrow.physical168h.shortBadge' },
+      headline: { vi: 'BẢO CHỨNG 168 GIỜ (VÍ CORE)', en: '168H ESCROW (CORE WALLET)', i18nKey: 'productPolicy.escrow.physical168h.headline' },
       detail: {
         vi: 'Giữ tiền 168 giờ (7 ngày) cho đơn hàng vật lý thanh toán qua Ví Core',
         en: '168-hour (7-day) buyer protection hold for physical orders paid via Core Wallet',
+        i18nKey: 'productPolicy.escrow.physical168h.detail',
       },
       policyPathVi: '/chinh-sach-cung-cap-va-hoan-tien',
       policyPathEn: '/en/delivery-and-refund-policy',
@@ -177,11 +188,12 @@ export function resolveProductFulfillmentAndEscrow(
     escrow = {
       eligible: true,
       hours: 48,
-      shortBadge: { vi: 'Bảo chứng Ví Core 48h', en: '48h Core Escrow' },
-      headline: { vi: 'BẢO CHỨNG 48 GIỜ (VÍ CORE)', en: '48H ESCROW (CORE WALLET)' },
+      shortBadge: { vi: 'Bảo chứng Ví Core 48h', en: '48h Core Escrow', i18nKey: 'productPolicy.escrow.digital48h.shortBadge' },
+      headline: { vi: 'BẢO CHỨNG 48 GIỜ (VÍ CORE)', en: '48H ESCROW (CORE WALLET)', i18nKey: 'productPolicy.escrow.digital48h.headline' },
       detail: {
         vi: 'Giữ tiền 48 giờ cho hàng số thanh toán qua Ví Core để kiểm tra mã',
         en: '48-hour buyer protection hold on digital orders paid via Core Wallet',
+        i18nKey: 'productPolicy.escrow.digital48h.detail',
       },
       policyPathVi: '/chinh-sach-cung-cap-va-hoan-tien',
       policyPathEn: '/en/delivery-and-refund-policy',
@@ -201,18 +213,24 @@ export function resolveProductFulfillmentAndEscrow(
     warrantyLabel = {
       vi: `Chu kỳ sử dụng mỗi ${cycleHrs} giờ`,
       en: `Billing cycle every ${cycleHrs}h`,
+      i18nKey: 'productPolicy.warranty.billingCycle',
+      i18nParams: { hours: cycleHrs },
     };
   } else if (wHours > 0) {
     hasExplicitWarranty = true;
     warrantyLabel = {
       vi: `Bảo hành gói ${wHours} giờ`,
       en: `${wHours}h package warranty`,
+      i18nKey: 'productPolicy.warranty.packageHours',
+      i18nParams: { hours: wHours },
     };
   } else if (wType) {
     hasExplicitWarranty = true;
     warrantyLabel = {
       vi: `Bảo hành ${wType}`,
       en: `${wType} warranty`,
+      i18nKey: 'productPolicy.warranty.typed',
+      i18nParams: { type: wType },
     };
   } else if (product?.warranty_text && String(product.warranty_text).trim()) {
     hasExplicitWarranty = true;
@@ -222,6 +240,7 @@ export function resolveProductFulfillmentAndEscrow(
     warrantyLabel = {
       vi: isPhysical ? 'Hỗ trợ đổi trả theo chính sách sàn' : 'Kiểm tra mã trong cửa sổ bảo chứng 48h',
       en: isPhysical ? 'Platform return & dispute policy' : 'Verify code within 48h escrow window',
+      i18nKey: isPhysical ? 'productPolicy.warranty.physicalDefault' : 'productPolicy.warranty.digitalDefault',
     };
   }
 
@@ -237,5 +256,11 @@ export function resolveProductFulfillmentAndEscrow(
 }
 
 export function pickPolicyText(text: LocalizedText, language: string): string {
-  return language === 'en' ? text.en : text.vi;
+  const norm = String(language || 'vi').trim().toLowerCase().split(/[-_]/)[0];
+  if (norm === 'vi') return text.vi;
+  if (norm === 'en') return text.en;
+  if (text.i18nKey) {
+    return translateForLanguage(norm, text.i18nKey, text.i18nParams);
+  }
+  return text.en || text.vi;
 }

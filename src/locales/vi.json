@@ -751,7 +751,8 @@
       "side2Title": "Nạp Tiền Tự Động",
       "side2Desc": "Cộng số dư ví tức thì 24/7",
       "prevSlide": "Slide trước",
-      "nextSlide": "Slide kế tiếp"
+      "nextSlide": "Slide kế tiếp",
+      "escrowRewrite48h168h": "Bảo chứng Ví Core 48h hàng số & 168h hàng vật lý"
     },
     "services": {
       "instantDelivery": "Giao Mã 0s",
@@ -1480,7 +1481,8 @@
     "submitCodeSuccessTitle": "Đóng góp mã code thành công!",
     "submitCodeSuccessDesc": "Mã {code} đã được nạp vào hệ thống.",
     "adminNewMemberTitle": "Khách hàng mới tạo tài khoản!",
-    "adminNewMemberDesc": "{name} ({email}) vừa đăng ký thành công trên web."
+    "adminNewMemberDesc": "{name} ({email}) vừa đăng ký thành công trên web.",
+    "dismissAll": "Đóng tất cả ({count})"
   },
   "productDetailModal": {
     "noReviews": "Chưa có đánh giá",
@@ -1994,7 +1996,8 @@
     "addedDesc": "Đã lưu sản phẩm vào danh sách yêu thích",
     "removedToast": "Đã xóa khỏi yêu thích",
     "addTooltip": "Lưu vào yêu thích",
-    "removeTooltip": "Bỏ lưu yêu thích"
+    "removeTooltip": "Bỏ lưu yêu thích",
+    "productFallback": "Sản phẩm"
   },
   "automationCenter": {
     "checkingStatus": "Đang kiểm tra kết nối các dịch vụ...",
@@ -3839,7 +3842,26 @@
     "liveBadge": "🔴 ĐANG DIỄN RA",
     "flashSaleBadge": "⚡ FLASH SALE",
     "eventCtaDefault": "Đến Ngay ➔",
-    "remainingSlots": "• Còn {count} suất"
+    "remainingSlots": "• Còn {count} suất",
+    "defaultWelcome": {
+      "title": "Chào Mừng Đến Với {siteName}",
+      "message": "Sàn thương mại điện tử đa ngành chính hãng. Giao mã tự động tức thì và bảo chứng Ví Core minh bạch.",
+      "maintenanceTitle": "Web bảo trì",
+      "ctaExploreStore": "Khám Phá Cửa Hàng",
+      "ctaExploreGiftcodes": "Khám Phá Giftcode",
+      "ctaViewNow": "Xem Ngay",
+      "ctaGoNowArrow": "Đến Ngay ➔",
+      "ctaGoNow": "Đến Ngay",
+      "ctaClaimNowArrow": "Săn Quà Ngay ➔",
+      "ctaGotItGiftcodes": "Đã Hiểu & Xem Giftcode Ngay ➔",
+      "secLater": "Để sau",
+      "secClose": "Đóng",
+      "secDismiss": "Đóng thông báo",
+      "secSkip": "Bỏ qua",
+      "spotlightLiveTitle": "🎁 Sự Kiện Giveaway Đang Diễn Ra",
+      "spotlightClaimSubtitle": "Nhanh tay nhận ngay mã quà tặng độc quyền miễn phí",
+      "spotlightLiveBadge": "🔴 ĐANG DIỄN RA"
+    }
   },
   "messaging": {
     "navLabel": "Tin nhắn",
@@ -5648,5 +5670,100 @@
     "hiddenPageTitle": "Mục Thuê / Mua Sàn hiện đang tạm ẩn",
     "hiddenPageDesc": "Quản trị viên hiện đang tắt hiển thị chương trình Thuê / Mua Sàn công khai trên hệ thống. Bạn vẫn có thể mua sắm và mở gian hàng bán trên sàn như bình thường.",
     "hiddenPageBackBtn": "Quay lại Trang chủ"
+  },
+  "productPolicy": {
+    "fulfillment": {
+      "autoInstant": {
+        "badge": "Giao mã tự động",
+        "headline": "GIAO MÃ TỰ ĐỘNG",
+        "detail": "Trả mã tự động ngay trong tài khoản sau khi thanh toán",
+        "eta": "Tức thì (tự động)"
+      },
+      "manual": {
+        "badge": "Xử lý theo yêu cầu",
+        "headline": "XỬ LÝ THEO YÊU CẦU",
+        "detail": "Gian hàng xác nhận và gửi mã/tài khoản trong khoảng 5–15 phút",
+        "eta": "5–15 phút (shop xử lý)"
+      },
+      "supplierApi": {
+        "badge": "Cấp tự động NCC",
+        "headline": "CẤP MÃ TỰ ĐỘNG QUA NCC",
+        "detail": "Hệ thống gọi kho nhà cung cấp và trả mã trong 0–2 phút",
+        "eta": "0–2 phút (tự động NCC)"
+      },
+      "physicalCourier": {
+        "badge": "Giao toàn quốc",
+        "headline": "GIAO HÀNG TOÀN QUỐC",
+        "detail": "Đóng gói và giao qua đơn vị vận chuyển trong 1–3 ngày làm việc",
+        "eta": "1–3 ngày làm việc"
+      }
+    },
+    "escrow": {
+      "directShop": {
+        "shortBadge": "Chuyển trực tiếp shop",
+        "headline": "Thanh toán trực tiếp tới gian hàng",
+        "detail": "Đơn thanh toán trực tiếp qua cổng riêng của shop không đi qua quỹ giữ tiền Ví Core. Xem điều kiện bảo chứng tại Chính sách cung cấp & hoàn tiền."
+      },
+      "peerDirect": {
+        "shortBadge": "Trao đổi trực tiếp 0 ₫",
+        "headline": "Giao dịch trực tiếp 0 ₫ (không ký quỹ)",
+        "detail": "Sàn không thu hộ và không giữ tiền trong giao dịch trao đổi trực tiếp 0 ₫."
+      },
+      "physical168h": {
+        "shortBadge": "Bảo chứng Ví Core 168h",
+        "headline": "BẢO CHỨNG 168 GIỜ (VÍ CORE)",
+        "detail": "Giữ tiền 168 giờ (7 ngày) cho đơn hàng vật lý thanh toán qua Ví Core"
+      },
+      "digital48h": {
+        "shortBadge": "Bảo chứng Ví Core 48h",
+        "headline": "BẢO CHỨNG 48 GIỜ (VÍ CORE)",
+        "detail": "Giữ tiền 48 giờ cho hàng số thanh toán qua Ví Core để kiểm tra mã"
+      }
+    },
+    "warranty": {
+      "billingCycle": "Chu kỳ sử dụng mỗi {hours} giờ",
+      "packageHours": "Bảo hành gói {hours} giờ",
+      "typed": "Bảo hành {type}",
+      "physicalDefault": "Hỗ trợ đổi trả theo chính sách sàn",
+      "digitalDefault": "Kiểm tra mã trong cửa sổ bảo chứng 48h"
+    }
+  },
+  "productCard": {
+    "verified": "Đã xác minh",
+    "outOfStock": "Hết hàng",
+    "choosePackage": "Chọn gói",
+    "addToCart": "Thêm vào giỏ",
+    "flashBuy": "Săn Sale",
+    "buyNow": "Mua ngay"
+  },
+  "storeCategories": {
+    "all": "Tất cả gói",
+    "pack": "Gói nạp",
+    "monthly": "Thẻ tháng / Pass",
+    "gift": "Code VIP",
+    "account": "Tài khoản",
+    "digital": "Hàng số",
+    "digital_service": "Dịch vụ số",
+    "services": "Dịch vụ số",
+    "entertainment": "Giải trí số & Thẻ nạp",
+    "fashion": "Thời trang & Phụ kiện",
+    "beauty": "Mỹ phẩm & Làm đẹp",
+    "tech": "Thiết bị số & Phụ kiện",
+    "gaming": "Game & Giftcode",
+    "software": "Phần mềm & Bản quyền",
+    "voucher": "Thẻ quà tặng & Voucher",
+    "physical": "Hàng vật lý",
+    "other": "Danh mục khác",
+    "otherDigital": "Hàng số khác"
+  },
+  "commonTime": {
+    "justNow": "Vừa xong",
+    "secondsAgo": "{count} giây trước",
+    "minutesAgo": "{count} phút trước",
+    "hoursAgo": "{count} giờ trước",
+    "yesterday": "Hôm qua",
+    "daysAgo": "{count} ngày trước",
+    "recent": "Gần đây",
+    "recently": "Gần đây"
   }
 }

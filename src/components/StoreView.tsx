@@ -289,13 +289,13 @@ export const StoreView: React.FC<StoreViewProps> = ({
 
   const categoryTabs = useMemo(
     () => buildLocalizedStoreCategoryTabs(categoriesList, language),
-    [categoriesList, language]
+    [categoriesList, language, t]
   );
 
-  // Gom nhóm các gói nạp theo từng Tựa Game thành sản phẩm đại diện (truyền tường minh language)
+  // Gom nhóm các gói nạp theo từng Tựa Game thành sản phẩm đại diện (truyền tường minh language; phụ thuộc t để cập nhật ngay khi lazy chunk locale tải xong)
   const groupedProducts = useMemo(
     () => groupStoreProductsByGame(products, language),
-    [products, language]
+    [products, language, t]
   );
 
   // Filter & sort products (Mặc định ưu tiên hàng còn lên trên đầu)

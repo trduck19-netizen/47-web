@@ -128,11 +128,11 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
       }
     }
 
-    // Target pages check (supports both / and /en/ home routes)
+    // Target pages check (supports /, /vi/, /en/, /zh/, /lo/, /th/, /ru/ home routes)
     if (cfg.targetPages === 'home_only') {
       const hash = window.location.hash.toLowerCase();
       const rawPath = window.location.pathname.toLowerCase();
-      const normalizedPath = rawPath.replace(/^\/(en|vi)(?=\/|$)/i, '') || '/';
+      const normalizedPath = rawPath.replace(/^\/(en|vi|zh|lo|th|ru)(?=\/|$)/i, '') || '/';
       const isHome =
         (normalizedPath === '/' || normalizedPath === '') &&
         (!hash || hash === '#' || hash === '#/' || hash.startsWith('#game-catalog') || hash.startsWith('#g/'));

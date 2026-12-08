@@ -25,6 +25,8 @@ import { dataService } from '../services/dataService';
 import { optimizeImageUrl } from '../utils/imageCompressor';
 import { safeGameIconUrl, sanitizeImageUrl } from '../utils/safeImageUrl';
 import { useLanguage } from '../context/LanguageContext';
+import { getStorefrontLangPrefix } from '../i18n/storefrontMultilangText';
+import { resolveBcp47Locale } from '../utils/formatUtils';
 import { useModalEscape } from '../hooks/useModalEscape';
 
 export interface NewsDetailModalProps {
@@ -63,7 +65,8 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({
   allArticles = [],
 }) => {
   const { t, language } = useLanguage();
-  const isEn = language === 'en';
+  const langPrefix = getStorefrontLangPrefix(language);
+  const dateLocale = resolveBcp47Locale(language);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [activeHeadingId, setActiveHeadingId] = useState<string>('');
   const [readingProgress, setReadingProgress] = useState(0);
@@ -91,7 +94,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({
       (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
         ? window.location.origin
         : 'https://universal-mall-shop.pages.dev';
-    const url = `${origin}${isEn ? '/en' : ''}/news/${article.slug}`;
+    const url = `${origin}${langPrefix}/news/${article.slug}`;
 
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
@@ -404,7 +407,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({
   if (!article) return null;
 
   const formattedDate = new Date(article.published_at || (article as any).created_at || Date.now()).toLocaleDateString(
-    isEn ? 'en-US' : 'vi-VN',
+    dateLocale,
     {
       day: '2-digit',
       month: '2-digit',
@@ -480,7 +483,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({
 
             {/* Nút Chia Sẻ Qua Telegram (Mục 3.1) */}
             <a
-              href={`https://t.me/share/url?url=${encodeURIComponent(`https://universal-mall-shop.pages.dev${isEn ? '/en' : ''}/news/${article.slug}`)}&text=${encodeURIComponent(article.title)}`}
+              href={`https://t.me/share/url?url=${encodeURIComponent(`https://universal-mall-shop.pages.dev${langPrefix}/news/${article.slug}`)}&text=${encodeURIComponent(article.title)}`}
               target="_blank"
               rel="noopener noreferrer"
               className="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-sky-50 dark:bg-sky-500/10 hover:bg-sky-100 dark:hover:bg-sky-500/20 text-sky-700 dark:text-sky-400 hover:text-sky-800 dark:hover:text-sky-300 border border-sky-200 dark:border-sky-500/30 transition-all cursor-pointer flex items-center gap-1.5 text-xs font-semibold shrink-0 active:scale-95 shadow-xs"
@@ -617,7 +620,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({
                     <span>•</span>
                     <span className="flex items-center gap-1.5">
                       <Eye className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                      {t('news.viewsCount', { count: article.views.toLocaleString(isEn ? 'en-US' : 'vi-VN') })}
+                      {t('news.viewsCount', { count: article.views.toLocaleString(dateLocale) })}
                     </span>
                   </>
                 )}
@@ -859,7 +862,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({
                 if (onSelectGameSlug) {
                   onSelectGameSlug(matchedGame.slug);
                 } else if (typeof window !== 'undefined') {
-                  window.location.href = `${isEn ? '/en' : ''}/store`;
+                  window.location.href = `${langPrefix}/store`;
                 }
               }}
               className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold transition-all shadow-md active:scale-95 flex items-center justify-center gap-2 cursor-pointer shrink-0"
@@ -889,7 +892,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({
                       if (onSelectArticle) {
                         onSelectArticle(rel);
                       } else if (typeof window !== 'undefined') {
-                        window.location.href = `${isEn ? '/en' : ''}/news/${rel.slug}`;
+                        window.location.href = `${langPrefix}/news/${rel.slug}`;
                       }
                     }}
                     className="group p-3.5 rounded-2xl bg-white dark:bg-slate-900/90 hover:bg-slate-50 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-primary/50 transition-all cursor-pointer flex flex-col justify-between shadow-xs hover:shadow-md"
@@ -915,7 +918,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800">
                       <span>
-                        {new Date(rel.published_at || (rel as any).created_at || Date.now()).toLocaleDateString(isEn ? 'en-US' : 'vi-VN')}
+                        {new Date(rel.published_at || (rel as any).created_at || Date.now()).toLocaleDateString(dateLocale)}
                       </span>
                       <span className="text-primary font-bold group-hover:translate-x-0.5 transition-transform inline-flex items-center gap-0.5">
                         {t('news.readMore')}
@@ -980,7 +983,7 @@ interface CountdownWidgetProps {
 
 const CountdownWidget: React.FC<CountdownWidgetProps> = ({ releaseDate, gameName }) => {
   const { t, language } = useLanguage();
-  const isEn = language === 'en';
+  const dateLocale = resolveBcp47Locale(language);
   const [timeLeft, setTimeLeft] = useState<{
     days: number;
     hours: number;
@@ -1028,14 +1031,14 @@ const CountdownWidget: React.FC<CountdownWidgetProps> = ({ releaseDate, gameName
   const targetDateDisplay = useMemo(() => {
     const d = new Date(releaseDate);
     if (!isNaN(d.getTime())) {
-      return d.toLocaleDateString(isEn ? 'en-US' : 'vi-VN', {
+      return d.toLocaleDateString(dateLocale, {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
       });
     }
     return releaseDate;
-  }, [releaseDate, isEn]);
+  }, [releaseDate, dateLocale]);
 
   return (
     <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-r from-primary/10 via-white to-indigo-50/80 dark:from-primary/15 dark:via-slate-900 dark:to-indigo-950/40 border border-primary/30 shadow-md space-y-4">

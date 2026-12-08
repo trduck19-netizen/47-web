@@ -751,7 +751,8 @@
       "side2Title": "Instant Auto Top-up",
       "side2Desc": "Real-time wallet balance credit 24/7",
       "prevSlide": "Previous slide",
-      "nextSlide": "Next slide"
+      "nextSlide": "Next slide",
+      "escrowRewrite48h168h": "48h digital & 168h physical Core Wallet escrow protection"
     },
     "services": {
       "instantDelivery": "Instant 0s",
@@ -1480,7 +1481,8 @@
     "submitCodeSuccessTitle": "Code submitted successfully!",
     "submitCodeSuccessDesc": "Code {code} has been added to the system.",
     "adminNewMemberTitle": "New customer registered!",
-    "adminNewMemberDesc": "{name} ({email}) just signed up on the storefront."
+    "adminNewMemberDesc": "{name} ({email}) just signed up on the storefront.",
+    "dismissAll": "Dismiss all ({count})"
   },
   "productDetailModal": {
     "noReviews": "No reviews yet",
@@ -1994,7 +1996,8 @@
     "addedDesc": "Saved to your wishlist",
     "removedToast": "Removed from wishlist",
     "addTooltip": "Add to wishlist",
-    "removeTooltip": "Remove from wishlist"
+    "removeTooltip": "Remove from wishlist",
+    "productFallback": "Product"
   },
   "automationCenter": {
     "checkingStatus": "Checking service connections...",
@@ -3839,7 +3842,26 @@
     "liveBadge": "🔴 LIVE NOW",
     "flashSaleBadge": "⚡ FLASH SALE",
     "eventCtaDefault": "Go Now ➔",
-    "remainingSlots": "• {count} left"
+    "remainingSlots": "• {count} left",
+    "defaultWelcome": {
+      "title": "Welcome to {siteName}",
+      "message": "Discover verified digital deals, instant automated code delivery, and transparent Core Wallet escrow every day.",
+      "maintenanceTitle": "Scheduled Maintenance Notice",
+      "ctaExploreStore": "Explore Store",
+      "ctaExploreGiftcodes": "Explore Giftcodes",
+      "ctaViewNow": "View Now",
+      "ctaGoNowArrow": "Go Now ➔",
+      "ctaGoNow": "Go Now",
+      "ctaClaimNowArrow": "Claim Now ➔",
+      "ctaGotItGiftcodes": "Got It & Browse Giftcodes ➔",
+      "secLater": "Later",
+      "secClose": "Close",
+      "secDismiss": "Dismiss",
+      "secSkip": "Skip",
+      "spotlightLiveTitle": "🎁 Live Giveaway Event",
+      "spotlightClaimSubtitle": "Claim exclusive free giftcodes while stock lasts",
+      "spotlightLiveBadge": "🔴 LIVE NOW"
+    }
   },
   "messaging": {
     "navLabel": "Messages",
@@ -5648,5 +5670,100 @@
     "hiddenPageTitle": "Buy / Rent Platform is Currently Unavailable",
     "hiddenPageDesc": "Platform rental & source-code inquiry showcase is currently turned off by the administrator. You can continue shopping or selling on the marketplace as usual.",
     "hiddenPageBackBtn": "Back to Home"
+  },
+  "productPolicy": {
+    "fulfillment": {
+      "autoInstant": {
+        "badge": "Instant Auto",
+        "headline": "INSTANT AUTO DELIVERY",
+        "detail": "Automatic code delivery to your account right after payment",
+        "eta": "Instant (automated)"
+      },
+      "manual": {
+        "badge": "Manual Fulfillment",
+        "headline": "ON-DEMAND PROCESSING",
+        "detail": "Seller verifies and delivers manually within ~5–15 minutes",
+        "eta": "5–15 min (seller processed)"
+      },
+      "supplierApi": {
+        "badge": "Supplier Auto",
+        "headline": "SUPPLIER AUTO DELIVERY",
+        "detail": "Fulfilled automatically via verified supplier API in 0–2 minutes",
+        "eta": "0–2 min (supplier API)"
+      },
+      "physicalCourier": {
+        "badge": "Nationwide Ship",
+        "headline": "NATIONWIDE SHIPPING",
+        "detail": "Packed and delivered via nationwide courier in 1–3 business days",
+        "eta": "1–3 business days"
+      }
+    },
+    "escrow": {
+      "directShop": {
+        "shortBadge": "Direct to Shop",
+        "headline": "Direct-to-shop settlement",
+        "detail": "Payments made directly to a shop gateway are outside Core Wallet escrow. Review eligibility in our Delivery & Refund Policy."
+      },
+      "peerDirect": {
+        "shortBadge": "Direct Peer 0₫",
+        "headline": "Non-custodial 0₫ direct trade",
+        "detail": "The platform does not collect or hold escrow funds for 0₫ direct peer trades."
+      },
+      "physical168h": {
+        "shortBadge": "168h Core Escrow",
+        "headline": "168H ESCROW (CORE WALLET)",
+        "detail": "168-hour (7-day) buyer protection hold for physical orders paid via Core Wallet"
+      },
+      "digital48h": {
+        "shortBadge": "48h Core Escrow",
+        "headline": "48H ESCROW (CORE WALLET)",
+        "detail": "48-hour buyer protection hold on digital orders paid via Core Wallet"
+      }
+    },
+    "warranty": {
+      "billingCycle": "Billing cycle every {hours}h",
+      "packageHours": "{hours}h package warranty",
+      "typed": "{type} warranty",
+      "physicalDefault": "Platform return & dispute policy",
+      "digitalDefault": "Verify code within 48h escrow window"
+    }
+  },
+  "productCard": {
+    "verified": "Verified",
+    "outOfStock": "Out of Stock",
+    "choosePackage": "Choose Package",
+    "addToCart": "Add to Cart",
+    "flashBuy": "Flash Buy",
+    "buyNow": "Buy Now"
+  },
+  "storeCategories": {
+    "all": "All Packages",
+    "pack": "Top-Up Packs",
+    "monthly": "Monthly Cards / Pass",
+    "gift": "VIP Codes",
+    "account": "Accounts",
+    "digital": "Digital Goods",
+    "digital_service": "Digital Services",
+    "services": "Digital Services",
+    "entertainment": "Digital Entertainment & Top-Up",
+    "fashion": "Fashion & Accessories",
+    "beauty": "Beauty & Personal Care",
+    "tech": "Electronics & Accessories",
+    "gaming": "Gaming & Giftcodes",
+    "software": "Software & Licenses",
+    "voucher": "Gift Cards & Vouchers",
+    "physical": "Physical Goods",
+    "other": "Other Categories",
+    "otherDigital": "Other Digital Goods"
+  },
+  "commonTime": {
+    "justNow": "Just now",
+    "secondsAgo": "{count}s ago",
+    "minutesAgo": "{count}m ago",
+    "hoursAgo": "{count}h ago",
+    "yesterday": "Yesterday",
+    "daysAgo": "{count}d ago",
+    "recent": "Recent",
+    "recently": "Recently"
   }
 }

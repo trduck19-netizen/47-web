@@ -744,14 +744,15 @@
       "slide2Title": "100% 安全且经过验证的交易",
       "slide2Desc": "Core 钱包托管：数字商品 48 小时保护，实体包裹 168 小时 • 24/7 专属支持",
       "slide2Btn": "了解更多 →",
-      "side1Badge": "Core 钱包托管",
+      "side1Badge": "Core 钱包担保",
       "side1Title": "48H–168H 托管保留",
       "side1Desc": "48小时数字化• 168小时实体包裹",
       "side2Badge": "VietQR 0秒",
       "side2Title": "即时自动充值",
       "side2Desc": "实时钱包余额积分 24/7",
       "prevSlide": "上一张幻灯片",
-      "nextSlide": "下一张幻灯片"
+      "nextSlide": "下一张幻灯片",
+      "escrowRewrite48h168h": "Core 钱包担保：数字商品 48h、实物商品 168h"
     },
     "services": {
       "instantDelivery": "瞬间0",
@@ -1470,7 +1471,7 @@
   "toast": {
     "closeNotification": "关闭通知",
     "noticeTitle": "通知",
-    "packageUnavailableDesc": "该软件包不再可用或已停产。",
+    "packageUnavailableDesc": "该套餐已下架或停止销售。",
     "adminSyncSuccess": "立即同步管理员的所有数据！",
     "bookmarkAdded": "保存到您的游戏柜！",
     "bookmarkRemoved": "从游戏柜中移除",
@@ -1480,7 +1481,8 @@
     "submitCodeSuccessTitle": "代码提交成功！",
     "submitCodeSuccessDesc": "代码 {code} 已添加到系统中。",
     "adminNewMemberTitle": "新客户注册！",
-    "adminNewMemberDesc": "{name} ({email}) 刚刚在店面注册。"
+    "adminNewMemberDesc": "{name} ({email}) 刚刚在店面注册。",
+    "dismissAll": "全部关闭（{count}）"
   },
   "productDetailModal": {
     "noReviews": "还没有评论",
@@ -1994,7 +1996,8 @@
     "addedDesc": "已保存到您的愿望清单",
     "removedToast": "已从愿望清单中删除",
     "addTooltip": "添加到愿望清单",
-    "removeTooltip": "从愿望清单中删除"
+    "removeTooltip": "从愿望清单中删除",
+    "productFallback": "商品"
   },
   "automationCenter": {
     "checkingStatus": "正在检查服务连接...",
@@ -3828,18 +3831,37 @@
   },
   "floatingAnnouncement": {
     "closeTitle": "关闭公告",
-    "featuredBadge": "特色通知",
+    "featuredBadge": "重要公告",
     "newNoticeBadge": "新通知",
     "exploreNow": "立即探索",
-    "laterBtn": "后来",
+    "laterBtn": "稍后",
     "dismissTodayLabel": "今天不再显示",
     "dismissTodayCompact": "✕ 今天不再出现",
     "viewNow": "立即查看",
     "closeBtn": "关闭",
-    "liveBadge": "🔴 立即直播",
+    "liveBadge": "🔴 正在进行",
     "flashSaleBadge": "⚡ 闪购",
-    "eventCtaDefault": "立即出发 ➔",
-    "remainingSlots": "• 左{count}"
+    "eventCtaDefault": "立即前往 ➔",
+    "remainingSlots": "• 剩余 {count} 个名额",
+    "defaultWelcome": {
+      "title": "欢迎来到 {siteName}",
+      "message": "官方多行业电商平台：每天发现已验证的数字特惠，自动即时发码，Core 钱包担保透明可靠。",
+      "maintenanceTitle": "计划维护通知",
+      "ctaExploreStore": "浏览商店",
+      "ctaExploreGiftcodes": "浏览礼包码",
+      "ctaViewNow": "立即查看",
+      "ctaGoNowArrow": "立即前往 ➔",
+      "ctaGoNow": "立即前往",
+      "ctaClaimNowArrow": "立即领取 ➔",
+      "ctaGotItGiftcodes": "知道了，查看礼包码 ➔",
+      "secLater": "稍后",
+      "secClose": "关闭",
+      "secDismiss": "关闭通知",
+      "secSkip": "跳过",
+      "spotlightLiveTitle": "🎁 赠品活动进行中",
+      "spotlightClaimSubtitle": "独家免费礼包码限量领取，先到先得",
+      "spotlightLiveBadge": "🔴 正在进行"
+    }
   },
   "messaging": {
     "navLabel": "留言",
@@ -5648,5 +5670,100 @@
     "hiddenPageTitle": "购买/租赁平台目前不可用",
     "hiddenPageDesc": "平台租赁及源码查询展示目前已被管理员关闭。您可以像往常一样继续在市场上购物或销售。",
     "hiddenPageBackBtn": "返回首页"
+  },
+  "productPolicy": {
+    "fulfillment": {
+      "autoInstant": {
+        "badge": "自动发码",
+        "headline": "即时自动发码",
+        "detail": "付款后兑换码立即自动发送到您的账户",
+        "eta": "即时（自动）"
+      },
+      "manual": {
+        "badge": "按需处理",
+        "headline": "按需人工处理",
+        "detail": "卖家将在约5–15分钟内核实并发送兑换码/账号",
+        "eta": "5–15分钟（卖家处理）"
+      },
+      "supplierApi": {
+        "badge": "供应商自动发码",
+        "headline": "供应商自动发码",
+        "detail": "系统通过已验证的供应商接口在0–2分钟内自动发码",
+        "eta": "0–2分钟（供应商自动）"
+      },
+      "physicalCourier": {
+        "badge": "全国配送",
+        "headline": "全国配送",
+        "detail": "打包后经快递在1–3个工作日内送达",
+        "eta": "1–3个工作日"
+      }
+    },
+    "escrow": {
+      "directShop": {
+        "shortBadge": "直接付款给店铺",
+        "headline": "直接与店铺结算",
+        "detail": "通过店铺自有支付网关直接付款的订单不经过 Core 钱包担保资金。担保条件请查看《交付与退款政策》。"
+      },
+      "peerDirect": {
+        "shortBadge": "直接交易 0₫",
+        "headline": "0₫ 直接交易（无托管）",
+        "detail": "对于 0₫ 直接交易，平台不代收也不托管任何资金。"
+      },
+      "physical168h": {
+        "shortBadge": "Core 钱包担保 168h",
+        "headline": "168 小时担保（Core 钱包）",
+        "detail": "通过 Core 钱包支付的实物订单享受 168 小时（7 天）资金托管保障"
+      },
+      "digital48h": {
+        "shortBadge": "Core 钱包担保 48h",
+        "headline": "48 小时担保（Core 钱包）",
+        "detail": "通过 Core 钱包支付的数字商品享受 48 小时资金托管，便于核验兑换码"
+      }
+    },
+    "warranty": {
+      "billingCycle": "每 {hours} 小时一个计费周期",
+      "packageHours": "套餐保修 {hours} 小时",
+      "typed": "保修：{type}",
+      "physicalDefault": "按平台政策支持退换货",
+      "digitalDefault": "请在 48 小时担保期内核验兑换码"
+    }
+  },
+  "productCard": {
+    "verified": "已认证",
+    "outOfStock": "已售罄",
+    "choosePackage": "选择套餐",
+    "addToCart": "加入购物车",
+    "flashBuy": "抢购",
+    "buyNow": "立即购买"
+  },
+  "storeCategories": {
+    "all": "全部套餐",
+    "pack": "充值套餐",
+    "monthly": "月卡 / 通行证",
+    "gift": "VIP 兑换码",
+    "account": "账号",
+    "digital": "数字商品",
+    "digital_service": "数字服务",
+    "services": "数字服务",
+    "entertainment": "数字娱乐与充值卡",
+    "fashion": "时尚与配饰",
+    "beauty": "美妆与个护",
+    "tech": "数码设备与配件",
+    "gaming": "游戏与礼包码",
+    "software": "软件与授权",
+    "voucher": "礼品卡与优惠券",
+    "physical": "实物商品",
+    "other": "其他分类",
+    "otherDigital": "其他数字商品"
+  },
+  "commonTime": {
+    "justNow": "刚刚",
+    "secondsAgo": "{count}秒前",
+    "minutesAgo": "{count}分钟前",
+    "hoursAgo": "{count}小时前",
+    "yesterday": "昨天",
+    "daysAgo": "{count}天前",
+    "recent": "最近",
+    "recently": "最近"
   }
 }

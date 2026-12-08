@@ -263,11 +263,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     [product]
   );
 
-  // Danh sách các gói tùy chọn (truyền language tường minh để đổi nhãn tức thì khi đổi VI <-> EN)
+  // Danh sách các gói tùy chọn (truyền language tường minh + phụ thuộc t để cập nhật ngay khi lazy chunk locale tải xong)
   const packages: ProductPackageVariant[] = useMemo(() => {
     if (!product) return [];
     return getProductPackages(product, language);
-  }, [product, language]);
+  }, [product, language, t]);
 
   const packagesKey = useMemo(
     () => packages.map((p) => `${p.id}:${typeof p.stock_quantity === 'number' ? p.stock_quantity : ''}`).join('|'),
@@ -413,7 +413,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         description: product.description,
       }
     );
-  }, [packages, selectedPackageId, product, language]);
+  }, [packages, selectedPackageId, product, language, t]);
 
   // Lấy mô tả tương ứng theo gói đang chọn (ưu tiên gói con, fallback sản phẩm gốc)
   const currentDescription = useMemo(() => {
@@ -2302,7 +2302,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
                                 {isPkgEscalating
                                   ? t('productDetailModal.purchaseLadderTurn', { count: Number(pkgEscData.completed_count) + 1 })
-                                  : (!pkg.note || /^(standard processing|xử lý tiêu chuẩn)$/i.test(pkg.note.trim())
+                                  : (!pkg.note ||
+                                      /^(standard processing|xử lý tiêu chuẩn)$/i.test(pkg.note.trim()) ||
+                                      pkg.note.trim() === t('productPackage.standardProcessing').trim()
                                       ? pickPolicyText(productPolicy.fulfillment.badge, language)
                                       : pkg.note)}
                               </span>

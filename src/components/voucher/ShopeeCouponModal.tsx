@@ -14,7 +14,7 @@ import {
   VoucherItem,
   VoucherStackingResult,
 } from '../../services/voucherService';
-import { formatCurrency } from '../../utils/formatUtils';
+import { formatCurrency, resolveBcp47Locale } from '../../utils/formatUtils';
 import { useLanguage } from '../../context/LanguageContext';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 
@@ -285,7 +285,7 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
                 <span>
                   •{' '}
                   {t('voucherHub.expiryLabel', {
-                    date: new Date(voucher.endDate).toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN'),
+                    date: new Date(voucher.endDate).toLocaleDateString(resolveBcp47Locale(language)),
                   })}
                 </span>
               )}

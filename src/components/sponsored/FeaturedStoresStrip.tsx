@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Award, ExternalLink, Sparkles, Store, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import {
   trackSponsoredEventClient,
   type PublicSponsoredSlot,
@@ -65,14 +66,10 @@ export const FeaturedStoresStrip: React.FC<FeaturedStoresStripProps> = ({
         {slots.slice(0, 6).map((slot) => {
           const isExternal = slot.advertiser_type === 'EXTERNAL_PARTNER';
           const title = isExternal
-            ? language === 'en'
-              ? slot.ext_title_en || slot.ext_title_vi
-              : slot.ext_title_vi || slot.ext_title_en
+            ? pickBilingualRecordField(language, slot.ext_title_vi, slot.ext_title_en)
             : slot.seller_name || slot.product_title || slot.ext_title_vi;
           const desc = isExternal
-            ? language === 'en'
-              ? slot.ext_desc_en || slot.ext_desc_vi
-              : slot.ext_desc_vi || slot.ext_desc_en
+            ? pickBilingualRecordField(language, slot.ext_desc_vi, slot.ext_desc_en)
             : slot.product_title || t('sponsored.zones.verifiedShopDesc');
           const imgUrl = isExternal
             ? slot.ext_image_url || '/logo.webp'

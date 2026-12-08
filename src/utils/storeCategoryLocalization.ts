@@ -7,6 +7,8 @@
  * - Switching language preserves the active stable category ID.
  */
 
+import { translateForLanguage } from '../context/LanguageContext';
+
 export interface RawStoreCategory {
   id: string;
   label: string;
@@ -70,23 +72,29 @@ function inferCanonicalId(cat: RawStoreCategory): string {
   return idNorm || 'other';
 }
 
+function resolveStoreCategoryText(key: string, viFallback: string, enFallback: string, language: string): string {
+  const norm = String(language || 'vi').trim().toLowerCase().split(/[-_]/)[0];
+  if (norm === 'vi') return viFallback;
+  if (norm === 'en') return enFallback;
+  return translateForLanguage(norm, `storeCategories.${key}`);
+}
+
 export function getLocalizedStoreCategoryLabel(cat: RawStoreCategory, language: string): string {
-  const isEn = language === 'en';
   const idNorm = normalizeKey(cat.id);
   const labelLower = String(cat.label || '').trim().toLowerCase();
 
   // Distinguish id="other" explicitly when raw label was previously saved as "Hàng Số"
   if (idNorm === 'other') {
     if (labelLower.includes('hàng số') || labelLower.includes('digital')) {
-      return isEn ? 'Other Digital Goods' : 'Hàng số khác';
+      return resolveStoreCategoryText('otherDigital', 'Hàng số khác', 'Other Digital Goods', language);
     }
-    return isEn ? CANONICAL_CATEGORY_LABELS.other.en : CANONICAL_CATEGORY_LABELS.other.vi;
+    return resolveStoreCategoryText('other', CANONICAL_CATEGORY_LABELS.other.vi, CANONICAL_CATEGORY_LABELS.other.en, language);
   }
 
   const canonical = inferCanonicalId(cat);
   const entry = CANONICAL_CATEGORY_LABELS[canonical];
   if (entry) {
-    return isEn ? entry.en : entry.vi;
+    return resolveStoreCategoryText(canonical, entry.vi, entry.en, language);
   }
   return cat.label || cat.id;
 }
@@ -101,11 +109,10 @@ export function buildLocalizedStoreCategoryTabs(
   categories: RawStoreCategory[],
   language: string
 ): LocalizedStoreCategoryTab[] {
-  const isEn = language === 'en';
   const tabs: LocalizedStoreCategoryTab[] = [
     {
       id: 'all',
-      label: isEn ? CANONICAL_CATEGORY_LABELS.all.en : CANONICAL_CATEGORY_LABELS.all.vi,
+      label: resolveStoreCategoryText('all', CANONICAL_CATEGORY_LABELS.all.vi, CANONICAL_CATEGORY_LABELS.all.en, language),
       icon: CANONICAL_CATEGORY_LABELS.all.defaultIcon,
     },
   ];

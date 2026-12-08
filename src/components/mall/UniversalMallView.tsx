@@ -561,7 +561,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     themeAccent: activeBrand.themeAccent,
     logoUrl: activeBrand.logoUrl,
     copyrightHolder: activeBrand.copyrightHolder,
-  }), [activeBrand, language]);
+  }), [activeBrand, language, t]);
 
   // Dynamic Product Categories & Industry Presets from DataService
   const [categoriesConfig, setCategoriesConfig] = useState<ProductCategoriesConfig>(() => {
@@ -913,7 +913,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       currentStoreProducts && currentStoreProducts.length > 0 ? currentStoreProducts : (storeProducts || []),
       language
     ).length;
-  }, [currentStoreProducts, storeProducts, language]);
+  }, [currentStoreProducts, storeProducts, language, t]);
 
   const [storeFilteredCount, setStoreFilteredCount] = useState<number | null>(null);
 
@@ -1679,11 +1679,27 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       <p className="text-xs sm:text-sm text-white/90 mt-1 max-w-md break-words">
                         {(() => {
                           const rawDesc = customHeroDesc || t('mall.hero.slide0Desc');
-                          if (language === 'en' && /168-hour verified escrow/i.test(rawDesc)) {
-                            return rawDesc.replace(/168-hour verified escrow protection/i, '48h digital & 168h physical Core Wallet escrow protection');
+                          if (/168-hour verified escrow/i.test(rawDesc)) {
+                            return rawDesc.replace(
+                              /168-hour verified escrow protection/i,
+                              t('mall.hero.escrowRewrite48h168h')
+                            );
                           }
-                          if (language === 'vi' && /bảo chứng giao dịch 168 giờ/i.test(rawDesc)) {
-                            return rawDesc.replace(/bảo chứng giao dịch 168 giờ/i, 'Bảo chứng Ví Core 48h hàng số & 168h hàng vật lý');
+                          if (/bảo chứng giao dịch 168 giờ/i.test(rawDesc)) {
+                            return rawDesc.replace(
+                              /bảo chứng giao dịch 168 giờ/i,
+                              t('mall.hero.escrowRewrite48h168h')
+                            );
+                          }
+                          if (
+                            !/48/.test(rawDesc) &&
+                            /168\s*(?:h|giờ|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)/i.test(rawDesc) &&
+                            /(?:escrow|bảo chứng|bảo hộ|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант|депонир)/i.test(rawDesc)
+                          ) {
+                            return rawDesc.replace(
+                              /(?:168\s*(?:h|giờ|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)[^•\n]*?(?:escrow(?:\s+protection)?|bảo chứng|bảo hộ|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант\S*|депонир\S*)|(?:escrow|bảo chứng|bảo hộ|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант\S*|депонир\S*)[^•\n]*?168\s*(?:h|giờ|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b))/i,
+                              t('mall.hero.escrowRewrite48h168h')
+                            );
                           }
                           return rawDesc;
                         })()}
