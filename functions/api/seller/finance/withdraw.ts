@@ -127,6 +127,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    // Kiểm tra xem có yêu cầu rút nào đang PENDING không (chạy TRƯỚC kiểm tra số dư khả dụng để chống oracle dò số dư)
+    const pendingWithdrawal = await env.DB.prepare(`
+      SELECT id FROM seller_withdrawals
+      WHERE seller_id = ? AND status = 'PENDING' AND deleted_at IS NULL
+      LIMIT 1
+    `).bind(seller.id).first<any>();
+
+    if (pendingWithdrawal) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: 'Gian hàng đang có 1 yêu cầu rút tiền đang chờ duyệt. Vui lòng chờ xử lý xong trước khi tạo thêm.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
     const canExposeBalance =
       auth.authType !== 'USER_AI_KEY' ||
       Boolean(
@@ -151,23 +168,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 wallet_hidden: true,
               }
         ),
-        { status: 400, headers: CORS_HEADERS }
-      );
-    }
-
-    // Kiểm tra xem có yêu cầu rút nào đang PENDING không (tránh gửi dồn dập)
-    const pendingWithdrawal = await env.DB.prepare(`
-      SELECT id FROM seller_withdrawals
-      WHERE seller_id = ? AND status = 'PENDING' AND deleted_at IS NULL
-      LIMIT 1
-    `).bind(seller.id).first<any>();
-
-    if (pendingWithdrawal) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: 'Gian hàng đang có 1 yêu cầu rút tiền đang chờ duyệt. Vui lòng chờ xử lý xong trước khi tạo thêm.',
-        }),
         { status: 400, headers: CORS_HEADERS }
       );
     }

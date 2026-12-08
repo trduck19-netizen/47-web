@@ -1921,7 +1921,7 @@ async function main() {
     assert.equal(payDebtOracle.status, 403, 'pay-debt must return 403 when payment_enabled=false even if fee_debt_core=0');
 
     // When wallet_view=false + payment_enabled=true + huge amount_core, pay-debt returns 403 without echoing fee_debt_core
-    sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 12345 WHERE seller_id = 'sel_s60_shop'").run();
+    sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 123456 WHERE seller_id = 'sel_s60_shop'").run();
     const payDebtHugeNoView = await sellerSepayPayDebtApi.onRequestPost({
       request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
         method: 'POST',
@@ -1932,7 +1932,34 @@ async function main() {
     } as any);
     assert.equal(payDebtHugeNoView.status, 403);
     const payDebtHugeText = await payDebtHugeNoView.text();
-    assert.ok(!payDebtHugeText.includes('12.345') && !payDebtHugeText.includes('12345'), 'pay-debt 403 must NOT echo fee_debt_core when wallet_view=false');
+    assert.ok(!payDebtHugeText.includes('123.456') && !payDebtHugeText.includes('123456'), 'pay-debt 403 must NOT echo fee_debt_core when wallet_view=false');
+
+    // R6 P2-1: Omitting amount_core ({}) when fee_debt_core (123456) > daily_spend_limit (100000) & wallet_view=false must NOT echo exact debt in 403!
+    const payDebtEmptyBodyNoView = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': payOffReplayRaw },
+        body: JSON.stringify({}),
+      }),
+      env,
+    } as any);
+    assert.equal(payDebtEmptyBodyNoView.status, 403);
+    const payDebtEmptyText = await payDebtEmptyBodyNoView.text();
+    assert.ok(!payDebtEmptyText.includes('123.456') && !payDebtEmptyText.includes('123456'), 'pay-debt {} 403 must NOT echo exact fee_debt_core when wallet_view=false');
+
+    // R6 P2-1: daily_spend_limit = 0 & fee_debt_core = 0 still returns 403 BEFORE 200 (no debt-existence oracle)
+    sqlite.prepare("UPDATE user_ai_api_keys SET daily_spend_limit = 0 WHERE id = ?").run(payOffReplayId);
+    sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 0 WHERE seller_id = 'sel_s60_shop'").run();
+    const payDebtZeroLimZeroDebt = await sellerSepayPayDebtApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': payOffReplayRaw },
+        body: JSON.stringify({}),
+      }),
+      env,
+    } as any);
+    assert.equal(payDebtZeroLimZeroDebt.status, 403, 'pay-debt with daily_spend_limit=0 must return 403 even when fee_debt_core=0');
+    sqlite.prepare("UPDATE user_ai_api_keys SET daily_spend_limit = 100000 WHERE id = ?").run(payOffReplayId);
     sqlite.prepare("UPDATE seller_sepay_configs SET fee_debt_core = 25000 WHERE seller_id = 'sel_s60_shop'").run();
 
     // P2-2: Direct SePay/MoMo test-connection hard-blocked 403; GET /sepay & /momo mask bank/fee/volume; GET /transactions blocked 403 when wallet_view=false

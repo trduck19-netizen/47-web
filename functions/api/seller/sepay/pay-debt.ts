@@ -35,11 +35,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const seller = storeAuth.seller;
-    // Chặn sớm Personal User API khi công tắc thanh toán TẮT TRƯỚC khi đọc fee_debt_core (chống oracle 200 vs 403)
+    const body = (await request.json().catch(() => ({}))) as any;
+    const parsedReq = body.amount_core !== undefined ? Math.round(Number(body.amount_core)) : 0;
+    const rawRequested = Number.isFinite(parsedReq) && parsedReq > 0 ? parsedReq : 0;
+
+    // Chặn sớm Personal User API khi công tắc thanh toán TẮT, hạn mức = 0, hết hạn mức ngày, hoặc vượt hạn mức TRƯỚC khi đọc fee_debt_core
     const preflightPayDebt = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
       action: 'wallet_pay',
       requireAutoApprove: true,
-      amountCore: 0,
+      amountCore: Math.max(1, rawRequested || 1),
+      dryRun: true,
       endpoint: '/api/seller/sepay/pay-debt',
     });
     if (!preflightPayDebt.allowed) {
@@ -59,28 +64,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         parseUserAiWalletPermissions(storeAuth.userApiKey?.wallet_permissions).payment_enabled &&
           parseUserAiWalletPermissions(storeAuth.userApiKey?.wallet_permissions).wallet_view
       );
-
-    const body = (await request.json().catch(() => ({}))) as any;
-    const rawRequested = body.amount_core !== undefined ? Math.round(Number(body.amount_core)) : 0;
-    if (!canViewWallet && rawRequested > 0) {
-      const reqDryRun = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
-        action: 'wallet_pay',
-        requireAutoApprove: true,
-        amountCore: rawRequested,
-        dryRun: true,
-        endpoint: '/api/seller/sepay/pay-debt',
-      });
-      if (!reqDryRun.allowed) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            code: reqDryRun.code || 'WALLET_DAILY_LIMIT_EXCEEDED',
-            error: reqDryRun.error,
-          }),
-          { status: reqDryRun.status || 403, headers: CORS_HEADERS }
-        );
-      }
-    }
 
     const cfg = await env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
       .bind(seller.id)
@@ -114,7 +97,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: payGuard.code || 'PAYMENT_PERMISSION_DISABLED',
-          error: payGuard.error,
+          error: canViewWallet
+            ? payGuard.error
+            : 'Giao dịch tất toán công nợ vượt quá hạn mức chi tiêu cho phép của Khóa API.',
         }),
         { status: payGuard.status || 403, headers: CORS_HEADERS }
       );

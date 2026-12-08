@@ -487,22 +487,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 3. Pre-flight Balance check (ẩn số dư tuyệt đối nếu khóa API không có quyền wallet_view)
-    const currentBalance = Number(member.balance) || 0;
-    if (currentBalance < finalTotalAmount) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: canExposeBalance
-            ? `Số dư ví không đủ. Cần ${finalTotalAmount.toLocaleString('vi-VN')} Core nhưng số dư hiện tại là ${currentBalance.toLocaleString('vi-VN')} Core. Vui lòng nạp thêm tiền vào ví.`
-            : 'Số dư ví không đủ để thanh toán đơn hàng này. Vui lòng nạp thêm tiền vào ví.',
-          code: 'INSUFFICIENT_BALANCE',
-        }),
-        { status: 400, headers: CORS_HEADERS }
-      );
-    }
-
-    // 4. Pre-flight Stock check
+    // 3. Pre-flight Stock check (chạy TRƯỚC kiểm tra số dư ví để chống oracle dò số dư qua hàng hết kho)
     const prodSku = String(product.sku || product.id || '').trim();
     let availableStock = 0;
 
@@ -541,6 +526,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           { status: 400, headers: CORS_HEADERS }
         );
       }
+    }
+
+    // 4. Pre-flight Balance check (ẩn số dư tuyệt đối nếu khóa API không có quyền wallet_view)
+    const currentBalance = Number(member.balance) || 0;
+    if (currentBalance < finalTotalAmount) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          message: canExposeBalance
+            ? `Số dư ví không đủ. Cần ${finalTotalAmount.toLocaleString('vi-VN')} Core nhưng số dư hiện tại là ${currentBalance.toLocaleString('vi-VN')} Core. Vui lòng nạp thêm tiền vào ví.`
+            : 'Số dư ví không đủ để thanh toán đơn hàng này. Vui lòng nạp thêm tiền vào ví.',
+          code: 'INSUFFICIENT_BALANCE',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
     }
 
     // 4.5. Personal User API Payment Guard (manual switch + auto_approve_pay + atomic daily/per-order quota)
