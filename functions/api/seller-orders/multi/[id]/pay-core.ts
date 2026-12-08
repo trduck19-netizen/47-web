@@ -11,7 +11,7 @@ import {
   releasePlatformVoucherAtomic,
 } from '../../../../services/voucher_helper';
 import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from '../../../../services/sponsored_slots_service';
-import { enforceUserApiPaymentGuard } from '../../../../services/user_ai_api_service';
+import { enforceUserApiPaymentGuard, parseUserAiWalletPermissions } from '../../../../services/user_ai_api_service';
 
 interface Env {
   DB: D1Database;
@@ -1165,17 +1165,32 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       SELECT id, balance, email, username FROM members WHERE id = ? LIMIT 1
     `).bind(buyer.id).first<any>();
 
+    const canExposeBalance =
+      auth.authSource !== 'USER_API_KEY' ||
+      Boolean(
+        parseUserAiWalletPermissions(auth.apiKey?.wallet_permissions).payment_enabled &&
+          parseUserAiWalletPermissions(auth.apiKey?.wallet_permissions).wallet_view
+      );
     const currentBalance = Number(memberRow?.balance ?? buyer.balance) || 0;
     if (currentBalance < totalToPay) {
       const missing = totalToPay - currentBalance;
       return new Response(
-        JSON.stringify({
-          success: false,
-          error: `Số dư ví không đủ. Bạn có ${currentBalance.toLocaleString('vi-VN')} Core, cần ${totalToPay.toLocaleString('vi-VN')} Core (còn thiếu ${missing.toLocaleString('vi-VN')} Core).`,
-          current_balance: currentBalance,
-          required_balance: totalToPay,
-          missing_balance: missing,
-        }),
+        JSON.stringify(
+          canExposeBalance
+            ? {
+                success: false,
+                error: `Số dư ví không đủ. Bạn có ${currentBalance.toLocaleString('vi-VN')} Core, cần ${totalToPay.toLocaleString('vi-VN')} Core (còn thiếu ${missing.toLocaleString('vi-VN')} Core).`,
+                current_balance: currentBalance,
+                required_balance: totalToPay,
+                missing_balance: missing,
+              }
+            : {
+                success: false,
+                error: 'Số dư ví không đủ để thanh toán đơn hàng này.',
+                required_balance: totalToPay,
+                wallet_hidden: true,
+              }
+        ),
         { status: 400, headers: CORS_HEADERS }
       );
     }

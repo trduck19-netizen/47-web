@@ -483,6 +483,7 @@ export async function verifyStoreApiAccess(
         pLower.startsWith('/api/seller/apps') ||
         pLower.startsWith('/api/seller/subaccounts') ||
         pLower.includes('/rotate-key') ||
+        pLower.includes('/test-connection') ||
         (methodUpper !== 'GET' && /^\/api\/seller\/(sepay|momo)\/?$/.test(pLower))
       ) {
         return {

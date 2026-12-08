@@ -43,7 +43,12 @@ import * as sellerIndexApi from '../../functions/api/seller/index';
 import * as sellerFinanceIndexApi from '../../functions/api/seller/finance/index';
 import * as sellerWithdrawalsApi from '../../functions/api/seller/finance/withdrawals';
 import * as sellerSepayIndexApi from '../../functions/api/seller/sepay/index';
+import * as sellerSepayTxApi from '../../functions/api/seller/sepay/transactions';
+import * as sellerSepayTestApi from '../../functions/api/seller/sepay/test-connection';
 import * as sellerMomoIndexApi from '../../functions/api/seller/momo/index';
+import * as sellerMomoTxApi from '../../functions/api/seller/momo/transactions';
+import * as sellerMomoTestApi from '../../functions/api/seller/momo/test-connection';
+import * as giveawaysClaimApi from '../../functions/api/giveaways/claim';
 import workerEntry from '../../functions/_worker';
 import * as adminReviewsApi from '../../functions/api/admin/reviews/index';
 import * as notifLogsApi from '../../functions/api/notifications/logs';
@@ -1751,6 +1756,195 @@ async function main() {
       { waitUntil: () => {} } as any
     );
     assert.equal(workerGetOrders.status, 200, 'X-User-AI-Key without Authorization must succeed on GET /api/my-seller-orders via _worker.ts');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 10. Cold-Review Round 4 Hardening Regressions (All 4 Findings Locked)
+  // ---------------------------------------------------------------------------
+  await step('Cold-review R4: giveaways/claim no isAdmin bypass, orders/create replay blocked when payment OFF, balance oracle redacted when wallet_view OFF, gateway test-connection/transactions/fields gated', async () => {
+    // P1-1: SUPER_ADMIN personal API key must NOT bypass giveaway max_per_user limit
+    const superRewardsRes = await userAiKeysIndexApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/user/ai-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+        body: JSON.stringify({ name: 'Super Rewards Bot', scopes: ['rewards'] }),
+      }),
+      env,
+    });
+    const superRewardsJson: any = await superRewardsRes.json();
+    const superRewardsRaw = superRewardsJson.key.rawKey;
+
+    sqlite
+      .prepare(
+        `INSERT INTO giveaways (id, title, game_slug, game_name, status, max_per_user, max_per_ip, cooldown_hours, total_codes, remaining_codes, claimed_codes, created_at)
+         VALUES ('gw_s60_cap1', 'Cap 1 Test', 'test-game', 'Test Game', 'active', 1, 10, 0, 5, 4, 1, datetime('now'))`
+      )
+      .run();
+    sqlite
+      .prepare(
+        `INSERT INTO giveaway_codes (id, giveaway_id, code_content, status, created_at)
+         VALUES ('gwcd_s60_1', 'gw_s60_cap1', 'GW-USED-1', 'CLAIMED', datetime('now')),
+                ('gwcd_s60_2', 'gw_s60_cap1', 'GW-AVAIL-2', 'AVAILABLE', datetime('now'))`
+      )
+      .run();
+    sqlite
+      .prepare(
+        `INSERT INTO giveaway_claims (id, giveaway_id, member_id, client_ip, code_id, claimed_at)
+         VALUES ('gwc_s60_1', 'gw_s60_cap1', 'usr_s60_super', '198.51.100.1', 'gwcd_s60_1', datetime('now'))`
+      )
+      .run();
+    const gwBypassTry = await giveawaysClaimApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/giveaways/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superRewardsRaw}` },
+        body: JSON.stringify({ giveawayId: 'gw_s60_cap1' }),
+      }),
+      env,
+    } as any);
+    assert.equal(gwBypassTry.status, 400, 'SUPER_ADMIN personal API key must be subject to giveaway max_per_user limit');
+
+    // P1-2: orders/create idempotency replay blocked 403 when payment_enabled = false
+    const payOffReplayKeyRes = await userAiKeysIndexApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/user/ai-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({ name: 'Replay & Gateway Key', scopes: ['full_account'] }),
+      }),
+      env,
+    });
+    const payOffReplayJson: any = await payOffReplayKeyRes.json();
+    const payOffReplayRaw = payOffReplayJson.key.rawKey;
+    const payOffReplayId = payOffReplayJson.key.id;
+
+    sqlite
+      .prepare(
+        `INSERT INTO orders (id, order_code, member_id, buyer_email, product_id, product_title, product_type, quantity, unit_price, subtotal_amount, total_amount, customer_name, customer_phone, status, idempotency_key, created_at)
+         VALUES ('ord_s60_idem1', 'ORD-S60-IDEM1', 'usr_s60_member', 'member60@example.com', 'sp_s60_1', 'Gói Test 60', 'digital', 1, 30000, 30000, 30000, 'Member 60', '0901234567', 'completed', 'idem_s60_replay_leak', datetime('now'))`
+      )
+      .run();
+    const replayBlocked = await ordersCreateApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/orders/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': payOffReplayRaw, 'Idempotency-Key': 'idem_s60_replay_leak' },
+        body: JSON.stringify({ productId: 'sp_s60_1', quantity: 1 }),
+      }),
+      env,
+    } as any);
+    assert.equal(replayBlocked.status, 403, 'orders/create idempotency replay must be blocked 403 when payment_enabled=false');
+
+    // P2-1: Enable payment_enabled + wallet_pay + auto_approve_pay + seller_withdraw WITH wallet_view = FALSE -> 400 insufficient balance MUST NOT leak numeric balance!
+    const enableNoViewRes = await userAiKeysIdApi.onRequestPut({
+      request: new Request(`https://universal-mall-shop.pages.dev/api/user/ai-keys/${payOffReplayId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userPassToken}` },
+        body: JSON.stringify({
+          wallet_permissions: {
+            payment_enabled: true,
+            auto_approve_pay: true,
+            wallet_view: false,
+            wallet_deposit: false,
+            wallet_pay: true,
+            seller_withdraw: true,
+            per_order_spend_limit: 0,
+          },
+          daily_spend_limit: 100000,
+          daily_withdraw_limit: 50000,
+          current_password: 'MySecretPass!60',
+        }),
+      }),
+      params: { id: payOffReplayId },
+      env,
+    });
+    assert.equal(enableNoViewRes.status, 200);
+
+    const oraclePayNoView = await ordersCreateApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/orders/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': payOffReplayRaw, 'Idempotency-Key': 'idem_s60_noview_oracle' },
+        body: JSON.stringify({ productId: 'sp_s60_1', quantity: 999 }),
+      }),
+      env,
+    } as any);
+    assert.equal(oraclePayNoView.status, 400);
+    const oraclePayText = await oraclePayNoView.text();
+    assert.ok(!oraclePayText.includes('500.000') && !oraclePayText.includes('500,000'), '400 INSUFFICIENT_BALANCE must NOT reveal exact balance when wallet_view=false');
+
+    const oracleWdrNoView = await sellerWithdrawApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/finance/withdraw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': payOffReplayRaw },
+        body: JSON.stringify({ amount_core: 9999999 }),
+      }),
+      env,
+    } as any);
+    assert.equal(oracleWdrNoView.status, 400);
+    const oracleWdrJson: any = await oracleWdrNoView.json();
+    assert.equal(oracleWdrJson.available_balance, undefined, 'withdraw 400 must NOT expose available_balance when wallet_view=false');
+    assert.equal(oracleWdrJson.wallet_hidden, true);
+
+    // P2-2: Direct SePay/MoMo test-connection hard-blocked 403; GET /sepay & /momo mask bank/fee/volume; GET /transactions blocked 403 when wallet_view=false
+    assert.equal(resolveUserAiEndpointPolicy('/api/seller/sepay/test-connection', 'POST').kind, 'FORBIDDEN');
+    assert.equal(resolveUserAiEndpointPolicy('/api/seller/momo/test-connection', 'POST').kind, 'FORBIDDEN');
+
+    const sepayTestBlk = await sellerSepayTestApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/test-connection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': payOffReplayRaw },
+        body: JSON.stringify({}),
+      }),
+      env,
+    } as any);
+    assert.equal(sepayTestBlk.status, 403);
+
+    const momoTestBlk = await sellerMomoTestApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/momo/test-connection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-AI-Key': payOffReplayRaw },
+        body: JSON.stringify({}),
+      }),
+      env,
+    } as any);
+    assert.equal(momoTestBlk.status, 403);
+
+    const sepayTxBlk = await sellerSepayTxApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay/transactions', {
+        headers: { 'X-User-AI-Key': payOffReplayRaw },
+      }),
+      env,
+    } as any);
+    assert.equal(sepayTxBlk.status, 403);
+
+    const momoTxBlk = await sellerMomoTxApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/momo/transactions', {
+        headers: { 'X-User-AI-Key': payOffReplayRaw },
+      }),
+      env,
+    } as any);
+    assert.equal(momoTxBlk.status, 403);
+
+    const sepayGetRedacted = await sellerSepayIndexApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay', {
+        headers: { 'X-User-AI-Key': payOffReplayRaw },
+      }),
+      env,
+    } as any);
+    assert.equal(sepayGetRedacted.status, 200);
+    const sepayRedJson: any = await sepayGetRedacted.json();
+    assert.equal(sepayRedJson.config.account_number, null);
+    assert.equal(sepayRedJson.config.fee_debt_core, null);
+    assert.equal(sepayRedJson.config.total_direct_volume_vnd, null);
+
+    const momoGetRedacted = await sellerMomoIndexApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/momo', {
+        headers: { 'X-User-AI-Key': payOffReplayRaw },
+      }),
+      env,
+    } as any);
+    assert.equal(momoGetRedacted.status, 200);
+    const momoRedJson: any = await momoGetRedacted.json();
+    assert.equal(momoRedJson.config.fee_debt_core, null);
+    assert.equal(momoRedJson.config.total_volume_vnd, null);
+    assert.equal(momoRedJson.config.wallet_hidden, true);
   });
 
   console.log(`\n🎉 Suite #60 PASSED (${passed}/${passed} checks)!`);

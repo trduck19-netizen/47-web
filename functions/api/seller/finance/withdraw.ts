@@ -2,7 +2,7 @@ import { verifyMemberAuth } from '../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../services/d1_service';
 import { getMarketplaceConfig, SellerRecord } from '../../../services/marketplace_service';
 import { authenticateCaller, checkAiScope } from '../../../services/auth_service';
-import { enforceUserApiPaymentGuard, extractUserAiKeyFromRequest } from '../../../services/user_ai_api_service';
+import { enforceUserApiPaymentGuard, extractUserAiKeyFromRequest, parseUserAiWalletPermissions } from '../../../services/user_ai_api_service';
 
 interface Env {
   DB: D1Database;
@@ -126,15 +126,30 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const canExposeBalance =
+      auth.authType !== 'USER_AI_KEY' ||
+      Boolean(
+        parseUserAiWalletPermissions(auth.apiKey?.wallet_permissions).payment_enabled &&
+          parseUserAiWalletPermissions(auth.apiKey?.wallet_permissions).wallet_view
+      );
     const availableBalance = Number(seller.available_balance_core) || 0;
     if (amount > availableBalance) {
       return new Response(
-        JSON.stringify({
-          success: false,
-          error: `Số dư khả dụng không đủ. Bạn có ${availableBalance.toLocaleString('vi-VN')} Core khả dụng, yêu cầu rút ${amount.toLocaleString('vi-VN')} Core.`,
-          available_balance: availableBalance,
-          requested_amount: amount,
-        }),
+        JSON.stringify(
+          canExposeBalance
+            ? {
+                success: false,
+                error: `Số dư khả dụng không đủ. Bạn có ${availableBalance.toLocaleString('vi-VN')} Core khả dụng, yêu cầu rút ${amount.toLocaleString('vi-VN')} Core.`,
+                available_balance: availableBalance,
+                requested_amount: amount,
+              }
+            : {
+                success: false,
+                error: 'Số dư khả dụng không đủ cho yêu cầu rút tiền này.',
+                requested_amount: amount,
+                wallet_hidden: true,
+              }
+        ),
         { status: 400, headers: CORS_HEADERS }
       );
     }

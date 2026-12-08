@@ -1,5 +1,6 @@
 import { getMarketplaceConfig } from '../../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
+import { parseUserAiWalletPermissions } from '../../../services/user_ai_api_service';
 import {
   SellerGatewayConfigError,
   encryptGatewaySecret,
@@ -35,7 +36,8 @@ function buildWebhookUrl(request: Request, sellerId: string): string {
 
 function serializeMomoConfig(
   cfg: SellerMomoConfigRow | null,
-  sellerId: string
+  sellerId: string,
+  canViewWallet = true
 ): Record<string, any> {
   return {
     seller_id: sellerId,
@@ -53,10 +55,11 @@ function serializeMomoConfig(
     connection_verified: Number(cfg?.connection_verified || 0) === 1,
     last_verified_at: cfg?.last_verified_at || null,
     last_webhook_at: cfg?.last_webhook_at || null,
-    fee_debt_core: Number(cfg?.fee_debt_core || 0),
+    fee_debt_core: canViewWallet ? Number(cfg?.fee_debt_core || 0) : null,
     total_orders: Number(cfg?.total_orders || 0),
-    total_volume_vnd: Number(cfg?.total_volume_vnd || 0),
-    total_fee_vnd: Number(cfg?.total_fee_vnd || 0),
+    total_volume_vnd: canViewWallet ? Number(cfg?.total_volume_vnd || 0) : null,
+    total_fee_vnd: canViewWallet ? Number(cfg?.total_fee_vnd || 0) : null,
+    wallet_hidden: !canViewWallet,
   };
 }
 
@@ -89,10 +92,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       marketplaceConfig: mConfig,
     });
 
+    const apiWalletPerms =
+      storeAuth.authSource === 'USER_API_KEY'
+        ? parseUserAiWalletPermissions(storeAuth.userApiKey?.wallet_permissions)
+        : null;
+    const canViewWallet =
+      storeAuth.authSource !== 'USER_API_KEY' ||
+      Boolean(apiWalletPerms?.payment_enabled && apiWalletPerms?.wallet_view);
+
     return new Response(
       JSON.stringify({
         success: true,
-        config: serializeMomoConfig(cfg || null, sellerId),
+        config: serializeMomoConfig(cfg || null, sellerId, canViewWallet),
         webhook_url: buildWebhookUrl(request, sellerId),
         eligibility,
         direct_momo_global_enabled: mConfig.direct_momo_global_enabled !== false,

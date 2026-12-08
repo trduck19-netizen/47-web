@@ -25,7 +25,7 @@ import {
   recordPlatformVoucherSubsidy,
 } from '../../services/voucher_helper';
 import { resolveServerEnforcedShippingFee } from '../../services/shipping_carrier_service';
-import { enforceUserApiPaymentGuard } from '../../services/user_ai_api_service';
+import { enforceUserApiPaymentGuard, parseUserAiWalletPermissions } from '../../services/user_ai_api_service';
 
 interface Env {
   DB: D1Database;
@@ -480,14 +480,29 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const priceCore = Math.max(1, unitPriceCore - discountCore) + resolvedShippingFee;
     const buyerPayCore = Math.max(1, priceCore - platformDiscountCore);
 
+    const canExposeBalance =
+      auth.authSource !== 'USER_API_KEY' ||
+      Boolean(
+        parseUserAiWalletPermissions(auth.apiKey?.wallet_permissions).payment_enabled &&
+          parseUserAiWalletPermissions(auth.apiKey?.wallet_permissions).wallet_view
+      );
     if (userCore < buyerPayCore) {
       return new Response(
-        JSON.stringify({
-          success: false,
-          error: `Số dư ví không đủ để thanh toán. Bạn có ${userCore} Core, đơn hàng cần ${buyerPayCore} Core.`,
-          required_core: buyerPayCore,
-          current_balance_core: userCore,
-        }),
+        JSON.stringify(
+          canExposeBalance
+            ? {
+                success: false,
+                error: `Số dư ví không đủ để thanh toán. Bạn có ${userCore} Core, đơn hàng cần ${buyerPayCore} Core.`,
+                required_core: buyerPayCore,
+                current_balance_core: userCore,
+              }
+            : {
+                success: false,
+                error: 'Số dư ví không đủ để thanh toán đơn hàng này.',
+                required_core: buyerPayCore,
+                wallet_hidden: true,
+              }
+        ),
         { status: 400, headers: CORS_HEADERS }
       );
     }

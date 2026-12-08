@@ -206,8 +206,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const clientIp = String(rawIp).split(',')[0].trim() || '127.0.0.1';
 
     // Rule 10.3: Phân quyền quản trị dựa trên role đã xác thực từ DB/JWT, cấm so khớp username/id cứng
+    // Khóa API cá nhân (wcg_ai_usr_*) TUYỆT ĐỐI KHÔNG kế thừa cờ isAdmin bỏ qua giới hạn/cooldown giveaway
     const memberRole = String(member.role || '').toUpperCase();
-    const isAdmin = memberRole === 'ADMIN' || memberRole === 'SUPER_ADMIN';
+    const isAdmin = authCaller.authType !== 'USER_AI_KEY' && (memberRole === 'ADMIN' || memberRole === 'SUPER_ADMIN');
 
     const rawMaxPerUser = Number(campaign.max_per_user);
     const isUnlimitedUser = rawMaxPerUser === 0 || rawMaxPerUser >= 999999 || isAdmin;

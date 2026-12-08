@@ -11,6 +11,7 @@ import { authenticateCaller, verifyToken } from '../../services/auth_service';
 import {
   extractUserAiKeyFromRequest,
   enforceUserApiPaymentGuard,
+  parseUserAiWalletPermissions,
 } from '../../services/user_ai_api_service';
 import { getRealEventsHub, saveRealEventsHub } from '../../services/realEventsHub';
 import { sendOutOfStockAlert, sendNewOrderAlert } from '../../services/telegram_service';
@@ -152,6 +153,30 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const buyerDisplayName = member.display_name || member.username || member.email || buyerName || 'Khách hàng';
+    const canExposeBalance =
+      callerAuth.authType !== 'USER_AI_KEY' ||
+      Boolean(
+        parseUserAiWalletPermissions(callerAuth.apiKey?.wallet_permissions).payment_enabled &&
+          parseUserAiWalletPermissions(callerAuth.apiKey?.wallet_permissions).wallet_view
+      );
+
+    // 1.05 Personal User API Payment Pre-Flight Guard (chặn sớm TRƯỚC cả Idempotency Replay & kiểm tra số dư ví)
+    const preflightPayGuard = await enforceUserApiPaymentGuard(env.DB, callerAuth, {
+      action: 'wallet_pay',
+      requireAutoApprove: true,
+      amountCore: 0,
+      endpoint: '/api/orders/create',
+    });
+    if (!preflightPayGuard.allowed) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: preflightPayGuard.code || 'PAYMENT_PERMISSION_DISABLED',
+          message: preflightPayGuard.error,
+        }),
+        { status: preflightPayGuard.status || 403, headers: CORS_HEADERS }
+      );
+    }
 
     // 1.1 Idempotency Pre-check: Nếu đơn hàng đã được tạo thành công với key này, trả lại ngay lập tức
     const existingOrder = await env.DB.prepare(
@@ -199,8 +224,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           message: `Đơn hàng đã được thanh toán thành công trước đó (Idempotent replay).`,
           order: returnedOrder,
           deliveredCodes,
-          newBalance: Number(member.balance) || 0,
-          remainingBalance: Number(member.balance) || 0,
+          newBalance: canExposeBalance ? Number(member.balance) || 0 : null,
+          remainingBalance: canExposeBalance ? Number(member.balance) || 0 : null,
+          wallet_hidden: !canExposeBalance,
         }),
         { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-cache, no-store, must-revalidate' } }
       );
@@ -442,31 +468,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       pricePaidTotal += resolvedShippingFee;
     }
 
-    // 2.9. Personal User API Payment Pre-Flight Guard (chặn sớm trước khi đọc/lộ số dư ví nếu công tắc thanh toán đang TẮT)
-    const preflightPayGuard = await enforceUserApiPaymentGuard(env.DB, callerAuth, {
-      action: 'wallet_pay',
-      requireAutoApprove: true,
-      amountCore: 0,
-      endpoint: '/api/orders/create',
-    });
-    if (!preflightPayGuard.allowed) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          code: preflightPayGuard.code || 'PAYMENT_PERMISSION_DISABLED',
-          message: preflightPayGuard.error,
-        }),
-        { status: preflightPayGuard.status || 403, headers: CORS_HEADERS }
-      );
-    }
-
-    // 3. Pre-flight Balance check
+    // 3. Pre-flight Balance check (ẩn số dư tuyệt đối nếu khóa API không có quyền wallet_view)
     const currentBalance = Number(member.balance) || 0;
     if (currentBalance < finalTotalAmount) {
       return new Response(
         JSON.stringify({
           success: false,
-          message: `Số dư ví không đủ. Cần ${finalTotalAmount.toLocaleString('vi-VN')} Core nhưng số dư hiện tại là ${currentBalance.toLocaleString('vi-VN')} Core. Vui lòng nạp thêm tiền vào ví.`,
+          message: canExposeBalance
+            ? `Số dư ví không đủ. Cần ${finalTotalAmount.toLocaleString('vi-VN')} Core nhưng số dư hiện tại là ${currentBalance.toLocaleString('vi-VN')} Core. Vui lòng nạp thêm tiền vào ví.`
+            : 'Số dư ví không đủ để thanh toán đơn hàng này. Vui lòng nạp thêm tiền vào ví.',
           code: 'INSUFFICIENT_BALANCE',
         }),
         { status: 400, headers: CORS_HEADERS }
