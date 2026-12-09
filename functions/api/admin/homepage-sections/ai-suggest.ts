@@ -7,6 +7,7 @@ import {
 import {
   detectPromptInjection,
   HOMEPAGE_SUGGEST_RESPONSE_SCHEMA,
+  inspectHomepageOutputText,
   validateHomepageSuggestPayload,
   wrapUntrustedData,
 } from '../../../services/ai_guardrails_service';
@@ -27,7 +28,7 @@ interface Env {
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, x-admin-sync-key, X-Admin-Key, X-Api-Key',
   'Content-Type': 'application/json; charset=utf-8',
 };
 
@@ -69,6 +70,47 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const injScan = detectPromptInjection(`${currentName}\n${userPrompt}`, 'HOMEPAGE');
     const guardrailFlags: string[] = injScan.detected ? ['PROMPT_INJECTION_ATTEMPT', ...injScan.flags] : [];
+    const waitUntilFn = typeof context.waitUntil === 'function' ? context.waitUntil.bind(context) : undefined;
+    const requestPayload = {
+      section_id: sectionId || 'homepage_section',
+      kind: isSubsection ? 'shortcut' : 'section',
+      current_name: currentName || 'Chưa đặt',
+      prompt: userPrompt || 'Gợi ý tiêu đề, mô tả và huy hiệu thu hút khách hàng cho mục này',
+    };
+
+    if (injScan.severity === 'HIGH') {
+      guardrailFlags.push('PROMPT_INJECTION_BLOCKED');
+      if (env.DB) {
+        const blkLog = logAiAutomationDecision(env.DB, {
+          module: 'HOMEPAGE_AI',
+          targetId: sectionId || 'homepage_section',
+          actorId: auth.adminName || 'Admin',
+          model: 'guardrail_blocked',
+          score: 0,
+          decision: 'SUGGEST_BLOCKED',
+          escalated: true,
+          summaryVi: 'Chặn yêu cầu gợi ý trang chủ do phát hiện dấu hiệu Prompt Injection.',
+          summaryEn: 'Blocked homepage suggest request due to prompt injection detection.',
+          guardrailFlags,
+          latencyMs: 1,
+          inputSnapshot: JSON.stringify(requestPayload),
+          outputSnapshot: JSON.stringify({ blocked: true, flags: guardrailFlags }),
+          httpStatus: 400,
+          env,
+          waitUntil: waitUntilFn,
+        }).catch(() => {});
+        if (waitUntilFn) waitUntilFn(blkLog);
+        else await blkLog;
+      }
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: 'Yêu cầu chứa chuỗi lệnh không hợp lệ (Prompt Injection) và đã bị lớp bảo vệ chặn.',
+          guardrail_flags: guardrailFlags,
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
 
     // Xây dựng System Instruction chuẩn phân tầng + bọc dữ liệu không tin cậy
     const systemInstruction = `Bạn là trợ lý AI chuyên gia tối ưu trải nghiệm thương mại điện tử (E-Commerce UX Copywriter) cho Universal Mall.
@@ -84,14 +126,7 @@ BẮT BUỘC trả về đúng định dạng JSON chuẩn theo schema:
   "badge_en": "Short English badge (e.g. HOT, NEW, 50% OFF, FLASH), max 15 characters"
 }`;
 
-    const requestPayload = {
-      section_id: sectionId || 'homepage_section',
-      kind: isSubsection ? 'shortcut' : 'section',
-      current_name: currentName || 'Chưa đặt',
-      prompt: userPrompt || 'Gợi ý tiêu đề, mô tả và huy hiệu thu hút khách hàng cho mục này',
-    };
     const wrappedUserPrompt = wrapUntrustedData('admin_homepage_suggest', requestPayload);
-    const waitUntilFn = typeof context.waitUntil === 'function' ? context.waitUntil.bind(context) : undefined;
 
     const gemRes = await callGeminiStructuredJson({
       env,
@@ -142,11 +177,53 @@ BẮT BUỘC trả về đúng định dạng JSON chuẩn theo schema:
     }
 
     const validated = validateHomepageSuggestPayload(gemRes.data);
-    if (!validated.ok || !validated.value) {
-      guardrailFlags.push('OUTPUT_SCHEMA_INVALID');
+    const outGuard = validated.ok && validated.value
+      ? inspectHomepageOutputText(Object.values(validated.value).join('\n'))
+      : { safe: true, flags: [] as string[] };
+    if (!validated.ok || !validated.value || !outGuard.safe) {
+      if (!validated.ok) guardrailFlags.push('OUTPUT_SCHEMA_INVALID');
+      if (!outGuard.safe) guardrailFlags.push(...outGuard.flags);
+      if (env.DB) {
+        const badLog = logAiAutomationDecision(env.DB, {
+          module: 'HOMEPAGE_AI',
+          targetId: sectionId || 'homepage_section',
+          actorId: auth.adminName || 'Admin',
+          model: gemRes.model,
+          score: 0,
+          decision: !outGuard.safe ? 'SUGGEST_BLOCKED' : 'SUGGEST_SCHEMA_INVALID',
+          escalated: !outGuard.safe,
+          summaryVi: !outGuard.safe
+            ? 'Chặn phản hồi AI trang chủ do vi phạm lớp bảo vệ đầu ra.'
+            : 'Phản hồi từ AI không đúng cấu trúc JSON.',
+          summaryEn: !outGuard.safe
+            ? 'Blocked homepage AI suggestion due to output guardrail violation.'
+            : 'Homepage AI response failed schema validation.',
+          guardrailFlags,
+          latencyMs: gemRes.latencyMs,
+          traceId: gemRes.traceId,
+          promptTokens: gemRes.usage.promptTokens,
+          outputTokens: gemRes.usage.outputTokens,
+          cachedTokens: gemRes.usage.cachedTokens,
+          totalTokens: gemRes.usage.totalTokens,
+          inputSnapshot: JSON.stringify(requestPayload),
+          outputSnapshot: gemRes.rawText || null,
+          httpStatus: gemRes.httpStatus,
+          startedAtIso: gemRes.startedAtIso,
+          env,
+          waitUntil: waitUntilFn,
+        }).catch(() => {});
+        if (waitUntilFn) waitUntilFn(badLog);
+        else await badLog;
+      }
       return new Response(
-        JSON.stringify({ success: false, error: 'Phản hồi từ AI không đúng cấu trúc JSON.' }),
-        { status: 500, headers: CORS_HEADERS }
+        JSON.stringify({
+          success: false,
+          error: !outGuard.safe
+            ? 'Phản hồi AI trang chủ chứa dữ liệu nhạy cảm hoặc liên kết ngoài không hợp lệ và đã bị chặn.'
+            : 'Phản hồi từ AI không đúng cấu trúc JSON.',
+          guardrail_flags: guardrailFlags,
+        }),
+        { status: !outGuard.safe ? 422 : 500, headers: CORS_HEADERS }
       );
     }
 

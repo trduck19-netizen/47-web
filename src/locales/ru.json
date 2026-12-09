@@ -4563,6 +4563,8 @@
     "snapshotOutputLabel": "Исходный / итоговый ответ (Output Snapshot)",
     "snapshotEmptyLegacy": "Снимок отсутствует (запись до миграции 0082).",
     "draftGuardrailWarn": "Предупреждение защиты ИИ ({flags}) — проверьте черновик перед отправкой клиенту.",
+    "tokensBreakdown": "Вход {inCount} · Выход {outCount}",
+    "guardrailsBreakdown": "Инъекц. {injCount} · Выход {outCount}",
     "refreshBtn": "Обновить"
   },
   "sellerSuspension": {

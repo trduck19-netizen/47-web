@@ -4563,6 +4563,8 @@
     "snapshotOutputLabel": "ຂໍ້ມູນອອກ / ຄຳຕອບ",
     "snapshotEmptyLegacy": "ຍັງບໍ່ມີ snapshot (ບັນທຶກກ່ອນອັບເກຣດ 0082).",
     "draftGuardrailWarn": "ຄຳເຕືອນ Guardrail AI ({flags}) — ກະລຸນາກວດສອບຮ່າງຂໍ້ຄວາມກ່ອນສົ່ງ.",
+    "tokensBreakdown": "ເຂົ້າ {inCount} · ອອກ {outCount}",
+    "guardrailsBreakdown": "ສີດ {injCount} · ອອກ {outCount}",
     "refreshBtn": "ໂຫຼດໃໝ່"
   },
   "sellerSuspension": {

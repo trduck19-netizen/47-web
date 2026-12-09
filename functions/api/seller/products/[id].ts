@@ -499,13 +499,15 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         isEdit: true,
       }).catch((e) => console.warn('[SellerProducts Edit Rule Engine Pass Log warning]', e?.message));
     } else if (newStatus === 'PENDING_REVIEW') {
+      const waitUntilFn = typeof (context as any)?.waitUntil === 'function' ? (context as any).waitUntil.bind(context) : undefined;
       const aiTask = evaluateSellerProductWithAi({
         env: env as any,
         productId,
         applyDecision: true,
+        waitUntil: waitUntilFn,
       }).catch((e) => console.warn('[SellerProducts Edit AI Auto-Mod warning]', e?.message));
-      if (typeof (context as any)?.waitUntil === 'function') {
-        (context as any).waitUntil(aiTask);
+      if (waitUntilFn) {
+        waitUntilFn(aiTask);
       }
     }
 

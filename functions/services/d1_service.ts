@@ -4955,7 +4955,6 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         );`,
         'CREATE INDEX IF NOT EXISTS idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);',
         'CREATE INDEX IF NOT EXISTS idx_ai_logs_target ON ai_automation_logs(target_id, created_at DESC);',
-        'CREATE INDEX IF NOT EXISTS idx_ai_logs_trace_id ON ai_automation_logs(trace_id);',
       ];
       for (const sql of mig68Stmts) {
         await db.prepare(sql).run().catch(() => {});
@@ -5907,7 +5906,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
   // Migration 0082: AI Production Observability & Guardrails Wave 1 (Steps 2, 3, 7, 8)
   try {
     if (!appliedMigSet.has('0082_ai_observability_and_guardrails_v1')) {
-      const aiLogColsRes = await db.prepare('PRAGMA table_info(ai_automation_logs)').all<{ name?: string }>().catch(() => ({ results: [] as Array<{ name?: string }> }));
+      const aiLogColsRes = await db.prepare('PRAGMA table_info(ai_automation_logs)').all<{ name?: string }>();
       const aiLogColSet = new Set((aiLogColsRes?.results || []).map((r) => String(r?.name || '')));
       const addCols0082: Array<[string, string]> = [
         ['trace_id', 'ALTER TABLE ai_automation_logs ADD COLUMN trace_id TEXT DEFAULT NULL;'],
@@ -5921,14 +5920,24 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         ['http_status', 'ALTER TABLE ai_automation_logs ADD COLUMN http_status INTEGER NOT NULL DEFAULT 200;'],
       ];
       if (aiLogColSet.size > 0) {
+        let allApplied = true;
         for (const [col, ddl] of addCols0082) {
           if (!aiLogColSet.has(col)) {
-            await db.prepare(ddl).run().catch(() => {});
+            try {
+              await db.prepare(ddl).run();
+            } catch (colErr: any) {
+              if (!/duplicate column/i.test(String(colErr?.message || ''))) {
+                allApplied = false;
+                throw colErr;
+              }
+            }
           }
         }
+        if (allApplied) {
+          await db.prepare('CREATE INDEX IF NOT EXISTS idx_ai_logs_trace_id ON ai_automation_logs(trace_id);').run();
+          await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0082_ai_observability_and_guardrails_v1');").run();
+        }
       }
-      await db.prepare('CREATE INDEX IF NOT EXISTS idx_ai_logs_trace_id ON ai_automation_logs(trace_id);').run().catch(() => {});
-      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0082_ai_observability_and_guardrails_v1');").run();
     }
   } catch (err: any) {
     console.warn('[Migration 0082_ai_observability_and_guardrails_v1 error]', err?.message);

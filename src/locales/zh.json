@@ -4563,6 +4563,8 @@
     "snapshotOutputLabel": "输出响应快照",
     "snapshotEmptyLegacy": "暂无详细快照（0082 升级前记录）。",
     "draftGuardrailWarn": "AI 安全护栏警告 ({flags}) — 发送前请仔细核对草稿。",
+    "tokensBreakdown": "输入 {inCount} · 输出 {outCount}",
+    "guardrailsBreakdown": "注入 {injCount} · 输出 {outCount}",
     "refreshBtn": "刷新"
   },
   "sellerSuspension": {

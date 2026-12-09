@@ -110,6 +110,9 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
   const [draftingAi, setDraftingAi] = useState<boolean>(false);
   const [externalDraft, setExternalDraft] = useState<{ nonce: number; text: string } | null>(null);
   const [showAiTraceModal, setShowAiTraceModal] = useState<boolean>(false);
+  const selectedIdRef = useRef<string | null>(selectedId);
+  selectedIdRef.current = selectedId;
+  const aiDraftAbortRef = useRef<AbortController | null>(null);
 
   useModalEscape(showPermsPopover, () => setShowPermsPopover(false));
   useModalEscape(
@@ -197,19 +200,30 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
 
   const handleRequestAiDraft = async () => {
     if (!activeConv || draftingAi) return;
+    const targetConvId = activeConv.id;
+    aiDraftAbortRef.current?.abort();
+    const controller = new AbortController();
+    aiDraftAbortRef.current = controller;
     setDraftingAi(true);
     try {
-      const res = await fetch(`/api/admin/messages/${encodeURIComponent(activeConv.id)}/ai-draft`, {
+      const res = await fetch(`/api/admin/messages/${encodeURIComponent(targetConvId)}/ai-draft`, {
         method: 'POST',
         headers: getAdminHeaders(),
+        signal: controller.signal,
       });
       const data: any = await res.json().catch(() => null);
+      // Drop late response if Admin switched to another customer conversation (prevent cross-thread PII leak)
+      if (selectedIdRef.current !== targetConvId) return;
       if (!res.ok || !data?.success || !data.reply) {
         onShowToast?.('error', data?.error || t('aiAutomation.cskhDraftError'));
         return;
       }
-      setExternalDraft({ nonce: Date.now(), text: String(data.reply) });
       const guardFlags: string[] = Array.isArray(data.guardrail_flags) ? data.guardrail_flags : [];
+      if (data.hard_blocked) {
+        onShowToast?.('warning', t('aiAutomation.draftGuardrailWarn', { flags: guardFlags.join(', ') || 'BLOCKED' }));
+        return;
+      }
+      setExternalDraft({ nonce: Date.now(), text: String(data.reply) });
       if (guardFlags.length > 0) {
         onShowToast?.('warning', t('aiAutomation.draftGuardrailWarn', { flags: guardFlags.join(', ') }));
       } else {
@@ -220,7 +234,8 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
             : t('aiAutomation.cskhDraftFallback')
         );
       }
-    } catch {
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || selectedIdRef.current !== targetConvId) return;
       onShowToast?.('error', t('aiAutomation.cskhDraftError'));
     } finally {
       setDraftingAi(false);

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Bot, Eye, Loader2, RefreshCw, ShieldAlert, X } from 'lucide-react';
 import { AccessibleModalShell } from '../../components/ui/AccessibleModalShell';
 import { useLanguage } from '../../context/LanguageContext';
@@ -20,6 +20,7 @@ interface AiLogSummary {
   avgLatencyMs: number;
   injectionBlockedCount: number;
   outputGuardrailBlockedCount: number;
+  guardrailTriggeredRows?: number;
 }
 
 interface AiTraceLogRow {
@@ -70,6 +71,7 @@ const EMPTY_SUMMARY: AiLogSummary = {
   avgLatencyMs: 0,
   injectionBlockedCount: 0,
   outputGuardrailBlockedCount: 0,
+  guardrailTriggeredRows: 0,
 };
 
 export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
@@ -88,70 +90,114 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
   const [selectedLog, setSelectedLog] = useState<AiTraceLogRow | null>(null);
   const [loadingDetailId, setLoadingDetailId] = useState<string>('');
 
-  const fetchLogs = useCallback(
-    async (mod: AiTraceModuleFilter) => {
-      setLoading(true);
-      setErrorMsg('');
-      try {
-        const qs = mod === 'ALL' ? 'limit=50' : `module=${encodeURIComponent(mod)}&limit=50`;
-        const res = await fetch(`/api/admin/ai/logs?${qs}`, {
-          method: 'GET',
-          headers: getAdminHeaders(),
-          cache: 'no-store',
-        });
-        const data: any = await res.json().catch(() => null);
-        if (!res.ok || !data?.success) {
-          setErrorMsg(data?.error || `HTTP ${res.status}`);
-          return;
-        }
-        setLogs(Array.isArray(data.logs) ? data.logs : []);
-        setSummary({ ...EMPTY_SUMMARY, ...(data.summary || {}) });
-        setLangfuseConfigured(Boolean(data.langfuse_configured));
-      } catch (err: any) {
-        setErrorMsg(err?.message || 'Network error');
-      } finally {
+  // Stabilize getAdminHeaders via ref so parent re-renders never reset filter or trigger refetch loops
+  const getAdminHeadersRef = useRef(getAdminHeaders);
+  getAdminHeadersRef.current = getAdminHeaders;
+
+  const listAbortRef = useRef<AbortController | null>(null);
+  const listReqSeqRef = useRef<number>(0);
+  const detailAbortRef = useRef<AbortController | null>(null);
+  const detailReqSeqRef = useRef<number>(0);
+
+  const fetchLogs = useCallback(async (mod: AiTraceModuleFilter) => {
+    listAbortRef.current?.abort();
+    const controller = new AbortController();
+    listAbortRef.current = controller;
+    const reqSeq = ++listReqSeqRef.current;
+
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const qs = mod === 'ALL' ? 'limit=50' : `module=${encodeURIComponent(mod)}&limit=50`;
+      const res = await fetch(`/api/admin/ai/logs?${qs}`, {
+        method: 'GET',
+        headers: getAdminHeadersRef.current(),
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      const data: any = await res.json().catch(() => null);
+      if (reqSeq !== listReqSeqRef.current) return;
+      if (!res.ok || !data?.success) {
+        setErrorMsg(data?.error || `HTTP ${res.status}`);
+        return;
+      }
+      setLogs(Array.isArray(data.logs) ? data.logs : []);
+      setSummary({ ...EMPTY_SUMMARY, ...(data.summary || {}) });
+      setLangfuseConfigured(Boolean(data.langfuse_configured));
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || reqSeq !== listReqSeqRef.current) return;
+      setErrorMsg(err?.message || 'Network error');
+    } finally {
+      if (reqSeq === listReqSeqRef.current) {
         setLoading(false);
       }
-    },
-    [getAdminHeaders]
-  );
+    }
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
       setModuleFilter(defaultModule);
+      detailAbortRef.current?.abort();
+      detailReqSeqRef.current++;
       setSelectedLog(null);
+      setLoadingDetailId('');
       fetchLogs(defaultModule);
+    } else {
+      listAbortRef.current?.abort();
+      detailAbortRef.current?.abort();
+      listReqSeqRef.current++;
+      detailReqSeqRef.current++;
     }
+    return () => {
+      listAbortRef.current?.abort();
+      detailAbortRef.current?.abort();
+    };
   }, [isOpen, defaultModule, fetchLogs]);
 
   const handleSelectModule = (next: AiTraceModuleFilter) => {
     setModuleFilter(next);
+    detailAbortRef.current?.abort();
+    detailReqSeqRef.current++;
     setSelectedLog(null);
+    setLoadingDetailId('');
     fetchLogs(next);
   };
 
   const handleInspectTrace = async (row: AiTraceLogRow) => {
     if (selectedLog?.id === row.id) {
+      detailAbortRef.current?.abort();
+      detailReqSeqRef.current++;
       setSelectedLog(null);
+      setLoadingDetailId('');
       return;
     }
+    detailAbortRef.current?.abort();
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
+    const reqSeq = ++detailReqSeqRef.current;
+
     setLoadingDetailId(row.id);
     try {
       const res = await fetch(`/api/admin/ai/logs?id=${encodeURIComponent(row.id)}`, {
         method: 'GET',
-        headers: getAdminHeaders(),
+        headers: getAdminHeadersRef.current(),
         cache: 'no-store',
+        signal: controller.signal,
       });
       const data: any = await res.json().catch(() => null);
+      if (reqSeq !== detailReqSeqRef.current) return;
       if (res.ok && data?.success && data.log) {
         setSelectedLog(data.log as AiTraceLogRow);
       } else {
         setSelectedLog(row);
       }
-    } catch {
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || reqSeq !== detailReqSeqRef.current) return;
       setSelectedLog(row);
     } finally {
-      setLoadingDetailId('');
+      if (reqSeq === detailReqSeqRef.current) {
+        setLoadingDetailId('');
+      }
     }
   };
 
@@ -169,7 +215,10 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
     { id: 'HOMEPAGE_AI', label: t('aiAutomation.filterHomepageAi') },
   ];
 
-  const totalGuardrails = summary.injectionBlockedCount + summary.outputGuardrailBlockedCount;
+  const totalGuardrails =
+    summary.guardrailTriggeredRows !== undefined
+      ? summary.guardrailTriggeredRows
+      : summary.injectionBlockedCount + summary.outputGuardrailBlockedCount;
 
   return (
     <AccessibleModalShell
@@ -245,7 +294,10 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
               {formatNum(summary.totalTokens)}
             </div>
             <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate">
-              In {formatNum(summary.totalPromptTokens)} · Out {formatNum(summary.totalOutputTokens)}
+              {t('aiAutomation.tokensBreakdown', {
+                inCount: formatNum(summary.totalPromptTokens),
+                outCount: formatNum(summary.totalOutputTokens),
+              })}
             </div>
           </div>
           <div className="rounded-xl p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
@@ -265,7 +317,10 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
               <span>{formatNum(totalGuardrails)}</span>
             </div>
             <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate">
-              Inj {summary.injectionBlockedCount} · Out {summary.outputGuardrailBlockedCount}
+              {t('aiAutomation.guardrailsBreakdown', {
+                injCount: summary.injectionBlockedCount,
+                outCount: summary.outputGuardrailBlockedCount,
+              })}
             </div>
           </div>
         </div>
@@ -368,9 +423,9 @@ export const AiTraceLogsModal: React.FC<AiTraceLogsModalProps> = ({
           </div>
         )}
 
-        {/* Rule 9 Single-Screen table-fixed w-full (sum = 100%) */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900">
-          <table className="table-fixed w-full text-xs text-left">
+        {/* Rule 9 Single-Screen table-fixed w-full (sum = 100%, horizontal scroll safety on narrow <480px screens) */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto bg-white dark:bg-slate-900">
+          <table className="table-fixed w-full min-w-[600px] sm:min-w-0 text-xs text-left">
             <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase text-slate-500 dark:text-slate-400 font-bold">
               <tr>
                 <th style={{ width: '15%' }} className="p-2">{t('aiAutomation.colModule')}</th>

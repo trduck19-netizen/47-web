@@ -12,6 +12,17 @@ import { AiTraceLogsModal } from '../components/AiTraceLogsModal';
 
 const AdminTrustDrawer = React.lazy(() => import('../components/AdminTrustDrawer'));
 const SellerMarketplaceConfigPanel = React.lazy(() => import('./SellerMarketplaceConfigPanel'));
+
+function getAdminHeaders(): Record<string, string> {
+  const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
+  const syncKey = localStorage.getItem('pine_admin_sync_key') || sessionStorage.getItem('pine_admin_sync_key') || '';
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`,
+    'X-Sync-Key': syncKey,
+    'x-admin-sync-key': syncKey,
+  };
+}
 import {
   Store,
   Package,
@@ -224,17 +235,6 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     if (!localVal) return '';
     const d = new Date(localVal);
     return Number.isNaN(d.getTime()) ? '' : d.toISOString();
-  };
-
-  const getAdminHeaders = () => {
-    const token = localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '';
-    const syncKey = localStorage.getItem('pine_admin_sync_key') || sessionStorage.getItem('pine_admin_sync_key') || '';
-    return {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-      'X-Sync-Key': syncKey,
-      'x-admin-sync-key': syncKey,
-    };
   };
 
   const showToast = (title: string, message?: string, type: 'success' | 'error' | 'info' = 'info') => {
@@ -1489,9 +1489,17 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                     setShowAiModLogs(next);
                     if (next) fetchAiModData();
                   }}
-                  className="px-2.5 py-1.5 rounded-xl border border-violet-300 dark:border-violet-700 bg-white dark:bg-card hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-xl border border-violet-300 dark:border-violet-700 bg-white dark:bg-slate-900 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
                 >
                   <span>{t('aiAutomation.modLogsBtn')} ({aiModLogsTotal || aiModLogs.length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowAiTraceModal(true)}
+                  className="px-2.5 py-1.5 rounded-xl border border-violet-300 dark:border-violet-700 bg-violet-50 dark:bg-violet-500/15 hover:bg-violet-100 dark:hover:bg-violet-500/25 text-violet-800 dark:text-violet-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span>{t('aiAutomation.openTraceModalBtn')}</span>
                 </button>
               </div>
             </div>

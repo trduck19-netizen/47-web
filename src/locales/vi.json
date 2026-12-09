@@ -4563,6 +4563,8 @@
     "snapshotOutputLabel": "Đầu ra gốc / phản hồi (Output Snapshot)",
     "snapshotEmptyLegacy": "Chưa có snapshot chi tiết (bản ghi trước nâng cấp 0082).",
     "draftGuardrailWarn": "Cảnh báo Guardrail AI ({flags}) — vui lòng rà soát kỹ bản nháp trước khi gửi khách.",
+    "tokensBreakdown": "Vào {inCount} · Ra {outCount}",
+    "guardrailsBreakdown": "Tiêm {injCount} · Đầu ra {outCount}",
     "refreshBtn": "Làm mới"
   },
   "sellerSuspension": {

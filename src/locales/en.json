@@ -4563,6 +4563,8 @@
     "snapshotOutputLabel": "Raw / Final Output Snapshot",
     "snapshotEmptyLegacy": "No snapshot recorded (pre-0082 log entry).",
     "draftGuardrailWarn": "AI Guardrail warning ({flags}) — please review this draft carefully before sending.",
+    "tokensBreakdown": "In {inCount} · Out {outCount}",
+    "guardrailsBreakdown": "Inj {injCount} · Out {outCount}",
     "refreshBtn": "Refresh"
   },
   "sellerSuspension": {

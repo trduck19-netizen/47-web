@@ -394,7 +394,6 @@ function main() {
     );`,
     'CREATE INDEX IF NOT EXISTS idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);',
     'CREATE INDEX IF NOT EXISTS idx_ai_logs_target ON ai_automation_logs(target_id, created_at DESC);',
-    'CREATE INDEX IF NOT EXISTS idx_ai_logs_trace_id ON ai_automation_logs(trace_id);',
     `CREATE TABLE IF NOT EXISTS scam_identifier_reports (
       id TEXT PRIMARY KEY,
       id_hash TEXT NOT NULL,
@@ -1344,6 +1343,7 @@ function main() {
         AND name IN ('seller_telegram_owner_sessions', 'seller_telegram_stock_watches');
       PRAGMA table_info(seller_telegram_customers);
       PRAGMA table_info(ai_automation_logs);
+      SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_ai_logs_trace_id';
     `,
   });
 
@@ -1398,6 +1398,7 @@ function main() {
   const sellerTgWave2TablesCount = Number(verifyRes[30]?.results?.[0]?.cnt || 0);
   const postStcCols = new Set((verifyRes[31]?.results || []).map((r) => String(r.name || '')));
   const postAiLogCols = new Set((verifyRes[32]?.results || []).map((r) => String(r.name || '')));
+  const hasAiTraceIdIndex = (verifyRes[33]?.results || []).length === 1;
   const hasAi0082Cols =
     postAiLogCols.has('trace_id') &&
     postAiLogCols.has('prompt_tokens') &&
@@ -1408,7 +1409,7 @@ function main() {
     postAiLogCols.has('output_snapshot') &&
     postAiLogCols.has('guardrail_flags') &&
     postAiLogCols.has('http_status');
-  const has0082State = hasAi0082Cols && has0082;
+  const has0082State = hasAi0082Cols && hasAiTraceIdIndex && has0082;
   const hasStcRateCols = postStcCols.size === 0 || (postStcCols.has('rate_window_started_at') && postStcCols.has('rate_window_count'));
   const hasSpForfeitCol = postSpCampCols.size === 0 || postSpCampCols.has('needs_manual_forfeit');
   const hasAttemptLeaseOwnerCol =

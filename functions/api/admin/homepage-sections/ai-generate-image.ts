@@ -6,6 +6,8 @@ import {
 import {
   detectPromptInjection,
   IMAGE_ALT_RESPONSE_SCHEMA,
+  inspectHomepageOutputText,
+  redactSensitiveTraceText,
   validateImageAltPayload,
   wrapUntrustedData,
 } from '../../../services/ai_guardrails_service';
@@ -27,7 +29,7 @@ interface Env {
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, x-admin-sync-key, X-Admin-Key, X-Api-Key',
   'Content-Type': 'application/json; charset=utf-8',
 };
 
@@ -78,6 +80,40 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const injScan = detectPromptInjection(userPrompt, 'HOMEPAGE');
     const guardrailFlags: string[] = injScan.detected ? ['PROMPT_INJECTION_ATTEMPT', ...injScan.flags] : [];
     const waitUntilFn = typeof context.waitUntil === 'function' ? context.waitUntil.bind(context) : undefined;
+
+    if (injScan.severity === 'HIGH') {
+      guardrailFlags.push('PROMPT_INJECTION_BLOCKED');
+      if (env.DB) {
+        const blkLog = logAiAutomationDecision(env.DB, {
+          module: 'HOMEPAGE_AI',
+          targetId: sectionId || 'homepage_image',
+          actorId: auth.adminName || 'Admin',
+          model: 'guardrail_blocked',
+          score: 0,
+          decision: 'IMAGE_BLOCKED',
+          escalated: true,
+          summaryVi: 'Chặn yêu cầu tạo ảnh AI do phát hiện dấu hiệu Prompt Injection.',
+          summaryEn: 'Blocked AI image generation request due to prompt injection detection.',
+          guardrailFlags,
+          latencyMs: 1,
+          inputSnapshot: JSON.stringify({ section_id: sectionId, aspect_ratio: aspectRatio, prompt: userPrompt }),
+          outputSnapshot: JSON.stringify({ blocked: true, flags: guardrailFlags }),
+          httpStatus: 400,
+          env,
+          waitUntil: waitUntilFn,
+        }).catch(() => {});
+        if (waitUntilFn) waitUntilFn(blkLog);
+        else await blkLog;
+      }
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: 'Mô tả tạo ảnh chứa chuỗi lệnh không hợp lệ (Prompt Injection) và đã bị lớp bảo vệ chặn.',
+          guardrail_flags: guardrailFlags,
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
     let generatedAlts: Array<{ alt_vi: string; alt_en: string }> = [];
     let altMeta = {
       model: 'fallback',
@@ -131,7 +167,14 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
       if (altRes.ok && altRes.data) {
         const validatedAlts = validateImageAltPayload(altRes.data);
         if (validatedAlts.ok && validatedAlts.value) {
-          generatedAlts = validatedAlts.value;
+          const safeAlts = validatedAlts.value.filter((pair) => {
+            const g = inspectHomepageOutputText(`${pair.alt_vi}\n${pair.alt_en}`);
+            if (!g.safe) guardrailFlags.push(...g.flags);
+            return g.safe;
+          });
+          if (safeAlts.length > 0) {
+            generatedAlts = safeAlts;
+          }
         } else {
           guardrailFlags.push('OUTPUT_SCHEMA_INVALID');
         }
@@ -139,10 +182,11 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
     } catch (e: any) {
       console.warn('[Gemini Alt Text Generation] Fallback to contextual generator:', e?.message);
       if (env.DB) {
+        const logId = typeof crypto?.randomUUID === 'function' ? `sec_${crypto.randomUUID()}` : `sec_${Date.now()}`;
         await env.DB.prepare(`
-          INSERT INTO security_logs (action, details, ip_address, created_at)
-          VALUES ('GEMINI_ALT_GEN_ERROR', ?, '127.0.0.1', datetime('now'))
-        `).bind(JSON.stringify({ error: e?.message, prompt: userPrompt })).run().catch(() => null);
+          INSERT INTO security_logs (id, action, details, ip_address, created_at)
+          VALUES (?, 'GEMINI_ALT_GEN_ERROR', ?, '127.0.0.1', datetime('now'))
+        `).bind(logId, redactSensitiveTraceText(JSON.stringify({ error: e?.message, prompt: userPrompt }), 500)).run().catch(() => null);
       }
     }
 
@@ -164,7 +208,37 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 12000);
 
-    const imagenUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
+    const imagenUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(apiKey)}`;
+
+    const logImageFailure = async (decision: string, status: number, errMsg: string) => {
+      if (!env.DB) return;
+      const failLog = logAiAutomationDecision(env.DB, {
+        module: 'HOMEPAGE_AI',
+        targetId: sectionId || 'homepage_image',
+        actorId: auth.adminName || 'Admin',
+        model: `${altMeta.model}+imagen-3.0`,
+        score: 0,
+        decision,
+        escalated: false,
+        summaryVi: `[Imagen] ${errMsg}`,
+        summaryEn: `[Imagen] ${errMsg}`,
+        guardrailFlags,
+        latencyMs: altMeta.latencyMs,
+        traceId: altMeta.traceId || undefined,
+        promptTokens: altMeta.promptTokens,
+        outputTokens: altMeta.outputTokens,
+        cachedTokens: altMeta.cachedTokens,
+        totalTokens: altMeta.totalTokens,
+        inputSnapshot: JSON.stringify({ section_id: sectionId, aspect_ratio: aspectRatio, sample_count: sampleCount, prompt: userPrompt }),
+        outputSnapshot: errMsg,
+        httpStatus: status,
+        startedAtIso: altMeta.startedAtIso,
+        env,
+        waitUntil: waitUntilFn,
+      }).catch(() => {});
+      if (waitUntilFn) waitUntilFn(failLog);
+      else await failLog;
+    };
 
     const res = await fetch(imagenUrl, {
       method: 'POST',
@@ -184,27 +258,32 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
       signal: controller.signal,
     }).catch(async (err) => {
       clearTimeout(timeoutId);
-      console.error('[Gemini AI Image Network Error]:', err?.message || err);
+      const safeErr = redactSensitiveTraceText(err?.message || String(err), 300);
+      console.error('[Gemini AI Image Network Error]:', safeErr);
       if (env.DB) {
+        const logId = typeof crypto?.randomUUID === 'function' ? `sec_${crypto.randomUUID()}` : `sec_${Date.now()}`;
         await env.DB.prepare(`
-          INSERT INTO security_logs (action, details, ip_address, created_at)
-          VALUES ('GEMINI_AI_NETWORK_ERROR', ?, '127.0.0.1', datetime('now'))
-        `).bind(JSON.stringify({ error: err?.message || String(err), prompt: userPrompt })).run().catch(() => null);
+          INSERT INTO security_logs (id, action, details, ip_address, created_at)
+          VALUES (?, 'GEMINI_AI_NETWORK_ERROR', ?, '127.0.0.1', datetime('now'))
+        `).bind(logId, redactSensitiveTraceText(JSON.stringify({ error: safeErr, prompt: userPrompt }), 500)).run().catch(() => null);
       }
-      throw new Error(`Lỗi kết nối dịch vụ tạo ảnh AI: ${err.message || err}`);
+      await logImageFailure('IMAGE_NETWORK_ERROR', 502, safeErr);
+      throw new Error(`Lỗi kết nối dịch vụ tạo ảnh AI: ${safeErr}`);
     });
 
     clearTimeout(timeoutId);
 
     if (!res.ok) {
-      const errText = await res.text().catch(() => '');
+      const errText = redactSensitiveTraceText(await res.text().catch(() => ''), 500);
       console.error(`[Gemini AI Image Error] HTTP ${res.status}: ${errText}`);
       if (env.DB) {
+        const logId = typeof crypto?.randomUUID === 'function' ? `sec_${crypto.randomUUID()}` : `sec_${Date.now()}`;
         await env.DB.prepare(`
-          INSERT INTO security_logs (action, details, ip_address, created_at)
-          VALUES ('GEMINI_AI_IMAGE_ERROR', ?, '127.0.0.1', datetime('now'))
-        `).bind(JSON.stringify({ status: res.status, error: errText.slice(0, 500), prompt: userPrompt })).run().catch(() => null);
+          INSERT INTO security_logs (id, action, details, ip_address, created_at)
+          VALUES (?, 'GEMINI_AI_IMAGE_ERROR', ?, '127.0.0.1', datetime('now'))
+        `).bind(logId, redactSensitiveTraceText(JSON.stringify({ status: res.status, error: errText, prompt: userPrompt }), 500)).run().catch(() => null);
       }
+      await logImageFailure('IMAGE_HTTP_ERROR', res.status, `HTTP ${res.status}: ${errText.slice(0, 200)}`);
       return new Response(
         JSON.stringify({
           success: false,
@@ -218,6 +297,7 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
     const predictions = data?.predictions || [];
 
     if (!Array.isArray(predictions) || predictions.length === 0) {
+      await logImageFailure('IMAGE_EMPTY_RESPONSE', 500, 'No image predictions returned');
       return new Response(
         JSON.stringify({ success: false, error: 'Không nhận được ảnh tạo từ mô hình AI.' }),
         { status: 500, headers: CORS_HEADERS }
@@ -226,10 +306,11 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
 
     const isFallbackUsed = generatedAlts.length === 0;
     if (isFallbackUsed && env.DB) {
+      const logId = typeof crypto?.randomUUID === 'function' ? `sec_${crypto.randomUUID()}` : `sec_${Date.now()}`;
       await env.DB.prepare(`
-        INSERT INTO security_logs (action, details, ip_address, created_at)
-        VALUES ('GEMINI_ALT_FALLBACK_USED', ?, '127.0.0.1', datetime('now'))
-      `).bind(JSON.stringify({ reason: 'AI alt generation failed or returned empty; used contextual fallback', prompt: userPrompt })).run().catch(() => null);
+        INSERT INTO security_logs (id, action, details, ip_address, created_at)
+        VALUES (?, 'GEMINI_ALT_FALLBACK_USED', ?, '127.0.0.1', datetime('now'))
+      `).bind(logId, redactSensitiveTraceText(JSON.stringify({ reason: 'AI alt generation failed or returned empty; used contextual fallback', prompt: userPrompt }), 500)).run().catch(() => null);
     }
 
     // Chuyển danh sách ảnh thành candidates dạng data URL kèm Alt text sinh bởi AI

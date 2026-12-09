@@ -4563,6 +4563,8 @@
     "snapshotOutputLabel": "สแนปช็อตเอาต์พุต / คำตอบ",
     "snapshotEmptyLegacy": "ยังไม่มีสแนปช็อต (บันทึกก่อนอัปเกรด 0082)",
     "draftGuardrailWarn": "คำเตือน Guardrail AI ({flags}) — กรุณาตรวจสอบข้อความร่างก่อนส่งให้ลูกค้า",
+    "tokensBreakdown": "เข้า {inCount} · ออก {outCount}",
+    "guardrailsBreakdown": "ฉีดคำสั่ง {injCount} · เอาต์พุต {outCount}",
     "refreshBtn": "รีเฟรช"
   },
   "sellerSuspension": {
