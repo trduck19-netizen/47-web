@@ -493,12 +493,12 @@ functions/services/virtualLayerService.ts(423,33): error TS7053: Element implici
   No index signature with a parameter of type 'string' was found on type 'Record<string, number> | {}'.
 functions/services/virtualLayerService.ts(714,50): error TS6133: 'env' is declared but its value is never read.
 functions/services/virtualLayerService.ts(714,60): error TS6133: 'waitUntil' is declared but its value is never read.
-src/admin/AdminApp.tsx(648,43): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
+src/admin/AdminApp.tsx(664,43): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
 src/admin/components/AdminLoginGuard.tsx(153,19): error TS2339: Property 'syncKey' does not exist on type 'AuthResponse'.
 src/admin/components/AdminLoginGuard.tsx(154,61): error TS2339: Property 'syncKey' does not exist on type 'AuthResponse'.
 src/admin/components/AdminLoginGuard.tsx(155,63): error TS2339: Property 'syncKey' does not exist on type 'AuthResponse'.
 src/admin/components/AdminModuleSkeleton.tsx(61,43): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/admin/components/AdminSidebar.tsx(125,11): error TS6133: 'language' is declared but its value is never read.
+src/admin/components/AdminSidebar.tsx(153,11): error TS6133: 'language' is declared but its value is never read.
 src/admin/components/LuckyWheelAdminManager.tsx(7,3): error TS6133: 'Copy' is declared but its value is never read.
 src/admin/components/LuckyWheelAdminManager.tsx(9,3): error TS6133: 'RotateCw' is declared but its value is never read.
 src/admin/components/LuckyWheelAdminManager.tsx(10,3): error TS6133: 'Coins' is declared but its value is never read.
@@ -880,29 +880,29 @@ src/admin/services/adminDataService.ts(5122,51): error TS2367: This comparison a
 src/admin/services/adminDataService.ts(5131,11): error TS2322: Type '"HOLD"' is not assignable to type '"AVAILABLE" | "SOLD" | "RESERVED"'.
 src/admin/services/adminDataService.ts(5591,42): error TS6133: 'forceReset' is declared but its value is never read.
 src/admin/services/adminDataService.ts(6558,18): error TS2551: Property 'saveGame' does not exist on type 'AdminDataService'. Did you mean 'saveGames'?
-src/App.tsx(1825,29): error TS2339: Property 'image_url' does not exist on type 'UtilityProduct'.
-src/App.tsx(1825,50): error TS2339: Property 'icon' does not exist on type 'UtilityProduct'.
-src/App.tsx(2047,33): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(2063,34): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(2063,40): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
-src/App.tsx(2172,24): error TS7006: Parameter 'prod' implicitly has an 'any' type.
-src/App.tsx(2172,30): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
-src/App.tsx(2172,35): error TS7006: Parameter 'qty' implicitly has an 'any' type.
-src/App.tsx(2249,23): error TS7006: Parameter '_slug' implicitly has an 'any' type.
-src/App.tsx(2249,30): error TS7006: Parameter 'code' implicitly has an 'any' type.
-src/App.tsx(2262,30): error TS7006: Parameter 'id' implicitly has an 'any' type.
-src/App.tsx(2263,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(2291,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(2392,35): error TS7006: Parameter 'initialTab' implicitly has an 'any' type.
-src/App.tsx(2396,31): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(2418,32): error TS7006: Parameter 'id' implicitly has an 'any' type.
-src/App.tsx(2418,36): error TS7006: Parameter 'type' implicitly has an 'any' type.
-src/App.tsx(2448,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(2449,28): error TS7006: Parameter 'game' implicitly has an 'any' type.
-src/App.tsx(2462,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
-src/App.tsx(2464,31): error TS7006: Parameter 'utilityId' implicitly has an 'any' type.
-src/App.tsx(2468,32): error TS7006: Parameter 'giveawayId' implicitly has an 'any' type.
-src/App.tsx(2478,51): error TS7006: Parameter 'tab' implicitly has an 'any' type.
+src/App.tsx(1833,29): error TS2339: Property 'image_url' does not exist on type 'UtilityProduct'.
+src/App.tsx(1833,50): error TS2339: Property 'icon' does not exist on type 'UtilityProduct'.
+src/App.tsx(2055,33): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(2071,34): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(2071,40): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
+src/App.tsx(2180,24): error TS7006: Parameter 'prod' implicitly has an 'any' type.
+src/App.tsx(2180,30): error TS7006: Parameter 'pkg' implicitly has an 'any' type.
+src/App.tsx(2180,35): error TS7006: Parameter 'qty' implicitly has an 'any' type.
+src/App.tsx(2257,23): error TS7006: Parameter '_slug' implicitly has an 'any' type.
+src/App.tsx(2257,30): error TS7006: Parameter 'code' implicitly has an 'any' type.
+src/App.tsx(2270,30): error TS7006: Parameter 'id' implicitly has an 'any' type.
+src/App.tsx(2271,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(2299,26): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(2400,35): error TS7006: Parameter 'initialTab' implicitly has an 'any' type.
+src/App.tsx(2404,31): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(2426,32): error TS7006: Parameter 'id' implicitly has an 'any' type.
+src/App.tsx(2426,36): error TS7006: Parameter 'type' implicitly has an 'any' type.
+src/App.tsx(2456,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(2457,28): error TS7006: Parameter 'game' implicitly has an 'any' type.
+src/App.tsx(2470,32): error TS7006: Parameter 'slug' implicitly has an 'any' type.
+src/App.tsx(2472,31): error TS7006: Parameter 'utilityId' implicitly has an 'any' type.
+src/App.tsx(2476,32): error TS7006: Parameter 'giveawayId' implicitly has an 'any' type.
+src/App.tsx(2486,51): error TS7006: Parameter 'tab' implicitly has an 'any' type.
 src/components/AllUpcomingGamesModal.tsx(114,56): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
 src/components/AllUpcomingGamesModal.tsx(276,82): error TS2367: This comparison appears to be unintentional because the types '"PENDING" | "UPCOMING" | "APPROVED" | "CANCELLED"' and '"RELEASED"' have no overlap.
 src/components/AuthModal.tsx(64,40): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
@@ -1727,6 +1727,6 @@ src/utils/productPackageUtils.ts(529,113): error TS2339: Property 'status' does 
 src/utils/productPackageUtils.ts(538,9): error TS2353: Object literal may only specify known properties, and 'status' does not exist in type 'GiveawayCampaign'.
 
 ---
-VERIFIED_SHA=802e12b DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-09T07:22:17.460Z FINISHED_AT=2026-12-09T07:22:44.466Z
+VERIFIED_SHA=c03f233 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-09T08:44:26.502Z FINISHED_AT=2026-12-09T08:44:55.765Z
 PASS2_EXIT=2
-TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1564,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-37,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-48,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",128],["src/components/seller/SellerCenterView.tsx",85],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",37],["src/admin/services/adminDataService.ts",36],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",398],["TS2353",285],["TS2339",283],["TS2554",127],["TS2322",120],["TS2345",99],["TS2367",47],["TS7006",40],["TS2304",30],["TS2551",29]],"perFileRatchet":{"effectiveMaxTotal":1565,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"80969b7","scopeLimited":false,"checkedChangedTsFiles":27,"checkedChangedTsFileList":["functions/_worker.ts","functions/api/admin/ai/config.ts","functions/api/admin/ai/knowledge.ts","functions/api/admin/ai/logs.ts","functions/api/admin/homepage-sections/ai-generate-image.ts","functions/api/admin/homepage-sections/ai-suggest.ts","functions/api/admin/messages/[id]/ai-draft.ts","functions/api/admin/seller-products/[id]/ai-review.ts","functions/api/admin/seller-products/ai-scan-pending.ts","functions/api/messages/_router.ts","functions/api/seller/products/[id].ts","functions/api/seller/products/index.ts","functions/services/ai_cache_service.ts","functions/services/ai_guardrails_service.ts","functions/services/ai_knowledge_service.ts","functions/services/ai_router_service.ts","functions/services/ai_tools_service.ts","functions/services/d1_service.ts","functions/services/gemini_ai_service.ts","functions/services/sponsored_slots_service.ts","scripts/tests/test_ai_production_guardrails_wave1.ts","scripts/tests/test_ai_production_wave2_rag_tools_routing.ts","scripts/tests/test_post_55979bb_full_closure.ts","scripts/tests/test_storefront_6_languages.ts","src/admin/components/AiTraceLogsModal.tsx","src/admin/modules/MessagesModule.tsx","src/admin/modules/SellerModerationModule.tsx"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":true}}
+TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":1564,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-37,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-48,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/data/seedNews.ts",291],["functions/_worker.ts",128],["src/components/seller/SellerCenterView.tsx",85],["functions/api/sync.ts",60],["src/services/marketingService.ts",51],["src/admin/modules/NewsModule.tsx",39],["src/services/dataService.ts",37],["src/admin/services/adminDataService.ts",36],["src/components/GiveawaysView.tsx",36],["src/data/defaultUpcomingGames.ts",35]],"topCodes":[["TS6133",398],["TS2353",285],["TS2339",283],["TS2554",127],["TS2322",120],["TS2345",99],["TS2367",47],["TS7006",40],["TS2304",30],["TS2551",29]],"perFileRatchet":{"effectiveMaxTotal":1564,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"640b8a0","scopeLimited":false,"checkedChangedTsFiles":1,"checkedChangedTsFileList":["scripts/tests/test_post_55979bb_full_closure.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":false}}

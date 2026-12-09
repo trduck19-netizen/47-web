@@ -1,5 +1,5 @@
-[UTF-8 Log Guard] Dir=C:\Users\farm2\.gemini\antigravity\brain\c58a85f1-825d-41a8-9289-bc4c2394c6f8\scratch\verify_802e12b
-[UTF-8 Log Guard] Scanned 11 monitored release log file(s) (excluding self log while writing).
+[UTF-8 Log Guard] Dir=<SCRATCH_VERIFY>/verify_c03f233
+[UTF-8 Log Guard] Scanned 11 monitored release log file(s) (excluding self log while writing, hygiene=strict).
 ---
-VERIFIED_SHA=802e12b DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-09T07:26:35.259Z FINISHED_AT=2026-12-09T07:26:35.269Z
+VERIFIED_SHA=c03f233 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-09T08:48:44.109Z FINISHED_AT=2026-12-09T08:48:44.127Z
 UTF8_LOG_GUARD_EXIT=0 (checked=11, failed=0)

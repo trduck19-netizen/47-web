@@ -1,0 +1,10 @@
+[D1 Read-Only Audit] Table=ai_automation_logs SHA=c03f233
+UTC=2026-12-09T08:50:37.417Z
+QUERY=SELECT COUNT(*) AS total_rows, SUM(CASE WHEN trace_id IS NULL THEN 1 ELSE 0 END) AS pre_0082_rows, SUM(CASE WHEN module='PRODUCT_MOD' THEN 1 ELSE 0 END) AS product_mod_rows, SUM(CASE WHEN module='CSKH' THEN 1 ELSE 0 END) AS cskh_rows, SUM(CASE WHEN module='HOMEPAGE_AI' THEN 1 ELSE 0 END) AS homepage_rows FROM ai_automation_logs
+RESULT={"total_rows":7,"pre_0082_rows":7,"product_mod_rows":6,"cskh_rows":1,"homepage_rows":0}
+TOTAL_ROWS=7
+PRE_0082_ROWS=7
+PRODUCT_MOD_ROWS=6
+CSKH_ROWS=1
+HOMEPAGE_ROWS=0
+AI_LOGS_COUNT_EXIT=0

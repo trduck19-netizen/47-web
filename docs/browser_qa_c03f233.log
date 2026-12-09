@@ -1,0 +1,27 @@
+# Live Post-Deploy Browser QA & Fresh-Profile No-Cache CDP (1366x768 & 390x844) — SHA c03f233
+TIMESTAMP_UTC=2026-12-09T08:56:03.931Z
+VIEWPORT=1366x768, 390x844
+HOST_VERIFIED_ORIGINS=https://universal-mall-shop.pages.dev, https://admin-universal-mall.pages.dev
+HOST_BLOCKED_ORIGINS=none
+
+# Part 1 — Host-Verified Live Browser QA (1366x768, Read-Only)
+[PASS] STOREFRONT_ZH | https://universal-mall-shop.pages.dev/zh/ | http=200 | quickAction="极速0秒" (truncated_瞬间0=false) | filterTab="实物商品（快递配送）" (mistranslation_船舶=false) | overflowPx=0 | brokenImgs=0/10 | consoleErrors=0
+[PASS] STOREFRONT_LO | https://universal-mall-shop.pages.dev/lo/ | http=200 | filterTab="ສິນຄ້າວັດຖຸ (ຈັດສົ່ງ)" (mistranslation_ເຮືອ=false) | overflowPx=0 | brokenImgs=0/10 | consoleErrors=0
+[PASS] STOREFRONT_TH | https://universal-mall-shop.pages.dev/th/ | http=200 | filterTab="สินค้าจริง (จัดส่ง)" (mistranslation_เรือ=false) | quickAction="ช่วยเหลือ 24/7" | badge="VietQR 0 วิ" | overflowPx=0 | brokenImgs=0/10 | consoleErrors=0
+[PASS] STOREFRONT_RU | https://universal-mall-shop.pages.dev/ru/ | http=200 | filterTab="С доставкой" (preserved=true) | overflowPx=0 | brokenImgs=0/10 | consoleErrors=0
+[PASS] ADMIN_SIDEBAR_AI_ITEM | https://admin-universal-mall.pages.dev/admin | role=SUPER_ADMIN | item="Trung Tâm AI & Kho RAG AI" visible=true
+[PASS] ADMIN_SIDEBAR_SEARCH_AI | query="AI" | matched=6 AI-related modules | slot_tai_tro_shown=false | no_false_substring_matches=true
+[PASS] ADMIN_AUTOMATION_CARD | https://admin-universal-mall.pages.dev/admin#/automation-center | automation-ai-center-card=visible | automation-open-ai-center-btn=visible | overflowPx=0 | consoleErrors=0
+[PASS] ADMIN_AI_CENTER_TAB1 | https://admin-universal-mall.pages.dev/admin#/ai-control-center | page_testid=visible | GET /api/admin/ai/logs -> HTTP 200 | all_modules_rows_visible=7 | summary_total_calls=7 | overflowPx=0 | brokenImgs=0/3 | consoleErrors=0
+[PASS] ADMIN_AI_CENTER_TAB2 | GET /api/admin/ai/knowledge -> HTTP 200 | badge="97/97 đang bật" | rows=97 | test_query="48h" -> hits=4 (topScore=15.85, allScores=[15.85,11.83,11.01,10.82]) | overflowPx=0
+[PASS] ADMIN_AI_CENTER_TAB3 | GET /api/admin/ai/config -> HTTP 200 | models=["gemini-3.5-flash-lite","gemini-3.6-flash","gemini-2.5-flash-lite"] | explicit_context_cache_enabled=false | other3Checkboxes=[true,true,true] | billingDisclosureIntact=true ($0 / $1.00) | overflowPx=0
+
+# Part 2 — Fresh-Profile No-Cache Headless Chrome CDP (Network.setCacheDisabled=true, clearBrowserCache, clean userDataDir)
+[PASS] NOCACHE_CDP_ZH | https://universal-mall-shop.pages.dev/zh/ | htmlLang=zh | viFlashHits=0 | missingExpect=0 | forbidHits=0 | desktop1366OverflowPx=0 | mobile390OverflowPx=0
+[PASS] NOCACHE_CDP_LO | https://universal-mall-shop.pages.dev/lo/ | htmlLang=lo | viFlashHits=0 | missingExpect=0 | forbidHits=0 | desktop1366OverflowPx=0
+[PASS] NOCACHE_CDP_TH | https://universal-mall-shop.pages.dev/th/ | htmlLang=th | viFlashHits=0 | missingExpect=0 | forbidHits=0 | desktop1366OverflowPx=0
+[PASS] NOCACHE_CDP_RU | https://universal-mall-shop.pages.dev/ru/ | htmlLang=ru | viFlashHits=0 | missingExpect=0 | forbidHits=0 | desktop1366OverflowPx=0
+NOCACHE_CDP_ALL_PASS=true
+
+VISUAL_EVIDENCE_WEBP=docs/visual_evidence/post_802e12b_09_12/live_c03f233_zh_nocache_1366x768.webp (55804 bytes / 54.50 KiB), docs/visual_evidence/post_802e12b_09_12/live_c03f233_admin_ai_center_1366x768.webp (79082 bytes / 77.23 KiB)
+BROWSER_QA_EXIT=0
