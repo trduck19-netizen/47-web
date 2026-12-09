@@ -35,21 +35,21 @@ async function sha256HexShort(input: string, hexChars = 16): Promise<string> {
 
 /**
  * Resolves the rate-limit bucket key for a client:
- * CF-Connecting-IP -> True-Client-IP -> first X-Forwarded-For hop
- * -> `ua:<sha256(User-Agent)[0..16]>` -> `fp:<sha256(Accept-Language|Origin)[0..16]>` -> `'noip:anonymous'`.
- * IP-less clients stay isolated per UA/FP key AND are simultaneously capped by a shared
- * `noip:pool` ceiling (`<actionType>:NOIP_POOL`) inside `consumeD1RateBucket` so rotating
- * User-Agent headers can never bypass the endpoint's rate limit.
+ * - Verified Cloudflare Edge header `CF-Connecting-IP` -> raw IP bucket (single-query fast path).
+ * - Without `CF-Connecting-IP`, all client-supplied headers (`True-Client-IP`, `X-Forwarded-For`,
+ *   `User-Agent`, `Accept-Language|Origin`) are hashed into untrusted buckets (`xff:` / `ua:` / `fp:` / `noip:anonymous`)
+ *   and classified as IP-less so they are ALL capped by the shared `noip:pool` ceiling (`<actionType>:NOIP_POOL`)
+ *   BEFORE any per-key row is written (preventing both UA/XFF rotation bypasses and D1 row bloat).
  */
 export async function resolveRateLimitClientKey(request: Request): Promise<string> {
   const cfIp = String(request.headers.get('CF-Connecting-IP') || '').trim();
   if (cfIp) return cfIp.slice(0, 120);
-  const trueClientIp = String(request.headers.get('True-Client-IP') || '').trim();
-  if (trueClientIp) return trueClientIp.slice(0, 120);
-  const xff = String(request.headers.get('X-Forwarded-For') || '')
-    .split(',')[0]
-    .trim();
-  if (xff) return xff.slice(0, 120);
+  const untrustedProxyIp =
+    String(request.headers.get('True-Client-IP') || '').trim() ||
+    String(request.headers.get('X-Forwarded-For') || '')
+      .split(',')[0]
+      .trim();
+  if (untrustedProxyIp) return `xff:${await sha256HexShort(untrustedProxyIp.slice(0, 256))}`;
   const ua = String(request.headers.get('User-Agent') || '').trim();
   if (ua) return `ua:${await sha256HexShort(ua.slice(0, 512))}`;
   const fp = [request.headers.get('Accept-Language') || '', request.headers.get('Origin') || '']
@@ -63,6 +63,7 @@ export async function resolveRateLimitClientKey(request: Request): Promise<strin
 export function isIpLessRateLimitKey(bucketKey: string): boolean {
   const clean = String(bucketKey || '').trim().toLowerCase();
   return (
+    clean.startsWith('xff:') ||
     clean.startsWith('ua:') ||
     clean.startsWith('fp:') ||
     (clean.startsWith('noip:') && clean !== 'noip:pool')
@@ -135,14 +136,13 @@ export async function consumeD1RateBucket(
   windowSec: number,
   nowMs: number = Date.now()
 ): Promise<D1RateBucketResult> {
-  const primary = await consumeSingleD1RateBucket(db, bucketKey, actionType, maxPerWindow, windowSec, nowMs);
-  if (!primary.ok) return primary;
-
+  // Check shared `noip:pool` FIRST for requests lacking verified `CF-Connecting-IP`,
+  // so spoofed XFF/True-Client-IP/User-Agent floods cannot bypass rate limits or bloat D1 rows.
   if (isIpLessRateLimitKey(bucketKey)) {
     const poolAction = `${String(actionType || 'RATE').slice(0, 120)}:NOIP_POOL`;
     const pool = await consumeSingleD1RateBucket(db, 'noip:pool', poolAction, maxPerWindow, windowSec, nowMs);
     if (!pool.ok) return pool;
   }
 
-  return primary;
+  return consumeSingleD1RateBucket(db, bucketKey, actionType, maxPerWindow, windowSec, nowMs);
 }

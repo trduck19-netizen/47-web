@@ -163,6 +163,8 @@ export function isLocaleChunkLoaded(code: string | null | undefined): boolean {
   return cleanCode === DEFAULT_LANGUAGE || Boolean(dictionaries[cleanCode]);
 }
 
+let initialLocaleBootSettled = false;
+
 /**
  * Chờ nạp xong chunk ngôn ngữ ban đầu trước khi React mount lần đầu (chặn flash tiếng Việt ở /zh, /lo, /th, /ru, /en).
  * - '/' (vi) trả về ngay tức thì (0ms overhead).
@@ -173,7 +175,16 @@ export async function ensureInitialLocaleReady(
   overrides?: { pathname?: string; search?: string }
 ): Promise<boolean> {
   const targetLang = detectInitialLanguage(overrides);
+  const markSettled = () => {
+    if (!overrides) {
+      initialLocaleBootSettled = true;
+      if (typeof window !== 'undefined') {
+        (window as any).__PINE_LOCALE_BOOT_PENDING__ = false;
+      }
+    }
+  };
   if (isLocaleChunkLoaded(targetLang) || Boolean(loadLocaleSyncInNode(targetLang))) {
+    markSettled();
     return true;
   }
   const safeTimeout = Math.max(50, Math.min(10000, Number(timeoutMs) || 3500));
@@ -190,6 +201,7 @@ export async function ensureInitialLocaleReady(
     return isLocaleChunkLoaded(targetLang);
   } finally {
     if (timerId !== null) clearTimeout(timerId);
+    markSettled();
   }
 }
 
@@ -498,8 +510,17 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   languageRef.current = language;
   const [dictVersion, setDictVersion] = useState<number>(0);
   const hadInitialDictRef = useRef<boolean>(Boolean(dictionaries[language]));
-  const [isLocaleReady, setIsLocaleReady] = useState<boolean>(() => isLocaleChunkLoaded(language));
+  const [isLocaleReady, setIsLocaleReady] = useState<boolean>(
+    () => isLocaleChunkLoaded(language) || initialLocaleBootSettled
+  );
   const langSwitchSeqRef = useRef<number>(0);
+  const isMountedRef = useRef<boolean>(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
   const [localeRenderNonce, setLocaleRenderNonce] = useState<number>(0);
   const [isPseudo, setIsPseudoState] = useState<boolean>(detectInitialPseudoMode);
   const [brandVersion, setBrandVersion] = useState<number>(0);
@@ -524,18 +545,27 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, []);
 
   useEffect(() => {
-    if (isLocaleChunkLoaded(language)) {
+    if (isLocaleChunkLoaded(language) || initialLocaleBootSettled) {
       setIsLocaleReady(true);
+      if (typeof window !== 'undefined') {
+        (window as any).__PINE_LOCALE_BOOT_PENDING__ = false;
+      }
       return;
     }
     setIsLocaleReady(false);
     let cancelled = false;
     const fallbackTimer = setTimeout(() => {
-      if (!cancelled) setIsLocaleReady(true);
+      if (!cancelled) {
+        setIsLocaleReady(true);
+        if (typeof window !== 'undefined') (window as any).__PINE_LOCALE_BOOT_PENDING__ = false;
+      }
     }, 3500);
     void loadLocaleChunk(language).finally(() => {
       clearTimeout(fallbackTimer);
-      if (!cancelled) setIsLocaleReady(true);
+      if (!cancelled) {
+        setIsLocaleReady(true);
+        if (typeof window !== 'undefined') (window as any).__PINE_LOCALE_BOOT_PENDING__ = false;
+      }
     });
     return () => {
       cancelled = true;
@@ -596,7 +626,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
         }),
       ]).finally(() => {
         if (timerId !== null) clearTimeout(timerId);
-        if (seq === langSwitchSeqRef.current) {
+        if (isMountedRef.current && seq === langSwitchSeqRef.current) {
           commitUrlSync();
         }
       });
@@ -652,7 +682,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
         }),
       ]).finally(() => {
         if (timerId !== null) clearTimeout(timerId);
-        if (seq === langSwitchSeqRef.current) {
+        if (isMountedRef.current && seq === langSwitchSeqRef.current) {
           commitLangSwitch();
         }
       });

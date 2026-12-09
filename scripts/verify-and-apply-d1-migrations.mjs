@@ -1266,8 +1266,8 @@ function main() {
       }
     }
     statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_ai_logs_trace_id ON ai_automation_logs(trace_id);');
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0082_ai_observability_and_guardrails_v1');`);
   }
-  statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0082_ai_observability_and_guardrails_v1');`);
 
   // Migration 0083: AI Production Wave 2 (Steps 4, 5, 9, 10: D1 RAG KB + routing/tools/rag/cache columns)
   statementsToApply.push(`CREATE TABLE IF NOT EXISTS ai_knowledge_chunks (
@@ -1303,8 +1303,8 @@ function main() {
       }
     }
     statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_ai_logs_routing_tier ON ai_automation_logs(routing_tier, created_at DESC);');
+    statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0083_ai_rag_tools_cache_routing_v2');`);
   }
-  statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0083_ai_rag_tools_cache_routing_v2');`);
 
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
   if (!isVerifyOnly && statementsToApply.length > 0) {
@@ -1463,8 +1463,11 @@ function main() {
     postAiLogCols.has('tools_used') &&
     postAiLogCols.has('rag_sources') &&
     postAiLogCols.has('cache_mode');
-  const has0082State = hasAi0082Cols && hasAiTraceIdIndex && has0082;
-  const has0083State = hasAiKbTable && hasAiKbIndex && hasAi0083Cols && hasAiRoutingIdx && has0083;
+  const has0082State = postAiLogCols.size === 0 ? true : (hasAi0082Cols && hasAiTraceIdIndex && has0082);
+  const has0083State =
+    hasAiKbTable &&
+    hasAiKbIndex &&
+    (postAiLogCols.size === 0 ? true : (hasAi0083Cols && hasAiRoutingIdx && has0083));
   const hasStcRateCols = postStcCols.size === 0 || (postStcCols.has('rate_window_started_at') && postStcCols.has('rate_window_count'));
   const hasSpForfeitCol = postSpCampCols.size === 0 || postSpCampCols.has('needs_manual_forfeit');
   const hasAttemptLeaseOwnerCol =

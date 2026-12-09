@@ -4,10 +4,12 @@ import path from 'node:path';
 const ANSI_ESCAPE_RE = /\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\))/g;
 
 // Patterns detecting leaked workstation/user-home paths in logs or JSON artifacts
-const WIN_USER_PATH_RE = /[A-Za-z]:\\Users\\[^\\\r\n"'`]+(?:\\[^\r\n"'`,;)}\]]*)?/g;
-const WIN_USER_FWD_PATH_RE = /[A-Za-z]:\/Users\/[^/\r\n"'`]+(?:\/[^\r\n"'`,;)}\]]*)?/g;
-const REL_USER_TRAVERSAL_RE = /(?:\.\.[\\/])+Users[\\/][^/\\\r\n"'`]+(?:[\\/][^\r\n"'`,;)}\]]*)?/g;
-const UNIX_HOME_PATH_RE = /(?:^|(?<=[\s="'`(]))\/(?:Users|home)\/[A-Za-z0-9._-]+(?:\/[^\r\n"'`,;)}\]]*)?/g;
+// Stop strictly at whitespace & grouping punctuation so adjacent prose/paths are never swallowed,
+// match case-insensitively (`c:\users\...`), and cover JSON-escaped double backslashes (`C:\\Users\\...`).
+const WIN_USER_PATH_RE = /[A-Za-z]:\\{1,2}Users\\{1,2}[^\\\s"'`]+(?:\\{1,2}[^\s"'`,;(){}[\]]*)?/gi;
+const WIN_USER_FWD_PATH_RE = /[A-Za-z]:\/Users\/[^/\s"'`]+(?:\/[^\s"'`,;(){}[\]]*)?/gi;
+const REL_USER_TRAVERSAL_RE = /(?:\.\.[\\/])+Users[\\/][^/\\\s"'`]+(?:[\\/][^\s"'`,;(){}[\]]*)?/gi;
+const UNIX_HOME_PATH_RE = /(?:^|(?<=[\s="'`(]))\/(?:Users|home)\/[A-Za-z0-9._-]+(?:\/[^\s"'`,;(){}[\]]*)?/gi;
 
 function escapeRegex(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

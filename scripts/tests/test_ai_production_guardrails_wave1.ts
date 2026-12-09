@@ -385,6 +385,12 @@ async function run() {
     fetchImpl: (async (url: any, init: any) => {
       const u = String(url);
       if (u.includes('cloudflare-dns.com/dns-query')) {
+        if (u.includes('type=AAAA')) {
+          return new Response(JSON.stringify({ Status: 0, Answer: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/dns-json' },
+          });
+        }
         return new Response(JSON.stringify({ Status: 0, Answer: [{ type: 1, data: '93.184.216.34' }] }), {
           status: 200,
           headers: { 'Content-Type': 'application/dns-json' },

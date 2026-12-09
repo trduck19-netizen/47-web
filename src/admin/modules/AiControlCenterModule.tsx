@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AiTraceLogsModal, type AiControlCenterTab } from '../components/AiTraceLogsModal';
 
 function getAiCenterAdminHeaders(): Record<string, string> {
@@ -16,10 +16,14 @@ function getAiCenterAdminHeaders(): Record<string, string> {
   return headers;
 }
 
-function resolveInitialTabFromHash(): AiControlCenterTab {
-  if (typeof window === 'undefined') return 'traces';
+export function resolveAiCenterTabFromHash(rawHash?: string): AiControlCenterTab {
+  const hash =
+    typeof rawHash === 'string'
+      ? rawHash
+      : typeof window !== 'undefined'
+        ? String(window.location.hash || '')
+        : '';
   try {
-    const hash = String(window.location.hash || '');
     const qIdx = hash.indexOf('?');
     if (qIdx >= 0) {
       const params = new URLSearchParams(hash.slice(qIdx + 1));
@@ -28,8 +32,8 @@ function resolveInitialTabFromHash(): AiControlCenterTab {
       if (tabParam === 'config' || tabParam === 'router' || tabParam === 'cache') return 'config';
       if (tabParam === 'traces' || tabParam === 'logs') return 'traces';
     }
-    const lowerHash = hash.toLowerCase();
-    if (lowerHash.includes('/ai-rag')) return 'knowledge';
+    const base = hash.replace(/^#\/?/, '').split('?')[0].split('/')[0].toLowerCase();
+    if (base === 'ai-rag') return 'knowledge';
   } catch {
     // Ignore malformed hash query
   }
@@ -39,7 +43,17 @@ function resolveInitialTabFromHash(): AiControlCenterTab {
 const NOOP_CLOSE = () => {};
 
 export const AiControlCenterModule: React.FC = () => {
-  const defaultTab = useMemo<AiControlCenterTab>(() => resolveInitialTabFromHash(), []);
+  const [defaultTab, setDefaultTab] = useState<AiControlCenterTab>(() => resolveAiCenterTabFromHash());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHashChange = () => {
+      setDefaultTab(resolveAiCenterTabFromHash(window.location.hash));
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
   return (
     <div className="w-full max-w-full overflow-x-hidden">
       <AiTraceLogsModal

@@ -25,7 +25,7 @@ import {
   writeDistManifestFile,
 } from './lib/dist-manifest.mjs';
 import { inspectLogFileEncoding, scanDocsLogEncodings } from './check-docs-logs-utf8.mjs';
-import { formatLogPathLabel, sanitizeLogText } from './lib/log-sanitizer.mjs';
+import { formatLogPathLabel, inspectLogHygiene, sanitizeLogText } from './lib/log-sanitizer.mjs';
 
 export const TSC_PASS2_BASELINE_HISTORICAL = 1612;
 export const TSC_PASS2_BASELINE_CURRENT = 1601;
@@ -714,7 +714,7 @@ function main() {
       .map((name) => path.join(OUT_DOCS_DIR, name))
       .filter((p) => fs.existsSync(p));
     const utf8Scan = scanDocsLogEncodings(OUT_DOCS_DIR, extraGateLogs, {
-      excludeNames: ['utf8_log_guard.log'],
+      excludeNames: ['utf8_log_guard.log', 'release_verification_summary.json'],
       checkHygiene: true,
     });
     const utf8Exit = utf8Scan.ok ? 0 : 1;
@@ -830,7 +830,9 @@ function main() {
     };
 
     const summaryPath = path.join(OUT_DOCS_DIR, 'release_verification_summary.json');
-    fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2) + '\n', 'utf8');
+    const summaryJsonText = JSON.stringify(summary, null, 2) + '\n';
+    const summaryHygiene = inspectLogHygiene(summaryJsonText);
+    fs.writeFileSync(summaryPath, summaryJsonText, 'utf8');
     console.log('\nRELEASE_VERIFICATION_SUMMARY=' + JSON.stringify(summary));
 
     const failures = [];
@@ -861,6 +863,9 @@ function main() {
     if (checks.cartRiskBrowser.status === 'failed') failures.push('cartRiskBrowser');
     if (reportIntegrity.exitCode !== 0) failures.push('reportIntegrity');
     if (!utf8FinalOk) failures.push('utf8LogGuard');
+    if (!summaryHygiene.ok) {
+      failures.push(`summaryLogHygiene (ansi=${summaryHygiene.ansiCount}, hostPaths=${summaryHygiene.hostPathCount})`);
+    }
 
     if (failures.length > 0) {
       console.error(`\n❌ Release verification failed gates: ${failures.join(', ')}`);

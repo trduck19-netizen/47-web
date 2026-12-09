@@ -52,6 +52,7 @@
         var pathLangMatch = qLang !== 'vi' ? /^\/(en|zh|lo|th|ru)(?:\/|$)/i.exec(pathname) : null;
         var bootLang = /^(en|zh|lo|th|ru)$/.test(qLang) ? qLang : (pathLangMatch ? pathLangMatch[1].toLowerCase() : 'vi');
         var isEnBoot = bootLang === 'en';
+        window.__PINE_LOCALE_BOOT_PENDING__ = bootLang !== 'vi';
         document.documentElement.lang = isEnBoot ? 'en' : 'vi';
         if (bootLang !== 'vi') {
           document.documentElement.lang = bootLang;
@@ -274,9 +275,11 @@
             setTimeout(function() { if (p.parentNode) p.parentNode.removeChild(p); }, 360);
           }
         }
-        setTimeout(hidePreloader, 1200);
+        setTimeout(hidePreloader, window.__PINE_LOCALE_BOOT_PENDING__ ? 4500 : 1200);
         window.addEventListener('load', function() {
-          requestAnimationFrame(hidePreloader);
+          if (!window.__PINE_LOCALE_BOOT_PENDING__) {
+            requestAnimationFrame(hidePreloader);
+          }
         });
       })();
     </script>

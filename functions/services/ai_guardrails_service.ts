@@ -818,8 +818,70 @@ function isPrivateOrReservedIpv4Octets(a: number, b: number, c: number, d: numbe
 }
 
 /**
- * Returns true if `ip` is a loopback, RFC1918 private, CGNAT, link-local, ULA, multicast,
- * IPv4-mapped IPv6 (dotted or hex form like `::ffff:7f00:1`), NAT64, or malformed IP literal.
+ * Strict RFC 4291 IPv6 parser returning 8 validated 16-bit hextets (or null on any malformed input).
+ * Supports `::` zero compression and optional trailing dotted-IPv4 quad (e.g. `::ffff:127.0.0.1`, `::127.0.0.1`).
+ */
+function parseIpv6Hextets(rawV6: string): number[] | null {
+  const clean = String(rawV6 || '').trim().toLowerCase().split('%')[0];
+  if (!clean || !clean.includes(':')) return null;
+
+  let working = clean;
+  let trailingIpv4Hextets: number[] | null = null;
+  if (working.includes('.')) {
+    const lastColon = working.lastIndexOf(':');
+    if (lastColon < 0) return null;
+    const ipv4Part = working.slice(lastColon + 1);
+    const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ipv4Part);
+    if (!m) return null;
+    const octets = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+    if (octets.some((o) => !Number.isInteger(o) || o < 0 || o > 255)) return null;
+    trailingIpv4Hextets = [(octets[0] << 8) | octets[1], (octets[2] << 8) | octets[3]];
+    working = working.slice(0, lastColon);
+    if (working.endsWith(':')) {
+      // Preserve trailing `::` compression right before IPv4 (e.g. `::127.0.0.1` -> `::`)
+      working = `${working}:`;
+    }
+  }
+
+  const targetHextetCount = trailingIpv4Hextets ? 6 : 8;
+  const doubleColonParts = working.split('::');
+  if (doubleColonParts.length > 2) return null;
+
+  const parseGroups = (part: string): number[] | null => {
+    if (!part) return [];
+    const groups = part.split(':');
+    const out: number[] = [];
+    for (const g of groups) {
+      if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
+      out.push(parseInt(g, 16));
+    }
+    return out;
+  };
+
+  let hextets: number[];
+  if (doubleColonParts.length === 2) {
+    const left = parseGroups(doubleColonParts[0]);
+    const right = parseGroups(doubleColonParts[1]);
+    if (!left || !right) return null;
+    const missing = targetHextetCount - (left.length + right.length);
+    if (missing < 1) return null;
+    hextets = [...left, ...new Array<number>(missing).fill(0), ...right];
+  } else {
+    const parts = parseGroups(working);
+    if (!parts || parts.length !== targetHextetCount) return null;
+    hextets = parts;
+  }
+
+  if (trailingIpv4Hextets) {
+    hextets.push(...trailingIpv4Hextets);
+  }
+  return hextets.length === 8 ? hextets : null;
+}
+
+/**
+ * Returns true (FAIL-CLOSED) if `ip` is malformed, loopback, RFC1918 private, CGNAT, link-local,
+ * site-local, ULA, multicast, IPv4-compatible/mapped/translated IPv6, NAT64, Teredo, 6to4,
+ * Discard-Only, or documentation/benchmarking range.
  */
 export function isPrivateOrReservedIp(rawIp: string): boolean {
   const ip = String(rawIp || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
@@ -836,22 +898,34 @@ export function isPrivateOrReservedIp(rawIp: string): boolean {
     );
   }
 
-  // IPv6 literal
+  // IPv6 literal (strict RFC 4291 8-hextet parse; malformed strings fail CLOSED)
   if (ip.includes(':')) {
-    if (ip === '::' || ip === '::1') return true;
-    // Strip zone index if present
-    const cleanV6 = ip.split('%')[0];
-    // Any IPv4-mapped IPv6 (::ffff:a.b.c.d, ::ffff:7f00:1, 0:0:0:0:0:ffff:...)
-    if (/(?:^|:)ffff:/i.test(cleanV6)) return true;
-    // NAT64 well-known prefix 64:ff9b::/96
-    if (/^64:ff9b:/i.test(cleanV6)) return true;
-    // ULA fc00::/7, Link-local fe80::/10, Multicast ff00::/8, Documentation 2001:db8::/32
-    if (/^(?:fc|fd)[0-9a-f]{2}:/i.test(cleanV6)) return true;
-    if (/^fe[89ab][0-9a-f]:/i.test(cleanV6)) return true;
-    if (/^ff[0-9a-f]{2}:/i.test(cleanV6)) return true;
-    if (/^2001:0?db8:/i.test(cleanV6)) return true;
-    // All-zero / loopback expanded forms like 0:0:0:0:0:0:0:0 or 0:0:0:0:0:0:0:1
-    if (/^(?:0+:)+0*1?$/.test(cleanV6)) return true;
+    const h = parseIpv6Hextets(ip);
+    if (!h) return true;
+    const [h0, h1, h2, h3, h4, h5, h6, h7] = h;
+    // ::/96 (covers ::/128 unspecified, ::1/128 loopback, and deprecated IPv4-compatible ::a.b.c.d / ::7f00:1)
+    if (h0 === 0 && h1 === 0 && h2 === 0 && h3 === 0 && h4 === 0 && h5 === 0) return true;
+    // ::ffff:0:0/96 (IPv4-mapped) & ::ffff:0:0:0/96 (IPv4-translated)
+    if (h0 === 0 && h1 === 0 && h2 === 0 && h3 === 0 && ((h4 === 0 && h5 === 0xffff) || (h4 === 0xffff && h5 === 0))) {
+      return true;
+    }
+    // 64:ff9b::/96 & 64:ff9b:1::/48 (NAT64)
+    if (h0 === 0x0064 && h1 === 0xff9b && ((h2 === 0 && h3 === 0 && h4 === 0 && h5 === 0) || h2 === 0x0001)) {
+      return true;
+    }
+    // 100::/64 (Discard-Only)
+    if (h0 === 0x0100 && h1 === 0 && h2 === 0 && h3 === 0) return true;
+    // 2001::/32 (Teredo), 2001:2::/48 (Benchmarking), 2001:db8::/32 (Documentation)
+    if (h0 === 0x2001 && (h1 === 0 || h1 === 0x0db8 || (h1 === 0x0002 && h2 === 0))) return true;
+    // 2002::/16 (6to4 tunneling — can embed arbitrary private IPv4)
+    if (h0 === 0x2002) return true;
+    // fc00::/7 (ULA), fe80::/10 (Link-Local), fec0::/10 (Deprecated Site-Local), ff00::/8 (Multicast)
+    if ((h0 & 0xfe00) === 0xfc00) return true;
+    if ((h0 & 0xffc0) === 0xfe80) return true;
+    if ((h0 & 0xffc0) === 0xfec0) return true;
+    if ((h0 & 0xff00) === 0xff00) return true;
+    // Verify unused/reserved unspecified range (h6/h7 check keeps TS unused-var clean)
+    if (h0 === 0 && h6 === 0 && h7 === 0) return true;
     return false;
   }
 
@@ -873,10 +947,13 @@ export function validateSafeLangfuseBaseUrl(rawBaseUrl: unknown): string | null 
     return null;
   }
   if (parsed.protocol !== 'https:') return null;
+  if (parsed.port && parsed.port !== '443') return null;
   if (parsed.username || parsed.password || parsed.search || parsed.hash) return null;
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const rawHost = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const host = rawHost.replace(/\.+$/, '');
   if (
     !host ||
+    rawHost !== host ||
     host === 'localhost' ||
     host.endsWith('.localhost') ||
     host.endsWith('.local') ||
@@ -935,10 +1012,18 @@ export async function resolveAndVerifyPublicDns(
       });
       if (!res.ok) {
         await res.body?.cancel().catch(() => {});
-        return [];
+        throw new Error(`DOH_HTTP_${res.status}`);
       }
       const data: any = await res.json().catch(() => null);
-      if (!data || Number(data.Status) !== 0 || !Array.isArray(data.Answer)) return [];
+      if (!data || typeof data !== 'object') {
+        throw new Error('DOH_INVALID_JSON');
+      }
+      const dnsStatus = Number(data.Status);
+      // Allow NOERROR (0) and NXDOMAIN (3); fail closed on SERVFAIL (2), REFUSED (5), etc.
+      if (dnsStatus !== 0 && dnsStatus !== 3) {
+        throw new Error(`DOH_STATUS_${dnsStatus}`);
+      }
+      if (dnsStatus !== 0 || !Array.isArray(data.Answer)) return [];
       const expectedCode = rrType === 'A' ? 1 : 28;
       return data.Answer.filter((a: any) => Number(a?.type) === expectedCode && typeof a?.data === 'string')
         .map((a: any) => String(a.data).trim())

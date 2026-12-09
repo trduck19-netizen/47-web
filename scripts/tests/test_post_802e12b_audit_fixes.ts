@@ -45,6 +45,7 @@ import {
 import { checkProductTextAgainstScamReports } from '../../functions/services/gemini_ai_service';
 import { hashNormalizedIdentifier, normalizeScamIdentifier } from '../../functions/services/scam_risk_service';
 import { matchesAdminSidebarQuery } from '../../src/admin/components/AdminSidebar';
+import { resolveAiCenterTabFromHash } from '../../src/admin/modules/AiControlCenterModule';
 
 const ROOT = process.cwd();
 const readRepo = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
@@ -101,12 +102,15 @@ async function main() {
     assert.equal(zh.mall.services.instantDelivery, '极速0秒');
     assert.equal(zh.mall.products.badgeInstant, '极速0秒');
     assert.equal(zh.shopeePhysical.instant0s, '极速0秒');
+    assert.equal(zh.shopeePhysical.filterInstant0s, '极速0秒数字');
 
     // th/ru unit & concise label checks
     assert.equal(th.mall.hero.side2Badge, 'VietQR 0 วิ');
     assert.equal(th.mall.services.support247, 'ช่วยเหลือ 24/7');
     assert.ok(th.mall.services.support247.length <= 18);
     assert.equal(ru.store.instantDelivery, 'Мгновенная выдача 0с');
+    assert.equal(ru.shopeePhysical.filterInstant0s, 'Мгновенные цифровые (0с)');
+    assert.equal(/\b0s\b/.test(readRepo('src/locales/ru.json')), false, 'ru.json must standardize on Cyrillic 0с (no Latin 0s)');
   });
 
   // 2. §3: Pre-paint anti-VI-flash bootstrap & preloader gate
@@ -114,12 +118,15 @@ async function main() {
     const mainSrc = readRepo('src/main.tsx');
     const appSrc = readRepo('src/App.tsx');
     const ctxSrc = readRepo('src/context/LanguageContext.tsx');
+    const htmlSrc = readRepo('index.html');
 
     assert.ok(mainSrc.includes('ensureInitialLocaleReady'), 'main.tsx must await ensureInitialLocaleReady before mount');
     assert.ok(mainSrc.includes('await ensureInitialLocaleReady('), 'main.tsx must await ensureInitialLocaleReady');
+    assert.ok(htmlSrc.includes('__PINE_LOCALE_BOOT_PENDING__'), 'index.html must gate window.load preloader hide on locale boot flag');
     assert.ok(appSrc.includes('isLocaleReady'), 'App.tsx must read isLocaleReady');
     assert.ok(appSrc.includes('if (!isLocaleReady) return;'), 'App.tsx must gate preloader dismissal on isLocaleReady');
-    assert.ok(ctxSrc.includes('langSwitchSeqRef'), 'LanguageContext must guard rapid runtime language switches');
+    assert.ok(appSrc.includes('if (!isInitialLoadDone || !isLocaleReady) return;'), 'App.tsx URL-sync must not clobber popped URL before locale ready');
+    assert.ok(ctxSrc.includes('langSwitchSeqRef') && ctxSrc.includes('isMountedRef'), 'LanguageContext must guard rapid switches & unmount');
 
     assert.equal(isLocaleChunkLoaded('vi'), true);
     assert.equal(await ensureInitialLocaleReady(500, { pathname: '/' }), true);
@@ -144,7 +151,7 @@ async function main() {
       assert.equal(res.ok, true, `Request #${i} should be allowed within 30/60s`);
     }
 
-    // 31st request with a brand-new User-Agent MUST be blocked by shared `noip:pool`
+    // 31st request with a brand-new User-Agent MUST be blocked by shared `noip:pool` WITHOUT inserting a 31st ua: row
     const req31 = new Request('https://universal-mall-shop.pages.dev/api/telegram/miniapp-auth', {
       method: 'POST',
       headers: { 'User-Agent': 'RotateBot/31-fresh-ua' },
@@ -156,6 +163,30 @@ async function main() {
       assert.equal(res31.status, 429);
       assert.equal(res31.code, 'RATE_LIMITED');
     }
+
+    // Spoofed X-Forwarded-For & True-Client-IP without CF-Connecting-IP MUST also be capped by noip:pool (P1-1)
+    const spoofXffReq = new Request('https://universal-mall-shop.pages.dev/api/telegram/miniapp-auth', {
+      method: 'POST',
+      headers: { 'X-Forwarded-For': '198.51.100.99', 'User-Agent': 'SpoofXff/1' },
+    });
+    const spoofXffKey = await resolveRateLimitClientKey(spoofXffReq);
+    assert.ok(spoofXffKey.startsWith('xff:'), `Untrusted XFF must be hashed xff:, got ${spoofXffKey}`);
+    assert.equal(isIpLessRateLimitKey(spoofXffKey), true);
+    const spoofXffRes = await consumeD1RateBucket(db as any, spoofXffKey, 'TG_MINIAPP_AUTH', 30, 60, nowMs);
+    assert.equal(spoofXffRes.ok, false, 'Spoofed XFF without CF-Connecting-IP must be rejected when noip:pool is full');
+
+    const spoofTrueReq = new Request('https://universal-mall-shop.pages.dev/api/telegram/miniapp-auth', {
+      method: 'POST',
+      headers: { 'True-Client-IP': '198.51.100.100' },
+    });
+    const spoofTrueKey = await resolveRateLimitClientKey(spoofTrueReq);
+    assert.ok(spoofTrueKey.startsWith('xff:'));
+    const spoofTrueRes = await consumeD1RateBucket(db as any, spoofTrueKey, 'TG_MINIAPP_AUTH', 30, 60, nowMs);
+    assert.equal(spoofTrueRes.ok, false, 'Spoofed True-Client-IP without CF-Connecting-IP must be rejected');
+
+    // Rejected flood must NOT bloat TG_MINIAPP_AUTH with junk rows beyond the 30 allowed
+    const uaRowCount = (raw.prepare("SELECT COUNT(*) AS cnt FROM ip_rate_limits WHERE action_type = 'TG_MINIAPP_AUTH'").get() as { cnt: number }).cnt;
+    assert.equal(uaRowCount, 30, 'Rejected noip:pool flood must not create extra per-key rows in D1');
 
     // Real Cloudflare Edge traffic with CF-Connecting-IP is unaffected by `noip:pool`
     const realReq = new Request('https://universal-mall-shop.pages.dev/api/telegram/miniapp-auth', {
@@ -173,14 +204,16 @@ async function main() {
       .prepare("SELECT ip_address, attempts FROM ip_rate_limits WHERE action_type = 'TG_MINIAPP_AUTH:NOIP_POOL'")
       .get() as { ip_address?: string; attempts?: number } | undefined;
     assert.equal(poolRow?.ip_address, 'noip:pool');
-    assert.equal(poolRow?.attempts, 31);
+    assert.equal(poolRow?.attempts, 33);
   });
 
   // 4. §5: Log sanitizer & hygiene enforcement in check-docs-logs-utf8.mjs
   await step('§5: Log sanitizer strips ANSI & host user paths and check-docs-logs-utf8 flags hygiene violations', () => {
     const dirtySample =
       '\x1b[36mvite v5.4.21\x1b[39m built in C:\\Users\\farm2\\AppData\\Local\\Temp\\wcg-clean-verify-abc\\repo\n' +
-      'Manifest: ../../Users/farm2/.gemini/antigravity/brain/xyz/scratch/manifest_802e12b.json\n' +
+      '(!) C:/Users/farm2/tmp/src/a.ts is dynamically imported by C:/Users/farm2/tmp/src/b.tsx\n' +
+      'Lower: c:\\users\\farm2\\secret\\x.log | Json: {"p":"C:\\\\Users\\\\farm2\\\\scratch\\\\m.json"}\n' +
+      'Manifest: ../../Users/farm2/.gemini/antigravity/brain/xyz/scratch/manifest_802e12b.json (files=10/10)\n' +
       `Repo: ${ROOT}\\docs\\build_success.log\n`;
     assert.equal(stripAnsi('\x1b[32mOK\x1b[39m'), 'OK');
     const clean = sanitizeLogText(dirtySample, { repoRoot: ROOT });
@@ -190,6 +223,10 @@ async function main() {
     assert.equal(hygiene.hostPathCount, 0);
     assert.equal(clean.toLowerCase().includes('farm2'), false);
     assert.ok(clean.includes('<REPO_ROOT>'));
+    assert.ok(clean.includes('is dynamically imported by'), 'Non-greedy sanitizer must preserve prose between paths');
+    assert.ok(clean.includes('(files=10/10)'), 'Non-greedy sanitizer must preserve trailing (files=10/10)');
+    assert.equal(inspectLogHygiene('c:\\users\\farm2\\x.txt').ok, false, 'Lowercase Windows user path must be flagged');
+    assert.equal(inspectLogHygiene('{"p":"C:\\\\Users\\\\farm2\\\\x.json"}').ok, false, 'JSON-escaped Windows path must be flagged');
 
     const externalManifest = formatLogPathLabel(
       path.resolve(ROOT, '../../Users/farm2/scratch/manifest_test.json'),
@@ -235,10 +272,34 @@ async function main() {
     assert.equal(isPrivateOrReservedIp('fc00::1'), true);
     assert.equal(isPrivateOrReservedIp('::ffff:127.0.0.1'), true);
     assert.equal(isPrivateOrReservedIp('::ffff:7f00:1'), true);
+    assert.equal(isPrivateOrReservedIp('::127.0.0.1'), true);
+    assert.equal(isPrivateOrReservedIp('::7f00:1'), true);
+    assert.equal(isPrivateOrReservedIp('::a9fe:a9fe'), true);
+    assert.equal(isPrivateOrReservedIp('2002:a9fe:a9fe::1'), true);
+    assert.equal(isPrivateOrReservedIp('100::1'), true);
+    assert.equal(isPrivateOrReservedIp('fec0::1'), true);
+    assert.equal(isPrivateOrReservedIp('2001:0::1'), true);
+    assert.equal(isPrivateOrReservedIp('0064:ff9b::1'), true);
+    assert.equal(isPrivateOrReservedIp('not:an:ip'), true, 'Malformed colon string must fail CLOSED');
     assert.equal(isPrivateOrReservedIp('64:ff9b::1'), true);
     assert.equal(isPrivateOrReservedIp('93.184.216.34'), false);
     assert.equal(isPrivateOrReservedIp('2606:4700:4700::1111'), false);
     assert.equal(validateSafeLangfuseBaseUrl('https://[::ffff:7f00:1]'), null);
+    assert.equal(validateSafeLangfuseBaseUrl('https://[::127.0.0.1]'), null);
+    assert.equal(validateSafeLangfuseBaseUrl('https://[2002:a9fe:a9fe::1]'), null);
+    assert.equal(validateSafeLangfuseBaseUrl('https://localhost.'), null);
+    assert.equal(validateSafeLangfuseBaseUrl('https://foo.internal.'), null);
+    assert.equal(validateSafeLangfuseBaseUrl('https://cloud.langfuse.com:8443'), null);
+
+    // Case A0: Partial DoH failure (A returns public IP, AAAA returns SERVFAIL/500) -> fail-closed (P1-2)
+    const partialDohFail = await resolveAndVerifyPublicDns('partial.attacker.example', {
+      fetchImpl: (async (url: any) => {
+        const u = String(url);
+        if (u.includes('type=AAAA')) return new Response('err', { status: 503 });
+        return new Response(JSON.stringify({ Status: 0, Answer: [{ type: 1, data: '93.184.216.34' }] }), { status: 200 });
+      }) as any,
+    });
+    assert.equal(partialDohFail.ok, false, 'Partial DoH HTTP 503 on AAAA must fail closed');
 
     const baseTrace = {
       traceId: 'tr_ssrf_1',
@@ -473,18 +534,44 @@ async function main() {
       true
     );
 
+    assert.equal(
+      matchesAdminSidebarQuery('se', {
+        id: 'sepay',
+        label: 'Cổng Thanh Toán SePay',
+        keywords: ['sepay', 'vietqr'],
+      }),
+      true,
+      '2-char type-ahead "se" must still match SePay'
+    );
+    assert.equal(
+      matchesAdminSidebarQuery('ИИ', {
+        id: 'sponsored-slots',
+        label: 'Slot Tài Trợ',
+        keywords: ['sponsored'],
+      }),
+      false,
+      'Non-Latin query must NOT return every sidebar item unfiltered'
+    );
+    assert.equal(resolveAiCenterTabFromHash('#/ai-rag'), 'knowledge');
+    assert.equal(resolveAiCenterTabFromHash('#/ai-control-center?tab=config'), 'config');
+    assert.equal(resolveAiCenterTabFromHash('#/ai-center?tab=knowledge'), 'knowledge');
+
     const adminAppSrc = readRepo('src/admin/AdminApp.tsx');
     const sidebarSrc = readRepo('src/admin/components/AdminSidebar.tsx');
     const topbarSrc = readRepo('src/admin/components/AdminTopbar.tsx');
     const autoSrc = readRepo('src/admin/modules/AutomationCenterModule.tsx');
     const i18nGuardSrc = readRepo('scripts/check-hardcoded-i18n.cjs');
+    const appSrc = readRepo('src/App.tsx');
 
     assert.ok(adminAppSrc.includes("import('./modules/AiControlCenterModule')"), 'AiControlCenterModule must be React.lazy loaded');
     assert.ok(adminAppSrc.includes("'ai-control-center'"), 'AdminApp must register ai-control-center tab');
+    assert.ok(adminAppSrc.includes("currentBase === 'ai-rag' ? '?tab=knowledge'"), 'AdminApp must preserve ?tab=knowledge on #/ai-rag alias');
+    assert.ok(appSrc.includes("'#/ai-control-center'") && appSrc.includes("'#/ai-rag'"), 'App.tsx ADMIN_HASH_PREFIXES must include AI Center routes');
     assert.ok(sidebarSrc.includes("id: 'ai-control-center'"), 'AdminSidebar must include ai-control-center item');
     assert.ok(topbarSrc.includes("'ai-control-center'"), 'AdminTopbar must include ai-control-center title');
     assert.ok(autoSrc.includes('automation-ai-center-card') && autoSrc.includes('onOpenAiCenter'), 'AutomationCenterModule must expose quick-access AI card');
     assert.ok(i18nGuardSrc.includes("'src/admin/modules/AiControlCenterModule.tsx'"), 'AiControlCenterModule must be scanned by check-hardcoded-i18n');
+    assert.ok(i18nGuardSrc.includes("'src/admin/modules/AutomationCenterModule.tsx'"), 'AutomationCenterModule must be scanned by check-hardcoded-i18n');
   });
 
   console.log(`\nSummary: ${passed}/${passed + failed} checks passed.`);

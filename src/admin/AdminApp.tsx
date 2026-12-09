@@ -174,7 +174,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   // Navigation State
   const [currentTab, setCurrentTab] = useState<AdminModuleTab>(() => {
     const raw = window.location.hash.replace(/^#\/?/, '');
-    const hash = raw.split('?')[0].split('/')[0];
+    const hash = raw.split('?')[0].split('/')[0].toLowerCase();
       if (hash === 'events' || hash === 'su-kien') return 'news';
       if (hash === 'ai-center' || hash === 'ai-rag' || hash === 'ai') return 'ai-control-center';
     const validTabs: AdminModuleTab[] = [
@@ -493,10 +493,18 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    // Sync URL hash
-    const currentBase = window.location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[0];
+    // Sync URL hash while preserving deep-link query params & alias sub-tabs (e.g. #/ai-rag -> #/ai-control-center?tab=knowledge)
+    const rawHash = window.location.hash.replace(/^#\/?/, '');
+    const qIdx = rawHash.indexOf('?');
+    const queryPart = qIdx >= 0 ? rawHash.slice(qIdx) : '';
+    const currentBase = (qIdx >= 0 ? rawHash.slice(0, qIdx) : rawHash).split('/')[0].toLowerCase();
     if (currentBase !== currentTab) {
-      window.location.hash = `#/${currentTab}`;
+      if (currentTab === 'ai-control-center' && (currentBase === 'ai-rag' || currentBase === 'ai-center' || currentBase === 'ai')) {
+        const nextQuery = queryPart || (currentBase === 'ai-rag' ? '?tab=knowledge' : '');
+        window.location.hash = `#/ai-control-center${nextQuery}`;
+      } else {
+        window.location.hash = `#/${currentTab}`;
+      }
     }
     refreshPendingCounts();
   }, [currentTab]);

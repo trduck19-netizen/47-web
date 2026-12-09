@@ -84,6 +84,10 @@ const ADMIN_HASH_PREFIXES = [
   '#/messages',
   '#/security-logs',
   '#/sponsored-slots',
+  '#/automation-center',
+  '#/ai-control-center',
+  '#/ai-center',
+  '#/ai-rag',
   '#/profile',
 ];
 
@@ -710,6 +714,9 @@ export const App: React.FC = () => {
   // Persistent Screen-Covering Splash Preloader Dismissal (waits for target locale chunk to avoid VI flash)
   useEffect(() => {
     if (!isLocaleReady) return;
+    if (typeof window !== 'undefined') {
+      (window as any).__PINE_LOCALE_BOOT_PENDING__ = false;
+    }
     const dismissPreloader = () => {
       const preloader = document.getElementById('app-preloader');
       if (preloader) {
@@ -1172,7 +1179,7 @@ export const App: React.FC = () => {
   // Sync Dynamic Document Title & Clean URL bar (Preserves equivalent VI <-> EN route on language switch)
   useEffect(() => {
     if (currentTab === 'admin' || currentTab === 'seller') return;
-    if (!isInitialLoadDone) return;
+    if (!isInitialLoadDone || !isLocaleReady) return;
 
     // Never clobber a browser Back/Forward popped URL with a stale language prefix before LanguageContext finishes syncing
     const urlDerivedLang =
@@ -1363,7 +1370,7 @@ export const App: React.FC = () => {
         window.history.replaceState(null, '', expectedHome);
       }
     }
-  }, [currentTab, mallSubView, currentStoreSlug, isInitialLoadDone, language, getPathForMallSubView, t]);
+  }, [currentTab, mallSubView, currentStoreSlug, isInitialLoadDone, isLocaleReady, language, getPathForMallSubView, t]);
 
   // Handle browser popstate and hashchange navigation (Back / Forward buttons & anchors)
   useEffect(() => {

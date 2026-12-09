@@ -89,24 +89,28 @@ export type AdminModuleTab =
   | 'profile';
 
 /**
- * Matches an Admin sidebar navigation item against a normalized search query.
- * For short tokens (<= 3 chars such as "ai", "api", "rag", "bot"), requires token/word
- * boundary matching so searching "AI" does not return noisy Vietnamese substrings like
- * "Tài Trợ" ("tai") or "Thương Mại" ("mai").
+ * Matches an Admin sidebar navigation item against a search query.
+ * - For short ASCII queries (<= 3 chars such as "ai", "api", "rag", "se", "vo"), requires token prefix
+ *   matching so searching "AI" excludes mid-word Vietnamese substrings like "Tài Trợ" ("tai") or
+ *   "Thương Mại" ("mai") while preserving 1-2 char type-ahead ("se" -> SePay, "vo" -> Vouchers).
+ * - For non-Latin scripts where `normalizeVietnamese` strips characters (e.g. Cyrillic/CJK), falls back
+ *   to lowercase Unicode substring matching so non-ASCII queries never return every item unfiltered.
  */
 export function matchesAdminSidebarQuery(
   rawQuery: string,
   item: { id: string; label: string; keywords?: string[] }
 ): boolean {
-  const normalizedQuery = normalizeVietnamese(rawQuery).trim();
-  if (!normalizedQuery) return true;
-  const haystack = normalizeVietnamese(`${item.label} ${item.id} ${(item.keywords || []).join(' ')}`);
+  const trimmedRaw = String(rawQuery || '').trim();
+  if (!trimmedRaw) return true;
+  const normalizedQuery = normalizeVietnamese(trimmedRaw).trim();
+  const rawHaystack = `${item.label} ${item.id} ${(item.keywords || []).join(' ')}`;
+  if (!normalizedQuery) {
+    return rawHaystack.toLowerCase().includes(trimmedRaw.toLowerCase());
+  }
+  const haystack = normalizeVietnamese(rawHaystack);
   if (normalizedQuery.length <= 3 && !/\s/.test(normalizedQuery)) {
     const tokens = haystack.split(/[^a-z0-9]+/).filter(Boolean);
-    if (normalizedQuery.length <= 2) {
-      return tokens.some((tok) => tok === normalizedQuery);
-    }
-    return tokens.some((tok) => tok === normalizedQuery || tok.startsWith(normalizedQuery));
+    return tokens.some((tok) => tok.startsWith(normalizedQuery));
   }
   return haystack.includes(normalizedQuery);
 }
@@ -491,12 +495,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     },
   ];
 
-  const normalizedQuery = normalizeVietnamese(navSearch).trim();
-  const filteredSections = normalizedQuery
+  const trimmedSearch = navSearch.trim();
+  const filteredSections = trimmedSearch
     ? sections
         .map((sec) => ({
           ...sec,
-          items: sec.items.filter((item) => matchesAdminSidebarQuery(normalizedQuery, item)),
+          items: sec.items.filter((item) => matchesAdminSidebarQuery(trimmedSearch, item)),
         }))
         .filter((sec) => sec.items.length > 0)
     : sections;

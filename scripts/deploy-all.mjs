@@ -25,7 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { verifyDistAgainstManifest } from './lib/dist-manifest.mjs';
-import { formatLogPathLabel, sanitizeLogText } from './lib/log-sanitizer.mjs';
+import { formatLogPathLabel, inspectLogHygiene, sanitizeLogText } from './lib/log-sanitizer.mjs';
 
 function getGitMeta() {
   const dirty = spawnSync('git', ['status', '--porcelain'], {
@@ -204,11 +204,25 @@ function main() {
     }
 
     const steps = [];
-    // Gate A: UTF-8 Log Guard (Koda K1/K6) runs in EVERY deploy so UTF8_LOG_GUARD_EXIT=0 is committed in deploy log
+    // Gate A: UTF-8 & Log Hygiene Guard runs in EVERY deploy.
+    // Enforce strict hygiene automatically once `docs/release_verification_summary.json` is clean
+    // (or when `--require-hygiene` is passed), while always self-checking the freshly written deploy log.
+    let useStrictDocsHygiene = args.has('--require-hygiene');
+    if (!useStrictDocsHygiene) {
+      try {
+        const docsSummaryPath = path.resolve('docs', 'release_verification_summary.json');
+        if (fs.existsSync(docsSummaryPath)) {
+          const docsSummaryHygiene = inspectLogHygiene(fs.readFileSync(docsSummaryPath, 'utf8'));
+          if (docsSummaryHygiene.ok) useStrictDocsHygiene = true;
+        }
+      } catch {}
+    }
     steps.push({
       key: 'utf8',
-      label: 'UTF-8 Release Log Guard (check:utf8-logs)',
-      cmd: 'npm run check:utf8-logs',
+      label: useStrictDocsHygiene
+        ? 'UTF-8 & Hygiene Release Log Guard (check:log-hygiene)'
+        : 'UTF-8 Release Log Guard (check:utf8-logs)',
+      cmd: useStrictDocsHygiene ? 'npm run check:log-hygiene' : 'npm run check:utf8-logs',
     });
 
     if (!verifiedDistArg) {
@@ -279,7 +293,15 @@ function main() {
     if (logFileArg) {
       const target = path.resolve(logFileArg);
       fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.writeFileSync(target, sanitizeLogText(logChunks.join(''), { repoRoot: process.cwd() }), 'utf8');
+      const sanitizedDeployLog = sanitizeLogText(logChunks.join(''), { repoRoot: process.cwd() });
+      const deployHygiene = inspectLogHygiene(sanitizedDeployLog);
+      fs.writeFileSync(target, sanitizedDeployLog, 'utf8');
+      if (!deployHygiene.ok) {
+        process.stderr.write(
+          `[deploy:all] WARN: deploy log hygiene issue (ansi=${deployHygiene.ansiCount}, hostPaths=${deployHygiene.hostPathCount})\n`
+        );
+        if (exitCode === 0) exitCode = 1;
+      }
     }
     process.exitCode = exitCode;
   }

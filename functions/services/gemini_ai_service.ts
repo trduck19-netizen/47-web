@@ -837,7 +837,12 @@ export async function callGeminiStructuredJson<T = Record<string, any>>(params: 
             activeCachedName = null;
             cacheInvalidated = true;
             if (params.db && params.cacheModuleName) {
-              await invalidateExplicitCacheHandle(params.db, params.cacheModuleName, modelName).catch(() => {});
+              await invalidateExplicitCacheHandle(params.db, params.cacheModuleName, modelName).catch((invErr: any) => {
+                console.warn(
+                  `[ai_cache] invalidateExplicitCacheHandle failed (${params.cacheModuleName}/${modelName}):`,
+                  String(invErr?.message || invErr)
+                );
+              });
             }
             continue;
           }
@@ -1092,7 +1097,12 @@ export async function callGeminiWithToolsAndStructuredOutput<T = Record<string, 
         activeCachedName = null;
         cacheInvalidated = true;
         if (params.db && params.cacheModuleName) {
-          await invalidateExplicitCacheHandle(params.db, params.cacheModuleName, activeModel).catch(() => {});
+          await invalidateExplicitCacheHandle(params.db, params.cacheModuleName, activeModel).catch((invErr: any) => {
+            console.warn(
+              `[ai_cache] invalidateExplicitCacheHandle failed (${params.cacheModuleName}/${activeModel}):`,
+              String(invErr?.message || invErr)
+            );
+          });
         }
         round -= 1;
         continue;
@@ -2009,7 +2019,13 @@ export async function evaluateSellerProductWithAi(params: {
           actorName: 'AI Moderator (Scam Risk Check)',
           action: 'AI_REJECT_SELLER_PRODUCT',
           targetId: prod.id,
-          details: { product_name: prod.name, seller_id: prod.seller_id, safety_score: 0, policy_flags: combinedFlags },
+          details: {
+            product_name: prod.name,
+            seller_id: prod.seller_id,
+            safety_score: 0,
+            policy_flags: combinedFlags,
+            ...(scamTextCheck.auditLogFailed ? { audit_log_failed: true } : {}),
+          },
         },
         `eval_scam_reject:${prod.id}`
       );
@@ -3102,7 +3118,12 @@ export async function handleSupportChatAi(params: {
         .prepare("UPDATE chat_conversations SET admin_unread_count = 0, updated_at = ? WHERE id = ?")
         .bind(new Date().toISOString(), conversationId)
         .run()
-        .catch(() => {});
+        .catch((unreadErr: any) => {
+          console.warn(
+            `[ai_cskh] Failed to reset admin_unread_count for conversation ${conversationId}:`,
+            String(unreadErr?.message || unreadErr)
+          );
+        });
     }
 
     await logAiAutomationDecision(env.DB, {
