@@ -43,11 +43,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body = (await request.json().catch(() => ({}))) as any;
     const applyDecision = body.apply_decision !== false;
 
+    const waitUntilFn = typeof context.waitUntil === 'function' ? context.waitUntil.bind(context) : undefined;
     const result = await evaluateSellerProductWithAi({
       env: env as any,
       productId,
       forceRun: true,
       applyDecision,
+      waitUntil: waitUntilFn,
     });
 
     if (!result) {

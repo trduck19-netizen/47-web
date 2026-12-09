@@ -125,6 +125,7 @@ function main() {
       PRAGMA table_info(sponsored_campaigns);
       PRAGMA table_info(seller_core_payment_attempts);
       PRAGMA table_info(seller_telegram_customers);
+      PRAGMA table_info(ai_automation_logs);
     `,
   });
 
@@ -150,6 +151,7 @@ function main() {
   const spCampCols = new Set((inspectRes[15]?.results || []).map((r) => String(r.name || '')));
   const corePayAttemptCols = new Set((inspectRes[16]?.results || []).map((r) => String(r.name || '')));
   const stcCols = new Set((inspectRes[17]?.results || []).map((r) => String(r.name || '')));
+  const aiLogCols = new Set((inspectRes[18]?.results || []).map((r) => String(r.name || '')));
   const statementsToApply = [];
 
   if (!memberCols.has('trust_score')) {
@@ -379,10 +381,20 @@ function main() {
       summary_en TEXT DEFAULT NULL,
       policy_flags TEXT DEFAULT NULL,
       latency_ms INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      trace_id TEXT DEFAULT NULL,
+      prompt_tokens INTEGER NOT NULL DEFAULT 0,
+      output_tokens INTEGER NOT NULL DEFAULT 0,
+      cached_tokens INTEGER NOT NULL DEFAULT 0,
+      total_tokens INTEGER NOT NULL DEFAULT 0,
+      input_snapshot TEXT DEFAULT NULL,
+      output_snapshot TEXT DEFAULT NULL,
+      guardrail_flags TEXT DEFAULT NULL,
+      http_status INTEGER NOT NULL DEFAULT 200
     );`,
     'CREATE INDEX IF NOT EXISTS idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);',
     'CREATE INDEX IF NOT EXISTS idx_ai_logs_target ON ai_automation_logs(target_id, created_at DESC);',
+    'CREATE INDEX IF NOT EXISTS idx_ai_logs_trace_id ON ai_automation_logs(trace_id);',
     `CREATE TABLE IF NOT EXISTS scam_identifier_reports (
       id TEXT PRIMARY KEY,
       id_hash TEXT NOT NULL,
@@ -1232,6 +1244,28 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0081_seller_telegram_bot_wave2');`);
   }
 
+  // Migration 0082: AI Production Observability & Guardrails Wave 1 (Steps 2, 3, 7, 8)
+  if (tableSet.has('ai_automation_logs')) {
+    const aiCols0082 = [
+      ['trace_id', 'ALTER TABLE ai_automation_logs ADD COLUMN trace_id TEXT DEFAULT NULL;'],
+      ['prompt_tokens', 'ALTER TABLE ai_automation_logs ADD COLUMN prompt_tokens INTEGER NOT NULL DEFAULT 0;'],
+      ['output_tokens', 'ALTER TABLE ai_automation_logs ADD COLUMN output_tokens INTEGER NOT NULL DEFAULT 0;'],
+      ['cached_tokens', 'ALTER TABLE ai_automation_logs ADD COLUMN cached_tokens INTEGER NOT NULL DEFAULT 0;'],
+      ['total_tokens', 'ALTER TABLE ai_automation_logs ADD COLUMN total_tokens INTEGER NOT NULL DEFAULT 0;'],
+      ['input_snapshot', 'ALTER TABLE ai_automation_logs ADD COLUMN input_snapshot TEXT DEFAULT NULL;'],
+      ['output_snapshot', 'ALTER TABLE ai_automation_logs ADD COLUMN output_snapshot TEXT DEFAULT NULL;'],
+      ['guardrail_flags', 'ALTER TABLE ai_automation_logs ADD COLUMN guardrail_flags TEXT DEFAULT NULL;'],
+      ['http_status', 'ALTER TABLE ai_automation_logs ADD COLUMN http_status INTEGER NOT NULL DEFAULT 200;'],
+    ];
+    for (const [col, ddl] of aiCols0082) {
+      if (!aiLogCols.has(col)) {
+        statementsToApply.push(ddl);
+      }
+    }
+  }
+  statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_ai_logs_trace_id ON ai_automation_logs(trace_id);');
+  statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0082_ai_observability_and_guardrails_v1');`);
+
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
   if (!isVerifyOnly && statementsToApply.length > 0) {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-mig-apply-'));
@@ -1274,7 +1308,8 @@ function main() {
         MAX(CASE WHEN id = '0078_sponsored_hardening_and_reaper_v1' THEN 1 ELSE 0 END) AS has_0078,
         MAX(CASE WHEN id = '0079_post_fb59add_and_digital_features_v1' THEN 1 ELSE 0 END) AS has_0079,
         MAX(CASE WHEN id = '0080_seller_telegram_bot_v1' THEN 1 ELSE 0 END) AS has_0080,
-        MAX(CASE WHEN id = '0081_seller_telegram_bot_wave2' THEN 1 ELSE 0 END) AS has_0081
+        MAX(CASE WHEN id = '0081_seller_telegram_bot_wave2' THEN 1 ELSE 0 END) AS has_0081,
+        MAX(CASE WHEN id = '0082_ai_observability_and_guardrails_v1' THEN 1 ELSE 0 END) AS has_0082
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -1308,6 +1343,7 @@ function main() {
       SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table'
         AND name IN ('seller_telegram_owner_sessions', 'seller_telegram_stock_watches');
       PRAGMA table_info(seller_telegram_customers);
+      PRAGMA table_info(ai_automation_logs);
     `,
   });
 
@@ -1335,6 +1371,7 @@ function main() {
   const has0079 = Number(verifyRes[6]?.results?.[0]?.has_0079 || 0) === 1;
   const has0080 = Number(verifyRes[6]?.results?.[0]?.has_0080 || 0) === 1;
   const has0081 = Number(verifyRes[6]?.results?.[0]?.has_0081 || 0) === 1;
+  const has0082 = Number(verifyRes[6]?.results?.[0]?.has_0082 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -1360,6 +1397,18 @@ function main() {
   const sellerTgSettingsCount = Number(verifyRes[29]?.results?.[0]?.cnt || 0);
   const sellerTgWave2TablesCount = Number(verifyRes[30]?.results?.[0]?.cnt || 0);
   const postStcCols = new Set((verifyRes[31]?.results || []).map((r) => String(r.name || '')));
+  const postAiLogCols = new Set((verifyRes[32]?.results || []).map((r) => String(r.name || '')));
+  const hasAi0082Cols =
+    postAiLogCols.has('trace_id') &&
+    postAiLogCols.has('prompt_tokens') &&
+    postAiLogCols.has('output_tokens') &&
+    postAiLogCols.has('cached_tokens') &&
+    postAiLogCols.has('total_tokens') &&
+    postAiLogCols.has('input_snapshot') &&
+    postAiLogCols.has('output_snapshot') &&
+    postAiLogCols.has('guardrail_flags') &&
+    postAiLogCols.has('http_status');
+  const has0082State = hasAi0082Cols && has0082;
   const hasStcRateCols = postStcCols.size === 0 || (postStcCols.has('rate_window_started_at') && postStcCols.has('rate_window_count'));
   const hasSpForfeitCol = postSpCampCols.size === 0 || postSpCampCols.has('needs_manual_forfeit');
   const hasAttemptLeaseOwnerCol =
@@ -1423,8 +1472,8 @@ function main() {
   log(`PASS | seller_momo_config=${hasSellerMomoConfig} seller_momo_transactions=${hasSellerMomoTx}`);
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
-  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2 has_0081=${has0081} seller_tg_wave2_tables=${sellerTgWave2TablesCount}/2 stc_rate_cols=${hasStcRateCols}`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081}`);
+  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2 has_0081=${has0081} seller_tg_wave2_tables=${sellerTgWave2TablesCount}/2 stc_rate_cols=${hasStcRateCols} has_0082=${has0082} ai_0082_cols=${hasAi0082Cols}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082}`);
 
   if (
     !hasMemberTrustScore ||
@@ -1448,9 +1497,10 @@ function main() {
     !has0079State ||
     !has0080State ||
     !has0081State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081))
+    !has0082State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0081 columns/table/trigger/index/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0082 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

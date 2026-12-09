@@ -33,9 +33,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const body = (await request.json().catch(() => ({}))) as any;
+    const waitUntilFn = typeof context.waitUntil === 'function' ? context.waitUntil.bind(context) : undefined;
     const summary = await scanPendingProductsWithAi({
       env: env as any,
       limit: Number(body.limit || 10),
+      waitUntil: waitUntilFn,
     });
 
     return new Response(

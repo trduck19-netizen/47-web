@@ -8,6 +8,7 @@ import {
 } from '../../components/seller/storefrontThemes';
 import type { MarketplaceConfigValues } from './SellerMarketplaceConfigPanel';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { AiTraceLogsModal } from '../components/AiTraceLogsModal';
 
 const AdminTrustDrawer = React.lazy(() => import('../components/AdminTrustDrawer'));
 const SellerMarketplaceConfigPanel = React.lazy(() => import('./SellerMarketplaceConfigPanel'));
@@ -181,6 +182,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const [scanningPendingAi, setScanningPendingAi] = useState<boolean>(false);
   const [aiReviewingProdId, setAiReviewingProdId] = useState<string | null>(null);
   const [showAiModLogs, setShowAiModLogs] = useState<boolean>(false);
+  const [showAiTraceModal, setShowAiTraceModal] = useState<boolean>(false);
   const [aiModLogs, setAiModLogs] = useState<any[]>([]);
   const [aiModLogsTotal, setAiModLogsTotal] = useState<number>(0);
 
@@ -1495,9 +1497,16 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             </div>
 
             {showAiModLogs && (
-              <div className="bg-card border border-border rounded-xl overflow-hidden">
-                <div className="px-3 py-2 border-b border-border bg-muted/30 text-[11px] font-bold text-foreground">
-                  {t('aiAutomation.modLogsTitle')}
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex items-center justify-between gap-2 text-[11px] font-bold text-slate-900 dark:text-white">
+                  <span>{t('aiAutomation.modLogsTitle')}</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAiTraceModal(true)}
+                    className="px-2 py-0.5 rounded-lg bg-violet-100 dark:bg-violet-500/20 hover:bg-violet-200 dark:hover:bg-violet-500/30 text-violet-800 dark:text-violet-200 text-[10px] font-bold cursor-pointer"
+                  >
+                    {t('aiAutomation.openTraceModalBtn')}
+                  </button>
                 </div>
                 <table className="table-fixed w-full text-xs text-left">
                   <thead className="bg-muted/40 border-b border-border text-[10px] uppercase text-muted-foreground font-bold">
@@ -1522,10 +1531,20 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
                           <td className="p-2 truncate font-mono text-[11px]">{log.model}</td>
                           <td className="p-2 truncate font-mono text-[11px]" title={log.target_id}>{log.target_id}</td>
                           <td className="p-2 truncate font-bold text-[11px]">
-                            {log.decision} · {log.score}/100
+                            <div>{log.decision} · {log.score}/100</div>
+                            {(Number(log.total_tokens || 0) > 0 || Number(log.latency_ms || 0) > 0) && (
+                              <div className="font-mono font-normal text-[10px] text-slate-500 dark:text-slate-400">
+                                {Number(log.total_tokens || 0) > 0 ? `${log.prompt_tokens || 0}/${log.output_tokens || 0} tok · ` : ''}{log.latency_ms || 0}ms
+                              </div>
+                            )}
                           </td>
                           <td className="p-2 truncate text-[11px]" title={isEn ? log.summary_en : log.summary_vi}>
-                            {isEn ? log.summary_en || log.summary_vi : log.summary_vi || log.summary_en}
+                            <div className="truncate">{isEn ? log.summary_en || log.summary_vi : log.summary_vi || log.summary_en}</div>
+                            {Array.isArray(log.guardrail_flags) && log.guardrail_flags.length > 0 && (
+                              <div className="font-mono text-[10px] text-amber-700 dark:text-amber-300 truncate">
+                                {log.guardrail_flags.join(', ')}
+                              </div>
+                            )}
                           </td>
                           <td className="p-2 text-right truncate text-[10px] text-muted-foreground font-mono">
                             {log.created_at ? new Date(log.created_at).toLocaleString(isEn ? 'en-US' : 'vi-VN') : ''}
@@ -3215,6 +3234,13 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           </div>
         </div>
       )}
+
+      <AiTraceLogsModal
+        isOpen={showAiTraceModal}
+        onClose={() => setShowAiTraceModal(false)}
+        defaultModule="PRODUCT_MOD"
+        getAdminHeaders={getAdminHeaders}
+      />
     </div>
   );
 };

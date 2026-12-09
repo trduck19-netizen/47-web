@@ -2,6 +2,7 @@ import { verifyAdminAuth } from '../../../services/mission_service';
 import {
   getAiAutomationConfig,
   hasGeminiKeyConfigured,
+  isLangfuseConfigured,
   saveAiAutomationConfig,
 } from '../../../services/gemini_ai_service';
 
@@ -10,6 +11,9 @@ interface Env {
   GEMINI_API_KEY?: string;
   AI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  LANGFUSE_PUBLIC_KEY?: string;
+  LANGFUSE_SECRET_KEY?: string;
+  LANGFUSE_BASE_URL?: string;
   ADMIN_SYNC_SECRET?: string;
   PINE_API_KEY?: string;
   MUSE_API_KEY?: string;
@@ -42,6 +46,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         success: true,
         config,
         gemini_configured: hasGeminiKeyConfigured(env),
+        langfuse_configured: isLangfuseConfigured(env),
         model: String(env.GEMINI_MODEL || 'gemini-2.5-flash'),
       }),
       { status: 200, headers: CORS_HEADERS }
@@ -73,6 +78,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         success: true,
         config,
         gemini_configured: hasGeminiKeyConfigured(env),
+        langfuse_configured: isLangfuseConfigured(env),
         model: String(env.GEMINI_MODEL || 'gemini-2.5-flash'),
       }),
       { status: 200, headers: CORS_HEADERS }

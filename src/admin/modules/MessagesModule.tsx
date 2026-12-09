@@ -25,6 +25,7 @@ import {
 import { ChatThreadPane } from '../../components/chat/ChatThreadPane';
 import { ChatSettingsPopover } from '../../components/chat/ChatSettingsPopover';
 import { ConversationContextPanel } from '../../components/chat/ConversationContextPanel';
+import { AiTraceLogsModal } from '../components/AiTraceLogsModal';
 
 interface MessagesModuleProps {
   onShowToast?: (type: 'success' | 'error' | 'info' | 'warning', message: string) => void;
@@ -108,6 +109,7 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
   const [savingAiConfig, setSavingAiConfig] = useState<boolean>(false);
   const [draftingAi, setDraftingAi] = useState<boolean>(false);
   const [externalDraft, setExternalDraft] = useState<{ nonce: number; text: string } | null>(null);
+  const [showAiTraceModal, setShowAiTraceModal] = useState<boolean>(false);
 
   useModalEscape(showPermsPopover, () => setShowPermsPopover(false));
   useModalEscape(
@@ -207,12 +209,17 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
         return;
       }
       setExternalDraft({ nonce: Date.now(), text: String(data.reply) });
-      onShowToast?.(
-        data.gemini_configured ? 'success' : 'info',
-        data.gemini_configured
-          ? t('aiAutomation.cskhDraftReady', { score: Number(data.confidence || 0), intent: String(data.intent || 'OTHER') })
-          : t('aiAutomation.cskhDraftFallback')
-      );
+      const guardFlags: string[] = Array.isArray(data.guardrail_flags) ? data.guardrail_flags : [];
+      if (guardFlags.length > 0) {
+        onShowToast?.('warning', t('aiAutomation.draftGuardrailWarn', { flags: guardFlags.join(', ') }));
+      } else {
+        onShowToast?.(
+          data.gemini_configured ? 'success' : 'info',
+          data.gemini_configured
+            ? t('aiAutomation.cskhDraftReady', { score: Number(data.confidence || 0), intent: String(data.intent || 'OTHER') })
+            : t('aiAutomation.cskhDraftFallback')
+        );
+      }
     } catch {
       onShowToast?.('error', t('aiAutomation.cskhDraftError'));
     } finally {
@@ -546,6 +553,13 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
               <option value={90}>90%</option>
             </select>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowAiTraceModal(true)}
+            className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-violet-100 dark:hover:bg-violet-900/40 border border-violet-300 dark:border-violet-700 text-[11px] font-bold text-violet-800 dark:text-violet-200 cursor-pointer"
+          >
+            {t('aiAutomation.openTraceModalBtn')}
+          </button>
         </div>
       </div>
 
@@ -852,6 +866,13 @@ export const MessagesModule: React.FC<MessagesModuleProps> = ({ onShowToast, onU
           </>
         )}
       </div>
+
+      <AiTraceLogsModal
+        isOpen={showAiTraceModal}
+        onClose={() => setShowAiTraceModal(false)}
+        defaultModule="CSKH"
+        getAdminHeaders={getAdminHeaders}
+      />
     </div>
   );
 };

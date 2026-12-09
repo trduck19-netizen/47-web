@@ -294,6 +294,7 @@ export async function handlePortalMessagingRequest(
           conversationId: String((outcome.data as any).conversation.id),
           triggerRole: actor.role,
           triggerMessageId: (outcome.data as any)?.message?.id,
+          waitUntil,
         }).catch((e) => console.warn('[AI CSKH initial trigger warning]', e?.message));
         if (typeof waitUntil === 'function') {
           waitUntil(aiTask);
@@ -347,6 +348,7 @@ export async function handlePortalMessagingRequest(
               conversationId,
               triggerRole: actor.role,
               triggerMessageId: (outcome.data as any)?.message?.id,
+              waitUntil,
             }).catch((e) => console.warn('[AI CSKH message trigger warning]', e?.message));
             if (typeof waitUntil === 'function') {
               waitUntil(aiTask);

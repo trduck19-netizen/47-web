@@ -4942,10 +4942,20 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           summary_en TEXT DEFAULT NULL,
           policy_flags TEXT DEFAULT NULL,
           latency_ms INTEGER NOT NULL DEFAULT 0,
-          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          trace_id TEXT DEFAULT NULL,
+          prompt_tokens INTEGER NOT NULL DEFAULT 0,
+          output_tokens INTEGER NOT NULL DEFAULT 0,
+          cached_tokens INTEGER NOT NULL DEFAULT 0,
+          total_tokens INTEGER NOT NULL DEFAULT 0,
+          input_snapshot TEXT DEFAULT NULL,
+          output_snapshot TEXT DEFAULT NULL,
+          guardrail_flags TEXT DEFAULT NULL,
+          http_status INTEGER NOT NULL DEFAULT 200
         );`,
         'CREATE INDEX IF NOT EXISTS idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);',
         'CREATE INDEX IF NOT EXISTS idx_ai_logs_target ON ai_automation_logs(target_id, created_at DESC);',
+        'CREATE INDEX IF NOT EXISTS idx_ai_logs_trace_id ON ai_automation_logs(trace_id);',
       ];
       for (const sql of mig68Stmts) {
         await db.prepare(sql).run().catch(() => {});
@@ -5892,6 +5902,36 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     }
   } catch (err: any) {
     console.warn('[Migration 0079_post_fb59add_and_digital_features_v1 error]', err?.message);
+  }
+
+  // Migration 0082: AI Production Observability & Guardrails Wave 1 (Steps 2, 3, 7, 8)
+  try {
+    if (!appliedMigSet.has('0082_ai_observability_and_guardrails_v1')) {
+      const aiLogColsRes = await db.prepare('PRAGMA table_info(ai_automation_logs)').all<{ name?: string }>().catch(() => ({ results: [] as Array<{ name?: string }> }));
+      const aiLogColSet = new Set((aiLogColsRes?.results || []).map((r) => String(r?.name || '')));
+      const addCols0082: Array<[string, string]> = [
+        ['trace_id', 'ALTER TABLE ai_automation_logs ADD COLUMN trace_id TEXT DEFAULT NULL;'],
+        ['prompt_tokens', 'ALTER TABLE ai_automation_logs ADD COLUMN prompt_tokens INTEGER NOT NULL DEFAULT 0;'],
+        ['output_tokens', 'ALTER TABLE ai_automation_logs ADD COLUMN output_tokens INTEGER NOT NULL DEFAULT 0;'],
+        ['cached_tokens', 'ALTER TABLE ai_automation_logs ADD COLUMN cached_tokens INTEGER NOT NULL DEFAULT 0;'],
+        ['total_tokens', 'ALTER TABLE ai_automation_logs ADD COLUMN total_tokens INTEGER NOT NULL DEFAULT 0;'],
+        ['input_snapshot', 'ALTER TABLE ai_automation_logs ADD COLUMN input_snapshot TEXT DEFAULT NULL;'],
+        ['output_snapshot', 'ALTER TABLE ai_automation_logs ADD COLUMN output_snapshot TEXT DEFAULT NULL;'],
+        ['guardrail_flags', 'ALTER TABLE ai_automation_logs ADD COLUMN guardrail_flags TEXT DEFAULT NULL;'],
+        ['http_status', 'ALTER TABLE ai_automation_logs ADD COLUMN http_status INTEGER NOT NULL DEFAULT 200;'],
+      ];
+      if (aiLogColSet.size > 0) {
+        for (const [col, ddl] of addCols0082) {
+          if (!aiLogColSet.has(col)) {
+            await db.prepare(ddl).run().catch(() => {});
+          }
+        }
+      }
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_ai_logs_trace_id ON ai_automation_logs(trace_id);').run().catch(() => {});
+      await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0082_ai_observability_and_guardrails_v1');").run();
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0082_ai_observability_and_guardrails_v1 error]', err?.message);
   }
 
   if (
