@@ -350,6 +350,8 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
         inputSnapshot: JSON.stringify({ section_id: sectionId, aspect_ratio: aspectRatio, sample_count: sampleCount, prompt: userPrompt }),
         outputSnapshot: altMeta.rawText || JSON.stringify(defaultAlt),
         httpStatus: altMeta.httpStatus || 200,
+        routingTier: 'LITE',
+        cacheMode: 'IMPLICIT',
         startedAtIso: altMeta.startedAtIso,
         env,
         waitUntil: waitUntilFn,

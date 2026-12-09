@@ -17,6 +17,8 @@ interface Env {
   GEMINI_API_KEY?: string;
   AI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  GEMINI_MODEL_LITE?: string;
+  GEMINI_MODEL_STRONG?: string;
   GEMINI_FALLBACK_MODEL?: string;
   LANGFUSE_PUBLIC_KEY?: string;
   LANGFUSE_SECRET_KEY?: string;
@@ -249,6 +251,8 @@ BẮT BUỘC trả về đúng định dạng JSON chuẩn theo schema:
         inputSnapshot: JSON.stringify(requestPayload),
         outputSnapshot: gemRes.rawText || JSON.stringify(validated.value),
         httpStatus: gemRes.httpStatus,
+        routingTier: 'LITE',
+        cacheMode: 'IMPLICIT',
         startedAtIso: gemRes.startedAtIso,
         env,
         waitUntil: waitUntilFn,

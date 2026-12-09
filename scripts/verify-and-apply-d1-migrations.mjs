@@ -390,7 +390,11 @@ function main() {
       input_snapshot TEXT DEFAULT NULL,
       output_snapshot TEXT DEFAULT NULL,
       guardrail_flags TEXT DEFAULT NULL,
-      http_status INTEGER NOT NULL DEFAULT 200
+      http_status INTEGER NOT NULL DEFAULT 200,
+      routing_tier TEXT DEFAULT NULL,
+      tools_used TEXT DEFAULT NULL,
+      rag_sources TEXT DEFAULT NULL,
+      cache_mode TEXT DEFAULT NULL
     );`,
     'CREATE INDEX IF NOT EXISTS idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);',
     'CREATE INDEX IF NOT EXISTS idx_ai_logs_target ON ai_automation_logs(target_id, created_at DESC);',
@@ -1265,6 +1269,43 @@ function main() {
   statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_ai_logs_trace_id ON ai_automation_logs(trace_id);');
   statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0082_ai_observability_and_guardrails_v1');`);
 
+  // Migration 0083: AI Production Wave 2 (Steps 4, 5, 9, 10: D1 RAG KB + routing/tools/rag/cache columns)
+  statementsToApply.push(`CREATE TABLE IF NOT EXISTS ai_knowledge_chunks (
+    id TEXT PRIMARY KEY,
+    source_doc TEXT NOT NULL,
+    section_code TEXT NOT NULL DEFAULT '',
+    canonical_path_vi TEXT NOT NULL,
+    canonical_path_en TEXT NOT NULL,
+    title_vi TEXT NOT NULL,
+    title_en TEXT NOT NULL,
+    content_vi TEXT NOT NULL,
+    content_en TEXT NOT NULL,
+    keywords_ascii TEXT NOT NULL DEFAULT '',
+    priority INTEGER NOT NULL DEFAULT 50,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    is_custom INTEGER NOT NULL DEFAULT 0,
+    content_hash TEXT NOT NULL DEFAULT '',
+    updated_by TEXT DEFAULT 'system',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );`);
+  statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_ai_kb_active_doc ON ai_knowledge_chunks(is_active, source_doc, priority DESC);');
+  if (tableSet.has('ai_automation_logs')) {
+    const aiCols0083 = [
+      ['routing_tier', 'ALTER TABLE ai_automation_logs ADD COLUMN routing_tier TEXT DEFAULT NULL;'],
+      ['tools_used', 'ALTER TABLE ai_automation_logs ADD COLUMN tools_used TEXT DEFAULT NULL;'],
+      ['rag_sources', 'ALTER TABLE ai_automation_logs ADD COLUMN rag_sources TEXT DEFAULT NULL;'],
+      ['cache_mode', 'ALTER TABLE ai_automation_logs ADD COLUMN cache_mode TEXT DEFAULT NULL;'],
+    ];
+    for (const [col, ddl] of aiCols0083) {
+      if (!aiLogCols.has(col)) {
+        statementsToApply.push(ddl);
+      }
+    }
+  }
+  statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_ai_logs_routing_tier ON ai_automation_logs(routing_tier, created_at DESC);');
+  statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0083_ai_rag_tools_cache_routing_v2');`);
+
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
   if (!isVerifyOnly && statementsToApply.length > 0) {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-mig-apply-'));
@@ -1308,7 +1349,8 @@ function main() {
         MAX(CASE WHEN id = '0079_post_fb59add_and_digital_features_v1' THEN 1 ELSE 0 END) AS has_0079,
         MAX(CASE WHEN id = '0080_seller_telegram_bot_v1' THEN 1 ELSE 0 END) AS has_0080,
         MAX(CASE WHEN id = '0081_seller_telegram_bot_wave2' THEN 1 ELSE 0 END) AS has_0081,
-        MAX(CASE WHEN id = '0082_ai_observability_and_guardrails_v1' THEN 1 ELSE 0 END) AS has_0082
+        MAX(CASE WHEN id = '0082_ai_observability_and_guardrails_v1' THEN 1 ELSE 0 END) AS has_0082,
+        MAX(CASE WHEN id = '0083_ai_rag_tools_cache_routing_v2' THEN 1 ELSE 0 END) AS has_0083
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -1344,6 +1386,9 @@ function main() {
       PRAGMA table_info(seller_telegram_customers);
       PRAGMA table_info(ai_automation_logs);
       SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_ai_logs_trace_id';
+      SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'ai_knowledge_chunks';
+      SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_ai_kb_active_doc';
+      SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_ai_logs_routing_tier';
     `,
   });
 
@@ -1372,6 +1417,7 @@ function main() {
   const has0080 = Number(verifyRes[6]?.results?.[0]?.has_0080 || 0) === 1;
   const has0081 = Number(verifyRes[6]?.results?.[0]?.has_0081 || 0) === 1;
   const has0082 = Number(verifyRes[6]?.results?.[0]?.has_0082 || 0) === 1;
+  const has0083 = Number(verifyRes[6]?.results?.[0]?.has_0083 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -1399,6 +1445,9 @@ function main() {
   const postStcCols = new Set((verifyRes[31]?.results || []).map((r) => String(r.name || '')));
   const postAiLogCols = new Set((verifyRes[32]?.results || []).map((r) => String(r.name || '')));
   const hasAiTraceIdIndex = (verifyRes[33]?.results || []).length === 1;
+  const hasAiKbTable = (verifyRes[34]?.results || []).length === 1;
+  const hasAiKbIndex = (verifyRes[35]?.results || []).length === 1;
+  const hasAiRoutingIdx = (verifyRes[36]?.results || []).length === 1;
   const hasAi0082Cols =
     postAiLogCols.has('trace_id') &&
     postAiLogCols.has('prompt_tokens') &&
@@ -1409,7 +1458,13 @@ function main() {
     postAiLogCols.has('output_snapshot') &&
     postAiLogCols.has('guardrail_flags') &&
     postAiLogCols.has('http_status');
+  const hasAi0083Cols =
+    postAiLogCols.has('routing_tier') &&
+    postAiLogCols.has('tools_used') &&
+    postAiLogCols.has('rag_sources') &&
+    postAiLogCols.has('cache_mode');
   const has0082State = hasAi0082Cols && hasAiTraceIdIndex && has0082;
+  const has0083State = hasAiKbTable && hasAiKbIndex && hasAi0083Cols && hasAiRoutingIdx && has0083;
   const hasStcRateCols = postStcCols.size === 0 || (postStcCols.has('rate_window_started_at') && postStcCols.has('rate_window_count'));
   const hasSpForfeitCol = postSpCampCols.size === 0 || postSpCampCols.has('needs_manual_forfeit');
   const hasAttemptLeaseOwnerCol =
@@ -1473,8 +1528,8 @@ function main() {
   log(`PASS | seller_momo_config=${hasSellerMomoConfig} seller_momo_transactions=${hasSellerMomoTx}`);
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
-  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2 has_0081=${has0081} seller_tg_wave2_tables=${sellerTgWave2TablesCount}/2 stc_rate_cols=${hasStcRateCols} has_0082=${has0082} ai_0082_cols=${hasAi0082Cols} ai_trace_idx=${hasAiTraceIdIndex}`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082}`);
+  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2 has_0081=${has0081} seller_tg_wave2_tables=${sellerTgWave2TablesCount}/2 stc_rate_cols=${hasStcRateCols} has_0082=${has0082} ai_0082_cols=${hasAi0082Cols} ai_trace_idx=${hasAiTraceIdIndex} has_0083=${has0083} ai_kb_tbl=${hasAiKbTable} ai_kb_idx=${hasAiKbIndex} ai_0083_cols=${hasAi0083Cols} ai_routing_idx=${hasAiRoutingIdx}`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083}`);
 
   if (
     !hasMemberTrustScore ||
@@ -1499,9 +1554,10 @@ function main() {
     !has0080State ||
     !has0081State ||
     !has0082State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082))
+    !has0083State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0082 columns/table/trigger/index/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0083 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

@@ -6,6 +6,8 @@ interface Env {
   GEMINI_API_KEY?: string;
   AI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  GEMINI_MODEL_LITE?: string;
+  GEMINI_MODEL_STRONG?: string;
   GEMINI_FALLBACK_MODEL?: string;
   LANGFUSE_PUBLIC_KEY?: string;
   LANGFUSE_SECRET_KEY?: string;
@@ -70,6 +72,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       inputSnapshot: evalRes.input_snapshot || null,
       outputSnapshot: evalRes.output_snapshot || evalRes.reply,
       httpStatus: evalRes.http_status,
+      routingTier: evalRes.routing_tier,
+      toolsUsed: evalRes.tools_used,
+      ragSources: evalRes.rag_sources,
+      cacheMode: evalRes.cache_mode,
       startedAtIso: evalRes.started_at_iso,
       env: env as any,
       waitUntil: waitUntilFn,

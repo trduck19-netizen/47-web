@@ -4951,7 +4951,11 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           input_snapshot TEXT DEFAULT NULL,
           output_snapshot TEXT DEFAULT NULL,
           guardrail_flags TEXT DEFAULT NULL,
-          http_status INTEGER NOT NULL DEFAULT 200
+          http_status INTEGER NOT NULL DEFAULT 200,
+          routing_tier TEXT DEFAULT NULL,
+          tools_used TEXT DEFAULT NULL,
+          rag_sources TEXT DEFAULT NULL,
+          cache_mode TEXT DEFAULT NULL
         );`,
         'CREATE INDEX IF NOT EXISTS idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);',
         'CREATE INDEX IF NOT EXISTS idx_ai_logs_target ON ai_automation_logs(target_id, created_at DESC);',
@@ -5941,6 +5945,64 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     }
   } catch (err: any) {
     console.warn('[Migration 0082_ai_observability_and_guardrails_v1 error]', err?.message);
+  }
+
+  // Migration 0083: AI Production Wave 2 (Steps 4, 5, 9, 10: RAG KB, Tool/Cache/Routing telemetry)
+  try {
+    if (!appliedMigSet.has('0083_ai_rag_tools_cache_routing_v2')) {
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS ai_knowledge_chunks (
+          id TEXT PRIMARY KEY,
+          source_doc TEXT NOT NULL,
+          section_code TEXT NOT NULL DEFAULT '',
+          canonical_path_vi TEXT NOT NULL,
+          canonical_path_en TEXT NOT NULL,
+          title_vi TEXT NOT NULL,
+          title_en TEXT NOT NULL,
+          content_vi TEXT NOT NULL,
+          content_en TEXT NOT NULL,
+          keywords_ascii TEXT NOT NULL DEFAULT '',
+          priority INTEGER NOT NULL DEFAULT 50,
+          is_active INTEGER NOT NULL DEFAULT 1,
+          is_custom INTEGER NOT NULL DEFAULT 0,
+          content_hash TEXT NOT NULL DEFAULT '',
+          updated_by TEXT DEFAULT 'system',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+      `).run();
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_ai_kb_active_doc ON ai_knowledge_chunks(is_active, source_doc, priority DESC);').run();
+
+      const aiLogColsRes83 = await db.prepare('PRAGMA table_info(ai_automation_logs)').all<{ name?: string }>();
+      const aiLogColSet83 = new Set((aiLogColsRes83?.results || []).map((r) => String(r?.name || '')));
+      const addCols0083: Array<[string, string]> = [
+        ['routing_tier', 'ALTER TABLE ai_automation_logs ADD COLUMN routing_tier TEXT DEFAULT NULL;'],
+        ['tools_used', 'ALTER TABLE ai_automation_logs ADD COLUMN tools_used TEXT DEFAULT NULL;'],
+        ['rag_sources', 'ALTER TABLE ai_automation_logs ADD COLUMN rag_sources TEXT DEFAULT NULL;'],
+        ['cache_mode', 'ALTER TABLE ai_automation_logs ADD COLUMN cache_mode TEXT DEFAULT NULL;'],
+      ];
+      if (aiLogColSet83.size > 0) {
+        let allApplied83 = true;
+        for (const [col, ddl] of addCols0083) {
+          if (!aiLogColSet83.has(col)) {
+            try {
+              await db.prepare(ddl).run();
+            } catch (colErr: any) {
+              if (!/duplicate column/i.test(String(colErr?.message || ''))) {
+                allApplied83 = false;
+                throw colErr;
+              }
+            }
+          }
+        }
+        if (allApplied83) {
+          await db.prepare('CREATE INDEX IF NOT EXISTS idx_ai_logs_routing_tier ON ai_automation_logs(routing_tier, created_at DESC);').run();
+          await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0083_ai_rag_tools_cache_routing_v2');").run();
+        }
+      }
+    }
+  } catch (err: any) {
+    console.warn('[Migration 0083_ai_rag_tools_cache_routing_v2 error]', err?.message);
   }
 
   if (

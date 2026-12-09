@@ -1,0 +1,761 @@
+/**
+ * AI Production Wave 2 — Step 4: D1-Backed Policy & FAQ RAG Service
+ *
+ * Design invariants:
+ * - Zero heavy static policy imports in `_worker.js` (Lean Step 6 compliant).
+ * - Full corpus (~80 bilingual policy/FAQ chunks) lives in D1 `ai_knowledge_chunks`
+ *   populated by offline `scripts/sync-ai-knowledge-to-d1.mjs` and editable via Admin CRUD.
+ * - Regular D1 table (NO FTS5 shadow tables polluting `schema/d1_prod_schema.sql`).
+ * - Vietnamese-aware normalization (`NFKD` + strip marks + `đ -> d`) + curated e-commerce
+ *   VI/EN synonym expansion + BM25/title/phrase hybrid scoring (< 2 ms in-isolate cache).
+ * - Strict relative-path storefront citation allowlist so every citation URL passes Step 8.
+ * - Prompt injection scanning on every Admin KB write (defense against KB poisoning).
+ */
+
+import { detectPromptInjection } from './ai_guardrails_service';
+import { getSettingD1, setSettingD1 } from './d1_service';
+
+export const AI_KB_EPOCH_SETTING_KEY = 'wcg_ai_kb_epoch_v1';
+export const STOREFRONT_PUBLIC_ORIGIN = 'https://universal-mall-shop.pages.dev';
+
+export type KnowledgeSourceDoc =
+  | 'terms'
+  | 'privacy'
+  | 'seller_rules'
+  | 'pricing'
+  | 'payment'
+  | 'delivery_refund'
+  | 'complaint'
+  | 'service_restrictions'
+  | 'support_faq'
+  | 'custom';
+
+export const ALLOWED_KNOWLEDGE_SOURCE_DOCS = new Set<KnowledgeSourceDoc>([
+  'terms',
+  'privacy',
+  'seller_rules',
+  'pricing',
+  'payment',
+  'delivery_refund',
+  'complaint',
+  'service_restrictions',
+  'support_faq',
+  'custom',
+]);
+
+export interface AiKnowledgeChunkRecord {
+  id: string;
+  source_doc: KnowledgeSourceDoc;
+  section_code: string;
+  canonical_path_vi: string;
+  canonical_path_en: string;
+  title_vi: string;
+  title_en: string;
+  content_vi: string;
+  content_en: string;
+  keywords_ascii: string;
+  priority: number;
+  is_active: boolean;
+  is_custom: boolean;
+  content_hash: string;
+  updated_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RetrievedKnowledgeHit {
+  chunk_id: string;
+  source_doc: KnowledgeSourceDoc;
+  section_code: string;
+  title: string;
+  excerpt: string;
+  citation_path: string;
+  citation_url: string;
+  score: number;
+}
+
+interface CachedKbSnapshot {
+  epoch: string;
+  fetchedAtMs: number;
+  chunks: AiKnowledgeChunkRecord[];
+}
+
+const _kbCacheByDb = new WeakMap<object, CachedKbSnapshot>();
+const _kbTableEnsuredDbs = new WeakSet<object>();
+const KB_CACHE_TTL_MS = 5 * 60 * 1000;
+
+// Compact (< 6 KB) built-in core policy fallback used ONLY when D1 `ai_knowledge_chunks` has 0 active rows
+const COMPACT_CORE_FALLBACK_CHUNKS: AiKnowledgeChunkRecord[] = [
+  {
+    id: 'kb_fallback_escrow_delivery',
+    source_doc: 'delivery_refund',
+    section_code: 'Core-1',
+    canonical_path_vi: '/chinh-sach-cung-cap-hoan-tien',
+    canonical_path_en: '/en/delivery-refund-policy',
+    title_vi: 'Cơ chế bảo chứng Escrow 48h hàng số / 168h hàng vật lý & Giao mã 0s',
+    title_en: '48h Digital / 168h Physical Escrow & Instant 0s AUTO_VAULT Delivery',
+    content_vi:
+      'Thanh toán bằng Ví Core đi qua quỹ bảo chứng sàn: giữ tiền an toàn 48 giờ cho sản phẩm số và 168 giờ (7 ngày) cho hàng vật lý. Sản phẩm số AUTO_VAULT giải mã AES-256-GCM và giao tức thì 0 giây vào Tủ Mã ngay sau thanh toán. Hàng vật lý giao qua GHTK, GHN, Viettel Post.',
+    content_en:
+      'Core Wallet orders are protected by platform escrow: 48 hours for digital goods and 168 hours (7 days) for physical items. AUTO_VAULT digital items decrypt via AES-256-GCM and deliver instantly (0s) into My Code Vault after payment. Physical parcels ship via GHTK, GHN, and Viettel Post.',
+    keywords_ascii: 'escrow bao chung 48h 168h auto_vault tu ma giao ma hang so hang vat ly van chuyen ghtk ghn viettel post hoan tien bao hanh',
+    priority: 95,
+    is_active: true,
+    is_custom: false,
+    content_hash: 'fallback_v1_1',
+    updated_by: 'system',
+    created_at: '2026-12-09T00:00:00.000Z',
+    updated_at: '2026-12-09T00:00:00.000Z',
+  },
+  {
+    id: 'kb_fallback_payment_methods',
+    source_doc: 'payment',
+    section_code: 'Core-2',
+    canonical_path_vi: '/chinh-sach-thanh-toan',
+    canonical_path_en: '/en/payment-policy',
+    title_vi: 'Phương thức thanh toán Ví Core, VietQR SePay & MoMo',
+    title_en: 'Core Wallet, VietQR SePay & MoMo Payment Rules',
+    content_vi:
+      'Đơn hàng chờ thanh toán VietQR/MoMo (PENDING_PAYMENT) có hiệu lực 15 phút. Cổng MoMo chỉ hỗ trợ đơn từ 1.000đ trở lên; đơn dưới 1.000đ dùng Ví Core hoặc VietQR SePay. Direct SePay/MoMo của gian hàng có 0% phí sàn và gian hàng chịu trách nhiệm hoàn tiền trực tiếp.',
+    content_en:
+      'Pending VietQR/MoMo orders (PENDING_PAYMENT) expire after 15 minutes. MoMo supports orders from 1,000 VND upward; orders under 1,000 VND use Core Wallet or VietQR SePay. Seller Direct SePay/MoMo carries 0% platform fee with direct seller refund responsibility.',
+    keywords_ascii: 'thanh toan payment vi core vietqr sepay momo 15 phut 1000d nap tien pending_payment direct 0%',
+    priority: 95,
+    is_active: true,
+    is_custom: false,
+    content_hash: 'fallback_v1_2',
+    updated_by: 'system',
+    created_at: '2026-12-09T00:00:00.000Z',
+    updated_at: '2026-12-09T00:00:00.000Z',
+  },
+  {
+    id: 'kb_fallback_pricing_vouchers',
+    source_doc: 'pricing',
+    section_code: 'Core-3',
+    canonical_path_vi: '/chinh-sach-gia',
+    canonical_path_en: '/en/pricing-policy',
+    title_vi: 'Chính sách giá minh bạch & Quy tắc cộng dồn Voucher 2 tầng',
+    title_en: 'Transparent Pricing & 2-Tier Voucher Stacking',
+    content_vi:
+      'Mỗi đơn hàng áp dụng chuẩn cộng dồn 2 tầng: tối đa 01 Mã Miễn phí Vận chuyển (Freeship) + 01 Mã Giảm Giá Đơn Hàng (Voucher Sàn hoặc Gian hàng). Phí vận chuyển sản phẩm số AUTO_VAULT là 0đ; phí giao hàng vật lý tính tự động theo hãng vận chuyển trước khi đặt hàng.',
+    content_en:
+      'Orders support 2-tier Shopee-style stacking: up to 01 Freeship Voucher plus 01 eligible Order Discount Voucher (Platform or Store). Digital AUTO_VAULT shipping is 0 VND; physical courier fees are itemized transparently before checkout.',
+    keywords_ascii: 'gia price fee phi ship voucher ma giam gia freeship 2 tang cong don khuyen mai',
+    priority: 90,
+    is_active: true,
+    is_custom: false,
+    content_hash: 'fallback_v1_3',
+    updated_by: 'system',
+    created_at: '2026-12-09T00:00:00.000Z',
+    updated_at: '2026-12-09T00:00:00.000Z',
+  },
+  {
+    id: 'kb_fallback_complaints_disputes',
+    source_doc: 'complaint',
+    section_code: 'Core-4',
+    canonical_path_vi: '/chinh-sach-khieu-nai',
+    canonical_path_en: '/en/complaint-policy',
+    title_vi: 'Quy trình khiếu nại, bảo hành & yêu cầu hoàn tiền có Admin thẩm định',
+    title_en: 'Dispute Resolution, Warranty & Admin-Reviewed Refund Process',
+    content_vi:
+      'Khi sản phẩm lỗi, sai mô tả hoặc mã không hoạt động trong hạn bảo hành, người mua gửi báo lỗi kèm video quay liên tục (6 mặt gói hàng vật lý hoặc quá trình kích hoạt mã số) qua Trung tâm Tin nhắn. Quản trị viên đối soát bằng chứng trước khi quyết định hoàn tiền hoặc đổi mã.',
+    content_en:
+      'If an item is defective, misdescribed, or a digital code fails within warranty, buyers submit an issue with continuous video proof (6-sided physical unboxing or uninterrupted code activation) via the Messaging Center. Admin reviews evidence before approving refunds or replacements.',
+    keywords_ascii: 'khieu nai tranh chap dispute complaint hoan tien refund bao loi doi ma video bang chung admin duyet',
+    priority: 92,
+    is_active: true,
+    is_custom: false,
+    content_hash: 'fallback_v1_4',
+    updated_by: 'system',
+    created_at: '2026-12-09T00:00:00.000Z',
+    updated_at: '2026-12-09T00:00:00.000Z',
+  },
+  {
+    id: 'kb_fallback_seller_rules',
+    source_doc: 'seller_rules',
+    section_code: 'Core-5',
+    canonical_path_vi: '/quy-dinh-ban-hang',
+    canonical_path_en: '/en/quy-dinh-ban-hang',
+    title_vi: 'Quy định Gian hàng: Tồn kho thật, AI 2 lớp, Trust Score & Cấm giao dịch ngoài sàn',
+    title_en: 'Seller Rules: Real Inventory, 2-Layer AI Mod, Trust Score & No Off-Platform Deals',
+    content_vi:
+      'Gian hàng chỉ được đăng tồn kho thật (0 tồn kho hiển thị HẾT HÀNG), cấm chèn SĐT/Zalo/Telegram/link ngoài sàn vào mô tả sản phẩm. Tin đăng qua kiểm duyệt AI 2 lớp; gian hàng khởi điểm 75 điểm Trust Score; bán lại Liên Shop tối đa biên độ 500%.',
+    content_en:
+      'Sellers must list genuine stock only (0 stock displays OUT OF STOCK) and must never insert personal phones, Zalo, Telegram, or external links to steer buyers off-platform. Listings pass 2-layer AI moderation; sellers start at 75 Trust Score; affiliate markup is capped at 500%.',
+    keywords_ascii: 'gian hang nguoi ban seller ton kho that ai kiem duyet trust score lien shop affiliate scam risk ngoai san',
+    priority: 88,
+    is_active: true,
+    is_custom: false,
+    content_hash: 'fallback_v1_5',
+    updated_by: 'system',
+    created_at: '2026-12-09T00:00:00.000Z',
+    updated_at: '2026-12-09T00:00:00.000Z',
+  },
+  {
+    id: 'kb_fallback_privacy_security',
+    source_doc: 'privacy',
+    section_code: 'Core-6',
+    canonical_path_vi: '/bao-mat',
+    canonical_path_en: '/en/bao-mat',
+    title_vi: 'Chính sách bảo mật dữ liệu & Khóa API Tài Khoản Cá Nhân',
+    title_en: 'Privacy Policy & Personal Account API Keys',
+    content_vi:
+      'Universal Mall không bán dữ liệu cá nhân. Mật khẩu băm 1 chiều kèm Pepper phía máy chủ, kho mã AUTO_VAULT mã hóa AES-256-GCM, Khóa API AI cá nhân (wcg_ai_usr_*) chỉ lưu mã băm SHA-256 và luôn tắt quyền thanh toán mặc định (chỉ bật thủ công qua xác thực 2 bước).',
+    content_en:
+      'Universal Mall never sells personal data. Passwords use server-side one-way salted hashing, AUTO_VAULT uses AES-256-GCM, and Personal AI API Keys (wcg_ai_usr_*) store SHA-256 hashes only with payment permissions disabled by default (manual step-up enable required).',
+    keywords_ascii: 'bao mat privacy api key wcg_ai_usr mat khau aes-256 sha-256 du lieu ca nhan tai khoan',
+    priority: 85,
+    is_active: true,
+    is_custom: false,
+    content_hash: 'fallback_v1_6',
+    updated_by: 'system',
+    created_at: '2026-12-09T00:00:00.000Z',
+    updated_at: '2026-12-09T00:00:00.000Z',
+  },
+];
+
+// Curated VI <-> EN e-commerce synonym groups for recall boost without embeddings cost
+const SYNONYM_GROUPS: string[][] = [
+  ['escrow', 'bao chung', 'giu tien', '48h', '168h', 'bao ho'],
+  ['hoan tien', 'refund', 'tra hang', 'doi tra', 'boi hoan', 'huy don'],
+  ['khieu nai', 'tranh chap', 'dispute', 'complaint', 'bao loi', 'report'],
+  ['ship', 'van chuyen', 'giao hang', 'shipping', 'delivery', 'ghtk', 'ghn', 'viettel', 'van don', 'tracking'],
+  ['vi', 'wallet', 'core', 'nap tien', 'topup', 'so du', 'rut tien', 'withdraw'],
+  ['thanh toan', 'payment', 'checkout', 'vietqr', 'sepay', 'momo', 'chuyen khoan', 'qr'],
+  ['voucher', 'ma giam gia', 'coupon', 'freeship', 'khuyen mai', 'discount', '2 tang'],
+  ['auto_vault', 'tu ma', 'giao ma', 'key', 'ma the', 'hang so', 'digital', 'giftcode'],
+  ['gian hang', 'nguoi ban', 'seller', 'shop', 'mo shop', 'ban hang', 'dang ban'],
+  ['trust', 'uy tin', 'scam', 'lua dao', 'canh bao', 'risk', 'khoa tai khoan'],
+  ['bao mat', 'privacy', 'api', 'api key', 'mat khau', 'password', 'xac thuc'],
+  ['bao hanh', 'warranty', 'doi ma', 'ma loi', 'het han'],
+  ['gia', 'price', 'phi', 'fee', 'hoa hong', 'commission', 'bieu phi'],
+];
+
+const STOP_WORDS = new Set<string>([
+  'la', 'va', 'cua', 'cho', 'voi', 'tai', 'khi', 'thi', 'co', 'khong', 'nhu', 'the', 'nao',
+  'toi', 'minh', 'ban', 'shop', 'oi', 'ad', 'admin', 'giup', 'duoc', 'hay', 'hoac', 'trong',
+  'nay', 'do', 'cac', 'mot', 'nhung', 've', 'bi', 'ra', 'vao', 'len', 'xuong', 'a', 'an',
+  'the', 'is', 'are', 'to', 'of', 'in', 'on', 'for', 'with', 'how', 'what', 'can', 'do', 'my',
+  'your', 'and', 'or', 'at', 'by', 'from', 'it', 'this', 'that', 'please', 'help',
+]);
+
+export function normalizeVietnameseSearchText(raw: unknown): string {
+  return String(raw ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9_/\s-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tokenizeQuery(normalized: string): string[] {
+  if (!normalized) return [];
+  const rawTokens = normalized.split(/[\s/-]+/).filter((tok) => tok.length >= 2 && !STOP_WORDS.has(tok));
+  return Array.from(new Set(rawTokens)).slice(0, 24);
+}
+
+function expandQueryTerms(normalized: string, baseTokens: string[]): { expandedTerms: string[]; matchedPhrases: string[] } {
+  const expanded = new Set<string>(baseTokens);
+  const matchedPhrases: string[] = [];
+
+  for (const group of SYNONYM_GROUPS) {
+    let hit = false;
+    for (const phrase of group) {
+      if (normalized.includes(phrase) || baseTokens.includes(phrase)) {
+        hit = true;
+        break;
+      }
+    }
+    if (hit) {
+      for (const phrase of group) {
+        matchedPhrases.push(phrase);
+        for (const t of phrase.split(/\s+/)) {
+          if (t.length >= 2 && !STOP_WORDS.has(t)) expanded.add(t);
+        }
+      }
+    }
+  }
+
+  return { expandedTerms: Array.from(expanded), matchedPhrases: Array.from(new Set(matchedPhrases)) };
+}
+
+export function isValidStorefrontRelativePath(rawPath: unknown): boolean {
+  const p = String(rawPath ?? '').trim();
+  if (!p.startsWith('/') || p.startsWith('//') || p.length > 160) return false;
+  if (p.includes('..') || p.includes('\\') || /\s/.test(p)) return false;
+  return /^\/[a-z0-9/_-]+(?:#[a-z0-9_-]+)?$/i.test(p);
+}
+
+export function buildOfficialCitationUrl(relativePath: string): string {
+  const clean = isValidStorefrontRelativePath(relativePath) ? relativePath.trim() : '/ho-tro';
+  return `${STOREFRONT_PUBLIC_ORIGIN}${clean}`;
+}
+
+export async function ensureAiKnowledgeTable(db: D1Database): Promise<void> {
+  if (db && typeof db === 'object' && _kbTableEnsuredDbs.has(db)) {
+    return;
+  }
+  try {
+    await db
+      .prepare(`
+        CREATE TABLE IF NOT EXISTS ai_knowledge_chunks (
+          id TEXT PRIMARY KEY,
+          source_doc TEXT NOT NULL,
+          section_code TEXT NOT NULL DEFAULT '',
+          canonical_path_vi TEXT NOT NULL,
+          canonical_path_en TEXT NOT NULL,
+          title_vi TEXT NOT NULL,
+          title_en TEXT NOT NULL,
+          content_vi TEXT NOT NULL,
+          content_en TEXT NOT NULL,
+          keywords_ascii TEXT NOT NULL DEFAULT '',
+          priority INTEGER NOT NULL DEFAULT 50,
+          is_active INTEGER NOT NULL DEFAULT 1,
+          is_custom INTEGER NOT NULL DEFAULT 0,
+          content_hash TEXT NOT NULL DEFAULT '',
+          updated_by TEXT DEFAULT 'system',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+      `)
+      .run();
+    await db
+      .prepare('CREATE INDEX IF NOT EXISTS idx_ai_kb_active_doc ON ai_knowledge_chunks(is_active, source_doc, priority DESC)')
+      .run()
+      .catch(() => {});
+    if (db && typeof db === 'object') {
+      _kbTableEnsuredDbs.add(db);
+    }
+  } catch {
+    // Allow fallback on minimal unit test mocks
+  }
+}
+
+export async function bumpAiKnowledgeEpoch(db: D1Database): Promise<string> {
+  const nextEpoch = `${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+  await setSettingD1(db, AI_KB_EPOCH_SETTING_KEY, nextEpoch).catch(() => {});
+  if (db && typeof db === 'object') {
+    _kbCacheByDb.delete(db);
+  }
+  return nextEpoch;
+}
+
+function mapKnowledgeRow(r: any): AiKnowledgeChunkRecord {
+  const rawDoc = String(r?.source_doc || 'custom').trim() as KnowledgeSourceDoc;
+  const sourceDoc: KnowledgeSourceDoc = ALLOWED_KNOWLEDGE_SOURCE_DOCS.has(rawDoc) ? rawDoc : 'custom';
+  return {
+    id: String(r?.id || ''),
+    source_doc: sourceDoc,
+    section_code: String(r?.section_code || ''),
+    canonical_path_vi: isValidStorefrontRelativePath(r?.canonical_path_vi) ? String(r.canonical_path_vi).trim() : '/ho-tro',
+    canonical_path_en: isValidStorefrontRelativePath(r?.canonical_path_en) ? String(r.canonical_path_en).trim() : '/en/ho-tro',
+    title_vi: String(r?.title_vi || ''),
+    title_en: String(r?.title_en || ''),
+    content_vi: String(r?.content_vi || ''),
+    content_en: String(r?.content_en || ''),
+    keywords_ascii: String(r?.keywords_ascii || ''),
+    priority: Math.max(1, Math.min(100, Math.round(Number(r?.priority) || 50))),
+    is_active: Number(r?.is_active ?? 1) === 1,
+    is_custom: Number(r?.is_custom ?? 0) === 1,
+    content_hash: String(r?.content_hash || ''),
+    updated_by: String(r?.updated_by || 'system'),
+    created_at: String(r?.created_at || ''),
+    updated_at: String(r?.updated_at || ''),
+  };
+}
+
+async function loadActiveKnowledgeChunks(db: D1Database): Promise<AiKnowledgeChunkRecord[]> {
+  await ensureAiKnowledgeTable(db);
+  const now = Date.now();
+  const epochRaw = await getSettingD1(db, AI_KB_EPOCH_SETTING_KEY, { bypassCache: false }).catch(() => null);
+  const epoch = typeof epochRaw === 'string' && epochRaw ? epochRaw : 'v0';
+
+  if (db && typeof db === 'object') {
+    const cached = _kbCacheByDb.get(db);
+    if (cached && cached.epoch === epoch && now - cached.fetchedAtMs < KB_CACHE_TTL_MS) {
+      return cached.chunks;
+    }
+  }
+
+  const res = await db
+    .prepare(`
+      SELECT
+        id, source_doc, section_code, canonical_path_vi, canonical_path_en,
+        title_vi, title_en, content_vi, content_en, keywords_ascii,
+        priority, is_active, is_custom, content_hash, updated_by, created_at, updated_at
+      FROM ai_knowledge_chunks
+      WHERE is_active = 1
+      ORDER BY priority DESC, id ASC
+      LIMIT 300
+    `)
+    .all<any>()
+    .catch(() => ({ results: [] as any[] }));
+
+  const rows = (res?.results || []).map(mapKnowledgeRow).filter((c) => c.id && (c.content_vi || c.content_en));
+  const finalChunks = rows.length > 0 ? rows : COMPACT_CORE_FALLBACK_CHUNKS;
+
+  if (db && typeof db === 'object') {
+    _kbCacheByDb.set(db, { epoch, fetchedAtMs: now, chunks: finalChunks });
+  }
+  return finalChunks;
+}
+
+export async function retrieveKnowledgeChunks(
+  db: D1Database,
+  query: string,
+  opts?: { lang?: 'vi' | 'en'; topK?: number; minScore?: number; sourceDoc?: string }
+): Promise<{
+  hits: RetrievedKnowledgeHit[];
+  totalCorpusCount: number;
+  usedFallbackCorpus: boolean;
+}> {
+  const lang: 'vi' | 'en' = opts?.lang === 'en' ? 'en' : 'vi';
+  const topK = Math.max(1, Math.min(6, Number(opts?.topK) || 4));
+  const minScore = Number.isFinite(Number(opts?.minScore)) ? Number(opts?.minScore) : 1.5;
+  const sourceFilter = String(opts?.sourceDoc || '').trim().toLowerCase();
+
+  const normalizedQuery = normalizeVietnameseSearchText(query);
+  const baseTokens = tokenizeQuery(normalizedQuery);
+  if (baseTokens.length === 0) {
+    return { hits: [], totalCorpusCount: 0, usedFallbackCorpus: false };
+  }
+
+  const chunks = await loadActiveKnowledgeChunks(db);
+  const usedFallbackCorpus = chunks === COMPACT_CORE_FALLBACK_CHUNKS;
+  const filteredChunks =
+    sourceFilter && sourceFilter !== 'all'
+      ? chunks.filter((c) => c.source_doc === sourceFilter)
+      : chunks;
+  if (filteredChunks.length === 0) {
+    return { hits: [], totalCorpusCount: chunks.length, usedFallbackCorpus };
+  }
+
+  const { expandedTerms, matchedPhrases } = expandQueryTerms(normalizedQuery, baseTokens);
+  const baseTokenSet = new Set(baseTokens);
+
+  // Build document representations & DF counts for BM25
+  const docs = filteredChunks.map((chunk) => {
+    const titleNorm = normalizeVietnameseSearchText(`${chunk.title_vi} ${chunk.title_en}`);
+    const bodyNorm = normalizeVietnameseSearchText(`${chunk.content_vi} ${chunk.content_en} ${chunk.keywords_ascii}`);
+    const fullTokens = `${titleNorm} ${bodyNorm}`.split(/\s+/).filter(Boolean);
+    const termFreq = new Map<string, number>();
+    for (const tok of fullTokens) {
+      termFreq.set(tok, (termFreq.get(tok) || 0) + 1);
+    }
+    return {
+      chunk,
+      titleNorm,
+      bodyNorm,
+      len: Math.max(1, fullTokens.length),
+      termFreq,
+    };
+  });
+
+  const N = docs.length;
+  const avgDocLen = docs.reduce((s, d) => s + d.len, 0) / Math.max(1, N);
+  const docFreq = new Map<string, number>();
+  for (const term of expandedTerms) {
+    let df = 0;
+    for (const d of docs) {
+      if (d.termFreq.has(term) || d.bodyNorm.includes(term) || d.titleNorm.includes(term)) df++;
+    }
+    docFreq.set(term, df);
+  }
+
+  const k1 = 1.2;
+  const b = 0.75;
+  const scored: Array<{ chunk: AiKnowledgeChunkRecord; score: number }> = [];
+
+  for (const d of docs) {
+    let score = 0;
+    for (const term of expandedTerms) {
+      const df = docFreq.get(term) || 0;
+      if (df === 0) continue;
+      const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
+      const tf = d.termFreq.get(term) || (d.bodyNorm.includes(term) ? 1 : 0);
+      if (tf <= 0) continue;
+      const isDirectQueryTerm = baseTokenSet.has(term);
+      const weight = isDirectQueryTerm ? 1.0 : 0.45;
+      const bm25 = idf * ((tf * (k1 + 1)) / (tf + k1 * (1 - b + b * (d.len / avgDocLen))));
+      score += bm25 * weight;
+
+      if (d.titleNorm.includes(term)) {
+        score += (isDirectQueryTerm ? 1.6 : 0.6);
+      }
+    }
+
+    // Exact phrase & domain bigram bonuses
+    for (const phrase of matchedPhrases) {
+      if (phrase.includes(' ')) {
+        if (d.titleNorm.includes(phrase)) score += 2.2;
+        else if (d.bodyNorm.includes(phrase)) score += 1.1;
+      }
+    }
+
+    // Small priority tie-breaker (up to +0.5)
+    if (score > 0) {
+      score += (d.chunk.priority / 100) * 0.5;
+    }
+
+    if (score >= minScore) {
+      scored.push({ chunk: d.chunk, score: Math.round(score * 100) / 100 });
+    }
+  }
+
+  scored.sort((a, bItem) => bItem.score - a.score || bItem.chunk.priority - a.chunk.priority);
+
+  const hits: RetrievedKnowledgeHit[] = scored.slice(0, topK).map(({ chunk, score }) => {
+    const title = lang === 'en' ? chunk.title_en || chunk.title_vi : chunk.title_vi || chunk.title_en;
+    const rawBody = lang === 'en' ? chunk.content_en || chunk.content_vi : chunk.content_vi || chunk.content_en;
+    const citationPath = lang === 'en' ? chunk.canonical_path_en || chunk.canonical_path_vi : chunk.canonical_path_vi;
+    return {
+      chunk_id: chunk.id,
+      source_doc: chunk.source_doc,
+      section_code: chunk.section_code,
+      title: title.slice(0, 140),
+      excerpt: rawBody.slice(0, 620),
+      citation_path: citationPath,
+      citation_url: buildOfficialCitationUrl(citationPath),
+      score,
+    };
+  });
+
+  return { hits, totalCorpusCount: chunks.length, usedFallbackCorpus };
+}
+
+export async function listKnowledgeChunksAdmin(
+  db: D1Database,
+  opts?: { sourceDoc?: string; q?: string; includeInactive?: boolean; limit?: number }
+): Promise<{ chunks: AiKnowledgeChunkRecord[]; total: number; activeCount: number; customCount: number }> {
+  await ensureAiKnowledgeTable(db);
+  const limit = Math.max(1, Math.min(200, Number(opts?.limit) || 100));
+  const sourceDoc = String(opts?.sourceDoc || '').trim();
+  const hasDocFilter = Boolean(sourceDoc && sourceDoc !== 'ALL' && ALLOWED_KNOWLEDGE_SOURCE_DOCS.has(sourceDoc as KnowledgeSourceDoc));
+  const includeInactive = opts?.includeInactive !== false;
+  const searchNorm = normalizeVietnameseSearchText(opts?.q || '');
+
+  const whereParts: string[] = [];
+  const binds: any[] = [];
+  if (hasDocFilter) {
+    whereParts.push('source_doc = ?');
+    binds.push(sourceDoc);
+  }
+  if (!includeInactive) {
+    whereParts.push('is_active = 1');
+  }
+  const whereClause = whereParts.length > 0 ? `WHERE ${whereParts.join(' AND ')}` : '';
+
+  const [rowsRes, statsRes] = await Promise.all([
+    db
+      .prepare(`
+        SELECT
+          id, source_doc, section_code, canonical_path_vi, canonical_path_en,
+          title_vi, title_en, content_vi, content_en, keywords_ascii,
+          priority, is_active, is_custom, content_hash, updated_by, created_at, updated_at
+        FROM ai_knowledge_chunks
+        ${whereClause}
+        ORDER BY is_custom DESC, priority DESC, id ASC
+        LIMIT ?
+      `)
+      .bind(...binds, limit)
+      .all<any>()
+      .catch(() => ({ results: [] as any[] })),
+    db
+      .prepare(`
+        SELECT
+          COUNT(*) as total,
+          SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active_cnt,
+          SUM(CASE WHEN is_custom = 1 THEN 1 ELSE 0 END) as custom_cnt
+        FROM ai_knowledge_chunks
+      `)
+      .first<any>()
+      .catch(() => null),
+  ]);
+
+  let chunks = (rowsRes?.results || []).map(mapKnowledgeRow);
+  if (searchNorm) {
+    chunks = chunks.filter((c) => {
+      const hay = normalizeVietnameseSearchText(
+        `${c.id} ${c.section_code} ${c.title_vi} ${c.title_en} ${c.content_vi} ${c.content_en} ${c.keywords_ascii}`
+      );
+      return hay.includes(searchNorm);
+    });
+  }
+
+  return {
+    chunks,
+    total: Number(statsRes?.total || chunks.length),
+    activeCount: Number(statsRes?.active_cnt || chunks.filter((c) => c.is_active).length),
+    customCount: Number(statsRes?.custom_cnt || chunks.filter((c) => c.is_custom).length),
+  };
+}
+
+export interface UpsertKnowledgeChunkInput {
+  id?: string;
+  source_doc?: string;
+  section_code?: string;
+  canonical_path_vi: string;
+  canonical_path_en?: string;
+  title_vi: string;
+  title_en?: string;
+  content_vi: string;
+  content_en?: string;
+  keywords_ascii?: string;
+  priority?: number;
+  is_active?: boolean;
+  is_custom?: boolean;
+  updated_by?: string;
+}
+
+export async function upsertKnowledgeChunkAdmin(
+  db: D1Database,
+  input: UpsertKnowledgeChunkInput
+): Promise<{ ok: boolean; chunk?: AiKnowledgeChunkRecord; error?: string; statusCode?: number }> {
+  await ensureAiKnowledgeTable(db);
+
+  const titleVi = String(input.title_vi || '').trim().slice(0, 180);
+  const titleEn = String(input.title_en || titleVi).trim().slice(0, 180);
+  const contentVi = String(input.content_vi || '').trim().slice(0, 2400);
+  const contentEn = String(input.content_en || contentVi).trim().slice(0, 2400);
+  if (!titleVi || !contentVi) {
+    return { ok: false, error: 'Thiếu tiêu đề hoặc nội dung tri thức (title_vi, content_vi).', statusCode: 400 };
+  }
+
+  const pathVi = String(input.canonical_path_vi || '/ho-tro').trim();
+  const pathEn = String(input.canonical_path_en || (pathVi.startsWith('/en') ? pathVi : `/en${pathVi}`)).trim();
+  if (!isValidStorefrontRelativePath(pathVi) || !isValidStorefrontRelativePath(pathEn)) {
+    return {
+      ok: false,
+      error: 'Đường dẫn trích dẫn phải là đường dẫn nội bộ hợp lệ bắt đầu bằng "/" (vd: /chinh-sach-gia).',
+      statusCode: 400,
+    };
+  }
+
+  // Defense against KB poisoning: block prompt injection payloads inside knowledge chunks
+  const injCheck = detectPromptInjection(`${titleVi}\n${titleEn}\n${contentVi}\n${contentEn}`, 'PRODUCT_MOD');
+  if (injCheck.severity === 'HIGH') {
+    return {
+      ok: false,
+      error: `Nội dung tri thức chứa mẫu lệnh không an toàn (${injCheck.flags.join(', ')}) và đã bị từ chối.`,
+      statusCode: 400,
+    };
+  }
+
+  const rawDoc = String(input.source_doc || 'custom').trim() as KnowledgeSourceDoc;
+  const sourceDoc: KnowledgeSourceDoc = ALLOWED_KNOWLEDGE_SOURCE_DOCS.has(rawDoc) ? rawDoc : 'custom';
+  const cleanId =
+    String(input.id || '')
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 80) || `kb_custom_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+  const sectionCode = String(input.section_code || 'Custom').trim().slice(0, 40);
+  const keywordsAscii = normalizeVietnameseSearchText(
+    input.keywords_ascii || `${titleVi} ${titleEn} ${sectionCode} ${sourceDoc}`
+  ).slice(0, 500);
+  const priority = Math.max(1, Math.min(100, Math.round(Number(input.priority ?? 65) || 65)));
+  const isActive = input.is_active !== false ? 1 : 0;
+  const isCustom = input.is_custom !== undefined ? (input.is_custom ? 1 : 0) : cleanId.startsWith('kb_custom_') ? 1 : 0;
+  const updatedBy = String(input.updated_by || 'Admin').trim().slice(0, 80);
+  const nowIso = new Date().toISOString();
+
+  // Compute deterministic content hash
+  const hashBytes = new Uint8Array(
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${titleVi}|${titleEn}|${contentVi}|${contentEn}|${pathVi}|${pathEn}`))
+  );
+  const contentHash = Array.from(hashBytes.slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
+
+  await db
+    .prepare(`
+      INSERT INTO ai_knowledge_chunks (
+        id, source_doc, section_code, canonical_path_vi, canonical_path_en,
+        title_vi, title_en, content_vi, content_en, keywords_ascii,
+        priority, is_active, is_custom, content_hash, updated_by, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        source_doc = excluded.source_doc,
+        section_code = excluded.section_code,
+        canonical_path_vi = excluded.canonical_path_vi,
+        canonical_path_en = excluded.canonical_path_en,
+        title_vi = excluded.title_vi,
+        title_en = excluded.title_en,
+        content_vi = excluded.content_vi,
+        content_en = excluded.content_en,
+        keywords_ascii = excluded.keywords_ascii,
+        priority = excluded.priority,
+        is_active = excluded.is_active,
+        is_custom = excluded.is_custom,
+        content_hash = excluded.content_hash,
+        updated_by = excluded.updated_by,
+        updated_at = excluded.updated_at
+    `)
+    .bind(
+      cleanId,
+      sourceDoc,
+      sectionCode,
+      pathVi,
+      pathEn,
+      titleVi,
+      titleEn,
+      contentVi,
+      contentEn,
+      keywordsAscii,
+      priority,
+      isActive,
+      isCustom,
+      contentHash,
+      updatedBy,
+      nowIso,
+      nowIso
+    )
+    .run();
+
+  await bumpAiKnowledgeEpoch(db);
+
+  const saved = await db
+    .prepare(`
+      SELECT
+        id, source_doc, section_code, canonical_path_vi, canonical_path_en,
+        title_vi, title_en, content_vi, content_en, keywords_ascii,
+        priority, is_active, is_custom, content_hash, updated_by, created_at, updated_at
+      FROM ai_knowledge_chunks WHERE id = ? LIMIT 1
+    `)
+    .bind(cleanId)
+    .first<any>()
+    .catch(() => null);
+
+  return { ok: true, chunk: saved ? mapKnowledgeRow(saved) : undefined, statusCode: 200 };
+}
+
+export async function deleteKnowledgeChunkAdmin(
+  db: D1Database,
+  chunkId: string
+): Promise<{ ok: boolean; deleted?: boolean; error?: string; statusCode?: number }> {
+  await ensureAiKnowledgeTable(db);
+  const cleanId = String(chunkId || '').trim();
+  if (!cleanId) return { ok: false, error: 'Thiếu mã đoạn tri thức (id).', statusCode: 400 };
+
+  const existing = await db
+    .prepare('SELECT id, is_custom FROM ai_knowledge_chunks WHERE id = ? LIMIT 1')
+    .bind(cleanId)
+    .first<{ id: string; is_custom: number }>()
+    .catch(() => null);
+
+  if (!existing) {
+    return { ok: false, error: 'Không tìm thấy đoạn tri thức.', statusCode: 404 };
+  }
+
+  if (Number(existing.is_custom) === 1) {
+    await db.prepare('DELETE FROM ai_knowledge_chunks WHERE id = ?').bind(cleanId).run();
+  } else {
+    // System-synced policy chunks are soft-disabled instead of hard-deleted so re-sync respects intent or admin can re-enable
+    await db
+      .prepare('UPDATE ai_knowledge_chunks SET is_active = 0, updated_at = ? WHERE id = ?')
+      .bind(new Date().toISOString(), cleanId)
+      .run();
+  }
+
+  await bumpAiKnowledgeEpoch(db);
+  return { ok: true, deleted: true, statusCode: 200 };
+}

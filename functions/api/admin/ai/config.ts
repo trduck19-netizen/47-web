@@ -5,12 +5,15 @@ import {
   isLangfuseConfigured,
   saveAiAutomationConfig,
 } from '../../../services/gemini_ai_service';
+import { resolveConfiguredModels } from '../../../services/ai_router_service';
 
 interface Env {
   DB: D1Database;
   GEMINI_API_KEY?: string;
   AI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  GEMINI_MODEL_LITE?: string;
+  GEMINI_MODEL_STRONG?: string;
   GEMINI_FALLBACK_MODEL?: string;
   LANGFUSE_PUBLIC_KEY?: string;
   LANGFUSE_SECRET_KEY?: string;
@@ -42,13 +45,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     const config = await getAiAutomationConfig(env.DB);
+    const models = resolveConfiguredModels(env);
     return new Response(
       JSON.stringify({
         success: true,
         config,
         gemini_configured: hasGeminiKeyConfigured(env),
         langfuse_configured: isLangfuseConfigured(env),
-        model: String(env.GEMINI_MODEL || 'gemini-2.5-flash'),
+        model: models.liteModel,
+        models,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
@@ -73,6 +78,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const body = (await request.json().catch(() => ({}))) as any;
     const config = await saveAiAutomationConfig(env.DB, body, auth.adminName || 'Admin');
+    const models = resolveConfiguredModels(env);
 
     return new Response(
       JSON.stringify({
@@ -80,7 +86,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         config,
         gemini_configured: hasGeminiKeyConfigured(env),
         langfuse_configured: isLangfuseConfigured(env),
-        model: String(env.GEMINI_MODEL || 'gemini-2.5-flash'),
+        model: models.liteModel,
+        models,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

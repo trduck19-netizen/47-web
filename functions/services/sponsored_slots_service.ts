@@ -1418,6 +1418,8 @@ export async function runSponsoredContentModeration(params: {
           inputSnapshot: JSON.stringify(adPayload),
           outputSnapshot: aiRes.rawText || JSON.stringify(validatedAd.value),
           httpStatus: aiRes.httpStatus,
+          routingTier: adInjScan.detected ? 'STRONG' : 'LITE',
+          cacheMode: 'IMPLICIT',
           startedAtIso: aiRes.startedAtIso,
           env: params.env as any,
         }).catch(() => {});
