@@ -74,10 +74,10 @@ export function listCommitsInRange(cwd, prevSha, headSha, spawnImpl = spawnSync)
     encoding: 'utf8',
   });
   if (r?.error || r?.signal || r?.status !== 0) {
-    const errMsg = sanitizeLogText(
-      r?.error?.message || (r?.stderr || '').trim() || `git log exited with status ${r?.status ?? 'unknown'}`,
-      { repoRoot: cwd }
-    );
+    const rawErr = String(r?.error?.message || r?.stderr || `git log exited with status ${r?.status ?? 'unknown'}`)
+      .replace(/\s+/g, ' ')
+      .trim();
+    const errMsg = sanitizeLogText(rawErr, { repoRoot: cwd }).replace(/\s+/g, ' ').trim();
     return { ok: false, commits: [], error: errMsg || 'git log failed' };
   }
   const commits = String(r.stdout || '')
@@ -190,19 +190,22 @@ function main() {
     diffGateResult,
   });
 
-  const commitRangeRes = listCommitsInRange(rootDir, effectiveBaseSha, headSha);
+  const commitRangeRes = headShaFailed
+    ? { ok: false, commits: [], error: 'skipped git log: git rev-parse HEAD failed' }
+    : listCommitsInRange(rootDir, effectiveBaseSha, headSha);
   const commitsInRange = commitRangeRes.commits;
   let exitCode = 0;
   const extraNotes = [];
   if (headShaFailed) {
-    const headErrMsg = sanitizeLogText(
-      shaRes.error?.message || (shaRes.stderr || '').trim() || `git rev-parse exited with status ${shaRes.status ?? 'unknown'}`,
-      { repoRoot: rootDir }
-    );
+    const rawHeadErr = String(
+      shaRes.error?.message || shaRes.stderr || `git rev-parse exited with status ${shaRes.status ?? 'unknown'}`
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+    const headErrMsg = sanitizeLogText(rawHeadErr, { repoRoot: rootDir }).replace(/\s+/g, ' ').trim();
     console.warn(`[tsc:ratchet] WARN: git rev-parse HEAD failed (${headErrMsg})`);
     extraNotes.push(`GIT_HEAD_ERROR=${headErrMsg}`);
-  }
-  if (!commitRangeRes.ok) {
+  } else if (!commitRangeRes.ok) {
     console.warn(`[tsc:ratchet] WARN: git log ${effectiveBaseSha}..${headSha} failed (${commitRangeRes.error})`);
   }
 

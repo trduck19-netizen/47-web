@@ -851,6 +851,11 @@ async function main() {
 
     // Verify listKnowledgeChunksAdmin never falls back with || when statsRes.active_cnt === 0 (or empty table NULL)
     const { db, raw } = createProdSchemaD1Harness();
+    const emptyRes = await listKnowledgeChunksAdmin(db as any, { includeInactive: true, limit: 50 });
+    assert.equal(emptyRes.total, 0, 'empty table must report total=0');
+    assert.equal(emptyRes.activeCount, 0, 'empty table SUM(NULL) must report activeCount=0');
+    assert.equal(emptyRes.customCount, 0, 'empty table SUM(NULL) must report customCount=0');
+
     const kbNow = new Date().toISOString();
     raw
       .prepare(
@@ -919,11 +924,12 @@ async function main() {
     const errRange = listCommitsInRange(ROOT, 'aaa1111', 'bbb2222', () => ({
       status: 128,
       stdout: '',
-      stderr: `fatal: bad revision '${leakedHostPath}'`,
+      stderr: `fatal: bad revision '${leakedHostPath}'\nmore details here`,
     }));
     assert.equal(errRange.ok, false);
     assert.deepEqual(errRange.commits, []);
     assert.ok(errRange.error && errRange.error.includes('fatal: bad revision'), 'git log failure must surface error message');
+    assert.equal(errRange.error.includes('\n'), false, 'git log error must flatten multiline stderr into single line');
     assert.equal(inspectLogHygiene(errRange.error).hostPathCount, 0, 'git log error must sanitize host paths');
 
     const errLogText = buildTscRatchetLogText({

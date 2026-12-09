@@ -1045,16 +1045,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   {/* Chế độ Sáng / Tối */}
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-card border border-border/60">
-                    <div className="flex items-center gap-2.5">
+                  <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-card border border-border/60">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-muted border border-border flex items-center justify-center text-primary-light shrink-0">
                         {isDarkMode ? <Moon className="w-4 h-4 text-indigo-400" aria-hidden="true" /> : <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />}
                       </div>
-                      <div>
-                        <div className="font-bold text-foreground text-xs">
+                      <div className="min-w-0">
+                        <div className="font-bold text-foreground text-xs truncate">
                           {isDarkMode ? t('userProfileTheme.darkTitle') : t('userProfileTheme.lightTitle')}
                         </div>
-                        <div className="text-[10px] text-muted-foreground">
+                        <div className="text-[10px] text-muted-foreground truncate">
                           {isDarkMode ? t('userProfileTheme.darkDesc') : t('userProfileTheme.lightDesc')}
                         </div>
                       </div>
@@ -1063,7 +1063,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       <button
                         type="button"
                         onClick={onToggleTheme}
-                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-primary/20 hover:bg-primary/30 text-primary-light border border-primary/40 transition-all cursor-pointer active:scale-95"
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-primary/20 hover:bg-primary/30 text-primary-light border border-primary/40 transition-all cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
                       >
                         {isDarkMode ? t('userProfileTheme.switchToLightBtn') : t('userProfileTheme.switchToDarkBtn')}
                       </button>
@@ -1071,17 +1071,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   </div>
 
                   {/* Ngôn Ngữ Hệ Thống */}
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-card border border-border/60">
-                    <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-card border border-border/60">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-muted border border-border flex items-center justify-center text-secondary shrink-0">
                         <Globe className="w-4 h-4 text-secondary" aria-hidden="true" />
                       </div>
-                      <div>
-                        <div className="font-bold text-foreground text-xs">{t('userProfileTheme.languageTitle')}</div>
-                        <div className="text-[10px] text-muted-foreground">{t('userProfileTheme.languageDesc')}</div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-foreground text-xs truncate">{t('userProfileTheme.languageTitle')}</div>
+                        <div className="text-[10px] text-muted-foreground truncate">{t('userProfileTheme.languageDesc')}</div>
                       </div>
                     </div>
-                    <LanguageSelector variant="pill" />
+                    <div className="shrink-0">
+                      <LanguageSelector variant="pill" />
+                    </div>
                   </div>
                 </div>
               </div>

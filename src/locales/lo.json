@@ -896,9 +896,9 @@
       "onlineSupportLink": "ສະຫນັບສະຫນູນອອນໄລນ໌",
       "copyright": "© 2026 {name} — ແພລດຟອມບໍລິການອີຄອມເມີຊ ແລະ ດິຈິຕອລຫຼາຍອຸດສາຫະກຳຢ່າງເປັນທາງການ",
       "themeLabel": "ຫົວຂໍ້:",
-      "themeLight": "ແສງສະຫວ່າງ",
+      "themeLight": "ແຈ້ງ",
       "themeDark": "ມືດ",
-      "switchToLight": "ສະຫຼັບໄປໂໝດແສງ",
+      "switchToLight": "ສະຫຼັບໄປໂໝດແຈ້ງ",
       "switchToDark": "ສະຫຼັບໄປໂໝດມືດ"
     },
     "walletExchangeRate": "ອັດຕາແລກປ່ຽນ: 1 {coreUnit} = 1 VND",
