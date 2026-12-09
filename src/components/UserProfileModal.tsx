@@ -1081,9 +1081,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         <div className="text-[10px] text-muted-foreground truncate">{t('userProfileTheme.languageDesc')}</div>
                       </div>
                     </div>
-                    <div className="shrink-0">
-                      <LanguageSelector variant="pill" />
-                    </div>
+                    <LanguageSelector variant="pill" className="max-w-full min-w-0" />
                   </div>
                 </div>
               </div>

@@ -835,6 +835,15 @@ async function main() {
         profileSrc.includes("isDarkMode ? t('userProfileTheme.switchToLightBtn') : t('userProfileTheme.switchToDarkBtn')"),
       'UserProfileModal must display matching current theme title and opposite target action button via i18n'
     );
+    assert.equal(
+      profileSrc.includes('<div className="shrink-0">\n                      <LanguageSelector'),
+      false,
+      'UserProfileModal must NOT wrap LanguageSelector inside bare shrink-0 without max-w-full (prevents pill clipping)'
+    );
+    assert.ok(
+      profileSrc.includes('<LanguageSelector variant="pill" className="max-w-full min-w-0" />'),
+      'UserProfileModal must let LanguageSelector variant="pill" wrap within max-w-full min-w-0'
+    );
 
     for (const lang of ['vi', 'en', 'zh', 'lo', 'th', 'ru']) {
       const json = JSON.parse(readRepo(`src/locales/${lang}.json`));

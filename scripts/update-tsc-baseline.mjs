@@ -202,7 +202,7 @@ function main() {
     )
       .replace(/\s+/g, ' ')
       .trim();
-    const headErrMsg = sanitizeLogText(rawHeadErr, { repoRoot: rootDir }).replace(/\s+/g, ' ').trim();
+    const headErrMsg = sanitizeLogText(rawHeadErr, { repoRoot: rootDir }).replace(/\s+/g, ' ').trim() || 'git rev-parse HEAD failed';
     console.warn(`[tsc:ratchet] WARN: git rev-parse HEAD failed (${headErrMsg})`);
     extraNotes.push(`GIT_HEAD_ERROR=${headErrMsg}`);
   } else if (!commitRangeRes.ok) {
