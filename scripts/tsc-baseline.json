@@ -1,8 +1,8 @@
 {
-  "maxTotalErrors": 1565,
-  "baselineSha": "80969b7",
-  "updatedAt": "2026-12-08T17:28:34.100Z",
-  "filesWithDebtCount": 170,
+  "maxTotalErrors": 1564,
+  "baselineSha": "640b8a0",
+  "updatedAt": "2026-12-09T08:38:26.995Z",
+  "filesWithDebtCount": 169,
   "byFile": {
     "functions/_worker.ts": 128,
     "functions/api/admin/audit-log.ts": 1,
@@ -11,7 +11,6 @@
     "functions/api/admin/growth.ts": 3,
     "functions/api/admin/history.ts": 1,
     "functions/api/admin/homepage-sections.ts": 1,
-    "functions/api/admin/homepage-sections/ai-generate-image.ts": 1,
     "functions/api/admin/homepage-sections/upload-image.ts": 2,
     "functions/api/admin/notifications/settings.ts": 3,
     "functions/api/admin/security-logs/index.ts": 3,
