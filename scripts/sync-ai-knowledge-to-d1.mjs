@@ -336,12 +336,11 @@ function main() {
       const sqlFile = path.join(tmpDir, `sync_ai_kb_batch_${idx + 1}.sql`);
       fs.writeFileSync(sqlFile, `${batches[idx]}\n`, 'utf8');
       console.log(`[AI-KB-SYNC] Applying batch ${idx + 1}/${batches.length} (${Buffer.byteLength(batches[idx], 'utf8')} bytes)...`);
-      const cmd = `npx wrangler d1 execute 47webdanganh ${modeFlag} --yes --file "${sqlFile}"`;
-      const res = spawnSync(process.platform === 'win32' ? 'cmd.exe' : 'sh', process.platform === 'win32' ? ['/d', '/s', '/c', cmd] : ['-c', cmd], {
-        env,
-        encoding: 'utf8',
-        timeout: 60000,
-      });
+      const wranglerArgs = ['-y', 'wrangler', 'd1', 'execute', '47webdanganh', modeFlag, '-y', `--file=${sqlFile}`];
+      const res =
+        process.platform === 'win32'
+          ? spawnSync('cmd', ['/c', 'npx', ...wranglerArgs], { env, encoding: 'utf8', timeout: 60000 })
+          : spawnSync('npx', wranglerArgs, { env, encoding: 'utf8', timeout: 60000 });
       if (res.stdout) process.stdout.write(res.stdout);
       if (res.stderr) process.stderr.write(res.stderr);
       if (res.status !== 0) {

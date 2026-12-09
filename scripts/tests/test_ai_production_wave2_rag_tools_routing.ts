@@ -1434,7 +1434,7 @@ async function run() {
   });
   check(
     'R2-LOW-3: Tool turn short-circuits immediately on promptFeedback.blockReason (1 call, 0 wasted synthesis retries)',
-    !blockTurnRes.ok && blockTurnCalls === 1 && String(blockTurnRes.error || '').includes('SAFETY'),
+    !blockTurnRes.ok && blockTurnRes.blockReason === 'SAFETY' && blockTurnCalls === 1 && String(blockTurnRes.error || '').includes('SAFETY'),
     true
   );
 
@@ -1454,8 +1454,8 @@ async function run() {
     true
   );
 
-  // R3-LOW-NEW-1 & R3-LOW-NEW-2: 2-char token 'ai' does not substring-match 'email'/'detail' in BM25; blockReason prevents wasted STRONG promotion
-  const bm25Noise = await retrieveKnowledgeChunks(db as any, 'xy', { lang: 'vi', topK: 4, minScore: 0.5 });
+  // R3-LOW-NEW-1 & R3-LOW-NEW-2: 2-char token 'sc' (present as substring in 17+ titles & 66+ bodies) yields 0 BM25 substring hits; blockReason prevents wasted STRONG promotion
+  const bm25Noise = await retrieveKnowledgeChunks(db as any, 'sc', { lang: 'vi', topK: 4, minScore: 0.5 });
   let safetyBlockTotalCalls = 0;
   const safetyBlockedEval = await generateSupportAiSuggestion({
     env: { DB: db as any, GEMINI_API_KEY: 'test_key_safety_no_promo' },
@@ -1472,8 +1472,21 @@ async function run() {
     }) as any,
   });
   check(
-    'R3-LOW-NEW-1 & R3-LOW-NEW-2: Short 2-char non-token yields 0 BM25 substring hits; promptFeedback.blockReason blocks LITE->STRONG auto-promotion (1 call)',
+    'R3-LOW-NEW-1 & R3-LOW-NEW-2: Short 2-char substring ("sc") yields 0 BM25 hits; promptFeedback.blockReason blocks LITE->STRONG auto-promotion (1 call)',
     bm25Noise.hits.length === 0 && !safetyBlockedEval.ok && safetyBlockTotalCalls === 1,
+    true
+  );
+
+  // Worker Router Wiring Guard: Verify `/api/admin/ai/knowledge` is mounted in `functions/_worker.ts` for OPTIONS/GET/POST/PUT/DELETE
+  const workerSrc = fs.readFileSync(path.join(process.cwd(), 'functions', '_worker.ts'), 'utf8');
+  check(
+    'Router Wiring Guard: functions/_worker.ts mounts /api/admin/ai/knowledge with OPTIONS/GET/POST/PUT/DELETE',
+    workerSrc.includes("import * as adminAiKnowledgeApi from './api/admin/ai/knowledge'") &&
+      workerSrc.includes("pathname === '/api/admin/ai/knowledge'") &&
+      workerSrc.includes('adminAiKnowledgeApi.onRequestGet') &&
+      workerSrc.includes('adminAiKnowledgeApi.onRequestPost') &&
+      workerSrc.includes('adminAiKnowledgeApi.onRequestPut') &&
+      workerSrc.includes('adminAiKnowledgeApi.onRequestDelete'),
     true
   );
 

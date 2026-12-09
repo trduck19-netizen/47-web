@@ -168,6 +168,7 @@ import * as adminSellerProductsAiReviewApi from './api/admin/seller-products/[id
 import * as adminSellerProductsAiScanApi from './api/admin/seller-products/ai-scan-pending';
 import * as adminAiConfigApi from './api/admin/ai/config';
 import * as adminAiLogsApi from './api/admin/ai/logs';
+import * as adminAiKnowledgeApi from './api/admin/ai/knowledge';
 import * as adminScamRiskConfigApi from './api/admin/scam-risk/config';
 import * as adminScamRiskImportCsvApi from './api/admin/scam-risk/import-csv';
 import * as adminScamRiskLookupApi from './api/admin/scam-risk/lookup';
@@ -3039,6 +3040,15 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       if (pathname === '/api/admin/ai/logs') {
         if (method === 'OPTIONS') return await adminAiLogsApi.onRequestOptions(context as any);
         if (method === 'GET') return await adminAiLogsApi.onRequestGet(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+
+      if (pathname === '/api/admin/ai/knowledge') {
+        if (method === 'OPTIONS') return await adminAiKnowledgeApi.onRequestOptions(context as any);
+        if (method === 'GET') return await adminAiKnowledgeApi.onRequestGet(context as any);
+        if (method === 'POST') return await adminAiKnowledgeApi.onRequestPost(context as any);
+        if (method === 'PUT') return await adminAiKnowledgeApi.onRequestPut(context as any);
+        if (method === 'DELETE') return await adminAiKnowledgeApi.onRequestDelete(context as any);
         return new Response('Method Not Allowed', { status: 405 });
       }
 

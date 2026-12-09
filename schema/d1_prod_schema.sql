@@ -1,11 +1,11 @@
 -- ============================================================================
 -- Authoritative Cloudflare D1 Production Schema Snapshot (DDL ONLY — ZERO DATA)
--- Database: 47webdanganh | Tables: 150 | Indexes: 253
+-- Database: 47webdanganh | Tables: 151 | Indexes: 255
 -- Generated via: node scripts/export-d1-schema.mjs
 -- ============================================================================
 PRAGMA foreign_keys = OFF;
 
--- [1] TABLES (150)
+-- [1] TABLES (151)
 CREATE TABLE admin_settings (
           key TEXT PRIMARY KEY,
           value_json TEXT NOT NULL,
@@ -25,7 +25,26 @@ CREATE TABLE ai_automation_logs (
       policy_flags TEXT DEFAULT NULL,
       latency_ms INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    , trace_id TEXT DEFAULT NULL, prompt_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, cached_tokens INTEGER NOT NULL DEFAULT 0, total_tokens INTEGER NOT NULL DEFAULT 0, input_snapshot TEXT DEFAULT NULL, output_snapshot TEXT DEFAULT NULL, guardrail_flags TEXT DEFAULT NULL, http_status INTEGER NOT NULL DEFAULT 200);
+    , trace_id TEXT DEFAULT NULL, prompt_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, cached_tokens INTEGER NOT NULL DEFAULT 0, total_tokens INTEGER NOT NULL DEFAULT 0, input_snapshot TEXT DEFAULT NULL, output_snapshot TEXT DEFAULT NULL, guardrail_flags TEXT DEFAULT NULL, http_status INTEGER NOT NULL DEFAULT 200, routing_tier TEXT DEFAULT NULL, tools_used TEXT DEFAULT NULL, rag_sources TEXT DEFAULT NULL, cache_mode TEXT DEFAULT NULL);
+CREATE TABLE ai_knowledge_chunks (
+    id TEXT PRIMARY KEY,
+    source_doc TEXT NOT NULL,
+    section_code TEXT NOT NULL DEFAULT '',
+    canonical_path_vi TEXT NOT NULL,
+    canonical_path_en TEXT NOT NULL,
+    title_vi TEXT NOT NULL,
+    title_en TEXT NOT NULL,
+    content_vi TEXT NOT NULL,
+    content_en TEXT NOT NULL,
+    keywords_ascii TEXT NOT NULL DEFAULT '',
+    priority INTEGER NOT NULL DEFAULT 50,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    is_custom INTEGER NOT NULL DEFAULT 0,
+    content_hash TEXT NOT NULL DEFAULT '',
+    updated_by TEXT DEFAULT 'system',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 CREATE TABLE bank_alias_map (
       alias TEXT PRIMARY KEY,
       bank_bin TEXT NOT NULL,
@@ -2170,9 +2189,11 @@ CREATE TABLE wcg_virtual_events (
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
 
--- [2] INDEXES (253)
+-- [2] INDEXES (255)
+CREATE INDEX idx_ai_kb_active_doc ON ai_knowledge_chunks(is_active, source_doc, priority DESC);
 CREATE INDEX idx_ai_keys_hash ON mission_ai_api_keys(api_key_hash);
 CREATE INDEX idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);
+CREATE INDEX idx_ai_logs_routing_tier ON ai_automation_logs(routing_tier, created_at DESC);
 CREATE INDEX idx_ai_logs_target ON ai_automation_logs(target_id, created_at DESC);
 CREATE INDEX idx_ai_logs_trace_id ON ai_automation_logs(trace_id);
 CREATE INDEX idx_bam_bin ON bank_alias_map(bank_bin);
