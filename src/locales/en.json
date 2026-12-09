@@ -897,7 +897,9 @@
       "copyright": "© 2026 {name} — Official Multi-Industry E-Commerce & Digital Services Platform",
       "themeLabel": "Theme:",
       "themeLight": "Light",
-      "themeDark": "Dark"
+      "themeDark": "Dark",
+      "switchToLight": "Switch to Light Mode",
+      "switchToDark": "Switch to Dark Mode"
     },
     "walletExchangeRate": "Exchange rate: 1 {coreUnit} = 1 VND",
     "mobileNav": {
@@ -5844,5 +5846,17 @@
     "daysAgo": "{count}d ago",
     "recent": "Recent",
     "recently": "Recently"
+  },
+  "userProfileTheme": {
+    "heading": "Theme & Display Language",
+    "subtitle": "Customize your personal experience",
+    "darkTitle": "Dark Mode",
+    "darkDesc": "Dark Cyber interface",
+    "lightTitle": "Light Mode",
+    "lightDesc": "Clean light interface",
+    "switchToLightBtn": "Switch to Light",
+    "switchToDarkBtn": "Switch to Dark",
+    "languageTitle": "Language",
+    "languageDesc": "6 languages (VI / EN / ZH / LO / TH / RU)"
   }
 }

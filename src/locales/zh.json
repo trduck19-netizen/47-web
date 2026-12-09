@@ -896,8 +896,10 @@
       "onlineSupportLink": "在线支持",
       "copyright": "© 2026 {name} — 官方多行业电子商务和数字服务平台",
       "themeLabel": "主题：",
-      "themeLight": "光",
-      "themeDark": "黑暗"
+      "themeLight": "浅色",
+      "themeDark": "深色",
+      "switchToLight": "切换到浅色模式",
+      "switchToDark": "切换到深色模式"
     },
     "walletExchangeRate": "汇率：1 {coreUnit} = 1 越南盾",
     "mobileNav": {
@@ -5844,5 +5846,17 @@
     "daysAgo": "{count}天前",
     "recent": "最近",
     "recently": "最近"
+  },
+  "userProfileTheme": {
+    "heading": "主题与显示语言",
+    "subtitle": "自定义您的个人体验",
+    "darkTitle": "深色模式",
+    "darkDesc": "深色赛博界面",
+    "lightTitle": "浅色模式",
+    "lightDesc": "浅色明亮界面",
+    "switchToLightBtn": "切换为浅色",
+    "switchToDarkBtn": "切换为深色",
+    "languageTitle": "语言",
+    "languageDesc": "6 种语言 (VI / EN / ZH / LO / TH / RU)"
   }
 }

@@ -65,17 +65,26 @@ function parseCliArgs(argv) {
   return { forceInit, verifyOnly, writeLog, logFile, baseShaOverride };
 }
 
-function listCommitsInRange(cwd, prevSha, headSha) {
-  if (!prevSha || !headSha || prevSha === headSha) return [];
-  const r = spawnSync('git', ['log', '--oneline', `${prevSha}..${headSha}`], {
+export function listCommitsInRange(cwd, prevSha, headSha, spawnImpl = spawnSync) {
+  if (!prevSha || !headSha || prevSha === headSha) {
+    return { ok: true, commits: [], error: null };
+  }
+  const r = spawnImpl('git', ['log', '--oneline', `${prevSha}..${headSha}`], {
     cwd,
     encoding: 'utf8',
   });
-  if (r.status !== 0) return [];
-  return String(r.stdout || '')
+  if (r?.error || r?.signal || r?.status !== 0) {
+    const errMsg = sanitizeLogText(
+      r?.error?.message || (r?.stderr || '').trim() || `git log exited with status ${r?.status ?? 'unknown'}`,
+      { repoRoot: cwd }
+    );
+    return { ok: false, commits: [], error: errMsg || 'git log failed' };
+  }
+  const commits = String(r.stdout || '')
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
+  return { ok: true, commits, error: null };
 }
 
 export function buildTscRatchetLogText({
@@ -84,6 +93,7 @@ export function buildTscRatchetLogText({
   headSha,
   prevBaselineSha,
   commitsInRange,
+  gitLogError = null,
   prevMaxTotal,
   currentTotal,
   newMaxTotal,
@@ -101,7 +111,10 @@ export function buildTscRatchetLogText({
   lines.push(`HEAD_SHA=${headSha}`);
   lines.push(`PREV_BASELINE_SHA=${prevBaselineSha || 'none'}`);
   lines.push(`COMMIT_RANGE=${prevBaselineSha ? `${prevBaselineSha}..${headSha}` : headSha}`);
-  lines.push(`COMMITS_IN_RANGE=${commitsInRange.length}`);
+  lines.push(`COMMITS_IN_RANGE=${gitLogError ? 'ERROR' : commitsInRange.length}`);
+  if (gitLogError) {
+    lines.push(`GIT_LOG_ERROR=${gitLogError}`);
+  }
   for (const c of commitsInRange) {
     lines.push(`  - ${c}`);
   }
@@ -159,6 +172,7 @@ function main() {
 
   const { totalErrors, byFile } = parseTscByFile(`${res.stdout || ''}${res.stderr || ''}`);
   const shaRes = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: rootDir, encoding: 'utf8' });
+  const headShaFailed = Boolean(shaRes.error || shaRes.signal || shaRes.status !== 0 || !(shaRes.stdout || '').trim());
   const headSha = (shaRes.stdout || '').trim() || 'unknown';
   const prev = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : null;
   const effectiveBaseSha = baseShaOverride || prev?.baselineSha || '';
@@ -176,9 +190,21 @@ function main() {
     diffGateResult,
   });
 
-  const commitsInRange = listCommitsInRange(rootDir, effectiveBaseSha, headSha);
+  const commitRangeRes = listCommitsInRange(rootDir, effectiveBaseSha, headSha);
+  const commitsInRange = commitRangeRes.commits;
   let exitCode = 0;
   const extraNotes = [];
+  if (headShaFailed) {
+    const headErrMsg = sanitizeLogText(
+      shaRes.error?.message || (shaRes.stderr || '').trim() || `git rev-parse exited with status ${shaRes.status ?? 'unknown'}`,
+      { repoRoot: rootDir }
+    );
+    console.warn(`[tsc:ratchet] WARN: git rev-parse HEAD failed (${headErrMsg})`);
+    extraNotes.push(`GIT_HEAD_ERROR=${headErrMsg}`);
+  }
+  if (!commitRangeRes.ok) {
+    console.warn(`[tsc:ratchet] WARN: git log ${effectiveBaseSha}..${headSha} failed (${commitRangeRes.error})`);
+  }
 
   if (prev && !forceInit) {
     if (totalErrors > prev.maxTotalErrors) {
@@ -234,6 +260,7 @@ function main() {
       headSha,
       prevBaselineSha: effectiveBaseSha,
       commitsInRange,
+      gitLogError: commitRangeRes.ok ? null : commitRangeRes.error,
       prevMaxTotal: prev?.maxTotalErrors ?? null,
       currentTotal: totalErrors,
       newMaxTotal,
@@ -268,6 +295,7 @@ function main() {
       checkedChangedTsFiles: ratchetEval.checkedChangedTsFiles,
       perFileDiffZeroPassed: ratchetEval.perFileDiffZeroPassed,
       canRatchetDown: ratchetEval.canRatchetDown,
+      ...(commitRangeRes.ok ? {} : { gitLogError: commitRangeRes.error }),
       ...(writtenLogRel ? { logFile: writtenLogRel } : {}),
     })
   );

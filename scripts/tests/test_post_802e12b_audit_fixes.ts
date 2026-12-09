@@ -26,7 +26,8 @@ import {
   stripAnsi,
 } from '../lib/log-sanitizer.mjs';
 import { scanDocsLogEncodings } from '../check-docs-logs-utf8.mjs';
-import { buildTscRatchetLogText } from '../update-tsc-baseline.mjs';
+import { buildTscRatchetLogText, listCommitsInRange } from '../update-tsc-baseline.mjs';
+import { listKnowledgeChunksAdmin } from '../../functions/services/ai_knowledge_service';
 import {
   ensureInitialLocaleReady,
   IN_APP_LOCALE_SWITCH_TIMEOUT_MS,
@@ -816,6 +817,140 @@ async function main() {
     assert.ok(cssSrc.includes(':root:has(> head > meta[name="color-scheme"][content="light"])'), 'index.css must map meta color-scheme override into CSS');
     assert.ok(htmlSrc.includes("metaCs.setAttribute('content', 'light')") && !htmlSrc.includes('.style.'), 'index.html anti-FOUC script must update meta color-scheme cleanly with 0 CSP-violating .style.* assignments');
     assert.ok(STOREFRONT_THEME_EVENT === 'pine_storefront_theme_changed');
+  });
+
+  // 13. Post-eff5f21 nit closure: Action-clear theme button labels (6 langs), zero-falsy KB stats & explicit git log errors
+  await step('Post-eff5f21: Non-inverted UserProfileModal & clear topbar theme labels (6 langs), RAG ?? 0 activeCount & explicit git log error in tsc:ratchet', async () => {
+    const mallSrc = readRepo('src/components/mall/UniversalMallView.tsx');
+    const profileSrc = readRepo('src/components/UserProfileModal.tsx');
+
+    assert.ok(
+      mallSrc.includes("isShopeeDark ? t('mall.footer.switchToLight') : t('mall.footer.switchToDark')"),
+      'UniversalMallView topbar theme toggle must use explicit action labels (switchToLight / switchToDark)'
+    );
+    assert.equal(profileSrc.includes("'Chuyển Tối'"), false, 'UserProfileModal must not contain inverted hardcoded Chuyển Tối');
+    assert.equal(profileSrc.includes("'Chuyển Sáng'"), false, 'UserProfileModal must not contain inverted hardcoded Chuyển Sáng');
+    assert.ok(
+      profileSrc.includes("isDarkMode ? t('userProfileTheme.darkTitle') : t('userProfileTheme.lightTitle')") &&
+        profileSrc.includes("isDarkMode ? t('userProfileTheme.switchToLightBtn') : t('userProfileTheme.switchToDarkBtn')"),
+      'UserProfileModal must display matching current theme title and opposite target action button via i18n'
+    );
+
+    for (const lang of ['vi', 'en', 'zh', 'lo', 'th', 'ru']) {
+      const json = JSON.parse(readRepo(`src/locales/${lang}.json`));
+      const footer = json?.mall?.footer || {};
+      const up = json?.userProfileTheme || {};
+      assert.ok(footer.switchToLight && footer.switchToDark, `${lang}.json must define mall.footer.switchToLight/Dark`);
+      assert.notEqual(footer.switchToLight, footer.switchToDark, `${lang} switchToLight and switchToDark must differ`);
+      for (const k of ['heading', 'subtitle', 'darkTitle', 'darkDesc', 'lightTitle', 'lightDesc', 'switchToLightBtn', 'switchToDarkBtn', 'languageTitle', 'languageDesc']) {
+        assert.ok(typeof up[k] === 'string' && up[k].trim().length > 0, `${lang}.json missing userProfileTheme.${k}`);
+      }
+      assert.notEqual(up.darkTitle, up.lightTitle);
+      assert.notEqual(up.switchToLightBtn, up.switchToDarkBtn);
+    }
+
+    // Verify listKnowledgeChunksAdmin never falls back with || when statsRes.active_cnt === 0 (or empty table NULL)
+    const { db, raw } = createProdSchemaD1Harness();
+    const kbNow = new Date().toISOString();
+    raw
+      .prepare(
+        `INSERT INTO ai_knowledge_chunks (
+          id, source_doc, section_code, canonical_path_vi, canonical_path_en,
+          title_vi, title_en, content_vi, content_en, keywords_ascii,
+          priority, is_active, is_custom, content_hash, updated_by, created_at, updated_at
+        ) VALUES (?, 'custom', 'S1', '/ho-tro', '/en/support', ?, ?, ?, ?, 'test', 80, 0, 1, ?, 'test', ?, ?)`
+      )
+      .run('kb_zero_active_1', 'Tắt 1', 'Off 1', 'Noi dung 1', 'Body 1', 'hash_z1', kbNow, kbNow);
+    const kbZeroRes = await listKnowledgeChunksAdmin(db as any, { includeInactive: true, limit: 50 });
+    assert.equal(kbZeroRes.total, 1, 'total must count 1 row');
+    assert.equal(kbZeroRes.activeCount, 0, 'activeCount MUST remain 0 when SUM(is_active=1)=0 (must not fallback to chunks.length)');
+
+    // Also test mocked D1 where a stale chunk list has active=true while statsRes authoritatively returns active_cnt=0
+    const mockDbZero = {
+      prepare(sql: string) {
+        return {
+          bind() {
+            return this;
+          },
+          async all() {
+            return {
+              results: [
+                {
+                  id: 'kb_stub',
+                  source_doc: 'custom',
+                  section_code: 'S1',
+                  canonical_path_vi: '/ho-tro',
+                  canonical_path_en: '/en/support',
+                  title_vi: 'A',
+                  title_en: 'A',
+                  content_vi: 'B',
+                  content_en: 'B',
+                  keywords_ascii: 'a',
+                  priority: 50,
+                  is_active: 1,
+                  is_custom: 0,
+                  content_hash: 'h',
+                  updated_by: 'test',
+                  created_at: kbNow,
+                  updated_at: kbNow,
+                },
+              ],
+            };
+          },
+          async first() {
+            if (sql.includes('active_cnt')) {
+              return { total: 2, active_cnt: 0, custom_cnt: 0 };
+            }
+            return null;
+          },
+          async run() {
+            return { success: true };
+          },
+        };
+      },
+    };
+    const mockZeroRes = await listKnowledgeChunksAdmin(mockDbZero as any, { includeInactive: true, limit: 50 });
+    assert.equal(mockZeroRes.total, 2);
+    assert.equal(mockZeroRes.activeCount, 0, 'activeCount MUST trust statsRes.active_cnt=0 via nullish/explicit check, not ||');
+    assert.equal(mockZeroRes.customCount, 0);
+
+    // Verify listCommitsInRange reports errors explicitly instead of silently returning []
+    const leakedHostPath = `${process.platform === 'win32' ? 'C:\\Users\\alice\\repo' : '/home/alice/repo'}`;
+    const errRange = listCommitsInRange(ROOT, 'aaa1111', 'bbb2222', () => ({
+      status: 128,
+      stdout: '',
+      stderr: `fatal: bad revision '${leakedHostPath}'`,
+    }));
+    assert.equal(errRange.ok, false);
+    assert.deepEqual(errRange.commits, []);
+    assert.ok(errRange.error && errRange.error.includes('fatal: bad revision'), 'git log failure must surface error message');
+    assert.equal(inspectLogHygiene(errRange.error).hostPathCount, 0, 'git log error must sanitize host paths');
+
+    const errLogText = buildTscRatchetLogText({
+      timestampUtc: '2026-12-09T12:00:00.000Z',
+      mode: 'verify-only',
+      headSha: 'abc1234',
+      prevBaselineSha: '640b8a0',
+      commitsInRange: [],
+      gitLogError: errRange.error,
+      prevMaxTotal: 1564,
+      currentTotal: 1564,
+      newMaxTotal: 1564,
+      ratchetEval: {
+        checkedChangedTsFiles: 0,
+        checkedChangedTsFileList: [],
+        perFileDiffZeroPassed: true,
+        ratchetGatePassed: true,
+        canRatchetDown: false,
+        perFileRegressions: [],
+      },
+      prevByFile: {},
+      currentByFile: {},
+      exitCode: 0,
+    });
+    assert.ok(errLogText.includes('COMMITS_IN_RANGE=ERROR'));
+    assert.ok(errLogText.includes('GIT_LOG_ERROR=fatal: bad revision'));
+    assert.equal(inspectLogHygiene(errLogText).ok, true);
   });
 
   console.log(`\nSummary: ${passed}/${passed + failed} checks passed.`);

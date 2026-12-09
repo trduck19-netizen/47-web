@@ -897,7 +897,9 @@
       "copyright": "© 2026 {name} — Nền Tảng Thương Mại Điện Tử Đa Ngành & Tiện Ích Số Chính Hãng",
       "themeLabel": "Giao diện:",
       "themeLight": "Sáng",
-      "themeDark": "Tối"
+      "themeDark": "Tối",
+      "switchToLight": "Chuyển sang chế độ Sáng",
+      "switchToDark": "Chuyển sang chế độ Tối"
     },
     "walletExchangeRate": "Tỷ lệ quy đổi: 1 {coreUnit} = 1 đ",
     "mobileNav": {
@@ -5844,5 +5846,17 @@
     "daysAgo": "{count} ngày trước",
     "recent": "Gần đây",
     "recently": "Gần đây"
+  },
+  "userProfileTheme": {
+    "heading": "Giao Diện & Ngôn Ngữ Hiển Thị",
+    "subtitle": "Tùy biến trải nghiệm cá nhân",
+    "darkTitle": "Chế Độ Tối",
+    "darkDesc": "Giao diện nền tối Cyber",
+    "lightTitle": "Chế Độ Sáng",
+    "lightDesc": "Giao diện nền sáng",
+    "switchToLightBtn": "Chuyển sang Sáng",
+    "switchToDarkBtn": "Chuyển sang Tối",
+    "languageTitle": "Ngôn Ngữ",
+    "languageDesc": "6 ngôn ngữ (VI / EN / ZH / LO / TH / RU)"
   }
 }

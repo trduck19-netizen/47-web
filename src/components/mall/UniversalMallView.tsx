@@ -3114,11 +3114,11 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 setIsShopeeDark(next);
                 persistStorefrontTheme(next ? 'dark' : 'light');
               }}
-              title={isShopeeDark ? t('mall.footer.themeLight') : t('mall.footer.themeDark')}
-              aria-label={isShopeeDark ? t('mall.footer.themeLight') : t('mall.footer.themeDark')}
+              title={isShopeeDark ? t('mall.footer.switchToLight') : t('mall.footer.switchToDark')}
+              aria-label={isShopeeDark ? t('mall.footer.switchToLight') : t('mall.footer.switchToDark')}
               className="p-1 rounded bg-white/15 hover:bg-white/25 text-white transition cursor-pointer shrink-0 flex items-center justify-center"
             >
-              {isShopeeDark ? <Sun className="w-3.5 h-3.5 text-amber-200" /> : <Moon className="w-3.5 h-3.5 text-white" />}
+              {isShopeeDark ? <Sun className="w-3.5 h-3.5 text-amber-200" aria-hidden="true" /> : <Moon className="w-3.5 h-3.5 text-white" aria-hidden="true" />}
             </button>
 
             {/* Người dùng & Số Dư Ví Thực */}

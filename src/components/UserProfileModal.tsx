@@ -1037,10 +1037,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-primary-light" />
                     <h4 className="font-bold text-foreground text-xs sm:text-sm">
-                      Giao Diện & Ngôn Ngữ Hiển Thị
+                      {t('userProfileTheme.heading')}
                     </h4>
                   </div>
-                  <span className="text-[10px] text-muted-foreground">Tùy biến trải nghiệm cá nhân</span>
+                  <span className="text-[10px] text-muted-foreground">{t('userProfileTheme.subtitle')}</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -1048,14 +1048,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <div className="flex items-center justify-between p-3 rounded-xl bg-card border border-border/60">
                     <div className="flex items-center gap-2.5">
                       <div className="w-8 h-8 rounded-lg bg-muted border border-border flex items-center justify-center text-primary-light shrink-0">
-                        {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-400" />}
+                        {isDarkMode ? <Moon className="w-4 h-4 text-indigo-400" aria-hidden="true" /> : <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />}
                       </div>
                       <div>
                         <div className="font-bold text-foreground text-xs">
-                          {isDarkMode ? 'Chế Độ Sáng' : 'Chế Độ Tối'}
+                          {isDarkMode ? t('userProfileTheme.darkTitle') : t('userProfileTheme.lightTitle')}
                         </div>
                         <div className="text-[10px] text-muted-foreground">
-                          {isDarkMode ? 'Giao diện nền sáng' : 'Giao diện nền tối Cyber'}
+                          {isDarkMode ? t('userProfileTheme.darkDesc') : t('userProfileTheme.lightDesc')}
                         </div>
                       </div>
                     </div>
@@ -1065,7 +1065,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         onClick={onToggleTheme}
                         className="px-3 py-1.5 rounded-lg text-xs font-bold bg-primary/20 hover:bg-primary/30 text-primary-light border border-primary/40 transition-all cursor-pointer active:scale-95"
                       >
-                        {isDarkMode ? 'Chuyển Tối' : 'Chuyển Sáng'}
+                        {isDarkMode ? t('userProfileTheme.switchToLightBtn') : t('userProfileTheme.switchToDarkBtn')}
                       </button>
                     )}
                   </div>
@@ -1074,11 +1074,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <div className="flex items-center justify-between p-3 rounded-xl bg-card border border-border/60">
                     <div className="flex items-center gap-2.5">
                       <div className="w-8 h-8 rounded-lg bg-muted border border-border flex items-center justify-center text-secondary shrink-0">
-                        <Globe className="w-4 h-4 text-secondary" />
+                        <Globe className="w-4 h-4 text-secondary" aria-hidden="true" />
                       </div>
                       <div>
-                        <div className="font-bold text-foreground text-xs">Ngôn Ngữ</div>
-                        <div className="text-[10px] text-muted-foreground">Tiếng Việt / English</div>
+                        <div className="font-bold text-foreground text-xs">{t('userProfileTheme.languageTitle')}</div>
+                        <div className="text-[10px] text-muted-foreground">{t('userProfileTheme.languageDesc')}</div>
                       </div>
                     </div>
                     <LanguageSelector variant="pill" />

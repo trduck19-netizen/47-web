@@ -896,8 +896,10 @@
       "onlineSupportLink": "Онлайн-поддержка",
       "copyright": "© 2026 {name} — Официальная многоотраслевая платформа электронной коммерции и цифровых услуг",
       "themeLabel": "Тема:",
-      "themeLight": "Свет",
-      "themeDark": "Темный"
+      "themeLight": "Светлая",
+      "themeDark": "Тёмная",
+      "switchToLight": "Переключиться в светлый режим",
+      "switchToDark": "Переключиться в тёмный режим"
     },
     "walletExchangeRate": "Курс обмена: 1 {coreUnit} = 1 донг.",
     "mobileNav": {
@@ -5844,5 +5846,17 @@
     "daysAgo": "{count} дн. назад",
     "recent": "Недавно",
     "recently": "Недавно"
+  },
+  "userProfileTheme": {
+    "heading": "Тема и язык интерфейса",
+    "subtitle": "Персонализация интерфейса",
+    "darkTitle": "Тёмная тема",
+    "darkDesc": "Тёмный интерфейс Cyber",
+    "lightTitle": "Светлая тема",
+    "lightDesc": "Светлый интерфейс",
+    "switchToLightBtn": "Переключить на светлую",
+    "switchToDarkBtn": "Переключить на тёмную",
+    "languageTitle": "Язык",
+    "languageDesc": "6 языков (VI / EN / ZH / LO / TH / RU)"
   }
 }

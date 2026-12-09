@@ -598,11 +598,12 @@ export async function listKnowledgeChunksAdmin(
       .slice(0, limit);
   }
 
+  const hasStats = Boolean(statsRes && typeof statsRes === 'object');
   return {
     chunks,
-    total: Number(statsRes?.total || chunks.length),
-    activeCount: Number(statsRes?.active_cnt || chunks.filter((c) => c.is_active).length),
-    customCount: Number(statsRes?.custom_cnt || chunks.filter((c) => c.is_custom).length),
+    total: hasStats ? Number(statsRes.total ?? 0) : chunks.length,
+    activeCount: hasStats ? Number(statsRes.active_cnt ?? 0) : chunks.filter((c) => c.is_active).length,
+    customCount: hasStats ? Number(statsRes.custom_cnt ?? 0) : chunks.filter((c) => c.is_custom).length,
   };
 }
 

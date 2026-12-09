@@ -897,7 +897,9 @@
       "copyright": "© 2026 {name} — ແພລດຟອມບໍລິການອີຄອມເມີຊ ແລະ ດິຈິຕອລຫຼາຍອຸດສາຫະກຳຢ່າງເປັນທາງການ",
       "themeLabel": "ຫົວຂໍ້:",
       "themeLight": "ແສງສະຫວ່າງ",
-      "themeDark": "ມືດ"
+      "themeDark": "ມືດ",
+      "switchToLight": "ສະຫຼັບໄປໂໝດແສງ",
+      "switchToDark": "ສະຫຼັບໄປໂໝດມືດ"
     },
     "walletExchangeRate": "ອັດຕາແລກປ່ຽນ: 1 {coreUnit} = 1 VND",
     "mobileNav": {
@@ -5844,5 +5846,17 @@
     "daysAgo": "{count} ມື້ກ່ອນ",
     "recent": "ເມື່ອບໍ່ດົນມານີ້",
     "recently": "ເມື່ອບໍ່ດົນມານີ້"
+  },
+  "userProfileTheme": {
+    "heading": "ຮູບແບບ ແລະ ພາສາສະແດງຜົນ",
+    "subtitle": "ປັບແຕ່ງປະສົບການສ່ວນຕົວ",
+    "darkTitle": "ໂໝດມືດ",
+    "darkDesc": "ໜ້າຈໍພື້ນຫຼັງມືດ Cyber",
+    "lightTitle": "ໂໝດແຈ້ງ",
+    "lightDesc": "ໜ້າຈໍພື້ນຫຼັງແຈ້ງ",
+    "switchToLightBtn": "ປ່ຽນເປັນແຈ້ງ",
+    "switchToDarkBtn": "ປ່ຽນເປັນມືດ",
+    "languageTitle": "ພາສາ",
+    "languageDesc": "6 ພາສາ (VI / EN / ZH / LO / TH / RU)"
   }
 }

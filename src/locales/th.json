@@ -896,8 +896,10 @@
       "onlineSupportLink": "การสนับสนุนออนไลน์",
       "copyright": "© 2026 {name} — แพลตฟอร์มอีคอมเมิร์ซและบริการดิจิทัลสำหรับหลากหลายอุตสาหกรรมอย่างเป็นทางการ",
       "themeLabel": "ธีม:",
-      "themeLight": "เบา",
-      "themeDark": "มืด"
+      "themeLight": "สว่าง",
+      "themeDark": "มืด",
+      "switchToLight": "สลับไปที่โหมดสว่าง",
+      "switchToDark": "สลับไปที่โหมดมืด"
     },
     "walletExchangeRate": "อัตราแลกเปลี่ยน: 1 {coreUnit} = 1 VND",
     "mobileNav": {
@@ -5844,5 +5846,17 @@
     "daysAgo": "{count} วันที่แล้ว",
     "recent": "ล่าสุด",
     "recently": "เมื่อเร็วๆ นี้"
+  },
+  "userProfileTheme": {
+    "heading": "ธีมและภาษาที่แสดงผล",
+    "subtitle": "ปรับแต่งประสบการณ์ส่วนตัว",
+    "darkTitle": "โหมดมืด",
+    "darkDesc": "อินเทอร์เฟซพื้นหลังมืด Cyber",
+    "lightTitle": "โหมดสว่าง",
+    "lightDesc": "อินเทอร์เฟซพื้นหลังสว่าง",
+    "switchToLightBtn": "เปลี่ยนเป็นสว่าง",
+    "switchToDarkBtn": "เปลี่ยนเป็นมืด",
+    "languageTitle": "ภาษา",
+    "languageDesc": "6 ภาษา (VI / EN / ZH / LO / TH / RU)"
   }
 }
