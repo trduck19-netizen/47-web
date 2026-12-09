@@ -24,6 +24,8 @@ interface LanguageContextType {
   localeRenderNonce: number;
   /** True khi chunk từ điển của ngôn ngữ hiện tại đã sẵn sàng (chặn pre-paint flash tiếng Việt). */
   isLocaleReady: boolean;
+  /** True khi đang chờ nạp chunk ngôn ngữ mới trong lúc chuyển ngôn ngữ trong app trên mạng chậm. */
+  isSwitchingLocale: boolean;
   /**
    * Hàm dịch hỗ trợ cả 2 cách gọi:
    * 1. t('nav.catalog')
@@ -164,6 +166,9 @@ export function isLocaleChunkLoaded(code: string | null | undefined): boolean {
 }
 
 let initialLocaleBootSettled = false;
+
+/** Thời gian tối đa chờ nạp chunk ngôn ngữ khi người dùng đổi ngôn ngữ trong app hoặc Back/Forward trên mạng chậm. */
+export const IN_APP_LOCALE_SWITCH_TIMEOUT_MS = 8000;
 
 /**
  * Chờ nạp xong chunk ngôn ngữ ban đầu trước khi React mount lần đầu (chặn flash tiếng Việt ở /zh, /lo, /th, /ru, /en).
@@ -513,12 +518,18 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [isLocaleReady, setIsLocaleReady] = useState<boolean>(
     () => isLocaleChunkLoaded(language) || initialLocaleBootSettled
   );
+  const [isSwitchingLocale, setIsSwitchingLocale] = useState<boolean>(false);
   const langSwitchSeqRef = useRef<number>(0);
+  const pendingSwitchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = useRef<boolean>(true);
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      if (pendingSwitchTimerRef.current !== null) {
+        clearTimeout(pendingSwitchTimerRef.current);
+        pendingSwitchTimerRef.current = null;
+      }
     };
   }, []);
   const [localeRenderNonce, setLocaleRenderNonce] = useState<number>(0);
@@ -616,24 +627,38 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       }
     };
 
+    if (pendingSwitchTimerRef.current !== null) {
+      clearTimeout(pendingSwitchTimerRef.current);
+      pendingSwitchTimerRef.current = null;
+    }
+
     if (nextLang !== DEFAULT_LANGUAGE && !isLocaleChunkLoaded(nextLang) && !loadLocaleSyncInNode(nextLang)) {
       const seq = ++langSwitchSeqRef.current;
-      let timerId: ReturnType<typeof setTimeout> | null = null;
-      void Promise.race([
-        loadLocaleChunk(nextLang),
-        new Promise((resolve) => {
-          timerId = setTimeout(resolve, 1500);
-        }),
-      ]).finally(() => {
-        if (timerId !== null) clearTimeout(timerId);
+      let committed = false;
+      setIsSwitchingLocale(true);
+      const finalizeUrlSync = () => {
+        if (committed) return;
+        committed = true;
+        if (pendingSwitchTimerRef.current !== null) {
+          clearTimeout(pendingSwitchTimerRef.current);
+          pendingSwitchTimerRef.current = null;
+        }
         if (isMountedRef.current && seq === langSwitchSeqRef.current) {
+          setIsSwitchingLocale(false);
           commitUrlSync();
         }
+      };
+      const timerId = setTimeout(finalizeUrlSync, IN_APP_LOCALE_SWITCH_TIMEOUT_MS);
+      pendingSwitchTimerRef.current = timerId;
+      void loadLocaleChunk(nextLang).finally(() => {
+        clearTimeout(timerId);
+        finalizeUrlSync();
       });
       return nextLang;
     }
 
     langSwitchSeqRef.current += 1;
+    setIsSwitchingLocale(false);
     commitUrlSync();
     return nextLang;
   }, []);
@@ -672,24 +697,51 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       } catch {}
     };
 
+    if (pendingSwitchTimerRef.current !== null) {
+      clearTimeout(pendingSwitchTimerRef.current);
+      pendingSwitchTimerRef.current = null;
+    }
+
     if (targetLang !== DEFAULT_LANGUAGE && !isLocaleChunkLoaded(targetLang) && !loadLocaleSyncInNode(targetLang)) {
       const seq = ++langSwitchSeqRef.current;
-      let timerId: ReturnType<typeof setTimeout> | null = null;
-      void Promise.race([
-        loadLocaleChunk(targetLang),
-        new Promise((resolve) => {
-          timerId = setTimeout(resolve, 1500);
-        }),
-      ]).finally(() => {
-        if (timerId !== null) clearTimeout(timerId);
-        if (isMountedRef.current && seq === langSwitchSeqRef.current) {
-          commitLangSwitch();
+      setIsSwitchingLocale(true);
+      // Hoãn commit cho tới khi chunk mục tiêu thực sự tải xong (0 flash tiếng Việt trên mạng chậm).
+      // Timer chặn trên chỉ gỡ cờ isSwitchingLocale để giao diện không treo trạng thái bận nếu mạng đứt hẳn.
+      const busyCapTimer = setTimeout(() => {
+        if (pendingSwitchTimerRef.current === busyCapTimer) {
+          pendingSwitchTimerRef.current = null;
         }
-      });
+        if (isMountedRef.current && seq === langSwitchSeqRef.current) {
+          setIsSwitchingLocale(false);
+        }
+      }, IN_APP_LOCALE_SWITCH_TIMEOUT_MS);
+      pendingSwitchTimerRef.current = busyCapTimer;
+      void loadLocaleChunk(targetLang)
+        .then((loadedDict) => {
+          clearTimeout(busyCapTimer);
+          if (pendingSwitchTimerRef.current === busyCapTimer) {
+            pendingSwitchTimerRef.current = null;
+          }
+          if (!isMountedRef.current || seq !== langSwitchSeqRef.current) return;
+          setIsSwitchingLocale(false);
+          if (loadedDict && isLocaleChunkLoaded(targetLang)) {
+            commitLangSwitch();
+          }
+        })
+        .catch(() => {
+          clearTimeout(busyCapTimer);
+          if (pendingSwitchTimerRef.current === busyCapTimer) {
+            pendingSwitchTimerRef.current = null;
+          }
+          if (isMountedRef.current && seq === langSwitchSeqRef.current) {
+            setIsSwitchingLocale(false);
+          }
+        });
       return;
     }
 
     langSwitchSeqRef.current += 1;
+    setIsSwitchingLocale(false);
     commitLangSwitch();
   }, []);
 
@@ -827,6 +879,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       syncLanguageFromUrl,
       localeRenderNonce,
       isLocaleReady,
+      isSwitchingLocale,
       t,
       formatCurrency: handleFormatCurrency,
       formatDateTime: handleFormatDateTime,
@@ -843,6 +896,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
       syncLanguageFromUrl,
       localeRenderNonce,
       isLocaleReady,
+      isSwitchingLocale,
       t,
       handleFormatCurrency,
       handleFormatDateTime,
@@ -874,6 +928,7 @@ export const useLanguage = (): LanguageContextType => {
       syncLanguageFromUrl: () => 'vi',
       localeRenderNonce: 0,
       isLocaleReady: true,
+      isSwitchingLocale: false,
       t: fallbackTranslate as any,
       formatCurrency: (amount) => formatCurrency(amount, 'vi'),
       formatDateTime: (date, opt) => formatDateTime(date, 'vi', opt),

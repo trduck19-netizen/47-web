@@ -19,7 +19,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
   variant = 'header',
   className = '',
 }) => {
-  const { language, setLanguage, availableLanguages, activeLanguages, currentLanguageMeta, t } = useLanguage();
+  const { language, setLanguage, isSwitchingLocale, availableLanguages, activeLanguages, currentLanguageMeta, t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [fallbackCoords, setFallbackCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const rawId = useId();
@@ -382,6 +382,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
         aria-label={t?.header?.language || 'Ngôn ngữ'}
         aria-haspopup="menu"
         aria-expanded={isOpen}
+        aria-busy={isSwitchingLocale || undefined}
         aria-controls={menuId}
         data-testid={`language-trigger-${variant}`}
       >

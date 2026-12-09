@@ -2,7 +2,12 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { RefreshCw, AlertCircle, Store } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import type { GameItem } from '../../types/game';
-import { broadcastCrossTabEvent, subscribeCrossTabEvents } from '../../utils/crossTabSync';
+import {
+  applyStorefrontThemeToDocument,
+  persistStorefrontTheme,
+  readStorefrontThemePreference,
+  subscribeStorefrontThemeChanges,
+} from '../../utils/storefrontTheme';
 import { useChatNotificationSettings, useUnreadSummaryPolling } from '../../hooks/useAdaptiveMessaging';
 import { SellerCenterView, type SellerPortalContextSnapshot } from './SellerCenterView';
 import { prefetchSellerAffiliateData } from './SellerAffiliateManager';
@@ -31,23 +36,9 @@ interface SellerPortalAppProps {
 }
 
 const SIDEBAR_COLLAPSE_KEY = 'wcg_seller_portal_sidebar_collapsed';
-const THEME_STORAGE_KEY = 'wcg_shopee_theme';
 
 function syncDocumentColorScheme(isDark: boolean) {
-  if (typeof document === 'undefined') return;
-  const html = document.documentElement;
-  if (isDark) {
-    html.classList.add('dark');
-  } else {
-    html.classList.remove('dark');
-  }
-  let meta = document.querySelector('meta[name="color-scheme"]') as HTMLMetaElement | null;
-  if (!meta) {
-    meta = document.createElement('meta');
-    meta.name = 'color-scheme';
-    document.head.appendChild(meta);
-  }
-  meta.content = isDark ? 'dark' : 'light';
+  applyStorefrontThemeToDocument(isDark ? 'dark' : 'light');
 }
 
 function getAuthTokenSafe(fallbackToken?: string): string {
@@ -106,16 +97,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     hold_hours: 168,
   });
 
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY);
-      if (saved === 'dark') return true;
-      if (saved === 'light') return false;
-      return false;
-    } catch {
-      return false;
-    }
-  });
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => readStorefrontThemePreference() === 'dark');
 
   const [sellerSnapshot, setSellerSnapshot] = useState<SellerPortalContextSnapshot>({
     loading: Boolean(currentUserId),
@@ -163,12 +145,10 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     syncDocumentColorScheme(effectiveDarkMode);
   }, [effectiveDarkMode]);
 
-  // Listen to cross-tab theme updates via BroadcastChannel & storage
+  // Listen to same-tab & cross-tab theme updates via storefrontTheme SSOT (BroadcastChannel + storage)
   useEffect(() => {
-    return subscribeCrossTabEvents((ev) => {
-      if (ev.type === 'THEME_UPDATED' && ev.theme) {
-        setIsDarkMode(ev.theme === 'dark');
-      }
+    return subscribeStorefrontThemeChanges((nextTheme) => {
+      setIsDarkMode(nextTheme === 'dark');
     });
   }, []);
 
@@ -463,11 +443,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     if (!portalConfig.allow_dark_mode) return;
     setIsDarkMode((prev) => {
       const next = !prev;
-      const str = next ? 'dark' : 'light';
-      try {
-        localStorage.setItem(THEME_STORAGE_KEY, str);
-      } catch {}
-      broadcastCrossTabEvent('THEME_UPDATED', { theme: str });
+      persistStorefrontTheme(next ? 'dark' : 'light');
       return next;
     });
   }, [portalConfig.allow_dark_mode]);

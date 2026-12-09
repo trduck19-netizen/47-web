@@ -13,7 +13,12 @@ import {
   Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2, KeyRound
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { broadcastCrossTabEvent } from '../../utils/crossTabSync';
+import {
+  applyStorefrontThemeToDocument,
+  persistStorefrontTheme,
+  readStorefrontThemePreference,
+  subscribeStorefrontThemeChanges,
+} from '../../utils/storefrontTheme';
 import { cartService } from '../../services/cartService';
 import { wishlistService } from '../../services/wishlistService';
 import { dataService } from '../../services/dataService';
@@ -330,14 +335,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Theme state synced with localStorage['wcg_shopee_theme']
-  const [isShopeeDark, setIsShopeeDark] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('wcg_shopee_theme') || localStorage.getItem('pine_shopee_theme');
-      return saved === 'dark';
-    }
-    return false;
-  });
+  // Theme state synced with storefrontTheme SSOT (locale-agnostic Light default unless user explicitly chose Dark)
+  const [isShopeeDark, setIsShopeeDark] = useState<boolean>(() => readStorefrontThemePreference() === 'dark');
 
   // Navigation scroll state & ref for 12-item subnav bar
   const navScrollRef = useRef<HTMLDivElement>(null);
@@ -634,22 +633,16 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     return () => clearInterval(timer);
   }, []);
 
-  // Đồng bộ theme với thẻ html toàn cục và lưu wcg_shopee_theme làm nguồn chuẩn
+  // Đồng bộ theme với thẻ html toàn cục và đồng bộ 2 chiều giữa mọi tab/locale mà không ghi đè localStorage thụ động lúc mount
   useEffect(() => {
-    if (isShopeeDark) {
-      document.documentElement.classList.add('dark');
-      document.documentElement.classList.remove('light');
-      document.documentElement.style.colorScheme = 'dark';
-    } else {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.classList.add('light');
-      document.documentElement.style.colorScheme = 'light';
-    }
-    try {
-      localStorage.setItem('wcg_shopee_theme', isShopeeDark ? 'dark' : 'light');
-      localStorage.setItem('pine_shopee_theme', isShopeeDark ? 'dark' : 'light');
-    } catch {}
+    applyStorefrontThemeToDocument(isShopeeDark ? 'dark' : 'light');
   }, [isShopeeDark]);
+
+  useEffect(() => {
+    return subscribeStorefrontThemeChanges((nextTheme) => {
+      setIsShopeeDark(nextTheme === 'dark');
+    });
+  }, []);
 
   // Tự động reset danh mục khi người dùng gõ từ khóa tìm kiếm mới
   useEffect(() => {
@@ -3119,7 +3112,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               onClick={() => {
                 const next = !isShopeeDark;
                 setIsShopeeDark(next);
-                broadcastCrossTabEvent('THEME_UPDATED', { theme: next ? 'dark' : 'light' });
+                persistStorefrontTheme(next ? 'dark' : 'light');
               }}
               title={isShopeeDark ? t('mall.footer.themeLight') : t('mall.footer.themeDark')}
               aria-label={isShopeeDark ? t('mall.footer.themeLight') : t('mall.footer.themeDark')}

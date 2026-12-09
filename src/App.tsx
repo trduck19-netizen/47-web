@@ -15,6 +15,12 @@ import { homepageSectionsService } from './services/homepageSectionsService';
 import type { MallSubView } from './components/mall/UniversalMallView';
 import { canonicalizeExtraLangPortalUrl, isExtraLangAdminPathname, isSellerPortalPathname } from './components/seller/sellerPortalTheme';
 import { broadcastCrossTabEvent, subscribeCrossTabEvents } from './utils/crossTabSync';
+import {
+  applyStorefrontThemeToDocument,
+  persistStorefrontTheme,
+  readStorefrontThemePreference,
+  subscribeStorefrontThemeChanges,
+} from './utils/storefrontTheme';
 import { QuickChatIntent, useChatNotificationSettings, useUnreadSummaryPolling } from './hooks/useAdaptiveMessaging';
 import { useModalEscape } from './hooks/useModalEscape';
 import { fetchShopRiskBatches, getCachedShopRisk, prefetchShopRisk } from './hooks/useShopRiskCheck';
@@ -504,51 +510,26 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  // Theme & Toasts
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  // Theme & Toasts (Unified locale-agnostic Light default via storefrontTheme SSOT; Admin owns pine_theme)
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => readStorefrontThemePreference() === 'dark');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Initialize Theme (Unified Universal Mall Light default via wcg_shopee_theme; Admin owns its own pine_theme)
+  // Initialize & synchronize Storefront Theme across tabs & same-tab controls (Admin owns its own pine_theme)
   useEffect(() => {
     if (currentTab === 'admin') return;
-    const saved =
-      localStorage.getItem('wcg_shopee_theme') ||
-      localStorage.getItem('pine_shopee_theme');
-    const isDark = saved === 'dark';
-    setIsDarkMode(isDark);
-    const metaCs = document.querySelector('meta[name="color-scheme"]');
-    if (isDark) {
-      document.documentElement.classList.add('dark');
-      document.documentElement.classList.remove('light');
-      document.documentElement.style.colorScheme = 'dark';
-      if (metaCs) metaCs.setAttribute('content', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.classList.add('light');
-      document.documentElement.style.colorScheme = 'light';
-      if (metaCs) metaCs.setAttribute('content', 'light');
-    }
+    const initialTheme = readStorefrontThemePreference();
+    setIsDarkMode(initialTheme === 'dark');
+    applyStorefrontThemeToDocument(initialTheme);
+    return subscribeStorefrontThemeChanges((nextTheme) => {
+      setIsDarkMode(nextTheme === 'dark');
+      applyStorefrontThemeToDocument(nextTheme);
+    });
   }, [currentTab]);
 
   const handleToggleTheme = () => {
     setIsDarkMode((prev) => {
       const next = !prev;
-      const metaCs = document.querySelector('meta[name="color-scheme"]');
-      if (next) {
-        document.documentElement.classList.add('dark');
-        document.documentElement.classList.remove('light');
-        document.documentElement.style.colorScheme = 'dark';
-        if (metaCs) metaCs.setAttribute('content', 'dark');
-        localStorage.setItem('wcg_shopee_theme', 'dark');
-        localStorage.setItem('pine_shopee_theme', 'dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-        document.documentElement.classList.add('light');
-        document.documentElement.style.colorScheme = 'light';
-        if (metaCs) metaCs.setAttribute('content', 'light');
-        localStorage.setItem('wcg_shopee_theme', 'light');
-        localStorage.setItem('pine_shopee_theme', 'light');
-      }
+      persistStorefrontTheme(next ? 'dark' : 'light');
       return next;
     });
   };

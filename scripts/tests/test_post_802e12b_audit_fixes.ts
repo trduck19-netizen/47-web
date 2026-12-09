@@ -26,10 +26,22 @@ import {
   stripAnsi,
 } from '../lib/log-sanitizer.mjs';
 import { scanDocsLogEncodings } from '../check-docs-logs-utf8.mjs';
+import { buildTscRatchetLogText } from '../update-tsc-baseline.mjs';
 import {
   ensureInitialLocaleReady,
+  IN_APP_LOCALE_SWITCH_TIMEOUT_MS,
   isLocaleChunkLoaded,
 } from '../../src/context/LanguageContext';
+import {
+  applyStorefrontThemeToDocument,
+  DEFAULT_STOREFRONT_THEME,
+  LEGACY_STOREFRONT_THEME_STORAGE_KEY,
+  persistStorefrontTheme,
+  readStorefrontThemePreference,
+  STOREFRONT_THEME_EVENT,
+  STOREFRONT_THEME_STORAGE_KEY,
+  subscribeStorefrontThemeChanges,
+} from '../../src/utils/storefrontTheme';
 import {
   consumeD1RateBucket,
   isIpLessRateLimitKey,
@@ -579,6 +591,204 @@ async function main() {
     assert.ok(autoSrc.includes('automation-ai-center-card') && autoSrc.includes('onOpenAiCenter'), 'AutomationCenterModule must expose quick-access AI card');
     assert.ok(i18nGuardSrc.includes("'src/admin/modules/AiControlCenterModule.tsx'"), 'AiControlCenterModule must be scanned by check-hardcoded-i18n');
     assert.ok(i18nGuardSrc.includes("'src/admin/modules/AutomationCenterModule.tsx'"), 'AutomationCenterModule must be scanned by check-hardcoded-i18n');
+  });
+
+  // 10. Post-c03f233 §2 (INFO-2): Slow-network in-app locale switch defers commit until chunk resolves (zero VI flash)
+  await step('INFO-2 (§2): In-app locale switch defers commit until target chunk loads with 8000ms busy cap (zero 1500ms premature VI commit)', () => {
+    assert.ok(
+      IN_APP_LOCALE_SWITCH_TIMEOUT_MS >= 8000,
+      `IN_APP_LOCALE_SWITCH_TIMEOUT_MS must be >= 8000ms, got ${IN_APP_LOCALE_SWITCH_TIMEOUT_MS}`
+    );
+    const langCtxSrc = readRepo('src/context/LanguageContext.tsx');
+    const langSelSrc = readRepo('src/components/LanguageSelector.tsx');
+
+    assert.equal(
+      langCtxSrc.includes('setTimeout(resolve, 1500)'),
+      false,
+      'Must remove premature 1500ms race-and-commit that flashed VI dict on slow networks'
+    );
+    assert.ok(
+      langCtxSrc.includes('if (loadedDict && isLocaleChunkLoaded(targetLang)) {\n            commitLangSwitch();\n          }'),
+      'setLanguage must commit ONLY after loadedDict resolves and target chunk is actually loaded'
+    );
+    assert.ok(
+      langCtxSrc.includes('setTimeout(finalizeUrlSync, IN_APP_LOCALE_SWITCH_TIMEOUT_MS)'),
+      'syncLanguageFromUrl must use IN_APP_LOCALE_SWITCH_TIMEOUT_MS upper bound instead of 1500ms'
+    );
+    assert.ok(
+      langSelSrc.includes('aria-busy={isSwitchingLocale || undefined}'),
+      'LanguageSelector must reflect isSwitchingLocale via aria-busy'
+    );
+  });
+
+  // 11. Post-c03f233 §3 (INFO-4) & §4 (INFO-5): Per-commit tsc ratchet log & direct monitored log count in hygiene guard
+  await step('INFO-4 & INFO-5 (§3/§4): update-tsc-baseline writes clean per-commit audit log & check-docs-logs-utf8 auto-discovers + prints exact totals', () => {
+    const sampleLog = buildTscRatchetLogText({
+      timestampUtc: '2026-12-09T11:10:00.000Z',
+      mode: 'verify-only',
+      headSha: 'abc1234',
+      prevBaselineSha: '640b8a0',
+      commitsInRange: ['abc1234 fix: sample commit'],
+      prevMaxTotal: 1564,
+      currentTotal: 1564,
+      newMaxTotal: 1564,
+      ratchetEval: {
+        checkedChangedTsFiles: 2,
+        checkedChangedTsFileList: ['src/App.tsx', 'src/utils/storefrontTheme.ts'],
+        perFileDiffZeroPassed: true,
+        ratchetGatePassed: true,
+        canRatchetDown: false,
+        perFileRegressions: [],
+      },
+      prevByFile: { 'src/App.tsx': 3 },
+      currentByFile: { 'src/App.tsx': 3, 'src/utils/storefrontTheme.ts': 0 },
+      exitCode: 0,
+    });
+    assert.ok(sampleLog.includes('COMMIT_RANGE=640b8a0..abc1234'));
+    assert.ok(sampleLog.includes('CHECKED_CHANGED_TS_FILES=2'));
+    assert.ok(sampleLog.includes('- src/App.tsx: 3 -> 3 (delta=+0, new=false)'));
+    assert.ok(sampleLog.includes('- src/utils/storefrontTheme.ts: 0 -> 0 (delta=+0, new=true)'));
+    assert.ok(sampleLog.includes('TSC_RATCHET_EXIT=0'));
+    assert.equal(inspectLogHygiene(sampleLog).ok, true, 'Generated tsc ratchet log must be ANSI-free and host-path-free');
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-log-info5-'));
+    try {
+      fs.writeFileSync(path.join(tmpDir, 'build_success.log'), 'BUILD_EXIT=0\n', 'utf8');
+      fs.writeFileSync(path.join(tmpDir, 'deploy_all_abc1234.log'), 'DEPLOY_ALL_EXIT=0\n', 'utf8');
+      fs.writeFileSync(path.join(tmpDir, 'browser_qa_abc1234.log'), 'BROWSER_QA_EXIT=0\n', 'utf8');
+      fs.writeFileSync(path.join(tmpDir, 'live_security_probes_abc1234.log'), 'LIVE_SECURITY_PROBES_EXIT=0\n', 'utf8');
+      fs.writeFileSync(path.join(tmpDir, 'tsc_ratchet_abc1234.log'), sampleLog, 'utf8');
+      fs.writeFileSync(path.join(tmpDir, 'ai_logs_pre0082_count_abc1234.log'), 'AI_LOGS_COUNT_EXIT=0\n', 'utf8');
+      const scanClean = scanDocsLogEncodings(tmpDir, [], { checkHygiene: true, hygieneSha: 'abc1234' });
+      assert.equal(scanClean.ok, true);
+      assert.equal(scanClean.checked.length, 6, 'Must auto-discover all 6 monitored release log families');
+      assert.equal(scanClean.hygieneCheckedCount, 6, 'All 6 files matching MONITORED_EXACT or --sha must be hygiene-checked');
+
+      // Inject a host path in a SHA-scoped log and verify --sha hygiene catches it
+      fs.writeFileSync(path.join(tmpDir, 'browser_qa_abc1234.log'), 'PATH=C:\\Users\\alice\\secret.log\n', 'utf8');
+      const scanDirty = scanDocsLogEncodings(tmpDir, [], { checkHygiene: true, hygieneSha: 'abc1234' });
+      assert.equal(scanDirty.ok, false, 'Must fail when a SHA-scoped log leaks host path');
+      assert.equal(scanDirty.failures.length, 1);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  // 12. Post-c03f233 §5: Locale-agnostic unified Storefront theme SSOT (Light default across vi/en/zh/lo/th/ru + cross-surface sync)
+  await step('§5: Storefront theme SSOT defaults identically to Light across all 6 locales, syncs same-tab/cross-tab, and fixes App/SellerPortal desync', () => {
+    assert.equal(DEFAULT_STOREFRONT_THEME, 'light');
+
+    const origWindow = (globalThis as any).window;
+    const origDocument = (globalThis as any).document;
+    const origCustomEvent = (globalThis as any).CustomEvent;
+    try {
+      const store = new Map<string, string>();
+      const listeners = new Map<string, Set<(ev: any) => void>>();
+      const classes = new Set<string>(['dark']);
+      const metaAttrs: Record<string, string> = { content: 'dark' };
+      const htmlEl = {
+        classList: {
+          add: (c: string) => classes.add(c),
+          remove: (c: string) => classes.delete(c),
+        },
+        style: { colorScheme: '' },
+      };
+
+      (globalThis as any).CustomEvent = class MockCustomEvent {
+        type: string;
+        detail: any;
+        constructor(type: string, init?: { detail?: any }) {
+          this.type = type;
+          this.detail = init?.detail;
+        }
+      };
+      (globalThis as any).document = {
+        documentElement: htmlEl,
+        head: { appendChild: () => {} },
+        querySelector: (sel: string) =>
+          sel === 'meta[name="color-scheme"]'
+            ? { setAttribute: (k: string, v: string) => { metaAttrs[k] = v; } }
+            : null,
+      };
+      (globalThis as any).window = {
+        localStorage: {
+          getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+          setItem: (k: string, v: string) => { store.set(k, String(v)); },
+        },
+        addEventListener: (t: string, fn: (ev: any) => void) => {
+          if (!listeners.has(t)) listeners.set(t, new Set());
+          listeners.get(t)!.add(fn);
+        },
+        removeEventListener: (t: string, fn: (ev: any) => void) => {
+          listeners.get(t)?.delete(fn);
+        },
+        dispatchEvent: (ev: any) => {
+          listeners.get(ev.type)?.forEach((fn) => fn(ev));
+          return true;
+        },
+      };
+
+      // Fresh profile with empty storage MUST resolve to 'light' regardless of locale pathname (/zh/, /lo/, /th/, /ru/, /en/, /)
+      for (const localePath of ['/', '/en/', '/zh/', '/lo/', '/th/', '/ru/']) {
+        (globalThis as any).window.location = { pathname: localePath };
+        assert.equal(readStorefrontThemePreference(), 'light', `${localePath} must default to light`);
+      }
+
+      applyStorefrontThemeToDocument('light');
+      assert.equal(classes.has('light'), true);
+      assert.equal(classes.has('dark'), false);
+      assert.equal(htmlEl.style.colorScheme, 'light');
+      assert.equal(metaAttrs.content, 'light');
+
+      const observed: string[] = [];
+      const unsub = subscribeStorefrontThemeChanges((t) => observed.push(t));
+      persistStorefrontTheme('dark');
+      assert.equal(store.get(STOREFRONT_THEME_STORAGE_KEY), 'dark');
+      assert.equal(store.get(LEGACY_STOREFRONT_THEME_STORAGE_KEY), 'dark');
+      assert.equal(classes.has('dark'), true);
+      assert.equal(classes.has('light'), false);
+      assert.equal(htmlEl.style.colorScheme, 'dark');
+      assert.equal(metaAttrs.content, 'dark');
+      assert.deepEqual(observed, ['dark']);
+
+      // Simulate storage event from another tab switching back to light
+      (globalThis as any).window.dispatchEvent({
+        type: 'storage',
+        key: STOREFRONT_THEME_STORAGE_KEY,
+        newValue: 'light',
+      });
+      assert.deepEqual(observed, ['dark', 'light']);
+      unsub();
+
+      // Restricted storage (throwing setItem) must still update DOM cleanly
+      (globalThis as any).window.localStorage.setItem = () => {
+        throw new Error('QuotaExceededError');
+      };
+      persistStorefrontTheme('light');
+      assert.equal(classes.has('light'), true);
+      assert.equal(classes.has('dark'), false);
+      assert.equal(metaAttrs.content, 'light');
+    } finally {
+      (globalThis as any).window = origWindow;
+      (globalThis as any).document = origDocument;
+      (globalThis as any).CustomEvent = origCustomEvent;
+    }
+
+    const appSrc = readRepo('src/App.tsx');
+    const mallSrc = readRepo('src/components/mall/UniversalMallView.tsx');
+    const sellerSrc = readRepo('src/components/seller/SellerPortalApp.tsx');
+    const cssSrc = readRepo('src/index.css');
+    const htmlSrc = readRepo('index.html');
+
+    assert.equal(appSrc.includes('useState(true)'), false, 'App.tsx must NOT default isDarkMode to true on storefront');
+    assert.ok(appSrc.includes('readStorefrontThemePreference() === \'dark\''), 'App.tsx must initialize isDarkMode via storefrontTheme SSOT');
+    assert.ok(appSrc.includes('subscribeStorefrontThemeChanges'), 'App.tsx must subscribe to storefront theme changes');
+    assert.ok(mallSrc.includes('subscribeStorefrontThemeChanges'), 'UniversalMallView must subscribe to storefront theme changes');
+    assert.ok(mallSrc.includes('persistStorefrontTheme'), 'UniversalMallView must persist theme via storefrontTheme SSOT');
+    assert.ok(sellerSrc.includes('applyStorefrontThemeToDocument'), 'SellerPortalApp must keep light/dark classes & meta color-scheme symmetric');
+    assert.ok(cssSrc.includes(':root:has(> head > meta[name="color-scheme"][content="light"])'), 'index.css must map meta color-scheme override into CSS');
+    assert.ok(htmlSrc.includes("document.documentElement.style.colorScheme = 'light'"), 'index.html anti-FOUC script must sync colorScheme synchronously');
+    assert.ok(STOREFRONT_THEME_EVENT === 'pine_storefront_theme_changed');
   });
 
   console.log(`\nSummary: ${passed}/${passed + failed} checks passed.`);

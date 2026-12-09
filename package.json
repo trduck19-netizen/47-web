@@ -15,6 +15,7 @@
     "check:guardrails": "node scripts/pre-commit-guard.mjs",
     "schema:export-d1": "node scripts/export-d1-schema.mjs",
     "tsc:ratchet": "node scripts/update-tsc-baseline.mjs",
+    "tsc:ratchet:log": "node scripts/update-tsc-baseline.mjs --verify-only --write-log",
     "test:icons": "node --import tsx scripts/tests/test_icon_and_products_fixes.ts",
     "test:products": "node --import tsx scripts/tests/test_products_primary_select.ts",
     "test:suppliers": "node --import tsx scripts/tests/test_supplier_connectors.ts",

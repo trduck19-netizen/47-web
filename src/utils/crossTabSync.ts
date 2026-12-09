@@ -141,7 +141,10 @@ export function subscribeCrossTabEvents(
       }
       return;
     }
-    if (ev.key === 'wcg_shopee_theme' && (ev.newValue === 'light' || ev.newValue === 'dark')) {
+    if (
+      (ev.key === 'wcg_shopee_theme' || ev.key === 'pine_shopee_theme') &&
+      (ev.newValue === 'light' || ev.newValue === 'dark')
+    ) {
       handler({ type: 'THEME_UPDATED', theme: ev.newValue, ts: Date.now(), senderId: 'storage' });
     }
   };
