@@ -1,0 +1,5 @@
+# Live Unauthenticated Probe /api/admin/ai/knowledge (802e12b)
+TIMESTAMP_UTC=2026-12-09T07:28:06.056Z
+[PASS] GET https://admin-universal-mall.pages.dev/api/admin/ai/knowledge -> HTTP 401 X-Build-Id=802e12b body={"success":false,"error":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+[PASS] GET https://universal-mall-shop.pages.dev/api/admin/ai/knowledge -> HTTP 401 X-Build-Id=802e12b body={"success":false,"error":"Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."}
+EXIT=0

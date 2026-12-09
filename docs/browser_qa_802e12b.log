@@ -1,0 +1,16 @@
+# Live Post-Deploy Browser QA (Read-Only, 1366x768) — SHA 802e12b
+TIMESTAMP_UTC=2026-12-09T07:29:37Z
+VIEWPORT=1366x768
+HOST_VERIFIED_ORIGINS=https://universal-mall-shop.pages.dev, https://admin-universal-mall.pages.dev
+HOST_BLOCKED_ORIGINS=none
+
+[PASS] STOREFRONT_VI | https://universal-mall-shop.pages.dev/ | http=200 | lang=vi | overflowPx=0 | brokenImgs=0/10 | consoleErrors=0
+[PASS] STOREFRONT_EN | https://universal-mall-shop.pages.dev/en/ | http=200 | lang=en | overflowPx=0 | brokenImgs=0/10 | consoleErrors=0
+[PASS] ADMIN_AUTH_SESSION | https://admin-universal-mall.pages.dev/admin#/messages | role=SUPER_ADMIN | lang=vi | overflowPx=0 | brokenImgs=0 | consoleErrors=0
+[PASS] ADMIN_MODAL_TAB1_TRACES | AiTraceLogsModal Tab 1 (Nhật ký Trace & Token) | kpiCards=5 (incl. Tỉ Lệ Cache & Router) | tableFixed=true | overflowPx=0
+[PASS] ADMIN_MODAL_TAB2_RAG | GET /api/admin/ai/knowledge?limit=120 -> HTTP 200 | badge="97/97 đang bật" | visibleRows=97 | tableFixed=true | overflowPx=0
+[PASS] ADMIN_MODAL_TAB2_RAG_TEST | GET /api/admin/ai/knowledge?test_query=48h&lang=vi -> HTTP 200 | hits=4 (top score=15.85, citation=https://universal-mall-shop.pages.dev/chinh-sach-thanh-toan#payment-section-2) | overflowPx=0 | brokenImgs=0 | consoleErrors=0
+[PASS] ADMIN_MODAL_TAB3_CONFIG | GET /api/admin/ai/config -> HTTP 200 | activeModels="Lite: gemini-3.5-flash-lite · Strong: gemini-3.6-flash · Dự phòng: gemini-2.5-flash-lite" | explicit_context_cache_enabled=false | billingDisclosureIntact=true ($0 / $1.00) | overflowPx=0
+
+VISUAL_EVIDENCE_WEBP=docs/visual_evidence/ai_dot2_09_12/admin_ai_rag_tab2_802e12b_1366x768.webp (61374 bytes), docs/visual_evidence/ai_dot2_09_12/admin_ai_config_tab3_1366x768.webp (29266 bytes)
+BROWSER_QA_EXIT=0
