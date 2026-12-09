@@ -102,12 +102,10 @@
         if (savedTheme === 'light') {
           document.documentElement.classList.remove('dark');
           document.documentElement.classList.add('light');
-          document.documentElement.style.colorScheme = 'light';
           if (metaCs) metaCs.setAttribute('content', 'light');
         } else {
           document.documentElement.classList.add('dark');
           document.documentElement.classList.remove('light');
-          document.documentElement.style.colorScheme = 'dark';
           if (metaCs) metaCs.setAttribute('content', 'dark');
         }
       })();

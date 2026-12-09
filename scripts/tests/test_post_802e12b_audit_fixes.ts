@@ -814,7 +814,7 @@ async function main() {
     assert.ok(mallSrc.includes('persistStorefrontTheme'), 'UniversalMallView must persist theme via storefrontTheme SSOT');
     assert.ok(sellerSrc.includes('applyStorefrontThemeToDocument'), 'SellerPortalApp must keep light/dark classes & meta color-scheme symmetric');
     assert.ok(cssSrc.includes(':root:has(> head > meta[name="color-scheme"][content="light"])'), 'index.css must map meta color-scheme override into CSS');
-    assert.ok(htmlSrc.includes("document.documentElement.style.colorScheme = 'light'"), 'index.html anti-FOUC script must sync colorScheme synchronously');
+    assert.ok(htmlSrc.includes("metaCs.setAttribute('content', 'light')") && !htmlSrc.includes('.style.'), 'index.html anti-FOUC script must update meta color-scheme cleanly with 0 CSP-violating .style.* assignments');
     assert.ok(STOREFRONT_THEME_EVENT === 'pine_storefront_theme_changed');
   });
 
