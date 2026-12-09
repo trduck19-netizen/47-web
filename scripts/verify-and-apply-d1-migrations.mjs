@@ -1315,6 +1315,165 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0083_ai_rag_tools_cache_routing_v2');`);
   }
 
+  // Migration 0084: Multi-Tier Shopee & TikTok Deal Hunter Engine v1
+  statementsToApply.push(`CREATE TABLE IF NOT EXISTS deal_hunter_providers (
+    provider_id TEXT PRIMARY KEY CHECK (provider_id IN ('D1_CATALOG', 'ACCESSTRADE', 'SHOPEE_OPENAPI', 'TIKTOK_PARTNER')),
+    enabled INTEGER NOT NULL DEFAULT 0,
+    encrypted_credentials_json TEXT NOT NULL DEFAULT '',
+    commission_default_pct REAL NOT NULL DEFAULT 8.0,
+    auto_settle_postback INTEGER NOT NULL DEFAULT 0,
+    last_health_status TEXT DEFAULT 'NOT_CONFIGURED',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );`);
+  statementsToApply.push(`CREATE TABLE IF NOT EXISTS seller_deal_hunter_configs (
+    seller_id TEXT PRIMARY KEY,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    approval_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (approval_status IN ('PENDING', 'APPROVED', 'REJECTED')),
+    approved_by TEXT DEFAULT NULL,
+    approved_at TEXT DEFAULT NULL,
+    admin_locked INTEGER NOT NULL DEFAULT 0,
+    lock_reason TEXT DEFAULT NULL,
+    credential_mode TEXT NOT NULL DEFAULT 'PLATFORM_POOL' CHECK (credential_mode IN ('PLATFORM_POOL', 'SELLER_CUSTOM')),
+    encrypted_credentials_json TEXT NOT NULL DEFAULT '',
+    mech_internal_shop_match INTEGER NOT NULL DEFAULT 1,
+    mech_cross_platform_compare INTEGER NOT NULL DEFAULT 1,
+    mech_core_cashback INTEGER NOT NULL DEFAULT 1,
+    mech_hidden_vouchers INTEGER NOT NULL DEFAULT 1,
+    mech_video_live_deals INTEGER NOT NULL DEFAULT 1,
+    admin_override_json TEXT NOT NULL DEFAULT '{}',
+    custom_split_json TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );`);
+  statementsToApply.push(`CREATE TABLE IF NOT EXISTS deal_hunter_curated_offers (
+    id TEXT PRIMARY KEY,
+    scope_seller_id TEXT DEFAULT NULL,
+    platform TEXT NOT NULL CHECK (platform IN ('SHOPEE', 'TIKTOK')),
+    external_shop_id TEXT NOT NULL DEFAULT '',
+    external_item_id TEXT NOT NULL DEFAULT '',
+    normalized_keywords TEXT NOT NULL,
+    title TEXT NOT NULL,
+    image_url TEXT NOT NULL DEFAULT '',
+    listed_price_vnd INTEGER NOT NULL,
+    original_price_vnd INTEGER NOT NULL DEFAULT 0,
+    shop_name TEXT NOT NULL DEFAULT '',
+    is_mall INTEGER NOT NULL DEFAULT 0,
+    rating_star REAL NOT NULL DEFAULT 4.9,
+    sold_count INTEGER NOT NULL DEFAULT 0,
+    commission_pct REAL NOT NULL DEFAULT 8.0,
+    target_url TEXT NOT NULL,
+    video_live_deal_url TEXT NOT NULL DEFAULT '',
+    video_live_discount_vnd INTEGER NOT NULL DEFAULT 0,
+    linked_internal_product_id TEXT DEFAULT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );`);
+  statementsToApply.push(`CREATE TABLE IF NOT EXISTS deal_hunter_vouchers (
+    id TEXT PRIMARY KEY,
+    scope_seller_id TEXT DEFAULT NULL,
+    platform TEXT NOT NULL CHECK (platform IN ('SHOPEE', 'TIKTOK', 'ALL')),
+    code TEXT NOT NULL,
+    title TEXT NOT NULL,
+    category_keyword TEXT NOT NULL DEFAULT '',
+    external_shop_id TEXT NOT NULL DEFAULT '',
+    discount_type TEXT NOT NULL DEFAULT 'PERCENT' CHECK (discount_type IN ('PERCENT', 'FIXED')),
+    discount_value INTEGER NOT NULL,
+    max_discount_vnd INTEGER NOT NULL DEFAULT 50000,
+    min_order_vnd INTEGER NOT NULL DEFAULT 0,
+    valid_until TEXT DEFAULT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );`);
+  statementsToApply.push(`CREATE TABLE IF NOT EXISTS deal_hunter_clicks (
+    click_code TEXT PRIMARY KEY,
+    buyer_member_id TEXT DEFAULT NULL,
+    context_seller_id TEXT DEFAULT NULL,
+    source_surface TEXT NOT NULL CHECK (source_surface IN ('MALL_PAGE', 'SELLER_TAB')),
+    input_platform TEXT NOT NULL CHECK (input_platform IN ('SHOPEE', 'TIKTOK')),
+    input_url TEXT NOT NULL,
+    external_item_id TEXT NOT NULL DEFAULT '',
+    target_platform TEXT NOT NULL,
+    credential_mode TEXT NOT NULL CHECK (credential_mode IN ('PLATFORM_POOL', 'SELLER_CUSTOM')),
+    listed_price_vnd INTEGER NOT NULL DEFAULT 0,
+    estimated_cashback_core INTEGER NOT NULL DEFAULT 0,
+    snapshot_split_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );`);
+  statementsToApply.push(`CREATE TABLE IF NOT EXISTS deal_hunter_conversions (
+    id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    external_order_id TEXT NOT NULL,
+    click_code TEXT DEFAULT NULL,
+    buyer_member_id TEXT DEFAULT NULL,
+    context_seller_id TEXT DEFAULT NULL,
+    credential_mode TEXT NOT NULL DEFAULT 'PLATFORM_POOL' CHECK (credential_mode IN ('PLATFORM_POOL', 'SELLER_CUSTOM')),
+    order_amount_vnd INTEGER NOT NULL DEFAULT 0,
+    gross_commission_vnd INTEGER NOT NULL DEFAULT 0,
+    platform_share_core INTEGER NOT NULL DEFAULT 0,
+    seller_commission_core INTEGER NOT NULL DEFAULT 0,
+    buyer_cashback_core INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+    reject_reason TEXT DEFAULT NULL,
+    settled_by TEXT DEFAULT NULL,
+    settled_at TEXT DEFAULT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(provider, external_order_id)
+  );`);
+  statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_dh_seller_cfg_status ON seller_deal_hunter_configs(approval_status, admin_locked, enabled, updated_at DESC);');
+  statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_dh_offers_lookup ON deal_hunter_curated_offers(is_active, platform, external_item_id);');
+  statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_dh_offers_scope ON deal_hunter_curated_offers(scope_seller_id, is_active, updated_at DESC);');
+  statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_dh_vouchers_lookup ON deal_hunter_vouchers(is_active, platform, scope_seller_id);');
+  statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_dh_clicks_buyer ON deal_hunter_clicks(buyer_member_id, created_at DESC);');
+  statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_dh_clicks_seller ON deal_hunter_clicks(context_seller_id, created_at DESC);');
+  statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_dh_conv_status ON deal_hunter_conversions(status, created_at DESC);');
+  statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_dh_conv_buyer ON deal_hunter_conversions(buyer_member_id, status, created_at DESC);');
+  statementsToApply.push('CREATE INDEX IF NOT EXISTS idx_dh_conv_seller ON deal_hunter_conversions(context_seller_id, status, created_at DESC);');
+  statementsToApply.push(`CREATE TABLE IF NOT EXISTS system_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );`);
+  statementsToApply.push(`INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES
+    ('deal_hunter_master_enabled', 'true', datetime('now')),
+    ('deal_hunter_public_page_enabled', 'true', datetime('now')),
+    ('deal_hunter_require_seller_approval', 'true', datetime('now')),
+    ('deal_hunter_allow_seller_custom_keys', 'true', datetime('now')),
+    ('deal_hunter_allow_cross_mall_in_subshop', 'false', datetime('now')),
+    ('deal_hunter_mech_internal_shop_match', 'true', datetime('now')),
+    ('deal_hunter_mech_cross_platform_compare', 'true', datetime('now')),
+    ('deal_hunter_mech_core_cashback', 'true', datetime('now')),
+    ('deal_hunter_mech_hidden_vouchers', 'true', datetime('now')),
+    ('deal_hunter_mech_video_live_deals', 'true', datetime('now')),
+    ('deal_hunter_split_json', '{"platform":30,"seller":20,"buyer_cashback":50}', datetime('now'));`);
+  statementsToApply.push(`INSERT OR IGNORE INTO deal_hunter_providers (provider_id, enabled, encrypted_credentials_json, commission_default_pct, auto_settle_postback, last_health_status, updated_at) VALUES
+    ('D1_CATALOG', 1, '', 8.0, 0, 'ACTIVE_D1_VAULT', datetime('now')),
+    ('ACCESSTRADE', 0, '', 7.5, 0, 'NOT_CONFIGURED', datetime('now')),
+    ('SHOPEE_OPENAPI', 0, '', 8.5, 0, 'NOT_CONFIGURED', datetime('now')),
+    ('TIKTOK_PARTNER', 0, '', 9.0, 0, 'NOT_CONFIGURED', datetime('now'));`);
+  statementsToApply.push(`INSERT OR IGNORE INTO deal_hunter_curated_offers (
+    id, scope_seller_id, platform, external_shop_id, external_item_id, normalized_keywords,
+    title, image_url, listed_price_vnd, original_price_vnd, shop_name, is_mall,
+    rating_star, sold_count, commission_pct, target_url, video_live_deal_url,
+    video_live_discount_vnd, linked_internal_product_id, is_active, created_at, updated_at
+  ) VALUES
+    ('dho_seed_sony_shopee', NULL, 'SHOPEE', '88201921', '24918273610', 'sony wh ch720n wireless anc headphones bluetooth', 'Sony WH-CH720N Wireless ANC Headphones (Official Mall)', '/package-placeholder.svg', 2190000, 2990000, 'Sony Official Mall', 1, 4.9, 4820, 8.0, 'https://shopee.vn/Sony-WH-CH720N-Wireless-ANC-Headphones-i.88201921.24918273610', 'https://sv.shopee.vn/share-video/sony-wh-ch720n-live-deal-24918273610', 120000, NULL, 1, datetime('now'), datetime('now')),
+    ('dho_seed_sony_tiktok', NULL, 'TIKTOK', '7495820192', '1729481928374651920', 'sony wh ch720n wireless anc headphones bluetooth', 'Sony WH-CH720N Wireless ANC Headphones - TikTok Mall', '/package-placeholder.svg', 2050000, 2990000, 'Sony Audio Official', 1, 4.9, 6150, 9.0, 'https://shop.tiktok.com/view/product/1729481928374651920', 'https://www.tiktok.com/@sonyaudio.official/video/7391827364519283985', 150000, NULL, 1, datetime('now'), datetime('now')),
+    ('dho_seed_anker_shopee', NULL, 'SHOPEE', '31928471', '25819203847', 'anker maggo qi2 10000mah magnetic wireless power bank a1654', 'Anker MagGo Qi2 10000mAh Magnetic Power Bank A1654', '/package-placeholder.svg', 1150000, 1590000, 'Anker Flagship Mall', 1, 4.9, 9340, 8.5, 'https://shopee.vn/Anker-MagGo-Qi2-10000mAh-Magnetic-Power-Bank-A1654-i.31928471.25819203847', 'https://sv.shopee.vn/share-video/anker-maggo-qi2-a1654-25819203847', 80000, NULL, 1, datetime('now'), datetime('now')),
+    ('dho_seed_anker_tiktok', NULL, 'TIKTOK', '7491029384', '1729502938475610293', 'anker maggo qi2 10000mah magnetic wireless power bank a1654', 'Anker MagGo Qi2 10000mAh Magnetic Power Bank A1654', '/package-placeholder.svg', 1260000, 1590000, 'Anker Official Store', 1, 4.8, 5120, 9.0, 'https://shop.tiktok.com/view/product/1729502938475610293', 'https://www.tiktok.com/@anker.official/video/7395029384756102931', 90000, NULL, 1, datetime('now'), datetime('now')),
+    ('dho_seed_logitech_shopee', NULL, 'SHOPEE', '55192837', '23192837465', 'logitech mx anywhere 3s silent wireless bluetooth mouse', 'Logitech MX Anywhere 3S Silent Wireless Mouse', '/package-placeholder.svg', 1490000, 1990000, 'Logitech Official Shop', 1, 5.0, 7290, 8.0, 'https://shopee.vn/Logitech-MX-Anywhere-3S-Silent-Wireless-Mouse-i.55192837.23192837465', 'https://sv.shopee.vn/share-video/logitech-mx-anywhere-3s-23192837465', 100000, NULL, 1, datetime('now'), datetime('now')),
+    ('dho_seed_logitech_tiktok', NULL, 'TIKTOK', '7493847561', '1729618273645519283', 'logitech mx anywhere 3s silent wireless bluetooth mouse', 'Logitech MX Anywhere 3S Silent Wireless Mouse', '/package-placeholder.svg', 1390000, 1990000, 'Logitech Official Mall', 1, 4.9, 4410, 9.0, 'https://shop.tiktok.com/view/product/1729618273645519283', 'https://www.tiktok.com/@logitech.official/video/7396182736455192830', 110000, NULL, 1, datetime('now'), datetime('now'));`);
+  statementsToApply.push(`INSERT OR IGNORE INTO deal_hunter_vouchers (
+    id, scope_seller_id, platform, code, title, category_keyword, external_shop_id,
+    discount_type, discount_value, max_discount_vnd, min_order_vnd, valid_until, is_active, created_at
+  ) VALUES
+    ('dhv_seed_shopee_mall12', NULL, 'SHOPEE', 'SPMALL12', 'SHOPEE MALL 12% OFF (MAX 100K)', '', '', 'PERCENT', 12, 100000, 500000, NULL, 1, datetime('now')),
+    ('dhv_seed_shopee_video50', NULL, 'SHOPEE', 'SPVIDEO50K', 'SHOPEE VIDEO 50K EXTRA', '', '', 'FIXED', 50000, 50000, 300000, NULL, 1, datetime('now')),
+    ('dhv_seed_tiktok_live15', NULL, 'TIKTOK', 'TTLIVE15', 'TIKTOK LIVE 15% OFF (MAX 120K)', '', '', 'PERCENT', 15, 120000, 500000, NULL, 1, datetime('now')),
+    ('dhv_seed_tiktok_shop60', NULL, 'TIKTOK', 'TTSHOP60K', 'TIKTOK SHOPMALL 60K OFF', '', '', 'FIXED', 60000, 60000, 400000, NULL, 1, datetime('now'));`);
+  statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0084_deal_hunter_multi_platform_v1');`);
+
   // 2. Apply all missing DDL cleanly via temporary SQL file (skipped in --verify-only mode or when nothing to apply)
   if (!isVerifyOnly && statementsToApply.length > 0) {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-mig-apply-'));
@@ -1359,7 +1518,8 @@ function main() {
         MAX(CASE WHEN id = '0080_seller_telegram_bot_v1' THEN 1 ELSE 0 END) AS has_0080,
         MAX(CASE WHEN id = '0081_seller_telegram_bot_wave2' THEN 1 ELSE 0 END) AS has_0081,
         MAX(CASE WHEN id = '0082_ai_observability_and_guardrails_v1' THEN 1 ELSE 0 END) AS has_0082,
-        MAX(CASE WHEN id = '0083_ai_rag_tools_cache_routing_v2' THEN 1 ELSE 0 END) AS has_0083
+        MAX(CASE WHEN id = '0083_ai_rag_tools_cache_routing_v2' THEN 1 ELSE 0 END) AS has_0083,
+        MAX(CASE WHEN id = '0084_deal_hunter_multi_platform_v1' THEN 1 ELSE 0 END) AS has_0084
       FROM schema_migrations;
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_config';
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_momo_transactions';
@@ -1398,6 +1558,9 @@ function main() {
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'ai_knowledge_chunks';
       SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_ai_kb_active_doc';
       SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_ai_logs_routing_tier';
+      SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table'
+        AND name IN ('deal_hunter_providers', 'seller_deal_hunter_configs', 'deal_hunter_curated_offers', 'deal_hunter_vouchers', 'deal_hunter_clicks', 'deal_hunter_conversions');
+      SELECT COUNT(*) AS cnt FROM system_settings WHERE key LIKE 'deal_hunter_%';
     `,
   });
 
@@ -1427,6 +1590,7 @@ function main() {
   const has0081 = Number(verifyRes[6]?.results?.[0]?.has_0081 || 0) === 1;
   const has0082 = Number(verifyRes[6]?.results?.[0]?.has_0082 || 0) === 1;
   const has0083 = Number(verifyRes[6]?.results?.[0]?.has_0083 || 0) === 1;
+  const has0084 = Number(verifyRes[6]?.results?.[0]?.has_0084 || 0) === 1;
   const hasSellerMomoConfig = (verifyRes[7]?.results || []).length === 1;
   const hasSellerMomoTx = (verifyRes[8]?.results || []).length === 1;
   const postSirCols = new Set((verifyRes[9]?.results || []).map((r) => String(r.name || '')));
@@ -1457,6 +1621,9 @@ function main() {
   const hasAiKbTable = (verifyRes[34]?.results || []).length === 1;
   const hasAiKbIndex = (verifyRes[35]?.results || []).length === 1;
   const hasAiRoutingIdx = (verifyRes[36]?.results || []).length === 1;
+  const dealHunterTablesCount = Number(verifyRes[37]?.results?.[0]?.cnt || 0);
+  const dealHunterSettingsCount = Number(verifyRes[38]?.results?.[0]?.cnt || 0);
+  const has0084State = dealHunterTablesCount === 6 && dealHunterSettingsCount >= 11 && has0084;
   const hasAi0082Cols =
     postAiLogCols.has('trace_id') &&
     postAiLogCols.has('prompt_tokens') &&
@@ -1537,8 +1704,8 @@ function main() {
   log(`PASS | seller_momo_config=${hasSellerMomoConfig} seller_momo_transactions=${hasSellerMomoTx}`);
   log(`PASS | seller_vouchers.0065_cols=${hasSvModerationCols}`);
   log(`PASS | scam_risk_dot2_prep_cols=${hasDot2PrepCols} dot2_appeals=${hasDot2AppealsCols} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071}`);
-  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2 has_0081=${has0081} seller_tg_wave2_tables=${sellerTgWave2TablesCount}/2 stc_rate_cols=${hasStcRateCols} has_0082=${has0082} ai_0082_cols=${hasAi0082Cols} ai_trace_idx=${hasAiTraceIdIndex} has_0083=${has0083} ai_kb_tbl=${hasAiKbTable} ai_kb_idx=${hasAiKbIndex} ai_0083_cols=${hasAi0083Cols} ai_routing_idx=${hasAiRoutingIdx}`);
-  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083}`);
+  log(`PASS | seller_suspension_state=${hasSellerSuspensionState} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} expire_recompute_jobs=${has0074State} has_0075=${has0075} peer_market_tables=${peerTablesCount}/6 peer_hold_idx=${hasPeerSingleHoldIndex} has_0076=${has0076} core_pay_attempts=${hasCorePayAttemptsTable} shipping_wh_events=${hasShippingWebhookEventsTable} serj_lease_cols=${has0076LeaseCols} has_0077=${has0077} sponsored_tables=${sponsoredTablesCount}/6 has_0078=${has0078} sponsored_hardening_tables=${sponsoredHardeningTablesCount}/3 sp_forfeit_col=${hasSpForfeitCol} has_0079=${has0079} digital_tables=${digitalTablesCount}/7 digital_flags=${digitalFlagsCount}/7 attempt_lease_owner=${hasAttemptLeaseOwnerCol} so_bundle_cols=${hasSoBundleCols} has_0080=${has0080} seller_tg_tables=${sellerTgTablesCount}/6 seller_tg_settings=${sellerTgSettingsCount}/2 has_0081=${has0081} seller_tg_wave2_tables=${sellerTgWave2TablesCount}/2 stc_rate_cols=${hasStcRateCols} has_0082=${has0082} ai_0082_cols=${hasAi0082Cols} ai_trace_idx=${hasAiTraceIdIndex} has_0083=${has0083} ai_kb_tbl=${hasAiKbTable} ai_kb_idx=${hasAiKbIndex} ai_0083_cols=${hasAi0083Cols} ai_routing_idx=${hasAiRoutingIdx} has_0084=${has0084} deal_hunter_tables=${dealHunterTablesCount}/6 deal_hunter_settings=${dealHunterSettingsCount}/11`);
+  log(`PASS | schema_migrations total=${totalMigrations} has_0063=${has0063} has_0064=${has0064} has_0065=${has0065} has_0066=${has0066} has_0069=${has0069} has_0070=${has0070} has_0071=${has0071} has_0072=${has0072} has_0073=${has0073} has_0074=${has0074} has_0075=${has0075} has_0076=${has0076} has_0077=${has0077} has_0078=${has0078} has_0079=${has0079} has_0080=${has0080} has_0081=${has0081} has_0082=${has0082} has_0083=${has0083} has_0084=${has0084}`);
 
   if (
     !hasMemberTrustScore ||
@@ -1564,9 +1731,10 @@ function main() {
     !has0081State ||
     !has0082State ||
     !has0083State ||
-    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083))
+    !has0084State ||
+    (tableSet.has('sellers') && (!has0063 || !has0064 || !has0065 || !has0066 || !has0069 || !has0070 || !has0071 || !has0072 || !has0073 || !has0074 || !has0075 || !has0076 || !has0077 || !has0078 || !has0079 || !has0080 || !has0081 || !has0082 || !has0083 || !has0084))
   ) {
-    throw new Error('Post-migration verification failed: required 0063-0083 columns/table/trigger/index/record missing.');
+    throw new Error('Post-migration verification failed: required 0063-0084 columns/table/trigger/index/record missing.');
   }
 
   log(`D1_MIGRATE_VERIFY_EXIT=0`);

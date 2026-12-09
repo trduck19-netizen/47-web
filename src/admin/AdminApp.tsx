@@ -39,6 +39,7 @@ const SellerModerationModule = React.lazy(() => import('./modules/SellerModerati
 const InterShopAffiliateModule = React.lazy(() => import('./modules/InterShopAffiliateModule').then((m) => ({ default: m.InterShopAffiliateModule })));
 const SellerSepayGatewayModule = React.lazy(() => import('./modules/SellerSepayGatewayModule').then((m) => ({ default: m.SellerSepayGatewayModule })));
 const AdminSellerTelegramBotsModule = React.lazy(() => import('./modules/AdminSellerTelegramBotsModule').then((m) => ({ default: m.AdminSellerTelegramBotsModule })));
+const AdminDealHunterModule = React.lazy(() => import('./modules/AdminDealHunterModule').then((m) => ({ default: m.AdminDealHunterModule })));
 const PlatformLeadsModule = React.lazy(() => import('./modules/PlatformLeadsModule').then((m) => ({ default: m.PlatformLeadsModule })));
 const MessagesModule = React.lazy(() => import('./modules/MessagesModule').then((m) => ({ default: m.MessagesModule })));
 const TranslationsModule = React.lazy(() => import('./modules/TranslationsModule').then((m) => ({ default: m.TranslationsModule })));
@@ -100,6 +101,7 @@ const tabTitlesVi: Record<AdminModuleTab, string> = {
   'sponsored-slots': 'Slot Tài Trợ & Đấu Giá Vị Trí',
   'digital-features': 'Tính Năng Hàng Số (Công Tắc)',
   'intershop-affiliate': 'Liên Kết Gian Hàng Nội Bộ',
+  'deal-hunter': 'Săn Giá Rẻ Shopee & TikTok Shop',
   'seller-sepay': 'Cổng Thanh Toán Gian Hàng',
   'seller-telegram-bots': 'Quản Trị Bot Telegram Gian Hàng',
   messages: 'Trung Tâm Nhắn Tin & CSKH',
@@ -145,6 +147,7 @@ const tabTitlesEn: Record<AdminModuleTab, string> = {
   'sponsored-slots': 'Sponsored Slots & Daily Auction',
   'digital-features': 'Digital Features Control Center',
   'intershop-affiliate': 'Inter-Shop Affiliate',
+  'deal-hunter': 'Shopee & TikTok Deal Hunter',
   'seller-sepay': 'Store Payment Gateways',
   'seller-telegram-bots': 'Seller Telegram Bots Governance',
   messages: 'Live Messaging & Customer Support',
@@ -205,6 +208,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
       'sponsored-slots',
       'digital-features',
       'intershop-affiliate',
+      'deal-hunter',
       'seller-sepay',
       'seller-telegram-bots',
       'messages',
@@ -542,6 +546,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
       'sponsored-slots',
       'digital-features',
       'intershop-affiliate',
+      'deal-hunter',
       'seller-sepay',
       'seller-telegram-bots',
       'messages',
@@ -914,6 +919,10 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
 
         {currentTab === 'intershop-affiliate' && (
           <InterShopAffiliateModule onShowToast={showToast} />
+        )}
+
+        {currentTab === 'deal-hunter' && (
+          <AdminDealHunterModule onShowToast={showToast} />
         )}
 
         {currentTab === 'seller-sepay' && (

@@ -3,7 +3,7 @@
  * Imported by BOTH backend (`functions/services/mission_service.ts`) and Admin UI (`src/admin/modules/ApiKeysModule.tsx`).
  *
  * Only SUPER_ADMIN, OWNER_MASTER, or an ADMIN_FULL / Master key may create, modify, rotate,
- * or delete API keys holding or requesting any of these 23 canonical + legacy-alias scopes.
+ * or delete API keys holding or requesting any of these 24 canonical + legacy-alias scopes.
  */
 export const TIER0_RESTRICTED_SCOPE_LIST = [
   'ADMIN_FULL',
@@ -19,6 +19,7 @@ export const TIER0_RESTRICTED_SCOPE_LIST = [
   'SELLER_SEPAY_MANAGE',
   'SELLER_GATEWAYS_MANAGE',
   'SELLER_TELEGRAM_BOT_MANAGE',
+  'DEAL_HUNTER_SETTLE',
   'CARRIER_API_MANAGE',
   'SECURITY_LOGS_FULL',
   'SECURITY_LOGS_VIEW',

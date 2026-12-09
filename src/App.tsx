@@ -127,6 +127,12 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
     path === '/cho-thue-web' || path.startsWith('/cho-thue-web/')
   ) return 'platform-solutions';
 
+  if (
+    hash.includes('san-gia') || hash.includes('deal-hunter') ||
+    path === '/san-gia' || path.startsWith('/san-gia/') ||
+    path === '/deal-hunter' || path.startsWith('/deal-hunter/')
+  ) return 'deal-hunter';
+
   if (isSellerPortalPathname(path) || hash.includes('ban-hang')) return 'seller';
   if (path === '/messages' || path.startsWith('/messages/') || hash === '#messages' || hash.startsWith('#/messages')) return 'messages';
   if (path === '/peer-market' || path.startsWith('/peer-market/') || hash === '#peer-market' || hash.startsWith('#/peer-market')) return 'peer-market';
@@ -1042,6 +1048,8 @@ export const App: React.FC = () => {
         return withLangPrefix('/su-kien', language);
       case 'platform-solutions':
         return withLangPrefix('/giai-phap-san', language);
+      case 'deal-hunter':
+        return withLangPrefix('/san-gia', language);
       case 'account':
         return withLangPrefix('/tai-khoan', language);
       case 'a-z':
@@ -1150,6 +1158,7 @@ export const App: React.FC = () => {
       case 'missions':
       case 'telegram':
       case 'platform-solutions':
+      case 'deal-hunter':
         return tab;
       default:
         return 'home';
@@ -1263,6 +1272,12 @@ export const App: React.FC = () => {
       const expectedSolutionsPath = withLangPrefix('/giai-phap-san', language);
       if (window.location.pathname !== expectedSolutionsPath || window.location.hash) {
         window.history.replaceState(null, '', expectedSolutionsPath);
+      }
+    } else if (mallSubView === 'deal-hunter') {
+      document.title = t('dealHunter.seoTitle');
+      const expectedDealHunterPath = withLangPrefix('/san-gia', language);
+      if (window.location.pathname !== expectedDealHunterPath || window.location.hash) {
+        window.history.replaceState(null, '', expectedDealHunterPath);
       }
     } else if (mallSubView === 'terms') {
       document.title = t('termsPage.browserTitle');
@@ -1933,6 +1948,8 @@ export const App: React.FC = () => {
       ? t('mall.pageTitles.storeDetail')
       : mallSubView === 'platform-solutions'
       ? t('mall.pageTitles.platformSolutions')
+      : mallSubView === 'deal-hunter'
+      ? t('dealHunter.seoTitle')
       : mallSubView === 'news'
       ? t('mall.pageTitles.news')
       : mallSubView === 'events'
@@ -1994,7 +2011,14 @@ export const App: React.FC = () => {
       {/* Main App Content (z-auto so shopee-sticky-header z-[70] participates in root stacking context) */}
       <div className={`relative flex-1 flex flex-col w-full max-w-full ${isMessagesAppShell ? 'min-h-0 overflow-hidden' : ''}`}>
         {/* Dynamic SEO hreflang, canonical & Meta Title / Description */}
-        <LanguageSeoHead title={finalSeoTitle} description={t('mall.pageTitles.homeMetaDesc')} />
+        <LanguageSeoHead
+          title={finalSeoTitle}
+          description={
+            mallSubView === 'deal-hunter'
+              ? t('dealHunter.seoDesc')
+              : t('mall.pageTitles.homeMetaDesc')
+          }
+        />
 
         {/* Unified Universal Mall Client Shell */}
         <main className={isMessagesAppShell ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'flex-1'}>

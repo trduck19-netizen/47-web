@@ -325,6 +325,16 @@ import * as shippingCarrierWebhookApi from './api/webhooks/shipping/[carrier]';
 import * as platformLeadsIndexApi from './api/platform-leads/index';
 import * as platformLeadsIdApi from './api/platform-leads/[id]';
 import * as platformLeadsVisibilityApi from './api/platform-leads/visibility';
+import * as dealHunterConfigApi from './api/deal-hunter/config';
+import * as dealHunterResolveApi from './api/deal-hunter/resolve';
+import * as dealHunterMyCashbackApi from './api/deal-hunter/my-cashback';
+import * as sellerDealHunterIndexApi from './api/seller/deal-hunter/index';
+import * as sellerDealHunterOffersApi from './api/seller/deal-hunter/offers';
+import * as adminDealHunterSettingsApi from './api/admin/deal-hunter/settings';
+import * as adminDealHunterSellersApi from './api/admin/deal-hunter/sellers';
+import * as adminDealHunterCatalogApi from './api/admin/deal-hunter/catalog';
+import * as adminDealHunterConversionsApi from './api/admin/deal-hunter/conversions';
+import * as dealHunterProviderWebhookApi from './api/webhooks/deal-hunter/[provider]';
 import * as brandPublicApi from './api/brand';
 import * as adminBrandApi from './api/admin/brand';
 import {
@@ -345,6 +355,58 @@ import fallbackGamesData from './data/compact_games_fallback.json';
 import fallbackCodesData from './data/compact_fallback_codes.json';
 import { applyHtmlSecurityHeaders } from './services/html_security_headers';
 import { isNewsArticlePubliclyVisible } from './services/news_visibility_service';
+
+async function dispatchDealHunterApiModule(
+  mod: Record<string, any>,
+  ctx: any,
+  method: string,
+  allowHeader: string
+): Promise<Response> {
+  const upper = String(method || 'GET').toUpperCase();
+  if (upper === 'OPTIONS' && typeof mod.onRequestOptions === 'function') {
+    return await mod.onRequestOptions(ctx);
+  }
+  if ((upper === 'GET' || upper === 'HEAD') && typeof mod.onRequestGet === 'function') {
+    return await mod.onRequestGet(ctx);
+  }
+  if (upper === 'POST' && typeof mod.onRequestPost === 'function') {
+    return await mod.onRequestPost(ctx);
+  }
+  if (upper === 'PUT' && typeof mod.onRequestPut === 'function') {
+    return await mod.onRequestPut(ctx);
+  }
+  if (upper === 'PATCH' && typeof mod.onRequestPatch === 'function') {
+    return await mod.onRequestPatch(ctx);
+  }
+  if (upper === 'PUT' && typeof mod.onRequestPatch === 'function' && allowHeader.includes('PUT')) {
+    return await mod.onRequestPatch(ctx);
+  }
+  if (upper === 'PATCH' && typeof mod.onRequestPut === 'function' && allowHeader.includes('PATCH')) {
+    return await mod.onRequestPut(ctx);
+  }
+  if (upper === 'DELETE' && typeof mod.onRequestDelete === 'function') {
+    return await mod.onRequestDelete(ctx);
+  }
+  if (typeof mod.onRequest === 'function') {
+    return await mod.onRequest(ctx);
+  }
+  return new Response(
+    JSON.stringify({
+      success: false,
+      code: 'METHOD_NOT_ALLOWED',
+      error: 'Method not allowed',
+    }),
+    {
+      status: 405,
+      headers: {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*',
+        Allow: allowHeader,
+        'Cache-Control': 'no-store',
+      },
+    }
+  );
+}
 
 function attachBuildHeaders(res: Response, request?: Request): Response {
   try {
@@ -1809,6 +1871,75 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
               'Cache-Control': 'no-store',
             },
           }
+        );
+      }
+
+      // Multi-Tier Shopee & TikTok Deal Hunter APIs (/api/deal-hunter/*, /api/seller/deal-hunter*, /api/admin/deal-hunter/*, /api/webhooks/deal-hunter/:provider)
+      const normalizedDealPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+      if (normalizedDealPath === '/api/deal-hunter/config') {
+        return await dispatchDealHunterApiModule(dealHunterConfigApi, context, method, 'GET, HEAD, OPTIONS');
+      }
+      if (normalizedDealPath === '/api/deal-hunter/resolve') {
+        return await dispatchDealHunterApiModule(dealHunterResolveApi, context, method, 'POST, OPTIONS');
+      }
+      if (normalizedDealPath === '/api/deal-hunter/my-cashback') {
+        return await dispatchDealHunterApiModule(dealHunterMyCashbackApi, context, method, 'GET, HEAD, OPTIONS');
+      }
+      if (normalizedDealPath === '/api/seller/deal-hunter') {
+        return await dispatchDealHunterApiModule(sellerDealHunterIndexApi, context, method, 'GET, HEAD, PUT, OPTIONS');
+      }
+      if (normalizedDealPath === '/api/seller/deal-hunter/offers') {
+        return await dispatchDealHunterApiModule(
+          sellerDealHunterOffersApi,
+          context,
+          method,
+          'GET, HEAD, POST, PUT, DELETE, OPTIONS'
+        );
+      }
+      if (normalizedDealPath === '/api/admin/deal-hunter/settings') {
+        return await dispatchDealHunterApiModule(
+          adminDealHunterSettingsApi,
+          context,
+          method,
+          'GET, HEAD, PUT, POST, OPTIONS'
+        );
+      }
+      if (normalizedDealPath === '/api/admin/deal-hunter/sellers') {
+        return await dispatchDealHunterApiModule(
+          adminDealHunterSellersApi,
+          context,
+          method,
+          'GET, HEAD, PATCH, PUT, OPTIONS'
+        );
+      }
+      if (normalizedDealPath === '/api/admin/deal-hunter/catalog') {
+        return await dispatchDealHunterApiModule(
+          adminDealHunterCatalogApi,
+          context,
+          method,
+          'GET, HEAD, POST, PUT, DELETE, OPTIONS'
+        );
+      }
+      if (normalizedDealPath === '/api/admin/deal-hunter/conversions') {
+        return await dispatchDealHunterApiModule(
+          adminDealHunterConversionsApi,
+          context,
+          method,
+          'GET, HEAD, POST, OPTIONS'
+        );
+      }
+      const matchDealHunterWebhook = normalizedDealPath.match(/^\/api\/webhooks\/deal-hunter\/([^/]+)$/);
+      if (matchDealHunterWebhook) {
+        const providerParam = decodeURIComponent(matchDealHunterWebhook[1]);
+        const webhookContext = {
+          ...context,
+          params: { ...(context.params || {}), provider: providerParam },
+        };
+        return await dispatchDealHunterApiModule(
+          dealHunterProviderWebhookApi,
+          webhookContext,
+          method,
+          'POST, OPTIONS'
         );
       }
 
@@ -3877,6 +4008,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/en/quang-cao/' ||
         pathname === '/en/ads' ||
         pathname === '/en/ads/' ||
+        pathname === '/san-gia' ||
+        pathname === '/san-gia/' ||
+        pathname === '/en/san-gia' ||
+        pathname === '/en/san-gia/' ||
         pathname.startsWith('/gian-hang/') ||
         pathname === '/en' ||
         (pathname.startsWith('/en/') &&
@@ -5650,6 +5785,72 @@ async function renderSeoHtml(
       { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` }, { "@type": "ListItem", "position": 2, "name": "Quảng Cáo Slot Tài Trợ", "item": `${origin}/quang-cao` }] }
     ];
     replaceTitleAndMeta(title, description, '/quang-cao', '/og-image.jpg', schema);
+  } else if (/^\/(?:(en|zh|lo|th|ru)\/)?san-gia\/?$/i.test(pathname)) {
+    const dhMatch = /^\/(?:(en|zh|lo|th|ru)\/)?san-gia\/?$/i.exec(pathname);
+    const dhLang = (dhMatch?.[1] || 'vi').toLowerCase();
+    const canonicalDhPath = dhLang === 'vi' ? '/san-gia' : `/${dhLang}/san-gia`;
+    const homeHref = dhLang === 'vi' ? `${origin}/` : `${origin}/${dhLang}/`;
+    const DEAL_HUNTER_SSR_COPY: Record<
+      string,
+      { title: string; description: string; homeName: string; crumbName: string }
+    > = {
+      vi: {
+        title: `Săn Giá Rẻ Shopee & TikTok Shop — Hoàn ${coreUnit} & So Giá Đa Sàn | ${brandName}`,
+        description: `Dán link sản phẩm Shopee hoặc TikTok Shop để so sánh giá thực trả rẻ nhất, tự động khớp mã giảm giá ẩn, link Video/Live và nhận hoàn ${coreUnit} minh bạch trên ${brandName}.`,
+        homeName: 'Trang chủ',
+        crumbName: 'Săn Giá Shopee & TikTok',
+      },
+      en: {
+        title: `Shopee & TikTok Shop Deal Hunter — ${coreUnit} Cashback & Price Compare | ${brandName}`,
+        description: `Paste any Shopee or TikTok Shop product link to find the lowest net effective price, unlock hidden vouchers, Video/Live deals, and earn ${coreUnit} cashback on ${brandName}.`,
+        homeName: 'Home',
+        crumbName: 'Shopee & TikTok Deal Hunter',
+      },
+      zh: {
+        title: `Shopee 与 TikTok Shop 智能比价猎手 — 返还 ${coreUnit} 与跨平台比价 | ${brandName}`,
+        description: `粘贴任意 Shopee 或 TikTok Shop 商品链接，在 ${brandName} 对比最低实付价、自动匹配隐藏优惠券、短视频/直播专享价并获得透明 ${coreUnit} 返利。`,
+        homeName: '首页',
+        crumbName: 'Shopee 与 TikTok 比价猎手',
+      },
+      lo: {
+        title: `ລ່າລາຄາຖືກ Shopee & TikTok Shop — ຮັບເງິນຄືນ ${coreUnit} ແລະ ທຽບລາຄາ | ${brandName}`,
+        description: `ວາງລິ້ງສິນຄ້າ Shopee ຫຼື TikTok Shop ເພື່ອປຽບທຽບລາຄາຈ່າຍຈິງທີ່ຖືກທີ່ສຸດ, ຈັບຄູ່ລະຫັດສ່ວນຫຼຸດລັບ, ລິ້ງວິດີໂອ/ໄລຟ໌ສົດ ແລະ ຮັບເງິນຄືນ ${coreUnit} ເທິງ ${brandName}.`,
+        homeName: 'ໜ້າຫຼັກ',
+        crumbName: 'ລ່າລາຄາຖືກ Shopee & TikTok',
+      },
+      th: {
+        title: `ล่าดีลราคาถูก Shopee & TikTok Shop — รับเงินคืน ${coreUnit} และเทียบราคา | ${brandName}`,
+        description: `วางลิงก์สินค้า Shopee หรือ TikTok Shop เพื่อเปรียบเทียบราคาจ่ายจริงที่ถูกที่สุด จับคู่โค้ดส่วนลดลับ ดีลวิดีโอ/ไลฟ์สด และรับเงินคืน ${coreUnit} บน ${brandName}`,
+        homeName: 'หน้าแรก',
+        crumbName: 'ล่าดีลราคาถูก Shopee & TikTok',
+      },
+      ru: {
+        title: `Охотник за скидками Shopee и TikTok Shop — кешбэк в ${coreUnit} и сравнение цен | ${brandName}`,
+        description: `Вставьте ссылку на товар из Shopee или TikTok Shop на ${brandName}, чтобы найти минимальную итоговую цену, подобрать скрытые промокоды, скидки из видео/эфиров и получить кешбэк в ${coreUnit}.`,
+        homeName: 'Главная',
+        crumbName: 'Сравнение цен Shopee и TikTok',
+      },
+    };
+    const dhMeta = DEAL_HUNTER_SSR_COPY[dhLang] || DEAL_HUNTER_SSR_COPY.vi;
+    const dhSchema = [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        name: dhMeta.title,
+        description: dhMeta.description,
+        url: `${origin}${canonicalDhPath}`,
+        inLanguage: targetBcp47,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: dhMeta.homeName, item: homeHref },
+          { '@type': 'ListItem', position: 2, name: dhMeta.crumbName, item: `${origin}${canonicalDhPath}` },
+        ],
+      },
+    ];
+    replaceTitleAndMeta(dhMeta.title, dhMeta.description, canonicalDhPath, '/og-image.jpg', dhSchema);
   } else if (pathname === '/en/seller' || pathname.startsWith('/en/seller/')) {
     const title = `Seller Portal & Store Management | ${brand.sellerPortalName}`;
     const description = `Manage your storefront, digital & physical products, instant code vault, and payouts directly on ${brandName}.`;

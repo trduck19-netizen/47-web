@@ -29,6 +29,7 @@ export interface MallFooterProps {
   banner?: MallFooterBannerInfo;
   showPeerMarketNav: boolean;
   showPlatformSolutions?: boolean;
+  showDealHunter?: boolean;
   onBannerClick?: () => void;
   onNavigateHome: () => void;
   onNavigateStore: () => void;
@@ -36,6 +37,7 @@ export interface MallFooterProps {
   onNavigateMissions: () => void;
   onNavigateUtilities: () => void;
   onNavigatePeerMarket: () => void;
+  onNavigateDealHunter?: () => void;
   onOpenSellerPortal: () => void;
   onNavigateSellerRules: () => void;
   onNavigateProhibited: () => void;
@@ -57,6 +59,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
   banner,
   showPeerMarketNav,
   showPlatformSolutions = true,
+  showDealHunter = false,
   onBannerClick,
   onNavigateHome,
   onNavigateStore,
@@ -64,6 +67,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
   onNavigateMissions,
   onNavigateUtilities,
   onNavigatePeerMarket,
+  onNavigateDealHunter,
   onOpenSellerPortal,
   onNavigateSellerRules,
   onNavigateProhibited,
@@ -256,6 +260,18 @@ export const MallFooter: React.FC<MallFooterProps> = ({
                     className={linkClass}
                   >
                     {t('mall.footer.peerMarketLink')}
+                  </a>
+                </li>
+              )}
+              {showDealHunter && onNavigateDealHunter && (
+                <li>
+                  <a
+                    href={`${langPrefix}/san-gia`}
+                    data-testid="footer-deal-hunter-link"
+                    onClick={handleSpaLink(onNavigateDealHunter)}
+                    className={linkClass}
+                  >
+                    {t('dealHunter.footerLink')}
                   </a>
                 </li>
               )}

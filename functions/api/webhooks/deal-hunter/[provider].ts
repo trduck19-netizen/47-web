@@ -1,0 +1,275 @@
+import { consumeD1RateBucket, resolveRateLimitClientKey } from '../../../services/d1_ip_rate_limit';
+import {
+  DealHunterProviderRow,
+  DealProviderId,
+  SellerGatewayConfigError,
+  createPendingDealHunterConversion,
+  decryptCredentialsMap,
+  ensureDealHunterSchema,
+  settleDealHunterConversionAtomic,
+  timingSafeEqualStr,
+} from '../../../services/deal_hunter_service';
+
+interface Env {
+  DB: D1Database;
+  MARKETPLACE_CODE_KEY?: string;
+}
+
+const ALLOW_METHODS = 'POST, OPTIONS';
+const HEADERS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'no-store, no-cache, must-revalidate',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': ALLOW_METHODS,
+  'Access-Control-Allow-Headers':
+    'Content-Type, Authorization, X-Webhook-Secret, X-Deal-Hunter-Signature, X-Signature-Hmac256',
+};
+
+function methodNotAllowed(): Response {
+  return new Response(
+    JSON.stringify({ success: false, code: 'METHOD_NOT_ALLOWED', error: 'Method not allowed' }),
+    { status: 405, headers: { ...HEADERS, Allow: ALLOW_METHODS } }
+  );
+}
+
+export const onRequestOptions: PagesFunction = async () =>
+  new Response(null, { status: 204, headers: { ...HEADERS, Allow: ALLOW_METHODS } });
+
+function normalizeWebhookProviderParam(rawParam: string): DealProviderId | null {
+  const clean = String(rawParam || '').trim().toUpperCase().replace(/-/g, '_');
+  if (clean === 'ACCESSTRADE') return 'ACCESSTRADE';
+  if (clean === 'SHOPEE' || clean === 'SHOPEE_OPENAPI') return 'SHOPEE_OPENAPI';
+  if (clean === 'TIKTOK' || clean === 'TIKTOK_PARTNER') return 'TIKTOK_PARTNER';
+  if (clean === 'D1_CATALOG') return 'D1_CATALOG';
+  return null;
+}
+
+async function computeHmacSha256Hex(secret: string, rawBody: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(rawBody));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+export const onRequestPost: PagesFunction<Env> = async (context) => {
+  const { request, env, params } = context;
+  if (request.method.toUpperCase() !== 'POST') {
+    return methodNotAllowed();
+  }
+
+  try {
+    if (!env.DB) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'DB_UNAVAILABLE', error: 'Database not ready' }),
+        { status: 503, headers: HEADERS }
+      );
+    }
+
+    const bucketKey = await resolveRateLimitClientKey(request);
+    const rate = await consumeD1RateBucket(env.DB, bucketKey, 'DEAL_HUNTER_WEBHOOK', 60, 60);
+    if (!rate.ok) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: rate.code,
+          error: 'Tần suất gọi Webhook vượt ngưỡng cho phép.',
+        }),
+        {
+          status: rate.status,
+          headers: rate.retryAfter ? { ...HEADERS, 'Retry-After': String(rate.retryAfter) } : HEADERS,
+        }
+      );
+    }
+
+    const rawProviderSeg =
+      String((params as any)?.provider || '') ||
+      new URL(request.url).pathname.split('/').filter(Boolean).pop() ||
+      '';
+    const providerId = normalizeWebhookProviderParam(rawProviderSeg);
+    if (!providerId) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'UNKNOWN_PROVIDER', error: 'Cổng Postback không hợp lệ.' }),
+        { status: 404, headers: HEADERS }
+      );
+    }
+
+    await ensureDealHunterSchema(env.DB);
+    const providerRow = await env.DB.prepare(
+      'SELECT * FROM deal_hunter_providers WHERE provider_id = ? LIMIT 1'
+    )
+      .bind(providerId)
+      .first<DealHunterProviderRow>();
+
+    if (!providerRow || !providerRow.encrypted_credentials_json) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'WEBHOOK_UNCONFIGURED',
+          error: `Cổng Postback ${providerId} chưa cấu hình khóa bí mật (Fail-Closed).`,
+        }),
+        { status: 503, headers: HEADERS }
+      );
+    }
+
+    if (Number(providerRow.enabled) !== 1) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'PROVIDER_DISABLED',
+          error: `Cổng Postback ${providerId} đang tạm tắt trong Quản trị Sàn.`,
+        }),
+        { status: 503, headers: HEADERS }
+      );
+    }
+
+    let creds: Record<string, string>;
+    try {
+      creds = await decryptCredentialsMap(providerRow.encrypted_credentials_json, env.MARKETPLACE_CODE_KEY);
+    } catch (err: any) {
+      if (err instanceof SellerGatewayConfigError) {
+        return new Response(
+          JSON.stringify({ success: false, code: 'WEBHOOK_KEY_MISCONFIGURED', error: err.message }),
+          { status: 503, headers: HEADERS }
+        );
+      }
+      return new Response(
+        JSON.stringify({ success: false, code: 'WEBHOOK_UNCONFIGURED', error: 'Không thể giải mã khóa Postback.' }),
+        { status: 503, headers: HEADERS }
+      );
+    }
+
+    const expectedSecret = String(creds.postback_secret || creds.webhook_secret || '').trim();
+    if (expectedSecret.length < 12) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'WEBHOOK_UNCONFIGURED',
+          error: `Cổng Postback ${providerId} chưa có postback_secret hợp lệ (>= 12 ký tự).`,
+        }),
+        { status: 503, headers: HEADERS }
+      );
+    }
+
+    const rawBodyText = await request.text();
+    const directSecretCandidate =
+      String(
+        request.headers.get('X-Webhook-Secret') ||
+          request.headers.get('X-Deal-Hunter-Signature') ||
+          request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ||
+          ''
+      ).trim();
+    const hmacCandidate = String(request.headers.get('X-Signature-Hmac256') || '')
+      .trim()
+      .toLowerCase();
+
+    let signatureValid = false;
+    if (directSecretCandidate) {
+      signatureValid = timingSafeEqualStr(directSecretCandidate, expectedSecret);
+    }
+    if (!signatureValid && hmacCandidate) {
+      const expectedHmac = (await computeHmacSha256Hex(expectedSecret, rawBodyText)).toLowerCase();
+      signatureValid = timingSafeEqualStr(hmacCandidate, expectedHmac);
+    }
+
+    if (!signatureValid) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'INVALID_WEBHOOK_SIGNATURE',
+          error: 'Chữ ký xác thực Postback không hợp lệ.',
+        }),
+        { status: 401, headers: HEADERS }
+      );
+    }
+
+    let payload: any = null;
+    try {
+      payload = JSON.parse(rawBodyText || '{}');
+    } catch {
+      return new Response(
+        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Payload Postback không đúng định dạng JSON.' }),
+        { status: 400, headers: HEADERS }
+      );
+    }
+
+    const externalOrderId = String(
+      payload.external_order_id || payload.order_id || payload.conversion_id || payload.transaction_id || ''
+    ).trim();
+    const clickCode = String(
+      payload.click_code || payload.sub_id || payload.aff_sid || payload.utm_content || ''
+    ).trim() || null;
+    const orderAmountVnd = Math.max(
+      0,
+      Math.round(Number(payload.order_amount_vnd ?? payload.sale_amount ?? payload.amount ?? 0))
+    );
+    const grossCommissionVnd = Math.max(
+      0,
+      Math.round(Number(payload.gross_commission_vnd ?? payload.pub_commission ?? payload.commission ?? 0))
+    );
+
+    const created = await createPendingDealHunterConversion({
+      db: env.DB,
+      provider: providerId,
+      externalOrderId,
+      clickCode,
+      orderAmountVnd,
+      grossCommissionVnd,
+    });
+
+    if (!created.ok) {
+      return new Response(
+        JSON.stringify({ success: false, code: created.code, error: created.error }),
+        { status: created.statusCode, headers: HEADERS }
+      );
+    }
+
+    let finalConversion = created.conversion;
+    const incomingStatus = String(payload.status || payload.order_status || 'PENDING')
+      .trim()
+      .toUpperCase();
+
+    if (
+      Number(providerRow.auto_settle_postback) === 1 &&
+      (incomingStatus === 'APPROVED' || incomingStatus === 'COMPLETED') &&
+      finalConversion?.id
+    ) {
+      const settled = await settleDealHunterConversionAtomic(
+        env.DB,
+        finalConversion.id,
+        'APPROVE',
+        `WEBHOOK_AUTO_${providerId}`
+      );
+      if (settled.ok && settled.conversion) {
+        finalConversion = settled.conversion;
+      }
+    }
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        provider: providerId,
+        conversion: finalConversion,
+      }),
+      { status: 201, headers: HEADERS }
+    );
+  } catch (err: any) {
+    return new Response(
+      JSON.stringify({ success: false, code: 'WEBHOOK_ERROR', error: err?.message || 'Lỗi xử lý Postback Săn Giá.' }),
+      { status: 500, headers: HEADERS }
+    );
+  }
+};
+
+export const onRequest: PagesFunction<Env> = async (context) => {
+  const method = context.request.method.toUpperCase();
+  if (method === 'OPTIONS') return onRequestOptions(context);
+  if (method === 'POST') return onRequestPost(context);
+  return methodNotAllowed();
+};

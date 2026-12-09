@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, Suspense } from 'react';
 import { getClientTrustTier } from '../../utils/trustTier';
 import {
   Store,
@@ -68,6 +68,8 @@ import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 import type { StoreProduct } from '../../types/game';
 import { extractTelegramMiniAppInitData } from '../../utils/telegramMiniApp';
 
+const DealHunterWorkspace = React.lazy(() => import('../deal-hunter/DealHunterWorkspace'));
+
 interface PublicStoreViewProps {
   slug: string;
   currentUser: any;
@@ -78,7 +80,7 @@ interface PublicStoreViewProps {
   onFindSimilar?: (product: StoreProduct) => void;
 }
 
-type StoreTabId = 'all' | 'digital' | 'physical' | 'reviews' | 'about';
+type StoreTabId = 'all' | 'digital' | 'physical' | 'deal_hunter' | 'reviews' | 'about';
 type StoreSortId = 'newest' | 'best_selling' | 'price_asc' | 'price_desc';
 
 function extractProductGallery(p: any): string[] {
@@ -117,6 +119,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
 
   // Storefront Navigation, Search, Filters & Sort
   const [activeTab, setActiveTab] = useState<StoreTabId>('all');
+  const [dealHunterEnabled, setDealHunterEnabled] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCollection, setSelectedCollection] = useState<string>('all');
   const [inStockOnly, setInStockOnly] = useState<boolean>(false);
@@ -414,6 +417,40 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       clearInterval(timer);
     };
   }, [directQrOrder?.parentId, directMomoSession?.parentId]);
+
+  // Quietly probe Sub-Shop Deal Hunter tab availability (fail-closed false)
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    setDealHunterEnabled(false);
+    setActiveTab((prev) => (prev === 'deal_hunter' ? 'all' : prev));
+
+    if (!slug) {
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
+
+    fetch(`/api/deal-hunter/config?seller_slug=${encodeURIComponent(slug)}`, {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: any) => {
+        if (!active) return;
+        setDealHunterEnabled(Boolean(payload?.success && payload.surface_enabled === true));
+      })
+      .catch(() => {
+        if (!active) return;
+        setDealHunterEnabled(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [slug]);
 
   // Fetch Store, Products & Ratings in parallel
   useEffect(() => {
@@ -1048,6 +1085,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     ...(physicalCount > 0 ? [{ id: 'physical' as StoreTabId, label: t('publicStore.tabPhysical'), count: physicalCount }] : []),
     { id: 'reviews', label: t('publicStore.tabReviews'), count: ratingsData.total_ratings },
     { id: 'about', label: t('publicStore.tabAbout') },
+    ...(dealHunterEnabled ? [{ id: 'deal_hunter' as StoreTabId, label: t('dealHunter.shopTabLabel') }] : []),
   ];
 
   const showingCatalog = activeTab === 'all' || activeTab === 'digital' || activeTab === 'physical';
@@ -1983,6 +2021,26 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                 </div>
               </div>
             </div>
+          )}
+
+          {/* D. SUB-SHOP DEAL HUNTER TAB (Lazy-loaded, isolated from catalog search) */}
+          {activeTab === 'deal_hunter' && dealHunterEnabled && (
+            <Suspense
+              fallback={
+                <div className="py-10 text-center text-xs text-muted-foreground animate-pulse">
+                  {t('dealHunter.loadingConfig')}
+                </div>
+              }
+            >
+              <DealHunterWorkspace
+                sellerSlug={slug}
+                sellerNameOverride={store.name}
+                currentUser={currentUser}
+                onOpenLogin={onOpenLogin}
+                onNavigateHome={onNavigateHome}
+                embeddedInShop
+              />
+            </Suspense>
           )}
         </div>
       </div>

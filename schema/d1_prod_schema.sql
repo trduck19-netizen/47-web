@@ -1,11 +1,11 @@
 -- ============================================================================
 -- Authoritative Cloudflare D1 Production Schema Snapshot (DDL ONLY — ZERO DATA)
--- Database: 47webdanganh | Tables: 151 | Indexes: 255
+-- Database: 47webdanganh | Tables: 157 | Indexes: 264
 -- Generated via: node scripts/export-d1-schema.mjs
 -- ============================================================================
 PRAGMA foreign_keys = OFF;
 
--- [1] TABLES (151)
+-- [1] TABLES (157)
 CREATE TABLE admin_settings (
           key TEXT PRIMARY KEY,
           value_json TEXT NOT NULL,
@@ -158,6 +158,91 @@ CREATE TABLE deleted_records_history (
         restored_at TEXT,
         restored_by TEXT
       );
+CREATE TABLE deal_hunter_clicks (
+  click_code TEXT PRIMARY KEY,
+  buyer_member_id TEXT DEFAULT NULL,
+  context_seller_id TEXT DEFAULT NULL,
+  source_surface TEXT NOT NULL CHECK (source_surface IN ('MALL_PAGE', 'SELLER_TAB')),
+  input_platform TEXT NOT NULL CHECK (input_platform IN ('SHOPEE', 'TIKTOK')),
+  input_url TEXT NOT NULL,
+  external_item_id TEXT NOT NULL DEFAULT '',
+  target_platform TEXT NOT NULL,
+  credential_mode TEXT NOT NULL CHECK (credential_mode IN ('PLATFORM_POOL', 'SELLER_CUSTOM')),
+  listed_price_vnd INTEGER NOT NULL DEFAULT 0,
+  estimated_cashback_core INTEGER NOT NULL DEFAULT 0,
+  snapshot_split_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE deal_hunter_conversions (
+  id TEXT PRIMARY KEY,
+  provider TEXT NOT NULL,
+  external_order_id TEXT NOT NULL,
+  click_code TEXT DEFAULT NULL,
+  buyer_member_id TEXT DEFAULT NULL,
+  context_seller_id TEXT DEFAULT NULL,
+  credential_mode TEXT NOT NULL DEFAULT 'PLATFORM_POOL' CHECK (credential_mode IN ('PLATFORM_POOL', 'SELLER_CUSTOM')),
+  order_amount_vnd INTEGER NOT NULL DEFAULT 0,
+  gross_commission_vnd INTEGER NOT NULL DEFAULT 0,
+  platform_share_core INTEGER NOT NULL DEFAULT 0,
+  seller_commission_core INTEGER NOT NULL DEFAULT 0,
+  buyer_cashback_core INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+  reject_reason TEXT DEFAULT NULL,
+  settled_by TEXT DEFAULT NULL,
+  settled_at TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(provider, external_order_id)
+);
+CREATE TABLE deal_hunter_curated_offers (
+  id TEXT PRIMARY KEY,
+  scope_seller_id TEXT DEFAULT NULL,
+  platform TEXT NOT NULL CHECK (platform IN ('SHOPEE', 'TIKTOK')),
+  external_shop_id TEXT NOT NULL DEFAULT '',
+  external_item_id TEXT NOT NULL DEFAULT '',
+  normalized_keywords TEXT NOT NULL,
+  title TEXT NOT NULL,
+  image_url TEXT NOT NULL DEFAULT '',
+  listed_price_vnd INTEGER NOT NULL,
+  original_price_vnd INTEGER NOT NULL DEFAULT 0,
+  shop_name TEXT NOT NULL DEFAULT '',
+  is_mall INTEGER NOT NULL DEFAULT 0,
+  rating_star REAL NOT NULL DEFAULT 4.9,
+  sold_count INTEGER NOT NULL DEFAULT 0,
+  commission_pct REAL NOT NULL DEFAULT 8.0,
+  target_url TEXT NOT NULL,
+  video_live_deal_url TEXT NOT NULL DEFAULT '',
+  video_live_discount_vnd INTEGER NOT NULL DEFAULT 0,
+  linked_internal_product_id TEXT DEFAULT NULL,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE deal_hunter_providers (
+  provider_id TEXT PRIMARY KEY CHECK (provider_id IN ('D1_CATALOG', 'ACCESSTRADE', 'SHOPEE_OPENAPI', 'TIKTOK_PARTNER')),
+  enabled INTEGER NOT NULL DEFAULT 0,
+  encrypted_credentials_json TEXT NOT NULL DEFAULT '',
+  commission_default_pct REAL NOT NULL DEFAULT 8.0,
+  auto_settle_postback INTEGER NOT NULL DEFAULT 0,
+  last_health_status TEXT DEFAULT 'NOT_CONFIGURED',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE deal_hunter_vouchers (
+  id TEXT PRIMARY KEY,
+  scope_seller_id TEXT DEFAULT NULL,
+  platform TEXT NOT NULL CHECK (platform IN ('SHOPEE', 'TIKTOK', 'ALL')),
+  code TEXT NOT NULL,
+  title TEXT NOT NULL,
+  category_keyword TEXT NOT NULL DEFAULT '',
+  external_shop_id TEXT NOT NULL DEFAULT '',
+  discount_type TEXT NOT NULL DEFAULT 'PERCENT' CHECK (discount_type IN ('PERCENT', 'FIXED')),
+  discount_value INTEGER NOT NULL,
+  max_discount_vnd INTEGER NOT NULL DEFAULT 50000,
+  min_order_vnd INTEGER NOT NULL DEFAULT 0,
+  valid_until TEXT DEFAULT NULL,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE TABLE digital_bundle_campaigns (
       id TEXT PRIMARY KEY,
       seller_id TEXT NOT NULL,
@@ -1223,6 +1308,26 @@ CREATE TABLE "seller_disputes" (
             updated_at TEXT NOT NULL DEFAULT (datetime('now')),
             UNIQUE(order_id, seller_id)
           );
+CREATE TABLE seller_deal_hunter_configs (
+  seller_id TEXT PRIMARY KEY,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  approval_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (approval_status IN ('PENDING', 'APPROVED', 'REJECTED')),
+  approved_by TEXT DEFAULT NULL,
+  approved_at TEXT DEFAULT NULL,
+  admin_locked INTEGER NOT NULL DEFAULT 0,
+  lock_reason TEXT DEFAULT NULL,
+  credential_mode TEXT NOT NULL DEFAULT 'PLATFORM_POOL' CHECK (credential_mode IN ('PLATFORM_POOL', 'SELLER_CUSTOM')),
+  encrypted_credentials_json TEXT NOT NULL DEFAULT '',
+  mech_internal_shop_match INTEGER NOT NULL DEFAULT 1,
+  mech_cross_platform_compare INTEGER NOT NULL DEFAULT 1,
+  mech_core_cashback INTEGER NOT NULL DEFAULT 1,
+  mech_hidden_vouchers INTEGER NOT NULL DEFAULT 1,
+  mech_video_live_deals INTEGER NOT NULL DEFAULT 1,
+  admin_override_json TEXT NOT NULL DEFAULT '{}',
+  custom_split_json TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE TABLE seller_disputes_new (
             id TEXT PRIMARY KEY,
             order_id TEXT NOT NULL,
@@ -2189,7 +2294,7 @@ CREATE TABLE wcg_virtual_events (
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
 
--- [2] INDEXES (255)
+-- [2] INDEXES (264)
 CREATE INDEX idx_ai_kb_active_doc ON ai_knowledge_chunks(is_active, source_doc, priority DESC);
 CREATE INDEX idx_ai_keys_hash ON mission_ai_api_keys(api_key_hash);
 CREATE INDEX idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);
@@ -2218,6 +2323,15 @@ CREATE INDEX idx_del_history_type_slug ON deleted_records_history(record_type, r
 CREATE INDEX idx_del_rec_restored ON deleted_records_history(restored_at);
 CREATE INDEX idx_del_rec_type_id ON deleted_records_history(record_type, record_id);
 CREATE INDEX idx_del_rec_type_slug ON deleted_records_history(record_type, record_slug);
+CREATE INDEX idx_dh_clicks_buyer ON deal_hunter_clicks(buyer_member_id, created_at DESC);
+CREATE INDEX idx_dh_clicks_seller ON deal_hunter_clicks(context_seller_id, created_at DESC);
+CREATE INDEX idx_dh_conv_buyer ON deal_hunter_conversions(buyer_member_id, status, created_at DESC);
+CREATE INDEX idx_dh_conv_seller ON deal_hunter_conversions(context_seller_id, status, created_at DESC);
+CREATE INDEX idx_dh_conv_status ON deal_hunter_conversions(status, created_at DESC);
+CREATE INDEX idx_dh_offers_lookup ON deal_hunter_curated_offers(is_active, platform, external_item_id);
+CREATE INDEX idx_dh_offers_scope ON deal_hunter_curated_offers(scope_seller_id, is_active, updated_at DESC);
+CREATE INDEX idx_dh_seller_cfg_status ON seller_deal_hunter_configs(approval_status, admin_locked, enabled, updated_at DESC);
+CREATE INDEX idx_dh_vouchers_lookup ON deal_hunter_vouchers(is_active, platform, scope_seller_id);
 CREATE INDEX idx_digital_bundle_campaigns_seller ON digital_bundle_campaigns(seller_id, status, updated_at DESC);
 CREATE INDEX idx_digital_bundle_items_campaign ON digital_bundle_items(campaign_id, is_active, sort_order ASC);
 CREATE INDEX idx_digital_bundle_quotes_buyer ON digital_bundle_quotes(buyer_member_id, status, expires_at DESC);

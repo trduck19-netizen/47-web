@@ -152,14 +152,16 @@ async function main() {
   check('pathname_matches_seller_vi_en', isSellerPortalPathname('/seller') && isSellerPortalPathname('/en/seller') && !isSellerPortalPathname('/admin') && !isSellerPortalPathname('/store'), true);
   check('hash_parse_all_tabs', parseSellerPortalHash('#/sepay') === 'sepay' && parseSellerPortalHash('#/vouchers') === 'vouchers' && parseSellerPortalHash('#/api-keys') === 'api_keys' && parseSellerPortalHash('#/api_keys') === 'api_keys' && parseSellerPortalHash('#/orders') === 'orders' && parseSellerPortalHash('') === 'dashboard', true);
   check(
-    'hash_format_roundtrip_all_15_tabs',
-    ALL_SELLER_TABS.length === 15 &&
+    'hash_format_roundtrip_all_16_tabs',
+    ALL_SELLER_TABS.length === 16 &&
       ALL_SELLER_TABS.every((tab) => {
         const hash = formatSellerPortalHash(tab);
         const nonDashboardHasOwnHash = tab === 'dashboard' ? hash === '#/dashboard' : hash !== '#/dashboard';
         return nonDashboardHasOwnHash && parseSellerPortalHash(hash) === tab;
       }) &&
       formatSellerPortalHash('vouchers') === '#/vouchers' &&
+      formatSellerPortalHash('deal_hunter') === '#/deal-hunter' &&
+      parseSellerPortalHash('#/deal-hunter') === 'deal_hunter' &&
       formatSellerPortalHash('telegram_bot') === '#/telegram-bot' &&
       formatSellerPortalHash('billing') === '#/billing' &&
       formatSellerPortalHash('messages') === '#/messages' &&
@@ -179,9 +181,19 @@ async function main() {
   check('app_guards_all_admin_hash_sites_with_seller_path', allAdminSitesGuarded, true);
 
   // =========================================================================
-  // PART 3: RBAC Sidebar Filtering (OWNER vs MANAGE_STOCK vs VIEW_ORDERS)
+  // PART 3: RBAC Sidebar Filtering (OWNER vs MARKETING vs MANAGE_STOCK vs VIEW_ORDERS)
   // =========================================================================
-  check('rbac_owner_gets_all_15_tabs', getAllowedSellerPortalTabs('OWNER').length, 15);
+  check('rbac_owner_gets_all_16_tabs', getAllowedSellerPortalTabs('OWNER').length, 16);
+  check(
+    'rbac_marketing_allows_deal_hunter_and_hides_finance_settings',
+    isSellerTabAllowedForRole('deal_hunter', 'OWNER') &&
+      isSellerTabAllowedForRole('deal_hunter', 'MARKETING') &&
+      !isSellerTabAllowedForRole('deal_hunter', 'MANAGE_STOCK') &&
+      !isSellerTabAllowedForRole('deal_hunter', 'VIEW_ORDERS') &&
+      !isSellerTabAllowedForRole('finance', 'MARKETING') &&
+      !isSellerTabAllowedForRole('settings', 'MARKETING'),
+    true
+  );
   check(
     'rbac_manage_stock_hides_sensitive_tabs',
     isSellerTabAllowedForRole('products', 'MANAGE_STOCK') &&

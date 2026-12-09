@@ -72,6 +72,7 @@ export type AdminModuleTab =
   | 'sponsored-slots'
   | 'digital-features'
   | 'intershop-affiliate'
+  | 'deal-hunter'
   | 'seller-sepay'
   | 'seller-telegram-bots'
   | 'messages'
@@ -375,6 +376,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           label: t('intershopAffiliate.menuLabel'),
           icon: Link2,
           keywords: ['affiliate', 'lien ket', 'ban si', 'wholesale', 'shop'],
+        },
+        {
+          id: 'deal-hunter',
+          label: language === 'en' ? 'Shopee/TikTok Deal Hunter' : 'Săn Giá Shopee/TikTok',
+          icon: Link2,
+          badge: 'DEAL',
+          badgeColor: 'bg-orange-600 text-white font-bold',
+          keywords: ['deal hunter', 'san gia', 'shopee', 'tiktok', 'affiliate', 'cashback', 'hoan core', 'so gia'],
         },
         {
           id: 'seller-sepay',

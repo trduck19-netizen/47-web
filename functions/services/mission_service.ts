@@ -158,7 +158,7 @@ export function formatScopes(scopes: string[] | string): string {
 /**
  * Tier-0 / Super-Admin-Only Restricted Scopes (SSOT imported from src/shared/tier0Scopes.ts).
  * Only SUPER_ADMIN, OWNER_MASTER, or an ADMIN_FULL / Master key may create, modify, rotate,
- * or delete API keys holding or requesting any of these 23 scopes.
+ * or delete API keys holding or requesting any of these 24 scopes.
  */
 export function containsTier0RestrictedScope(scopeInput: string | string[] | undefined | null): boolean {
   const tokens = Array.isArray(scopeInput)
@@ -206,6 +206,7 @@ export const ADMIN_SCOPE_BUNDLES: Record<string, readonly string[]> = {
     'FIRST_PURCHASE_MANAGE',
     'ESCALATING_MANAGE',
     'REVIEWS_MANAGE',
+    'DEAL_HUNTER_MANAGE',
   ],
   BUNDLE_MARKETPLACE_MOD: [
     'MARKETPLACE_MANAGE',
@@ -218,6 +219,7 @@ export const ADMIN_SCOPE_BUNDLES: Record<string, readonly string[]> = {
     'SPONSORED_SLOTS_MANAGE',
     'DIGITAL_FEATURES_READ',
     'DIGITAL_FEATURES_MANAGE',
+    'DEAL_HUNTER_MANAGE',
     'MESSAGES_MANAGE',
   ],
   BUNDLE_FINANCE_WALLET: [
@@ -288,6 +290,7 @@ export const ADMIN_SCOPE_BUNDLES: Record<string, readonly string[]> = {
     'SPONSORED_SLOTS_MANAGE',
     'DIGITAL_FEATURES_READ',
     'DIGITAL_FEATURES_MANAGE',
+    'DEAL_HUNTER_MANAGE',
     'MESSAGES_MANAGE',
     'WALLET_MANAGE',
     'ESCROW_MANAGE',
@@ -465,6 +468,12 @@ export function hasScope(scopeStr: string | undefined | null, requiredScope: str
   }
   if (target === 'SELLER_TELEGRAM_BOT_MANAGE') {
     return false; // Tier-0 strict: explicit SELLER_TELEGRAM_BOT_MANAGE or ADMIN_FULL only
+  }
+  if (target === 'DEAL_HUNTER_MANAGE') {
+    return has('DEAL_HUNTER_MANAGE') || has('DEAL_HUNTER_SETTLE') || has('UNIVERSAL_MALL_FULL');
+  }
+  if (target === 'DEAL_HUNTER_SETTLE') {
+    return false; // Tier-0 strict: explicit DEAL_HUNTER_SETTLE or ADMIN_FULL only
   }
   if (target === 'SCAM_RISK_MANAGE' || target === 'PEER_MARKET_MANAGE' || target === 'SPONSORED_SLOTS_MANAGE') {
     return has('MARKETPLACE_MANAGE') || has('UNIVERSAL_MALL_FULL');
@@ -735,6 +744,7 @@ const ADMIN_DEFAULT_OPERATIONAL_SCOPES = new Set<string>([
   'SPONSORED_SLOTS_MANAGE',
   'DIGITAL_FEATURES_READ',
   'DIGITAL_FEATURES_MANAGE',
+  'DEAL_HUNTER_MANAGE',
   'PLATFORM_LEADS_FULL',
   'HISTORY_FULL',
   'SYNC_FULL',

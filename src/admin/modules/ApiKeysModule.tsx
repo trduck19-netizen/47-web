@@ -128,6 +128,8 @@ export type ApiKeyScope =
   | 'SPONSORED_SLOTS_MANAGE'
   | 'DIGITAL_FEATURES_READ'
   | 'DIGITAL_FEATURES_MANAGE'
+  | 'DEAL_HUNTER_MANAGE'
+  | 'DEAL_HUNTER_SETTLE'
   | 'REVIEWS_MANAGE'
   | 'ORDERS_DISPUTES_MANAGE'
   | 'ESCROW_MANAGE'
@@ -200,6 +202,7 @@ export const ADMIN_ROLE_BUNDLES_UI: RoleBundlePreset[] = [
       'FIRST_PURCHASE_MANAGE',
       'ESCALATING_MANAGE',
       'REVIEWS_MANAGE',
+      'DEAL_HUNTER_MANAGE',
     ],
   },
   {
@@ -217,6 +220,7 @@ export const ADMIN_ROLE_BUNDLES_UI: RoleBundlePreset[] = [
       'SPONSORED_SLOTS_MANAGE',
       'DIGITAL_FEATURES_READ',
       'DIGITAL_FEATURES_MANAGE',
+      'DEAL_HUNTER_MANAGE',
       'MESSAGES_MANAGE',
     ],
   },
@@ -276,6 +280,28 @@ export interface ScopeOption {
 }
 
 export const ALL_API_SCOPES: ScopeOption[] = [
+  {
+    id: 'DEAL_HUNTER_MANAGE',
+    name: 'Săn Giá Shopee/TikTok — Quản Trị Công Tắc & Kho Deal (Deal Hunter Manage)',
+    category: 'Sàn TMĐT',
+    description: 'Quản trị 5 công tắc cách thức giảm giá, 4 cổng API đối chiếu (/api/admin/deal-hunter/settings), duyệt/khóa nóng/override từng Shop Con (/sellers), kho Deal & Mã giảm giá toàn sàn (/catalog) và xem sổ đối soát click/đơn (/conversions).',
+    color: 'orange',
+    badgeBg: 'bg-orange-500/10',
+    badgeText: 'text-orange-500',
+    badgeBorder: 'border-orange-500/20',
+    icon: Sparkles,
+  },
+  {
+    id: 'DEAL_HUNTER_SETTLE',
+    name: 'Săn Giá Shopee/TikTok — Duyệt Giải Ngân Hoàn Ví Core (Deal Hunter Settle — Tier-0)',
+    category: 'Tài Chính',
+    description: 'Quyền Tier-0 duyệt giải ngân đối soát 2 bước (POST /api/admin/deal-hunter/conversions action=approve_settle|reject) cộng Core nguyên tử vào Ví Thành Viên & Ví Seller.',
+    color: 'rose',
+    badgeBg: 'bg-rose-500/10',
+    badgeText: 'text-rose-500',
+    badgeBorder: 'border-rose-500/20',
+    icon: Coins,
+  },
   {
     id: 'DIGITAL_FEATURES_READ',
     name: 'Tính Năng Hàng Số — Chỉ Đọc (Digital Features Read)',
@@ -4685,6 +4711,39 @@ curl -X POST "https://universal-mall-shop.pages.dev/api/seller/vouchers" \\
     "min_order_core": 100,
     "usage_limit": 200
   }'`}
+                </pre>
+              </div>
+
+              <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-orange-500" />
+                    {isEn
+                      ? 'Shopee & TikTok Deal Hunter Governance & Tier-0 Core Settlement (DEAL_HUNTER_MANAGE / DEAL_HUNTER_SETTLE)'
+                      : 'Quản Trị Săn Giá Shopee/TikTok & Duyệt Giải Ngân Hoàn Ví Core (DEAL_HUNTER_MANAGE / DEAL_HUNTER_SETTLE)'}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {renderTierChip('TIER_1')}
+                    {renderTierChip('TIER_0')}
+                  </div>
+                </div>
+                <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
+{`# 1. Cập nhật 5 công tắc cách thức & tỷ lệ chia hoa hồng (Scope: DEAL_HUNTER_MANAGE)
+curl -X PUT "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings" \\
+  -H "Content-Type: application/json" \\
+  -H "X-Api-Key: YOUR_ADMIN_OR_SCOPED_API_KEY" \\
+  -d '{
+    "master_enabled": true,
+    "mech_cross_platform_compare": true,
+    "mech_core_cashback": true,
+    "split_pct": { "platform": 30, "seller": 20, "buyer_cashback": 50 }
+  }'
+
+# 2. Duyệt đối soát 2 bước cộng Hoàn Ví Core nguyên tử (Scope Tier-0: DEAL_HUNTER_SETTLE)
+curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conversions" \\
+  -H "Content-Type: application/json" \\
+  -H "X-Api-Key: YOUR_TIER0_SETTLE_API_KEY" \\
+  -d '{ "action": "approve_settle", "conversion_id": "dhc_sample_001" }'`}
                 </pre>
               </div>
             </div>

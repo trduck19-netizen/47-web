@@ -213,8 +213,8 @@ async function main(): Promise<void> {
       assert.equal(report.ok, true);
       assert.equal(report.reference, 'vi');
       assert.ok(
-        report.referenceLeafCount >= 5388,
-        `Expected >= 5,388 leaf keys (non-regression floor), got ${report.referenceLeafCount}`
+        report.referenceLeafCount >= 5551,
+        `Expected >= 5,551 leaf keys (non-regression floor), got ${report.referenceLeafCount}`
       );
       assert.deepEqual(report.checkedLanguages, [...EXPECTED_ACTIVE_CODES]);
 

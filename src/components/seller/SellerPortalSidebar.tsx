@@ -60,6 +60,7 @@ interface NavGroupDef {
   items: Array<{
     id: SellerPortalTabId;
     labelKey: string;
+    labelOverride?: string;
     icon: React.FC<{ className?: string }>;
     badgeCount?: number;
     badgeTone?: 'danger' | 'warn' | 'emerald';
@@ -79,7 +80,7 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
   badges,
   storeName,
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { brand } = useBrand();
 
   const groups: NavGroupDef[] = [
@@ -112,6 +113,12 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
           id: 'sponsored',
           labelKey: 'sponsored.seller.sidebarLabel',
           icon: Sparkles,
+        },
+        {
+          id: 'deal_hunter',
+          labelKey: 'dealHunter.sellerSidebarLabel',
+          labelOverride: language === 'en' ? 'Shopee/TikTok Deal Hunter' : 'Săn Giá Shopee/TikTok',
+          icon: Link2,
         },
         {
           id: 'codes',
@@ -267,7 +274,7 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
-                const label = t(item.labelKey);
+                const label = item.labelOverride || t(item.labelKey);
                 const href = formatSellerPortalHash(item.id);
 
                 return (

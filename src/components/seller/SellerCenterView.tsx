@@ -44,6 +44,7 @@ import {
   Star,
   Truck,
   Ticket,
+  Link2,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { getActiveBrandIdentity } from '../../utils/brandRuntime';
@@ -68,6 +69,9 @@ const SellerMessagesTab = lazyWithRetry(() => import('./SellerMessagesTab'));
 const SellerDailyBillingManager = lazyWithRetry(() => import('./SellerDailyBillingManager'));
 const SellerTelegramBotManager = lazyWithRetry(() =>
   import('./SellerTelegramBotManager').then((m) => ({ default: m.SellerTelegramBotManager }))
+);
+const SellerDealHunterManager = lazyWithRetry(() =>
+  import('./SellerDealHunterManager').then((m) => ({ default: m.SellerDealHunterManager }))
 );
 
 export interface SellerPortalContextSnapshot {
@@ -1584,6 +1588,14 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           }`}
         >
           <Send className="w-3.5 h-3.5 shrink-0" /> {t('sellerPortal.sidebar.telegramBot')}
+        </button>
+        <button
+          onClick={() => setActiveTab('deal_hunter')}
+          className={`px-2 sm:px-2.5 2xl:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all shrink-0 ${
+            activeTab === 'deal_hunter' ? 'bg-orange-600 text-white shadow-sm' : 'text-muted-foreground hover:bg-muted/60'
+          }`}
+        >
+          <Link2 className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Shopee/TikTok Deal Hunter' : 'Săn Giá Shopee/TikTok'}
         </button>
         <button
           onClick={() => setActiveTab('settings')}
@@ -3339,6 +3351,22 @@ const data = await res.json();`}
         >
           <SellerTelegramBotManager
             getHeaders={getHeaders}
+            onRefreshSeller={fetchSellerInfoSilent}
+          />
+        </React.Suspense>
+      )}
+
+      {activeTab === 'deal_hunter' && (
+        <React.Suspense
+          fallback={
+            <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-500 text-center">
+              {t('common.loading')}
+            </div>
+          }
+        >
+          <SellerDealHunterManager
+            getHeaders={getHeaders}
+            sellerSlug={sellerData?.slug}
             onRefreshSeller={fetchSellerInfoSilent}
           />
         </React.Suspense>

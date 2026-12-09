@@ -1,0 +1,1290 @@
+/**
+ * Suite #63 — Multi-Tier Shopee & TikTok Deal Hunter Engine (Migration 0084)
+ * Runs against real production D1 schema (`schema/d1_prod_schema.sql` via `createProdSchemaD1Harness()`)
+ * and real Cloudflare Pages Function handlers + Edge Worker (`functions/_worker.ts`).
+ *
+ * Covers 12 end-to-end checks:
+ *  1. Migration 0084 tables, indexes, verify-and-apply-d1-migrations wiring & seeded deals/vouchers
+ *  2. Messy copied app text URL extraction + Anti-SSRF blocking (http://, IPs, evil domains, credentials, custom ports, evil redirect hops)
+ *  3. Toggling each of the 5 mechanisms ON/OFF in Admin dynamically filters POST /api/deal-hunter/resolve (+ Master Kill-Switch)
+ *  4. SKU & Price-Band Guard (45%–135%) filters out 15.000đ phone-case junk on a 450.000đ item
+ *  5. Sub-shop lifecycle (PENDING -> Admin APPROVE -> live on ?seller_slug= -> Per-Shop Override -> Admin Hot-Lock blocks public tab & seller PUT)
+ *  6. P0 Financial Invariant: SELLER_CUSTOM strictly forces core_cashback = false & estimated_cashback_core = 0 & blocks Core minting
+ *  7. AES-256-GCM credential encryption (0 raw secrets leaked in SQLite plaintext or GET responses)
+ *  8. Webhook postback timingSafeEqualStr signature check (503 unconfigured, 401 bad signature, 201 valid HMAC, 409 duplicate replay)
+ *  9. Atomic 2-step APPROVE settlement credits members.balance + wallet_transactions + sellers.available_balance_core + seller_ledger + security_logs & rejects double-settle (409)
+ * 10. RBAC Tier-1 DEAL_HUNTER_MANAGE vs Tier-0 DEAL_HUNTER_SETTLE (operational keys blocked 403 from settling Core or enabling auto_settle_postback)
+ * 11. 6-locale parity on dealHunter.* (>= 5,551 keys, 0 VI leak on zh/lo/th/ru) & Edge SSR /san-gia + /{en,zh,lo,th,ru}/san-gia (7/7 hreflang + BCP-47)
+ * 12. Zero interference with main Mall/Store/Shop search bar & UI structural contracts (React.lazy, table-fixed, AccessibleModalShell, 0 window.confirm, useMemo [t] deps)
+ */
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
+import { createSignedToken, hashPasswordPBKDF2 } from '../../functions/services/auth_service';
+import { computeSha256, hasScope } from '../../functions/services/mission_service';
+import { TIER0_RESTRICTED_SCOPES } from '../../src/shared/tier0Scopes';
+import { getScopeSecurityTier } from '../../src/shared/apiScopeTiers';
+import {
+  extractAndResolvePlatformUrl,
+  isWithinPriceBand,
+  settleDealHunterConversionAtomic,
+} from '../../functions/services/deal_hunter_service';
+
+import * as publicConfigApi from '../../functions/api/deal-hunter/config';
+import * as publicResolveApi from '../../functions/api/deal-hunter/resolve';
+import * as myCashbackApi from '../../functions/api/deal-hunter/my-cashback';
+import * as sellerDealHunterApi from '../../functions/api/seller/deal-hunter/index';
+import * as sellerOffersApi from '../../functions/api/seller/deal-hunter/offers';
+import * as adminSettingsApi from '../../functions/api/admin/deal-hunter/settings';
+import * as adminSellersApi from '../../functions/api/admin/deal-hunter/sellers';
+import * as adminCatalogApi from '../../functions/api/admin/deal-hunter/catalog';
+import * as adminConversionsApi from '../../functions/api/admin/deal-hunter/conversions';
+import * as webhookProviderApi from '../../functions/api/webhooks/deal-hunter/[provider]';
+import workerEntry from '../../functions/_worker';
+
+const REPO_ROOT = process.cwd();
+const TEST_JWT_SECRET = 'synthetic_dh63_jwt_secret_key_for_unit_test_001';
+const TEST_PEPPER = 'synthetic_dh63_password_pepper_key_001';
+const TEST_MASTER_KEY = 'synthetic_dh63_master_admin_api_key_00001';
+const TEST_CODE_KEY = 'synthetic_dh63_aes_gcm_code_key_32chars_01';
+
+let passed = 0;
+async function step(name: string, fn: () => Promise<void> | void): Promise<void> {
+  await fn();
+  passed += 1;
+  console.log(`  ✅ [${passed}] ${name}`);
+}
+
+function readRepoUtf8(relPath: string): string {
+  return fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8').replace(/\r\n/g, '\n');
+}
+
+function collectLeafEntries(
+  obj: Record<string, any>,
+  prefix = '',
+  out: Array<[string, string]> = []
+): Array<[string, string]> {
+  for (const [k, v] of Object.entries(obj || {})) {
+    const next = prefix ? `${prefix}.${k}` : k;
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      collectLeafEntries(v, next, out);
+    } else {
+      out.push([next, String(v ?? '')]);
+    }
+  }
+  return out;
+}
+
+async function computeHmacSha256Hex(secret: string, bodyText: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(bodyText));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function seedScopedAdminKey(
+  sqlite: any,
+  id: string,
+  rawToken: string,
+  scope: string,
+  name: string
+): Promise<void> {
+  const hash = await computeSha256(rawToken);
+  sqlite
+    .prepare(
+      `INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, raw_key, is_active, created_at)
+       VALUES (?, ?, ?, ?, ?, '', 1, datetime('now'))`
+    )
+    .run(id, name, hash, `${rawToken.slice(0, 10)}••••`, scope);
+}
+
+async function main(): Promise<void> {
+  console.log('=== Suite #63: Multi-Tier Shopee & TikTok Deal Hunter Engine (Migration 0084) ===');
+  const { db, raw: sqlite } = createProdSchemaD1Harness();
+
+  // Apply Migration 0084 SQL idempotently on top of schema/d1_prod_schema.sql
+  const mig0084Sql = readRepoUtf8('functions/migrations/0084_deal_hunter_multi_platform_v1.sql');
+  sqlite.exec(mig0084Sql);
+
+  const mockShortenerFetch: typeof fetch = async (input: any) => {
+    const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (urlStr === 'https://s.shopee.vn/4fSonyShort01') {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: 'https://shopee.vn/Sony-WH-CH720N-Wireless-ANC-Headphones-i.88201921.24918273610',
+        },
+      });
+    }
+    if (urlStr === 'https://vt.tiktok.com/ZSAnkerShort02') {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: 'https://shop.tiktok.com/view/product/1729502938475610293',
+        },
+      });
+    }
+    if (urlStr === 'https://s.shopee.vn/EvilHopInternal') {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: 'http://127.0.0.1:8080/internal-metadata',
+        },
+      });
+    }
+    if (urlStr === 'https://vt.tiktok.com/EvilHopAttackerDomain') {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: 'https://evil-phishing.example.org/steal',
+        },
+      });
+    }
+    return new Response('Not Found', { status: 404 });
+  };
+
+  const baseIndexHtml = readRepoUtf8('index.html');
+  const env: any = {
+    DB: db,
+    JWT_SECRET: TEST_JWT_SECRET,
+    PASSWORD_PEPPER: TEST_PEPPER,
+    ADMIN_API_KEY: TEST_MASTER_KEY,
+    MARKETPLACE_CODE_KEY: TEST_CODE_KEY,
+    __DEAL_HUNTER_FETCH: mockShortenerFetch,
+    ASSETS: {
+      fetch: async () =>
+        new Response(baseIndexHtml, {
+          status: 200,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        }),
+    },
+  };
+
+  // Seed Members (Super Admin, Regular Admin, Buyer, Seller Owner, View-Orders Staff)
+  const pwHash = await hashPasswordPBKDF2('DealHunterPass!63', TEST_PEPPER);
+  const superToken = await createSignedToken('usr_dh63_super', TEST_JWT_SECRET);
+  const adminToken = await createSignedToken('usr_dh63_admin', TEST_JWT_SECRET);
+  const buyerToken = await createSignedToken('usr_dh63_buyer', TEST_JWT_SECRET);
+  const sellerToken = await createSignedToken('usr_dh63_seller', TEST_JWT_SECRET);
+  const staffViewToken = await createSignedToken('usr_dh63_staff_view', TEST_JWT_SECRET);
+
+  const seedMemberStmt = sqlite.prepare(
+    `INSERT INTO members (id, username, full_name, display_name, email, role, status, balance, password_hash, session_token, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, datetime('now'))`
+  );
+  seedMemberStmt.run('usr_dh63_super', 'dh63_super', 'Super 63', 'Super 63', 'super63@example.com', 'SUPER_ADMIN', 0, pwHash, superToken);
+  seedMemberStmt.run('usr_dh63_admin', 'dh63_admin', 'Admin 63', 'Admin 63', 'admin63@example.com', 'ADMIN', 0, pwHash, adminToken);
+  seedMemberStmt.run('usr_dh63_buyer', 'dh63_buyer', 'Buyer 63', 'Buyer 63', 'buyer63@example.com', 'MEMBER', 100000, pwHash, buyerToken);
+  seedMemberStmt.run('usr_dh63_seller', 'dh63_seller', 'Seller 63', 'Seller 63', 'seller63@example.com', 'MEMBER', 50000, pwHash, sellerToken);
+  seedMemberStmt.run('usr_dh63_staff_view', 'dh63_staff', 'Staff 63', 'Staff 63', 'staff63@example.com', 'MEMBER', 0, pwHash, staffViewToken);
+
+  // Seed Active Sub-Shop + Internal Matching Product
+  sqlite
+    .prepare(
+      `INSERT INTO sellers (
+         id, owner_member_id, name, slug, status, reputation_score,
+         pending_balance_core, available_balance_core, withdrawn_balance_core, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, 'ACTIVE', 98, 0, 25000, 0, datetime('now'), datetime('now'))`
+    )
+    .run('sel_dh63_audio', 'usr_dh63_seller', 'Audio Flagship SubShop', 'audio-flagship-dh63');
+
+  sqlite
+    .prepare(
+      `INSERT INTO seller_subaccounts (id, seller_id, member_id, member_email, role, invited_by, created_at, updated_at)
+       VALUES ('sub_dh63_view', 'sel_dh63_audio', 'usr_dh63_staff_view', 'staff63@example.com', 'VIEW_ORDERS', 'usr_dh63_seller', datetime('now'), datetime('now'))`
+    )
+    .run();
+
+  sqlite
+    .prepare(
+      `INSERT INTO seller_products (
+         id, seller_id, game_slug, game_name, name, description, category_name, product_type, fulfillment_mode,
+         price_core, original_price_core, stock_quantity, cover_url, status, is_paused, created_at, updated_at
+       ) VALUES (
+         'sprod_dh63_sony', 'sel_dh63_audio', 'physical-electronics', 'Electronics',
+         'Sony WH-CH720N Wireless ANC Headphones Chính Hãng',
+         'Tai nghe chống ồn chủ động bảo hành 12 tháng',
+         'electronics', 'physical', 'PHYSICAL_SHIP',
+         1890000, 2990000, 12, '/package-placeholder.svg', 'APPROVED', 0, datetime('now'), datetime('now')
+       )`
+    )
+    .run();
+
+  // Seed Scoped Admin API Keys (Tier-1 Manage vs Tier-0 Settle)
+  const tier1ManageKey = 'dh_test_key_tier1_manage_only_0000000001';
+  const tier1OpsBundleKey = 'dh_test_key_bundle_full_ops_000000000002';
+  const tier0SettleKey = 'dh_test_key_tier0_settle_only_0000000003';
+  await seedScopedAdminKey(sqlite, 'ak_dh63_manage', tier1ManageKey, 'DEAL_HUNTER_MANAGE', 'DH Tier-1 Manage');
+  await seedScopedAdminKey(sqlite, 'ak_dh63_ops', tier1OpsBundleKey, 'BUNDLE_FULL_OPERATIONS', 'DH Full Ops Bundle');
+  await seedScopedAdminKey(sqlite, 'ak_dh63_settle', tier0SettleKey, 'DEAL_HUNTER_SETTLE', 'DH Tier-0 Settle');
+
+  // ---------------------------------------------------------------------------
+  // 1. Migration 0084 Tables, Indexes, Migration Script Wiring & Seeded Data
+  // ---------------------------------------------------------------------------
+  await step('Check 1: Migration 0084 creates all 6 tables, 9 indexes, migration script wiring, 4 providers & seeded deals/vouchers', () => {
+    const expectedTables = [
+      'deal_hunter_providers',
+      'seller_deal_hunter_configs',
+      'deal_hunter_curated_offers',
+      'deal_hunter_vouchers',
+      'deal_hunter_clicks',
+      'deal_hunter_conversions',
+    ];
+    for (const tbl of expectedTables) {
+      const row = sqlite
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
+        .get(tbl) as any;
+      assert.equal(row?.name, tbl, `Missing table ${tbl} in D1 schema`);
+    }
+
+    const providers = sqlite
+      .prepare('SELECT provider_id, enabled FROM deal_hunter_providers ORDER BY provider_id ASC')
+      .all() as any[];
+    assert.equal(providers.length, 4);
+    const d1Cat = providers.find((p) => p.provider_id === 'D1_CATALOG');
+    assert.equal(Number(d1Cat?.enabled), 1, 'D1_CATALOG must be enabled=1 out-of-the-box');
+
+    const offerCount = (sqlite.prepare('SELECT COUNT(*) AS cnt FROM deal_hunter_curated_offers WHERE scope_seller_id IS NULL').get() as any)?.cnt;
+    const voucherCount = (sqlite.prepare('SELECT COUNT(*) AS cnt FROM deal_hunter_vouchers WHERE scope_seller_id IS NULL').get() as any)?.cnt;
+    assert.ok(Number(offerCount) >= 6, `Expected >= 6 seeded curated offers, got ${offerCount}`);
+    assert.ok(Number(voucherCount) >= 4, `Expected >= 4 seeded vouchers, got ${voucherCount}`);
+
+    const migScriptSrc = readRepoUtf8('scripts/verify-and-apply-d1-migrations.mjs');
+    assert.ok(migScriptSrc.includes('0084_deal_hunter_multi_platform_v1'), 'verify-and-apply-d1-migrations.mjs must include 0084');
+    assert.ok(migScriptSrc.includes('has_0084'), 'verify-and-apply-d1-migrations.mjs must verify has_0084');
+
+    const prodSchemaSrc = readRepoUtf8('schema/d1_prod_schema.sql');
+    for (const tbl of expectedTables) {
+      assert.ok(prodSchemaSrc.includes(tbl), `schema/d1_prod_schema.sql must include ${tbl}`);
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 2. Messy App Text URL Extraction & Strict Anti-SSRF Blocking
+  // ---------------------------------------------------------------------------
+  await step('Check 2: Messy copied app text extraction + shortener unshortening + strict Anti-SSRF blocking on input & redirect hops', async () => {
+    const messyShopee =
+      '🔥 Siêu sale chính hãng tai nghe Sony WH-CH720N giảm sâu chỉ hôm nay! Xem ngay tại: https://s.shopee.vn/4fSonyShort01 nhé cả nhà ơi!';
+    const parsedShopee = await extractAndResolvePlatformUrl(messyShopee, mockShortenerFetch);
+    assert.equal(parsedShopee.platform, 'SHOPEE');
+    assert.equal(parsedShopee.redirect_hops, 1);
+    assert.equal(parsedShopee.external_shop_id, '88201921');
+    assert.equal(parsedShopee.external_item_id, '24918273610');
+    assert.ok(parsedShopee.extracted_keywords.includes('sony'));
+
+    const messyTikTok = 'Chốt đơn sạc dự phòng Anker MagGo Qi2 trên TikTok Shop https://vt.tiktok.com/ZSAnkerShort02 cực hời!';
+    const parsedTikTok = await extractAndResolvePlatformUrl(messyTikTok, mockShortenerFetch);
+    assert.equal(parsedTikTok.platform, 'TIKTOK');
+    assert.equal(parsedTikTok.external_item_id, '1729502938475610293');
+
+    const maliciousInputs = [
+      'http://shopee.vn/Sony-WH-CH720N-i.88201921.24918273610', // Non-HTTPS
+      'https://127.0.0.1/admin', // Loopback IPv4
+      'https://169.254.169.254/latest/meta-data/', // Cloud metadata IP
+      'https://[::1]/secret', // IPv6 loopback
+      'https://shopee.vn.evil.attacker.com/product/1/2', // Subdomain spoofing
+      'https://admin:secret@shopee.vn/product/1/2', // Embedded credentials
+      'https://shopee.vn:8443/product/1/2', // Non-standard port
+      'Check out https://s.shopee.vn/EvilHopInternal right now', // Redirect hop -> 127.0.0.1
+      'Check out https://vt.tiktok.com/EvilHopAttackerDomain', // Redirect hop -> evil domain
+    ];
+
+    for (const badText of maliciousInputs) {
+      const res = await publicResolveApi.onRequestPost({
+        request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/resolve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+          body: JSON.stringify({ input_text: badText }),
+        }),
+        env,
+      } as any);
+      assert.equal(res.status, 400, `Expected 400 Anti-SSRF block for input: ${badText} (got ${res.status})`);
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 3. Dynamic 5-Mechanism Admin Toggles + Master Kill-Switch
+  // ---------------------------------------------------------------------------
+  await step('Check 3: Toggling each of the 5 mechanisms ON/OFF in Admin dynamically filters POST /api/deal-hunter/resolve', async () => {
+    const sonyMessyInput =
+      'Mình vừa tìm thấy tai nghe Sony WH-CH720N chính hãng trên Shopee: https://s.shopee.vn/4fSonyShort01';
+
+    // Baseline: All 5 mechanisms ON -> all 5 outputs populated
+    const baseRes = await publicResolveApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/resolve', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.11',
+          Authorization: `Bearer ${buyerToken}`,
+        },
+        body: JSON.stringify({ input_text: sonyMessyInput }),
+      }),
+      env,
+    } as any);
+    assert.equal(baseRes.status, 200);
+    const baseData: any = await baseRes.json();
+    assert.equal(baseData.success, true);
+    assert.ok(baseData.internal_matches.length >= 1, 'Expected internal shop match when internal_shop_match=ON');
+    assert.ok(baseData.cross_platform_offers.length >= 1, 'Expected cross-platform offer when cross_platform_compare=ON');
+    assert.ok(baseData.source_offer?.estimated_cashback_core > 0, 'Expected >0 estimated Core cashback when core_cashback=ON');
+    assert.ok(baseData.matched_vouchers.length >= 1, 'Expected matched vouchers when hidden_vouchers=ON');
+    assert.ok(baseData.video_live_deals.length >= 1, 'Expected video/live deals when video_live_deals=ON');
+
+    const toggleChecks: Array<{
+      key:
+        | 'internal_shop_match'
+        | 'cross_platform_compare'
+        | 'core_cashback'
+        | 'hidden_vouchers'
+        | 'video_live_deals';
+      assertOff: (d: any) => void;
+    }> = [
+      {
+        key: 'internal_shop_match',
+        assertOff: (d) => {
+          assert.equal(d.effective_mechanisms.internal_shop_match, false);
+          assert.equal(d.internal_matches.length, 0);
+        },
+      },
+      {
+        key: 'cross_platform_compare',
+        assertOff: (d) => {
+          assert.equal(d.effective_mechanisms.cross_platform_compare, false);
+          assert.equal(d.cross_platform_offers.length, 0);
+        },
+      },
+      {
+        key: 'core_cashback',
+        assertOff: (d) => {
+          assert.equal(d.effective_mechanisms.core_cashback, false);
+          assert.equal(d.source_offer?.estimated_cashback_core ?? 0, 0);
+          for (const c of d.cross_platform_offers || []) {
+            assert.equal(c.estimated_cashback_core, 0);
+          }
+        },
+      },
+      {
+        key: 'hidden_vouchers',
+        assertOff: (d) => {
+          assert.equal(d.effective_mechanisms.hidden_vouchers, false);
+          assert.equal(d.matched_vouchers.length, 0);
+        },
+      },
+      {
+        key: 'video_live_deals',
+        assertOff: (d) => {
+          assert.equal(d.effective_mechanisms.video_live_deals, false);
+          assert.equal(d.video_live_deals.length, 0);
+        },
+      },
+    ];
+
+    for (const tc of toggleChecks) {
+      // Turn single mechanism OFF
+      const offPut = await adminSettingsApi.onRequestPut({
+        request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+          body: JSON.stringify({ mechanisms: { [tc.key]: false } }),
+        }),
+        env,
+      } as any);
+      assert.equal(offPut.status, 200);
+
+      const checkRes = await publicResolveApi.onRequestPost({
+        request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/resolve', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'CF-Connecting-IP': '203.0.113.12',
+            Authorization: `Bearer ${buyerToken}`,
+          },
+          body: JSON.stringify({ input_text: sonyMessyInput }),
+        }),
+        env,
+      } as any);
+      assert.equal(checkRes.status, 200);
+      const checkJson: any = await checkRes.json();
+      tc.assertOff(checkJson);
+
+      // Restore ON
+      const onPut = await adminSettingsApi.onRequestPut({
+        request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+          body: JSON.stringify({ mechanisms: { [tc.key]: true } }),
+        }),
+        env,
+      } as any);
+      assert.equal(onPut.status, 200);
+    }
+
+    // Master kill-switch instant disable & restore
+    await adminSettingsApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({ master_enabled: false }),
+      }),
+      env,
+    } as any);
+    const cfgOffRes = await publicConfigApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/config', {
+        headers: { 'CF-Connecting-IP': '203.0.113.13' },
+      }),
+      env,
+    } as any);
+    const cfgOffJson: any = await cfgOffRes.json();
+    assert.equal(cfgOffJson.surface_enabled, false);
+
+    await adminSettingsApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({ master_enabled: true }),
+      }),
+      env,
+    } as any);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 4. SKU & Price-Band Guard (45%–135%) Eliminates Cheap Accessory Junk
+  // ---------------------------------------------------------------------------
+  await step('Check 4: SKU & Price-Band Guard (45%–135%) filters out 15.000đ phone-case/silicone cover junk on a 450.000đ item', async () => {
+    assert.equal(isWithinPriceBand(15000, 450000), false, '15.000đ accessory on 450.000đ product must be rejected');
+    assert.equal(isWithinPriceBand(202500, 450000), true, 'Exact 45% boundary must pass');
+    assert.equal(isWithinPriceBand(607500, 450000), true, 'Exact 135% boundary must pass');
+    assert.equal(isWithinPriceBand(620000, 450000), false, '>135% bundle outlier must be rejected');
+
+    // Seed 450.000đ Soundcore R50i NC source offer + 390.000đ valid TikTok deal + 15.000đ silicone case junk via Admin Catalog API
+    const createOffer = async (payload: Record<string, any>) => {
+      const r = await adminCatalogApi.onRequestPost({
+        request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/catalog', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+          body: JSON.stringify({ entity_type: 'offer', ...payload }),
+        }),
+        env,
+      } as any);
+      assert.ok(r.status === 200 || r.status === 201);
+    };
+
+    await createOffer({
+      platform: 'SHOPEE',
+      external_shop_id: '99110022',
+      external_item_id: '7744556611',
+      title: 'Tai nghe Bluetooth Soundcore R50i NC Chống Ồn Chính Hãng',
+      normalized_keywords: 'tai nghe bluetooth soundcore r50i nc chong on',
+      listed_price_vnd: 450000,
+      original_price_vnd: 590000,
+      shop_name: 'Soundcore VN Mall',
+      is_mall: true,
+      commission_pct: 8,
+      target_url: 'https://shopee.vn/Tai-nghe-Bluetooth-Soundcore-R50i-NC-i.99110022.7744556611',
+    });
+
+    await createOffer({
+      platform: 'TIKTOK',
+      external_shop_id: '88001122',
+      external_item_id: '1729998887776665551',
+      title: 'Tai nghe Bluetooth Soundcore R50i NC Official TikTok Mall',
+      normalized_keywords: 'tai nghe bluetooth soundcore r50i nc chong on',
+      listed_price_vnd: 390000,
+      original_price_vnd: 590000,
+      shop_name: 'Soundcore TikTok Flagship',
+      is_mall: true,
+      commission_pct: 9,
+      target_url: 'https://shop.tiktok.com/view/product/1729998887776665551',
+    });
+
+    await createOffer({
+      platform: 'TIKTOK',
+      external_shop_id: '88009999',
+      external_item_id: '1729998887770000015',
+      title: 'Ốp silicon bao case tai nghe Bluetooth Soundcore R50i NC chống sốc',
+      normalized_keywords: 'op silicon case tai nghe bluetooth soundcore r50i nc chong on',
+      listed_price_vnd: 15000,
+      original_price_vnd: 30000,
+      shop_name: 'Phụ Kiện Giá Sỉ 15K',
+      is_mall: false,
+      commission_pct: 10,
+      target_url: 'https://shop.tiktok.com/view/product/1729998887770000015',
+    });
+
+    const res = await publicResolveApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.14' },
+        body: JSON.stringify({
+          input_text: 'https://shopee.vn/Tai-nghe-Bluetooth-Soundcore-R50i-NC-i.99110022.7744556611',
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(res.status, 200);
+    const data: any = await res.json();
+    assert.equal(data.source_offer?.listed_price_vnd, 450000);
+    const allPrices = (data.cross_platform_offers || []).map((o: any) => o.listed_price_vnd);
+    assert.ok(allPrices.includes(390000), 'Valid 390.000đ cross-platform SKU must be included');
+    assert.ok(!allPrices.includes(15000), '15.000đ phone/earbud case junk MUST be filtered out by 45%–135% guard');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 5. Sub-Shop Lifecycle: PENDING -> APPROVE -> Per-Shop Override -> Hot-Lock
+  // ---------------------------------------------------------------------------
+  await step('Check 5: Sub-shop lifecycle (PENDING -> Admin APPROVE -> live on ?seller_slug= -> Per-Shop Override -> Hot-Lock blocks public tab & seller PUT)', async () => {
+    // VIEW_ORDERS staff cannot mutate Seller Deal Hunter config
+    const staffDenied = await sellerDealHunterApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staffViewToken}` },
+        body: JSON.stringify({ enabled: true }),
+      }),
+      env,
+    } as any);
+    assert.equal(staffDenied.status, 403);
+
+    // Seller OWNER enables tab -> starts PENDING (not live yet because require_seller_approval=true)
+    const enableRes = await sellerDealHunterApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` },
+        body: JSON.stringify({ enabled: true, credential_mode: 'PLATFORM_POOL' }),
+      }),
+      env,
+    } as any);
+    assert.equal(enableRes.status, 200);
+    const enableJson: any = await enableRes.json();
+    assert.equal(enableJson.config.approval_status, 'PENDING');
+    assert.equal(enableJson.config.surface_enabled, false);
+
+    // Public ?seller_slug= while PENDING -> surface_enabled: false
+    const pubPendingRes = await publicConfigApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/config?seller_slug=audio-flagship-dh63', {
+        headers: { 'CF-Connecting-IP': '203.0.113.15' },
+      }),
+      env,
+    } as any);
+    assert.equal(((await pubPendingRes.json()) as any).surface_enabled, false);
+
+    // Seller adds a shop-scoped curated offer
+    const addOfferRes = await sellerOffersApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter/offers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` },
+        body: JSON.stringify({
+          entity_type: 'offer',
+          platform: 'TIKTOK',
+          title: 'Sony WH-CH720N Audio Flagship Exclusive Live Deal',
+          normalized_keywords: 'sony wh ch720n wireless anc headphones bluetooth',
+          listed_price_vnd: 1950000,
+          original_price_vnd: 2990000,
+          shop_name: 'Audio Flagship TikTok',
+          target_url: 'https://shop.tiktok.com/view/product/1729481928374659999',
+          video_live_deal_url: 'https://www.tiktok.com/@audioflagship/video/7391827364519289999',
+          video_live_discount_vnd: 100000,
+        }),
+      }),
+      env,
+    } as any);
+    assert.ok(addOfferRes.status === 200 || addOfferRes.status === 201);
+
+    // Admin APPROVES sub-shop
+    const approveRes = await adminSellersApi.onRequestPatch({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/sellers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({ seller_id: 'sel_dh63_audio', action: 'approve' }),
+      }),
+      env,
+    } as any);
+    assert.equal(approveRes.status, 200);
+
+    // Public ?seller_slug= is NOW LIVE!
+    const pubLiveRes = await publicConfigApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/config?seller_slug=audio-flagship-dh63', {
+        headers: { 'CF-Connecting-IP': '203.0.113.16' },
+      }),
+      env,
+    } as any);
+    const pubLiveJson: any = await pubLiveRes.json();
+    assert.equal(pubLiveJson.surface_enabled, true);
+
+    // Admin Per-Shop Override: force video_live_deals = false for this shop only
+    const ovRes = await adminSellersApi.onRequestPatch({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/sellers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({
+          seller_id: 'sel_dh63_audio',
+          action: 'override',
+          admin_override: { video_live_deals: false },
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(ovRes.status, 200);
+
+    const sellerAfterOv = await sellerDealHunterApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+        headers: { Authorization: `Bearer ${sellerToken}` },
+      }),
+      env,
+    } as any);
+    const sellerAfterOvJson: any = await sellerAfterOv.json();
+    assert.equal(sellerAfterOvJson.config.admin_locked_mechanisms.video_live_deals, true);
+    assert.equal(sellerAfterOvJson.config.effective_mechanisms.video_live_deals, false);
+
+    // Clear override
+    await adminSellersApi.onRequestPatch({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/sellers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({ seller_id: 'sel_dh63_audio', action: 'override', clear_admin_override: true }),
+      }),
+      env,
+    } as any);
+
+    // Admin HOT-LOCKS sub-shop -> blocks both public tab AND seller PUT / offers POST
+    const lockRes = await adminSellersApi.onRequestPatch({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/sellers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({
+          seller_id: 'sel_dh63_audio',
+          action: 'lock',
+          lock_reason: 'Phát hiện gắn link sai sản phẩm',
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(lockRes.status, 200);
+
+    const pubLockedRes = await publicConfigApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/config?seller_slug=audio-flagship-dh63', {
+        headers: { 'CF-Connecting-IP': '203.0.113.17' },
+      }),
+      env,
+    } as any);
+    assert.equal(((await pubLockedRes.json()) as any).surface_enabled, false);
+
+    const sellerPutWhileLocked = await sellerDealHunterApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` },
+        body: JSON.stringify({ enabled: true }),
+      }),
+      env,
+    } as any);
+    assert.equal(sellerPutWhileLocked.status, 403);
+    assert.equal(((await sellerPutWhileLocked.json()) as any).code, 'SELLER_DEAL_HUNTER_LOCKED');
+
+    // Admin UNLOCKS sub-shop for subsequent checks
+    const unlockRes = await adminSellersApi.onRequestPatch({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/sellers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({ seller_id: 'sel_dh63_audio', action: 'unlock' }),
+      }),
+      env,
+    } as any);
+    assert.equal(unlockRes.status, 200);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 6 & 7. P0 Financial Invariant (SELLER_CUSTOM -> 0 Core Cashback) + AES-256-GCM Zero Raw Leak
+  // ---------------------------------------------------------------------------
+  const SELLER_CANARY_SECRET = 'CANARY_SELLER_AT_SECRET_998877665544';
+  const ADMIN_CANARY_SECRET = 'CANARY_ADMIN_AT_SECRET_112233445566';
+  const WEBHOOK_POSTBACK_SECRET = 'postback_hmac_secret_dh63_verified_990011';
+
+  await step('Check 6: P0 financial invariant — SELLER_CUSTOM forces core_cashback=false, estimated_cashback_core=0 & blocks Core minting (409)', async () => {
+    // Switch Seller to SELLER_CUSTOM with canary secret
+    const customPut = await sellerDealHunterApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` },
+        body: JSON.stringify({
+          enabled: true,
+          credential_mode: 'SELLER_CUSTOM',
+          mech_core_cashback: true, // Attempt to force ON — server must force OFF!
+          custom_credentials: {
+            accesstrade_api_key: SELLER_CANARY_SECRET,
+            utm_source: 'audio_kol_vn',
+            shopee_affiliate_id: 'sp_aff_77889900',
+          },
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(customPut.status, 200);
+
+    // Resolve inside SELLER_CUSTOM sub-shop forces core_cashback = false & estimated_cashback_core = 0
+    const customResolveRes = await publicResolveApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/resolve', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.18',
+          Authorization: `Bearer ${buyerToken}`,
+        },
+        body: JSON.stringify({
+          input_text: 'https://shopee.vn/Sony-WH-CH720N-Wireless-ANC-Headphones-i.88201921.24918273610',
+          seller_slug: 'audio-flagship-dh63',
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(customResolveRes.status, 200);
+    const customResolveJson: any = await customResolveRes.json();
+    assert.equal(customResolveJson.credential_mode, 'SELLER_CUSTOM');
+    assert.equal(customResolveJson.effective_mechanisms.core_cashback, false);
+    assert.equal(customResolveJson.source_offer?.estimated_cashback_core ?? 0, 0);
+    for (const c of customResolveJson.cross_platform_offers || []) {
+      assert.equal(c.estimated_cashback_core, 0);
+    }
+
+    // Even if a tampered SELLER_CUSTOM conversion has buyer_cashback_core > 0, atomic settle rejects 409
+    sqlite
+      .prepare(
+        `INSERT INTO deal_hunter_conversions (
+           id, provider, external_order_id, click_code, buyer_member_id, context_seller_id,
+           credential_mode, order_amount_vnd, gross_commission_vnd,
+           platform_share_core, seller_commission_core, buyer_cashback_core,
+           status, created_at, updated_at
+         ) VALUES (
+           'dhconv_tampered_custom', 'ACCESSTRADE', 'ORD_TAMPER_CUSTOM_01', ?, 'usr_dh63_buyer', 'sel_dh63_audio',
+           'SELLER_CUSTOM', 2000000, 100000, 0, 0, 50000, 'PENDING', datetime('now'), datetime('now')
+         )`
+      )
+      .run(customResolveJson.click_code);
+
+    const tamperOutcome = await settleDealHunterConversionAtomic(
+      db,
+      'dhconv_tampered_custom',
+      'APPROVE',
+      'SUPER_ADMIN'
+    );
+    assert.equal(tamperOutcome.ok, false);
+    assert.equal(tamperOutcome.statusCode, 409);
+    assert.equal(tamperOutcome.code, 'SELLER_CUSTOM_CASHBACK_FORBIDDEN');
+    sqlite.prepare("DELETE FROM deal_hunter_conversions WHERE id = 'dhconv_tampered_custom'").run();
+  });
+
+  await step('Check 7: AES-256-GCM credential encryption — 0 raw secrets in SQLite ciphertext or any GET endpoint', async () => {
+    // Save Admin ACCESSTRADE provider credentials (using Tier-0 key because postback_secret is set)
+    const adminProvPut = await adminSettingsApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier0SettleKey },
+        body: JSON.stringify({
+          provider: {
+            provider_id: 'ACCESSTRADE',
+            enabled: true,
+            commission_default_pct: 8,
+            credentials: {
+              api_key: ADMIN_CANARY_SECRET,
+              utm_source: 'universal_mall_pool',
+              postback_secret: WEBHOOK_POSTBACK_SECRET,
+            },
+          },
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(adminProvPut.status, 200);
+
+    // Raw SQLite ciphertexts must NOT contain plaintext canary secrets
+    const rawSellerCipher = (
+      sqlite
+        .prepare('SELECT encrypted_credentials_json FROM seller_deal_hunter_configs WHERE seller_id = ?')
+        .get('sel_dh63_audio') as any
+    )?.encrypted_credentials_json;
+    const rawAdminCipher = (
+      sqlite
+        .prepare("SELECT encrypted_credentials_json FROM deal_hunter_providers WHERE provider_id = 'ACCESSTRADE'")
+        .get() as any
+    )?.encrypted_credentials_json;
+    assert.ok(rawSellerCipher && !String(rawSellerCipher).includes(SELLER_CANARY_SECRET));
+    assert.ok(rawAdminCipher && !String(rawAdminCipher).includes(ADMIN_CANARY_SECRET));
+    assert.ok(!String(rawAdminCipher).includes(WEBHOOK_POSTBACK_SECRET));
+
+    // Zero raw secret leak across all GET endpoints
+    const sellerGetText = await (
+      await sellerDealHunterApi.onRequestGet({
+        request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+          headers: { Authorization: `Bearer ${sellerToken}` },
+        }),
+        env,
+      } as any)
+    ).text();
+    const adminSettingsGetText = await (
+      await adminSettingsApi.onRequestGet({
+        request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings', {
+          headers: { 'X-Api-Key': tier1ManageKey },
+        }),
+        env,
+      } as any)
+    ).text();
+    const adminSellersGetText = await (
+      await adminSellersApi.onRequestGet({
+        request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/sellers', {
+          headers: { 'X-Api-Key': tier1ManageKey },
+        }),
+        env,
+      } as any)
+    ).text();
+
+    for (const bodyText of [sellerGetText, adminSettingsGetText, adminSellersGetText]) {
+      assert.equal(bodyText.includes(SELLER_CANARY_SECRET), false, 'Leaked SELLER_CANARY_SECRET in GET response');
+      assert.equal(bodyText.includes(ADMIN_CANARY_SECRET), false, 'Leaked ADMIN_CANARY_SECRET in GET response');
+      assert.equal(bodyText.includes(WEBHOOK_POSTBACK_SECRET), false, 'Leaked WEBHOOK_POSTBACK_SECRET in GET response');
+    }
+
+    // Switch sub-shop back to PLATFORM_POOL for Check 9 2-step Core cashback settlement
+    const poolPut = await sellerDealHunterApi.onRequestPut({
+      request: new Request('https://universal-mall-shop.pages.dev/api/seller/deal-hunter', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` },
+        body: JSON.stringify({
+          enabled: true,
+          credential_mode: 'PLATFORM_POOL',
+          mech_core_cashback: true,
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(poolPut.status, 200);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 8. Webhook Postback Signature Verification (timingSafeEqualStr)
+  // ---------------------------------------------------------------------------
+  await step('Check 8: Webhook timingSafeEqualStr blocks unconfigured (503), rejects bad signature (401), records valid HMAC (201) & blocks duplicate (409)', async () => {
+    // Unconfigured provider -> 503 fail-closed
+    const unconfRes = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/tiktok_partner', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.19' },
+        body: JSON.stringify({ external_order_id: 'TT_ORD_01', gross_commission_vnd: 20000 }),
+      }),
+      params: { provider: 'tiktok_partner' },
+      env,
+    } as any);
+    assert.equal(unconfRes.status, 503);
+
+    // Bad signature on configured ACCESSTRADE -> 401
+    const badSigRes = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/accesstrade', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.19',
+          'X-Webhook-Secret': 'wrong_secret_attempt_123456',
+        },
+        body: JSON.stringify({ external_order_id: 'AT_ORD_BAD', gross_commission_vnd: 20000 }),
+      }),
+      params: { provider: 'accesstrade' },
+      env,
+    } as any);
+    assert.equal(badSigRes.status, 401);
+
+    // Valid HMAC-SHA256 postback -> 201 PENDING
+    const validPayload = JSON.stringify({
+      external_order_id: 'AT_ORD_VALID_001',
+      order_amount_vnd: 1500000,
+      gross_commission_vnd: 60000,
+    });
+    const validHmac = await computeHmacSha256Hex(WEBHOOK_POSTBACK_SECRET, validPayload);
+    const okHookRes = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/accesstrade', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.19',
+          'X-Signature-Hmac256': validHmac,
+        },
+        body: validPayload,
+      }),
+      params: { provider: 'accesstrade' },
+      env,
+    } as any);
+    assert.ok(okHookRes.status === 200 || okHookRes.status === 201);
+
+    // Replay same (provider, external_order_id) -> 409 duplicate guard
+    const dupHookRes = await webhookProviderApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/deal-hunter/accesstrade', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.19',
+          'X-Signature-Hmac256': validHmac,
+        },
+        body: validPayload,
+      }),
+      params: { provider: 'accesstrade' },
+      env,
+    } as any);
+    assert.equal(dupHookRes.status, 409);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 9 & 10. RBAC Tier-1 vs Tier-0 + Atomic 2-Step Settlement (db.batch())
+  // ---------------------------------------------------------------------------
+  let settleConvId = '';
+  await step('Check 9: Atomic 2-step APPROVE settlement credits members.balance + wallet_transactions + sellers.available_balance_core + seller_ledger + security_logs & rejects double-settle 409', async () => {
+    // Buyer resolves link inside PLATFORM_POOL sub-shop -> records click_code
+    const poolResolveRes = await publicResolveApi.onRequestPost({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/resolve', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.20',
+          Authorization: `Bearer ${buyerToken}`,
+        },
+        body: JSON.stringify({
+          input_text: 'https://shopee.vn/Sony-WH-CH720N-Wireless-ANC-Headphones-i.88201921.24918273610',
+          seller_slug: 'audio-flagship-dh63',
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(poolResolveRes.status, 200);
+    const poolResolveJson: any = await poolResolveRes.json();
+    assert.equal(poolResolveJson.credential_mode, 'PLATFORM_POOL');
+    const clickCode = poolResolveJson.click_code;
+    assert.ok(clickCode);
+
+    // Tier-1 DEAL_HUNTER_MANAGE creates PENDING conversion (Step 1)
+    const createConvRes = await adminConversionsApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conversions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({
+          action: 'create_pending',
+          provider: 'SHOPEE_OPENAPI',
+          external_order_id: 'SP_SETTLE_ORD_6301',
+          click_code: clickCode,
+          order_amount_vnd: 2190000,
+          gross_commission_vnd: 40000,
+        }),
+      }),
+      env,
+    } as any);
+    assert.equal(createConvRes.status, 201);
+    const createdConv = ((await createConvRes.json()) as any).conversion;
+    settleConvId = createdConv.id;
+    assert.equal(createdConv.status, 'PENDING');
+    assert.equal(createdConv.buyer_cashback_core, 20000);
+    assert.equal(createdConv.seller_commission_core, 8000);
+    assert.equal(createdConv.platform_share_core, 12000);
+
+    // Unauth GET /api/deal-hunter/my-cashback -> 401; Buyer JWT -> shows 20.000 pending Core
+    const unauthMyCb = await myCashbackApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/my-cashback'),
+      env,
+    } as any);
+    assert.equal(unauthMyCb.status, 401);
+
+    const pendingMyCb = await myCashbackApi.onRequestGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/my-cashback', {
+        headers: { Authorization: `Bearer ${buyerToken}` },
+      }),
+      env,
+    } as any);
+    assert.equal(pendingMyCb.status, 200);
+    const pendingMyCbJson: any = await pendingMyCb.json();
+    assert.equal(pendingMyCbJson.summary.pending_core, 20000);
+  });
+
+  await step('Check 10: RBAC DEAL_HUNTER_MANAGE (Tier-1) vs DEAL_HUNTER_SETTLE (Tier-0) blocks operational keys 403 from minting Core', async () => {
+    assert.equal(TIER0_RESTRICTED_SCOPES.has('DEAL_HUNTER_SETTLE'), true);
+    assert.equal(TIER0_RESTRICTED_SCOPES.has('DEAL_HUNTER_MANAGE'), false);
+    assert.equal(getScopeSecurityTier('DEAL_HUNTER_SETTLE'), 'TIER_0');
+    assert.equal(getScopeSecurityTier('DEAL_HUNTER_MANAGE'), 'TIER_1');
+    assert.equal(hasScope('DEAL_HUNTER_MANAGE', 'DEAL_HUNTER_SETTLE'), false);
+    assert.equal(hasScope('BUNDLE_FULL_OPERATIONS', 'DEAL_HUNTER_MANAGE'), true);
+    assert.equal(hasScope('BUNDLE_FULL_OPERATIONS', 'DEAL_HUNTER_SETTLE'), false);
+    assert.equal(hasScope('DEAL_HUNTER_SETTLE', 'DEAL_HUNTER_SETTLE'), true);
+    assert.equal(hasScope('DEAL_HUNTER_SETTLE', 'DEAL_HUNTER_MANAGE'), true);
+
+    // Tier-1 DEAL_HUNTER_MANAGE, BUNDLE_FULL_OPERATIONS & regular ADMIN JWT MUST be blocked (403) from Step 2 approve_settle!
+    for (const nonTier0Headers of [
+      { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+      { 'Content-Type': 'application/json', 'X-Api-Key': tier1OpsBundleKey },
+      { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+    ]) {
+      const blockedSettle = await adminConversionsApi.onRequestPost({
+        request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conversions', {
+          method: 'POST',
+          headers: nonTier0Headers as Record<string, string>,
+          body: JSON.stringify({ action: 'approve_settle', conversion_id: settleConvId }),
+        }),
+        env,
+      } as any);
+      assert.equal(blockedSettle.status, 403, 'Non-Tier-0 caller must be blocked 403 from minting Core');
+    }
+
+    // Tier-1 key also blocked from enabling auto_settle_postback
+    const blockedAutoSettle = await adminSettingsApi.onRequestPut({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier1ManageKey },
+        body: JSON.stringify({ provider: { provider_id: 'ACCESSTRADE', auto_settle_postback: true } }),
+      }),
+      env,
+    } as any);
+    assert.equal(blockedAutoSettle.status, 403);
+
+    // Tier-0 DEAL_HUNTER_SETTLE approves & settles atomically in 1 db.batch()
+    const settleOkRes = await adminConversionsApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conversions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier0SettleKey },
+        body: JSON.stringify({ action: 'approve_settle', conversion_id: settleConvId }),
+      }),
+      env,
+    } as any);
+    assert.equal(settleOkRes.status, 200);
+    const settleOkJson: any = await settleOkRes.json();
+    assert.equal(settleOkJson.conversion.status, 'APPROVED');
+
+    // Verify atomic D1 state across all 5 tables
+    const buyerAfter = Number((sqlite.prepare('SELECT balance FROM members WHERE id = ?').get('usr_dh63_buyer') as any).balance);
+    const sellerAfter = Number(
+      (sqlite.prepare('SELECT available_balance_core FROM sellers WHERE id = ?').get('sel_dh63_audio') as any)
+        .available_balance_core
+    );
+    assert.equal(buyerAfter, 120000, 'Buyer balance must increase by +20.000 Core');
+    assert.equal(sellerAfter, 33000, 'Seller available_balance_core must increase by +8.000 Core');
+
+    const wtx = sqlite
+      .prepare('SELECT type, amount, balance_before, balance_after FROM wallet_transactions WHERE order_id = ?')
+      .get(settleConvId) as any;
+    assert.equal(wtx?.type, 'AFFILIATE_CASHBACK');
+    assert.equal(Number(wtx?.amount), 20000);
+    assert.equal(Number(wtx?.balance_before), 100000);
+    assert.equal(Number(wtx?.balance_after), 120000);
+
+    const sled = sqlite
+      .prepare('SELECT type, amount_core, balance_available_after FROM seller_ledger WHERE order_id = ?')
+      .get(settleConvId) as any;
+    assert.equal(sled?.type, 'DEAL_HUNTER_COMMISSION');
+    assert.equal(Number(sled?.amount_core), 8000);
+    assert.equal(Number(sled?.balance_available_after), 33000);
+
+    const auditRow = sqlite
+      .prepare("SELECT action FROM security_logs WHERE action = 'DEAL_HUNTER_CONVERSION_SETTLED' AND target_id = ?")
+      .get(settleConvId) as any;
+    assert.equal(auditRow?.action, 'DEAL_HUNTER_CONVERSION_SETTLED');
+
+    // Double-settle attempt -> 409 CONVERSION_ALREADY_SETTLED, 0 balance mutation!
+    const doubleSettleRes = await adminConversionsApi.onRequestPost({
+      request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conversions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': tier0SettleKey },
+        body: JSON.stringify({ action: 'approve_settle', conversion_id: settleConvId }),
+      }),
+      env,
+    } as any);
+    assert.equal(doubleSettleRes.status, 409);
+    assert.equal(
+      Number((sqlite.prepare('SELECT balance FROM members WHERE id = ?').get('usr_dh63_buyer') as any).balance),
+      120000
+    );
+    assert.equal(
+      Number(
+        (sqlite.prepare('SELECT available_balance_core FROM sellers WHERE id = ?').get('sel_dh63_audio') as any)
+          .available_balance_core
+      ),
+      33000
+    );
+  });
+
+  // ---------------------------------------------------------------------------
+  // 11. 6-Locale Parity on dealHunter.* & Edge SSR /san-gia + /{en,zh,lo,th,ru}/san-gia
+  // ---------------------------------------------------------------------------
+  await step('Check 11: 6-locale parity on dealHunter.* (>= 5,551 keys, 0 VI leak on zh/lo/th/ru) & Edge SSR /san-gia across 6 locales', async () => {
+    const langs = ['vi', 'en', 'zh', 'lo', 'th', 'ru'] as const;
+    const dicts: Record<string, any> = {};
+    for (const l of langs) {
+      dicts[l] = JSON.parse(readRepoUtf8(`src/locales/${l}.json`));
+      assert.ok(dicts[l].dealHunter && typeof dicts[l].dealHunter === 'object', `Missing dealHunter.* in ${l}.json`);
+    }
+
+    const viTotalLeaves = collectLeafEntries(dicts.vi);
+    assert.ok(viTotalLeaves.length >= 5551, `Expected >= 5,551 total locale keys, got ${viTotalLeaves.length}`);
+
+    const viDhEntries = collectLeafEntries(dicts.vi.dealHunter);
+    assert.ok(viDhEntries.length >= 40, `Expected rich dealHunter.* dictionary, got ${viDhEntries.length}`);
+    const viOnlyAccentRe = /[ăắằẳẵặâấầẩẫậđêếềểễệôốồổỗộơớờởỡợưứừửữự]/i;
+
+    for (const l of ['en', 'zh', 'lo', 'th', 'ru'] as const) {
+      const entries = collectLeafEntries(dicts[l].dealHunter);
+      assert.deepEqual(
+        entries.map(([k]) => k),
+        viDhEntries.map(([k]) => k),
+        `dealHunter.* key order/set mismatch in ${l}.json`
+      );
+      for (const [k, val] of entries) {
+        assert.ok(val.trim().length > 0, `Empty dealHunter.${k} in ${l}.json`);
+        assert.equal(
+          viOnlyAccentRe.test(val),
+          false,
+          `Vietnamese diacritic leak detected in ${l}.json dealHunter.${k}: "${val}"`
+        );
+      }
+    }
+
+    // Edge Worker SSR & API routing verification
+    const mockCtx = { waitUntil() {}, passThroughOnException() {} } as any;
+    const expectedBcp47: Record<string, string> = {
+      '/san-gia': 'vi-VN',
+      '/en/san-gia': 'en-US',
+      '/zh/san-gia': 'zh-CN',
+      '/lo/san-gia': 'lo-LA',
+      '/th/san-gia': 'th-TH',
+      '/ru/san-gia': 'ru-RU',
+    };
+    for (const [routePath, bcp] of Object.entries(expectedBcp47)) {
+      const ssrRes = await workerEntry.fetch(
+        new Request(`https://universal-mall-shop.pages.dev${routePath}`, { method: 'GET' }),
+        env,
+        mockCtx
+      );
+      assert.equal(ssrRes.status, 200, `SSR ${routePath} must return 200`);
+      assert.equal(ssrRes.headers.get('Content-Language'), bcp, `SSR ${routePath} Content-Language must be ${bcp}`);
+      const html = await ssrRes.text();
+      for (const hl of ['vi', 'en', 'zh', 'lo', 'th', 'ru', 'x-default']) {
+        assert.ok(
+          html.includes(`hreflang="${hl}"`),
+          `SSR ${routePath} must emit hreflang="${hl}"`
+        );
+      }
+    }
+
+    // Worker API routing + 405 Method Not Allowed check
+    const workerCfgRes = await workerEntry.fetch(
+      new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/config', {
+        method: 'GET',
+        headers: { 'CF-Connecting-IP': '203.0.113.25' },
+      }),
+      env,
+      mockCtx
+    );
+    assert.equal(workerCfgRes.status, 200);
+
+    const worker405Res = await workerEntry.fetch(
+      new Request('https://universal-mall-shop.pages.dev/api/deal-hunter/config', {
+        method: 'DELETE',
+        headers: { 'CF-Connecting-IP': '203.0.113.25' },
+      }),
+      env,
+      mockCtx
+    );
+    assert.equal(worker405Res.status, 405);
+    assert.ok(worker405Res.headers.get('Allow')?.includes('GET'));
+  });
+
+  // ---------------------------------------------------------------------------
+  // 12. Zero Interference With Main Search Bars & Clean UI Contracts
+  // ---------------------------------------------------------------------------
+  await step('Check 12: Zero interference with main Mall/Shop search bars + React.lazy, table-fixed, AccessibleModalShell, 0 window.confirm & useMemo [t] deps', () => {
+    const mallViewSrc = readRepoUtf8('src/components/mall/UniversalMallView.tsx');
+    const storeViewSrc = readRepoUtf8('src/components/StoreView.tsx');
+    assert.equal(
+      mallViewSrc.includes('/api/deal-hunter/resolve'),
+      false,
+      'UniversalMallView main search bar must NOT intercept or call /api/deal-hunter/resolve'
+    );
+    assert.equal(storeViewSrc.includes('/api/deal-hunter/resolve'), false, 'StoreView search bar must NOT intercept links');
+
+    const pubStoreSrc = readRepoUtf8('src/components/seller/PublicStoreView.tsx');
+    assert.ok(pubStoreSrc.includes("'deal_hunter'"), 'PublicStoreView must support dedicated deal_hunter tab');
+    assert.ok(pubStoreSrc.includes('showingCatalog'), 'PublicStoreView must preserve showingCatalog');
+    assert.ok(/lazy(WithRetry)?\s*\(/.test(pubStoreSrc), 'PublicStoreView must lazy-load DealHunterWorkspace');
+
+    const adminAppSrc = readRepoUtf8('src/admin/AdminApp.tsx');
+    assert.ok(
+      adminAppSrc.includes("React.lazy(() => import('./modules/AdminDealHunterModule')"),
+      'AdminApp.tsx must lazy-load AdminDealHunterModule'
+    );
+
+    const sellerCenterSrc = readRepoUtf8('src/components/seller/SellerCenterView.tsx');
+    assert.ok(
+      sellerCenterSrc.includes("import('./SellerDealHunterManager')"),
+      'SellerCenterView.tsx must lazy-load SellerDealHunterManager'
+    );
+
+    const uiFilesToInspect = [
+      'src/components/deal-hunter/DealHunterWorkspace.tsx',
+      'src/components/deal-hunter/DealHunterPageView.tsx',
+      'src/components/seller/SellerDealHunterManager.tsx',
+      'src/admin/modules/AdminDealHunterModule.tsx',
+    ];
+    for (const rel of uiFilesToInspect) {
+      const src = readRepoUtf8(rel);
+      assert.equal(/window\.(confirm|prompt)\s*\(/.test(src), false, `${rel} must have 0 window.confirm/prompt`);
+    }
+
+    const adminModSrc = readRepoUtf8('src/admin/modules/AdminDealHunterModule.tsx');
+    const sellerModSrc = readRepoUtf8('src/components/seller/SellerDealHunterManager.tsx');
+    assert.ok(adminModSrc.includes('table-fixed w-full'), 'AdminDealHunterModule must use table-fixed w-full');
+    assert.ok(adminModSrc.includes('AccessibleModalShell'), 'AdminDealHunterModule must use AccessibleModalShell');
+    assert.ok(adminModSrc.includes('bg-white dark:bg-slate-900'), 'AdminDealHunterModule must use explicit light/dark classes');
+    assert.equal(/\bbg-card\b/.test(adminModSrc), false, 'AdminDealHunterModule must NOT use bare storefront bg-card');
+    assert.ok(sellerModSrc.includes('table-fixed w-full'), 'SellerDealHunterManager must use table-fixed w-full');
+    assert.ok(sellerModSrc.includes('AccessibleModalShell'), 'SellerDealHunterManager must use AccessibleModalShell');
+
+    // ISSUE-409 guard: every useMemo calling t( in DealHunterWorkspace/PageView must include t in deps
+    for (const rel of [
+      'src/components/deal-hunter/DealHunterWorkspace.tsx',
+      'src/components/deal-hunter/DealHunterPageView.tsx',
+    ]) {
+      const src = readRepoUtf8(rel);
+      const re = /\buseMemo\s*\(/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(src)) !== null) {
+        const openIdx = m.index + m[0].length - 1;
+        let depth = 0;
+        let closeIdx = -1;
+        for (let i = openIdx; i < src.length; i++) {
+          if (src[i] === '(') depth++;
+          else if (src[i] === ')') {
+            depth--;
+            if (depth === 0) {
+              closeIdx = i;
+              break;
+            }
+          }
+        }
+        assert.ok(closeIdx > openIdx, `Unbalanced useMemo( in ${rel}`);
+        const body = src.slice(openIdx + 1, closeIdx).trim();
+        if (/\bt\s*\(/.test(body)) {
+          const depsMatch = body.match(/\[([^\]]*)\]\s*$/);
+          assert.ok(
+            depsMatch && /\bt\b/.test(depsMatch[1]),
+            `${rel} has a useMemo calling t() without 't' in dependency array`
+          );
+        }
+      }
+    }
+  });
+
+  console.log(`\n🎉 Suite #63 PASSED (${passed}/${passed} checks)!`);
+}
+
+main().catch((err) => {
+  console.error('❌ Suite #63 FAILED:', err);
+  process.exit(1);
+});

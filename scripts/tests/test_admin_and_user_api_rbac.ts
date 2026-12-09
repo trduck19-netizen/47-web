@@ -2034,13 +2034,25 @@ async function main() {
   });
 
   // ---------------------------------------------------------------------------
-  // 16. Tier-0 SSOT (23/23 Backend == UI) + Atomic pay-debt db.batch() & Idempotency-Key
+  // 16. Tier-0 SSOT (24/24 Backend == UI) + Atomic pay-debt db.batch() & Idempotency-Key
   // ---------------------------------------------------------------------------
-  await step('Tier-0 SSOT 23/23 parity (mission_service == ApiKeysModule) + pay-debt atomic db.batch() & Idempotency-Key', async () => {
-    // 16a. Exact 23/23 SSOT parity between src/shared/tier0Scopes.ts, mission_service.ts, and ApiKeysModule.tsx
-    assert.equal(TIER0_RESTRICTED_SCOPE_LIST.length, 23, 'TIER0_RESTRICTED_SCOPE_LIST must contain all 23 canonical+legacy scopes');
-    assert.equal(SHARED_TIER0_SCOPES.size, 23);
+  await step('Tier-0 SSOT 24/24 parity (mission_service == ApiKeysModule) + Deal Hunter Tier-0/Tier-1 RBAC + pay-debt atomic db.batch() & Idempotency-Key', async () => {
+    // 16a. Exact 24/24 SSOT parity between src/shared/tier0Scopes.ts, mission_service.ts, and ApiKeysModule.tsx
+    assert.equal(TIER0_RESTRICTED_SCOPE_LIST.length, 24, 'TIER0_RESTRICTED_SCOPE_LIST must contain all 24 canonical+legacy scopes');
+    assert.equal(SHARED_TIER0_SCOPES.size, 24);
     assert.equal(BACKEND_TIER0_SCOPES, SHARED_TIER0_SCOPES, 'mission_service must re-export shared TIER0_RESTRICTED_SCOPES SSOT');
+    assert.equal(SHARED_TIER0_SCOPES.has('DEAL_HUNTER_SETTLE'), true, 'DEAL_HUNTER_SETTLE must be strictly Tier-0');
+    assert.equal(SHARED_TIER0_SCOPES.has('DEAL_HUNTER_MANAGE'), false, 'DEAL_HUNTER_MANAGE must remain Tier-1 operational');
+    assert.equal(hasScope('DEAL_HUNTER_MANAGE', 'DEAL_HUNTER_MANAGE'), true);
+    assert.equal(hasScope('DEAL_HUNTER_MANAGE', 'DEAL_HUNTER_SETTLE'), false, 'DEAL_HUNTER_MANAGE must NEVER escalate to DEAL_HUNTER_SETTLE');
+    assert.equal(hasScope('BUNDLE_FULL_OPERATIONS', 'DEAL_HUNTER_MANAGE'), true);
+    assert.equal(hasScope('BUNDLE_FULL_OPERATIONS', 'DEAL_HUNTER_SETTLE'), false);
+    assert.equal(hasScope('BUNDLE_FINANCE_WALLET', 'DEAL_HUNTER_SETTLE'), false, 'Generic finance bundle must NOT settle Deal Hunter Core');
+    assert.equal(hasScope('UNIVERSAL_MALL_FULL', 'DEAL_HUNTER_MANAGE'), true);
+    assert.equal(hasScope('UNIVERSAL_MALL_FULL', 'DEAL_HUNTER_SETTLE'), false, 'DEAL_HUNTER_SETTLE requires explicit grant or ADMIN_FULL');
+    assert.equal(hasScope('DEAL_HUNTER_SETTLE', 'DEAL_HUNTER_SETTLE'), true);
+    assert.equal(hasScope('DEAL_HUNTER_SETTLE', 'DEAL_HUNTER_MANAGE'), true);
+    assert.equal(hasScope('ADMIN_FULL', 'DEAL_HUNTER_SETTLE'), true);
 
     const apiKeysUiSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/admin/modules/ApiKeysModule.tsx'), 'utf8');
     assert.ok(

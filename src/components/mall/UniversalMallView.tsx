@@ -82,6 +82,7 @@ const PrivacyPolicyView = lazyWithRetry(() => import('../legal/PrivacyPolicyView
 const SupportCenterView = lazyWithRetry(() => import('../legal/SupportCenterView'));
 const CommercePolicyView = lazyWithRetry(() => import('../legal/CommercePolicyView'));
 const SponsoredAdsPortalView = lazyWithRetry(() => import('../sponsored/SponsoredAdsPortalView'));
+const DealHunterPageView = React.lazy(() => import('../deal-hunter/DealHunterPageView'));
 const UserAiKeysManager = lazyWithRetry(() =>
   import('../UserAiKeysManager').then((m) => ({ default: m.UserAiKeysManager }))
 );
@@ -103,6 +104,7 @@ export type MallSubView =
   | 'giveaways'
   | 'utilities'
   | 'platform-solutions'
+  | 'deal-hunter'
   | 'a-z'
   | 'terms'
   | 'seller-rules'
@@ -426,6 +428,30 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
   const [showPeerMarketNav, setShowPeerMarketNav] = useState(false);
   const [platformSolutionsVis, setPlatformSolutionsVis] = useState<'loading' | 'on' | 'off'>('loading');
+  const [dealHunterVis, setDealHunterVis] = useState<'loading' | 'on' | 'off'>('loading');
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    fetch('/api/deal-hunter/config', { cache: 'no-store', signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: any) => {
+        if (!active) return;
+        if (!payload?.success || payload.surface_enabled !== true) {
+          setDealHunterVis('off');
+          return;
+        }
+        setDealHunterVis('on');
+      })
+      .catch((err: any) => {
+        if (!active || err?.name === 'AbortError') return;
+        setDealHunterVis('off');
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -3588,6 +3614,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 {subView === 'giveaways' && t('nav.giveaways')}
                 {subView === 'utilities' && t('nav.utilities')}
                 {subView === 'platform-solutions' && t('nav.solutions')}
+                {subView === 'deal-hunter' && t('dealHunter.breadcrumbLabel')}
                 {subView === 'seller' && t('mall.breadcrumb.seller')}
                 {subView === 'account' && t('mall.breadcrumb.account')}
                 {subView === 'missions' && t('mall.breadcrumb.missions')}
@@ -3915,6 +3942,34 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
             )}
           </div>
+        )}
+
+        {/* SUBVIEW 5.9: SĂN GIÁ RẺ SHOPEE & TIKTOK ĐA TẦNG (/san-gia) */}
+        {subView === 'deal-hunter' && (
+          <Suspense
+            fallback={
+              <div
+                data-testid="deal-hunter-loading"
+                aria-busy="true"
+                className="p-8 sm:p-12 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-3"
+              >
+                <div className="h-5 w-48 mx-auto rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse" />
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {t('dealHunter.loadingConfig')}
+                </p>
+              </div>
+            }
+          >
+            <DealHunterPageView
+              currentUser={currentUser}
+              onOpenLogin={onOpenAuth}
+              onNavigateBack={() => setSubView('home')}
+              onNavigateStore={() => setSubView('store')}
+              onNavigateInternalStoreSlug={(storeSlug) =>
+                setSubView('store-detail', { storeSlug })
+              }
+            />
+          </Suspense>
         )}
 
         {/* SUBVIEW 6: KÊNH NGƯỜI BÁN ĐÃ TÁCH THÀNH CỔNG ĐỘC LẬP /seller (React.lazy trong App.tsx) */}
@@ -4606,6 +4661,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             }
             showPeerMarketNav={showPeerMarketNav}
             showPlatformSolutions={platformSolutionsVis === 'on'}
+            showDealHunter={dealHunterVis === 'on'}
             onBannerClick={() =>
               footerLinkUrl && handleNavigation(footerLinkUrl, footerLinkTarget, footerLinkType)
             }
@@ -4628,6 +4684,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             }}
             onNavigatePeerMarket={() => {
               setSubView('peer-market');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onNavigateDealHunter={() => {
+              setSubView('deal-hunter');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onOpenSellerPortal={() => setSubView('seller')}

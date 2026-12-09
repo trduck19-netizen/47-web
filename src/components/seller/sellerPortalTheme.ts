@@ -11,6 +11,7 @@ export type SellerPortalTabId =
   | 'products'
   | 'vouchers'
   | 'sponsored'
+  | 'deal_hunter'
   | 'codes'
   | 'orders'
   | 'disputes'
@@ -23,7 +24,7 @@ export type SellerPortalTabId =
   | 'api_keys'
   | 'settings';
 
-export type SellerSubRole = 'OWNER' | 'MANAGE_STOCK' | 'VIEW_ORDERS';
+export type SellerSubRole = 'OWNER' | 'MANAGE_STOCK' | 'VIEW_ORDERS' | 'MARKETING';
 
 export interface SellerPortalConfigData {
   theme_preset: SellerPortalThemePreset;
@@ -120,6 +121,7 @@ export const ALL_SELLER_TABS: SellerPortalTabId[] = [
   'products',
   'vouchers',
   'sponsored',
+  'deal_hunter',
   'codes',
   'orders',
   'disputes',
@@ -137,12 +139,14 @@ const RBAC_ALLOWED_TABS: Record<SellerSubRole, SellerPortalTabId[]> = {
   OWNER: ALL_SELLER_TABS,
   MANAGE_STOCK: ['dashboard', 'products', 'vouchers', 'codes', 'orders', 'telegram_bot'],
   VIEW_ORDERS: ['dashboard', 'orders', 'disputes', 'messages', 'telegram_bot'],
+  MARKETING: ['dashboard', 'vouchers', 'sponsored', 'deal_hunter', 'affiliate', 'telegram_bot'],
 };
 
 export function normalizeSellerSubRole(rawRole?: string | null): SellerSubRole {
   const upper = String(rawRole || 'OWNER').trim().toUpperCase();
   if (upper === 'MANAGE_STOCK') return 'MANAGE_STOCK';
   if (upper === 'VIEW_ORDERS') return 'VIEW_ORDERS';
+  if (upper === 'MARKETING') return 'MARKETING';
   return 'OWNER';
 }
 
@@ -160,6 +164,8 @@ const HASH_TO_TAB: Record<string, SellerPortalTabId> = {
   products: 'products',
   vouchers: 'vouchers',
   sponsored: 'sponsored',
+  'deal-hunter': 'deal_hunter',
+  deal_hunter: 'deal_hunter',
   codes: 'codes',
   orders: 'orders',
   disputes: 'disputes',
@@ -180,6 +186,7 @@ const TAB_TO_HASH: Record<SellerPortalTabId, string> = {
   products: '#/products',
   vouchers: '#/vouchers',
   sponsored: '#/sponsored',
+  deal_hunter: '#/deal-hunter',
   codes: '#/codes',
   orders: '#/orders',
   disputes: '#/disputes',
