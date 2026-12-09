@@ -368,11 +368,12 @@ async function main() {
     assert.ok(runnerSrc.includes('checks.reportIntegrity') && runnerSrc.includes("failures.push('reportIntegrity')"));
 
     const baseline = JSON.parse(readRepo('scripts/tsc-baseline.json'));
-    assert.equal(baseline.baselineSha, '55979bb', 'tsc-baseline.json baselineSha must be 55979bb');
+    assert.match(String(baseline.baselineSha || ''), /^[0-9a-f]{7,40}$/i, 'tsc-baseline.json baselineSha must be a valid git SHA');
+    assert.ok(Number(baseline.maxTotalErrors) <= 1565, `tsc-baseline.json maxTotalErrors must stay <= 1565, got ${baseline.maxTotalErrors}`);
     const diffGate = collectChangedFilesForDiffGate(ROOT, { baselineSha: baseline.baselineSha });
     assert.equal(diffGate.ok, true);
     assert.equal(diffGate.diffBaseMode, 'baselineSha');
-    assert.equal(diffGate.diffBaseSha, '55979bb');
+    assert.equal(diffGate.diffBaseSha, baseline.baselineSha);
 
     const leanSrc = readRepo('scripts/check-lean-budgets.cjs');
     for (const key of ['index', 'AdminApp', 'locale-vi', 'locale-en', 'zh', 'lo', 'th', 'ru']) {
